@@ -10,7 +10,7 @@ import {
 } from "./db/file-storage-keys";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { createStorageAdapter } from "@/integrations/providers/storage";
-import { storageOptions } from "@/chatjs/providers/storage-options";
+import { storageId, storageOptions } from "@/chatjs/providers/storage-options";
 
 const PATH_SEPARATOR = /[\\/]/u;
 const ASCII_CONTROL_CHARACTERS = /[\p{ASCII}&&\p{Control}]/gv;
@@ -20,12 +20,20 @@ const SIGNED_URL_LIFETIME_SECONDS = 300;
 
 let files: Files | undefined;
 
-const getFiles = (): Files => {
-  files ??= new Files({
+const createFiles = (): Files =>
+  new Files({
     adapter: createStorageAdapter(storageOptions),
     prefix: FILE_STORAGE_PREFIX,
     retries: 2,
   });
+
+const configuredStorageId: string = storageId;
+const getFiles = (): Files => {
+  if (configuredStorageId === "vercel-blob") {
+    // The Vercel OIDC token belongs to the active request and rotates.
+    return createFiles();
+  }
+  files ??= createFiles();
   return files;
 };
 

@@ -7,9 +7,11 @@ import { auth } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { reserveEveUpload, writeEveUpload } from "@/lib/db/eve-files";
 import { createFileId, uploadFileAtKey } from "@/lib/file-storage";
+import { createModuleLogger } from "@/lib/logger";
 
 // Allow multipart headers and fields without buffering an unbounded request.
 const MAX_MULTIPART_OVERHEAD_BYTES = 65_536;
+const logger = createModuleLogger("attachments/upload");
 const requestTooLarge = (): NextResponse<{ error: string }> =>
   NextResponse.json(
     { error: "Upload request exceeds the size limit" },
@@ -158,7 +160,11 @@ export const POST = async (
         await uploadFileAtKey(key, filename, fileBuffer, file.type);
       const data = await writeEveUpload(session.user.id, key, write);
       return NextResponse.json(data);
-    } catch {
+    } catch (error) {
+      logger.error(
+        { errorType: error instanceof Error ? error.name : "unknown" },
+        "Attachment upload failed"
+      );
       return NextResponse.json({ error: "Upload failed" }, { status: 500 });
     }
   } catch {
