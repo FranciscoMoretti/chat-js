@@ -18,21 +18,7 @@ import { EVE_MESSAGE_OPERATION_HEADER } from "../lib/eve/message-delivery";
 import { reconcileEveUsage } from "../lib/eve/reconcile-usage";
 import { assertEveTestDatabase } from "./eve-test-database";
 
-type TurnStartedEventReader =
-  | {
-      readonly type: "turn.started";
-      readonly data: Readonly<
-        Extract<SessionStreamEvent, { type: "turn.started" }>["data"]
-      >;
-    }
-  | {
-      readonly type: Exclude<SessionStreamEvent["type"], "turn.started">;
-      readonly data?: unknown;
-    };
-
 assertEveTestDatabase(process.env.DATABASE_URL ?? "http://invalid");
-
-const conversationUrl = /\/chat\/[^/]+$/u;
 
 test("real provider and replay-safe usage ledger", async ({ page }) => {
   test.setTimeout(180_000);
@@ -250,7 +236,7 @@ test("the composer selects models for initial and subsequent durable turns", asy
     .click();
   await expect(
     page.getByTestId("model-selector").filter({ visible: true })
-  ).toContainText("GPT-4.1 mini");
+  ).toContainText("GPT-4.1 mini (Fast)");
   await mkdir("tests/eve-results/screenshots", { recursive: true });
   await page.screenshot({
     animations: "disabled",
@@ -275,32 +261,29 @@ test("the composer selects models for initial and subsequent durable turns", asy
       status: created.status(),
     })
   ).toBe(true);
-  await expect(page).toHaveURL(conversationUrl);
+  const { id: branchId, sessionId } = conversationBinding.parse(
+    await created.json()
+  );
   await expect(page.getByText("Ready", { exact: true })).toBeVisible({
     timeout: 90_000,
   });
-  const id = new URL(page.url()).pathname.split("/").at(-1);
-  if (id === undefined || id === null || id === "") {
-    throw new Error("Missing conversation ID");
-  }
   const [conversation] = await db
     .select({
-      ...getTableColumns(eveConversation),
+      chatId: eveConversation.chatId,
+      initialModelId: eveConversation.initialModelId,
+      ownerId: eveConversation.ownerId,
+      sessionId: eveConversation.sessionId,
       updatedAt: eveChat.updatedAt,
     })
     .from(eveConversation)
     .innerJoin(eveChat, eq(eveChat.id, eveConversation.chatId))
-    .where(eq(eveConversation.id, id));
-  if (
-    conversation === undefined ||
-    conversation === null ||
-    conversation.sessionId === undefined ||
-    conversation.sessionId === null ||
-    conversation.sessionId === ""
-  ) {
-    throw new Error("Missing session");
+    .where(eq(eveConversation.id, branchId));
+  if (conversation === undefined) {
+    throw new Error(`Missing created branch ${branchId}`);
   }
-  const endpoint = `/api/eve/v1/session/${conversation.sessionId}`;
+  expect(conversation.sessionId).toBe(sessionId);
+  await expect(page).toHaveURL(`/chat/${conversation.chatId}`);
+  const endpoint = `/api/eve/v1/session/${sessionId}`;
   const rejected = await page.request.post(endpoint, {
     data: { message: "Do not dispatch this", modelId: "invalid-model" },
     headers: {
@@ -314,8 +297,7 @@ test("the composer selects models for initial and subsequent durable turns", asy
   await page.getByTestId("model-selector").filter({ visible: true }).click();
   await page.getByPlaceholder("Search models...").fill("GPT-4.1");
   await page
-    .getByRole("option")
-    .filter({ has: page.getByText("GPT-4.1 (Fast)", { exact: true }) })
+    .getByRole("option", { exact: true, name: "GPT-4.1 (Fast)" })
     .click();
   await page
     .getByRole("textbox", { exact: true, name: "Message" })
@@ -325,12 +307,11 @@ test("the composer selects models for initial and subsequent durable turns", asy
     page.getByRole("textbox", { exact: true, name: "Message" })
   ).toBeEmpty();
   const client = new Client(getEveConnectionOptions(conversation.ownerId));
+  const session = client.sessions.attach(sessionId);
   await expect
     .poll(
       async () => {
-        const current = await client.sessions
-          .attach(conversation.sessionId ?? "")
-          .snapshot();
+        const current = await session.snapshot();
         return current.events.filter(
           (event: SessionStreamEvent) =>
             event.type === "turn.settled" && event.data.outcome === "completed"
@@ -344,9 +325,7 @@ test("the composer selects models for initial and subsequent durable turns", asy
     timeout: 90_000,
   });
   await expect(page.getByText("Ready", { exact: true })).toBeVisible();
-  const snapshot = await client.sessions
-    .attach(conversation.sessionId)
-    .snapshot();
+  const snapshot = await session.snapshot();
   const firstStep = snapshot.events.find(
     (
       event: SessionStreamEvent
@@ -356,7 +335,7 @@ test("the composer selects models for initial and subsequent durable turns", asy
   expect(firstStep?.data.modelId).toBe("openai/gpt-4.1-mini-fast");
   await expect(
     page.getByTestId("model-selector").filter({ visible: true })
-  ).toContainText("GPT-4.1");
+  ).toContainText("GPT-4.1 (Fast)");
   const lastStep = snapshot.events.findLast(
     (
       event: SessionStreamEvent
@@ -369,49 +348,41 @@ test("the composer selects models for initial and subsequent durable turns", asy
       (event: SessionStreamEvent) => event.type === "delivery.consumed"
     )
   ).toHaveLength(2);
-  await reconcileEveUsage(conversation.ownerId, conversation.sessionId);
-  const [activeConversation] = await db
-    .select({
-      ...getTableColumns(eveConversation),
-      updatedAt: eveChat.updatedAt,
-    })
-    .from(eveConversation)
-    .innerJoin(eveChat, eq(eveChat.id, eveConversation.chatId))
-    .where(eq(eveConversation.id, conversation.id));
-  expect(activeConversation?.updatedAt.getTime()).toBeGreaterThan(
+  await reconcileEveUsage(conversation.ownerId, sessionId);
+  const [activeChat] = await db
+    .select({ updatedAt: eveChat.updatedAt })
+    .from(eveChat)
+    .where(eq(eveChat.id, conversation.chatId));
+  expect(activeChat?.updatedAt.getTime()).toBeGreaterThan(
     conversation.updatedAt.getTime()
   );
-  const chargedUsage = await db
-    .select()
-    .from(eveUsage)
-    .where(eq(eveUsage.sessionId, conversation.sessionId));
-  expect(chargedUsage.length).toBeGreaterThanOrEqual(2);
+  const readUsage = async () =>
+    await db
+      .select({
+        eventId: eveUsage.eventId,
+        turnId: eveUsage.turnId,
+        costUsd: eveUsage.costUsd,
+        chargedCents: eveUsage.chargedCents,
+      })
+      .from(eveUsage)
+      .where(eq(eveUsage.sessionId, sessionId))
+      .orderBy(eveUsage.eventId);
+  const chargedUsage = await readUsage();
+  const startedTurns = snapshot.events.flatMap((event: SessionStreamEvent) =>
+    event.type === "turn.started" ? [event.data.turnId] : []
+  );
+  expect(startedTurns).toHaveLength(2);
+  expect(new Set(chargedUsage.map((entry) => entry.turnId))).toEqual(
+    new Set(startedTurns)
+  );
   for (const entry of chargedUsage) {
     expect(entry.turnId).not.toBe("");
     expect(entry.costUsd).not.toBeNull();
-    expect(
-      snapshot.events.some(
-        (event: TurnStartedEventReader) =>
-          event.type === "turn.started" && event.data.turnId === entry.turnId
-      )
-    ).toBe(true);
   }
-  const chargedCents = chargedUsage.reduce(
-    (total, row: { readonly chargedCents: number }) => total + row.chargedCents,
-    0
-  );
-  await reconcileEveUsage(conversation.ownerId, conversation.sessionId);
-  const replayedUsage = await db
-    .select()
-    .from(eveUsage)
-    .where(eq(eveUsage.sessionId, conversation.sessionId));
-  expect(
-    replayedUsage.reduce(
-      (total, row: { readonly chargedCents: number }) =>
-        total + row.chargedCents,
-      0
-    )
-  ).toBe(chargedCents);
+  expect(chargedUsage.some((entry) => entry.chargedCents > 0)).toBe(true);
+  // Force stream replay through tool-receipt reconciliation and check ledger stability.
+  await reconcileEveUsage(conversation.ownerId, sessionId, true);
+  expect(await readUsage()).toEqual(chargedUsage);
 });
 
 test("a definitive model rejection unlocks the composer and releases the operation", async ({
