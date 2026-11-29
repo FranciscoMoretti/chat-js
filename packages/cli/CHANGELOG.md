@@ -16,6 +16,8 @@ Generate apps with official `eve@1.6.0` and pair with registry `0.2.0-beta.13`. 
 
 Scaffold apps that can show preliminary tool results, install Image Gallery, and let registry tools contribute an option to the composer menu. Generated Vercel apps build their EVE worker once. Pair with registry `0.2.0-beta.12`.
 
+Create installs the single-model picker by default. Choose No picker to omit the picker or Parallel Responses to compare replies, retry unfinished comparisons, and continue from a chosen branch.
+
 ## 1.0.0-beta.2
 
 Generate apps with standalone Electron import paths and portable Vercel deployment settings. Pair with registry `0.2.0-beta.11` for the Deep Research report download and project deletion fixes.
