@@ -7,8 +7,9 @@ import type * as fileUrl from "@/lib/file-url";
 import { signedIn } from "./fixtures";
 import { captureVariants, renderRoute } from "./render";
 
-const { listImages } = vi.hoisted(() => ({
+const { listImages, fileImageUrl } = vi.hoisted(() => ({
   listImages: vi.fn<() => Promise<{ items: GalleryImage[] }>>(),
+  fileImageUrl: vi.fn<(key: string) => string>(),
 }));
 vi.mock("@/chatjs/plugins/image-gallery/queries", () => ({ listImages }));
 vi.mock("@/chatjs/plugins/image-gallery/favorites", () => ({
@@ -16,9 +17,11 @@ vi.mock("@/chatjs/plugins/image-gallery/favorites", () => ({
 }));
 vi.mock("@/lib/file-url", async (importOriginal) => ({
   ...(await importOriginal<typeof fileUrl>()),
-  createFileUrl: () =>
-    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAw0lEQVR4nO3ZsRHDMAwEQRWibl2GO3MhSu0WABDE0/M38zlvU+L6Pp+/3iUvAKAuAKAuAKAuAKAuAKAuOAtwv1+RnQgIprczGgCF9EbGEmAxvYVRBzTWrxiKgPb6sqEC2FRfM6QBW+sLhhxgoD5rcAKM1acMNoDh+rjBAyCpDxoAAAAAAAAAAAAAHGqIhNkA5g3BKifApCGeZAaYMaR6/P5GtxoKJa73gXZDucH7RrbIaHmXO7F6ANQDoB4A9QCoB0C9H346fFBxVvHqAAAAAElFTkSuQmCC",
+  createFileUrl: fileImageUrl,
 }));
+
+const rasterImage =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAw0lEQVR4nO3ZsRHDMAwEQRWibl2GO3MhSu0WABDE0/M38zlvU+L6Pp+/3iUvAKAuAKAuAKAuAKAuAKAuOAtwv1+RnQgIprczGgCF9EbGEmAxvYVRBzTWrxiKgPb6sqEC2FRfM6QBW+sLhhxgoD5rcAKM1acMNoDh+rjBAyCpDxoAAAAAAAAAAAAAHGqIhNkA5g3BKifApCGeZAaYMaR6/P5GtxoKJa73gXZDucH7RrbIaHmXO7F6ANQDoB4A9QCoB0C9H346fFBxVvHqAAAAAElFTkSuQmCC";
 
 const createdAt = "2026-03-20T12:00:00Z";
 const chatId = "8289cc1a-00d3-49d9-98bb-abc786addeeb";
@@ -63,6 +66,7 @@ const renderLibrary = async () => {
 
 test("the library shows generated SVG and raster images and their format-specific actions", async () => {
   listImages.mockResolvedValue({ items: [vector, raster] });
+  fileImageUrl.mockReturnValue(rasterImage);
   await renderLibrary();
   const svg = page.getByRole("button", { name: /Kingfisher woodcut/u });
   await expect.element(svg).toBeVisible();
@@ -86,10 +90,14 @@ test("the library shows generated SVG and raster images and their format-specifi
     .element(dialog.getByText(/viewBox/u))
     .toHaveTextContent("viewBox");
   await page.getByRole("button", { name: "Close", exact: true }).click();
+  fileImageUrl.mockImplementation((key) => `/api/files/${key}`);
   await png.click();
   await expect
     .element(dialog.getByRole("link", { name: "Download PNG" }))
-    .toBeVisible();
+    .toHaveAttribute(
+      "href",
+      "/api/files/fixturefixturefixtureimg.png?download=atlantic-lighthouse.png"
+    );
   await expect
     .element(dialog.getByRole("button", { name: "View source" }))
     .not.toBeInTheDocument();
