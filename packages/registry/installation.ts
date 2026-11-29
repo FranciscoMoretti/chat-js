@@ -132,6 +132,7 @@ export const withComposerPickerChoice = (
 const demoInstallation = installationSelectionSchema.parse({
   plugins: [
     "image-viewer",
+    "image-gallery",
     "video-viewer",
     "streamdown-math",
     "streamdown-mermaid",

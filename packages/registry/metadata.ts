@@ -28,6 +28,7 @@ const composerSchema = z.object({
     "Unknown Lucide icon export"
   ),
   name: z.string().min(REQUIRED_ITEM_COUNT),
+  placement: z.literal("menu").optional(),
   shortName: z.string().min(REQUIRED_ITEM_COUNT),
 });
 

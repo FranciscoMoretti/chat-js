@@ -191,6 +191,130 @@ test("native controls style the open production dialog and Share restores the fu
   ).toBeVisible();
 });
 
+test("Image Gallery opens a sample Library and returns to the previous scene", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/create?item=preview");
+  const preview = page.frameLocator('iframe[title="Preview"]');
+  const draft = preview.getByRole("textbox", { name: "Message", exact: true });
+  await draft.fill("Keep this draft");
+  await expect(
+    preview.getByRole("button", { name: "Send", exact: true })
+  ).toBeEnabled();
+  await page.getByRole("tab", { name: "Plugins", exact: true }).first().click();
+  const toggle = page.getByRole("switch", {
+    name: "Image Gallery",
+    exact: true,
+  });
+  await toggle.check();
+
+  const library = preview.getByRole("region", { name: "Image library" });
+  const scenes = page.getByRole("group", { name: "Preview scene" });
+  const libraryScene = scenes.getByRole("button", {
+    name: "Library",
+    exact: true,
+  });
+  await expect(libraryScene).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    library.getByRole("heading", { name: "November 2026" })
+  ).toBeVisible();
+  const vector = library.getByRole("button", { name: /Alpine sunrise/u });
+  const photo = library.getByRole("button", { name: /Flowers in the breeze/u });
+  await expect(vector).toBeVisible();
+  await expect(photo).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        await photo
+          .locator("img")
+          .evaluate((image: HTMLImageElement) => image.naturalWidth)
+    )
+    .toBeGreaterThan(0);
+  await page.screenshot({
+    path: testInfo.outputPath("image-gallery-create.png"),
+  });
+
+  await library
+    .getByRole("button", { name: "Filter and sort library" })
+    .click();
+  await preview
+    .getByRole("menuitemradio", { name: "SVG", exact: true })
+    .click();
+  await expect(photo).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(preview.getByRole("menu")).toBeHidden();
+  await vector.click();
+  const viewer = preview.getByRole("dialog", { name: "Alpine sunrise" });
+  await viewer.getByRole("button", { name: "View source" }).click();
+  await expect(viewer.getByLabel("SVG source")).toContainText("<svg");
+  const downloadEvent = page.waitForEvent("download");
+  await viewer.getByRole("link", { name: "Download SVG" }).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe("alpine-sunrise.svg");
+  await page.keyboard.press("Escape");
+  await expect(viewer).toBeHidden();
+
+  await scenes.getByRole("button", { name: "New chat", exact: true }).click();
+  await expect(draft).toHaveValue("Keep this draft");
+  await preview.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(libraryScene).toHaveAttribute("aria-pressed", "true");
+  await expect(vector).toBeVisible();
+  await toggle.uncheck();
+  await expect(libraryScene).toHaveCount(0);
+  await expect(library).toBeHidden();
+  await expect(draft).toHaveValue("Keep this draft");
+});
+
+test("sample Library preview on mobile", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/create/preview?item=preview-gallery");
+  await expect(page.getByTestId("chat-preview")).toBeVisible();
+  await page.evaluate(() => {
+    window.postMessage(
+      {
+        type: "chatjs:create-installation",
+        mode: "dark",
+        installation: {
+          gateway: "vercel",
+          plugins: ["image-gallery", "image-viewer"],
+          tools: [],
+        },
+      },
+      location.origin
+    );
+  });
+  const library = page.getByRole("region", { name: "Image library" });
+  await expect(
+    library.getByRole("button", { name: /Highland mist/u })
+  ).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(
+      [
+        ...document.querySelectorAll<HTMLImageElement>(
+          ".image-library-art img"
+        ),
+      ].map(async (image) => {
+        await image.decode();
+      })
+    );
+  });
+  await page.addStyleTag({
+    content: "nextjs-portal { display: none !important; }",
+  });
+  await uiVerify.snapshot("mobile-image-gallery");
+  await page.screenshot({
+    path: testInfo.outputPath("image-gallery-mobile.png"),
+  });
+});
+
 // The archive renderer cannot replay nested documents. Capture the same iframe
 // route directly; the tests above verify its real parent, controls and transport.
 for (const mobile of [false, true]) {

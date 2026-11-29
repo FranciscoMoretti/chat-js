@@ -451,7 +451,7 @@ const renderToolRegistrations = (
               )
               .join(", ")} } from "lucide-react";\n`
           : ""
-      }import type { LucideIcon } from "lucide-react";\n\nexport const composerTools: Readonly<Record<string, { icon: LucideIcon; name: string; shortName: string } | undefined>> = ${composerTools.length > 0 ? `{\n${composerTools.map((item: ReadonlyInput<Registration>, index): string => `  ${JSON.stringify(item.key)}: { icon: Icon${index}, name: ${JSON.stringify(item.composer?.name)}, shortName: ${JSON.stringify(item.composer?.shortName)} },`).join("\n")}\n}` : "{}"};\n`
+      }import type { LucideIcon } from "lucide-react";\n\nexport const composerTools: Readonly<Record<string, { icon: LucideIcon; name: string; shortName: string; placement?: "menu" } | undefined>> = ${composerTools.length > 0 ? `{\n${composerTools.map((item: ReadonlyInput<Registration>, index): string => `  ${JSON.stringify(item.key)}: { icon: Icon${index}, name: ${JSON.stringify(item.composer?.name)}, shortName: ${JSON.stringify(item.composer?.shortName)}${item.composer?.placement === "menu" ? ', placement: "menu"' : ""} },`).join("\n")}\n}` : "{}"};\n`
     )
   );
   files.set("chatjs/generated/providers.ts", generatedSource(providerBody));

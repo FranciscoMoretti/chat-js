@@ -93,6 +93,8 @@ const CreateWorkspace = () => {
   const { resolution } = useInstallation();
   const guestEnabled =
     resolution?.selection.plugins.includes("guest-chat") === true;
+  const galleryEnabled =
+    resolution?.selection.plugins.includes("image-gallery") === true;
   if (guest && !guestEnabled) {
     setGuest(false);
   }
@@ -184,6 +186,7 @@ const CreateWorkspace = () => {
             {(params.base === "base" || params.base === "radix") &&
             params.template === "next" ? (
               <Preview
+                galleryEnabled={galleryEnabled}
                 guestEnabled={guestEnabled}
                 guest={guest && guestEnabled}
                 onGuestChange={setGuest}

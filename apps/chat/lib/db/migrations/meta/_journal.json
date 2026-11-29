@@ -204,6 +204,13 @@
       "when": 1795508379274,
       "tag": "0029_branch_identifiers",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795943296783,
+      "tag": "0030_long_karnak",
+      "breakpoints": true
     }
   ]
 }

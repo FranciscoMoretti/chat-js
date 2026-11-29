@@ -51,6 +51,14 @@ export const EveToolResult = ({
       },
     });
   }
+  const preliminary =
+    Renderer.acceptsPreliminaryOutput === true &&
+    part.state === "running" &&
+    part.output !== undefined &&
+    part.output !== null &&
+    !(
+      platformOutput?.success === true && platformOutput.data.status === "error"
+    );
   const tool =
     platformOutput?.success === true
       ? {
@@ -59,5 +67,11 @@ export const EveToolResult = ({
           updates: platformOutput.data.updates,
         }
       : presentation;
-  return createElement(Renderer, { isReadonly, messageId, tool });
+  return createElement(Renderer, {
+    isReadonly,
+    messageId,
+    tool: preliminary
+      ? { ...tool, state: "output-available", preliminary }
+      : tool,
+  });
 };

@@ -1,0 +1,24 @@
+{
+  "contractVersion": 3,
+  "uiBase": "base",
+  "id": "image-gallery",
+  "kind": "plugin",
+  "files": [
+    "chatjs/plugins/image-gallery/chat-ui.ts",
+    "chatjs/plugins/image-gallery/chat-server.ts",
+    "chatjs/plugins/image-gallery/favorites.ts",
+    "chatjs/plugins/image-gallery/gallery.tsx",
+    "chatjs/plugins/image-gallery/gallery-link.tsx",
+    "chatjs/plugins/image-gallery/gallery-viewer.tsx",
+    "chatjs/plugins/image-gallery/gallery.css",
+    "chatjs/plugins/image-gallery/hook.ts",
+    "chatjs/plugins/image-gallery/page.tsx",
+    "chatjs/plugins/image-gallery/queries.ts",
+    "chatjs/plugins/image-gallery/image-gallery-schema.ts",
+    "chatjs/plugins/image-gallery/gallery-types.ts",
+    "agent/hooks/image-gallery.ts",
+    "app/(chat)/gallery/page.tsx"
+  ],
+  "databaseSchemas": ["chatjs/plugins/image-gallery/image-gallery-schema.ts"],
+  "requiresPlugins": ["image-viewer"]
+}

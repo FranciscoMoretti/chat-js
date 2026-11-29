@@ -3,6 +3,7 @@
 import * as React from "react"
 
 import { CMD_K_FORWARD_TYPE } from "@/vendor/shadcn-create/components/action-menu"
+import { galleryPreviewScene } from "@/components/create-preview/preview-capabilities"
 import { ChatPreviewSync } from "@/components/create-preview/preview-sync"
 import { PreviewRecovery } from "@/components/create-preview/preview-recovery"
 import {
@@ -37,7 +38,8 @@ function isSameParams(
   )
 }
 
-export function Preview({ guestEnabled, guest, onGuestChange }: {
+export function Preview({ galleryEnabled, guestEnabled, guest, onGuestChange }: {
+  readonly galleryEnabled: boolean
   readonly guestEnabled: boolean
   readonly guest: boolean
   readonly onGuestChange: (guest: boolean) => void
@@ -46,6 +48,23 @@ export function Preview({ guestEnabled, guest, onGuestChange }: {
   const override = usePreviewOverrideValue()
   const iframeRef = React.useRef<HTMLIFrameElement>(null)
   const lastSentParamsRef = React.useRef<typeof params | null>(null)
+  const lastChatScene = React.useRef("preview-02")
+  const wasGalleryEnabled = React.useRef(galleryEnabled)
+
+  React.useEffect(() => {
+    const enabledNow = galleryEnabled && !wasGalleryEnabled.current
+    wasGalleryEnabled.current = galleryEnabled
+
+    if (params.item !== galleryPreviewScene) {
+      lastChatScene.current = params.item
+      if (enabledNow) {
+        onGuestChange(false)
+        void setParams({ item: galleryPreviewScene }, { history: "replace" })
+      }
+    } else if (!galleryEnabled) {
+      void setParams({ item: lastChatScene.current }, { history: "replace" })
+    }
+  }, [galleryEnabled, onGuestChange, params.item, setParams])
 
   // Hover previews overlay the committed params without touching the URL —
   // clearing the override re-sends the committed params, reverting the preview.
@@ -108,7 +127,7 @@ export function Preview({ guestEnabled, guest, onGuestChange }: {
         lastSentParamsRef.current = mergedParamsRef.current
       } else if (type === "chatjs:create-select-scene") {
         const item = event.data.item
-        if (item === "preview" || item === "preview-02" || item === "preview-tools") {
+        if (item === "preview" || item === "preview-02" || item === "preview-tools" || (item === galleryPreviewScene && galleryEnabled)) {
           void setParams({ item })
         }
       } else if (type === CMD_K_FORWARD_TYPE) {
@@ -185,7 +204,7 @@ export function Preview({ guestEnabled, guest, onGuestChange }: {
     return () => {
       window.removeEventListener("message", handleMessage)
     }
-  }, [setParams])
+  }, [galleryEnabled, setParams])
 
   const iframeSrc = React.useMemo(() => {
     // The iframe src needs to include the serialized design system params
@@ -202,7 +221,7 @@ export function Preview({ guestEnabled, guest, onGuestChange }: {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-2xl ring ring-foreground/10 md:ring-muted dark:ring-foreground/10">
-      <PreviewSwitcher guestEnabled={guestEnabled} guest={guest} onGuestChange={onGuestChange} />
+      <PreviewSwitcher galleryEnabled={galleryEnabled} guestEnabled={guestEnabled} guest={guest} onGuestChange={onGuestChange} />
       <div data-testid="preview-viewport" className="relative z-0 mx-auto min-h-0 w-full flex-1 overflow-auto overscroll-contain bg-muted dark:bg-muted/30">
         <iframe
           ref={iframeRef}

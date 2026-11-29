@@ -23,6 +23,11 @@ interface ImageModalProps {
   readonly isOpen: boolean;
   readonly onClose: () => void;
   readonly showActions?: boolean;
+  readonly panel?: {
+    readonly actions: React.ReactNode;
+    readonly content?: React.ReactNode;
+    readonly description: string;
+  };
 }
 
 const ImageModal = ({
@@ -31,8 +36,56 @@ const ImageModal = ({
   imageUrl,
   imageName,
   showActions = true,
+  panel,
 }: ImageModalProps): ReactJSX.Element => {
   const { handleImageError, imageUnavailable } = useImageLoadError(imageUrl);
+
+  const image =
+    imageUrl === "" ? null : (
+      <Image
+        alt={imageName ?? "Expanded image"}
+        loading="eager"
+        unoptimized
+        className={
+          panel
+            ? "h-auto max-h-[55dvh] w-auto max-w-full object-contain"
+            : "h-auto max-h-[90vh] w-auto max-w-[90vw] object-contain"
+        }
+        // Both variants retain the intrinsic aspect ratio when dimensions are unknown.
+        height={0}
+        width={0}
+        onError={handleImageError}
+        src={imageUrl}
+      />
+    );
+
+  const preview = imageUnavailable ? (
+    <output className="flex flex-col items-center gap-3">
+      <ImageOffIcon className="size-10" />
+      <span>Image unavailable</span>
+    </output>
+  ) : (
+    image
+  );
+
+  if (panel !== undefined) {
+    return (
+      <Dialog onOpenChange={onClose} open={isOpen}>
+        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <header className="space-y-0.5 border-b py-3 pr-12 pl-4">
+            <DialogTitle>{imageName ?? "Image preview"}</DialogTitle>
+            <DialogDescription>{panel.description}</DialogDescription>
+          </header>
+          <div className="bg-muted grid min-h-40 place-items-center px-2 py-4">
+            {panel.content ?? preview}
+          </div>
+          <footer className="flex flex-wrap items-center justify-end gap-2 border-t p-3">
+            {panel.actions}
+          </footer>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog onOpenChange={onClose} open={isOpen}>
@@ -51,7 +104,7 @@ const ImageModal = ({
           <span className="sr-only">Close</span>
         </DialogClose>
         <button
-          className="group flex h-full w-full cursor-pointer items-center justify-center"
+          className="group flex h-full w-full cursor-pointer items-center justify-center text-white"
           onClick={(event: {
             readonly target: object;
             readonly currentTarget: object;
@@ -62,26 +115,7 @@ const ImageModal = ({
           }}
           type="button"
         >
-          {imageUnavailable ? (
-            <output className="flex flex-col items-center gap-3 text-white">
-              <ImageOffIcon className="size-10" />
-              <span>Image unavailable</span>
-            </output>
-          ) : (
-            imageUrl !== "" && (
-              <Image
-                alt={imageName ?? "Expanded image"}
-                loading="eager"
-                unoptimized
-                className="h-auto max-h-[90vh] w-auto max-w-[90vw] object-contain"
-                // Auto CSS sizing keeps unknown attachment dimensions intrinsic; zero hints reserve no artificial aspect ratio.
-                height={0}
-                width={0}
-                onError={handleImageError}
-                src={imageUrl}
-              />
-            )
-          )}
+          {preview}
         </button>
         {showActions && !imageUnavailable && (
           <ImageActions

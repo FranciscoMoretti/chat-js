@@ -1,5 +1,6 @@
 "use client"
 
+import { galleryPreviewScene } from "@/components/create-preview/preview-capabilities"
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button"
 import { useDesignSystemSearchParams } from "@/vendor/shadcn-create/lib/search-params"
 
@@ -8,13 +9,16 @@ const PREVIEW_ITEMS = [
   { label: "New chat", value: "preview" },
   { label: "Tool examples", value: "preview-tools" },
 ]
+const GALLERY_ITEM = { label: "Library", value: galleryPreviewScene }
 
-export function PreviewSwitcher({ guestEnabled, guest, onGuestChange }: {
+export function PreviewSwitcher({ galleryEnabled, guestEnabled, guest, onGuestChange }: {
+  readonly galleryEnabled: boolean
   readonly guestEnabled: boolean
   readonly guest: boolean
   readonly onGuestChange: (guest: boolean) => void
 }) {
   const [params, setParams] = useDesignSystemSearchParams()
+  const items = galleryEnabled ? [...PREVIEW_ITEMS, GALLERY_ITEM] : PREVIEW_ITEMS
 
   const isPreview =
     params.item === "preview" || params.item.startsWith("preview-")
@@ -44,7 +48,7 @@ export function PreviewSwitcher({ guestEnabled, guest, onGuestChange }: {
         <span className="hidden text-xs font-medium text-muted-foreground md:inline">Preview scene</span>
       )}
       <div role="group" aria-label="Preview scene" className={`${guest ? "invisible " : ""}flex items-center gap-1 rounded-xl bg-card/90 p-1 shadow-lg backdrop-blur-xl md:rounded-none md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none`}>
-      {PREVIEW_ITEMS.map((item) => (
+      {items.map((item) => (
         <Button
           key={item.value}
           variant="ghost"

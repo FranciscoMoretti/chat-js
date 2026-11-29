@@ -89,7 +89,8 @@ const project = async (): Promise<string> => {
 const install = async (
   root: string,
   id = "text-stats",
-  toolExport = "textStats"
+  toolExport = "textStats",
+  placement?: "menu"
 ): Promise<void> => {
   const dir = path.join(root, "chatjs/tools", id);
   await mkdir(dir, { recursive: true });
@@ -98,7 +99,20 @@ const install = async (
     envRequirements: [],
     id,
     kind: "tool",
-    tools: [{ rendererExport: "TextStatsRenderer", toolExport }],
+    tools: [
+      {
+        composer: placement
+          ? {
+              icon: "ImagePlus",
+              name: "Generate SVGs",
+              shortName: "SVG",
+              placement,
+            }
+          : undefined,
+        rendererExport: "TextStatsRenderer",
+        toolExport,
+      },
+    ],
   };
   await writeFile(path.join(dir, "chatjs.json"), JSON.stringify(definition));
   await writeFile(
@@ -110,6 +124,19 @@ const install = async (
     "export const TextStatsRenderer = () => null;"
   );
 };
+test("sync preserves an external tool's opt-in composer placement", async () => {
+  const root = await project();
+  await install(root, "generate-svg", "generateSvg", "menu");
+  await syncTools(root);
+  const composer = await readFile(
+    path.join(root, "chatjs/generated/composer-tools.ts"),
+    "utf-8"
+  );
+  expect(composer).toContain(
+    '"generateSvg": { icon: Icon0, name: "Generate SVGs", shortName: "SVG", placement: "menu" }'
+  );
+});
+
 test("definition reads are bounded and registration waits for every admitted directory", async () => {
   const root = await project();
   const ids = ["tool-a", "tool-b", "tool-c", "tool-d", "tool-e"];

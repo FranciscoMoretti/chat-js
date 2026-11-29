@@ -1,3 +1,4 @@
+import { imageArtifactsSchema } from "@/chatjs/core/artifacts/images";
 import { z } from "zod";
 
 const generateImageInput = z.object({
@@ -10,6 +11,7 @@ const generateImageInput = z.object({
 
 const generateImageResult = z.object({
   fileId: z.string().optional(),
+  imageArtifacts: imageArtifactsSchema.optional(),
   imageUrl: z.string(),
   prompt: z.string(),
 });

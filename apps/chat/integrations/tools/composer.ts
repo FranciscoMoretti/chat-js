@@ -6,7 +6,8 @@ import { composerTools as installed } from "@/chatjs/generated/composer-tools";
 export const composerTools: Readonly<
   Record<
     string,
-    { icon: LucideIcon; name: string; shortName: string } | undefined
+    | { icon: LucideIcon; name: string; shortName: string; placement?: "menu" }
+    | undefined
   >
 > = {
   ...Object.fromEntries(

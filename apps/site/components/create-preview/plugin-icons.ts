@@ -2,6 +2,7 @@ import {
   ArrowRight,
   FileText,
   Folder,
+  Folders,
   Images,
   Video,
   Link2,
@@ -20,6 +21,7 @@ import type { LucideIcon } from "lucide-react";
 export const pluginIcons: Readonly<Partial<Record<string, LucideIcon>>> = {
   projects: Folder,
   "image-viewer": Images,
+  "image-gallery": Folders,
   "video-viewer": Video,
   search: Search,
   "ai-titles": TextCursorInput,

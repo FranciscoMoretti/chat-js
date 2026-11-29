@@ -12,6 +12,7 @@ import { chatUi as streamdownMermaidClient } from "../../../chat/chatjs/plugins/
 import { chatUi as spreadsheetViewerClient } from "../../../chat/chatjs/plugins/spreadsheet-viewer/chat-ui";
 import { chatUi as videoViewerClient } from "../../../chat/chatjs/plugins/video-viewer/chat-ui";
 import { chatUi as imageViewerClient } from "../../../chat/chatjs/plugins/image-viewer/chat-ui";
+import { chatUi as imageGalleryClient } from "../../../chat/chatjs/plugins/image-gallery/chat-ui";
 import { Plugins } from "../../../chat/chatjs/core/ui/slots";
 import { chatUi as feedbackClient } from "../../../chat/chatjs/plugins/feedback/chat-ui";
 import { chatUi as projectsClient } from "../../../chat/chatjs/plugins/projects/chat-ui";
@@ -44,6 +45,7 @@ const clients = {
   "streamdown-math": streamdownMathClient,
   "streamdown-mermaid": streamdownMermaidClient,
   "image-viewer": imageViewerClient,
+  "image-gallery": imageGalleryClient,
   "video-viewer": videoViewerClient,
   "spreadsheet-viewer": spreadsheetViewerClient,
   mcp: mcpClient,
