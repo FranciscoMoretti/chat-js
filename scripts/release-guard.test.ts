@@ -2,13 +2,18 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { assertPrereleasesPublished, publicPrereleases } from "./release-guard";
+import {
+  assertPrereleasesPublished,
+  promoteCliBeta,
+  publicPrereleases,
+} from "./release-guard";
 
 const beta = {
   name: "chat-js",
   version: "0.9.0-beta.1",
   directory: "/unused",
 };
+const cliBeta = { ...beta, version: "1.0.0-beta.10", tag: "beta" };
 
 const rejectionMessage = async (
   action: () => Promise<void>
@@ -142,6 +147,53 @@ test("allows a later alpha while latest retains the approved default", async () 
   );
 });
 
+test("accepts the CLI beta as latest with npm's single-result array", async () => {
+  await assertPrereleasesPublished(
+    [cliBeta],
+    async () =>
+      await Promise.resolve([
+        {
+          version: cliBeta.version,
+          "dist-tags": { latest: cliBeta.version, beta: cliBeta.version },
+        },
+      ])
+  );
+});
+
+for (const latest of ["1.0.0-alpha.2", "1.0.0-beta.9"]) {
+  test(`promotes the verified CLI beta from ${latest}`, async () => {
+    const tags = { latest, beta: cliBeta.version };
+    await promoteCliBeta(
+      cliBeta,
+      async () =>
+        await Promise.resolve({ version: cliBeta.version, "dist-tags": tags }),
+      async (entry) => {
+        tags.latest = entry.version;
+        await Promise.resolve();
+      }
+    );
+    expect(tags.latest).toBe(cliBeta.version);
+  });
+}
+
+for (const tags of [
+  { latest: "1.0.0-alpha.2", beta: "1.0.0-beta.11" },
+  { latest: "1.0.0-beta.11", beta: cliBeta.version },
+  { latest: "1.0.0", beta: cliBeta.version },
+  { latest: cliBeta.version, beta: cliBeta.version },
+]) {
+  test(`keeps latest with current tags ${JSON.stringify(tags)}`, async () => {
+    await promoteCliBeta(
+      cliBeta,
+      async () =>
+        await Promise.resolve({ version: cliBeta.version, "dist-tags": tags }),
+      async () => {
+        await Promise.reject(new Error("Unexpected tag write"));
+      }
+    );
+  });
+}
+
 for (const tags of [{}, { alpha: "1.0.0-alpha.2" }]) {
   test(`rejects a missing or stale configured alpha tag: ${JSON.stringify(
     tags
@@ -164,6 +216,7 @@ for (const tags of [{}, { alpha: "1.0.0-alpha.2" }]) {
 for (const entry of [
   { ...beta, version: "1.0.0-alpha.3" },
   { ...beta, name: "another-package", version: "1.0.0-alpha.0" },
+  { ...cliBeta, name: "@chat-js/registry" },
 ]) {
   test(`rejects unapproved prerelease defaults for ${entry.name}@${entry.version}`, async () => {
     const message = await rejectionMessage(async () => {
@@ -172,7 +225,7 @@ for (const entry of [
         async () =>
           await Promise.resolve({
             version: entry.version,
-            "dist-tags": { latest: entry.version },
+            "dist-tags": { latest: entry.version, beta: entry.version },
           })
       );
     });
