@@ -1,6 +1,5 @@
 "use client";
 
-import { idle } from "eve/events";
 import type { Answer } from "eve/events";
 
 import { hasText } from "@/components/text-value";
@@ -29,6 +28,7 @@ import { LogicalChat } from "@/lib/eve/logical-chat";
 import { eveMessageTitle } from "@/lib/eve/message-input";
 import { projectEveMessageDisplay } from "@/lib/eve/message-display";
 import { hasPendingCreation } from "@/lib/eve/pending-create";
+import { followEveConversation } from "@/lib/eve/follow-conversation";
 import { pendingEveMetadataMutations } from "@/lib/eve/optimistic-metadata";
 import type { ReadonlyReactNode } from "@/lib/readonly-react-node";
 import { useTRPC } from "@/trpc/react";
@@ -106,9 +106,7 @@ const NativeObserver = ({
   const display = useQuery(trpc.eve.messageDisplay.queryOptions({ sessionId }));
   const agent = useEveAgent({
     baseUrl: "/api",
-    // Every branch has an observer. Release idle HTTP connections so completed
-    // histories cannot starve creation/navigation requests; send/resume reconnect.
-    followWhile: (view) => !idle(view),
+    followWhile: followEveConversation,
     initialSession: { sessionId, streamIndex: 0 },
     onEvent: (event: SessionStreamEvent) => {
       if (event.type === "turn.settled") {
