@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.5
+
+Generate apps with explicit renderer placement for tool results and pair with registry `0.2.0-beta.14`.
+
 ## 1.0.0-beta.4
 
 Generate apps with official `eve@1.6.0` and pair with registry `0.2.0-beta.13`. New edit and regeneration branches import private attachments and completed tools through EVE history. Start fresh sessions when switching from the fork.

@@ -42,15 +42,17 @@ const inlineDeliverableTools = new Set([
 ]);
 
 const isInlineDeliverable = (part: Extract<ActivityPart, { type: "tool" }>) => {
-  if (
-    part.state !== "approval" &&
-    part.state !== "blocked" &&
-    !(part.state === "completed" && typeof part.output === "string") &&
-    getEveInstalledToolRenderer(`tool-${part.name}`)
-      ?.acceptsPreliminaryOutput === true
-  ) {
-    // Keep the preview mounted in the message as a draft becomes a final result.
-    return true;
+  const renderer = getEveInstalledToolRenderer(`tool-${part.name}`);
+  if (renderer?.placement === "message") {
+    return (
+      (part.state === "completed" && typeof part.output !== "string") ||
+      (part.state === "running" &&
+        renderer.acceptsPreliminaryOutput &&
+        part.output !== undefined &&
+        part.output !== null) ||
+      part.state === "failed" ||
+      part.state === "cancelled"
+    );
   }
   if (part.state !== "completed") {
     return false;

@@ -75,6 +75,7 @@ vi.mock("@/integrations/tools/ui", async (importOriginal) => {
         inputSchema: z.object({}),
         outputSchema,
         preliminarySchema: outputSchema,
+        placement: "message",
         render: ({ tool }) =>
           tool.state === "output-available" ? (
             <div className="grid max-w-sm grid-cols-2 gap-2">
@@ -91,6 +92,15 @@ vi.mock("@/integrations/tools/ui", async (importOriginal) => {
                 </figure>
               ))}
             </div>
+          ) : null,
+      }),
+      "tool-fixtureUtility": defineToolRenderer({
+        inputSchema: z.object({}),
+        outputSchema: z.object({ status: z.string() }),
+        preliminarySchema: z.object({ status: z.string() }),
+        render: ({ tool }) =>
+          tool.state === "output-available" ? (
+            <p>{tool.output.status}</p>
           ) : null,
       }),
     },
@@ -1785,6 +1795,22 @@ test.each(["running", "completed"] as const)(
               {
                 type: "tool",
                 kind: "tool",
+                stepIndex: 0,
+                callId: "utility-call",
+                name: "fixtureUtility",
+                label: "Palette check",
+                state,
+                input: {},
+                output: {
+                  kind: "chatjs.tool-result",
+                  status: "success",
+                  version: 1,
+                  output: { status: "Palette checked." },
+                },
+              },
+              {
+                type: "tool",
+                kind: "tool",
                 stepIndex: 1,
                 callId: "svg-call",
                 label: "Generate SVGs",
@@ -1805,9 +1831,18 @@ test.each(["running", "completed"] as const)(
         ],
       },
     });
-    await expect
-      .element(page.getByRole("button", { name: "Worked 2 steps" }))
-      .toHaveAttribute("aria-expanded", "false");
+    const activity = page.getByRole("button", {
+      name: state === "running" ? "Working 3 steps" : "Worked 3 steps",
+    });
+    if (state === "completed") {
+      await expect.element(activity).toHaveAttribute("aria-expanded", "false");
+      await activity.click();
+    }
+    const utility = page.getByText("Palette checked.", { exact: true });
+    await expect.element(utility).toBeVisible();
+    await activity.click();
+    await expect.element(activity).toHaveAttribute("aria-expanded", "false");
+    await expect.element(utility).not.toBeInTheDocument();
     const label = state === "running" ? "Draft" : "Finished";
     await expect
       .element(page.getByRole("figure", { name: `${label} variation 1` }))

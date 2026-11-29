@@ -4,11 +4,17 @@ import type { ComponentType } from "react";
 import React from "react";
 import { z } from "zod";
 
+type ToolResultPlacement = "activity" | "message";
+
 type ValidatedToolRenderer = ComponentType<{
   isReadonly: boolean;
   messageId: string;
   tool: unknown;
-}> & { validatedToolRenderer: true; acceptsPreliminaryOutput?: boolean };
+}> & {
+  validatedToolRenderer: true;
+  acceptsPreliminaryOutput: boolean;
+  placement: ToolResultPlacement;
+};
 
 const isValidatedToolRenderer = (
   renderer: unknown
@@ -79,6 +85,7 @@ const InvalidResult = (): React.JSX.Element => (
  * @param {z.ZodType<Partial<TInput>>} [options.streamingInputSchema] Validates partial input while the tool is streaming.
  * @param {z.ZodType<TOutput>} options.outputSchema Validates completed tool output.
  * @param {z.ZodType<TPreliminary>} [options.preliminarySchema] Opts in to validated preliminary output. Reuse outputSchema if the shapes match.
+ * @param {"activity" | "message"} [options.placement] Where the chat renders the result. Defaults to activity.
  * @param {z.ZodType<TUpdate>} [options.updateSchema] Filters progress updates to this tool's validated update shape.
  * @param {ComponentType} [options.renderProgress] Displays the validated progress updates.
  * @param {ComponentType} options.render Displays parsed input/output with the tool state, message identity and readonly view context.
@@ -94,6 +101,7 @@ export const defineToolRenderer = <
   streamingInputSchema,
   outputSchema,
   preliminarySchema,
+  placement = "activity",
   updateSchema,
   renderProgress: Progress,
   render: Renderer,
@@ -102,6 +110,7 @@ export const defineToolRenderer = <
   streamingInputSchema?: z.ZodType<Partial<NoInfer<TInput>>>;
   outputSchema: z.ZodType<TOutput>;
   preliminarySchema?: z.ZodType<TPreliminary>;
+  placement?: ToolResultPlacement;
   updateSchema?: z.ZodType<TUpdate>;
   renderProgress?: ComponentType<{ updates: NoInfer<TUpdate>[] }>;
   render: ComponentType<{
@@ -120,6 +129,7 @@ export const defineToolRenderer = <
 }) => React.JSX.Element) & {
   validatedToolRenderer: true;
   acceptsPreliminaryOutput: boolean;
+  placement: ToolResultPlacement;
 } => {
   const ValidatedToolBody = ({
     value,
@@ -234,6 +244,7 @@ export const defineToolRenderer = <
   return Object.assign(ValidatedToolRenderer, {
     validatedToolRenderer: true as const,
     acceptsPreliminaryOutput: preliminarySchema !== undefined,
+    placement,
   });
 };
 
