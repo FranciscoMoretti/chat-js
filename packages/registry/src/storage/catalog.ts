@@ -33,5 +33,6 @@ export const builtInStorage = storageItems.map((item) => ({
       }
       return `${peer}@${version}`;
     }),
+    ...(item.meta.chatjs.id === "vercel-blob" ? ["@vercel/oidc@3.2.0"] : []),
   ],
 }));
