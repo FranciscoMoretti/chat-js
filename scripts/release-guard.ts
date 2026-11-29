@@ -13,6 +13,9 @@ const registryResultSchema = z.object({
   version: z.string(),
   "dist-tags": z.record(z.string(), z.string()),
 });
+const npmViewSchema = registryResultSchema.or(
+  z.tuple([registryResultSchema]).transform(([result]) => result)
+);
 const isPrerelease = (version: string): boolean =>
   version.split("+")[0].includes("-");
 
@@ -71,6 +74,7 @@ const queryPublishedPackage = async (
     "version",
     "dist-tags",
     "--json",
+    "--prefer-online",
     "--fetch-timeout=30000",
     "--fetch-retries=1",
   ];
@@ -95,10 +99,78 @@ const queryPublishedPackage = async (
 // Changesets defaults to latest even when publishConfig.tag specifies a
 // prerelease channel. It may enter the ordinary release path only after every
 // local prerelease is already published; Changesets then skips those versions.
-// 1.0.0-alpha.2 is the approved default. 1.0.0-alpha.0 fetches registry
-// 0.2.0-beta.2 and rejects every gateway because those items still install
-// lib/ai/gateway.ts. Pointing latest to another prerelease needs a fresh review.
-const approvedPrereleaseDefaults = new Map([["chat-js", "1.0.0-alpha.2"]]);
+// The CLI may keep the previous default while the next beta is verified.
+const legacyCliDefault = "1.0.0-alpha.2";
+const cliBetaVersion = /^\d+\.\d+\.\d+-beta\.\d+$/u;
+const isApprovedPrereleaseDefault = (
+  entry: ReleasePackage,
+  latest: string
+): boolean =>
+  entry.name === "chat-js" &&
+  (latest === legacyCliDefault ||
+    (entry.tag === "beta" &&
+      cliBetaVersion.test(entry.version) &&
+      cliBetaVersion.test(latest) &&
+      Bun.semver.order(latest, entry.version) <= 0));
+
+const setLatestTag = async (entry: ReleasePackage): Promise<void> => {
+  const command = [
+    "npm",
+    "dist-tag",
+    "add",
+    `${entry.name}@${entry.version}`,
+    "latest",
+  ];
+  if (entry.registry !== undefined && entry.registry !== "") {
+    command.push("--registry", entry.registry);
+  }
+  const child = Bun.spawn(command, {
+    cwd: entry.directory,
+    stdout: "inherit",
+    stderr: "inherit",
+  });
+  if ((await child.exited) !== 0) {
+    throw new Error("npm could not update the CLI latest tag");
+  }
+};
+
+export const promoteCliBeta = async (
+  entry: ReleasePackage,
+  lookup: (entry: ReleasePackage) => Promise<unknown> = queryPublishedPackage,
+  setLatest: (entry: ReleasePackage) => Promise<void> = setLatestTag
+): Promise<void> => {
+  if (
+    entry.name !== "chat-js" ||
+    entry.tag !== "beta" ||
+    !cliBetaVersion.test(entry.version)
+  ) {
+    throw new Error("Expected a ChatJS CLI beta to promote");
+  }
+  const published = npmViewSchema.parse(await lookup(entry));
+  if (published.version !== entry.version) {
+    throw new Error(`Could not verify ${entry.name}@${entry.version} on npm`);
+  }
+  const { beta, latest } = published["dist-tags"];
+  if (beta !== entry.version) {
+    console.log(
+      `Skipping promotion. The beta tag points to ${beta ?? "no version"}.`
+    );
+    return;
+  }
+  if (latest === entry.version) {
+    console.log(`${entry.name}@${entry.version} is already latest.`);
+    return;
+  }
+  if (latest !== undefined && !isApprovedPrereleaseDefault(entry, latest)) {
+    console.log(`Keeping latest at ${latest}.`);
+    return;
+  }
+  await setLatest(entry);
+  const updated = npmViewSchema.parse(await lookup(entry));
+  if (updated["dist-tags"].latest !== entry.version) {
+    throw new Error(`Latest did not resolve to ${entry.name}@${entry.version}`);
+  }
+};
 
 export const assertPrereleasesPublished = async (
   packages: readonly ReleasePackage[],
@@ -107,16 +179,15 @@ export const assertPrereleasesPublished = async (
   await Promise.all(
     packages.map(async (entry) => {
       try {
-        const published = registryResultSchema.parse(await lookup(entry));
+        const published = npmViewSchema.parse(await lookup(entry));
         const { latest } = published["dist-tags"];
-        const approvedDefault =
-          latest !== undefined &&
-          approvedPrereleaseDefaults.get(entry.name) === latest;
         if (
           published.version !== entry.version ||
           (entry.tag !== undefined &&
             published["dist-tags"][entry.tag] !== entry.version) ||
-          (latest !== undefined && isPrerelease(latest) && !approvedDefault)
+          (latest !== undefined &&
+            isPrerelease(latest) &&
+            !isApprovedPrereleaseDefault(entry, latest))
         ) {
           throw new Error(
             "The exact version and configured tag must match, and latest must be absent, stable, or explicitly approved"
@@ -132,5 +203,23 @@ export const assertPrereleasesPublished = async (
 };
 
 if (import.meta.main) {
-  await assertPrereleasesPublished(await publicPrereleases(process.cwd()));
+  const [action, verifiedVersion] = process.argv.slice(2);
+  const packages = await publicPrereleases(process.cwd());
+  if (action === "--promote-cli-beta") {
+    const cli = packages.find(
+      (entry) => entry.name === "chat-js" && entry.tag === "beta"
+    );
+    if (cli === undefined) {
+      console.log("Skipping promotion. This checkout has no CLI beta.");
+    } else {
+      if (cli.version !== verifiedVersion) {
+        throw new Error(
+          `Expected to verify chat-js@${cli.version}, but received ${verifiedVersion ?? "no version"}`
+        );
+      }
+      await promoteCliBeta(cli);
+    }
+  } else {
+    await assertPrereleasesPublished(packages);
+  }
 }
