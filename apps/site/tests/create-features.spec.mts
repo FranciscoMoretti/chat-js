@@ -221,7 +221,7 @@ test("Create sections share selections, dependencies and the install command", a
   expect(selectionQuery.get("app")).toMatch(/^agent1_[A-Za-z0-9_-]+$/u);
   const requested = readInstallationInput(selectionQuery.get("app") ?? "");
   expect(requested.storage?.options.bucket).toBe("my-chat-files");
-  expect(requested.plugins).toEqual(["attachment-uploads"]);
+  expect(requested.plugins).toEqual(["model-picker", "attachment-uploads"]);
   expect(requested.tools).toEqual([]);
   expect(requested.eve).toEqual(["connection/linear"]);
   await page
@@ -231,6 +231,7 @@ test("Create sections share selections, dependencies and the install command", a
   const command = page.getByTestId("create-command");
   await expect(command).toContainText("--app-preset");
   expect(commandAppPreset(await command.textContent()).plugins).toEqual([
+    "model-picker",
     "attachment-uploads",
   ]);
   expect(commandAppPreset(await command.textContent()).sandbox).toBe("vercel");
@@ -446,7 +447,7 @@ for (const width of [1440, 390]) {
     expect(
       commandAppPreset(await page.getByTestId("create-command").textContent())
         .plugins
-    ).toEqual(["feedback"]);
+    ).toEqual(["model-picker", "feedback"]);
     await unchangedFrame();
   });
 }
