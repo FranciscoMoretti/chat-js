@@ -13,7 +13,7 @@ type ValidatedToolRenderer = ComponentType<{
 }> & {
   validatedToolRenderer: true;
   acceptsPreliminaryOutput: boolean;
-  placement: ToolResultPlacement;
+  placement?: ToolResultPlacement;
 };
 
 const isValidatedToolRenderer = (
@@ -101,7 +101,7 @@ export const defineToolRenderer = <
   streamingInputSchema,
   outputSchema,
   preliminarySchema,
-  placement = "activity",
+  placement,
   updateSchema,
   renderProgress: Progress,
   render: Renderer,
@@ -129,7 +129,7 @@ export const defineToolRenderer = <
 }) => React.JSX.Element) & {
   validatedToolRenderer: true;
   acceptsPreliminaryOutput: boolean;
-  placement: ToolResultPlacement;
+  placement?: ToolResultPlacement;
 } => {
   const ValidatedToolBody = ({
     value,

@@ -1760,6 +1760,23 @@ test("message activity renders reasoning, tool errors and falsy results in the c
     .toHaveTextContent("Checking the inventory before answering.");
 });
 
+const paletteCheck = {
+  type: "tool",
+  kind: "tool",
+  stepIndex: 0,
+  callId: "utility-call",
+  name: "fixtureUtility",
+  label: "Palette check",
+  state: "completed",
+  input: {},
+  output: {
+    kind: "chatjs.tool-result",
+    status: "success",
+    version: 1,
+    output: { status: "Palette checked." },
+  },
+} as const;
+
 test.each(["running", "completed"] as const)(
   "generated images stay visible with collapsed activity when %s",
   async (state) => {
@@ -1792,22 +1809,7 @@ test.each(["running", "completed"] as const)(
                 input: { path: "reference.png" },
                 output: "Reference loaded.",
               },
-              {
-                type: "tool",
-                kind: "tool",
-                stepIndex: 0,
-                callId: "utility-call",
-                name: "fixtureUtility",
-                label: "Palette check",
-                state,
-                input: {},
-                output: {
-                  kind: "chatjs.tool-result",
-                  status: "success",
-                  version: 1,
-                  output: { status: "Palette checked." },
-                },
-              },
+              { ...paletteCheck, state },
               {
                 type: "tool",
                 kind: "tool",
@@ -1855,6 +1857,29 @@ test.each(["running", "completed"] as const)(
       .not.toBeInTheDocument();
   }
 );
+
+test("a single activity result still has a collapsible summary", async () => {
+  await renderRoute(conversation, {
+    ...request,
+    transcripts: {
+      [invoicesConversation.sessionId ?? ""]: [
+        {
+          id: "utility-answer",
+          role: "assistant",
+          parts: [paletteCheck],
+        },
+      ],
+    },
+  });
+  const activity = page.getByRole("button", { name: "Worked 1 step" });
+  const utility = page.getByText("Palette checked.", { exact: true });
+  await expect.element(activity).toHaveAttribute("aria-expanded", "false");
+  await expect.element(utility).not.toBeInTheDocument();
+  await activity.click();
+  await expect.element(utility).toBeVisible();
+  await activity.click();
+  await expect.element(activity).toHaveAttribute("aria-expanded", "false");
+});
 
 test("native search connection result uses the generic tool view", async () => {
   await renderRoute(conversation, {
