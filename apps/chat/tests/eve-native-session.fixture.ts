@@ -76,7 +76,6 @@ vi.mock("../lib/eve/completed-copy-source", () => ({
       ],
     },
     resources: { fileKeys: [] },
-    projectionHash: "database-fixture",
   }),
 }));
 

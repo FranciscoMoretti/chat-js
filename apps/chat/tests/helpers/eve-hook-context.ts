@@ -16,6 +16,7 @@ export const testHookContext = (
   },
   cancel: unexpected,
   continue: unexpected,
+  end: unexpected,
   getSandbox: unexpected,
   session: {
     id: "session",

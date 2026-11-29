@@ -81,7 +81,7 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
     "drizzle-orm": "^0.45.1",
-    "eve": "npm:@chat-js/eve@1.1.1-chatjs.0",
+    "eve": "1.6.0",
     "files-sdk": "2.5.0",
     "geist": "^1.7.2",
     "guarded-fetch": "^0.1.4",

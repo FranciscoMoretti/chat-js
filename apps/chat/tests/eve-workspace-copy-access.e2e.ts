@@ -110,6 +110,7 @@ test.each(["import:imported:0", "import:imported:1"])(
           history: [
             {
               role: "user",
+              text: "",
               parts: [
                 {
                   type: "file",
@@ -121,6 +122,7 @@ test.each(["import:imported:0", "import:imported:1"])(
             },
             {
               role: "user",
+              text: "",
               parts: [
                 {
                   type: "file",
@@ -292,12 +294,12 @@ test.each(["retry", "delete"])(
           messages: [
             {
               role: "user",
+              text: "",
               parts: [{ type: "text", text: "Completed source" }],
             },
           ],
         },
         resources: { fileKeys: [] },
-        projectionHash: "settled",
       });
       const result = await createEveConversation(
         ownerId,
