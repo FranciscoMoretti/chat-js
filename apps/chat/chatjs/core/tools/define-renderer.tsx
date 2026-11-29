@@ -8,7 +8,7 @@ type ValidatedToolRenderer = ComponentType<{
   isReadonly: boolean;
   messageId: string;
   tool: unknown;
-}> & { validatedToolRenderer: true };
+}> & { validatedToolRenderer: true; acceptsPreliminaryOutput?: boolean };
 
 const isValidatedToolRenderer = (
   renderer: unknown
@@ -17,21 +17,35 @@ const isValidatedToolRenderer = (
   "validatedToolRenderer" in renderer &&
   renderer.validatedToolRenderer === true;
 
-type RenderableTool<TInput, TOutput> = { toolCallId: string } & (
+type RenderableTool<TInput, TOutput, TPreliminary = never> = {
+  toolCallId: string;
+} & (
   | { state: "input-streaming"; input?: Partial<TInput>; output?: never }
   | { state: "input-available"; input: TInput; output?: never }
   | {
       state: "output-available";
       input: TInput;
       output: TOutput;
+      preliminary?: false;
+    }
+  | {
+      state: "output-available";
+      input: TInput;
+      output: TPreliminary;
+      preliminary: true;
     }
 );
 
 interface ToolRendererProps<
   InputSchema extends z.ZodType,
   OutputSchema extends z.ZodType,
+  PreliminarySchema extends z.ZodType = z.ZodType<never>,
 > {
-  tool: RenderableTool<z.output<InputSchema>, z.output<OutputSchema>>;
+  tool: RenderableTool<
+    z.output<InputSchema>,
+    z.output<OutputSchema>,
+    z.output<PreliminarySchema>
+  >;
   messageId: string;
   isReadonly: boolean;
 }
@@ -40,6 +54,7 @@ const envelope = z.object({
   errorText: z.string().optional(),
   input: z.unknown().optional(),
   output: z.unknown().optional(),
+  preliminary: z.boolean().optional(),
   state: z.enum([
     "input-streaming",
     "input-available",
@@ -63,15 +78,22 @@ const InvalidResult = (): React.JSX.Element => (
  * @param {z.ZodType<TInput>} options.inputSchema Validates complete tool input.
  * @param {z.ZodType<Partial<TInput>>} [options.streamingInputSchema] Validates partial input while the tool is streaming.
  * @param {z.ZodType<TOutput>} options.outputSchema Validates completed tool output.
+ * @param {z.ZodType<TPreliminary>} [options.preliminarySchema] Opts in to validated preliminary output. Reuse outputSchema if the shapes match.
  * @param {z.ZodType<TUpdate>} [options.updateSchema] Filters progress updates to this tool's validated update shape.
  * @param {ComponentType} [options.renderProgress] Displays the validated progress updates.
  * @param {ComponentType} options.render Displays parsed input/output with the tool state, message identity and readonly view context.
  * @returns {Function} The renderer function with a literal validation marker recognized by the installed tool registry.
  */
-export const defineToolRenderer = <TInput, TOutput, TUpdate = never>({
+export const defineToolRenderer = <
+  TInput,
+  TOutput,
+  TUpdate = never,
+  TPreliminary = never,
+>({
   inputSchema,
   streamingInputSchema,
   outputSchema,
+  preliminarySchema,
   updateSchema,
   renderProgress: Progress,
   render: Renderer,
@@ -79,10 +101,15 @@ export const defineToolRenderer = <TInput, TOutput, TUpdate = never>({
   inputSchema: z.ZodType<TInput>;
   streamingInputSchema?: z.ZodType<Partial<NoInfer<TInput>>>;
   outputSchema: z.ZodType<TOutput>;
+  preliminarySchema?: z.ZodType<TPreliminary>;
   updateSchema?: z.ZodType<TUpdate>;
   renderProgress?: ComponentType<{ updates: NoInfer<TUpdate>[] }>;
   render: ComponentType<{
-    tool: RenderableTool<NoInfer<TInput>, NoInfer<TOutput>>;
+    tool: RenderableTool<
+      NoInfer<TInput>,
+      NoInfer<TOutput>,
+      NoInfer<TPreliminary>
+    >;
     messageId: string;
     isReadonly: boolean;
   }>;
@@ -90,7 +117,10 @@ export const defineToolRenderer = <TInput, TOutput, TUpdate = never>({
   tool: unknown;
   messageId: string;
   isReadonly: boolean;
-}) => React.JSX.Element) & { validatedToolRenderer: true } => {
+}) => React.JSX.Element) & {
+  validatedToolRenderer: true;
+  acceptsPreliminaryOutput: boolean;
+} => {
   const ValidatedToolBody = ({
     value,
     messageId,
@@ -139,6 +169,25 @@ export const defineToolRenderer = <TInput, TOutput, TUpdate = never>({
         />
       );
     }
+    if (value.preliminary === true) {
+      const snapshot = preliminarySchema?.safeParse(value.output);
+      return (
+        <Renderer
+          {...common}
+          tool={
+            snapshot?.success === true
+              ? {
+                  ...identity,
+                  input: input.data,
+                  output: snapshot.data,
+                  preliminary: true,
+                  state: "output-available",
+                }
+              : { ...identity, input: input.data, state: "input-available" }
+          }
+        />
+      );
+    }
     const output = outputSchema.safeParse(value.output);
     if (!output.success) {
       return <InvalidResult />;
@@ -184,6 +233,7 @@ export const defineToolRenderer = <TInput, TOutput, TUpdate = never>({
   };
   return Object.assign(ValidatedToolRenderer, {
     validatedToolRenderer: true as const,
+    acceptsPreliminaryOutput: preliminarySchema !== undefined,
   });
 };
 

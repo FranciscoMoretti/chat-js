@@ -22,6 +22,8 @@ import {
 } from "@/components/chat-slots";
 import { composerControls } from "@/composer-controls";
 
+import { composerTools } from "@/integrations/tools/composer";
+import { ToolControl } from "./tool-controls";
 import { getToolDisplay } from "./tool-display";
 
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -42,7 +44,14 @@ export const ComposerMenu = (
       >;
     }) => Component.isAvailable?.(mobile, available) ?? true
   );
-  const hasControls = controls.length > 0 || hasAttachments || hasExtensions;
+  const menuTools = Object.keys(composerTools).filter(
+    (name) => composerTools[name]?.placement === "menu" && available.has(name)
+  );
+  const hasControls =
+    controls.length > 0 ||
+    menuTools.length > 0 ||
+    hasAttachments ||
+    hasExtensions;
   const toolsDisabled = props.disabled === true || props.toolsDisabled === true;
   if (!hasControls && props.selectedTool === null) {
     return null;
@@ -72,6 +81,14 @@ export const ComposerMenu = (
               <Component key={id} {...props} disabled={toolsDisabled} />
             )
           )}
+          {menuTools.map((name) => (
+            <ToolControl
+              key={name}
+              {...props}
+              tool={name}
+              disabled={toolsDisabled}
+            />
+          ))}
           <ComposerExtensions {...props} disabled={toolsDisabled} />
           {props.selectedTool !== null && (
             <>

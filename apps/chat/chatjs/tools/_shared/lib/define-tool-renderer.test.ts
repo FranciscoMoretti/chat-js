@@ -17,6 +17,21 @@ vi.mock("@/integrations/tools/ui", async (importOriginal) => {
   return {
     ui: {
       ...original.ui,
+      "tool-previewEcho": defineToolRenderer({
+        inputSchema: zod.object({ text: zod.string() }),
+        outputSchema: zod.object({ echoed: zod.string() }),
+        preliminarySchema: zod.object({ draft: zod.string() }),
+        render: ({ tool }) => {
+          if (tool.state !== "output-available") {
+            return reactCreateElement("p", {}, "Loading");
+          }
+          return reactCreateElement(
+            "p",
+            {},
+            tool.preliminary === true ? tool.output.draft : tool.output.echoed
+          );
+        },
+      }),
       "tool-customEcho": defineToolRenderer({
         inputSchema: zod.object({ text: zod.string() }),
         outputSchema: zod.object({ echoed: zod.string() }),
@@ -54,11 +69,13 @@ const renderResult = ({
   toolName,
   input,
   output,
+  state = "completed",
   isReadonly = true,
 }: {
   readonly input: unknown;
   readonly isReadonly?: boolean;
   readonly output: unknown;
+  readonly state?: "running" | "completed";
   readonly toolName: string;
 }): string =>
   renderToStaticMarkup(
@@ -68,7 +85,7 @@ const renderResult = ({
       part: {
         input,
         output,
-        state: "completed",
+        state,
         callId: "call-fixture",
         type: "tool",
         kind: "tool",
@@ -185,4 +202,47 @@ test("validates receipt progress and retains completed evidence when execution f
     expect(html).not.toContain("ignored");
   }
   expect(failure).toContain("The tool did not complete.");
+});
+
+test("projects validated running snapshots only to renderers that opt in", () => {
+  const input = { text: "hello" };
+  for (const output of [
+    { draft: "Draft echo" },
+    createToolResult({ draft: "Draft echo" }, 0),
+  ]) {
+    expect(
+      renderResult({ input, output, state: "running", toolName: "previewEcho" })
+    ).toContain("Draft echo");
+  }
+  expect(
+    renderResult({
+      input,
+      output: createToolResult({ echoed: "Would look complete" }, 0),
+      state: "running",
+      toolName: "customEcho",
+    })
+  ).toContain("Loading");
+});
+
+test("invalid or absent snapshots keep the waiting view and final results use the final schema", () => {
+  const fixtures = { input: { text: "hello" }, toolName: "previewEcho" };
+  for (const output of [
+    undefined,
+    { draft: false },
+    { echoed: "Final shape in progress" },
+    createToolError(0),
+  ]) {
+    expect(renderResult({ ...fixtures, output, state: "running" })).toContain(
+      "Loading"
+    );
+  }
+  expect(
+    renderResult({
+      ...fixtures,
+      output: createToolResult({ echoed: "Final echo" }, 0),
+    })
+  ).toContain("Final echo");
+  expect(
+    renderResult({ ...fixtures, output: { draft: "Only a draft" } })
+  ).toContain("This tool result could not be displayed.");
 });

@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.12
+
+Add the optional Image Gallery for SVG and raster output. The Generate Image tool contributes completed images to Library. Pair with `chat-js@1.0.0-beta.3`.
+
 ## 0.2.0-beta.11
 
 Publish Deep Research reports through the generated app’s file storage and expose their download links. Keep the project deletion dialog open when deletion fails. Pair with `chat-js@1.0.0-beta.2`.

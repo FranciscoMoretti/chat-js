@@ -4,6 +4,7 @@ export const installedDatabaseSchemas: string[] = [
   "./chatjs/plugins/feedback/feedback-schema.ts",
   "./chatjs/plugins/followup-suggestions/followup-schema.ts",
   "./chatjs/plugins/guest-chat/guest-schema.ts",
+  "./chatjs/plugins/image-gallery/image-gallery-schema.ts",
   "./chatjs/plugins/mcp/db/mcp-schema.ts",
   "./chatjs/plugins/model-preferences/model-preferences-schema.ts",
   "./chatjs/plugins/parallel-responses/response-group-schema.ts",

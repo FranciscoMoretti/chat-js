@@ -2,6 +2,7 @@ import { streamdownMathItem } from "./streamdown-math/manifest";
 import { streamdownMermaidItem } from "./streamdown-mermaid/manifest";
 import { spreadsheetViewerItem } from "./spreadsheet-viewer/manifest";
 import { videoViewerItem } from "./video-viewer/manifest";
+import { imageGalleryItem } from "./image-gallery/manifest";
 import { imageViewerItem } from "./image-viewer/manifest";
 import { guestChatItem } from "./guest-chat/manifest";
 import { desktopItem } from "./desktop/manifest";
@@ -20,6 +21,7 @@ import { attachmentUploadsItem } from "./attachment-uploads/manifest";
 
 export const pluginItems = [
   imageViewerItem,
+  imageGalleryItem,
   streamdownMathItem,
   streamdownMermaidItem,
   spreadsheetViewerItem,

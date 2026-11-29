@@ -22,6 +22,7 @@ export const appPluginGroups = [
     ids: [
       "attachment-uploads",
       "image-viewer",
+      "image-gallery",
       "video-viewer",
       "spreadsheet-viewer",
       "mcp",

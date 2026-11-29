@@ -1,3 +1,5 @@
+import { imageArtifactsSchema } from "@/chatjs/core/artifacts/images";
+import { keyFromFileUrl } from "@/lib/file-url";
 import { generateImage, generateText } from "ai";
 import type { FileUIPart } from "ai";
 import type { FileUploader } from "@/lib/file-storage";
@@ -53,7 +55,9 @@ interface ImageGenerationOptions {
   readonly storeFile: ImageStoreFile;
   readonly modelProvider: Readonly<ToolModelProvider>;
 }
-type GeneratedImageResult = Required<z.infer<typeof generateImageResult>>;
+type GeneratedImageResult = z.infer<typeof generateImageResult> & {
+  fileId: string;
+};
 const traditionalPrompt = async (
   options: Readonly<ImageGenerationOptions>
 ): Promise<string | { text: string; images: Buffer[] }> => {
@@ -98,7 +102,19 @@ const storeImage = async (
       ? "generateImage: multimodal success"
       : "generateImage: success"
   );
+  const assets = imageArtifactsSchema.safeParse([
+    {
+      id: "image",
+      name: options.prompt.trim().slice(0, 100) || "Generated image",
+      source: {
+        kind: "file",
+        key: keyFromFileUrl(result.url),
+        mediaType: image.mediaType,
+      },
+    },
+  ]);
   return {
+    ...(assets.success && { imageArtifacts: assets.data }),
     fileId: result.fileId,
     imageUrl: result.url,
     prompt: options.prompt,

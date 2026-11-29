@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.3
+
+Scaffold apps that can show preliminary tool results, install Image Gallery, and let registry tools contribute an option to the composer menu. Pair with registry `0.2.0-beta.12`.
+
 ## 1.0.0-beta.2
 
 Generate apps with standalone Electron import paths and portable Vercel deployment settings. Pair with registry `0.2.0-beta.11` for the Deep Research report download and project deletion fixes.

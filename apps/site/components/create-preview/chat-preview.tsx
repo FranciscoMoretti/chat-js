@@ -49,6 +49,8 @@ import { startingInstallation } from "../create-model";
 import { usePreviewDesignSystem } from "./design-system-context";
 import { IconLibraryContext } from "./icons";
 import { previewModels, sampleConversation } from "./preview-data";
+import { galleryPreviewScene } from "./preview-capabilities";
+import { PreviewImageGallery } from "./preview-image-gallery";
 import { PreviewPlugins, previewSession } from "./preview-plugins";
 import * as native from "./ui/base";
 
@@ -58,6 +60,12 @@ import type { PreviewEdit, PreviewSubmission } from "./scenarios";
 
 const readPreset = (code: string) =>
   decodePreset(code) ?? DEFAULT_PRESET_CONFIG;
+
+const conversationScene = (item: string, previous = "preview-02") =>
+  item === galleryPreviewScene ? previous : item;
+
+const showImageGallery = (item: string, enabled: boolean) =>
+  enabled && item === galleryPreviewScene;
 
 export const ChatPreview = () => {
   const [params, setParams] = usePreviewDesignSystem();
@@ -119,9 +127,10 @@ export const ChatPreview = () => {
 
   // Reset scene-local state before rendering it; the provider-owned fixture
   // store and query cache survive scene navigation in the same iframe.
-  const [scene, setScene] = useState(params.item);
-  if (scene !== params.item) {
-    setScene(params.item);
+  const [scene, setScene] = useState(conversationScene(params.item));
+  const nextScene = conversationScene(params.item, scene);
+  if (scene !== nextScene) {
+    setScene(nextScene);
     setMessages([]);
     setTurnSelection(undefined);
     setSelectedResponses({});
@@ -135,19 +144,19 @@ export const ChatPreview = () => {
 
   const availableTools = previewTools(installation.tools ?? []);
 
+  const galleryEnabled = installation.plugins.includes("image-gallery");
+  const showGallery = showImageGallery(params.item, galleryEnabled);
   const uploads = installation.plugins.includes("attachment-uploads");
   useLayoutEffect(
     () => () => {
       attachmentGeneration.current += 1;
     },
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Invalidate reads whenever the preview context changes.
-    [params.item, uploads, guest]
+    [scene, uploads, guest]
   );
-  const welcome = params.item === "preview" && messages.length === 0;
+  const welcome = scene === "preview" && messages.length === 0;
   const conversationTitle =
-    params.item === "preview-tools"
-      ? "Researching an app"
-      : sampleConversation.title;
+    scene === "preview-tools" ? "Researching an app" : sampleConversation.title;
   const direction = params.rtl ? "rtl" : "ltr";
 
   useEffect(() => {
@@ -228,7 +237,7 @@ export const ChatPreview = () => {
   };
 
   const conversation = previewConversation({
-    item: params.item,
+    item: scene,
     plugins: installation.plugins,
     tools: availableTools,
     gateway: installation.gateway,
@@ -332,6 +341,10 @@ export const ChatPreview = () => {
                     setEdit(undefined);
                     setEdits({});
                     stopResponse();
+                  } else if (href === "/gallery" && galleryEnabled) {
+                    selectScene(galleryPreviewScene);
+                  } else if (href === "/chat/preview-tools") {
+                    selectScene("preview-tools");
                   } else if (
                     href.startsWith("/chat/") ||
                     href.startsWith("/project/")
@@ -383,9 +396,16 @@ export const ChatPreview = () => {
                     selectScene("preview-02");
                   }}
                 />
-                <ChatWorkspaceContent>
+                <PreviewImageGallery
+                  enabled={galleryEnabled}
+                  active={showGallery}
+                />
+                <ChatWorkspaceContent
+                  hidden={showGallery}
+                  className="[&[hidden]]:hidden"
+                >
                   <ChatConversationScreen
-                    branchId={params.item}
+                    branchId={scene}
                     header={
                       welcome ? (
                         <ChatHeaderView breadcrumb={null} />

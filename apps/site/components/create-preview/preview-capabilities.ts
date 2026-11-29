@@ -1,9 +1,12 @@
 // Host capabilities, separate from what can be installed. Keep this serializable
 // so the configurator never imports production plugin controllers.
+export const galleryPreviewScene = "preview-gallery";
+
 export const livePreviewPlugins = [
   "streamdown-math",
   "streamdown-mermaid",
   "image-viewer",
+  "image-gallery",
   "video-viewer",
   "spreadsheet-viewer",
   "mcp",
@@ -21,6 +24,7 @@ export const livePreviewPlugins = [
 export const pluginPreviewLabel = (id: string, hasClient: boolean) => {
   if (
     id === "attachment-uploads" ||
+    id === "image-gallery" ||
     id === "parallel-responses" ||
     id === "model-picker" ||
     id === "model-preferences" ||

@@ -11,6 +11,7 @@ import { Toaster, toast } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { ImagePlus } from "lucide-react";
 import { ActiveTool } from "@/components/composer/active-tool";
 import { ComposerMenu } from "@/components/composer/composer-menu";
 import { EveComposer } from "@/components/eve/eve-composer";
@@ -39,6 +40,7 @@ const state = vi.hoisted(() => ({
   mobile: false,
   pending: false,
   removedTool: false,
+  svgAvailable: false,
   toggle: vi.fn(),
   toolCall: true,
   unknownCapabilities: false,
@@ -119,7 +121,8 @@ vi.mock("@/integrations/tools/catalog", () => ({
       state.featuresEnabled &&
       (name === "deepResearch"
         ? !state.removedTool
-        : ["generateImage", "generateVideo"].includes(name)),
+        : ["generateImage", "generateVideo"].includes(name) ||
+          (name === "generateSvg" && state.svgAvailable)),
   },
 }));
 
@@ -172,6 +175,12 @@ vi.mock("@/integrations/tools/composer", async (importOriginal) => {
   return {
     composerTools: {
       ...actual.composerTools,
+      generateSvg: {
+        icon: ImagePlus,
+        name: "Generate SVGs",
+        shortName: "SVG",
+        placement: "menu",
+      },
       get deepResearch(): (typeof composerTools)["deepResearch"] | undefined {
         if (state.removedTool || state.missingMetadata) {
           return undefined;
@@ -287,6 +296,7 @@ afterEach(() => {
   state.history = [];
   state.uploadsInstalled = true;
   state.removedTool = false;
+  state.svgAvailable = false;
   state.missingMetadata = false;
   state.authenticated = true;
   state.toolCall = true;
@@ -497,6 +507,31 @@ test("mobile camera and guest controls respect the same order; disabled composer
     await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
   } finally {
     await disabledCleanup();
+  }
+});
+
+test("a registered tool provides the standard composer control on its own", async () => {
+  state.connectorsInstalled = false;
+  state.uploadsInstalled = false;
+  state.svgAvailable = true;
+  composerControls.splice(0);
+  const cleanup = await mount();
+  try {
+    const menu = page.getByRole("button", { name: "Composer options" });
+    const svg = page.getByRole("menuitemcheckbox", { name: "Generate SVGs" });
+    await act(async () => {
+      await menu.click();
+    });
+    await expect.element(svg).toHaveAttribute("aria-checked", "false");
+    await takeSnapshot("composer-registered-tool");
+    await act(async () => {
+      await svg.click();
+    });
+    await expect
+      .element(page.getByRole("button", { name: "Clear SVG tool" }))
+      .toBeVisible();
+  } finally {
+    await cleanup();
   }
 });
 

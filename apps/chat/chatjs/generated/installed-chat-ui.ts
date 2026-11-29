@@ -4,6 +4,7 @@ import { chatUi as attachmentUploadsClient } from "@/chatjs/plugins/attachment-u
 import { chatUi as creditsClient } from "@/chatjs/plugins/credits/chat-ui";
 import { chatUi as feedbackClient } from "@/chatjs/plugins/feedback/chat-ui";
 import { chatUi as followupSuggestionsClient } from "@/chatjs/plugins/followup-suggestions/chat-ui";
+import { chatUi as imageGalleryClient } from "@/chatjs/plugins/image-gallery/chat-ui";
 import { chatUi as imageViewerClient } from "@/chatjs/plugins/image-viewer/chat-ui";
 import { chatUi as mcpClient } from "@/chatjs/plugins/mcp/chat-ui";
 import { chatUi as modelPreferencesClient } from "@/chatjs/plugins/model-preferences/chat-ui";
@@ -21,6 +22,7 @@ export const installedChatPlugins: readonly UiPlugin[] = [
   creditsClient,
   feedbackClient,
   followupSuggestionsClient,
+  imageGalleryClient,
   imageViewerClient,
   mcpClient,
   modelPreferencesClient,

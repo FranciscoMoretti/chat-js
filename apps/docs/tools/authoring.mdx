@@ -62,6 +62,12 @@ export const TextStatsRenderer = defineToolRenderer({
 
 Keep shared schemas in `schemas.ts`. For a separate view component, use `ToolRendererProps<typeof inputSchema, typeof outputSchema>` from the same helper module. The validated renderer handles malformed results, approvals, denied requests, and errors.
 
+### Preliminary results
+
+An EVE tool with an async generator executor yields progress snapshots before its final result. Pass `preliminarySchema` to `defineToolRenderer` to render those snapshots. Reuse your output schema when both use the same shape. For separate shapes, pass the preliminary schema as the third type argument to `ToolRendererProps`.
+
+The view receives each valid snapshot as `tool.state === "output-available"` with `tool.preliminary === true`. Each snapshot replaces the previous one for the same call. Use the preliminary flag to decide which actions to expose while the call is running. A malformed snapshot shows the waiting state. ChatJS validates the settled result using `outputSchema`.
+
 ## Shared definitions
 
 You can share schemas, description and display metadata through a pure module:
@@ -84,7 +90,13 @@ Use `toolDefinition.description` and `.inputSchema` in `defineTool`, and `.input
 
 Add `"definitionExport": "toolDefinition"` beside the registration's `toolExport` in its descriptor and include `definition.ts` in its file list. The CLI emits a typed static import. The definition name must match the registration name, including a provider slot when selected. Imports are not executed by the installer. App composition rejects duplicate definition names.
 
-`selectable: true` exposes the name to the composer selection contract. Display metadata supplies labels with a default icon. Descriptor `composer` metadata can supply a specific icon and takes precedence. Existing tools without a shared definition continue using descriptor metadata. Historical messages preserve removed tool names so that their selection can be shown as unavailable instead of becoming automatic.
+`selectable: true` exposes the name to the composer selection contract. Display metadata supplies labels with a default icon. Descriptor `composer` metadata can supply a specific icon and takes precedence. Set `composer.placement` to `"menu"` to add the standard checkbox to the composer. For a custom control via `ComposerExtensions`, omit `placement` so the menu shows only your custom entry. Existing tools without a shared definition continue using descriptor metadata. Historical messages preserve removed tool names so that their selection can be shown as unavailable instead of becoming automatic.
+
+## Image Gallery
+
+The optional `image-gallery` plugin indexes completed images from successful tool receipts. Add an `imageArtifacts` array to the receipt output. Give each ready image a stable ID within its tool call and a display name. Use a stored file key and raster MIME type for a file owned by the active chat branch, or inline SVG markup for a vector image.
+
+A streaming tool can publish an entry in the same snapshot that finishes the image. Publish each completed batch member as it becomes available so Stop preserves the outputs already shown. The gallery deduplicates replays by branch, call, and image ID.
 
 ## Files and viewers
 

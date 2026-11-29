@@ -103,4 +103,4 @@ VideoControl.isAvailable = (
   available = installedToolNames
 ): boolean => available.has("generateVideo");
 
-export { ImageControl, ResearchControl, VideoControl };
+export { ImageControl, ResearchControl, ToolControl, VideoControl };
