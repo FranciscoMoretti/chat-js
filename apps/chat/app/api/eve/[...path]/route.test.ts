@@ -234,29 +234,26 @@ test("validates steer attachments against the active model", async () => {
   expect(mocks.eveRequest).toHaveBeenCalledTimes(1);
 });
 
-test("relays a definite native steer refusal as a rejected message", async () => {
-  mocks.eveRequest.mockResolvedValue(
-    Response.json(
+test.each(["session_not_active", "session_stranded"])(
+  "relays a definite native steer refusal (%s) as a rejected message",
+  async (code) => {
+    const error = "The session is no longer active.";
+    mocks.eveRequest.mockResolvedValue(
+      Response.json({ ok: false, code, error }, { status: 409 })
+    );
+    const response = await POST(
+      request({ [EVE_MESSAGE_OPERATION_HEADER]: operationId }, "steer"),
       {
-        ok: false,
-        code: "session_not_active",
-        error: "The session is no longer active.",
-      },
-      { status: 409 }
-    )
-  );
-  const response = await POST(
-    request({ [EVE_MESSAGE_OPERATION_HEADER]: operationId }, "steer"),
-    {
-      params: Promise.resolve({ path: ["v1", "session", "native"] }),
-    }
-  );
-  expect(response.status).toBe(HTTP_STATUS.badRequest);
-  expect(await response.json()).toMatchObject({
-    code: "chatjs_command_rejected",
-    error: "The session is no longer active.",
-  });
-});
+        params: Promise.resolve({ path: ["v1", "session", "native"] }),
+      }
+    );
+    expect(response.status).toBe(HTTP_STATUS.badRequest);
+    expect(await response.json()).toMatchObject({
+      code: "chatjs_command_rejected",
+      error,
+    });
+  }
+);
 
 test("keeps a busy admission retryable without dispatching or rejecting its message", async () => {
   mocks.reconcile.mockRejectedValue(new EveUsageReconciliationBusyError());

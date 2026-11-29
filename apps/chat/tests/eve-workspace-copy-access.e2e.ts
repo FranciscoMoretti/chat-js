@@ -294,7 +294,6 @@ test.each(["retry", "delete"])(
           messages: [
             {
               role: "user",
-              text: "",
               parts: [{ type: "text", text: "Completed source" }],
             },
           ],

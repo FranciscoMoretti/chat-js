@@ -137,7 +137,8 @@ const readSteerRejection = async (
     body.success &&
     (response.status === HTTP_BAD_REQUEST ||
       body.data.code === "session_not_active" ||
-      body.data.code === "session_not_ready")
+      body.data.code === "session_not_ready" ||
+      body.data.code === "session_stranded")
   ) {
     return body.data.error;
   }
