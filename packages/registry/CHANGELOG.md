@@ -2,7 +2,7 @@
 
 ## 0.2.0-beta.14
 
-Pair with `chat-js@1.0.0-beta.5`. The Vercel Blob adapter uses the active request's OIDC token for private storage and retains support for explicitly configured credentials.
+Pair with `chat-js@1.0.0-beta.5`. The Vercel Blob adapter uses an explicitly configured token when present. A store configured by ID alone uses the active request's OIDC token for private storage.
 
 ## 0.2.0-beta.13
 

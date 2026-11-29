@@ -7,7 +7,7 @@ description: "Review the ChatJS 1.0 prereleases, including native EVE agents, ed
 
 Run `npx chat-js@beta create my-app` to try the first beta. The terminal and web builder share the same setup choices. In an existing project, run `chat-js add` to choose an item or `chat-js remove` to choose an installed plugin. CLI `1.0.0-beta.0` installs from registry `0.2.0-beta.10`.
 
-CLI `1.0.0-beta.5` pairs with registry `0.2.0-beta.14`. New edit and regeneration branches stay connected while the first turn starts. Apps with Vercel Blob use the active request's OIDC credentials for private attachments.
+CLI `1.0.0-beta.5` pairs with registry `0.2.0-beta.14`. New edit and regeneration branches stay connected while the first turn starts. Vercel Blob uses `BLOB_READ_WRITE_TOKEN` when configured. Apps configured with `BLOB_STORE_ID` alone use the active request's OIDC credentials for private attachments.
 
 CLI `1.0.0-beta.4` pairs with registry `0.2.0-beta.13` and generates apps with official EVE 1.6.0. Edits and regeneration use EVE history to carry forward attachments and completed tool results. Start fresh sessions when switching from the fork.
 
