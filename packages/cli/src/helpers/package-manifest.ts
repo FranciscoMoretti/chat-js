@@ -104,7 +104,7 @@ const configureChatAppScripts = (scripts: ScriptMap): void => {
     "tsx --env-file-if-exists=.env.local scripts/dev-supervisor.mts";
   scripts["dev:inspect"] = "tsx scripts/check-env.ts && next dev --inspect";
   scripts.build =
-    "tsx lib/db/migrate.ts --deployment && eve build && next build";
+    "tsx lib/db/migrate.ts --deployment && tsx scripts/build-eve.ts --next-host && next build";
   scripts.prod =
     "tsx scripts/check-env.ts && tsx lib/db/migrate.ts && eve build && next build && next start";
   scripts.lint =
