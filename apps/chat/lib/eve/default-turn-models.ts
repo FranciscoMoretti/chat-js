@@ -12,7 +12,7 @@ export const TurnModelPicker = (_props: TurnModelPickerProps): null => null;
 export const editSelection = (
   _snapshot: LogicalChatSnapshot,
   _logicalMessageId: string
-): undefined => undefined;
+): SelectedModelValue | undefined => undefined;
 export const PendingResponseCards = (_props: {
   readonly operation: {
     readonly operationId: string;
