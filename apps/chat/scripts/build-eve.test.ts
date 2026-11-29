@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { fileURLToPath } from "node:url";
 
 const spawn = vi.hoisted(() => vi.fn());
+vi.mock("dotenv", () => ({ config: vi.fn() }));
 vi.mock("node:child_process", () => ({ spawnSync: spawn }));
 
 const originalArgs = process.argv;

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const PROCESS_SUCCESS_STATUS = 0;
 
-config({ path: [".env.worktree.local", ".env.local", ".env"], quiet: true });
+config({ path: ".env.local", quiet: true });
 
 console.log(
   `Workflow backend: ${resolveWorkflowWorld() === "vercel" ? "Vercel (managed)" : "PostgreSQL (local/self-hosted)"}`
