@@ -356,6 +356,12 @@ const handle = async (
   if (command instanceof Response) {
     return command;
   }
+  if (command.isNewMessage && !conversation.recoveryEnabled) {
+    return rejectEveCommand(
+      "This session was retired during the EVE upgrade. Start a new chat.",
+      NATIVE_SESSION_CONFLICT
+    );
+  }
   const { body, modelId, selectedTool, steerSessionId, turnPolicy } = command;
   try {
     const admission = await checkTurnAdmission(

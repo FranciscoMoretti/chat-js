@@ -313,6 +313,7 @@ export const invoicesConversation: NonNullable<ServerData["conversation"]> = {
   operationId: "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
   ownerId,
   parentBranchId: null,
+  recoveryEnabled: true,
   rootBranchId: null,
   sessionId: invoicesSessionId,
   state: "bound",

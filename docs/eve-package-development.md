@@ -6,4 +6,4 @@ ChatJS and its generated apps pin the official `eve` package. Keep the dependenc
 
 ChatJS captures a settled prefix as EVE history for edit and regenerate. The authenticated channel sends the captured parts to EVE. Private attachment URLs resolve through the owner-checked file hook. EVE imports completed tool arguments and results without invoking tools or running their hooks.
 
-Start new chats with EVE 1.6.0 at cutover. Fork-created sessions and branch captures are outside the supported history format.
+Start new chats with EVE 1.6.0 at cutover. Fork-created sessions and branch captures are outside the supported history format. Stop the old app from creating sessions, then run the ChatJS database migrations before serving the upgraded app. The cutover excludes existing sessions and unfinished creations from automatic recovery and keeps their recorded usage and chat data.
