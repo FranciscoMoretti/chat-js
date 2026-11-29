@@ -966,6 +966,7 @@ const listEveOwnerBindings = async (
     .where(
       and(
         eq(eveConversation.ownerId, ownerId),
+        eq(eveConversation.recoveryEnabled, true),
         ne(eveConversation.state, "deleted")
       )
     );
@@ -1107,6 +1108,7 @@ const listPendingEveCreations = async (
       and(
         eq(eveConversation.ownerId, ownerId),
         eq(eveConversation.creationKind, "message"),
+        eq(eveConversation.recoveryEnabled, true),
         or(
           eq(eveConversation.state, "creating"),
           eq(eveConversation.state, "uncertain")

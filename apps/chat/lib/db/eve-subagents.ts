@@ -132,9 +132,10 @@ const listEveSubagents = async (
     .where(
       and(
         eq(eveConversation.ownerId, ownerId),
+        // Owner-wide sweeps only recover sessions from the current runtime.
         typeof rootSessionId === "string" && rootSessionId !== ""
           ? eq(eveConversation.sessionId, rootSessionId)
-          : undefined
+          : eq(eveConversation.recoveryEnabled, true)
       )
     );
 
