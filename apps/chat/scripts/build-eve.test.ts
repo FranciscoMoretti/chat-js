@@ -1,11 +1,16 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { fileURLToPath } from "node:url";
 
 const spawn = vi.hoisted(() => vi.fn());
+vi.mock("dotenv", () => ({ config: vi.fn() }));
 vi.mock("node:child_process", () => ({ spawnSync: spawn }));
 
 const originalArgs = process.argv;
-const check = ["x", "tsx", "scripts/check-workflow-backend.ts"];
-const compile = ["x", "eve", "build"];
+const check = ["--import", "tsx", "scripts/check-workflow-backend.ts"];
+const compile = [
+  fileURLToPath(new URL("bin/eve.js", import.meta.resolve("eve/package.json"))),
+  "build",
+];
 
 afterEach(() => {
   process.argv = originalArgs;
@@ -41,7 +46,11 @@ it.each([
     spawn.mockReturnValue({ status: 0 });
     await import("./build-eve");
     expect(spawn.mock.calls).toEqual(
-      commands.map((command) => ["bun", command, { stdio: "inherit" }])
+      commands.map((command) => [
+        process.execPath,
+        command,
+        { stdio: "inherit" },
+      ])
     );
   }
 );
@@ -52,5 +61,7 @@ it("stops before compiling when backend validation fails", async () => {
   await expect(import("./build-eve")).rejects.toThrow(
     "backend compatibility check failed"
   );
-  expect(spawn.mock.calls).toEqual([["bun", check, { stdio: "inherit" }]]);
+  expect(spawn.mock.calls).toEqual([
+    [process.execPath, check, { stdio: "inherit" }],
+  ]);
 });

@@ -1,15 +1,19 @@
 import { resolveWorkflowWorld } from "@/lib/eve/world-config";
+import { config } from "dotenv";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const PROCESS_SUCCESS_STATUS = 0;
+
+config({ path: ".env.local", quiet: true });
 
 console.log(
   `Workflow backend: ${resolveWorkflowWorld() === "vercel" ? "Vercel (managed)" : "PostgreSQL (local/self-hosted)"}`
 );
 
 const backendCheck = spawnSync(
-  "bun",
-  ["x", "tsx", "scripts/check-workflow-backend.ts"],
+  process.execPath,
+  ["--import", "tsx", "scripts/check-workflow-backend.ts"],
   {
     stdio: "inherit",
   }
@@ -26,7 +30,10 @@ const vercelBuildsWorker =
   process.env.VERCEL === "1" && process.argv.includes("--next-host");
 
 if (!vercelBuildsWorker) {
-  const result = spawnSync("bun", ["x", "eve", "build"], {
+  const eveCli = fileURLToPath(
+    new URL("bin/eve.js", import.meta.resolve("eve/package.json"))
+  );
+  const result = spawnSync(process.execPath, [eveCli, "build"], {
     stdio: "inherit",
   });
   if (result.status !== PROCESS_SUCCESS_STATUS) {

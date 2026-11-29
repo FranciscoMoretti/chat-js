@@ -105,7 +105,8 @@ test("branch boundaries survive edits, regeneration, reload and multiple tabs wi
   await send(page, "cobalt");
   await send(page, "violet");
   const url = page.url();
-  await edit(page, 2, "indigo");
+  const indigoResponse = await edit(page, 2, "indigo");
+  const indigoBranch = conversationBinding.parse(await indigoResponse.json());
   await expect(users(page)).toHaveCount(3);
   await expect(users(page).nth(1)).toContainText("cobalt");
   await expect(
@@ -203,6 +204,9 @@ test("branch boundaries survive edits, regeneration, reload and multiple tabs wi
   await page.reload();
   await ready(page);
   await expect(users(page).first()).toContainText("silver");
+  await other.goto(`/chat/${indigoBranch.id}`);
+  await ready(other);
+  await expect(users(other).last()).toContainText("indigo");
   await other.close();
   await page
     .getByRole("button", { name: "Edit message", exact: true })

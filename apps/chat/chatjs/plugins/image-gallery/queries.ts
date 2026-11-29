@@ -80,6 +80,7 @@ export const listImages = async (
       source: entries.source,
       favorite: entries.favorite,
       createdAt: entries.createdAt,
+      branchId: entries.branchId,
       chatId: eveConversation.chatId,
       chatTitle: eveChat.title,
     })

@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import { InternalLink } from "@/components/internal-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ImageModal } from "@/chatjs/plugins/image-viewer/image-modal";
+import { FILES_PATH } from "@/lib/file-url";
 import type { GalleryImage, galleryPreview } from "./gallery-types";
 
 const unsafeFilename = /[^a-z0-9]+/giu;
@@ -25,6 +26,9 @@ export const GalleryViewer = ({
   const [showSource, setShowSource] = useState(false);
   const markup = asset.source.kind === "svg" ? asset.source.markup : undefined;
   const filename = `${asset.name.toLowerCase().replace(unsafeFilename, "-").slice(0, 72)}.${extension}`;
+  const downloadUrl = url.startsWith(`${FILES_PATH}/`)
+    ? `${url}${url.includes("?") ? "&" : "?"}download=${encodeURIComponent(filename)}`
+    : url;
   return (
     <ImageModal
       isOpen
@@ -61,7 +65,7 @@ export const GalleryViewer = ({
             </Button>
             <InternalLink
               className={buttonVariants({ variant: "outline", size: "sm" })}
-              href={`/chat/${asset.chatId}`}
+              href={`/chat/${asset.branchId}`}
               onNavigate={onClose}
             >
               <MessageSquare /> Source chat
@@ -80,7 +84,7 @@ export const GalleryViewer = ({
             )}
             <a
               className={buttonVariants({ size: "sm" })}
-              href={url}
+              href={downloadUrl}
               download={filename}
             >
               <Download /> Download {extension.toUpperCase()}
