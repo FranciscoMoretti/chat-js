@@ -22,6 +22,7 @@ vi.mock("@/lib/file-url", async (importOriginal) => ({
 
 const createdAt = "2026-03-20T12:00:00Z";
 const chatId = "8289cc1a-00d3-49d9-98bb-abc786addeeb";
+const branchId = "2649cc1a-00d3-49d9-98bb-abc786addeeb";
 const vector: GalleryImage = {
   id: 1,
   name: "Kingfisher woodcut",
@@ -32,6 +33,7 @@ const vector: GalleryImage = {
   },
   favorite: true,
   createdAt,
+  branchId,
   chatId,
   chatTitle: "Kingfisher woodcuts",
 };
@@ -45,6 +47,7 @@ const raster: GalleryImage = {
   },
   favorite: false,
   createdAt,
+  branchId,
   chatId,
   chatTitle: "Coastal photographs",
 };
@@ -74,6 +77,9 @@ test("the library shows generated SVG and raster images and their format-specifi
   await expect
     .element(dialog.getByRole("link", { name: "Download SVG" }))
     .toBeVisible();
+  await expect
+    .element(dialog.getByRole("link", { name: "Source chat" }))
+    .toHaveAttribute("href", `/chat/${branchId}`);
   await captureVariants("SVG viewer");
   await dialog.getByRole("button", { name: "View source" }).click();
   await expect

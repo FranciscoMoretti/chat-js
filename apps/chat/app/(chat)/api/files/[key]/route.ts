@@ -4,6 +4,8 @@ import { resolveEvePrincipal } from "@/lib/eve/principal";
 import { createFileContentResponse } from "@/lib/file-content-response";
 import { isFileStorageKey } from "@/lib/file-url";
 
+const downloadFilename = /^[\w.-]{1,100}$/u;
+
 export const GET = async (
   request: ReadonlyNativeSurface<Request>,
   { params }: { readonly params: Readonly<Promise<{ readonly key: string }>> }
@@ -20,8 +22,17 @@ export const GET = async (
       status: 404,
     });
   }
-  // Authorization is rechecked before issuing each short-lived download URL.
-  return await createFileContentResponse(request, key, {
-    allowRedirect: true,
+  const name = new URL(request.url).searchParams.get("download");
+  const attachment = name !== null && downloadFilename.test(name);
+  // Downloads with a filename stay same-origin so the browser saves the file.
+  const response = await createFileContentResponse(request, key, {
+    allowRedirect: !attachment,
   });
+  if (attachment && response.ok) {
+    response.headers.set(
+      "Content-Disposition",
+      `attachment; filename="${name}"`
+    );
+  }
+  return response;
 };

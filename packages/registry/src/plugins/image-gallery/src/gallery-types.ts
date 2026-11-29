@@ -7,6 +7,7 @@ export interface GalleryImage {
   readonly source: ImageArtifact["source"];
   readonly favorite: boolean;
   readonly createdAt: string;
+  readonly branchId: string;
   readonly chatId: string;
   readonly chatTitle: string;
 }

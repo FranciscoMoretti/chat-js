@@ -76,3 +76,19 @@ test("invalid path keys are rejected before authorization", async () => {
   expect(mocks.access).not.toHaveBeenCalled();
   expect(mocks.serve).not.toHaveBeenCalled();
 });
+
+test("authorized named downloads stream without a provider redirect", async () => {
+  mocks.access.mockResolvedValue({ allowed: true, managed: true });
+  const request = new Request(
+    `http://localhost/api/files/${key}?download=sample-image.png`
+  );
+  const response = await getPathFile(request, {
+    params: Promise.resolve({ key }),
+  });
+  expect(mocks.serve).toHaveBeenCalledWith(request, key, {
+    allowRedirect: false,
+  });
+  expect(response.headers.get("content-disposition")).toBe(
+    'attachment; filename="sample-image.png"'
+  );
+});

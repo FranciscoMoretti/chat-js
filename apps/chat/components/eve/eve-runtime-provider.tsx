@@ -303,6 +303,10 @@ const EveRuntimeProvider = ({
   const registry = useRef(new Map<string, Runtime>());
   const open = useCallback(
     async ({ getFollowUpDraft, ...request }: OpenRequest, navigate = true) => {
+      const exactBranchRoute =
+        !navigate &&
+        request.id !== request.chatId &&
+        globalThis.location.pathname === `/chat/${request.id}`;
       // Query resolves the requested chat identity before looking up its owning runtime.
       const identity = await queryClient.query(
         trpc.eve.get.queryOptions({ id: request.id })
@@ -316,27 +320,29 @@ const EveRuntimeProvider = ({
       const existing = registry.current.get(identity.chatId);
       // Keep unresolved requests visible on their source after a reload, even
       // when the server already created a newer branch before the response was lost.
-      const pendingSource = navigate
-        ? undefined
-        : family.branches
-            .toSorted(
-              (left, right) =>
-                Number(right.id === request.id) - Number(left.id === request.id)
-            )
-            .find((branch) =>
-              hasPendingCreation(sessionStorage, request.ownerId, {
-                branchId: branch.id,
-              })
-            );
+      const pendingSource =
+        navigate || exactBranchRoute
+          ? undefined
+          : family.branches
+              .toSorted(
+                (left, right) =>
+                  Number(right.id === request.id) -
+                  Number(left.id === request.id)
+              )
+              .find((branch) =>
+                hasPendingCreation(sessionStorage, request.ownerId, {
+                  branchId: branch.id,
+                })
+              );
       const controller =
         existing?.controller ??
         new LogicalChat(
           identity.chatId,
           pendingSource?.id ?? request.id,
-          !navigate && !pendingSource
+          !navigate && !exactBranchRoute && !pendingSource
         );
       controller.setBranches(family.branches, family.promptGroups);
-      if (existing && navigate) {
+      if (existing && (navigate || exactBranchRoute)) {
         controller.selectBranch(request.id);
       }
       const runtime = {
