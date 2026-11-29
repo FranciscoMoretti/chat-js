@@ -161,6 +161,7 @@ test("creation and metadata lookups preserve no-match results", async () => {
 test("owner-visible lookup boundaries return null for missing and foreign identities", async () => {
   expect(await getBoundEveConversationForSession("owner", "native")).toEqual({
     id: branchId,
+    recoveryEnabled: true,
   });
   expect(await getBoundEveConversationForSession("other", "native")).toBeNull();
   expect(

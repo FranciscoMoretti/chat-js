@@ -116,6 +116,18 @@ test("automatic recovery skips retired roots, children, and unfinished creations
   expect(await getEveCreation(owner, retiredPending)).toMatchObject({
     recoveryEnabled: false,
   });
+  const dispatch = vi.fn(
+    async () => await Promise.resolve({ sessionId: crypto.randomUUID() })
+  );
+  await expect(
+    createEveConversation(owner, retiredPending, "Retired creation", dispatch)
+  ).rejects.toMatchObject({ code: "conversation_retired" });
+  await expect(
+    createEveConversation(owner, crypto.randomUUID(), "Fork", dispatch, {
+      fork: { branchId: fixtures[0].id },
+    })
+  ).rejects.toMatchObject({ code: "conversation_retired" });
+  expect(dispatch).not.toHaveBeenCalled();
 
   await db.delete(eveConversation).where(
     inArray(

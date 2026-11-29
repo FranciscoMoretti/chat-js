@@ -91,9 +91,12 @@ const visibleConversation = inArray(eveConversation.state, [
 const getBoundEveConversationForSession = async (
   ownerId: string,
   sessionId: string
-): Promise<Pick<ConversationRow, "id"> | null> => {
+): Promise<Pick<ConversationRow, "id" | "recoveryEnabled"> | null> => {
   const rows = await db
-    .select({ id: eveConversation.id })
+    .select({
+      id: eveConversation.id,
+      recoveryEnabled: eveConversation.recoveryEnabled,
+    })
     .from(eveConversation)
     .where(
       and(
@@ -390,11 +393,18 @@ const getEveChatIdentity = async (
   };
 };
 const assertCreationAvailable = (
-  state: typeof eveConversation.$inferSelect.state
+  row: Readonly<Pick<ConversationRow, "state" | "recoveryEnabled">>
 ): void => {
-  if (state === "deleting" || state === "deleted") {
+  if (row.state === "deleting" || row.state === "deleted") {
     throw new CreationConflictError(
       "This conversation can no longer be created."
+    );
+  }
+  if (!row.recoveryEnabled) {
+    throw new CreationRejectedError(
+      "This session was retired during the EVE upgrade. Start a new chat.",
+      "conversation_retired",
+      409
     );
   }
 };
@@ -450,6 +460,9 @@ const resolveCreationChat = async (
       "fork_source_unavailable",
       404
     );
+  }
+  if (source !== undefined) {
+    assertCreationAvailable(source);
   }
   const chatId = source?.chatId ?? creationChatId ?? crypto.randomUUID();
   return { chatId, source };
@@ -839,7 +852,7 @@ const createEveConversation = async (
         )
       );
     if (hasQueryRow(existing)) {
-      assertCreationAvailable(existing.state);
+      assertCreationAvailable(existing);
     }
     const matching = assertMatchingMessageCreation(
       existing,

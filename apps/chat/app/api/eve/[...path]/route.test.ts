@@ -95,7 +95,7 @@ const request = (
   });
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.bound.mockResolvedValue({ id: "conversation" });
+  mocks.bound.mockResolvedValue({ id: "conversation", recoveryEnabled: true });
   mocks.canSpend.mockResolvedValue(true);
   mocks.prepare.mockResolvedValue("prepared");
   mocks.principal.mockResolvedValue({ kind: "registered", ownerId: "owner" });
@@ -149,6 +149,21 @@ test("forwards steering through admission for the exact native session", async (
     undefined,
     undefined,
   ]);
+});
+
+test("rejects a new message on a retired session before dispatch", async () => {
+  mocks.bound.mockResolvedValue({ id: "conversation", recoveryEnabled: false });
+  const response = await POST(
+    request({ [EVE_MESSAGE_OPERATION_HEADER]: operationId }),
+    { params: Promise.resolve({ path: ["v1", "session", "native"] }) }
+  );
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({
+    code: "chatjs_command_rejected",
+    error: "This session was retired during the EVE upgrade. Start a new chat.",
+  });
+  expect(mocks.reconcile).not.toHaveBeenCalled();
+  expect(mocks.eveRequest).not.toHaveBeenCalled();
 });
 
 test("keeps app correlation out of the native message body", async () => {
