@@ -1,19 +1,19 @@
+import type { SessionHistoryMessage } from "eve/channels";
 import type { EveCopySeed } from "./copy-seed";
 
-/** Import only model content; ownership and display metadata stay in ChatJS. */
-export const nativeBranchHistory = (capture: EveCopySeed) =>
-  capture.messages.map((message, index) => ({
-    id: String(index),
-    role: message.role,
-    parts: message.parts.map((part) => {
-      if (part.type !== "file") {
-        return part;
-      }
-      return {
-        type: part.type,
-        url: part.url,
-        mediaType: part.mediaType,
-        ...(part.filename === undefined ? {} : { filename: part.filename }),
-      };
-    }),
-  }));
+/** Keep source positions for branch lineage and pass only EVE's history fields. */
+export const nativeBranchHistory = (
+  capture: EveCopySeed
+): SessionHistoryMessage[] =>
+  capture.messages.flatMap((message, index): SessionHistoryMessage[] => {
+    const id = String(index);
+    if (message.parts.length === 0) {
+      return [];
+    }
+    if (message.role === "user") {
+      const { metadata: _metadata, ...history } = message;
+      return [{ id, ...history }];
+    }
+    const { modelId: _modelId, ...history } = message;
+    return [{ id, ...history }];
+  });

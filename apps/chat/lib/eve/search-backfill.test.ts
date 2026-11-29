@@ -29,7 +29,7 @@ beforeEach(() => {
           turnId: "import-turn",
           parts: [],
           history: Array.from({ length: 300 }, (_, index) => ({
-            parts: [{ text: `Restored message ${index}`, type: "text" }],
+            text: `Restored message ${index}`,
             role: "user",
           })),
         },

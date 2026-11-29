@@ -13,11 +13,18 @@ import type {
   ReadonlyEveMessagePart,
   ReadonlyEveMessageMetadata,
 } from "./readonly-message-types";
-import { createHash } from "node:crypto";
 import { sharedEveMessages } from "./shared-messages";
 
 type Seed = EveCopySeed;
-type SeedPart = Seed["messages"][number]["parts"][number];
+type UserPart = Extract<
+  Seed["messages"][number],
+  { role: "user" }
+>["parts"][number];
+type AssistantPart = Extract<
+  Seed["messages"][number],
+  { role: "assistant" }
+>["parts"][number];
+const toolInput = z.record(z.string(), z.json());
 const MIN_FILE_URL_LENGTH = 1;
 const EMPTY_CONTENT_LENGTH = 0;
 
@@ -32,69 +39,37 @@ class EveCopyNotReadyError extends Error {
   }
 }
 
-const copySeedFile = (
-  part: Extract<ReadonlyEveMessagePart, { type: "file" }>
-): Extract<SeedPart, { type: "file" }> => ({
-  type: "file",
-  url: z.string().min(MIN_FILE_URL_LENGTH).parse(part.url),
-  mediaType: part.mediaType,
-  filename: part.filename,
-  size: part.size,
-});
-
-const completedPart = (
-  part: ReadonlyEveMessagePart,
-  importedPart?: SeedPart
-): SeedPart => {
-  if (part.type === "text" || part.type === "reasoning") {
-    if (part.state === "streaming") {
-      throw new EveCopyNotReadyError();
-    }
-    return { type: part.type, text: part.text };
-  }
-  if (part.type === "file") {
-    return copySeedFile(part);
-  }
-  if (part.type !== "tool") {
+const settledText = (
+  part: Extract<ReadonlyEveMessagePart, { type: "text" }>
+): Extract<UserPart, { type: "text" }>[] => {
+  if (part.state === "streaming") {
     throw new EveCopyNotReadyError();
   }
-  const base = {
-    type: "dynamic-tool" as const,
-    toolName: part.name,
-    input: z.json().parse(part.input),
+  return part.text.trim() ? [{ type: "text", text: part.text }] : [];
+};
+
+const settledTool = (
+  part: Extract<ReadonlyEveMessagePart, { type: "tool" }>
+): Extract<AssistantPart, { type: "tool" }> => {
+  const value = z.json().parse(part.input === undefined ? {} : part.input);
+  const input = toolInput.safeParse(value);
+  const tool = {
+    type: "tool" as const,
+    name: part.name,
+    input: input.success ? input.data : { input: value },
   };
   if (part.state === "completed") {
-    return {
-      ...base,
-      state: "output-available",
-      output: z.json().parse(part.output),
-      ...(importedPart?.type === "dynamic-tool" &&
-      importedPart.state === "output-available" &&
-      importedPart.outputType === "text"
-        ? { outputType: "text" as const }
-        : {}),
-    };
+    return { ...tool, output: z.json().parse(part.output) };
   }
-  if (part.state === "failed") {
-    return {
-      ...base,
-      state: "output-error",
-      errorText: part.error?.message ?? "Tool failed",
-    };
-  }
-  if (part.state === "rejected") {
-    return {
-      ...base,
-      state: "output-denied",
-      ...(importedPart?.type === "dynamic-tool" &&
-      importedPart.state === "output-denied" &&
-      importedPart.reason !== undefined
-        ? { reason: importedPart.reason }
-        : {}),
-    };
+  if (part.state === "failed" || part.state === "rejected") {
+    const fallback =
+      part.state === "failed" ? "Tool failed." : "Tool execution was denied.";
+    const error = part.error?.message.trim();
+    return { ...tool, error: isNonEmptyString(error) ? error : fallback };
   }
   throw new EveCopyNotReadyError();
 };
+
 const visitStrings = (
   value: unknown,
   rewrite: (text: string, field?: string) => string,
@@ -179,52 +154,50 @@ const copyUserSeedMessage = (message: {
     ...(selectedTool === null
       ? {}
       : { metadata: eveToolMetadata(selectedTool) }),
-    parts: message.parts.map((part: ReadonlyEveMessagePart) => {
+    parts: message.parts.flatMap((part): UserPart[] => {
       if (part.type === "text") {
-        return { type: "text", text: part.text };
+        return settledText(part);
       }
       if (part.type === "file") {
-        return copySeedFile(part);
+        return [
+          {
+            type: "file",
+            data: z.string().min(MIN_FILE_URL_LENGTH).parse(part.url),
+            mediaType: part.mediaType,
+            filename: part.filename,
+          },
+        ];
       }
       throw new Error("Unsupported shared user content.");
     }),
   };
 };
 
-const copyAssistantSeedMessage = (
-  message: {
-    readonly parts: readonly ReadonlyEveMessagePart[];
-    readonly metadata?: ReadonlyEveMessageMetadata;
-  },
-  importedParts: readonly SeedPart[] = []
-): Seed["messages"][number] => {
-  const importedTools = importedParts.filter(
-    (part) => part.type === "dynamic-tool"
-  );
-  let toolIndex = 0;
-  return {
-    role: "assistant",
-
-    ...(isNonEmptyString(message.metadata?.modelId)
-      ? { modelId: message.metadata.modelId }
-      : {}),
-    parts: message.parts.map((part) => {
-      if (part.type !== "tool") {
-        return completedPart(part);
-      }
-      const imported = importedTools[toolIndex];
-      toolIndex += 1;
-      return completedPart(part, imported);
-    }),
-  };
-};
+const copyAssistantSeedMessage = (message: {
+  readonly parts: readonly ReadonlyEveMessagePart[];
+  readonly metadata?: ReadonlyEveMessageMetadata;
+}): Seed["messages"][number] => ({
+  role: "assistant",
+  ...(isNonEmptyString(message.metadata?.modelId)
+    ? { modelId: message.metadata.modelId }
+    : {}),
+  parts: message.parts.flatMap((part): AssistantPart[] => {
+    if (part.type === "text") {
+      return settledText(part);
+    }
+    if (part.type === "tool") {
+      return [settledTool(part)];
+    }
+    return [];
+  }),
+});
 
 /**
  * Prepares a sanitized completed transcript without model calls or storage access.
  * @param {readonly SessionStreamEvent[]} events Ordered native events whose latest copy boundary must be waiting or completed.
  * @param {readonly EveMessageDisplayReceipt[]} receipts Owner-scoped positive bindings for display-only selection metadata.
  * @param {string} beforeMessageId Optional user message to replace; only the preceding transcript is seeded.
- * @returns {{ seed: Seed; projectionHash: string; resources: ReturnType<typeof eveCopyResources>; }} The seed, its sanitized projection hash, and application resources to allocate; incomplete content throws.
+ * @returns {{ seed: Seed; resources: ReturnType<typeof eveCopyResources>; }} The seed, and application resources to allocate; incomplete content throws.
  */
 const prepareEveCopyTranscript = (
   events: readonly SessionStreamEvent[],
@@ -232,7 +205,6 @@ const prepareEveCopyTranscript = (
   beforeMessageId?: string
 ): {
   seed: Seed;
-  projectionHash: string;
   resources: ReturnType<typeof eveCopyResources>;
 } => {
   const { view } = conversationOf(events);
@@ -244,20 +216,6 @@ const prepareEveCopyTranscript = (
     session(view).outcome === "failed"
   ) {
     throw new EveCopyNotReadyError();
-  }
-  // Native display parts omit imported text encoding and denial reasons. Preserve
-  // these two fields from authoritative delivery history, never from client metadata.
-  const importedParts = new Map<string, readonly SeedPart[]>();
-  for (const event of events) {
-    if (event.type !== "delivery.consumed") {
-      continue;
-    }
-    for (const [index, message] of (event.data.history ?? []).entries()) {
-      importedParts.set(
-        `${event.data.deliveryId}:imported:${index}`,
-        message.parts ?? []
-      );
-    }
   }
   const transcript = sharedEveMessages(events, receipts);
   const boundaryIndex =
@@ -282,26 +240,18 @@ const prepareEveCopyTranscript = (
         if (message.role === "user") {
           return copyUserSeedMessage(message);
         }
-        return copyAssistantSeedMessage(message, importedParts.get(message.id));
+        return copyAssistantSeedMessage(message);
       }
     );
   if (
-    (beforeMessageId === undefined &&
-      messages.length === EMPTY_CONTENT_LENGTH) ||
-    messages.some(
-      (message: { readonly parts: readonly unknown[] }) =>
-        message.parts.length === EMPTY_CONTENT_LENGTH
-    )
+    beforeMessageId === undefined &&
+    messages.every((message) => message.parts.length === EMPTY_CONTENT_LENGTH)
   ) {
     throw new EveCopyNotReadyError();
   }
   const seed: Seed = { messages };
   return {
     seed,
-    // Hash the sanitized projection only: private events and runtime IDs cannot change it.
-    projectionHash: createHash("sha256")
-      .update(JSON.stringify(seed))
-      .digest("hex"),
     resources: eveCopyResources(seed),
   };
 };

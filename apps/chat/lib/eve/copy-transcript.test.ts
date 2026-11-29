@@ -5,8 +5,7 @@ import {
   prepareEveCopyTranscript as capture,
 } from "./copy-transcript";
 import { expect, it } from "vitest";
-import { nativeBranchHistory } from "./branch-history";
-import type { EveCopySeed } from "./copy-seed";
+import type { ImportedMessage } from "eve/events";
 
 const sourceFile = "aaaaaaaaaaaaaaaaaaaaaaaa.png";
 const sourceUrl = `/api/files/${sourceFile}`;
@@ -26,9 +25,15 @@ const meta = (line: number) => ({
   position: { line, index: 0 },
   endOfLine: true,
 });
-const history = (messages: EveCopySeed["messages"]): SessionStreamEvent[] => [
+const importedHistory = (
+  messages: readonly Omit<ImportedMessage, "text">[]
+): SessionStreamEvent[] => [
   { type: "session.started", meta: meta(0), data: {} },
-  { type: "delivery.admitted", meta: meta(1), data: { deliveryId: "import" } },
+  {
+    type: "delivery.admitted",
+    meta: meta(1),
+    data: { deliveryId: "import" },
+  },
   {
     type: "turn.started",
     meta: meta(2),
@@ -45,7 +50,15 @@ const history = (messages: EveCopySeed["messages"]): SessionStreamEvent[] => [
       deliveryId: "import",
       turnId: "import-turn",
       parts: [{ kind: "text", text: "Continue" }],
-      history: nativeBranchHistory({ messages }),
+      history: messages.map(({ role, parts }, index) => ({
+        id: String(index),
+        role,
+        parts,
+        text:
+          parts
+            ?.flatMap((part) => (part.type === "text" ? [part.text] : []))
+            .join("\n") ?? "",
+      })),
     },
   },
   {
@@ -65,15 +78,13 @@ const admitted: SessionStreamEvent = {
 };
 
 it("prepares exactly the public content without execution, approval or billing identities", () => {
-  const events = history([
+  const events = importedHistory([
     {
       parts: [{ text: "Question", type: "text" }],
       role: "user",
     },
     {
-      metadata: { turnId: "private-turn" },
       parts: [
-        { text: "Visible reasoning", type: "reasoning" },
         {
           input: { prompt: "Image" },
           output: {
@@ -83,10 +94,9 @@ it("prepares exactly the public content without execution, approval or billing i
             usage: { costUsd: 3 },
             version: 1,
           },
-          state: "output-available",
 
-          toolName: "generateImage",
-          type: "dynamic-tool",
+          name: "generateImage",
+          type: "tool",
         },
         { text: "Answer", type: "text" },
       ],
@@ -95,7 +105,6 @@ it("prepares exactly the public content without execution, approval or billing i
   ]);
   const result = prepareEveCopyTranscript(events);
   const serialized = JSON.stringify(result.seed);
-  expect(serialized).toContain("Visible reasoning");
   expect(serialized).toContain("Answer");
   expect(result.resources.fileKeys).toEqual([sourceFile]);
   for (const secret of [
@@ -107,21 +116,18 @@ it("prepares exactly the public content without execution, approval or billing i
   ]) {
     expect(serialized).not.toContain(secret);
   }
-  expect(prepareEveCopyTranscript(events).projectionHash).toBe(
-    result.projectionHash
-  );
 });
 
-it("preserves inline attachments and tool error or denial content without approval receipts", () => {
+it("preserves private attachment references and settled tool errors", () => {
   const result = prepareEveCopyTranscript(
-    history([
+    importedHistory([
       {
         parts: [
           {
             filename: "note.pdf",
             mediaType: "application/pdf",
             type: "file",
-            url: "data:application/pdf;base64,JVBERg==",
+            url: "https://app.test/api/files/private.pdf",
           },
         ],
         role: "user",
@@ -129,35 +135,32 @@ it("preserves inline attachments and tool error or denial content without approv
       {
         parts: [
           {
-            reason: "Declined",
+            error: "Declined",
             input: {},
-            state: "output-denied",
-
-            toolName: "confirm_note",
-            type: "dynamic-tool",
+            name: "confirm_note",
+            type: "tool",
           },
           {
-            errorText: "Unavailable",
+            error: "Unavailable",
             input: {},
-            state: "output-error",
-
-            toolName: "readDocument",
-            type: "dynamic-tool",
+            name: "readDocument",
+            type: "tool",
           },
         ],
         role: "assistant",
       },
     ])
   );
-  expect(JSON.stringify(result.seed)).toContain(
-    "data:application/pdf;base64,JVBERg=="
-  );
-  expect(JSON.stringify(result.seed)).toContain('"reason":"Declined"');
+  expect(result.seed.messages[0]?.parts[0]).toMatchObject({
+    type: "file",
+    data: "https://app.test/api/files/private.pdf",
+  });
+  expect(JSON.stringify(result.seed)).toContain('"error":"Declined"');
   expect(JSON.stringify(result.seed)).not.toContain("private-receipt");
 });
 
 it("requires a completed idle boundary before copying", () => {
-  const events = history([
+  const events = importedHistory([
     { role: "user", parts: [{ type: "text", text: "Question" }] },
   ]);
   expect(() => prepareEveCopyTranscript([...events, admitted])).toThrow(
@@ -178,14 +181,12 @@ it("does not mutate frozen inputs while collecting copy resources", () => {
   expect(eveCopyResources(value).fileKeys).toEqual([sourceFile]);
 });
 it("retains model provenance in copies of copies without carrying private metadata", () => {
-  const events = history([
+  const events = importedHistory([
     {
       parts: [{ text: "Question", type: "text" }],
       role: "user",
     },
     {
-      modelId: "gateway/google/gemini-2.5-flash-lite",
-      metadata: { result: "private-result" },
       parts: [{ text: "Answer", type: "text" }],
       role: "assistant",
     },
@@ -211,15 +212,8 @@ it("retains model provenance in copies of copies without carrying private metada
 
 it("preserves selected tools in copies without publishing unrelated custom metadata", () => {
   const result = prepareEveCopyTranscript(
-    history([
+    importedHistory([
       {
-        metadata: {
-          chatjs: {
-            privateToken: "owner-only",
-            selectedTool: "generateImage",
-          },
-          integration: { token: "integration-secret" },
-        },
         parts: [{ text: "Create a document", type: "text" }],
         role: "user",
       },
@@ -241,7 +235,7 @@ it("preserves selected tools in copies without publishing unrelated custom metad
 });
 
 it("preserves native seeded text tool results through the ChatJS shared-copy projection", () => {
-  const messages: EveCopySeed["messages"] = [
+  const messages: Omit<ImportedMessage, "text">[] = [
     {
       parts: [{ text: "Read the file", type: "text" }],
       role: "user",
@@ -249,30 +243,26 @@ it("preserves native seeded text tool results through the ChatJS shared-copy pro
     {
       parts: [
         {
-          type: "dynamic-tool",
-          toolName: "readFile",
+          type: "tool",
+          name: "readFile",
 
           input: { path: "notes.txt" },
-          state: "output-available",
           output: "plain text",
-          outputType: "text",
         },
       ],
       role: "assistant",
     },
   ];
-  const copied = prepareEveCopyTranscript(history(messages));
+  const copied = prepareEveCopyTranscript(importedHistory(messages));
   expect(copied.seed.messages[1]?.parts[0]).toMatchObject({
     output: "plain text",
-    outputType: "text",
-    state: "output-available",
-    type: "dynamic-tool",
+    type: "tool",
   });
   expect(JSON.stringify(copied.seed)).not.toContain("original");
 });
 
 it("captures imported messages and the completed native answer without a boundary", () => {
-  const imported: EveCopySeed["messages"] = [
+  const imported: Omit<ImportedMessage, "text">[] = [
     { role: "user", parts: [{ type: "text", text: "Old question" }] },
     { role: "assistant", parts: [{ type: "text", text: "Old answer" }] },
   ];
@@ -317,7 +307,7 @@ it("captures imported messages and the completed native answer without a boundar
       data: { deliveryId: "import", turnId: "import-turn", outcome: "handled" },
     },
   ];
-  const prefix = history(imported).slice(0, -1);
+  const prefix = importedHistory(imported).slice(0, -1);
   const events = [
     ...prefix,
     ...local.map((event, index) => ({
@@ -337,7 +327,7 @@ it("captures imported messages and the completed native answer without a boundar
 });
 
 it("branches before an edited user message and rejects invalid boundaries", () => {
-  const events = history([
+  const events = importedHistory([
     {
       role: "user",
       parts: [{ type: "text", text: "Original first" }],
@@ -446,10 +436,9 @@ it("copies native completed calls without carrying execution identities", () => 
     },
   ]);
   expect(copy.seed.messages[1]?.parts).toContainEqual({
-    type: "dynamic-tool",
-    toolName: "exampleTextStats",
+    type: "tool",
+    name: "exampleTextStats",
     input: { text: "hello" },
-    state: "output-available",
     output: { words: 1 },
   });
   for (const id of [

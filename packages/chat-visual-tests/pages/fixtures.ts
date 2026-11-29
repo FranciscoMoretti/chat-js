@@ -1063,6 +1063,51 @@ const activityEvents = (
   })),
 });
 
+export const importedHistoryEvents = activityEvents([
+  ...nativeActivity.slice(0, 3),
+  {
+    type: "delivery.consumed",
+    data: {
+      ...activityTurn,
+      deliveryId: "request",
+      parts: [{ kind: "text", text: "Continue the report." }],
+      history: [
+        {
+          id: "0",
+          role: "user",
+          text: "",
+          parts: [
+            {
+              type: "file",
+              url: "https://chatjs.test/api/files/abcdefghijklmnopqrstuvwx.pdf",
+              mediaType: "application/pdf",
+              filename: "Archived invoice.pdf",
+            },
+          ],
+        },
+        {
+          id: "1",
+          role: "assistant",
+          text: "",
+          parts: [
+            {
+              type: "tool",
+              name: "native__lookup",
+              input: {},
+              output: "Historical lookup result retained.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  { type: "turn.settled", data: { ...activityTurn, outcome: "completed" } },
+  {
+    type: "delivery.settled",
+    data: { ...activityTurn, deliveryId: "request", outcome: "handled" },
+  },
+]);
+
 export const pendingActivityEvents = activityEvents(nativeActivity);
 export const steeringModelEvents = activityEvents([
   ...nativeActivity.slice(0, 4),

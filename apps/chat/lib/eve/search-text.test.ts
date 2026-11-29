@@ -46,9 +46,10 @@ it("indexes seeded display text while excluding reasoning, tools and model lifec
         parts: [],
         history: [
           {
+            text: "visible answer",
             parts: [
               { text: "visible answer", type: "text" },
-              { text: "private thinking", type: "reasoning" },
+              { name: "private_tool", output: "private result", type: "tool" },
             ],
             role: "assistant",
           },

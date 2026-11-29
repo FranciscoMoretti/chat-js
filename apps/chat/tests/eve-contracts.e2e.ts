@@ -840,7 +840,6 @@ test("completed-copy capture fences a concurrent send and admits only one worksp
           },
         ],
       },
-      projectionHash: "captured",
       resources: { fileKeys: [] },
     };
   });

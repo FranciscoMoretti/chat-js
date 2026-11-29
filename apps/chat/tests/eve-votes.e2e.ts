@@ -67,8 +67,8 @@ const rawEvents: (SessionEvent & { meta?: SessionStreamEvent["meta"] })[] = [
       turnId: "import-turn",
       parts: [],
       history: [
-        { role: "user", parts: [{ type: "text", text: "Question" }] },
-        { role: "assistant", parts: [{ type: "text", text: "Answer" }] },
+        { role: "user", text: "Question" },
+        { role: "assistant", text: "Answer" },
       ],
     },
   },

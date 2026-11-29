@@ -8,6 +8,7 @@ import type { planInstallation } from "./installation-plan";
 import { z } from "zod";
 import { preflight } from "./preflight";
 
+const exactVersion = /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/u;
 const dependencyReceipt = "chatjs/installed-dependencies.json";
 const dependencyMap = z.record(z.string(), z.string());
 const manifestSchema = z.looseObject({
@@ -120,6 +121,21 @@ const protectSourceDependencies = async (
     }
   }
 };
+// An install of the same version may widen an existing pin with a save prefix.
+const preserveDependencyPins = (
+  before: Readonly<Record<string, string>> | undefined,
+  dependencies: Record<string, string> | undefined
+): void => {
+  if (!dependencies) {
+    return;
+  }
+  for (const [name, version] of Object.entries(before ?? {})) {
+    if (exactVersion.test(version) && dependencies[name] === `^${version}`) {
+      dependencies[name] = version;
+    }
+  }
+};
+
 export const prepareDependencyUpdate = async (
   cwd: string,
   plan: ReadonlyInput<
@@ -163,6 +179,7 @@ export const prepareDependencyUpdate = async (
   }
   return async (): Promise<void> => {
     const manifest = await readManifest(cwd);
+    preserveDependencyPins(before.dependencies, manifest.dependencies);
     const required = new Set(Object.values(receipt.items).flat());
     for (const name of required) {
       const version =

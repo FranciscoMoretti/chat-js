@@ -1,8 +1,6 @@
 # Maintained runtime dependencies
 
-EVE is installed from the published `@chat-js/eve@1.1.1-chatjs.0` fork through the `eve` npm alias. Its source and packaging workflow live in [the fork](https://github.com/FranciscoMoretti/eve/tree/francisco/chatjs-package); see [the package development guide](../docs/eve-package-development.md).
-
-The maintained fork supplies the scoped workflow identity in source.
+ChatJS and generated apps install official [EVE 1.6.0](https://github.com/vercel/eve/releases/tag/eve%401.6.0). See the [EVE upgrade notes](../docs/eve-package-development.md) for session continuity across versions.
 
 ## Supported upstream contracts
 
@@ -15,6 +13,6 @@ The maintained fork supplies the scoped workflow identity in source.
 
 The installer still packages the patched world so all four package managers receive the same stream behavior. ChatJS verifies the 5.1.1 migration boundary and fences the regular and executor queue tasks as well as the provider's run and payload tables.
 
-The remaining EVE dynamic-tool approval typing issue is also unresolved in the published fork. `DynamicToolEntry` uses an unparameterized `Approval` and fixes `approvalKey` input to `Record<string, unknown>`. ChatJS's `defineToolSet` retains native tool inference and the application durable-output constraint. Remove that compensation only after a source change and tested release of the maintained EVE fork, preserving input, output and approval inference.
+ChatJS's `defineToolSet` retains native tool input and output inference and the application durable-output constraint for dynamically registered tools.
 
 See [the acceptance evidence and outstanding contracts](../docs/runtime-dependency-acceptance.md) for the exact verification scope.

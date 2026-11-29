@@ -31,10 +31,12 @@ const history: SessionStreamEvent = {
     history: [
       {
         role: "user",
+        text: "Question",
         parts: [{ type: "text", text: "Question" }],
       },
       {
         role: "assistant",
+        text: "Answer",
         parts: [{ type: "text", text: "Answer" }],
       },
     ],
