@@ -18,7 +18,7 @@ import {
 } from "../lib/db/schema";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { SessionStreamEvent } from "eve/client";
 import { afterAll, expect, test, vi } from "vitest";
 
@@ -35,10 +35,12 @@ import {
   listEveConversationBranches,
   listEveConversations,
   listEveOwnerBindings,
+  listPendingEveCreations,
   ownsEveSession,
   recordEveConversationActivity,
   updateEveConversationMetadata,
 } from "../lib/db/eve-queries";
+import { listEveSubagents, registerEveSubagent } from "../lib/db/eve-subagents";
 import { env } from "../lib/env";
 import { createToolResult } from "../lib/eve/tool-result";
 import { ingestEveUsage } from "../lib/eve/usage";
@@ -56,6 +58,83 @@ afterAll(async () => {
   await db.delete(eveUsage).where(eq(eveUsage.ownerId, owner));
   await db.delete(eveConversation).where(eq(eveConversation.ownerId, owner));
   await db.delete(user).where(eq(user.id, owner));
+});
+
+test("automatic recovery skips retired roots, children, and unfinished creations", async () => {
+  const retiredSessionId = crypto.randomUUID();
+  const currentSessionId = crypto.randomUUID();
+  const retiredPending = crypto.randomUUID();
+  const currentPending = crypto.randomUUID();
+  const fixtures = await insertEveConversationFixtures([
+    {
+      firstMessage: "Retired root",
+      operationId: crypto.randomUUID(),
+      ownerId: owner,
+      recoveryEnabled: false,
+      sessionId: retiredSessionId,
+      state: "bound",
+    },
+    {
+      firstMessage: "Current root",
+      operationId: crypto.randomUUID(),
+      ownerId: owner,
+      sessionId: currentSessionId,
+      state: "bound",
+    },
+    {
+      firstMessage: "Retired creation",
+      operationId: retiredPending,
+      ownerId: owner,
+      recoveryEnabled: false,
+    },
+    {
+      firstMessage: "Current creation",
+      operationId: currentPending,
+      ownerId: owner,
+    },
+  ]);
+  const [retiredChild, currentChild] = await Promise.all([
+    registerEveSubagent(owner, retiredSessionId, crypto.randomUUID(), "turn_0"),
+    registerEveSubagent(owner, currentSessionId, crypto.randomUUID(), "turn_0"),
+  ]);
+
+  const bindings = await listEveOwnerBindings(owner);
+  expect(bindings).toContainEqual(
+    expect.objectContaining({ sessionId: currentSessionId })
+  );
+  expect(bindings).not.toContainEqual(
+    expect.objectContaining({ sessionId: retiredSessionId })
+  );
+  expect(await listEveSubagents(owner)).toMatchObject([
+    { sessionId: currentChild.sessionId },
+  ]);
+  expect(await listEveSubagents(owner, retiredSessionId)).toMatchObject([
+    { sessionId: retiredChild.sessionId },
+  ]);
+  const pending = await listPendingEveCreations(owner);
+  expect(pending.map((row) => row.operationId)).toEqual([currentPending]);
+  expect(await getEveCreation(owner, retiredPending)).toMatchObject({
+    recoveryEnabled: false,
+  });
+  const dispatch = vi.fn(
+    async () => await Promise.resolve({ sessionId: crypto.randomUUID() })
+  );
+  await expect(
+    createEveConversation(owner, retiredPending, "Retired creation", dispatch)
+  ).rejects.toMatchObject({ code: "conversation_retired" });
+  await expect(
+    createEveConversation(owner, crypto.randomUUID(), "Fork", dispatch, {
+      fork: { branchId: fixtures[0].id },
+    })
+  ).rejects.toMatchObject({ code: "conversation_retired" });
+  expect(dispatch).not.toHaveBeenCalled();
+
+  await db.delete(eveConversation).where(
+    inArray(
+      eveConversation.id,
+      fixtures.map((row) => row.id)
+    )
+  );
 });
 
 test("billing replay is atomic, rounds per turn and preserves unknown costs", async () => {
@@ -840,7 +919,6 @@ test("completed-copy capture fences a concurrent send and admits only one worksp
           },
         ],
       },
-      projectionHash: "captured",
       resources: { fileKeys: [] },
     };
   });

@@ -152,7 +152,7 @@ test("fork reservation retains only transcript file references before dispatch",
         parts: [
           {
             type: "file" as const,
-            url: `https://chatjs.test/api/files/${key}`,
+            data: `https://chatjs.test/api/files/${key}`,
             mediaType: "text/csv",
             filename: "budget.csv",
           },
@@ -163,7 +163,6 @@ test("fork reservation retains only transcript file references before dispatch",
   vi.mocked(readCompletedEveCopyTranscript).mockResolvedValueOnce({
     seed,
     resources: eveCopyResources(seed),
-    projectionHash: "file-transcript-fixture",
   });
   let dispatched = false;
   const fork = await createEveConversation(

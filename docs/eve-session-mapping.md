@@ -2,7 +2,7 @@
 
 ## Current worker contract
 
-The pinned `@chat-js/eve@1.1.1-chatjs.0` worker has no native operation receipt GET route. It supplies the authenticated root session and delivery cause to the authored `turn.started` hook. The gateway obtains the reservation ID from the authenticated create request. The hook uses the initial root delivery to bind that exact owner and reservation and write its create dispatch receipt in a single transaction. A concurrent HTTP acknowledgement can confirm the same session and delivery. An inherited reservation on a child cannot authorize binding.
+The pinned EVE 1.6.0 worker has no native operation receipt GET route. It supplies the authenticated root session and delivery cause to the authored `turn.started` hook. The gateway obtains the reservation ID from the authenticated create request. The hook uses the initial root delivery to bind that exact owner and reservation and write its create dispatch receipt in a single transaction. A concurrent HTTP acknowledgement can confirm the same session and delivery. An inherited reservation on a child cannot authorize binding.
 
 A lost response can be replayed once this receipt is recorded. A network failure after a dispatch claim with no positive delivery evidence leaves the original request fenced and can block later owner admission. The pinned worker offers no reliable negative proof for such a transport failure.
 

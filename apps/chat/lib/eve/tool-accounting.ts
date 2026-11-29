@@ -25,13 +25,8 @@ export const withToolAccounting = <Input, Output extends ToolOutput>(
   if (costUsd !== undefined && (!Number.isFinite(costUsd) || costUsd < 0)) {
     throw new Error("Tool cost must be finite and nonnegative.");
   }
-  const {
-    outputSchema: _outputSchema,
-    toModelOutput,
-    label,
-    endsTurn,
-    ...options
-  } = definition;
+  const { outputSchema: _outputSchema, label, ...options } = definition;
+  const { endsTurn } = definition;
   return defineTool<Input, ToolResult<Output>>({
     ...options,
     async *execute(input, context) {
@@ -55,8 +50,8 @@ export const withToolAccounting = <Input, Output extends ToolOutput>(
       }
     },
     toModelOutput: async (result) =>
-      result.status === "success" && toModelOutput
-        ? await toModelOutput(result.output)
+      result.status === "success" && definition.toModelOutput
+        ? await definition.toModelOutput(result.output)
         : toolResultToModelOutput(result),
     endsTurn:
       typeof endsTurn === "function"

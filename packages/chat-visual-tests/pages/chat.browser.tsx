@@ -23,6 +23,7 @@ import {
   connectionResultTranscripts,
   endedActivityEvents,
   failedReplyEvents,
+  importedHistoryEvents,
   history,
   invoicesConversation,
   invoicesFollowupEvents,
@@ -147,6 +148,20 @@ test("validated tools preserve receipt results, failures and native fallbacks", 
     )
     .not.toBeInTheDocument();
   await page.screenshot({ path: "__screenshots__/validated-tools.png" });
+});
+
+test("renders imported EVE attachments and completed tools", async () => {
+  await renderRoute(conversation, {
+    ...request,
+    events: importedHistoryEvents,
+    transcripts: {},
+  });
+  await expect
+    .element(page.getByText("Archived invoice.pdf", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText("Historical lookup result retained."))
+    .toBeVisible();
 });
 
 test("active native turn swaps Stop for Send when a follow-up is drafted", async () => {

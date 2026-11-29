@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.13
+
+Pair with `chat-js@1.0.0-beta.4`. Sandbox registry items pin official `eve@1.6.0`, and conversation search indexes the text EVE records for imported history.
+
 ## 0.2.0-beta.12
 
 Add the optional Image Gallery for SVG and raster output. The Generate Image tool contributes completed images to Library. Pair with `chat-js@1.0.0-beta.3`.

@@ -1,5 +1,4 @@
 import { createRequire } from "node:module";
-import { runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
 import { applyWorkflowTransform } from "@eve-test/dist/src/internal/workflow-bundle/workflow-builders.js";
 
@@ -13,7 +12,7 @@ test.each(["workflow", "metadata", "client"] satisfies (
   | "metadata"
   | "client"
 )[])(
-  "the installed fork preserves the runtime workflow identity in %s mode",
+  "EVE uses the session workflow identity required by sandbox inventory in %s mode",
   async (mode) => {
     const result = await applyWorkflowTransform(
       "entry.js",
@@ -27,20 +26,3 @@ test.each(["workflow", "metadata", "client"] satisfies (
     ).toBe("workflow//eve//workflowEntry");
   }
 );
-
-test("fresh fork workflows register only the canonical runtime identity", async () => {
-  const result = await applyWorkflowTransform(
-    "entry.js",
-    'async function workflowEntry() { "use workflow"; return "recovered"; }',
-    "workflow",
-    entryPath,
-    process.cwd()
-  );
-  const workflows = new Map<string, () => Promise<string>>();
-  runInNewContext(result.code, { __private_workflows: workflows });
-  const current = workflows.get("workflow//eve//workflowEntry");
-  const persisted = workflows.get("workflow//@chat-js/eve//workflowEntry");
-  expect(persisted).toBeUndefined();
-  expect(current).toBeDefined();
-  await expect(current?.()).resolves.toBe("recovered");
-});
