@@ -176,6 +176,32 @@ for (const latest of ["1.0.0-alpha.2", "1.0.0-beta.9"]) {
   });
 }
 
+test("waits for the promoted npm tag to propagate without writing it again", async () => {
+  let reads = 0;
+  let writes = 0;
+  let waits = 0;
+  await promoteCliBeta(
+    cliBeta,
+    async () => {
+      reads += 1;
+      const latest = waits > 0 ? cliBeta.version : "1.0.0-beta.9";
+      return await Promise.resolve({
+        version: cliBeta.version,
+        "dist-tags": { latest, beta: cliBeta.version },
+      });
+    },
+    async () => {
+      writes += 1;
+      await Promise.resolve();
+    },
+    async () => {
+      waits += 1;
+      await Promise.resolve();
+    }
+  );
+  expect({ reads, writes, waits }).toEqual({ reads: 3, writes: 1, waits: 1 });
+});
+
 for (const tags of [
   { latest: "1.0.0-alpha.2", beta: "1.0.0-beta.11" },
   { latest: "1.0.0-beta.11", beta: cliBeta.version },

@@ -18,6 +18,8 @@ const npmViewSchema = registryResultSchema.or(
 );
 const isPrerelease = (version: string): boolean =>
   version.split("+")[0].includes("-");
+const LATEST_TAG_READ_ATTEMPTS = 8;
+const LATEST_TAG_READ_DELAY_MS = 2000;
 
 export interface ReleasePackage {
   readonly name: string;
@@ -137,7 +139,10 @@ const setLatestTag = async (entry: ReleasePackage): Promise<void> => {
 export const promoteCliBeta = async (
   entry: ReleasePackage,
   lookup: (entry: ReleasePackage) => Promise<unknown> = queryPublishedPackage,
-  setLatest: (entry: ReleasePackage) => Promise<void> = setLatestTag
+  setLatest: (entry: ReleasePackage) => Promise<void> = setLatestTag,
+  waitForRegistry: () => Promise<void> = async () => {
+    await Bun.sleep(LATEST_TAG_READ_DELAY_MS);
+  }
 ): Promise<void> => {
   if (
     entry.name !== "chat-js" ||
@@ -166,10 +171,18 @@ export const promoteCliBeta = async (
     return;
   }
   await setLatest(entry);
-  const updated = npmViewSchema.parse(await lookup(entry));
-  if (updated["dist-tags"].latest !== entry.version) {
-    throw new Error(`Latest did not resolve to ${entry.name}@${entry.version}`);
+  for (let attempt = 0; attempt < LATEST_TAG_READ_ATTEMPTS; attempt += 1) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Registry reads may lag the successful dist-tag write.
+    const updated = npmViewSchema.parse(await lookup(entry));
+    if (updated["dist-tags"].latest === entry.version) {
+      return;
+    }
+    if (attempt + 1 < LATEST_TAG_READ_ATTEMPTS) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Give the registry time to propagate the new tag before checking again.
+      await waitForRegistry();
+    }
   }
+  throw new Error(`Latest did not resolve to ${entry.name}@${entry.version}`);
 };
 
 export const assertPrereleasesPublished = async (
