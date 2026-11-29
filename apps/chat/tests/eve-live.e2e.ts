@@ -363,6 +363,7 @@ test("the composer selects models for initial and subsequent durable turns", asy
         turnId: eveUsage.turnId,
         costUsd: eveUsage.costUsd,
         chargedCents: eveUsage.chargedCents,
+        modelAttempt: eveUsage.modelAttempt,
       })
       .from(eveUsage)
       .where(eq(eveUsage.sessionId, sessionId))
@@ -379,8 +380,12 @@ test("the composer selects models for initial and subsequent durable turns", asy
     expect(entry.turnId).not.toBe("");
     expect(entry.costUsd).not.toBeNull();
   }
-  expect(chargedUsage.some((entry) => entry.chargedCents > 0)).toBe(true);
-  // Replay both turns from the beginning, even when the billing cursor is current.
+  expect(
+    chargedUsage.some(
+      (entry) => entry.modelAttempt === null && entry.chargedCents > 0
+    )
+  ).toBe(true);
+  // Replay tool receipts from both turns even when the billing cursor is current.
   await reconcileEveUsage(conversation.ownerId, sessionId, true);
   expect(await readUsage()).toEqual(chargedUsage);
 });
