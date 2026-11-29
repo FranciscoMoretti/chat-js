@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.4
+
+Generate apps with official `eve@1.6.0` and pair with registry `0.2.0-beta.13`. New edit and regeneration branches import private attachments and completed tools through EVE history. Start fresh sessions when switching from the fork.
+
 ## 1.0.0-beta.3
 
 Scaffold apps that can show preliminary tool results, install Image Gallery, and let registry tools contribute an option to the composer menu. Generated Vercel apps build their EVE worker once. Pair with registry `0.2.0-beta.12`.
