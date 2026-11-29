@@ -14,6 +14,7 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
+import { getEveInstalledToolRenderer } from "@/lib/ai/tool-renderer-registry";
 import type { ReadonlyEveMessagePart } from "@/lib/eve/readonly-message-types";
 import { toolResultSchema } from "@/lib/eve/tool-result";
 import { EveMessagePart } from "./eve-message-part";
@@ -41,6 +42,16 @@ const inlineDeliverableTools = new Set([
 ]);
 
 const isInlineDeliverable = (part: Extract<ActivityPart, { type: "tool" }>) => {
+  if (
+    part.state !== "approval" &&
+    part.state !== "blocked" &&
+    !(part.state === "completed" && typeof part.output === "string") &&
+    getEveInstalledToolRenderer(`tool-${part.name}`)
+      ?.acceptsPreliminaryOutput === true
+  ) {
+    // Keep the preview mounted in the message as a draft becomes a final result.
+    return true;
+  }
   if (part.state !== "completed") {
     return false;
   }
@@ -62,7 +73,7 @@ const isInlineDeliverable = (part: Extract<ActivityPart, { type: "tool" }>) => {
 const messageBlocks = (parts: readonly MessagePart[]): MessageBlock[] => {
   const blocks: MessageBlock[] = [];
   for (const { key, part } of parts) {
-    // Published files and generated media stay visible when activity is collapsed.
+    // Deliverables stay visible when activity is collapsed.
     const isActivity =
       part.type === "reasoning" ||
       (part.type === "tool" && !isInlineDeliverable(part));

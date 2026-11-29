@@ -14,6 +14,7 @@ import {
   prepareSelectedCreation,
 } from "@/lib/eve/pending-create";
 import { eveMessageDelivery } from "@/lib/eve/message-delivery";
+import type * as InstalledToolUI from "@/integrations/tools/ui";
 
 import {
   cancelledActivityEvents,
@@ -57,6 +58,43 @@ const request = {
   transcripts: invoicesTranscripts,
   trpc: invoicesTrpc,
 };
+
+vi.mock("@/integrations/tools/ui", async (importOriginal) => {
+  const { ui } = await importOriginal<typeof InstalledToolUI>();
+  const { defineToolRenderer } =
+    await import("@/chatjs/core/tools/define-renderer");
+  const { z } = await import("zod");
+  const outputSchema = z.object({
+    variations: z.array(z.object({ color: z.string() })),
+  });
+  return {
+    ui: {
+      ...ui,
+      "tool-fixtureSvg": defineToolRenderer({
+        inputSchema: z.object({}),
+        outputSchema,
+        preliminarySchema: outputSchema,
+        render: ({ tool }) =>
+          tool.state === "output-available" ? (
+            <div className="grid max-w-sm grid-cols-2 gap-2">
+              {tool.output.variations.map(({ color }, index) => (
+                <figure
+                  aria-label={`${tool.preliminary === true ? "Draft" : "Finished"} variation ${index + 1}`}
+                  className="rounded-md border p-2"
+                  key={color}
+                >
+                  <svg viewBox="0 0 48 36" aria-hidden="true">
+                    <circle cx="24" cy="18" r="12" fill={color} />
+                  </svg>
+                  <figcaption>Variation {index + 1}</figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : null,
+      }),
+    },
+  };
+});
 
 test("conversation", async () => {
   await renderRoute(conversation, request);
@@ -1696,6 +1734,77 @@ test("message activity renders reasoning, tool errors and falsy results in the c
     .element(page.getByTestId("message-reasoning"))
     .toHaveTextContent("Checking the inventory before answering.");
 });
+
+test.each(["running", "completed"] as const)(
+  "generated images stay visible with collapsed activity when %s",
+  async (state) => {
+    await renderRoute(conversation, {
+      ...request,
+      transcripts: {
+        [invoicesConversation.sessionId ?? ""]: [
+          {
+            id: "svg-request",
+            role: "user",
+            parts: [{ type: "text", text: "Draw two variations of a circle." }],
+          },
+          {
+            id: "svg-answer",
+            role: "assistant",
+            parts: [
+              {
+                type: "reasoning",
+                text: "Use the reference to choose the palette.",
+                state: "done",
+              },
+              {
+                type: "tool",
+                kind: "tool",
+                stepIndex: 0,
+                callId: "reference-read",
+                label: "Read reference",
+                name: "read_file",
+                state: "completed",
+                input: { path: "reference.png" },
+                output: "Reference loaded.",
+              },
+              {
+                type: "tool",
+                kind: "tool",
+                stepIndex: 1,
+                callId: "svg-call",
+                label: "Generate SVGs",
+                name: "fixtureSvg",
+                state,
+                input: {},
+                output: {
+                  kind: "chatjs.tool-result",
+                  status: "success",
+                  version: 1,
+                  output: {
+                    variations: [{ color: "#0d9488" }, { color: "#fb923c" }],
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    await expect
+      .element(page.getByRole("button", { name: "Worked 2 steps" }))
+      .toHaveAttribute("aria-expanded", "false");
+    const label = state === "running" ? "Draft" : "Finished";
+    await expect
+      .element(page.getByRole("figure", { name: `${label} variation 1` }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("figure", { name: `${label} variation 2` }))
+      .toBeVisible();
+    await expect
+      .element(page.getByText("Reference loaded.", { exact: true }))
+      .not.toBeInTheDocument();
+  }
+);
 
 test("native search connection result uses the generic tool view", async () => {
   await renderRoute(conversation, {

@@ -68,6 +68,8 @@ An EVE tool with an async generator executor yields progress snapshots before it
 
 The view receives each valid snapshot as `tool.state === "output-available"` with `tool.preliminary === true`. Each snapshot replaces the previous one for the same call. Use the preliminary flag to decide which actions to expose while the call is running. A malformed snapshot shows the waiting state. ChatJS validates the settled result using `outputSchema`.
 
+ChatJS displays these renderers directly in the message, so both the preview and the finished result stay visible when the activity summary is collapsed.
+
 ## Shared definitions
 
 You can share schemas, description and display metadata through a pure module:
