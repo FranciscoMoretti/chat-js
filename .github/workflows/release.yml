@@ -26,8 +26,8 @@ jobs:
     needs: scaffold-compatibility
     runs-on: ubuntu-22.04
     env:
-      CLI_VERSION: 1.0.0-beta.5
-      REGISTRY_VERSION: 0.2.0-beta.14
+      CLI_VERSION: 1.0.0-beta.6
+      REGISTRY_VERSION: 0.2.0-beta.15
     permissions:
       contents: write
       id-token: write

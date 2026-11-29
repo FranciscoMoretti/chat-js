@@ -52,7 +52,7 @@ export const EveToolResult = ({
     });
   }
   const preliminary =
-    Renderer.acceptsPreliminaryOutput === true &&
+    Renderer.acceptsPreliminaryOutput &&
     part.state === "running" &&
     part.output !== undefined &&
     part.output !== null &&

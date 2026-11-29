@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.15
+
+Pair with `chat-js@1.0.0-beta.6` for tool renderers that choose message or activity placement.
+
 ## 0.2.0-beta.14
 
 Pair with `chat-js@1.0.0-beta.5`. The Vercel Blob adapter uses an explicitly configured token when present. A store configured by ID alone uses the active request's OIDC token for private storage.

@@ -14,9 +14,10 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
+import { getEveInstalledToolRenderer } from "@/lib/ai/tool-renderer-registry";
 import type { ReadonlyEveMessagePart } from "@/lib/eve/readonly-message-types";
 import { toolResultSchema } from "@/lib/eve/tool-result";
-import { EveMessagePart } from "./eve-message-part";
+import { EveMessagePart, hasStructuredToolRenderer } from "./eve-message-part";
 import { EveInteraction } from "./eve-pending-input";
 
 type ActivityPart = Extract<
@@ -41,6 +42,21 @@ const inlineDeliverableTools = new Set([
 ]);
 
 const isInlineDeliverable = (part: Extract<ActivityPart, { type: "tool" }>) => {
+  const renderer = getEveInstalledToolRenderer(`tool-${part.name}`);
+  if (renderer?.placement === "activity") {
+    return false;
+  }
+  if (renderer?.placement === "message") {
+    return (
+      (part.state === "completed" && typeof part.output !== "string") ||
+      (part.state === "running" &&
+        renderer.acceptsPreliminaryOutput &&
+        part.output !== undefined &&
+        part.output !== null) ||
+      part.state === "failed" ||
+      part.state === "cancelled"
+    );
+  }
   if (part.state !== "completed") {
     return false;
   }
@@ -62,7 +78,7 @@ const isInlineDeliverable = (part: Extract<ActivityPart, { type: "tool" }>) => {
 const messageBlocks = (parts: readonly MessagePart[]): MessageBlock[] => {
   const blocks: MessageBlock[] = [];
   for (const { key, part } of parts) {
-    // Published files and generated media stay visible when activity is collapsed.
+    // Deliverables stay visible when activity is collapsed.
     const isActivity =
       part.type === "reasoning" ||
       (part.type === "tool" && !isInlineDeliverable(part));
@@ -125,7 +141,11 @@ const ActivityGroup = ({
   readonly children: ReactNode;
 }): ReactNode => {
   const [open, setOpen] = useState<boolean>();
-  if (steps.length === 1) {
+  const first = steps[0]?.part;
+  if (
+    steps.length === 1 &&
+    !(first?.type === "tool" && hasStructuredToolRenderer(first))
+  ) {
     return children;
   }
   const states = steps.map(({ part }) => stepState(part, view));
@@ -157,7 +177,7 @@ const ActivityGroup = ({
             <TraceDescription>
               {failures
                 ? `${failures} of ${steps.length} failed`
-                : `${steps.length} steps`}
+                : `${steps.length} ${steps.length === 1 ? "step" : "steps"}`}
             </TraceDescription>
           </TraceLine>
         </TraceCollapsibleTrigger>

@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.6
+
+Generate apps with explicit renderer placement for tool results and pair with registry `0.2.0-beta.15`.
+
 ## 1.0.0-beta.5
 
 Pair with registry `0.2.0-beta.14`. Newly created EVE edit and regeneration branches stay connected through the first turn, so the correct version appears without refreshing. Apps using Vercel Blob resolve private upload credentials for each request.
