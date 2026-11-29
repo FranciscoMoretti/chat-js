@@ -206,9 +206,17 @@ if (import.meta.main) {
   const packages = await publicPrereleases(process.cwd());
   if (process.argv[2] === "--promote-cli-beta") {
     const cli = packages.find(
-      (entry) => entry.name === "chat-js" && entry.version === process.argv[3]
+      (entry) => entry.name === "chat-js" && entry.tag === "beta"
     );
-    if (cli) {
+    if (cli === undefined) {
+      console.log("Skipping promotion. This checkout has no CLI beta.");
+    } else {
+      const verifiedVersion = process.argv[3];
+      if (cli.version !== verifiedVersion) {
+        throw new Error(
+          `Expected to verify chat-js@${cli.version}, but received ${verifiedVersion ?? "no version"}`
+        );
+      }
       await promoteCliBeta(cli);
     }
   } else {
