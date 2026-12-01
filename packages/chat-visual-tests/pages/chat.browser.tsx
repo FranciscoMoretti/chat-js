@@ -44,7 +44,7 @@ import {
   submittedActivityEvents,
   validatedToolTranscripts,
 } from "./fixtures";
-import { renderRoute } from "./render";
+import { captureVariants, renderRoute } from "./render";
 
 const conversation = (
   <ChatLayout>
@@ -1581,6 +1581,7 @@ test("idle conversation refresh keeps the completed reply controls visible", asy
     await expect
       .element(composer)
       .toHaveValue("Could you explain partial indexes?");
+    await captureVariants("refreshing");
   } finally {
     refresh.resolve(null);
   }
