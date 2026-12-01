@@ -74,26 +74,12 @@ const MultipleModelsSetting = ({
   readonly onCheckedChange: (checked: boolean) => void;
 }): React.JSX.Element => {
   const id = useId();
-  const descriptionId = `${id}-description`;
   return (
-    <div className="space-y-1.5 border-b px-3 py-2">
-      <div className="flex items-center justify-between">
-        <Label className="cursor-pointer text-sm" htmlFor={id}>
-          Use Multiple Models
-        </Label>
-        <Switch
-          aria-describedby={checked ? descriptionId : undefined}
-          checked={checked}
-          id={id}
-          onCheckedChange={onCheckedChange}
-        />
-      </div>
-      {checked && (
-        <p className="text-muted-foreground text-xs" id={descriptionId}>
-          Each model replies in its own branch. Replies run one at a time and
-          share workspace files.
-        </p>
-      )}
+    <div className="flex items-center justify-between border-b px-3 py-2">
+      <Label className="cursor-pointer text-sm" htmlFor={id}>
+        Use Multiple Models
+      </Label>
+      <Switch checked={checked} id={id} onCheckedChange={onCheckedChange} />
     </div>
   );
 };
