@@ -68,6 +68,7 @@ export const renderRoute = async (
   Object.assign(route, {
     agentError: null,
     agentStatus: "ready",
+    agentResume: undefined,
     agentAnswers: [],
     agentEventHandlers: new Map(),
     events: {},

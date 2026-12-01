@@ -128,6 +128,23 @@ test("conversation", async () => {
     .toBeVisible();
 });
 
+test("opening a saved conversation shows the history loading state", async () => {
+  await renderRoute(conversation, {
+    ...request,
+    agentStatus: "resuming",
+    transcripts: {},
+  });
+  await expect
+    .element(page.getByRole("textbox", { name: "Message" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText("Loading conversation", { exact: true }))
+    .toBeInTheDocument();
+  await expect
+    .element(page.getByTestId("message-assistant-loading"))
+    .not.toBeInTheDocument();
+});
+
 test("validated tools preserve receipt results, failures and native fallbacks", async () => {
   await renderRoute(conversation, {
     ...request,
@@ -436,7 +453,7 @@ test("display receipts settle with a fresh native agent wrapper", async () => {
     .toBeVisible();
 });
 
-test("edit replaces the selected history while sharing workspace", async () => {
+test("message opens in the inline editor", async () => {
   await renderRoute(conversation, {
     ...request,
     transcripts: Object.fromEntries(
@@ -455,31 +472,42 @@ test("edit replaces the selected history while sharing workspace", async () => {
   });
   await page.getByRole("button", { name: "Edit message" }).first().click();
   await expect
-    .element(
-      page.getByText(
-        "Replace this message in a new branch. Later messages are not included. All branches share workspace files and the installed environment. Forking does not roll files back."
-      )
-    )
+    .element(page.getByRole("button", { name: "Cancel edit" }))
     .toBeVisible();
+  await expect
+    .element(page.getByRole("textbox", { name: "Message" }).first())
+    .toHaveValue(invoicesConversation.firstMessage);
+  await expect
+    .element(page.getByText(/Replace this message in a new branch/u))
+    .not.toBeInTheDocument();
 });
 
-test("comparison explains the shared workspace in the model picker", async () => {
+test("model picker keeps the selected response count when reopened", async () => {
   await renderRoute(conversation, request);
   await page.getByTestId("model-selector").click();
-  await page.getByRole("switch", { name: "Use Multiple Models" }).click();
+  const multipleModels = page.getByRole("switch", {
+    name: "Use Multiple Models",
+  });
+  await multipleModels.click();
   await page.getByRole("button", { name: /^1× /u }).click();
   await page.getByRole("menuitem", { exact: true, name: "2x" }).click();
-  const description = page.getByText(
-    "Each model replies in its own branch. Replies run one at a time and share workspace files."
-  );
-  await expect.element(description).toBeVisible();
+  await expect.element(multipleModels).toBeChecked();
+  await expect
+    .element(page.getByRole("button", { name: /^2× /u }))
+    .toBeVisible();
   await page.screenshot({
     path: "__screenshots__/comparison-model-picker.png",
   });
   await userEvent.keyboard("{Escape}");
-  await expect.element(description).not.toBeInTheDocument();
+  await expect.element(multipleModels).not.toBeInTheDocument();
   await page.getByTestId("model-selector").click();
-  await expect.element(description).toBeVisible();
+  await expect.element(multipleModels).toBeChecked();
+  await expect
+    .element(page.getByRole("button", { name: /^2× /u }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText(/Each model replies in its own branch/u))
+    .not.toBeInTheDocument();
 });
 
 test("conversation whose creation was never confirmed", async () => {
@@ -1510,6 +1538,53 @@ test("conversation with persisted follow-up suggestions", async () => {
   await expect
     .element(page.getByRole("group", { name: "Related questions" }))
     .toBeVisible();
+  await page.viewport(390, 844);
+  const row = page
+    .getByRole("button", { name: "How do I measure the improvement?" })
+    .element().parentElement;
+  if (!row) {
+    throw new Error("Missing follow-up row");
+  }
+  expect(getComputedStyle(row).scrollbarWidth).toBe("none");
+  expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+  row.scrollLeft = row.scrollWidth;
+  expect(row.scrollLeft).toBeGreaterThan(0);
+  row.scrollLeft = 0;
+});
+
+test("idle conversation refresh keeps the completed reply controls visible", async () => {
+  const refresh = Promise.withResolvers<null>();
+  await renderRoute(conversation, {
+    ...request,
+    events: invoicesFollowupEvents,
+    trpc: invoicesFollowupTrpc,
+  });
+  const edit = page.getByRole("button", { name: "Edit message" }).first();
+  const feedback = page.getByTestId("message-upvote");
+  const related = page.getByRole("group", { name: "Related questions" });
+  const composer = page.getByRole("textbox", { name: "Message" });
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  await expect.element(related).toBeVisible();
+  await expect.element(edit).toBeEnabled();
+  await userEvent.fill(composer, "Could you explain partial indexes?");
+  await expect.element(send).toBeEnabled();
+
+  try {
+    route.agentResume = async () => {
+      await refresh.promise;
+    };
+    window.dispatchEvent(new Event("focus"));
+    await expect.element(edit).toBeDisabled();
+    await expect.element(feedback).toBeVisible();
+    await expect.element(related).toBeVisible();
+    await expect.element(send).toBeDisabled();
+    await expect
+      .element(composer)
+      .toHaveValue("Could you explain partial indexes?");
+  } finally {
+    refresh.resolve(null);
+  }
+  await expect.element(send).toBeEnabled();
 });
 
 test.each(["desktop", "mobile"] as const)(

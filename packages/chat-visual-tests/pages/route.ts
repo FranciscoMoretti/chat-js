@@ -25,6 +25,7 @@ export const route: {
   /** The error the replayed EVE session reports, as when the last reply failed. */
   agentError: Error | string | null;
   agentStatus: "ready" | "streaming" | "resuming";
+  agentResume?: () => Promise<void>;
   agentAnswers: Answer[];
   agentEventHandlers: Map<string, (event: SessionStreamEvent) => void>;
   events: Record<string, readonly SessionStreamEvent[]>;

@@ -58,6 +58,7 @@ interface ChatMessageListProps {
   readonly actionsDisabled?: boolean;
   readonly onEdit?: (message: ReadonlyEveMessage) => void;
   readonly suggestions?: ReadonlyReactNode;
+  readonly showSuggestions?: boolean;
   readonly onRegenerate?: (
     message: ReadonlyEveMessage,
     response: ReadonlyEveMessage
@@ -251,6 +252,7 @@ const EveMessageRow = ({
   onEdit,
   onRegenerate,
   suggestions,
+  showSuggestions = !actionsDisabled,
   editor,
   renderVersions,
   renderResponses,
@@ -322,7 +324,7 @@ const EveMessageRow = ({
       author={message.role}
       primitives={{ Message, MessageContent }}
       actions={actions}
-      followUp={isLast && !isReadonly && !actionsDisabled && suggestions}
+      followUp={isLast && !isReadonly && showSuggestions && suggestions}
     >
       <EveMessageContent
         inputDisabled={responseDisabled(isReadonly, disabled, inputDisabled)}

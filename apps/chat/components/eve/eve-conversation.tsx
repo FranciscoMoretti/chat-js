@@ -266,6 +266,20 @@ const conversationStatus = (
 const isExecutionBusy = (status: string | undefined): boolean =>
   status === "busy" || status === "resuming";
 
+const conversationPresentation = (
+  status: NativeChatAgent["status"],
+  hasMessages: boolean
+) => {
+  // Keep the visible controls in place while Eve catches up on a loaded chat.
+  const refreshing = status === "resuming" && hasMessages;
+  const presentationStatus = refreshing ? "idle" : status;
+  return {
+    refreshing,
+    status: presentationStatus,
+    loading: isExecutionBusy(presentationStatus),
+  };
+};
+
 const selectedConversationMessages = (
   messages: readonly ReadonlyEveMessage[],
   controller: Readonly<Pick<LogicalChat, "logicalId">>,
@@ -505,6 +519,7 @@ const EveConversationComposer = ({
   pendingMessage,
   status,
   turnOpen,
+  refreshing,
   activeModelId,
   busy,
   commandPending,
@@ -516,6 +531,7 @@ const EveConversationComposer = ({
   readonly pendingMessage: ReturnType<typeof useEveMessageDelivery>["pending"];
   readonly status: ReturnType<typeof useEveAgent>["status"];
   readonly turnOpen: boolean;
+  readonly refreshing: boolean;
   readonly activeModelId: string | undefined;
   readonly busy: boolean;
   readonly commandPending: boolean;
@@ -535,6 +551,7 @@ const EveConversationComposer = ({
       allowSendWhileStreaming
       disabled={
         !composerDraft.loaded ||
+        refreshing ||
         (busy && !steering) ||
         commandPending ||
         cancelPending ||
@@ -570,7 +587,7 @@ const EveConversationComposer = ({
       onStop={onStop}
       onSubmit={onSubmit}
       readOnly={Boolean(comparison)}
-      stopDisabled={cancelPending || status === "resuming"}
+      stopDisabled={cancelPending || refreshing || status === "resuming"}
     />
   );
 };
@@ -660,6 +677,11 @@ const EveConversation = ({
   ): string | undefined =>
     selectableResponseModel(responseModels, message.metadata);
   const busy = isExecutionBusy(agent.status);
+  const {
+    refreshing,
+    status: presentationStatus,
+    loading: showLoading,
+  } = conversationPresentation(agent.status, messages.length > 0);
   const { hasApproval, inputDisabled, turnOpen } = interactionControls(
     agent,
     commandFailure,
@@ -828,13 +850,13 @@ const EveConversation = ({
   };
   const handleEditSubmit = fork.submit;
   const statusLabel = conversationStatus(
-    agent.status,
-    busy,
+    presentationStatus,
+    showLoading,
     hasApproval,
     cancelPending
   );
   const actionLocks = conversationActionLocks({
-    busy,
+    busy: showLoading,
     commandPending,
     hasApproval,
     pendingMessage,
@@ -842,14 +864,15 @@ const EveConversation = ({
     snapshotError: snapshot.error,
     editingMessageId,
   });
+  const messageActionsDisabled = actionLocks.messageList || refreshing;
   return (
     <ChatConversationScreen
       branchId={branchId}
       header={header}
       messageList={{
-        actionsDisabled: actionLocks.messageList,
+        actionsDisabled: messageActionsDisabled,
         branchId,
-        disabled: busy || commandPending,
+        disabled: showLoading || commandPending,
         inputDisabled,
         isReadonly: false,
         messages,
@@ -931,7 +954,7 @@ const EveConversation = ({
             branchId={branchId}
             events={agent.events}
             lastMessage={lastMessage}
-            disabled={actionLocks.messageList}
+            disabled={messageActionsDisabled}
             onSelect={(suggestion) => {
               void run(async () => {
                 await submitDraft(suggestion, [], false);
@@ -939,13 +962,14 @@ const EveConversation = ({
             }}
           />
         ),
+        showSuggestions: !actionLocks.messageList,
         respond: (response) => {
           startEventAction(async () => {
             await respond(response);
           });
         },
       }}
-      status={composerStatus(agent.status)}
+      status={agent.status === "busy" ? "streaming" : "ready"}
       leading={
         initialMessage !== undefined &&
         initialMessage !== "" &&
@@ -998,8 +1022,9 @@ const EveConversation = ({
         <EveConversationComposer
           input={input}
           pendingMessage={pendingMessage}
-          status={agent.status}
+          status={presentationStatus}
           turnOpen={turnOpen}
+          refreshing={refreshing}
           activeModelId={activeModelId}
           busy={busy}
           commandPending={commandPending}

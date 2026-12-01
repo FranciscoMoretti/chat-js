@@ -3,6 +3,7 @@ import "../../registry/visual/setup";
 import type * as EveClient from "eve/client";
 import type { Answer } from "eve/events";
 import { MotionGlobalConfig } from "motion/react";
+import { useCallback, useState } from "react";
 import type { AnchorHTMLAttributes } from "react";
 import superjson, { serialize } from "superjson";
 import { afterEach, beforeEach, vi } from "vitest";
@@ -201,6 +202,18 @@ vi.mock("eve/react", () => {
       onEvent?: (event: EveClient.SessionStreamEvent) => void;
     }) => {
       const sessionId = initialSession?.sessionId ?? "";
+      const [resuming, setResuming] = useState(false);
+      const resume = useCallback(async () => {
+        if (!route.agentResume) {
+          return;
+        }
+        setResuming(true);
+        try {
+          await route.agentResume();
+        } finally {
+          setResuming(false);
+        }
+      }, []);
       if (onEvent) {
         route.agentEventHandlers.set(sessionId, onEvent);
       }
@@ -238,13 +251,15 @@ vi.mock("eve/react", () => {
           route.agentAnswers.push(...answers);
           return idle();
         },
-        resume: idle,
+        resume,
         send: idle,
         session: initialSession,
-        status: statuses[route.agentStatus],
       };
       agents.set(liveMessages, agent);
-      return { ...agent };
+      return {
+        ...agent,
+        status: resuming ? "resuming" : statuses[route.agentStatus],
+      };
     },
   };
 });

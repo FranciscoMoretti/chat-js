@@ -12,7 +12,7 @@ const Suggestions = ({
   children,
   ...props
 }: SuggestionsProps): React.JSX.Element => (
-  <div className={cn("flex w-full gap-2 overflow-x-auto overscroll-x-contain scroll-fade-x scrollbar-none", className)} {...props}>
+  <div className={cn("no-scrollbar flex w-full gap-2 overflow-x-auto overscroll-x-contain scroll-fade-x", className)} {...props}>
     {children}
   </div>
 );
