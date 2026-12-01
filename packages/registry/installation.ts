@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { eveItemIdSchema, eveRegistriesSchema } from "./eve-catalog";
-import { registrySourcesSchema } from "./registry-source";
+import { registryItemTemplate, registrySourcesSchema } from "./registry-source";
 import { agentConfigurationSchema } from "./agent-configuration";
 
 export const authProviders = ["google", "github", "vercel"] as const;
@@ -77,6 +77,20 @@ const installationSelectionSchema = z
         path: ["plugins"],
         message: "Choose one model picker: model-picker or parallel-responses.",
       });
+    }
+    for (const [index, source] of (selection.registrySources ?? []).entries()) {
+      const { namespace } = source;
+      const template =
+        namespace === undefined
+          ? undefined
+          : selection.eveRegistries?.[namespace];
+      if (template !== undefined && template !== registryItemTemplate(source)) {
+        context.addIssue({
+          code: "custom",
+          path: ["registrySources", index, "itemTemplate"],
+          message: `Use the same item template for ${namespace} throughout the preset.`,
+        });
+      }
     }
     const disabledDefaults = new Set<string>(
       selection.agent?.disabledDefaultTools

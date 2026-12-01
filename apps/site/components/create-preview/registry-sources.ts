@@ -93,7 +93,12 @@ export const fetchRegistryCatalog = async (
   url: string
 ): Promise<ExternalRegistryCatalog> => {
   const response = await fetch(url);
-  const body: unknown = await response.json();
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new Error("Could not load the registry.");
+  }
   if (!response.ok) {
     const parsed = z.object({ error: z.string() }).safeParse(body);
     throw new Error(

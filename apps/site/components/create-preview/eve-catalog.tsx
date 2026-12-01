@@ -35,6 +35,10 @@ import {
 } from "./registry-sources";
 import type { InstallationSelection } from "../../../../packages/registry/installation";
 
+const reservedAgentAnchors = new Set(["registries", "sandbox", "unavailable"]);
+const categoryAnchor = (category: string) =>
+  reservedAgentAnchors.has(category) ? `category:${category}` : category;
+
 const fetchCatalog = async (url: string): Promise<EveCatalogItem[]> => {
   const response = await fetch(url);
   if (!response.ok) {
@@ -85,16 +89,21 @@ export const EveCatalog = ({
     ...new Set([...selected, ...enabledEveDefaultTools(installation.agent)]),
   ];
   const selectedAppTools = resolution?.selection.tools ?? installation.tools;
+  const selectedAppPlugins =
+    resolution?.selection.plugins ?? installation.plugins;
+  const selectedAppAddresses = new Set([
+    ...selectedAppTools,
+    ...selectedAppPlugins,
+  ]);
   const appTools = catalog.filter((item) =>
     item.address === undefined
       ? item.definition?.kind === "tool" &&
         item.definition.agentCategory !== undefined &&
         !selected.includes(`@chatjs/${item.name}`)
-      : listedExternalAddresses.has(item.address) &&
+      : (listedExternalAddresses.has(item.address) ||
+          selectedAppAddresses.has(item.address)) &&
         (item.definition?.kind === "tool" || item.definition?.kind === "plugin")
   );
-  const selectedAppPlugins =
-    resolution?.selection.plugins ?? installation.plugins;
   const isAppItemSelected = (item: (typeof appTools)[number]) =>
     (item.definition?.kind === "plugin"
       ? selectedAppPlugins
@@ -113,7 +122,7 @@ export const EveCatalog = ({
   );
   const unavailable = unavailableRegistryItems(
     installation,
-    appTools,
+    catalog,
     externalRegistryUrls
   ).filter((item) => !pendingRegistries.has(item.registryUrl));
   const selectedCount =
@@ -152,7 +161,11 @@ export const EveCatalog = ({
     ...(data ?? []),
     ...externalEveItems,
     ...portableChatjsCapabilities(catalog).filter(
-      (item) => !appTools.some((app) => item.id === `@chatjs/${app.name}`)
+      (item) =>
+        !appTools.some(
+          (app) =>
+            app.address === undefined && item.id === `@chatjs/${app.name}`
+        )
     ),
     ...(skills.data ?? []),
   ];
@@ -216,7 +229,7 @@ export const EveCatalog = ({
             icon: <Database className="size-3.5 shrink-0" aria-hidden="true" />,
           },
           ...groups.map((group) => ({
-            id: group.id,
+            id: categoryAnchor(group.id),
             title: group.title,
             count: group.items.length + group.appItems.length,
             icon: (
@@ -324,7 +337,7 @@ export const EveCatalog = ({
             <ConfigurationSection
               key={group.id}
               prefix="agent"
-              id={group.id}
+              id={categoryAnchor(group.id)}
               title={group.title}
               icon={<AgentCategoryIcon category={group.id} />}
             >

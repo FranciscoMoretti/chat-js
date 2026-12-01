@@ -50,7 +50,6 @@ const CompactFeatureChoice = ({
   item,
   control,
   dependency,
-  registryUrl,
 }: {
   readonly item: InstallationCatalogItem;
   readonly control: {
@@ -60,7 +59,6 @@ const CompactFeatureChoice = ({
     handleCheckedChange: (checked: boolean) => void;
   };
   readonly dependency: string | null;
-  readonly registryUrl?: string;
 }) => (
   <CapabilityRow
     title={item.title}
@@ -69,7 +67,7 @@ const CompactFeatureChoice = ({
     description={item.description}
     source={item.source ?? "ChatJS"}
     badge={toolBadge(item.definition)}
-    registryUrl={registryUrl}
+    registryUrl={item.registryUrl}
     requiresChatJS={
       item.address === undefined
         ? requiresChatjs(item.definition)
@@ -172,8 +170,7 @@ export const FeatureChoices = ({
   readonly onSelectionChange?: (selection: InstallationSelection) => void;
   readonly onConfigureSetup?: ConfigureSetup;
 }) => {
-  const { installation, resolution, update, externalRegistryUrls } =
-    useInstallation();
+  const { installation, resolution, update } = useInstallation();
   if (!installation || !resolution) {
     return null;
   }
@@ -217,7 +214,6 @@ export const FeatureChoices = ({
               item={item}
               control={{ ...control, handleCheckedChange: onCheckedChange }}
               dependency={dependency}
-              registryUrl={externalRegistryUrls.get(address)}
             />
           );
         }

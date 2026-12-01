@@ -67,7 +67,13 @@ export const registrySourcesSchema = z
     (sources) =>
       new Set(sources.map((source) => source.url)).size === sources.length,
     "Add each registry index only once."
-  );
+  )
+  .refine((sources) => {
+    const namespaces = sources.flatMap(({ namespace }) =>
+      namespace === undefined ? [] : [namespace]
+    );
+    return new Set(namespaces).size === namespaces.length;
+  }, "Use each EVE namespace for only one registry.");
 
 export const registryItemTemplate = (source: RegistrySource): string =>
   source.itemTemplate ??

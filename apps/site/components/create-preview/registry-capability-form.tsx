@@ -37,9 +37,11 @@ export const RegistryCapabilityForm = () => {
             setError(parsed.error.issues[0].message);
             return;
           }
-          const source = installation.registrySources?.find(
-            (item) => item.namespace === namespace
-          );
+          const source = custom
+            ? installation.registrySources?.find(
+                (item) => item.namespace === namespace
+              )
+            : undefined;
           if (
             source &&
             template.trim() &&

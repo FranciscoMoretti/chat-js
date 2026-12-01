@@ -709,6 +709,7 @@ for (const width of [1440, 390]) {
     const nativeIndex = "https://eve.example/catalog/registry.json";
     const nativeTemplate = "https://eve.example/items/{name}.json";
     const svgAddress = "https://quiver.example/r/generate-svg.json";
+    const paletteAddress = "https://quiver.example/r/palette.json";
     let unavailable = false;
     await page.route("**/api/external-registry?*", async (route) => {
       const query = new URL(route.request().url()).searchParams;
@@ -732,13 +733,27 @@ for (const width of [1440, 390]) {
                 source: "Quiver",
                 title: "Generate SVGs",
                 description: "Generate editable SVG variations.",
-                dependencies: ["image-viewer"],
+                dependencies: ["image-viewer", paletteAddress],
                 definition: {
                   id: "generate-svg",
                   kind: "tool",
                   envRequirements: [{ options: [["QUIVERAI_API_KEY"]] }],
                   requiresTools: [],
                   tools: [{ toolExport: "generateSvg" }],
+                },
+              },
+              {
+                name: "palette",
+                address: paletteAddress,
+                source: "Quiver",
+                title: "Palette",
+                description: "Support SVG colors.",
+                dependencies: [],
+                definition: {
+                  id: "palette",
+                  kind: "plugin",
+                  contractVersion: 3,
+                  files: [],
                 },
               },
             ],
@@ -760,6 +775,16 @@ for (const width of [1440, 390]) {
                 title: "Insights",
                 description: "Summarize project activity.",
                 category: "analysis",
+                source: "Studio",
+                setup: false,
+                environment: [],
+                docs: "https://eve.example/help",
+              },
+              {
+                id: "@studio/tool/catalog-audit",
+                title: "Catalog audit",
+                description: "Review registry metadata.",
+                category: "registries",
                 source: "Studio",
                 setup: false,
                 environment: [],
@@ -867,6 +892,17 @@ for (const width of [1440, 390]) {
     await expect(svg).toBeChecked();
     await insight.check();
     await expect(insight).toBeChecked();
+    await expect(page.locator("#agent-registries")).toHaveCount(1);
+    const registriesCategory = page.locator('[id="agent-category:registries"]');
+    await expect(
+      registriesCategory.getByRole("checkbox", { name: /Catalog audit/u })
+    ).toBeVisible();
+    const requiredPalette = page.getByRole("checkbox", {
+      name: "Palette (Quiver)",
+      exact: true,
+    });
+    await expect(requiredPalette).toBeChecked();
+    await expect(requiredPalette).toBeDisabled();
     await expect(
       page.getByRole("region", { name: "analysis" }).getByText("Studio")
     ).toBeVisible();
@@ -924,10 +960,17 @@ for (const width of [1440, 390]) {
     );
     expect(recipe.tools).toContain(svgAddress);
     expect(recipe.plugins).toContain("image-viewer");
+    expect(recipe.plugins).toContain(paletteAddress);
     expect(recipe.eve).toContain("@studio/analysis/insights");
     expect(recipe.eveRegistries).toEqual({ "@studio": nativeTemplate });
     expect(recipe.registrySources).toHaveLength(2);
-    await page.keyboard.press("Escape");
+    const sharedSelection = page.url();
+    await page.goto(`/create?tab=agent&app=${encodeAppPreset(recipe)}`);
+    await expect(requiredPalette).toBeChecked();
+    await expect(
+      page.getByRole("region", { name: "Unavailable selections" })
+    ).toHaveCount(0);
+    await page.goto(sharedSelection);
 
     unavailable = true;
     await page.reload();
