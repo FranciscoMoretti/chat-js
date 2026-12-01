@@ -8,7 +8,9 @@ export const portableChatjsCapabilities = (
   catalog: readonly InstallationCatalogItem[]
 ): EveCatalogItem[] =>
   catalog.flatMap((item) =>
-    item.definition?.kind === "tool" && item.definition.native
+    item.address === undefined &&
+    item.definition?.kind === "tool" &&
+    item.definition.native
       ? [
           {
             id: `@chatjs/${item.name}`,

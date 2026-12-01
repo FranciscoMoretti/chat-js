@@ -694,3 +694,266 @@ test("an imported native research selection remains one Extension choice", async
     page.getByRole("checkbox", { name: "Deep Research", exact: true })
   ).not.toBeChecked();
 });
+
+for (const width of [1440, 390]) {
+  test(`External registries browse, share, export and remove at ${width}px`, async ({
+    page,
+    uiVerify,
+  }, testInfo) => {
+    uiVerify.disableAutoSnapshot();
+    await page.setViewportSize({ width, height: 1000 });
+    await page.route("**/api/eve-catalog", async (route) => {
+      await route.fulfill({ json: parseEveCatalog(catalogFixture) });
+    });
+    const chatjsIndex = "https://quiver.example/r/registry.json";
+    const nativeIndex = "https://eve.example/catalog/registry.json";
+    const nativeTemplate = "https://eve.example/items/{name}.json";
+    const svgAddress = "https://quiver.example/r/generate-svg.json";
+    let unavailable = false;
+    await page.route("**/api/external-registry?*", async (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const url = query.get("url");
+      if (url === chatjsIndex && unavailable) {
+        await route.fulfill({
+          status: 502,
+          json: { error: "Could not load Quiver." },
+        });
+        return;
+      }
+      if (url === chatjsIndex) {
+        await route.fulfill({
+          json: {
+            title: "Quiver",
+            eve: [],
+            chatjs: [
+              {
+                name: "generate-svg",
+                address: svgAddress,
+                source: "Quiver",
+                title: "Generate SVGs",
+                description: "Generate editable SVG variations.",
+                dependencies: ["image-viewer"],
+                definition: {
+                  id: "generate-svg",
+                  kind: "tool",
+                  envRequirements: [{ options: [["QUIVERAI_API_KEY"]] }],
+                  requiresTools: [],
+                  tools: [{ toolExport: "generateSvg" }],
+                },
+              },
+            ],
+            listed: [svgAddress],
+            skipped: 0,
+          },
+        });
+        return;
+      }
+      if (url === nativeIndex) {
+        expect(query.get("namespace")).toBe("@studio");
+        expect(query.get("itemTemplate")).toBe(nativeTemplate);
+        await route.fulfill({
+          json: {
+            title: "Studio",
+            eve: [
+              {
+                id: "@studio/analysis/insights",
+                title: "Insights",
+                description: "Summarize project activity.",
+                category: "analysis",
+                source: "Studio",
+                setup: false,
+                environment: [],
+                docs: "https://eve.example/help",
+              },
+            ],
+            chatjs: [],
+            listed: [],
+            skipped: 0,
+          },
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 422,
+        json: {
+          error:
+            url?.endsWith("/empty.json") === true
+              ? "This registry index is empty."
+              : "No supported capabilities found.",
+        },
+      });
+    });
+    await page.goto("/create");
+    const agentTab = page.getByRole("tab", { name: "Agent", exact: true });
+    await agentTab.click();
+    const sources = page.getByRole("region", { name: "External registries" });
+    const addButton = sources.getByRole("button", { name: "Add registry" });
+    const dialog = page.getByRole("dialog", { name: "Add registry" });
+    const input = dialog.getByRole("textbox", { name: "Registry index URL" });
+    const submit = dialog.getByRole("button", {
+      name: "Add registry",
+      exact: true,
+    });
+    await addButton.press("Enter");
+    await input.fill("not a url");
+    await input.press("Enter");
+    await expect(dialog.getByRole("alert")).toContainText("public HTTPS");
+    await input.fill("https://quiver.example/r/empty.json");
+    await submit.click();
+    await expect(dialog.getByRole("alert")).toContainText("is empty");
+    await input.fill("https://quiver.example/r/item.json");
+    await submit.click();
+    await expect(dialog.getByRole("alert")).toContainText(
+      "No supported capabilities"
+    );
+    await input.fill(chatjsIndex);
+    await input.press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(sources.getByText("Quiver", { exact: true })).toBeVisible();
+    await expect(
+      sources.getByRole("link", { name: "Registry index · quiver.example" })
+    ).toHaveAttribute("href", chatjsIndex);
+    await addButton.click();
+    await input.fill(chatjsIndex);
+    await submit.click();
+    await expect(dialog.getByRole("alert")).toContainText("only once");
+    await input.fill(nativeIndex);
+    await dialog
+      .getByRole("button", { name: "Installation addresses" })
+      .click();
+    await dialog.getByLabel("EVE namespace (optional)").fill("@studio");
+    await dialog
+      .getByLabel("Item URL template (optional)")
+      .fill(nativeTemplate);
+    await uiVerify.snapshot(
+      "external registry index and native address mapping"
+    );
+    await page.screenshot({ path: testInfo.outputPath("add-registry.png") });
+    await submit.click();
+
+    const tools = page.getByRole("region", { name: "Tools", exact: true });
+    const svgCard = tools.getByRole("article").filter({
+      has: page.getByText("Generate SVGs", { exact: true }),
+    });
+    const svg = svgCard.getByRole("checkbox", {
+      name: "Generate SVGs (Quiver)",
+      exact: true,
+    });
+    const insight = page.getByRole("checkbox", {
+      name: "Insights (@studio/analysis/insights)",
+      exact: true,
+    });
+    const externalBadge = svgCard.getByTitle("External registry: Quiver");
+    await expect(externalBadge).toHaveText("Quiver");
+    await expect(externalBadge.locator("svg")).toBeVisible();
+    const quiverSource = sources.getByText("Quiver", { exact: true });
+    const studioSource = sources.getByText("Studio · @studio", { exact: true });
+    const quiverColor = await quiverSource.evaluate(
+      (element) => getComputedStyle(element).color
+    );
+    await expect(externalBadge).toHaveCSS("color", quiverColor);
+    await expect(studioSource).not.toHaveCSS("color", quiverColor);
+    const [titleBox, badgeBox] = await Promise.all([
+      svgCard.getByText("Generate SVGs", { exact: true }).boundingBox(),
+      externalBadge.boundingBox(),
+    ]);
+    if (titleBox === null || badgeBox === null) {
+      throw new Error("The tool title and its source badge must be visible.");
+    }
+    expect(badgeBox.y + badgeBox.height / 2).toBeCloseTo(
+      titleBox.y + titleBox.height / 2
+    );
+    await svg.press("Space");
+    await expect(svg).toBeChecked();
+    await insight.check();
+    await expect(insight).toBeChecked();
+    await expect(
+      page.getByRole("region", { name: "analysis" }).getByText("Studio")
+    ).toBeVisible();
+    await jumpToCategory(page, width, "Registries", "registries");
+    await expect(sources.getByText("1 selected", { exact: true })).toHaveCount(
+      2
+    );
+    await uiVerify.snapshot("matching registry cards and source badges");
+    await page.screenshot({
+      path: testInfo.outputPath("registry-sources.png"),
+    });
+    if (width === 1440) {
+      const themeToggle = page.getByRole("button", {
+        name: "Toggle theme",
+        exact: true,
+      });
+      await themeToggle.click();
+      await expect(page.locator("html")).toHaveClass(/dark/u);
+      const darkQuiverColor = await quiverSource.evaluate(
+        (element) => getComputedStyle(element).color
+      );
+      await expect(externalBadge).toHaveCSS("color", darkQuiverColor);
+      expect(darkQuiverColor).not.toBe(quiverColor);
+      await expect(
+        page
+          .getByRole("region", { name: "Tools", exact: true })
+          .getByText("ChatJS", { exact: true })
+          .first()
+      ).toBeVisible();
+      await uiVerify.snapshot(
+        "external and built-in source badges in dark mode"
+      );
+      await page.screenshot({
+        path: testInfo.outputPath("registry-sources-dark.png"),
+      });
+      await themeToggle.click();
+      await page.getByRole("button", { name: "Share", exact: true }).click();
+      const shared = await page.evaluate(
+        async () => await navigator.clipboard.readText()
+      );
+      const sharedUrl = new URL(shared);
+      expect(sharedUrl.pathname).toBe("/create");
+      expect(sharedUrl.searchParams.get("tab")).toBe("agent");
+      await page.goto(shared);
+    } else {
+      await page.reload();
+    }
+    await expect(agentTab).toHaveAttribute("aria-selected", "true");
+    await expect(svg).toBeChecked();
+    await expect(insight).toBeChecked();
+
+    await page.getByRole("button", { name: "Get Code", exact: true }).click();
+    const recipe = commandAppPreset(
+      await page.getByTestId("create-command").textContent()
+    );
+    expect(recipe.tools).toContain(svgAddress);
+    expect(recipe.plugins).toContain("image-viewer");
+    expect(recipe.eve).toContain("@studio/analysis/insights");
+    expect(recipe.eveRegistries).toEqual({ "@studio": nativeTemplate });
+    expect(recipe.registrySources).toHaveLength(2);
+    await page.keyboard.press("Escape");
+
+    unavailable = true;
+    await page.reload();
+    await expect(agentTab).toHaveAttribute("aria-selected", "true");
+    await expect(
+      sources.getByText(/Could not load Quiver.*selections are saved/u)
+    ).toBeVisible();
+    await expect(insight).toBeChecked();
+    await uiVerify.snapshot(
+      "unavailable external registry preserves selections"
+    );
+    unavailable = false;
+    await sources
+      .getByRole("button", { name: "Retry registry", exact: true })
+      .click();
+    await expect(svg).toBeChecked();
+    await sources
+      .getByRole("button", { name: "Remove Quiver", exact: true })
+      .click();
+    const removal = page.getByRole("alertdialog");
+    await expect(removal).toContainText("1 selected item");
+    await uiVerify.snapshot("remove registry with selected tool");
+    await removal
+      .getByRole("button", { name: "Remove registry", exact: true })
+      .click();
+    await expect(svg).toHaveCount(0);
+    await expect(insight).toBeChecked();
+  });
+}

@@ -62,6 +62,9 @@ const parseDefinition = (input: unknown, name: string): Definition => {
 };
 export interface InstallationCatalogItem {
   name: string;
+  address?: string;
+  source?: string;
+  docs?: string;
   title: string;
   description: string;
   dependencies: string[];
@@ -70,27 +73,49 @@ export interface InstallationCatalogItem {
 }
 
 /** Metadata only: no component imports, source files, credentials or installer effects. */
+export const installationCatalogItem = (
+  item: Pick<
+    RegistryItem,
+    "name" | "title" | "description" | "registryDependencies" | "meta"
+  >
+): InstallationCatalogItem => ({
+  ...(isCreateIcon(item.meta?.icon) ? { icon: item.meta.icon } : {}),
+  name: item.name,
+  title:
+    item.title ??
+    item.name
+      .split("-")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" "),
+  description: item.description ?? "",
+  dependencies: (item.registryDependencies ?? [])
+    .filter((source) => source.startsWith("@chatjs/"))
+    .map((source) => source.slice("@chatjs/".length)),
+  definition:
+    item.meta?.chatjs === undefined
+      ? undefined
+      : parseDefinition(item.meta.chatjs, item.name),
+});
+
 export const installationCatalog = (
   items: readonly RegistryItem[]
-): InstallationCatalogItem[] =>
-  items.map((item) => ({
-    ...(isCreateIcon(item.meta?.icon) ? { icon: item.meta.icon } : {}),
-    name: item.name,
-    title:
-      item.title ??
-      item.name
-        .split("-")
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(" "),
-    description: item.description ?? "",
-    dependencies: (item.registryDependencies ?? [])
-      .filter((source) => source.startsWith("@chatjs/"))
-      .map((source) => source.slice("@chatjs/".length)),
-    definition:
-      item.meta?.chatjs === undefined
-        ? undefined
-        : parseDefinition(item.meta.chatjs, item.name),
-  }));
+): InstallationCatalogItem[] => items.map(installationCatalogItem);
+
+export const catalogItemAddress = (item: InstallationCatalogItem): string =>
+  item.address ?? item.definition?.id ?? item.name;
+
+const catalogItemKey = (item: InstallationCatalogItem): string =>
+  item.address ?? item.name;
+
+export const matchesCatalogItem = (
+  item: InstallationCatalogItem,
+  source: string
+) =>
+  item.address === undefined
+    ? item.definition?.id === source ||
+      item.name === source ||
+      `@chatjs/${item.name}` === source
+    : item.address === source;
 
 const mediaIssues = (
   definition: Extract<Definition, { kind: "tool" }>,
@@ -204,7 +229,8 @@ const nativeCapabilityIssues = (
       return [];
     }
     const definition = catalog.find(
-      (item) => item.name === id.slice("@chatjs/".length)
+      (item) =>
+        item.address === undefined && item.name === id.slice("@chatjs/".length)
     )?.definition;
     return definition?.kind === "tool" ? [definition] : [];
   });
@@ -238,23 +264,21 @@ export const resolveInstallationSelection = (
   const find = (source: string, kind: Definition["kind"]) =>
     catalog.find(
       (item) =>
-        item.definition?.kind === kind &&
-        (item.definition.id === source ||
-          item.name === source ||
-          `@chatjs/${item.name}` === source)
+        item.definition?.kind === kind && matchesCatalogItem(item, source)
     );
   const visit = (item: InstallationCatalogItem, reason?: string): void => {
+    const key = catalogItemKey(item);
     if (reason !== undefined) {
-      reasons[item.name] = [
-        ...new Set([...(reasons[item.name] ?? []), reason]),
-      ];
+      reasons[key] = [...new Set([...(reasons[key] ?? []), reason])];
     }
-    if (selected.has(item.name)) {
+    if (selected.has(key)) {
       return;
     }
-    selected.set(item.name, item);
+    selected.set(key, item);
     for (const name of item.dependencies) {
-      const dependency = catalog.find((candidate) => candidate.name === name);
+      const dependency = catalog.find(
+        (candidate) => catalogItemKey(candidate) === name
+      );
       if (dependency) {
         visit(dependency, item.title);
       } else {
@@ -263,7 +287,14 @@ export const resolveInstallationSelection = (
     }
     if (item.definition?.kind === "plugin") {
       for (const id of item.definition.requiresPlugins ?? []) {
-        const dependency = find(id, "plugin");
+        const dependency =
+          catalog.find(
+            (candidate) =>
+              item.address !== undefined &&
+              candidate.source === item.source &&
+              candidate.definition?.kind === "plugin" &&
+              candidate.definition.id === id
+          ) ?? find(id, "plugin");
         if (dependency) {
           visit(dependency, item.title);
         } else {
@@ -309,12 +340,27 @@ export const resolveInstallationSelection = (
   const definitions = [...selected.values()].flatMap((item) =>
     item.definition ? [item.definition] : []
   );
-  selection.plugins = definitions
-    .filter((item) => item.kind === "plugin")
-    .map((item) => item.id);
-  selection.tools = definitions
-    .filter((item) => item.kind === "tool")
-    .map((item) => item.id);
+  const capabilities = [...selected.values()].filter(
+    (item) =>
+      item.definition?.kind === "plugin" || item.definition?.kind === "tool"
+  );
+  const installedIds = new Map<string, InstallationCatalogItem>();
+  for (const item of capabilities) {
+    const id = `${item.definition?.kind}:${item.definition?.id}`;
+    const previous = installedIds.get(id);
+    if (previous !== undefined) {
+      issues.push(
+        `Choose one registry for ${item.title} (${item.definition?.id}).`
+      );
+    }
+    installedIds.set(id, item);
+  }
+  selection.plugins = capabilities
+    .filter((item) => item.definition?.kind === "plugin")
+    .map(catalogItemAddress);
+  selection.tools = capabilities
+    .filter((item) => item.definition?.kind === "tool")
+    .map(catalogItemAddress);
   issues.push(
     ...(selection.eve ?? []).flatMap((id) => {
       const issue = eveCompositionIssue(id);

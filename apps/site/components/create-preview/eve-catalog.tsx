@@ -11,6 +11,9 @@ import {
 } from "../../../../packages/registry/agent-configuration";
 import { FeatureChoices } from "./installation-choices";
 import { ConfigurationSection } from "./configuration-section";
+import { Database } from "lucide-react";
+import { catalogItemAddress } from "../../../../packages/registry/installation-catalog";
+import { RegistrySourcesPanel } from "./registry-sources-panel";
 import { RegistryCapabilityForm } from "./registry-capability-form";
 import { portableChatjsCapabilities } from "../../../../packages/registry/chatjs-capabilities";
 import { useState } from "react";
@@ -45,7 +48,15 @@ export const EveCatalog = ({
   readonly children: ReactNode;
   readonly onAppToolSelectionChange: (selection: InstallationSelection) => void;
 }) => {
-  const { installation, resolution, update, catalog } = useInstallation();
+  const {
+    installation,
+    resolution,
+    update,
+    catalog,
+    externalEveItems,
+    externalRegistryUrls,
+    listedExternalAddresses,
+  } = useInstallation();
   const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
     "/api/eve-catalog",
     fetchCatalog,
@@ -69,21 +80,26 @@ export const EveCatalog = ({
     ...new Set([...selected, ...enabledEveDefaultTools(installation.agent)]),
   ];
   const selectedAppTools = resolution?.selection.tools ?? installation.tools;
-  const appTools = catalog.filter(
-    (item) =>
-      item.definition?.kind === "tool" &&
-      item.definition.agentCategory !== undefined &&
-      !selected.includes(`@chatjs/${item.name}`)
+  const appTools = catalog.filter((item) =>
+    item.address === undefined
+      ? item.definition?.kind === "tool" &&
+        item.definition.agentCategory !== undefined &&
+        !selected.includes(`@chatjs/${item.name}`)
+      : listedExternalAddresses.has(item.address) &&
+        (item.definition?.kind === "tool" || item.definition?.kind === "plugin")
   );
+  const selectedAppPlugins =
+    resolution?.selection.plugins ?? installation.plugins;
+  const isAppItemSelected = (item: (typeof appTools)[number]) =>
+    (item.definition?.kind === "plugin"
+      ? selectedAppPlugins
+      : selectedAppTools
+    ).includes(catalogItemAddress(item));
   const visibleAppTools = appTools.filter(
-    (item) =>
-      !selectedOnly || selectedAppTools.includes(item.definition?.id ?? "")
+    (item) => !selectedOnly || isAppItemSelected(item)
   );
   const selectedCount =
-    enabled.length +
-    appTools.filter((item) =>
-      selectedAppTools.includes(item.definition?.id ?? "")
-    ).length;
+    enabled.length + appTools.filter((item) => isAppItemSelected(item)).length;
   const toggle = (id: string, checked: boolean) => {
     const defaultTool = eveDefaultToolIds.find((tool) => tool === id);
     const agent = installation.agent ?? defaultAgentConfiguration;
@@ -114,6 +130,7 @@ export const EveCatalog = ({
   };
   const knownItems = [
     ...(data ?? []),
+    ...externalEveItems,
     ...portableChatjsCapabilities(catalog).filter(
       (item) => !appTools.some((app) => item.id === `@chatjs/${app.name}`)
     ),
@@ -141,6 +158,9 @@ export const EveCatalog = ({
       categories.set(item.category, item.category);
     }
   }
+  if (appTools.some((item) => item.definition?.kind === "plugin")) {
+    categories.set("plugin", "Plugins");
+  }
   const visible = items.filter(
     (item) =>
       enabled.includes(item.id) ||
@@ -153,8 +173,9 @@ export const EveCatalog = ({
       items: visible.filter((item) => item.category === id),
       appItems: visibleAppTools.filter(
         (item) =>
-          item.definition?.kind === "tool" &&
-          item.definition.agentCategory === id
+          (item.definition?.kind === "tool"
+            ? (item.definition.agentCategory ?? "tool")
+            : "plugin") === id
       ),
     }))
     .filter(
@@ -169,6 +190,11 @@ export const EveCatalog = ({
         label="Agent categories"
         prefix="agent"
         sections={[
+          {
+            id: "registries",
+            title: "Registries",
+            icon: <Database className="size-3.5 shrink-0" aria-hidden="true" />,
+          },
           ...groups.map((group) => ({
             id: group.id,
             title: group.title,
@@ -208,6 +234,7 @@ export const EveCatalog = ({
         </Button>
       </CategoryNavigation>
       <div className="min-w-0 space-y-7">
+        <RegistrySourcesPanel />
         {isLoading && (
           <output className="text-muted-foreground text-sm">
             Loading EVE catalog…
@@ -344,6 +371,7 @@ export const EveCatalog = ({
                       category={item.category}
                       description={item.description}
                       source={item.source}
+                      registryUrl={externalRegistryUrls.get(item.id)}
                       requiresChatJS={item.requiresChatJS}
                       docs={item.docs}
                       reason={issue}

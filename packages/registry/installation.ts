@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { eveItemIdSchema, eveRegistriesSchema } from "./eve-catalog";
+import { registrySourcesSchema } from "./registry-source";
 import { agentConfigurationSchema } from "./agent-configuration";
 
 export const authProviders = ["google", "github", "vercel"] as const;
@@ -53,6 +54,7 @@ const installationSelectionSchema = z
   .strictObject({
     agent: agentConfigurationSchema.optional(),
     eveRegistries: eveRegistriesSchema.optional(),
+    registrySources: registrySourcesSchema.optional(),
     eve: z
       .array(eveItemIdSchema)
       .max(200)

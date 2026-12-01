@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import type { createSections } from "../../../../../packages/registry/create-catalog"
 import { Share03Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
@@ -11,7 +12,7 @@ import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button"
 import { usePresetCode } from "@/vendor/shadcn-create/hooks/use-design-system"
 import { useDesignSystemSearchParams } from "@/vendor/shadcn-create/lib/search-params"
 
-export function ShareButton() {
+export function ShareButton({ tab }: { readonly tab: (typeof createSections)[number]["value"] }) {
   const [params] = useDesignSystemSearchParams()
   const presetCode = usePresetCode()
   const { installation } = useInstallation()
@@ -23,6 +24,7 @@ export function ShareButton() {
     // Only known public setup fields are shared; provider credentials never belong in links.
     const allowed = ["preset", "base", "item", "rtl", "pointer", "size", "storage-config", "app", "installation"]
     for (const key of [...url.searchParams.keys()]) if (!allowed.includes(key)) url.searchParams.delete(key)
+    url.searchParams.set("tab", tab)
     if (installation) {
       for (const [key, value] of Object.entries(encodeInstallationQuery(installation))) {
         if (value === null) url.searchParams.delete(key)
@@ -48,7 +50,7 @@ export function ShareButton() {
       },
     })
     setHasCopied(copied)
-  }, [params, presetCode, installation])
+  }, [params, presetCode, installation, tab])
 
   return (
     <Button variant="outline" className="hidden sm:flex" disabled={!installation} onClick={handleCopy}>

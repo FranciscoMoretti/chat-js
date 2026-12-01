@@ -1,5 +1,6 @@
 import { CapabilityVisual } from "./capability-visual";
-import { ArrowUpRight, Info } from "lucide-react";
+import { registryAccent } from "./registry-sources";
+import { ArrowUpRight, Database, Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import {
@@ -15,6 +16,7 @@ import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
 export const CapabilityRow = ({
   title,
   badge,
+  registryUrl,
   visualId,
   category,
   description,
@@ -33,6 +35,7 @@ export const CapabilityRow = ({
 }: {
   readonly title: string;
   readonly badge?: string;
+  readonly registryUrl?: string;
   readonly visualId: string;
   readonly category?: string;
   readonly description: string;
@@ -61,11 +64,28 @@ export const CapabilityRow = ({
     >
       <CapabilityVisual id={visualId} category={category} />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm leading-5 font-medium break-words">
-          {title}
-          {badge !== undefined && (
-            <span className="bg-muted text-muted-foreground ms-2 inline-flex rounded px-1.5 py-0.5 align-middle text-[10px] leading-4 font-medium">
-              {badge}
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-5 font-medium">
+          <span className="min-w-0 break-words">{title}</span>
+          {(badge !== undefined || registryUrl !== undefined) && (
+            <span
+              title={
+                registryUrl === undefined
+                  ? undefined
+                  : `External registry: ${source}`
+              }
+              data-registry-accent={
+                registryUrl === undefined
+                  ? undefined
+                  : registryAccent(registryUrl)
+              }
+              className="registry-source-badge bg-muted text-muted-foreground inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-[10px] leading-4 font-medium"
+            >
+              {registryUrl !== undefined && (
+                <Database aria-hidden="true" className="size-2.5 shrink-0" />
+              )}
+              <span className="truncate">
+                {registryUrl === undefined ? badge : source}
+              </span>
             </span>
           )}
         </span>

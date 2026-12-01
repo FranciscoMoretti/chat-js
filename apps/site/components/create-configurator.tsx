@@ -2,6 +2,7 @@
 
 import { createSections } from "../../../packages/registry/create-catalog";
 import { Suspense, useEffect, useState } from "react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import dynamic from "next/dynamic";
 import { Brand } from "./brand";
 import { Monitor, Smartphone } from "lucide-react";
@@ -64,17 +65,23 @@ const previewItems = [
 ];
 const itemsByBase = { base: previewItems, radix: previewItems };
 
+const createTabParser = parseAsStringLiteral(
+  createSections.map(({ value }) => value)
+)
+  .withDefault("appearance")
+  .withOptions({ history: "push", clearOnDefault: false });
+
 const CreateWorkspace = () => {
   const [params, setParams] = useDesignSystemSearchParams();
-  const [view, setView] = useState("appearance");
+  const [view, setView] = useQueryState("tab", createTabParser);
   const [setupRequest, setSetupRequest] = useState<{
     destination?: SetupDestination;
   } | null>(null);
   const configureSetup: ConfigureSetup = (destination) => {
-    setView(destination === "plugins" ? "plugins" : "setup");
-    if (destination === "tools" || destination === "sandbox") {
-      setView("agent");
-    }
+    const setupTab = destination === "plugins" ? "plugins" : "setup";
+    void setView(
+      destination === "tools" || destination === "sandbox" ? "agent" : setupTab
+    );
     setSetupRequest({ destination });
   };
   useEffect(() => {
@@ -101,7 +108,14 @@ const CreateWorkspace = () => {
   return (
     <Tabs
       value={view}
-      onValueChange={setView}
+      onValueChange={(value) => {
+        const nextView = createSections.find(
+          (section) => section.value === value
+        )?.value;
+        if (nextView !== undefined) {
+          void setView(nextView);
+        }
+      }}
       className="chatjs-create-shell group/layout bg-background text-foreground relative z-10 flex h-svh min-h-0 flex-col gap-0 overflow-hidden"
       data-slot="layout"
     >
@@ -132,7 +146,7 @@ const CreateWorkspace = () => {
               onConfigureSetup={configureSetup}
             />
           </section>
-          <ShareButton />
+          <ShareButton tab={view} />
           {view === "setup" && (
             <SetupSummary onConfigureSetup={configureSetup} />
           )}

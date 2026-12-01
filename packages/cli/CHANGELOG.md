@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.7
+
+Install public external ChatJS tools and plugins from Create app presets. Generated apps use the tested tRPC versions so fresh installs pass scaffold lint.
+
 ## 1.0.0-beta.6
 
 Generate apps with explicit renderer placement for tool results and pair with registry `0.2.0-beta.15`.

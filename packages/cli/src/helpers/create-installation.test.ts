@@ -249,3 +249,24 @@ test("legacy external storage keys retain their adapter's JSON values", async ()
     ]);
   });
 });
+
+test("app presets retain public external item addresses for the installation planner", () => {
+  const tool = "https://registry.example/r/tool.json";
+  const plugin = "https://registry.example/r/plugin.json";
+  const selection = {
+    gateway: "vercel",
+    tools: [tool],
+    plugins: [plugin],
+    registrySources: [
+      {
+        url: "https://registry.example/r/registry.json",
+        selected: [tool, plugin],
+      },
+    ],
+    eve: ["@example/analysis/insights"],
+    eveRegistries: { "@example": "https://registry.example/items/{name}.json" },
+  };
+  expect(
+    readCreateInstallation({ appPreset: encodeAppPreset(selection) })
+  ).toEqual(selection);
+});

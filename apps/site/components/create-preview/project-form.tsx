@@ -340,10 +340,8 @@ export const ProjectForm = ({
                   </p>
                 )}
                 <p className="text-muted-foreground px-6 py-4 text-xs">
-                  Add API keys and other credentials after installation. The App
-                  preset contains built-in selections; custom provider values
-                  are included separately in the command. This command requires
-                  the CLI from this branch until App presets are released.
+                  Add API keys and other credentials after installation. The app
+                  preset contains your selections and public registry addresses.
                 </p>
               </FieldGroup>
             ) : (
