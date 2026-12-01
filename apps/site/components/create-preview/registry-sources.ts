@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { eveCatalogItemsSchema } from "../../../../packages/registry/eve-catalog";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
+import type { InstallationSelection } from "../../../../packages/registry/installation";
+import { publicRegistryUrlSchema } from "../../../../packages/registry/registry-source";
 import type { RegistrySource } from "../../../../packages/registry/registry-source";
 import type { ExternalRegistryCatalog } from "../../lib/external-registry";
 
@@ -33,6 +35,40 @@ export const registryDiscoveryUrl = ({
   }
   return `/api/external-registry?${query}`;
 };
+
+export const unavailableRegistryItems = (
+  installation: InstallationSelection,
+  available: readonly InstallationCatalogItem[],
+  registryUrls: ReadonlyMap<string, string>
+) =>
+  (["tools", "plugins"] as const).flatMap((key) =>
+    installation[key].flatMap((address) => {
+      const parsed = publicRegistryUrlSchema.safeParse(address);
+      const kind = key === "tools" ? "tool" : "plugin";
+      if (
+        !parsed.success ||
+        available.some(
+          (item) => item.address === address && item.definition?.kind === kind
+        )
+      ) {
+        return [];
+      }
+      const url = new URL(parsed.data);
+      const registryUrl = registryUrls.get(address) ?? parsed.data;
+      return [
+        {
+          address,
+          key,
+          kind,
+          registryUrl,
+          title:
+            url.pathname.split("/").findLast((segment) => segment.length > 0) ??
+            url.hostname,
+          source: new URL(registryUrl).hostname,
+        },
+      ];
+    })
+  );
 
 const itemShape = z.object({
   name: z.string(),

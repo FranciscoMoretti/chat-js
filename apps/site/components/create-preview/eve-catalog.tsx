@@ -29,6 +29,10 @@ import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
 import { useInstallation } from "./installation-provider";
+import {
+  registryDiscoveryUrl,
+  unavailableRegistryItems,
+} from "./registry-sources";
 import type { InstallationSelection } from "../../../../packages/registry/installation";
 
 const fetchCatalog = async (url: string): Promise<EveCatalogItem[]> => {
@@ -56,6 +60,7 @@ export const EveCatalog = ({
     externalEveItems,
     externalRegistryUrls,
     listedExternalAddresses,
+    registryResults,
   } = useInstallation();
   const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
     "/api/eve-catalog",
@@ -98,8 +103,23 @@ export const EveCatalog = ({
   const visibleAppTools = appTools.filter(
     (item) => !selectedOnly || isAppItemSelected(item)
   );
+  const pendingRegistries = new Set(
+    installation.registrySources
+      ?.filter(
+        (source) =>
+          registryResults?.[registryDiscoveryUrl(source)] === undefined
+      )
+      .map((source) => source.url)
+  );
+  const unavailable = unavailableRegistryItems(
+    installation,
+    appTools,
+    externalRegistryUrls
+  ).filter((item) => !pendingRegistries.has(item.registryUrl));
   const selectedCount =
-    enabled.length + appTools.filter((item) => isAppItemSelected(item)).length;
+    enabled.length +
+    appTools.filter((item) => isAppItemSelected(item)).length +
+    unavailable.length;
   const toggle = (id: string, checked: boolean) => {
     const defaultTool = eveDefaultToolIds.find((tool) => tool === id);
     const agent = installation.agent ?? defaultAgentConfiguration;
@@ -235,6 +255,38 @@ export const EveCatalog = ({
       </CategoryNavigation>
       <div className="min-w-0 space-y-7">
         <RegistrySourcesPanel />
+        {unavailable.length > 0 && (
+          <ConfigurationSection
+            prefix="agent"
+            id="unavailable"
+            title="Unavailable selections"
+          >
+            <div className="grid gap-3 md:grid-cols-2">
+              {unavailable.map((item) => (
+                <CapabilityRow
+                  key={item.address}
+                  title={item.title}
+                  visualId={item.address}
+                  category={item.kind}
+                  description="Registry metadata is unavailable. Uncheck this item to remove it."
+                  source={item.source}
+                  registryUrl={item.registryUrl}
+                  controlId={`unavailable-${item.address}`}
+                  controlLabel={`Unavailable registry item: ${item.address}`}
+                  checked
+                  onCheckedChange={() => {
+                    update({
+                      ...installation,
+                      [item.key]: installation[item.key].filter(
+                        (address) => address !== item.address
+                      ),
+                    });
+                  }}
+                />
+              ))}
+            </div>
+          </ConfigurationSection>
+        )}
         {isLoading && (
           <output className="text-muted-foreground text-sm">
             Loading EVE catalog…

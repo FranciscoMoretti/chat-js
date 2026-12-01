@@ -936,13 +936,32 @@ for (const width of [1440, 390]) {
       sources.getByText(/Could not load Quiver.*selections are saved/u)
     ).toBeVisible();
     await expect(insight).toBeChecked();
+    const missing = page
+      .getByRole("region", { name: "Unavailable selections" })
+      .getByRole("checkbox", {
+        name: `Unavailable registry item: ${svgAddress}`,
+        exact: true,
+      });
+    await expect(missing).toBeChecked();
     await uiVerify.snapshot(
       "unavailable external registry preserves selections"
     );
+    await missing.click();
+    await expect(missing).toHaveCount(0);
+    await expect(insight).toBeChecked();
+    await page.getByRole("button", { name: "Get Code", exact: true }).click();
+    const recovered = commandAppPreset(
+      await page.getByTestId("create-command").textContent()
+    );
+    expect(recovered.tools).not.toContain(svgAddress);
+    expect(recovered.eve).toContain("@studio/analysis/insights");
+    expect(recovered.registrySources).toHaveLength(2);
+    await page.keyboard.press("Escape");
     unavailable = false;
     await sources
       .getByRole("button", { name: "Retry registry", exact: true })
       .click();
+    await svg.check();
     await expect(svg).toBeChecked();
     await sources
       .getByRole("button", { name: "Remove Quiver", exact: true })

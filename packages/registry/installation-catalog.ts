@@ -63,6 +63,7 @@ const parseDefinition = (input: unknown, name: string): Definition => {
 export interface InstallationCatalogItem {
   name: string;
   address?: string;
+  registryUrl?: string;
   source?: string;
   docs?: string;
   title: string;
@@ -290,11 +291,18 @@ export const resolveInstallationSelection = (
         const dependency =
           catalog.find(
             (candidate) =>
-              item.address !== undefined &&
-              candidate.source === item.source &&
+              item.dependencies.includes(catalogItemKey(candidate)) &&
               candidate.definition?.kind === "plugin" &&
               candidate.definition.id === id
-          ) ?? find(id, "plugin");
+          ) ??
+          catalog.find(
+            (candidate) =>
+              item.registryUrl !== undefined &&
+              candidate.registryUrl === item.registryUrl &&
+              candidate.definition?.kind === "plugin" &&
+              candidate.definition.id === id
+          ) ??
+          find(id, "plugin");
         if (dependency) {
           visit(dependency, item.title);
         } else {

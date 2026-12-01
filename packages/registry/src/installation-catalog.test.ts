@@ -4,6 +4,7 @@ import {
   installationCatalog,
   resolveInstallationSelection,
 } from "../installation-catalog";
+import type { InstallationCatalogItem } from "../installation-catalog";
 import { registryItems } from "../registry-items";
 import { storageItems } from "./storage/items";
 import { registry } from "../registry";
@@ -185,4 +186,55 @@ test("old and current presets resolve to the storage adapter's typed options", (
     catalog
   );
   expect(invalid.issues.join(" ")).toContain("65535");
+});
+
+const externalPlugin = (
+  index: string,
+  id: string,
+  requiresPlugins?: string[],
+  dependencies: string[] = []
+): InstallationCatalogItem => {
+  const registryUrl = `https://registries.example/${index}/registry.json`;
+  return {
+    address: new URL(`${id}.json`, registryUrl).href,
+    registryUrl,
+    source: "Shared Registry Name",
+    name: id,
+    title: id,
+    description: "",
+    dependencies,
+    definition: {
+      id,
+      contractVersion: 3,
+      kind: "plugin",
+      files: [],
+      requiresPlugins,
+    },
+  };
+};
+test("external plugin dependencies resolve to item URLs rather than shared display names", () => {
+  const old = externalPlugin("v1", "foundation");
+  const latest = externalPlugin("v2", "foundation");
+  const dependent = externalPlugin("v2", "workflow", ["foundation"]);
+  const input = {
+    ...minimal,
+    plugins: ["https://registries.example/v2/workflow.json"],
+  };
+  const resolve = (item: InstallationCatalogItem) =>
+    resolveInstallationSelection(input, [...catalog, old, latest, item]);
+  const sameRegistry = resolve(dependent);
+  expect(sameRegistry.issues).toEqual([]);
+  expect(sameRegistry.selection.plugins).toEqual([
+    "https://registries.example/v2/workflow.json",
+    "https://registries.example/v2/foundation.json",
+  ]);
+  const explicitDependency = resolve({
+    ...dependent,
+    dependencies: ["https://registries.example/v1/foundation.json"],
+  });
+  expect(explicitDependency.issues).toEqual([]);
+  expect(explicitDependency.selection.plugins).toEqual([
+    "https://registries.example/v2/workflow.json",
+    "https://registries.example/v1/foundation.json",
+  ]);
 });

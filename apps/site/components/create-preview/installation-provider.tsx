@@ -120,7 +120,13 @@ export const InstallationProvider = ({
         ...builtInCatalog,
         ...new Map(
           discovered.flatMap((entry) =>
-            entry.chatjs.map((item) => [item.address, item] as const)
+            entry.chatjs.map(
+              (item) =>
+                [
+                  item.address,
+                  { ...item, registryUrl: entry.source.url },
+                ] as const
+            )
           )
         ).values(),
       ],
@@ -134,13 +140,18 @@ export const InstallationProvider = ({
       listedExternalAddresses: new Set(
         discovered.flatMap((entry) => entry.listed)
       ),
-      externalRegistryUrls: new Map(
-        discovered.flatMap((entry) =>
+      externalRegistryUrls: new Map([
+        ...sources.flatMap((source) =>
+          (source.selected ?? []).map(
+            (address) => [address, source.url] as const
+          )
+        ),
+        ...discovered.flatMap((entry) =>
           [...entry.listed, ...entry.eve.map((item) => item.id)].map(
             (address) => [address, entry.source.url] as const
           )
-        )
-      ),
+        ),
+      ]),
     };
   }, [sources, registryResults, builtInCatalog]);
   const resolution = useMemo(
