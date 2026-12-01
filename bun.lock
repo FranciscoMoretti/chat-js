@@ -46,9 +46,9 @@
         "@supabase/storage-js": "2.117.2",
         "@t3-oss/env-nextjs": "^0.13.8",
         "@tanstack/react-query": "^5.104.1",
-        "@trpc/client": "^11.1.2",
-        "@trpc/server": "^11.1.2",
-        "@trpc/tanstack-react-query": "^11.1.2",
+        "@trpc/client": "11.16.0",
+        "@trpc/server": "11.16.0",
+        "@trpc/tanstack-react-query": "11.16.0",
         "@types/uuid": "^10.0.0",
         "@vercel/blob": "2.4.0",
         "@vercel/connect": "2.9.2",
@@ -267,7 +267,7 @@
     },
     "packages/cli": {
       "name": "chat-js",
-      "version": "1.0.0-beta.6",
+      "version": "1.0.0-beta.7",
       "bin": {
         "chat-js": "./dist/index.js",
       },

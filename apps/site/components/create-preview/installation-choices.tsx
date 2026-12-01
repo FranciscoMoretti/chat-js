@@ -3,6 +3,10 @@
 import { Info, Puzzle } from "lucide-react";
 import { hasPluginEntry } from "../../../../packages/registry/plugin-entry";
 import { pluginIcons } from "./plugin-icons";
+import {
+  catalogItemAddress,
+  matchesCatalogItem,
+} from "../../../../packages/registry/installation-catalog";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
@@ -42,6 +46,46 @@ const capabilityCategory = (
 ) =>
   definition?.kind === "tool" ? (definition.agentCategory ?? "tool") : "plugin";
 
+const CompactFeatureChoice = ({
+  item,
+  control,
+  dependency,
+}: {
+  readonly item: InstallationCatalogItem;
+  readonly control: {
+    id: string;
+    checked: boolean;
+    disabled: boolean;
+    handleCheckedChange: (checked: boolean) => void;
+  };
+  readonly dependency: string | null;
+}) => (
+  <CapabilityRow
+    title={item.title}
+    visualId={item.address ?? `@chatjs/${item.name}`}
+    category={capabilityCategory(item.definition)}
+    description={item.description}
+    source={item.source ?? "ChatJS"}
+    badge={toolBadge(item.definition)}
+    registryUrl={item.registryUrl}
+    requiresChatJS={
+      item.address === undefined
+        ? requiresChatjs(item.definition)
+        : item.definition?.kind === "tool" &&
+          item.definition.requiresChatJS === true
+    }
+    docs={item.docs}
+    controlId={control.id}
+    controlLabel={
+      item.source === undefined ? item.title : `${item.title} (${item.source})`
+    }
+    checked={control.checked}
+    disabled={control.disabled}
+    onCheckedChange={control.handleCheckedChange}
+    details={dependency === null ? undefined : <p>{dependency}</p>}
+  />
+);
+
 const FeatureIcon = ({
   definition,
 }: {
@@ -61,6 +105,54 @@ const FeatureIcon = ({
 
 const setupCaptions: Readonly<Record<string, string>> = {
   desktop: "Desktop app",
+};
+
+const featurePreviewLabel = (
+  definition: NonNullable<InstallationCatalogItem["definition"]>
+) =>
+  definition.kind === "plugin"
+    ? pluginPreviewLabel(
+        definition.id,
+        hasPluginEntry(definition, "chat-ui.ts") ||
+          hasPluginEntry(definition, "layout-ui.ts")
+      )
+    : "Tool examples";
+
+const featureChoiceSelection = ({
+  item,
+  installation,
+  resolution,
+  applySelection,
+  key,
+  id,
+  address,
+}: {
+  item: InstallationCatalogItem;
+  installation: InstallationSelection;
+  resolution: NonNullable<ReturnType<typeof useInstallation>["resolution"]>;
+  applySelection: (selection: InstallationSelection) => void;
+  key: "plugins" | "tools";
+  id: string;
+  address: string;
+}) => {
+  const selected = resolution.selection[key].includes(address);
+  const actions = selected
+    ? setupActions(
+        resolution.issues.filter((issue) => issue.startsWith(`${id} requires`))
+      )
+    : [];
+  const requiredBy = resolution.reasons[item.address ?? item.name] ?? [];
+  const isThisItem = (source: string) => matchesCatalogItem(item, source);
+  const explicit = installation[key].some(isThisItem);
+  const onCheckedChange = (checked: boolean) => {
+    applySelection({
+      ...installation,
+      [key]: checked
+        ? [...installation[key], address]
+        : installation[key].filter((value) => !isThisItem(value)),
+    });
+  };
+  return { selected, actions, requiredBy, explicit, onCheckedChange };
 };
 
 export const FeatureChoices = ({
@@ -94,30 +186,19 @@ export const FeatureChoices = ({
         const key = definition.kind === "plugin" ? "plugins" : "tools";
         const { id } = definition;
         const icon = <FeatureIcon definition={definition} />;
-        const selected = resolution.selection[key].includes(id);
-        const actions = selected
-          ? setupActions(
-              resolution.issues.filter((issue) =>
-                issue.startsWith(`${id} requires`)
-              )
-            )
-          : [];
-        const requiredBy = resolution.reasons[item.name] ?? [];
-        const isThisItem = (source: string) =>
-          source === id ||
-          source === item.name ||
-          source === `@chatjs/${item.name}`;
-        const explicit = installation[key].some(isThisItem);
-        const onCheckedChange = (checked: boolean) => {
-          applySelection({
-            ...installation,
-            [key]: checked
-              ? [...installation[key], id]
-              : installation[key].filter((value) => !isThisItem(value)),
+        const address = catalogItemAddress(item);
+        const { selected, actions, requiredBy, explicit, onCheckedChange } =
+          featureChoiceSelection({
+            item,
+            installation,
+            resolution,
+            applySelection,
+            key,
+            id,
+            address,
           });
-        };
         const control = {
-          id: `feature-${item.name}`,
+          id: `feature-${compact ? "agent-" : ""}${item.address ?? item.name}`,
           "aria-label": item.title,
           checked: selected,
           disabled: !explicit && requiredBy.length > 0,
@@ -126,6 +207,16 @@ export const FeatureChoices = ({
         const dependency = requiredBy.length
           ? `Required by ${requiredBy.join(", ")}`
           : null;
+        if (compact) {
+          return (
+            <CompactFeatureChoice
+              key={item.address ?? item.name}
+              item={item}
+              control={{ ...control, handleCheckedChange: onCheckedChange }}
+              dependency={dependency}
+            />
+          );
+        }
         const details = (
           <Popover>
             <PopoverTrigger
@@ -151,40 +242,15 @@ export const FeatureChoices = ({
               </PopoverHeader>
               {dependency !== null && <p className="text-xs">{dependency}</p>}
               <p className="text-muted-foreground text-xs">
-                {definition.kind === "plugin"
-                  ? pluginPreviewLabel(
-                      id,
-                      hasPluginEntry(definition, "chat-ui.ts") ||
-                        hasPluginEntry(definition, "layout-ui.ts")
-                    )
-                  : "Tool examples"}
+                {featurePreviewLabel(definition)}
               </p>
             </PopoverContent>
           </Popover>
         );
-        if (compact) {
-          return (
-            <CapabilityRow
-              key={item.name}
-              title={item.title}
-              visualId={`@chatjs/${item.name}`}
-              category={capabilityCategory(definition)}
-              description={item.description}
-              source="ChatJS"
-              badge={toolBadge(definition)}
-              requiresChatJS={requiresChatjs(definition)}
-              controlId={control.id}
-              checked={selected}
-              disabled={control.disabled}
-              onCheckedChange={onCheckedChange}
-              details={dependency === null ? undefined : <p>{dependency}</p>}
-            />
-          );
-        }
         if (cards) {
           return (
             <SetupTile
-              key={item.name}
+              key={item.address ?? item.name}
               title={item.title}
               caption={setupCaptions[id] ?? "Optional feature"}
               controlId={control.id}
@@ -196,7 +262,7 @@ export const FeatureChoices = ({
         }
         return (
           <div
-            key={item.name}
+            key={item.address ?? item.name}
             className="flex min-h-12 items-center gap-2 py-2"
           >
             <div className="min-w-0 flex-1">

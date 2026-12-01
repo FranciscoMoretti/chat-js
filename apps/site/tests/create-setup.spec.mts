@@ -19,7 +19,9 @@ for (const width of [1440, 845, 390]) {
     const agentNav = await page
       .getByRole("navigation", { name: "Agent categories" })
       .boundingBox();
-    const agentHeading = await page.locator("#agent-tool h2").boundingBox();
+    const agentHeading = await page
+      .locator("#agent-registries h2")
+      .boundingBox();
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
     const setupNav = page.getByRole("navigation", { name: "Setup sections" });
     const setupNavBox = await setupNav.boundingBox();
@@ -266,4 +268,34 @@ test("storage port survives editing and reopening the create URL", async ({
   await expect(port).toHaveValue("2121");
   await port.scrollIntoViewIfNeeded();
   await uiVerify.snapshot("FTP storage settings");
+});
+
+test("Create restores the selected tab from the URL and browser history", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.route("**/api/eve-catalog", async (route) => {
+    await route.fulfill({ json: parseEveCatalog(catalogFixture) });
+  });
+
+  await page.goto("/create?tab=setup");
+  const setup = page.getByRole("tab", { name: "Setup", exact: true });
+  const plugins = page.getByRole("tab", { name: "Plugins", exact: true });
+  const appearance = page.getByRole("tab", { name: "Appearance", exact: true });
+  await expect(setup).toHaveAttribute("aria-selected", "true");
+
+  await plugins.click();
+  await expect(page).toHaveURL(/tab=plugins/u);
+  await page.goBack();
+  await expect(setup).toHaveAttribute("aria-selected", "true");
+  await page.goForward();
+  await expect(plugins).toHaveAttribute("aria-selected", "true");
+  await page.reload();
+  await expect(plugins).toHaveAttribute("aria-selected", "true");
+
+  await appearance.click();
+  await expect(page).toHaveURL(/tab=appearance/u);
+  await page.goto("/create?tab=unknown");
+  await expect(appearance).toHaveAttribute("aria-selected", "true");
 });

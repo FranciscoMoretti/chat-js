@@ -249,3 +249,41 @@ test("legacy external storage keys retain their adapter's JSON values", async ()
     ]);
   });
 });
+
+test("app presets retain public external item addresses for the installation planner", () => {
+  const tool = "https://registry.example/r/tool.json";
+  const plugin = "https://registry.example/r/plugin.json";
+  const selection = {
+    gateway: "vercel",
+    tools: [tool],
+    plugins: [plugin],
+    registrySources: [
+      {
+        url: "https://registry.example/r/registry.json",
+        selected: [tool, plugin],
+      },
+    ],
+    eve: ["@example/analysis/insights"],
+    eveRegistries: { "@example": "https://registry.example/items/{name}.json" },
+  };
+  expect(
+    readCreateInstallation({ appPreset: encodeAppPreset(selection) })
+  ).toEqual(selection);
+});
+
+test("app presets reject ambiguous EVE registry namespaces and templates", () => {
+  const namespace = "@team";
+  const first = { url: "https://registry.example/r/registry.json", namespace };
+  const other = { url: "https://other.example/r/registry.json", namespace };
+  const config = { gateway: "vercel", plugins: [], tools: [] };
+  expect(() =>
+    encodeAppPreset({ ...config, registrySources: [first, other] })
+  ).toThrow("Use each EVE namespace for only one registry.");
+  expect(() =>
+    encodeAppPreset({
+      ...config,
+      registrySources: [first],
+      eveRegistries: { [namespace]: "https://other.example/r/{name}.json" },
+    })
+  ).toThrow("Use the same item template for @team throughout the preset.");
+});
