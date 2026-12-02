@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.16
+
+Pair with `chat-js@1.0.0-beta.8` to use the compact multiple-model switch in the Parallel Responses picker.
+
 ## 0.2.0-beta.15
 
 Pair with `chat-js@1.0.0-beta.6` for tool renderers that choose message or activity placement.
