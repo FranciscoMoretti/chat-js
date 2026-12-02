@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.8
+
+New apps use Next.js 16.5.0 and registry `0.2.0-beta.16`.
+
 ## 1.0.0-beta.7
 
 Install public external ChatJS tools and plugins from Create app presets. Generated apps use the tested tRPC versions so fresh installs pass scaffold lint.
