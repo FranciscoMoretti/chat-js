@@ -573,6 +573,9 @@ describe("scaffoldFromTemplate", (): void => {
     );
 
     expect(packageJson.packageManager).toBe("pnpm@10.33.1");
+    expect(Bun.YAML.parse(workspaceConfig)).toMatchObject({
+      minimumReleaseAge: 0,
+    });
     expect(workspaceConfig).toContain("onlyBuiltDependencies:");
     expect(workspaceConfig).toContain("allowBuilds:");
     expect(workspaceConfig).not.toContain("better-sqlite3");
@@ -1139,6 +1142,9 @@ describe("scaffoldElectron", (): void => {
     );
 
     expect(packageJson.pnpm).toBeUndefined();
+    expect(Bun.YAML.parse(workspaceConfig)).toMatchObject({
+      minimumReleaseAge: 0,
+    });
     expect(workspaceConfig).toContain("onlyBuiltDependencies:");
     expect(workspaceConfig).toContain("allowBuilds:");
     expect(workspaceConfig).toContain("blockExoticSubdeps: false");

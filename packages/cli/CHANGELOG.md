@@ -2,7 +2,7 @@
 
 ## 1.0.0-beta.8
 
-New apps use Next.js 16.5.0 and registry `0.2.0-beta.16`.
+New apps use Next.js 16.5.0 and registry `0.2.0-beta.16`. Generated pnpm projects set `minimumReleaseAge: 0` in the app and Electron workspaces so dependencies are eligible for installation as soon as they are published.
 
 ## 1.0.0-beta.7
 
