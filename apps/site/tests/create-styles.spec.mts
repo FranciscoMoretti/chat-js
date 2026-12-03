@@ -47,6 +47,7 @@ for (const base of ["base"] as const) {
             mode
           );
           await selectPreviewTools(page);
+          await page.getByRole("button", { name: "Worked 1 step" }).click();
           await expect(
             page.getByText("Launch research", { exact: true })
           ).toBeVisible();
