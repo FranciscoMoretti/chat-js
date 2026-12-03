@@ -115,7 +115,7 @@ it.each([
   },
   {
     args: ["--", "--base", "aria"],
-    message: "supports Base UI and Radix",
+    message: "supports Base UI, Radix UI, and UI SDK",
   },
   {
     args: ["--", "--cwd=elsewhere"],

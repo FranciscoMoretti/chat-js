@@ -70,7 +70,7 @@ export function Preview({ galleryEnabled, guestEnabled, guest, onGuestChange }: 
   // clearing the override re-sends the committed params, reverting the preview.
   const mergedParams = React.useMemo(
     // The library choice belongs to installation. The shared application preview
-    // uses Base UI for both outputs, without remounting its local runtime.
+    // uses Base UI for every install choice, without remounting its local runtime.
     () => ({ ...params, ...override, base: "base" as const }),
     [params, override]
   )
@@ -226,8 +226,8 @@ export function Preview({ galleryEnabled, guestEnabled, guest, onGuestChange }: 
         <iframe
           ref={iframeRef}
           src={iframeSrc}
-          className={`relative z-10 mx-auto block h-full min-h-[40rem] bg-background transition-[width] md:min-h-0 ${params.size === 100 ? "min-w-[64rem] md:min-w-0" : ""}`}
-          style={{ width: params.size === 100 ? "100%" : `${params.size}px` }}
+          className={`relative z-10 mx-auto block h-full min-h-[40rem] bg-background transition-[width] md:min-h-0 ${params.size === 100 ? "min-w-[64rem] md:min-w-0" : "max-w-full"}`}
+          style={{ width: params.size <= 100 ? "100%" : `${params.size}px` }}
           title="Preview"
         />
         {/* Keep the floating scene controls clear of the composer at the end of the canvas. */}

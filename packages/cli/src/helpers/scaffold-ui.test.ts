@@ -2,14 +2,20 @@ import { expect, test } from "bun:test";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
+import { parseJsonObject, requireJsonObject } from "./json-object";
 import { prepareScaffoldUi } from "./scaffold-ui";
-import { uiImplementations } from "../../../registry/ui-implementations";
+import { uiBases } from "../../../registry/ui-bases";
+import type { UiBase } from "../../../registry/ui-bases";
+import {
+  uiImplementations,
+  uiSourcePath,
+} from "../../../registry/ui-implementations";
 
 const root = path.resolve(import.meta.dir, "../../../..");
 const core = uiImplementations.filter((entry) =>
   entry.source.startsWith("apps/chat/")
 );
-const createFixture = async (base: "base" | "radix"): Promise<string> => {
+const createFixture = async (base: UiBase): Promise<string> => {
   const cwd = await mkdtemp(path.join(tmpdir(), "native-selection-"));
   await Promise.all(
     ["app", "hooks", "providers", "lib"].map(async (directory) => {
@@ -25,7 +31,9 @@ const createFixture = async (base: "base" | "radix"): Promise<string> => {
   );
   await Promise.all(
     core
-      .flatMap((entry) => [entry.source, entry.radix])
+      .flatMap((entry) => [
+        ...new Set(uiBases.map((variant) => uiSourcePath(entry, variant))),
+      ])
       .map(async (file) => {
         const destination = path.join(cwd, file.slice("apps/chat/".length));
         await mkdir(path.dirname(destination), { recursive: true });
@@ -38,23 +46,32 @@ const createFixture = async (base: "base" | "radix"): Promise<string> => {
   return cwd;
 };
 
-test.each(["base", "radix"] as const)(
+test.each(uiBases)(
   "fresh %s scaffold selects native files and removes alternatives",
   async (base) => {
     const cwd = await createFixture(base);
     try {
       await prepareScaffoldUi(cwd);
+      const config = parseJsonObject(
+        await readFile(path.join(cwd, "components.json"), "utf-8"),
+        "components.json"
+      );
+      const registries = requireJsonObject(config.registries, "registries");
+      const namespace = base === "base" ? "" : `${base}/`;
+      expect(registries["@chatjs"]).toBe(
+        `https://chatjs.dev/r/${namespace}{name}.json`
+      );
       await Promise.all(
         core.map(async (entry) => {
           expect(await readFile(path.join(cwd, entry.target), "utf-8")).toBe(
-            await readFile(
-              path.join(root, base === "base" ? entry.source : entry.radix),
-              "utf-8"
-            )
+            await readFile(path.join(root, uiSourcePath(entry, base)), "utf-8")
           );
           expect(
             await Bun.file(
-              path.join(cwd, entry.radix.slice("apps/chat/".length))
+              path.join(
+                cwd,
+                uiSourcePath(entry, "radix").slice("apps/chat/".length)
+              )
             ).exists()
           ).toBe(false);
         })
@@ -74,7 +91,7 @@ test.each(["base", "radix"] as const)(
       const missingPath =
         missing === "base"
           ? entry.target
-          : entry.radix.slice("apps/chat/".length);
+          : uiSourcePath(entry, "radix").slice("apps/chat/".length);
       await rm(path.join(cwd, missingPath));
       const source =
         'import { Button } from "@/components/ui/button"; export const View = () => <Button render={<a href="/" />} />;';

@@ -6,7 +6,8 @@ import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 export const MenuButton = ({
   children,
   ...props
-}: ComponentProps<typeof Button>) => (
+}: Omit<ComponentProps<typeof Button>, "children"> &
+  Pick<ComponentProps<"button">, "children">) => (
   <DropdownMenuTrigger render={<Button {...props} />}>
     {children}
   </DropdownMenuTrigger>

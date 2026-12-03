@@ -1,5 +1,7 @@
 "use client";
 
+import { useIsMobile } from "../../chat/hooks/use-mobile";
+import { isUiBase, uiBases } from "../../../packages/registry/ui-bases";
 import { createSections } from "../../../packages/registry/create-catalog";
 import { Suspense, useEffect, useState } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
@@ -63,7 +65,9 @@ const previewItems = [
     type: "registry:block" as const,
   },
 ];
-const itemsByBase = { base: previewItems, radix: previewItems };
+const itemsByBase = Object.fromEntries(
+  uiBases.map((base) => [base, previewItems])
+);
 
 const createTabParser = parseAsStringLiteral(
   createSections.map(({ value }) => value)
@@ -73,6 +77,8 @@ const createTabParser = parseAsStringLiteral(
 
 const CreateWorkspace = () => {
   const [params, setParams] = useDesignSystemSearchParams();
+  const isMobile = useIsMobile();
+  const mobilePreview = params.size === 0 ? isMobile : params.size !== 100;
   const [view, setView] = useQueryState("tab", createTabParser);
   const [setupRequest, setSetupRequest] = useState<{
     destination?: SetupDestination;
@@ -170,7 +176,7 @@ const CreateWorkspace = () => {
             <div className="bg-border mx-1 h-4 w-px" />
             <Button
               aria-label="Desktop preview"
-              aria-pressed={params.size === 100}
+              aria-pressed={!mobilePreview}
               variant="ghost"
               size="icon"
               onClick={() => {
@@ -181,7 +187,7 @@ const CreateWorkspace = () => {
             </Button>
             <Button
               aria-label="Mobile preview"
-              aria-pressed={params.size !== 100}
+              aria-pressed={mobilePreview}
               variant="ghost"
               size="icon"
               onClick={() => {
@@ -197,8 +203,7 @@ const CreateWorkspace = () => {
           className="flex min-h-0 flex-1 flex-col gap-(--gap) p-(--gap) pt-[calc(var(--gap)*0.25)] md:flex-row-reverse"
         >
           <PreviewOverrideProvider>
-            {(params.base === "base" || params.base === "radix") &&
-            params.template === "next" ? (
+            {isUiBase(params.base) && params.template === "next" ? (
               <Preview
                 galleryEnabled={galleryEnabled}
                 guestEnabled={guestEnabled}

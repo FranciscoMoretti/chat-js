@@ -384,14 +384,6 @@ test("mobile conversation can reveal the transcript below the composer", async (
   viewport.scrollTo({ top: 0, behavior: "instant" });
   viewport.dispatchEvent(new Event("scroll"));
   await expect
-    .poll(
-      () =>
-        document.querySelector<HTMLElement>(
-          '[data-slot="message-scroller-button"]'
-        )?.dataset.active
-    )
-    .toBe("true");
-  await expect
     .element(page.getByRole("button", { name: "Scroll to end", exact: true }))
     .toBeVisible();
   await takeSnapshot("mobile-transcript-scrolled-up");
@@ -551,9 +543,6 @@ test("conversation inside a project", async () => {
         .getByRole("link", { name: launchProject.name })
     )
     .toBeVisible();
-  // The sidebar's scroll area checks for overflow when it mounts or resizes, not
-  // when its lists finish loading, so whether this sidebar (which overflows) shows
-  // a scrollbar varies. Once both lists are in, have it check again.
   const sidebar = document.querySelector<HTMLElement>(
     '[data-slot="sidebar"] [data-slot="scroll-area-viewport"]'
   );
@@ -568,14 +557,11 @@ test("conversation inside a project", async () => {
       page.elementLocator(sidebar).getByText("Onboarding email sequence ideas")
     )
     .toBeVisible();
-  sidebar.dispatchEvent(new Event("scroll"));
   await expect
-    .poll(() =>
-      document.querySelector(
-        '[data-slot="sidebar"] [data-slot="scroll-area-scrollbar"][data-has-overflow-y]'
-      )
-    )
-    .not.toBeNull();
+    .poll(() => sidebar.scrollHeight > sidebar.clientHeight)
+    .toBe(true);
+  sidebar.scrollTop = 20;
+  await expect.poll(() => sidebar.scrollTop).toBeGreaterThan(0);
 });
 
 test("conversation with an interrupted connection", async () => {
@@ -1623,7 +1609,7 @@ test.each(["desktop", "mobile"] as const)(
         page.getByText("Add an index to speed up your", { exact: false })
       )
       .toBeVisible();
-    // Both native implementations restore focus after keyboard dismissal.
+    // Restore focus after keyboard dismissal for every base.
     await userEvent.keyboard("{Escape}");
     await expect
       .element(page.getByRole("button", { name: /Search chats/u }))
@@ -1653,7 +1639,7 @@ test.each(["desktop", "mobile"] as const)(
       await expect
         .poll(() => {
           const backdrop = document.querySelector(
-            '[data-slot="dialog-overlay"]'
+            '[data-slot="dialog-overlay"], [data-slot="dialog-backdrop"]'
           );
           const bounds = backdrop?.getBoundingClientRect();
           return (

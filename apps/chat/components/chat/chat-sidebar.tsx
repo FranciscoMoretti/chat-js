@@ -116,7 +116,7 @@ export const ChatSidebar = ({
         <ModelSettingsLink surface="sidebar" />
       </SidebarMenu>
     </SidebarHeader>
-    <SidebarSeparator />
+    <SidebarSeparator className="data-horizontal:w-auto" />
     <ScrollArea className="relative flex-1 overflow-y-auto">
       <SidebarContent className="max-w-(--sidebar-width) pr-2 group-data-[collapsible=icon]:hidden">
         <SidebarSections chatId={chatId} onProjectSelect={onProjectSelect} />
@@ -125,7 +125,7 @@ export const ChatSidebar = ({
         </Suspense>
       </SidebarContent>
     </ScrollArea>
-    <SidebarSeparator />
+    <SidebarSeparator className="data-horizontal:w-auto" />
     <SidebarFooter>
       <ChatAccount {...account} />
     </SidebarFooter>

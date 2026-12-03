@@ -58,7 +58,9 @@ export const SidebarTopRow = (): ReactJSX.Element => {
         </button>
       )}
 
-      {isExpanded && <SidebarToggle className="md:h-fit md:px-2" />}
+      {isExpanded && (
+        <SidebarToggle className="md:h-fit md:px-2" showTooltip={!isMobile} />
+      )}
     </div>
   );
 };

@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseJsonObject } from "#cli/helpers/json-object";
+import { uiBases } from "../../../registry/ui-bases";
+import type { UiBase } from "../../../registry/ui-bases";
 import { preflight } from "./preflight";
 
-export const readUiBase = async (
-  cwd: string
-): Promise<"base" | "radix" | undefined> => {
+export const readUiBase = async (cwd: string): Promise<UiBase | undefined> => {
   await preflight(cwd, ["components.json"]);
   const content = await readFile(
     path.join(cwd, "components.json"),
@@ -20,18 +20,12 @@ export const readUiBase = async (
   if (typeof style !== "string") {
     return undefined;
   }
-  if (style.startsWith("base-")) {
-    return "base";
-  }
-  if (style.startsWith("radix-")) {
-    return "radix";
-  }
-  return undefined;
+  return uiBases.find((base) => style.startsWith(`${base}-`));
 };
 
 export const assertUiCompatibility = async (
   cwd: string,
-  items: readonly Readonly<{ id: string; uiBase?: "base" | "radix" }>[]
+  items: readonly Readonly<{ id: string; uiBase?: UiBase }>[]
 ): Promise<void> => {
   const requiringBase = items.filter((item) => item.uiBase !== undefined);
   if (requiringBase.length === 0) {

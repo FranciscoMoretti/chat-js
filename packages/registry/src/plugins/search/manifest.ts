@@ -8,6 +8,7 @@ const searchFiles = [
   "chatjs/plugins/search/router.ts",
   "chatjs/plugins/search/search-backfill.ts",
   "chatjs/plugins/search/search-chats.tsx",
+  "chatjs/plugins/search/search-command.tsx",
   "chatjs/plugins/search/search-surface.tsx",
   "chatjs/plugins/search/search-surface-props.ts",
   "chatjs/plugins/search/search-hook.ts",

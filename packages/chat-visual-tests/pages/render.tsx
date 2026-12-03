@@ -1,5 +1,5 @@
 import { ChatPlugins } from "@/providers/chat-plugins";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { UiTooltipProvider } from "@/providers/ui-direction";
 import { disableAutoSnapshot, takeSnapshot } from "@uiverify/vitest";
 import { Suspense } from "react";
 import type { ReactNode } from "react";
@@ -40,11 +40,11 @@ const tree = (ui: ReactNode, theme: (typeof THEMES)[number]) => (
     forcedTheme={theme}
   >
     <Toaster position="top-center" />
-    <TooltipProvider>
+    <UiTooltipProvider>
       <ChatPlugins>
         <Suspense>{ui}</Suspense>
       </ChatPlugins>
-    </TooltipProvider>
+    </UiTooltipProvider>
   </ThemeProvider>
 );
 

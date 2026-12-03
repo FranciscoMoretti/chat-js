@@ -108,7 +108,7 @@ test.each([
 ])("rejects unsupported library before scaffolding: $args", ({ args }) => {
   expect(() => {
     assertCreateShadcnReady(args);
-  }).toThrow("supports Base UI and Radix");
+  }).toThrow("supports Base UI, Radix UI, and UI SDK");
 });
 test("forwards native options without an allowlist", () => {
   expect(() => {
@@ -129,7 +129,7 @@ test("library compatibility follows native last-option precedence", () => {
   }).not.toThrow();
   expect(() => {
     assertCreateShadcnReady(["--base", "base", "--base=aria"]);
-  }).toThrow("supports Base UI and Radix");
+  }).toThrow("supports Base UI, Radix UI, and UI SDK");
 });
 
 test.each([

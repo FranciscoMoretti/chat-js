@@ -25,7 +25,10 @@ export const TransportSelect = ({
   readonly value: "http" | "sse";
 }) => (
   <Select
-    items={{ http: "HTTP (Streamable)", sse: "SSE (Server-Sent Events)" }}
+    items={[
+      { value: "http", label: "HTTP (Streamable)" },
+      { value: "sse", label: "SSE (Server-Sent Events)" },
+    ]}
     onValueChange={(next) => {
       if (next === "http" || next === "sse") {
         onValueChange(next);

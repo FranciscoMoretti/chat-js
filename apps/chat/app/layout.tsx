@@ -5,12 +5,11 @@ import Script from "next/script";
 
 import "./globals.css";
 import components from "@/components.json";
-import { UiDirection } from "@/providers/ui-direction";
+import { UiDirection, UiTooltipProvider } from "@/providers/ui-direction";
 import React from "react";
 import { Toaster } from "sonner";
 
 import { ThemeProvider } from "@/components/theme-provider";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { LayoutPlugins } from "@/components/layout-plugins";
 import { config } from "@/lib/config";
 import { cn } from "@/lib/utils";
@@ -99,10 +98,10 @@ const RootLayout = ({
           disableTransitionOnChange
           enableSystem
         >
-          <TooltipProvider>
+          <UiTooltipProvider>
             <Toaster position="top-center" />
             {children}
-          </TooltipProvider>
+          </UiTooltipProvider>
         </ThemeProvider>
       </UiDirection>
       <LayoutPlugins />

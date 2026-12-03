@@ -31,7 +31,7 @@ jobs:
               { file: "playwright.yml", jobs: ["Playwright", "Playwright fixtures"], allowSkipped: true },
               {
                 file: "cli-scaffold-fast.yml",
-                jobs: ["CLI Scaffold Fast (packed-install)", "CLI Scaffold Fast (registry)"],
+                jobs: ["CLI Scaffold Fast (packed-install)", "CLI Scaffold Fast (registry)", "CLI Scaffold Fast (ui-sdk)"],
                 allowSkipped: false,
               },
               { file: "native.yml", jobs: ["Native Lifecycle"], allowSkipped: false },

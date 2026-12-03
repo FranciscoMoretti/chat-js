@@ -36,9 +36,8 @@ export const useAutoFocus = (
         // Minimal fallback for hydration/layout races where focus is stolen.
         fallbackTimeout = window.setTimeout(() => {
           const currentActive = document.activeElement;
-          const canSafelyStealFocus = !isTypingSurface(currentActive);
-
-          if (canSafelyStealFocus) {
+          // Recover from lost focus without interrupting a newly opened control.
+          if (currentActive === null || currentActive === document.body) {
             input.focus({ preventScroll: true });
           }
         }, FALLBACK_FOCUS_TIMEOUT_MS);

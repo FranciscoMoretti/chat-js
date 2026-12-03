@@ -12,6 +12,24 @@
   --color-surface: var(--surface);
   --color-surface-foreground: var(--surface-foreground);
 }
+@media (32rem <= width < 48rem) and (orientation: landscape) {
+  .chatjs-create-shell [data-slot="designer"] {
+    flex-direction: row-reverse;
+  }
+
+  .chatjs-create-shell [data-slot="designer"] > aside {
+    width: 40%;
+  }
+
+  .chatjs-create-shell
+    [data-slot="designer"]
+    > aside
+    > [data-slot="tabs-content"] {
+    flex: 1;
+    height: auto;
+  }
+}
+
 @font-face {
   font-family: ChatJSPlex;
   src: url("/home/fonts/plex.ttf");

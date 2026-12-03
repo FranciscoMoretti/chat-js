@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [packed-install, registry]
+        check: [packed-install, registry, ui-sdk]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,3 +57,9 @@ jobs:
       - name: Verify the packed CLI in a standalone app
         if: steps.scope.outputs.run == 'true' && matrix.check == 'packed-install'
         run: bash packages/cli/scripts/test-scaffold-smoke.sh
+      - name: Verify a native UI SDK scaffold
+        if: steps.scope.outputs.run == 'true' && matrix.check == 'ui-sdk'
+        env:
+          CHATJS_NATIVE_BASE: ui-sdk
+          CHATJS_NATIVE_SCENARIO: full
+        run: bun run --cwd packages/cli test:native-create

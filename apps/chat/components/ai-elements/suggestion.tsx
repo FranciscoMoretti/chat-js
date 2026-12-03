@@ -17,7 +17,9 @@ const Suggestions = ({
   </div>
 );
 
-type SuggestionProps = Omit<(Omit<ComponentProps<typeof Button>, "className"> & { className?: string }), "onClick"> & {
+type SuggestionProps = Omit<ComponentProps<typeof Button>, "className" | "onClick" | "children"> & {
+  className?: string;
+  children?: React.ReactNode;
   suggestion: string;
   onClick?: (suggestion: string) => void;
 };
