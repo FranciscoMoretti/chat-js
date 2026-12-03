@@ -2,18 +2,22 @@ import { readFile, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import {
   selectUiSources,
+  uiSourcePath,
   uiImplementations,
 } from "../../../registry/ui-implementations";
 import { parseJsonObject, requireJsonObject } from "./json-object";
+import { uiBases } from "../../../registry/ui-bases";
 import { readUiBase } from "#cli/utils/ui-compatibility";
+
+const relativeSource = (file: string) => file.slice("apps/chat/".length);
 
 // Only used on a freshly copied scaffold, after native init resolves the base.
 // Native primitives are never transformed; shadcn owns their implementation.
 export const prepareScaffoldUi = async (cwd: string): Promise<void> => {
   const base = await readUiBase(cwd);
-  if (base !== "base" && base !== "radix") {
+  if (!base) {
     throw new Error(
-      "ChatJS requires a native base-* or radix-* style. No selected registry source was installed."
+      "ChatJS requires a supported native style. No selected registry source was installed."
     );
   }
   const configFile = path.join(cwd, "components.json");
@@ -28,20 +32,25 @@ export const prepareScaffoldUi = async (cwd: string): Promise<void> => {
   const address = registries["@chatjs"];
   if (typeof address !== "string" || !address.includes("/{name}.json")) {
     throw new Error(
-      "The fresh ChatJS registry URL must end in /{name}.json to select its Radix variant."
+      "The fresh ChatJS registry URL must end in /{name}.json to select its native variant."
     );
   }
   registries["@chatjs"] =
     base === "base"
       ? address
       : address.replace(
-          /\/(?:base\/|radix\/)?\{name\}\.json/u,
-          "/radix/{name}.json"
+          /\/(?:base\/|radix\/|ui-sdk\/)?\{name\}\.json/u,
+          `/${base}/{name}.json`
         );
   const core = uiImplementations.filter((entry) =>
     entry.source.startsWith("apps/chat/")
   );
-  const variants = core.map((entry) => entry.radix.slice("apps/chat/".length));
+  const variants = core.flatMap((entry) =>
+    uiBases
+      .map((variant) => uiSourcePath(entry, variant))
+      .filter((file) => file !== entry.source)
+      .map(relativeSource)
+  );
   const sources = new Map<string, string>(
     await Promise.all(
       core.map(async (entry) => {
@@ -61,11 +70,8 @@ export const prepareScaffoldUi = async (cwd: string): Promise<void> => {
   const selected = await selectUiSources(
     sources,
     base,
-    async (entry) =>
-      await readFile(
-        path.join(cwd, entry.radix.slice("apps/chat/".length)),
-        "utf-8"
-      )
+    async (file) =>
+      await readFile(path.join(cwd, relativeSource(file)), "utf-8")
   );
   await Promise.all(
     [...selected].map(async ([file, content]) => {

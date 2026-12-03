@@ -1,10 +1,15 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { selectUiSources, uiImplementations } from "../ui-implementations";
+import { uiBases } from "../ui-bases";
+import {
+  selectUiSources,
+  uiImplementations,
+  uiSourcePath,
+} from "../ui-implementations";
 
 const root = path.resolve(import.meta.dir, "../../..");
-test.each(["base", "radix"] as const)(
+test.each(uiBases)(
   "native %s selection preserves destinations and uses authored source verbatim",
   async (base) => {
     const sources = new Map(
@@ -21,16 +26,13 @@ test.each(["base", "radix"] as const)(
     const output = await selectUiSources(
       sources,
       base,
-      async (entry) => await readFile(path.join(root, entry.radix), "utf-8")
+      async (file) => await readFile(path.join(root, file), "utf-8")
     );
     expect([...output.keys()]).toEqual([...sources.keys()]);
     await Promise.all(
       uiImplementations.map(async (entry) => {
         expect(output.get(entry.target)).toBe(
-          await readFile(
-            path.join(root, base === "base" ? entry.source : entry.radix),
-            "utf-8"
-          )
+          await readFile(path.join(root, uiSourcePath(entry, base)), "utf-8")
         );
         expect(output.get(entry.target)).not.toContain(".radix");
       })
@@ -38,7 +40,7 @@ test.each(["base", "radix"] as const)(
   }
 );
 
-test.each(["base", "radix"] as const)(
+test.each(uiBases)(
   "incomplete native pairs fail before %s output is available",
   async (base) => {
     const [entry] = uiImplementations;
@@ -59,17 +61,14 @@ test.each(["base", "radix"] as const)(
   }
 );
 
-test.each(["base", "radix"] as const)(
-  "shared source is never translated for %s",
-  async (base) => {
-    const source =
-      'import { Controller } from "react-hook-form"; export const Form = () => <Controller render={field} />;';
-    const output = await selectUiSources(
-      new Map([["components/form.tsx", source]]),
-      base,
-      async () =>
-        await Promise.reject(new Error("Shared source must not load a variant"))
-    );
-    expect(output.get("components/form.tsx")).toBe(source);
-  }
-);
+test.each(uiBases)("shared source is never translated for %s", async (base) => {
+  const source =
+    'import { Controller } from "react-hook-form"; export const Form = () => <Controller render={field} />;';
+  const output = await selectUiSources(
+    new Map([["components/form.tsx", source]]),
+    base,
+    async () =>
+      await Promise.reject(new Error("Shared source must not load a variant"))
+  );
+  expect(output.get("components/form.tsx")).toBe(source);
+});

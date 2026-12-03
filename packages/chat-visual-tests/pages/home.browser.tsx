@@ -329,11 +329,18 @@ test("signed-in composer options expose uploads with the native menu", async () 
 });
 
 test("account composer supplies parallel model selection", async () => {
-  await renderRoute(home, signedIn);
+  await renderRoute(home, { ...signedIn, fakeTimeouts: true });
+  await expect
+    .element(page.getByRole("textbox", { name: "Message" }))
+    .toHaveFocus();
   await page.getByTestId("model-selector").click();
   await page.getByRole("switch", { name: "Use Multiple Models" }).click();
+  await vi.runOnlyPendingTimersAsync();
+  vi.useRealTimers();
+  vi.useFakeTimers({ now, toFake: ["Date"] });
   const list = page.getByRole("listbox");
   const selected = list.getByRole("option", { selected: true });
+  await expect.element(selected).toBeVisible();
   await page.screenshot({
     path: "__screenshots__/home-parallel-model-picker.png",
   });

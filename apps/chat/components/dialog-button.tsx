@@ -6,6 +6,7 @@ import { DialogTrigger } from "@/components/ui/dialog";
 export const DialogButton = ({
   children,
   ...props
-}: ComponentProps<typeof Button>) => (
+}: Omit<ComponentProps<typeof Button>, "children"> &
+  Pick<ComponentProps<"button">, "children">) => (
   <DialogTrigger render={<Button {...props} />}>{children}</DialogTrigger>
 );

@@ -6,6 +6,7 @@ import { DrawerClose } from "@/components/ui/drawer";
 export const DrawerCloseButton = ({
   children,
   ...props
-}: ComponentProps<typeof Button>) => (
+}: Omit<ComponentProps<typeof Button>, "children"> &
+  Pick<ComponentProps<"button">, "children">) => (
   <DrawerClose render={<Button {...props} />}>{children}</DrawerClose>
 );

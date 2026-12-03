@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.17
+
+Publish the UI SDK registry namespace for `chat-js@1.0.0-beta.9`.
+
 ## 0.2.0-beta.16
 
 Pair with `chat-js@1.0.0-beta.8` to use the compact multiple-model switch in the Parallel Responses picker.

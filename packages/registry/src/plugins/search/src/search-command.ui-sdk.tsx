@@ -1,0 +1,42 @@
+"use client";
+
+import type { KeyboardEvent, ReactElement, Ref } from "react";
+import { Command, CommandInput } from "@/components/ui/command";
+
+export const SearchCommand = ({
+  children,
+  inputRef,
+  query,
+  onQueryChange,
+  onClose,
+}: {
+  readonly children: (input: ReactElement) => ReactElement;
+  readonly inputRef: Ref<HTMLInputElement>;
+  readonly query: string;
+  readonly onClose: () => void;
+  readonly onQueryChange: (query: string) => void;
+}) => (
+  <Command
+    filter={false}
+    query={query}
+    onQueryChange={onQueryChange}
+    onKeyDownCapture={(event: KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }
+    }}
+    className="**:data-[slot=command-input-wrapper]:h-12"
+  >
+    {children(
+      <CommandInput
+        ref={inputRef}
+        aria-label="Search conversations"
+        className="min-w-0"
+        placeholder="Search titles and messages…"
+        maxLength={255}
+      />
+    )}
+  </Command>
+);

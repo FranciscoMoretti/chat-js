@@ -28,7 +28,8 @@ type ComposerPrimitives = NonNullable<
   ComponentProps<typeof PromptForm>["primitives"]
 > & {
   InputGroupButton: React.ComponentType<
-    ComponentProps<"button"> & {
+    Omit<ComponentProps<"button">, "onClick"> & {
+      onClick?: () => void;
       size: "icon-sm";
       variant: "outline" | "default";
     }

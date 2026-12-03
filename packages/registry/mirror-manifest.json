@@ -253,6 +253,7 @@
     "chatjs/plugins/search/router.ts",
     "chatjs/plugins/search/search-backfill.ts",
     "chatjs/plugins/search/search-chats.tsx",
+    "chatjs/plugins/search/search-command.tsx",
     "chatjs/plugins/search/search-hook.ts",
     "chatjs/plugins/search/search-queries.ts",
     "chatjs/plugins/search/search-results-view.tsx",

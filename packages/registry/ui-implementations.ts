@@ -1,7 +1,16 @@
 // Explicit feature boundaries. The unsuffixed file is the reference app's native
 // Base implementation; selection replaces its content at the identical target.
 // These are source addresses, never heuristics for translating behavior.
-export const uiImplementations = [
+import type { UiBase } from "./ui-bases";
+
+type UiImplementation = Readonly<{
+  target: string;
+  source: string;
+  radix?: string;
+  "ui-sdk"?: string;
+}>;
+
+export const uiImplementations: readonly UiImplementation[] = [
   {
     target: "components/editable-bubble.tsx",
     source: "apps/chat/components/editable-bubble.tsx",
@@ -11,11 +20,20 @@ export const uiImplementations = [
     target: "components/composer/tool-menu-item.tsx",
     source: "apps/chat/components/composer/tool-menu-item.tsx",
     radix: "apps/chat/components/composer/tool-menu-item.radix.tsx",
+    "ui-sdk": "apps/chat/components/composer/tool-menu-item.ui-sdk.tsx",
   },
   {
     target: "chatjs/plugins/search/search-surface.tsx",
     source: "packages/registry/src/plugins/search/src/search-surface.tsx",
     radix: "packages/registry/src/plugins/search/src/search-surface.radix.tsx",
+    "ui-sdk":
+      "packages/registry/src/plugins/search/src/search-surface.ui-sdk.tsx",
+  },
+  {
+    target: "chatjs/plugins/search/search-command.tsx",
+    source: "packages/registry/src/plugins/search/src/search-command.tsx",
+    "ui-sdk":
+      "packages/registry/src/plugins/search/src/search-command.ui-sdk.tsx",
   },
   {
     target: "chatjs/plugins/sharing/ui/share-menu-surface.tsx",
@@ -23,18 +41,24 @@ export const uiImplementations = [
       "packages/registry/src/plugins/sharing/src/ui/share-menu-surface.tsx",
     radix:
       "packages/registry/src/plugins/sharing/src/ui/share-menu-surface.radix.tsx",
+    "ui-sdk":
+      "packages/registry/src/plugins/sharing/src/ui/share-menu-surface.ui-sdk.tsx",
   },
   {
     target: "chatjs/plugins/projects/ui/move-menu-item.tsx",
     source: "packages/registry/src/plugins/projects/src/ui/move-menu-item.tsx",
     radix:
       "packages/registry/src/plugins/projects/src/ui/move-menu-item.radix.tsx",
+    "ui-sdk":
+      "packages/registry/src/plugins/projects/src/ui/move-menu-item.ui-sdk.tsx",
   },
   {
     target: "chatjs/plugins/mcp/connector-menu-item.tsx",
     source: "packages/registry/src/plugins/mcp/src/connector-menu-item.tsx",
     radix:
       "packages/registry/src/plugins/mcp/src/connector-menu-item.radix.tsx",
+    "ui-sdk":
+      "packages/registry/src/plugins/mcp/src/connector-menu-item.ui-sdk.tsx",
   },
   {
     target: "components/hint.tsx",
@@ -85,6 +109,7 @@ export const uiImplementations = [
     target: "providers/ui-direction.tsx",
     source: "apps/chat/providers/ui-direction.tsx",
     radix: "apps/chat/providers/ui-direction.radix.tsx",
+    "ui-sdk": "apps/chat/providers/ui-direction.ui-sdk.tsx",
   },
   {
     target: "chatjs/plugins/mcp/ui/transport-select.tsx",
@@ -92,16 +117,16 @@ export const uiImplementations = [
     radix:
       "packages/registry/src/plugins/mcp/src/ui/transport-select.radix.tsx",
   },
-] as const;
+];
 
-export type UiImplementation = (typeof uiImplementations)[number];
+export const uiSourcePath = (entry: UiImplementation, base: UiBase): string =>
+  base === "base" ? entry.source : (entry[base] ?? entry.source);
 
-/** Resolve the complete batch before callers publish any source. Both variants
- * must exist even when building Base, so an incomplete pair cannot be shipped. */
+/** Resolve the complete batch before callers publish any source. */
 export const selectUiSources = async (
   sources: ReadonlyMap<string, string>,
-  base: "base" | "radix",
-  readRadix: (implementation: UiImplementation) => Promise<string>
+  base: UiBase,
+  readSource: (file: string) => Promise<string>
 ): Promise<Map<string, string>> =>
   new Map(
     await Promise.all(
@@ -112,20 +137,30 @@ export const selectUiSources = async (
         if (!implementation) {
           return [target, source] as const;
         }
-        let radix: string;
-        try {
-          radix = await readRadix(implementation);
-        } catch (error) {
-          throw new Error(
-            `Missing native Radix implementation for ${target}: ${implementation.radix}`,
-            { cause: error }
-          );
-        }
-        if (!source.trim() || !radix.trim()) {
+        const variants = await Promise.all(
+          (["radix", "ui-sdk"] as const).map(async (variant) => {
+            const file = implementation[variant];
+            if (file === undefined) {
+              return [variant, source] as const;
+            }
+            try {
+              return [variant, await readSource(file)] as const;
+            } catch (error) {
+              const name = variant === "radix" ? "Radix" : "UI SDK";
+              throw new Error(
+                `Missing native ${name} implementation for ${target}: ${file}`,
+                { cause: error }
+              );
+            }
+          })
+        );
+        if (!source.trim() || variants.some(([, content]) => !content.trim())) {
           throw new Error(`Empty native implementation for ${target}`);
         }
-        // Native source is already authored against its selected shadcn API.
-        return [target, base === "base" ? source : radix] as const;
+        return [
+          target,
+          variants.find(([variant]) => variant === base)?.[1] ?? source,
+        ] as const;
       })
     )
   );

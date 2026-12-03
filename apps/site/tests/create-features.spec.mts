@@ -452,7 +452,7 @@ for (const width of [1440, 390]) {
   });
 }
 
-test("Get Code selects either library without replacing the preview", async ({
+test("Get Code selects each library without replacing the preview", async ({
   page,
   uiVerify,
 }, testInfo) => {
@@ -510,7 +510,12 @@ test("Get Code selects either library without replacing the preview", async ({
   await uiVerify.snapshot("get code base");
   await page.screenshot({ path: testInfo.outputPath("get-code-base.png") });
   await dialog.getByRole("button", { name: "Radix UI", exact: true }).click();
-  await dialog.getByRole("switch", { name: "Use pointer on buttons" }).check();
+  await expect(command).toContainText("--base radix --no-rtl --no-pointer");
+  const pointer = dialog.getByRole("switch", {
+    name: "Use pointer on buttons",
+  });
+  await pointer.click();
+  await expect(pointer).toBeChecked();
   await expect(command).toContainText("--base radix --no-rtl --pointer");
   expect(commandAppPreset(await command.textContent()).plugins).toEqual([
     "feedback",
@@ -529,6 +534,21 @@ test("Get Code selects either library without replacing the preview", async ({
   ).toContain("--base radix");
   await uiVerify.snapshot("get code radix");
   await page.screenshot({ path: testInfo.outputPath("get-code-radix.png") });
+  const uiSdk = dialog.getByRole("button", {
+    name: "UI SDK Beta",
+    exact: true,
+  });
+  await uiSdk.click();
+  await expect(uiSdk).toHaveAttribute("aria-pressed", "true");
+  await expect(command).toContainText("--base ui-sdk --no-rtl --pointer");
+  await dialog
+    .getByRole("button", { name: "Copy Command", exact: true })
+    .click();
+  expect(
+    await page.evaluate(async () => await navigator.clipboard.readText())
+  ).toContain("--base ui-sdk");
+  await uiVerify.snapshot("get code UI SDK");
+  await page.screenshot({ path: testInfo.outputPath("get-code-ui-sdk.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(dialog).toBeInViewport();
   expect(
@@ -553,17 +573,15 @@ test("Get Code selects either library without replacing the preview", async ({
   const shared = await page.evaluate(
     async () => await navigator.clipboard.readText()
   );
-  expect(new URL(shared).searchParams.get("base")).toBe("radix");
+  expect(new URL(shared).searchParams.get("base")).toBe("ui-sdk");
   await page.goto(shared);
   await expect(preview.getByTestId("chat-preview")).toBeVisible();
   await page
     .getByRole("button", { name: "Get Code", exact: true })
     .first()
     .click();
-  await expect(
-    dialog.getByRole("button", { name: "Radix UI", exact: true })
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(command).toContainText("--base radix");
+  await expect(uiSdk).toHaveAttribute("aria-pressed", "true");
+  await expect(command).toContainText("--base ui-sdk");
   await dialog.getByRole("button", { name: "Base UI", exact: true }).click();
   await expect(command).toContainText("--base base");
 });
@@ -948,6 +966,21 @@ for (const width of [390, 740]) {
     expect(settingsBox.y - (viewportBox.y + viewportBox.height)).toBeLessThan(
       32
     );
+    await expect(
+      page.getByText("Loading preview…", { exact: true })
+    ).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "Mobile preview", exact: true })
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      await viewport.evaluate(
+        (element) => element.scrollWidth === element.clientWidth
+      )
+    ).toBe(true);
+    await uiVerify.snapshot("preview fits narrow screen");
+    await page
+      .getByRole("button", { name: "Desktop preview", exact: true })
+      .click();
     expect(
       await viewport.evaluate(
         (element) =>
@@ -988,7 +1021,7 @@ for (const width of [390, 740]) {
         const bounds = await frame.boundingBox();
         return bounds?.width;
       })
-      .toBe(390);
+      .toBe(Math.min(390, viewportBox.width));
     expect(
       await documentBefore?.evaluate((element) => element.isConnected)
     ).toBe(true);
@@ -1019,6 +1052,46 @@ for (const width of [390, 740]) {
     await uiVerify.snapshot("narrow mobile canvas");
   });
 }
+
+test("phone landscape keeps the preview and plugin controls in view", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto("/create");
+  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await expect(
+    page.getByText("Loading preview…", { exact: true })
+  ).toBeHidden();
+  const preview = page.getByTestId("preview-viewport");
+  const plugins = page.getByRole("tabpanel", { name: "Plugins", exact: true });
+  await expect(preview).toBeInViewport();
+  await expect(plugins).toBeInViewport();
+  const scenes = page.getByRole("group", {
+    name: "Preview scene",
+    exact: true,
+  });
+  await expect(scenes).toBeInViewport({ ratio: 1 });
+  const previewBounds = await preview.boundingBox();
+  const pluginBounds = await plugins.boundingBox();
+  expect(previewBounds?.height).toBeGreaterThan(160);
+  expect(previewBounds?.x).toBeGreaterThan(
+    (pluginBounds?.x ?? 0) + (pluginBounds?.width ?? 0)
+  );
+  await uiVerify.snapshot("landscape plugins and preview");
+  const toolExamples = scenes.getByRole("button", { name: "Tool examples" });
+  const chat = scenes.getByRole("button", { name: "Chat", exact: true });
+  await toolExamples.click();
+  await expect(toolExamples).toHaveAttribute("aria-pressed", "true");
+  await chat.click();
+  await expect(chat).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.frameLocator("iframe").getByRole("heading", {
+      name: "A small start. A great experience.",
+    })
+  ).toBeVisible();
+});
 
 for (const media of ["image", "video"]) {
   const title = media === "image" ? "Image" : "Video";

@@ -156,6 +156,13 @@ test("unsupported library links offer a Base UI recovery without losing selectio
       .getByRole("alert")
       .filter({ hasText: "This setup is not available yet." })
   ).toContainText("This preview uses Next.js and Base UI.");
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Create your ChatJS app" });
+  await expect(
+    dialog.getByRole("alert").filter({ hasText: "Choose Next.js" })
+  ).toContainText("Base UI, Radix UI, or UI SDK");
+  await uiVerify.snapshot("unsupported library in Get Code");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Use Base UI and Next.js" }).click();
   await expect(
     page.frameLocator("iframe").getByTestId("chat-preview")

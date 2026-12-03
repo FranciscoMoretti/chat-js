@@ -62,7 +62,7 @@ export const initializeShadcn = async (
   // Native can exit zero on cancellation/EOF. A usable config is required.
   if (!(await readUiBase(cwd))) {
     throw new Error(
-      "Native shadcn initialization did not produce a supported Base/Radix configuration."
+      "Native shadcn initialization did not produce a supported UI base."
     );
   }
 };

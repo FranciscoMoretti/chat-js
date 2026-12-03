@@ -6,7 +6,8 @@ import { CollapsibleTrigger } from "@/components/ui/collapsible";
 export const DisclosureButton = ({
   children,
   ...props
-}: ComponentProps<typeof Button>) => (
+}: Omit<ComponentProps<typeof Button>, "children"> &
+  Pick<ComponentProps<"button">, "children">) => (
   <CollapsibleTrigger render={<Button {...props} />}>
     {children}
   </CollapsibleTrigger>

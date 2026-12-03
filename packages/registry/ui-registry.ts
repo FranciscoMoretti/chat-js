@@ -1,12 +1,13 @@
 import type { RegistryItem } from "shadcn/schema";
 import { pluginDefinitionSchema, toolDefinitionSchema } from "./metadata";
 import { descriptorTarget } from "./descriptor-target";
+import type { UiBase } from "./ui-bases";
 import { uiImplementations } from "./ui-implementations";
 
 /** Produce native source for a library without changing public item addresses. */
 export const registryItemForUi = (
   item: RegistryItem,
-  base: "base" | "radix",
+  base: UiBase,
   nativeSources: ReadonlyMap<string, string> = new Map()
 ): RegistryItem => {
   if (base === "base" && nativeSources.size === 0) {

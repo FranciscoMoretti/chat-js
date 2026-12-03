@@ -2,6 +2,8 @@
 import type { ReactNode } from "react";
 import { DirectionProvider } from "@/components/ui/direction";
 
+export { TooltipProvider as UiTooltipProvider } from "@/components/ui/tooltip";
+
 export const UiDirection = ({
   direction,
   children,

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { uiBases } from "../ui-bases";
 import { selectUiSources } from "../ui-implementations";
 import { registry } from "../registry";
 import { pluginDefinitionSchema, toolDefinitionSchema } from "../metadata";
@@ -31,7 +32,7 @@ test.each(["search", "sharing", "projects", "mcp"])(
   }
 );
 
-test.each(["base", "radix"] as const)(
+test.each(uiBases)(
   "UI descriptors require an explicit native library: %s",
   (base) => {
     const plugin = { kind: "plugin", id: "custom" };
@@ -66,32 +67,35 @@ test.each(["base", "radix"] as const)(
   }
 );
 
-test("native registry variants preserve item identity, dependencies, and descriptor agreement", () => {
-  for (const item of registry.items) {
-    const metadata: unknown = item.meta?.chatjs;
-    if (metadata === undefined) {
-      expect(registryItemForUi(item, "radix")).toEqual(item);
-      continue;
+test.each(["radix", "ui-sdk"] as const)(
+  "native %s registry preserves item identity, dependencies, and descriptor agreement",
+  (base) => {
+    for (const item of registry.items) {
+      const metadata: unknown = item.meta?.chatjs;
+      if (metadata === undefined) {
+        expect(registryItemForUi(item, base)).toEqual(item);
+        continue;
+      }
+      const file = {
+        path: `dist/source/${item.name}.json`,
+        type: "registry:file" as const,
+        target: `~/chatjs/plugins/${item.name}/plugin.json`,
+        content: `${JSON.stringify(metadata, null, 2)}\n`,
+      };
+      const withDescriptor = { ...item, files: [...(item.files ?? []), file] };
+      expect(registryItemForUi(withDescriptor, "base")).toEqual(withDescriptor);
+      const selected = registryItemForUi(withDescriptor, base);
+      expect(selected.name).toBe(item.name);
+      expect(selected.registryDependencies).toEqual(item.registryDependencies);
+      expect(selected.files?.map((entry) => entry.target)).toEqual(
+        withDescriptor.files.map((entry) => entry.target)
+      );
+      expect(selected.meta?.chatjs).toEqual(
+        JSON.parse(selected.files?.at(-1)?.content ?? "null")
+      );
     }
-    const file = {
-      path: `dist/source/${item.name}.json`,
-      type: "registry:file" as const,
-      target: `~/chatjs/plugins/${item.name}/plugin.json`,
-      content: `${JSON.stringify(metadata, null, 2)}\n`,
-    };
-    const withDescriptor = { ...item, files: [...(item.files ?? []), file] };
-    expect(registryItemForUi(withDescriptor, "base")).toEqual(withDescriptor);
-    const radix = registryItemForUi(withDescriptor, "radix");
-    expect(radix.name).toBe(item.name);
-    expect(radix.registryDependencies).toEqual(item.registryDependencies);
-    expect(radix.files?.map((entry) => entry.target)).toEqual(
-      withDescriptor.files.map((entry) => entry.target)
-    );
-    expect(radix.meta?.chatjs).toEqual(
-      JSON.parse(radix.files?.at(-1)?.content ?? "null")
-    );
   }
-});
+);
 
 test("Radix registry selects native boundaries and preserves shared compositions verbatim", async () => {
   const item = registry.items.find((entry) => entry.name === "sharing");
@@ -117,11 +121,8 @@ test("Radix registry selects native boundaries and preserves shared compositions
       ])
     ),
     "radix",
-    async (entry) =>
-      await readFile(
-        path.resolve(import.meta.dir, "../../..", entry.radix),
-        "utf-8"
-      )
+    async (file) =>
+      await readFile(path.resolve(import.meta.dir, "../../..", file), "utf-8")
   );
   const radix = registryItemForUi({ ...item, files }, "radix", selected);
   const baseButton = files.find((file) =>

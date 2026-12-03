@@ -13,6 +13,7 @@ import { MousePointer2 } from "lucide-react";
 import { decodePreset } from "shadcn/preset";
 import { copyToClipboardWithMeta } from "@/components/create-preview/copy-clipboard";
 import type { InstallationSelection } from "../../../../packages/registry/installation";
+import { isUiBase } from "../../../../packages/registry/ui-bases";
 import { encodeAppPreset } from "../../../../packages/registry/app-preset";
 import { createCommand } from "@/components/create-model";
 import { useInstallation } from "@/components/create-preview/installation-provider";
@@ -21,6 +22,7 @@ import {
   buildThemeForPreset,
   DEFAULT_CONFIG,
 } from "@/vendor/shadcn-create/registry/config";
+import { Badge } from "@/vendor/shadcn-create/styles/base-nova/ui/badge";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import {
   Dialog,
@@ -85,8 +87,7 @@ const useCreationOutput = (packageManager: PackageManager) => {
   const installation = resolution?.selection;
   const preset = decodePreset(presetCode);
   const { base } = params;
-  const supported =
-    (base === "base" || base === "radix") && params.template === "next";
+  const supported = isUiBase(base) && params.template === "next";
   const command =
     preset && installation && supported && resolution?.issues.length === 0
       ? createCommand(preset, base, installation).replace(
@@ -285,27 +286,39 @@ export const ProjectForm = ({
                       value={[params.base]}
                       onValueChange={(values) => {
                         const [base] = values;
-                        if (base === "base" || base === "radix") {
+                        if (isUiBase(base)) {
                           void setParams({ base });
                         }
                       }}
                       aria-label="Component library"
                       variant="outline"
-                      className="w-full"
+                      className="grid w-full grid-cols-2 sm:grid-cols-3"
                     >
-                      {BASES.filter((base) => base.name !== "aria").map(
+                      {BASES.filter((base) => isUiBase(base.name)).map(
                         (base) => (
                           <ToggleGroupItem
                             key={base.name}
                             value={base.name}
-                            className="h-12 flex-1 justify-start gap-2 px-4"
+                            className="h-12 min-w-0 justify-start gap-2 px-3"
                           >
                             <span
                               aria-hidden="true"
-                              className="size-4 bg-current mask-contain mask-center mask-no-repeat"
+                              className={cn(
+                                "h-4 shrink-0 bg-current mask-contain mask-center mask-no-repeat",
+                                base.name === "ui-sdk" ? "w-10" : "w-4"
+                              )}
                               style={{ maskImage: logoMask(base.meta?.logo) }}
                             />
-                            {base.title}
+                            <span
+                              className={
+                                base.name === "ui-sdk" ? "sr-only" : undefined
+                              }
+                            >
+                              {base.title}
+                            </span>
+                            {base.name === "ui-sdk" && (
+                              <Badge variant="secondary">Beta</Badge>
+                            )}
                           </ToggleGroupItem>
                         )
                       )}
@@ -336,7 +349,8 @@ export const ProjectForm = ({
                     role="alert"
                     className="text-destructive px-6 py-4 text-sm"
                   >
-                    Choose Base UI or Radix UI and Next.js to create ChatJS.
+                    Choose Next.js with Base UI, Radix UI, or UI SDK to create
+                    ChatJS.
                   </p>
                 )}
                 <p className="text-muted-foreground px-6 py-4 text-xs">

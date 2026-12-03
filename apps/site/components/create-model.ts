@@ -6,7 +6,8 @@ import {
   readInstallationInput,
 } from "../../../packages/registry/app-preset";
 import { encodePreset } from "shadcn/preset";
-import type { PresetBase, PresetConfig } from "shadcn/preset";
+import type { PresetConfig } from "shadcn/preset";
+import type { UiBase } from "../../../packages/registry/ui-bases";
 import {
   installationSelectionSchema,
   defaultAuthProviders,
@@ -30,7 +31,7 @@ const quoteArgument = (value: string): string =>
 
 export const createCommand = (
   preset: Readonly<PresetConfig>,
-  base: PresetBase,
+  base: UiBase,
   installation: Readonly<InstallationSelection>
 ): string => {
   const code = encodeAppPreset(installation);
