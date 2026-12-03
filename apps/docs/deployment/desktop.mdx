@@ -57,7 +57,7 @@ Install your project's dependencies and run the matching command from `electron/
 
 ### macOS
 
-Use a macOS host for the [DMG maker](https://www.electronforge.io/config/makers/dmg). The scaffold includes the required Forge makers. Signing additionally needs the configuration described below.
+Use a macOS host for the [DMG maker](https://js.electronforge.io/modules/_electron-forge_maker-dmg.html). The scaffold includes the required Forge makers. Signing additionally needs the configuration described below.
 
 ```bash
 cd electron
@@ -68,7 +68,7 @@ Produces `.dmg` and `.zip` artifacts.
 
 ### Windows
 
-Use a Windows host for the scaffold's [Squirrel.Windows maker](https://www.electronforge.io/config/makers/squirrel.windows). Forge also supports Linux cross-builds with Mono and Wine installed.
+Use a Windows host for the scaffold's [Squirrel.Windows maker](https://js.electronforge.io/modules/_electron-forge_maker-squirrel.html). Forge also supports Linux cross-builds with Mono and Wine installed.
 
 ```bash
 cd electron
@@ -79,7 +79,7 @@ Produces the `.exe` installer and update artifacts.
 
 ### Linux
 
-Use a Linux host. The [Debian maker](https://www.electronforge.io/config/makers/deb) requires `fakeroot` and `dpkg`. The [RPM maker](https://www.electronforge.io/config/makers/rpm) requires `rpm` or `rpm-build`. On Debian or Ubuntu:
+Use a Linux host. The [Debian maker](https://js.electronforge.io/modules/_electron-forge_maker-deb.html) requires `fakeroot` and `dpkg`. The [RPM maker](https://js.electronforge.io/modules/_electron-forge_maker-rpm.html) requires `rpm` or `rpm-build`. On Debian or Ubuntu:
 
 ```bash
 sudo apt-get install fakeroot dpkg rpm
