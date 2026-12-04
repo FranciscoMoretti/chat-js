@@ -209,7 +209,7 @@ export const EveSearchResultsView = ({
             disabled={disableLoadMore}
             onClick={onLoadMore}
           >
-            {loadingMore ? "Loading…" : "Load more chats"}
+            {loadingMore ? "Loading…" : `Load more ${surface}`}
           </Button>
         )}
       </CommandList>

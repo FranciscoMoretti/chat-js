@@ -13,14 +13,14 @@ import {
 } from "shadcn/preset";
 import { decodeAppPreset } from "../../../packages/registry/app-preset";
 
-const shareUrl = async (page: Page, contains = "/create?") => {
+const shareUrl = async (page: Page, expectedState: string) => {
   await page.evaluate(async () => {
     await navigator.clipboard.writeText("");
   });
   await page.getByRole("button", { name: "Share", exact: true }).click();
   const read = async () =>
     await page.evaluate(async () => await navigator.clipboard.readText());
-  await expect.poll(read).toContain(contains);
+  await expect.poll(read).toContain(expectedState);
   return await read();
 };
 
@@ -427,7 +427,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await uiVerify.snapshot("Board-only install command");
   await page.keyboard.press("Escape");
 
-  const shared = await shareUrl(page);
+  const shared = await shareUrl(page, "boardVideo=true");
   const params = new URL(shared).searchParams;
   expect(params.get("ui")).toBe("board");
   expect(params.has("preset")).toBe(true);
@@ -527,7 +527,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
-  const shared = await shareUrl(page);
+  const shared = await shareUrl(page, "boardBackend=postgres");
   expect(new URL(shared).searchParams.get("boardBackend")).toBe("postgres");
   expect(new URL(shared).searchParams.get("boardAuth")).toBe("google");
   await page.goto(shared);
@@ -631,7 +631,7 @@ test("Board shares Chat's gateway catalog and exports the selected adapter", asy
   await model.fill("gpt-5-nano");
   await expect(model).toHaveAttribute("aria-invalid", "false");
 
-  const shared = await shareUrl(page);
+  const shared = await shareUrl(page, "boardGateway=openai");
   expect(new URL(shared).searchParams.get("boardGateway")).toBe("openai");
   await page.goto(shared);
   await agent.click();
@@ -778,7 +778,7 @@ test("Factory agent settings survive sharing and configure the generated worker"
   await expect(command).not.toContainText('"tool/narrate"');
   await page.keyboard.press("Escape");
 
-  const shared = await shareUrl(page);
+  const shared = await shareUrl(page, "factoryAgent=");
   await page.goto(shared);
   await agent.click();
   await expect(model).toHaveValue("openai/gpt-4.1-mini");
