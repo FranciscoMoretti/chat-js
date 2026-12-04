@@ -38,6 +38,21 @@ export default defineConfig({
             await route.fulfill({ body, contentType: "image/svg+xml" });
           });
         },
+        galleryImage: async (
+          { page }: { readonly page: Page },
+          key: string,
+          base64: string
+        ): Promise<void> => {
+          await page.route(
+            `**/api/files/${key}`,
+            async (route): Promise<void> => {
+              await route.fulfill({
+                body: Buffer.from(base64, "base64"),
+                contentType: "image/png",
+              });
+            }
+          );
+        },
       },
     },
     include: ["pages/*.browser.tsx"],

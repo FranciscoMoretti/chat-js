@@ -511,6 +511,13 @@ test("Get Code selects each library without replacing the preview", async ({
   await page.screenshot({ path: testInfo.outputPath("get-code-base.png") });
   await dialog.getByRole("button", { name: "Radix UI", exact: true }).click();
   await expect(command).toContainText("--base radix --no-rtl --no-pointer");
+  await expect(preview.getByTestId("chat-preview")).toHaveAttribute(
+    "data-base",
+    "radix"
+  );
+  await expect(
+    preview.getByRole("button", { name: "Send", exact: true })
+  ).toHaveAttribute("data-variant", "default");
   const pointer = dialog.getByRole("switch", {
     name: "Use pointer on buttons",
   });
@@ -566,11 +573,11 @@ test("Get Code selects each library without replacing the preview", async ({
   await expect(draft).toHaveValue("Keep this draft");
   await expect(preview.getByTestId("chat-preview")).toHaveAttribute(
     "data-base",
-    "radix"
+    "base"
   );
   await expect(
     preview.getByRole("button", { name: "Send", exact: true })
-  ).toHaveAttribute("data-variant", "default");
+  ).toBeEnabled();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("button", { name: "Share", exact: true }).click();
   const shared = await page.evaluate(

@@ -41,8 +41,8 @@ export const previewSlot = <Props extends object>(
       const nativeProps = {
         ...props,
         asChild: asChild ?? render !== undefined,
-        render: undefined,
       };
+      delete nativeProps.render;
       return (
         <Radix {...nativeProps}>
           {render
@@ -52,6 +52,7 @@ export const previewSlot = <Props extends object>(
         </Radix>
       );
     }
-    const nativeProps = { ...props, asChild: undefined };
-    return <Base {...nativeProps} />;
+    const baseProps = { ...props, asChild };
+    delete baseProps.asChild;
+    return <Base {...baseProps} />;
   };
