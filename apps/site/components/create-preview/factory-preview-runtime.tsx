@@ -131,10 +131,15 @@ export const registerFactoryPreview = ({
   configureInspectorEnvironment(environment);
   // Load after the environment is supplied. The same module mounts the
   // standalone app against authenticated Board HTTP when there is no fixture.
-  const loaded = load();
+  let loaded: ReturnType<typeof load> | undefined;
   window.chatjsFactoryPreview = {
     async mount(container, options) {
-      const { Inspector } = await loaded;
+      const { Inspector } = await (loaded ??= load()).catch(
+        (error: unknown) => {
+          loaded = undefined;
+          throw error;
+        }
+      );
       const root = createRoot(container);
       let scene: string | undefined;
       const update = (next: FactoryPreviewOptions) => {

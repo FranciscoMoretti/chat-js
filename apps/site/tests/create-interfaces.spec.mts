@@ -1,5 +1,6 @@
 import cliPackage from "../../../packages/cli/package.json" with { type: "json" };
 import { expect, test } from "@uiverify/playwright";
+import type { Page } from "playwright/test";
 import {
   parseEveCatalog,
   parseSkillsCatalog,
@@ -11,6 +12,17 @@ import {
   encodePreset,
 } from "shadcn/preset";
 import { decodeAppPreset } from "../../../packages/registry/app-preset";
+
+const shareUrl = async (page: Page, contains = "/create?") => {
+  await page.evaluate(async () => {
+    await navigator.clipboard.writeText("");
+  });
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  const read = async () =>
+    await page.evaluate(async () => await navigator.clipboard.readText());
+  await expect.poll(read).toContain(contains);
+  return await read();
+};
 
 test("Chat and Board app controls use the selected icon library", async ({
   page,
@@ -157,10 +169,7 @@ test("Board uses the shared appearance controls, live preview and export", async
   ).toBeEnabled();
   await expect(page.locator("pre")).toContainText("--primary:");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  const shared = await page.evaluate(
-    async () => await navigator.clipboard.readText()
-  );
+  const shared = await shareUrl(page, `preset=${code}`);
   const params = new URL(shared).searchParams;
   expect(params.get("preset")).toBe(code);
   expect(params.get("ui")).toBe("board");
@@ -188,6 +197,12 @@ test("Create selects one primary UI and exports the matching setup", async ({
 }, testInfo) => {
   uiVerify.disableAutoSnapshot();
   await page.setViewportSize({ width: 1440, height: 920 });
+  const boardRequests: string[] = [];
+  page.on("request", (request) => {
+    if (/^\/board(?:\/|$)/u.test(new URL(request.url()).pathname)) {
+      boardRequests.push(request.url());
+    }
+  });
   await page.goto("/create");
   await page.getByRole("tab", { name: "App", exact: true }).click();
   const picker = page.getByRole("radiogroup", { name: "Primary UI" });
@@ -205,12 +220,6 @@ test("Create selects one primary UI and exports the matching setup", async ({
   const agentTab = page.getByRole("tab", { name: "Agent", exact: true });
   const setupTab = page.getByRole("tab", { name: "Setup", exact: true });
   await expect(pluginsTab).toBeVisible();
-  const boardRequests: string[] = [];
-  page.on("request", (request) => {
-    if (/^\/board(?:\/|$)/u.test(new URL(request.url()).pathname)) {
-      boardRequests.push(request.url());
-    }
-  });
   const frame = page.frameLocator("iframe[title=Preview]");
   const preview = frame.getByTestId("factory-preview");
   const thread = preview.getByRole("complementary", { name: "Thread" });
@@ -418,10 +427,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await uiVerify.snapshot("Board-only install command");
   await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  const shared = await page.evaluate(
-    async () => await navigator.clipboard.readText()
-  );
+  const shared = await shareUrl(page);
   const params = new URL(shared).searchParams;
   expect(params.get("ui")).toBe("board");
   expect(params.has("preset")).toBe(true);
@@ -521,10 +527,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  const shared = await page.evaluate(
-    async () => await navigator.clipboard.readText()
-  );
+  const shared = await shareUrl(page);
   expect(new URL(shared).searchParams.get("boardBackend")).toBe("postgres");
   expect(new URL(shared).searchParams.get("boardAuth")).toBe("google");
   await page.goto(shared);
@@ -628,10 +631,7 @@ test("Board shares Chat's gateway catalog and exports the selected adapter", asy
   await model.fill("gpt-5-nano");
   await expect(model).toHaveAttribute("aria-invalid", "false");
 
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  const shared = await page.evaluate(
-    async () => await navigator.clipboard.readText()
-  );
+  const shared = await shareUrl(page);
   expect(new URL(shared).searchParams.get("boardGateway")).toBe("openai");
   await page.goto(shared);
   await agent.click();
@@ -771,10 +771,7 @@ test("Factory agent settings survive sharing and configure the generated worker"
   await expect(command).not.toContainText('"tool/narrate"');
   await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  const shared = await page.evaluate(
-    async () => await navigator.clipboard.readText()
-  );
+  const shared = await shareUrl(page);
   await page.goto(shared);
   await agent.click();
   await expect(model).toHaveValue("openai/gpt-4.1-mini");

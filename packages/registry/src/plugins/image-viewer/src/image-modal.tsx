@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageOffIcon, XIcon } from "@/components/app-icons";
+import { ImageOffIcon, XIcon } from "lucide-react";
 import Image from "next/image";
 import React from "react";
 import type { JSX as ReactJSX } from "react";

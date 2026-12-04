@@ -492,8 +492,9 @@ export const ProjectForm = ({
                     role="alert"
                     className="text-destructive px-6 py-4 text-sm"
                   >
-                    Choose Next.js with Base UI, Radix UI, or UI SDK to create
-                    ChatJS.
+                    {board
+                      ? "Choose Next.js with Base UI or Radix UI to create Factory Board."
+                      : "Choose Next.js with Base UI, Radix UI, or UI SDK to create ChatJS."}
                   </p>
                 )}
                 <details className="group px-6 py-4">

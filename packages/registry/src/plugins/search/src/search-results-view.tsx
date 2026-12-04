@@ -1,6 +1,7 @@
 "use client";
 
-import { LoaderCircle, MessageSquare, X } from "@/components/app-icons";
+import { LoaderCircle, MessageSquare, X } from "lucide-react";
+import type { ComponentType } from "react";
 import React, { useRef } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -59,8 +60,15 @@ export const EveSearchResultsView = ({
   onLoadMore,
   disableLoadMore,
   surface = "chats",
+  icons,
 }: {
   readonly surface?: "chats" | "threads";
+  readonly icons?: Partial<
+    Record<
+      "spinner" | "result" | "close",
+      ComponentType<{ className?: string }>
+    >
+  >;
   readonly query: string;
   readonly onQueryChange: (query: string) => void;
   readonly onClose: () => void;
@@ -81,6 +89,9 @@ export const EveSearchResultsView = ({
   readonly onLoadMore: () => void;
   readonly disableLoadMore: boolean;
 }): React.JSX.Element => {
+  const Spinner = icons?.spinner ?? LoaderCircle;
+  const ResultIcon = icons?.result ?? MessageSquare;
+  const CloseIcon = icons?.close ?? X;
   const inputRef = useRef<HTMLInputElement>(null);
   const renderContents = (input: React.JSX.Element): React.JSX.Element => (
     <>
@@ -88,7 +99,7 @@ export const EveSearchResultsView = ({
         {input}
         <div className="text-muted-foreground flex shrink-0 items-center gap-1">
           {searching && (
-            <LoaderCircle
+            <Spinner
               aria-hidden="true"
               className="pointer-events-none mx-1 size-4 animate-spin"
             />
@@ -114,7 +125,7 @@ export const EveSearchResultsView = ({
             aria-label="Close search"
             onClick={onClose}
           >
-            <X />
+            <CloseIcon />
           </Button>
         </div>
       </div>
@@ -179,7 +190,7 @@ export const EveSearchResultsView = ({
                   onSelect(item.branchId);
                 }}
               >
-                <MessageSquare className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+                <ResultIcon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="truncate font-medium">{item.title}</span>
                   {item.excerpt && (

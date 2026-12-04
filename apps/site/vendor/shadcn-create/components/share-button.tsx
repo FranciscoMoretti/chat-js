@@ -29,6 +29,7 @@ export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSecti
     for (const key of [...url.searchParams.keys()]) if (!allowed.includes(key)) url.searchParams.delete(key)
     url.searchParams.set("tab", tab)
     url.searchParams.set("preset", presetCode)
+    url.searchParams.set("base", params.base)
     if (ui === "board") {
       url.searchParams.set("ui", ui)
       if (factoryGateway.id !== defaultFactoryGateway) url.searchParams.set("boardGateway", factoryGateway.id)

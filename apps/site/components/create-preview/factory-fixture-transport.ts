@@ -590,15 +590,15 @@ export const createFactoryFixtureTransport = ({
   };
 
   const writeReaction = async (request: Request, reactionId: string) => {
+    const { emoji, remove = false } = await parseRequest(
+      request,
+      reactionInput
+    );
     const by = identity;
     const current = messages.get(reactionId);
     if (!current || current.deleted) {
       return missingMessage();
     }
-    const { emoji, remove = false } = await parseRequest(
-      request,
-      reactionInput
-    );
     const actors = new Set(
       Object.hasOwn(current.reactions, emoji) ? current.reactions[emoji] : []
     );
@@ -641,6 +641,20 @@ export const createFactoryFixtureTransport = ({
     id: string,
     action: string
   ) => {
+    const labelsInput =
+      action === "labels"
+        ? await parseRequest(
+            request,
+            z.object({
+              set: z.record(z.string(), z.string()).default({}),
+              unset: z.array(z.string()).default([]),
+            })
+          )
+        : null;
+    const editInput =
+      action === "edit"
+        ? await parseRequest(request, z.object({ text: z.string() }))
+        : null;
     const message = messages.get(id);
     if (!message || message.deleted) {
       return missingMessage();
@@ -648,14 +662,8 @@ export const createFactoryFixtureTransport = ({
     if (action !== "labels" && message.by.actor !== identity.actor) {
       return forbidden("Only the author can change this message.");
     }
-    if (action === "labels") {
-      const { set, unset } = await parseRequest(
-        request,
-        z.object({
-          set: z.record(z.string(), z.string()).default({}),
-          unset: z.array(z.string()).default([]),
-        })
-      );
+    if (labelsInput !== null) {
+      const { set, unset } = labelsInput;
       if (
         [...Object.keys(set), ...unset].some((key) => key.startsWith("board."))
       ) {
@@ -667,19 +675,15 @@ export const createFactoryFixtureTransport = ({
         )
       );
       updateMessage(message, "message.labeled", { labels });
-    } else if (action === "edit") {
-      const { text } = await parseRequest(
-        request,
-        z.object({ text: z.string() })
-      );
+    } else if (editInput === null) {
+      updateMessage(message, "message.deleted", { deleted: true }, true);
+    } else {
       updateMessage(
         message,
         "message.edited",
-        { text, editedAt: fixtures.time },
+        { text: editInput.text, editedAt: fixtures.time },
         true
       );
-    } else {
-      updateMessage(message, "message.deleted", { deleted: true }, true);
     }
     return Response.json({ ok: true });
   };
@@ -688,6 +692,23 @@ export const createFactoryFixtureTransport = ({
     needs.every((id) => messages.get(id)?.task?.state === "completed")
       ? "ready"
       : "waiting";
+
+  const readyDependents = (id: string) => {
+    for (const dependent of messages.values()) {
+      const { task } = dependent;
+      if (
+        !dependent.deleted &&
+        task?.state === "waiting" &&
+        task.needs.includes(id) &&
+        taskReadyState(task.needs) === "ready"
+      ) {
+        updateMessage(dependent, "task.ready", {
+          task: { ...task, state: "ready" },
+          labels: { ...dependent.labels, "board.task": "ready" },
+        });
+      }
+    }
+  };
 
   const claimTask = (
     id: string,
@@ -730,22 +751,26 @@ export const createFactoryFixtureTransport = ({
   };
 
   const changeTask = async (request: Request, id: string, action: string) => {
+    const input = await parseRequest(request, taskInput);
     const message = messages.get(id);
     const task = message?.task;
     if (!message || !task || message.deleted) {
       return missingMessage();
     }
-    const input = await parseRequest(request, taskInput);
     const until = new Date(time + input.lease * 1000).toISOString();
     const update = (kind: string, values: Partial<TaskView>) => {
       const next = { ...task, ...values };
       if (next.claim === null) {
         claimTokens.delete(id);
       }
-      return updateMessage(message, `task.${kind}`, {
+      const updated = updateMessage(message, `task.${kind}`, {
         task: next,
         labels: { ...message.labels, "board.task": next.state },
       });
+      if (kind === "completed") {
+        readyDependents(id);
+      }
+      return updated;
     };
     const owns =
       task.owner === identity.principal &&

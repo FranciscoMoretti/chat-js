@@ -233,6 +233,7 @@ export const configureAppIcons = async (root: string) => {
   await Promise.all([
     updateApplicationImports(root, "app"),
     updateApplicationImports(root, "components"),
+    updateApplicationImports(root, "chatjs"),
     normalizeSpinnerProps(root),
   ]);
 };

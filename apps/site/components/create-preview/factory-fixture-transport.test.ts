@@ -55,12 +55,26 @@ test("the preview handles the Inspector's message and task commands", async () =
   const { task } = z
     .object({ task: subject })
     .parse(await call("/tasks", { channel, text: "Review examples" }));
-  await call(`/tasks/${task.id}/block`, {
-    reason: "Needs review",
-    kind: "needs_input",
+  expect(
+    await call(`/tasks/${task.id}/block`, {
+      reason: "Needs review",
+      kind: "needs_input",
+    })
+  ).toMatchObject({
+    task: { task: { state: "blocked", blocked: { reason: "Needs review" } } },
   });
   expect(await call(`/tasks/${task.id}/unblock`, {})).toMatchObject({
     task: { task: { state: "ready" } },
+  });
+  const { task: dependent } = z.object({ task: subject }).parse(
+    await call("/tasks", {
+      channel,
+      text: "Publish examples",
+      needs: [task.id],
+    })
+  );
+  expect(await call(`/messages/${dependent.id}`)).toMatchObject({
+    message: { task: { state: "waiting" } },
   });
   const { claim } = z
     .object({
@@ -77,6 +91,9 @@ test("the preview handles the Inspector's message and task commands", async () =
       task: { state: "completed", result: "Examples reviewed" },
       labels: { "board.task": "completed" },
     },
+  });
+  expect(await call(`/messages/${dependent.id}`)).toMatchObject({
+    message: { task: { state: "ready" }, labels: { "board.task": "ready" } },
   });
 });
 
