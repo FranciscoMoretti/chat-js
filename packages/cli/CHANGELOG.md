@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.10
+
+Scaffold Factory Board from ChatJS Create with registry `0.2.0-beta.18`. Generated apps use the selected icon library across ChatJS controls.
+
 ## 1.0.0-beta.9
 
 Create apps with UI SDK (Beta) using `--base ui-sdk` and registry `0.2.0-beta.17`.

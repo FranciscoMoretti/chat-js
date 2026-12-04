@@ -345,7 +345,13 @@ const AuthenticationSetup = () => {
               control={
                 <Checkbox
                   id={id}
-                  aria-label={authProviderLabels[provider]}
+                  nativeButton
+                  render={
+                    <button
+                      aria-label={authProviderLabels[provider]}
+                      type="button"
+                    />
+                  }
                   className={setupTileControl}
                   checked={checked}
                   disabled={checked && selected.length === 1}

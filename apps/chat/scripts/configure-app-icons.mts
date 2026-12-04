@@ -234,6 +234,8 @@ export const configureAppIcons = async (root: string) => {
     updateApplicationImports(root, "app"),
     updateApplicationImports(root, "components"),
     updateApplicationImports(root, "chatjs"),
-    normalizeSpinnerProps(root),
+    ...(library === "hugeicons" || library === "remixicon"
+      ? [normalizeSpinnerProps(root)]
+      : []),
   ]);
 };
