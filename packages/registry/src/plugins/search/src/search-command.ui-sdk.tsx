@@ -6,11 +6,13 @@ import { Command, CommandInput } from "@/components/ui/command";
 export const SearchCommand = ({
   children,
   inputRef,
+  inputLabel = "Search conversations",
   query,
   onQueryChange,
   onClose,
 }: {
   readonly children: (input: ReactElement) => ReactElement;
+  readonly inputLabel?: string;
   readonly inputRef: Ref<HTMLInputElement>;
   readonly query: string;
   readonly onClose: () => void;
@@ -32,7 +34,7 @@ export const SearchCommand = ({
     {children(
       <CommandInput
         ref={inputRef}
-        aria-label="Search conversations"
+        aria-label={inputLabel}
         className="min-w-0"
         placeholder="Search titles and messages…"
         maxLength={255}

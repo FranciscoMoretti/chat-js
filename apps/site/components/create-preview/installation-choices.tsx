@@ -28,6 +28,7 @@ import { useInstallation } from "./installation-provider";
 import { setupActions } from "./setup-guidance";
 import type { ConfigureSetup } from "./setup-guidance";
 import { pluginPreviewLabel } from "./preview-capabilities";
+import { factoryPluginIds } from "../create-interfaces";
 
 const requiresChatjs = (
   definition: InstallationCatalogItem["definition"]
@@ -107,52 +108,80 @@ const setupCaptions: Readonly<Record<string, string>> = {
   desktop: "Desktop app",
 };
 
-const featurePreviewLabel = (
-  definition: NonNullable<InstallationCatalogItem["definition"]>
-) =>
-  definition.kind === "plugin"
-    ? pluginPreviewLabel(
-        definition.id,
-        hasPluginEntry(definition, "chat-ui.ts") ||
-          hasPluginEntry(definition, "layout-ui.ts")
-      )
-    : "Tool examples";
-
-const featureChoiceSelection = ({
-  item,
-  installation,
-  resolution,
-  applySelection,
-  key,
-  id,
-  address,
-}: {
-  item: InstallationCatalogItem;
-  installation: InstallationSelection;
-  resolution: NonNullable<ReturnType<typeof useInstallation>["resolution"]>;
-  applySelection: (selection: InstallationSelection) => void;
-  key: "plugins" | "tools";
-  id: string;
-  address: string;
-}) => {
-  const selected = resolution.selection[key].includes(address);
-  const actions = selected
-    ? setupActions(
-        resolution.issues.filter((issue) => issue.startsWith(`${id} requires`))
-      )
-    : [];
-  const requiredBy = resolution.reasons[item.address ?? item.name] ?? [];
-  const isThisItem = (source: string) => matchesCatalogItem(item, source);
-  const explicit = installation[key].some(isThisItem);
-  const onCheckedChange = (checked: boolean) => {
-    applySelection({
-      ...installation,
-      [key]: checked
-        ? [...installation[key], address]
-        : installation[key].filter((value) => !isThisItem(value)),
-    });
+const useFeatureSelection = (
+  onSelectionChange?: (selection: InstallationSelection) => void
+) => {
+  const {
+    ui,
+    installation,
+    resolution,
+    update,
+    factoryOptions,
+    updateFactory,
+  } = useInstallation();
+  const applySelection = onSelectionChange ?? update;
+  return function readSelection(
+    item: InstallationCatalogItem,
+    key: "plugins" | "tools",
+    id: string
+  ) {
+    if (ui === "board") {
+      const plugin = factoryPluginIds.find((value) => value === id);
+      if (plugin === undefined || item.board === undefined) {
+        return null;
+      }
+      return {
+        checked: factoryOptions[plugin],
+        disabled: false,
+        actions: [],
+        description: item.board.description,
+        previewLabel: "Live preview",
+        dependency: null,
+        onCheckedChange: (checked: boolean) => {
+          updateFactory({ [plugin]: checked });
+        },
+      };
+    }
+    if (!installation || !resolution) {
+      return null;
+    }
+    const address = catalogItemAddress(item);
+    const checked = resolution.selection[key].includes(address);
+    const requiredBy = resolution.reasons[item.address ?? item.name] ?? [];
+    const isThisItem = (source: string) => matchesCatalogItem(item, source);
+    const { definition } = item;
+    return {
+      checked,
+      disabled: !installation[key].some(isThisItem) && requiredBy.length > 0,
+      actions: checked
+        ? setupActions(
+            resolution.issues.filter((issue) =>
+              issue.startsWith(`${id} requires`)
+            )
+          )
+        : [],
+      description: item.description,
+      previewLabel:
+        definition?.kind === "plugin"
+          ? pluginPreviewLabel(
+              id,
+              hasPluginEntry(definition, "chat-ui.ts") ||
+                hasPluginEntry(definition, "layout-ui.ts")
+            )
+          : "Tool examples",
+      dependency: requiredBy.length
+        ? `Required by ${requiredBy.join(", ")}`
+        : null,
+      onCheckedChange: (selected: boolean) => {
+        applySelection({
+          ...installation,
+          [key]: selected
+            ? [...installation[key], address]
+            : installation[key].filter((value) => !isThisItem(value)),
+        });
+      },
+    };
   };
-  return { selected, actions, requiredBy, explicit, onCheckedChange };
 };
 
 export const FeatureChoices = ({
@@ -170,11 +199,7 @@ export const FeatureChoices = ({
   readonly onSelectionChange?: (selection: InstallationSelection) => void;
   readonly onConfigureSetup?: ConfigureSetup;
 }) => {
-  const { installation, resolution, update } = useInstallation();
-  if (!installation || !resolution) {
-    return null;
-  }
-  const applySelection = onSelectionChange ?? update;
+  const readSelection = useFeatureSelection(onSelectionChange);
   const gridClass = compact ? "grid gap-3 md:grid-cols-2" : setupTileGrid;
   return (
     <div className={className ?? (cards || compact ? gridClass : "divide-y")}>
@@ -186,37 +211,26 @@ export const FeatureChoices = ({
         const key = definition.kind === "plugin" ? "plugins" : "tools";
         const { id } = definition;
         const icon = <FeatureIcon definition={definition} />;
-        const address = catalogItemAddress(item);
-        const { selected, actions, requiredBy, explicit, onCheckedChange } =
-          featureChoiceSelection({
-            item,
-            installation,
-            resolution,
-            applySelection,
-            key,
-            id,
-            address,
-          });
+        const selection = readSelection(item, key, id);
+        if (selection === null) {
+          return null;
+        }
+        const {
+          description,
+          dependency,
+          previewLabel,
+          actions,
+          checked,
+          disabled,
+          onCheckedChange,
+        } = selection;
         const control = {
           id: `feature-${compact ? "agent-" : ""}${item.address ?? item.name}`,
           "aria-label": item.title,
-          checked: selected,
-          disabled: !explicit && requiredBy.length > 0,
+          checked,
+          disabled,
           onCheckedChange,
         };
-        const dependency = requiredBy.length
-          ? `Required by ${requiredBy.join(", ")}`
-          : null;
-        if (compact) {
-          return (
-            <CompactFeatureChoice
-              key={item.address ?? item.name}
-              item={item}
-              control={{ ...control, handleCheckedChange: onCheckedChange }}
-              dependency={dependency}
-            />
-          );
-        }
         const details = (
           <Popover>
             <PopoverTrigger
@@ -238,15 +252,23 @@ export const FeatureChoices = ({
             <PopoverContent side="right" className="w-64">
               <PopoverHeader>
                 <PopoverTitle>{item.title}</PopoverTitle>
-                <PopoverDescription>{item.description}</PopoverDescription>
+                <PopoverDescription>{description}</PopoverDescription>
               </PopoverHeader>
               {dependency !== null && <p className="text-xs">{dependency}</p>}
-              <p className="text-muted-foreground text-xs">
-                {featurePreviewLabel(definition)}
-              </p>
+              <p className="text-muted-foreground text-xs">{previewLabel}</p>
             </PopoverContent>
           </Popover>
         );
+        if (compact) {
+          return (
+            <CompactFeatureChoice
+              key={item.address ?? item.name}
+              item={{ ...item, description }}
+              control={{ ...control, handleCheckedChange: onCheckedChange }}
+              dependency={dependency}
+            />
+          );
+        }
         if (cards) {
           return (
             <SetupTile

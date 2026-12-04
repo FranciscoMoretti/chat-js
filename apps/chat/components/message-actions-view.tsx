@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Pencil, PencilOff } from "lucide-react";
+import { Copy, Pencil, PencilOff } from "@/components/app-icons";
 import { MessageAction } from "@/components/message-action";
 import { cn } from "@/lib/utils";
 

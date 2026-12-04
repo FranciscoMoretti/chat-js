@@ -10,8 +10,10 @@ const HTTP_STATUS = {
 };
 
 const database = vi.hoisted(() => vi.fn<() => Promise<void>>());
+const readinessWorkers = vi.hoisted(() => ["chat"]);
 vi.mock("node:timers/promises", { spy: true });
 vi.mock("@/lib/db/health", () => ({ checkDatabase: database }));
+vi.mock("@/lib/eve/readiness-workers", () => ({ readinessWorkers }));
 vi.mock("@/lib/env", () => ({
   env: {
     EVE_INTERNAL_ORIGIN: "http://localhost:3790",
@@ -20,10 +22,28 @@ vi.mock("@/lib/env", () => ({
 }));
 
 afterEach(() => {
+  readinessWorkers.splice(0, readinessWorkers.length, "chat");
   vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.resetAllMocks();
   vi.restoreAllMocks();
+});
+
+test("checks the installed Factory worker in a Board app", async () => {
+  readinessWorkers.splice(0, readinessWorkers.length, "factory");
+  database.mockResolvedValue();
+  const fetchWorker = vi
+    .fn()
+    .mockResolvedValue(
+      Response.json({ ok: true, status: "ready", workflowId: "factory" })
+    );
+  vi.stubGlobal("fetch", fetchWorker);
+  const response = await GET();
+  expect(response.status).toBe(HTTP_STATUS.ok);
+  expect(fetchWorker).toHaveBeenCalledExactlyOnceWith(
+    new URL("http://localhost:3790/eve/factory/v1/health"),
+    expect.objectContaining({ redirect: "error" })
+  );
 });
 
 test("requires a genuine Eve health response, not a login page", async () => {

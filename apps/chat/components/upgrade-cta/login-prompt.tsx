@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/app-icons";
 import { InternalLink } from "@/components/internal-link";
 
 import React from "react";

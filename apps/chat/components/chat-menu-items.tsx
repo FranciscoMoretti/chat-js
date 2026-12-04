@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, PinIcon, Trash2 } from "lucide-react";
+import { Pencil, PinIcon, Trash2 } from "@/components/app-icons";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 import React from "react";

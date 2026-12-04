@@ -5,32 +5,52 @@ import type { createSections } from "../../../../../packages/registry/create-cat
 import { Share03Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
+import { encodeFactoryAgent } from "@/components/create-factory-agent"
+import { defaultFactoryBoardBackend, defaultFactoryGateway, defaultFactoryPlugins, factoryPluginIds, factoryPluginParams } from "@/components/create-interfaces"
 import { encodeInstallationQuery } from "@/components/create-model"
 import { useInstallation } from "@/components/create-preview/installation-provider"
 import { copyToClipboardWithMeta } from "@/components/create-preview/copy-clipboard"
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button"
 import { usePresetCode } from "@/vendor/shadcn-create/hooks/use-design-system"
 import { useDesignSystemSearchParams } from "@/vendor/shadcn-create/lib/search-params"
+import { defaultAuthProviders } from "../../../../../packages/registry/installation"
 
-export function ShareButton({ tab }: { readonly tab: (typeof createSections)[number]["value"] }) {
+export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSections)[number]["value"] }) {
   const [params] = useDesignSystemSearchParams()
   const presetCode = usePresetCode()
-  const { installation } = useInstallation()
+  const { installation, ui, factoryOptions, factoryAgent, factoryGateway, boardBackend, boardAuth } = useInstallation()
   const [hasCopied, setHasCopied] = React.useState(false)
 
   const getShareUrl = () => {
     const url = new URL(window.location.href)
-    url.searchParams.set("preset", presetCode)
-    // Only known public setup fields are shared; provider credentials never belong in links.
-    const allowed = ["preset", "base", "item", "rtl", "pointer", "size", "storage-config", "app", "installation"]
+    // Only share setup fields for the selected interface.
+    const appearance = ["preset", "base", "item", "rtl", "pointer", "size"]
+    const allowed = ui === "board" ? appearance : [...appearance, "storage-config", "app", "installation"]
     for (const key of [...url.searchParams.keys()]) if (!allowed.includes(key)) url.searchParams.delete(key)
     url.searchParams.set("tab", tab)
+    url.searchParams.set("preset", presetCode)
+    url.searchParams.set("base", params.base)
+    if (ui === "board") {
+      url.searchParams.set("ui", ui)
+      if (factoryGateway.id !== defaultFactoryGateway) url.searchParams.set("boardGateway", factoryGateway.id)
+      if (boardBackend !== defaultFactoryBoardBackend) url.searchParams.set("boardBackend", boardBackend)
+      if (boardAuth.join(",") !== defaultAuthProviders.join(",")) url.searchParams.set("boardAuth", boardAuth.join(","))
+      for (const id of factoryPluginIds) {
+        if (factoryOptions[id] !== defaultFactoryPlugins[id]) {
+          url.searchParams.set(factoryPluginParams[id], String(factoryOptions[id]))
+        }
+      }
+      const agent = encodeFactoryAgent(factoryAgent)
+      if (agent !== null) url.searchParams.set("factoryAgent", agent)
+      return url.toString()
+    }
     if (installation) {
       for (const [key, value] of Object.entries(encodeInstallationQuery(installation))) {
         if (value === null) url.searchParams.delete(key)
         else url.searchParams.set(key, value)
       }
     }
+    if (!installation) url.searchParams.delete("app")
     return url.toString()
   }
 
@@ -50,10 +70,10 @@ export function ShareButton({ tab }: { readonly tab: (typeof createSections)[num
       },
     })
     setHasCopied(copied)
-  }, [params, presetCode, installation, tab])
+  }, [params, presetCode, installation, ui, factoryOptions, factoryAgent, factoryGateway.id, boardBackend, boardAuth, tab])
 
   return (
-    <Button variant="outline" className="hidden sm:flex" disabled={!installation} onClick={handleCopy}>
+    <Button variant="outline" className="hidden sm:flex" disabled={!installation && ui !== "board"} onClick={handleCopy}>
       {hasCopied ? (
         <HugeiconsIcon
           icon={Tick02Icon}

@@ -17,7 +17,7 @@ export const SidebarActionMenu = ({
   <DropdownMenuTrigger
     render={
       <SidebarMenuAction
-        className="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground mr-0.5"
+        className="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground mr-0.5"
         showOnHover={showOnHover}
       />
     }
@@ -37,7 +37,7 @@ export const AccountMenuTrigger = ({
     render={
       <SidebarMenuButton
         className={cn(
-          "data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground mx-auto",
+          "data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground mx-auto",
           collapsed && "flex flex-col items-center justify-center"
         )}
         size="lg"
@@ -57,7 +57,7 @@ export const AccountMenuContent = ({
 }) => (
   <DropdownMenuContent
     align="end"
-    className="w-[var(--anchor-width)] min-w-56 rounded-lg"
+    className="w-[var(--radix-dropdown-menu-trigger-width,var(--anchor-width))] min-w-56 rounded-lg"
     side={side}
     sideOffset={4}
   >

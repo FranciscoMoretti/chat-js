@@ -36,7 +36,10 @@ export const SetupProviderMark = ({
       </span>
     );
   }
-  const monochrome = icon === "setup/vercel" || icon === "setup/openai";
+  const monochrome =
+    icon === "setup/vercel" ||
+    icon === "setup/openai" ||
+    icon === "setup/github";
   return (
     <span className={`${styles.mark} ${monochrome ? styles.monochrome : ""}`}>
       <CapabilityVisual id={icon} />

@@ -5,7 +5,10 @@ import {
   parseEveCatalog,
   parseSkillsCatalog,
 } from "../../../packages/registry/eve-catalog";
-import { encodeAppPreset } from "../../../packages/registry/app-preset";
+import {
+  decodeAppPreset,
+  encodeAppPreset,
+} from "../../../packages/registry/app-preset";
 import { installationSelectionSchema } from "../../../packages/registry/installation";
 import { commandAppPreset } from "./create-fixtures.mts";
 import { eveDefaultToolIds } from "../../../packages/registry/agent-configuration";
@@ -66,8 +69,7 @@ for (const width of [1440, 845, 390]) {
         compaction: { model: "openai/gpt-5-nano" },
       },
     });
-    await page.goto(`/create?app=${encodeAppPreset(initial)}`);
-    await page.getByRole("tab", { name: "Agent", exact: true }).click();
+    await page.goto(`/create?tab=agent&app=${encodeAppPreset(initial)}`);
     await expect(page.locator('iframe[title="Preview"]')).toBeHidden();
     await expect(
       page.getByRole("heading", { name: "Build your agent" })
@@ -81,27 +83,27 @@ for (const width of [1440, 845, 390]) {
     await expect(
       page.getByRole("region", { name: "ChatJS memory", exact: true })
     ).toHaveCount(0);
-    await page
-      .getByRole("checkbox", {
-        name: "Tavily (connection/tavily)",
+    /* oxlint-disable eslint/no-await-in-loop -- Each action must save its selection before the next action changes the same preset. */
+    for (const [name, id] of [
+      ["Tavily", "connection/tavily"],
+      ["Firecrawl", "connection/firecrawl"],
+      ["Slack", "channel/slack"],
+      ["Notion", "connection/notion"],
+    ]) {
+      const choice = page.getByRole("checkbox", {
+        name: `${name} (${id})`,
         exact: true,
-      })
-      .check();
-    await page
-      .getByRole("checkbox", {
-        name: "Firecrawl (connection/firecrawl)",
-        exact: true,
-      })
-      .check();
-    await page
-      .getByRole("checkbox", { name: "Slack (channel/slack)", exact: true })
-      .check();
-    await page
-      .getByRole("checkbox", {
-        name: "Notion (connection/notion)",
-        exact: true,
-      })
-      .check();
+      });
+      await choice.click();
+      await expect(choice).toBeChecked();
+      await expect
+        .poll(() => {
+          const code = new URL(page.url()).searchParams.get("app");
+          return code === null ? [] : (decodeAppPreset(code).eve ?? []);
+        })
+        .toContain(id);
+    }
+    /* oxlint-enable eslint/no-await-in-loop */
     await expect(
       page.getByTestId("eve-channel/slack").locator("img")
     ).toHaveJSProperty("complete", true);
@@ -232,8 +234,15 @@ for (const width of [1440, 845, 390]) {
     await uiVerify.snapshot("capability source and documentation details");
     await page.screenshot({ path: testInfo.outputPath("details.png") });
     await page.keyboard.press("Escape");
+    await expect(attachmentDetails).toBeHidden();
     await expect(attachment).not.toBeChecked();
-    await attachment.check();
+    const selectedTools = () => {
+      const code = new URL(page.url()).searchParams.get("app");
+      return code === null ? [] : decodeAppPreset(code).tools;
+    };
+    await attachment.click();
+    await expect(attachment).toBeChecked();
+    await expect.poll(selectedTools).toContain("attach-workspace-file");
     await jumpToCategory(page, width, "Tools", "tool");
     await uiVerify.snapshot("ChatJS workspace attachment selected");
     await page.screenshot({
@@ -242,6 +251,7 @@ for (const width of [1440, 845, 390]) {
 
     await attachment.press("Space");
     await expect(attachment).not.toBeChecked();
+    await expect.poll(selectedTools).not.toContain("attach-workspace-file");
     await attachment.press("Space");
     await expect(attachment).toBeChecked();
     if (width === 1440) {

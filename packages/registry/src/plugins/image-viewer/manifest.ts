@@ -4,6 +4,10 @@ const files = ["chat-ui.ts", "viewer-action.tsx", "image-modal.tsx"];
 export const imageViewerItem = definePluginItem(
   {
     name: "image-viewer",
+    board: {
+      description: "Open image attachments in a viewer inside Board.",
+      slot: "attachment-viewer",
+    },
     title: "Image viewer",
     description:
       "Open image artifacts in a full-screen viewer. Optional for image generation.",

@@ -4,7 +4,6 @@ import { createContext, useContext } from "react";
 import type { ComponentProps } from "react";
 import type { PresetConfig } from "shadcn/preset";
 import {
-  ArrowUp,
   Loader2,
   ArrowDown,
   Check,
@@ -12,11 +11,8 @@ import {
   ChevronUp,
   ChevronRight,
   Copy,
-  FileText,
-  MessageSquare,
   MoreHorizontal,
   PanelLeft,
-  Plus,
   Search,
   X,
 } from "lucide-react";
@@ -76,30 +72,6 @@ import {
 
 export const IconLibraryContext =
   createContext<PresetConfig["iconLibrary"]>("lucide");
-const appIcons = {
-  up: ArrowUp,
-  check: Check,
-  down: ChevronDown,
-  right: ChevronRight,
-  copy: Copy,
-  file: FileText,
-  chat: MessageSquare,
-  more: MoreHorizontal,
-  plus: Plus,
-  search: Search,
-  close: X,
-};
-
-// ChatJS-owned icons remain Lucide in the generated app. Native shadcn icon
-// selection changes the registry placeholders below, not app-owned glyphs.
-export const PreviewIcon = ({
-  name,
-  className = "size-4",
-}: Readonly<{ name: keyof typeof appIcons; className?: string }>) => {
-  const Icon = appIcons[name];
-  return <Icon aria-hidden className={className} />;
-};
-
 // Native registry placeholders follow the selected shadcn icon library.
 export const IconPlaceholder = ({
   lucide,

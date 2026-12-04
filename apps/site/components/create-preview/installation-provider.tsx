@@ -3,7 +3,31 @@
 import { createContext, useContext, useMemo } from "react";
 import useSWR, { mutate as refreshRegistryCache } from "swr";
 import type { ReactNode } from "react";
-import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
+import {
+  parseAsBoolean,
+  parseAsArrayOf,
+  parseAsString,
+  parseAsStringLiteral,
+  useQueryStates,
+} from "nuqs";
+import {
+  defaultFactoryModel,
+  encodeFactoryAgent,
+  readFactoryAgent,
+} from "../create-factory-agent";
+import type { FactoryAgentDraft } from "../create-factory-agent";
+import {
+  appInterfaces,
+  defaultFactoryBoardBackend,
+  defaultFactoryGateway,
+  defaultFactoryPlugins,
+  factoryBoardBackends,
+} from "../create-interfaces";
+import type {
+  AppInterface,
+  FactoryBoardBackend,
+  FactoryOptions,
+} from "../create-interfaces";
 import {
   readInstallationSelection,
   encodeInstallationQuery,
@@ -12,6 +36,11 @@ import type { CreateProvider } from "../create-model";
 import { resolveInstallationSelection } from "../../../../packages/registry/installation-catalog";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
 import type { InstallationSelection } from "../../../../packages/registry/installation";
+import {
+  authProviders,
+  authSelectionSchema,
+  defaultAuthProviders,
+} from "../../../../packages/registry/installation";
 import { registryItemTemplate } from "../../../../packages/registry/registry-source";
 import type { RegistrySource } from "../../../../packages/registry/registry-source";
 import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
@@ -20,6 +49,23 @@ import { loadRegistrySources, registryDiscoveryUrl } from "./registry-sources";
 import type { RegistrySourcesResult } from "./registry-sources";
 
 type InstallationContextValue = Readonly<{
+  ui: AppInterface;
+  factoryOptions: Readonly<FactoryOptions>;
+  factoryAgent: Readonly<FactoryAgentDraft>;
+  factoryModel: string;
+  factoryGateway: Readonly<{
+    id: string;
+    title: string;
+    requirements: readonly string[];
+  }>;
+  setFactoryGateway: (id: string) => void;
+  boardBackend: FactoryBoardBackend;
+  boardAuth: NonNullable<InstallationSelection["auth"]>;
+  setBoardAuth: (auth: NonNullable<InstallationSelection["auth"]>) => void;
+  setBoardBackend: (backend: FactoryBoardBackend) => void;
+  updateFactoryAgent: (options: Readonly<Partial<FactoryAgentDraft>>) => void;
+  setUi: (ui: AppInterface) => void;
+  updateFactory: (options: Readonly<Partial<FactoryOptions>>) => void;
   catalog: readonly InstallationCatalogItem[];
   externalEveItems: readonly EveCatalogItem[];
   listedExternalAddresses: ReadonlySet<string>;
@@ -75,6 +121,27 @@ export const InstallationProvider = ({
   );
   const [params, setParams] = useQueryStates({
     app: parseAsString,
+    ui: parseAsStringLiteral(appInterfaces).withDefault("chat"),
+    factoryAgent: parseAsString,
+    boardAuth: parseAsArrayOf(parseAsStringLiteral(authProviders)).withDefault(
+      defaultAuthProviders
+    ),
+    boardGateway: parseAsStringLiteral(
+      gateways.map(({ id }) => id)
+    ).withDefault(defaultFactoryGateway),
+    boardBackend: parseAsStringLiteral(factoryBoardBackends).withDefault(
+      defaultFactoryBoardBackend
+    ),
+    boardSearch: parseAsBoolean.withDefault(defaultFactoryPlugins.search),
+    boardImages: parseAsBoolean.withDefault(
+      defaultFactoryPlugins["image-viewer"]
+    ),
+    boardVideo: parseAsBoolean.withDefault(
+      defaultFactoryPlugins["video-viewer"]
+    ),
+    boardSpreadsheets: parseAsBoolean.withDefault(
+      defaultFactoryPlugins["spreadsheet-viewer"]
+    ),
     // Test-only fault injection; never included in shared or installation URLs.
     __previewScenario: parseAsStringLiteral([
       "ready",
@@ -83,13 +150,11 @@ export const InstallationProvider = ({
   });
   const installation = useMemo(() => {
     const query = new URLSearchParams();
-    for (const [key, value] of Object.entries(params)) {
-      if (value !== null) {
-        query.set(key, value);
-      }
+    if (params.app !== null) {
+      query.set("app", params.app);
     }
     return readInstallationSelection(query, gateways, storageProviders);
-  }, [params, gateways, storageProviders]);
+  }, [params.app, gateways, storageProviders]);
   const sources = installation?.registrySources ?? noSources;
   const { data: registryResults, mutate: refreshRegistries } = useSWR(
     sources.length ? registryKey(sources) : null,
@@ -156,11 +221,85 @@ export const InstallationProvider = ({
   }, [sources, registryResults, builtInCatalog]);
   const resolution = useMemo(
     () =>
-      installation ? resolveInstallationSelection(installation, catalog) : null,
+      installation === null
+        ? null
+        : resolveInstallationSelection(installation, catalog),
     [installation, catalog]
   );
+  const factoryAgent = useMemo(
+    () => readFactoryAgent(params.factoryAgent),
+    [params.factoryAgent]
+  );
+  const factoryGateway = catalog.find(
+    (item) =>
+      item.definition?.kind === "gateway" &&
+      item.definition.id === params.boardGateway
+  );
+  const factoryGatewayDefinition =
+    factoryGateway?.definition?.kind === "gateway"
+      ? factoryGateway.definition
+      : undefined;
   const value = useMemo<InstallationContextValue>(
     () => ({
+      ui: params.ui,
+      factoryAgent,
+      factoryModel:
+        factoryAgent.model ??
+        (params.boardGateway === defaultFactoryGateway
+          ? defaultFactoryModel
+          : (factoryGatewayDefinition?.defaults.workflows.chat ?? "")),
+      factoryGateway: {
+        id: params.boardGateway,
+        title: factoryGateway?.title ?? params.boardGateway,
+        requirements:
+          factoryGatewayDefinition?.envRequirements.map((requirement) =>
+            requirement.options.map((option) => option.join(" + ")).join(" or ")
+          ) ?? [],
+      },
+      setFactoryGateway: (boardGateway) => {
+        void setParams((current) => ({
+          boardGateway,
+          factoryAgent: encodeFactoryAgent({
+            ...readFactoryAgent(current.factoryAgent),
+            model: undefined,
+          }),
+        }));
+      },
+      boardBackend: params.boardBackend,
+      boardAuth:
+        authSelectionSchema.safeParse(params.boardAuth).data ??
+        defaultAuthProviders,
+      setBoardAuth: (boardAuth) => {
+        void setParams({ boardAuth });
+      },
+      setBoardBackend: (boardBackend) => {
+        void setParams({ boardBackend });
+      },
+      updateFactoryAgent: (options) => {
+        void setParams((current) => ({
+          factoryAgent: encodeFactoryAgent({
+            ...readFactoryAgent(current.factoryAgent),
+            ...options,
+          }),
+        }));
+      },
+      factoryOptions: {
+        search: params.boardSearch,
+        "image-viewer": params.boardImages,
+        "video-viewer": params.boardVideo,
+        "spreadsheet-viewer": params.boardSpreadsheets,
+      },
+      setUi: (ui) => {
+        void setParams({ ui });
+      },
+      updateFactory: (options) => {
+        void setParams({
+          boardSearch: options.search,
+          boardImages: options["image-viewer"],
+          boardVideo: options["video-viewer"],
+          boardSpreadsheets: options["spreadsheet-viewer"],
+        });
+      },
       catalog,
       externalEveItems,
       listedExternalAddresses,
@@ -263,6 +402,17 @@ export const InstallationProvider = ({
       storageProviders,
       installation,
       params.__previewScenario,
+      params.ui,
+      params.boardBackend,
+      params.boardAuth,
+      params.boardGateway,
+      factoryAgent,
+      factoryGateway,
+      factoryGatewayDefinition,
+      params.boardSearch,
+      params.boardImages,
+      params.boardVideo,
+      params.boardSpreadsheets,
       sources,
       setParams,
       catalogs,

@@ -1,5 +1,6 @@
 "use client";
 
+import type { CreateIcon } from "../../../../packages/registry/create-icons";
 import { storageFieldValue } from "../../../../packages/registry/storage-fields";
 import {
   createCatalog,
@@ -38,6 +39,11 @@ import {
   FieldLabel,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/field";
 import { useInstallation } from "./installation-provider";
+import {
+  factoryBoardBackendChoices,
+  factoryBoardBackends,
+  factoryPluginIds,
+} from "../create-interfaces";
 import { FeatureChoices } from "./installation-choices";
 import {
   choicesInGroup,
@@ -67,6 +73,71 @@ const providerCaptions: Readonly<Record<string, string>> = {
 
 const [gateway, ...infrastructure] = providers;
 
+const ProviderTile = ({
+  id,
+  value,
+  title,
+  caption,
+  icon,
+}: Readonly<{
+  id: string;
+  value: string;
+  title: string;
+  caption: string;
+  icon: CreateIcon;
+}>) => (
+  <SetupTile
+    title={title}
+    caption={caption}
+    controlId={id}
+    visual={<SetupProviderMark icon={icon} />}
+    control={
+      <RadioGroupItem
+        id={id}
+        value={value}
+        aria-label={title}
+        className={setupTileControl}
+      />
+    }
+  />
+);
+
+const useProviderSelection = (kind: "gateway" | "storage") => {
+  const {
+    installation,
+    resolution,
+    update,
+    ui,
+    factoryGateway,
+    setFactoryGateway,
+  } = useInstallation();
+  if (ui === "board" && kind === "gateway") {
+    return {
+      value: factoryGateway.id,
+      select: setFactoryGateway,
+    };
+  }
+  const selected = resolution?.selection ?? installation;
+  const selectedValue =
+    kind === "storage" ? selected?.storage?.source : selected?.gateway;
+  return {
+    value: selectedValue ?? (kind === "gateway" ? "" : "memory"),
+    select: (next: string) => {
+      if (!installation) {
+        return;
+      }
+      if (kind === "gateway") {
+        update({ ...installation, gateway: next });
+        return;
+      }
+      update({
+        ...installation,
+        storage: next === "memory" ? undefined : { source: next, options: {} },
+      });
+    },
+  };
+};
+
 const ProviderChoices = ({
   kind,
   title,
@@ -74,17 +145,11 @@ const ProviderChoices = ({
   readonly kind: "gateway" | "storage";
   readonly title: string;
 }) => {
-  const { catalog, installation, resolution, update } = useInstallation();
+  const { catalog } = useInstallation();
+  const { value, select } = useProviderSelection(kind);
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
-  if (!installation) {
-    return null;
-  }
   const choices = registryChoices(catalog, kind);
-  const selected = resolution?.selection ?? installation;
-  const value =
-    (kind === "storage" ? selected.storage?.source : selected[kind]) ??
-    (kind === "gateway" ? "" : "memory");
   const selectedDescription = choices.find(
     (choice) => choice.value === value
   )?.hint;
@@ -117,43 +182,23 @@ const ProviderChoices = ({
         value={value}
         className={setupTileGrid}
         onValueChange={(next) => {
-          if (typeof next !== "string" || next === value) {
-            return;
+          if (typeof next === "string" && next !== value) {
+            select(next);
           }
-          const provider =
-            kind === "storage" && next === "memory" ? undefined : next;
-          update({
-            ...installation,
-            [kind]:
-              kind === "storage" && provider !== undefined
-                ? { source: provider, options: {} }
-                : provider,
-          });
         }}
       >
         {visibleChoices.map((choice) => (
-          <SetupTile
+          <ProviderTile
             key={choice.value}
+            id={`${kind}-${choice.value}`}
+            value={choice.value}
             title={choice.label}
             caption={providerCaptions[choice.value] ?? title}
-            controlId={`${kind}-${choice.value}`}
-            visual={
-              <SetupProviderMark
-                icon={
-                  choice.icon ??
-                  (kind === "storage"
-                    ? createCatalog.storageProvider.icon
-                    : createCatalog.gateway.icon)
-                }
-              />
-            }
-            control={
-              <RadioGroupItem
-                id={`${kind}-${choice.value}`}
-                value={choice.value}
-                aria-label={choice.label}
-                className={setupTileControl}
-              />
+            icon={
+              choice.icon ??
+              (kind === "storage"
+                ? createCatalog.storageProvider.icon
+                : createCatalog.gateway.icon)
             }
           />
         ))}
@@ -259,12 +304,25 @@ const setupSections = setupMenu.map(({ value, label }) => ({
   Icon: setupIcons[value],
 }));
 
-const AuthenticationChoices = () => {
-  const { installation, update } = useInstallation();
-  if (!installation) {
+const authTiles = {
+  github: { title: "GitHub", icon: "setup/github" },
+  google: { title: "Google", icon: "setup/google" },
+  vercel: { title: "Vercel", icon: "setup/vercel" },
+} satisfies Record<
+  (typeof createCatalog.auth.choices)[number],
+  { title: string; icon: CreateIcon }
+>;
+
+const AuthenticationSetup = () => {
+  const { installation, ui, update, boardAuth, setBoardAuth } =
+    useInstallation();
+  if (ui === "chat" && !installation) {
     return null;
   }
-  const selected = installation.auth ?? defaultAuthProviders;
+  const board = ui === "board";
+  const selected = board
+    ? boardAuth
+    : (installation?.auth ?? defaultAuthProviders);
   return (
     <Section
       id="auth"
@@ -272,28 +330,44 @@ const AuthenticationChoices = () => {
       description="Choose at least one sign-in provider."
       icon={<KeyRound aria-hidden="true" className="size-4" />}
     >
-      <div className="flex flex-wrap gap-5">
+      <div className={setupTileGrid}>
         {createCatalog.auth.choices.map((provider) => {
           const checked = selected.includes(provider);
+          const { title, icon } = authTiles[provider];
+          const id = `auth-${provider}`;
           return (
-            <FieldLabel
+            <SetupTile
               key={provider}
-              className="flex items-center gap-2 text-sm"
-            >
-              <Checkbox
-                checked={checked}
-                disabled={checked && selected.length === 1}
-                onCheckedChange={(enabled) => {
-                  update({
-                    ...installation,
-                    auth: enabled
+              title={title}
+              caption="OAuth"
+              controlId={id}
+              visual={<SetupProviderMark icon={icon} />}
+              control={
+                <Checkbox
+                  id={id}
+                  nativeButton
+                  render={
+                    <button
+                      aria-label={authProviderLabels[provider]}
+                      type="button"
+                    />
+                  }
+                  className={setupTileControl}
+                  checked={checked}
+                  disabled={checked && selected.length === 1}
+                  onCheckedChange={(enabled) => {
+                    const auth = enabled
                       ? [...selected, provider]
-                      : selected.filter((id) => id !== provider),
-                  });
-                }}
-              />
-              {authProviderLabels[provider]}
-            </FieldLabel>
+                      : selected.filter((choice) => choice !== provider);
+                    if (board) {
+                      setBoardAuth(auth);
+                    } else if (installation) {
+                      update({ ...installation, auth });
+                    }
+                  }}
+                />
+              }
+            />
           );
         })}
       </div>
@@ -301,8 +375,52 @@ const AuthenticationChoices = () => {
   );
 };
 
+const factorySetupSections = setupSections.filter(
+  ({ id }) => id !== "platforms"
+);
+
+const FactoryInfrastructure = () => {
+  const { boardBackend, setBoardBackend } = useInstallation();
+  const selected = factoryBoardBackendChoices[boardBackend];
+  return (
+    <div>
+      <h3 className="mb-3 text-sm font-medium">Board backend</h3>
+      <RadioGroup
+        aria-label="Board backend"
+        value={boardBackend}
+        className={setupTileGrid}
+        onValueChange={(value) => {
+          const choice = factoryBoardBackends.find((id) => id === value);
+          if (choice) {
+            setBoardBackend(choice);
+          }
+        }}
+      >
+        {factoryBoardBackends.map((value) => {
+          const { label, caption, icon } = factoryBoardBackendChoices[value];
+          return (
+            <ProviderTile
+              key={value}
+              id={`board-backend-${value}`}
+              value={value}
+              title={label}
+              caption={caption}
+              icon={icon}
+            />
+          );
+        })}
+      </RadioGroup>
+      <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+        {selected.description}
+      </p>
+    </div>
+  );
+};
+
 export const SetupConfiguration = () => {
-  const { catalog, installation, resolution } = useInstallation();
+  const { catalog, installation, resolution, ui } = useInstallation();
+  const board = ui === "board";
+  const sections = board ? factorySetupSections : setupSections;
   return (
     <div
       className="h-full overflow-y-auto overscroll-contain"
@@ -312,12 +430,12 @@ export const SetupConfiguration = () => {
         <h1 className="text-2xl font-semibold tracking-tight">
           Set up your app.
         </h1>
-        {installation && resolution ? (
+        {board || (installation && resolution) ? (
           <div className={categoryLayout}>
             <CategoryNavigation
               label="Setup sections"
               prefix="setup"
-              sections={setupSections.map(({ id, title, Icon }) => ({
+              sections={sections.map(({ id, title, Icon }) => ({
                 id,
                 title,
                 icon: <Icon aria-hidden="true" className="size-3.5 shrink-0" />,
@@ -342,49 +460,61 @@ export const SetupConfiguration = () => {
                   icon={
                     <Boxes aria-hidden="true" className="size-4 shrink-0" />
                   }
-                  description="Choose services for the capabilities you selected."
+                  description={
+                    board
+                      ? "Choose where your Board stores conversations, tasks, and files."
+                      : "Choose services for the capabilities you selected."
+                  }
                 >
-                  <div className="space-y-6">
-                    {infrastructure.map(
-                      ({ source: kind, label: title, description }) => (
-                        <div
-                          key={kind}
-                          id={`setup-${kind}`}
-                          className="scroll-mt-20 lg:scroll-mt-6"
-                        >
-                          <h3 className="text-sm font-medium">{title}</h3>
-                          <p className="text-muted-foreground mt-1 mb-3 text-sm">
-                            {description}
-                          </p>
-                          <ProviderChoices kind={kind} title={title} />
-                          {kind === "storage" && <StorageOptions />}
-                        </div>
-                      )
-                    )}
-                  </div>
-                </Section>
-                {setupPluginGroups.map(({ id, title, description, ids }) => (
-                  <Section
-                    key={id}
-                    id={id}
-                    title={title}
-                    description={description}
-                    icon={
-                      <Monitor aria-hidden="true" className="size-4 shrink-0" />
-                    }
-                  >
-                    <FeatureChoices
-                      items={choicesInGroup(
-                        catalog.filter(
-                          (item) => item.definition?.kind === "plugin"
-                        ),
-                        ids
+                  {board ? (
+                    <FactoryInfrastructure />
+                  ) : (
+                    <div className="space-y-6">
+                      {infrastructure.map(
+                        ({ source: kind, label: title, description }) => (
+                          <div
+                            key={kind}
+                            id={`setup-${kind}`}
+                            className="scroll-mt-20 lg:scroll-mt-6"
+                          >
+                            <h3 className="text-sm font-medium">{title}</h3>
+                            <p className="text-muted-foreground mt-1 mb-3 text-sm">
+                              {description}
+                            </p>
+                            <ProviderChoices kind={kind} title={title} />
+                            {kind === "storage" && <StorageOptions />}
+                          </div>
+                        )
                       )}
-                      cards
-                    />
-                  </Section>
-                ))}
-                <AuthenticationChoices />
+                    </div>
+                  )}
+                </Section>
+                {!board &&
+                  setupPluginGroups.map(({ id, title, description, ids }) => (
+                    <Section
+                      key={id}
+                      id={id}
+                      title={title}
+                      description={description}
+                      icon={
+                        <Monitor
+                          aria-hidden="true"
+                          className="size-4 shrink-0"
+                        />
+                      }
+                    >
+                      <FeatureChoices
+                        items={choicesInGroup(
+                          catalog.filter(
+                            (item) => item.definition?.kind === "plugin"
+                          ),
+                          ids
+                        )}
+                        cards
+                      />
+                    </Section>
+                  ))}
+                <AuthenticationSetup />
               </div>
             </div>
           </div>
@@ -401,9 +531,19 @@ export const SetupSummary = ({
 }: {
   readonly onConfigureSetup: ConfigureSetup;
 }) => {
-  const { catalog, installation, resolution } = useInstallation();
+  const {
+    catalog,
+    installation,
+    resolution,
+    ui,
+    factoryOptions,
+    factoryAgent,
+    boardBackend,
+    factoryGateway,
+  } = useInstallation();
+  const board = ui === "board";
   const [open, setOpen] = useState(false);
-  if (!installation || !resolution) {
+  if (!board && (!installation || !resolution)) {
     return null;
   }
   return (
@@ -427,19 +567,27 @@ export const SetupSummary = ({
             {providers.map(({ source: kind, label: title }) => {
               const source =
                 kind === "storage"
-                  ? (resolution.selection.storage?.source ?? "memory")
-                  : resolution.selection[kind];
+                  ? (resolution?.selection.storage?.source ?? "memory")
+                  : resolution?.selection[kind];
               const item = catalog.find(
                 (entry) =>
                   entry.definition?.kind === kind &&
                   entry.definition.id === source
               );
+              const boardProvider =
+                kind === "storage"
+                  ? factoryBoardBackendChoices[boardBackend].label
+                  : factoryGateway.title;
               return (
                 <div key={kind}>
-                  <dt className="text-muted-foreground text-xs">{title}</dt>
+                  <dt className="text-muted-foreground text-xs">
+                    {board && kind === "storage" ? "Board backend" : title}
+                  </dt>
                   <dd className="mt-1 truncate font-medium">
-                    {item?.title ??
-                      (kind === "gateway" ? "Choose a gateway" : "None")}
+                    {board
+                      ? boardProvider
+                      : (item?.title ??
+                        (kind === "gateway" ? "Choose a gateway" : "None"))}
                   </dd>
                 </div>
               );
@@ -447,13 +595,17 @@ export const SetupSummary = ({
             <div className="flex items-center justify-between border-t pt-4">
               <dt>Plugins</dt>
               <dd className="tabular-nums">
-                {resolution.selection.plugins.length}
+                {board
+                  ? factoryPluginIds.filter((id) => factoryOptions[id]).length
+                  : resolution?.selection.plugins.length}
               </dd>
             </div>
             <div className="flex items-center justify-between">
               <dt>Tools</dt>
               <dd className="tabular-nums">
-                {resolution.selection.tools.length}
+                {board
+                  ? factoryAgent.capabilities.length
+                  : resolution?.selection.tools.length}
               </dd>
             </div>
           </dl>

@@ -101,8 +101,9 @@ export const CapabilityRow = ({
       {control ?? (
         <Checkbox
           id={controlId}
+          nativeButton
+          render={<button aria-label={controlLabel} type="button" />}
           className="absolute! end-3 top-4 shrink-0"
-          aria-label={controlLabel}
           checked={checked}
           disabled={disabled}
           onCheckedChange={onCheckedChange}

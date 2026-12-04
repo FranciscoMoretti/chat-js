@@ -69,6 +69,11 @@
       "sha256": "65c077360299bf07e26db0954e1f2472f0ecc4568e881b4b956634fa65ca6c80",
       "adaptedSha256": "da649f12ecb310b4e4c01f711622d6d2b3fdf60ce24e5979be404cfcb6186a8f"
     },
+    "base/context-menu.tsx": {
+      "source": "registry/bases/base/ui/context-menu.tsx",
+      "sha256": "e4359306eb2242681388aa1b3a541de49dce46c375db1593f8d3362f6bb023ca",
+      "adaptedSha256": "48c44e61f0c0f9415f5120bc22680d670c901940a609e4be2a8ef5fd6cd1d17d"
+    },
     "base/dialog.tsx": {
       "source": "registry/bases/base/ui/dialog.tsx",
       "sha256": "aba6df6cbf51a1edcc22e415a3a46a666fc8cb66729e47b3ed2ecd97f166adff",
@@ -147,7 +152,7 @@
     "base/sidebar.tsx": {
       "source": "registry/bases/base/ui/sidebar.tsx",
       "sha256": "f0f4c21b8fa1b4750711711ac7a6833c713cf93a23f1d2143cf5ec26f1661d56",
-      "adaptedSha256": "1887c1c3990690c935cfc7857528ac3e353100a9b3a74fffeac2204b11aee911"
+      "adaptedSha256": "558a5ba0b78efe21daf3a59f11252442ceb9c81f39ffeaf32f95c0debca726a3"
     },
     "base/skeleton.tsx": {
       "source": "registry/bases/base/ui/skeleton.tsx",
@@ -194,6 +199,16 @@
       "sha256": "742984b038e9f2fd87919684453bc6d30cdf03a31ee05ceed464a91b7de052e5",
       "adaptedSha256": "6b3a3c56c2d7903c654473fefd5d918eded95b02de762021e225a9c0bde196fe"
     },
+    "radix/avatar.tsx": {
+      "source": "registry/bases/radix/ui/avatar.tsx",
+      "sha256": "a85a03da4dba7e7efc440f28fe93408f776fd6fc6390cf68a16faafa790ff724",
+      "adaptedSha256": "dae4edc48c7878e4b4b3e4f49a376b7553ec2401fcd7c891bc40c6efd10d28db"
+    },
+    "radix/badge.tsx": {
+      "source": "registry/bases/radix/ui/badge.tsx",
+      "sha256": "7e3d99527690ba61aaa540c8305d5e148285907690c6c8e6caec589ad11bb3c8",
+      "adaptedSha256": "7e3d99527690ba61aaa540c8305d5e148285907690c6c8e6caec589ad11bb3c8"
+    },
     "radix/bubble.tsx": {
       "source": "registry/bases/radix/ui/bubble.tsx",
       "sha256": "f3b952658607bdc73ccf1ee45af54c6189c77b6431cdc7c02b8bff0a7f11f7d9",
@@ -213,6 +228,16 @@
       "source": "registry/bases/radix/ui/collapsible.tsx",
       "sha256": "c6598e5584f4258b5d9fefadbc5ad6a66888ad58729f4b634a0bb2d9c513188b",
       "adaptedSha256": "c6598e5584f4258b5d9fefadbc5ad6a66888ad58729f4b634a0bb2d9c513188b"
+    },
+    "radix/context-menu.tsx": {
+      "source": "registry/bases/radix/ui/context-menu.tsx",
+      "sha256": "4e8fdb4bd33132b7e61d45c318933552993c2360d52164338551159381ccf61f",
+      "adaptedSha256": "274898e5db6dfb56beaaed35ce097f347b2406b5dbe5f536c6f04959fbacb1a1"
+    },
+    "radix/dialog.tsx": {
+      "source": "registry/bases/radix/ui/dialog.tsx",
+      "sha256": "71fb4e64866fa41cd770866c433342b3c469a1576d6cc7afe0b3b6cb3b06ae04",
+      "adaptedSha256": "4b7633f8a086832df3f215a89d3abbea10bf227292c60e0826fb122a8b8d361e"
     },
     "radix/direction.tsx": {
       "source": "registry/bases/radix/ui/direction.tsx",
@@ -244,6 +269,11 @@
       "sha256": "b57f3c9921ceb0695cb8164c7be8ce229519f2b485b95923bb980a5e39e11c72",
       "adaptedSha256": "b57f3c9921ceb0695cb8164c7be8ce229519f2b485b95923bb980a5e39e11c72"
     },
+    "radix/popover.tsx": {
+      "source": "registry/bases/radix/ui/popover.tsx",
+      "sha256": "6cc31619ff458ec3d9685eb4ad127aa422841e1ec6758bddb0679db090aadf16",
+      "adaptedSha256": "6cc31619ff458ec3d9685eb4ad127aa422841e1ec6758bddb0679db090aadf16"
+    },
     "radix/scroll-area.tsx": {
       "source": "registry/bases/radix/ui/scroll-area.tsx",
       "sha256": "088a0379c48cf5c856b7e182ebabd7ecc41b0dd298fc9cf794b34f718c765f74",
@@ -262,7 +292,7 @@
     "radix/sidebar.tsx": {
       "source": "registry/bases/radix/ui/sidebar.tsx",
       "sha256": "5a1f82f0165377a9149c85f41dea5893d4e15431f47f822e6c365b4291b105ed",
-      "adaptedSha256": "fedd0dadc6b508d56418358f5b4e9aa6efe04a0c7a17f8c4720d9f72027f58d2"
+      "adaptedSha256": "f3b4f111241c91d0959a15bb135c50f2f24bc0e3ca08a8a92de550484e536e50"
     },
     "radix/skeleton.tsx": {
       "source": "registry/bases/radix/ui/skeleton.tsx",
@@ -273,6 +303,11 @@
       "source": "registry/bases/radix/ui/textarea.tsx",
       "sha256": "8f527c89dec40a9b372376dc93d2ebb149bfd82f209856d110ead1aabec19c6a",
       "adaptedSha256": "8f527c89dec40a9b372376dc93d2ebb149bfd82f209856d110ead1aabec19c6a"
+    },
+    "radix/toggle.tsx": {
+      "source": "registry/bases/radix/ui/toggle.tsx",
+      "sha256": "e2badd54fdb8c16f7967b6ddfce782d7e44beda5b2d2468045564bc690fbea8d",
+      "adaptedSha256": "e2badd54fdb8c16f7967b6ddfce782d7e44beda5b2d2468045564bc690fbea8d"
     },
     "radix/tooltip.tsx": {
       "source": "registry/bases/radix/ui/tooltip.tsx",

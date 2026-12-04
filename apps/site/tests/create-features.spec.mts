@@ -101,7 +101,7 @@ test("Create sections share selections, dependencies and the install command", a
   const originalDocument = await preview.locator("body").elementHandle();
   await expect(
     page.getByRole("tablist", { name: "Create workspace" }).getByRole("tab")
-  ).toHaveText(["Appearance", "Plugins", "Agent", "Setup"]);
+  ).toHaveText(["App", "Appearance", "Plugins", "Agent", "Setup"]);
   await page.getByRole("tab", { name: "Plugins", exact: true }).click();
   const panel = page.getByRole("region", { name: "Configure your app" });
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText([
@@ -511,6 +511,13 @@ test("Get Code selects each library without replacing the preview", async ({
   await page.screenshot({ path: testInfo.outputPath("get-code-base.png") });
   await dialog.getByRole("button", { name: "Radix UI", exact: true }).click();
   await expect(command).toContainText("--base radix --no-rtl --no-pointer");
+  await expect(preview.getByTestId("chat-preview")).toHaveAttribute(
+    "data-base",
+    "radix"
+  );
+  await expect(
+    preview.getByRole("button", { name: "Send", exact: true })
+  ).toHaveAttribute("data-variant", "default");
   const pointer = dialog.getByRole("switch", {
     name: "Use pointer on buttons",
   });
@@ -568,6 +575,9 @@ test("Get Code selects each library without replacing the preview", async ({
     "data-base",
     "base"
   );
+  await expect(
+    preview.getByRole("button", { name: "Send", exact: true })
+  ).toBeEnabled();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("button", { name: "Share", exact: true }).click();
   const shared = await page.evaluate(
@@ -1120,6 +1130,14 @@ for (const media of ["image", "video"]) {
         await page
           .getByRole("button", { name: "Mobile preview", exact: true })
           .click();
+      }
+      if (width === 390) {
+        await expect(page.getByTestId("preview-viewport")).toHaveJSProperty(
+          "scrollWidth",
+          await page
+            .getByTestId("preview-viewport")
+            .evaluate((viewport) => viewport.clientWidth)
+        );
       }
       await page.getByRole("tab", { name: "Agent", exact: true }).click();
       const tools = page.locator("#agent-tool");

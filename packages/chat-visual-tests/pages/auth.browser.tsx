@@ -16,6 +16,7 @@ test("login offers every configured provider", async () => {
     path: "/login",
   });
   await expect.element(page.getByText("Welcome back")).toBeVisible();
+  await expect.element(page.getByRole("link", { name: "Back" })).toBeVisible();
   await expect
     .element(page.getByRole("link", { name: "Sign up" }))
     .toBeVisible();

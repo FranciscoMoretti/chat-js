@@ -1,5 +1,5 @@
 "use client";
-import { Settings } from "lucide-react";
+import { Settings } from "@/components/app-icons";
 import { ModelSettingsLink, SettingsLinks } from "@/components/chat-slots";
 import { SettingsLink } from "@/components/settings/settings-navigation-link";
 import { cn } from "@/lib/utils";

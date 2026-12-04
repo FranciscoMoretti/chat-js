@@ -29,6 +29,10 @@ const searchItem = definePluginItem(
       "lucide-react",
     ],
     name: "search",
+    board: {
+      description: "Find messages and open threads across Board channels.",
+      slot: "thread-search",
+    },
     registryDependencies: [
       "alert",
       "button",

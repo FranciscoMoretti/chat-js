@@ -1,4 +1,4 @@
-import { LogIn } from "lucide-react";
+import { LogIn } from "@/components/app-icons";
 import React from "react";
 
 import { buttonVariants } from "@/components/ui/button";

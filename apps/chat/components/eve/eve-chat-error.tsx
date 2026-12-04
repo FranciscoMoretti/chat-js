@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "@/components/app-icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 

@@ -1,0 +1,266 @@
+{
+  "icons": {
+    "ArrowDown": [
+      "IconArrowDown",
+      "ArrowDown02Icon",
+      "ArrowDownIcon",
+      "RiArrowDownLine"
+    ],
+    "ArrowRight": [
+      "IconArrowRight",
+      "ArrowRight02Icon",
+      "ArrowRightIcon",
+      "RiArrowRightLine"
+    ],
+    "ArrowUp": ["IconArrowUp", "ArrowUp02Icon", "ArrowUpIcon", "RiArrowUpLine"],
+    "BookOpen": [
+      "IconBook",
+      "BookOpen01Icon",
+      "BookOpenIcon",
+      "RiBookOpenLine"
+    ],
+    "Brain": ["IconBrain", "BrainIcon", "BrainIcon", "RiBrainLine"],
+    "Braces": ["IconBraces", "CodeIcon", "BracketsCurlyIcon", "RiBracesLine"],
+    "Check": ["IconCheck", "Tick02Icon", "CheckIcon", "RiCheckLine"],
+    "ChevronDown": [
+      "IconChevronDown",
+      "ArrowDown01Icon",
+      "CaretDownIcon",
+      "RiArrowDownSLine"
+    ],
+    "ChevronLeft": [
+      "IconChevronLeft",
+      "ArrowLeft01Icon",
+      "CaretLeftIcon",
+      "RiArrowLeftSLine"
+    ],
+    "ChevronRight": [
+      "IconChevronRight",
+      "ArrowRight01Icon",
+      "CaretRightIcon",
+      "RiArrowRightSLine"
+    ],
+    "ChevronsUpDown": [
+      "IconSelector",
+      "UnfoldMoreIcon",
+      "CaretUpDownIcon",
+      "RiExpandUpDownLine"
+    ],
+    "Circle": ["IconCircle", "CircleIcon", "CircleIcon", "RiCircleLine"],
+    "CircleAlert": [
+      "IconAlertCircle",
+      "AlertCircleIcon",
+      "WarningCircleIcon",
+      "RiErrorWarningLine"
+    ],
+    "CircleCheck": [
+      "IconCircleCheck",
+      "CheckmarkCircle02Icon",
+      "CheckCircleIcon",
+      "RiCheckboxCircleLine"
+    ],
+    "CircleDashed": [
+      "IconCircleDashed",
+      "CircleDashed",
+      "CircleDashedIcon",
+      "RiProgress1Line"
+    ],
+    "CircleDot": [
+      "IconCircleDot",
+      "CircleDot",
+      "RadioButtonIcon",
+      "RiRadioButtonLine"
+    ],
+    "CirclePause": [
+      "IconCirclePause",
+      "PauseCircleIcon",
+      "PauseCircleIcon",
+      "RiPauseCircleLine"
+    ],
+    "CircleSlash": [
+      "IconCircleOff",
+      "AlertCircleIcon",
+      "ProhibitIcon",
+      "RiForbidLine"
+    ],
+    "CircleX": [
+      "IconCircleX",
+      "CancelCircleIcon",
+      "XCircleIcon",
+      "RiCloseCircleLine"
+    ],
+    "Clock": ["IconClock", "Clock01Icon", "ClockIcon", "RiTimeLine"],
+    "CloudOff": [
+      "IconCloudOff",
+      "CloudOff",
+      "CloudSlashIcon",
+      "RiCloudOffLine"
+    ],
+    "Copy": ["IconCopy", "Copy01Icon", "CopyIcon", "RiFileCopyLine"],
+    "Download": [
+      "IconDownload",
+      "Download01Icon",
+      "DownloadSimpleIcon",
+      "RiDownloadLine"
+    ],
+    "Ellipsis": [
+      "IconDots",
+      "MoreHorizontalIcon",
+      "DotsThreeIcon",
+      "RiMoreLine"
+    ],
+    "ExternalLink": [
+      "IconExternalLink",
+      "LinkSquare02Icon",
+      "ArrowSquareOutIcon",
+      "RiExternalLinkLine"
+    ],
+    "File": ["IconFile", "File01Icon", "FileIcon", "RiFileLine"],
+    "FileSpreadsheet": [
+      "IconFileSpreadsheet",
+      "File01Icon",
+      "FileXlsIcon",
+      "RiFileExcel2Line"
+    ],
+    "FileText": [
+      "IconFileText",
+      "File02Icon",
+      "FileTextIcon",
+      "RiFileTextLine"
+    ],
+    "Image": ["IconPhoto", "Image01Icon", "ImageIcon", "RiImageLine"],
+    "ImageOff": [
+      "IconPhotoOff",
+      "ImageNotFound01Icon",
+      "ImageBrokenIcon",
+      "RiFileImageLine"
+    ],
+    "ListFilter": [
+      "IconFilter",
+      "FilterHorizontalIcon",
+      "FunnelSimpleIcon",
+      "RiFilter3Line"
+    ],
+    "ListTodo": [
+      "IconListCheck",
+      "Task01Icon",
+      "ListChecksIcon",
+      "RiListCheck2"
+    ],
+    "LoaderCircle": [
+      "IconLoader",
+      "Loading03Icon",
+      "SpinnerIcon",
+      "RiLoaderLine"
+    ],
+    "Lock": ["IconLock", "SquareLock01Icon", "LockSimpleIcon", "RiLockLine"],
+    "LogIn": ["IconLogin", "Login01Icon", "SignInIcon", "RiLoginBoxLine"],
+    "LogOut": ["IconLogout", "Logout01Icon", "SignOutIcon", "RiLogoutBoxLine"],
+    "MessageSquare": [
+      "IconMessage",
+      "Message01Icon",
+      "ChatTeardropIcon",
+      "RiChat3Line"
+    ],
+    "Moon": ["IconMoon", "Moon02Icon", "MoonIcon", "RiMoonLine"],
+    "PanelLeft": [
+      "IconLayoutSidebar",
+      "SidebarLeftIcon",
+      "SidebarIcon",
+      "RiSideBarLine"
+    ],
+    "PanelLeftClose": [
+      "IconLayoutSidebarLeftCollapse",
+      "SidebarLeftIcon",
+      "SidebarIcon",
+      "RiSidebarFoldLine"
+    ],
+    "PanelLeftOpen": [
+      "IconLayoutSidebarLeftExpand",
+      "SidebarLeftIcon",
+      "SidebarIcon",
+      "RiSidebarUnfoldLine"
+    ],
+    "Paperclip": [
+      "IconPaperclip",
+      "Attachment01Icon",
+      "PaperclipIcon",
+      "RiAttachment2"
+    ],
+    "Pencil": [
+      "IconPencil",
+      "PencilEdit02Icon",
+      "PencilSimpleIcon",
+      "RiPencilLine"
+    ],
+    "PencilOff": [
+      "IconPencilOff",
+      "PencilEdit02Icon",
+      "PencilSimpleSlashIcon",
+      "RiEditLine"
+    ],
+    "Pin": ["IconPin", "PinIcon", "PushPinIcon", "RiPushpinLine"],
+    "Plus": ["IconPlus", "PlusSignIcon", "PlusIcon", "RiAddLine"],
+    "RefreshCcw": [
+      "IconRefresh",
+      "RefreshIcon",
+      "ArrowsClockwiseIcon",
+      "RiRefreshLine"
+    ],
+    "RefreshCw": [
+      "IconRefresh",
+      "RefreshIcon",
+      "ArrowClockwiseIcon",
+      "RiRefreshLine"
+    ],
+    "Search": [
+      "IconSearch",
+      "Search01Icon",
+      "MagnifyingGlassIcon",
+      "RiSearchLine"
+    ],
+    "Settings": [
+      "IconSettings",
+      "Settings02Icon",
+      "GearIcon",
+      "RiSettings3Line"
+    ],
+    "SmilePlus": [
+      "IconMoodPlus",
+      "SmileIcon",
+      "SmileyIcon",
+      "RiEmotionHappyLine"
+    ],
+    "Square": ["IconSquare", "SquareIcon", "SquareIcon", "RiStopLine"],
+    "Sun": ["IconSun", "Sun01Icon", "SunIcon", "RiSunLine"],
+    "Tag": ["IconTag", "Tag01Icon", "TagIcon", "RiPriceTag3Line"],
+    "Trash2": ["IconTrash", "Delete02Icon", "TrashIcon", "RiDeleteBinLine"],
+    "Video": ["IconVideo", "Video01Icon", "VideoCameraIcon", "RiVideoLine"],
+    "VideoOff": [
+      "IconVideoOff",
+      "VideoOffIcon",
+      "VideoCameraSlashIcon",
+      "RiVideoOffLine"
+    ],
+    "Wrench": ["IconTool", "Wrench01Icon", "WrenchIcon", "RiToolsLine"],
+    "X": ["IconX", "Cancel01Icon", "XIcon", "RiCloseLine"]
+  },
+  "aliases": {
+    "ArrowUpIcon": "ArrowUp",
+    "BrainIcon": "Brain",
+    "CopyIcon": "Copy",
+    "DownloadIcon": "Download",
+    "FileIcon": "File",
+    "FileTextIcon": "FileText",
+    "ImageOffIcon": "ImageOff",
+    "Loader2": "LoaderCircle",
+    "Loader2Icon": "LoaderCircle",
+    "MoreHorizontal": "Ellipsis",
+    "PaperclipIcon": "Paperclip",
+    "PinIcon": "Pin",
+    "SearchIcon": "Search",
+    "SquareIcon": "Square",
+    "WrenchIcon": "Wrench",
+    "XIcon": "X"
+  }
+}

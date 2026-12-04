@@ -1,27 +1,22 @@
 import { expect, test, vi } from "vitest";
-import { page } from "vitest/browser";
+import { commands, page } from "vitest/browser";
 import ChatLayout from "@/app/(chat)/layout";
 import GalleryPage from "@/app/(chat)/gallery/page";
 import type { GalleryImage } from "@/chatjs/plugins/image-gallery/gallery-types";
-import type * as fileUrl from "@/lib/file-url";
 import { signedIn } from "./fixtures";
 import { captureVariants, renderRoute } from "./render";
 
-const { listImages, fileImageUrl } = vi.hoisted(() => ({
+const { listImages } = vi.hoisted(() => ({
   listImages: vi.fn<() => Promise<{ items: GalleryImage[] }>>(),
-  fileImageUrl: vi.fn<(key: string) => string>(),
 }));
 vi.mock("@/chatjs/plugins/image-gallery/queries", () => ({ listImages }));
 vi.mock("@/chatjs/plugins/image-gallery/favorites", () => ({
   setImageFavorite: vi.fn(),
 }));
-vi.mock("@/lib/file-url", async (importOriginal) => ({
-  ...(await importOriginal<typeof fileUrl>()),
-  createFileUrl: fileImageUrl,
-}));
 
+const rasterKey = "fixturefixturefixtureimg.png";
 const rasterImage =
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAw0lEQVR4nO3ZsRHDMAwEQRWibl2GO3MhSu0WABDE0/M38zlvU+L6Pp+/3iUvAKAuAKAuAKAuAKAuAKAuOAtwv1+RnQgIprczGgCF9EbGEmAxvYVRBzTWrxiKgPb6sqEC2FRfM6QBW+sLhhxgoD5rcAKM1acMNoDh+rjBAyCpDxoAAAAAAAAAAAAAHGqIhNkA5g3BKifApCGeZAaYMaR6/P5GtxoKJa73gXZDucH7RrbIaHmXO7F6ANQDoB4A9QCoB0C9H346fFBxVvHqAAAAAElFTkSuQmCC";
+  "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAw0lEQVR4nO3ZsRHDMAwEQRWibl2GO3MhSu0WABDE0/M38zlvU+L6Pp+/3iUvAKAuAKAuAKAuAKAuAKAuOAtwv1+RnQgIprczGgCF9EbGEmAxvYVRBzTWrxiKgPb6sqEC2FRfM6QBW+sLhhxgoD5rcAKM1acMNoDh+rjBAyCpDxoAAAAAAAAAAAAAHGqIhNkA5g3BKifApCGeZAaYMaR6/P5GtxoKJa73gXZDucH7RrbIaHmXO7F6ANQDoB4A9QCoB0C9H346fFBxVvHqAAAAAElFTkSuQmCC";
 
 const createdAt = "2026-03-20T12:00:00Z";
 const chatId = "8289cc1a-00d3-49d9-98bb-abc786addeeb";
@@ -45,7 +40,7 @@ const raster: GalleryImage = {
   name: "Atlantic lighthouse",
   source: {
     kind: "file",
-    key: "fixturefixturefixtureimg.png",
+    key: rasterKey,
     mediaType: "image/png",
   },
   favorite: false,
@@ -66,7 +61,7 @@ const renderLibrary = async () => {
 
 test("the library shows generated SVG and raster images and their format-specific actions", async () => {
   listImages.mockResolvedValue({ items: [vector, raster] });
-  fileImageUrl.mockReturnValue(rasterImage);
+  await commands.galleryImage(rasterKey, rasterImage);
   await renderLibrary();
   const svg = page.getByRole("button", { name: /Kingfisher woodcut/u });
   await expect.element(svg).toBeVisible();
@@ -89,18 +84,28 @@ test("the library shows generated SVG and raster images and their format-specifi
   await expect
     .element(dialog.getByText(/viewBox/u))
     .toHaveTextContent("viewBox");
-  await page.getByRole("button", { name: "Close", exact: true }).click();
-  fileImageUrl.mockImplementation((key) => `/api/files/${key}`);
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
   await png.click();
+  const pngViewer = page.getByRole("dialog", { name: "Atlantic lighthouse" });
+  const image = pngViewer.getByRole("img", { name: "Atlantic lighthouse" });
+  await expect.element(image).toBeVisible();
   await expect
-    .element(dialog.getByRole("link", { name: "Download PNG" }))
+    .poll(() => {
+      const element = image.element();
+      return element instanceof HTMLImageElement ? element.naturalWidth : 0;
+    })
+    .toBeGreaterThan(0);
+  await expect
+    .element(pngViewer.getByRole("link", { name: "Download PNG" }))
     .toHaveAttribute(
       "href",
-      "/api/files/fixturefixturefixtureimg.png?download=atlantic-lighthouse.png"
+      `/api/files/${rasterKey}?download=atlantic-lighthouse.png`
     );
   await expect
-    .element(dialog.getByRole("button", { name: "View source" }))
+    .element(pngViewer.getByRole("button", { name: "View source" }))
     .not.toBeInTheDocument();
+  await captureVariants("raster image viewer");
 });
 
 test("the empty library links back to chat", async () => {

@@ -1,4 +1,4 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/app-icons";
 import type { Metadata } from "next";
 import React, { Suspense } from "react";
 
@@ -23,7 +23,7 @@ const LoginPage = (): React.JSX.Element => (
       )}
       href="/"
     >
-      <ChevronLeft className="mr-2 h-4 w-4" />
+      <ChevronLeft aria-hidden className="mr-2 h-4 w-4" />
       Back
     </InternalLink>
     <DevLoginTool />

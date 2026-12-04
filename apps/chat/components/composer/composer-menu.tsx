@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { ComposerControlProps } from "./control";
 
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/app-icons";
 
 import React from "react";
 

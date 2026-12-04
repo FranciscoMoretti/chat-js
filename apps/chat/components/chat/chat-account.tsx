@@ -5,7 +5,12 @@ import {
   AccountMenuContent,
 } from "@/components/sidebar-menus";
 import { MenuLink } from "@/components/navigation-links";
-import { ChevronsUpDown, LogIn, LogOut, Settings } from "lucide-react";
+import {
+  ChevronsUpDown,
+  LogIn,
+  LogOut,
+  Settings,
+} from "@/components/app-icons";
 import { ThemeIcon } from "@/components/icons";
 import React from "react";
 

@@ -11,13 +11,9 @@ import { config } from "./config";
 import { db } from "./db/client";
 import { schema } from "./db/schema";
 import { authentication } from "@/integrations/auth/server";
-import { getBaseUrl } from "./url";
+import { getAuthBaseUrl } from "./url";
 
-let baseUrl = env.APP_URL;
-if (typeof baseUrl !== "string" || baseUrl === "") {
-  baseUrl =
-    process.env.VERCEL_ENV === "production" ? config.appUrl : getBaseUrl();
-}
+export const authBaseUrl = getAuthBaseUrl(config.appUrl);
 
 interface SocialProviderCredentials {
   clientId: string;
@@ -25,7 +21,7 @@ interface SocialProviderCredentials {
 }
 
 export const auth = betterAuth({
-  baseURL: baseUrl,
+  baseURL: authBaseUrl,
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,
@@ -34,7 +30,7 @@ export const auth = betterAuth({
   secret: env.AUTH_SECRET,
 
   ...authSessionOptions({
-    baseUrl,
+    baseUrl: authBaseUrl,
     databaseUrl: env.DATABASE_URL,
     development: env.NODE_ENV === "development",
   }),
@@ -78,7 +74,7 @@ export const auth = betterAuth({
     return { github, google, vercel };
   })(),
   trustedOrigins: [
-    baseUrl,
+    authBaseUrl,
     // Vercel URL for preview branches
     ...(isNonEmptyString(env.VERCEL_URL) ? [`https://${env.VERCEL_URL}`] : []),
     config.appUrl,

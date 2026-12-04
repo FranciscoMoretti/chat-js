@@ -1,6 +1,6 @@
-import type { LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
 import type { UiToolName } from "@/lib/ai/types";
-import { Wrench } from "lucide-react";
+import { Wrench } from "@/components/app-icons";
 
 import { composerTools } from "@/integrations/tools/composer";
 import { installedToolNames } from "@/integrations/tools/catalog";
@@ -10,7 +10,7 @@ export const getToolDisplay = (
   available: ReadonlySet<string> = installedToolNames
 ):
   | {
-      icon: LucideIcon;
+      icon: ComponentType;
       name: string;
       shortName: string;
     }

@@ -17,6 +17,7 @@ import { initializeShadcn, runNativeShadcn } from "./initialize-shadcn";
 import { parseJsonObject, requireJsonObject } from "./json-object";
 import { prepareScaffoldUi } from "./scaffold-ui";
 import { cleanNativeLayoutImports } from "./native-layout";
+import { configureAppIcons } from "../../../../apps/chat/scripts/configure-app-icons.mts";
 
 const shellFiles = [
   "package.json",
@@ -134,6 +135,7 @@ export const scaffoldNativeProject = async (
     };
     await writeFile(configPath, `${JSON.stringify(native, null, 2)}\n`);
     await prepareScaffoldUi(cwd);
+    await configureAppIcons(cwd);
   } finally {
     await rm(core, { recursive: true, force: true });
   }

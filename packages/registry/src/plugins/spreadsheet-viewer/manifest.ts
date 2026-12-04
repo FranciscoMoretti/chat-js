@@ -6,6 +6,11 @@ export const spreadsheetViewerItem = definePluginItem(
   {
     name: "spreadsheet-viewer",
     title: "Spreadsheet viewer",
+    board: {
+      description:
+        "Preview Board CSV, TSV, and XLSX attachments in a read-only grid.",
+      slot: "attachment-viewer",
+    },
     description:
       "Preview CSV, TSV and XLSX files in a read-only grid, with worksheet selection.",
     dependencies: [

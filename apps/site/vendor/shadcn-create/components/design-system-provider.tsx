@@ -86,6 +86,7 @@ export function DesignSystemProvider({
     menuColor,
     pointer,
     radius,
+    rtl,
   } = searchParams
   const effectiveRadius = style === "lyra" ? "none" : radius
   const selectedFont = React.useMemo(
@@ -140,6 +141,10 @@ export function DesignSystemProvider({
   )
 
   useIframeMessageListener("design-system-params", handleDesignSystemMessage)
+
+  React.useLayoutEffect(() => {
+    document.documentElement.dir = rtl ? "rtl" : "ltr"
+  }, [rtl])
 
   React.useEffect(() => {
     if (style === "lyra" || (style === "sera" && radius !== "none")) {

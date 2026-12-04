@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DocsLink } from "@/components/docs-link";
 
 import { GitHubLink } from "@/components/github-link";
-import { LogIn } from "lucide-react";
+import { LogIn } from "@/components/app-icons";
 
 import type { JSX as ReactJSX } from "react";
 

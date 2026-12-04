@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 
 import { useSidebar } from "@/components/ui/sidebar";
 
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/app-icons";
 import type { JSX as ReactJSX } from "react";
 
 import { getNewChatShortcutText } from "@/components/keyboard-shortcuts";

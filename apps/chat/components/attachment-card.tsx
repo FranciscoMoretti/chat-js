@@ -1,6 +1,11 @@
 "use client";
 
-import { FileTextIcon, ImageOffIcon, PaperclipIcon, XIcon } from "lucide-react";
+import {
+  FileTextIcon,
+  ImageOffIcon,
+  PaperclipIcon,
+  XIcon,
+} from "@/components/app-icons";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import type { AttachmentViewData } from "@/components/attachment-list";

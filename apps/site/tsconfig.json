@@ -19,14 +19,20 @@
     ],
     "paths": {
       "@/*": ["./*", "../chat/*"],
+      "@/components/app-icons": [
+        "./components/create-preview/application-icons.generated.tsx"
+      ],
+      "@/components/ui/context-menu": [
+        "./components/create-preview/ui/base/context-menu.tsx"
+      ],
       "@/components/ui/button": [
         "./components/create-preview/ui/base/button.tsx"
       ],
       "@/components/ui/sidebar": [
-        "./components/create-preview/ui/base/sidebar.tsx"
+        "./components/create-preview/preview-sidebar.tsx"
       ],
       "@/components/ui/dropdown-menu": [
-        "./components/create-preview/ui/base/dropdown-menu.tsx"
+        "./components/create-preview/factory-preview-menus.tsx"
       ],
       "@/components/ui/tooltip": [
         "./components/create-preview/ui/base/tooltip.tsx"
@@ -50,7 +56,7 @@
         "./components/create-preview/ui/base/textarea.tsx"
       ],
       "@/components/ui/dialog": [
-        "./components/create-preview/ui/base/dialog.tsx"
+        "./components/create-preview/preview-dialog.tsx"
       ],
       "@/components/ui/breadcrumb": [
         "./components/create-preview/ui/base/breadcrumb.tsx"
@@ -79,7 +85,7 @@
         "./components/create-preview/ui/base/direction.tsx"
       ],
       "@/components/ui/input-group": [
-        "./components/create-preview/ui/base/input-group.tsx"
+        "./components/create-preview/preview-input-group.tsx"
       ],
       "@/components/ui/bubble": [
         "./components/create-preview/ui/base/bubble.tsx"

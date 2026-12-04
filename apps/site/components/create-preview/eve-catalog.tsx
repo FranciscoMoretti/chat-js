@@ -29,11 +29,16 @@ import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
 import { useInstallation } from "./installation-provider";
+import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
+import {
+  factoryCapabilities,
+  factoryCapabilityIssue,
+  factoryRequiredCapabilities,
+} from "../create-factory-agent";
 import {
   registryDiscoveryUrl,
   unavailableRegistryItems,
 } from "./registry-sources";
-import type { InstallationSelection } from "../../../../packages/registry/installation";
 
 const reservedAgentAnchors = new Set(["registries", "sandbox", "unavailable"]);
 const categoryAnchor = (category: string) =>
@@ -49,87 +54,125 @@ const fetchCatalog = async (url: string): Promise<EveCatalogItem[]> => {
   return eveCatalogItemsSchema.parse(await response.json());
 };
 
-export const EveCatalog = ({
-  children,
-  onAppToolSelectionChange,
-}: {
-  readonly children: ReactNode;
-  readonly onAppToolSelectionChange: (selection: InstallationSelection) => void;
-}) => {
+const boardCatalogItems = (
+  data: readonly EveCatalogItem[],
+  selected: readonly string[]
+) => {
+  const boardItems = new Map(
+    data
+      .filter((item) => item.requiresChatJS !== true)
+      .map((item) => [item.id, item])
+  );
+  const bundled = new Set(factoryRequiredCapabilities.map(({ id }) => id));
+  for (const capability of [
+    ...factoryCapabilities,
+    ...factoryRequiredCapabilities,
+  ]) {
+    const current = boardItems.get(capability.id);
+    const fallback = selectedCapability(capability.id);
+    const included = bundled.has(capability.id);
+    boardItems.set(capability.id, {
+      ...fallback,
+      ...current,
+      id: capability.id,
+      category: capability.id.split("/")[0],
+      title: current?.title ?? capability.title,
+      description: current?.description ?? capability.description,
+      source: included ? "Factory" : (current?.source ?? fallback.source),
+      docs:
+        current?.docs ?? (included ? "https://eve.dev/docs" : fallback.docs),
+    });
+  }
+  for (const id of selected) {
+    if (!boardItems.has(id)) {
+      boardItems.set(id, selectedCapability(id));
+    }
+  }
+  return [...boardItems.values()];
+};
+
+const useCatalogChoices = () => {
   const {
-    installation,
-    resolution,
-    update,
-    catalog,
+    ui,
     externalEveItems,
     externalRegistryUrls,
     listedExternalAddresses,
     registryResults,
+    installation,
+    resolution,
+    update,
+    catalog,
+    factoryAgent,
+    updateFactoryAgent,
   } = useInstallation();
-  const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
-    "/api/eve-catalog",
-    fetchCatalog,
-    { revalidateOnFocus: false, shouldRetryOnError: false }
-  );
-  const [skillInput, setSkillInput] = useState("");
-  const [skillQuery, setSkillQuery] = useState("");
-  const skills = useSWR<EveCatalogItem[], Error>(
-    skillQuery.length >= 2
-      ? `/api/skills-catalog?q=${encodeURIComponent(skillQuery)}`
-      : null,
-    fetchCatalog,
-    { revalidateOnFocus: false, shouldRetryOnError: false }
-  );
-  const [selectedOnly, setSelectedOnly] = useState(false);
-  if (!installation) {
-    return null;
-  }
-  const selected = installation[createCatalog.eveItem.target] ?? [];
+  const board = ui === "board";
+  const selected = board
+    ? factoryAgent.capabilities
+    : (installation?.[createCatalog.eveItem.target] ?? []);
   const enabled = [
-    ...new Set([...selected, ...enabledEveDefaultTools(installation.agent)]),
+    ...new Set([
+      ...selected,
+      ...(board
+        ? factoryRequiredCapabilities.map(({ id }) => id)
+        : enabledEveDefaultTools(installation?.agent)),
+    ]),
   ];
-  const selectedAppTools = resolution?.selection.tools ?? installation.tools;
+  const selectedAppTools =
+    resolution?.selection.tools ?? installation?.tools ?? [];
   const selectedAppPlugins =
-    resolution?.selection.plugins ?? installation.plugins;
+    resolution?.selection.plugins ?? installation?.plugins ?? [];
   const selectedAppAddresses = new Set([
     ...selectedAppTools,
     ...selectedAppPlugins,
   ]);
-  const appTools = catalog.filter((item) =>
-    item.address === undefined
-      ? item.definition?.kind === "tool" &&
-        item.definition.agentCategory !== undefined &&
-        !selected.includes(`@chatjs/${item.name}`)
-      : (listedExternalAddresses.has(item.address) ||
-          selectedAppAddresses.has(item.address)) &&
-        (item.definition?.kind === "tool" || item.definition?.kind === "plugin")
-  );
+  const appTools = board
+    ? []
+    : catalog.filter((item) =>
+        item.address === undefined
+          ? item.definition?.kind === "tool" &&
+            item.definition.agentCategory !== undefined &&
+            !selected.includes(`@chatjs/${item.name}`)
+          : (listedExternalAddresses.has(item.address) ||
+              selectedAppAddresses.has(item.address)) &&
+            (item.definition?.kind === "tool" ||
+              item.definition?.kind === "plugin")
+      );
   const isAppItemSelected = (item: (typeof appTools)[number]) =>
     (item.definition?.kind === "plugin"
       ? selectedAppPlugins
       : selectedAppTools
     ).includes(catalogItemAddress(item));
-  const visibleAppTools = appTools.filter(
-    (item) => !selectedOnly || isAppItemSelected(item)
-  );
   const pendingRegistries = new Set(
-    installation.registrySources
+    installation?.registrySources
       ?.filter(
         (source) =>
           registryResults?.[registryDiscoveryUrl(source)] === undefined
       )
       .map((source) => source.url)
   );
-  const unavailable = unavailableRegistryItems(
-    installation,
-    catalog,
-    externalRegistryUrls
-  ).filter((item) => !pendingRegistries.has(item.registryUrl));
+  const unavailable =
+    installation === null || board
+      ? []
+      : unavailableRegistryItems(
+          installation,
+          catalog,
+          externalRegistryUrls
+        ).filter((item) => !pendingRegistries.has(item.registryUrl));
   const selectedCount =
     enabled.length +
     appTools.filter((item) => isAppItemSelected(item)).length +
     unavailable.length;
   const toggle = (id: string, checked: boolean) => {
+    const selection = checked
+      ? [...selected, id]
+      : selected.filter((item) => item !== id);
+    if (board) {
+      updateFactoryAgent({ capabilities: selection });
+      return;
+    }
+    if (!installation) {
+      return;
+    }
     const defaultTool = eveDefaultToolIds.find((tool) => tool === id);
     const agent = installation.agent ?? defaultAgentConfiguration;
     if (defaultTool !== undefined) {
@@ -154,12 +197,60 @@ export const EveCatalog = ({
     }
     update({
       ...installation,
-      eve: checked ? [...selected, id] : selected.filter((item) => item !== id),
+      eve: selection,
     });
   };
-  const knownItems = [
-    ...(data ?? []),
-    ...externalEveItems,
+  return {
+    appTools,
+    board,
+    catalog,
+    enabled,
+    selected,
+    selectedAppTools,
+    selectedAppPlugins,
+    externalEveItems,
+    externalRegistryUrls,
+    unavailable,
+    installation,
+    update,
+    selectedCount,
+    toggle,
+  };
+};
+
+const agentGroups = ({
+  appTools,
+  board,
+  catalog,
+  data,
+  enabled,
+  selected,
+  selectedAppTools,
+  selectedAppPlugins,
+  selectedOnly,
+  skills,
+}: {
+  readonly appTools: readonly InstallationCatalogItem[];
+  readonly board: boolean;
+  readonly catalog: readonly InstallationCatalogItem[];
+  readonly data: readonly EveCatalogItem[];
+  readonly enabled: readonly string[];
+  readonly selected: readonly string[];
+  readonly selectedAppTools: readonly string[];
+  readonly selectedAppPlugins: readonly string[];
+  readonly selectedOnly: boolean;
+  readonly skills: readonly EveCatalogItem[];
+}) => {
+  const visibleAppTools = appTools.filter(
+    (item) =>
+      !selectedOnly ||
+      (item.definition?.kind === "plugin"
+        ? selectedAppPlugins
+        : selectedAppTools
+      ).includes(catalogItemAddress(item))
+  );
+  const catalogItems = [
+    ...data,
     ...portableChatjsCapabilities(catalog).filter(
       (item) =>
         !appTools.some(
@@ -167,24 +258,26 @@ export const EveCatalog = ({
             app.address === undefined && item.id === `@chatjs/${app.name}`
         )
     ),
-    ...(skills.data ?? []),
+    ...skills,
   ];
-  const items = [
-    ...knownItems,
-    ...[...new Set([...eveDefaultToolIds, ...selected])]
-      .filter((id) => !knownItems.some((item) => item.id === id))
-      .map((id) =>
-        eveDefaultToolIds.some((tool) => tool === id)
-          ? {
-              ...selectedCapability(id),
-              title: id.slice("tool/".length).replaceAll("_", " "),
-              category: "tool",
-              description: "",
-              docs: "https://eve.dev/docs/concepts/built-in-tools",
-            }
-          : selectedCapability(id)
-      ),
-  ];
+  const items = board
+    ? boardCatalogItems(catalogItems, selected)
+    : [
+        ...catalogItems,
+        ...[...new Set([...eveDefaultToolIds, ...selected])]
+          .filter((id) => !catalogItems.some((item) => item.id === id))
+          .map((id) =>
+            eveDefaultToolIds.some((tool) => tool === id)
+              ? {
+                  ...selectedCapability(id),
+                  title: id.slice("tool/".length).replaceAll("_", " "),
+                  category: "tool",
+                  description: "",
+                  docs: "https://eve.dev/docs/concepts/built-in-tools",
+                }
+              : selectedCapability(id)
+          ),
+      ];
   const categories = new Map<string, string>(Object.entries(eveCategories));
   for (const item of items) {
     if (!categories.has(item.category)) {
@@ -199,7 +292,7 @@ export const EveCatalog = ({
       enabled.includes(item.id) ||
       (!selectedOnly && eveCompositionIssue(item.id) === undefined)
   );
-  const groups = [...categories]
+  return [...categories]
     .map(([id, title]) => ({
       id,
       title,
@@ -217,17 +310,74 @@ export const EveCatalog = ({
         group.appItems.length > 0 ||
         (group.id === "skill" && !selectedOnly)
     );
+};
+
+export const EveCatalog = ({
+  children,
+  factoryModel,
+}: {
+  readonly children: ReactNode;
+  readonly factoryModel?: ReactNode;
+}) => {
+  const choices = useCatalogChoices();
+  const {
+    board,
+    enabled,
+    selectedCount,
+    toggle,
+    externalEveItems,
+    externalRegistryUrls,
+    unavailable,
+    installation,
+    update,
+  } = choices;
+  const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
+    "/api/eve-catalog",
+    fetchCatalog,
+    { revalidateOnFocus: false, shouldRetryOnError: false }
+  );
+  const [skillInput, setSkillInput] = useState("");
+  const [skillQuery, setSkillQuery] = useState("");
+  const skills = useSWR<EveCatalogItem[], Error>(
+    skillQuery.length >= 2
+      ? `/api/skills-catalog?q=${encodeURIComponent(skillQuery)}`
+      : null,
+    fetchCatalog,
+    { revalidateOnFocus: false, shouldRetryOnError: false }
+  );
+  const [selectedOnly, setSelectedOnly] = useState(false);
+  const groups = agentGroups({
+    ...choices,
+    data: board ? (data ?? []) : [...(data ?? []), ...externalEveItems],
+    skills: skills.data ?? [],
+    selectedOnly,
+  });
   return (
     <section aria-label="EVE catalog" className={categoryLayout}>
       <CategoryNavigation
         label="Agent categories"
         prefix="agent"
         sections={[
-          {
-            id: "registries",
-            title: "Registries",
-            icon: <Database className="size-3.5 shrink-0" aria-hidden="true" />,
-          },
+          ...(board
+            ? [
+                {
+                  id: "model",
+                  title: "Model",
+                  icon: <AgentCategoryIcon category="model" />,
+                },
+              ]
+            : [
+                {
+                  id: "registries",
+                  title: "Registries",
+                  icon: (
+                    <Database
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                  ),
+                },
+              ]),
           ...groups.map((group) => ({
             id: categoryAnchor(group.id),
             title: group.title,
@@ -267,38 +417,43 @@ export const EveCatalog = ({
         </Button>
       </CategoryNavigation>
       <div className="min-w-0 space-y-7">
-        <RegistrySourcesPanel />
-        {unavailable.length > 0 && (
-          <ConfigurationSection
-            prefix="agent"
-            id="unavailable"
-            title="Unavailable selections"
-          >
-            <div className="grid gap-3 md:grid-cols-2">
-              {unavailable.map((item) => (
-                <CapabilityRow
-                  key={item.address}
-                  title={item.title}
-                  visualId={item.address}
-                  category={item.kind}
-                  description="Registry metadata is unavailable. Uncheck this item to remove it."
-                  source={item.source}
-                  registryUrl={item.registryUrl}
-                  controlId={`unavailable-${item.address}`}
-                  controlLabel={`Unavailable registry item: ${item.address}`}
-                  checked
-                  onCheckedChange={() => {
-                    update({
-                      ...installation,
-                      [item.key]: installation[item.key].filter(
-                        (address) => address !== item.address
-                      ),
-                    });
-                  }}
-                />
-              ))}
-            </div>
-          </ConfigurationSection>
+        {factoryModel}
+        {!board && installation && (
+          <>
+            <RegistrySourcesPanel />
+            {unavailable.length > 0 && (
+              <ConfigurationSection
+                prefix="agent"
+                id="unavailable"
+                title="Unavailable selections"
+              >
+                <div className="grid gap-3 md:grid-cols-2">
+                  {unavailable.map((item) => (
+                    <CapabilityRow
+                      key={item.address}
+                      title={item.title}
+                      visualId={item.address}
+                      category={item.kind}
+                      description="Registry metadata is unavailable. Uncheck this item to remove it."
+                      source={item.source}
+                      registryUrl={item.registryUrl}
+                      controlId={`unavailable-${item.address}`}
+                      controlLabel={`Unavailable registry item: ${item.address}`}
+                      checked
+                      onCheckedChange={() => {
+                        update({
+                          ...installation,
+                          [item.key]: installation[item.key].filter(
+                            (address) => address !== item.address
+                          ),
+                        });
+                      }}
+                    />
+                  ))}
+                </div>
+              </ConfigurationSection>
+            )}
+          </>
         )}
         {isLoading && (
           <output className="text-muted-foreground text-sm">
@@ -343,7 +498,16 @@ export const EveCatalog = ({
             >
               {group.id === "channel" && (
                 <p className="text-muted-foreground mb-3 text-xs leading-5">
-                  Web chat provided by ChatJS.
+                  {board
+                    ? "Factory uses Board for replies and follow-ups. Optional channels connect directly to Eve."
+                    : "Web chat provided by ChatJS."}
+                </p>
+              )}
+              {board && group.id === "connection" && (
+                <p className="text-muted-foreground mb-3 text-xs leading-5">
+                  Board-triggered turns use a service identity. Connections that
+                  default to per-user OAuth need app-scoped credentials where
+                  supported, or a channel that authenticates a user.
                 </p>
               )}
               {group.id === "instrumentation" && (
@@ -414,7 +578,9 @@ export const EveCatalog = ({
               )}
               {group.id === "memory" && (
                 <p className="text-muted-foreground mb-3 text-xs">
-                  Deleting a chat does not automatically delete provider memory.
+                  {board
+                    ? "Memory providers manage retention independently of Board threads."
+                    : "Deleting a chat does not automatically delete provider memory."}
                 </p>
               )}
               <div className="grid gap-3 md:grid-cols-2">
@@ -423,11 +589,12 @@ export const EveCatalog = ({
                     items={group.appItems}
                     compact
                     className="contents"
-                    onSelectionChange={onAppToolSelectionChange}
                   />
                 )}
                 {group.items.map((item) => {
-                  const issue = eveCompositionIssue(item.id);
+                  const issue = board
+                    ? factoryCapabilityIssue(item.id)
+                    : eveCompositionIssue(item.id);
                   return (
                     <CapabilityRow
                       key={item.id}
@@ -444,6 +611,7 @@ export const EveCatalog = ({
                       controlId={`capability-${item.id}`}
                       controlLabel={`${item.title} (${item.id})`}
                       checked={enabled.includes(item.id)}
+                      disabled={board && issue !== undefined}
                       onCheckedChange={(checked) => {
                         toggle(item.id, checked);
                       }}
@@ -454,7 +622,7 @@ export const EveCatalog = ({
             </ConfigurationSection>
           ))}
         </div>
-        <RegistryCapabilityForm />
+        {!board && <RegistryCapabilityForm />}
         {children}
       </div>
     </section>

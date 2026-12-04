@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { isNonEmptyString } from "@/lib/is-non-empty-string";
 
 /**
  * Returns the base URL for the application.
@@ -22,4 +23,26 @@ export const getBaseUrl = (): string => {
   // Next sets PORT to the actual listener, including --port and automatic fallback.
   const port = process.env.PORT;
   return `http://localhost:${typeof port === "string" && port !== "" ? port : "3000"}`;
+};
+
+const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+export const getAuthBaseUrl = (configuredUrl: string): string => {
+  if (isNonEmptyString(env.APP_URL)) {
+    return env.APP_URL;
+  }
+  if (env.VERCEL_ENV === "production") {
+    const host = URL.parse(configuredUrl)?.hostname;
+    if (isNonEmptyString(host) && !loopbackHosts.has(host)) {
+      return configuredUrl;
+    }
+    const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    if (isNonEmptyString(productionHost)) {
+      return `https://${productionHost}`;
+    }
+    return isNonEmptyString(env.VERCEL_URL)
+      ? `https://${env.VERCEL_URL}`
+      : configuredUrl;
+  }
+  return getBaseUrl();
 };
