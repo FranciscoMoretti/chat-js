@@ -3,6 +3,60 @@ import catalogFixture from "./eve-catalog.fixture.json" with { type: "json" };
 import { parseEveCatalog } from "../../../packages/registry/eve-catalog";
 import { test, expect } from "@uiverify/playwright";
 
+for (const ui of ["chat", "board"] as const) {
+  test(`${ui} Setup keeps the navbar actions on one row`, async ({
+    page,
+    uiVerify,
+  }) => {
+    uiVerify.disableAutoSnapshot();
+    await page.setViewportSize({ width: 1152, height: 800 });
+    await page.goto(`/create?tab=setup&ui=${ui}`);
+    const tabs = page.getByRole("tablist", { name: "Create workspace" });
+    const theme = page.getByRole("button", {
+      name: "Toggle theme",
+      exact: true,
+    });
+    const share = page.getByRole("button", { name: "Share", exact: true });
+    const summary = page.getByRole("button", { name: "Your app summary" });
+    const getCode = page.getByRole("button", { name: "Get Code", exact: true });
+    await expect(getCode).toBeEnabled();
+    await page.evaluate(async () => await document.fonts.ready);
+
+    const row = async (controls: (typeof tabs)[]) =>
+      await Promise.all(
+        controls.map(async (control) => {
+          await expect(control).toBeInViewport({ ratio: 1 });
+          const bounds = await control.boundingBox();
+          if (bounds === null) {
+            throw new Error("Expected a visible navbar control");
+          }
+          return bounds.y + bounds.height / 2;
+        })
+      );
+    const expectSingleRow = async (controls: (typeof tabs)[]) => {
+      const centers = await row(controls);
+      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(
+        1
+      );
+      return Math.max(...centers);
+    };
+
+    const desktopControls = [theme, share, summary, getCode, tabs];
+    await expectSingleRow(desktopControls);
+    if (ui === "board") {
+      await uiVerify.snapshot("Setup navbar at 1152px");
+    }
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await expectSingleRow(desktopControls);
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(share).toBeHidden();
+    const actionsY = await expectSingleRow([theme, summary, getCode]);
+    const [tabsY] = await row([tabs]);
+    expect(tabsY).toBeGreaterThan(actionsY);
+  });
+}
+
 for (const width of [1440, 845, 390]) {
   test(`Setup provider tiles show brands, selection and descriptions at ${width}px`, async ({
     page,

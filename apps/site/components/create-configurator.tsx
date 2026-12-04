@@ -281,8 +281,8 @@ const CreateWorkspace = () => {
       className="chatjs-create-shell group/layout bg-background text-foreground relative z-10 flex h-svh min-h-0 flex-col gap-0 overflow-hidden"
       data-slot="layout"
     >
-      <header className="flex shrink-0 flex-wrap items-center gap-3 border-b px-4 py-3 md:px-6">
-        <div className="chatjs-section-nav mr-auto lg:flex-1">
+      <header className="flex shrink-0 flex-wrap items-center gap-3 border-b px-4 py-3 md:px-6 lg:grid lg:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]">
+        <div className="chatjs-section-nav mr-auto">
           <Brand />
           <span aria-hidden="true">/</span>
           <span>Create</span>
@@ -298,7 +298,7 @@ const CreateWorkspace = () => {
             </TabsTrigger>
           ))}
         </TabsList>
-        <div className="flex max-w-full flex-wrap items-center justify-end gap-2 lg:flex-1">
+        <div className="flex max-w-full flex-wrap items-center justify-end gap-2 lg:flex-nowrap">
           <ModeSwitcher keyboardShortcut />
           <section
             aria-label="Installation status"
