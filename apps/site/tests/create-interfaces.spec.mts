@@ -714,14 +714,21 @@ test("Factory agent settings survive sharing and configure the generated worker"
   await expect(narrateDetails).toContainText("Source: Factory");
   await uiVerify.snapshot("Factory bundled Narrate tool");
   await page.keyboard.press("Escape");
+  await expect(narrateDetails).toBeHidden();
   await expect(model).toHaveValue("anthropic/claude-opus-5.5");
   await expect(webFetch).toBeChecked();
   await expect(browser).toBeChecked();
   await model.fill("openai/gpt-4.1-mini");
   await reasoning.selectOption("low");
-  await webFetch.uncheck();
-  await glob.check();
-  await browser.uncheck();
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get("factoryAgent"))
+    .toContain('"reasoning":"low"');
+  await webFetch.click();
+  await expect(webFetch).not.toBeChecked();
+  await glob.click();
+  await expect(glob).toBeChecked();
+  await browser.click();
+  await expect(browser).not.toBeChecked();
   const boardTools = page.getByRole("checkbox", {
     name: /Board tools and triggers/u,
   });
