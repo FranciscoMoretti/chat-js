@@ -7,7 +7,7 @@ import React, { memo, useState } from "react";
 
 import type { JSX as ReactJSX } from "react";
 
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "@/components/app-icons";
 import { toast } from "sonner";
 
 import {

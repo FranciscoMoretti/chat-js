@@ -60,12 +60,18 @@ const parseDefinition = (input: unknown, name: string): Definition => {
     }
   }
 };
+export const boardPluginSchema = z.object({
+  description: z.string(),
+  slot: z.enum(["thread-search", "attachment-viewer"]),
+});
+
 export interface InstallationCatalogItem {
   name: string;
   title: string;
   description: string;
   dependencies: string[];
   icon?: CreateIcon;
+  board?: z.infer<typeof boardPluginSchema>;
   definition?: Definition;
 }
 
@@ -76,6 +82,7 @@ export const installationCatalog = (
   items.map((item) => ({
     ...(isCreateIcon(item.meta?.icon) ? { icon: item.meta.icon } : {}),
     name: item.name,
+    board: boardPluginSchema.safeParse(item.meta?.board).data,
     title:
       item.title ??
       item.name

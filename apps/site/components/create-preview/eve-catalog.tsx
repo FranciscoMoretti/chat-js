@@ -26,7 +26,12 @@ import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
 import { useInstallation } from "./installation-provider";
-import type { InstallationSelection } from "../../../../packages/registry/installation";
+import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
+import {
+  factoryCapabilities,
+  factoryCapabilityIssue,
+  factoryRequiredCapabilities,
+} from "../create-factory-agent";
 
 const fetchCatalog = async (url: string): Promise<EveCatalogItem[]> => {
   const response = await fetch(url);
@@ -38,53 +43,91 @@ const fetchCatalog = async (url: string): Promise<EveCatalogItem[]> => {
   return eveCatalogItemsSchema.parse(await response.json());
 };
 
-export const EveCatalog = ({
-  children,
-  onAppToolSelectionChange,
-}: {
-  readonly children: ReactNode;
-  readonly onAppToolSelectionChange: (selection: InstallationSelection) => void;
-}) => {
-  const { installation, resolution, update, catalog } = useInstallation();
-  const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
-    "/api/eve-catalog",
-    fetchCatalog,
-    { revalidateOnFocus: false, shouldRetryOnError: false }
+const boardCatalogItems = (
+  data: readonly EveCatalogItem[],
+  selected: readonly string[]
+) => {
+  const boardItems = new Map(
+    data
+      .filter((item) => item.requiresChatJS !== true)
+      .map((item) => [item.id, item])
   );
-  const [skillInput, setSkillInput] = useState("");
-  const [skillQuery, setSkillQuery] = useState("");
-  const skills = useSWR<EveCatalogItem[], Error>(
-    skillQuery.length >= 2
-      ? `/api/skills-catalog?q=${encodeURIComponent(skillQuery)}`
-      : null,
-    fetchCatalog,
-    { revalidateOnFocus: false, shouldRetryOnError: false }
-  );
-  const [selectedOnly, setSelectedOnly] = useState(false);
-  if (!installation) {
-    return null;
+  const bundled = new Set(factoryRequiredCapabilities.map(({ id }) => id));
+  for (const capability of [
+    ...factoryCapabilities,
+    ...factoryRequiredCapabilities,
+  ]) {
+    const current = boardItems.get(capability.id);
+    const fallback = selectedCapability(capability.id);
+    const included = bundled.has(capability.id);
+    boardItems.set(capability.id, {
+      ...fallback,
+      ...current,
+      id: capability.id,
+      category: capability.id.split("/")[0],
+      title: current?.title ?? capability.title,
+      description: current?.description ?? capability.description,
+      source: included ? "Factory" : (current?.source ?? fallback.source),
+      docs:
+        current?.docs ?? (included ? "https://eve.dev/docs" : fallback.docs),
+    });
   }
-  const selected = installation[createCatalog.eveItem.target] ?? [];
+  for (const id of selected) {
+    if (!boardItems.has(id)) {
+      boardItems.set(id, selectedCapability(id));
+    }
+  }
+  return [...boardItems.values()];
+};
+
+const useCatalogChoices = () => {
+  const {
+    ui,
+    installation,
+    resolution,
+    update,
+    catalog,
+    factoryAgent,
+    updateFactoryAgent,
+  } = useInstallation();
+  const board = ui === "board";
+  const selected = board
+    ? factoryAgent.capabilities
+    : (installation?.[createCatalog.eveItem.target] ?? []);
   const enabled = [
-    ...new Set([...selected, ...enabledEveDefaultTools(installation.agent)]),
+    ...new Set([
+      ...selected,
+      ...(board
+        ? factoryRequiredCapabilities.map(({ id }) => id)
+        : enabledEveDefaultTools(installation?.agent)),
+    ]),
   ];
-  const selectedAppTools = resolution?.selection.tools ?? installation.tools;
-  const appTools = catalog.filter(
-    (item) =>
-      item.definition?.kind === "tool" &&
-      item.definition.agentCategory !== undefined &&
-      !selected.includes(`@chatjs/${item.name}`)
-  );
-  const visibleAppTools = appTools.filter(
-    (item) =>
-      !selectedOnly || selectedAppTools.includes(item.definition?.id ?? "")
-  );
+  const selectedAppTools =
+    resolution?.selection.tools ?? installation?.tools ?? [];
+  const appTools = board
+    ? []
+    : catalog.filter(
+        (item) =>
+          item.definition?.kind === "tool" &&
+          item.definition.agentCategory !== undefined &&
+          !selected.includes(`@chatjs/${item.name}`)
+      );
   const selectedCount =
     enabled.length +
     appTools.filter((item) =>
       selectedAppTools.includes(item.definition?.id ?? "")
     ).length;
   const toggle = (id: string, checked: boolean) => {
+    const selection = checked
+      ? [...selected, id]
+      : selected.filter((item) => item !== id);
+    if (board) {
+      updateFactoryAgent({ capabilities: selection });
+      return;
+    }
+    if (!installation) {
+      return;
+    }
     const defaultTool = eveDefaultToolIds.find((tool) => tool === id);
     const agent = installation.agent ?? defaultAgentConfiguration;
     if (defaultTool !== undefined) {
@@ -109,32 +152,71 @@ export const EveCatalog = ({
     }
     update({
       ...installation,
-      eve: checked ? [...selected, id] : selected.filter((item) => item !== id),
+      eve: selection,
     });
   };
-  const knownItems = [
-    ...(data ?? []),
+  return {
+    appTools,
+    board,
+    catalog,
+    enabled,
+    selected,
+    selectedAppTools,
+    selectedCount,
+    toggle,
+  };
+};
+
+const agentGroups = ({
+  appTools,
+  board,
+  catalog,
+  data,
+  enabled,
+  selected,
+  selectedAppTools,
+  selectedOnly,
+  skills,
+}: {
+  readonly appTools: readonly InstallationCatalogItem[];
+  readonly board: boolean;
+  readonly catalog: readonly InstallationCatalogItem[];
+  readonly data: readonly EveCatalogItem[];
+  readonly enabled: readonly string[];
+  readonly selected: readonly string[];
+  readonly selectedAppTools: readonly string[];
+  readonly selectedOnly: boolean;
+  readonly skills: readonly EveCatalogItem[];
+}) => {
+  const visibleAppTools = appTools.filter(
+    (item) =>
+      !selectedOnly || selectedAppTools.includes(item.definition?.id ?? "")
+  );
+  const catalogItems = [
+    ...data,
     ...portableChatjsCapabilities(catalog).filter(
       (item) => !appTools.some((app) => item.id === `@chatjs/${app.name}`)
     ),
-    ...(skills.data ?? []),
+    ...skills,
   ];
-  const items = [
-    ...knownItems,
-    ...[...new Set([...eveDefaultToolIds, ...selected])]
-      .filter((id) => !knownItems.some((item) => item.id === id))
-      .map((id) =>
-        eveDefaultToolIds.some((tool) => tool === id)
-          ? {
-              ...selectedCapability(id),
-              title: id.slice("tool/".length).replaceAll("_", " "),
-              category: "tool",
-              description: "",
-              docs: "https://eve.dev/docs/concepts/built-in-tools",
-            }
-          : selectedCapability(id)
-      ),
-  ];
+  const items = board
+    ? boardCatalogItems(catalogItems, selected)
+    : [
+        ...catalogItems,
+        ...[...new Set([...eveDefaultToolIds, ...selected])]
+          .filter((id) => !catalogItems.some((item) => item.id === id))
+          .map((id) =>
+            eveDefaultToolIds.some((tool) => tool === id)
+              ? {
+                  ...selectedCapability(id),
+                  title: id.slice("tool/".length).replaceAll("_", " "),
+                  category: "tool",
+                  description: "",
+                  docs: "https://eve.dev/docs/concepts/built-in-tools",
+                }
+              : selectedCapability(id)
+          ),
+      ];
   const categories = new Map<string, string>(Object.entries(eveCategories));
   for (const item of items) {
     if (!categories.has(item.category)) {
@@ -146,7 +228,7 @@ export const EveCatalog = ({
       enabled.includes(item.id) ||
       (!selectedOnly && eveCompositionIssue(item.id) === undefined)
   );
-  const groups = [...categories]
+  return [...categories]
     .map(([id, title]) => ({
       id,
       title,
@@ -163,12 +245,53 @@ export const EveCatalog = ({
         group.appItems.length > 0 ||
         (group.id === "skill" && !selectedOnly)
     );
+};
+
+export const EveCatalog = ({
+  children,
+  factoryModel,
+}: {
+  readonly children: ReactNode;
+  readonly factoryModel?: ReactNode;
+}) => {
+  const choices = useCatalogChoices();
+  const { board, enabled, selectedCount, toggle } = choices;
+  const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
+    "/api/eve-catalog",
+    fetchCatalog,
+    { revalidateOnFocus: false, shouldRetryOnError: false }
+  );
+  const [skillInput, setSkillInput] = useState("");
+  const [skillQuery, setSkillQuery] = useState("");
+  const skills = useSWR<EveCatalogItem[], Error>(
+    skillQuery.length >= 2
+      ? `/api/skills-catalog?q=${encodeURIComponent(skillQuery)}`
+      : null,
+    fetchCatalog,
+    { revalidateOnFocus: false, shouldRetryOnError: false }
+  );
+  const [selectedOnly, setSelectedOnly] = useState(false);
+  const groups = agentGroups({
+    ...choices,
+    data: data ?? [],
+    skills: skills.data ?? [],
+    selectedOnly,
+  });
   return (
     <section aria-label="EVE catalog" className={categoryLayout}>
       <CategoryNavigation
         label="Agent categories"
         prefix="agent"
         sections={[
+          ...(board
+            ? [
+                {
+                  id: "model",
+                  title: "Model",
+                  icon: <AgentCategoryIcon category="model" />,
+                },
+              ]
+            : []),
           ...groups.map((group) => ({
             id: group.id,
             title: group.title,
@@ -208,6 +331,7 @@ export const EveCatalog = ({
         </Button>
       </CategoryNavigation>
       <div className="min-w-0 space-y-7">
+        {factoryModel}
         {isLoading && (
           <output className="text-muted-foreground text-sm">
             Loading EVE catalog…
@@ -251,7 +375,16 @@ export const EveCatalog = ({
             >
               {group.id === "channel" && (
                 <p className="text-muted-foreground mb-3 text-xs leading-5">
-                  Web chat provided by ChatJS.
+                  {board
+                    ? "Factory uses Board for replies and follow-ups. Optional channels connect directly to Eve."
+                    : "Web chat provided by ChatJS."}
+                </p>
+              )}
+              {board && group.id === "connection" && (
+                <p className="text-muted-foreground mb-3 text-xs leading-5">
+                  Board-triggered turns use a service identity. Connections that
+                  default to per-user OAuth need app-scoped credentials where
+                  supported, or a channel that authenticates a user.
                 </p>
               )}
               {group.id === "instrumentation" && (
@@ -322,7 +455,9 @@ export const EveCatalog = ({
               )}
               {group.id === "memory" && (
                 <p className="text-muted-foreground mb-3 text-xs">
-                  Deleting a chat does not automatically delete provider memory.
+                  {board
+                    ? "Memory providers manage retention independently of Board threads."
+                    : "Deleting a chat does not automatically delete provider memory."}
                 </p>
               )}
               <div className="grid gap-3 md:grid-cols-2">
@@ -331,11 +466,12 @@ export const EveCatalog = ({
                     items={group.appItems}
                     compact
                     className="contents"
-                    onSelectionChange={onAppToolSelectionChange}
                   />
                 )}
                 {group.items.map((item) => {
-                  const issue = eveCompositionIssue(item.id);
+                  const issue = board
+                    ? factoryCapabilityIssue(item.id)
+                    : eveCompositionIssue(item.id);
                   return (
                     <CapabilityRow
                       key={item.id}
@@ -351,6 +487,7 @@ export const EveCatalog = ({
                       controlId={`capability-${item.id}`}
                       controlLabel={`${item.title} (${item.id})`}
                       checked={enabled.includes(item.id)}
+                      disabled={board && issue !== undefined}
                       onCheckedChange={(checked) => {
                         toggle(item.id, checked);
                       }}
@@ -361,7 +498,7 @@ export const EveCatalog = ({
             </ConfigurationSection>
           ))}
         </div>
-        <RegistryCapabilityForm />
+        {!board && <RegistryCapabilityForm />}
         {children}
       </div>
     </section>

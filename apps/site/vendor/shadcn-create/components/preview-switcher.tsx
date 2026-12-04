@@ -4,24 +4,21 @@ import { galleryPreviewScene } from "@/components/create-preview/preview-capabil
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button"
 import { useDesignSystemSearchParams } from "@/vendor/shadcn-create/lib/search-params"
 
-const PREVIEW_ITEMS = [
-  { label: "Chat", value: "preview-02" },
-  { label: "New chat", value: "preview" },
-  { label: "Tool examples", value: "preview-tools" },
-]
-const GALLERY_ITEM = { label: "Library", value: galleryPreviewScene }
+const GALLERY_ITEM = { title: "Library", name: galleryPreviewScene }
 
-export function PreviewSwitcher({ galleryEnabled, guestEnabled, guest, onGuestChange }: {
+export function PreviewSwitcher({ scenes, item, galleryEnabled, guestEnabled, guest, onGuestChange }: {
+  readonly scenes: readonly { title: string; name: string }[]
+  readonly item: string
   readonly galleryEnabled: boolean
   readonly guestEnabled: boolean
   readonly guest: boolean
   readonly onGuestChange: (guest: boolean) => void
 }) {
-  const [params, setParams] = useDesignSystemSearchParams()
-  const items = galleryEnabled ? [...PREVIEW_ITEMS, GALLERY_ITEM] : PREVIEW_ITEMS
+  const [, setParams] = useDesignSystemSearchParams()
+  const items = galleryEnabled ? [...scenes, GALLERY_ITEM] : scenes
 
   const isPreview =
-    params.item === "preview" || params.item.startsWith("preview-")
+    item === "preview" || item.startsWith("preview-")
 
   if (!isPreview) {
     return null
@@ -48,17 +45,17 @@ export function PreviewSwitcher({ galleryEnabled, guestEnabled, guest, onGuestCh
         <span className="hidden text-xs font-medium text-muted-foreground md:inline">Preview scene</span>
       )}
       <div role="group" aria-label="Preview scene" className={`${guest ? "invisible " : ""}flex items-center gap-1 rounded-xl bg-card/90 p-1 shadow-lg backdrop-blur-xl md:rounded-none md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none`}>
-      {items.map((item) => (
+      {items.map(({ name, title }) => (
         <Button
-          key={item.value}
+          key={name}
           variant="ghost"
           size="sm"
-          aria-pressed={params.item === item.value}
-          data-active={params.item === item.value}
+          aria-pressed={item === name}
+          data-active={item === name}
           className="h-7 min-w-8 cursor-pointer rounded-lg px-1.5 text-xs sm:px-2.5 font-medium text-muted-foreground transition-colors hover:text-foreground data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
-          onClick={() => setParams({ item: item.value })}
+          onClick={() => setParams({ item: name })}
         >
-          {item.label}
+          {title}
         </Button>
       ))}
       </div>

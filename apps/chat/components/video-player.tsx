@@ -1,6 +1,6 @@
 "use client";
 
-import { VideoOff } from "lucide-react";
+import { VideoOff } from "@/components/app-icons";
 import { useState } from "react";
 import type { Ref } from "react";
 import { cn } from "@/lib/utils";

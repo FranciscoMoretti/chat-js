@@ -30,6 +30,9 @@ import {
   SetupConfiguration,
   SetupSummary,
 } from "./create-preview/setup-configuration";
+import type { AppInterface } from "./create-interfaces";
+import { InterfaceOptions } from "./create-preview/interface-options";
+import { previewScenes } from "./create-preview/preview-capabilities";
 import { AgentConfiguration } from "./create-preview/agent-configuration";
 import {
   InstallationPanel,
@@ -49,30 +52,184 @@ const ProjectForm = dynamic(
   },
   { ssr: false, loading: () => <Button disabled>Get Code</Button> }
 );
-const previewItems = [
-  {
-    name: "preview-02",
-    title: "Chat conversation",
+const CreateSurface = () => {
+  const [params, setParams] = useDesignSystemSearchParams();
+  const { resolution, ui } = useInstallation();
+  const [guest, setGuest] = useState(false);
+  const guestEnabled =
+    resolution?.selection.plugins.includes("guest-chat") === true;
+  const galleryEnabled =
+    resolution?.selection.plugins.includes("image-gallery") === true;
+  if (guest && !guestEnabled) {
+    setGuest(false);
+  }
+  if (["base", "radix"].includes(params.base) && params.template === "next") {
+    return (
+      <Preview
+        ui={ui}
+        galleryEnabled={ui === "chat" && galleryEnabled}
+        guestEnabled={ui === "chat" && guestEnabled}
+        guest={ui === "chat" && guest && guestEnabled}
+        onGuestChange={setGuest}
+      />
+    );
+  }
+  return (
+    <div
+      role="alert"
+      className="flex flex-1 flex-col items-center justify-center gap-4 rounded-2xl border p-6 text-center"
+    >
+      <h1 className="text-xl font-semibold">
+        This setup is not available yet.
+      </h1>
+      <p>This preview uses Next.js and Base UI.</p>
+      <Button
+        onClick={() => {
+          void setParams({ base: "base", template: "next" });
+        }}
+      >
+        Use Base UI and Next.js
+      </Button>
+    </div>
+  );
+};
+
+const PreviewTools = () => {
+  const [params, setParams] = useDesignSystemSearchParams();
+  return (
+    <div className="flex w-full items-center justify-end gap-2 md:w-auto">
+      <HistoryButtons />
+      <div className="bg-border mx-1 h-4 w-px" />
+      <Button
+        aria-label="Desktop preview"
+        aria-pressed={params.size === 100}
+        variant="ghost"
+        size="icon"
+        onClick={() => {
+          void setParams({ size: 100 });
+        }}
+      >
+        <Monitor className="size-4" />
+      </Button>
+      <Button
+        aria-label="Mobile preview"
+        aria-pressed={params.size !== 100}
+        variant="ghost"
+        size="icon"
+        onClick={() => {
+          void setParams({ size: 390 });
+        }}
+      >
+        <Smartphone className="size-4" />
+      </Button>
+    </div>
+  );
+};
+
+const CreateEditor = ({
+  configureSetup,
+  selectInterface,
+  view,
+}: Readonly<{
+  configureSetup: ConfigureSetup;
+  selectInterface: (ui: AppInterface) => void;
+  view: string;
+}>) => {
+  const { ui } = useInstallation();
+  const previewItems = previewScenes[ui].map((scene) => ({
+    ...scene,
     type: "registry:block" as const,
-  },
-  { name: "preview", title: "New chat", type: "registry:block" as const },
-  {
-    name: "preview-tools",
-    title: "Tool examples",
-    type: "registry:block" as const,
-  },
-];
-const itemsByBase = { base: previewItems, radix: previewItems };
+  }));
+  return (
+    <main
+      className={
+        view === "agent" || view === "setup"
+          ? "hidden"
+          : "section-soft relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden [--customizer-width:--spacing(80)] [--gap:--spacing(4)] md:[--gap:--spacing(6)]"
+      }
+    >
+      <div className="flex min-h-11 shrink-0 items-center justify-between gap-3 px-4 py-2 md:px-6">
+        <span className="text-muted-foreground hidden min-w-0 text-xs md:block">
+          {ui === "board"
+            ? "Try channels, tasks, and thread replies."
+            : "Choose your look and capabilities. Preview examples, then get the code."}
+        </span>
+        <PreviewTools />
+      </div>
+      <div
+        data-slot="designer"
+        className="flex min-h-0 flex-1 flex-col gap-(--gap) p-(--gap) pt-[calc(var(--gap)*0.25)] md:flex-row-reverse"
+      >
+        <PreviewOverrideProvider>
+          <CreateSurface />
+          <aside
+            aria-label="App configuration"
+            className="flex min-h-0 w-full shrink-0 flex-col gap-3 md:h-full md:w-(--customizer-width)"
+          >
+            <TabsContent
+              value="app"
+              className={
+                view === "app"
+                  ? "max-h-[40svh] min-h-0 overflow-y-auto md:max-h-none"
+                  : "hidden"
+              }
+            >
+              <InterfaceOptions ui={ui} setUi={selectInterface} />
+            </TabsContent>
+            <TabsContent
+              keepMounted
+              value="appearance"
+              className={
+                view === "appearance"
+                  ? "flex min-h-0 flex-none flex-col overflow-hidden md:flex-1"
+                  : "hidden"
+              }
+            >
+              <Customizer
+                itemsByBase={{ base: previewItems, radix: previewItems }}
+              />
+            </TabsContent>
+            <TabsContent
+              keepMounted
+              value="plugins"
+              className={
+                view === "plugins"
+                  ? "h-[min(22rem,42svh)] min-h-0 flex-none overflow-hidden md:h-auto md:flex-1"
+                  : "hidden"
+              }
+            >
+              <InstallationPanel onConfigureSetup={configureSetup} />
+            </TabsContent>
+            <section
+              aria-label="Installation status"
+              className="hidden shrink-0 md:block"
+            >
+              <InstallationRequirements onConfigureSetup={configureSetup} />
+            </section>
+          </aside>
+        </PreviewOverrideProvider>
+      </div>
+    </main>
+  );
+};
 
 const CreateWorkspace = () => {
-  const [params, setParams] = useDesignSystemSearchParams();
   const [view, setView] = useState("appearance");
+  const { setUi } = useInstallation();
+  const selectInterface = (next: AppInterface) => {
+    setUi(next);
+    setView("app");
+  };
   const [setupRequest, setSetupRequest] = useState<{
     destination?: SetupDestination;
   } | null>(null);
   const configureSetup: ConfigureSetup = (destination) => {
     setView(destination === "plugins" ? "plugins" : "setup");
-    if (destination === "tools" || destination === "sandbox") {
+    if (
+      destination === "tools" ||
+      destination === "sandbox" ||
+      destination === "model"
+    ) {
       setView("agent");
     }
     setSetupRequest({ destination });
@@ -89,15 +246,6 @@ const CreateWorkspace = () => {
       ?.querySelector<HTMLElement>('input, select, button, [role="radio"]')
       ?.focus({ preventScroll: true });
   }, [setupRequest, view]);
-  const [guest, setGuest] = useState(false);
-  const { resolution } = useInstallation();
-  const guestEnabled =
-    resolution?.selection.plugins.includes("guest-chat") === true;
-  const galleryEnabled =
-    resolution?.selection.plugins.includes("image-gallery") === true;
-  if (guest && !guestEnabled) {
-    setGuest(false);
-  }
   return (
     <Tabs
       value={view}
@@ -113,8 +261,9 @@ const CreateWorkspace = () => {
         </div>
         <TabsList
           aria-label="Create workspace"
-          className="order-last w-full lg:order-none lg:w-[26rem]"
+          className="order-last w-full lg:order-none lg:w-[29rem]"
         >
+          <TabsTrigger value="app">App</TabsTrigger>
           {createSections.map(({ value, label }) => (
             <TabsTrigger key={value} value={value}>
               {label}
@@ -139,112 +288,11 @@ const CreateWorkspace = () => {
           <ProjectForm onConfigureSetup={configureSetup} />
         </div>
       </header>
-      <main
-        className={
-          view === "setup" || view === "agent"
-            ? "hidden"
-            : "section-soft relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden [--customizer-width:--spacing(80)] [--gap:--spacing(4)] md:[--gap:--spacing(6)]"
-        }
-      >
-        <div className="flex min-h-11 shrink-0 items-center justify-between gap-3 px-4 py-2 md:px-6">
-          <span className="text-muted-foreground hidden min-w-0 text-xs md:block">
-            Choose your look and capabilities. Preview examples, then get the
-            code.
-          </span>
-          <div className="flex w-full items-center justify-end gap-2 md:w-auto">
-            <HistoryButtons />
-            <div className="bg-border mx-1 h-4 w-px" />
-            <Button
-              aria-label="Desktop preview"
-              aria-pressed={params.size === 100}
-              variant="ghost"
-              size="icon"
-              onClick={() => {
-                void setParams({ size: 100 });
-              }}
-            >
-              <Monitor className="size-4" />
-            </Button>
-            <Button
-              aria-label="Mobile preview"
-              aria-pressed={params.size !== 100}
-              variant="ghost"
-              size="icon"
-              onClick={() => {
-                void setParams({ size: 390 });
-              }}
-            >
-              <Smartphone className="size-4" />
-            </Button>
-          </div>
-        </div>
-        <div
-          data-slot="designer"
-          className="flex min-h-0 flex-1 flex-col gap-(--gap) p-(--gap) pt-[calc(var(--gap)*0.25)] md:flex-row-reverse"
-        >
-          <PreviewOverrideProvider>
-            {(params.base === "base" || params.base === "radix") &&
-            params.template === "next" ? (
-              <Preview
-                galleryEnabled={galleryEnabled}
-                guestEnabled={guestEnabled}
-                guest={guest && guestEnabled}
-                onGuestChange={setGuest}
-              />
-            ) : (
-              <div
-                role="alert"
-                className="flex flex-1 flex-col items-center justify-center gap-4 rounded-2xl border p-6 text-center"
-              >
-                <h1 className="text-xl font-semibold">
-                  This setup is not available yet.
-                </h1>
-                <p>This preview uses Next.js and Base UI.</p>
-                <Button
-                  onClick={() => {
-                    void setParams({ base: "base", template: "next" });
-                  }}
-                >
-                  Use Base UI and Next.js
-                </Button>
-              </div>
-            )}
-            <aside
-              aria-label="App configuration"
-              className="flex min-h-0 w-full shrink-0 flex-col gap-3 md:h-full md:w-(--customizer-width)"
-            >
-              <TabsContent
-                keepMounted
-                value="appearance"
-                className={
-                  view === "appearance"
-                    ? "flex min-h-0 flex-none flex-col overflow-hidden md:flex-1"
-                    : "hidden"
-                }
-              >
-                <Customizer itemsByBase={itemsByBase} />
-              </TabsContent>
-              <TabsContent
-                keepMounted
-                value="plugins"
-                className={
-                  view === "plugins"
-                    ? "h-[min(22rem,42svh)] min-h-0 flex-none overflow-hidden md:h-auto md:flex-1"
-                    : "hidden"
-                }
-              >
-                <InstallationPanel onConfigureSetup={configureSetup} />
-              </TabsContent>
-              <section
-                aria-label="Installation status"
-                className="hidden shrink-0 md:block"
-              >
-                <InstallationRequirements onConfigureSetup={configureSetup} />
-              </section>
-            </aside>
-          </PreviewOverrideProvider>
-        </div>
-      </main>
+      <CreateEditor
+        configureSetup={configureSetup}
+        selectInterface={selectInterface}
+        view={view}
+      />
       <TabsContent
         keepMounted
         value="agent"

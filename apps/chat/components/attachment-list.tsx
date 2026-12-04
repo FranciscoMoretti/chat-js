@@ -1,7 +1,7 @@
 "use client";
 
 import { AttachmentPreviewTrigger } from "@/components/attachment-preview-trigger";
-import { Download, ExternalLink } from "lucide-react";
+import { Download, ExternalLink } from "@/components/app-icons";
 import React from "react";
 import type { JSX as ReactJSX } from "react";
 import { toast } from "sonner";

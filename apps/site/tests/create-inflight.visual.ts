@@ -95,7 +95,7 @@ try {
   remount.resolve(null);
   await expect(frame.getByTestId("chat-preview")).toHaveAttribute(
     "data-base",
-    "base"
+    "radix"
   );
   await expect(frame.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(frame.locator('input[type="file"]')).toBeAttached();

@@ -69,13 +69,15 @@ const groupChoices = (
 };
 
 export const groupAppPlugins = (
-  catalog: readonly InstallationCatalogItem[]
+  catalog: readonly InstallationCatalogItem[],
+  ui: "chat" | "board" = "chat"
 ) => {
   const setupIds = new Set<string>(setupPluginGroups.flatMap(({ ids }) => ids));
   return groupChoices(
     catalog.filter(
       (item) =>
         item.definition?.kind === "plugin" &&
+        (ui === "chat" || item.board !== undefined) &&
         !isPickerPlugin(item.definition.id) &&
         !setupIds.has(item.definition.id)
     ),

@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, MessageSquare, X } from "lucide-react";
+import { LoaderCircle, MessageSquare, X } from "@/components/app-icons";
 import React, { useRef } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -59,7 +59,9 @@ export const EveSearchResultsView = ({
   loadingMore,
   onLoadMore,
   disableLoadMore,
+  surface = "chats",
 }: {
+  readonly surface?: "chats" | "threads";
   readonly query: string;
   readonly onQueryChange: (query: string) => void;
   readonly onClose: () => void;
@@ -89,7 +91,9 @@ export const EveSearchResultsView = ({
       <div className="flex items-center pe-2 *:data-[slot=command-input-wrapper]:min-w-0 *:data-[slot=command-input-wrapper]:flex-1">
         <CommandInput
           ref={inputRef}
-          aria-label="Search conversations"
+          aria-label={
+            surface === "chats" ? "Search conversations" : "Search threads"
+          }
           className="min-w-0"
           placeholder="Search titles and messages…"
           value={query}
@@ -136,7 +140,7 @@ export const EveSearchResultsView = ({
         aria-busy={searching || pending}
       >
         {pending && (
-          <output aria-label="Loading chats" className="block p-1">
+          <output aria-label={`Loading ${surface}`} className="block p-1">
             <div aria-hidden="true">
               <div className="flex h-8 items-center px-2">
                 <Skeleton className="bg-foreground/10 h-3 w-20" />
@@ -159,7 +163,7 @@ export const EveSearchResultsView = ({
         )}
         {error && (
           <Alert variant="destructive">
-            <AlertDescription>Could not search chats.</AlertDescription>
+            <AlertDescription>Could not search {surface}.</AlertDescription>
             <AlertAction>
               <Button variant="ghost" size="sm" onClick={onRetry}>
                 Retry
@@ -171,13 +175,15 @@ export const EveSearchResultsView = ({
           <Empty className="p-4">
             <EmptyDescription>
               {isSearch
-                ? "No chats found. Try different words."
-                : "Your recent chats will appear here."}
+                ? `No ${surface} found. Try different words.`
+                : `Your recent ${surface} will appear here.`}
             </EmptyDescription>
           </Empty>
         )}
         {items.length > 0 && (
-          <CommandGroup heading={isSearch ? "Best matches" : "Recent chats"}>
+          <CommandGroup
+            heading={isSearch ? "Best matches" : `Recent ${surface}`}
+          >
             {items.map((item): React.JSX.Element => (
               <CommandItem
                 className="cursor-pointer items-start gap-3 px-2 py-3"

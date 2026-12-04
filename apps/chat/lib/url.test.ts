@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { authSessionOptions } from "./auth-session-options";
-import { getBaseUrl } from "./url";
+import { getAuthBaseUrl, getBaseUrl } from "./url";
 
 const mocks = vi.hoisted(() => ({
   env: {
@@ -28,6 +28,21 @@ it("preserves explicitly configured origins", () => {
 it("does not use the preview branch hostname outside previews", () => {
   mocks.env.VERCEL_ENV = "production";
   expect(getBaseUrl()).toBe("https://deployment.example.com");
+});
+
+it("shares the configured URL between account callbacks and hosted routes", () => {
+  const scaffoldDefault = "http://localhost:3000";
+  expect(getAuthBaseUrl(scaffoldDefault)).toBe("https://branch.example.com");
+
+  mocks.env.VERCEL_ENV = "production";
+  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "project.example.com");
+  expect(getAuthBaseUrl(scaffoldDefault)).toBe("https://project.example.com");
+  expect(getAuthBaseUrl("https://custom.example.com")).toBe(
+    "https://custom.example.com"
+  );
+
+  mocks.env.APP_URL = "https://explicit.example.com";
+  expect(getAuthBaseUrl(scaffoldDefault)).toBe("https://explicit.example.com");
 });
 
 afterEach(() => vi.unstubAllEnvs());

@@ -7,7 +7,7 @@ import {
 } from "@/components/chat-slots";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/app-icons";
 import { useState } from "react";
 import type { JSX as ReactJSX } from "react";
 import { toast } from "sonner";

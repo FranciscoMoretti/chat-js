@@ -91,7 +91,12 @@
         "VERCEL_ENV"
       ],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "!.next/dev/**",
+        "public/create/factory/preview/**"
+      ]
     },
     "@chatjs/site#dev": {
       "dependsOn": ["@chat-js/thread#build"],

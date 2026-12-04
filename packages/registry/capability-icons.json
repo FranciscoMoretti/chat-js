@@ -108,6 +108,8 @@
   "setup/aws-s3": "aws-s3.svg",
   "setup/cloudflare": "cloudflare.svg",
   "setup/electron": "electron.svg",
+  "setup/github": "github.svg",
+  "setup/google": "google.svg",
   "setup/openai": "openai.svg",
   "setup/openrouter": "openrouter.svg",
   "setup/vercel": "vercel.svg"

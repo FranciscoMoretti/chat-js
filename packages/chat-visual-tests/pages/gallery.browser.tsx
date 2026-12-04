@@ -90,6 +90,12 @@ test("the library shows generated SVG and raster images and their format-specifi
     .element(dialog.getByText(/viewBox/u))
     .toHaveTextContent("viewBox");
   await page.getByRole("button", { name: "Close", exact: true }).click();
+  await png.click();
+  await expect
+    .element(dialog.getByRole("img", { name: "Atlantic lighthouse" }))
+    .toBeVisible();
+  await captureVariants("raster image viewer");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   fileImageUrl.mockImplementation((key) => `/api/files/${key}`);
   await png.click();
   await expect

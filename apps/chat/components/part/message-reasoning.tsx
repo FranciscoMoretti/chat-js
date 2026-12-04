@@ -1,7 +1,7 @@
 "use client";
 
 import React, { memo, useEffect, useRef, useState } from "react";
-import { BrainIcon } from "lucide-react";
+import { BrainIcon } from "@/components/app-icons";
 import { Response } from "@/components/ai-elements/response";
 import {
   Trace,

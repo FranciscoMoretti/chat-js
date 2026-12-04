@@ -14,6 +14,7 @@ export default defineConfig({
     "apps/chat/lib/highlighter.tsx",
     "examples/**",
     "apps/site/components/create-preview/ui/**",
+    "apps/site/components/create-preview/application-icons.generated.tsx",
     // Vendored MIT shadcn Create source; preserve upstream formatting and patterns.
     "apps/site/vendor/shadcn-create/**",
     "**/chatjs/generated/*.ts",

@@ -24,6 +24,7 @@ import { useInstallation } from "./installation-provider";
 import { setupActions } from "./setup-guidance";
 import type { ConfigureSetup } from "./setup-guidance";
 import { pluginPreviewLabel } from "./preview-capabilities";
+import { factoryPluginIds } from "../create-interfaces";
 
 const requiresChatjs = (
   definition: InstallationCatalogItem["definition"]
@@ -63,6 +64,84 @@ const setupCaptions: Readonly<Record<string, string>> = {
   desktop: "Desktop app",
 };
 
+const useFeatureSelection = (
+  onSelectionChange?: (selection: InstallationSelection) => void
+) => {
+  const {
+    ui,
+    installation,
+    resolution,
+    update,
+    factoryOptions,
+    updateFactory,
+  } = useInstallation();
+  const applySelection = onSelectionChange ?? update;
+  return function readSelection(
+    item: InstallationCatalogItem,
+    key: "plugins" | "tools",
+    id: string
+  ) {
+    if (ui === "board") {
+      const plugin = factoryPluginIds.find((value) => value === id);
+      if (plugin === undefined || item.board === undefined) {
+        return null;
+      }
+      return {
+        checked: factoryOptions[plugin],
+        disabled: false,
+        actions: [],
+        description: item.board.description,
+        previewLabel: "Live preview",
+        dependency: null,
+        onCheckedChange: (checked: boolean) => {
+          updateFactory({ [plugin]: checked });
+        },
+      };
+    }
+    if (!installation || !resolution) {
+      return null;
+    }
+    const checked = resolution.selection[key].includes(id);
+    const requiredBy = resolution.reasons[item.name] ?? [];
+    const isThisItem = (source: string) =>
+      source === id ||
+      source === item.name ||
+      source === `@chatjs/${item.name}`;
+    const { definition } = item;
+    return {
+      checked,
+      disabled: !installation[key].some(isThisItem) && requiredBy.length > 0,
+      actions: checked
+        ? setupActions(
+            resolution.issues.filter((issue) =>
+              issue.startsWith(`${id} requires`)
+            )
+          )
+        : [],
+      description: item.description,
+      previewLabel:
+        definition?.kind === "plugin"
+          ? pluginPreviewLabel(
+              id,
+              hasPluginEntry(definition, "chat-ui.ts") ||
+                hasPluginEntry(definition, "layout-ui.ts")
+            )
+          : "Tool examples",
+      dependency: requiredBy.length
+        ? `Required by ${requiredBy.join(", ")}`
+        : null,
+      onCheckedChange: (selected: boolean) => {
+        applySelection({
+          ...installation,
+          [key]: selected
+            ? [...installation[key], id]
+            : installation[key].filter((value) => !isThisItem(value)),
+        });
+      },
+    };
+  };
+};
+
 export const FeatureChoices = ({
   items,
   className,
@@ -78,11 +157,7 @@ export const FeatureChoices = ({
   readonly onSelectionChange?: (selection: InstallationSelection) => void;
   readonly onConfigureSetup?: ConfigureSetup;
 }) => {
-  const { installation, resolution, update } = useInstallation();
-  if (!installation || !resolution) {
-    return null;
-  }
-  const applySelection = onSelectionChange ?? update;
+  const readSelection = useFeatureSelection(onSelectionChange);
   const gridClass = compact ? "grid gap-3 md:grid-cols-2" : setupTileGrid;
   return (
     <div className={className ?? (cards || compact ? gridClass : "divide-y")}>
@@ -94,38 +169,26 @@ export const FeatureChoices = ({
         const key = definition.kind === "plugin" ? "plugins" : "tools";
         const { id } = definition;
         const icon = <FeatureIcon definition={definition} />;
-        const selected = resolution.selection[key].includes(id);
-        const actions = selected
-          ? setupActions(
-              resolution.issues.filter((issue) =>
-                issue.startsWith(`${id} requires`)
-              )
-            )
-          : [];
-        const requiredBy = resolution.reasons[item.name] ?? [];
-        const isThisItem = (source: string) =>
-          source === id ||
-          source === item.name ||
-          source === `@chatjs/${item.name}`;
-        const explicit = installation[key].some(isThisItem);
-        const onCheckedChange = (checked: boolean) => {
-          applySelection({
-            ...installation,
-            [key]: checked
-              ? [...installation[key], id]
-              : installation[key].filter((value) => !isThisItem(value)),
-          });
-        };
+        const selection = readSelection(item, key, id);
+        if (selection === null) {
+          return null;
+        }
+        const {
+          description,
+          dependency,
+          previewLabel,
+          actions,
+          checked,
+          disabled,
+          onCheckedChange,
+        } = selection;
         const control = {
           id: `feature-${item.name}`,
           "aria-label": item.title,
-          checked: selected,
-          disabled: !explicit && requiredBy.length > 0,
+          checked,
+          disabled,
           onCheckedChange,
         };
-        const dependency = requiredBy.length
-          ? `Required by ${requiredBy.join(", ")}`
-          : null;
         const details = (
           <Popover>
             <PopoverTrigger
@@ -147,18 +210,10 @@ export const FeatureChoices = ({
             <PopoverContent side="right" className="w-64">
               <PopoverHeader>
                 <PopoverTitle>{item.title}</PopoverTitle>
-                <PopoverDescription>{item.description}</PopoverDescription>
+                <PopoverDescription>{description}</PopoverDescription>
               </PopoverHeader>
               {dependency !== null && <p className="text-xs">{dependency}</p>}
-              <p className="text-muted-foreground text-xs">
-                {definition.kind === "plugin"
-                  ? pluginPreviewLabel(
-                      id,
-                      hasPluginEntry(definition, "chat-ui.ts") ||
-                        hasPluginEntry(definition, "layout-ui.ts")
-                    )
-                  : "Tool examples"}
-              </p>
+              <p className="text-muted-foreground text-xs">{previewLabel}</p>
             </PopoverContent>
           </Popover>
         );
@@ -169,12 +224,12 @@ export const FeatureChoices = ({
               title={item.title}
               visualId={`@chatjs/${item.name}`}
               category={capabilityCategory(definition)}
-              description={item.description}
+              description={description}
               source="ChatJS"
               badge={toolBadge(definition)}
               requiresChatJS={requiresChatjs(definition)}
               controlId={control.id}
-              checked={selected}
+              checked={checked}
               disabled={control.disabled}
               onCheckedChange={onCheckedChange}
               details={dependency === null ? undefined : <p>{dependency}</p>}

@@ -17,8 +17,12 @@ const installation = {
   storage: { source: "vercel-blob" },
   sandbox: "vercel",
 };
-for (const rtl of [false, true]) {
-  test(`shared application controls ${rtl ? "RTL" : "LTR"}`, async ({
+for (const { base, rtl } of [
+  { base: "base", rtl: false },
+  { base: "base", rtl: true },
+  { base: "radix", rtl: false },
+]) {
+  test(`shared ${base} application controls ${rtl ? "RTL" : "LTR"}`, async ({
     page,
   }, info) => {
     const errors: string[] = [];
@@ -34,7 +38,7 @@ for (const rtl of [false, true]) {
     });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(
-      `/create?item=preview-02&rtl=${rtl}&app=${encodeAppPreset(installationSelectionSchema.parse(installation))}`
+      `/create?item=preview-02&base=${base}&rtl=${rtl}&app=${encodeAppPreset(installationSelectionSchema.parse(installation))}`
     );
     const app = page.frameLocator("iframe");
     await expect(
@@ -51,6 +55,9 @@ for (const rtl of [false, true]) {
         name: "Chat menu: Help me build a small app people will",
       })
       .click();
+    const marker =
+      base === "radix" ? ["data-state", "open"] : ["data-open", ""];
+    await expect(app.getByRole("menu")).toHaveAttribute(marker[0], marker[1]);
     await app.getByRole("menuitem", { name: "Rename", exact: true }).click();
     await app
       .getByRole("textbox", { name: "Chat title", exact: true })
@@ -68,6 +75,7 @@ for (const rtl of [false, true]) {
     await expect(app.getByText("Pinned", { exact: true })).toBeVisible();
     await app.getByRole("button", { name: "New project", exact: true }).click();
     await expect(app.getByRole("dialog")).toBeVisible();
+    await expect(app.getByRole("dialog")).toHaveAttribute(marker[0], marker[1]);
     await page.screenshot({
       path: info.outputPath("shared-project-dialog.png"),
     });

@@ -221,13 +221,24 @@ for (const width of [1440, 845, 390]) {
     const auth = page.getByRole("region", { name: "Authentication" });
     const github = auth.getByRole("checkbox", { name: "GitHub OAuth" });
     const google = auth.getByRole("checkbox", { name: "Google OAuth" });
+    const vercel = auth.getByRole("checkbox", { name: "Vercel OAuth" });
     await expect(github).toBeChecked();
     await expect(github).toBeDisabled();
-    await google.check();
+    await auth.getByText("Google", { exact: true }).click();
+    await expect(google).toBeChecked();
+    await expect(github).toBeEnabled();
     await github.uncheck();
     await expect(google).toBeDisabled();
+    await vercel.press("Space");
+    await expect(vercel).toBeChecked();
+    await auth.getByText("Vercel", { exact: true }).click();
+    await expect(vercel).not.toBeChecked();
     await auth.scrollIntoViewIfNeeded();
-    await uiVerify.snapshot("authentication providers");
+    await expect(auth.locator('[data-capability-visual="brand"]')).toHaveCount(
+      3
+    );
+    await uiVerify.snapshot("authentication provider cards");
+    await auth.screenshot({ path: testInfo.outputPath("authentication.png") });
     await expect
       .poll(() => {
         const code = new URL(page.url()).searchParams.get("app");
@@ -239,6 +250,18 @@ for (const width of [1440, 845, 390]) {
         () => document.documentElement.scrollWidth <= window.innerWidth
       )
     ).toBe(true);
+    if (width === 1440) {
+      await page.getByRole("button", { name: "Get Code", exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "Create your ChatJS app" })
+        .getByText("After installation", { exact: true })
+        .click();
+      const checklist = page.getByLabel("Environment and access");
+      await expect(
+        checklist.getByText("OPENAI_API_KEY", { exact: true })
+      ).toBeVisible();
+      await uiVerify.snapshot("Chat requirements after installation");
+    }
   });
 }
 

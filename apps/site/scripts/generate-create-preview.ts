@@ -36,6 +36,7 @@ const names = [
   "code-block",
 ];
 const featureNames = [
+  "context-menu",
   "dialog",
   "breadcrumb",
   "label",
@@ -53,6 +54,14 @@ const featureNames = [
   "select",
   "toggle",
   "toggle-group",
+];
+const radixFeatures = [
+  "avatar",
+  "badge",
+  "context-menu",
+  "dialog",
+  "popover",
+  "toggle",
 ];
 const styles = ["vega", "nova", "lyra", "maia", "mira", "luma", "sera", "rhea"];
 const bases = ["base", "radix"];
@@ -101,44 +110,53 @@ const logicalCss = async (source: string) => {
 
 await Promise.all(
   bases.flatMap((base) =>
-    [...names, ...(base === "base" ? featureNames : [])].map(async (name) => {
-      const source = `registry/bases/${base}/ui/${name}.tsx`;
-      const original = await fetchSource(source);
-      // Radix's controlled Sidebar has no SheetTrigger to restore focus to.
-      // The preview contains exactly one sidebar trigger in this document.
-      const focusable =
-        base === "radix" && name === "sidebar"
-          ? original.replace(
-              "<SheetContent\n",
-              `<SheetContent
+    [...names, ...(base === "base" ? featureNames : radixFeatures)].map(
+      async (name) => {
+        const source = `registry/bases/${base}/ui/${name}.tsx`;
+        const original = await fetchSource(source);
+        // Radix's controlled Sidebar has no SheetTrigger to restore focus to.
+        // The preview contains exactly one sidebar trigger in this document.
+        const focusable =
+          base === "radix" && name === "sidebar"
+            ? original.replace(
+                "<SheetContent\n",
+                `<SheetContent
           onCloseAutoFocus={(event) => {
             event.preventDefault()
             document.querySelector<HTMLElement>('[data-sidebar="trigger"]')?.focus()
           }}
 `
+              )
+            : original;
+        const withSharedSidebarContext =
+          name === "sidebar"
+            ? focusable.replace(
+                /type SidebarContextProps = \{[\s\S]*?const SidebarContext = React\.createContext<SidebarContextProps \| null>\(null\)/u,
+                'import { SidebarContext, type SidebarContextProps } from "../../preview-sidebar-context"'
+              )
+            : focusable;
+        const adapted = await transformDirection(
+          withSharedSidebarContext
+            .replaceAll(
+              `@/registry/bases/${base}/hooks/use-mobile`,
+              "../../../../../chat/hooks/use-mobile"
             )
-          : original;
-      const adapted = await transformDirection(
-        focusable
-          .replaceAll(
-            `@/registry/bases/${base}/hooks/use-mobile`,
-            "../../../../../chat/hooks/use-mobile"
-          )
-          .replaceAll(new RegExp(`@/registry/bases/${base}/ui/`, "gu"), "./")
-          .replaceAll(
-            "@/app/(create)/components/icon-placeholder",
-            "../../icons"
-          ),
-        true
-      );
-      const filename = `${base}/${name}.tsx`;
-      files.set(filename, adapted);
-      sources[filename] = {
-        source,
-        sha256: hash(original),
-        adaptedSha256: hash(adapted),
-      };
-    })
+            .replaceAll(new RegExp(`@/registry/bases/${base}/ui/`, "gu"), "./")
+            .replaceAll(
+              "@/app/(create)/components/icon-placeholder",
+              "../../icons"
+            ),
+          true
+        );
+        const filename = `${base}/${name}.tsx`;
+        files.set(filename, adapted);
+        sources[filename] = {
+          source,
+          sha256: hash(original),
+          adaptedSha256: hash(adapted),
+        };
+      }
+    )
   )
 );
 await Promise.all(

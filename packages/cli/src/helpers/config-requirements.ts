@@ -2,6 +2,7 @@ import type { AuthProvider, CoreFeatureKey } from "#cli/types";
 import type { ReadonlyInput } from "./readonly-input";
 import { builtInGateways } from "#cli/registry/gateways";
 import { mcpDefinition } from "../../../registry/src/plugins/mcp/manifest";
+import { authProviderEnv } from "../../../registry/installation";
 
 type EnvVarName = string;
 
@@ -46,16 +47,16 @@ const coreFeatureEnvRequirements: Partial<
 
 const authEnvRequirements: Record<AuthProvider, EnvRequirement> = {
   github: {
-    description: "AUTH_GITHUB_ID + AUTH_GITHUB_SECRET",
-    options: [["AUTH_GITHUB_ID", "AUTH_GITHUB_SECRET"]],
+    description: authProviderEnv.github.join(" + "),
+    options: [authProviderEnv.github],
   },
   google: {
-    description: "AUTH_GOOGLE_ID + AUTH_GOOGLE_SECRET",
-    options: [["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET"]],
+    description: authProviderEnv.google.join(" + "),
+    options: [authProviderEnv.google],
   },
   vercel: {
-    description: "VERCEL_APP_CLIENT_ID + VERCEL_APP_CLIENT_SECRET",
-    options: [["VERCEL_APP_CLIENT_ID", "VERCEL_APP_CLIENT_SECRET"]],
+    description: authProviderEnv.vercel.join(" + "),
+    options: [authProviderEnv.vercel],
   },
 };
 

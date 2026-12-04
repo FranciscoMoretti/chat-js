@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { ToolUIPart } from "ai";
-import { WrenchIcon } from "lucide-react";
+import { WrenchIcon } from "@/components/app-icons";
 import type { ReadonlyReactNode } from "../../lib/readonly-react-node";
 import {
   Trace,

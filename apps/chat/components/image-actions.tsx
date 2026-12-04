@@ -1,5 +1,5 @@
 "use client";
-import { CopyIcon, DownloadIcon } from "lucide-react";
+import { CopyIcon, DownloadIcon } from "@/components/app-icons";
 import React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";

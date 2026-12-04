@@ -4,7 +4,7 @@ import { MessageAction } from "@/components/message-action";
 
 import React from "react";
 
-import { RefreshCcw } from "lucide-react";
+import { RefreshCcw } from "@/components/app-icons";
 
 import { cn } from "@/lib/utils";
 

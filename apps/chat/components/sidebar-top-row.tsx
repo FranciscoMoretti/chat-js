@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelLeft } from "lucide-react";
+import { PanelLeft } from "@/components/app-icons";
 
 import Image from "next/image";
 
@@ -10,6 +10,7 @@ import React from "react";
 import type { JSX as ReactJSX } from "react";
 
 import { SidebarToggle } from "@/components/sidebar-toggle";
+import { Button } from "@/components/ui/button";
 import { config } from "@/lib/config";
 
 import { useSidebar } from "@/components/ui/sidebar";
@@ -41,11 +42,13 @@ export const SidebarTopRow = (): ReactJSX.Element => {
           </span>
         </InternalLink>
       ) : (
-        <button
+        <Button
           aria-label="Expand sidebar"
-          className="group-hover/sidebar:bg-muted relative flex size-8 items-center justify-center rounded-md transition-colors"
+          className="group-hover/sidebar:bg-muted relative size-8 rounded-md"
           onClick={toggleSidebar}
+          size="icon-sm"
           type="button"
+          variant="ghost"
         >
           <Image
             alt={config.appName}
@@ -55,7 +58,7 @@ export const SidebarTopRow = (): ReactJSX.Element => {
             width={20}
           />
           <PanelLeft className="absolute size-4 opacity-0 transition-opacity duration-150 group-hover/sidebar:opacity-100" />
-        </button>
+        </Button>
       )}
 
       {isExpanded && <SidebarToggle className="md:h-fit md:px-2" />}

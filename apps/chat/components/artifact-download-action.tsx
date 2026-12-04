@@ -1,6 +1,6 @@
 "use client";
 
-import { DownloadIcon } from "lucide-react";
+import { DownloadIcon } from "@/components/app-icons";
 import { toast } from "sonner";
 import type { ArtifactReference } from "@/components/artifact-actions";
 import { Button } from "@/components/ui/button";

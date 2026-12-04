@@ -281,6 +281,10 @@ test("home signed in with the sidebar collapsed", async () => {
       document.querySelector('[data-state="collapsed"][data-side="left"]')
     )
     .not.toBeNull();
+  const expand = page.getByRole("button", { name: "Expand sidebar" });
+  await expect.element(expand).toHaveAttribute("data-slot", "button");
+  // Show the affordance that replaces the logo on hover in the capture.
+  await expand.hover();
   await expect
     .element(page.getByRole("link", { name: "Models", exact: true }))
     .toBeVisible();

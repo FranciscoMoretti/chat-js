@@ -1,6 +1,16 @@
 import { env } from "@/lib/env";
 import { getVercelOidcTokenSync } from "@vercel/oidc";
 
+export const getEveDeploymentHeaders = (url: URL): Record<string, string> => {
+  const sameDeployment = [env.VERCEL_URL, env.VERCEL_BRANCH_URL].some(
+    (hostname) => Boolean(hostname) && url.origin === `https://${hostname}`
+  );
+  if (sameDeployment && env.VERCEL === "1") {
+    return { "x-vercel-trusted-oidc-idp-token": getVercelOidcTokenSync() };
+  }
+  return {};
+};
+
 /**
  * Credentials for the app-to-EVE boundary, shared by HTTP and SDK clients.
  * @param {string} ownerId Owner identity sent to the trusted EVE gateway.
@@ -16,24 +26,13 @@ export const getEveConnectionOptions = (
   baseUrl: string;
   redirect: "error";
 } => {
-  const headers: Record<string, string> = { "x-chatjs-owner": ownerId };
-  // A separate worker must never receive this Vercel project's credential.
-  const sameDeployment =
-    host !== "" &&
-    [env.VERCEL_URL, env.VERCEL_BRANCH_URL].some(
-      (hostname) =>
-        typeof hostname === "string" &&
-        hostname !== "" &&
-        new URL(host).origin === `https://${hostname}`
-    );
-  if (sameDeployment && env.VERCEL === "1") {
-    // Read the current invocation's identity each time; do not cache a token or
-    // require a separately provisioned, long-lived deployment bypass secret.
-    headers["x-vercel-trusted-oidc-idp-token"] = getVercelOidcTokenSync();
-  }
+  const url = URL.parse(host);
   return {
     auth: { bearer: env.EVE_GATEWAY_SECRET ?? "" },
-    headers,
+    headers: {
+      "x-chatjs-owner": ownerId,
+      ...(url === null ? {} : getEveDeploymentHeaders(url)),
+    },
     baseUrl: host,
     redirect: "error",
   };

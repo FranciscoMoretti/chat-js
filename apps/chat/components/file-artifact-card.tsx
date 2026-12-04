@@ -1,6 +1,6 @@
 "use client";
 
-import { FileIcon } from "lucide-react";
+import { FileIcon } from "@/components/app-icons";
 import type { ArtifactReference } from "./artifact-actions";
 import { ArtifactViewerActions } from "./artifact-actions";
 import { ArtifactDownloadAction } from "./artifact-download-action";

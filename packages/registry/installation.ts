@@ -15,6 +15,11 @@ export const authProviderLabels = {
   github: "GitHub OAuth",
   vercel: "Vercel OAuth",
 } satisfies Record<(typeof authProviders)[number], string>;
+export const authProviderEnv = {
+  google: ["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET"],
+  github: ["AUTH_GITHUB_ID", "AUTH_GITHUB_SECRET"],
+  vercel: ["VERCEL_APP_CLIENT_ID", "VERCEL_APP_CLIENT_SECRET"],
+} as const satisfies Record<(typeof authProviders)[number], readonly string[]>;
 
 const NONEMPTY_ADDRESS_LENGTH = 1;
 export const registryAddressSchema = z

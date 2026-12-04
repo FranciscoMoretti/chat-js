@@ -1,4 +1,4 @@
-import { BookOpen } from "lucide-react";
+import { BookOpen } from "@/components/app-icons";
 import { buttonVariants } from "@/components/ui/button";
 
 import React from "react";

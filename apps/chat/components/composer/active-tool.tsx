@@ -1,7 +1,7 @@
 "use client";
 import { useAvailableTools } from "./tool-availability";
 
-import { CircleAlert, X } from "lucide-react";
+import { CircleAlert, X } from "@/components/app-icons";
 import { Button } from "@/components/ui/button";
 
 import React from "react";

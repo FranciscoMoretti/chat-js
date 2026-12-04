@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "@/components/app-icons";
 import React from "react";
 
 const DEFAULT_ICON_SIZE = 16;

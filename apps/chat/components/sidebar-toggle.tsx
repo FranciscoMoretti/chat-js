@@ -1,7 +1,7 @@
 import { Hint } from "@/components/hint";
 import type { ComponentProps, JSX as ReactJSX } from "react";
 
-import { PanelLeft } from "lucide-react";
+import { PanelLeft } from "@/components/app-icons";
 
 import type { SidebarTrigger } from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar";

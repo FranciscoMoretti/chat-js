@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Loader2 } from "lucide-react";
+import { Copy, Loader2 } from "@/components/app-icons";
 import { Button } from "@/components/ui/button";
 
 import React from "react";

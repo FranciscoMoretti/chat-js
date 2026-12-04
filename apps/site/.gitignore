@@ -5,3 +5,6 @@ node_modules
 /uiverify-screenshots/
 
 /uiverify-archive/
+
+/.factory-inspector/
+/public/create/factory/preview/

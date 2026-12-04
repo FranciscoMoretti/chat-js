@@ -53,6 +53,8 @@ import { galleryPreviewScene } from "./preview-capabilities";
 import { PreviewImageGallery } from "./preview-image-gallery";
 import { PreviewPlugins, previewSession } from "./preview-plugins";
 import * as native from "./ui/base";
+import { DirectionProvider as RadixDirectionProvider } from "./ui/radix/direction";
+import { TooltipProvider as RadixTooltipProvider } from "./ui/radix/tooltip";
 
 import "../../app/create/preview/preview.css";
 import { previewConversation } from "./scenarios";
@@ -220,10 +222,6 @@ export const ChatPreview = () => {
       window.removeEventListener("message", receive);
     };
   }, [setTheme]);
-
-  useEffect(() => {
-    document.documentElement.dir = direction;
-  }, [direction]);
 
   const selectScene = (item: string) => {
     if (window.parent !== window) {
@@ -617,16 +615,23 @@ export const ChatPreview = () => {
       </PreviewPlugins>
     </IconLibraryContext>
   );
-  if (params.base !== "base") {
+  if (params.base === "aria") {
     return (
-      <p role="alert">
-        This preview uses Base UI. Choose Base UI in Create to continue.
-      </p>
+      <p role="alert">Choose Base UI or Radix UI in Create to continue.</p>
+    );
+  }
+  if (params.base === "radix") {
+    return (
+      <RadixDirectionProvider dir={direction}>
+        <RadixTooltipProvider>
+          <native.TooltipProvider>{content}</native.TooltipProvider>
+        </RadixTooltipProvider>
+      </RadixDirectionProvider>
     );
   }
   return (
     <native.DirectionProvider direction={direction}>
-      {content}
+      <native.TooltipProvider>{content}</native.TooltipProvider>
     </native.DirectionProvider>
   );
 };

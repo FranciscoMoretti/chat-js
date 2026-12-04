@@ -2,6 +2,22 @@
 // so the configurator never imports production plugin controllers.
 export const galleryPreviewScene = "preview-gallery";
 
+export const previewScenes = {
+  chat: [
+    { name: "preview-02", title: "Chat" },
+    { name: "preview", title: "New chat" },
+    { name: "preview-tools", title: "Tool examples" },
+  ],
+  board: [
+    { name: "preview-board-thread", title: "Thread" },
+    { name: "preview-board-channel", title: "Channel" },
+    { name: "preview-board-tasks", title: "Tasks" },
+  ],
+} as const;
+
+export const isBoardPreviewScene = (item: string) =>
+  previewScenes.board.some(({ name }) => name === item);
+
 export const livePreviewPlugins = [
   "streamdown-math",
   "streamdown-mermaid",

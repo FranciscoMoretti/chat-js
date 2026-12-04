@@ -4,6 +4,8 @@ import { z } from "zod";
 
 import { checkDatabase } from "@/lib/db/health";
 import { env } from "@/lib/env";
+import { getEveDeploymentHeaders } from "@/lib/eve/connection-options";
+import { readinessWorkers } from "@/lib/eve/readiness-workers";
 
 const MINIMUM_WORKFLOW_ID_LENGTH = 1;
 const EVE_HEALTH_TIMEOUT_MS = 4000;
@@ -23,20 +25,22 @@ export const GET = async (): Promise<Response> => {
     await Promise.race([
       Promise.all([
         checkDatabase(),
-        (async () => {
-          const response = await fetch(
-            new URL("/eve/chat/v1/health", env.EVE_INTERNAL_ORIGIN),
-            {
-              cache: "no-store",
-              redirect: "error",
-              signal: AbortSignal.timeout(EVE_HEALTH_TIMEOUT_MS),
-            }
+        ...readinessWorkers.map(async (worker) => {
+          const url = new URL(
+            `/eve/${encodeURIComponent(worker)}/v1/health`,
+            env.EVE_INTERNAL_ORIGIN
           );
+          const response = await fetch(url, {
+            cache: "no-store",
+            headers: getEveDeploymentHeaders(url),
+            redirect: "error",
+            signal: AbortSignal.timeout(EVE_HEALTH_TIMEOUT_MS),
+          });
           if (!response.ok) {
             throw new Error("Eve unavailable");
           }
           eveHealth.parse(await response.json());
-        })(),
+        }),
       ]),
       (async () => {
         await delay(READINESS_TIMEOUT_MS, null, { signal: timeout.signal });

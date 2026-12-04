@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { LogIn, X } from "lucide-react";
+import { LogIn, X } from "@/components/app-icons";
 import React, { useState } from "react";
 
 import { InternalLink } from "@/components/internal-link";
