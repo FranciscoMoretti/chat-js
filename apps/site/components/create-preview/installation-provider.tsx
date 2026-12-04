@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
+import {
+  createContext,
+  startTransition,
+  useCallback,
+  useContext,
+  useMemo,
+  useOptimistic,
+} from "react";
+import { useSearchParams } from "next/navigation";
 import useSWR, { mutate as refreshRegistryCache } from "swr";
 import type { ReactNode } from "react";
 import {
@@ -148,13 +156,27 @@ export const InstallationProvider = ({
       "mutation-error",
     ]).withDefault("ready"),
   });
+  // Keep the controls responsive while creating the shareable URL. Read the
+  // committed preset from the router so a completed write cannot leave the UI
+  // showing the previous selection.
+  const [appPreset, setAppPreset] = useOptimistic(useSearchParams().get("app"));
+  const saveInstallation = useCallback(
+    (selection: InstallationSelection) => {
+      const query = encodeInstallationQuery(selection);
+      startTransition(async () => {
+        setAppPreset(query.app);
+        await setParams(query);
+      });
+    },
+    [setAppPreset, setParams]
+  );
   const installation = useMemo(() => {
     const query = new URLSearchParams();
-    if (params.app !== null) {
-      query.set("app", params.app);
+    if (appPreset !== null) {
+      query.set("app", appPreset);
     }
     return readInstallationSelection(query, gateways, storageProviders);
-  }, [params.app, gateways, storageProviders]);
+  }, [appPreset, gateways, storageProviders]);
   const sources = installation?.registrySources ?? noSources;
   const { data: registryResults, mutate: refreshRegistries } = useSWR(
     sources.length ? registryKey(sources) : null,
@@ -334,9 +356,7 @@ export const InstallationProvider = ({
           },
           { revalidate: false }
         );
-        void setParams(
-          encodeInstallationQuery({ ...installation, registrySources })
-        );
+        saveInstallation({ ...installation, registrySources });
       },
       resolution,
       gateways,
@@ -379,15 +399,13 @@ export const InstallationProvider = ({
           }
           return { ...source, selected: owned.length ? owned : undefined };
         });
-        void setParams(
-          encodeInstallationQuery({
-            ...selection,
-            registrySources,
-            eveRegistries: Object.keys(eveRegistries).length
-              ? eveRegistries
-              : selection.eveRegistries,
-          })
-        );
+        saveInstallation({
+          ...selection,
+          registrySources,
+          eveRegistries: Object.keys(eveRegistries).length
+            ? eveRegistries
+            : selection.eveRegistries,
+        });
       },
     }),
     [
@@ -401,6 +419,7 @@ export const InstallationProvider = ({
       gateways,
       storageProviders,
       installation,
+      saveInstallation,
       params.__previewScenario,
       params.ui,
       params.boardBackend,
