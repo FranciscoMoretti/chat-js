@@ -5,15 +5,14 @@ import React, { useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
-  Command,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SearchCommand } from "./search-command";
 
 const highlightedExcerpt = (
   excerpt: string
@@ -83,23 +82,10 @@ export const EveSearchResultsView = ({
   readonly disableLoadMore: boolean;
 }): React.JSX.Element => {
   const inputRef = useRef<HTMLInputElement>(null);
-  return (
-    <Command
-      shouldFilter={false}
-      className="**:data-[slot=command-input-wrapper]:h-12"
-    >
+  const renderContents = (input: React.JSX.Element): React.JSX.Element => (
+    <>
       <div className="flex items-center pe-2 *:data-[slot=command-input-wrapper]:min-w-0 *:data-[slot=command-input-wrapper]:flex-1">
-        <CommandInput
-          ref={inputRef}
-          aria-label={
-            surface === "chats" ? "Search conversations" : "Search threads"
-          }
-          className="min-w-0"
-          placeholder="Search titles and messages…"
-          value={query}
-          onValueChange={onQueryChange}
-          maxLength={255}
-        />
+        {input}
         <div className="text-muted-foreground flex shrink-0 items-center gap-1">
           {searching && (
             <LoaderCircle
@@ -216,6 +202,19 @@ export const EveSearchResultsView = ({
           </Button>
         )}
       </CommandList>
-    </Command>
+    </>
+  );
+  return (
+    <SearchCommand
+      inputRef={inputRef}
+      inputLabel={
+        surface === "chats" ? "Search conversations" : "Search threads"
+      }
+      query={query}
+      onQueryChange={onQueryChange}
+      onClose={onClose}
+    >
+      {renderContents}
+    </SearchCommand>
   );
 };

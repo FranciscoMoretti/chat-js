@@ -79,7 +79,7 @@ const restored = {
     parts: [],
     history: [
       {
-        parts: [{ text: "inherited text", type: "text" }],
+        text: "inherited text",
         role: "user",
       },
     ],
@@ -204,7 +204,7 @@ it("bounds pending text size and deduplicates replayed history", async () => {
       parts: [],
       history: [
         {
-          parts: [{ text: "x".repeat(256_001), type: "text" }],
+          text: "x".repeat(256_001),
           role: "user",
         },
       ],
@@ -230,7 +230,7 @@ it("automatically recovers a large restored history and the next message on a he
       turnId: "import-turn",
       parts: [],
       history: Array.from({ length: 300 }, (_, index) => ({
-        parts: [{ text: `restored ${index}`, type: "text" }],
+        text: `restored ${index}`,
         role: "user",
       })),
     },

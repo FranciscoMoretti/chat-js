@@ -136,6 +136,7 @@ const writePnpmWorkspaceConfig = async (
     pathModule.join(destination, "pnpm-workspace.yaml"),
     `${[
       ...packageLines,
+      "minimumReleaseAge: 0",
       ...pnpm10Lines,
       ...pnpm11Lines,
       ...supplyChainLines,

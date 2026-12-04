@@ -1,7 +1,10 @@
 "use client";
 
+import { useIsMobile } from "../../chat/hooks/use-mobile";
+import { isUiBase, uiBases } from "../../../packages/registry/ui-bases";
 import { createSections } from "../../../packages/registry/create-catalog";
 import { Suspense, useEffect, useState } from "react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import dynamic from "next/dynamic";
 import { Brand } from "./brand";
 import { Monitor, Smartphone } from "lucide-react";
@@ -63,7 +66,11 @@ const CreateSurface = () => {
   if (guest && !guestEnabled) {
     setGuest(false);
   }
-  if (["base", "radix"].includes(params.base) && params.template === "next") {
+  if (
+    isUiBase(params.base) &&
+    (ui === "chat" || params.base !== "ui-sdk") &&
+    params.template === "next"
+  ) {
     return (
       <Preview
         ui={ui}
@@ -96,13 +103,15 @@ const CreateSurface = () => {
 
 const PreviewTools = () => {
   const [params, setParams] = useDesignSystemSearchParams();
+  const isMobile = useIsMobile();
+  const mobilePreview = params.size === 0 ? isMobile : params.size !== 100;
   return (
     <div className="flex w-full items-center justify-end gap-2 md:w-auto">
       <HistoryButtons />
       <div className="bg-border mx-1 h-4 w-px" />
       <Button
         aria-label="Desktop preview"
-        aria-pressed={params.size === 100}
+        aria-pressed={!mobilePreview}
         variant="ghost"
         size="icon"
         onClick={() => {
@@ -113,7 +122,7 @@ const PreviewTools = () => {
       </Button>
       <Button
         aria-label="Mobile preview"
-        aria-pressed={params.size !== 100}
+        aria-pressed={mobilePreview}
         variant="ghost"
         size="icon"
         onClick={() => {
@@ -186,7 +195,9 @@ const CreateEditor = ({
               }
             >
               <Customizer
-                itemsByBase={{ base: previewItems, radix: previewItems }}
+                itemsByBase={Object.fromEntries(
+                  uiBases.map((base) => [base, previewItems])
+                )}
               />
             </TabsContent>
             <TabsContent
@@ -213,25 +224,37 @@ const CreateEditor = ({
   );
 };
 
+const createTabValues = [
+  "app",
+  ...createSections.map(({ value }) => value),
+] as const;
+const createTabParser = parseAsStringLiteral(createTabValues)
+  .withDefault("appearance")
+  .withOptions({ history: "push", clearOnDefault: false });
+
 const CreateWorkspace = () => {
-  const [view, setView] = useState("appearance");
+  const [view, setView] = useQueryState("tab", createTabParser);
   const { setUi } = useInstallation();
+  const [{ base }, setParams] = useDesignSystemSearchParams();
   const selectInterface = (next: AppInterface) => {
     setUi(next);
-    setView("app");
+    if (next === "board" && base === "ui-sdk") {
+      void setParams({ base: "base" });
+    }
+    void setView("app");
   };
   const [setupRequest, setSetupRequest] = useState<{
     destination?: SetupDestination;
   } | null>(null);
   const configureSetup: ConfigureSetup = (destination) => {
-    setView(destination === "plugins" ? "plugins" : "setup");
-    if (
+    const setupTab = destination === "plugins" ? "plugins" : "setup";
+    void setView(
       destination === "tools" ||
-      destination === "sandbox" ||
-      destination === "model"
-    ) {
-      setView("agent");
-    }
+        destination === "sandbox" ||
+        destination === "model"
+        ? "agent"
+        : setupTab
+    );
     setSetupRequest({ destination });
   };
   useEffect(() => {
@@ -249,7 +272,12 @@ const CreateWorkspace = () => {
   return (
     <Tabs
       value={view}
-      onValueChange={setView}
+      onValueChange={(value) => {
+        const nextView = createTabValues.find((tab) => tab === value);
+        if (nextView !== undefined) {
+          void setView(nextView);
+        }
+      }}
       className="chatjs-create-shell group/layout bg-background text-foreground relative z-10 flex h-svh min-h-0 flex-col gap-0 overflow-hidden"
       data-slot="layout"
     >
@@ -281,7 +309,7 @@ const CreateWorkspace = () => {
               onConfigureSetup={configureSetup}
             />
           </section>
-          <ShareButton />
+          <ShareButton tab={view} />
           {view === "setup" && (
             <SetupSummary onConfigureSetup={configureSetup} />
           )}

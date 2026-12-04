@@ -5,7 +5,9 @@ import {
   readInstallationInput,
 } from "../../../packages/registry/app-preset";
 import { DEFAULT_PRESET_CONFIG, encodePreset } from "shadcn/preset";
-import type { PresetBase, PresetConfig } from "shadcn/preset";
+import type { PresetConfig } from "shadcn/preset";
+import cliPackage from "../../../packages/cli/package.json";
+import type { UiBase } from "../../../packages/registry/ui-bases";
 import {
   installationSelectionSchema,
   defaultAuthProviders,
@@ -43,14 +45,14 @@ const quoteArgument = (value: string): string =>
 
 export const createCommand = (
   preset: Readonly<PresetConfig>,
-  base: PresetBase,
+  base: UiBase,
   installation: Readonly<InstallationSelection>,
   options?: Readonly<{ cliVersion: string; directory: string }>
 ): string => {
   const code = encodeAppPreset(installation);
   const args = [
     "bunx",
-    `chat-js@${options?.cliVersion ?? factoryCliVersion}`,
+    `chat-js@${options?.cliVersion ?? cliPackage.version}`,
     "create",
     options?.directory ?? "my-chat",
     "--yes",
@@ -84,7 +86,7 @@ export const createFactoryCommand = ({
   gateway?: string;
   auth?: NonNullable<InstallationSelection["auth"]>;
   preset?: Readonly<PresetConfig>;
-  base?: PresetBase;
+  base?: Exclude<UiBase, "ui-sdk">;
   rtl?: boolean;
   pointer?: boolean;
 }>): string => {

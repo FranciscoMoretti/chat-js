@@ -40,9 +40,24 @@ curl --fail --silent --show-error --location --max-time 20 \
   --retry 60 --retry-delay 10 --retry-max-time 600 --retry-all-errors \
   "https://unpkg.com/@chat-js/registry@$registry_version/dist/r/memory-storage.json" \
   --output "$fixture_root/memory-storage.json"
+app_preset="$(
+  cd "$cli_root"
+  REGISTRY_VERSION="$registry_version" bun -e '
+import { encodeAppPreset } from "../registry/app-preset";
+const base = `https://unpkg.com/@chat-js/registry@${process.env.REGISTRY_VERSION}/dist/r/`;
+const tool = `${base}deep-research.json`;
+process.stdout.write(encodeAppPreset({
+  gateway: "vercel",
+  plugins: [],
+  tools: [tool],
+  storage: { source: "memory", options: {} },
+  registrySources: [{ url: `${base}registry.json`, selected: [tool] }],
+}));
+'
+)"
 cd "$fixture_root"
 if ! npx --yes "chat-js@$cli_version" create app --yes \
-  --installation '{"gateway":"vercel","plugins":[],"tools":["deep-research"],"storage":{"source":"memory"}}' \
+  --app-preset "$app_preset" \
   -- --preset b27I2r8C --base base --no-rtl --pointer > create.log 2>&1; then
   cat create.log >&2
   exit 1
@@ -66,7 +81,14 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 const manifest = JSON.parse(await readFile("package.json", "utf8"));
+const eve = JSON.parse(await readFile(new URL(import.meta.resolve("eve/package.json")), "utf8"));
+assert.equal(eve.name, "eve");
+assert.equal(eve.version, manifest.dependencies.eve);
 const components = JSON.parse(await readFile("components.json", "utf8"));
+const recipe = JSON.parse(await readFile("chatjs/agent-recipe.json", "utf8"));
+const registry = `https://unpkg.com/@chat-js/registry@${process.env.REGISTRY_VERSION}/dist/r/`;
+assert.deepEqual(recipe.selection.tools, [`${registry}deep-research.json`]);
+assert.equal(recipe.selection.registrySources[0].url, `${registry}registry.json`);
 assert.equal(manifest.dependencies["@chat-js/gateways"], undefined);
 assert.equal(existsSync("node_modules/@chat-js/gateways"), false);
 assert.equal(existsSync("chatjs/core/gateway/runtime.ts"), true);
@@ -76,4 +98,4 @@ assert.equal(existsSync("chatjs/tools/deep-research/renderer.tsx"), true);
 const sandbox = await import("eve/sandbox");
 assert.equal(typeof sandbox.DefaultSandbox.environment, "function");
 '
-echo "Published chat-js@$cli_version: Deep Research install, Feedback add/remove, typecheck, lint and native sandbox imports passed."
+echo "Published chat-js@$cli_version: external Deep Research app preset, Feedback add/remove, typecheck, lint and native sandbox imports passed."

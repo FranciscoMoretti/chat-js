@@ -14,6 +14,7 @@ import {
   prepareSelectedCreation,
 } from "@/lib/eve/pending-create";
 import { eveMessageDelivery } from "@/lib/eve/message-delivery";
+import type * as InstalledToolUI from "@/integrations/tools/ui";
 
 import {
   cancelledActivityEvents,
@@ -22,6 +23,7 @@ import {
   connectionResultTranscripts,
   endedActivityEvents,
   failedReplyEvents,
+  importedHistoryEvents,
   history,
   invoicesConversation,
   invoicesFollowupEvents,
@@ -42,7 +44,7 @@ import {
   submittedActivityEvents,
   validatedToolTranscripts,
 } from "./fixtures";
-import { renderRoute } from "./render";
+import { captureVariants, renderRoute } from "./render";
 
 const conversation = (
   <ChatLayout>
@@ -57,6 +59,53 @@ const request = {
   transcripts: invoicesTranscripts,
   trpc: invoicesTrpc,
 };
+
+vi.mock("@/integrations/tools/ui", async (importOriginal) => {
+  const { ui } = await importOriginal<typeof InstalledToolUI>();
+  const { defineToolRenderer } =
+    await import("@/chatjs/core/tools/define-renderer");
+  const { z } = await import("zod");
+  const outputSchema = z.object({
+    variations: z.array(z.object({ color: z.string() })),
+  });
+  return {
+    ui: {
+      ...ui,
+      "tool-fixtureSvg": defineToolRenderer({
+        inputSchema: z.object({}),
+        outputSchema,
+        preliminarySchema: outputSchema,
+        placement: "message",
+        render: ({ tool }) =>
+          tool.state === "output-available" ? (
+            <div className="grid max-w-sm grid-cols-2 gap-2">
+              {tool.output.variations.map(({ color }, index) => (
+                <figure
+                  aria-label={`${tool.preliminary === true ? "Draft" : "Finished"} variation ${index + 1}`}
+                  className="rounded-md border p-2"
+                  key={color}
+                >
+                  <svg viewBox="0 0 48 36" aria-hidden="true">
+                    <circle cx="24" cy="18" r="12" fill={color} />
+                  </svg>
+                  <figcaption>Variation {index + 1}</figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : null,
+      }),
+      "tool-fixtureUtility": defineToolRenderer({
+        inputSchema: z.object({}),
+        outputSchema: z.object({ status: z.string() }),
+        preliminarySchema: z.object({ status: z.string() }),
+        render: ({ tool }) =>
+          tool.state === "output-available" ? (
+            <p>{tool.output.status}</p>
+          ) : null,
+      }),
+    },
+  };
+});
 
 test("conversation", async () => {
   await renderRoute(conversation, request);
@@ -77,6 +126,23 @@ test("conversation", async () => {
   await expect
     .element(page.getByRole("textbox", { name: "Message" }))
     .toBeVisible();
+});
+
+test("opening a saved conversation shows the history loading state", async () => {
+  await renderRoute(conversation, {
+    ...request,
+    agentStatus: "resuming",
+    transcripts: {},
+  });
+  await expect
+    .element(page.getByRole("textbox", { name: "Message" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText("Loading conversation", { exact: true }))
+    .toBeInTheDocument();
+  await expect
+    .element(page.getByTestId("message-assistant-loading"))
+    .not.toBeInTheDocument();
 });
 
 test("validated tools preserve receipt results, failures and native fallbacks", async () => {
@@ -109,6 +175,20 @@ test("validated tools preserve receipt results, failures and native fallbacks", 
     )
     .not.toBeInTheDocument();
   await page.screenshot({ path: "__screenshots__/validated-tools.png" });
+});
+
+test("renders imported EVE attachments and completed tools", async () => {
+  await renderRoute(conversation, {
+    ...request,
+    events: importedHistoryEvents,
+    transcripts: {},
+  });
+  await expect
+    .element(page.getByText("Archived invoice.pdf", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText("Historical lookup result retained."))
+    .toBeVisible();
 });
 
 test("active native turn swaps Stop for Send when a follow-up is drafted", async () => {
@@ -304,14 +384,6 @@ test("mobile conversation can reveal the transcript below the composer", async (
   viewport.scrollTo({ top: 0, behavior: "instant" });
   viewport.dispatchEvent(new Event("scroll"));
   await expect
-    .poll(
-      () =>
-        document.querySelector<HTMLElement>(
-          '[data-slot="message-scroller-button"]'
-        )?.dataset.active
-    )
-    .toBe("true");
-  await expect
     .element(page.getByRole("button", { name: "Scroll to end", exact: true }))
     .toBeVisible();
   await takeSnapshot("mobile-transcript-scrolled-up");
@@ -373,7 +445,7 @@ test("display receipts settle with a fresh native agent wrapper", async () => {
     .toBeVisible();
 });
 
-test("edit replaces the selected history while sharing workspace", async () => {
+test("message opens in the inline editor", async () => {
   await renderRoute(conversation, {
     ...request,
     transcripts: Object.fromEntries(
@@ -392,31 +464,42 @@ test("edit replaces the selected history while sharing workspace", async () => {
   });
   await page.getByRole("button", { name: "Edit message" }).first().click();
   await expect
-    .element(
-      page.getByText(
-        "Replace this message in a new branch. Later messages are not included. All branches share workspace files and the installed environment. Forking does not roll files back."
-      )
-    )
+    .element(page.getByRole("button", { name: "Cancel edit" }))
     .toBeVisible();
+  await expect
+    .element(page.getByRole("textbox", { name: "Message" }).first())
+    .toHaveValue(invoicesConversation.firstMessage);
+  await expect
+    .element(page.getByText(/Replace this message in a new branch/u))
+    .not.toBeInTheDocument();
 });
 
-test("comparison explains the shared workspace in the model picker", async () => {
+test("model picker keeps the selected response count when reopened", async () => {
   await renderRoute(conversation, request);
   await page.getByTestId("model-selector").click();
-  await page.getByRole("switch", { name: "Use Multiple Models" }).click();
+  const multipleModels = page.getByRole("switch", {
+    name: "Use Multiple Models",
+  });
+  await multipleModels.click();
   await page.getByRole("button", { name: /^1× /u }).click();
   await page.getByRole("menuitem", { exact: true, name: "2x" }).click();
-  const description = page.getByText(
-    "Each model replies in its own branch. Replies run one at a time and share workspace files."
-  );
-  await expect.element(description).toBeVisible();
+  await expect.element(multipleModels).toBeChecked();
+  await expect
+    .element(page.getByRole("button", { name: /^2× /u }))
+    .toBeVisible();
   await page.screenshot({
     path: "__screenshots__/comparison-model-picker.png",
   });
   await userEvent.keyboard("{Escape}");
-  await expect.element(description).not.toBeInTheDocument();
+  await expect.element(multipleModels).not.toBeInTheDocument();
   await page.getByTestId("model-selector").click();
-  await expect.element(description).toBeVisible();
+  await expect.element(multipleModels).toBeChecked();
+  await expect
+    .element(page.getByRole("button", { name: /^2× /u }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText(/Each model replies in its own branch/u))
+    .not.toBeInTheDocument();
 });
 
 test("conversation whose creation was never confirmed", async () => {
@@ -460,9 +543,6 @@ test("conversation inside a project", async () => {
         .getByRole("link", { name: launchProject.name })
     )
     .toBeVisible();
-  // The sidebar's scroll area checks for overflow when it mounts or resizes, not
-  // when its lists finish loading, so whether this sidebar (which overflows) shows
-  // a scrollbar varies. Once both lists are in, have it check again.
   const sidebar = document.querySelector<HTMLElement>(
     '[data-slot="sidebar"] [data-slot="scroll-area-viewport"]'
   );
@@ -477,14 +557,11 @@ test("conversation inside a project", async () => {
       page.elementLocator(sidebar).getByText("Onboarding email sequence ideas")
     )
     .toBeVisible();
-  sidebar.dispatchEvent(new Event("scroll"));
   await expect
-    .poll(() =>
-      document.querySelector(
-        '[data-slot="sidebar"] [data-slot="scroll-area-scrollbar"][data-has-overflow-y]'
-      )
-    )
-    .not.toBeNull();
+    .poll(() => sidebar.scrollHeight > sidebar.clientHeight)
+    .toBe(true);
+  sidebar.scrollTop = 20;
+  await expect.poll(() => sidebar.scrollTop).toBeGreaterThan(0);
 });
 
 test("conversation with an interrupted connection", async () => {
@@ -1447,6 +1524,54 @@ test("conversation with persisted follow-up suggestions", async () => {
   await expect
     .element(page.getByRole("group", { name: "Related questions" }))
     .toBeVisible();
+  await page.viewport(390, 844);
+  const row = page
+    .getByRole("button", { name: "How do I measure the improvement?" })
+    .element().parentElement;
+  if (!row) {
+    throw new Error("Missing follow-up row");
+  }
+  expect(getComputedStyle(row).scrollbarWidth).toBe("none");
+  expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+  row.scrollLeft = row.scrollWidth;
+  expect(row.scrollLeft).toBeGreaterThan(0);
+  row.scrollLeft = 0;
+});
+
+test("idle conversation refresh keeps the completed reply controls visible", async () => {
+  const refresh = Promise.withResolvers<null>();
+  await renderRoute(conversation, {
+    ...request,
+    events: invoicesFollowupEvents,
+    trpc: invoicesFollowupTrpc,
+  });
+  const edit = page.getByRole("button", { name: "Edit message" }).first();
+  const feedback = page.getByTestId("message-upvote");
+  const related = page.getByRole("group", { name: "Related questions" });
+  const composer = page.getByRole("textbox", { name: "Message" });
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  await expect.element(related).toBeVisible();
+  await expect.element(edit).toBeEnabled();
+  await userEvent.fill(composer, "Could you explain partial indexes?");
+  await expect.element(send).toBeEnabled();
+
+  try {
+    route.agentResume = async () => {
+      await refresh.promise;
+    };
+    window.dispatchEvent(new Event("focus"));
+    await expect.element(edit).toBeDisabled();
+    await expect.element(feedback).toBeVisible();
+    await expect.element(related).toBeVisible();
+    await expect.element(send).toBeDisabled();
+    await expect
+      .element(composer)
+      .toHaveValue("Could you explain partial indexes?");
+    await captureVariants("refreshing");
+  } finally {
+    refresh.resolve(null);
+  }
+  await expect.element(send).toBeEnabled();
 });
 
 test.each(["desktop", "mobile"] as const)(
@@ -1484,7 +1609,7 @@ test.each(["desktop", "mobile"] as const)(
         page.getByText("Add an index to speed up your", { exact: false })
       )
       .toBeVisible();
-    // Both native implementations restore focus after keyboard dismissal.
+    // Restore focus after keyboard dismissal for every base.
     await userEvent.keyboard("{Escape}");
     await expect
       .element(page.getByRole("button", { name: /Search chats/u }))
@@ -1514,7 +1639,7 @@ test.each(["desktop", "mobile"] as const)(
       await expect
         .poll(() => {
           const backdrop = document.querySelector(
-            '[data-slot="dialog-overlay"]'
+            '[data-slot="dialog-overlay"], [data-slot="dialog-backdrop"]'
           );
           const bounds = backdrop?.getBoundingClientRect();
           return (
@@ -1695,6 +1820,127 @@ test("message activity renders reasoning, tool errors and falsy results in the c
   await expect
     .element(page.getByTestId("message-reasoning"))
     .toHaveTextContent("Checking the inventory before answering.");
+});
+
+const paletteCheck = {
+  type: "tool",
+  kind: "tool",
+  stepIndex: 0,
+  callId: "utility-call",
+  name: "fixtureUtility",
+  label: "Palette check",
+  state: "completed",
+  input: {},
+  output: {
+    kind: "chatjs.tool-result",
+    status: "success",
+    version: 1,
+    output: { status: "Palette checked." },
+  },
+} as const;
+
+test.each(["running", "completed"] as const)(
+  "generated images stay visible with collapsed activity when %s",
+  async (state) => {
+    await renderRoute(conversation, {
+      ...request,
+      transcripts: {
+        [invoicesConversation.sessionId ?? ""]: [
+          {
+            id: "svg-request",
+            role: "user",
+            parts: [{ type: "text", text: "Draw two variations of a circle." }],
+          },
+          {
+            id: "svg-answer",
+            role: "assistant",
+            parts: [
+              {
+                type: "reasoning",
+                text: "Use the reference to choose the palette.",
+                state: "done",
+              },
+              {
+                type: "tool",
+                kind: "tool",
+                stepIndex: 0,
+                callId: "reference-read",
+                label: "Read reference",
+                name: "read_file",
+                state: "completed",
+                input: { path: "reference.png" },
+                output: "Reference loaded.",
+              },
+              { ...paletteCheck, state },
+              {
+                type: "tool",
+                kind: "tool",
+                stepIndex: 1,
+                callId: "svg-call",
+                label: "Generate SVGs",
+                name: "fixtureSvg",
+                state,
+                input: {},
+                output: {
+                  kind: "chatjs.tool-result",
+                  status: "success",
+                  version: 1,
+                  output: {
+                    variations: [{ color: "#0d9488" }, { color: "#fb923c" }],
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const activity = page.getByRole("button", {
+      name: state === "running" ? "Working 3 steps" : "Worked 3 steps",
+    });
+    if (state === "completed") {
+      await expect.element(activity).toHaveAttribute("aria-expanded", "false");
+      await activity.click();
+    }
+    const utility = page.getByText("Palette checked.", { exact: true });
+    await expect.element(utility).toBeVisible();
+    await activity.click();
+    await expect.element(activity).toHaveAttribute("aria-expanded", "false");
+    await expect.element(utility).not.toBeInTheDocument();
+    const label = state === "running" ? "Draft" : "Finished";
+    await expect
+      .element(page.getByRole("figure", { name: `${label} variation 1` }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("figure", { name: `${label} variation 2` }))
+      .toBeVisible();
+    await expect
+      .element(page.getByText("Reference loaded.", { exact: true }))
+      .not.toBeInTheDocument();
+  }
+);
+
+test("a single activity result still has a collapsible summary", async () => {
+  await renderRoute(conversation, {
+    ...request,
+    transcripts: {
+      [invoicesConversation.sessionId ?? ""]: [
+        {
+          id: "utility-answer",
+          role: "assistant",
+          parts: [paletteCheck],
+        },
+      ],
+    },
+  });
+  const activity = page.getByRole("button", { name: "Worked 1 step" });
+  const utility = page.getByText("Palette checked.", { exact: true });
+  await expect.element(activity).toHaveAttribute("aria-expanded", "false");
+  await expect.element(utility).not.toBeInTheDocument();
+  await activity.click();
+  await expect.element(utility).toBeVisible();
+  await activity.click();
+  await expect.element(activity).toHaveAttribute("aria-expanded", "false");
 });
 
 test("native search connection result uses the generic tool view", async () => {

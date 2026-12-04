@@ -44,7 +44,7 @@ npx chat-js@beta [directory] [options]
 
 For example, `chat-js create my-chat --yes --auth google --eve-item extension/agent-browser` enables Google sign-in and selects the EVE browser extension. The CLI accepts published EVE item IDs without first downloading the catalog. Installing EVE capabilities requires Node.js 24 or later, including when you run ChatJS with Bun.
 
-Pass native shadcn options after `--`. A complete installation selection or app preset supplies the feature choices itself.
+Pass native shadcn options after `--`. Use `--base base`, `--base radix`, or `--base ui-sdk` to select Base UI, Radix UI, or UI SDK (Beta). A complete installation selection or app preset supplies the feature choices itself.
 
 ## Interactive prompts
 
@@ -64,6 +64,14 @@ Use **Back** or press **Esc** to return to the previous menu. In a text field or
 A complete app preset, JSON installation, or saved recipe supplies the configuration. Older presets and recipes that omit authentication still prompt for sign-in providers unless you pass `--yes`. With `--from-git`, the CLI asks for a project name only if you omit the destination.
 
 New apps use the invoking package manager, with Bun as the fallback. The CLI records its version in `package.json`, and shadcn installs dependencies immediately. The former `--no-install`, `--package-manager`, and `--registry` flags are removed.
+
+## External registries in Create
+
+In **Agent**, choose **Add registry** and enter a public HTTPS catalog index. Create supports EVE registry indexes and shadcn registry indexes that publish ChatJS tool or plugin metadata. Catalog entries use their native category or the Tools and Plugins sections, and each identifies its registry.
+
+Create looks for item JSON next to the index by default. Use **Installation addresses** for a publisher’s `{name}` URL template or an EVE namespace. For publishers that only provide an EVE item address, use **Add from another registry** at the bottom of Agent.
+
+Share links retain the selected tab, added sources, and selections. **Get Code** preserves selected addresses and delegates installation to EVE or the ChatJS CLI. Browsing reads metadata. During scaffolding, ChatJS skips EVE provider setup scripts, so follow the generated `chatjs/eve-setup.md` and supply credentials after installation.
 
 ## What gets generated
 

@@ -1,8 +1,34 @@
 # chat-js
 
+## 1.0.0-beta.9
+
+Create apps with UI SDK (Beta) using `--base ui-sdk` and registry `0.2.0-beta.17`.
+
+## 1.0.0-beta.8
+
+New apps use Next.js 16.5.0 and registry `0.2.0-beta.16`. Generated pnpm projects set `minimumReleaseAge: 0` in the app and Electron workspaces so dependencies are eligible for installation as soon as they are published.
+
+## 1.0.0-beta.7
+
+Install public external ChatJS tools and plugins from Create app presets. Generated apps use the tested tRPC versions so fresh installs pass scaffold lint.
+
+## 1.0.0-beta.6
+
+Generate apps with explicit renderer placement for tool results and pair with registry `0.2.0-beta.15`.
+
+## 1.0.0-beta.5
+
+Pair with registry `0.2.0-beta.14`. Newly created EVE edit and regeneration branches stay connected through the first turn, so the correct version appears without refreshing. Apps using Vercel Blob resolve private upload credentials for each request.
+
+## 1.0.0-beta.4
+
+Generate apps with official `eve@1.6.0` and pair with registry `0.2.0-beta.13`. New edit and regeneration branches import private attachments and completed tools through EVE history. Start fresh sessions when switching from the fork.
+
 ## 1.0.0-beta.3
 
 Scaffold apps that can show preliminary tool results, install Image Gallery, and let registry tools contribute an option to the composer menu. Generated Vercel apps build their EVE worker once. Pair with registry `0.2.0-beta.12`.
+
+Create installs the single-model picker by default. Choose No picker to omit the picker or Parallel Responses to compare replies, retry unfinished comparisons, and continue from a chosen branch.
 
 ## 1.0.0-beta.2
 

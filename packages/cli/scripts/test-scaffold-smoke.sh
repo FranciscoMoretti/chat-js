@@ -54,6 +54,9 @@ import { Gateway } from "./chatjs/providers/gateway.ts";
 import { gatewayType } from "./chatjs/providers/gateway-defaults.ts";
 
 const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+const eve = JSON.parse(readFileSync(new URL(import.meta.resolve("eve/package.json")), "utf8"));
+assert.equal(eve.name, "eve");
+assert.equal(eve.version, manifest.dependencies.eve);
 assert.equal(manifest.dependencies["@chat-js/gateways"], undefined);
 assert.equal(typeof manifest.dependencies["@ai-sdk/gateway"], "string", "missing Vercel gateway SDK dependency");
 assert.equal(existsSync("chatjs/core/gateway/runtime.ts"), true);

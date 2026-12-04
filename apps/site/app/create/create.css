@@ -12,6 +12,24 @@
   --color-surface: var(--surface);
   --color-surface-foreground: var(--surface-foreground);
 }
+@media (32rem <= width < 48rem) and (orientation: landscape) {
+  .chatjs-create-shell [data-slot="designer"] {
+    flex-direction: row-reverse;
+  }
+
+  .chatjs-create-shell [data-slot="designer"] > aside {
+    width: 40%;
+  }
+
+  .chatjs-create-shell
+    [data-slot="designer"]
+    > aside
+    > [data-slot="tabs-content"] {
+    flex: 1;
+    height: auto;
+  }
+}
+
 @font-face {
   font-family: ChatJSPlex;
   src: url("/home/fonts/plex.ttf");
@@ -120,6 +138,57 @@ html.dark:has(.chatjs-create-shell) {
   --code-number: oklch(0.72 0 0);
   --selection: var(--chatjs-foreground);
   --selection-foreground: var(--chatjs-surface);
+}
+
+[data-registry-accent] {
+  --registry-accent: var(--registry-ink-light);
+}
+
+.dark [data-registry-accent] {
+  --registry-accent: var(--registry-ink-dark);
+}
+
+[data-registry-accent="teal"] {
+  --registry-ink-light: var(--color-teal-700);
+  --registry-ink-dark: var(--color-teal-300);
+}
+
+[data-registry-accent="amber"] {
+  --registry-ink-light: var(--color-amber-800);
+  --registry-ink-dark: var(--color-amber-300);
+}
+
+[data-registry-accent="violet"] {
+  --registry-ink-light: var(--color-violet-700);
+  --registry-ink-dark: var(--color-violet-300);
+}
+
+[data-registry-accent="indigo"] {
+  --registry-ink-light: var(--color-indigo-700);
+  --registry-ink-dark: var(--color-indigo-300);
+}
+
+[data-registry-accent="rose"] {
+  --registry-ink-light: var(--color-rose-700);
+  --registry-ink-dark: var(--color-rose-300);
+}
+
+.registry-source-card {
+  border-color: color-mix(in oklab, var(--registry-accent) 26%, var(--border));
+  background-color: color-mix(in oklab, var(--registry-accent) 7%, var(--card));
+}
+
+.registry-source-name,
+.registry-source-badge[data-registry-accent] {
+  color: var(--registry-accent);
+}
+
+.registry-source-badge[data-registry-accent] {
+  background-color: color-mix(
+    in oklab,
+    var(--registry-accent) 14%,
+    var(--card)
+  );
 }
 
 @utility section-soft {

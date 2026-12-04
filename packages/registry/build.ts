@@ -5,6 +5,7 @@ import path from "node:path";
 import { registry } from "./registry";
 import { spawn } from "bun";
 import { registryItemSchema, registrySchema } from "shadcn/schema";
+import { uiBases } from "./ui-bases";
 import { selectUiSources } from "./ui-implementations";
 import { registryItemForUi } from "./ui-registry";
 import { nativeRegistryItem, nativeRegistry } from "./native-registry";
@@ -31,12 +32,12 @@ const selectedItems = new Map(
       );
       const selected = new Map(
         await Promise.all(
-          (["base", "radix"] as const).map(async (base) => {
+          uiBases.map(async (base) => {
             const output = await selectUiSources(
               sources,
               base,
-              async (entry) =>
-                await readFile(path.resolve(cwd, "../..", entry.radix), "utf-8")
+              async (file) =>
+                await readFile(path.resolve(cwd, "../..", file), "utf-8")
             );
             assertItemDependencies(
               item,
@@ -111,7 +112,7 @@ const output = path.join(cwd, "dist/r");
 const outputFiles = await readdir(output);
 const builtFiles = outputFiles.filter((file) => file.endsWith(".json"));
 await Promise.all(
-  (["base", "radix"] as const).map(async (base) => {
+  uiBases.map(async (base) => {
     const destination = path.join(output, base);
     await mkdir(destination, { recursive: true });
     await Promise.all(

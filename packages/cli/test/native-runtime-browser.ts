@@ -1,3 +1,4 @@
+import type { UiBase } from "../../registry/ui-bases";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
@@ -12,7 +13,7 @@ interface RuntimeOptions {
   readonly baseUrl: string;
   readonly output: string;
   readonly preset: string;
-  readonly uiBase: "base" | "radix";
+  readonly uiBase: UiBase;
   readonly createUrl?: string;
   readonly live: boolean;
   readonly uploads: boolean;
@@ -62,6 +63,13 @@ export const checkNativeRuntime = async (options: RuntimeOptions) => {
       colorScheme: "light",
       reducedMotion: "reduce",
       permissions: ["clipboard-read", "clipboard-write"],
+    });
+    // Pin the avatar so network timing cannot change cross-base captures.
+    await context.route("https://avatar.vercel.sh/**", async (route) => {
+      await route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#8b8ca1"/></svg>',
+      });
     });
     const page = await context.newPage();
     const pendingQueries = new Set<Request>();
@@ -124,6 +132,7 @@ export const checkNativeRuntime = async (options: RuntimeOptions) => {
     await composer.fill("Generated composer accepts input");
     await expect(composer).toHaveValue("Generated composer accepts input");
     await composer.fill("");
+    await expect(page.getByRole("img", { name: "Dev User" })).toBeVisible();
     await page.screenshot({
       path: path.join(options.output, "generated-desktop-light.png"),
       fullPage: true,
@@ -131,6 +140,33 @@ export const checkNativeRuntime = async (options: RuntimeOptions) => {
       style: "nextjs-portal { display: none !important; }",
     });
     screenshots.push("generated-desktop-light.png");
+    if (
+      await Bun.file(
+        path.join(options.app, "chatjs/plugins/search/plugin.json")
+      ).exists()
+    ) {
+      await page.keyboard.press("Control+k");
+      const search = page.getByRole("dialog", { name: "Search chats" });
+      const input = search.getByRole("combobox", {
+        name: "Search conversations",
+      });
+      await expect(input).toBeEditable();
+      await input.fill("Sample query");
+      await expect(
+        search.getByText("No chats found. Try different words.")
+      ).toBeVisible();
+      await page.screenshot({
+        path: path.join(options.output, "generated-search-light.png"),
+        animations: "disabled",
+        style: "nextjs-portal { display: none !important; }",
+      });
+      screenshots.push("generated-search-light.png");
+      await search.getByRole("button", { name: "Clear", exact: true }).click();
+      await expect(input).toBeFocused();
+      await expect(input).toHaveValue("");
+      await search.getByRole("button", { name: "Close search" }).click();
+      await expect(search).toBeHidden();
+    }
     if (options.live) {
       await composer.fill(
         "Reply with exactly: Generated ChatJS verification passed."
@@ -232,6 +268,7 @@ export const checkNativeRuntime = async (options: RuntimeOptions) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("html")).toHaveClass(/dark/u);
     await expect(composer).toBeVisible();
+    await composer.focus();
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth
@@ -245,6 +282,24 @@ export const checkNativeRuntime = async (options: RuntimeOptions) => {
       style: "nextjs-portal { display: none !important; }",
     });
     screenshots.push("generated-mobile-dark.png");
+    const toggleSidebar = page.getByRole("button", {
+      name: "Toggle Sidebar",
+      exact: true,
+    });
+    await toggleSidebar.click();
+    const sidebar = page.getByRole("dialog", { name: "Sidebar", exact: true });
+    await expect(
+      sidebar.getByRole("link", { name: /New Chat/u })
+    ).toBeVisible();
+    await expect(sidebar.getByRole("img", { name: "Dev User" })).toBeVisible();
+    await page.screenshot({
+      path: path.join(options.output, "generated-sidebar-mobile-dark.png"),
+      animations: "disabled",
+      style: "nextjs-portal { display: none !important; }",
+    });
+    screenshots.push("generated-sidebar-mobile-dark.png");
+    await page.keyboard.press("Escape");
+    await expect(sidebar).toBeHidden();
     const darkTheme = await page.locator("html").evaluate(readTheme);
     if (options.createUrl !== undefined) {
       const create = await browser.newPage({

@@ -3,6 +3,10 @@
 import { Info, Puzzle } from "lucide-react";
 import { hasPluginEntry } from "../../../../packages/registry/plugin-entry";
 import { pluginIcons } from "./plugin-icons";
+import {
+  catalogItemAddress,
+  matchesCatalogItem,
+} from "../../../../packages/registry/installation-catalog";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
@@ -42,6 +46,46 @@ const capabilityCategory = (
   definition: InstallationCatalogItem["definition"]
 ) =>
   definition?.kind === "tool" ? (definition.agentCategory ?? "tool") : "plugin";
+
+const CompactFeatureChoice = ({
+  item,
+  control,
+  dependency,
+}: {
+  readonly item: InstallationCatalogItem;
+  readonly control: {
+    id: string;
+    checked: boolean;
+    disabled: boolean;
+    handleCheckedChange: (checked: boolean) => void;
+  };
+  readonly dependency: string | null;
+}) => (
+  <CapabilityRow
+    title={item.title}
+    visualId={item.address ?? `@chatjs/${item.name}`}
+    category={capabilityCategory(item.definition)}
+    description={item.description}
+    source={item.source ?? "ChatJS"}
+    badge={toolBadge(item.definition)}
+    registryUrl={item.registryUrl}
+    requiresChatJS={
+      item.address === undefined
+        ? requiresChatjs(item.definition)
+        : item.definition?.kind === "tool" &&
+          item.definition.requiresChatJS === true
+    }
+    docs={item.docs}
+    controlId={control.id}
+    controlLabel={
+      item.source === undefined ? item.title : `${item.title} (${item.source})`
+    }
+    checked={control.checked}
+    disabled={control.disabled}
+    onCheckedChange={control.handleCheckedChange}
+    details={dependency === null ? undefined : <p>{dependency}</p>}
+  />
+);
 
 const FeatureIcon = ({
   definition,
@@ -101,12 +145,10 @@ const useFeatureSelection = (
     if (!installation || !resolution) {
       return null;
     }
-    const checked = resolution.selection[key].includes(id);
-    const requiredBy = resolution.reasons[item.name] ?? [];
-    const isThisItem = (source: string) =>
-      source === id ||
-      source === item.name ||
-      source === `@chatjs/${item.name}`;
+    const address = catalogItemAddress(item);
+    const checked = resolution.selection[key].includes(address);
+    const requiredBy = resolution.reasons[item.address ?? item.name] ?? [];
+    const isThisItem = (source: string) => matchesCatalogItem(item, source);
     const { definition } = item;
     return {
       checked,
@@ -134,7 +176,7 @@ const useFeatureSelection = (
         applySelection({
           ...installation,
           [key]: selected
-            ? [...installation[key], id]
+            ? [...installation[key], address]
             : installation[key].filter((value) => !isThisItem(value)),
         });
       },
@@ -183,7 +225,7 @@ export const FeatureChoices = ({
           onCheckedChange,
         } = selection;
         const control = {
-          id: `feature-${item.name}`,
+          id: `feature-${compact ? "agent-" : ""}${item.address ?? item.name}`,
           "aria-label": item.title,
           checked,
           disabled,
@@ -219,27 +261,18 @@ export const FeatureChoices = ({
         );
         if (compact) {
           return (
-            <CapabilityRow
-              key={item.name}
-              title={item.title}
-              visualId={`@chatjs/${item.name}`}
-              category={capabilityCategory(definition)}
-              description={description}
-              source="ChatJS"
-              badge={toolBadge(definition)}
-              requiresChatJS={requiresChatjs(definition)}
-              controlId={control.id}
-              checked={checked}
-              disabled={control.disabled}
-              onCheckedChange={onCheckedChange}
-              details={dependency === null ? undefined : <p>{dependency}</p>}
+            <CompactFeatureChoice
+              key={item.address ?? item.name}
+              item={{ ...item, description }}
+              control={{ ...control, handleCheckedChange: onCheckedChange }}
+              dependency={dependency}
             />
           );
         }
         if (cards) {
           return (
             <SetupTile
-              key={item.name}
+              key={item.address ?? item.name}
               title={item.title}
               caption={setupCaptions[id] ?? "Optional feature"}
               controlId={control.id}
@@ -251,7 +284,7 @@ export const FeatureChoices = ({
         }
         return (
           <div
-            key={item.name}
+            key={item.address ?? item.name}
             className="flex min-h-12 items-center gap-2 py-2"
           >
             <div className="min-w-0 flex-1">

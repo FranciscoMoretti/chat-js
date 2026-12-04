@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import type { createSections } from "../../../../../packages/registry/create-catalog"
 import { Share03Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
@@ -14,7 +15,7 @@ import { usePresetCode } from "@/vendor/shadcn-create/hooks/use-design-system"
 import { useDesignSystemSearchParams } from "@/vendor/shadcn-create/lib/search-params"
 import { defaultAuthProviders } from "../../../../../packages/registry/installation"
 
-export function ShareButton() {
+export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSections)[number]["value"] }) {
   const [params] = useDesignSystemSearchParams()
   const presetCode = usePresetCode()
   const { installation, ui, factoryOptions, factoryAgent, factoryGateway, boardBackend, boardAuth } = useInstallation()
@@ -26,6 +27,7 @@ export function ShareButton() {
     const appearance = ["preset", "base", "item", "rtl", "pointer", "size"]
     const allowed = ui === "board" ? appearance : [...appearance, "storage-config", "app", "installation"]
     for (const key of [...url.searchParams.keys()]) if (!allowed.includes(key)) url.searchParams.delete(key)
+    url.searchParams.set("tab", tab)
     url.searchParams.set("preset", presetCode)
     if (ui === "board") {
       url.searchParams.set("ui", ui)
@@ -67,7 +69,7 @@ export function ShareButton() {
       },
     })
     setHasCopied(copied)
-  }, [params, presetCode, installation, ui, factoryOptions, factoryAgent, factoryGateway.id, boardBackend, boardAuth])
+  }, [params, presetCode, installation, ui, factoryOptions, factoryAgent, factoryGateway.id, boardBackend, boardAuth, tab])
 
   return (
     <Button variant="outline" className="hidden sm:flex" disabled={!installation && ui !== "board"} onClick={handleCopy}>

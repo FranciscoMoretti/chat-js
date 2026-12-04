@@ -11,6 +11,7 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import postgres from "postgres";
 import { installActivityFixture } from "./native-activity-fixture";
+import { readUiBase } from "../src/utils/ui-compatibility";
 import { checkNativeRuntime } from "./native-runtime-browser";
 
 const FIRST_ARGUMENT = 2;
@@ -26,6 +27,8 @@ assert.match(
   /^\/(?:private\/)?tmp\/chatjs-native-create-[^/]+\/app$/u,
   "Runtime verification requires a generated /tmp/chatjs-native-create-*/app fixture"
 );
+const uiBase = await readUiBase(app);
+assert.ok(uiBase, "Generated app has a supported UI base");
 const output = path.join(app, "..", "runtime");
 await mkdir(output, { recursive: true });
 const configuredDatabase =
@@ -167,7 +170,7 @@ try {
       uploads,
       createUrl: process.env.CHATJS_CREATE_URL,
       preset: process.env.CHATJS_NATIVE_PRESET ?? "b27I2r8C",
-      uiBase: process.env.CHATJS_NATIVE_BASE === "radix" ? "radix" : "base",
+      uiBase,
     });
     await writeFile(
       path.join(output, "report.json"),

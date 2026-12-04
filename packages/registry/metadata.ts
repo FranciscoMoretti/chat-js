@@ -1,6 +1,7 @@
 import { storageFieldSchema } from "./storage-fields";
 import { composerIconNames } from "./composer-icons.generated";
 import { z } from "zod";
+import { uiBases } from "./ui-bases";
 
 const CONTRACT_VERSION = 1;
 const REQUIRED_ITEM_COUNT = 1;
@@ -92,7 +93,7 @@ const toolDefinitionBase = z.object({
 const toolDefinitionSchema = toolDefinitionBase
   .extend({
     contractVersion: z.union([z.literal(CONTRACT_VERSION), z.literal(2)]),
-    uiBase: z.enum(["base", "radix"]).optional(),
+    uiBase: z.enum(uiBases).optional(),
   })
   .refine(
     (item) =>
@@ -142,7 +143,7 @@ const pluginDefinitionSchema = z.strictObject({
     error:
       "Use plugin contractVersion 3 with file-based router and UI entries. Reinstall the plugin from a matching registry or update its descriptor and source.",
   }),
-  uiBase: z.enum(["base", "radix"]).optional(),
+  uiBase: z.enum(uiBases).optional(),
   id: pluginIdSchema,
   kind: z.literal("plugin"),
   files: z.array(z.string().min(1)).default([]),

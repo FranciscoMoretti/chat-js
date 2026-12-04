@@ -3,6 +3,7 @@ import {
   installationCatalog,
   resolveInstallationSelection,
 } from "../../../registry/installation-catalog";
+import { publicRegistryUrlSchema } from "../../../registry/registry-source";
 import { readInstallationInput } from "../../../registry/app-preset";
 import type { CreateSelectionFlags } from "./selection-options";
 
@@ -34,6 +35,9 @@ export const assertExclusiveInstallation = (
   }
 };
 
+const isExternalItem = (address: string) =>
+  publicRegistryUrlSchema.safeParse(address).success;
+
 /** Create's complete catalog selection bypasses the interactive feature defaults. */
 export const readCreateInstallation = (input: CreateInstallationInput) => {
   assertExclusiveInstallation({ ...input });
@@ -53,8 +57,17 @@ export const readCreateInstallation = (input: CreateInstallationInput) => {
       "--installation expects JSON; use --app-preset for compact codes."
     );
   }
+  const requested = readInstallationInput(appPreset ?? installation ?? "");
   const resolution = resolveInstallationSelection(
-    readInstallationInput(appPreset ?? installation ?? ""),
+    {
+      ...requested,
+      plugins: requested.plugins.filter(
+        (address): boolean => !isExternalItem(address)
+      ),
+      tools: requested.tools.filter(
+        (address): boolean => !isExternalItem(address)
+      ),
+    },
     installationCatalog(registry.items)
   );
   if (resolution.issues.length) {
@@ -63,5 +76,17 @@ export const readCreateInstallation = (input: CreateInstallationInput) => {
   if (resolution.selection.gateway === undefined) {
     throw new Error("The app selection requires a model gateway.");
   }
-  return resolution.selection;
+  // The installation planner fetches and validates these using shadcn, just
+  // as it does for explicit --tool and --plugin selections.
+  return {
+    ...resolution.selection,
+    plugins: [
+      ...resolution.selection.plugins,
+      ...requested.plugins.filter(isExternalItem),
+    ],
+    tools: [
+      ...resolution.selection.tools,
+      ...requested.tools.filter(isExternalItem),
+    ],
+  };
 };

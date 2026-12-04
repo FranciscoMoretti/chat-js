@@ -2,6 +2,7 @@
 
 import { createCatalog } from "../../../../packages/registry/create-catalog";
 import { useState } from "react";
+import { registryItemTemplate } from "../../../../packages/registry/registry-source";
 import { eveRegistriesSchema } from "../../../../packages/registry/eve-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
@@ -36,10 +37,26 @@ export const RegistryCapabilityForm = () => {
             setError(parsed.error.issues[0].message);
             return;
           }
+          const source = custom
+            ? installation.registrySources?.find(
+                (item) => item.namespace === namespace
+              )
+            : undefined;
+          if (
+            source &&
+            template.trim() &&
+            template.trim() !== registryItemTemplate(source)
+          ) {
+            setError(`${namespace} is already mapped by an added registry.`);
+            return;
+          }
+          const mapping = source
+            ? registryItemTemplate(source)
+            : template.trim();
           const registries = eveRegistriesSchema.safeParse({
             ...installation.eveRegistries,
-            ...(custom && namespace !== undefined && template.trim() !== ""
-              ? { [namespace]: template.trim() }
+            ...(custom && namespace !== undefined && mapping
+              ? { [namespace]: mapping }
               : {}),
           });
           if (!registries.success) {
@@ -94,8 +111,8 @@ export const RegistryCapabilityForm = () => {
           </label>
         )}
         <p className="text-muted-foreground text-xs">
-          Use the publisher’s native EVE address. Third-party application
-          requirements are not inferred from the source name.
+          Use a native EVE item address when the publisher does not provide a
+          browsable registry index.
         </p>
         {error !== undefined && (
           <p role="alert" className="text-destructive text-sm">

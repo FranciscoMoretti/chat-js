@@ -5,10 +5,10 @@ import { parsePackageJson } from "./package-manifest";
 
 test("manifest parsing preserves extension fields and checks consumed maps", (): void => {
   const source =
-    '{"custom":{"enabled":true},"dependencies":{"eve":"npm:@chat-js/eve"},"scripts":{"dev":"next dev"}}';
+    '{"custom":{"enabled":true},"dependencies":{"eve":"1.6.0"},"scripts":{"dev":"next dev"}}';
   const expected = {
     custom: { enabled: true },
-    dependencies: { eve: "npm:@chat-js/eve" },
+    dependencies: { eve: "1.6.0" },
     scripts: { dev: "next dev" },
   };
   expect(parsePackageJson(source)).toEqual(expected);

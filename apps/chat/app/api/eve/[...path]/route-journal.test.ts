@@ -74,7 +74,7 @@ beforeAll(async () => {
     INSERT INTO "EveWorkspace" (id, "ownerId") VALUES ('${branchId}', 'owner');
     INSERT INTO "EveConversation" ("workspaceId", id,"chatId","ownerId","operationId","firstMessage","sessionId",state)
     VALUES ('${branchId}','${branchId}','${branchId}','owner','${branchId}','Test','native','bound');`);
-  mocks.bound.mockResolvedValue({ id: branchId });
+  mocks.bound.mockResolvedValue({ id: branchId, recoveryEnabled: true });
   mocks.principal.mockResolvedValue({ kind: "registered", ownerId: "owner" });
   mocks.canSpend.mockResolvedValue(true);
   mocks.prepare.mockResolvedValue("prepared");

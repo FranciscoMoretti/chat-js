@@ -12,6 +12,7 @@ import path from "node:path";
 import type { PackageManager } from "#cli/types";
 import { logger } from "#cli/utils/logger";
 import { scaffoldFromTemplate } from "./scaffold";
+import { readUiBase } from "#cli/utils/ui-compatibility";
 import { initializeShadcn, runNativeShadcn } from "./initialize-shadcn";
 import { parseJsonObject, requireJsonObject } from "./json-object";
 import { prepareScaffoldUi } from "./scaffold-ui";
@@ -82,12 +83,14 @@ export const scaffoldNativeProject = async (
     } else {
       logger.info("Setting up appearance and UI components…");
       await initializeShadcn(cwd, args);
+      const base = await readUiBase(cwd);
       const primitiveFiles = await readdir(path.join(core, "components/ui"), {
         withFileTypes: true,
       });
       const primitives = primitiveFiles
         .filter((file) => file.isFile() && file.name.endsWith(".tsx"))
-        .map((file) => file.name.slice(0, -4));
+        .map((file) => file.name.slice(0, -4))
+        .filter((name) => base !== "ui-sdk" || name !== "direction");
       await runNativeShadcn(cwd, [
         "add",
         "--yes",

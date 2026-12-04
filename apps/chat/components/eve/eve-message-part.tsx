@@ -16,7 +16,7 @@ import { CodeSnippet } from "@/components/code-snippet";
 import { bashResultSchema } from "@/lib/eve/bash-result";
 import { BashOutput } from "./bash-output";
 
-const hasStructuredToolRenderer = (
+export const hasStructuredToolRenderer = (
   part: Extract<ReadonlyEveMessagePart, { type: "tool" }>
 ): boolean =>
   !(part.state === "completed" && typeof part.output === "string") &&

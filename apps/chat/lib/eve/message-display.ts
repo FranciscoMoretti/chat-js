@@ -32,14 +32,20 @@ export const projectEveMessageDisplay = <
     }
   }
   const consumed = new Map<string, number>();
+  const histories = new Map<
+    string,
+    Extract<
+      SessionStreamEvent,
+      { type: "delivery.consumed" }
+    >["data"]["history"]
+  >();
   for (const event of events) {
     if (event.type !== "delivery.consumed") {
       continue;
     }
-    consumed.set(
-      event.data.deliveryId,
-      (consumed.get(event.data.deliveryId) ?? 0) + 1
-    );
+    const { deliveryId, history } = event.data;
+    consumed.set(deliveryId, (consumed.get(deliveryId) ?? 0) + 1);
+    histories.set(deliveryId, history);
   }
   const inherited = new Map<
     string,
@@ -49,8 +55,13 @@ export const projectEveMessageDisplay = <
   for (const [deliveryId, matches] of byDelivery) {
     if (matches.length === 1 && consumed.get(deliveryId) === 1) {
       byMessage.set(`${deliveryId}:user`, matches[0]);
-      for (const [index, display] of (matches[0].history ?? []).entries()) {
-        inherited.set(`${deliveryId}:imported:${index}`, display);
+      for (const [index, entry] of (
+        histories.get(deliveryId) ?? []
+      ).entries()) {
+        const display = matches[0].history?.[Number(entry.id)];
+        if (display !== undefined) {
+          inherited.set(`${deliveryId}:imported:${index}`, display);
+        }
       }
     }
   }

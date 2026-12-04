@@ -194,6 +194,7 @@ const eveConversation = pgTable(
     initialModelId: text("initialModelId"),
     initialRequest: jsonb("initialRequest").$type<unknown>(),
     initialSeed: jsonb("initialSeed").$type<unknown>(),
+    recoveryEnabled: boolean("recoveryEnabled").notNull().default(true),
     operationId: uuid("operationId").notNull(),
     ownerId: text("ownerId")
       .notNull()

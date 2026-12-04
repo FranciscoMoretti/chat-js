@@ -58,7 +58,6 @@
     "lint:prepare": "turbo run build --filter=@chat-js/thread && bun run --cwd apps/chat next typegen . && bun run --cwd apps/site next typegen . && bun --cwd apps/electron scripts/write-branding.ts",
     "dev:eve:live": "PLAYWRIGHT=0 CI_PLAYWRIGHT=0 PLAYWRIGHT_TEST_BASE_URL= bun run dev",
     "dev:eve": "dotenv -e .env.worktree.local -e .env.local -- bun run worktree-env eve -- bun --filter @chatjs/chat eve:start",
-    "eve:test-package": "bun scripts/test-eve-package.ts",
     "build:eve": "dotenv -e .env.worktree.local -e .env.local -- bun --filter @chatjs/chat eve:build",
     "dev:supervise": "dotenv -e .env.worktree.local -e .env.local -- bun run worktree-env chat -- bun scripts/dev-supervisor.ts",
     "dev:service": "bun scripts/dev-service.ts",
@@ -98,7 +97,7 @@
   "overrides": {
     "//astro": "Pinned to Blume's Astro version so workspace hoisting cannot bind Blume integrations to an incompatible copy.",
     "astro": "7.3.1",
-    "eve": "npm:@chat-js/eve@1.1.1-chatjs.0"
+    "eve": "1.6.0"
   },
   "engines": {
     "node": ">=24"

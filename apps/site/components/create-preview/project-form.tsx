@@ -15,6 +15,8 @@ import { decodePreset } from "shadcn/preset";
 import type { PresetConfig } from "shadcn/preset";
 import { copyToClipboardWithMeta } from "@/components/create-preview/copy-clipboard";
 import type { InstallationSelection } from "../../../../packages/registry/installation";
+import { isUiBase } from "../../../../packages/registry/ui-bases";
+import type { UiBase } from "../../../../packages/registry/ui-bases";
 import { encodeAppPreset } from "../../../../packages/registry/app-preset";
 import { createCommand, createFactoryCommand } from "@/components/create-model";
 import { validFactoryModel } from "@/components/create-factory-agent";
@@ -31,6 +33,7 @@ import {
   buildThemeForPreset,
   DEFAULT_CONFIG,
 } from "@/vendor/shadcn-create/registry/config";
+import { Badge } from "@/vendor/shadcn-create/styles/base-nova/ui/badge";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import {
   Dialog,
@@ -116,7 +119,7 @@ const chatInstallCommand = ({
   packageManager: PackageManager;
   params: Appearance;
 }>): string => {
-  if (params.base !== "base" && params.base !== "radix") {
+  if (!isUiBase(params.base)) {
     return "";
   }
   const runner = RUNNERS[packageManager];
@@ -124,13 +127,24 @@ const chatInstallCommand = ({
     /^bunx/u,
     runner
   );
+  const command = `${create} ${params.rtl ? "--rtl" : "--no-rtl"} ${params.pointer ? "--pointer" : "--no-pointer"}`;
+  if (params.base === "ui-sdk") {
+    return command;
+  }
   return [
-    `${create} ${params.rtl ? "--rtl" : "--no-rtl"} ${params.pointer ? "--pointer" : "--no-pointer"}`,
+    command,
     "cd my-chat",
     `${runner} shadcn@4.22.1 add --yes --overwrite ${appearanceRegistryUrl(window.location.origin)}`,
     `${packageManager === "bun" ? "bun" : "node"} scripts/apply-appearance.mts`,
   ].join(" && ");
 };
+
+const supportsCreateExport = (
+  base: unknown,
+  template: Appearance["template"],
+  chat: boolean
+): base is UiBase =>
+  template === "next" && isUiBase(base) && (chat || base !== "ui-sdk");
 
 const useCreationOutput = (packageManager: PackageManager) => {
   const [params] = useDesignSystemSearchParams();
@@ -151,15 +165,20 @@ const useCreationOutput = (packageManager: PackageManager) => {
     : factoryInstallation(factoryGateway.id, boardAuth);
   const preset = decodePreset(presetCode);
   const { base } = params;
-  const supported =
-    params.template === "next" && (base === "base" || base === "radix");
+  const supported = supportsCreateExport(base, params.template, chat);
   const invalidFactoryModel = !chat && !validFactoryModel(factoryModel);
   const warnings = invalidFactoryModel ? [factoryModelIssue] : [];
   const issues = chat
     ? (resolution?.issues ?? ["Invalid installation options in this link."])
     : warnings;
   let command = "";
-  if (ui === "board" && !invalidFactoryModel && preset && supported) {
+  if (
+    ui === "board" &&
+    !invalidFactoryModel &&
+    preset &&
+    supported &&
+    base !== "ui-sdk"
+  ) {
     command = createFactoryCommand({
       origin: window.location.origin,
       options: factoryOptions,
@@ -407,34 +426,49 @@ export const ProjectForm = ({
                       value={[params.base]}
                       onValueChange={(values) => {
                         const [base] = values;
-                        if (base === "base" || base === "radix") {
+                        if (isUiBase(base) && (!board || base !== "ui-sdk")) {
                           void setParams({ base });
                         }
                       }}
                       aria-label="Component library"
                       variant="outline"
-                      className="w-full"
+                      className="grid w-full grid-cols-2 sm:grid-cols-3"
                     >
-                      {BASES.filter((base) => base.name !== "aria").map(
-                        (base) => (
-                          <ToggleGroupItem
-                            key={base.name}
-                            value={base.name}
-                            className="h-12 flex-1 justify-start gap-2 px-4"
+                      {BASES.filter(
+                        (base) =>
+                          isUiBase(base.name) &&
+                          (!board || base.name !== "ui-sdk")
+                      ).map((base) => (
+                        <ToggleGroupItem
+                          key={base.name}
+                          value={base.name}
+                          className="h-12 min-w-0 justify-start gap-2 px-3"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "h-4 shrink-0 bg-current mask-contain mask-center mask-no-repeat",
+                              base.name === "ui-sdk" ? "w-10" : "w-4"
+                            )}
+                            style={{ maskImage: logoMask(base.meta?.logo) }}
+                          />
+                          <span
+                            className={
+                              base.name === "ui-sdk" ? "sr-only" : undefined
+                            }
                           >
-                            <span
-                              aria-hidden="true"
-                              className="size-4 bg-current mask-contain mask-center mask-no-repeat"
-                              style={{ maskImage: logoMask(base.meta?.logo) }}
-                            />
                             {base.title}
-                          </ToggleGroupItem>
-                        )
-                      )}
+                          </span>
+                          {base.name === "ui-sdk" && (
+                            <Badge variant="secondary">Beta</Badge>
+                          )}
+                        </ToggleGroupItem>
+                      ))}
                     </ToggleGroup>
                     <FieldDescription>
-                      Your app and the composer preview use the selected
-                      library.
+                      {params.base === "ui-sdk"
+                        ? "The preview uses Base UI for UI SDK exports."
+                        : "Your app and composer preview use the selected library."}
                     </FieldDescription>
                   </FieldSet>
                 </div>
@@ -458,7 +492,8 @@ export const ProjectForm = ({
                     role="alert"
                     className="text-destructive px-6 py-4 text-sm"
                   >
-                    Choose Base UI or Radix UI and Next.js to create ChatJS.
+                    Choose Next.js with Base UI, Radix UI, or UI SDK to create
+                    ChatJS.
                   </p>
                 )}
                 <details className="group px-6 py-4">
@@ -473,6 +508,10 @@ export const ProjectForm = ({
                     <InstallationChecklist />
                   </div>
                 </details>
+                <p className="text-muted-foreground px-6 py-4 text-xs">
+                  Add API keys and other credentials after installation. The app
+                  preset contains your selections and public registry addresses.
+                </p>
               </FieldGroup>
             ) : (
               <FieldGroup className="min-w-0 px-6 py-4">

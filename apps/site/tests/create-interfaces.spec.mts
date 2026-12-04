@@ -1,3 +1,4 @@
+import cliPackage from "../../../packages/cli/package.json" with { type: "json" };
 import { expect, test } from "@uiverify/playwright";
 import {
   parseEveCatalog,
@@ -402,7 +403,9 @@ test("Create selects one primary UI and exports the matching setup", async ({
 
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   const command = page.getByTestId("create-command");
-  await expect(command).toContainText("chat-js@1.0.0-beta.7 create my-factory");
+  await expect(command).toContainText(
+    `chat-js@${cliPackage.version} create my-factory`
+  );
   await expect(command).toContainText("/create/factory/factory-board.json");
   await expect(command).toContainText(
     "install-factory.mts --board-backend managed --no-search --no-image-viewer --video-viewer --spreadsheet-viewer"

@@ -13,6 +13,11 @@ vi.mock("@/lib/config", () => ({
   config: { appPrefix: "storage-test" },
 }));
 
+vi.mock("@/chatjs/providers/storage-options", () => ({
+  storageId: "memory",
+  storageOptions: {},
+}));
+
 vi.mock("@/chatjs/providers/storage", async () => {
   const { memory } = await import("files-sdk/memory");
   return {

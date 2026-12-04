@@ -15,6 +15,10 @@ const sourceFile = async (path: string, source: string) => ({
 
 const sharedFiles = await Promise.all([
   sourceFile(
+    "chatjs/plugins/search/search-command.tsx",
+    "packages/registry/src/plugins/search/src/search-command.tsx"
+  ),
+  sourceFile(
     "chatjs/plugins/search/search-results-view.tsx",
     "packages/registry/src/plugins/search/src/search-results-view.tsx"
   ),

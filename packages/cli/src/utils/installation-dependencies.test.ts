@@ -390,3 +390,30 @@ test("finding all candidates in a subtree skips later unreadable source", async 
     await rm(cwd, { force: true, recursive: true });
   }
 });
+
+test("preserves an exact dependency when the installer adds a save prefix", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "chatjs-dependencies-"));
+  try {
+    await mkdir(path.join(cwd, "chatjs"));
+    const manifest = path.join(cwd, "package.json");
+    await writeFile(
+      manifest,
+      JSON.stringify({ dependencies: { eve: "1.6.0", other: "1.0.0" } })
+    );
+    const finish = await prepareDependencyUpdate(cwd, {
+      items: [],
+      providerChanges: [],
+      replacements: [],
+    });
+    await writeFile(
+      manifest,
+      JSON.stringify({ dependencies: { eve: "^1.6.0", other: "^2.0.0" } })
+    );
+    await finish();
+    expect(JSON.parse(await readFile(manifest, "utf-8"))).toEqual({
+      dependencies: { eve: "1.6.0", other: "^2.0.0" },
+    });
+  } finally {
+    await rm(cwd, { force: true, recursive: true });
+  }
+});

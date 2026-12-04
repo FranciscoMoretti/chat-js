@@ -76,6 +76,7 @@ export const groupAppPlugins = (
   return groupChoices(
     catalog.filter(
       (item) =>
+        item.address === undefined &&
         item.definition?.kind === "plugin" &&
         (ui === "chat" || item.board !== undefined) &&
         !isPickerPlugin(item.definition.id) &&

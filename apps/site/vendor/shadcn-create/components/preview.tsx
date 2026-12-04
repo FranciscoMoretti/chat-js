@@ -79,7 +79,7 @@ export function Preview({ ui, galleryEnabled, guestEnabled, guest, onGuestChange
   // Hover previews overlay the committed params without touching the URL —
   // clearing the override re-sends the committed params, reverting the preview.
   const mergedParams = React.useMemo(
-    () => ({ ...params, ...override, item }),
+    () => ({ ...params, ...override, base: params.base === "ui-sdk" ? "base" as const : params.base, item }),
     [params, override, item]
   )
 
@@ -235,7 +235,7 @@ export function Preview({ ui, galleryEnabled, guestEnabled, guest, onGuestChange
           ref={iframeRef}
           src={iframeSrc}
           className={`relative z-10 mx-auto block h-full min-h-[40rem] bg-background transition-[width] md:min-h-0 ${params.size === 100 ? "min-w-[64rem] md:min-w-0" : "max-w-full"}`}
-          style={{ width: params.size === 100 ? "100%" : `${params.size}px` }}
+          style={{ width: params.size <= 100 ? "100%" : `${params.size}px` }}
           title="Preview"
         />
         {/* Keep the floating scene controls clear of the composer at the end of the canvas. */}

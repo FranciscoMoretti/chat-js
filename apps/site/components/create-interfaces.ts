@@ -1,3 +1,4 @@
+import cliPackage from "../../../packages/cli/package.json";
 import type { FactoryAgentDraft } from "./create-factory-agent";
 import { encodeFactoryAgent } from "./create-factory-agent";
 import type { InstallationSelection } from "../../../packages/registry/installation";
@@ -33,7 +34,7 @@ export const factoryPluginParams = {
   "spreadsheet-viewer": "boardSpreadsheets",
 } as const satisfies Record<FactoryPluginId, string>;
 
-export const factoryCliVersion = "1.0.0-beta.7";
+export const factoryCliVersion = cliPackage.version;
 export const factoryDirectory = "my-factory";
 export const factoryBoardBackends = ["managed", "postgres"] as const;
 export type FactoryBoardBackend = (typeof factoryBoardBackends)[number];

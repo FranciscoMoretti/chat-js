@@ -11,6 +11,9 @@ import {
 } from "../../../../packages/registry/agent-configuration";
 import { FeatureChoices } from "./installation-choices";
 import { ConfigurationSection } from "./configuration-section";
+import { Database } from "lucide-react";
+import { catalogItemAddress } from "../../../../packages/registry/installation-catalog";
+import { RegistrySourcesPanel } from "./registry-sources-panel";
 import { RegistryCapabilityForm } from "./registry-capability-form";
 import { portableChatjsCapabilities } from "../../../../packages/registry/chatjs-capabilities";
 import { useState } from "react";
@@ -32,6 +35,14 @@ import {
   factoryCapabilityIssue,
   factoryRequiredCapabilities,
 } from "../create-factory-agent";
+import {
+  registryDiscoveryUrl,
+  unavailableRegistryItems,
+} from "./registry-sources";
+
+const reservedAgentAnchors = new Set(["registries", "sandbox", "unavailable"]);
+const categoryAnchor = (category: string) =>
+  reservedAgentAnchors.has(category) ? `category:${category}` : category;
 
 const fetchCatalog = async (url: string): Promise<EveCatalogItem[]> => {
   const response = await fetch(url);
@@ -83,6 +94,10 @@ const boardCatalogItems = (
 const useCatalogChoices = () => {
   const {
     ui,
+    externalEveItems,
+    externalRegistryUrls,
+    listedExternalAddresses,
+    registryResults,
     installation,
     resolution,
     update,
@@ -104,19 +119,49 @@ const useCatalogChoices = () => {
   ];
   const selectedAppTools =
     resolution?.selection.tools ?? installation?.tools ?? [];
+  const selectedAppPlugins =
+    resolution?.selection.plugins ?? installation?.plugins ?? [];
+  const selectedAppAddresses = new Set([
+    ...selectedAppTools,
+    ...selectedAppPlugins,
+  ]);
   const appTools = board
     ? []
-    : catalog.filter(
-        (item) =>
-          item.definition?.kind === "tool" &&
-          item.definition.agentCategory !== undefined &&
-          !selected.includes(`@chatjs/${item.name}`)
+    : catalog.filter((item) =>
+        item.address === undefined
+          ? item.definition?.kind === "tool" &&
+            item.definition.agentCategory !== undefined &&
+            !selected.includes(`@chatjs/${item.name}`)
+          : (listedExternalAddresses.has(item.address) ||
+              selectedAppAddresses.has(item.address)) &&
+            (item.definition?.kind === "tool" ||
+              item.definition?.kind === "plugin")
       );
+  const isAppItemSelected = (item: (typeof appTools)[number]) =>
+    (item.definition?.kind === "plugin"
+      ? selectedAppPlugins
+      : selectedAppTools
+    ).includes(catalogItemAddress(item));
+  const pendingRegistries = new Set(
+    installation?.registrySources
+      ?.filter(
+        (source) =>
+          registryResults?.[registryDiscoveryUrl(source)] === undefined
+      )
+      .map((source) => source.url)
+  );
+  const unavailable =
+    installation === null || board
+      ? []
+      : unavailableRegistryItems(
+          installation,
+          catalog,
+          externalRegistryUrls
+        ).filter((item) => !pendingRegistries.has(item.registryUrl));
   const selectedCount =
     enabled.length +
-    appTools.filter((item) =>
-      selectedAppTools.includes(item.definition?.id ?? "")
-    ).length;
+    appTools.filter((item) => isAppItemSelected(item)).length +
+    unavailable.length;
   const toggle = (id: string, checked: boolean) => {
     const selection = checked
       ? [...selected, id]
@@ -162,6 +207,12 @@ const useCatalogChoices = () => {
     enabled,
     selected,
     selectedAppTools,
+    selectedAppPlugins,
+    externalEveItems,
+    externalRegistryUrls,
+    unavailable,
+    installation,
+    update,
     selectedCount,
     toggle,
   };
@@ -175,6 +226,7 @@ const agentGroups = ({
   enabled,
   selected,
   selectedAppTools,
+  selectedAppPlugins,
   selectedOnly,
   skills,
 }: {
@@ -185,17 +237,26 @@ const agentGroups = ({
   readonly enabled: readonly string[];
   readonly selected: readonly string[];
   readonly selectedAppTools: readonly string[];
+  readonly selectedAppPlugins: readonly string[];
   readonly selectedOnly: boolean;
   readonly skills: readonly EveCatalogItem[];
 }) => {
   const visibleAppTools = appTools.filter(
     (item) =>
-      !selectedOnly || selectedAppTools.includes(item.definition?.id ?? "")
+      !selectedOnly ||
+      (item.definition?.kind === "plugin"
+        ? selectedAppPlugins
+        : selectedAppTools
+      ).includes(catalogItemAddress(item))
   );
   const catalogItems = [
     ...data,
     ...portableChatjsCapabilities(catalog).filter(
-      (item) => !appTools.some((app) => item.id === `@chatjs/${app.name}`)
+      (item) =>
+        !appTools.some(
+          (app) =>
+            app.address === undefined && item.id === `@chatjs/${app.name}`
+        )
     ),
     ...skills,
   ];
@@ -223,6 +284,9 @@ const agentGroups = ({
       categories.set(item.category, item.category);
     }
   }
+  if (appTools.some((item) => item.definition?.kind === "plugin")) {
+    categories.set("plugin", "Plugins");
+  }
   const visible = items.filter(
     (item) =>
       enabled.includes(item.id) ||
@@ -235,8 +299,9 @@ const agentGroups = ({
       items: visible.filter((item) => item.category === id),
       appItems: visibleAppTools.filter(
         (item) =>
-          item.definition?.kind === "tool" &&
-          item.definition.agentCategory === id
+          (item.definition?.kind === "tool"
+            ? (item.definition.agentCategory ?? "tool")
+            : "plugin") === id
       ),
     }))
     .filter(
@@ -255,7 +320,17 @@ export const EveCatalog = ({
   readonly factoryModel?: ReactNode;
 }) => {
   const choices = useCatalogChoices();
-  const { board, enabled, selectedCount, toggle } = choices;
+  const {
+    board,
+    enabled,
+    selectedCount,
+    toggle,
+    externalEveItems,
+    externalRegistryUrls,
+    unavailable,
+    installation,
+    update,
+  } = choices;
   const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
     "/api/eve-catalog",
     fetchCatalog,
@@ -273,7 +348,7 @@ export const EveCatalog = ({
   const [selectedOnly, setSelectedOnly] = useState(false);
   const groups = agentGroups({
     ...choices,
-    data: data ?? [],
+    data: board ? (data ?? []) : [...(data ?? []), ...externalEveItems],
     skills: skills.data ?? [],
     selectedOnly,
   });
@@ -291,9 +366,20 @@ export const EveCatalog = ({
                   icon: <AgentCategoryIcon category="model" />,
                 },
               ]
-            : []),
+            : [
+                {
+                  id: "registries",
+                  title: "Registries",
+                  icon: (
+                    <Database
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                  ),
+                },
+              ]),
           ...groups.map((group) => ({
-            id: group.id,
+            id: categoryAnchor(group.id),
             title: group.title,
             count: group.items.length + group.appItems.length,
             icon: (
@@ -332,6 +418,43 @@ export const EveCatalog = ({
       </CategoryNavigation>
       <div className="min-w-0 space-y-7">
         {factoryModel}
+        {!board && installation && (
+          <>
+            <RegistrySourcesPanel />
+            {unavailable.length > 0 && (
+              <ConfigurationSection
+                prefix="agent"
+                id="unavailable"
+                title="Unavailable selections"
+              >
+                <div className="grid gap-3 md:grid-cols-2">
+                  {unavailable.map((item) => (
+                    <CapabilityRow
+                      key={item.address}
+                      title={item.title}
+                      visualId={item.address}
+                      category={item.kind}
+                      description="Registry metadata is unavailable. Uncheck this item to remove it."
+                      source={item.source}
+                      registryUrl={item.registryUrl}
+                      controlId={`unavailable-${item.address}`}
+                      controlLabel={`Unavailable registry item: ${item.address}`}
+                      checked
+                      onCheckedChange={() => {
+                        update({
+                          ...installation,
+                          [item.key]: installation[item.key].filter(
+                            (address) => address !== item.address
+                          ),
+                        });
+                      }}
+                    />
+                  ))}
+                </div>
+              </ConfigurationSection>
+            )}
+          </>
+        )}
         {isLoading && (
           <output className="text-muted-foreground text-sm">
             Loading EVE catalog…
@@ -369,7 +492,7 @@ export const EveCatalog = ({
             <ConfigurationSection
               key={group.id}
               prefix="agent"
-              id={group.id}
+              id={categoryAnchor(group.id)}
               title={group.title}
               icon={<AgentCategoryIcon category={group.id} />}
             >
@@ -480,6 +603,7 @@ export const EveCatalog = ({
                       category={item.category}
                       description={item.description}
                       source={item.source}
+                      registryUrl={externalRegistryUrls.get(item.id)}
                       requiresChatJS={item.requiresChatJS}
                       docs={item.docs}
                       reason={issue}

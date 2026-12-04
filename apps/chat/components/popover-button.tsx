@@ -6,6 +6,7 @@ import { PopoverTrigger } from "@/components/ui/popover";
 export const PopoverButton = ({
   children,
   ...props
-}: ComponentProps<typeof Button>) => (
+}: Omit<ComponentProps<typeof Button>, "children"> &
+  Pick<ComponentProps<"button">, "children">) => (
   <PopoverTrigger render={<Button {...props} />}>{children}</PopoverTrigger>
 );

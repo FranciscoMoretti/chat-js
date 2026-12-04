@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import { isUiBase } from "../../../registry/ui-bases";
 
 const FIRST_ARGUMENT = 0;
 const NEXT_ARGUMENT = 1;
@@ -86,9 +87,9 @@ export const assertCreateShadcnReady = (
       base = argument.replace(/^-[ys]*b/u, "");
     }
   }
-  if (base !== undefined && base !== "base" && base !== "radix") {
+  if (base !== undefined && !isUiBase(base)) {
     throw new Error(
-      `ChatJS supports Base UI and Radix (--base base or --base radix), not --base ${base}. No project has been created.`
+      `ChatJS supports Base UI, Radix UI, and UI SDK (--base base, radix, or ui-sdk), not --base ${base}. No project has been created.`
     );
   }
 };

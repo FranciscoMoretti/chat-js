@@ -13,7 +13,7 @@ const server = Bun.serve({
         status: 503,
       });
     }
-    if (!/^\/(?:base\/|radix\/|eve\/)?[a-z0-9-]+\.json$/u.test(path)) {
+    if (!/^\/(?:base\/|radix\/|ui-sdk\/|eve\/)?[a-z0-9-]+\.json$/u.test(path)) {
       return new Response("Not found", { status: 404 });
     }
     const file = Bun.file(

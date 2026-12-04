@@ -19,7 +19,7 @@ case "$CHATJS_NATIVE_SCENARIO" in
   selection) installation=(--installation '{"gateway":"vercel","plugins":["feedback","projects"],"eve":["connection/notion","connection/tavily","connection/firecrawl","channel/slack","tool/web_fetch","@skills/vercel-labs/agent-skills/vercel-react-best-practices"],"tools":["deep-research"],"storage":{"source":"memory"},"agent":{"model":"openai/gpt-5-mini","reasoning":"high"}}') ;;
   acceptance) installation=(--installation '{"gateway":"vercel","plugins":["attachment-uploads"],"tools":["attach-workspace-file"],"storage":{"source":"minio","options":{"bucket":"chatjs-acceptance","endpoint":"http://127.0.0.1:9000"}},"agent":{"model":"openai/gpt-5-mini","defaultTools":true,"approval":"always"}}') ;;
   minimal) installation=(--gateway vercel --no-attachments) ;;
-  full) installation=(--gateway vercel --no-attachments --projects --mcp) ;;
+  full) installation=(--gateway vercel --no-attachments --projects --mcp --plugin search --plugin sharing) ;;
   uploads) installation=(--installation '{"gateway":"openrouter","plugins":["attachment-uploads"],"tools":["attach-workspace-file"],"sandbox":"vercel","storage":{"source":"s3","options":{"bucket":"chatjs-native-smoke"}}}') ;;
   *) echo "CHATJS_NATIVE_SCENARIO must be acceptance, selection, minimal, full or uploads" >&2; exit 1 ;;
 esac
@@ -79,7 +79,7 @@ const config = await Bun.file("components.json").json();
 assert.equal(config.style, `${process.env.CHATJS_NATIVE_BASE}-${preset.values.style}`);
 assert.equal(config.iconLibrary, preset.values.iconLibrary);
 assert.equal(config.rtl, process.env.CHATJS_NATIVE_RTL === "1");
-assert.equal(config.registries["@chatjs"], process.env.CHATJS_NATIVE_BASE === "radix" ? process.env.CHATJS_REGISTRY_URL.replace("/{name}.json", "/radix/{name}.json") : process.env.CHATJS_REGISTRY_URL);
+assert.equal(config.registries["@chatjs"], process.env.CHATJS_NATIVE_BASE === "base" ? process.env.CHATJS_REGISTRY_URL : process.env.CHATJS_REGISTRY_URL.replace("/{name}.json", `/${process.env.CHATJS_NATIVE_BASE}/{name}.json`));
 const scenario = process.env.CHATJS_NATIVE_SCENARIO;
 const { dependencies, overrides } = await Bun.file("package.json").json();
 for (const name of ["nuqs", "react-hook-form"]) {

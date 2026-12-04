@@ -3,9 +3,23 @@ title: Changelog
 description: "Review the ChatJS 1.0 prereleases, including native EVE agents, editable gateways, workspace reports, and file-based plugin entry points."
 ---
 
+## December 2026 · ChatJS 1.0 beta
+
+CLI `1.0.0-beta.9` adds UI SDK (Beta) as a base in [Create](https://www.chatjs.dev/create) and the CLI. It uses registry `0.2.0-beta.17`.
+
+CLI `1.0.0-beta.8` creates apps with Next.js 16.5.0 and uses registry `0.2.0-beta.16`.
+
+CLI `1.0.0-beta.7` installs public external tools and plugins from [Create](https://www.chatjs.dev/create) presets. Create links reopen the selected tab and remember the external registry catalogs you added.
+
 ## November 2026 · ChatJS 1.0 beta
 
 Run `npx chat-js@beta create my-app` to try the first beta. The terminal and web builder share the same setup choices. In an existing project, run `chat-js add` to choose an item or `chat-js remove` to choose an installed plugin. CLI `1.0.0-beta.0` installs from registry `0.2.0-beta.10`.
+
+CLI `1.0.0-beta.6` pairs with registry `0.2.0-beta.15`. Tool renderers can choose to put results in the assistant message or the activity section.
+
+CLI `1.0.0-beta.5` pairs with registry `0.2.0-beta.14`. New edit and regeneration branches stay connected while the first turn starts. Vercel Blob uses `BLOB_READ_WRITE_TOKEN` when configured. Apps configured with `BLOB_STORE_ID` alone use the active request's OIDC credentials for private attachments.
+
+CLI `1.0.0-beta.4` pairs with registry `0.2.0-beta.13` and generates apps with official EVE 1.6.0. Edits and regeneration use EVE history to carry forward attachments and completed tool results. Start fresh sessions when switching from the fork.
 
 CLI `1.0.0-beta.3` pairs with registry `0.2.0-beta.12`. Registry tools can add composer menu options and render preliminary results. Enable Image Gallery to browse generated SVGs and raster images.
 

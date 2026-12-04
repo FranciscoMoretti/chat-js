@@ -357,6 +357,7 @@ try {
   await page
     .getByRole("button", { name: "Tool examples", exact: true })
     .click();
+  await frame.getByRole("button", { name: /^Worked\b/u }).click();
   await frame.getByText("Launch research", { exact: true }).waitFor();
   await frame.locator('input[type="file"]').waitFor({ state: "attached" });
   await capture("create-tool-states");

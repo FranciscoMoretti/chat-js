@@ -4,27 +4,34 @@ import { fileURLToPath } from "node:url";
 import { uiverifyPlugin } from "@uiverify/vitest/plugin";
 import { defineConfig } from "vitest/config";
 import type { Alias, AliasOptions } from "vite";
-import { uiImplementations } from "../registry/ui-implementations";
+import {
+  uiImplementations,
+  uiSourcePath,
+} from "../registry/ui-implementations";
+import { uiBases } from "../registry/ui-bases";
 import interactions from "../registry/visual/vitest.config";
 import pages from "./vitest.config";
 
 const app = process.env.CHATJS_RADIX_APP;
 if (app === undefined || !path.isAbsolute(app)) {
   throw new Error(
-    "CHATJS_RADIX_APP must identify a generated Radix app by absolute path."
+    "CHATJS_RADIX_APP must identify a generated ChatJS app by absolute path."
   );
 }
 const nativeConfig: unknown = JSON.parse(
   readFileSync(path.join(app, "components.json"), "utf-8")
 );
-const uiBase =
+const style =
   typeof nativeConfig === "object" &&
   nativeConfig !== null &&
   "style" in nativeConfig &&
-  typeof nativeConfig.style === "string" &&
-  nativeConfig.style.startsWith("base-")
-    ? "base"
-    : "radix";
+  typeof nativeConfig.style === "string"
+    ? nativeConfig.style
+    : "";
+const uiBase = uiBases.find((base) => style.startsWith(`${base}-`));
+if (!uiBase) {
+  throw new Error(`Unsupported ChatJS fixture style: ${style}`);
+}
 const interactionMode = process.env.CHATJS_RADIX_INTERACTIONS === "1";
 const reference = interactionMode ? interactions : pages;
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -41,7 +48,7 @@ const isAliasList = (value: AliasOptions): value is readonly Alias[] =>
 const referenceAliases: AliasOptions = reference.resolve?.alias ?? {};
 
 // Compare the same routes, state, tokens and capture identities using native
-// Radix primitives. Compositions select the authored native source used by the installer.
+// shadcn primitives. Compositions select the authored native source used by the installer.
 export default defineConfig({
   ...reference,
   define: {
@@ -76,7 +83,7 @@ export default defineConfig({
   },
   plugins: [
     {
-      name: "chatjs-native-radix-fixture",
+      name: "chatjs-native-ui-fixture",
       enforce: "pre",
       transform(source, id) {
         if (
@@ -97,10 +104,7 @@ export default defineConfig({
           );
           if (implementation) {
             return readFileSync(
-              path.join(
-                root,
-                uiBase === "base" ? implementation.source : implementation.radix
-              ),
+              path.join(root, uiSourcePath(implementation, uiBase)),
               "utf-8"
             );
           }
