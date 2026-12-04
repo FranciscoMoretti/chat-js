@@ -13,7 +13,7 @@ import {
   authProviderLabels,
   defaultAuthProviders,
 } from "../../../../packages/registry/installation";
-import { ConfigurationCheckbox } from "./configuration-checkbox";
+import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
 import { SetupTile, setupTileGrid, setupTileControl } from "./setup-tile";
 import { SetupProviderMark } from "./setup-provider-mark";
 import { ConfigurationSection as Section } from "./configuration-section";
@@ -343,9 +343,15 @@ const AuthenticationSetup = () => {
               controlId={id}
               visual={<SetupProviderMark icon={icon} />}
               control={
-                <ConfigurationCheckbox
+                <Checkbox
                   id={id}
-                  label={authProviderLabels[provider]}
+                  nativeButton
+                  render={
+                    <button
+                      aria-label={authProviderLabels[provider]}
+                      type="button"
+                    />
+                  }
                   className={setupTileControl}
                   checked={checked}
                   disabled={checked && selected.length === 1}

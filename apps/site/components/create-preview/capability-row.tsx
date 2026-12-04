@@ -11,7 +11,7 @@ import {
   PopoverTitle,
   PopoverDescription,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/popover";
-import { ConfigurationCheckbox } from "./configuration-checkbox";
+import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
 
 export const CapabilityRow = ({
   title,
@@ -99,9 +99,10 @@ export const CapabilityRow = ({
         )}
       </span>
       {control ?? (
-        <ConfigurationCheckbox
+        <Checkbox
           id={controlId}
-          label={controlLabel}
+          nativeButton
+          render={<button aria-label={controlLabel} type="button" />}
           className="absolute! end-3 top-4 shrink-0"
           checked={checked}
           disabled={disabled}
