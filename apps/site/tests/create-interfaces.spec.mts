@@ -257,14 +257,19 @@ test("Create selects one primary UI and exports the matching setup", async ({
   });
   await expect(page.getByRole("switch", { name: "Guest chat" })).toHaveCount(0);
   await page.getByRole("button", { name: "About Search", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Search", exact: true })
-  ).toBeVisible();
+  const searchDetails = page.getByRole("heading", {
+    name: "Search",
+    exact: true,
+  });
+  await expect(searchDetails).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(searchDetails).toBeHidden();
   await expect(videoViewer).not.toBeChecked();
   await expect(spreadsheetViewer).not.toBeChecked();
-  await videoViewer.check();
-  await spreadsheetViewer.check();
+  await videoViewer.click();
+  await expect(videoViewer).toBeChecked();
+  await spreadsheetViewer.click();
+  await expect(spreadsheetViewer).toBeChecked();
   const attachments = thread.getByRole("list", { name: "Attachments" });
   const videoCard = attachments
     .getByRole("listitem")
@@ -425,7 +430,10 @@ test("Create selects one primary UI and exports the matching setup", async ({
   expect(params.get("boardSpreadsheets")).toBe("true");
   expect(params.get("boardSearch")).toBe("false");
   expect(params.get("boardImages")).toBe("false");
+  expect(params.get("tab")).toBe("agent");
   await page.goto(shared);
+  await expect(agentTab).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   await expect(preview).toBeVisible();
   await pluginsTab.click();
   await expect(searchSetting).not.toBeChecked();
