@@ -93,7 +93,15 @@ for (const width of [1440, 845, 390]) {
         .getByRole("link", { name: "Infrastructure", exact: true })
         .click();
     }
-    await expect(page.locator("#setup-infrastructure h2")).toBeInViewport();
+    const infrastructure = page.getByRole("region", { name: "Infrastructure" });
+    await expect(
+      infrastructure.getByRole("heading", { name: "Infrastructure" })
+    ).toBeInViewport();
+    await expect(
+      infrastructure.getByRole("heading", { name: "Database" })
+    ).toBeVisible();
+    await expect(infrastructure).toContainText("DATABASE_URL");
+    await uiVerify.snapshot("Chat database and file storage");
     await expect(
       page
         .getByTestId("setup-scroll")
@@ -163,6 +171,7 @@ for (const width of [1440, 845, 390]) {
       name: "Your app summary",
     });
     await expect(summary).toContainText("OpenAI");
+    await expect(summary).toContainText("PostgreSQL");
     await uiVerify.snapshot("Setup header summary");
     await page.screenshot({ path: testInfo.outputPath("summary.png") });
     await page.keyboard.press("Escape");

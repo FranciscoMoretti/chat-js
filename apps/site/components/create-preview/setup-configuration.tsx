@@ -27,6 +27,7 @@ import {
   PopoverHeader,
   PopoverTitle,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/popover";
+import { databaseRequirement } from "./setup-guidance";
 import type { ConfigureSetup } from "./setup-guidance";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
@@ -42,6 +43,7 @@ import { useInstallation } from "./installation-provider";
 import {
   factoryBoardBackendChoices,
   factoryBoardBackends,
+  managedBoardStorage,
   factoryPluginIds,
 } from "../create-interfaces";
 import { FeatureChoices } from "./installation-choices";
@@ -71,7 +73,7 @@ const providerCaptions: Readonly<Record<string, string>> = {
   memory: "Temporary files",
 };
 
-const [gateway, ...infrastructure] = providers;
+const [gateway, fileStorage] = providers;
 
 const ProviderTile = ({
   id,
@@ -110,6 +112,7 @@ const useProviderSelection = (kind: "gateway" | "storage") => {
     ui,
     factoryGateway,
     setFactoryGateway,
+    factoryStorage,
   } = useInstallation();
   if (ui === "board" && kind === "gateway") {
     return {
@@ -118,8 +121,10 @@ const useProviderSelection = (kind: "gateway" | "storage") => {
     };
   }
   const selected = resolution?.selection ?? installation;
+  const selectedStorage =
+    ui === "board" ? factoryStorage.selection : selected?.storage;
   const selectedValue =
-    kind === "storage" ? selected?.storage?.source : selected?.gateway;
+    kind === "storage" ? selectedStorage?.source : selected?.gateway;
   return {
     value: selectedValue ?? (kind === "gateway" ? "" : "memory"),
     select: (next: string) => {
@@ -233,11 +238,14 @@ const ProviderChoices = ({
 };
 
 const StorageOptions = () => {
-  const { catalog, installation, resolution, update } = useInstallation();
+  const { catalog, installation, resolution, update, ui, factoryStorage } =
+    useInstallation();
+  const selection =
+    ui === "board" ? factoryStorage.selection : resolution?.selection.storage;
   const storage = catalog.find(
     (item) =>
       item.definition?.kind === "storage" &&
-      item.definition.id === resolution?.selection.storage?.source
+      item.definition.id === selection?.source
   )?.definition;
   if (
     !installation ||
@@ -252,7 +260,7 @@ const StorageOptions = () => {
       <div className="grid gap-4 sm:grid-cols-2">
         {storage.configFields.map((field) => {
           const { key } = field;
-          const value = installation.storage?.options[key];
+          const value = selection?.options[key];
           return (
             <Field key={key}>
               <FieldLabel htmlFor={`storage-${key}`}>
@@ -273,7 +281,7 @@ const StorageOptions = () => {
                     storage: {
                       source: storage.id,
                       options: {
-                        ...installation.storage?.options,
+                        ...selection?.options,
                         [key]: storageFieldValue(field, event.target.value),
                       },
                     },
@@ -327,7 +335,11 @@ const AuthenticationSetup = () => {
     <Section
       id="auth"
       title={createCatalog.auth.label}
-      description="Choose at least one sign-in provider."
+      description={
+        board
+          ? "Board uses your ChatJS sign-in. Choose at least one provider for the app."
+          : "Choose at least one sign-in provider."
+      }
       icon={<KeyRound aria-hidden="true" className="size-4" />}
     >
       <div className={setupTileGrid}>
@@ -417,9 +429,40 @@ const FactoryInfrastructure = () => {
   );
 };
 
-export const SetupConfiguration = () => {
-  const { catalog, installation, resolution, ui } = useInstallation();
+const FileStorageSetup = () => {
+  const { ui, boardBackend, factoryStorage } = useInstallation();
   const board = ui === "board";
+  const managed = board && boardBackend === "managed";
+  const boardDescription = managed
+    ? `${managedBoardStorage}.`
+    : "Choose a Files SDK provider for private Board files.";
+  const description = board ? boardDescription : fileStorage.description;
+  return (
+    <div id="setup-storage" className="scroll-mt-20 lg:scroll-mt-6">
+      <h3 className="text-sm font-medium">{fileStorage.label}</h3>
+      <p className="text-muted-foreground mt-1 mb-3 text-sm">{description}</p>
+      {!managed && (
+        <>
+          <ProviderChoices kind="storage" title={fileStorage.label} />
+          <StorageOptions />
+          {board && factoryStorage.selection.source !== "vercel-blob" && (
+            <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+              {factoryStorage.selection.source === "memory"
+                ? "Use temporary storage for local development."
+                : "Board uploads up to 4 MiB per file with this provider."}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
+
+export const SetupConfiguration = () => {
+  const { catalog, installation, resolution, ui, boardBackend } =
+    useInstallation();
+  const board = ui === "board";
+  const database = databaseRequirement(board ? boardBackend : "chat");
   const sections = board ? factorySetupSections : setupSections;
   return (
     <div
@@ -460,34 +503,20 @@ export const SetupConfiguration = () => {
                   icon={
                     <Boxes aria-hidden="true" className="size-4 shrink-0" />
                   }
-                  description={
-                    board
-                      ? "Choose where your Board stores conversations, tasks, and files."
-                      : "Choose services for the capabilities you selected."
-                  }
                 >
-                  {board ? (
-                    <FactoryInfrastructure />
-                  ) : (
-                    <div className="space-y-6">
-                      {infrastructure.map(
-                        ({ source: kind, label: title, description }) => (
-                          <div
-                            key={kind}
-                            id={`setup-${kind}`}
-                            className="scroll-mt-20 lg:scroll-mt-6"
-                          >
-                            <h3 className="text-sm font-medium">{title}</h3>
-                            <p className="text-muted-foreground mt-1 mb-3 text-sm">
-                              {description}
-                            </p>
-                            <ProviderChoices kind={kind} title={title} />
-                            {kind === "storage" && <StorageOptions />}
-                          </div>
-                        )
-                      )}
+                  <div className="space-y-6">
+                    <div>
+                      <h3 className="text-sm font-medium">{database.title}</h3>
+                      <p className="text-muted-foreground mt-1 text-sm">
+                        {database.note}
+                      </p>
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        Set <code>DATABASE_URL</code> after installation.
+                      </p>
                     </div>
-                  )}
+                    {board && <FactoryInfrastructure />}
+                    <FileStorageSetup />
+                  </div>
                 </Section>
                 {!board &&
                   setupPluginGroups.map(({ id, title, description, ids }) => (
@@ -540,8 +569,11 @@ export const SetupSummary = ({
     factoryAgent,
     boardBackend,
     factoryGateway,
+    factoryStorage,
   } = useInstallation();
   const board = ui === "board";
+  const boardFileStorage =
+    boardBackend === "managed" ? managedBoardStorage : factoryStorage.title;
   const [open, setOpen] = useState(false);
   if (!board && (!installation || !resolution)) {
     return null;
@@ -575,14 +607,10 @@ export const SetupSummary = ({
                   entry.definition.id === source
               );
               const boardProvider =
-                kind === "storage"
-                  ? factoryBoardBackendChoices[boardBackend].label
-                  : factoryGateway.title;
+                kind === "storage" ? boardFileStorage : factoryGateway.title;
               return (
                 <div key={kind}>
-                  <dt className="text-muted-foreground text-xs">
-                    {board && kind === "storage" ? "Board backend" : title}
-                  </dt>
+                  <dt className="text-muted-foreground text-xs">{title}</dt>
                   <dd className="mt-1 truncate font-medium">
                     {board
                       ? boardProvider
@@ -592,6 +620,18 @@ export const SetupSummary = ({
                 </div>
               );
             })}
+            <div>
+              <dt className="text-muted-foreground text-xs">Database</dt>
+              <dd className="mt-1 font-medium">PostgreSQL</dd>
+            </div>
+            {board && (
+              <div>
+                <dt className="text-muted-foreground text-xs">Board backend</dt>
+                <dd className="mt-1 truncate font-medium">
+                  {factoryBoardBackendChoices[boardBackend].label}
+                </dd>
+              </div>
+            )}
             <div className="flex items-center justify-between border-t pt-4">
               <dt>Plugins</dt>
               <dd className="tabular-nums">

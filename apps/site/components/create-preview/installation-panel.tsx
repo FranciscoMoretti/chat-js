@@ -1,12 +1,12 @@
 "use client";
 
 import {
-  factoryModelIssue,
+  databaseRequirement,
+  factorySetupIssues,
   factoryRequirements,
   setupAction,
   setupActions,
 } from "./setup-guidance";
-import { validFactoryModel } from "../create-factory-agent";
 import type { ConfigureSetup, SetupRequirementGroup } from "./setup-guidance";
 import Link from "next/link";
 import { useState } from "react";
@@ -65,15 +65,21 @@ const useSetupRequirements = (): {
     factoryModel,
     boardBackend,
     factoryGateway,
+    factoryStorage,
     boardAuth,
   } = useInstallation();
   if (ui === "board") {
     return {
-      issues: validFactoryModel(factoryModel) ? [] : [factoryModelIssue],
+      issues: factorySetupIssues(
+        factoryModel,
+        boardBackend,
+        factoryStorage.issues
+      ),
       requirements: factoryRequirements(
         boardBackend,
         factoryGateway,
-        boardAuth
+        boardAuth,
+        factoryStorage
       ),
       capabilities: 0,
     };
@@ -90,7 +96,10 @@ const useSetupRequirements = (): {
   ];
   return {
     issues: resolution?.issues ?? [],
-    requirements: requirements.length > 0 ? [{ variables: requirements }] : [],
+    requirements: [
+      databaseRequirement("chat"),
+      ...(requirements.length > 0 ? [{ variables: requirements }] : []),
+    ],
     capabilities: resolution?.selection.eve?.length ?? 0,
   };
 };
@@ -117,7 +126,7 @@ const Checklist = ({
                 {note}
               </p>
             )}
-            {variables !== undefined && (
+            {variables !== undefined && variables.length > 0 && (
               <ul className="text-muted-foreground mt-1 list-disc space-y-1 ps-4 text-xs break-words">
                 {variables.map((name) => (
                   <li key={name}>

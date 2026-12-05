@@ -6,7 +6,7 @@ import { Share03Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
 import { encodeFactoryAgent } from "@/components/create-factory-agent"
-import { defaultFactoryBoardBackend, defaultFactoryGateway, defaultFactoryPlugins, factoryPluginIds, factoryPluginParams } from "@/components/create-interfaces"
+import { defaultFactoryBoardBackend, defaultFactoryGateway, defaultFactoryPlugins, factoryInstallation, factoryPluginIds, factoryPluginParams } from "@/components/create-interfaces"
 import { encodeInstallationQuery } from "@/components/create-model"
 import { useInstallation } from "@/components/create-preview/installation-provider"
 import { copyToClipboardWithMeta } from "@/components/create-preview/copy-clipboard"
@@ -18,7 +18,7 @@ import { defaultAuthProviders } from "../../../../../packages/registry/installat
 export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSections)[number]["value"] }) {
   const [params] = useDesignSystemSearchParams()
   const presetCode = usePresetCode()
-  const { installation, ui, factoryOptions, factoryAgent, factoryGateway, boardBackend, boardAuth } = useInstallation()
+  const { installation, ui, factoryOptions, factoryAgent, factoryGateway, boardBackend, boardAuth, factoryStorage } = useInstallation()
   const [hasCopied, setHasCopied] = React.useState(false)
 
   const getShareUrl = () => {
@@ -34,6 +34,10 @@ export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSecti
       url.searchParams.set("ui", ui)
       if (factoryGateway.id !== defaultFactoryGateway) url.searchParams.set("boardGateway", factoryGateway.id)
       if (boardBackend !== defaultFactoryBoardBackend) url.searchParams.set("boardBackend", boardBackend)
+      if (boardBackend === "postgres") {
+        const { app } = encodeInstallationQuery(factoryInstallation(factoryGateway.id, boardAuth, factoryStorage.selection))
+        url.searchParams.set("app", app)
+      }
       if (boardAuth.join(",") !== defaultAuthProviders.join(",")) url.searchParams.set("boardAuth", boardAuth.join(","))
       for (const id of factoryPluginIds) {
         if (factoryOptions[id] !== defaultFactoryPlugins[id]) {
@@ -70,7 +74,7 @@ export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSecti
       },
     })
     setHasCopied(copied)
-  }, [params, presetCode, installation, ui, factoryOptions, factoryAgent, factoryGateway.id, boardBackend, boardAuth, tab])
+  }, [params, presetCode, installation, ui, factoryOptions, factoryAgent, factoryGateway.id, boardBackend, boardAuth, factoryStorage.selection, tab])
 
   return (
     <Button variant="outline" className="hidden sm:flex" disabled={!installation && ui !== "board"} onClick={handleCopy}>

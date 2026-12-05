@@ -30,6 +30,7 @@ import {
   defaultFactoryGateway,
   defaultFactoryPlugins,
   factoryBoardBackends,
+  factoryInstallation,
 } from "../create-interfaces";
 import type {
   AppInterface,
@@ -38,6 +39,7 @@ import type {
 } from "../create-interfaces";
 import {
   readInstallationSelection,
+  startingInstallation,
   encodeInstallationQuery,
 } from "../create-model";
 import type { CreateProvider } from "../create-model";
@@ -68,6 +70,12 @@ type InstallationContextValue = Readonly<{
   }>;
   setFactoryGateway: (id: string) => void;
   boardBackend: FactoryBoardBackend;
+  factoryStorage: Readonly<{
+    selection: NonNullable<InstallationSelection["storage"]>;
+    title: string;
+    requirements: readonly string[];
+    issues: readonly string[];
+  }>;
   boardAuth: NonNullable<InstallationSelection["auth"]>;
   setBoardAuth: (auth: NonNullable<InstallationSelection["auth"]>) => void;
   setBoardBackend: (backend: FactoryBoardBackend) => void;
@@ -261,6 +269,30 @@ export const InstallationProvider = ({
     factoryGateway?.definition?.kind === "gateway"
       ? factoryGateway.definition
       : undefined;
+  const factoryStorage = useMemo(() => {
+    const { storage } = installation ?? startingInstallation;
+    const selection = storage ?? { source: "memory", options: {} };
+    const provider = builtInCatalog.find(
+      (item) =>
+        item.definition?.kind === "storage" &&
+        item.definition.id === selection.source
+    );
+    const requirements =
+      provider?.definition?.envRequirements?.map((requirement) =>
+        requirement.options.map((option) => option.join(" + ")).join(" or ")
+      ) ?? [];
+    const { issues } = resolveInstallationSelection(
+      factoryInstallation(params.boardGateway, defaultAuthProviders, selection),
+      builtInCatalog
+    );
+    return {
+      selection,
+      title: provider?.title ?? selection.source,
+      requirements,
+      issues: issues.map((issue) => `File storage: ${issue}`),
+    };
+  }, [builtInCatalog, installation, params.boardGateway]);
+
   const value = useMemo<InstallationContextValue>(
     () => ({
       ui: params.ui,
@@ -288,6 +320,7 @@ export const InstallationProvider = ({
         }));
       },
       boardBackend: params.boardBackend,
+      factoryStorage,
       boardAuth:
         authSelectionSchema.safeParse(params.boardAuth).data ??
         defaultAuthProviders,
@@ -428,6 +461,7 @@ export const InstallationProvider = ({
       factoryAgent,
       factoryGateway,
       factoryGatewayDefinition,
+      factoryStorage,
       params.boardSearch,
       params.boardImages,
       params.boardVideo,

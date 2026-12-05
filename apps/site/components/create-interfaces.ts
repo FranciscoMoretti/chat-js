@@ -46,19 +46,13 @@ export const factoryBoardBackendChoices = {
     caption: "Team Board",
     icon: "setup/vercel",
     description:
-      "Use your Vercel team’s Board. Vercel stores messages and files and runs scheduled work.",
-    requirements: [],
+      "Vercel stores Board conversations and tasks and runs scheduled work.",
   },
   postgres: {
     label: "Bring your own Postgres",
     caption: "Your database",
     icon: "database",
-    description:
-      "Store Board messages and tasks in your Postgres database. Private Vercel Blob stores attachments and Vercel Queues runs schedules and retries on deployments.",
-    requirements: [
-      "FACTORY_BOARD_DATABASE_URL",
-      "BLOB_READ_WRITE_TOKEN or BLOB_STORE_ID with VERCEL_OIDC_TOKEN",
-    ],
+    description: "On Vercel, Queues handles Board schedules and retries.",
   },
 } as const satisfies Readonly<
   Record<
@@ -68,10 +62,10 @@ export const factoryBoardBackendChoices = {
       caption: string;
       icon: "setup/vercel" | "database";
       description: string;
-      requirements: readonly string[];
     }
   >
 >;
+export const managedBoardStorage = "Included with Vercel Board";
 export const defaultFactoryGateway = createCatalog.gateway.defaultValue;
 const registryItems = [
   "factory-shared-ui",
@@ -85,10 +79,12 @@ export const appearanceRegistryUrl = (origin: string) =>
 
 export const factoryInstallation = (
   gateway: string,
-  auth: NonNullable<InstallationSelection["auth"]> = defaultAuthProviders
+  auth: NonNullable<InstallationSelection["auth"]> = defaultAuthProviders,
+  storage?: InstallationSelection["storage"]
 ): InstallationSelection => ({
   gateway,
   auth,
+  storage,
   plugins: ["search"],
   tools: [],
 });

@@ -1,4 +1,5 @@
-import { factoryBoardBackendChoices } from "../create-interfaces";
+import { validFactoryModel } from "../create-factory-agent";
+import { managedBoardStorage } from "../create-interfaces";
 import type { FactoryBoardBackend } from "../create-interfaces";
 import { authProviderEnv } from "../../../../packages/registry/installation";
 import type { InstallationSelection } from "../../../../packages/registry/installation";
@@ -14,6 +15,15 @@ export type SetupDestination =
   | "plugins";
 export type ConfigureSetup = (destination?: SetupDestination) => void;
 export const factoryModelIssue = "Enter a model ID from the selected gateway.";
+
+export const factorySetupIssues = (
+  model: string,
+  backend: FactoryBoardBackend,
+  storageIssues: readonly string[]
+) => [
+  ...(validFactoryModel(model) ? [] : [factoryModelIssue]),
+  ...(backend === "postgres" ? storageIssues : []),
+];
 
 export const setupAction = (issue: string) => {
   if (issue === factoryModelIssue) {
@@ -51,26 +61,46 @@ export type SetupRequirementGroup = Readonly<{
   variables?: readonly string[];
 }>;
 
+const databaseNotes = {
+  chat: "PostgreSQL stores chat history and accounts. Local agent workflows share it by default.",
+  managed: "PostgreSQL is required for ChatJS accounts.",
+  postgres:
+    "ChatJS and Board share one PostgreSQL database by default. Board uses its own schema.",
+} as const;
+
+export const databaseRequirement = (mode: "chat" | FactoryBoardBackend) => ({
+  title: "Database",
+  note:
+    mode === "postgres"
+      ? `${databaseNotes.postgres} Set FACTORY_BOARD_DATABASE_URL only if you want a separate Board database.`
+      : databaseNotes[mode],
+  variables: ["DATABASE_URL"],
+});
+
 export const factoryRequirements = (
   backend: FactoryBoardBackend,
   gateway: { title: string; requirements: readonly string[] },
-  auth: NonNullable<InstallationSelection["auth"]>
+  auth: NonNullable<InstallationSelection["auth"]>,
+  storage: {
+    selection: { source: string };
+    title: string;
+    requirements: readonly string[];
+  }
 ): readonly SetupRequirementGroup[] => [
   { title: gateway.title, variables: gateway.requirements },
+  databaseRequirement(backend),
   {
-    title: "App database",
-    note: "Use a Postgres connection for ChatJS and local agent workflows.",
-    variables: ["DATABASE_URL"],
+    title: "File storage",
+    ...(backend === "managed"
+      ? { note: `${managedBoardStorage}.` }
+      : {
+          note:
+            storage.selection.source === "memory"
+              ? "Files are held in memory and disappear on restart. Use this for local development."
+              : `Configure private file storage with ${storage.title} through the ChatJS Files SDK adapter.`,
+          variables: storage.requirements,
+        }),
   },
-  ...(backend === "postgres"
-    ? [
-        {
-          title: "Board storage",
-          note: "Use a separate pooled Postgres connection for Board data and a private Blob store for attachments. The database role must be able to create tables.",
-          variables: factoryBoardBackendChoices.postgres.requirements,
-        },
-      ]
-    : []),
   {
     title: "App secrets",
     note: "Generate a different secret for each.",
@@ -83,12 +113,12 @@ export const factoryRequirements = (
   },
   {
     title: "Account sign-in",
-    note: "Configure the OAuth providers you selected. Board uses the signed-in account for posts.",
+    note: "Board uses the same ChatJS account and session. Configure the OAuth providers you selected for the app.",
     variables: auth.flatMap((provider) => authProviderEnv[provider]),
   },
   {
     title: "Hosted access",
-    note: "Use your protected production URL as APP_URL and register it with your OAuth providers. Enable Vercel Deployment Protection for that URL and Trusted Sources for the agent’s callbacks.",
+    note: "The generated starter requires Vercel Deployment Protection for hosted Board access. Use that protected URL as APP_URL, register it with your OAuth providers, and enable Trusted Sources for the agent’s callbacks.",
     variables: ["APP_URL"],
   },
 ];
