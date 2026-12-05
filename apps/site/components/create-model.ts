@@ -74,6 +74,7 @@ export const createFactoryCommand = ({
   backend = defaultFactoryBoardBackend,
   gateway = defaultFactoryGateway,
   auth = defaultAuthProviders,
+  storage,
   preset = DEFAULT_PRESET_CONFIG,
   base = "base",
   rtl = false,
@@ -85,6 +86,7 @@ export const createFactoryCommand = ({
   backend?: FactoryBoardBackend;
   gateway?: string;
   auth?: NonNullable<InstallationSelection["auth"]>;
+  storage?: InstallationSelection["storage"];
   preset?: Readonly<PresetConfig>;
   base?: Exclude<UiBase, "ui-sdk">;
   rtl?: boolean;
@@ -93,7 +95,7 @@ export const createFactoryCommand = ({
   const native = createCommand(
     preset,
     base,
-    factoryInstallation(gateway, auth),
+    factoryInstallation(gateway, auth, storage),
     {
       cliVersion: factoryCliVersion,
       directory: factoryDirectory,

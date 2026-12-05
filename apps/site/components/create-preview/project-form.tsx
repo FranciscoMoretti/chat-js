@@ -3,7 +3,7 @@
 // ChatJS adaptation of upstream ProjectForm. Native dialog, field/toggle/tabs
 // structure is retained; ChatJS's existing installation selection replaces the
 // upstream framework/template choices because ChatJS owns its Next.js scaffold.
-import { factoryModelIssue, setupAction } from "./setup-guidance";
+import { factorySetupIssues, setupAction } from "./setup-guidance";
 import type { ConfigureSetup } from "./setup-guidance";
 import { appearanceRegistryUrl } from "../create-interfaces";
 import * as React from "react";
@@ -19,10 +19,10 @@ import { isUiBase } from "../../../../packages/registry/ui-bases";
 import type { UiBase } from "../../../../packages/registry/ui-bases";
 import { encodeAppPreset } from "../../../../packages/registry/app-preset";
 import { createCommand, createFactoryCommand } from "@/components/create-model";
-import { validFactoryModel } from "@/components/create-factory-agent";
 import {
   factoryBoardBackendChoices,
   factoryInstallation,
+  managedBoardStorage,
   interfaceLabels,
   factoryPluginIds,
 } from "@/components/create-interfaces";
@@ -158,23 +158,24 @@ const useCreationOutput = (packageManager: PackageManager) => {
     factoryGateway,
     boardBackend,
     boardAuth,
+    factoryStorage,
   } = useInstallation();
   const chat = ui === "chat";
+  const storage =
+    boardBackend === "postgres" ? factoryStorage.selection : undefined;
   const installation = chat
     ? resolution?.selection
-    : factoryInstallation(factoryGateway.id, boardAuth);
+    : factoryInstallation(factoryGateway.id, boardAuth, storage);
   const preset = decodePreset(presetCode);
   const { base } = params;
   const supported = supportsCreateExport(base, params.template, chat);
-  const invalidFactoryModel = !chat && !validFactoryModel(factoryModel);
-  const warnings = invalidFactoryModel ? [factoryModelIssue] : [];
   const issues = chat
     ? (resolution?.issues ?? ["Invalid installation options in this link."])
-    : warnings;
+    : factorySetupIssues(factoryModel, boardBackend, factoryStorage.issues);
   let command = "";
   if (
     ui === "board" &&
-    !invalidFactoryModel &&
+    issues.length === 0 &&
     preset &&
     supported &&
     base !== "ui-sdk"
@@ -186,6 +187,7 @@ const useCreationOutput = (packageManager: PackageManager) => {
       backend: boardBackend,
       gateway: factoryGateway.id,
       auth: boardAuth,
+      storage,
       preset,
       base,
       rtl: params.rtl,
@@ -230,6 +232,7 @@ const SelectionSummary = ({
     factoryOptions,
     factoryModel,
     factoryGateway,
+    factoryStorage,
     boardBackend,
   } = useInstallation();
   const chat = ui === "chat";
@@ -246,6 +249,20 @@ const SelectionSummary = ({
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">Board backend</dt>
             <dd>{factoryBoardBackendChoices[boardBackend].label}</dd>
+          </div>
+        )}
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted-foreground">Database</dt>
+          <dd>PostgreSQL</dd>
+        </div>
+        {board && (
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">File storage</dt>
+            <dd>
+              {boardBackend === "managed"
+                ? managedBoardStorage
+                : factoryStorage.title}
+            </dd>
           </div>
         )}
         {board && (
@@ -309,7 +326,7 @@ const SelectionSummary = ({
               return (
                 <div key={kind} className="flex justify-between gap-4">
                   <dt className="text-muted-foreground capitalize">
-                    {kind === "sandbox" ? "Sandbox" : kind}
+                    {kind === "storage" ? "File storage" : kind}
                   </dt>
                   <dd className="text-right">
                     {catalog.find(

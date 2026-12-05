@@ -493,6 +493,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   });
   await expect(managed).toBeChecked();
   const authentication = page.getByRole("region", { name: "Authentication" });
+  await expect(authentication).toContainText("Board uses your ChatJS sign-in.");
   await expect(authentication.locator("label")).toHaveCount(3);
   await authentication.getByText("Google", { exact: true }).click();
   await expect(
@@ -505,25 +506,70 @@ test("Board Setup shares and exports the chosen backend", async ({
   await authentication
     .getByRole("checkbox", { name: "GitHub OAuth" })
     .uncheck();
-  await expect(page.getByText("FACTORY_BOARD_DATABASE_URL")).toHaveCount(0);
+  const storage = page.getByRole("radiogroup", {
+    name: "File storage",
+  });
+  await expect(storage).toHaveCount(0);
+  const infrastructure = page.getByRole("region", { name: "Infrastructure" });
+  await infrastructure.scrollIntoViewIfNeeded();
+  await expect(
+    infrastructure.getByRole("heading", { name: "Database" })
+  ).toBeVisible();
+  await expect(infrastructure).toContainText("DATABASE_URL");
+  await expect(infrastructure).toContainText("Included with Vercel Board.");
   await uiVerify.snapshot("Board Setup with a Vercel-managed backend");
   await page.screenshot({ path: testInfo.outputPath("managed.png") });
 
   await postgres.check();
-  await expect(page.getByTestId("setup-scroll")).not.toContainText(
-    "FACTORY_BOARD_DATABASE_URL"
+  await expect(page.getByTestId("setup-scroll")).toContainText(
+    "ChatJS and Board share one PostgreSQL database by default."
   );
   await expect(page).toHaveURL(/boardBackend=postgres/u);
+  await expect(
+    storage.getByRole("radio", { name: "Vercel Blob" })
+  ).toBeChecked();
   await uiVerify.snapshot("Board Setup with a Postgres backend");
   await page.screenshot({ path: testInfo.outputPath("postgres.png") });
+
+  await page.getByRole("button", { name: /Show all .* providers/u }).click();
+  const search = page.getByRole("textbox", {
+    name: "Search storage providers",
+  });
+  await search.fill("Azure Blob");
+  await expect(
+    storage.getByRole("radio", { name: "Azure Blob Storage" })
+  ).toBeVisible();
+  await uiVerify.snapshot("Board searches the shared file storage catalog");
+  await page.getByRole("button", { name: "Show fewer providers" }).click();
+
+  const memory = storage.getByRole("radio", { name: "No persistent storage" });
+  await memory.check();
+  await expect(memory).toBeChecked();
+  await expect(infrastructure).toContainText(
+    "Use temporary storage for local development."
+  );
+  const sharedMemory = await shareUrl(page, "boardBackend=postgres");
+  expect(
+    decodeAppPreset(new URL(sharedMemory).searchParams.get("app") ?? "").storage
+      ?.source
+  ).toBe("memory");
+
+  const r2 = storage.getByRole("radio", { name: "Cloudflare R2" });
+  await r2.check();
+  const bucket = page.getByLabel("Storage bucket", { exact: true });
+  await expect(bucket).toBeVisible();
+  await bucket.fill("factory-fixtures");
+  await expect(page).toHaveURL(/[?&]app=agent1_/u);
+  await bucket.scrollIntoViewIfNeeded();
+  await uiVerify.snapshot("Board Postgres with Cloudflare R2");
 
   await page.getByRole("button", { name: "Your app summary" }).click();
   const summary = page.getByRole("complementary", { name: "Your app summary" });
   await expect(summary).toContainText("Bring your own Postgres");
   await summary.getByRole("button", { name: "Setup requirements" }).click();
-  await expect(
-    page.getByText("FACTORY_BOARD_DATABASE_URL", { exact: true })
-  ).toHaveCount(1);
+  await expect(page.getByLabel("Environment and access")).toContainText(
+    "Set FACTORY_BOARD_DATABASE_URL only if you want a separate Board database."
+  );
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
@@ -533,6 +579,8 @@ test("Board Setup shares and exports the chosen backend", async ({
   await page.goto(shared);
   await setup.click();
   await expect(postgres).toBeChecked();
+  await expect(r2).toBeChecked();
+  await expect(bucket).toHaveValue("factory-fixtures");
   await expect(
     authentication.getByRole("checkbox", { name: "Google OAuth" })
   ).toBeChecked();
@@ -545,26 +593,33 @@ test("Board Setup shares and exports the chosen backend", async ({
   const preset = /--app-preset (?<value>agent1_[A-Za-z0-9_-]+)/u.exec(
     command ?? ""
   )?.groups?.value;
-  expect(decodeAppPreset(preset ?? "").auth).toEqual(["google"]);
+  const exported = decodeAppPreset(preset ?? "");
+  expect(exported.auth).toEqual(["google"]);
+  expect(exported.storage).toEqual({
+    source: "r2",
+    options: { bucket: "factory-fixtures" },
+  });
   const requirements = page
     .getByRole("dialog", { name: "Create your ChatJS app" })
     .getByText("After installation", { exact: true });
   await requirements.click();
   const checklist = page.getByLabel("Environment and access");
   await expect(
-    checklist.getByRole("heading", { name: "App database" })
+    checklist.getByRole("heading", { name: "Database" })
   ).toBeVisible();
   await expect(
-    checklist.getByRole("heading", { name: "Board storage" })
+    checklist.getByRole("heading", { name: "File storage" })
   ).toBeVisible();
+  await expect(checklist).toContainText("Cloudflare R2");
+  await expect(checklist).toContainText("R2_ACCOUNT_ID");
   await expect(
     checklist.getByText("DATABASE_URL", { exact: true })
   ).toHaveCount(1);
   await expect(
     checklist.getByText("FACTORY_BOARD_DATABASE_URL", { exact: true })
-  ).toHaveCount(1);
+  ).toHaveCount(0);
   await checklist
-    .getByRole("heading", { name: "Board storage" })
+    .getByRole("heading", { name: "File storage" })
     .scrollIntoViewIfNeeded();
   await expect(
     checklist.getByText("AUTH_GOOGLE_ID", { exact: true })
@@ -579,8 +634,13 @@ test("Board Setup shares and exports the chosen backend", async ({
   );
   await requirements.click();
   await expect(
-    checklist.getByRole("heading", { name: "Board storage" })
-  ).toHaveCount(0);
+    checklist.getByRole("heading", { name: "File storage" })
+  ).toHaveCount(1);
+  await expect(checklist).toContainText("Included with Vercel Board.");
+  await expect(
+    checklist.getByText("DATABASE_URL", { exact: true })
+  ).toHaveCount(1);
+  await expect(checklist).not.toContainText("R2_ACCOUNT_ID");
   await expect(
     checklist.getByRole("heading", { name: "Hosted access" })
   ).toHaveCount(1);
