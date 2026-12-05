@@ -376,8 +376,10 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await expect(searchButton).toHaveCount(0);
 
   await setupTab.click();
-  await expect(page.getByTestId("setup-scroll")).not.toContainText(
-    /AI_GATEWAY_API_KEY|DATABASE_URL|FACTORY_BOARD_SECRET/u
+  const setup = page.getByTestId("setup-scroll");
+  await expect(setup).toContainText("DATABASE_URL");
+  await expect(setup).not.toContainText(
+    /AI_GATEWAY_API_KEY|FACTORY_BOARD_SECRET/u
   );
   await expect(
     page
