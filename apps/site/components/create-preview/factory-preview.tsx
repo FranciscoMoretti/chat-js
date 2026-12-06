@@ -1,199 +1,87 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useTheme } from "next-themes";
+import { useEffect, useState } from "react";
+import { FactoryBoard } from "@/components/factory-board/factory-board";
 import { usePreviewDesignSystem } from "./design-system-context";
-import { defaultFactoryPlugins, factoryPluginIds } from "../create-interfaces";
-import type { FactoryOptions } from "../create-interfaces";
-import type {
-  FactoryPreviewOptions,
-  FactoryPreviewRuntime,
-  FactoryPreviewSession,
-} from "./factory-preview-contract";
+import { createFactoryFixtureTransport } from "./factory-fixture-transport";
+import fixtures from "./factory-preview-fixtures.mts";
+import { factoryPreviewScenes } from "./factory-preview-paths.mts";
+import { previewSession } from "./preview-plugins";
 
-const assetRoot = "/create/factory/preview";
-
-let loading: Promise<FactoryPreviewRuntime> | undefined;
-
-const loadScript = async () => {
-  const script = document.createElement("script");
-  script.type = "module";
-  script.src = `${assetRoot}/app.js`;
-  const loaded = Promise.withResolvers<true>();
-  script.addEventListener(
-    "load",
-    () => {
-      loaded.resolve(true);
-    },
-    { once: true }
+const PreviewBoardContent = ({
+  scenario,
+  scene,
+}: {
+  scenario: string | null;
+  scene: string;
+}) => {
+  const { resolvedTheme, setTheme } = useTheme();
+  // One in-memory Board per preview, including writes between scene changes.
+  // oxlint-disable-next-line react/hook-use-state
+  const [fixture] = useState(() =>
+    createFactoryFixtureTransport({
+      readOnly: scenario === "read-only",
+      rejectReplies: scenario === "reply-error",
+    })
   );
-  script.addEventListener(
-    "error",
-    () => {
-      loaded.reject(new Error("The Factory preview could not load."));
-    },
-    { once: true }
-  );
-  document.head.append(script);
-  await loaded.promise;
-  const { chatjsFactoryPreview } = window;
-  if (!chatjsFactoryPreview) {
-    throw new Error("The Factory preview could not start.");
-  }
-  return chatjsFactoryPreview;
-};
-const loadInspector = async () => {
-  loading ??= loadScript();
-  const runtime = await loading;
-  return runtime;
-};
-
-const notifyReady = () => {
-  window.parent.postMessage(
-    { type: "chatjs:create-preview-ready" },
-    window.location.origin
-  );
-};
-
-const previewOptions = (input: unknown): FactoryOptions => {
-  if (input === null || typeof input !== "object") {
-    return defaultFactoryPlugins;
-  }
-  return {
-    ...defaultFactoryPlugins,
-    ...Object.fromEntries(
-      Object.entries(input).filter(
-        ([key, value]) =>
-          factoryPluginIds.some((id) => id === key) &&
-          typeof value === "boolean"
-      )
-    ),
-  };
-};
-
-export const FactoryPreview = () => {
-  const [{ item, base, rtl, style, iconLibrary, menuColor }] =
-    usePreviewDesignSystem();
-  const [plugins, setPlugins] = useState<FactoryOptions>(defaultFactoryPlugins);
-  const [failed, setFailed] = useState(false);
-  const node = useRef<HTMLDivElement>(null);
-  const session = useRef<FactoryPreviewSession | null>(null);
-  const appearance = useRef<FactoryPreviewOptions | null>(null);
-
   useEffect(() => {
-    const options: FactoryPreviewOptions = {
-      scene: item,
-      base: base === "radix" ? "radix" : "base",
-      direction: rtl ? "rtl" : "ltr",
-      iconLibrary,
-      plugins,
+    const ready = () => {
+      window.parent.postMessage(
+        { type: "chatjs:create-preview-ready" },
+        window.location.origin
+      );
     };
-    appearance.current = options;
-    session.current?.update(options);
-  }, [item, base, rtl, iconLibrary, plugins]);
-
-  useEffect(() => {
-    const receive = (
-      event: MessageEvent<{ type?: string; factoryOptions?: unknown }>
-    ) => {
+    const receive = (event: MessageEvent<{ type?: string }>) => {
       if (
-        event.origin !== window.location.origin ||
-        event.source !== window.parent
+        event.origin === window.location.origin &&
+        event.source === window.parent &&
+        event.data?.type === "chatjs:create-request-preview-ready"
       ) {
-        return;
-      }
-      if (
-        event.data?.type === "chatjs:create-request-preview-ready" &&
-        session.current
-      ) {
-        notifyReady();
-      }
-      if (event.data?.type === "chatjs:create-installation") {
-        setPlugins(previewOptions(event.data.factoryOptions));
+        ready();
       }
     };
+    ready();
     window.addEventListener("message", receive);
     return () => {
       window.removeEventListener("message", receive);
+      fixture.dispose();
     };
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.dataset.menuColor = menuColor;
-    return () => {
-      delete document.documentElement.dataset.menuColor;
-    };
-  }, [menuColor]);
-
-  useEffect(() => {
-    let canceled = false;
-    const css = document.createElement("link");
-    css.rel = "stylesheet";
-    css.href = `${assetRoot}/layout.css`;
-    const styled = Promise.withResolvers<true>();
-    css.addEventListener(
-      "load",
-      () => {
-        styled.resolve(true);
-      },
-      { once: true }
-    );
-    css.addEventListener(
-      "error",
-      () => {
-        styled.reject(
-          new Error("The Factory preview stylesheet could not load.")
-        );
-      },
-      { once: true }
-    );
-    document.head.append(css);
-    const mount = async () => {
-      try {
-        const [runtime] = await Promise.all([loadInspector(), styled.promise]);
-        if (canceled || !node.current || !appearance.current) {
-          return;
-        }
-        const mounted = await runtime.mount(node.current, appearance.current);
-        if (canceled) {
-          mounted.unmount();
-          return;
-        }
-        session.current = mounted;
-        mounted.update(appearance.current);
-        notifyReady();
-      } catch {
-        if (!canceled) {
-          setFailed(true);
-          notifyReady();
-        }
-      }
-    };
-    void mount();
-    return () => {
-      canceled = true;
-      const mounted = session.current;
-      session.current = null;
-      // This is a separate React root. Wait for the host commit to finish.
-      queueMicrotask(() => {
-        mounted?.unmount();
-      });
-      css.remove();
-    };
-  }, []);
-
+  }, [fixture]);
   return (
-    <div
-      className="create-chat-preview"
-      data-testid="factory-preview"
-      data-base={base}
-      data-style={style}
-    >
-      <div ref={node} />
-      {failed && (
-        <p role="alert">
-          The Factory preview could not load. Reload to try again.
-        </p>
-      )}
-    </div>
+    <FactoryBoard
+      key={scene}
+      fixture={fixture}
+      channelPrefix="project-factory/"
+      initialLocation={
+        factoryPreviewScenes[scene] ??
+        factoryPreviewScenes["preview-board-channel"]
+      }
+      account={{
+        user: { ...previewSession.data.user, name: fixtures.identity.name },
+        isPending: false,
+        theme: resolvedTheme,
+        onThemeChange: setTheme,
+        onSignIn: () => {
+          /* Preview uses the fixture account. */
+        },
+        onSignOut: () => {
+          /* Preview uses the fixture account. */
+        },
+      }}
+    />
+  );
+};
+
+export const FactoryPreview = () => {
+  const [{ item }] = usePreviewDesignSystem();
+  const scenario = useSearchParams().get("board-fixture");
+  return (
+    <PreviewBoardContent
+      key={scenario ?? "normal"}
+      scenario={scenario}
+      scene={item}
+    />
   );
 };

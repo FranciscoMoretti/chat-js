@@ -268,12 +268,6 @@ const updateHeldTask = ({
   }
 };
 
-export const factoryFixtureScenes: Readonly<Record<string, string>> = {
-  "preview-board-thread": `/c/project-factory/docs?thread=${fixtures.thread}`,
-  "preview-board-channel": "/c/project-factory/docs",
-  "preview-board-tasks": "/tasks",
-};
-
 const matching = (query: URLSearchParams, message: MessageView) => {
   const channel = query.get("channel");
   const text = query.get("text")?.toLowerCase();
@@ -314,6 +308,7 @@ export const createFactoryFixtureTransport = ({
     )
   );
   const uploaded = new Map<string, Blob>();
+  const fileUrls = new Map<string, string>();
   const schedules = new Map<string, ScheduleView>();
   const claimTokens = new Map<string, string>();
   const events: FixtureEvent[] = [...messages.values()].map(postedEvent);
@@ -930,8 +925,9 @@ export const createFactoryFixtureTransport = ({
   ): Promise<Response> => {
     const incoming = new Request(input, init);
     const url = new URL(incoming.url);
-    // The Inspector's HTTP client uses this prefix. Never forward its requests to a live Board.
-    const key = url.pathname.replace(/^\/board(?=\/|$)/u, "") || "/";
+    const key =
+      url.pathname.replace(/^\/(?:api\/factory-board|board)(?=\/|$)/u, "") ||
+      "/";
     try {
       if (incoming.method === "GET") {
         return await read(incoming, key, url.searchParams);
@@ -974,11 +970,24 @@ export const createFactoryFixtureTransport = ({
   };
   return {
     request,
-    now: () => time,
-    account: {
-      name: identity.name,
-      handle: identity.handle,
-      avatar: identity.avatar ?? undefined,
+    fileUrl: (id: string) => {
+      const blob = uploaded.get(id);
+      if (!blob) {
+        return fixtures.assets[id];
+      }
+      const previous = fileUrls.get(id);
+      if (previous !== undefined) {
+        return previous;
+      }
+      const url = URL.createObjectURL(blob);
+      fileUrls.set(id, url);
+      return url;
+    },
+    dispose: () => {
+      for (const url of fileUrls.values()) {
+        URL.revokeObjectURL(url);
+      }
+      fileUrls.clear();
     },
   };
 };

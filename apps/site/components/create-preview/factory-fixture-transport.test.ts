@@ -22,7 +22,7 @@ test("a read-only Board fixture rejects direct replies and typing writes", async
   expect(responses.map((response) => response.status)).toEqual([403, 403]);
 });
 
-test("the preview handles the Inspector's message and task commands", async () => {
+test("the Factory preview handles Board message and task commands", async () => {
   const fixture = createFactoryFixtureTransport({
     readOnly: false,
     rejectReplies: false,
@@ -118,7 +118,7 @@ test("relative and recurring schedules share the fixture clock", async () => {
   expect(response.status).toBe(201);
   expect(await response.json()).toMatchObject({
     schedule: {
-      first: new Date(fixture.now() + 3_600_000).toISOString(),
+      first: new Date(Date.parse(fixtures.time) + 3_600_000).toISOString(),
       every: 86_400_000,
       times: 3,
     },

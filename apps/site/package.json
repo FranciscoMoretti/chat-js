@@ -3,7 +3,7 @@
   "version": "0.1.1",
   "private": true,
   "scripts": {
-    "prebuild": "(test -n \"$TURBO_HASH\" || turbo run build --filter=@chat-js/thread) && bun run build:factory-preview",
+    "prebuild": "(test -n \"$TURBO_HASH\" || turbo run build --filter=@chat-js/thread) && bun run sync:create",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -11,8 +11,8 @@
     "test:types": "next typegen . && tsc --noEmit",
     "format": "oxfmt --write .",
     "test:unit": "bun test ./components tests/home-assets.test.ts",
-    "build:factory-preview": "bun scripts/sync-create-factory.mts && bun scripts/build-factory-preview.mts",
-    "predev": "bun run build:factory-preview"
+    "sync:create": "bun scripts/sync-create-appearance.mts && bun scripts/sync-create-factory.mts",
+    "predev": "bun run sync:create"
   },
   "dependencies": {
     "@ai-sdk/react": "4.0.140",
@@ -33,6 +33,7 @@
     "@trpc/server": "^11.1.2",
     "@trpc/tanstack-react-query": "^11.1.2",
     "@vercel/analytics": "^1.5.0",
+    "@vercel/board": "0.64.0",
     "ai": "7.0.137",
     "chat-js": "workspace:*",
     "class-variance-authority": "^0.7.1",
@@ -59,11 +60,7 @@
     "@types/node": "^22.8.6",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
-    "@vercel/board": "0.57.0",
     "postcss": "^8",
-    "react-markdown": "10.1.0",
-    "remark-breaks": "4.0.0",
-    "remark-gfm": "4.0.1",
     "tailwindcss": "^4.1.12",
     "ts-morph": "^26.0.0",
     "tw-animate-css": "^1.3.7",

@@ -44,7 +44,6 @@ import {
   factoryBoardBackendChoices,
   factoryBoardBackends,
   managedBoardStorage,
-  factoryPluginIds,
 } from "../create-interfaces";
 import { FeatureChoices } from "./installation-choices";
 import {
@@ -565,7 +564,6 @@ export const SetupSummary = ({
     installation,
     resolution,
     ui,
-    factoryOptions,
     factoryAgent,
     boardBackend,
     factoryGateway,
@@ -632,14 +630,14 @@ export const SetupSummary = ({
                 </dd>
               </div>
             )}
-            <div className="flex items-center justify-between border-t pt-4">
-              <dt>Plugins</dt>
-              <dd className="tabular-nums">
-                {board
-                  ? factoryPluginIds.filter((id) => factoryOptions[id]).length
-                  : resolution?.selection.plugins.length}
-              </dd>
-            </div>
+            {!board && (
+              <div className="flex items-center justify-between border-t pt-4">
+                <dt>Plugins</dt>
+                <dd className="tabular-nums">
+                  {resolution?.selection.plugins.length}
+                </dd>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <dt>Tools</dt>
               <dd className="tabular-nums">

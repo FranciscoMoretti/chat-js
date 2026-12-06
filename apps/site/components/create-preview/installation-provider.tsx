@@ -12,7 +12,6 @@ import { useSearchParams } from "next/navigation";
 import useSWR, { mutate as refreshRegistryCache } from "swr";
 import type { ReactNode } from "react";
 import {
-  parseAsBoolean,
   parseAsArrayOf,
   parseAsString,
   parseAsStringLiteral,
@@ -28,15 +27,10 @@ import {
   appInterfaces,
   defaultFactoryBoardBackend,
   defaultFactoryGateway,
-  defaultFactoryPlugins,
   factoryBoardBackends,
   factoryInstallation,
 } from "../create-interfaces";
-import type {
-  AppInterface,
-  FactoryBoardBackend,
-  FactoryOptions,
-} from "../create-interfaces";
+import type { AppInterface, FactoryBoardBackend } from "../create-interfaces";
 import {
   readInstallationSelection,
   startingInstallation,
@@ -60,7 +54,6 @@ import type { RegistrySourcesResult } from "./registry-sources";
 
 type InstallationContextValue = Readonly<{
   ui: AppInterface;
-  factoryOptions: Readonly<FactoryOptions>;
   factoryAgent: Readonly<FactoryAgentDraft>;
   factoryModel: string;
   factoryGateway: Readonly<{
@@ -81,7 +74,6 @@ type InstallationContextValue = Readonly<{
   setBoardBackend: (backend: FactoryBoardBackend) => void;
   updateFactoryAgent: (options: Readonly<Partial<FactoryAgentDraft>>) => void;
   setUi: (ui: AppInterface) => void;
-  updateFactory: (options: Readonly<Partial<FactoryOptions>>) => void;
   catalog: readonly InstallationCatalogItem[];
   externalEveItems: readonly EveCatalogItem[];
   listedExternalAddresses: ReadonlySet<string>;
@@ -147,16 +139,6 @@ export const InstallationProvider = ({
     ).withDefault(defaultFactoryGateway),
     boardBackend: parseAsStringLiteral(factoryBoardBackends).withDefault(
       defaultFactoryBoardBackend
-    ),
-    boardSearch: parseAsBoolean.withDefault(defaultFactoryPlugins.search),
-    boardImages: parseAsBoolean.withDefault(
-      defaultFactoryPlugins["image-viewer"]
-    ),
-    boardVideo: parseAsBoolean.withDefault(
-      defaultFactoryPlugins["video-viewer"]
-    ),
-    boardSpreadsheets: parseAsBoolean.withDefault(
-      defaultFactoryPlugins["spreadsheet-viewer"]
     ),
     // Test-only fault injection; never included in shared or installation URLs.
     __previewScenario: parseAsStringLiteral([
@@ -338,22 +320,8 @@ export const InstallationProvider = ({
           }),
         }));
       },
-      factoryOptions: {
-        search: params.boardSearch,
-        "image-viewer": params.boardImages,
-        "video-viewer": params.boardVideo,
-        "spreadsheet-viewer": params.boardSpreadsheets,
-      },
       setUi: (ui) => {
         void setParams({ ui });
-      },
-      updateFactory: (options) => {
-        void setParams({
-          boardSearch: options.search,
-          boardImages: options["image-viewer"],
-          boardVideo: options["video-viewer"],
-          boardSpreadsheets: options["spreadsheet-viewer"],
-        });
       },
       catalog,
       externalEveItems,
@@ -462,10 +430,6 @@ export const InstallationProvider = ({
       factoryGateway,
       factoryGatewayDefinition,
       factoryStorage,
-      params.boardSearch,
-      params.boardImages,
-      params.boardVideo,
-      params.boardSpreadsheets,
       sources,
       setParams,
       catalogs,

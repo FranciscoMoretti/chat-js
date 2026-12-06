@@ -137,7 +137,7 @@
       ]
     },
     "strictNullChecks": true,
-    "types": ["node"],
+    "types": ["node", "bun"],
     "allowImportingTsExtensions": true
   },
   "include": [
@@ -148,5 +148,5 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "factory-scaffold"]
 }

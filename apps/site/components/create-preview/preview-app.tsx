@@ -9,13 +9,15 @@ import { PreviewUiLibraryContext } from "./preview-ui-library";
 
 export const PreviewApp = () => {
   const [{ item, base }] = usePreviewDesignSystem();
-  return isBoardPreviewScene(item) ? (
-    <FactoryPreview />
-  ) : (
+  return (
     <PreviewUiLibraryContext value={base === "radix" ? "radix" : "base"}>
-      <PreviewModelPreference>
-        <ChatPreview />
-      </PreviewModelPreference>
+      {isBoardPreviewScene(item) ? (
+        <FactoryPreview />
+      ) : (
+        <PreviewModelPreference>
+          <ChatPreview />
+        </PreviewModelPreference>
+      )}
     </PreviewUiLibraryContext>
   );
 };

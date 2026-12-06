@@ -6,6 +6,8 @@ on:
     paths:
       - "apps/site/**"
       - "apps/chat/components/**"
+      - "apps/chat/chatjs/**"
+      - "apps/chat/scripts/**"
       - "apps/chat/hooks/**"
       - "apps/chat/lib/**"
       - "apps/chat/providers/**"
@@ -21,6 +23,8 @@ on:
     paths:
       - "apps/site/**"
       - "apps/chat/components/**"
+      - "apps/chat/chatjs/**"
+      - "apps/chat/scripts/**"
       - "apps/chat/hooks/**"
       - "apps/chat/lib/**"
       - "apps/chat/providers/**"
@@ -64,8 +68,10 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Verify pinned upstream preview sources
         run: bun apps/site/scripts/generate-create-preview.ts --check
-      - name: Verify shared Factory registry sources
-        run: bun apps/site/scripts/sync-create-factory.mts --check
+      - name: Verify Factory layout, appearance, and registry revision
+        run: |
+          bun apps/site/scripts/sync-create-appearance.mts --check
+          bun apps/site/scripts/sync-create-factory.mts --check
       - run: node_modules/.bin/playwright install --with-deps chromium
       - run: bun --filter @chat-js/thread build
       - name: Capture Create with native Base UI presets

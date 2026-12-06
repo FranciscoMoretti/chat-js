@@ -160,7 +160,7 @@ const CreateEditor = ({
       <div className="flex min-h-11 shrink-0 items-center justify-between gap-3 px-4 py-2 md:px-6">
         <span className="text-muted-foreground hidden min-w-0 text-xs md:block">
           {ui === "board"
-            ? "Try channels, tasks, and thread replies."
+            ? "Customize the Factory Board and preview your preset."
             : "Choose your look and capabilities. Preview examples, then get the code."}
         </span>
         <PreviewTools />
@@ -233,8 +233,10 @@ const createTabParser = parseAsStringLiteral(createTabValues)
   .withOptions({ history: "push", clearOnDefault: false });
 
 const CreateWorkspace = () => {
-  const [view, setView] = useQueryState("tab", createTabParser);
-  const { setUi } = useInstallation();
+  const [selectedView, setView] = useQueryState("tab", createTabParser);
+  const { ui, setUi } = useInstallation();
+  const view =
+    ui === "board" && selectedView === "plugins" ? "appearance" : selectedView;
   const [{ base }, setParams] = useDesignSystemSearchParams();
   const selectInterface = (next: AppInterface) => {
     setUi(next);
@@ -292,11 +294,13 @@ const CreateWorkspace = () => {
           className="order-last w-full lg:order-none lg:w-[29rem]"
         >
           <TabsTrigger value="app">App</TabsTrigger>
-          {createSections.map(({ value, label }) => (
-            <TabsTrigger key={value} value={value}>
-              {label}
-            </TabsTrigger>
-          ))}
+          {createSections
+            .filter(({ value }) => ui !== "board" || value !== "plugins")
+            .map(({ value, label }) => (
+              <TabsTrigger key={value} value={value}>
+                {label}
+              </TabsTrigger>
+            ))}
         </TabsList>
         <div className="flex max-w-full flex-wrap items-center justify-end gap-2 lg:flex-nowrap">
           <ModeSwitcher keyboardShortcut />

@@ -5,6 +5,8 @@ import type {
   Me,
   MessageView,
 } from "@vercel/board";
+import sitePackage from "../../package.json" with { type: "json" };
+import { fixtureThread } from "./factory-preview-paths.mts";
 
 interface BoardPreviewFixtures {
   thread: string;
@@ -20,7 +22,7 @@ interface BoardPreviewFixtures {
 
 // Recorded from the pinned Board SDK's local backend. Times are fixed for captures.
 const fixtures: BoardPreviewFixtures = {
-  thread: "10",
+  thread: fixtureThread,
   decision: "4",
   time: "2026-10-29T12:05:30.000Z",
   identity: {
@@ -37,7 +39,7 @@ const fixtures: BoardPreviewFixtures = {
     },
   },
   discovery: {
-    version: "0.57.0",
+    version: sitePackage.dependencies["@vercel/board"],
     url: "http://in-process.board/api/board",
     audience: "http://in-process.board",
     team_id: null,
