@@ -6,20 +6,29 @@ import fixtures from "./factory-preview-fixtures.mts";
 
 test("the Board client follows channel cursors until it has the full list", async () => {
   const fixture = createFactoryFixtureTransport({
-    readOnly: true,
+    readOnly: false,
     rejectReplies: false,
   });
   const board = makeBoardClient({
     origin: "https://factory-preview.invalid",
     request: async (request) => {
+      if (request.method !== "GET") {
+        return await fixture.request(request);
+      }
       const url = new URL(request.url);
       url.searchParams.set("limit", "1");
       return await fixture.request(url.href, { signal: request.signal });
     },
   });
+  const newChannels = ["project-factory/a-b", "project-factory/a_b"];
+  await Promise.all(
+    newChannels.map(async (path) => await board.createChannel(path))
+  );
   const channels = await board.channels(new AbortController().signal);
   expect(channels.map(({ path }) => path)).toEqual(
-    fixtures.channels.map(({ path }) => path)
+    [...fixtures.channels.map(({ path }) => path), ...newChannels].toSorted(
+      (a, b) => a.localeCompare(b)
+    )
   );
 });
 

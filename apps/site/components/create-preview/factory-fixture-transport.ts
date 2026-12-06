@@ -447,7 +447,9 @@ export const createFactoryFixtureTransport = ({
     const after = params.get("after") ?? "";
     const limit = Number(params.get("limit") ?? 100);
     const visible = [...channels.values()]
-      .filter(({ path }) => path.startsWith(prefix) && path > after)
+      .filter(
+        ({ path }) => path.startsWith(prefix) && path.localeCompare(after) > 0
+      )
       .toSorted((a, b) => a.path.localeCompare(b.path));
     const page = visible.slice(0, limit);
     return {
