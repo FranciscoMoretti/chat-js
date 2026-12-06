@@ -320,23 +320,17 @@ export const checkNativeRuntime = async (options: RuntimeOptions) => {
       url.searchParams.set("base", options.uiBase);
       url.searchParams.set("rtl", String(rtl));
       url.searchParams.set("pointer", "true");
-      const { selection, capabilities } = parseAgentRecipe(
+      const { selection: installation, capabilities } = parseAgentRecipe(
         await Bun.file(path.join(options.app, recipePath)).json()
       );
-      const storage = capabilities.find(
-        ({ source }) => source === selection.storage?.source
-      );
-      assert.ok(
-        selection.storage && storage,
-        "Generated app storage is missing"
-      );
-      const installation = {
-        ...selection,
-        storage: {
-          ...selection.storage,
-          source: storageDefinitionSchema.parse(storage.item.meta?.chatjs).id,
-        },
-      };
+      if (installation.storage !== undefined) {
+        const { source } = installation.storage;
+        const storage = capabilities.find((item) => item.source === source);
+        assert.ok(storage, "Generated app storage capability is missing");
+        installation.storage.source = storageDefinitionSchema.parse(
+          storage.item.meta?.chatjs
+        ).id;
+      }
       url.searchParams.set("app", encodeAppPreset(installation));
       await create.goto(url.href, { waitUntil: "domcontentloaded" });
       const frame = create.frameLocator("iframe");
