@@ -1,12 +1,11 @@
 "use client";
 
-import { Activity, useState } from "react";
+import { useState } from "react";
 import { Gallery } from "../../../chat/chatjs/plugins/image-gallery/gallery";
 import type {
   GalleryFilter,
   GalleryImage,
 } from "../../../chat/chatjs/plugins/image-gallery/gallery-types";
-import { ChatWorkspaceContent } from "../../../chat/components/chat/chat-workspace";
 import { sampleConversation } from "./preview-data";
 
 const landscape = (sky: string, sun: string, ridge: string, valley: string) =>
@@ -76,7 +75,7 @@ const samples: readonly GalleryImage[] = [
 // The sample still comes from the same CC0 clip as the video tool example.
 const sampleFileUrl = (key: string) => `/create/samples/${key}`;
 
-const PreviewGalleryContent = () => {
+export const PreviewImageGallery = () => {
   const [images, setImages] = useState(samples);
   const [filter, setFilter] = useState<GalleryFilter>({
     format: "all",
@@ -108,18 +107,3 @@ const PreviewGalleryContent = () => {
     />
   );
 };
-
-export const PreviewImageGallery = ({
-  enabled,
-  active,
-}: {
-  readonly enabled: boolean;
-  readonly active: boolean;
-}) =>
-  enabled && (
-    <Activity mode={active ? "visible" : "hidden"}>
-      <ChatWorkspaceContent className="min-w-0 overflow-y-auto">
-        <PreviewGalleryContent />
-      </ChatWorkspaceContent>
-    </Activity>
-  );

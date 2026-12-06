@@ -5,6 +5,9 @@ import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import type { Request } from "playwright";
 import { expect as baseExpect } from "playwright/test";
+import { decodeAppPreset, encodeAppPreset } from "../../registry/app-preset";
+import { storageDefinitionSchema } from "../../registry/metadata";
+import { parseAgentRecipe, recipePath } from "../src/helpers/agent-recipe";
 
 const expect = baseExpect.configure({ timeout: 60_000 });
 
@@ -114,7 +117,7 @@ export const checkNativeRuntime = async (options: RuntimeOptions) => {
     await expect(
       page.locator('[data-slot="sidebar-container"]')
     ).toHaveAttribute("data-side", rtl ? "right" : "left");
-    const composer = page.getByTestId("multimodal-input");
+    const composer = page.getByRole("main").getByTestId("multimodal-input");
     await expect(composer).toBeVisible();
     await expect(composer).toBeEditable();
     await expect(
@@ -317,27 +320,26 @@ export const checkNativeRuntime = async (options: RuntimeOptions) => {
       url.searchParams.set("base", options.uiBase);
       url.searchParams.set("rtl", String(rtl));
       url.searchParams.set("pointer", "true");
-      url.searchParams.set(
-        "gateway",
-        options.uploads ? "openrouter" : "vercel"
+      const { selection: installation, capabilities } = parseAgentRecipe(
+        await Bun.file(path.join(options.app, recipePath)).json()
       );
-      url.searchParams.set("uploads", String(options.uploads));
-      url.searchParams.set("storage", options.uploads ? "s3" : "vercel-blob");
-      if (options.uploads) {
-        url.searchParams.set(
-          "storage-config",
-          JSON.stringify({ bucket: "chatjs-native-smoke" })
-        );
+      if (installation.storage !== undefined) {
+        const { source } = installation.storage;
+        const storage = capabilities.find((item) => item.source === source);
+        assert.ok(storage, "Generated app storage capability is missing");
+        installation.storage.source = storageDefinitionSchema.parse(
+          storage.item.meta?.chatjs
+        ).id;
       }
+      url.searchParams.set("app", encodeAppPreset(installation));
       await create.goto(url.href, { waitUntil: "domcontentloaded" });
       const frame = create.frameLocator("iframe");
-      await expect(frame.getByTestId("chat-preview")).toHaveAttribute(
-        "data-preset",
-        options.preset
-      );
-      const previewTheme = await frame
-        .getByTestId("chat-preview")
-        .evaluate(readTheme);
+      const preview = frame.getByTestId("chat-preview");
+      await expect(preview).toHaveAttribute("data-preset", options.preset);
+      await expect(
+        preview.getByRole("main").getByTestId("multimodal-input")
+      ).toBeEditable();
+      const previewTheme = await preview.evaluate(readTheme);
       assert.deepEqual(
         previewTheme,
         theme,
@@ -346,6 +348,7 @@ export const checkNativeRuntime = async (options: RuntimeOptions) => {
       await create.screenshot({
         path: path.join(options.output, "create-desktop-light.png"),
         animations: "disabled",
+        caret: "initial",
       });
       screenshots.push("create-desktop-light.png");
       await create
@@ -354,26 +357,21 @@ export const checkNativeRuntime = async (options: RuntimeOptions) => {
         .click();
       const command = await create.getByTestId("create-command").textContent();
       assert.ok(command !== null && command !== "");
+      const [createCommand] = command.split(" && ");
       assert.ok(
-        command.endsWith(
+        createCommand?.endsWith(
           ` -- --preset ${options.preset} --base ${options.uiBase} ${rtl ? "--rtl" : "--no-rtl"} --pointer`
         ),
         "Website must emit exactly the native flags exercised by generation"
       );
+      const appPreset = /--app-preset (?<code>agent1_[A-Za-z0-9_-]+)/u.exec(
+        createCommand
+      )?.groups?.code;
       assert.ok(
-        command.includes(
-          options.uploads
-            ? "--gateway openrouter --attachments --storage-provider s3"
-            : "--gateway vercel --no-attachments --storage-provider vercel-blob"
-        )
+        appPreset !== undefined,
+        "Get Code must include the app preset"
       );
-      if (options.uploads) {
-        assert.ok(
-          command.includes(
-            `--storage-config '{"bucket":"chatjs-native-smoke"}'`
-          )
-        );
-      }
+      assert.deepEqual(decodeAppPreset(appPreset), installation);
       await create.keyboard.press("Escape");
       await create
         .getByRole("button", { name: "Toggle theme", exact: true })
@@ -392,6 +390,7 @@ export const checkNativeRuntime = async (options: RuntimeOptions) => {
       await create.screenshot({
         path: path.join(options.output, "create-mobile-dark.png"),
         animations: "disabled",
+        caret: "initial",
       });
       screenshots.push("create-mobile-dark.png");
     }

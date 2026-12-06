@@ -43,7 +43,7 @@ import { ChatHeaderView } from "../../../chat/components/chat-header-view";
 import { ChatConversationScreen } from "../../../chat/components/chat/chat-conversation-screen";
 import {
   ChatWorkspace,
-  ChatWorkspaceContent,
+  ChatWorkspaceProvider,
 } from "../../../chat/components/chat/chat-workspace";
 import { startingInstallation } from "../create-model";
 import { usePreviewDesignSystem } from "./design-system-context";
@@ -66,8 +66,10 @@ const readPreset = (code: string) =>
 const conversationScene = (item: string, previous = "preview-02") =>
   item === galleryPreviewScene ? previous : item;
 
-const showImageGallery = (item: string, enabled: boolean) =>
-  enabled && item === galleryPreviewScene;
+const previewGalleryPanel = (item: string, enabled: boolean) =>
+  enabled
+    ? { active: item === galleryPreviewScene, content: <PreviewImageGallery /> }
+    : undefined;
 
 export const ChatPreview = () => {
   const [params, setParams] = usePreviewDesignSystem();
@@ -147,7 +149,6 @@ export const ChatPreview = () => {
   const availableTools = previewTools(installation.tools ?? []);
 
   const galleryEnabled = installation.plugins.includes("image-gallery");
-  const showGallery = showImageGallery(params.item, galleryEnabled);
   const uploads = installation.plugins.includes("attachment-uploads");
   useLayoutEffect(
     () => () => {
@@ -356,7 +357,7 @@ export const ChatPreview = () => {
                 },
               }}
             >
-              <ChatWorkspace
+              <ChatWorkspaceProvider
                 className="create-chat-preview bg-background text-foreground flex h-dvh min-h-0 w-full text-sm"
                 data-testid="chat-preview"
                 data-base={params.base}
@@ -366,41 +367,38 @@ export const ChatPreview = () => {
                 data-mode={mode}
               >
                 <KeyboardShortcuts />
-                <ChatSidebar
-                  direction={direction}
-                  chatId={sampleConversation.id}
-                  history={{ ownerId: "preview-user", history: undefined }}
-                  ownerId="preview-user"
-                  onChatSelect={() => {
-                    selectScene("preview-02");
-                  }}
-                  account={{
-                    user: previewSession.data.user,
-                    isPending: false,
-                    theme: resolvedTheme,
-                    onThemeChange: setTheme,
-                    onSignIn: () => {
-                      toast.info(
-                        "Authentication is available in the generated app."
-                      );
-                    },
-                    onSignOut: () => {
-                      toast.info(
-                        "This is a sample account; no session was signed out."
-                      );
-                    },
-                  }}
-                  onProjectSelect={() => {
-                    selectScene("preview-02");
-                  }}
-                />
-                <PreviewImageGallery
-                  enabled={galleryEnabled}
-                  active={showGallery}
-                />
-                <ChatWorkspaceContent
-                  hidden={showGallery}
-                  className="[&[hidden]]:hidden"
+                <ChatWorkspace
+                  alternate={previewGalleryPanel(params.item, galleryEnabled)}
+                  sidebar={
+                    <ChatSidebar
+                      direction={direction}
+                      chatId={sampleConversation.id}
+                      history={{ ownerId: "preview-user", history: undefined }}
+                      ownerId="preview-user"
+                      onChatSelect={() => {
+                        selectScene("preview-02");
+                      }}
+                      account={{
+                        user: previewSession.data.user,
+                        isPending: false,
+                        theme: resolvedTheme,
+                        onThemeChange: setTheme,
+                        onSignIn: () => {
+                          toast.info(
+                            "Authentication is available in the generated app."
+                          );
+                        },
+                        onSignOut: () => {
+                          toast.info(
+                            "This is a sample account; no session was signed out."
+                          );
+                        },
+                      }}
+                      onProjectSelect={() => {
+                        selectScene("preview-02");
+                      }}
+                    />
+                  }
                 >
                   <ChatConversationScreen
                     branchId={scene}
@@ -607,8 +605,8 @@ export const ChatPreview = () => {
                       />
                     }
                   />
-                </ChatWorkspaceContent>
-              </ChatWorkspace>
+                </ChatWorkspace>
+              </ChatWorkspaceProvider>
             </ChatNavigationContext>
           </Activity>
         </PreviewRuntime>

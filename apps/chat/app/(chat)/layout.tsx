@@ -4,13 +4,13 @@ import React, { Suspense } from "react";
 import { getChatModels } from "@/app/actions/get-chat-models";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ChatLoadingShell } from "@/components/chat-loading-shell";
+import {
+  ChatWorkspace,
+  ChatWorkspaceProvider,
+} from "@/components/chat/chat-workspace";
 import { EveDeletionProvider } from "@/components/eve/eve-deletion-provider";
 import { EveRuntimeProvider } from "@/components/eve/eve-runtime-provider";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
-import {
-  ChatWorkspace,
-  ChatWorkspaceContent,
-} from "@/components/chat/chat-workspace";
 import {
   getConfiguredWebChatModel,
   getDefaultWebChatModelId,
@@ -78,24 +78,20 @@ const ChatLayout = async ({
   const cookieStore = await cookies();
   const defaultOpen = cookieStore.get("sidebar_state")?.value === "true";
 
-  const content = (
-    <>
-      <AppSidebar />
-      <ChatWorkspaceContent className="h-dvh min-w-0">
-        <Suspense fallback={<ChatLoadingShell />}>
-          <ChatLayoutDynamic>{children}</ChatLayoutDynamic>
-        </Suspense>
-      </ChatWorkspaceContent>
-    </>
-  );
   return (
     <TRPCReactProvider>
       <SessionProvider>
-        <ChatWorkspace defaultOpen={defaultOpen}>
+        <ChatWorkspaceProvider defaultOpen={defaultOpen}>
           <ChatPlugins>
-            <EveDeletionProvider>{content}</EveDeletionProvider>
+            <EveDeletionProvider>
+              <ChatWorkspace sidebar={<AppSidebar />}>
+                <Suspense fallback={<ChatLoadingShell />}>
+                  <ChatLayoutDynamic>{children}</ChatLayoutDynamic>
+                </Suspense>
+              </ChatWorkspace>
+            </EveDeletionProvider>
           </ChatPlugins>
-        </ChatWorkspace>
+        </ChatWorkspaceProvider>
       </SessionProvider>
     </TRPCReactProvider>
   );
