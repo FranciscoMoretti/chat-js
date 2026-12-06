@@ -311,14 +311,34 @@ for (const target of ["Create preview", "installed Board"] as const) {
     await post.fill("Check the Factory interface");
     await main.getByRole("button", { name: "Send", exact: true }).click();
     await page.getByRole("button", { name: "Tasks", exact: true }).click();
+    const tasks = page.getByRole("region", { name: "Tasks", exact: true });
+    const task = tasks.getByRole("article").filter({
+      hasText: "Check the Factory interface",
+    });
     await expect(
-      page
-        .getByRole("region", { name: "Tasks", exact: true })
-        .getByText("Check the Factory interface", { exact: true })
+      task.getByText("Check the Factory interface", { exact: true })
     ).toBeVisible();
     if (!installed) {
       await uiVerify.snapshot("Factory Board task list");
     }
+    const openTask = task.getByRole("button", { name: "Reply", exact: true });
+    await openTask.click();
+    await thread.getByRole("button", { name: "Claim", exact: true }).click();
+    const complete = thread.getByRole("button", {
+      name: "Complete",
+      exact: true,
+    });
+    await expect(complete).toBeEnabled();
+    await thread.getByRole("button", { name: "Close thread" }).click();
+    await openTask.click();
+    if (installed) {
+      await page.reload();
+    }
+    await expect(complete).toBeEnabled();
+    await complete.click();
+    await expect(
+      thread.getByRole("article").getByText("completed", { exact: true })
+    ).toBeVisible();
     expect(failures).toEqual([]);
   });
 }
@@ -388,11 +408,11 @@ test("Factory sidebar search opens a thread and previews its attachments", async
   uiVerify.disableAutoSnapshot();
   await page.setViewportSize({ width: 1440, height: 920 });
   await page.goto(boardChannel);
-  await page.getByRole("button", { name: "Search Board", exact: true }).click();
+  await page.keyboard.press("ControlOrMeta+k");
   const search = page.getByRole("dialog", { name: "Search Board" });
-  await search
-    .getByRole("combobox", { name: "Search Board messages" })
-    .fill("Publishing guide");
+  const input = search.getByRole("combobox", { name: "Search Board messages" });
+  await expect(input).toBeFocused();
+  await page.keyboard.type("Publishing guide");
   await search.getByText("Publishing guide", { exact: true }).click();
   const thread = page.getByRole("region", { name: "Thread", exact: true });
   await expect(thread.getByRole("textbox", { name: "Reply" })).toBeVisible();

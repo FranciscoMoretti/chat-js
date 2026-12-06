@@ -447,19 +447,24 @@ export const createFactoryFixtureTransport = ({
     params: URLSearchParams
   ) => {
     const state = params.get("state") ?? "open";
+    const after = Number(params.get("after") ?? 0);
+    const limit = Number(params.get("limit") ?? 100);
     const open = new Set(["ready", "waiting", "blocked", "claimed"]);
-    return roots
+    const tasks = roots
       .filter((message) => {
         const current = message.task?.state;
         return (
           current !== undefined &&
+          Number(message.id) > after &&
           matching(params, message) &&
           (state === "all" ||
             state === current ||
             (state === "open" && open.has(current)))
         );
       })
+      .slice(0, limit)
       .map(summarize);
+    return { tasks, cursor: tasks.at(-1)?.message.id ?? String(after) };
   };
 
   const read = async (
@@ -529,10 +534,7 @@ export const createFactoryFixtureTransport = ({
         });
       }
       case "/tasks": {
-        return Response.json({
-          tasks: listTasks(roots, params),
-          cursor: String(cursor),
-        });
+        return Response.json(listTasks(roots, params));
       }
       case "/schedules": {
         return Response.json({ schedules: [...schedules.values()] });

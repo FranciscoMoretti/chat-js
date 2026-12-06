@@ -3,6 +3,7 @@
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import type { ChannelView, ThreadSummaryView } from "@vercel/board";
 import type { BoardLocation } from "./board-location";
+import { boardTaskPageSize } from "./board-client";
 import type { FactoryBoardClient } from "./board-client";
 
 export const queryRoot = ["factory-board"] as const;
@@ -84,9 +85,15 @@ export const useBoardView = (
   const channel = location.channel ?? channels[0]?.path;
   const { view } = location;
   const threads = useChannelThreads(board, channel, view === "channel");
-  const tasks = useQuery({
+  const tasks = useInfiniteQuery({
     queryKey: [...queryRoot, "tasks", tasksState],
-    queryFn: async ({ signal }) => await board.tasks(tasksState, signal),
+    queryFn: async ({ pageParam, signal }) =>
+      await board.tasks(tasksState, pageParam, signal),
+    initialPageParam: "",
+    getNextPageParam: (page, _pages, after) =>
+      page.tasks.length === boardTaskPageSize && page.cursor !== after
+        ? page.cursor
+        : null,
     enabled: view === "tasks",
     refetchInterval: pollMs,
   });
@@ -102,9 +109,16 @@ export const useBoardView = (
     case "tasks": {
       return {
         ...base,
-        summaries: tasks.data?.tasks ?? [],
+        summaries: uniqueThreads(
+          tasks.data?.pages.flatMap((page) => page.tasks) ?? []
+        ),
         ...status(tasks.error, tasks.isPending),
-        earlier: undefined,
+        more: tasks.hasNextPage
+          ? {
+              fetch: tasks.fetchNextPage,
+              pending: tasks.isFetchingNextPage,
+            }
+          : undefined,
       };
     }
     case "channel": {
@@ -114,7 +128,7 @@ export const useBoardView = (
         ...base,
         summaries: uniqueThreads(summaries),
         ...status(threads.error, channel !== undefined && threads.isPending),
-        earlier: threads.hasNextPage
+        more: threads.hasNextPage
           ? {
               fetch: threads.fetchNextPage,
               pending: threads.isFetchingNextPage,
@@ -132,7 +146,7 @@ export const useBoardView = (
           activity.find((entry) => entry.isError)?.error,
           activity.some((query) => query.isPending)
         ),
-        earlier: undefined,
+        more: undefined,
       };
     }
     default: {

@@ -13,9 +13,14 @@ import type {
 export const boardApi = "/api/factory-board";
 export const boardFileLimit = 100 * 1024 * 1024;
 export const boardFileCount = 10;
+export const boardTaskPageSize = 100;
 const inlineLimit = 4 * 1024 * 1024;
 const jsonHeaders = { "content-type": "application/json" };
 const boardError = z.object({ error: z.object({ message: z.string() }) });
+const taskClaimSchema = z.object({ epoch: z.number(), token: z.string() });
+type TaskClaim = z.infer<typeof taskClaimSchema>;
+const taskClaimKey = (id: string, actor: string) =>
+  `chatjs:factory-board-claim:${actor}:${id}`;
 
 interface ReadOptions {
   channel: string;
@@ -39,6 +44,41 @@ export const makeBoardClient = ({
   request?: (request: Request) => Promise<Response>;
   fileUrl?: (id: string) => string | undefined;
 }) => {
+  const taskClaims = new Map<string, TaskClaim>();
+  const taskClaim = (id: string, actor: string) => {
+    const key = taskClaimKey(id, actor);
+    const cached = taskClaims.get(key);
+    if (cached !== undefined || request !== fetch) {
+      return cached;
+    }
+    try {
+      const value = sessionStorage.getItem(key);
+      return value === null
+        ? undefined
+        : taskClaimSchema.safeParse(JSON.parse(value)).data;
+    } catch {
+      return cached;
+    }
+  };
+  const rememberClaim = (id: string, actor: string, claim?: TaskClaim) => {
+    const key = taskClaimKey(id, actor);
+    if (claim === undefined) {
+      taskClaims.delete(key);
+    } else {
+      taskClaims.set(key, claim);
+    }
+    if (request === fetch) {
+      try {
+        if (claim === undefined) {
+          sessionStorage.removeItem(key);
+        } else {
+          sessionStorage.setItem(key, JSON.stringify(claim));
+        }
+      } catch {
+        // Storage can be disabled. Keep the claim for the current Board mount.
+      }
+    }
+  };
   const call = async <T>(
     path: string,
     init?: RequestInit,
@@ -90,8 +130,16 @@ export const makeBoardClient = ({
       ),
     thread: async (id: string, signal: AbortSignal) =>
       await call<ThreadView>(`/messages/${encodeURIComponent(id)}`, { signal }),
-    tasks: async (state: string, signal: AbortSignal) =>
-      await call<TasksPage>("/tasks", { signal }, { state, limit: "100" }),
+    tasks: async (state: string, after: string, signal: AbortSignal) =>
+      await call<TasksPage>(
+        "/tasks",
+        { signal },
+        {
+          state,
+          limit: String(boardTaskPageSize),
+          ...(after === "" ? {} : { after }),
+        }
+      ),
     createChannel: async (path: string) => await write("/channels", { path }),
     post: async (destination: Destination, input: MessageInput) =>
       await write<{ message: MessageView }>("/messages", {
@@ -119,6 +167,7 @@ export const makeBoardClient = ({
       }),
     react: async (id: string, emoji: string, remove: boolean) =>
       await write(`/messages/${id}/reactions`, { emoji, remove }),
+    taskClaim,
     taskAction: async (
       id: string,
       action:
@@ -128,12 +177,18 @@ export const makeBoardClient = ({
         | "cancel"
         | "reopen"
         | "unblock",
-      input: object = {}
-    ) =>
-      await write<{
+      actor: string
+    ) => {
+      const result = await write<{
         task: MessageView;
-        claim?: { token: string; epoch: number };
-      }>(`/tasks/${id}/${action}`, input),
+        claim?: TaskClaim;
+      }>(
+        `/tasks/${id}/${action}`,
+        action === "claim" ? {} : (taskClaim(id, actor) ?? {})
+      );
+      rememberClaim(id, actor, result.claim);
+      return result;
+    },
     attachmentUrl: (id: string) =>
       fileUrl?.(id) ?? `${boardApi}/attachments/${encodeURIComponent(id)}`,
     upload: async (file: File) => {

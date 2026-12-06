@@ -112,6 +112,10 @@ if (
 
 const manifest = JSON.parse(await readFile("package.json", "utf-8"));
 manifest.engines = { ...manifest.engines, node: ">=24" };
+const legacyInspectorBuild = "bun scripts/build-factory-inspector.mjs && ";
+while (manifest.scripts.build?.startsWith(legacyInspectorBuild)) {
+  manifest.scripts.build = manifest.scripts.build.slice(legacyInspectorBuild.length);
+}
 manifest.scripts.dev = "node scripts/dev-factory.mts";
 manifest.scripts["factory:seed"] =
   "node --env-file=.env.local scripts/seed-factory-board.ts";

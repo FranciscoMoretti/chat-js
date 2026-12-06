@@ -1,6 +1,11 @@
 "use client";
 
-import { startTransition, useDeferredValue, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useDeferredValue,
+  useState,
+} from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { SearchCommand } from "@/chatjs/plugins/search/search-command";
 import { CommandItem, CommandList } from "@/components/ui/command";
@@ -24,7 +29,14 @@ export const BoardSearch = ({
 }) => {
   const [channel, setChannel] = useState(selected ?? channels[0]?.path ?? "");
   const [query, setQuery] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
+  const focusInput = useCallback((input: HTMLInputElement | null) => {
+    const frame = requestAnimationFrame(() => {
+      input?.focus();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, []);
   const text = useDeferredValue(query.trim());
   const result = useInfiniteQuery({
     queryKey: ["factory-board", "search", channel, text],
@@ -62,7 +74,7 @@ export const BoardSearch = ({
           </select>
         </label>
         <SearchCommand
-          inputRef={inputRef}
+          inputRef={focusInput}
           query={query}
           onQueryChange={setQuery}
           onClose={onClose}

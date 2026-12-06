@@ -64,12 +64,27 @@ export const BoardContent = ({
   access?: Access;
 }) => {
   const { view } = location;
-  const { channel, me, summaries, error, loading, earlier } = data;
+  const { channel, me, summaries, error, loading, more } = data;
   const { Icon, label } = headers[view];
   const title =
     view === "channel" && channel !== undefined ? shortChannel(channel) : label;
   const empty =
     view === "tasks" ? "No tasks match this view." : "No messages yet.";
+  const loadMore = more !== undefined && (
+    <Button
+      className="self-center"
+      variant="outline"
+      size="sm"
+      disabled={more.pending}
+      onClick={() => {
+        startTransition(async () => {
+          await more.fetch();
+        });
+      }}
+    >
+      {view === "tasks" ? "Load more tasks" : "Load earlier threads"}
+    </Button>
+  );
   return (
     <section
       className={cn(
@@ -105,21 +120,7 @@ export const BoardContent = ({
             error={error}
           />
         )}
-        {earlier !== undefined && (
-          <Button
-            className="self-center"
-            variant="outline"
-            size="sm"
-            disabled={earlier.pending}
-            onClick={() => {
-              startTransition(async () => {
-                await earlier.fetch();
-              });
-            }}
-          >
-            Load earlier threads
-          </Button>
-        )}
+        {view !== "tasks" && loadMore}
         {summaries.map(({ message, replies }) => (
           <div
             key={message.id}
@@ -143,6 +144,7 @@ export const BoardContent = ({
             />
           </div>
         ))}
+        {view === "tasks" && loadMore}
       </div>
       {view === "channel" && channel !== undefined && (
         <BoardComposer

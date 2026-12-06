@@ -18,11 +18,11 @@ const TaskControls = ({
   onChanged,
 }: {
   message: MessageView;
-  actor?: string;
+  actor: string;
   board: FactoryBoardClient;
   onChanged: () => void;
 }) => {
-  const [held, setHeld] = useState<{ epoch: number; token: string }>();
+  const [held, setHeld] = useState(() => board.taskClaim(message.id, actor));
   const [busy, setBusy] = useState(false);
   const [mutationError, setMutationError] = useState<string>();
   const { task } = message;
@@ -34,7 +34,7 @@ const TaskControls = ({
     setBusy(true);
     setMutationError(undefined);
     try {
-      const result = await board.taskAction(message.id, action, held);
+      const result = await board.taskAction(message.id, action, actor);
       setHeld(result.claim);
       onChanged();
     } catch (error) {
@@ -73,7 +73,7 @@ const TaskControls = ({
       )}
       {task.state === "claimed" &&
         task.claim?.actor === actor &&
-        held !== undefined && (
+        held?.epoch === task.epoch && (
           <>
             <Button
               size="sm"
@@ -225,10 +225,10 @@ export const BoardThread = ({
               canReact={canReact}
               onChanged={refresh}
             />
-            {canPost && (
+            {canPost && me && (
               <TaskControls
                 message={root}
-                actor={me?.actor}
+                actor={me.actor}
                 board={board}
                 onChanged={refresh}
               />
