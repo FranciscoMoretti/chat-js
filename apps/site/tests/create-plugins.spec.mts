@@ -211,13 +211,17 @@ test("Image Gallery opens a sample Library and returns to the previous scene", a
   });
   await toggle.check();
 
-  const library = preview.getByRole("region", { name: "Image library" });
+  const library = preview
+    .getByTestId("chat-preview")
+    .getByRole("main")
+    .getByRole("region", { name: "Image library" });
   const scenes = page.getByRole("group", { name: "Preview scene" });
   const libraryScene = scenes.getByRole("button", {
     name: "Library",
     exact: true,
   });
   await expect(libraryScene).toHaveAttribute("aria-pressed", "true");
+  await expect(draft).toBeHidden();
   await expect(
     library.getByRole("heading", { name: "November 2026" })
   ).toBeVisible();
@@ -262,6 +266,7 @@ test("Image Gallery opens a sample Library and returns to the previous scene", a
   await preview.getByRole("link", { name: "Library", exact: true }).click();
   await expect(libraryScene).toHaveAttribute("aria-pressed", "true");
   await expect(vector).toBeVisible();
+  await expect(photo).toBeHidden();
   await toggle.uncheck();
   await expect(libraryScene).toHaveCount(0);
   await expect(library).toBeHidden();

@@ -12,7 +12,7 @@ import { ChatSidebar } from "../../../chat/components/chat/chat-sidebar";
 import { ChatNavigationContext } from "../../../chat/components/chat/chat-navigation";
 import {
   ChatWorkspace,
-  ChatWorkspaceContent,
+  ChatWorkspaceProvider,
 } from "../../../chat/components/chat/chat-workspace";
 import { KeyboardShortcuts } from "../../../chat/components/keyboard-shortcuts";
 import {
@@ -117,25 +117,28 @@ export const GuestPreview = ({
             },
           }}
         >
-          <ChatWorkspace
+          <ChatWorkspaceProvider
             defaultOpen={false}
             data-testid="guest-preview"
             className="create-chat-preview bg-background text-foreground flex h-dvh min-h-0 w-full text-sm"
           >
             <KeyboardShortcuts />
-            <ChatSidebar
-              direction={direction}
-              history={guestHistory}
-              account={{
-                user: undefined,
-                isPending: false,
-                theme,
-                onThemeChange,
-                onSignIn: signIn,
-                onSignOut: signIn,
-              }}
-            />
-            <ChatWorkspaceContent>
+            <ChatWorkspace
+              sidebar={
+                <ChatSidebar
+                  direction={direction}
+                  history={guestHistory}
+                  account={{
+                    user: undefined,
+                    isPending: false,
+                    theme,
+                    onThemeChange,
+                    onSignIn: signIn,
+                    onSignOut: signIn,
+                  }}
+                />
+              }
+            >
               <GuestChatLayout>
                 {messages.length === 0 ? (
                   <GuestWelcomeView
@@ -162,8 +165,8 @@ export const GuestPreview = ({
                   />
                 )}
               </GuestChatLayout>
-            </ChatWorkspaceContent>
-          </ChatWorkspace>
+            </ChatWorkspace>
+          </ChatWorkspaceProvider>
         </ChatNavigationContext>
       </Plugins>
     </SessionContext>
