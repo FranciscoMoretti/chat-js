@@ -21,7 +21,8 @@ for (const base of ["base"] as const) {
         await page.addStyleTag({
           content: "nextjs-portal { display: none !important; }",
         });
-        const editor = page.getByRole("textbox", {
+        const workspace = page.getByTestId("chat-preview");
+        const editor = workspace.getByRole("main").getByRole("textbox", {
           name: "Message",
           exact: true,
         });
@@ -140,10 +141,12 @@ for (const base of ["base"] as const) {
         if (width === 1000) {
           await expect(toggle).toBeHidden();
           await expect(
-            page.getByRole("link", {
-              name: "Help me build a small app people will",
-              exact: true,
-            })
+            workspace
+              .locator(':scope > [data-slot="sidebar"]')
+              .getByRole("link", {
+                name: "Help me build a small app people will",
+                exact: true,
+              })
           ).toBeVisible();
         }
         if (width === 390) {
