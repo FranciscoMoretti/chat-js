@@ -56,14 +56,18 @@ type MenuItemProps = Omit<ComponentProps<"div">, "onClick" | "onSelect"> &
     readonly closeOnClick?: boolean;
   };
 export const DropdownMenuItem = previewSlot<MenuItemProps>(
-  baseDropdown.DropdownMenuItem,
-  ({ closeOnClick, ...props }) => (
+  ({ onClick, onSelect, ...props }) => (
+    <baseDropdown.DropdownMenuItem {...props} onClick={onSelect ?? onClick} />
+  ),
+  ({ closeOnClick, onClick, onSelect, ...props }) => (
     <radixDropdown.DropdownMenuItem
       {...props}
+      onClick={onSelect ? undefined : onClick}
       onSelect={(event) => {
         if (closeOnClick === false) {
           event.preventDefault();
         }
+        onSelect?.();
       }}
     />
   ),
