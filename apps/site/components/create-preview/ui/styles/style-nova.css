@@ -1823,3 +1823,12 @@
     @apply ring-foreground/10 bg-popover text-popover-foreground min-w-[96px] rounded-lg p-1 shadow-lg ring-1 duration-100;
   }
 }
+
+.style-nova {
+.cn-command-item-ui-sdk {
+    @apply data-highlighted:bg-muted data-highlighted:text-foreground data-highlighted:*:[svg]:text-foreground;
+  }
+.cn-command-shortcut-ui-sdk {
+    @apply group-data-highlighted/command-item:text-foreground;
+  }
+}

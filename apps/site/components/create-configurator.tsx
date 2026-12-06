@@ -66,11 +66,7 @@ const CreateSurface = () => {
   if (guest && !guestEnabled) {
     setGuest(false);
   }
-  if (
-    isUiBase(params.base) &&
-    (ui === "chat" || params.base !== "ui-sdk") &&
-    params.template === "next"
-  ) {
+  if (isUiBase(params.base) && params.template === "next") {
     return (
       <Preview
         ui={ui}
@@ -235,12 +231,8 @@ const createTabParser = parseAsStringLiteral(createTabValues)
 const CreateWorkspace = () => {
   const [view, setView] = useQueryState("tab", createTabParser);
   const { setUi } = useInstallation();
-  const [{ base }, setParams] = useDesignSystemSearchParams();
   const selectInterface = (next: AppInterface) => {
     setUi(next);
-    if (next === "board" && base === "ui-sdk") {
-      void setParams({ base: "base" });
-    }
     void setView("app");
   };
   const [setupRequest, setSetupRequest] = useState<{

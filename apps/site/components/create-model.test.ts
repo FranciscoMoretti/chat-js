@@ -3,6 +3,11 @@ import { test } from "node:test";
 import { DEFAULT_PRESET_CONFIG, encodePreset } from "shadcn/preset";
 import { decodeAppPreset } from "../../../packages/registry/app-preset";
 import { agentConfigurationSchema } from "../../../packages/registry/agent-configuration";
+import { uiImplementations } from "../../../packages/registry/ui-implementations";
+import board from "../public/create/factory/factory-board.json";
+import worker from "../public/create/factory/factory-worker.json";
+import agentRegistry from "../public/create/factory/factory-agent.json";
+import factoryViewers from "../public/create/factory/factory-shared-ui.json";
 import { defaultFactoryPlugins } from "./create-interfaces";
 import { encodeFactoryAgent, readFactoryAgent } from "./create-factory-agent";
 import {
@@ -88,6 +93,20 @@ const commandSelection = (command: string) =>
     /--app-preset (?<code>agent1_[A-Za-z0-9_-]+)/u.exec(command)?.groups
       ?.code ?? ""
   );
+
+void test("Factory registry overlays preserve native primitives and feature variants", () => {
+  assert.deepEqual(factoryViewers.files, []);
+  const nativeTargets = new Set(uiImplementations.map(({ target }) => target));
+  for (const item of [board, worker, agentRegistry]) {
+    for (const { target } of item.files) {
+      const file = target.replace(/^~\//u, "");
+      assert.ok(
+        !file.startsWith("components/ui/") && !nativeTargets.has(file),
+        `${item.name} overwrites native UI source ${file}`
+      );
+    }
+  }
+});
 
 void test("Factory exports the Board scaffold with its selected options", () => {
   const origin = "https://www.chatjs.dev";

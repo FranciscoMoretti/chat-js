@@ -1,9 +1,8 @@
 import { build, write } from "bun";
-import { mkdir, rename } from "node:fs/promises";
+import { mkdir, readFile, rename } from "node:fs/promises";
 import nodePath from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import board from "../public/create/factory/factory-board.json";
-import shared from "../public/create/factory/factory-shared-ui.json";
 import tsconfig from "../tsconfig.json";
 import "./sync-create-appearance.mts";
 
@@ -18,12 +17,22 @@ interface BuildTools {
 }
 
 const site = fileURLToPath(new URL("../", import.meta.url));
+const preview = nodePath.join(site, "components/create-preview");
 const cache = nodePath.join(site, ".factory-inspector");
 const assets = nodePath.join(site, "public/create/factory/preview");
-const registry = [...board.files, ...shared.files];
+const previewSources = {
+  "chatjs/plugins/search/search-results-view.tsx":
+    "packages/registry/src/plugins/search/src/search-results-view.tsx",
+  "chatjs/plugins/image-viewer/image-modal.tsx":
+    "packages/registry/src/plugins/image-viewer/src/image-modal.tsx",
+  "components/chat/chat-composer.tsx":
+    "apps/chat/components/chat/chat-composer.tsx",
+  "components/composer/prompt-form.tsx":
+    "apps/chat/components/composer/prompt-form.tsx",
+};
 
 const source = (path: string) => {
-  const artifact = registry.find((entry) => entry.path === path);
+  const artifact = board.files.find((entry) => entry.path === path);
   if (!artifact) {
     throw new Error(`Factory registry is missing ${path}`);
   }
@@ -57,8 +66,18 @@ if (!isBuildTools(builder)) {
   throw new Error("The Factory Inspector build tools are missing.");
 }
 await builder.withFactoryInspector(cache, patch, async (staging) => {
+  // Stage shared source with the preview aliases. The exported Board gets
+  // these modules directly from the native scaffold and its selected registry.
   const stagedModules = [
-    ...shared.files,
+    ...(await Promise.all(
+      Object.entries(previewSources).map(async ([path, file]) => ({
+        path,
+        content: await readFile(
+          nodePath.resolve(site, "../../", file),
+          "utf-8"
+        ),
+      }))
+    )),
     ...board.files.filter(({ path }) =>
       [
         "application.config.ts",
@@ -86,10 +105,7 @@ await builder.withFactoryInspector(cache, patch, async (staging) => {
   };
   for (const [component, module] of Object.entries(factoryPrimitives)) {
     aliases[`@/components/ui/${component}`] = [
-      nodePath.join(
-        site,
-        `components/create-preview/factory-preview-${module}.tsx`
-      ),
+      nodePath.join(preview, `factory-preview-${module}.tsx`),
     ];
   }
   for (const { path } of stagedModules) {
@@ -97,13 +113,14 @@ await builder.withFactoryInspector(cache, patch, async (staging) => {
       nodePath.join(staging, path),
     ];
   }
-  aliases["next/image"] = [
-    nodePath.join(staging, "integrations/factory/inspector/browser-image.tsx"),
+  aliases["@/integrations/factory/inspector/menu-activation"] = [
+    nodePath.join(preview, "factory-menu-activation.ts"),
   ];
-  const runtime = nodePath.join(
-    site,
-    "components/create-preview/factory-preview-runtime.tsx"
+  const browserImage = nodePath.join(
+    staging,
+    "integrations/factory/inspector/browser-image.tsx"
   );
+  const runtime = nodePath.join(preview, "factory-preview-runtime.tsx");
   await Promise.all([
     ...stagedModules.map(async ({ path: file, content }) => {
       await put(nodePath.join(staging, file), content);
@@ -134,6 +151,16 @@ await builder.withFactoryInspector(cache, patch, async (staging) => {
     target: "browser",
     format: "esm",
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    plugins: [
+      {
+        name: "factory-preview-image",
+        setup(bundle) {
+          bundle.onResolve({ filter: /^next\/image$/u }, () => ({
+            path: browserImage,
+          }));
+        },
+      },
+    ],
     minify: true,
   });
   const js = result.outputs.find(({ path }) => path.endsWith(".js"));

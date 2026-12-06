@@ -1,10 +1,10 @@
 import type { PresetConfig } from "shadcn/preset";
 import type { FactoryOptions } from "../create-interfaces";
-import type { PreviewUiLibrary } from "./preview-ui-library";
+import type { UiBase } from "../../../../packages/registry/ui-bases";
 
 export type FactoryPreviewOptions = Readonly<{
   scene: string;
-  base: PreviewUiLibrary;
+  base: UiBase;
   direction: "ltr" | "rtl";
   iconLibrary: PresetConfig["iconLibrary"];
   plugins: FactoryOptions;
