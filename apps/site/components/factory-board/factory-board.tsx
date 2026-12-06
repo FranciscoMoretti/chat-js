@@ -22,16 +22,11 @@ import { BoardThread } from "./board-thread";
 import { NewChannel } from "./new-channel";
 import { queryRoot, useBoardView } from "./use-board-view";
 
-type BoardFixture = Pick<
-  Parameters<typeof makeBoardClient>[0],
-  "request" | "fileUrl"
->;
-
 interface BoardProps {
   account: ComponentProps<typeof ChatAccount>;
   initialLocation: BoardLocation;
   channelPrefix: string;
-  fixture?: BoardFixture;
+  fixture?: FactoryBoardClient;
 }
 
 const BoardPanel = ({
@@ -193,8 +188,8 @@ const BoardPanel = ({
           onClose={() => {
             setNewChannelOpen(false);
           }}
+          onChanged={refresh}
           onCreate={(path) => {
-            refresh();
             setNewChannelOpen(false);
             navigate({ view: "channel", channel: path });
           }}
@@ -205,21 +200,13 @@ const BoardPanel = ({
 };
 
 export const FactoryBoard = ({ fixture, ...props }: BoardProps) => {
-  // The cache and client belong to this mount, including in the fixture host.
+  // Installed Boards own their client. Preview scenes share their fixture client.
   // oxlint-disable-next-line react/hook-use-state
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
   );
   // oxlint-disable-next-line react/hook-use-state
-  const [board] = useState(() =>
-    makeBoardClient({
-      origin:
-        typeof window === "undefined"
-          ? "http://localhost"
-          : window.location.origin,
-      ...fixture,
-    })
-  );
+  const [board] = useState(() => fixture ?? makeBoardClient({}));
   return (
     <QueryClientProvider client={client}>
       <BoardPanel {...props} board={board} installed={fixture === undefined} />

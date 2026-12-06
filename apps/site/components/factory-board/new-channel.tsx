@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { Plus } from "@/components/app-icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -12,15 +12,24 @@ export const NewChannel = ({
   prefix,
   onClose,
   onCreate,
+  onChanged,
 }: {
   board: FactoryBoardClient;
   prefix: string;
   onClose: () => void;
   onCreate: (channel: string) => void;
+  onChanged: () => void;
 }) => {
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
   const [mutationError, setMutationError] = useState<string>();
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   const suffix = name.trim().replace(/^#/u, "").toLowerCase();
   const channel = prefix + suffix;
   return (
@@ -28,6 +37,7 @@ export const NewChannel = ({
       open
       onOpenChange={(open) => {
         if (!open) {
+          active.current = false;
           onClose();
         }
       }}
@@ -46,7 +56,10 @@ export const NewChannel = ({
             startTransition(async () => {
               try {
                 await board.createChannel(channel);
-                onCreate(channel);
+                onChanged();
+                if (active.current) {
+                  onCreate(channel);
+                }
               } catch (error) {
                 setMutationError(
                   error instanceof Error

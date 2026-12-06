@@ -81,7 +81,7 @@ export const useBoardView = (
     queryFn: async ({ signal }) => await board.channels(signal),
     refetchInterval: pollMs,
   });
-  const channels = channelList.data?.channels ?? [];
+  const channels = channelList.data ?? [];
   const channel = location.channel ?? channels[0]?.path;
   const { view } = location;
   const threads = useChannelThreads(board, channel, view === "channel");

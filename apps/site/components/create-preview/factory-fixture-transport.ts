@@ -442,6 +442,21 @@ export const createFactoryFixtureTransport = ({
     return await fetch(new URL(path, location.origin), { signal });
   };
 
+  const listChannels = (params: URLSearchParams) => {
+    const prefix = params.get("prefix") ?? "";
+    const after = params.get("after") ?? "";
+    const limit = Number(params.get("limit") ?? 100);
+    const visible = [...channels.values()]
+      .filter(({ path }) => path.startsWith(prefix) && path > after)
+      .toSorted((a, b) => a.path.localeCompare(b.path));
+    const page = visible.slice(0, limit);
+    return {
+      channels: page,
+      cursor: String(cursor),
+      next: visible.length > page.length ? (page.at(-1)?.path ?? null) : null,
+    };
+  };
+
   const listTasks = (
     roots: readonly MessageView[],
     params: URLSearchParams
@@ -500,13 +515,7 @@ export const createFactoryFixtureTransport = ({
         return Response.json({ actors: fixtures.actors });
       }
       case "/channels": {
-        return Response.json({
-          channels: [...channels.values()].filter(({ path }) =>
-            path.startsWith(params.get("prefix") ?? "")
-          ),
-          cursor: String(cursor),
-          next: null,
-        });
+        return Response.json(listChannels(params));
       }
       case "/events": {
         return readEvents(request, params);

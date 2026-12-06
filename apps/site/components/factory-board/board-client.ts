@@ -2,6 +2,7 @@ import { z } from "zod";
 import type {
   Attachment,
   ChannelsPage,
+  ChannelView,
   Me,
   MessageView,
   TasksPage,
@@ -36,11 +37,13 @@ interface MessageInput {
 type Destination = { channel: string } | { re: string };
 
 export const makeBoardClient = ({
-  origin,
+  origin = typeof window === "undefined"
+    ? "http://localhost"
+    : window.location.origin,
   request = fetch,
   fileUrl,
 }: {
-  origin: string;
+  origin?: string;
   request?: (request: Request) => Promise<Response>;
   fileUrl?: (id: string) => string | undefined;
 }) => {
@@ -112,8 +115,25 @@ export const makeBoardClient = ({
     });
   return {
     me: async (signal: AbortSignal) => await call<Me>("/me", { signal }),
-    channels: async (signal: AbortSignal) =>
-      await call<ChannelsPage>("/channels", { signal }, { limit: "500" }),
+    channels: async (signal: AbortSignal) => {
+      const channels: ChannelView[] = [];
+      let after: string | null = null;
+      do {
+        // Each page's cursor is required for the next request.
+        // oxlint-disable-next-line eslint/no-await-in-loop
+        const page: ChannelsPage = await call<ChannelsPage>(
+          "/channels",
+          { signal },
+          { limit: "500", ...(after === null ? {} : { after }) }
+        );
+        if (after !== null && page.next === after) {
+          throw new Error("Board returned a repeated channel page.");
+        }
+        channels.push(...page.channels);
+        after = page.next;
+      } while (after !== null);
+      return channels;
+    },
     threads: async (
       { channel, before, text }: ReadOptions,
       signal: AbortSignal
@@ -156,12 +176,12 @@ export const makeBoardClient = ({
       input: MessageInput,
       at: string
     ) => await write("/schedules", { ...destination, ...input, at }),
-    edit: async (message: MessageView, text: string) =>
+    edit: async (message: Pick<MessageView, "id" | "revision">, text: string) =>
       await write(`/messages/${message.id}/edit`, {
         text,
         revision: message.revision,
       }),
-    remove: async (message: MessageView) =>
+    remove: async (message: Pick<MessageView, "id" | "revision">) =>
       await write(`/messages/${message.id}/delete`, {
         revision: message.revision,
       }),

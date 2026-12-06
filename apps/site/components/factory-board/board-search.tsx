@@ -27,7 +27,8 @@ export const BoardSearch = ({
   onClose: () => void;
   onSelect: (message: MessageView) => void;
 }) => {
-  const [channel, setChannel] = useState(selected ?? channels[0]?.path ?? "");
+  const [chosenChannel, setChosenChannel] = useState<string>();
+  const channel = chosenChannel ?? selected ?? channels[0]?.path ?? "";
   const [query, setQuery] = useState("");
   const focusInput = useCallback((input: HTMLInputElement | null) => {
     const frame = requestAnimationFrame(() => {
@@ -62,7 +63,7 @@ export const BoardSearch = ({
           <select
             value={channel}
             onChange={(event) => {
-              setChannel(event.target.value);
+              setChosenChannel(event.target.value);
             }}
             className="bg-background rounded-md border px-2 py-1"
           >

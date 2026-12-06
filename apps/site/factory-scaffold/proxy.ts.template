@@ -64,7 +64,10 @@ const resolvePageResponse = ({
   readonly url: ReadonlyRedirectUrl;
 }): NextResponse | undefined => {
   if (isLoggedIn && isAuthPage(pathname) && !isPluginAuthRoute) {
-    return NextResponse.redirect(new URL(returnTo, url));
+    const destination = URL.parse(returnTo, url);
+    return NextResponse.redirect(
+      destination?.origin === url.origin ? destination : new URL("/", url)
+    );
   }
 
   if (isPluginAuthRoute || isAuthPage(pathname) || isPublicPage(pathname)) {

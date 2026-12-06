@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
+import { makeBoardClient } from "@/components/factory-board/board-client";
 import { FactoryBoard } from "@/components/factory-board/factory-board";
 import { usePreviewDesignSystem } from "./design-system-context";
 import { createFactoryFixtureTransport } from "./factory-fixture-transport";
@@ -20,12 +21,13 @@ const PreviewBoardContent = ({
   const { resolvedTheme, setTheme } = useTheme();
   // One in-memory Board per preview, including writes between scene changes.
   // oxlint-disable-next-line react/hook-use-state
-  const [fixture] = useState(() =>
-    createFactoryFixtureTransport({
+  const [{ fixture, board }] = useState(() => {
+    const transport = createFactoryFixtureTransport({
       readOnly: scenario === "read-only",
       rejectReplies: scenario === "reply-error",
-    })
-  );
+    });
+    return { fixture: transport, board: makeBoardClient(transport) };
+  });
   useEffect(() => {
     const ready = () => {
       window.parent.postMessage(
@@ -52,7 +54,7 @@ const PreviewBoardContent = ({
   return (
     <FactoryBoard
       key={scene}
-      fixture={fixture}
+      fixture={board}
       channelPrefix="project-factory/"
       initialLocation={
         factoryPreviewScenes[scene] ??

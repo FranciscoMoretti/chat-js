@@ -1,7 +1,27 @@
 import { expect, test } from "bun:test";
 import { z } from "zod";
+import { makeBoardClient } from "../factory-board/board-client";
 import { createFactoryFixtureTransport } from "./factory-fixture-transport";
 import fixtures from "./factory-preview-fixtures.mts";
+
+test("the Board client follows channel cursors until it has the full list", async () => {
+  const fixture = createFactoryFixtureTransport({
+    readOnly: true,
+    rejectReplies: false,
+  });
+  const board = makeBoardClient({
+    origin: "https://factory-preview.invalid",
+    request: async (request) => {
+      const url = new URL(request.url);
+      url.searchParams.set("limit", "1");
+      return await fixture.request(url.href, { signal: request.signal });
+    },
+  });
+  const channels = await board.channels(new AbortController().signal);
+  expect(channels.map(({ path }) => path)).toEqual(
+    fixtures.channels.map(({ path }) => path)
+  );
+});
 
 test("a read-only Board fixture rejects direct replies and typing writes", async () => {
   const fixture = createFactoryFixtureTransport({

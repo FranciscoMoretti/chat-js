@@ -260,6 +260,23 @@ for (const target of ["Create preview", "installed Board"] as const) {
     await expect(
       main.getByText("A post through Factory", { exact: true })
     ).toHaveCount(1);
+    const sentId = await main
+      .getByRole("article")
+      .filter({
+        hasText: "A post through Factory",
+      })
+      .getAttribute("data-message-id");
+    expect(sentId).toBeTruthy();
+    const sent = main.locator(`[data-message-id="${sentId}"]`);
+    await sent.getByRole("button", { name: "Edit message" }).click();
+    const draft = sent.getByRole("textbox", { name: "Edit message" });
+    await draft.fill("Keep this edit while reacting");
+    await sent.getByRole("button", { name: "Add thumbs-up" }).click();
+    await expect(
+      sent.getByRole("button", { name: /React with/u })
+    ).toBeVisible();
+    await expect(draft).toHaveValue("Keep this edit while reacting");
+    await sent.getByRole("button", { name: "Cancel", exact: true }).click();
 
     await main
       .getByRole("button", { name: /1 reply/iu })
@@ -408,6 +425,11 @@ test("Factory sidebar search opens a thread and previews its attachments", async
   uiVerify.disableAutoSnapshot();
   await page.setViewportSize({ width: 1440, height: 920 });
   await page.goto(boardChannel);
+  await expect(
+    page
+      .getByRole("region", { name: "docs", exact: true })
+      .getByText("Publishing guide", { exact: true })
+  ).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
   const search = page.getByRole("dialog", { name: "Search Board" });
   const input = search.getByRole("combobox", { name: "Search Board messages" });

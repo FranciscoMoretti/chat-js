@@ -231,8 +231,8 @@ export const BoardMessage = ({
   onOpen?: () => void;
   onChanged: () => void;
 }) => {
-  const [draft, setDraft] = useState<string>();
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [draft, setDraft] = useState<{ text: string; revision: number }>();
+  const [deleteRevision, setDeleteRevision] = useState<number>();
   const owner = me?.actor === message.by.actor;
   const name =
     message.author?.name ??
@@ -241,11 +241,7 @@ export const BoardMessage = ({
     "Board";
   const mutation = useMutation({
     mutationFn: async (operation: () => Promise<unknown>) => await operation(),
-    onSuccess: () => {
-      setConfirmDelete(false);
-      setDraft(undefined);
-      onChanged();
-    },
+    onSuccess: onChanged,
   });
   return (
     <article
@@ -289,24 +285,33 @@ export const BoardMessage = ({
                 className="space-y-2"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (draft.trim() !== "") {
+                  if (draft.text.trim() !== "") {
                     mutation.mutate(
-                      async () => await board.edit(message, draft.trim())
+                      async () =>
+                        await board.edit(
+                          { id: message.id, revision: draft.revision },
+                          draft.text.trim()
+                        ),
+                      {
+                        onSuccess: () => {
+                          setDraft(undefined);
+                        },
+                      }
                     );
                   }
                 }}
               >
                 <Textarea
-                  value={draft}
+                  value={draft.text}
                   aria-label="Edit message"
                   onChange={(event) => {
-                    setDraft(event.target.value);
+                    setDraft({ ...draft, text: event.target.value });
                   }}
                 />
                 <Button
                   size="sm"
                   type="submit"
-                  disabled={mutation.isPending || draft.trim() === ""}
+                  disabled={mutation.isPending || draft.text.trim() === ""}
                 >
                   Save
                 </Button>{" "}
@@ -342,35 +347,48 @@ export const BoardMessage = ({
               onEdit={
                 owner
                   ? () => {
-                      setDraft(message.text);
+                      setDraft(
+                        (current) =>
+                          current ?? {
+                            text: message.text,
+                            revision: message.revision,
+                          }
+                      );
                     }
                   : undefined
               }
               onDelete={
                 owner
                   ? () => {
-                      setConfirmDelete(true);
+                      setDeleteRevision(message.revision);
                     }
                   : undefined
               }
             />
           </>
         )}
-        {mutation.isError && !confirmDelete && (
+        {mutation.isError && deleteRevision === undefined && (
           <p role="alert" className="text-destructive text-sm">
             {mutation.error.message}
           </p>
         )}
       </div>
-      {confirmDelete && (
-        <Dialog open onOpenChange={setConfirmDelete}>
+      {deleteRevision !== undefined && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) {
+              setDeleteRevision(undefined);
+            }
+          }}
+        >
           <DialogContent>
             <DialogTitle>Delete this message?</DialogTitle>
             <div className="flex justify-end gap-2">
               <Button
                 variant="outline"
                 onClick={() => {
-                  setConfirmDelete(false);
+                  setDeleteRevision(undefined);
                 }}
               >
                 Cancel
@@ -379,7 +397,19 @@ export const BoardMessage = ({
                 variant="destructive"
                 disabled={mutation.isPending}
                 onClick={() => {
-                  mutation.mutate(async () => await board.remove(message));
+                  mutation.mutate(
+                    async () =>
+                      await board.remove({
+                        id: message.id,
+                        revision: deleteRevision,
+                      }),
+                    {
+                      onSuccess: () => {
+                        setDeleteRevision(undefined);
+                        setDraft(undefined);
+                      },
+                    }
+                  );
                 }}
               >
                 Delete
