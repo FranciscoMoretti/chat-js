@@ -20,15 +20,18 @@ test("the Board client follows channel cursors until it has the full list", asyn
       return await fixture.request(url.href, { signal: request.signal });
     },
   });
-  const newChannels = ["project-factory/a-b", "project-factory/a_b"];
+  const newChannels = [
+    "project-factory/a-b",
+    "project-factory/a_b",
+    "project-factory/caf\u00E9",
+    "project-factory/cafe\u0301",
+  ];
   await Promise.all(
     newChannels.map(async (path) => await board.createChannel(path))
   );
   const channels = await board.channels(new AbortController().signal);
   expect(channels.map(({ path }) => path)).toEqual(
-    [...fixtures.channels.map(({ path }) => path), ...newChannels].toSorted(
-      (a, b) => a.localeCompare(b)
-    )
+    [...fixtures.channels.map(({ path }) => path), ...newChannels].toSorted()
   );
 });
 
