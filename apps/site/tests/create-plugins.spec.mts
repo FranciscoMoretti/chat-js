@@ -630,6 +630,39 @@ test("plugin toggles mount real MCP, sharing and follow-up UI without backends",
   expect(backendRequests).toEqual([]);
 });
 
+test("Chat preview opens the UI SDK Connectors submenu", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1180, height: 840 });
+  const installation = installationSelectionSchema.parse({
+    gateway: "vercel",
+    plugins: ["mcp"],
+    tools: [],
+  });
+  await page.goto(
+    `/create?item=preview-02&base=ui-sdk&app=${encodeAppPreset(installation)}`
+  );
+
+  const preview = page.frameLocator('iframe[title="Preview"]');
+  await expect(preview.getByTestId("chat-preview")).toHaveAttribute(
+    "data-base",
+    "ui-sdk"
+  );
+  await preview.getByRole("button", { name: "Composer options" }).click();
+  await preview
+    .getByRole("menuitem", { name: "Connectors", exact: true })
+    .press("ArrowRight");
+  const connector = preview.getByRole("menuitemcheckbox", {
+    name: "Project knowledge",
+  });
+  await expect(connector).toBeChecked();
+  await connector.click();
+  await expect(connector).not.toBeChecked();
+  await uiVerify.snapshot("UI SDK Connectors submenu open");
+});
+
 for (const scenario of ["ready", "mutation-error"] as const) {
   test(`new plugin surfaces on mobile RTL: ${scenario}`, async ({
     page,

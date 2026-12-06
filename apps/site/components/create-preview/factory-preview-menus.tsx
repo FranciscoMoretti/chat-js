@@ -83,7 +83,8 @@ export const DropdownMenuLabel = previewPrimitive<
 );
 export const DropdownMenuSub = previewPrimitive<MenuRoot>(
   baseDropdown.DropdownMenuSub,
-  radixDropdown.DropdownMenuSub
+  radixDropdown.DropdownMenuSub,
+  sdkDropdown.DropdownMenuSub
 );
 export const DropdownMenuSubTrigger = previewSlot<
   ComponentProps<"div"> & {
@@ -151,10 +152,6 @@ export const DropdownMenuRadioItem = previewSlot<
   radixDropdown.DropdownMenuRadioItem,
   sdkDropdown.DropdownMenuRadioItem
 );
-export const DropdownMenuPortal = previewPrimitive<{
-  readonly children?: ReactNode;
-}>(baseDropdown.DropdownMenuPortal, radixDropdown.DropdownMenuPortal);
-
 export const ContextMenu = previewPrimitive<MenuRoot>(
   baseContext.ContextMenu,
   radixContext.ContextMenu,
