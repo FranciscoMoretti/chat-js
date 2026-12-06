@@ -1,5 +1,6 @@
 import { expect, test } from "@uiverify/playwright";
 import type { Locator } from "playwright/test";
+import { uiBases } from "../../../packages/registry/ui-bases";
 
 const expectUsableLabelFields = async (form: Locator) => {
   const key = form.getByPlaceholder("Key", { exact: true });
@@ -14,7 +15,7 @@ const expectUsableLabelFields = async (form: Locator) => {
   expect(Math.abs(keyWidth - valueWidth)).toBeLessThan(2);
 };
 
-for (const library of ["base", "radix"] as const) {
+for (const library of uiBases) {
   test(`Factory ${library} menus and label fields work at phone width`, async ({
     page,
     uiVerify,
@@ -56,13 +57,24 @@ for (const library of ["base", "radix"] as const) {
       .getByRole("button", { name: "More actions" });
     await more.click();
     const menu = page.getByRole("menu");
-    await expect(
-      menu.getByRole("menuitem", { name: "Copy text" })
-    ).toBeVisible();
-    const [attribute, value] =
-      library === "radix" ? ["data-state", "open"] : ["data-open", ""];
-    await expect(menu).toHaveAttribute(attribute, value);
+    const copy = menu.getByRole("menuitem", { name: "Copy text" });
+    await expect(copy).toBeVisible();
+    if (library === "ui-sdk") {
+      await expect(menu).toHaveAttribute("data-slot", "menu-content");
+    } else {
+      const [attribute, value] =
+        library === "radix" ? ["data-state", "open"] : ["data-open", ""];
+      await expect(menu).toHaveAttribute(attribute, value);
+    }
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
+    await more.click();
+    await copy.press("Enter");
+    await expect
+      .poll(
+        async () =>
+          await page.evaluate(async () => await navigator.clipboard.readText())
+      )
+      .toContain("Drop questions about the new template here.");
   });
 }

@@ -1810,3 +1810,12 @@
     @apply ring-foreground/10 bg-popover text-popover-foreground min-w-36 rounded-none p-1.5 shadow-md ring-1 duration-100;
   }
 }
+
+.style-sera {
+.cn-command-item-ui-sdk {
+    @apply data-highlighted:bg-muted data-highlighted:text-foreground data-highlighted:*:[svg]:text-foreground;
+  }
+.cn-command-shortcut-ui-sdk {
+    @apply group-data-highlighted/command-item:text-foreground;
+  }
+}

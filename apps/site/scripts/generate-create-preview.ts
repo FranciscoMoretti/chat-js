@@ -8,9 +8,13 @@ import { transformDirection } from "shadcn/utils";
 import type { AtRule } from "postcss";
 import { parse } from "postcss";
 import sitePackage from "../package.json";
+import {
+  uiImplementations,
+  uiSourcePath,
+} from "../../../packages/registry/ui-implementations";
 
 const commit = "481d523374745e77d0cf9c53a4115ab5dd7c8481";
-const root = `https://raw.githubusercontent.com/shadcn-ui/ui/${commit}/apps/v4/`;
+const uiSdkCommit = "05e734641b76aec67a1bed32b0ef9fee28a02047";
 const destination = fileURLToPath(
   new URL("../components/create-preview/ui/", import.meta.url)
 );
@@ -63,6 +67,25 @@ const radixFeatures = [
   "popover",
   "toggle",
 ];
+const sdkComponents = [
+  "avatar",
+  "badge",
+  "button",
+  "command",
+  "context-menu",
+  "dialog",
+  "dropdown-menu",
+  "input",
+  "input-group",
+  "popover",
+  "separator",
+  "sheet",
+  "sidebar",
+  "skeleton",
+  "textarea",
+  "toggle",
+  "tooltip",
+];
 const styles = ["vega", "nova", "lyra", "maia", "mira", "luma", "sera", "rhea"];
 const bases = ["base", "radix"];
 const hash = (source: string) =>
@@ -70,11 +93,18 @@ const hash = (source: string) =>
 const files = new Map<string, string>();
 const sources: Record<
   string,
-  { source: string; sha256: string; adaptedSha256: string }
+  {
+    source: string;
+    sha256: string;
+    adaptedSha256: string;
+    uiSdkSha256?: string;
+  }
 > = {};
 
-const fetchSource = async (source: string) => {
-  const response = await fetch(`${root}${source}`);
+const fetchSource = async (source: string, revision = commit) => {
+  const response = await fetch(
+    `https://raw.githubusercontent.com/shadcn-ui/ui/${revision}/apps/v4/${source}`
+  );
   if (!response.ok) {
     throw new Error(`Cannot import ${source}: HTTP ${response.status}`);
   }
@@ -108,68 +138,89 @@ const logicalCss = async (source: string) => {
   return stylesheet.toString();
 };
 
+const componentSets = {
+  base: [...names, ...featureNames],
+  radix: [...names, ...radixFeatures],
+  "ui-sdk": sdkComponents,
+};
 await Promise.all(
-  bases.flatMap((base) =>
-    [...names, ...(base === "base" ? featureNames : radixFeatures)].map(
-      async (name) => {
-        const source = `registry/bases/${base}/ui/${name}.tsx`;
-        const original = await fetchSource(source);
-        // Radix's controlled Sidebar has no SheetTrigger to restore focus to.
-        // The preview contains exactly one sidebar trigger in this document.
-        const focusable =
-          base === "radix" && name === "sidebar"
-            ? original.replace(
-                "<SheetContent\n",
-                `<SheetContent
+  Object.entries(componentSets).flatMap(([base, components]) =>
+    components.map(async (name) => {
+      const source = `registry/bases/${base}/ui/${name}.tsx`;
+      const original = await fetchSource(
+        source,
+        base === "ui-sdk" ? uiSdkCommit : commit
+      );
+      // Radix's controlled Sidebar has no SheetTrigger to restore focus to.
+      // The preview contains exactly one sidebar trigger in this document.
+      const focusable =
+        base === "radix" && name === "sidebar"
+          ? original.replace(
+              "<SheetContent\n",
+              `<SheetContent
           onCloseAutoFocus={(event) => {
             event.preventDefault()
             document.querySelector<HTMLElement>('[data-sidebar="trigger"]')?.focus()
           }}
 `
-              )
-            : original;
-        const withSharedSidebarContext =
-          name === "sidebar"
-            ? focusable.replace(
-                /type SidebarContextProps = \{[\s\S]*?const SidebarContext = React\.createContext<SidebarContextProps \| null>\(null\)/u,
-                'import { SidebarContext, type SidebarContextProps } from "../../preview-sidebar-context"'
-              )
-            : focusable;
-        const adapted = await transformDirection(
-          withSharedSidebarContext
-            .replaceAll(
-              `@/registry/bases/${base}/hooks/use-mobile`,
-              "../../../../../chat/hooks/use-mobile"
             )
-            .replaceAll(new RegExp(`@/registry/bases/${base}/ui/`, "gu"), "./")
-            .replaceAll(
-              "@/app/(create)/components/icon-placeholder",
-              "../../icons"
-            ),
-          true
-        );
-        const filename = `${base}/${name}.tsx`;
-        files.set(filename, adapted);
-        sources[filename] = {
-          source,
-          sha256: hash(original),
-          adaptedSha256: hash(adapted),
-        };
-      }
-    )
+          : original;
+      const withSharedSidebarContext =
+        name === "sidebar"
+          ? focusable.replace(
+              /type SidebarContextProps = \{[\s\S]*?const SidebarContext = React\.createContext<SidebarContextProps \| null>\(null\)/u,
+              'import { SidebarContext, type SidebarContextProps } from "../../preview-sidebar-context"'
+            )
+          : focusable;
+      const adapted = await transformDirection(
+        withSharedSidebarContext
+          .replaceAll(
+            `@/registry/bases/${base}/hooks/use-mobile`,
+            "../../../../../chat/hooks/use-mobile"
+          )
+          .replaceAll(new RegExp(`@/registry/bases/${base}/ui/`, "gu"), "./")
+          .replaceAll(
+            "@/app/(create)/components/icon-placeholder",
+            "../../icons"
+          ),
+        true
+      );
+      const filename = `${base}/${name}.tsx`;
+      files.set(filename, adapted);
+      sources[filename] = {
+        source,
+        sha256: hash(original),
+        adaptedSha256: hash(adapted),
+      };
+    })
   )
 );
 await Promise.all(
   styles.map(async (style) => {
     const source = `registry/styles/style-${style}.css`;
-    const original = await fetchSource(source);
-    const adapted = await logicalCss(original);
+    const [original, sdkStyle] = await Promise.all([
+      fetchSource(source),
+      fetchSource(source, uiSdkCommit),
+    ]);
+    // Preserve the existing Base UI and Radix styles. UI SDK's command lists
+    // use data-highlighted for the active result.
+    const sdkCommandRules: string[] = [];
+    parse(sdkStyle).walkRules(
+      /^\.cn-command-(?:item|shortcut)-ui-sdk$/u,
+      (rule) => {
+        sdkCommandRules.push(rule.toString());
+      }
+    );
+    const adapted = await logicalCss(
+      `${original}\n.style-${style} {\n${sdkCommandRules.join("\n")}\n}\n`
+    );
     const filename = `styles/style-${style}.css`;
     files.set(filename, adapted);
     sources[filename] = {
       source,
       sha256: hash(original),
       adaptedSha256: hash(adapted),
+      uiSdkSha256: hash(sdkStyle),
     };
   })
 );
@@ -184,6 +235,40 @@ sources["style-registry.css"] = {
   sha256: hash(original),
   adaptedSha256: hash(adapted),
 };
+const previewSearchModules = {
+  "search-command": ["base", "ui-sdk"],
+  "search-surface": ["base", "radix", "ui-sdk"],
+} as const;
+await Promise.all(
+  Object.entries(previewSearchModules).flatMap(([name, searchBases]) => {
+    const entry = uiImplementations.find(
+      ({ target }) => target === `chatjs/plugins/search/${name}.tsx`
+    );
+    if (!entry) {
+      throw new Error(`Missing native Search implementations for ${name}.`);
+    }
+    return searchBases.map(async (base) => {
+      const sourcePath = uiSourcePath(entry, base);
+      const sourceContent = await readFile(
+        new URL(`../../../${sourcePath}`, import.meta.url),
+        "utf-8"
+      );
+      const adaptedContent = sourceContent
+        .replace('"@/components/ui/command"', '"./command"')
+        .replace(
+          '"./search-surface-props"',
+          '"@/chatjs/plugins/search/search-surface-props"'
+        );
+      const filename = `${base}/${name}.tsx`;
+      files.set(filename, adaptedContent);
+      sources[filename] = {
+        source: sourcePath,
+        sha256: hash(sourceContent),
+        adaptedSha256: hash(adaptedContent),
+      };
+    });
+  })
+);
 for (const base of bases) {
   files.set(
     `${base}/index.ts`,
@@ -196,6 +281,7 @@ files.set(
     {
       repository: "https://github.com/shadcn-ui/ui",
       commit,
+      uiSdkCommit,
       rtlTransform: `shadcn@${sitePackage.dependencies.shadcn}`,
       adaptations: [
         "Local component, icon, and shared mobile hook import paths",

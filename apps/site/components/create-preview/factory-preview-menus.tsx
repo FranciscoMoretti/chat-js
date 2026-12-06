@@ -6,6 +6,8 @@ import * as baseContext from "./ui/base/context-menu";
 import * as baseDropdown from "./ui/base/dropdown-menu";
 import * as radixContext from "./ui/radix/context-menu";
 import * as radixDropdown from "./ui/radix/dropdown-menu";
+import * as sdkContext from "./ui/ui-sdk/context-menu";
+import * as sdkDropdown from "./ui/ui-sdk/dropdown-menu";
 
 interface MenuRoot {
   readonly children?: ReactNode;
@@ -17,22 +19,33 @@ interface MenuRoot {
 
 export const DropdownMenu = previewPrimitive<MenuRoot>(
   baseDropdown.DropdownMenu,
-  radixDropdown.DropdownMenu
+  radixDropdown.DropdownMenu,
+  sdkDropdown.DropdownMenu
 );
 export const DropdownMenuTrigger = previewSlot<ComponentProps<"button">>(
   baseDropdown.DropdownMenuTrigger,
-  radixDropdown.DropdownMenuTrigger
+  radixDropdown.DropdownMenuTrigger,
+  sdkDropdown.DropdownMenuTrigger
 );
 export const DropdownMenuContent = previewPrimitive<
   Pick<
     ComponentProps<typeof radixDropdown.DropdownMenuContent>,
     "children" | "className" | "align" | "side" | "sideOffset" | "onKeyDown"
   >
->(baseDropdown.DropdownMenuContent, radixDropdown.DropdownMenuContent);
+>(
+  baseDropdown.DropdownMenuContent,
+  radixDropdown.DropdownMenuContent,
+  sdkDropdown.DropdownMenuContent
+);
 export const DropdownMenuGroup = previewPrimitive<
   Pick<ComponentProps<"div">, "children" | "className">
->(baseDropdown.DropdownMenuGroup, radixDropdown.DropdownMenuGroup);
+>(
+  baseDropdown.DropdownMenuGroup,
+  radixDropdown.DropdownMenuGroup,
+  sdkDropdown.DropdownMenuGroup
+);
 type MenuItemProps = Omit<ComponentProps<"div">, "onSelect"> & {
+  readonly onSelect?: () => void;
   readonly variant?: "default" | "destructive";
   readonly inset?: boolean;
   readonly disabled?: boolean;
@@ -49,14 +62,25 @@ export const DropdownMenuItem = previewSlot<MenuItemProps>(
         }
       }}
     />
+  ),
+  ({ closeOnClick, ...props }) => (
+    <sdkDropdown.DropdownMenuItem {...props} closeOnSelect={closeOnClick} />
   )
 );
 export const DropdownMenuSeparator = previewPrimitive<
   Pick<ComponentProps<"div">, "className">
->(baseDropdown.DropdownMenuSeparator, radixDropdown.DropdownMenuSeparator);
+>(
+  baseDropdown.DropdownMenuSeparator,
+  radixDropdown.DropdownMenuSeparator,
+  sdkDropdown.DropdownMenuSeparator
+);
 export const DropdownMenuLabel = previewPrimitive<
   ComponentProps<"div"> & { readonly inset?: boolean }
->(baseDropdown.DropdownMenuLabel, radixDropdown.DropdownMenuLabel);
+>(
+  baseDropdown.DropdownMenuLabel,
+  radixDropdown.DropdownMenuLabel,
+  sdkDropdown.DropdownMenuLabel
+);
 export const DropdownMenuSub = previewPrimitive<MenuRoot>(
   baseDropdown.DropdownMenuSub,
   radixDropdown.DropdownMenuSub
@@ -66,13 +90,21 @@ export const DropdownMenuSubTrigger = previewSlot<
     readonly disabled?: boolean;
     readonly inset?: boolean;
   }
->(baseDropdown.DropdownMenuSubTrigger, radixDropdown.DropdownMenuSubTrigger);
+>(
+  baseDropdown.DropdownMenuSubTrigger,
+  radixDropdown.DropdownMenuSubTrigger,
+  sdkDropdown.DropdownMenuSubTrigger
+);
 export const DropdownMenuSubContent = previewPrimitive<
   Pick<
     ComponentProps<typeof radixDropdown.DropdownMenuSubContent>,
     "children" | "className" | "sideOffset"
   >
->(baseDropdown.DropdownMenuSubContent, radixDropdown.DropdownMenuSubContent);
+>(
+  baseDropdown.DropdownMenuSubContent,
+  radixDropdown.DropdownMenuSubContent,
+  sdkDropdown.DropdownMenuSubContent
+);
 export const DropdownMenuCheckboxItem = previewSlot<
   Omit<ComponentProps<"div">, "onSelect"> & {
     readonly checked?: boolean;
@@ -80,45 +112,84 @@ export const DropdownMenuCheckboxItem = previewSlot<
     readonly onCheckedChange?: (checked: boolean) => void;
     readonly closeOnClick?: boolean;
   }
->(baseDropdown.DropdownMenuCheckboxItem, ({ closeOnClick, ...props }) => (
-  <radixDropdown.DropdownMenuCheckboxItem
-    {...props}
-    onSelect={(event) => {
-      if (closeOnClick === false) {
-        event.preventDefault();
-      }
-    }}
-  />
-));
+>(
+  baseDropdown.DropdownMenuCheckboxItem,
+  ({ closeOnClick, ...props }) => (
+    <radixDropdown.DropdownMenuCheckboxItem
+      {...props}
+      onSelect={(event) => {
+        if (closeOnClick === false) {
+          event.preventDefault();
+        }
+      }}
+    />
+  ),
+  ({ closeOnClick, ...props }) => (
+    <sdkDropdown.DropdownMenuCheckboxItem
+      {...props}
+      closeOnSelect={closeOnClick}
+    />
+  )
+);
 export const DropdownMenuRadioGroup = previewPrimitive<{
   readonly children?: ReactNode;
   readonly value?: string;
   readonly onValueChange?: (value: string) => void;
-}>(baseDropdown.DropdownMenuRadioGroup, radixDropdown.DropdownMenuRadioGroup);
+}>(
+  baseDropdown.DropdownMenuRadioGroup,
+  radixDropdown.DropdownMenuRadioGroup,
+  sdkDropdown.DropdownMenuRadioGroup
+);
 export const DropdownMenuRadioItem = previewSlot<
   Omit<ComponentProps<"div">, "onSelect"> & {
     readonly value: string;
     readonly disabled?: boolean;
     readonly inset?: boolean;
   }
->(baseDropdown.DropdownMenuRadioItem, radixDropdown.DropdownMenuRadioItem);
+>(
+  baseDropdown.DropdownMenuRadioItem,
+  radixDropdown.DropdownMenuRadioItem,
+  sdkDropdown.DropdownMenuRadioItem
+);
 export const DropdownMenuPortal = previewPrimitive<{
   readonly children?: ReactNode;
 }>(baseDropdown.DropdownMenuPortal, radixDropdown.DropdownMenuPortal);
 
 export const ContextMenu = previewPrimitive<MenuRoot>(
   baseContext.ContextMenu,
-  radixContext.ContextMenu
+  radixContext.ContextMenu,
+  sdkContext.ContextMenu
 );
 export const ContextMenuTrigger = previewPrimitive<
   Pick<ComponentProps<"div">, "children" | "className">
->(baseContext.ContextMenuTrigger, radixContext.ContextMenuTrigger);
+>(
+  baseContext.ContextMenuTrigger,
+  radixContext.ContextMenuTrigger,
+  sdkContext.ContextMenuTrigger
+);
 export const ContextMenuContent = previewPrimitive<
   Pick<ComponentProps<"div">, "children" | "className">
->(baseContext.ContextMenuContent, radixContext.ContextMenuContent);
+>(
+  baseContext.ContextMenuContent,
+  radixContext.ContextMenuContent,
+  sdkContext.ContextMenuContent
+);
 export const ContextMenuItem = previewPrimitive<
-  Pick<ComponentProps<"div">, "children" | "className" | "onClick" | "title">
->(baseContext.ContextMenuItem, radixContext.ContextMenuItem);
+  Pick<
+    ComponentProps<"div">,
+    "children" | "className" | "onClick" | "title"
+  > & {
+    readonly onSelect?: () => void;
+  }
+>(
+  baseContext.ContextMenuItem,
+  radixContext.ContextMenuItem,
+  sdkContext.ContextMenuItem
+);
 export const ContextMenuSeparator = previewPrimitive<
   Pick<ComponentProps<"div">, "className">
->(baseContext.ContextMenuSeparator, radixContext.ContextMenuSeparator);
+>(
+  baseContext.ContextMenuSeparator,
+  radixContext.ContextMenuSeparator,
+  sdkContext.ContextMenuSeparator
+);

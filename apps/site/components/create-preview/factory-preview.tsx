@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { isUiBase } from "../../../../packages/registry/ui-bases";
 import { usePreviewDesignSystem } from "./design-system-context";
 import { defaultFactoryPlugins, factoryPluginIds } from "../create-interfaces";
 import type { FactoryOptions } from "../create-interfaces";
@@ -82,7 +83,7 @@ export const FactoryPreview = () => {
   useEffect(() => {
     const options: FactoryPreviewOptions = {
       scene: item,
-      base: base === "radix" ? "radix" : "base",
+      base: isUiBase(base) ? base : "base",
       direction: rtl ? "rtl" : "ltr",
       iconLibrary,
       plugins,

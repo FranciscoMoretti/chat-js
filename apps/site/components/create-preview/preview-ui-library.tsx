@@ -2,18 +2,18 @@
 
 import { cloneElement, createContext, useContext } from "react";
 import type { ComponentType, ReactElement, ReactNode } from "react";
+import type { UiBase } from "../../../../packages/registry/ui-bases";
 
-export type PreviewUiLibrary = "base" | "radix";
-
-export const PreviewUiLibraryContext = createContext<PreviewUiLibrary>("base");
+export const PreviewUiLibraryContext = createContext<UiBase>("base");
 
 export const previewPrimitive = <Props extends object>(
   Base: ComponentType<Props>,
-  Radix: ComponentType<Props>
+  Radix: ComponentType<Props>,
+  UiSdk: ComponentType<Props> = Base
 ) =>
   function PreviewPrimitive(props: Props) {
-    const Primitive =
-      useContext(PreviewUiLibraryContext) === "radix" ? Radix : Base;
+    const library = useContext(PreviewUiLibraryContext);
+    const Primitive = { base: Base, radix: Radix, "ui-sdk": UiSdk }[library];
     return <Primitive {...props} />;
   };
 
@@ -26,7 +26,8 @@ export const previewSlot = <Props extends object>(
       render?: ReactElement<{ children?: ReactNode }>;
     }
   >,
-  Radix: ComponentType<Props & { children?: ReactNode; asChild?: boolean }>
+  Radix: ComponentType<Props & { children?: ReactNode; asChild?: boolean }>,
+  UiSdk = Base
 ) =>
   function PreviewSlot(
     props: Props & {
@@ -54,5 +55,6 @@ export const previewSlot = <Props extends object>(
     }
     const baseProps = { ...props, asChild };
     delete baseProps.asChild;
-    return <Base {...baseProps} />;
+    const Primitive = library === "ui-sdk" ? UiSdk : Base;
+    return <Primitive {...baseProps} />;
   };

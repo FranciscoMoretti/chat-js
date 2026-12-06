@@ -67,15 +67,12 @@ export const factoryBoardBackendChoices = {
 >;
 export const managedBoardStorage = "Included with Vercel Board";
 export const defaultFactoryGateway = createCatalog.gateway.defaultValue;
-const registryItems = [
+const factoryRegistryItems = [
   "factory-shared-ui",
   "factory-board",
   "factory-worker",
   "factory-agent",
 ];
-
-export const appearanceRegistryUrl = (origin: string) =>
-  new URL("/create/appearance.json", origin).href;
 
 export const factoryInstallation = (
   gateway: string,
@@ -112,8 +109,7 @@ export const factorySetupArguments = ({
       "add",
       "--yes",
       "--overwrite",
-      appearanceRegistryUrl(origin),
-      ...registryItems.map(
+      ...factoryRegistryItems.map(
         (name) => new URL(`/create/factory/${name}.json`, origin).href
       ),
     ],

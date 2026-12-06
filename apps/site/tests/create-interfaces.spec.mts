@@ -11,7 +11,11 @@ import {
   DEFAULT_PRESET_CONFIG,
   encodePreset,
 } from "shadcn/preset";
-import { decodeAppPreset } from "../../../packages/registry/app-preset";
+import {
+  decodeAppPreset,
+  encodeAppPreset,
+} from "../../../packages/registry/app-preset";
+import { uiBases } from "../../../packages/registry/ui-bases";
 
 const shareUrl = async (page: Page, expectedState: string) => {
   await page.evaluate(async () => {
@@ -475,6 +479,141 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await expect(command).toContainText("create my-chat");
   await expect(command).not.toContainText("install-factory.mts");
 });
+
+test("UI SDK keeps the Factory Board preview and export in sync", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.goto("/create?base=ui-sdk&tab=app");
+  await page.getByText("Board", { exact: true }).click();
+  const frame = page.frameLocator("iframe[title=Preview]");
+  const board = frame.getByTestId("factory-preview");
+  await expect(board).toHaveAttribute("data-base", "ui-sdk");
+
+  const reply = board.getByRole("textbox", { name: "Reply to thread…" });
+  await reply.fill("Keep this Board draft");
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  const sdk = page.getByRole("button", { name: "UI SDK Beta", exact: true });
+  await expect(sdk).toHaveAttribute("aria-pressed", "true");
+  const command = page.getByTestId("create-command");
+  await expect(command).toContainText("create my-factory");
+  await expect(command).toContainText("--base ui-sdk");
+  await expect(command).toContainText("factory-shared-ui.json");
+  await expect(command).toContainText("install-factory.mts");
+  await uiVerify.snapshot("Board Get Code UI SDK");
+  await page.screenshot({
+    path: testInfo.outputPath("board-get-code-ui-sdk.png"),
+  });
+
+  await page.getByRole("button", { name: "Radix UI", exact: true }).click();
+  await expect(board).toHaveAttribute("data-base", "radix");
+  await sdk.click();
+  await expect(board).toHaveAttribute("data-base", "ui-sdk");
+  await expect(reply).toHaveValue("Keep this Board draft");
+  await page
+    .getByRole("dialog", { name: "Create your ChatJS app" })
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
+
+  const shared = await shareUrl(page, "base=ui-sdk");
+  expect(new URL(shared).searchParams.get("ui")).toBe("board");
+  await page.goto(shared);
+  await expect(board).toHaveAttribute("data-base", "ui-sdk");
+  await expect(reply).toBeVisible();
+  const search = board.getByRole("button", {
+    name: "Search threads",
+    exact: true,
+  });
+  await search.click();
+  const dialog = frame.getByRole("dialog", { name: "Search Board threads" });
+  await expect(
+    dialog.getByRole("option", { name: /^Publishing guide/u })
+  ).toBeVisible();
+  await dialog
+    .getByRole("combobox", { name: "Search threads" })
+    .press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+for (const base of uiBases) {
+  test(`switching Chat and Board preserves the ${base} appearance and app settings`, async ({
+    page,
+    uiVerify,
+  }) => {
+    uiVerify.disableAutoSnapshot();
+    const preset = encodePreset({
+      ...DEFAULT_PRESET_CONFIG,
+      style: "vega",
+      theme: "blue",
+    });
+    const app = encodeAppPreset({
+      gateway: "vercel",
+      plugins: ["feedback", "search"],
+      tools: [],
+    });
+    const settings = new URLSearchParams({
+      tab: "app",
+      preset,
+      base,
+      rtl: "true",
+      pointer: "true",
+      app,
+      boardVideo: "true",
+    });
+    await page.goto(`/create?${settings}`);
+    const picker = page.getByRole("radiogroup", { name: "Primary UI" });
+    const frame = page.frameLocator("iframe[title=Preview]");
+    const expectConfiguration = async (ui: "Chat" | "Board") => {
+      const board = ui === "Board";
+      await expect(
+        picker.getByRole("radio", { name: ui, exact: true })
+      ).toBeChecked();
+      const preview = frame.getByTestId(
+        board ? "factory-preview" : "chat-preview"
+      );
+      await expect(preview).toHaveAttribute("data-base", base);
+      await expect(preview).toHaveAttribute("data-style", "vega");
+      await expect(frame.locator("html")).toHaveAttribute("dir", "rtl");
+      await page.getByRole("button", { name: "Get Code", exact: true }).click();
+      const dialog = page.getByRole("dialog", {
+        name: "Create your ChatJS app",
+      });
+      await expect(dialog.getByTestId("appearance-preset-code")).toHaveText(
+        preset
+      );
+      const command = dialog.getByTestId("create-command");
+      await expect(command).toContainText(
+        `--preset ${preset} --base ${base} --rtl --pointer`
+      );
+      if (board) {
+        await expect(command).toContainText("create my-factory");
+        await expect(command).toContainText("--video-viewer");
+      } else {
+        await expect(command).toContainText("create my-chat");
+        expect(
+          decodeAppPreset(
+            (await dialog.getByTestId("app-preset-code").textContent()) ?? ""
+          ).plugins
+        ).toContain("feedback");
+      }
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    };
+    await expectConfiguration("Chat");
+    await picker.getByText("Board", { exact: true }).click();
+    await expectConfiguration("Board");
+    await picker.getByText("Chat", { exact: true }).click();
+    await expectConfiguration("Chat");
+    await frame.getByRole("button", { name: /Search chats/u }).click();
+    const search = frame.getByRole("combobox", {
+      name: "Search conversations",
+    });
+    await expect(search).toBeVisible();
+    await search.press("Escape");
+    await expect(search).toBeHidden();
+  });
+}
 
 test("Board Setup shares and exports the chosen backend", async ({
   page,

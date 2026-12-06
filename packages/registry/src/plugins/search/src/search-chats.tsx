@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useSidebar } from "@/components/ui/sidebar";
-import { SearchSurface } from "./search-surface";
+import { SearchSurface } from "@/chatjs/plugins/search/search-surface";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { useTRPC } from "@/trpc/react";
 

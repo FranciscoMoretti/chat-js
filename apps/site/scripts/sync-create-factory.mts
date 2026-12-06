@@ -13,24 +13,6 @@ const sourceFile = async (path: string, source: string) => ({
   content: await readFile(fromRoot(source), "utf-8"),
 });
 
-const sharedFiles = await Promise.all([
-  sourceFile(
-    "chatjs/plugins/search/search-command.tsx",
-    "packages/registry/src/plugins/search/src/search-command.tsx"
-  ),
-  sourceFile(
-    "chatjs/plugins/search/search-results-view.tsx",
-    "packages/registry/src/plugins/search/src/search-results-view.tsx"
-  ),
-  sourceFile(
-    "chatjs/plugins/image-viewer/image-modal.tsx",
-    "packages/registry/src/plugins/image-viewer/src/image-modal.tsx"
-  ),
-  ...[
-    "components/chat/chat-composer.tsx",
-    "components/composer/prompt-form.tsx",
-  ].map(async (path) => await sourceFile(path, `apps/chat/${path}`)),
-]);
 const hostFiles = await Promise.all([
   ...[
     "app/api/health/route.ts",
@@ -64,11 +46,12 @@ const items = {
     $schema: "https://ui.shadcn.com/schema/registry-item.json",
     type: "registry:item",
     name: "factory-shared-ui",
-    title: "Shared Search, composer and image viewer",
+    title: "Factory Inspector viewers",
     description:
-      "ChatJS application and registry UI used by the Factory Inspector.",
-    files: sharedFiles,
+      "Install attachment viewers through the selected ChatJS registry.",
+    files: [],
     registryDependencies: [
+      "@chatjs/image-viewer",
       "@chatjs/video-viewer",
       "@chatjs/spreadsheet-viewer",
     ],

@@ -3,6 +3,7 @@
 import { getPresetCode } from "@/vendor/shadcn-create/lib/preset-code";
 import { useTheme } from "next-themes";
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ComponentProps } from "react";
 import { decodePreset, DEFAULT_PRESET_CONFIG } from "shadcn/preset";
 import { toast } from "sonner";
 import {
@@ -55,10 +56,26 @@ import { PreviewPlugins, previewSession } from "./preview-plugins";
 import * as native from "./ui/base";
 import { DirectionProvider as RadixDirectionProvider } from "./ui/radix/direction";
 import { TooltipProvider as RadixTooltipProvider } from "./ui/radix/tooltip";
+import { UiDirection as SdkDirection } from "../../../chat/providers/ui-direction.ui-sdk";
 
 import "../../app/create/preview/preview.css";
 import { previewConversation } from "./scenarios";
 import type { PreviewEdit, PreviewSubmission } from "./scenarios";
+import { isUiBase } from "../../../../packages/registry/ui-bases";
+
+const RadixPreviewDirection = ({
+  direction,
+  children,
+}: ComponentProps<typeof SdkDirection>) => (
+  <RadixDirectionProvider dir={direction}>
+    <RadixTooltipProvider>{children}</RadixTooltipProvider>
+  </RadixDirectionProvider>
+);
+const previewDirections = {
+  base: native.DirectionProvider,
+  radix: RadixPreviewDirection,
+  "ui-sdk": SdkDirection,
+};
 
 const readPreset = (code: string) =>
   decodePreset(code) ?? DEFAULT_PRESET_CONFIG;
@@ -615,23 +632,17 @@ export const ChatPreview = () => {
       </PreviewPlugins>
     </IconLibraryContext>
   );
-  if (params.base === "aria") {
+  if (!isUiBase(params.base)) {
     return (
-      <p role="alert">Choose Base UI or Radix UI in Create to continue.</p>
+      <p role="alert">
+        Choose Base UI, Radix UI, or UI SDK in Create to continue.
+      </p>
     );
   }
-  if (params.base === "radix") {
-    return (
-      <RadixDirectionProvider dir={direction}>
-        <RadixTooltipProvider>
-          <native.TooltipProvider>{content}</native.TooltipProvider>
-        </RadixTooltipProvider>
-      </RadixDirectionProvider>
-    );
-  }
+  const Direction = previewDirections[params.base];
   return (
-    <native.DirectionProvider direction={direction}>
+    <Direction direction={direction}>
       <native.TooltipProvider>{content}</native.TooltipProvider>
-    </native.DirectionProvider>
+    </Direction>
   );
 };
