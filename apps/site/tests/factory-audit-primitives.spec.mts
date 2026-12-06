@@ -51,10 +51,11 @@ for (const library of uiBases) {
     await page.keyboard.press("Escape");
     await expect(filters).toBeHidden();
 
-    const more = page
+    const messageText = "Drop questions about the new template here.";
+    const message = page
       .locator("main .message")
-      .filter({ hasText: "Drop questions about the new template here." })
-      .getByRole("button", { name: "More actions" });
+      .filter({ hasText: messageText });
+    const more = message.getByRole("button", { name: "More actions" });
     await more.click();
     const menu = page.getByRole("menu");
     const copy = menu.getByRole("menuitem", { name: "Copy text" });
@@ -75,6 +76,20 @@ for (const library of uiBases) {
         async () =>
           await page.evaluate(async () => await navigator.clipboard.readText())
       )
-      .toContain("Drop questions about the new template here.");
+      .toContain(messageText);
+
+    await expect(menu).toBeHidden();
+    await page.evaluate(async () => {
+      await navigator.clipboard.writeText("");
+    });
+    await message.locator(".gutter").click({ button: "right" });
+    await expect(copy).toBeVisible();
+    await copy.press("Enter");
+    await expect
+      .poll(
+        async () =>
+          await page.evaluate(async () => await navigator.clipboard.readText())
+      )
+      .toContain(messageText);
   });
 }

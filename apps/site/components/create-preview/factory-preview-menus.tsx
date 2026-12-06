@@ -44,13 +44,17 @@ export const DropdownMenuGroup = previewPrimitive<
   radixDropdown.DropdownMenuGroup,
   sdkDropdown.DropdownMenuGroup
 );
-type MenuItemProps = Omit<ComponentProps<"div">, "onSelect"> & {
+interface MenuActionProps {
+  readonly onClick?: (event: Pick<Event, "stopPropagation">) => void;
   readonly onSelect?: () => void;
-  readonly variant?: "default" | "destructive";
-  readonly inset?: boolean;
-  readonly disabled?: boolean;
-  readonly closeOnClick?: boolean;
-};
+}
+type MenuItemProps = Omit<ComponentProps<"div">, "onClick" | "onSelect"> &
+  MenuActionProps & {
+    readonly variant?: "default" | "destructive";
+    readonly inset?: boolean;
+    readonly disabled?: boolean;
+    readonly closeOnClick?: boolean;
+  };
 export const DropdownMenuItem = previewSlot<MenuItemProps>(
   baseDropdown.DropdownMenuItem,
   ({ closeOnClick, ...props }) => (
@@ -63,8 +67,12 @@ export const DropdownMenuItem = previewSlot<MenuItemProps>(
       }}
     />
   ),
-  ({ closeOnClick, ...props }) => (
-    <sdkDropdown.DropdownMenuItem {...props} closeOnSelect={closeOnClick} />
+  ({ closeOnClick, onClick, onSelect, ...props }) => (
+    <sdkDropdown.DropdownMenuItem
+      {...props}
+      closeOnSelect={closeOnClick}
+      onSelect={onSelect ?? onClick}
+    />
   )
 );
 export const DropdownMenuSeparator = previewPrimitive<
@@ -107,9 +115,10 @@ export const DropdownMenuSubContent = previewPrimitive<
   sdkDropdown.DropdownMenuSubContent
 );
 export const DropdownMenuCheckboxItem = previewSlot<
-  Omit<ComponentProps<"div">, "onSelect"> & {
+  Omit<ComponentProps<"div">, "onClick" | "onSelect"> & {
     readonly checked?: boolean;
     readonly disabled?: boolean;
+    readonly onClick?: () => void;
     readonly onCheckedChange?: (checked: boolean) => void;
     readonly closeOnClick?: boolean;
   }
@@ -125,10 +134,11 @@ export const DropdownMenuCheckboxItem = previewSlot<
       }}
     />
   ),
-  ({ closeOnClick, ...props }) => (
+  ({ closeOnClick, onClick, onCheckedChange, ...props }) => (
     <sdkDropdown.DropdownMenuCheckboxItem
       {...props}
       closeOnSelect={closeOnClick}
+      onCheckedChange={onCheckedChange ?? onClick}
     />
   )
 );
@@ -172,16 +182,16 @@ export const ContextMenuContent = previewPrimitive<
   sdkContext.ContextMenuContent
 );
 export const ContextMenuItem = previewPrimitive<
-  Pick<
-    ComponentProps<"div">,
-    "children" | "className" | "onClick" | "title"
-  > & {
-    readonly onSelect?: () => void;
-  }
+  Pick<ComponentProps<"div">, "children" | "className" | "title"> &
+    MenuActionProps
 >(
-  baseContext.ContextMenuItem,
+  ({ onClick, onSelect, ...props }) => (
+    <baseContext.ContextMenuItem {...props} onClick={onSelect ?? onClick} />
+  ),
   radixContext.ContextMenuItem,
-  sdkContext.ContextMenuItem
+  ({ onClick, onSelect, ...props }) => (
+    <sdkContext.ContextMenuItem {...props} onSelect={onSelect ?? onClick} />
+  )
 );
 export const ContextMenuSeparator = previewPrimitive<
   Pick<ComponentProps<"div">, "className">

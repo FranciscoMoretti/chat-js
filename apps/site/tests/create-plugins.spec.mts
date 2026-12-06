@@ -663,6 +663,52 @@ test("Chat preview opens the UI SDK Connectors submenu", async ({
   await uiVerify.snapshot("UI SDK Connectors submenu open");
 });
 
+test("Chat preview selects and clears UI SDK tools with keyboard and pointer", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1180, height: 840 });
+  const installation = installationSelectionSchema.parse({
+    gateway: "vercel",
+    plugins: [],
+    sandbox: "vercel",
+    tools: ["deep-research"],
+  });
+  await page.goto(
+    `/create?item=preview-02&base=ui-sdk&app=${encodeAppPreset(installation)}`
+  );
+
+  const preview = page.frameLocator('iframe[title="Preview"]');
+  await expect(preview.getByTestId("chat-preview")).toHaveAttribute(
+    "data-base",
+    "ui-sdk"
+  );
+  const options = preview.getByRole("button", { name: "Composer options" });
+  const research = preview.getByRole("menuitemcheckbox", {
+    name: "Deep Research",
+    exact: true,
+  });
+  const clear = preview.getByRole("menuitem", { name: "Clear Research" });
+  const active = preview.getByRole("button", { name: "Clear Research tool" });
+
+  await options.click();
+  await research.click();
+  await expect(active).toBeVisible();
+  await options.press("Enter");
+  await expect(research).toBeChecked();
+  await uiVerify.snapshot("UI SDK composer tool selected");
+  await clear.press("Space");
+  await expect(active).toBeHidden();
+
+  await options.press("Enter");
+  await research.press("Enter");
+  await expect(active).toBeVisible();
+  await options.click();
+  await clear.click();
+  await expect(active).toBeHidden();
+});
+
 for (const scenario of ["ready", "mutation-error"] as const) {
   test(`new plugin surfaces on mobile RTL: ${scenario}`, async ({
     page,
