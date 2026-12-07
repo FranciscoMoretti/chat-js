@@ -5,7 +5,7 @@ import type { InstallationCatalogItem } from "./installation-catalog";
 export const appPluginGroups = [
   {
     title: "Conversations",
-    ids: ["projects", "search", "ai-titles", "sharing"],
+    ids: ["projects", "search", "board-search", "ai-titles", "sharing"],
   },
   {
     title: "Responses",
@@ -78,7 +78,9 @@ export const groupAppPlugins = (
       (item) =>
         item.address === undefined &&
         item.definition?.kind === "plugin" &&
-        (ui === "chat" || item.board !== undefined) &&
+        (ui === "board"
+          ? item.board !== undefined
+          : item.definition.id !== "board-search") &&
         !isPickerPlugin(item.definition.id) &&
         !setupIds.has(item.definition.id)
     ),

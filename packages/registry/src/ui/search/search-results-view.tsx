@@ -13,7 +13,7 @@ import {
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SearchCommand } from "@/chatjs/plugins/search/search-command";
+import { SearchCommand } from "@/chatjs/ui/search/search-command";
 
 const highlightedExcerpt = (
   excerpt: string
@@ -44,7 +44,13 @@ const highlightedExcerpt = (
   return parts;
 };
 
-export const EveSearchResultsView = ({
+interface SearchResult {
+  readonly id: string;
+  readonly title: string;
+  readonly excerpt: string;
+}
+
+export const SearchResultsView = <Result extends SearchResult>({
   query,
   onQueryChange,
   onClose,
@@ -55,10 +61,7 @@ export const EveSearchResultsView = ({
   isSearch,
   onSelect,
   onRetry,
-  hasMore,
-  loadingMore,
-  onLoadMore,
-  disableLoadMore,
+  pagination,
   surface = "chats",
   icons,
 }: {
@@ -75,19 +78,15 @@ export const EveSearchResultsView = ({
   readonly searching: boolean;
   readonly pending: boolean;
   readonly error: boolean;
-  readonly items: readonly {
-    readonly id: string;
-    readonly branchId: string;
-    readonly title: string;
-    readonly excerpt: string;
-  }[];
+  readonly items: readonly Result[];
   readonly isSearch: boolean;
-  readonly onSelect: (id: string) => void;
+  readonly onSelect: (item: Result) => void;
   readonly onRetry: () => void;
-  readonly hasMore: boolean;
-  readonly loadingMore: boolean;
-  readonly onLoadMore: () => void;
-  readonly disableLoadMore: boolean;
+  readonly pagination?: {
+    readonly loading: boolean;
+    readonly disabled: boolean;
+    readonly onLoadMore: () => void;
+  };
 }): React.JSX.Element => {
   const Spinner = icons?.spinner ?? LoaderCircle;
   const ResultIcon = icons?.result ?? MessageSquare;
@@ -187,7 +186,7 @@ export const EveSearchResultsView = ({
                 key={item.id}
                 value={item.id}
                 onSelect={() => {
-                  onSelect(item.branchId);
+                  onSelect(item);
                 }}
               >
                 <ResultIcon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
@@ -203,13 +202,15 @@ export const EveSearchResultsView = ({
             ))}
           </CommandGroup>
         )}
-        {hasMore && (
+        {pagination && (
           <Button
             variant="ghost"
-            disabled={disableLoadMore}
-            onClick={onLoadMore}
+            disabled={pagination.disabled}
+            onClick={() => {
+              pagination.onLoadMore();
+            }}
           >
-            {loadingMore ? "Loading…" : `Load more ${surface}`}
+            {pagination.loading ? "Loading…" : `Load more ${surface}`}
           </Button>
         )}
       </CommandList>
