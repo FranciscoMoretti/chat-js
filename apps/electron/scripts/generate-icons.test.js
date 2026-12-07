@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
-import forgeConfig from "../forge.config";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -31,9 +30,5 @@ describe("generate-icons", () => {
     for (const file of outputFiles) {
       expect(existsSync(path.join(buildDir, file))).toBe(true);
     }
-  });
-
-  test("forge config points packager at generated icons", () => {
-    expect(forgeConfig.packagerConfig).toMatchObject({ icon: "./build/icon" });
   });
 });

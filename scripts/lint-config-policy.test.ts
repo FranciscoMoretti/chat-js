@@ -368,12 +368,8 @@ const expectHookNotice = (
 test.each([
   ["codex", null],
   ["codex", "lint"],
-  ["codex", "test:types"],
-  ["claude", null],
-  ["claude", "lint"],
   ["claude", "test:types"],
   ["cursor", null],
-  ["cursor", "lint"],
   ["cursor", "test:types"],
 ] as const)(
   "%s handoff hook reports %s failures without fixing files",

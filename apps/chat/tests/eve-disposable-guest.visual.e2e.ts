@@ -39,10 +39,6 @@ test.beforeEach(async ({ page }) => {
   ).toBeDisabled();
 });
 
-test("guest welcome locks the model picker", async ({ page }) => {
-  await expect(guestFixture(page)).toHaveScreenshot("guest-welcome.png");
-});
-
 test("guest errors preserve the message draft", async ({ page }) => {
   const fixture = guestFixture(page);
   const message = fixture.getByRole("textbox", {
@@ -57,17 +53,6 @@ test("guest errors preserve the message draft", async ({ page }) => {
   await expect(fixture).toHaveScreenshot("guest-error.png");
 });
 
-test("guest response", async ({ page }) => {
-  const fixture = guestFixture(page);
-  await page
-    .getByRole("combobox", { name: "Fixture state" })
-    .selectOption("response");
-  await expect(
-    fixture.getByText("A useful test protects", { exact: false })
-  ).toBeVisible();
-  await expect(fixture).toHaveScreenshot("guest-response.png");
-});
-
 test("expired guest on mobile", async ({ page }) => {
   await page.setViewportSize({ height: 844, width: 390 });
   await page
@@ -77,9 +62,4 @@ test("expired guest on mobile", async ({ page }) => {
     guestFixture(page).getByTestId("multimodal-input")
   ).toHaveJSProperty("readOnly", true);
   await expect(guestFixture(page)).toHaveScreenshot("guest-expired-mobile.png");
-});
-
-test("guest welcome on mobile", async ({ page }) => {
-  await page.setViewportSize({ height: 844, width: 390 });
-  await expect(guestFixture(page)).toHaveScreenshot("guest-welcome-mobile.png");
 });

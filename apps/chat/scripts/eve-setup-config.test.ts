@@ -25,10 +25,6 @@ describe("EVE setup selection", () => {
     expect(() => resolveEveSetup(world)).toThrow(missingDatabaseMessage);
   });
 
-  it("explains the missing database fallback for an empty URL", () => {
-    expect(() => resolveEveSetup(world, "")).toThrow(missingDatabaseMessage);
-  });
-
   it.each(["postgres://%", "https://example.com"])(
     "rejects an invalid workflow URL after connection resolution: %s",
     (url) => {

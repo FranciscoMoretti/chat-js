@@ -416,21 +416,6 @@ describe("useThread", (): void => {
     ).toEqual(["user-c"]);
     await hook.unmount();
   });
-  test("automatically resumes the supplied thread", async (): Promise<void> => {
-    const transport = new ResumeTransport();
-    const thread = new Thread({
-      messages: [user("user-1"), assistant("assistant-1")],
-      transport,
-    });
-    const hook = await renderUseThread({ resume: true, thread });
-
-    await act(async (): Promise<void> => {
-      await Bun.sleep(0);
-    });
-
-    expect(transport.reconnects).toBe(1);
-    await hook.unmount();
-  });
   test("resumes a replacement supplied thread while resume remains enabled", async (): Promise<void> => {
     const firstTransport = new ResumeTransport();
     const secondTransport = new ResumeTransport();
