@@ -136,7 +136,10 @@ const useProviderSelection = (kind: "gateway" | "storage") => {
       }
       update({
         ...installation,
-        storage: next === "memory" ? undefined : { source: next, options: {} },
+        storage:
+          next === "memory" && ui === "chat"
+            ? undefined
+            : { source: next, options: {} },
       });
     },
   };

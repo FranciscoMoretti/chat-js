@@ -5,55 +5,28 @@ import type { createSections } from "../../../../../packages/registry/create-cat
 import { Share03Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
-import { encodeFactoryAgent } from "@/components/create-factory-agent"
-import { defaultFactoryBoardBackend, defaultFactoryGateway } from "@/components/create-interfaces"
-import { encodeInstallationQuery, startingInstallation } from "@/components/create-model"
+import { encodeInstallationQuery } from "@/components/create-model"
 import { useInstallation } from "@/components/create-preview/installation-provider"
 import { copyToClipboardWithMeta } from "@/components/create-preview/copy-clipboard"
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button"
 import { usePresetCode } from "@/vendor/shadcn-create/hooks/use-design-system"
 import { useDesignSystemSearchParams } from "@/vendor/shadcn-create/lib/search-params"
-import { defaultAuthProviders } from "../../../../../packages/registry/installation"
 
 export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSections)[number]["value"] }) {
   const [params] = useDesignSystemSearchParams()
   const presetCode = usePresetCode()
-  const { installation, ui, factoryAgent, factoryGateway, boardBackend, boardAuth, boardSearch, factoryStorage } = useInstallation()
+  const { shareSelection, ui } = useInstallation()
   const [hasCopied, setHasCopied] = React.useState(false)
 
   const getShareUrl = () => {
     const url = new URL(window.location.href)
-    // Only share setup fields for the selected interface.
     const appearance = ["preset", "base", "item", "rtl", "pointer", "size"]
-    const allowed = ui === "board" ? appearance : [...appearance, "storage-config", "app", "installation"]
-    for (const key of [...url.searchParams.keys()]) if (!allowed.includes(key)) url.searchParams.delete(key)
+    for (const key of [...url.searchParams.keys()]) if (!appearance.includes(key)) url.searchParams.delete(key)
     url.searchParams.set("tab", tab)
     url.searchParams.set("preset", presetCode)
     url.searchParams.set("base", params.base)
-    if (ui === "board") {
-      url.searchParams.set("ui", ui)
-      if (factoryGateway.id !== defaultFactoryGateway) url.searchParams.set("boardGateway", factoryGateway.id)
-      if (boardBackend !== defaultFactoryBoardBackend) url.searchParams.set("boardBackend", boardBackend)
-      if (boardBackend === "postgres") {
-        const { app } = encodeInstallationQuery({
-          ...startingInstallation,
-          storage: factoryStorage.selection,
-        })
-        url.searchParams.set("app", app)
-      }
-      if (!boardSearch) url.searchParams.set("boardSearch", "false")
-      if (boardAuth.join(",") !== defaultAuthProviders.join(",")) url.searchParams.set("boardAuth", boardAuth.join(","))
-      const agent = encodeFactoryAgent(factoryAgent)
-      if (agent !== null) url.searchParams.set("factoryAgent", agent)
-      return url.toString()
-    }
-    if (installation) {
-      for (const [key, value] of Object.entries(encodeInstallationQuery(installation))) {
-        if (value === null) url.searchParams.delete(key)
-        else url.searchParams.set(key, value)
-      }
-    }
-    if (!installation) url.searchParams.delete("app")
+    if (ui === "board") url.searchParams.set("ui", ui)
+    if (shareSelection) url.searchParams.set("app", encodeInstallationQuery(shareSelection).app)
     return url.toString()
   }
 
@@ -73,10 +46,10 @@ export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSecti
       },
     })
     setHasCopied(copied)
-  }, [params, presetCode, installation, ui, factoryAgent, factoryGateway.id, boardBackend, boardAuth, boardSearch, factoryStorage.selection, tab])
+  }, [params, presetCode, shareSelection, ui, tab])
 
   return (
-    <Button variant="outline" className="hidden sm:flex" disabled={!installation && ui !== "board"} onClick={handleCopy}>
+    <Button variant="outline" className="hidden sm:flex" disabled={!shareSelection} onClick={handleCopy}>
       {hasCopied ? (
         <HugeiconsIcon
           icon={Tick02Icon}

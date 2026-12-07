@@ -23,6 +23,9 @@ const commandSelection = (command: string | null) =>
       ?.code ?? ""
   );
 
+const shareSelection = (url: string) =>
+  decodeAppPreset(new URL(url).searchParams.get("app") ?? "");
+
 const shareUrl = async (page: Page, expectedState: string) => {
   await page.evaluate(async () => {
     await navigator.clipboard.writeText("");
@@ -265,7 +268,8 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await expect(searchButton).toHaveCount(0);
   await expect(thread).toContainText("Publishing guide");
   await uiVerify.snapshot("Board Plugins with Search disabled");
-  const sharedWithoutSearch = await shareUrl(page, "boardSearch=false");
+  const sharedWithoutSearch = await shareUrl(page, "app=agent1_");
+  expect(shareSelection(sharedWithoutSearch).plugins).toEqual([]);
   await page.goto(sharedWithoutSearch);
   await expect(search).not.toBeChecked();
   await expect(searchButton).toHaveCount(0);
@@ -277,6 +281,24 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await page.keyboard.press("Escape");
   await search.click();
   await expect(searchButton).toBeVisible();
+  const spreadsheet = page.getByRole("switch", { name: "Spreadsheet viewer" });
+  const openSpreadsheet = thread.getByRole("button", {
+    name: "Open spreadsheet",
+  });
+  await expect(spreadsheet).not.toBeChecked();
+  await expect(openSpreadsheet).toHaveCount(0);
+  await spreadsheet.click();
+  await openSpreadsheet.click();
+  const workbook = preview.getByRole("dialog", { name: "Launch budget.csv" });
+  await expect(workbook.getByText("Read-only", { exact: false })).toBeVisible();
+  await uiVerify.snapshot("Board uses the shared spreadsheet preview");
+  await page.keyboard.press("Escape");
+  const sharedWithViewer = await shareUrl(page, "app=agent1_");
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  expect(commandSelection(await command.textContent())).toEqual(
+    shareSelection(sharedWithViewer)
+  );
+  await page.keyboard.press("Escape");
 
   await page.getByRole("tab", { name: "App", exact: true }).click();
   await chat.check();
@@ -305,9 +327,9 @@ test("Board Setup shares and exports the chosen backend", async ({
   uiVerify.disableAutoSnapshot();
   await page.setViewportSize({ width: 1440, height: 920 });
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/create?ui=board");
+  await page.goto("/create?ui=board&tab=setup");
   const setup = page.getByRole("tab", { name: "Setup", exact: true });
-  await setup.click();
+  await expect(setup).toHaveAttribute("aria-selected", "true");
   const navigation = page.getByRole("navigation", { name: "Setup sections" });
   await navigation.getByRole("link", { name: "Infrastructure" }).click();
   const backend = page.getByRole("radiogroup", { name: "Board backend" });
@@ -348,7 +370,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   await expect(page.getByTestId("setup-scroll")).toContainText(
     "ChatJS and Board share one PostgreSQL database by default."
   );
-  await expect(page).toHaveURL(/boardBackend=postgres/u);
+  await expect(page).toHaveURL(/[?&]board=agent1_/u);
   await expect(
     storage.getByRole("radio", { name: "Vercel Blob" })
   ).toBeChecked();
@@ -372,7 +394,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   await expect(infrastructure).toContainText(
     "Use temporary storage for local development."
   );
-  const sharedMemory = await shareUrl(page, "boardBackend=postgres");
+  const sharedMemory = await shareUrl(page, "app=agent1_");
   expect(
     decodeAppPreset(new URL(sharedMemory).searchParams.get("app") ?? "").storage
       ?.source
@@ -383,7 +405,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   const bucket = page.getByLabel("Storage bucket", { exact: true });
   await expect(bucket).toBeVisible();
   await bucket.fill("factory-fixtures");
-  await expect(page).toHaveURL(/[?&]app=agent1_/u);
+  await expect(page).toHaveURL(/[?&]board=agent1_/u);
   await bucket.scrollIntoViewIfNeeded();
   await uiVerify.snapshot("Board Postgres with Cloudflare R2");
 
@@ -397,9 +419,12 @@ test("Board Setup shares and exports the chosen backend", async ({
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
-  const shared = await shareUrl(page, "boardBackend=postgres");
-  expect(new URL(shared).searchParams.get("boardBackend")).toBe("postgres");
-  expect(new URL(shared).searchParams.get("boardAuth")).toBe("google");
+  const shared = await shareUrl(page, "app=agent1_");
+  const selection = shareSelection(shared);
+  expect(selection).toMatchObject({
+    app: { kind: "board", backend: "postgres" },
+    auth: ["google"],
+  });
   await page.goto(shared);
   await setup.click();
   await expect(postgres).toBeChecked();
@@ -415,6 +440,7 @@ test("Board Setup shares and exports the chosen backend", async ({
     command ?? ""
   )?.groups?.value;
   const exported = decodeAppPreset(preset ?? "");
+  expect(exported).toEqual(selection);
   expect(exported.app).toMatchObject({ kind: "board", backend: "postgres" });
   expect(exported.auth).toEqual(["google"]);
   expect(exported.storage).toEqual({
@@ -516,8 +542,8 @@ test("Board shares Chat's gateway catalog and exports the selected adapter", asy
   await model.fill("gpt-5-nano");
   await expect(model).toHaveAttribute("aria-invalid", "false");
 
-  const shared = await shareUrl(page, "boardGateway=openai");
-  expect(new URL(shared).searchParams.get("boardGateway")).toBe("openai");
+  const shared = await shareUrl(page, "app=agent1_");
+  expect(shareSelection(shared).gateway).toBe("openai");
   await page.goto(shared);
   await agent.click();
   await expect(model).toHaveValue("gpt-5-nano");
@@ -609,8 +635,12 @@ test("Factory agent settings survive sharing and configure the generated worker"
   await model.fill("openai/gpt-4.1-mini");
   await reasoning.selectOption("low");
   await expect
-    .poll(() => new URL(page.url()).searchParams.get("factoryAgent"))
-    .toContain('"reasoning":"low"');
+    .poll(() => {
+      const code = new URL(page.url()).searchParams.get("board");
+      const app = code === null ? undefined : decodeAppPreset(code).app;
+      return app?.kind === "board" ? app.agent?.reasoning : undefined;
+    })
+    .toBe("low");
   await webFetch.click();
   await expect(webFetch).not.toBeChecked();
   await glob.click();
@@ -677,7 +707,7 @@ test("Factory agent settings survive sharing and configure the generated worker"
   }
   await page.keyboard.press("Escape");
 
-  const shared = await shareUrl(page, "factoryAgent=");
+  const shared = await shareUrl(page, "app=agent1_");
   await page.goto(shared);
   await agent.click();
   await expect(model).toHaveValue("openai/gpt-4.1-mini");

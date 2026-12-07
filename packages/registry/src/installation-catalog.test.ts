@@ -8,6 +8,7 @@ import type { InstallationCatalogItem } from "../installation-catalog";
 import { registryItems } from "../registry-items";
 import { storageItems } from "./storage/items";
 import { registry } from "../registry";
+import { pluginSupportsApp } from "../plugin-entry";
 
 const catalog = installationCatalog([...registryItems, ...storageItems]);
 const minimal = {
@@ -42,7 +43,9 @@ test("empty choices stay empty; backend plugins do not require preview implement
     minimal
   );
   for (const item of catalog.filter(
-    (candidate) => candidate.definition?.kind === "plugin"
+    (candidate) =>
+      candidate.definition?.kind === "plugin" &&
+      pluginSupportsApp(candidate.definition, "chat")
   )) {
     const result = resolveInstallationSelection(
       { ...minimal, sandbox: "vercel", plugins: [item.name] },
@@ -51,6 +54,27 @@ test("empty choices stay empty; backend plugins do not require preview implement
     expect(result.issues).toEqual([]);
     expect(result.selection.plugins).toContain(item.name);
   }
+});
+
+test("the same catalog rejects app-specific plugins and accepts shared viewers", () => {
+  const chat = resolveInstallationSelection(
+    { ...minimal, plugins: ["board-search"] },
+    catalog
+  );
+  expect(chat.issues).toContain("Search is unavailable for the chat app.");
+  const board = { kind: "board", backend: "managed" } as const;
+  const boardOnly = resolveInstallationSelection(
+    { ...minimal, app: board, plugins: ["search"] },
+    catalog
+  );
+  expect(boardOnly.issues).toContain(
+    "Search is unavailable for the board app."
+  );
+  const shared = resolveInstallationSelection(
+    { ...minimal, app: board, plugins: ["board-search", "spreadsheet-viewer"] },
+    catalog
+  );
+  expect(shared.issues).toEqual([]);
 });
 
 test("research does not infer application dependencies", () => {

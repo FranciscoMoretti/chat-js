@@ -36,6 +36,8 @@ import { resolvePackageDirectory } from "./resolve-package-directory";
 import { runCommand } from "#cli/utils/run-command";
 import { toolRegistrationTargets, syncTools } from "#cli/utils/sync-tools";
 import { vendorPatchedPackage } from "./vendor-patched-package";
+import { includesStarterHostPath } from "./starter-profile";
+import type { AppKind } from "../../../registry/app-kind";
 
 const JSON_INDENTATION_SPACES = 2;
 
@@ -240,12 +242,17 @@ const applyElectronTemplateSourceTransforms = async (
   ]);
 };
 const copyChatTemplateFromRepoSource = async (
-  destination: string
+  destination: string,
+  app: AppKind
 ): Promise<void> => {
   const sourceDir = pathModule.join(getRepoRoot(), "apps", "chat");
   await cp(sourceDir, destination, {
     filter: (filePath) =>
       shouldCopyChatAppFilePath(sourceDir, filePath) &&
+      includesStarterHostPath(
+        app,
+        pathModule.relative(sourceDir, filePath).split(pathModule.sep).join("/")
+      ) &&
       pathModule.relative(sourceDir, filePath) !==
         pathModule.join("lib", "db", "migrations"),
     recursive: true,
@@ -364,20 +371,29 @@ const scaffoldFromTemplate = async (
   destination: string,
   options: {
     readonly packageManager?: PackageManager;
+    readonly app?: AppKind;
   } = {}
 ): Promise<void> => {
   const packageManager = options.packageManager ?? "bun";
   const templateDir = findTemplateDir("chat-app");
+  const app = options.app ?? "chat";
 
   await (typeof templateDir === "string" && templateDir !== ""
     ? cp(templateDir, destination, {
         filter: (file) =>
           shouldCopyChatAppFilePath(templateDir, file) &&
+          includesStarterHostPath(
+            app,
+            pathModule
+              .relative(templateDir, file)
+              .split(pathModule.sep)
+              .join("/")
+          ) &&
           pathModule.relative(templateDir, file) !==
             pathModule.join("lib", "db", "migrations"),
         recursive: true,
       })
-    : copyChatTemplateFromRepoSource(destination));
+    : copyChatTemplateFromRepoSource(destination, app));
 
   // The registry owns its declared files, including adapters outside plugin folders.
   // Remove the reference installation before generating fresh provider defaults.

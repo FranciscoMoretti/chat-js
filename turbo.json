@@ -97,9 +97,10 @@
         "$TURBO_ROOT$/apps/board/**",
         "$TURBO_ROOT$/apps/chat/app/api/health/route.ts",
         "$TURBO_ROOT$/apps/chat/components/chat/chat-composer.tsx",
-        "$TURBO_ROOT$/apps/chat/components/composer/{prompt-form.tsx,tool-display.ts}",
+        "$TURBO_ROOT$/apps/chat/components/composer/tool-display.ts",
+        "$TURBO_ROOT$/apps/chat/components/shared/**",
         "$TURBO_ROOT$/apps/chat/components/sidebar-top-row.tsx",
-        "$TURBO_ROOT$/apps/chat/lib/{auth.ts,url.ts,eve/connection-options.ts}",
+        "$TURBO_ROOT$/apps/chat/lib/{auth.ts,url.ts,db/account-schema.ts,eve/connection-options.ts}",
         "$TURBO_ROOT$/apps/chat/scripts/{app-icon-catalog.json,apply-appearance.mts,configure-app-icons.mts}",
         "$TURBO_ROOT$/packages/registry/src/plugins/search/src/{search-command,search-results-view}.tsx",
         "$TURBO_ROOT$/packages/registry/src/plugins/image-viewer/src/image-modal.tsx"

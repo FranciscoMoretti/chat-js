@@ -2,7 +2,7 @@
 
 import type { ChannelView } from "@vercel/board";
 import type { ComponentProps } from "react";
-import { ChatAccount } from "@/components/chat/chat-account";
+import { AccountMenu } from "@/components/shared/account-menu";
 import {
   ListFilter,
   Braces,
@@ -35,7 +35,7 @@ export const BoardSidebar = ({
   onCreateChannel,
   loading,
 }: {
-  account: ComponentProps<typeof ChatAccount>;
+  account: ComponentProps<typeof AccountMenu>;
   channels: ChannelView[];
   location: BoardLocation;
   navigate: (location: BoardLocation) => void;
@@ -144,7 +144,7 @@ export const BoardSidebar = ({
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="border-t">
-        <ChatAccount {...account} />
+        <AccountMenu {...account} />
       </SidebarFooter>
     </Sidebar>
   );

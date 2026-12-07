@@ -3,7 +3,7 @@ import { definePlugin, slot } from "@/chatjs/core/ui/slots";
 import { ArtifactViewerActions } from "@/components/artifact-actions";
 import { SpreadsheetViewerAction } from "./viewer-action";
 
-export const chatUi = definePlugin({
+export const artifactUi = definePlugin({
   id: "spreadsheet-viewer",
   slots: [slot(ArtifactViewerActions, SpreadsheetViewerAction)],
 });

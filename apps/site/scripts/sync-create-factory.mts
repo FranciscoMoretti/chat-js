@@ -34,12 +34,15 @@ const sourceFile = async (path: string) => ({
 const hostFiles = await Promise.all(
   [
     "app/api/health/route.ts",
+    "chatjs/core/ui/thread-search.ts",
     "components/ai-elements/response.tsx",
-    "components/attachment-card-view.tsx",
-    "components/chat/chat-account.tsx",
-    "components/chat/chat-composer.tsx",
-    "components/composer/prompt-form.tsx",
+    "components/shared/account-menu.tsx",
+    "components/shared/attachment-card-view.tsx",
+    "components/shared/message-composer.tsx",
+    "components/shared/prompt-form.tsx",
+    "components/shared/use-account-control.ts",
     "lib/auth.ts",
+    "lib/db/account-schema.ts",
     "lib/eve/connection-options.ts",
     "lib/url.ts",
   ].map(sourceFile)

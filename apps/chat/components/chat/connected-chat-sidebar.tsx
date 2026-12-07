@@ -1,7 +1,7 @@
 "use client";
 import type { ComponentProps } from "react";
 import { ChatSidebar } from "./chat-sidebar";
-import { useAccountControl } from "../sidebar-user-nav";
+import { useAccountControl } from "../shared/use-account-control";
 
 export const ConnectedChatSidebar = (
   props: Omit<ComponentProps<typeof ChatSidebar>, "account">

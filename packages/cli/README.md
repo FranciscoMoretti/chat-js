@@ -68,7 +68,7 @@ Existing ChatJS applications need a source migration; upgrading the CLI does not
 | Previous composition | Current source |
 | --- | --- |
 | Message/conversation wrappers | `components/ui/message`, `bubble`, `message-scroller`, `attachment` |
-| Prompt-input facade | `components/composer/prompt-form` with native InputGroup; preserve the app's editor and submission handlers |
+| Prompt-input facade | `components/shared/prompt-form` with native InputGroup; preserve the app's editor and submission handlers |
 | Tool/reasoning wrappers | Native Trace with `components/part/tool-activity`, `tool-data`, and `message-reasoning` |
 | Code-block facade | Native CodeBlock plus `components/code-snippet`, `hooks/use-highlighted-code`, and `lib/highlighter` |
 | Sandbox facade | `components/sandbox`, composing native Trace, Tabs and CodeBlock |

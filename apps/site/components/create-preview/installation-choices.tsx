@@ -110,25 +110,13 @@ const setupCaptions: Readonly<Record<string, string>> = {
 const useFeatureSelection = (
   onSelectionChange?: (selection: InstallationSelection) => void
 ) => {
-  const { installation, resolution, update, ui, boardSearch, setBoardSearch } =
-    useInstallation();
+  const { installation, resolution, update } = useInstallation();
   const applySelection = onSelectionChange ?? update;
   return function readSelection(
     item: InstallationCatalogItem,
     key: "plugins" | "tools",
     id: string
   ) {
-    if (ui === "board" && item.board?.slot === "thread-search") {
-      return {
-        checked: boardSearch,
-        disabled: false,
-        actions: [],
-        description: item.description,
-        previewLabel: null,
-        dependency: null,
-        onCheckedChange: setBoardSearch,
-      };
-    }
     if (!installation || !resolution) {
       return null;
     }
@@ -153,7 +141,9 @@ const useFeatureSelection = (
           ? pluginPreviewLabel(
               id,
               hasPluginEntry(definition, "chat-ui.ts") ||
-                hasPluginEntry(definition, "layout-ui.ts")
+                hasPluginEntry(definition, "layout-ui.ts") ||
+                hasPluginEntry(definition, "board-search.tsx") ||
+                hasPluginEntry(definition, "artifact-ui.ts")
             )
           : "Tool examples",
       dependency: requiredBy.length

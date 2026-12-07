@@ -5,6 +5,8 @@ import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { makeBoardClient } from "@/components/factory-board/board-client";
 import { FactoryBoard } from "@/components/factory-board/factory-board";
+import { artifactUi as spreadsheetViewer } from "../../../../packages/registry/src/plugins/spreadsheet-viewer/src/artifact-ui";
+import { installationSelectionSchema } from "../../../../packages/registry/installation";
 import { BoardSearch } from "../../../../packages/registry/src/plugins/board-search/src/board-search";
 import { usePreviewDesignSystem } from "./design-system-context";
 import { createFactoryFixtureTransport } from "./factory-fixture-transport";
@@ -20,7 +22,7 @@ const PreviewBoardContent = ({
   scene: string;
 }) => {
   const { resolvedTheme, setTheme } = useTheme();
-  const [searchEnabled, setSearchEnabled] = useState(true);
+  const [plugins, setPlugins] = useState<readonly string[]>(["board-search"]);
   // One in-memory Board per preview, including writes between scene changes.
   // oxlint-disable-next-line react/hook-use-state
   const [{ fixture, board }] = useState(() => {
@@ -39,7 +41,7 @@ const PreviewBoardContent = ({
       );
     };
     const receive = (
-      event: MessageEvent<{ type?: string; boardSearch?: boolean }>
+      event: MessageEvent<{ type?: string; installation?: unknown }>
     ) => {
       if (
         event.origin !== window.location.origin ||
@@ -50,11 +52,13 @@ const PreviewBoardContent = ({
       if (event.data?.type === "chatjs:create-request-preview-ready") {
         ready();
       }
-      if (
-        event.data?.type === "chatjs:create-installation" &&
-        typeof event.data.boardSearch === "boolean"
-      ) {
-        setSearchEnabled(event.data.boardSearch);
+      if (event.data?.type === "chatjs:create-installation") {
+        const selection = installationSelectionSchema.safeParse(
+          event.data.installation
+        );
+        if (selection.success && selection.data.app?.kind === "board") {
+          setPlugins(selection.data.plugins);
+        }
       }
     };
     window.addEventListener("message", receive);
@@ -69,7 +73,12 @@ const PreviewBoardContent = ({
       key={scene}
       fixture={board}
       search={
-        searchEnabled && scenario !== "without-search" ? BoardSearch : undefined
+        plugins.includes("board-search") && scenario !== "without-search"
+          ? BoardSearch
+          : undefined
+      }
+      plugins={
+        plugins.includes("spreadsheet-viewer") ? [spreadsheetViewer] : undefined
       }
       channelPrefix="project-factory/"
       initialLocation={

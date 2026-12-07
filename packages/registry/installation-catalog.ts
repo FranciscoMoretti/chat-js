@@ -21,6 +21,7 @@ import {
   toolDefinitionSchema,
 } from "./metadata";
 import { installationSelectionSchema } from "./installation";
+import { pluginSupportsApp } from "./plugin-entry";
 import type { InstallationSelection } from "./installation";
 
 type Definition =
@@ -259,6 +260,20 @@ const nativeCapabilityIssues = (
   });
 };
 
+const applicationIssue = (
+  { definition, title }: InstallationCatalogItem,
+  selection: Readonly<InstallationSelection>
+): string | undefined => {
+  const app = selection.app?.kind ?? "chat";
+  if (definition?.kind === "plugin" && !pluginSupportsApp(definition, app)) {
+    return `${title} is unavailable for the ${app} app.`;
+  }
+  if (definition?.kind === "tool" && app === "board") {
+    return `Install ${definition.id} as a portable EVE capability in the Factory worker.`;
+  }
+  return undefined;
+};
+
 export const resolveInstallationSelection = (
   input: Readonly<InstallationSelection>,
   catalog: readonly InstallationCatalogItem[]
@@ -283,6 +298,10 @@ export const resolveInstallationSelection = (
       return;
     }
     selected.set(key, item);
+    const issue = applicationIssue(item, requested);
+    if (issue !== undefined) {
+      issues.push(issue);
+    }
     for (const name of item.dependencies) {
       const dependency = catalog.find(
         (candidate) => catalogItemKey(candidate) === name

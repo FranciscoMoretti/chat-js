@@ -39,7 +39,6 @@ const factoryItems = {
       "components/factory-board/board-content.tsx",
       "components/factory-board/board-location.ts",
       "components/factory-board/board-message.tsx",
-      "components/factory-board/board-search-props.ts",
       "components/factory-board/board-sidebar.tsx",
       "components/factory-board/board-thread.tsx",
       "components/factory-board/channel-glyph.tsx",
@@ -159,7 +158,12 @@ export const writeBoardTemplate = async (destination: string) => {
   const { files: board } = await readFactoryItem("factory-board");
   const { files: worker } = await readFactoryItem("factory-worker");
   const { files: agent } = await readFactoryItem("factory-agent");
-  const appFiles = ["integrations/database.ts", "lib/eve/readiness-workers.ts"];
+  const appFiles = [
+    "app/page.tsx",
+    "integrations/database.ts",
+    "lib/eve/readiness-workers.ts",
+    "scripts/migrate-board.ts",
+  ];
   const host = await Promise.all(
     appFiles.map(async (file) => ({
       path: file,

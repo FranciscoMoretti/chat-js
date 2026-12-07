@@ -18,7 +18,6 @@ import { encodeAppPreset } from "../../../../packages/registry/app-preset";
 import { createCommand } from "@/components/create-model";
 import {
   factoryBoardBackendChoices,
-  factoryInstallation,
   managedBoardStorage,
   interfaceLabels,
 } from "@/components/create-interfaces";
@@ -111,34 +110,29 @@ const useCreationOutput = (
   const presetCode = getPresetCode(params);
   const {
     resolution,
+    resolvedApp,
     ui,
-    factoryAgent,
-    boardSearch,
     factoryModel,
-    factoryGateway,
     boardBackend,
-    boardAuth,
     factoryStorage,
   } = useInstallation();
   const chat = ui === "chat";
-  const storage =
-    boardBackend === "postgres" ? factoryStorage.selection : undefined;
-  const installation = chat
-    ? resolution?.selection
-    : factoryInstallation({
-        gateway: factoryGateway.id,
-        auth: boardAuth,
-        storage,
-        backend: boardBackend,
-        agent: factoryAgent,
-        search: boardSearch,
-      });
+  const installation = resolvedApp ?? undefined;
   const preset = decodePreset(presetCode);
   const { base } = params;
   const supported = params.template === "next" && isUiBase(base);
   const issues = chat
     ? (resolution?.issues ?? ["Invalid installation options in this link."])
-    : factorySetupIssues(factoryModel, boardBackend, factoryStorage.issues);
+    : [
+        ...new Set([
+          ...(resolution?.issues ?? []),
+          ...factorySetupIssues(
+            factoryModel,
+            boardBackend,
+            factoryStorage.issues
+          ),
+        ]),
+      ];
   const runner = chat ? RUNNERS[packageManager] : RUNNERS.bun;
   const command =
     preset && installation && supported && issues.length === 0

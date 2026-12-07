@@ -1,4 +1,8 @@
-import { hasPluginEntry } from "../../../registry/plugin-entry";
+import {
+  hasPluginEntry,
+  pluginSupportsApp,
+} from "../../../registry/plugin-entry";
+import { readInstalledApp } from "./installed-app";
 import { resolveItemPayload } from "#cli/registry/resolved-items";
 import { assertCurrentInstallationLayout } from "./installation-layout";
 import { readInstalledPlugins } from "./installed-plugins";
@@ -57,6 +61,10 @@ export const planInstallation = async (
     await assertCurrentInstallationLayout(cwd);
   }
   const selection = installationSelectionSchema.parse(input);
+  const { kind: app, hasArtifactViewers } =
+    options.fresh === true
+      ? { kind: selection.app?.kind ?? "chat", hasArtifactViewers: true }
+      : await readInstalledApp(cwd);
   const installed = options.fresh === true ? [] : await readInstalledTools(cwd);
   const expected = new Map<string, ToolDefinition>();
   const sources = new Set<string>();
@@ -94,6 +102,19 @@ export const planInstallation = async (
     switch (registryMetadataKind(metadata)) {
       case "plugin": {
         const definition = pluginDefinitionSchema.parse(metadata);
+        if (!pluginSupportsApp(definition, app)) {
+          throw new Error(
+            `${definition.id} is unavailable for the ${app} app.`
+          );
+        }
+        if (
+          !hasArtifactViewers &&
+          hasPluginEntry(definition, "artifact-ui.ts")
+        ) {
+          throw new Error(
+            `${definition.id} requires a Board starter with the artifact viewer slot.`
+          );
+        }
         const previous = plugins.get(definition.id);
         if (
           previous &&
@@ -108,6 +129,11 @@ export const planInstallation = async (
       }
       case "tool": {
         const definition = toolDefinitionSchema.parse(metadata);
+        if (app === "board") {
+          throw new Error(
+            `Install ${definition.id} as a portable EVE capability in the Factory worker.`
+          );
+        }
         const previous = expected.get(definition.id);
         if (
           previous &&

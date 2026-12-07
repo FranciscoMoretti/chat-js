@@ -18,6 +18,8 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
+import { user } from "./account-schema";
+
 const INITIAL_USAGE_STREAM_INDEX = 0;
 const NO_USAGE_CHARGE_CENTS = 0;
 const WORKFLOW_BACKEND_SINGLETON_ID = 1;
@@ -33,89 +35,6 @@ const eveWorkflowBackend = pgTable(
     check("EveWorkflowBackend_singleton", sql`${table.id} = 1`),
   ]
 );
-
-const user = pgTable("user", {
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").default(false).notNull(),
-  eveUsageReconciledAt: timestamp("eve_usage_reconciled_at"),
-  id: text("id").primaryKey(),
-  image: text("image"),
-  name: text("name").notNull(),
-  updatedAt: timestamp("updated_at")
-    .defaultNow()
-    .$onUpdate(
-      () =>
-        /* @__PURE__ */
-        new Date()
-    )
-    .notNull(),
-});
-
-type User = InferSelectModel<typeof user>;
-
-// Disposable runtime policy records never create an application account.
-
-const session = pgTable("session", {
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  expiresAt: timestamp("expires_at").notNull(),
-  id: text("id").primaryKey(),
-  ipAddress: text("ip_address"),
-  token: text("token").notNull().unique(),
-  updatedAt: timestamp("updated_at")
-    .$onUpdate(
-      () =>
-        /* @__PURE__ */
-        new Date()
-    )
-    .notNull(),
-  userAgent: text("user_agent"),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-});
-
-const account = pgTable("account", {
-  accessToken: text("access_token"),
-  accessTokenExpiresAt: timestamp("access_token_expires_at"),
-  accountId: text("account_id").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  id: text("id").primaryKey(),
-  idToken: text("id_token"),
-  password: text("password"),
-  providerId: text("provider_id").notNull(),
-  refreshToken: text("refresh_token"),
-  refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
-  scope: text("scope"),
-  updatedAt: timestamp("updated_at")
-    .$onUpdate(
-      () =>
-        /* @__PURE__ */
-        new Date()
-    )
-    .notNull(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-});
-
-const verification = pgTable("verification", {
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  expiresAt: timestamp("expires_at").notNull(),
-  id: text("id").primaryKey(),
-  identifier: text("identifier").notNull(),
-  updatedAt: timestamp("updated_at")
-    .defaultNow()
-    .$onUpdate(
-      () =>
-        /* @__PURE__ */
-        new Date()
-    )
-    .notNull(),
-  value: text("value").notNull(),
-});
-
-const schema = { account, session, user, verification };
 
 // Mutable filesystem ownership is independent of any conversation or native session.
 const eveWorkspace = pgTable(
@@ -411,7 +330,6 @@ const eveUsage = pgTable(
 export {
   eveWorkspace,
   eveDispatch,
-  account,
   eveChat,
   eveConversation,
   eveFileReference,
@@ -419,9 +337,7 @@ export {
   eveSubagentSession,
   eveUsage,
   eveWorkflowBackend,
-  schema,
-  session,
-  user,
-  verification,
 };
-export type { EveChat, User };
+export type { EveChat };
+export { account, schema, session, user, verification } from "./account-schema";
+export type { User } from "./account-schema";

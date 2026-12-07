@@ -19,5 +19,5 @@ export const boardSearchItem = definePluginItem(
       },
     ],
   },
-  { uiBase: "base" }
+  { uiBase: "base", apps: ["board"] }
 );

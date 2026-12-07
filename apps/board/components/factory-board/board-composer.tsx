@@ -1,13 +1,29 @@
 "use client";
 
 import { startTransition, useRef, useState } from "react";
-import { Clock, ListTodo, Paperclip } from "@/components/app-icons";
-import { ChatComposer } from "@/components/chat/chat-composer";
+import {
+  ArrowUpIcon,
+  Clock,
+  ListTodo,
+  Loader2Icon,
+  Paperclip,
+} from "@/components/app-icons";
+import { MessageComposer } from "@/components/shared/message-composer";
+import { InputGroupButton } from "@/components/ui/input-group";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { boardFileCount, boardFileLimit } from "./board-client";
 import type { FactoryBoardClient } from "./board-client";
 import { DraftBoardAttachment } from "./board-attachments";
+
+const maxMessageLength = 10_000;
+const composerLabels = (channel: string, thread: string | undefined) =>
+  thread === undefined
+    ? {
+        label: "Message",
+        placeholder: `Message #${channel.split("/").at(-1)}…`,
+      }
+    : { label: "Reply", placeholder: "Reply to thread…" };
 
 const validateFiles = (selected: File[], eligible: File[], count: number) => {
   if (eligible.length !== selected.length) {
@@ -147,6 +163,13 @@ export const BoardComposer = ({
     setBusy(false);
   };
 
+  const canSend =
+    !readOnly &&
+    !busy &&
+    (!scheduling || Boolean(sendAt)) &&
+    (Boolean(draft.trim()) || files.length > 0) &&
+    draft.length <= maxMessageLength;
+
   return (
     <div
       className="shrink-0 px-4 pt-2 pb-4"
@@ -174,23 +197,27 @@ export const BoardComposer = ({
         />
       )}
       <ComposerStatus readOnly={readOnly} error={mutationError} />
-      <ChatComposer
-        label={thread === undefined ? "Message" : "Reply"}
-        placeholder={
-          thread === undefined
-            ? `Message #${channel.split("/").at(-1)}…`
-            : "Reply to thread…"
-        }
+      <MessageComposer
+        {...composerLabels(channel, thread)}
         draft={draft}
         onDraftChange={setDraft}
         onSubmit={() => {
           startTransition(send);
         }}
-        disabled={readOnly || (scheduling && !sendAt)}
-        status={busy ? "submitted" : "ready"}
-        maxLength={10_000}
-        readOnly={readOnly}
-        hasAttachments={files.length > 0}
+        canSend={canSend}
+        maxLength={maxMessageLength}
+        readOnly={readOnly || busy}
+        actions={
+          <InputGroupButton
+            aria-label="Send"
+            size="icon-sm"
+            variant="default"
+            type="submit"
+            disabled={!canSend}
+          >
+            {busy ? <Loader2Icon className="animate-spin" /> : <ArrowUpIcon />}
+          </InputGroupButton>
+        }
         onPaste={(event) => {
           const additions = [...event.clipboardData.files];
           if (additions.length) {

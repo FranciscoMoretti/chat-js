@@ -1,4 +1,6 @@
 import { isPickerPlugin } from "./installation";
+import { pluginSupportsApp } from "./plugin-entry";
+import type { AppKind } from "./app-kind";
 import { createCatalog } from "./create-catalog";
 import type { InstallationCatalogItem } from "./installation-catalog";
 
@@ -70,7 +72,7 @@ const groupChoices = (
 
 export const groupAppPlugins = (
   catalog: readonly InstallationCatalogItem[],
-  ui: "chat" | "board" = "chat"
+  ui: AppKind = "chat"
 ) => {
   const setupIds = new Set<string>(setupPluginGroups.flatMap(({ ids }) => ids));
   return groupChoices(
@@ -78,9 +80,7 @@ export const groupAppPlugins = (
       (item) =>
         item.address === undefined &&
         item.definition?.kind === "plugin" &&
-        (ui === "board"
-          ? item.board?.slot === "thread-search"
-          : item.board?.slot !== "thread-search") &&
+        pluginSupportsApp(item.definition, ui) &&
         !isPickerPlugin(item.definition.id) &&
         !setupIds.has(item.definition.id)
     ),

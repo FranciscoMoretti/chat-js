@@ -18,7 +18,7 @@ import {
   AttachmentActions,
 } from "@/components/ui/attachment";
 import { ArtifactViewerActions } from "@/components/artifact-actions";
-import { AttachmentCardView } from "./attachment-card-view";
+import { AttachmentCardView } from "@/components/shared/attachment-card-view";
 import { Spinner } from "@/components/ui/spinner";
 import { getFileImageProps } from "@/lib/file-url";
 import { useImageLoadError } from "@/hooks/use-image-load-error";
