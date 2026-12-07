@@ -55,6 +55,41 @@ test("Chat app controls use the selected icon library", async ({
   await uiVerify.snapshot("Chat app icons use Tabler");
 });
 
+test("Create appends messages to the bottom of the Board channel", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto("/create?tab=appearance&ui=board&item=preview-board-channel");
+
+  const preview = createPreview(page);
+  await preview.getByRole("button", { name: "rsi", exact: true }).click();
+  const channel = preview.getByRole("region", {
+    name: "rsi",
+    exact: true,
+  });
+  const messages = channel.getByRole("article");
+  const composer = channel.getByRole("textbox", {
+    name: "Message",
+    exact: true,
+  });
+  const send = channel.getByRole("button", { name: "Send", exact: true });
+
+  await composer.fill("First new channel message");
+  await send.click();
+  await expect(channel.getByText("First new channel message")).toBeVisible();
+  await composer.fill("Second new channel message");
+  await send.click();
+  await expect(messages).toHaveText([
+    /Welcome to Factory/u,
+    /First new channel message/u,
+    /Second new channel message/u,
+  ]);
+  await uiVerify.snapshot("Create Board channel with newly appended messages");
+});
+
 test("Board applies and exports the ChatJS appearance preset", async ({
   page,
   uiVerify,
