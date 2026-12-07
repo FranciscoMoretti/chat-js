@@ -9,7 +9,7 @@ import { nextCookies } from "better-auth/next-js";
 
 import { config } from "./config";
 import { db } from "./db/client";
-import { schema } from "./db/schema";
+import { schema } from "./db/account-schema";
 import { authentication } from "@/integrations/auth/server";
 import { getAuthBaseUrl } from "./url";
 

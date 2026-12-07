@@ -96,13 +96,15 @@ if (worker.status !== 0)
 await archiveInspectorFiles();
 await configureFactoryAgent(input);
 await configureAppIcons(process.cwd());
-await writeFile(
-  "chatjs/generated/installed-board-search.ts",
-  "export const installedBoardSearch = undefined;\n",
-  { flag: "wx" }
-).catch((error: NodeJS.ErrnoException) => {
-  if (error.code !== "EEXIST") throw error;
-});
+await Promise.all([
+  ["installed-board-search", "export const installedBoardSearch = undefined;\n"],
+  ["installed-board-plugins", "export const installedBoardPlugins = [];\n"],
+].map(async ([name, source]) => {
+  await writeFile(`chatjs/generated/${name}.ts`, source, { flag: "wx" })
+    .catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "EEXIST") throw error;
+    });
+}));
 const legacyPatchTool = "integrations/factory/agent/tools/apply_patch.ts";
 const legacyPatchSource = await readFile(legacyPatchTool, "utf-8").catch(
   (error: NodeJS.ErrnoException) => {
@@ -182,8 +184,8 @@ const boardSchema = '"./integrations/factory/lib/account-schema.ts"';
 const dbConfig = await readFile(databaseIntegration, "utf-8");
 if (!dbConfig.includes(boardSchema)) {
   const registered = dbConfig.replace(
-    "[...installedDatabaseSchemas]",
-    `[...installedDatabaseSchemas, ${boardSchema}]`
+    /\.\.\.installedDatabaseSchemas,?\s*\]/u,
+    `...installedDatabaseSchemas, ${boardSchema}]`
   );
   if (registered === dbConfig)
     throw new Error("Could not register the Factory account schema.");
@@ -200,6 +202,7 @@ if (migration.status !== 0)
 
 await Promise.all([
   writeFile("application.config.ts", configured),
+  writeFile("chatjs/application.json", JSON.stringify({ kind: "board" }) + "\n"),
   writeFile("package.json", JSON.stringify(manifest, null, 2) + "\n"),
   appendFile(".gitignore", "\n.board/\n.eve/\n.factory-ui-backup/\n"),
   writeFile(".env.example", envExample + env),

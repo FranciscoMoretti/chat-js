@@ -1,3 +1,6 @@
 import { installedDatabaseSchemas } from "@/chatjs/generated/installed-database";
 
-export const databaseSchemas = [...installedDatabaseSchemas];
+export const databaseSchemas = [
+  "./lib/db/schema.ts",
+  ...installedDatabaseSchemas,
+];

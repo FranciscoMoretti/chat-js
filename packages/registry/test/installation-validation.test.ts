@@ -142,6 +142,9 @@ for (const plugin of plugins) {
   test(`${plugin.id}: catalog-derived plugin selection typechecks without omitted plugins`, async () => {
     const selected = pluginPrerequisites([plugin.id]);
     const output = await renderValidationProject(prepared.core, {
+      ...(plugin.id === "board-search" && {
+        app: { kind: "board" as const, backend: "managed" as const },
+      }),
       gateway: "openai",
       tools: [],
       plugins: selected,

@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.12
+
+Install app-specific routes, database schemas, and workers. Board supports the shared spreadsheet viewer and validates plugin compatibility during creation and later installation. Uses registry `0.2.0-beta.20`.
+
 ## 1.0.0-beta.11
 
 Create Board as a first-class app with a pinned Factory worker, optional Search, and a replayable install recipe. Uses registry `0.2.0-beta.19`.

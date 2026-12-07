@@ -11,8 +11,7 @@ export const ChatPreviewSync = ({
   iframeRef: RefObject<HTMLIFrameElement | null>;
   guest: boolean;
 }>) => {
-  const { resolution, scenario, boardSearch } = useInstallation();
-  const installation = resolution?.selection ?? null;
+  const { resolvedApp: installation, scenario } = useInstallation();
   useEffect(() => {
     const iframe = iframeRef.current;
     const send = () =>
@@ -22,7 +21,6 @@ export const ChatPreviewSync = ({
           installation,
           guest,
           scenario,
-          boardSearch,
         },
         window.location.origin
       );
@@ -42,6 +40,6 @@ export const ChatPreviewSync = ({
       iframe?.removeEventListener("load", send);
       window.removeEventListener("message", ready);
     };
-  }, [iframeRef, installation, guest, scenario, boardSearch]);
+  }, [iframeRef, installation, guest, scenario]);
   return null;
 };

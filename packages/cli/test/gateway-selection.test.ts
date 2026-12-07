@@ -272,7 +272,7 @@ it("creates a Board with its selected Search plugin and replays the worker and m
     },
     gateway: "vercel",
     storage: { source: "memory" },
-    plugins: ["board-search"],
+    plugins: ["board-search", "spreadsheet-viewer"],
   };
   const name = "board-installed";
   const replayName = "board-replayed";
@@ -315,6 +315,31 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   expect(
     recipe.eve?.some((file) => file.path === "agent/tools/deepResearch.ts")
   ).toBe(true);
+  const absentChatFiles = [
+    "agent/agent.ts",
+    "app/(chat)/chat/[chatId]/page.tsx",
+    "app/api/chat-model/route.ts",
+    "app/api/agent-conversations/route.ts",
+  ];
+  await Promise.all(
+    absentChatFiles.map(async (file) => {
+      expect(await Bun.file(nodePath.join(cwd, file)).exists()).toBe(false);
+    })
+  );
+  const baseline = recipe.board?.find((file) =>
+    file.path.endsWith(".sql")
+  )?.content;
+  expect(baseline).toContain('CREATE TABLE "account"');
+  expect(baseline).toContain('CREATE TABLE "FactoryBoardAccount"');
+  expect(baseline).not.toContain('"EveChat"');
+  const viewers = "chatjs/generated/installed-board-plugins.ts";
+  expect(await Bun.file(nodePath.join(cwd, viewers)).text()).toContain(
+    "spreadsheet-viewer/artifact-ui"
+  );
+  await rejects(
+    run(cwd, ["node", cliEntry, "add", "search", "--yes"]),
+    /search is unavailable for the board app/u
+  );
   const search = "chatjs/generated/installed-board-search.ts";
   const chatSearch = "chatjs/plugins/search/db/search-schema.ts";
   expect(

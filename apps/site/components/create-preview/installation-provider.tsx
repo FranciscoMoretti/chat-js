@@ -7,45 +7,28 @@ import {
   useContext,
   useMemo,
   useOptimistic,
+  useState,
 } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR, { mutate as refreshRegistryCache } from "swr";
 import type { ReactNode } from "react";
+import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import {
-  parseAsArrayOf,
-  parseAsString,
-  parseAsStringLiteral,
-  parseAsBoolean,
-  useQueryStates,
-} from "nuqs";
-import {
+  defaultFactoryAgent,
   defaultFactoryModel,
-  encodeFactoryAgent,
-  readFactoryAgent,
+  validFactoryModel,
 } from "../create-factory-agent";
 import type { FactoryAgentDraft } from "../create-factory-agent";
-import {
-  appInterfaces,
-  defaultFactoryBoardBackend,
-  defaultFactoryGateway,
-  factoryBoardBackends,
-  factoryInstallation,
-} from "../create-interfaces";
+import { appInterfaces, defaultFactoryGateway } from "../create-interfaces";
 import type { AppInterface, FactoryBoardBackend } from "../create-interfaces";
-import {
-  readInstallationSelection,
-  startingInstallation,
-  encodeInstallationQuery,
-} from "../create-model";
 import type { CreateProvider } from "../create-model";
 import { resolveInstallationSelection } from "../../../../packages/registry/installation-catalog";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
 import type { InstallationSelection } from "../../../../packages/registry/installation";
-import {
-  authProviders,
-  authSelectionSchema,
-  defaultAuthProviders,
-} from "../../../../packages/registry/installation";
+import { defaultAuthProviders } from "../../../../packages/registry/installation";
+import { readCreateDrafts, resolveBoardDraft } from "../create-drafts";
+import type { BoardDraft } from "../create-drafts";
+import { encodeAppPreset } from "../../../../packages/registry/app-preset";
 import { registryItemTemplate } from "../../../../packages/registry/registry-source";
 import type { RegistrySource } from "../../../../packages/registry/registry-source";
 import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
@@ -64,8 +47,6 @@ type InstallationContextValue = Readonly<{
   }>;
   setFactoryGateway: (id: string) => void;
   boardBackend: FactoryBoardBackend;
-  boardSearch: boolean;
-  setBoardSearch: (enabled: boolean) => void;
   factoryStorage: Readonly<{
     selection: NonNullable<InstallationSelection["storage"]>;
     title: string;
@@ -88,6 +69,8 @@ type InstallationContextValue = Readonly<{
     catalog: ExternalRegistryCatalog
   ) => void;
   resolution: ReturnType<typeof resolveInstallationSelection> | null;
+  resolvedApp: InstallationSelection | null;
+  shareSelection: InstallationSelection | null;
   gateways: readonly CreateProvider[];
   storageProviders: readonly CreateProvider[];
   installation: InstallationSelection | null;
@@ -132,18 +115,8 @@ export const InstallationProvider = ({
   );
   const [params, setParams] = useQueryStates({
     app: parseAsString,
-    ui: parseAsStringLiteral(appInterfaces).withDefault("chat"),
-    factoryAgent: parseAsString,
-    boardAuth: parseAsArrayOf(parseAsStringLiteral(authProviders)).withDefault(
-      defaultAuthProviders
-    ),
-    boardGateway: parseAsStringLiteral(
-      gateways.map(({ id }) => id)
-    ).withDefault(defaultFactoryGateway),
-    boardSearch: parseAsBoolean.withDefault(true),
-    boardBackend: parseAsStringLiteral(factoryBoardBackends).withDefault(
-      defaultFactoryBoardBackend
-    ),
+    board: parseAsString,
+    ui: parseAsStringLiteral(appInterfaces),
     // Test-only fault injection; never included in shared or installation URLs.
     __previewScenario: parseAsStringLiteral([
       "ready",
@@ -153,24 +126,46 @@ export const InstallationProvider = ({
   // Keep the controls responsive while creating the shareable URL. Read the
   // committed preset from the router so a completed write cannot leave the UI
   // showing the previous selection.
-  const [appPreset, setAppPreset] = useOptimistic(useSearchParams().get("app"));
-  const saveInstallation = useCallback(
-    (selection: InstallationSelection) => {
-      const query = encodeInstallationQuery(selection);
+  const query = useSearchParams();
+  const [appPreset, setAppPreset] = useOptimistic(query.get("app"));
+  const [boardPreset, setBoardPreset] = useOptimistic(query.get("board"));
+  const [invalidModel, setInvalidModel] = useState<string>();
+  const { board, chat, inferredApp } = useMemo(() => {
+    const draftQuery = new URLSearchParams(query);
+    if (appPreset !== null) {
+      draftQuery.set("app", appPreset);
+    }
+    if (boardPreset !== null) {
+      draftQuery.set("board", boardPreset);
+    }
+    return readCreateDrafts(draftQuery, gateways, storageProviders);
+  }, [query, appPreset, boardPreset, gateways, storageProviders]);
+  const ui = params.ui ?? inferredApp;
+  const installation = ui === "board" ? board : chat;
+  const saveBoard = useCallback(
+    (draft: BoardDraft) => {
+      const preset = encodeAppPreset(draft);
       startTransition(async () => {
-        setAppPreset(query.app);
-        await setParams(query);
+        setBoardPreset(preset);
+        await setParams({ board: preset });
       });
     },
-    [setAppPreset, setParams]
+    [setBoardPreset, setParams]
   );
-  const installation = useMemo(() => {
-    const query = new URLSearchParams();
-    if (appPreset !== null) {
-      query.set("app", appPreset);
-    }
-    return readInstallationSelection(query, gateways, storageProviders);
-  }, [appPreset, gateways, storageProviders]);
+  const saveInstallation = useCallback(
+    (selection: InstallationSelection) => {
+      if (selection.app?.kind === "board") {
+        saveBoard({ ...selection, app: selection.app });
+        return;
+      }
+      const preset = encodeAppPreset(selection);
+      startTransition(async () => {
+        setAppPreset(preset);
+        await setParams({ app: preset });
+      });
+    },
+    [saveBoard, setAppPreset, setParams]
+  );
   const sources = installation?.registrySources ?? noSources;
   const { data: registryResults, mutate: refreshRegistries } = useSWR(
     sources.length ? registryKey(sources) : null,
@@ -235,28 +230,24 @@ export const InstallationProvider = ({
       ]),
     };
   }, [sources, registryResults, builtInCatalog]);
-  const resolution = useMemo(
-    () =>
-      installation === null
-        ? null
-        : resolveInstallationSelection(installation, catalog),
-    [installation, catalog]
-  );
-  const factoryAgent = useMemo(
-    () => readFactoryAgent(params.factoryAgent),
-    [params.factoryAgent]
-  );
+  const resolution = useMemo(() => {
+    const selection = ui === "board" ? resolveBoardDraft(board) : chat;
+    return selection === null
+      ? null
+      : resolveInstallationSelection(selection, catalog);
+  }, [board, chat, ui, catalog]);
+  const factoryAgent = board.app.agent ?? defaultFactoryAgent;
+  const gateway = board.gateway ?? defaultFactoryGateway;
   const factoryGateway = catalog.find(
     (item) =>
-      item.definition?.kind === "gateway" &&
-      item.definition.id === params.boardGateway
+      item.definition?.kind === "gateway" && item.definition.id === gateway
   );
   const factoryGatewayDefinition =
     factoryGateway?.definition?.kind === "gateway"
       ? factoryGateway.definition
       : undefined;
   const factoryStorage = useMemo(() => {
-    const { storage } = installation ?? startingInstallation;
+    const { storage } = board;
     const selection = storage ?? { source: "memory", options: {} };
     const provider = builtInCatalog.find(
       (item) =>
@@ -268,11 +259,7 @@ export const InstallationProvider = ({
         requirement.options.map((option) => option.join(" + ")).join(" or ")
       ) ?? [];
     const { issues } = resolveInstallationSelection(
-      factoryInstallation({
-        gateway: params.boardGateway,
-        storage: selection,
-        search: false,
-      }),
+      { ...board, storage: selection, plugins: [], tools: [] },
       builtInCatalog
     );
     return {
@@ -281,59 +268,63 @@ export const InstallationProvider = ({
       requirements,
       issues: issues.map((issue) => `File storage: ${issue}`),
     };
-  }, [builtInCatalog, installation, params.boardGateway]);
+  }, [builtInCatalog, board]);
 
   const value = useMemo<InstallationContextValue>(
     () => ({
-      ui: params.ui,
+      ui,
       factoryAgent,
       factoryModel:
+        invalidModel ??
         factoryAgent.model ??
-        (params.boardGateway === defaultFactoryGateway
+        (gateway === defaultFactoryGateway
           ? defaultFactoryModel
           : (factoryGatewayDefinition?.defaults.workflows.chat ?? "")),
       factoryGateway: {
-        id: params.boardGateway,
-        title: factoryGateway?.title ?? params.boardGateway,
+        id: gateway,
+        title: factoryGateway?.title ?? gateway,
         requirements:
           factoryGatewayDefinition?.envRequirements.map((requirement) =>
             requirement.options.map((option) => option.join(" + ")).join(" or ")
           ) ?? [],
       },
-      setFactoryGateway: (boardGateway) => {
-        void setParams((current) => ({
-          boardGateway,
-          factoryAgent: encodeFactoryAgent({
-            ...readFactoryAgent(current.factoryAgent),
-            model: undefined,
-          }),
-        }));
+      setFactoryGateway: (source) => {
+        setInvalidModel(undefined);
+        saveBoard({
+          ...board,
+          gateway: source,
+          app: { ...board.app, agent: { ...factoryAgent, model: undefined } },
+        });
       },
-      boardBackend: params.boardBackend,
-      boardSearch: params.boardSearch,
-      setBoardSearch: (boardSearch) => {
-        void setParams({ boardSearch });
-      },
+      boardBackend: board.app.backend,
       factoryStorage,
-      boardAuth:
-        authSelectionSchema.safeParse(params.boardAuth).data ??
-        defaultAuthProviders,
-      setBoardAuth: (boardAuth) => {
-        void setParams({ boardAuth });
+      boardAuth: board.auth ?? defaultAuthProviders,
+      setBoardAuth: (auth) => {
+        saveBoard({ ...board, auth });
       },
-      setBoardBackend: (boardBackend) => {
-        void setParams({ boardBackend });
+      setBoardBackend: (backend) => {
+        saveBoard({ ...board, app: { ...board.app, backend } });
       },
       updateFactoryAgent: (options) => {
-        void setParams((current) => ({
-          factoryAgent: encodeFactoryAgent({
-            ...readFactoryAgent(current.factoryAgent),
-            ...options,
-          }),
-        }));
+        if (options.model !== undefined) {
+          if (!validFactoryModel(options.model)) {
+            setInvalidModel(options.model);
+            return;
+          }
+          setInvalidModel(undefined);
+        }
+        saveBoard({
+          ...board,
+          app: { ...board.app, agent: { ...factoryAgent, ...options } },
+        });
       },
-      setUi: (ui) => {
-        void setParams({ ui });
+      setUi: (next) => {
+        void setParams({
+          ui: next,
+          ...(ui === "board" && next === "chat"
+            ? { board: encodeAppPreset(board) }
+            : {}),
+        });
       },
       catalog,
       externalEveItems,
@@ -372,6 +363,16 @@ export const InstallationProvider = ({
         saveInstallation({ ...installation, registrySources });
       },
       resolution,
+      resolvedApp:
+        ui === "board" && invalidModel !== undefined
+          ? null
+          : (resolution?.selection ?? null),
+      // Keep the chosen roots editable on re-open. The resolver expands their
+      // dependencies again when the catalog is available.
+      shareSelection:
+        ui === "board" && invalidModel !== undefined
+          ? null
+          : (resolution?.requested ?? null),
       gateways,
       storageProviders,
       installation,
@@ -434,11 +435,11 @@ export const InstallationProvider = ({
       installation,
       saveInstallation,
       params.__previewScenario,
-      params.ui,
-      params.boardBackend,
-      params.boardSearch,
-      params.boardAuth,
-      params.boardGateway,
+      ui,
+      board,
+      saveBoard,
+      gateway,
+      invalidModel,
       factoryAgent,
       factoryGateway,
       factoryGatewayDefinition,

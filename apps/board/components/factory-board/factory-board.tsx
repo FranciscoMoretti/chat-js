@@ -9,25 +9,28 @@ import { compileAccess } from "@vercel/board/access";
 import type { MessageView } from "@vercel/board";
 import { startTransition, useEffect, useState } from "react";
 import type { ComponentProps, ComponentType } from "react";
-import type { ChatAccount } from "@/components/chat/chat-account";
+import type { AccountMenu } from "@/components/shared/account-menu";
+import { Plugins } from "@/chatjs/core/ui/slots";
+import type { UiPlugin } from "@/chatjs/core/ui/slots";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { boardApi, makeBoardClient } from "./board-client";
 import type { FactoryBoardClient } from "./board-client";
 import { BoardContent } from "./board-content";
 import { boardHref, boardLocation } from "./board-location";
 import type { BoardLocation } from "./board-location";
-import type { BoardSearchProps } from "./board-search-props";
+import type { ThreadSearchProps } from "@/chatjs/core/ui/thread-search";
 import { BoardSidebar } from "./board-sidebar";
 import { BoardThread } from "./board-thread";
 import { NewChannel } from "./new-channel";
 import { queryRoot, useBoardView } from "./use-board-view";
 
 interface BoardProps {
-  account: ComponentProps<typeof ChatAccount>;
+  account: ComponentProps<typeof AccountMenu>;
   initialLocation: BoardLocation;
   channelPrefix: string;
   fixture?: FactoryBoardClient;
-  search?: ComponentType<BoardSearchProps>;
+  search?: ComponentType<ThreadSearchProps>;
+  plugins?: readonly UiPlugin[];
 }
 
 const BoardPanel = ({
@@ -213,7 +216,13 @@ const BoardPanel = ({
   );
 };
 
-export const FactoryBoard = ({ fixture, ...props }: BoardProps) => {
+const noPlugins: readonly UiPlugin[] = [];
+
+export const FactoryBoard = ({
+  fixture,
+  plugins = noPlugins,
+  ...props
+}: BoardProps) => {
   // Installed Boards own their client. Preview scenes share their fixture client.
   // oxlint-disable-next-line react/hook-use-state
   const [client] = useState(
@@ -223,7 +232,13 @@ export const FactoryBoard = ({ fixture, ...props }: BoardProps) => {
   const [board] = useState(() => fixture ?? makeBoardClient({}));
   return (
     <QueryClientProvider client={client}>
-      <BoardPanel {...props} board={board} installed={fixture === undefined} />
+      <Plugins plugins={plugins}>
+        <BoardPanel
+          {...props}
+          board={board}
+          installed={fixture === undefined}
+        />
+      </Plugins>
     </QueryClientProvider>
   );
 };

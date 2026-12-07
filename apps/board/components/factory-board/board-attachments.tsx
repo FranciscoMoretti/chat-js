@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import { ArtifactViewerActions } from "@/components/artifact-actions";
 import { useEffect, useState } from "react";
 import { Download, FileText, Video, X } from "@/components/app-icons";
-import { AttachmentCardView } from "@/components/attachment-card-view";
+import { AttachmentCardView } from "@/components/shared/attachment-card-view";
 import {
   Attachment,
   AttachmentContent,
@@ -30,12 +31,14 @@ export const BoardAttachment = ({
   url,
   onRemove,
   onOpen,
+  viewers = false,
 }: {
   title: string;
   type: string;
   url?: string;
   onRemove?: () => void;
   onOpen?: () => void;
+  viewers?: boolean;
 }) => {
   const image = url !== undefined && isBoardImage(type);
   const video = url !== undefined && isBoardVideo(type);
@@ -80,14 +83,21 @@ export const BoardAttachment = ({
             </Button>
           ) : (
             url !== undefined && (
-              <a
-                className="text-muted-foreground hover:text-foreground inline-flex p-2"
-                href={url}
-                download={title}
-                aria-label={`Download ${title}`}
-              >
-                <Download className="size-4" />
-              </a>
+              <>
+                {viewers && (
+                  <ArtifactViewerActions
+                    artifact={{ url, name: title, mediaType: type }}
+                  />
+                )}
+                <a
+                  className="text-muted-foreground hover:text-foreground inline-flex p-2"
+                  href={url}
+                  download={title}
+                  aria-label={`Download ${title}`}
+                >
+                  <Download className="size-4" />
+                </a>
+              </>
             )
           )
         }

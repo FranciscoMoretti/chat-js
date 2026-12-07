@@ -1,4 +1,5 @@
 import type { AgentRecipe } from "./agent-recipe";
+import type { AppKind } from "../../../registry/app-kind";
 import {
   cp,
   mkdir,
@@ -40,13 +41,14 @@ export const scaffoldNativeProject = async (
   cwd: string,
   packageManager: PackageManager,
   args: readonly string[],
-  recipe?: AgentRecipe
+  recipe?: AgentRecipe,
+  app: AppKind = "chat"
 ): Promise<void> => {
   // Keep the core payload outside the framework root so native file discovery
   // never sees a preconfigured Base application or its primitives.
   const core = await mkdtemp(path.join(path.dirname(cwd), ".chatjs-core-"));
   try {
-    await scaffoldFromTemplate(core, { packageManager });
+    await scaffoldFromTemplate(core, { packageManager, app });
     const config = parseJsonObject(
       await readFile(path.join(core, "components.json"), "utf-8"),
       "Template components.json"

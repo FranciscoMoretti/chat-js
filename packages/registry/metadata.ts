@@ -1,6 +1,7 @@
 import { storageFieldSchema } from "./storage-fields";
 import { composerIconNames } from "./composer-icons.generated";
 import { z } from "zod";
+import { appKinds } from "./app-kind";
 import { uiBases } from "./ui-bases";
 
 const CONTRACT_VERSION = 1;
@@ -147,6 +148,7 @@ const pluginDefinitionSchema = z.strictObject({
   id: pluginIdSchema,
   kind: z.literal("plugin"),
   files: z.array(z.string().min(1)).default([]),
+  apps: z.array(z.enum(appKinds)).min(1).optional(),
   databaseSchemas: z
     .array(z.string().regex(/^(?:[a-zA-Z0-9_-]+\/)+[a-zA-Z0-9_-]+\.ts$/u))
     .optional(),

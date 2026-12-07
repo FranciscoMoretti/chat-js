@@ -57,6 +57,16 @@ export const configureBoardApplication = async (
   dependencies["@vercel/board"] = boardVersion;
   const scripts = requireJsonObject(manifest.scripts, "Scripts");
   scripts.dev = "node scripts/dev-factory.mts";
+  scripts["db:migrate"] = "tsx scripts/migrate-board.ts";
+  scripts["eve:build"] = "bun --cwd integrations/factory run eve build";
+  scripts["eve:start"] =
+    "bun --cwd integrations/factory run eve start --host 127.0.0.1";
+  scripts.build = "tsx scripts/migrate-board.ts --deployment && next build";
+  scripts.setup =
+    "tsx scripts/eve-setup.ts --validate && tsx scripts/migrate-board.ts && tsx scripts/eve-setup.ts";
+  scripts.prod =
+    "bun run setup && bun run eve:build && next build && next start";
+  Reflect.deleteProperty(scripts, "cleanup");
   scripts["factory:seed"] =
     "node --env-file=.env.local scripts/seed-factory-board.ts";
 
@@ -64,6 +74,7 @@ export const configureBoardApplication = async (
     await readFile(deployPath, "utf-8"),
     "Vercel configuration"
   );
+  Reflect.deleteProperty(deployment, "crons");
   if (app.backend === "postgres") {
     deployment.functions = {
       "app/api/board-scheduler/route.ts": {
@@ -80,6 +91,7 @@ export const configureBoardApplication = async (
   await Promise.all([
     writeJson(manifestPath, manifest),
     writeJson(deployPath, deployment),
+    writeJson(path.join(cwd, "chatjs/application.json"), { kind: "board" }),
     writeFile(
       path.join(cwd, "application.config.ts"),
       `export const application = {

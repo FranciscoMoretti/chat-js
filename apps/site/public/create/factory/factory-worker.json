@@ -399,7 +399,7 @@
       "type": "registry:file",
       "path": "integrations/factory/lib/account-schema.ts",
       "target": "~/integrations/factory/lib/account-schema.ts",
-      "content": "import { pgSchema, pgTable, text } from \"drizzle-orm/pg-core\";\n\nimport { user } from \"../../../lib/db/schema\";\n\n// Drizzle creates the namespace. Board owns the tables and their migrations.\nexport const factoryBoardSchema = pgSchema(\"factory_board\");\n\nexport const factoryBoardAccount = pgTable(\"FactoryBoardAccount\", {\n  userId: text(\"userId\").primaryKey().references(() => user.id, { onDelete: \"cascade\" }),\n  handle: text(\"handle\").notNull().unique(),\n});\n"
+      "content": "import { pgSchema, pgTable, text } from \"drizzle-orm/pg-core\";\n\nimport { user } from \"../../../lib/db/account-schema\";\n\n// Drizzle creates the namespace. Board owns the tables and their migrations.\nexport const factoryBoardSchema = pgSchema(\"factory_board\");\n\nexport const factoryBoardAccount = pgTable(\"FactoryBoardAccount\", {\n  userId: text(\"userId\").primaryKey().references(() => user.id, { onDelete: \"cascade\" }),\n  handle: text(\"handle\").notNull().unique(),\n});\n"
     },
     {
       "type": "registry:file",

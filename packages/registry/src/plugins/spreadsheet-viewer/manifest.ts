@@ -1,7 +1,7 @@
 import { definePluginItem } from "../define-item";
 import registryPackage from "../../../package.json";
 
-const files = ["chat-ui.ts", "viewer-action.tsx", "load.ts", "preview.tsx"];
+const files = ["artifact-ui.ts", "viewer-action.tsx", "load.ts", "preview.tsx"];
 export const spreadsheetViewerItem = definePluginItem(
   {
     name: "spreadsheet-viewer",
@@ -28,5 +28,6 @@ export const spreadsheetViewerItem = definePluginItem(
   },
   {
     uiBase: "base",
+    apps: ["chat", "board"],
   }
 );

@@ -1,10 +1,12 @@
 import type { FactoryAgentDraft } from "./create-factory-agent";
 import { boardBackends } from "../../../packages/registry/board-app-selection";
+import type { BoardAppSelection } from "../../../packages/registry/board-app-selection";
+import { appKinds } from "../../../packages/registry/app-kind";
 import type { InstallationSelection } from "../../../packages/registry/installation";
 import { defaultAuthProviders } from "../../../packages/registry/installation";
 import { createCatalog } from "../../../packages/registry/create-catalog";
 
-export const appInterfaces = ["chat", "board"] as const;
+export const appInterfaces = appKinds;
 export type AppInterface = (typeof appInterfaces)[number];
 
 export const interfaceLabels = {
@@ -58,7 +60,7 @@ export const factoryInstallation = ({
   backend?: FactoryBoardBackend;
   agent?: FactoryAgentDraft;
   search?: boolean;
-}>): InstallationSelection => ({
+}>): InstallationSelection & { app: BoardAppSelection } => ({
   app: { kind: "board", backend, agent },
   gateway,
   auth,

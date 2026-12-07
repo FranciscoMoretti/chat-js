@@ -1,4 +1,7 @@
-import { hasPluginEntry } from "../../../registry/plugin-entry";
+import {
+  hasPluginEntry,
+  pluginSupportsApp,
+} from "../../../registry/plugin-entry";
 import { assertUiCompatibility } from "./ui-compatibility";
 import { writeGeneratedFiles } from "./write-generated-files";
 import { assertCurrentInstallationLayout } from "./installation-layout";
@@ -63,6 +66,7 @@ const assertUniqueContributions = (
       [hasPluginEntry(plugin, "turn-models.ts"), "the turn model picker"],
       [hasPluginEntry(plugin, "creation-handler.ts"), "the creation handler"],
       [hasPluginEntry(plugin, "uploads.ts"), "attachment uploads"],
+      [hasPluginEntry(plugin, "board-search.tsx"), "Board Search"],
     ] as const) {
       if (!present) {
         continue;
@@ -179,7 +183,18 @@ const renderPluginRegistrations = (
     "useModelVisibility"
   );
   const chat = entries("chat-server.ts", "Chat", "installedChat");
-  const chatUi = fileEntries(plugins, "chat-ui", "chatUi", "Client");
+  const sharedArtifactUi = (app: "chat" | "board") =>
+    fileEntries(
+      plugins.filter((plugin) => pluginSupportsApp(plugin, app)),
+      "artifact-ui",
+      "artifactUi",
+      "Artifact"
+    );
+  const chatUi = [
+    ...fileEntries(plugins, "chat-ui", "chatUi", "Client"),
+    ...sharedArtifactUi("chat"),
+  ];
+  const boardUi = sharedArtifactUi("board");
   const signedOut = entries(
     "signed-out.tsx",
     "Screen",
@@ -224,6 +239,9 @@ const renderPluginRegistrations = (
   const creationSource = creation
     ? `@/chatjs/plugins/${creation.id}/creation-handler`
     : "@/lib/eve/single-creation";
+  const boardSearch = plugins.find((plugin) =>
+    hasPluginEntry(plugin, "board-search.tsx")
+  );
   const contents = [
     [
       "installed-turn-models",
@@ -300,9 +318,13 @@ export const installedBilling: readonly UsageBilling[] = [${billing.map(({ name 
     ],
     [
       "installed-board-search",
-      plugins.some(({ id }) => id === "board-search")
-        ? '"use client";\nexport { BoardSearch as installedBoardSearch } from "@/chatjs/plugins/board-search/board-search";'
+      boardSearch
+        ? `"use client";\nexport { BoardSearch as installedBoardSearch } from "@/chatjs/plugins/${boardSearch.id}/board-search";`
         : "export const installedBoardSearch = undefined;",
+    ],
+    [
+      "installed-board-plugins",
+      `"use client";\n${imports(boardUi)}\nimport type { UiPlugin } from "@/chatjs/core/ui/slots";\nexport const installedBoardPlugins: readonly UiPlugin[] = [${boardUi.map(({ name }) => name).join(", ")}];`,
     ],
     ["installed-routers", renderRouters(plugins)],
     ["installed-instrumentation", renderInstrumentation(plugins)],

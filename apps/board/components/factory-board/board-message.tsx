@@ -150,6 +150,7 @@ const MessageAttachments = ({
           title={file.name}
           type={file.type}
           url={board.attachmentUrl(file.id)}
+          viewers
           onOpen={() => {
             setPreview(file);
           }}

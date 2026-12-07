@@ -6,23 +6,7 @@ import { SearchResultsView } from "@/chatjs/ui/search/search-results-view";
 import { LoaderCircle, MessageSquare, X } from "@/components/app-icons";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
-type SearchTarget = Readonly<{ id: string; channel: string }>;
-
-export interface BoardSearchProps {
-  readonly channels: readonly { readonly path: string }[];
-  readonly selected?: string;
-  readonly loadThreads: (
-    query: Readonly<{ channel: string; text: string; before?: string }>,
-    signal: AbortSignal
-  ) => Promise<{
-    readonly threads: readonly {
-      readonly message: SearchTarget & { readonly text: string };
-    }[];
-    readonly older?: string | null;
-  }>;
-  readonly onClose: () => void;
-  readonly onSelect: (message: SearchTarget) => void;
-}
+import type { ThreadSearchProps } from "@/chatjs/core/ui/thread-search";
 
 const icons = { spinner: LoaderCircle, result: MessageSquare, close: X };
 
@@ -32,7 +16,7 @@ export const BoardSearch = ({
   loadThreads,
   onClose,
   onSelect,
-}: BoardSearchProps) => {
+}: ThreadSearchProps) => {
   const [chosenChannel, setChosenChannel] = useState<string>();
   const channel = chosenChannel ?? selected ?? channels[0]?.path ?? "";
   const [query, setQuery] = useState("");

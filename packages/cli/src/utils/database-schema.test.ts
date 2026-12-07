@@ -44,9 +44,10 @@ test("offline baseline omits uninstalled schemas and adding MCP extends the same
     path.join(demo, "integrations/database.ts"),
     path.join(root, "integrations/database.ts")
   );
-  await cp(
-    path.join(demo, "lib/db/schema.ts"),
-    path.join(root, "lib/db/schema.ts")
+  await Promise.all(
+    ["lib/db/schema.ts", "lib/db/account-schema.ts"].map(async (file) => {
+      await cp(path.join(demo, file), path.join(root, file));
+    })
   );
   await cp(
     path.join(demo, "drizzle.generate.config.ts"),

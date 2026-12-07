@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 
 import { auth } from "@/lib/auth";
-import { session, user } from "@/lib/db/schema";
+import { session, user } from "@/lib/db/account-schema";
 import { db } from "@/lib/db/client";
 import { env } from "@/lib/env";
 

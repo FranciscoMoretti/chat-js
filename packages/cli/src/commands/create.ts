@@ -20,6 +20,7 @@ import { optionalDirectoryFiles } from "#cli/utils/installation-files";
 import { writeAgentConfiguration } from "#cli/helpers/agent-configuration";
 import { recordInstalledSource } from "#cli/utils/source-receipt";
 import { scaffoldNativeProject } from "#cli/helpers/native-scaffold";
+import type { AppKind } from "../../../registry/app-kind";
 import { createStagedProject } from "#cli/helpers/staged-project";
 import { generateBaseline } from "#cli/utils/generate-baseline";
 import {
@@ -279,13 +280,15 @@ const scaffoldProject = async (
   packageManager: PackageManager,
   withElectron: boolean,
   shadcnArgs: readonly string[],
-  recipe?: AgentRecipe
+  recipe: AgentRecipe | undefined,
+  app: AppKind
 ): Promise<void> => {
   await scaffoldNativeProject(
     project.targetDir,
     packageManager,
     shadcnArgs,
-    recipe
+    recipe,
+    app
   );
   if (withElectron) {
     await scaffoldElectron(project.targetDir, {
@@ -322,10 +325,12 @@ const writeConfiguration = async (
         gatewayDefaults: setup.gatewaySelection.definition.defaults,
       })
     );
-    await writeAgentConfiguration(
-      project.targetDir,
-      setup.plan.selection.agent
-    );
+    if (setup.plan.selection.app?.kind !== "board") {
+      await writeAgentConfiguration(
+        project.targetDir,
+        setup.plan.selection.agent
+      );
+    }
     configSpinner.succeed("Configuration written.");
   } catch (error) {
     configSpinner.fail("Failed to write configuration.");
@@ -535,7 +540,8 @@ const createProject = async (
         packageManager,
         setup.withElectron,
         appearance,
-        recipe
+        recipe,
+        app?.kind ?? "chat"
       );
       // Resolve only after native init has selected the actual library.
       setup.plan = await planInstallation(stage, setup.plan.selection, {
