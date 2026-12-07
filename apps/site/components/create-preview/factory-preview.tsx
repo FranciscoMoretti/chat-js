@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { makeBoardClient } from "@/components/factory-board/board-client";
 import { FactoryBoard } from "@/components/factory-board/factory-board";
+import { BoardSearch } from "../../../../packages/registry/src/plugins/board-search/src/board-search";
 import { usePreviewDesignSystem } from "./design-system-context";
 import { createFactoryFixtureTransport } from "./factory-fixture-transport";
 import fixtures from "./factory-preview-fixtures.mts";
@@ -25,6 +26,7 @@ const PreviewBoardContent = ({
     const transport = createFactoryFixtureTransport({
       readOnly: scenario === "read-only",
       rejectReplies: scenario === "reply-error",
+      searchPageSize: scenario === "search-pages" ? 1 : undefined,
     });
     return { fixture: transport, board: makeBoardClient(transport) };
   });
@@ -55,6 +57,7 @@ const PreviewBoardContent = ({
     <FactoryBoard
       key={scene}
       fixture={board}
+      search={scenario === "without-search" ? undefined : BoardSearch}
       channelPrefix="project-factory/"
       initialLocation={
         factoryPreviewScenes[scene] ??

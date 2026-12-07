@@ -418,6 +418,56 @@ test("Factory Board keeps the mobile thread usable", async ({
   await uiVerify.snapshot("Factory Board mobile thread");
 });
 
+test("Optional Board Search pages results in the selected channel", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.goto(`${boardChannel}&board-fixture=without-search`);
+  await expect(page.getByTestId("factory-board")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Search Board" })).toHaveCount(
+    0
+  );
+  await page.keyboard.press("ControlOrMeta+k");
+  const dialog = page.getByRole("dialog", { name: "Search Board" });
+  await expect(dialog).toHaveCount(0);
+  await uiVerify.snapshot("Factory Board with Search omitted");
+
+  await page.goto(`${boardChannel}&board-fixture=search-pages`);
+  await page.getByRole("button", { name: "Search Board" }).click();
+  const channel = dialog.getByLabel("Channel");
+  await channel.selectOption("project-factory/web");
+  const search = dialog.getByRole("combobox", {
+    name: "Search Board messages",
+  });
+  await search.fill("publishing guide");
+  await expect(
+    dialog.getByText("No matching messages on these pages.")
+  ).toBeVisible();
+  await channel.selectOption("project-factory/docs");
+  await expect(
+    dialog.getByRole("option", { name: "Publishing guide" })
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("option", { name: "Document social image defaults" })
+  ).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Search older threads" }).click();
+  await expect(
+    dialog.getByRole("option", { name: "Document social image defaults" })
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Search older threads" })
+  ).toHaveCount(0);
+  await dialog
+    .getByRole("option", { name: "Document social image defaults" })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Thread" })).toContainText(
+    "Document social image defaults"
+  );
+});
+
 test("Factory sidebar search opens a thread and previews its attachments", async ({
   page,
   uiVerify,
