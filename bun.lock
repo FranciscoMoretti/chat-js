@@ -26,6 +26,19 @@
         "zod": "4.5.4",
       },
     },
+    "apps/board": {
+      "name": "@chatjs/board",
+      "dependencies": {
+        "@tanstack/react-query": "^5.104.1",
+        "@vercel/board": "0.64.0",
+        "next": "16.5.0",
+        "react": "19.2.3",
+        "zod": "^4.3.6",
+      },
+      "devDependencies": {
+        "@types/react": "19.2.7",
+      },
+    },
     "apps/chat": {
       "name": "@chatjs/chat",
       "version": "0.2.1",
@@ -169,6 +182,7 @@
         "@base-ui/react": "^1.8.0",
         "@chat-js/registry": "workspace:*",
         "@chat-js/thread": "workspace:*",
+        "@chatjs/board": "workspace:*",
         "@chatjs/brand": "workspace:*",
         "@chatjs/chat": "workspace:*",
         "@hookform/resolvers": "^5.2.1",
@@ -269,7 +283,7 @@
     },
     "packages/cli": {
       "name": "chat-js",
-      "version": "1.0.0-beta.10",
+      "version": "1.0.0-beta.11",
       "bin": {
         "chat-js": "./dist/index.js",
       },
@@ -299,7 +313,7 @@
     },
     "packages/registry": {
       "name": "@chat-js/registry",
-      "version": "0.2.0-beta.18",
+      "version": "0.2.0-beta.19",
       "devDependencies": {
         "@ai-sdk/anthropic": "4.0.104",
         "@ai-sdk/gateway": "4.0.145",
@@ -705,6 +719,8 @@
     "@chat-js/registry-validation": ["@chat-js/registry-validation@workspace:packages/registry-validation"],
 
     "@chat-js/thread": ["@chat-js/thread@workspace:packages/thread"],
+
+    "@chatjs/board": ["@chatjs/board@workspace:apps/board"],
 
     "@chatjs/brand": ["@chatjs/brand@workspace:packages/brand"],
 
@@ -4527,6 +4543,8 @@
     "@chat-js/thread/@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
     "@chat-js/thread/ai": ["ai@7.0.137", "", { "dependencies": { "@ai-sdk/gateway": "4.0.110", "@ai-sdk/provider": "4.0.26", "@ai-sdk/provider-utils": "5.0.58" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-JxrPkSQknxIN/gYqS3UQksExS6eWI23QMPBrKMGXeeFHhru6xFtF4MuMq17WaHD+lXPh0lne6H0BM2Z2VMW9EQ=="],
+
+    "@chatjs/board/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@chatjs/brand/@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 

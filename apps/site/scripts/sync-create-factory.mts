@@ -7,11 +7,15 @@ import { z } from "zod";
 import installedBoard from "@vercel/board/package.json";
 import formatter from "../../../oxfmt.config";
 import sitePackage from "../package.json";
+import boardPackage from "../../board/package.json";
 
-const version = sitePackage.dependencies["@vercel/board"];
+const version = boardPackage.dependencies["@vercel/board"];
 const boardPin = `@vercel/board@${version}`;
 const check = process.argv.includes("--check");
-if (installedBoard.version !== version) {
+if (
+  installedBoard.version !== version ||
+  String(sitePackage.dependencies["@vercel/board"]) !== version
+) {
   throw new Error(
     `Factory preview has Board ${installedBoard.version}, expected ${version}. Run bun install.`
   );

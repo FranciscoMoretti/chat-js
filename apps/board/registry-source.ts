@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import pathModule from "node:path";
+import boardPackage from "./package.json";
 
 const boardRoot = new URL("./", import.meta.url);
 
@@ -17,7 +18,9 @@ const factoryItems = {
     title: "Factory Board interface",
     description:
       "The ChatJS Factory Board interface, server routes, and application configuration.",
-    dependencies: ["@vercel/board@0.64.0"],
+    dependencies: [
+      `@vercel/board@${boardPackage.dependencies["@vercel/board"]}`,
+    ],
     registryDependencies: ["context-menu", "toggle"],
     files: [
       "app/api/factory-board/[...path]/route.ts",
