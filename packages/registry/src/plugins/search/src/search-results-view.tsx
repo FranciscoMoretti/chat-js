@@ -13,7 +13,7 @@ import {
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SearchCommand } from "./search-command";
+import { SearchCommand } from "@/chatjs/plugins/search/search-command";
 
 const highlightedExcerpt = (
   excerpt: string

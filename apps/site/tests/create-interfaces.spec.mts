@@ -113,6 +113,36 @@ test("Board applies and exports the ChatJS appearance preset", async ({
   expect(new URL(shared).searchParams.get("ui")).toBe("board");
 });
 
+test("Board preserves UI SDK through preview, search, and export", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.goto("/create?base=ui-sdk&tab=app");
+  const picker = page.getByRole("radiogroup", { name: "Primary UI" });
+  await picker.getByText("Board", { exact: true }).click();
+  expect(new URL(page.url()).searchParams.get("base")).toBe("ui-sdk");
+  const preview = createPreview(page);
+  await preview
+    .getByRole("button", { name: "Search Board", exact: true })
+    .click();
+  const search = preview.getByRole("dialog", { name: "Search Board" });
+  const input = search.getByRole("combobox", { name: "Search Board messages" });
+  await expect(input).toBeFocused();
+  await input.fill("Publishing");
+  await expect(
+    search.getByRole("option", { name: "Publishing guide" })
+  ).toBeVisible();
+  await uiVerify.snapshot("Factory Board search in UI SDK");
+  await input.press("Escape");
+  await expect(search).toBeHidden();
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  await expect(page.getByTestId("create-command")).toContainText(
+    "--base ui-sdk"
+  );
+});
+
 test("Create selects one primary UI and exports the matching setup", async ({
   page,
   uiVerify,

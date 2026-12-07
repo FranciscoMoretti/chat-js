@@ -6,11 +6,12 @@ import { FactoryPreview } from "./factory-preview";
 import { isBoardPreviewScene } from "./preview-capabilities";
 import { PreviewModelPreference } from "./preview-runtime";
 import { PreviewUiLibraryContext } from "./preview-ui-library";
+import { isUiBase } from "../../../../packages/registry/ui-bases";
 
 export const PreviewApp = () => {
   const [{ item, base }] = usePreviewDesignSystem();
   return (
-    <PreviewUiLibraryContext value={base === "radix" ? "radix" : "base"}>
+    <PreviewUiLibraryContext value={isUiBase(base) ? base : "base"}>
       {isBoardPreviewScene(item) ? (
         <FactoryPreview />
       ) : (

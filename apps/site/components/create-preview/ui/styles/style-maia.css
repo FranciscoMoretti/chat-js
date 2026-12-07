@@ -1820,3 +1820,12 @@
     @apply ring-foreground/5 bg-popover text-popover-foreground min-w-36 rounded-2xl p-1 shadow-2xl ring-1 duration-100;
   }
 }
+
+.style-maia {
+.cn-command-item-ui-sdk {
+    @apply data-highlighted:bg-muted data-highlighted:text-foreground data-highlighted:*:[svg]:text-foreground;
+  }
+.cn-command-shortcut-ui-sdk {
+    @apply group-data-highlighted/command-item:text-foreground;
+  }
+}

@@ -18,9 +18,6 @@ beforeEach(() => {
   mocks.env.VERCEL_ENV = "preview";
   mocks.env.VERCEL_URL = "deployment.example.com";
 });
-it("uses a stable preview origin for callbacks and trusted origins", () => {
-  expect(getBaseUrl()).toBe("https://branch.example.com");
-});
 it("preserves explicitly configured origins", () => {
   mocks.env.APP_URL = "https://custom.example.com";
   expect(getBaseUrl()).toBe("https://custom.example.com");

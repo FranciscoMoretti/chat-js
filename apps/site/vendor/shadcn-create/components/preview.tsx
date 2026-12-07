@@ -79,7 +79,7 @@ export function Preview({ ui, galleryEnabled, guestEnabled, guest, onGuestChange
   // Hover previews overlay the committed params without touching the URL —
   // clearing the override re-sends the committed params, reverting the preview.
   const mergedParams = React.useMemo(
-    () => ({ ...params, ...override, base: params.base === "ui-sdk" ? "base" as const : params.base, item }),
+    () => ({ ...params, ...override, item }),
     [params, override, item]
   )
 

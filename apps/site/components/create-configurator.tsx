@@ -66,11 +66,7 @@ const CreateSurface = () => {
   if (guest && !guestEnabled) {
     setGuest(false);
   }
-  if (
-    isUiBase(params.base) &&
-    (ui === "chat" || params.base !== "ui-sdk") &&
-    params.template === "next"
-  ) {
+  if (isUiBase(params.base) && params.template === "next") {
     return (
       <Preview
         ui={ui}
@@ -237,12 +233,8 @@ const CreateWorkspace = () => {
   const { ui, setUi } = useInstallation();
   const view =
     ui === "board" && selectedView === "plugins" ? "appearance" : selectedView;
-  const [{ base }, setParams] = useDesignSystemSearchParams();
   const selectInterface = (next: AppInterface) => {
     setUi(next);
-    if (next === "board" && base === "ui-sdk") {
-      void setParams({ base: "base" });
-    }
     void setView("app");
   };
   const [setupRequest, setSetupRequest] = useState<{

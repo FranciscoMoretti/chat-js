@@ -1,6 +1,7 @@
 {
   "repository": "https://github.com/shadcn-ui/ui",
   "commit": "481d523374745e77d0cf9c53a4115ab5dd7c8481",
+  "uiSdkCommit": "05e734641b76aec67a1bed32b0ef9fee28a02047",
   "rtlTransform": "shadcn@4.22.1",
   "adaptations": [
     "Local component, icon, and shared mobile hook import paths",
@@ -133,6 +134,16 @@
       "source": "registry/bases/base/ui/scroll-area.tsx",
       "sha256": "7e49845827447091a6493473779a05ba45cb8302e3703a6f9e4225dd6315cce2",
       "adaptedSha256": "7e49845827447091a6493473779a05ba45cb8302e3703a6f9e4225dd6315cce2"
+    },
+    "base/search-command.tsx": {
+      "source": "packages/registry/src/plugins/search/src/search-command.tsx",
+      "sha256": "d11cfc370df75547e70bfb638ee4070fdd4ad71f6455b4b5ae047e5c0725f756",
+      "adaptedSha256": "edea32bd8e260b8821c7ba4a8ce26b47b255e2e19fa09774bf7a1278360323a8"
+    },
+    "base/search-surface.tsx": {
+      "source": "packages/registry/src/plugins/search/src/search-surface.tsx",
+      "sha256": "ae0dc9541500c74e639616752dc44788f28cf2d30a24219e6c712bbe94e64daa",
+      "adaptedSha256": "1c62c6cb02475a779826dcbd4622378f651dc8f0d833d4655dde38c37f3c4996"
     },
     "base/select.tsx": {
       "source": "registry/bases/base/ui/select.tsx",
@@ -279,6 +290,11 @@
       "sha256": "088a0379c48cf5c856b7e182ebabd7ecc41b0dd298fc9cf794b34f718c765f74",
       "adaptedSha256": "088a0379c48cf5c856b7e182ebabd7ecc41b0dd298fc9cf794b34f718c765f74"
     },
+    "radix/search-surface.tsx": {
+      "source": "packages/registry/src/plugins/search/src/search-surface.radix.tsx",
+      "sha256": "f1575cdf9b620972e62d3c95acab17d8f7713d812e941947b8f86756f86d8ef8",
+      "adaptedSha256": "41d228fa8f9db00fbfacab7fe634950400e0fb0fef50df21a2145949c9fd770d"
+    },
     "radix/separator.tsx": {
       "source": "registry/bases/radix/ui/separator.tsx",
       "sha256": "b5b5460e5337c2d5f361c1512001615b2e5eacb38c7449a4418bb9ddb47c4bba",
@@ -327,42 +343,145 @@
     "styles/style-luma.css": {
       "source": "registry/styles/style-luma.css",
       "sha256": "35c0578be1623049da1f11729ae43a2a7884dcc17b948fc72dcdf4f1be3c0484",
-      "adaptedSha256": "25efdfefcdbcbdfed8c36100e5890efb07fafa38d528e01592e83653ddccff78"
+      "adaptedSha256": "4ce7c0d7697ceda89f799ba84c887aad9ea51c5113253d63247edd0b0c45fe41",
+      "uiSdkSha256": "ccf4baa9ef79298776e4f80829d083a509629407a93e1dff3c66fcbabee9e10b"
     },
     "styles/style-lyra.css": {
       "source": "registry/styles/style-lyra.css",
       "sha256": "be24110aafbd07d794ced58f15512c640ab3dfa5733beb850e83f968457a9b52",
-      "adaptedSha256": "dd87d4be9a7fa32459f5ee22ae56018636c9cb77cd5e627c24d764e329e4420c"
+      "adaptedSha256": "bf5740bad7b35b13b0b9e8bd9c2d4928e6d7d8c359a0b6b24003a740d948260f",
+      "uiSdkSha256": "a3298779912bb90b9a10cce96e5e012582b62bc9afef7223b648b77cda489323"
     },
     "styles/style-maia.css": {
       "source": "registry/styles/style-maia.css",
       "sha256": "8d518bcb26fad2904e7048e7be4c708814168c5e4ee29f1228945f91efd694a1",
-      "adaptedSha256": "99321a8649eb028feaad5f4457fd7e864e211ff9d67a7e96bae841c455506f79"
+      "adaptedSha256": "b1b224b6369823961a387e7ca0032180fd0e0b66a9036196613c896618d47044",
+      "uiSdkSha256": "1323ee6a72d1f26368a60bd322702a05647c5a5e64d1ed6d8a907742c6cee559"
     },
     "styles/style-mira.css": {
       "source": "registry/styles/style-mira.css",
       "sha256": "cdde6d38ee43c94cb6785672455adeea7fe195cc57772dc52b41acb5a1789732",
-      "adaptedSha256": "4f88a3ed0d354992b026799451fdc52fb277bd544da49bce5bf0bfdaeed24b0b"
+      "adaptedSha256": "bc6ecad7eeac513dfd7cb97cd9f8496014553cc3beea125b81cb922a11d0e63d",
+      "uiSdkSha256": "0b1f592a83efe2c495c5e8223854bd0dbe40a08ef95dcc97a092bea027a99771"
     },
     "styles/style-nova.css": {
       "source": "registry/styles/style-nova.css",
       "sha256": "fd9803ec398290c306b377a46a769cad0c7ff024bf6a626993c113cacc20f16e",
-      "adaptedSha256": "5b0126edb2d3c75cae8289417025be752e61dabbddf7b2eab4d0ef61ec555ff9"
+      "adaptedSha256": "61787112aca821201045386f9f35bb22abc423cc6d43551f952c55f9c0be4739",
+      "uiSdkSha256": "49496aac5364fa51d9311580efa1f492b69a4d87da9f3c489f7da51fa29a1f42"
     },
     "styles/style-rhea.css": {
       "source": "registry/styles/style-rhea.css",
       "sha256": "bac4eff75a0e21d9dd90ce40634937f54730471d8f7fa50ca67b317892cf908f",
-      "adaptedSha256": "1aece96749eb3d25edafa02d08210d0b71ad60a4ee7db43d6a432888d589719f"
+      "adaptedSha256": "43b0db6375bb486f5ef4a1c3ff3e8faaa80bda6918e9fda8bae0505c7b239e91",
+      "uiSdkSha256": "8ea535338288bfb023a02ff47bf482bf0e1f18c1cb87ff3c8103073296fa9dfd"
     },
     "styles/style-sera.css": {
       "source": "registry/styles/style-sera.css",
       "sha256": "c26380d5023bb63d25c03c94cae223e0a4f133f6bae0a63f77b8e4ac17483ba0",
-      "adaptedSha256": "0aa3ce19d4ec9d6d840a514a0362dd4129821c5ef7703ce4cf0801b4a3926662"
+      "adaptedSha256": "619efd41e0b7416029b3c260cccf3c45a73928d8a6474e9ba4ede5fabf4278d7",
+      "uiSdkSha256": "e4e833e67f5763fffb27722b28226ee868c9720393e85fe7c66c103e69e238a0"
     },
     "styles/style-vega.css": {
       "source": "registry/styles/style-vega.css",
       "sha256": "10fa07bd61b429ae2c14c572ba9975f6e991d68a04f8fec7e354a062597e0d4e",
-      "adaptedSha256": "51041983555d5c8b6a0b7ffc35d473657088a90cfbd709f41412e72d1d7b4c18"
+      "adaptedSha256": "d0cd1031a3d357db06d84ef4549d6c0cf80b8e201c9747d969e00a99dba0ad9c",
+      "uiSdkSha256": "89130109bca53750d0b536e978af2f33580328813e6901500b06262ea4df2af6"
+    },
+    "ui-sdk/avatar.tsx": {
+      "source": "registry/bases/ui-sdk/ui/avatar.tsx",
+      "sha256": "f62cea15713037c1f9ef5ef43f4b34f4c24fa30fd1dff3eb9399242fc9ebcbff",
+      "adaptedSha256": "d81044a2e7d8dd55f7171f76ca96e1f5431abd1a599e7b20b2a99ae382dc739a"
+    },
+    "ui-sdk/badge.tsx": {
+      "source": "registry/bases/ui-sdk/ui/badge.tsx",
+      "sha256": "f65229fe567bedac2b9d741bed9abbd89e2502c705381e8009f0918686c59fd6",
+      "adaptedSha256": "f65229fe567bedac2b9d741bed9abbd89e2502c705381e8009f0918686c59fd6"
+    },
+    "ui-sdk/button.tsx": {
+      "source": "registry/bases/ui-sdk/ui/button.tsx",
+      "sha256": "8a78518401d4d776ddaa2a986d32ba0d124c98ec2324aa719ccbd3cbedcce325",
+      "adaptedSha256": "8a78518401d4d776ddaa2a986d32ba0d124c98ec2324aa719ccbd3cbedcce325"
+    },
+    "ui-sdk/command.tsx": {
+      "source": "registry/bases/ui-sdk/ui/command.tsx",
+      "sha256": "9a12626e8b93a653568b4c19e44a9812af0a50f1d459642ec128a7ab5cf129a7",
+      "adaptedSha256": "32858d169f18c0e93aac49f8b0a886a259094d2788ec96e93118906d9e818593"
+    },
+    "ui-sdk/context-menu.tsx": {
+      "source": "registry/bases/ui-sdk/ui/context-menu.tsx",
+      "sha256": "f5f50a88c9a044b9ec6c2620037aed7f5bfa21bb90eac15f155fd69b891eb38b",
+      "adaptedSha256": "297f82f00b745bf284743a697a38269b5fcf6e6087a149afba5f7330070a8881"
+    },
+    "ui-sdk/dialog.tsx": {
+      "source": "registry/bases/ui-sdk/ui/dialog.tsx",
+      "sha256": "a33b7bcd57883d13fdaf2be7e9f310cf013d8712a3f37c0a59b68ae1b3596674",
+      "adaptedSha256": "b72f9e4c3261aebce9733f8220a8ea43e5c75ac659d3f39a858d1f5442069f96"
+    },
+    "ui-sdk/dropdown-menu.tsx": {
+      "source": "registry/bases/ui-sdk/ui/dropdown-menu.tsx",
+      "sha256": "753139d7cc83281da1c85b8d51457326830b9412d139b855ee81b474c7f29f2f",
+      "adaptedSha256": "d37949c7d12098f65e81b8f9d5f16172d1de28e5fb98b95d762494b6e7ba6c06"
+    },
+    "ui-sdk/input-group.tsx": {
+      "source": "registry/bases/ui-sdk/ui/input-group.tsx",
+      "sha256": "7a4f3be299143413f4ed7b51ba63ece0adcf5f228e0efa94b326d844d91914df",
+      "adaptedSha256": "02b31b1a7d038ed9342bdfd9d3ba697119c7438969b082b57b3a3c2623e0bb8a"
+    },
+    "ui-sdk/input.tsx": {
+      "source": "registry/bases/ui-sdk/ui/input.tsx",
+      "sha256": "d43f7bb0b9cd27525d1141df59ecd0d0994c79bb2557c788163b9225269d4807",
+      "adaptedSha256": "d43f7bb0b9cd27525d1141df59ecd0d0994c79bb2557c788163b9225269d4807"
+    },
+    "ui-sdk/popover.tsx": {
+      "source": "registry/bases/ui-sdk/ui/popover.tsx",
+      "sha256": "fadc92842aaf3fd85cefa916eaa0945282aea1128ed37c76937c6e0800f77d17",
+      "adaptedSha256": "fadc92842aaf3fd85cefa916eaa0945282aea1128ed37c76937c6e0800f77d17"
+    },
+    "ui-sdk/search-command.tsx": {
+      "source": "packages/registry/src/plugins/search/src/search-command.ui-sdk.tsx",
+      "sha256": "3ab3176d3ed405ed0863f3bd1794fea14fbaf129bf2c62820e13d4df1061b4bb",
+      "adaptedSha256": "f018de44cfb24054edbb69c7f1eec2dfb77fc6a35495b533219ffb56e862bc50"
+    },
+    "ui-sdk/search-surface.tsx": {
+      "source": "packages/registry/src/plugins/search/src/search-surface.ui-sdk.tsx",
+      "sha256": "76c5a3bd2cb2ce35ed9b96aa6458cc47e10973d895da7dcec530877502a4ad2b",
+      "adaptedSha256": "451f8f7eaffa53860a570cc5ce6adf356c4a5cd0bad5d15cd81447a3fa963a9f"
+    },
+    "ui-sdk/separator.tsx": {
+      "source": "registry/bases/ui-sdk/ui/separator.tsx",
+      "sha256": "611d026f84c7d62bdc433bc1229d1ca843f98f9a371249a884730f48998b1467",
+      "adaptedSha256": "611d026f84c7d62bdc433bc1229d1ca843f98f9a371249a884730f48998b1467"
+    },
+    "ui-sdk/sheet.tsx": {
+      "source": "registry/bases/ui-sdk/ui/sheet.tsx",
+      "sha256": "e56bd600704a3a4977a64e83f6561c31db00e2f79d249dad60300e0a63d1e5c7",
+      "adaptedSha256": "23415e5f4606c1fba590b010b7e1e64f72d9f82b12c2848db2630ecd1085e661"
+    },
+    "ui-sdk/sidebar.tsx": {
+      "source": "registry/bases/ui-sdk/ui/sidebar.tsx",
+      "sha256": "d19757362195b71a13e43a9b527d1d6d6c16e5910318892522d76e0fad86ca32",
+      "adaptedSha256": "c51d1b0a9a5d66905994266a3aeb80329c143348ba8f7fbaaff9b5f44d3d1a2f"
+    },
+    "ui-sdk/skeleton.tsx": {
+      "source": "registry/bases/ui-sdk/ui/skeleton.tsx",
+      "sha256": "8fcbad84e494a75484a0975221fb40f54c4a7d68f79cfc305cb158d1feb1badf",
+      "adaptedSha256": "8fcbad84e494a75484a0975221fb40f54c4a7d68f79cfc305cb158d1feb1badf"
+    },
+    "ui-sdk/textarea.tsx": {
+      "source": "registry/bases/ui-sdk/ui/textarea.tsx",
+      "sha256": "8f527c89dec40a9b372376dc93d2ebb149bfd82f209856d110ead1aabec19c6a",
+      "adaptedSha256": "8f527c89dec40a9b372376dc93d2ebb149bfd82f209856d110ead1aabec19c6a"
+    },
+    "ui-sdk/toggle.tsx": {
+      "source": "registry/bases/ui-sdk/ui/toggle.tsx",
+      "sha256": "c6365411414393d59a89694a3894202d8fbce4539caf2b03037f7b584d57a603",
+      "adaptedSha256": "c6365411414393d59a89694a3894202d8fbce4539caf2b03037f7b584d57a603"
+    },
+    "ui-sdk/tooltip.tsx": {
+      "source": "registry/bases/ui-sdk/ui/tooltip.tsx",
+      "sha256": "8591c1f3ca6dba037ad911c1e7984a402e3d9285b5055ed391701273d5a28ad2",
+      "adaptedSha256": "8591c1f3ca6dba037ad911c1e7984a402e3d9285b5055ed391701273d5a28ad2"
     }
   }
 }

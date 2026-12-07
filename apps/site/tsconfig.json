@@ -26,7 +26,7 @@
         "./components/create-preview/ui/base/context-menu.tsx"
       ],
       "@/components/ui/button": [
-        "./components/create-preview/ui/base/button.tsx"
+        "./components/create-preview/factory-preview-button.tsx"
       ],
       "@/components/ui/sidebar": [
         "./components/create-preview/preview-sidebar.tsx"
@@ -73,7 +73,13 @@
       "@/trpc/react": ["../chat/trpc/context.tsx"],
       "@/providers/session-provider": ["../chat/providers/session-context.ts"],
       "@/components/ui/command": [
-        "./components/create-preview/ui/base/command.tsx"
+        "./components/create-preview/preview-command.tsx"
+      ],
+      "@/chatjs/plugins/search/search-command": [
+        "./components/create-preview/preview-search.tsx"
+      ],
+      "@/chatjs/plugins/search/search-surface": [
+        "./components/create-preview/preview-search.tsx"
       ],
       "@/components/ui/alert": [
         "./components/create-preview/ui/base/alert.tsx"

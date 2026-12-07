@@ -85,7 +85,7 @@ export const createFactoryCommand = ({
   auth?: NonNullable<InstallationSelection["auth"]>;
   storage?: InstallationSelection["storage"];
   preset?: Readonly<PresetConfig>;
-  base?: Exclude<UiBase, "ui-sdk">;
+  base?: UiBase;
   rtl?: boolean;
   pointer?: boolean;
 }>): string => {

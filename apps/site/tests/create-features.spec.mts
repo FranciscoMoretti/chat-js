@@ -573,7 +573,7 @@ test("Get Code selects each library without replacing the preview", async ({
   await expect(draft).toHaveValue("Keep this draft");
   await expect(preview.getByTestId("chat-preview")).toHaveAttribute(
     "data-base",
-    "base"
+    "ui-sdk"
   );
   await expect(
     preview.getByRole("button", { name: "Send", exact: true })

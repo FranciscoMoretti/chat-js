@@ -3,6 +3,10 @@ import { test } from "node:test";
 import { DEFAULT_PRESET_CONFIG, encodePreset } from "shadcn/preset";
 import { decodeAppPreset } from "../../../packages/registry/app-preset";
 import { agentConfigurationSchema } from "../../../packages/registry/agent-configuration";
+import { uiImplementations } from "../../../packages/registry/ui-implementations";
+import board from "../public/create/factory/factory-board.json";
+import worker from "../public/create/factory/factory-worker.json";
+import agentRegistry from "../public/create/factory/factory-agent.json";
 import { encodeFactoryAgent, readFactoryAgent } from "./create-factory-agent";
 import {
   createCommand,
@@ -88,6 +92,18 @@ const commandSelection = (command: string) =>
       ?.code ?? ""
   );
 
+void test("Factory overlays preserve the scaffold's native UI sources", () => {
+  const nativeTargets = new Set(uiImplementations.map(({ target }) => target));
+  for (const item of [board, worker, agentRegistry]) {
+    for (const { path } of item.files) {
+      assert.ok(
+        !path.startsWith("components/ui/") && !nativeTargets.has(path),
+        path
+      );
+    }
+  }
+});
+
 void test("Factory exports the shared Board UI and selected backend", () => {
   const origin = "https://www.chatjs.dev";
   const managed = createFactoryCommand({ origin });
@@ -107,7 +123,7 @@ void test("Factory exports the shared Board UI and selected backend", () => {
   ];
   assert.deepEqual(
     registry.map(({ groups }) => groups?.name),
-    ["appearance", "factory-board", "factory-worker", "factory-agent"]
+    ["factory-board", "factory-worker", "factory-agent"]
   );
   assert.equal(new Set(registry.map(({ groups }) => groups?.revision)).size, 1);
   assert.ok(!postgres.includes("factory-shared-ui.json"));

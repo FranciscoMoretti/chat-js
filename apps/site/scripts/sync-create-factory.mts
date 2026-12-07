@@ -33,7 +33,6 @@ const sourceFile = async (path: string) => ({
 const hostFiles = await Promise.all(
   [
     "app/api/health/route.ts",
-    "chatjs/plugins/search/search-command.tsx",
     "components/ai-elements/response.tsx",
     "components/attachment-card-view.tsx",
     "components/chat/chat-account.tsx",

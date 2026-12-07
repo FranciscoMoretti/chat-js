@@ -47,15 +47,7 @@ export const factoryBoardBackendChoices = {
 >;
 export const managedBoardStorage = "Included with Vercel Board";
 export const defaultFactoryGateway = createCatalog.gateway.defaultValue;
-const registryItems = [
-  "appearance",
-  "factory-board",
-  "factory-worker",
-  "factory-agent",
-];
-
-export const appearanceRegistryUrl = (origin: string) =>
-  new URL("/create/appearance.json", origin).href;
+const registryItems = ["factory-board", "factory-worker", "factory-agent"];
 
 export const factoryInstallation = (
   gateway: string,

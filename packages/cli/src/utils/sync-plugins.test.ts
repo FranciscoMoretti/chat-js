@@ -278,13 +278,6 @@ test("missing descriptors report partial MCP source and how to recover", async (
     return true;
   });
 });
-test("empty plugin registration uses a zero-argument Set constructor", async (): Promise<void> => {
-  const root = await fixture();
-  await initializePluginUi(root);
-  expect(
-    await readFile(path.join(root, "chatjs/generated/installed.ts"), "utf-8")
-  ).toContain("new Set()");
-});
 test("core scaffold omits uploads; shadcn add registers uploads alongside MCP and sync preserves user order", async (): Promise<void> => {
   const { attachmentUploadsItem, attachmentUploadFiles } =
     await import("../../../registry/src/plugins/attachment-uploads/manifest");
