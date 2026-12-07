@@ -70,7 +70,7 @@ export const BoardSearch = ({
         }
       }}
     >
-      <DialogContent>
+      <DialogContent showCloseButton={false}>
         <DialogTitle>Search Board</DialogTitle>
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">Channel</span>
