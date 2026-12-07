@@ -7,8 +7,6 @@ import { uiImplementations } from "../../../packages/registry/ui-implementations
 import board from "../public/create/factory/factory-board.json";
 import worker from "../public/create/factory/factory-worker.json";
 import agentRegistry from "../public/create/factory/factory-agent.json";
-import factoryViewers from "../public/create/factory/factory-shared-ui.json";
-import { defaultFactoryPlugins } from "./create-interfaces";
 import { encodeFactoryAgent, readFactoryAgent } from "./create-factory-agent";
 import {
   createCommand,
@@ -94,51 +92,41 @@ const commandSelection = (command: string) =>
       ?.code ?? ""
   );
 
-void test("Factory registry overlays preserve native primitives and feature variants", () => {
-  assert.deepEqual(factoryViewers.files, []);
+void test("Factory overlays preserve the scaffold's native UI sources", () => {
   const nativeTargets = new Set(uiImplementations.map(({ target }) => target));
   for (const item of [board, worker, agentRegistry]) {
-    for (const { target } of item.files) {
-      const file = target.replace(/^~\//u, "");
+    for (const { path } of item.files) {
       assert.ok(
-        !file.startsWith("components/ui/") && !nativeTargets.has(file),
-        `${item.name} overwrites native UI source ${file}`
+        !path.startsWith("components/ui/") && !nativeTargets.has(path),
+        path
       );
     }
   }
 });
 
-void test("Factory exports the Board scaffold with its selected options", () => {
+void test("Factory exports the shared Board UI and selected backend", () => {
   const origin = "https://www.chatjs.dev";
-  const noSearch = createFactoryCommand({
-    origin,
-    options: { ...defaultFactoryPlugins, search: false },
-  });
-  const viewers = createFactoryCommand({
+  const managed = createFactoryCommand({ origin });
+  const postgres = createFactoryCommand({
     origin,
     backend: "postgres",
     gateway: "openai-compatible",
-    options: {
-      ...defaultFactoryPlugins,
-      "image-viewer": false,
-      "video-viewer": true,
-    },
   });
-  assert.equal(commandSelection(noSearch).gateway, "vercel");
-  assert.equal(commandSelection(viewers).gateway, "openai-compatible");
-  assert.deepEqual(commandSelection(noSearch).plugins, ["search"]);
-  assert.match(
-    noSearch,
-    /install-factory\.mts --board-backend managed --no-search --fonts/u
+  assert.equal(commandSelection(managed).gateway, "vercel");
+  assert.equal(commandSelection(postgres).gateway, "openai-compatible");
+  assert.match(managed, /install-factory\.mts --board-backend managed$/u);
+  assert.match(postgres, /install-factory\.mts --board-backend postgres$/u);
+  const registry = [
+    ...postgres.matchAll(
+      /\/create\/factory\/registry\/(?<revision>[a-f0-9]{64})\/(?<name>[a-z-]+)\.json/gu
+    ),
+  ];
+  assert.deepEqual(
+    registry.map(({ groups }) => groups?.name),
+    ["factory-board", "factory-worker", "factory-agent"]
   );
-  assert.match(
-    viewers,
-    /install-factory\.mts --board-backend postgres --no-image-viewer --video-viewer --fonts/u
-  );
-  assert.match(
-    viewers,
-    /https:\/\/www\.chatjs\.dev\/create\/factory\/factory-board\.json/u
-  );
+  assert.equal(new Set(registry.map(({ groups }) => groups?.revision)).size, 1);
+  assert.ok(!postgres.includes("factory-shared-ui.json"));
 });
 
 void test("Factory serializes only supported agent settings into the worker command", () => {
@@ -153,10 +141,12 @@ void test("Factory serializes only supported agent settings into the worker comm
   assert.deepEqual(readFactoryAgent(encodeFactoryAgent(agent)), agent);
 
   const origin = "https://www.chatjs.dev";
-  const options = defaultFactoryPlugins;
-  const command = createFactoryCommand({ origin, options, agent });
+  const command = createFactoryCommand({ origin, agent });
   assert.ok(command.endsWith(`--agent '${encodeFactoryAgent(agent)}'`));
-  assert.ok(command.includes("/create/factory/factory-agent.json"));
+  assert.match(
+    command,
+    /\/create\/factory\/registry\/[a-f0-9]{64}\/factory-agent\.json/u
+  );
 });
 
 void test("Factory forwards the native appearance preset and direction", () => {
@@ -168,7 +158,6 @@ void test("Factory forwards the native appearance preset and direction", () => {
   } as const;
   const command = createFactoryCommand({
     origin: "https://www.chatjs.dev",
-    options: defaultFactoryPlugins,
     preset,
     base: "radix",
     rtl: true,
@@ -179,6 +168,4 @@ void test("Factory forwards the native appearance preset and direction", () => {
       `--preset ${encodePreset(preset)} --base radix --rtl --pointer`
     )
   );
-  assert.ok(command.includes(`"body":"@fontsource-variable/geist"`));
-  assert.ok(command.includes(`"heading":"@fontsource/instrument-serif"`));
 });

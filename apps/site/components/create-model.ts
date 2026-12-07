@@ -25,10 +25,9 @@ import {
 
 import { defaultFactoryAgent } from "./create-factory-agent";
 import type { FactoryAgentDraft } from "./create-factory-agent";
-import type { FactoryBoardBackend, FactoryOptions } from "./create-interfaces";
+import type { FactoryBoardBackend } from "./create-interfaces";
 
 import { createCatalog } from "../../../packages/registry/create-catalog";
-import { FONT_DEFINITIONS } from "../vendor/shadcn-create/lib/font-definitions";
 
 export const startingInstallation = installationSelectionSchema.parse({
   auth: defaultAuthProviders,
@@ -69,7 +68,6 @@ export const createCommand = (
 
 export const createFactoryCommand = ({
   origin,
-  options,
   agent = defaultFactoryAgent,
   backend = defaultFactoryBoardBackend,
   gateway = defaultFactoryGateway,
@@ -81,7 +79,6 @@ export const createFactoryCommand = ({
   pointer = false,
 }: Readonly<{
   origin: string;
-  options: Readonly<FactoryOptions>;
   agent?: Readonly<FactoryAgentDraft>;
   backend?: FactoryBoardBackend;
   gateway?: string;
@@ -101,18 +98,12 @@ export const createFactoryCommand = ({
       directory: factoryDirectory,
     }
   );
-  const body = FONT_DEFINITIONS.find((font) => font.name === preset.font);
-  const heading = FONT_DEFINITIONS.find(
-    (font) => font.name === preset.fontHeading
-  );
   return [
     `${native} ${rtl ? "--rtl" : "--no-rtl"} ${pointer ? "--pointer" : "--no-pointer"}`,
     ...factorySetupArguments({
       origin,
-      options,
       agent,
       backend,
-      fonts: { body: body?.dependency, heading: heading?.dependency },
     }).map((args) => args.map(quoteArgument).join(" ")),
   ].join(" && ");
 };

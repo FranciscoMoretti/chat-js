@@ -268,12 +268,6 @@ const updateHeldTask = ({
   }
 };
 
-export const factoryFixtureScenes: Readonly<Record<string, string>> = {
-  "preview-board-thread": `/c/project-factory/docs?thread=${fixtures.thread}`,
-  "preview-board-channel": "/c/project-factory/docs",
-  "preview-board-tasks": "/tasks",
-};
-
 const matching = (query: URLSearchParams, message: MessageView) => {
   const channel = query.get("channel");
   const text = query.get("text")?.toLowerCase();
@@ -314,6 +308,7 @@ export const createFactoryFixtureTransport = ({
     )
   );
   const uploaded = new Map<string, Blob>();
+  const fileUrls = new Map<string, string>();
   const schedules = new Map<string, ScheduleView>();
   const claimTokens = new Map<string, string>();
   const events: FixtureEvent[] = [...messages.values()].map(postedEvent);
@@ -447,24 +442,49 @@ export const createFactoryFixtureTransport = ({
     return await fetch(new URL(path, location.origin), { signal });
   };
 
+  const listChannels = (params: URLSearchParams) => {
+    const prefix = params.get("prefix") ?? "";
+    const after = params.get("after") ?? "";
+    const limit = Number(params.get("limit") ?? 100);
+    const visible = [...channels.values()]
+      .filter(({ path }) => path.startsWith(prefix) && path > after)
+      .toSorted((a, b) => {
+        if (a.path === b.path) {
+          return 0;
+        }
+        return a.path < b.path ? -1 : 1;
+      });
+    const page = visible.slice(0, limit);
+    return {
+      channels: page,
+      cursor: String(cursor),
+      next: visible.length > page.length ? (page.at(-1)?.path ?? null) : null,
+    };
+  };
+
   const listTasks = (
     roots: readonly MessageView[],
     params: URLSearchParams
   ) => {
     const state = params.get("state") ?? "open";
+    const after = Number(params.get("after") ?? 0);
+    const limit = Number(params.get("limit") ?? 100);
     const open = new Set(["ready", "waiting", "blocked", "claimed"]);
-    return roots
+    const tasks = roots
       .filter((message) => {
         const current = message.task?.state;
         return (
           current !== undefined &&
+          Number(message.id) > after &&
           matching(params, message) &&
           (state === "all" ||
             state === current ||
             (state === "open" && open.has(current)))
         );
       })
+      .slice(0, limit)
       .map(summarize);
+    return { tasks, cursor: tasks.at(-1)?.message.id ?? String(after) };
   };
 
   const read = async (
@@ -500,13 +520,7 @@ export const createFactoryFixtureTransport = ({
         return Response.json({ actors: fixtures.actors });
       }
       case "/channels": {
-        return Response.json({
-          channels: [...channels.values()].filter(({ path }) =>
-            path.startsWith(params.get("prefix") ?? "")
-          ),
-          cursor: String(cursor),
-          next: null,
-        });
+        return Response.json(listChannels(params));
       }
       case "/events": {
         return readEvents(request, params);
@@ -534,10 +548,7 @@ export const createFactoryFixtureTransport = ({
         });
       }
       case "/tasks": {
-        return Response.json({
-          tasks: listTasks(roots, params),
-          cursor: String(cursor),
-        });
+        return Response.json(listTasks(roots, params));
       }
       case "/schedules": {
         return Response.json({ schedules: [...schedules.values()] });
@@ -930,8 +941,9 @@ export const createFactoryFixtureTransport = ({
   ): Promise<Response> => {
     const incoming = new Request(input, init);
     const url = new URL(incoming.url);
-    // The Inspector's HTTP client uses this prefix. Never forward its requests to a live Board.
-    const key = url.pathname.replace(/^\/board(?=\/|$)/u, "") || "/";
+    const key =
+      url.pathname.replace(/^\/(?:api\/factory-board|board)(?=\/|$)/u, "") ||
+      "/";
     try {
       if (incoming.method === "GET") {
         return await read(incoming, key, url.searchParams);
@@ -974,11 +986,24 @@ export const createFactoryFixtureTransport = ({
   };
   return {
     request,
-    now: () => time,
-    account: {
-      name: identity.name,
-      handle: identity.handle,
-      avatar: identity.avatar ?? undefined,
+    fileUrl: (id: string) => {
+      const blob = uploaded.get(id);
+      if (!blob) {
+        return fixtures.assets[id];
+      }
+      const previous = fileUrls.get(id);
+      if (previous !== undefined) {
+        return previous;
+      }
+      const url = URL.createObjectURL(blob);
+      fileUrls.set(id, url);
+      return url;
+    },
+    dispose: () => {
+      for (const url of fileUrls.values()) {
+        URL.revokeObjectURL(url);
+      }
+      fileUrls.clear();
     },
   };
 };

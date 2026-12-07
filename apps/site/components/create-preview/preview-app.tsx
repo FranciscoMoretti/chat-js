@@ -10,13 +10,15 @@ import { isUiBase } from "../../../../packages/registry/ui-bases";
 
 export const PreviewApp = () => {
   const [{ item, base }] = usePreviewDesignSystem();
-  return isBoardPreviewScene(item) ? (
-    <FactoryPreview />
-  ) : (
+  return (
     <PreviewUiLibraryContext value={isUiBase(base) ? base : "base"}>
-      <PreviewModelPreference>
-        <ChatPreview />
-      </PreviewModelPreference>
+      {isBoardPreviewScene(item) ? (
+        <FactoryPreview />
+      ) : (
+        <PreviewModelPreference>
+          <ChatPreview />
+        </PreviewModelPreference>
+      )}
     </PreviewUiLibraryContext>
   );
 };

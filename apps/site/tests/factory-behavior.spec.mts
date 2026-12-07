@@ -3,43 +3,18 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseEnv } from "node:util";
 import { expect, test } from "@uiverify/playwright";
-import type { Locator } from "playwright/test";
 import { board } from "@vercel/board";
 import { local } from "@vercel/board/backend-local";
 import { z } from "zod";
 import fixtures from "../components/create-preview/factory-preview-fixtures.mts";
 
+const boardChannel = "/create/preview?item=preview-board-channel";
+const boardThread = "/create/preview?item=preview-board-thread";
 const installedUrl = process.env.FACTORY_PARITY_BASE_URL;
 const installedBoardDir = process.env.FACTORY_PARITY_BOARD_DIR;
 const seedAppDir = process.env.FACTORY_SEED_APP_DIR;
 
 test.use({ actionTimeout: 8000 });
-
-test("a preview thread link opens the same thread in a fresh tab", async ({
-  page,
-  context,
-  uiVerify,
-}) => {
-  uiVerify.disableAutoSnapshot();
-  await page.goto("/create/preview?item=preview-board-channel");
-  const task = page.getByRole("link", { name: /#4/u }).first();
-  const href = await task.getAttribute("href");
-  if (href === null || href === "") {
-    throw new Error("Expected a reply link URL");
-  }
-  const tab = await context.newPage();
-  await tab.goto(new URL(href, page.url()).href);
-  const thread = tab.getByRole("complementary", { name: "Thread" });
-  await expect(
-    thread.getByRole("heading", { name: "Choose a title wrapping rule" })
-  ).toBeVisible();
-});
-
-const expectStyledSend = async (send: Locator) => {
-  await expect(send).toBeEnabled();
-  await expect(send).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(send).not.toHaveCSS("padding-inline-start", "0px");
-};
 
 const seedInstalledBoard = async (dir: string) => {
   const backend = local({ dir });
@@ -94,6 +69,7 @@ const seedInstalledBoard = async (dir: string) => {
       }
     }
     // oxlint-enable eslint/no-await-in-loop
+    await factory.post("another-project/private", "Only outside Factory");
   } finally {
     await backend.close();
   }
@@ -172,350 +148,320 @@ test("Factory seed gives the live worker ownership of the blocked task", async (
 });
 
 for (const target of ["Create preview", "installed Board"] as const) {
-  test(`${target} opens a channel, replies in its thread, and creates a task`, async ({
+  test(`${target} posts, replies and creates a task in the Factory UI`, async ({
     page,
     uiVerify,
   }) => {
     uiVerify.disableAutoSnapshot();
-    const installed = target === "installed Board";
-    const snapshotPreview = async (title: string) => {
-      if (!installed) {
-        await uiVerify.snapshot(title);
-      }
-    };
-    test.skip(
-      installed &&
-        (installedUrl === undefined || installedBoardDir === undefined),
-      "Set FACTORY_PARITY_BASE_URL and FACTORY_PARITY_BOARD_DIR for a fresh local install."
-    );
     await page.setViewportSize({ width: 1440, height: 920 });
+    const installed = target === "installed Board";
     const failures: string[] = [];
-    page.on("pageerror", (error) => failures.push(error.message));
-    if (
-      installed &&
-      installedUrl !== undefined &&
-      installedBoardDir !== undefined
-    ) {
+    page.on("pageerror", ({ message }) => failures.push(message));
+
+    if (installed) {
+      test.skip(
+        installedUrl === undefined || installedBoardDir === undefined,
+        "Set FACTORY_PARITY_BASE_URL and FACTORY_PARITY_BOARD_DIR for a fresh local install."
+      );
+      if (installedUrl === undefined || installedBoardDir === undefined) {
+        throw new Error("Missing installed Factory fixture.");
+      }
       await seedInstalledBoard(installedBoardDir);
-      const setup = await page.request.get(
-        new URL("/api/launcher/steps", installedUrl).href
-      );
-      expect(setup.ok()).toBe(true);
-      const health = await page.request.get(
-        new URL("/api/health", installedUrl).href
-      );
-      expect(health.ok()).toBe(true);
       const deepLink = "/board/c/project-factory/docs";
       await page.goto(new URL(deepLink, installedUrl).href);
       await expect(page).toHaveURL(/\/login\?/u);
       expect(new URL(page.url()).searchParams.get("returnTo")).toBe(deepLink);
-      await expect(
-        page.getByRole("button", { name: /Continue with/iu }).first()
-      ).toBeVisible();
-      const blocked = await page.request.get(
-        new URL("/board/board/me", installedUrl).href,
-        {
-          headers: { "x-inspect-token": "page" },
-        }
-      );
+      const proxy = new URL("/api/factory-board/", installedUrl);
+      const headers = { "x-factory-board": "1" };
+      const blocked = await page.request.get(new URL("me", proxy).href, {
+        headers,
+      });
       expect(blocked.status()).toBe(401);
+
       await page.goto(new URL("/api/dev-login", installedUrl).href);
+      const eventStream = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/factory-board/events"
+      );
       await page.goto(new URL(deepLink, installedUrl).href);
-      await expect(page.getByText("Dev User", { exact: true })).toBeVisible();
-      const me = new URL("/board/board/me", installedUrl).href;
-      const verified = await page.request.get(me, {
-        headers: { "x-inspect-token": "page" },
+      const live = await eventStream;
+      expect(live.headers()["content-type"]).toContain("text/event-stream");
+      const verified = await page.request.get(new URL("me", proxy).href, {
+        headers,
       });
-      const forged = await page.request.get(me, {
-        headers: { "x-inspect-token": "page", "x-board-profile": "factory" },
-      });
-      expect(verified.ok() && forged.ok()).toBe(true);
+      expect(verified.ok()).toBe(true);
       const identity = z
         .object({ actor: z.string(), handle: z.string() })
         .parse(await verified.json());
       expect(identity.handle).toMatch(/^m-dev-user-/u);
-      expect(await forged.json()).toMatchObject({
-        actor: identity.actor,
-        handle: identity.handle,
-      });
       await expect(
         page.getByRole("textbox", { name: "Who's posting?" })
       ).toHaveCount(0);
-    } else {
-      await page.goto("/create?ui=board");
-    }
-    const inspector = installed
-      ? page.locator("body")
-      : page.frameLocator("iframe[title=Preview]").locator("body");
-    const sidebar = inspector.getByRole("navigation", {
-      name: "Board workspace",
-    });
-    await expect(sidebar.locator(".brand")).toHaveText("My Factory");
-    await expect(
-      sidebar.getByRole("button", { name: "Search threads" })
-    ).toBeVisible();
-    const showSidebar = inspector.getByRole("button", {
-      name: "Show the sidebar",
-    });
-    const hideSidebar = sidebar.getByRole("button", {
-      name: "Hide the sidebar",
-    });
-    await expect(showSidebar).toHaveCount(0);
-    await hideSidebar.click();
-    await expect(showSidebar).toBeVisible();
-    await expect(sidebar).toBeHidden();
-    await snapshotPreview("Board desktop sidebar collapsed");
-    await showSidebar.click();
-    await expect(hideSidebar).toBeVisible();
-    await expect(showSidebar).toHaveCount(0);
-    const footer = sidebar.locator('[data-slot="sidebar-footer"]');
-    const settings = footer.getByRole("link", { name: "Settings" });
-    await settings.click();
-    await expect(settings).toHaveAttribute("aria-current", "page");
-    await inspector.getByRole("button", { name: "User", exact: true }).click();
-    await expect(
-      inspector.getByRole("textbox", { name: "Email, or a user ID" })
-    ).toBeVisible();
-    await snapshotPreview("Board access fields");
-    await sidebar.getByRole("link", { name: /^Activity\b/u }).click();
-    await inspector.getByRole("button", { name: "Filter messages" }).click();
-    const filters = inspector.getByRole("dialog", { name: "Filters" });
-    await filters.getByRole("textbox", { name: "Message text" }).focus();
-    await snapshotPreview("Board filter text field");
-    await page.keyboard.press("Escape");
-    await expect(filters).toBeHidden();
-    const channelPicker = inspector
-      .locator("main")
-      .getByPlaceholder("Channel", { exact: true });
-    await expect(channelPicker).toHaveCSS("border-top-width", "0px");
-    await expect(channelPicker).toHaveCSS(
-      "background-color",
-      "rgba(0, 0, 0, 0)"
-    );
-    await channelPicker.click();
-    const suggestions = inspector.locator('[data-slot="board-suggestions"]');
-    const docsOption = inspector.getByRole("option", {
-      name: /project-factory\/docs/u,
-    });
-    await expect(docsOption).toBeVisible();
-    const inputGroup = await channelPicker
-      .locator('xpath=ancestor::*[@data-slot="input-group"][1]')
-      .boundingBox();
-    const popupBox = await suggestions.boundingBox();
-    expect(inputGroup).not.toBeNull();
-    expect(popupBox?.x).toBeCloseTo(inputGroup?.x ?? 0, 0);
-    expect(popupBox?.width).toBeCloseTo(inputGroup?.width ?? 0, 0);
-    await snapshotPreview("Board activity channel picker");
-    await channelPicker.fill("docs");
-    await channelPicker.press("ArrowDown");
-    await channelPicker.press("Enter");
-    await expect(channelPicker).toHaveValue("project-factory/docs");
-
-    const activityComposer = inspector.locator(
-      'main form[data-slot="board-composer"]'
-    );
-    const activityDraft = activityComposer.getByPlaceholder("Start a thread…");
-    const activitySend = activityComposer.getByRole("button", {
-      name: "Send",
-      exact: true,
-    });
-    await expect(activitySend).toBeDisabled();
-    await activityDraft.fill("Follow up on the publishing guide.");
-    await expectStyledSend(activitySend);
-    if (!installed) {
       await expect(
-        activityComposer.locator(':scope > [data-slot="input-group"]')
-      ).toHaveCSS("border-radius", "10px");
+        page.getByRole("button", { name: "Search Board" })
+      ).toBeVisible();
+
+      const forged = {
+        ...headers,
+        origin: proxy.origin,
+        "x-board-profile": "factory",
+        "x-board-can": "all",
+      };
+      const posted = await page.request.post(new URL("messages", proxy).href, {
+        headers: forged,
+        data: {
+          channel: "project-factory/docs",
+          text: "Attributed by the server",
+        },
+      });
+      expect(posted.status(), await posted.text()).toBe(201);
+      await expect(
+        page.getByText("Attributed by the server", { exact: true })
+      ).toBeVisible();
+      expect(await posted.json()).toMatchObject({
+        message: { by: { actor: identity.actor } },
+      });
+      const outside = await page.request.post(new URL("messages", proxy).href, {
+        headers: forged,
+        data: { channel: "another-project/private", text: "Out of scope" },
+      });
+      expect(outside.status()).toBe(403);
+
+      const visible = await page.request.get(new URL("channels", proxy).href, {
+        headers,
+      });
+      expect(await visible.text()).not.toContain("another-project/private");
+    } else {
+      await page.clock.setFixedTime(new Date(fixtures.time));
+      await page.goto(boardChannel);
     }
-    await snapshotPreview("Board activity composer with a draft");
-    await activityDraft.clear();
-    const boardOnly = activityComposer.getByRole("button", {
-      name: "Board only",
+
+    const layout = page.getByTestId("factory-board");
+    const sidebar = layout.locator('[data-slot="sidebar"]').filter({
+      has: page.getByRole("button", { name: "Search Board", exact: true }),
     });
-    const startAsTask = activityComposer.getByRole("button", {
-      name: "Start as a task",
-    });
-    await boardOnly.press("Space");
-    await startAsTask.press("Space");
-    await expect(boardOnly).toHaveAttribute("aria-pressed", "true");
-    await expect(startAsTask).toHaveAttribute("aria-pressed", "true");
-    await expect(startAsTask).toBeFocused();
-    await expect(startAsTask).toHaveCSS("box-shadow", /\binset\b/u);
-    const taskOptions = activityComposer.getByRole("button", {
-      name: "Task dependencies and assignee",
-    });
-    await expect(taskOptions).toBeVisible();
-    await expect(taskOptions).toHaveText("");
-    const taskBox = await startAsTask.boundingBox();
-    const optionsBox = await taskOptions.boundingBox();
-    expect(
-      taskBox &&
-        optionsBox &&
-        Math.max(
-          optionsBox.x - (taskBox.x + taskBox.width),
-          taskBox.x - (optionsBox.x + optionsBox.width),
-          optionsBox.y - (taskBox.y + taskBox.height)
-        )
-    ).toBeGreaterThanOrEqual(7);
-    await snapshotPreview(
-      "Board activity composer with Board only and Task enabled"
-    );
-    await startAsTask.press("Tab");
-    await expect(taskOptions).toBeFocused();
-    await taskOptions.press("Space");
-    await expect(taskOptions).toHaveAttribute("aria-pressed", "true");
     await expect(
-      activityComposer.getByRole("textbox", { name: "Task dependencies" })
+      sidebar.locator('[data-slot="sidebar-header"]').getByRole("button", {
+        name: "Search Board",
+        exact: true,
+      })
+    ).toBeVisible();
+    await expect(
+      sidebar.locator('[data-slot="sidebar-footer"]').getByRole("button")
     ).toBeVisible();
 
-    await sidebar.getByRole("link", { name: /^#web/u }).click();
-    await expect(
-      inspector.getByText("Choose a title wrapping rule", { exact: true })
-    ).toBeVisible();
-    const docs = sidebar.getByRole("link", { name: /^#docs/u });
-    await docs.click();
-    await expect(docs).toHaveAttribute("aria-current", "page");
-    await docs.click({ button: "right" });
-    await expect(
-      inspector.getByRole("menuitem", { name: "Copy name", exact: true })
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
-    const guide = inspector
-      .locator("main .message")
-      .filter({ hasText: "Drop questions about the new template here." });
-    await guide.hover({ position: { x: 105, y: 12 } });
-    await guide.getByRole("button", { name: "Add a reaction" }).click();
-    const reactions = inspector.getByRole("dialog", { name: "Reactions" });
-    const options = reactions.locator('[data-slot="reaction-options"]');
-    await expect(options).toHaveCSS("display", "grid");
-    const [firstOption, secondOption] = await options
-      .getByRole("button")
-      .evaluateAll((buttons) =>
-        buttons.slice(0, 2).map((button) => button.getBoundingClientRect().y)
-      );
-    expect(firstOption).toBeDefined();
-    expect(firstOption).toBe(secondOption);
-    await snapshotPreview("Board reaction picker grid");
-    await page.keyboard.press("Escape");
-    await expect(reactions).toBeHidden();
-    await guide.hover({ position: { x: 105, y: 12 } });
-    await guide.getByRole("button", { name: "Labels", exact: true }).click();
-    const labels = inspector.getByRole("dialog", { name: "Labels" });
-    await expect(labels).toHaveAttribute("data-slot", "popover-content");
-    await snapshotPreview("Board message labels popover");
-    await page.keyboard.press("Escape");
-    await expect(labels).toBeHidden();
-    await guide.getByRole("button", { name: /1 reply/u }).click();
-    const thread = inspector.getByRole("complementary", { name: "Thread" });
-    await expect(thread).toContainText(
-      "Can we add an example for posts without a cover?"
-    );
-    const composer = thread.locator('[data-slot="board-composer"]');
-    const reply = "Include a fallback example in the guide.";
-    const replySend = composer.getByRole("button", {
-      name: "Send",
+    const main = layout.getByRole("region", { name: "docs", exact: true });
+    const post = main.getByRole("textbox", {
+      name: "Message",
       exact: true,
     });
-    await expect(replySend).toBeDisabled();
-    await composer.getByRole("textbox").fill(reply);
-    await expectStyledSend(replySend);
-    await snapshotPreview("Board thread reply composer with a draft");
-    const saved = installed
-      ? page.waitForResponse(
-          (response) =>
-            new URL(response.url()).pathname === "/board/board/messages" &&
-            response.request().method() === "POST"
-        )
-      : undefined;
-    await replySend.click();
-    const postedReply = thread.locator(".message").filter({ hasText: reply });
-    await expect(postedReply).toBeVisible();
-    if (saved) {
-      const response = await saved;
-      expect(response.ok()).toBe(true);
-      await expect(postedReply).toContainText("Dev User");
-    }
-    await expect(thread.getByRole("button", { name: "Retry" })).toBeHidden();
-    await thread.getByRole("button", { name: "Close (Esc)" }).click();
-    await expect(thread).toBeHidden();
-
-    await sidebar.getByRole("link", { name: /^Tasks/u }).click();
-    const task = "Add the publishing guide example";
-    const tasks = inspector.locator("main");
-    await tasks
-      .getByPlaceholder("Channel", { exact: true })
-      .fill("project-factory/docs");
-    await inspector
-      .getByRole("option", { name: /project-factory\/docs/u })
-      .click();
-    const taskEditor = tasks.getByPlaceholder("Start a task…");
-    await expect(taskEditor).toHaveAttribute(
-      "data-slot",
-      "input-group-control"
-    );
-    await taskEditor.fill(task);
-    await tasks
-      .getByRole("button", { name: "Start task", exact: true })
-      .click();
-    const row = tasks.getByRole("link", { name: new RegExp(task, "u") });
-    await expect(row).toContainText("Ready");
-    await row.click();
+    await post.fill("A post through Factory");
+    await main.getByRole("button", { name: "Send", exact: true }).click();
     await expect(
-      thread.getByRole("heading", { name: task, exact: true })
+      main.getByText("A post through Factory", { exact: true })
+    ).toHaveCount(1);
+    const sentId = await main
+      .getByRole("article")
+      .filter({
+        hasText: "A post through Factory",
+      })
+      .getAttribute("data-message-id");
+    expect(sentId).toBeTruthy();
+    const sent = main.locator(`[data-message-id="${sentId}"]`);
+    await sent.getByRole("button", { name: "Edit message" }).click();
+    const draft = sent.getByRole("textbox", { name: "Edit message" });
+    await draft.fill("Keep this edit while reacting");
+    await sent.getByRole("button", { name: "Add thumbs-up" }).click();
+    await expect(
+      sent.getByRole("button", { name: /React with/u })
+    ).toBeVisible();
+    await expect(draft).toHaveValue("Keep this edit while reacting");
+    await sent.getByRole("button", { name: "Cancel", exact: true }).click();
+
+    await main
+      .getByRole("button", { name: /1 reply/iu })
+      .first()
+      .click();
+    const thread = layout.getByRole("region", { name: "Thread", exact: true });
+    await expect(
+      thread.getByRole("article").getByText("Publishing guide", { exact: true })
+    ).toBeVisible();
+    const reply = thread.getByRole("textbox", { name: "Reply", exact: true });
+    if (installed) {
+      await expect(page).toHaveURL(/thread=\d+/u);
+      await page.reload();
+      await expect(reply).toBeVisible();
+      await thread
+        .getByTestId("reply-composer")
+        .locator('input[type="file"]')
+        .setInputFiles({
+          name: "installed-reply.txt",
+          mimeType: "text/plain",
+          buffer: Buffer.from("Local Board attachment."),
+        });
+    }
+    await reply.fill("A reply through Factory");
+    await thread.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(
+      thread.getByText("A reply through Factory", { exact: true })
+    ).toHaveCount(1);
+    if (installed) {
+      const file = thread.getByRole("link", {
+        name: "Download installed-reply.txt",
+      });
+      const href = await file.getAttribute("href");
+      if (href === null) {
+        throw new Error("The attached reply has no download link.");
+      }
+      const response = await page.request.get(new URL(href, page.url()).href);
+      expect(await response.text()).toBe("Local Board attachment.");
+    } else {
+      await uiVerify.snapshot("Factory Board with a channel and reply");
+    }
+
+    await thread
+      .getByRole("button", { name: "Close thread", exact: true })
+      .click();
+    await main
+      .getByRole("button", { name: "Create task", exact: true })
+      .click();
+    await post.fill("Check the Factory interface");
+    await main.getByRole("button", { name: "Send", exact: true }).click();
+    await page.getByRole("button", { name: "Tasks", exact: true }).click();
+    const tasks = page.getByRole("region", { name: "Tasks", exact: true });
+    const task = tasks.getByRole("article").filter({
+      hasText: "Check the Factory interface",
+    });
+    await expect(
+      task.getByText("Check the Factory interface", { exact: true })
+    ).toBeVisible();
+    if (!installed) {
+      await uiVerify.snapshot("Factory Board task list");
+    }
+    const openTask = task.getByRole("button", { name: "Reply", exact: true });
+    await openTask.click();
+    await thread.getByRole("button", { name: "Claim", exact: true }).click();
+    const complete = thread.getByRole("button", {
+      name: "Complete",
+      exact: true,
+    });
+    await expect(complete).toBeEnabled();
+    await thread.getByRole("button", { name: "Close thread" }).click();
+    await openTask.click();
+    if (installed) {
+      await page.reload();
+    }
+    await expect(complete).toBeEnabled();
+    await complete.click();
+    await expect(
+      thread.getByRole("article").getByText("completed", { exact: true })
     ).toBeVisible();
     expect(failures).toEqual([]);
-    if (installed) {
-      await footer.getByRole("button", { name: "Account: Dev User" }).click();
-      await page.getByText("Sign out", { exact: true }).click();
-      await expect(page).toHaveURL(/\/login/u);
-      const me = await page.request.get(
-        new URL("/board/board/me", page.url()).href,
-        { headers: { "x-inspect-token": "page" } }
-      );
-      expect(me.status()).toBe(401);
-    }
   });
 }
 
-test("fixture responses drive the account, permission and error states", async ({
+test("Factory Board shows permission and reply errors in preview", async ({
   page,
   uiVerify,
 }) => {
   uiVerify.disableAutoSnapshot();
-  const preview = "/create/preview?item=preview-board-thread";
-  await page.setViewportSize({ width: 1100, height: 850 });
-  await page.goto(preview);
+  await page.setViewportSize({ width: 1280, height: 880 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  const threadUrl = boardThread;
+  await page.goto(`${threadUrl}&board-fixture=read-only`);
+  const thread = page.getByRole("region", { name: "Thread", exact: true });
   await expect(
-    page.getByRole("navigation", { name: "Board workspace" })
+    thread.getByRole("article").getByText("Publishing guide", { exact: true })
   ).toBeVisible();
-  await expect(page.locator('[data-slot="board-account"]')).toBeVisible();
+  await expect(thread.getByRole("textbox", { name: "Reply" })).toHaveAttribute(
+    "readonly",
+    ""
+  );
   await expect(
-    page.getByRole("textbox", { name: "Who's posting?" })
-  ).toHaveCount(0);
-  await uiVerify.snapshot("Board opens under the signed-in account");
+    thread.getByRole("button", { name: "Send", exact: true })
+  ).toBeDisabled();
+  await expect(thread.getByText("You have read-only access.")).toBeVisible();
+  await uiVerify.snapshot("Factory Board read-only thread");
 
-  const thread = page.getByRole("complementary", { name: "Thread" });
-  const makeTask = thread.getByRole("button", {
-    name: "Make this thread a task",
-  });
-  await page.goto(`${preview}&board-fixture=read-only`);
-  await expect(
-    thread.getByRole("heading", { name: "Publishing guide", exact: true })
-  ).toBeVisible();
-  await expect(makeTask).toBeHidden();
-
-  await page.goto(`${preview}&board-fixture=reply-error`);
-  await expect(makeTask).toBeVisible();
+  await page.goto(`${threadUrl}&board-fixture=reply-error`);
   await thread
-    .getByRole("textbox", { name: "Reply to thread…" })
-    .fill("Keep this reply.");
+    .getByRole("textbox", { name: "Reply", exact: true })
+    .fill("Keep this failed reply");
   await thread.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(thread.getByText("Keep this reply.")).toBeVisible();
+  await expect(thread.getByRole("textbox", { name: "Reply" })).toHaveValue(
+    "Keep this failed reply"
+  );
   await expect(
-    thread.getByText(/the board could not save this reply/iu)
+    thread.getByText("The Board could not save this reply.", { exact: false })
   ).toBeVisible();
-  await expect(thread.getByRole("button", { name: "Retry" })).toBeVisible();
-  await uiVerify.snapshot("Board preserves a failed reply");
-  await thread.getByRole("button", { name: "Discard" }).click();
-  await expect(thread.getByText("Keep this reply.")).toBeHidden();
+  await uiVerify.snapshot("Factory Board failed reply");
+});
+
+test("Factory Board keeps the mobile thread usable", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto(boardThread);
+  const thread = page.getByRole("region", { name: "Thread", exact: true });
+  await expect(
+    thread.getByRole("article").getByText("Publishing guide", { exact: true })
+  ).toBeVisible();
+  await expect(
+    thread.getByRole("img", { name: "Social card.jpg" })
+  ).toBeVisible();
+  await expect(
+    thread.getByRole("textbox", { name: "Reply", exact: true })
+  ).toBeInViewport();
+  await uiVerify.snapshot("Factory Board mobile thread");
+});
+
+test("Factory sidebar search opens a thread and previews its attachments", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.goto(boardChannel);
+  await expect(
+    page
+      .getByRole("region", { name: "docs", exact: true })
+      .getByText("Publishing guide", { exact: true })
+  ).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+k");
+  const search = page.getByRole("dialog", { name: "Search Board" });
+  const input = search.getByRole("combobox", { name: "Search Board messages" });
+  await expect(input).toBeFocused();
+  await page.keyboard.type("Publishing guide");
+  await search.getByText("Publishing guide", { exact: true }).click();
+  const thread = page.getByRole("region", { name: "Thread", exact: true });
+  await expect(thread.getByRole("textbox", { name: "Reply" })).toBeVisible();
+  await thread.getByRole("button", { name: "Preview Social card.jpg" }).click();
+  const preview = page.getByRole("dialog", { name: "Social card.jpg" });
+  await expect(
+    preview.getByRole("img", { name: "Social card.jpg" })
+  ).toBeVisible();
+  await uiVerify.snapshot("Factory attachment preview");
+  await page.screenshot({
+    path: testInfo.outputPath("factory-attachment.png"),
+  });
+  await page.keyboard.press("Escape");
+
+  const composer = thread.getByTestId("reply-composer");
+  await composer.locator('input[type="file"]').setInputFiles({
+    name: "handoff.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Ready for review."),
+  });
+  await expect(
+    composer.getByText("handoff.txt", { exact: true })
+  ).toBeVisible();
+  await composer.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(
+    thread.getByRole("link", { name: "Download handoff.txt" })
+  ).toBeVisible();
+  await uiVerify.snapshot("Factory Board with an attached reply");
+  await page.screenshot({ path: testInfo.outputPath("factory-desktop.png") });
 });

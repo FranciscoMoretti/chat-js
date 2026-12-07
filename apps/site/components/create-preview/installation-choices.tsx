@@ -28,7 +28,6 @@ import { useInstallation } from "./installation-provider";
 import { setupActions } from "./setup-guidance";
 import type { ConfigureSetup } from "./setup-guidance";
 import { pluginPreviewLabel } from "./preview-capabilities";
-import { factoryPluginIds } from "../create-interfaces";
 
 const requiresChatjs = (
   definition: InstallationCatalogItem["definition"]
@@ -111,37 +110,13 @@ const setupCaptions: Readonly<Record<string, string>> = {
 const useFeatureSelection = (
   onSelectionChange?: (selection: InstallationSelection) => void
 ) => {
-  const {
-    ui,
-    installation,
-    resolution,
-    update,
-    factoryOptions,
-    updateFactory,
-  } = useInstallation();
+  const { installation, resolution, update } = useInstallation();
   const applySelection = onSelectionChange ?? update;
   return function readSelection(
     item: InstallationCatalogItem,
     key: "plugins" | "tools",
     id: string
   ) {
-    if (ui === "board") {
-      const plugin = factoryPluginIds.find((value) => value === id);
-      if (plugin === undefined || item.board === undefined) {
-        return null;
-      }
-      return {
-        checked: factoryOptions[plugin],
-        disabled: false,
-        actions: [],
-        description: item.board.description,
-        previewLabel: "Live preview",
-        dependency: null,
-        onCheckedChange: (checked: boolean) => {
-          updateFactory({ [plugin]: checked });
-        },
-      };
-    }
     if (!installation || !resolution) {
       return null;
     }

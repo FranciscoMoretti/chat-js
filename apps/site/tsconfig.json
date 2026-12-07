@@ -73,7 +73,7 @@
       "@/trpc/react": ["../chat/trpc/context.tsx"],
       "@/providers/session-provider": ["../chat/providers/session-context.ts"],
       "@/components/ui/command": [
-        "./components/create-preview/preview-search.tsx"
+        "./components/create-preview/preview-command.tsx"
       ],
       "@/chatjs/plugins/search/search-command": [
         "./components/create-preview/preview-search.tsx"
@@ -143,7 +143,7 @@
       ]
     },
     "strictNullChecks": true,
-    "types": ["node"],
+    "types": ["node", "bun"],
     "allowImportingTsExtensions": true
   },
   "include": [
@@ -154,5 +154,5 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "factory-scaffold"]
 }

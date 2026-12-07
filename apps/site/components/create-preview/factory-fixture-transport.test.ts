@@ -1,7 +1,39 @@
 import { expect, test } from "bun:test";
 import { z } from "zod";
+import { makeBoardClient } from "../factory-board/board-client";
 import { createFactoryFixtureTransport } from "./factory-fixture-transport";
 import fixtures from "./factory-preview-fixtures.mts";
+
+test("the Board client follows channel cursors until it has the full list", async () => {
+  const fixture = createFactoryFixtureTransport({
+    readOnly: false,
+    rejectReplies: false,
+  });
+  const board = makeBoardClient({
+    origin: "https://factory-preview.invalid",
+    request: async (request) => {
+      if (request.method !== "GET") {
+        return await fixture.request(request);
+      }
+      const url = new URL(request.url);
+      url.searchParams.set("limit", "1");
+      return await fixture.request(url.href, { signal: request.signal });
+    },
+  });
+  const newChannels = [
+    "project-factory/a-b",
+    "project-factory/a_b",
+    "project-factory/caf\u00E9",
+    "project-factory/cafe\u0301",
+  ];
+  await Promise.all(
+    newChannels.map(async (path) => await board.createChannel(path))
+  );
+  const channels = await board.channels(new AbortController().signal);
+  expect(channels.map(({ path }) => path)).toEqual(
+    [...fixtures.channels.map(({ path }) => path), ...newChannels].toSorted()
+  );
+});
 
 test("a read-only Board fixture rejects direct replies and typing writes", async () => {
   const fixture = createFactoryFixtureTransport({
@@ -22,7 +54,7 @@ test("a read-only Board fixture rejects direct replies and typing writes", async
   expect(responses.map((response) => response.status)).toEqual([403, 403]);
 });
 
-test("the preview handles the Inspector's message and task commands", async () => {
+test("the Factory preview handles Board message and task commands", async () => {
   const fixture = createFactoryFixtureTransport({
     readOnly: false,
     rejectReplies: false,
@@ -95,6 +127,18 @@ test("the preview handles the Inspector's message and task commands", async () =
   expect(await call(`/messages/${dependent.id}`)).toMatchObject({
     message: { task: { state: "ready" }, labels: { "board.task": "ready" } },
   });
+
+  const taskPage = z.object({
+    tasks: z.array(z.object({ message: subject })),
+    cursor: z.string(),
+  });
+  const first = taskPage.parse(await call("/tasks?state=all&limit=1"));
+  const next = taskPage.parse(
+    await call(`/tasks?state=all&limit=1&after=${first.cursor}`)
+  );
+  expect(first.tasks).toHaveLength(1);
+  expect(next.tasks).toHaveLength(1);
+  expect(next.tasks[0]?.message.id).not.toBe(first.tasks[0]?.message.id);
 });
 
 test("relative and recurring schedules share the fixture clock", async () => {
@@ -118,7 +162,7 @@ test("relative and recurring schedules share the fixture clock", async () => {
   expect(response.status).toBe(201);
   expect(await response.json()).toMatchObject({
     schedule: {
-      first: new Date(fixture.now() + 3_600_000).toISOString(),
+      first: new Date(Date.parse(fixtures.time) + 3_600_000).toISOString(),
       every: 86_400_000,
       times: 3,
     },

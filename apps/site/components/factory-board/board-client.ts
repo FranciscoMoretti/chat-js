@@ -1,0 +1,262 @@
+import { z } from "zod";
+import type {
+  Attachment,
+  ChannelsPage,
+  ChannelView,
+  Me,
+  MessageView,
+  TasksPage,
+  ThreadsPage,
+  ThreadView,
+  UploadTicket,
+} from "@vercel/board";
+
+export const boardApi = "/api/factory-board";
+export const boardFileLimit = 100 * 1024 * 1024;
+export const boardFileCount = 10;
+export const boardTaskPageSize = 100;
+const inlineLimit = 4 * 1024 * 1024;
+const jsonHeaders = { "content-type": "application/json" };
+const boardError = z.object({ error: z.object({ message: z.string() }) });
+const taskClaimSchema = z.object({ epoch: z.number(), token: z.string() });
+type TaskClaim = z.infer<typeof taskClaimSchema>;
+const taskClaimKey = (id: string, actor: string) =>
+  `chatjs:factory-board-claim:${actor}:${id}`;
+
+interface ReadOptions {
+  channel: string;
+  before?: string;
+  text?: string;
+}
+interface MessageInput {
+  text: string;
+  id: string;
+  attachments: string[];
+  noSync?: boolean;
+}
+type Destination = { channel: string } | { re: string };
+
+export const makeBoardClient = ({
+  origin = typeof window === "undefined"
+    ? "http://localhost"
+    : window.location.origin,
+  request = fetch,
+  fileUrl,
+}: {
+  origin?: string;
+  request?: (request: Request) => Promise<Response>;
+  fileUrl?: (id: string) => string | undefined;
+}) => {
+  const taskClaims = new Map<string, TaskClaim>();
+  const taskClaim = (id: string, actor: string) => {
+    const key = taskClaimKey(id, actor);
+    const cached = taskClaims.get(key);
+    if (cached !== undefined || request !== fetch) {
+      return cached;
+    }
+    try {
+      const value = sessionStorage.getItem(key);
+      return value === null
+        ? undefined
+        : taskClaimSchema.safeParse(JSON.parse(value)).data;
+    } catch {
+      return cached;
+    }
+  };
+  const rememberClaim = (id: string, actor: string, claim?: TaskClaim) => {
+    const key = taskClaimKey(id, actor);
+    if (claim === undefined) {
+      taskClaims.delete(key);
+    } else {
+      taskClaims.set(key, claim);
+    }
+    if (request === fetch) {
+      try {
+        if (claim === undefined) {
+          sessionStorage.removeItem(key);
+        } else {
+          sessionStorage.setItem(key, JSON.stringify(claim));
+        }
+      } catch {
+        // Storage can be disabled. Keep the claim for the current Board mount.
+      }
+    }
+  };
+  const call = async <T>(
+    path: string,
+    init?: RequestInit,
+    query?: Readonly<Record<string, string>>
+  ): Promise<T> => {
+    const url = new URL(boardApi + path, origin);
+    if (query) {
+      url.search = new URLSearchParams(query).toString();
+    }
+    const headers = new Headers(init?.headers);
+    headers.set("x-factory-board", "1");
+    const response = await request(new Request(url, { ...init, headers }));
+    if (!response.ok) {
+      const value: unknown = await response.json().catch(() => null);
+      const description = boardError.safeParse(value);
+      throw new Error(
+        description.data?.error.message ??
+          "Board could not complete this request."
+      );
+    }
+    // The authenticated route returns Board protocol JSON. Callers supply the
+    // corresponding response type from the same pinned SDK.
+    // oxlint-disable-next-line typescript/no-unsafe-return
+    return await response.json();
+  };
+  const write = async <T>(path: string, data: unknown) =>
+    await call<T>(path, {
+      method: "POST",
+      headers: jsonHeaders,
+      body: JSON.stringify(data),
+    });
+  return {
+    me: async (signal: AbortSignal) => await call<Me>("/me", { signal }),
+    channels: async (signal: AbortSignal) => {
+      const channels: ChannelView[] = [];
+      let after: string | null = null;
+      do {
+        // Each page's cursor is required for the next request.
+        // oxlint-disable-next-line eslint/no-await-in-loop
+        const page: ChannelsPage = await call<ChannelsPage>(
+          "/channels",
+          { signal },
+          { limit: "500", ...(after === null ? {} : { after }) }
+        );
+        if (after !== null && page.next === after) {
+          throw new Error("Board returned a repeated channel page.");
+        }
+        channels.push(...page.channels);
+        after = page.next;
+      } while (after !== null);
+      return channels;
+    },
+    threads: async (
+      { channel, before, text }: ReadOptions,
+      signal: AbortSignal
+    ) =>
+      await call<ThreadsPage>(
+        "/threads",
+        { signal },
+        {
+          channel,
+          limit: "40",
+          ...(before === undefined ? {} : { before }),
+          ...(text === undefined ? {} : { text }),
+        }
+      ),
+    thread: async (id: string, signal: AbortSignal) =>
+      await call<ThreadView>(`/messages/${encodeURIComponent(id)}`, { signal }),
+    tasks: async (state: string, after: string, signal: AbortSignal) =>
+      await call<TasksPage>(
+        "/tasks",
+        { signal },
+        {
+          state,
+          limit: String(boardTaskPageSize),
+          ...(after === "" ? {} : { after }),
+        }
+      ),
+    createChannel: async (path: string) => await write("/channels", { path }),
+    post: async (destination: Destination, input: MessageInput) =>
+      await write<{ message: MessageView }>("/messages", {
+        ...destination,
+        ...input,
+      }),
+    createTask: async (destination: Destination, input?: MessageInput) =>
+      await write<{ task: MessageView }>("/tasks", {
+        ...destination,
+        ...input,
+      }),
+    schedule: async (
+      destination: Destination,
+      input: MessageInput,
+      at: string
+    ) => await write("/schedules", { ...destination, ...input, at }),
+    edit: async (message: Pick<MessageView, "id" | "revision">, text: string) =>
+      await write(`/messages/${message.id}/edit`, {
+        text,
+        revision: message.revision,
+      }),
+    remove: async (message: Pick<MessageView, "id" | "revision">) =>
+      await write(`/messages/${message.id}/delete`, {
+        revision: message.revision,
+      }),
+    react: async (id: string, emoji: string, remove: boolean) =>
+      await write(`/messages/${id}/reactions`, { emoji, remove }),
+    taskClaim,
+    taskAction: async (
+      id: string,
+      action:
+        | "claim"
+        | "complete"
+        | "release"
+        | "cancel"
+        | "reopen"
+        | "unblock",
+      actor: string
+    ) => {
+      const result = await write<{
+        task: MessageView;
+        claim?: TaskClaim;
+      }>(
+        `/tasks/${id}/${action}`,
+        action === "claim" ? {} : (taskClaim(id, actor) ?? {})
+      );
+      rememberClaim(id, actor, result.claim);
+      return result;
+    },
+    attachmentUrl: (id: string) =>
+      fileUrl?.(id) ?? `${boardApi}/attachments/${encodeURIComponent(id)}`,
+    upload: async (file: File) => {
+      const type = file.type || "application/octet-stream";
+      if (file.size <= inlineLimit || request !== fetch) {
+        const { attachment } = await call<{ attachment: Attachment }>(
+          "/attachments",
+          {
+            method: "POST",
+            headers: {
+              "content-type": type,
+              "x-board-filename": encodeURIComponent(file.name),
+            },
+            body: file,
+          }
+        );
+        return attachment;
+      }
+      const hash = await crypto.subtle.digest(
+        "SHA-256",
+        await file.arrayBuffer()
+      );
+      const sha256 = btoa(String.fromCodePoint(...new Uint8Array(hash)));
+      const { id, url, headers } = await write<UploadTicket>(
+        "/attachments/uploads",
+        {
+          name: file.name,
+          size: file.size,
+          type,
+          sha256,
+        }
+      );
+      const result = await fetch(url, {
+        method: "PUT",
+        headers: { "content-type": type, ...headers },
+        body: file,
+        credentials: "omit",
+      });
+      if (!result.ok) {
+        throw new Error("Board could not upload this attachment.");
+      }
+      const { attachment } = await write<{ attachment: Attachment }>(
+        `/attachments/uploads/${encodeURIComponent(id)}`,
+        {}
+      );
+      return attachment;
+    },
+  };
+};
+
+export type FactoryBoardClient = ReturnType<typeof makeBoardClient>;

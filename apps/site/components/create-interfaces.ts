@@ -1,3 +1,4 @@
+import { release as factoryRelease } from "../factory-scaffold/revision.generated.json";
 import cliPackage from "../../../packages/cli/package.json";
 import type { FactoryAgentDraft } from "./create-factory-agent";
 import { encodeFactoryAgent } from "./create-factory-agent";
@@ -12,27 +13,6 @@ export const interfaceLabels = {
   chat: "Chat",
   board: "Board",
 } as const;
-
-export const factoryPluginIds = [
-  "search",
-  "image-viewer",
-  "video-viewer",
-  "spreadsheet-viewer",
-] as const;
-export const defaultFactoryPlugins = {
-  search: true,
-  "image-viewer": true,
-  "video-viewer": false,
-  "spreadsheet-viewer": false,
-} as const satisfies FactoryOptions;
-export type FactoryPluginId = (typeof factoryPluginIds)[number];
-export type FactoryOptions = Readonly<Record<FactoryPluginId, boolean>>;
-export const factoryPluginParams = {
-  search: "boardSearch",
-  "image-viewer": "boardImages",
-  "video-viewer": "boardVideo",
-  "spreadsheet-viewer": "boardSpreadsheets",
-} as const satisfies Record<FactoryPluginId, string>;
 
 export const factoryCliVersion = cliPackage.version;
 export const factoryDirectory = "my-factory";
@@ -67,12 +47,7 @@ export const factoryBoardBackendChoices = {
 >;
 export const managedBoardStorage = "Included with Vercel Board";
 export const defaultFactoryGateway = createCatalog.gateway.defaultValue;
-const factoryRegistryItems = [
-  "factory-shared-ui",
-  "factory-board",
-  "factory-worker",
-  "factory-agent",
-];
+const registryItems = ["factory-board", "factory-worker", "factory-agent"];
 
 export const factoryInstallation = (
   gateway: string,
@@ -88,15 +63,11 @@ export const factoryInstallation = (
 
 export const factorySetupArguments = ({
   origin,
-  options,
   agent,
-  fonts,
   backend,
 }: Readonly<{
   origin: string;
-  options: Readonly<FactoryOptions>;
   agent: Readonly<FactoryAgentDraft>;
-  fonts: Readonly<{ body?: string; heading?: string }>;
   backend: FactoryBoardBackend;
 }>) => {
   const encoded = encodeFactoryAgent(agent);
@@ -109,8 +80,12 @@ export const factorySetupArguments = ({
       "add",
       "--yes",
       "--overwrite",
-      ...factoryRegistryItems.map(
-        (name) => new URL(`/create/factory/${name}.json`, origin).href
+      ...registryItems.map(
+        (name) =>
+          new URL(
+            `/create/factory/registry/${factoryRelease}/${name}.json`,
+            origin
+          ).href
       ),
     ],
     [
@@ -118,11 +93,6 @@ export const factorySetupArguments = ({
       "scripts/install-factory.mts",
       "--board-backend",
       backend,
-      ...factoryPluginIds
-        .filter((id) => options[id] !== defaultFactoryPlugins[id])
-        .map((id) => `--${options[id] ? "" : "no-"}${id}`),
-      "--fonts",
-      JSON.stringify(fonts),
       ...(encoded === null ? [] : ["--agent", encoded]),
     ],
   ];

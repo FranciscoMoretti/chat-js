@@ -22,7 +22,6 @@ import {
   factoryInstallation,
   managedBoardStorage,
   interfaceLabels,
-  factoryPluginIds,
 } from "@/components/create-interfaces";
 import { useInstallation } from "@/components/create-preview/installation-provider";
 import { InstallationChecklist } from "./installation-panel";
@@ -61,7 +60,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/toggle-group";
-import { usePresetCode } from "@/vendor/shadcn-create/hooks/use-design-system";
+import { getPresetCode } from "@/vendor/shadcn-create/lib/preset-code";
 import { useDesignSystemSearchParams } from "@/vendor/shadcn-create/lib/search-params";
 
 // Pinned upstream logos are rendered as CSS masks, never injected as markup.
@@ -125,17 +124,17 @@ const chatInstallCommand = ({
     /^bunx/u,
     runner
   );
-  const command = `${create} ${params.rtl ? "--rtl" : "--no-rtl"} ${params.pointer ? "--pointer" : "--no-pointer"}`;
-  return command;
+  return `${create} ${params.rtl ? "--rtl" : "--no-rtl"} ${params.pointer ? "--pointer" : "--no-pointer"}`;
 };
 
-const useCreationOutput = (packageManager: PackageManager) => {
-  const [params] = useDesignSystemSearchParams();
-  const presetCode = usePresetCode();
+const useCreationOutput = (
+  params: Appearance,
+  packageManager: PackageManager
+) => {
+  const presetCode = getPresetCode(params);
   const {
     resolution,
     ui,
-    factoryOptions,
     factoryAgent,
     factoryModel,
     factoryGateway,
@@ -159,7 +158,6 @@ const useCreationOutput = (packageManager: PackageManager) => {
   if (ui === "board" && issues.length === 0 && preset && supported) {
     command = createFactoryCommand({
       origin: window.location.origin,
-      options: factoryOptions,
       agent: factoryAgent,
       backend: boardBackend,
       gateway: factoryGateway.id,
@@ -206,7 +204,6 @@ const SelectionSummary = ({
     resolution,
     catalog,
     ui,
-    factoryOptions,
     factoryModel,
     factoryGateway,
     factoryStorage,
@@ -253,21 +250,6 @@ const SelectionSummary = ({
               <dd className="min-w-0 text-right break-all">{factoryModel}</dd>
             </div>
           </>
-        )}
-        {board && (
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Plugins</dt>
-            <dd>
-              {factoryPluginIds
-                .filter((id) => factoryOptions[id])
-                .map(
-                  (id) =>
-                    catalog.find((item) => item.definition?.id === id)?.title ??
-                    id
-                )
-                .join(", ") || "None"}
-            </dd>
-          </div>
         )}
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">Appearance</dt>
@@ -363,7 +345,7 @@ export const ProjectForm = ({
     appearancePreset,
     themeCss,
     warnings,
-  } = useCreationOutput(packageManager);
+  } = useCreationOutput(params, packageManager);
   React.useEffect(() => {
     const timer = setTimeout(() => {
       if (copied) {
@@ -458,7 +440,9 @@ export const ProjectForm = ({
                       )}
                     </ToggleGroup>
                     <FieldDescription>
-                      Your app and composer preview use the selected library.
+                      {params.base === "ui-sdk"
+                        ? "The preview uses Base UI for UI SDK exports."
+                        : "Your app and composer preview use the selected library."}
                     </FieldDescription>
                   </FieldSet>
                 </div>
@@ -483,7 +467,7 @@ export const ProjectForm = ({
                     className="text-destructive px-6 py-4 text-sm"
                   >
                     {board
-                      ? "Choose Next.js with Base UI, Radix UI, or UI SDK to create Factory Board."
+                      ? "Choose Next.js with Base UI or Radix UI to create Factory Board."
                       : "Choose Next.js with Base UI, Radix UI, or UI SDK to create ChatJS."}
                   </p>
                 )}
