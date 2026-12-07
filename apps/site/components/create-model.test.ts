@@ -10,11 +10,12 @@ import agentRegistry from "../public/create/factory/factory-agent.json";
 import { encodeFactoryAgent, readFactoryAgent } from "./create-factory-agent";
 import {
   createCommand,
-  createFactoryCommand,
   encodeInstallationQuery,
   readInstallationSelection,
   startingInstallation,
 } from "./create-model";
+
+import { factoryInstallation } from "./create-interfaces";
 
 const gateways = [{ id: "vercel", title: "Vercel" }];
 const storage = [
@@ -104,32 +105,36 @@ void test("Factory overlays preserve the scaffold's native UI sources", () => {
   }
 });
 
-void test("Factory exports the shared Board UI and selected backend", () => {
-  const origin = "https://www.chatjs.dev";
-  const managed = createFactoryCommand({ origin });
-  const postgres = createFactoryCommand({
-    origin,
-    backend: "postgres",
-    gateway: "openai-compatible",
-  });
-  assert.equal(commandSelection(managed).gateway, "vercel");
-  assert.equal(commandSelection(postgres).gateway, "openai-compatible");
-  assert.match(managed, /install-factory\.mts --board-backend managed$/u);
-  assert.match(postgres, /install-factory\.mts --board-backend postgres$/u);
-  const registry = [
-    ...postgres.matchAll(
-      /\/create\/factory\/registry\/(?<revision>[a-f0-9]{64})\/(?<name>[a-z-]+)\.json/gu
-    ),
-  ];
-  assert.deepEqual(
-    registry.map(({ groups }) => groups?.name),
-    ["factory-board", "factory-worker", "factory-agent"]
+void test("Factory exports the backend and optional Search as one app preset", () => {
+  const managed = commandSelection(
+    createCommand(
+      DEFAULT_PRESET_CONFIG,
+      "base",
+      factoryInstallation({ gateway: "vercel" })
+    )
   );
-  assert.equal(new Set(registry.map(({ groups }) => groups?.revision)).size, 1);
-  assert.ok(!postgres.includes("factory-shared-ui.json"));
+  const postgres = commandSelection(
+    createCommand(
+      DEFAULT_PRESET_CONFIG,
+      "base",
+      factoryInstallation({
+        backend: "postgres",
+        gateway: "openai-compatible",
+        search: false,
+      })
+    )
+  );
+  assert.equal(managed.app?.kind, "board");
+  assert.equal(managed.app.backend, "managed");
+  assert.equal(managed.gateway, "vercel");
+  assert.deepEqual(managed.plugins, ["board-search"]);
+  assert.equal(postgres.app?.kind, "board");
+  assert.equal(postgres.app.backend, "postgres");
+  assert.equal(postgres.gateway, "openai-compatible");
+  assert.deepEqual(postgres.plugins, []);
 });
 
-void test("Factory serializes only supported agent settings into the worker command", () => {
+void test("Factory serializes supported agent settings in the app preset", () => {
   const agent = readFactoryAgent(
     JSON.stringify({
       model: "openai/gpt-4.1-mini",
@@ -139,14 +144,15 @@ void test("Factory serializes only supported agent settings into the worker comm
   );
   assert.deepEqual(agent.capabilities, ["tool/glob", "memory/file"]);
   assert.deepEqual(readFactoryAgent(encodeFactoryAgent(agent)), agent);
-
-  const origin = "https://www.chatjs.dev";
-  const command = createFactoryCommand({ origin, agent });
-  assert.ok(command.endsWith(`--agent '${encodeFactoryAgent(agent)}'`));
-  assert.match(
-    command,
-    /\/create\/factory\/registry\/[a-f0-9]{64}\/factory-agent\.json/u
+  const { app } = commandSelection(
+    createCommand(
+      DEFAULT_PRESET_CONFIG,
+      "base",
+      factoryInstallation({ gateway: "vercel", agent })
+    )
   );
+  assert.equal(app?.kind, "board");
+  assert.deepEqual(app.agent, agent);
 });
 
 void test("Factory forwards the native appearance preset and direction", () => {
@@ -156,13 +162,12 @@ void test("Factory forwards the native appearance preset and direction", () => {
     font: "geist",
     fontHeading: "instrument-serif",
   } as const;
-  const command = createFactoryCommand({
-    origin: "https://www.chatjs.dev",
+  const command = createCommand(
     preset,
-    base: "radix",
-    rtl: true,
-    pointer: true,
-  });
+    "radix",
+    factoryInstallation({ gateway: "vercel" }),
+    { rtl: true, pointer: true }
+  );
   assert.ok(
     command.includes(
       `--preset ${encodePreset(preset)} --base radix --rtl --pointer`

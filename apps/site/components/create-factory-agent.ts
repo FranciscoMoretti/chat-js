@@ -4,7 +4,7 @@ import {
   eveCompositionIssue,
   eveItemIdSchema,
 } from "../../../packages/registry/eve-catalog";
-import registryItem from "../public/create/factory/factory-agent.json";
+import agentPreset from "../../board/scaffold/integrations/factory/agent-preset.json";
 
 const capabilitySchema = z.object({
   id: z.string(),
@@ -21,7 +21,7 @@ const preset = z
     bundled: z.array(capabilitySchema.omit({ default: true })),
     unavailable: z.record(z.string(), z.string()),
   })
-  .parse(JSON.parse(registryItem.files[0].content));
+  .parse(agentPreset);
 
 export const factoryCapabilities = preset.capabilities;
 export const factoryEveVersion = preset.runtime;

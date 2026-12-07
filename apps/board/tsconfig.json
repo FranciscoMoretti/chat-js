@@ -1,0 +1,4 @@
+{
+  "extends": "../site/tsconfig.json",
+  "include": ["components/**/*.ts", "components/**/*.tsx", "registry-source.ts"]
+}

@@ -11,12 +11,11 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { cn } from "cn";
 import { ChevronDown, MousePointer2 } from "lucide-react";
 import { decodePreset } from "shadcn/preset";
-import type { PresetConfig } from "shadcn/preset";
 import { copyToClipboardWithMeta } from "@/components/create-preview/copy-clipboard";
 import type { InstallationSelection } from "../../../../packages/registry/installation";
 import { isUiBase } from "../../../../packages/registry/ui-bases";
 import { encodeAppPreset } from "../../../../packages/registry/app-preset";
-import { createCommand, createFactoryCommand } from "@/components/create-model";
+import { createCommand } from "@/components/create-model";
 import {
   factoryBoardBackendChoices,
   factoryInstallation,
@@ -105,28 +104,6 @@ const themeCssFor = (params: Appearance): string => {
   ].join("\n\n");
 };
 
-const chatInstallCommand = ({
-  preset,
-  installation,
-  packageManager,
-  params,
-}: Readonly<{
-  preset: PresetConfig;
-  installation: InstallationSelection;
-  packageManager: PackageManager;
-  params: Appearance;
-}>): string => {
-  if (!isUiBase(params.base)) {
-    return "";
-  }
-  const runner = RUNNERS[packageManager];
-  const create = createCommand(preset, params.base, installation).replace(
-    /^bunx/u,
-    runner
-  );
-  return `${create} ${params.rtl ? "--rtl" : "--no-rtl"} ${params.pointer ? "--pointer" : "--no-pointer"}`;
-};
-
 const useCreationOutput = (
   params: Appearance,
   packageManager: PackageManager
@@ -136,6 +113,7 @@ const useCreationOutput = (
     resolution,
     ui,
     factoryAgent,
+    boardSearch,
     factoryModel,
     factoryGateway,
     boardBackend,
@@ -147,41 +125,28 @@ const useCreationOutput = (
     boardBackend === "postgres" ? factoryStorage.selection : undefined;
   const installation = chat
     ? resolution?.selection
-    : factoryInstallation(factoryGateway.id, boardAuth, storage);
+    : factoryInstallation({
+        gateway: factoryGateway.id,
+        auth: boardAuth,
+        storage,
+        backend: boardBackend,
+        agent: factoryAgent,
+        search: boardSearch,
+      });
   const preset = decodePreset(presetCode);
   const { base } = params;
   const supported = params.template === "next" && isUiBase(base);
   const issues = chat
     ? (resolution?.issues ?? ["Invalid installation options in this link."])
     : factorySetupIssues(factoryModel, boardBackend, factoryStorage.issues);
-  let command = "";
-  if (ui === "board" && issues.length === 0 && preset && supported) {
-    command = createFactoryCommand({
-      origin: window.location.origin,
-      agent: factoryAgent,
-      backend: boardBackend,
-      gateway: factoryGateway.id,
-      auth: boardAuth,
-      storage,
-      preset,
-      base,
-      rtl: params.rtl,
-      pointer: params.pointer,
-    });
-  } else if (
-    chat &&
-    preset &&
-    installation &&
-    supported &&
-    issues.length === 0
-  ) {
-    command = chatInstallCommand({
-      preset,
-      installation,
-      packageManager,
-      params,
-    });
-  }
+  const runner = chat ? RUNNERS[packageManager] : RUNNERS.bun;
+  const command =
+    preset && installation && supported && issues.length === 0
+      ? createCommand(preset, base, installation, params).replace(
+          /^bunx/u,
+          runner
+        )
+      : "";
   return {
     command,
     supported,
@@ -467,7 +432,7 @@ export const ProjectForm = ({
                     className="text-destructive px-6 py-4 text-sm"
                   >
                     {board
-                      ? "Choose Next.js with Base UI or Radix UI to create Factory Board."
+                      ? "Choose Next.js with Base UI, Radix UI, or UI SDK to create Factory Board."
                       : "Choose Next.js with Base UI, Radix UI, or UI SDK to create ChatJS."}
                   </p>
                 )}

@@ -9,6 +9,11 @@ import { registryResolution } from "#cli/registry/resolution-context";
 import { parseAgentRecipe, writeAgentRecipe } from "#cli/helpers/agent-recipe";
 import type { AgentRecipe } from "#cli/helpers/agent-recipe";
 import {
+  configureBoardApplication,
+  configureBoardWorker,
+} from "#cli/helpers/board-application";
+import { boardAppSelectionSchema } from "../../../registry/board-app-selection";
+import {
   readCreateInstallation,
   assertExclusiveInstallation,
 } from "#cli/helpers/create-installation";
@@ -30,7 +35,7 @@ import { resolveSandbox } from "#cli/registry/sandboxes";
 import { installPlan, plannedSourceTargets } from "#cli/utils/install-plan";
 import { intro, outro } from "@clack/prompts";
 import { promptAuth, promptProjectName } from "#cli/helpers/prompts";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { scaffoldElectron, scaffoldFromGit } from "#cli/helpers/scaffold";
 import type { Command } from "commander";
 import type { ReadonlyInput } from "#cli/helpers/readonly-input";
@@ -107,6 +112,7 @@ const shellPath = (value: string): string => {
 
 const createOptionsSchema = z.object({
   recipe: z.string().optional(),
+  app: z.enum(["chat", "board"]).optional(),
   appPreset: z.string().optional(),
   installation: z.string().optional(),
   fromGit: z.string().optional(),
@@ -186,7 +192,12 @@ const prepareCreateSetup = async (
       auth: selection.auth ?? defaultAuthProviders,
       storage: { source: storage.source, options: storage.options },
     },
-    { fresh: true, requireToolKind: true, useDefaultModelPicker }
+    {
+      fresh: true,
+      requireToolKind: true,
+      useDefaultModelPicker:
+        useDefaultModelPicker && selection.app?.kind !== "board",
+    }
   );
   const gatewaySelection = await resolveGateway(
     selection.gateway ?? "vercel",
@@ -240,6 +251,14 @@ const configureCreate = async (
     };
   }
   const selection = await createSelectionFromFlags(project.targetDir, options);
+  if (options.app === "board") {
+    selection.app = boardAppSelectionSchema.parse({ kind: "board" });
+    if (!selection.plugins.includes("board-search")) {
+      selection.plugins.push("board-search");
+    }
+  } else if (options.app === "chat") {
+    selection.app = { kind: "chat" };
+  }
   if (!options.yes) {
     return await promptCreateMenu(
       project,
@@ -333,7 +352,8 @@ const oxfmtCommandFor = (packageManager: PackageManager): string[] => {
 const installRegistryItems = async (
   packageManager: PackageManager,
   project: Readonly<ProjectTarget>,
-  setup: ReadonlyInput<CreateSetup>
+  setup: ReadonlyInput<CreateSetup>,
+  recipe?: AgentRecipe
 ): Promise<Awaited<ReturnType<typeof syncTools>>> => {
   const installSpinner = spinner("Installing app capabilities…").start();
   try {
@@ -361,7 +381,17 @@ const installRegistryItems = async (
       }
     );
     await runCommand(packageManager, ["install"], project.targetDir);
-    await generateBaseline(project.targetDir, packageManager);
+    await (recipe?.board
+      ? Promise.all(
+          recipe.board
+            .filter((file) => file.path.startsWith("lib/db/migrations/"))
+            .map(async (file) => {
+              const target = path.join(project.targetDir, file.path);
+              await mkdir(path.dirname(target), { recursive: true });
+              await writeFile(target, file.content);
+            })
+        )
+      : generateBaseline(project.targetDir, packageManager));
     await runCommand(
       packageManager,
       [
@@ -395,7 +425,8 @@ const printNextSteps = (
   packageManager: PackageManager,
   project: Readonly<ProjectTarget>,
   setup: ReadonlyInput<CreateSetup>,
-  installedTools: ReadonlyInput<Awaited<ReturnType<typeof syncTools>>>
+  installedTools: ReadonlyInput<Awaited<ReturnType<typeof syncTools>>>,
+  hasEveSetup: boolean
 ): void => {
   const envEntries = collectEnvChecklist({
     auth: setup.auth,
@@ -419,9 +450,21 @@ const printNextSteps = (
   logger.info("Fill in .env.local");
   logger.break();
   logger.log(formatEnvChecklist(envEntries));
-  if ((setup.plan.selection.eve?.length ?? 0) > 0) {
+  if (setup.plan.selection.app?.kind === "board") {
     logger.log(
-      "  Follow chatjs/eve-setup.md to connect the selected EVE capabilities."
+      "  Generate a separate FACTORY_BOARD_SECRET for the local worker."
+    );
+    logger.log(
+      "  Hosted Board uses the Board backend and scheduler selected at creation."
+    );
+  }
+  if (hasEveSetup) {
+    const setupFile =
+      setup.plan.selection.app?.kind === "board"
+        ? "integrations/factory/chatjs/eve-setup.md"
+        : "chatjs/eve-setup.md";
+    logger.log(
+      `  Follow ${setupFile} to connect the selected EVE capabilities.`
     );
   }
   logger.break();
@@ -480,9 +523,19 @@ const createProject = async (
     project,
     shadcnArgs
   );
+  const { app } = setup.plan.selection;
+  const board = app?.kind === "board" ? app : undefined;
+  if (board && packageManager !== "bun") {
+    throw new Error(
+      "Create a Board with Bun so its worker lockfile is honored."
+    );
+  }
+  if (board && setup.withElectron) {
+    throw new Error("The desktop companion requires a Chat app.");
+  }
   logger.break();
   logger.info(`Creating ${project.projectName}…`);
-  const installedTools = await createStagedProject(
+  const { installedTools, hasEveSetup } = await createStagedProject(
     project.targetDir,
     async (stage) => {
       const stagedProject = { ...project, targetDir: stage };
@@ -498,18 +551,26 @@ const createProject = async (
         fresh: true,
       });
       await writeConfiguration(stagedProject, setup);
+      if (board) {
+        await configureBoardApplication(stage, board, recipe !== undefined);
+      }
       const installed = await installRegistryItems(
         packageManager,
         stagedProject,
-        setup
+        setup,
+        recipe
       );
-      const eve = await installEveIntegrations(
-        stage,
-        setup.plan.selection.eve ?? [],
-        packageManager,
-        recipe?.eve,
-        setup.plan.selection.eveRegistries
-      );
+      const items = setup.plan.selection.eve ?? [];
+      const registries = setup.plan.selection.eveRegistries ?? {};
+      const eve = board
+        ? await configureBoardWorker(stage, board, items, registries, recipe)
+        : await installEveIntegrations(
+            stage,
+            items,
+            packageManager,
+            recipe?.eve,
+            registries
+          );
       if (recipe) {
         const lockfile = recipe.native.find((file) => file.path === "bun.lock");
         if (!lockfile) {
@@ -531,13 +592,14 @@ const createProject = async (
           stage
         );
       }
-      return installed;
+      return { installedTools: installed, hasEveSetup: eve.length > 0 };
     }
   );
-  printNextSteps(packageManager, project, setup, installedTools);
+  printNextSteps(packageManager, project, setup, installedTools, hasEveSetup);
 };
 
 export const create = selectionCommand("create")
+  .option("--app <app>", "Choose the Chat or Board starter (chat or board)")
   .option("--app-preset <code>", "App preset code; bypasses feature defaults")
   .option(
     "--recipe <path>",
@@ -547,7 +609,7 @@ export const create = selectionCommand("create")
     "--installation <json>",
     "complete JSON selection; bypasses feature defaults"
   )
-  .description("scaffold a new ChatJS chat application")
+  .description("scaffold a new ChatJS application")
   .argument("[directory]", "target directory for the project")
   .argument("[shadcn-options...]", "native shadcn options after --")
   .option("-y, --yes", "skip prompts and use defaults", false)

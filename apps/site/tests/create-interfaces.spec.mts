@@ -17,6 +17,12 @@ import fixtures from "../components/create-preview/factory-preview-fixtures.mts"
 const createPreview = (page: Page) =>
   page.frameLocator('iframe[title="Preview"]');
 
+const commandSelection = (command: string | null) =>
+  decodeAppPreset(
+    /--app-preset (?<code>agent1_[A-Za-z0-9_-]+)/u.exec(command ?? "")?.groups
+      ?.code ?? ""
+  );
+
 const shareUrl = async (page: Page, expectedState: string) => {
   await page.evaluate(async () => {
     await navigator.clipboard.writeText("");
@@ -172,7 +178,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   const pluginsTab = page.getByRole("tab", { name: "Plugins", exact: true });
   const agentTab = page.getByRole("tab", { name: "Agent", exact: true });
   const setupTab = page.getByRole("tab", { name: "Setup", exact: true });
-  await expect(pluginsTab).toHaveCount(0);
+  await expect(pluginsTab).toBeVisible();
   const preview = createPreview(page);
   const thread = preview.getByRole("region", { name: "Thread", exact: true });
   await expect(thread).toContainText("Publishing guide");
@@ -211,14 +217,17 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await expect(command).toContainText(
     `chat-js@${cliPackage.version} create my-factory`
   );
-  const commandText = await command.textContent();
-  const registryUrl =
-    /https?:\/\/[^\s'"]+\/create\/factory\/registry\/[a-f0-9]{64}\/factory-board\.json/u.exec(
-      commandText ?? ""
-    )?.[0];
-  if (registryUrl === undefined) {
-    throw new Error("Create did not export a pinned Board registry URL.");
-  }
+  expect(commandSelection(await command.textContent())).toMatchObject({
+    app: { kind: "board", backend: "managed" },
+    plugins: ["board-search"],
+  });
+  const revision = await import(
+    "../public/create/factory/revision.generated.json",
+    {
+      with: { type: "json" },
+    }
+  );
+  const registryUrl = `/create/factory/registry/${revision.default.release}/factory-board.json`;
   const currentRegistry = await page.request.get(registryUrl);
   const publicRegistry = await page.request.get(
     "/create/factory/factory-board.json"
@@ -230,9 +239,6 @@ test("Create selects one primary UI and exports the matching setup", async ({
   const rejected = await page.request.get(outdated);
   expect(rejected.status()).toBe(404);
   expect(await rejected.text()).toContain("copy a current install command");
-  await expect(command).toContainText(
-    "install-factory.mts --board-backend managed"
-  );
   await uiVerify.snapshot("Board-only install command");
   await page.keyboard.press("Escape");
 
@@ -248,16 +254,29 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await expect(
     preview.getByRole("button", { name: "Search Board", exact: true })
   ).toBeVisible();
-  await expect(pluginsTab).toHaveCount(0);
-  await agentTab.click();
-  await expect(page.getByRole("switch", { name: "Factory agent" })).toHaveCount(
-    0
-  );
+  await pluginsTab.click();
+  const search = page.getByRole("switch", { name: "Search", exact: true });
+  await expect(search).toBeChecked();
+  await search.click();
+  const searchButton = preview.getByRole("button", {
+    name: "Search Board",
+    exact: true,
+  });
+  await expect(searchButton).toHaveCount(0);
+  await expect(thread).toContainText("Publishing guide");
+  await uiVerify.snapshot("Board Plugins with Search disabled");
+  const sharedWithoutSearch = await shareUrl(page, "boardSearch=false");
+  await page.goto(sharedWithoutSearch);
+  await expect(search).not.toBeChecked();
+  await expect(searchButton).toHaveCount(0);
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
-  await expect(command).toContainText(
-    "install-factory.mts --board-backend managed"
-  );
+  expect(commandSelection(await command.textContent())).toMatchObject({
+    app: { kind: "board", backend: "managed" },
+    plugins: [],
+  });
   await page.keyboard.press("Escape");
+  await search.click();
+  await expect(searchButton).toBeVisible();
 
   await page.getByRole("tab", { name: "App", exact: true }).click();
   await chat.check();
@@ -274,7 +293,9 @@ test("Create selects one primary UI and exports the matching setup", async ({
 
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   await expect(command).toContainText("create my-chat");
-  await expect(command).not.toContainText("install-factory.mts");
+  expect(
+    commandSelection(await command.textContent()).app?.kind ?? "chat"
+  ).toBe("chat");
 });
 
 test("Board Setup shares and exports the chosen backend", async ({
@@ -389,14 +410,12 @@ test("Board Setup shares and exports the chosen backend", async ({
   ).toBeChecked();
   const getCode = page.getByRole("button", { name: "Get Code", exact: true });
   await getCode.click();
-  await expect(page.getByTestId("create-command")).toContainText(
-    "--board-backend postgres"
-  );
   const command = await page.getByTestId("create-command").textContent();
   const preset = /--app-preset (?<value>agent1_[A-Za-z0-9_-]+)/u.exec(
     command ?? ""
   )?.groups?.value;
   const exported = decodeAppPreset(preset ?? "");
+  expect(exported.app).toMatchObject({ kind: "board", backend: "postgres" });
   expect(exported.auth).toEqual(["google"]);
   expect(exported.storage).toEqual({
     source: "r2",
@@ -432,9 +451,12 @@ test("Board Setup shares and exports the chosen backend", async ({
   await page.keyboard.press("Escape");
   await managed.check();
   await getCode.click();
-  await expect(page.getByTestId("create-command")).toContainText(
-    "--board-backend managed"
-  );
+  expect(
+    commandSelection(await page.getByTestId("create-command").textContent()).app
+  ).toMatchObject({
+    kind: "board",
+    backend: "managed",
+  });
   await requirements.click();
   await expect(
     checklist.getByRole("heading", { name: "File storage" })
@@ -505,7 +527,10 @@ test("Board shares Chat's gateway catalog and exports the selected adapter", asy
     command ?? ""
   )?.groups?.value;
   expect(decodeAppPreset(preset ?? "").gateway).toBe("openai");
-  expect(command).toContain('"model":"gpt-5-nano"');
+  expect(commandSelection(command).app).toMatchObject({
+    kind: "board",
+    agent: { model: "gpt-5-nano" },
+  });
   await page
     .getByRole("dialog", { name: "Create your ChatJS app" })
     .getByText("After installation", { exact: true })
@@ -625,20 +650,31 @@ test("Factory agent settings survive sharing and configure the generated worker"
   const getCode = page.getByRole("button", { name: "Get Code", exact: true });
   const command = page.getByTestId("create-command");
   await getCode.click();
-  await expect(command).toContainText("--agent");
-  await expect(command).toContainText('"model":"openai/gpt-4.1-mini"');
-  await expect(command).toContainText('"reasoning":"low"');
-  await expect(command).toContainText('"tool/glob"');
-  await expect(command).toContainText('"memory/file"');
-  await expect(command).toContainText('"connection/linear"');
-  await expect(command).toContainText('"channel/discord"');
-  await expect(command).toContainText('"instrumentation/braintrust"');
-  await expect(command).toContainText(
-    '"@skills/vercel-labs/agent-skills/vercel-react-best-practices"'
+  const { app } = commandSelection(await command.textContent());
+  expect(app).toMatchObject({
+    kind: "board",
+    agent: { model: "openai/gpt-4.1-mini", reasoning: "low" },
+  });
+  if (app?.kind !== "board") {
+    throw new Error("Expected a Board preset");
+  }
+  expect(app.agent?.capabilities).toEqual(
+    expect.arrayContaining([
+      "tool/glob",
+      "memory/file",
+      "connection/linear",
+      "channel/discord",
+      "instrumentation/braintrust",
+      "@skills/vercel-labs/agent-skills/vercel-react-best-practices",
+    ])
   );
-  await expect(command).not.toContainText('"tool/web_fetch"');
-  await expect(command).not.toContainText('"extension/agent-browser"');
-  await expect(command).not.toContainText('"tool/narrate"');
+  for (const omitted of [
+    "tool/web_fetch",
+    "extension/agent-browser",
+    "tool/narrate",
+  ]) {
+    expect(app.agent?.capabilities).not.toContain(omitted);
+  }
   await page.keyboard.press("Escape");
 
   const shared = await shareUrl(page, "factoryAgent=");

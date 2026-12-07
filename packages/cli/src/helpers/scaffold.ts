@@ -76,6 +76,16 @@ const findTemplateDir = (name: string): string | null => {
   return null;
 };
 
+export const scaffoldBoardTemplate = async (destination: string) => {
+  const source = findTemplateDir("board-app");
+  if (source === null) {
+    throw new Error(
+      "The Board template is missing. Run the CLI template sync."
+    );
+  }
+  await cp(source, destination, { recursive: true });
+};
+
 const shouldCopyChatAppFilePath = (
   sourceDir: string,
   filePath: string

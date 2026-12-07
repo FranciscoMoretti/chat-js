@@ -6,8 +6,8 @@ import { Share03Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
 import { encodeFactoryAgent } from "@/components/create-factory-agent"
-import { defaultFactoryBoardBackend, defaultFactoryGateway, factoryInstallation } from "@/components/create-interfaces"
-import { encodeInstallationQuery } from "@/components/create-model"
+import { defaultFactoryBoardBackend, defaultFactoryGateway } from "@/components/create-interfaces"
+import { encodeInstallationQuery, startingInstallation } from "@/components/create-model"
 import { useInstallation } from "@/components/create-preview/installation-provider"
 import { copyToClipboardWithMeta } from "@/components/create-preview/copy-clipboard"
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button"
@@ -18,7 +18,7 @@ import { defaultAuthProviders } from "../../../../../packages/registry/installat
 export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSections)[number]["value"] }) {
   const [params] = useDesignSystemSearchParams()
   const presetCode = usePresetCode()
-  const { installation, ui, factoryAgent, factoryGateway, boardBackend, boardAuth, factoryStorage } = useInstallation()
+  const { installation, ui, factoryAgent, factoryGateway, boardBackend, boardAuth, boardSearch, factoryStorage } = useInstallation()
   const [hasCopied, setHasCopied] = React.useState(false)
 
   const getShareUrl = () => {
@@ -35,9 +35,13 @@ export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSecti
       if (factoryGateway.id !== defaultFactoryGateway) url.searchParams.set("boardGateway", factoryGateway.id)
       if (boardBackend !== defaultFactoryBoardBackend) url.searchParams.set("boardBackend", boardBackend)
       if (boardBackend === "postgres") {
-        const { app } = encodeInstallationQuery(factoryInstallation(factoryGateway.id, boardAuth, factoryStorage.selection))
+        const { app } = encodeInstallationQuery({
+          ...startingInstallation,
+          storage: factoryStorage.selection,
+        })
         url.searchParams.set("app", app)
       }
+      if (!boardSearch) url.searchParams.set("boardSearch", "false")
       if (boardAuth.join(",") !== defaultAuthProviders.join(",")) url.searchParams.set("boardAuth", boardAuth.join(","))
       const agent = encodeFactoryAgent(factoryAgent)
       if (agent !== null) url.searchParams.set("factoryAgent", agent)
@@ -69,7 +73,7 @@ export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSecti
       },
     })
     setHasCopied(copied)
-  }, [params, presetCode, installation, ui, factoryAgent, factoryGateway.id, boardBackend, boardAuth, factoryStorage.selection, tab])
+  }, [params, presetCode, installation, ui, factoryAgent, factoryGateway.id, boardBackend, boardAuth, boardSearch, factoryStorage.selection, tab])
 
   return (
     <Button variant="outline" className="hidden sm:flex" disabled={!installation && ui !== "board"} onClick={handleCopy}>

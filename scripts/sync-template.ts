@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { writeBoardTemplate } from "../apps/board/registry-source";
 import { cp, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import {
   normalizeScaffoldContent,
@@ -28,6 +29,14 @@ const rootPackageJsonPath = join(rootDir, "package.json");
 // --- chat-app ---
 const sourceDir = join(rootDir, "apps", "chat");
 const templateDir = join(rootDir, "packages", "cli", "templates", "chat-app");
+
+const boardTemplateDir = join(
+  rootDir,
+  "packages",
+  "cli",
+  "templates",
+  "board-app"
+);
 
 // --- electron ---
 const electronSourceDir = join(rootDir, "apps", "electron");
@@ -172,6 +181,10 @@ const copyTemplate = async (destination: string): Promise<void> => {
   });
   await applyTemplateTransforms(destination);
 };
+const copyBoardTemplate = async (destination: string): Promise<void> => {
+  await rm(destination, { force: true, recursive: true });
+  await writeBoardTemplate(destination);
+};
 const reportSnapshotParity = (
   label: string,
   expectedSnapshot: Readonly<Pick<Map<string, string>, "entries">>,
@@ -230,6 +243,7 @@ const assertSynced = async (
 if (isCheck) {
   const results = await Promise.all([
     assertSynced("chat-app", templateDir, copyTemplate),
+    assertSynced("board-app", boardTemplateDir, copyBoardTemplate),
     assertSynced("electron", electronTemplateDir, copyElectronTemplate),
   ]);
   if (results.some((ok): boolean => !ok)) {
@@ -238,6 +252,8 @@ if (isCheck) {
 } else {
   await copyTemplate(templateDir);
   console.log("Synced templates/chat-app from apps/chat.");
+  await copyBoardTemplate(boardTemplateDir);
+  console.log("Synced templates/board-app from apps/board.");
   await copyElectronTemplate(electronTemplateDir);
   console.log("Synced templates/electron from apps/electron.");
 }

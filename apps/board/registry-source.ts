@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import pathModule from "node:path";
 
 const boardRoot = new URL("./", import.meta.url);
 
@@ -35,7 +36,7 @@ const factoryItems = {
       "components/factory-board/board-content.tsx",
       "components/factory-board/board-location.ts",
       "components/factory-board/board-message.tsx",
-      "components/factory-board/board-search.tsx",
+      "components/factory-board/board-search-props.ts",
       "components/factory-board/board-sidebar.tsx",
       "components/factory-board/board-thread.tsx",
       "components/factory-board/channel-glyph.tsx",
@@ -149,4 +150,30 @@ export const readFactoryItem = async (id: keyof typeof factoryItems) => {
       }))
     ),
   };
+};
+
+export const writeBoardTemplate = async (destination: string) => {
+  const { files: board } = await readFactoryItem("factory-board");
+  const { files: worker } = await readFactoryItem("factory-worker");
+  const { files: agent } = await readFactoryItem("factory-agent");
+  const appFiles = ["integrations/database.ts", "lib/eve/readiness-workers.ts"];
+  const host = await Promise.all(
+    appFiles.map(async (file) => ({
+      path: file,
+      content: await readFile(boardSourcePath(file), "utf-8"),
+    }))
+  );
+  await Promise.all(
+    [...board, ...worker, ...agent, ...host]
+      .filter(
+        ({ path: file }) =>
+          file !== "scripts/install-factory.mts" &&
+          file !== "application.config.ts"
+      )
+      .map(async ({ path: file, content }) => {
+        const target = pathModule.join(destination, file);
+        await mkdir(pathModule.dirname(target), { recursive: true });
+        await writeFile(target, content);
+      })
+  );
 };

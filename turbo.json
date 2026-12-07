@@ -94,6 +94,7 @@
         "$TURBO_DEFAULT$",
         ".env*",
         "$TURBO_ROOT$/oxfmt.config.ts",
+        "$TURBO_ROOT$/apps/board/**",
         "$TURBO_ROOT$/apps/chat/app/api/health/route.ts",
         "$TURBO_ROOT$/apps/chat/components/chat/chat-composer.tsx",
         "$TURBO_ROOT$/apps/chat/components/composer/{prompt-form.tsx,tool-display.ts}",
@@ -178,6 +179,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/chat/**",
+        "$TURBO_ROOT$/apps/board/**",
         "$TURBO_ROOT$/apps/electron/**",
         "$TURBO_ROOT$/scripts/sync-template.ts",
         "$TURBO_ROOT$/scripts/{dev-supervisor,dev-process-tree,dev-health,dev-recovery}.ts",
@@ -201,6 +203,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/chat/**",
+        "$TURBO_ROOT$/apps/board/**",
         "$TURBO_ROOT$/apps/electron/**",
         "$TURBO_ROOT$/scripts/sync-template.ts",
         "$TURBO_ROOT$/scripts/{dev-supervisor,dev-process-tree,dev-health,dev-recovery}.ts",
@@ -259,6 +262,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/chat/**",
+        "$TURBO_ROOT$/apps/board/**",
         "$TURBO_ROOT$/apps/electron/**",
         "$TURBO_ROOT$/scripts/sync-template.ts",
         "$TURBO_ROOT$/scripts/{dev-supervisor,dev-process-tree,dev-health,dev-recovery}.ts",

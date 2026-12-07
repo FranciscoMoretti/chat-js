@@ -24,6 +24,7 @@ export const pluginIcons: Readonly<Partial<Record<string, LucideIcon>>> = {
   "image-gallery": Folders,
   "video-viewer": Video,
   search: Search,
+  "board-search": Search,
   "ai-titles": TextCursorInput,
   sharing: Link2,
   feedback: ThumbsUp,

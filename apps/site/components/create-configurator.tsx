@@ -229,10 +229,8 @@ const createTabParser = parseAsStringLiteral(createTabValues)
   .withOptions({ history: "push", clearOnDefault: false });
 
 const CreateWorkspace = () => {
-  const [selectedView, setView] = useQueryState("tab", createTabParser);
-  const { ui, setUi } = useInstallation();
-  const view =
-    ui === "board" && selectedView === "plugins" ? "appearance" : selectedView;
+  const [view, setView] = useQueryState("tab", createTabParser);
+  const { setUi } = useInstallation();
   const selectInterface = (next: AppInterface) => {
     setUi(next);
     void setView("app");
@@ -286,13 +284,11 @@ const CreateWorkspace = () => {
           className="order-last w-full lg:order-none lg:w-[29rem]"
         >
           <TabsTrigger value="app">App</TabsTrigger>
-          {createSections
-            .filter(({ value }) => ui !== "board" || value !== "plugins")
-            .map(({ value, label }) => (
-              <TabsTrigger key={value} value={value}>
-                {label}
-              </TabsTrigger>
-            ))}
+          {createSections.map(({ value, label }) => (
+            <TabsTrigger key={value} value={value}>
+              {label}
+            </TabsTrigger>
+          ))}
         </TabsList>
         <div className="flex max-w-full flex-wrap items-center justify-end gap-2 lg:flex-nowrap">
           <ModeSwitcher keyboardShortcut />

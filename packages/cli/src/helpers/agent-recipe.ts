@@ -9,6 +9,7 @@ import {
   resolvedItemSchema,
   validateResolvedItems,
 } from "#cli/registry/resolved-items";
+import { boardWorkerFiles } from "./board-application";
 import { optionalDirectoryFiles } from "#cli/utils/installation-files";
 
 export const recipePath = "chatjs/agent-recipe.json";
@@ -27,6 +28,12 @@ const safeNativePath = (file: string): boolean =>
     .some((part) => part === ".." || part === "." || part === "") &&
   (nativePaths.has(file) ||
     /^components\/ui\/[a-zA-Z0-9_/-]+\.tsx$/u.test(file));
+const safeBoardPath = (file: string): boolean =>
+  boardWorkerFiles.some((workerFile) => file === workerFile) ||
+  /^lib\/db\/migrations\/(?:[a-zA-Z0-9_-]+\.sql|meta\/[a-zA-Z0-9_-]+\.json)$/u.test(
+    file
+  );
+
 const fileSchema = z.strictObject({
   path: z.string().refine(safeNativePath, "Invalid native scaffold path"),
   content: z.string(),
@@ -40,6 +47,13 @@ const recipeSchema = z.strictObject({
   capabilities: z.array(resolvedItemSchema),
   native: z.array(fileSchema),
   eve: eveSourceSchema.optional(),
+  board: z
+    .array(
+      fileSchema.extend({
+        path: z.string().refine(safeBoardPath, "Invalid Board artifact path"),
+      })
+    )
+    .optional(),
 });
 export type AgentRecipe = z.infer<typeof recipeSchema>;
 const digest = (content: string): string =>
@@ -54,8 +68,26 @@ export const parseAgentRecipe = (value: unknown): AgentRecipe => {
     }
     validateEveSources(recipe.eve);
   }
+  if (recipe.selection.app?.kind === "board") {
+    if (recipe.generator !== `chat-js@${packageJson.version}`) {
+      throw new Error(
+        `Replay this Board recipe with its recorded CLI version: ${recipe.generator}.`
+      );
+    }
+    const paths = new Set(recipe.board?.map((file) => file.path));
+    if (
+      !boardWorkerFiles.every((workerFile) => paths.has(workerFile)) ||
+      ![...paths].some((file) => file.endsWith(".sql"))
+    ) {
+      throw new Error(
+        "Recipe is missing the Factory worker lock or Board migration."
+      );
+    }
+  } else if (recipe.board !== undefined) {
+    throw new Error("Only a Board recipe can contain Board artifacts.");
+  }
   const seen = new Set<string>();
-  for (const file of recipe.native) {
+  for (const file of [...recipe.native, ...(recipe.board ?? [])]) {
     if (seen.has(file.path) || digest(file.content) !== file.sha256) {
       throw new Error(
         `Recipe source changed or duplicated: ${file.path}. Generate a new recipe explicitly.`
@@ -102,11 +134,26 @@ export const writeAgentRecipe = async (
       }
     })
   );
+  const board =
+    input.selection.app?.kind === "board"
+      ? await Promise.all(
+          [
+            ...boardWorkerFiles,
+            ...(await optionalDirectoryFiles(cwd, "lib/db/migrations")),
+          ]
+            .toSorted()
+            .map(async (file) => {
+              const content = await readFile(path.join(cwd, file), "utf-8");
+              return { path: file, content, sha256: digest(content) };
+            })
+        )
+      : undefined;
   const recipe = parseAgentRecipe({
     version: 1,
     generator: `chat-js@${packageJson.version}`,
     ...input,
     native: native.filter((file) => file !== null),
+    board,
   });
   await mkdir(path.join(cwd, "chatjs"), { recursive: true });
   await writeFile(

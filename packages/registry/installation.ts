@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { appSelectionSchema } from "./board-app-selection";
 import { eveItemIdSchema, eveRegistriesSchema } from "./eve-catalog";
 import { registryItemTemplate, registrySourcesSchema } from "./registry-source";
 import { agentConfigurationSchema } from "./agent-configuration";
@@ -57,6 +58,7 @@ export const isPickerPlugin = (id: string) =>
 /** Registry addresses, not runtime flags. Creation and demo sync use the same input. */
 const installationSelectionSchema = z
   .strictObject({
+    app: appSelectionSchema.optional(),
     agent: agentConfigurationSchema.optional(),
     eveRegistries: eveRegistriesSchema.optional(),
     registrySources: registrySourcesSchema.optional(),

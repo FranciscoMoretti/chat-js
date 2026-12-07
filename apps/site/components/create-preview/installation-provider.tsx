@@ -15,6 +15,7 @@ import {
   parseAsArrayOf,
   parseAsString,
   parseAsStringLiteral,
+  parseAsBoolean,
   useQueryStates,
 } from "nuqs";
 import {
@@ -63,6 +64,8 @@ type InstallationContextValue = Readonly<{
   }>;
   setFactoryGateway: (id: string) => void;
   boardBackend: FactoryBoardBackend;
+  boardSearch: boolean;
+  setBoardSearch: (enabled: boolean) => void;
   factoryStorage: Readonly<{
     selection: NonNullable<InstallationSelection["storage"]>;
     title: string;
@@ -137,6 +140,7 @@ export const InstallationProvider = ({
     boardGateway: parseAsStringLiteral(
       gateways.map(({ id }) => id)
     ).withDefault(defaultFactoryGateway),
+    boardSearch: parseAsBoolean.withDefault(true),
     boardBackend: parseAsStringLiteral(factoryBoardBackends).withDefault(
       defaultFactoryBoardBackend
     ),
@@ -264,7 +268,11 @@ export const InstallationProvider = ({
         requirement.options.map((option) => option.join(" + ")).join(" or ")
       ) ?? [];
     const { issues } = resolveInstallationSelection(
-      factoryInstallation(params.boardGateway, defaultAuthProviders, selection),
+      factoryInstallation({
+        gateway: params.boardGateway,
+        storage: selection,
+        search: false,
+      }),
       builtInCatalog
     );
     return {
@@ -302,6 +310,10 @@ export const InstallationProvider = ({
         }));
       },
       boardBackend: params.boardBackend,
+      boardSearch: params.boardSearch,
+      setBoardSearch: (boardSearch) => {
+        void setParams({ boardSearch });
+      },
       factoryStorage,
       boardAuth:
         authSelectionSchema.safeParse(params.boardAuth).data ??
@@ -424,6 +436,7 @@ export const InstallationProvider = ({
       params.__previewScenario,
       params.ui,
       params.boardBackend,
+      params.boardSearch,
       params.boardAuth,
       params.boardGateway,
       factoryAgent,

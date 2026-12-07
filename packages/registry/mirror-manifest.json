@@ -30,6 +30,7 @@
     "chatjs/generated/installed-auth-ui.ts",
     "chatjs/generated/installed-auth.ts",
     "chatjs/generated/installed-billing.ts",
+    "chatjs/generated/installed-board-search.ts",
     "chatjs/generated/installed-chat-ui.ts",
     "chatjs/generated/installed-chat.ts",
     "chatjs/generated/installed-cleanup.ts",

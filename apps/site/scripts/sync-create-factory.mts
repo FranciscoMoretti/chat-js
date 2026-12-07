@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import { readFactoryItem } from "../../board/registry-source";
+import { boardSourcePath, readFactoryItem } from "../../board/registry-source";
 import { format } from "oxfmt";
 import ts from "typescript";
 import { z } from "zod";
@@ -46,8 +46,10 @@ const runtimeFiles = [
     type: "registry:file",
     path: "lib/eve/readiness-workers.ts",
     target: "~/lib/eve/readiness-workers.ts",
-    content:
-      'import { application } from "../../application.config";\n\nexport const readinessWorkers = Object.keys(application.workers);\n',
+    content: await readFile(
+      boardSourcePath("lib/eve/readiness-workers.ts"),
+      "utf-8"
+    ),
   },
 ];
 const [board, worker, agent] = await Promise.all([

@@ -4,7 +4,7 @@ import {
   encodeAppPreset,
   readInstallationInput,
 } from "../../../packages/registry/app-preset";
-import { DEFAULT_PRESET_CONFIG, encodePreset } from "shadcn/preset";
+import { encodePreset } from "shadcn/preset";
 import type { PresetConfig } from "shadcn/preset";
 import cliPackage from "../../../packages/cli/package.json";
 import type { UiBase } from "../../../packages/registry/ui-bases";
@@ -13,19 +13,6 @@ import {
   defaultAuthProviders,
 } from "../../../packages/registry/installation";
 import type { InstallationSelection } from "../../../packages/registry/installation";
-
-import {
-  defaultFactoryBoardBackend,
-  defaultFactoryGateway,
-  factoryCliVersion,
-  factoryDirectory,
-  factoryInstallation,
-  factorySetupArguments,
-} from "./create-interfaces";
-
-import { defaultFactoryAgent } from "./create-factory-agent";
-import type { FactoryAgentDraft } from "./create-factory-agent";
-import type { FactoryBoardBackend } from "./create-interfaces";
 
 import { createCatalog } from "../../../packages/registry/create-catalog";
 
@@ -46,14 +33,14 @@ export const createCommand = (
   preset: Readonly<PresetConfig>,
   base: UiBase,
   installation: Readonly<InstallationSelection>,
-  options?: Readonly<{ cliVersion: string; directory: string }>
+  options?: Readonly<{ rtl: boolean; pointer: boolean }>
 ): string => {
   const code = encodeAppPreset(installation);
   const args = [
     "bunx",
-    `chat-js@${options?.cliVersion ?? cliPackage.version}`,
+    `chat-js@${cliPackage.version}`,
     "create",
-    options?.directory ?? "my-chat",
+    installation.app?.kind === "board" ? "my-factory" : "my-chat",
     "--yes",
     "--app-preset",
     code,
@@ -62,50 +49,14 @@ export const createCommand = (
     encodePreset(preset),
     "--base",
     base,
+    ...(options
+      ? [
+          options.rtl ? "--rtl" : "--no-rtl",
+          options.pointer ? "--pointer" : "--no-pointer",
+        ]
+      : []),
   ];
   return args.map(quoteArgument).join(" ");
-};
-
-export const createFactoryCommand = ({
-  origin,
-  agent = defaultFactoryAgent,
-  backend = defaultFactoryBoardBackend,
-  gateway = defaultFactoryGateway,
-  auth = defaultAuthProviders,
-  storage,
-  preset = DEFAULT_PRESET_CONFIG,
-  base = "base",
-  rtl = false,
-  pointer = false,
-}: Readonly<{
-  origin: string;
-  agent?: Readonly<FactoryAgentDraft>;
-  backend?: FactoryBoardBackend;
-  gateway?: string;
-  auth?: NonNullable<InstallationSelection["auth"]>;
-  storage?: InstallationSelection["storage"];
-  preset?: Readonly<PresetConfig>;
-  base?: UiBase;
-  rtl?: boolean;
-  pointer?: boolean;
-}>): string => {
-  const native = createCommand(
-    preset,
-    base,
-    factoryInstallation(gateway, auth, storage),
-    {
-      cliVersion: factoryCliVersion,
-      directory: factoryDirectory,
-    }
-  );
-  return [
-    `${native} ${rtl ? "--rtl" : "--no-rtl"} ${pointer ? "--pointer" : "--no-pointer"}`,
-    ...factorySetupArguments({
-      origin,
-      agent,
-      backend,
-    }).map((args) => args.map(quoteArgument).join(" ")),
-  ].join(" && ");
 };
 
 /** One URL field carries the entire editable application configuration. */

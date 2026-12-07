@@ -55,7 +55,10 @@ const installNative = async (items: readonly string[]) => {
   ].join("\n"));
 };
 
-export const configureFactoryAgent = async (input: string | undefined): Promise<void> => {
+export const configureFactoryAgent = async (
+  input: string | undefined,
+  addNative: (items: readonly string[]) => Promise<void> = installNative
+): Promise<void> => {
   const preset = presetSchema.parse(JSON.parse(await readFile(path.join(workerRoot, "agent-preset.json"), "utf-8")));
   const { dependencies } = z.object({ dependencies: z.object({ eve: z.string() }) }).parse(JSON.parse(await readFile(path.join(workerRoot, "package.json"), "utf-8")));
   if (dependencies.eve !== preset.runtime) throw new Error("The Factory preset targets Eve " + preset.runtime + ".");
@@ -90,5 +93,11 @@ export const configureFactoryAgent = async (input: string | undefined): Promise<
       defaultTools: false,
     }, null, 2) + " as const;\n"
   );
-  await installNative([...selected]);
+  await addNative([...selected]);
 };
+
+if (import.meta.main) {
+  await configureFactoryAgent(process.argv[2], async (items) => {
+    await writeFile(path.join(workerRoot, ".chatjs-native-items.json"), JSON.stringify(items));
+  });
+}

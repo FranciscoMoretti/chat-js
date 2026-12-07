@@ -110,13 +110,25 @@ const setupCaptions: Readonly<Record<string, string>> = {
 const useFeatureSelection = (
   onSelectionChange?: (selection: InstallationSelection) => void
 ) => {
-  const { installation, resolution, update } = useInstallation();
+  const { installation, resolution, update, ui, boardSearch, setBoardSearch } =
+    useInstallation();
   const applySelection = onSelectionChange ?? update;
   return function readSelection(
     item: InstallationCatalogItem,
     key: "plugins" | "tools",
     id: string
   ) {
+    if (ui === "board" && item.board?.slot === "thread-search") {
+      return {
+        checked: boardSearch,
+        disabled: false,
+        actions: [],
+        description: item.description,
+        previewLabel: null,
+        dependency: null,
+        onCheckedChange: setBoardSearch,
+      };
+    }
     if (!installation || !resolution) {
       return null;
     }

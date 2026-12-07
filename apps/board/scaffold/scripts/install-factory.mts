@@ -96,6 +96,13 @@ if (worker.status !== 0)
 await archiveInspectorFiles();
 await configureFactoryAgent(input);
 await configureAppIcons(process.cwd());
+await writeFile(
+  "chatjs/generated/installed-board-search.ts",
+  "export const installedBoardSearch = undefined;\n",
+  { flag: "wx" }
+).catch((error: NodeJS.ErrnoException) => {
+  if (error.code !== "EEXIST") throw error;
+});
 const legacyPatchTool = "integrations/factory/agent/tools/apply_patch.ts";
 const legacyPatchSource = await readFile(legacyPatchTool, "utf-8").catch(
   (error: NodeJS.ErrnoException) => {

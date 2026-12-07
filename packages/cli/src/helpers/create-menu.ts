@@ -173,13 +173,18 @@ const editAppearance = async (draft: Draft): Promise<void> => {
 
 const editPlugins = async (draft: Draft, cwd: string): Promise<void> => {
   const items = await listRegistryItems(cwd);
-  const groups = groupAppPlugins(installationCatalog(items));
+  const groups = groupAppPlugins(
+    installationCatalog(items),
+    draft.selection.app?.kind
+  );
   for (;;) {
     // eslint-disable-next-line no-await-in-loop -- Each menu visit edits the current selection.
     const section = await choose(
       "Which plugin group would you like to configure?",
       [
-        { value: "picker", label: "Model selection" },
+        ...(draft.selection.app?.kind === "board"
+          ? []
+          : [{ value: "picker", label: "Model selection" }]),
         ...groups.map(({ title }) => ({ value: title, label: title })),
         back,
       ]
@@ -339,7 +344,10 @@ export const promptCreateMenu = async <Setup>(
     selection: Readonly<InstallationSelection>;
   }>
 ): Promise<{ setup: Setup; appearance: readonly string[] }> => {
-  const draft: Draft = { selection, useDefaultModelPicker: true };
+  const draft: Draft = {
+    selection,
+    useDefaultModelPicker: selection.app?.kind !== "board",
+  };
   const cwd = project.targetDir;
   for (;;) {
     /* eslint-disable no-await-in-loop -- Menu navigation is sequential and review uses the latest edits. */

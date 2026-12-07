@@ -20,6 +20,7 @@ const PreviewBoardContent = ({
   scene: string;
 }) => {
   const { resolvedTheme, setTheme } = useTheme();
+  const [searchEnabled, setSearchEnabled] = useState(true);
   // One in-memory Board per preview, including writes between scene changes.
   // oxlint-disable-next-line react/hook-use-state
   const [{ fixture, board }] = useState(() => {
@@ -37,17 +38,27 @@ const PreviewBoardContent = ({
         window.location.origin
       );
     };
-    const receive = (event: MessageEvent<{ type?: string }>) => {
+    const receive = (
+      event: MessageEvent<{ type?: string; boardSearch?: boolean }>
+    ) => {
       if (
-        event.origin === window.location.origin &&
-        event.source === window.parent &&
-        event.data?.type === "chatjs:create-request-preview-ready"
+        event.origin !== window.location.origin ||
+        event.source !== window.parent
       ) {
+        return;
+      }
+      if (event.data?.type === "chatjs:create-request-preview-ready") {
         ready();
       }
+      if (
+        event.data?.type === "chatjs:create-installation" &&
+        typeof event.data.boardSearch === "boolean"
+      ) {
+        setSearchEnabled(event.data.boardSearch);
+      }
     };
-    ready();
     window.addEventListener("message", receive);
+    ready();
     return () => {
       window.removeEventListener("message", receive);
       fixture.dispose();
@@ -57,7 +68,9 @@ const PreviewBoardContent = ({
     <FactoryBoard
       key={scene}
       fixture={board}
-      search={scenario === "without-search" ? undefined : BoardSearch}
+      search={
+        searchEnabled && scenario !== "without-search" ? BoardSearch : undefined
+      }
       channelPrefix="project-factory/"
       initialLocation={
         factoryPreviewScenes[scene] ??
