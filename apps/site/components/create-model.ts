@@ -95,7 +95,7 @@ export const createFactoryCommand = ({
   const native = createCommand(
     preset,
     base,
-    factoryInstallation(gateway, auth, storage),
+    factoryInstallation(gateway, auth, storage, options["board-search"]),
     {
       cliVersion: factoryCliVersion,
       directory: factoryDirectory,

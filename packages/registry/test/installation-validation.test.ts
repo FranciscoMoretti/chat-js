@@ -37,6 +37,7 @@ for (const gateway of GATEWAYS) {
     expect(
       [...files.keys()].filter((file) => file.startsWith("chatjs/plugins/"))
     ).toEqual([]);
+    expect(files.has("chatjs/ui/search/search-results-view.tsx")).toBe(false);
     expect(
       typecheckProject(files, validationDependencyFixtures).diagnostics
     ).toEqual([]);
@@ -173,6 +174,12 @@ for (const plugin of plugins) {
     expect(
       typecheckProject(output.files, validationDependencyFixtures).diagnostics
     ).toEqual([]);
+    if (plugin.id === "board-search") {
+      expect(output.files.has("chatjs/ui/search/search-results-view.tsx")).toBe(
+        true
+      );
+      expect(output.files.has("agent/hooks/search.ts")).toBe(false);
+    }
     if (plugin.id === "search") {
       output.files.delete("chatjs/plugins/search/router.ts");
       expect(

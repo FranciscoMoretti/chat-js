@@ -14,13 +14,13 @@ export const interfaceLabels = {
 } as const;
 
 export const factoryPluginIds = [
-  "search",
+  "board-search",
   "image-viewer",
   "video-viewer",
   "spreadsheet-viewer",
 ] as const;
 export const defaultFactoryPlugins = {
-  search: true,
+  "board-search": true,
   "image-viewer": true,
   "video-viewer": false,
   "spreadsheet-viewer": false,
@@ -28,7 +28,7 @@ export const defaultFactoryPlugins = {
 export type FactoryPluginId = (typeof factoryPluginIds)[number];
 export type FactoryOptions = Readonly<Record<FactoryPluginId, boolean>>;
 export const factoryPluginParams = {
-  search: "boardSearch",
+  "board-search": "boardSearch",
   "image-viewer": "boardImages",
   "video-viewer": "boardVideo",
   "spreadsheet-viewer": "boardSpreadsheets",
@@ -77,12 +77,13 @@ const factoryRegistryItems = [
 export const factoryInstallation = (
   gateway: string,
   auth: NonNullable<InstallationSelection["auth"]> = defaultAuthProviders,
-  storage?: InstallationSelection["storage"]
+  storage?: InstallationSelection["storage"],
+  search: boolean = defaultFactoryPlugins["board-search"]
 ): InstallationSelection => ({
   gateway,
   auth,
   storage,
-  plugins: ["search"],
+  plugins: search ? ["board-search"] : [],
   tools: [],
 });
 
@@ -119,7 +120,10 @@ export const factorySetupArguments = ({
       "--board-backend",
       backend,
       ...factoryPluginIds
-        .filter((id) => options[id] !== defaultFactoryPlugins[id])
+        .filter(
+          (id) =>
+            id !== "board-search" && options[id] !== defaultFactoryPlugins[id]
+        )
         .map((id) => `--${options[id] ? "" : "no-"}${id}`),
       "--fonts",
       JSON.stringify(fonts),

@@ -21,8 +21,10 @@ const preview = nodePath.join(site, "components/create-preview");
 const cache = nodePath.join(site, ".factory-inspector");
 const assets = nodePath.join(site, "public/create/factory/preview");
 const previewSources = {
-  "chatjs/plugins/search/search-results-view.tsx":
-    "packages/registry/src/plugins/search/src/search-results-view.tsx",
+  "chatjs/ui/search/search-results-view.tsx":
+    "packages/registry/src/ui/search/search-results-view.tsx",
+  "integrations/factory/inspector/board-search.tsx":
+    "packages/registry/src/plugins/board-search/src/board-search.tsx",
   "chatjs/plugins/image-viewer/image-modal.tsx":
     "packages/registry/src/plugins/image-viewer/src/image-modal.tsx",
   "components/chat/chat-composer.tsx":
@@ -81,7 +83,6 @@ await builder.withFactoryInspector(cache, patch, async (staging) => {
     ...board.files.filter(({ path }) =>
       [
         "application.config.ts",
-        "integrations/factory/inspector/board-search.tsx",
         "integrations/factory/inspector/browser-image.tsx",
         "integrations/factory/inspector/environment.ts",
       ].includes(path)

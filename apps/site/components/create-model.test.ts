@@ -112,7 +112,7 @@ void test("Factory exports the Board scaffold with its selected options", () => 
   const origin = "https://www.chatjs.dev";
   const noSearch = createFactoryCommand({
     origin,
-    options: { ...defaultFactoryPlugins, search: false },
+    options: { ...defaultFactoryPlugins, "board-search": false },
   });
   const viewers = createFactoryCommand({
     origin,
@@ -126,10 +126,11 @@ void test("Factory exports the Board scaffold with its selected options", () => 
   });
   assert.equal(commandSelection(noSearch).gateway, "vercel");
   assert.equal(commandSelection(viewers).gateway, "openai-compatible");
-  assert.deepEqual(commandSelection(noSearch).plugins, ["search"]);
+  assert.deepEqual(commandSelection(noSearch).plugins, []);
+  assert.deepEqual(commandSelection(viewers).plugins, ["board-search"]);
   assert.match(
     noSearch,
-    /install-factory\.mts --board-backend managed --no-search --fonts/u
+    /install-factory\.mts --board-backend managed --fonts/u
   );
   assert.match(
     viewers,

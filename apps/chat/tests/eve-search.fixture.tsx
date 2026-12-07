@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
-import { EveSearchResultsView } from "@/chatjs/plugins/search/search-results-view";
+import { SearchResultsView } from "@/chatjs/ui/search/search-results-view";
 
 const item = {
   branchId: "branch",
@@ -53,7 +53,18 @@ const states = [
   { items: [], label: "First load", pending: true, query: "", searching: true },
   { error: true, items: [], label: "Retry", query: "saffron" },
   { isSearch: false, items: [], label: "Empty history", query: "" },
-  { hasMore: true, items: [item], label: "Pagination", query: "saffron" },
+  {
+    items: [item],
+    label: "Pagination",
+    pagination: {
+      loading: false,
+      disabled: false,
+      onLoadMore: () => {
+        /* Static gallery: interactions are tested in the real dialog. */
+      },
+    },
+    query: "saffron",
+  },
 ];
 const root = document.querySelector("#root");
 if (!root) {
@@ -67,14 +78,11 @@ createRoot(root).render(
         <section key={label}>
           <h2 className="mb-2 text-sm font-medium">{label}</h2>
           <div className="bg-popover overflow-hidden rounded-xl border shadow-sm">
-            <EveSearchResultsView
+            <SearchResultsView
               pending={false}
               searching={false}
               error={false}
               isSearch
-              hasMore={false}
-              loadingMore={false}
-              disableLoadMore={false}
               onClose={() => {
                 /* Static gallery: closing is tested in the real dialog. */
               }}
@@ -85,9 +93,6 @@ createRoot(root).render(
                 /* Static gallery: interactions are tested in the real dialog. */
               }}
               onRetry={() => {
-                /* Static gallery: interactions are tested in the real dialog. */
-              }}
-              onLoadMore={() => {
                 /* Static gallery: interactions are tested in the real dialog. */
               }}
               {...state}

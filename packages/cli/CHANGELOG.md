@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.11
+
+Pair with registry `0.2.0-beta.19` to install Board Search through the Create preset.
+
 ## 1.0.0-beta.10
 
 Scaffold Factory Board from ChatJS Create with registry `0.2.0-beta.18`. Generated apps use the selected icon library across ChatJS controls.

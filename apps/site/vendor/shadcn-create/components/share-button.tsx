@@ -35,7 +35,7 @@ export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSecti
       if (factoryGateway.id !== defaultFactoryGateway) url.searchParams.set("boardGateway", factoryGateway.id)
       if (boardBackend !== defaultFactoryBoardBackend) url.searchParams.set("boardBackend", boardBackend)
       if (boardBackend === "postgres") {
-        const { app } = encodeInstallationQuery(factoryInstallation(factoryGateway.id, boardAuth, factoryStorage.selection))
+        const { app } = encodeInstallationQuery(factoryInstallation(factoryGateway.id, boardAuth, factoryStorage.selection, false))
         url.searchParams.set("app", app)
       }
       if (boardAuth.join(",") !== defaultAuthProviders.join(",")) url.searchParams.set("boardAuth", boardAuth.join(","))

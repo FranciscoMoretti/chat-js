@@ -428,8 +428,12 @@ test("Create selects one primary UI and exports the matching setup", async ({
   );
   await expect(command).toContainText("/create/factory/factory-board.json");
   await expect(command).toContainText(
-    "install-factory.mts --board-backend managed --no-search --no-image-viewer --video-viewer --spreadsheet-viewer"
+    "install-factory.mts --board-backend managed --no-image-viewer --video-viewer --spreadsheet-viewer"
   );
+  const disabledPreset = /--app-preset (?<value>agent1_[A-Za-z0-9_-]+)/u.exec(
+    (await command.textContent()) ?? ""
+  )?.groups?.value;
+  expect(decodeAppPreset(disabledPreset ?? "").plugins).toEqual([]);
   await uiVerify.snapshot("Board-only install command");
   await page.keyboard.press("Escape");
 
@@ -458,7 +462,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   );
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   await expect(command).toContainText(
-    "install-factory.mts --board-backend managed --no-search --no-image-viewer --video-viewer --spreadsheet-viewer"
+    "install-factory.mts --board-backend managed --no-image-viewer --video-viewer --spreadsheet-viewer"
   );
   await page.keyboard.press("Escape");
 
@@ -500,6 +504,12 @@ test("UI SDK keeps the Factory Board preview and export in sync", async ({
   const command = page.getByTestId("create-command");
   await expect(command).toContainText("create my-factory");
   await expect(command).toContainText("--base ui-sdk");
+  const enabledPreset = /--app-preset (?<value>agent1_[A-Za-z0-9_-]+)/u.exec(
+    (await command.textContent()) ?? ""
+  )?.groups?.value;
+  expect(decodeAppPreset(enabledPreset ?? "").plugins).toEqual([
+    "board-search",
+  ]);
   await expect(command).toContainText("factory-shared-ui.json");
   await expect(command).toContainText("install-factory.mts");
   await uiVerify.snapshot("Board Get Code UI SDK");

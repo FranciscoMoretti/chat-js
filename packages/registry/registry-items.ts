@@ -7,6 +7,7 @@ import { pluginItems } from "./src/plugins/catalog";
 import { researchItem } from "./src/tools/research";
 import { toolDefinitionSchema } from "./metadata";
 import { attachWorkspaceFileItem } from "./attach-workspace-file";
+import { searchUiItem } from "./src/ui/search/manifest";
 
 const toolItems = (
   [
@@ -113,6 +114,7 @@ const registryItems: RegistryItem[] = (
     spreadsheetGridItem,
     modelLogoItem,
     modelSelectorUiItem,
+    searchUiItem,
     researchItem,
   ] satisfies RegistryItem[]
 ).map((item): RegistryItem => {

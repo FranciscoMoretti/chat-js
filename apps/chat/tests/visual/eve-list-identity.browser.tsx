@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 
 import { ChatMessageList } from "@/components/chat/chat-message-list";
-import { EveSearchResultsView } from "@/chatjs/plugins/search/search-results-view";
+import { SearchResultsView } from "@/chatjs/ui/search/search-results-view";
 
 import "./sandbox.css";
 
@@ -109,15 +109,11 @@ test("search results retain distinct repeated highlight locations", async () => 
   try {
     act(() => {
       root.render(
-        <EveSearchResultsView
-          disableLoadMore
+        <SearchResultsView
           error={false}
-          hasMore={false}
           isSearch
           items={searchItems}
-          loadingMore={false}
           onClose={noop}
-          onLoadMore={noop}
           onQueryChange={noop}
           onRetry={noop}
           onSelect={noop}

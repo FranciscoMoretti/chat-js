@@ -148,7 +148,12 @@ const useCreationOutput = (packageManager: PackageManager) => {
     boardBackend === "postgres" ? factoryStorage.selection : undefined;
   const installation = chat
     ? resolution?.selection
-    : factoryInstallation(factoryGateway.id, boardAuth, storage);
+    : factoryInstallation(
+        factoryGateway.id,
+        boardAuth,
+        storage,
+        factoryOptions["board-search"]
+      );
   const preset = decodePreset(presetCode);
   const { base } = params;
   const supported = params.template === "next" && isUiBase(base);

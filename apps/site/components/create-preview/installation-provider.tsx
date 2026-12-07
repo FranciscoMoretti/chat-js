@@ -148,7 +148,9 @@ export const InstallationProvider = ({
     boardBackend: parseAsStringLiteral(factoryBoardBackends).withDefault(
       defaultFactoryBoardBackend
     ),
-    boardSearch: parseAsBoolean.withDefault(defaultFactoryPlugins.search),
+    boardSearch: parseAsBoolean.withDefault(
+      defaultFactoryPlugins["board-search"]
+    ),
     boardImages: parseAsBoolean.withDefault(
       defaultFactoryPlugins["image-viewer"]
     ),
@@ -282,7 +284,12 @@ export const InstallationProvider = ({
         requirement.options.map((option) => option.join(" + ")).join(" or ")
       ) ?? [];
     const { issues } = resolveInstallationSelection(
-      factoryInstallation(params.boardGateway, defaultAuthProviders, selection),
+      factoryInstallation(
+        params.boardGateway,
+        defaultAuthProviders,
+        selection,
+        false
+      ),
       builtInCatalog
     );
     return {
@@ -339,7 +346,7 @@ export const InstallationProvider = ({
         }));
       },
       factoryOptions: {
-        search: params.boardSearch,
+        "board-search": params.boardSearch,
         "image-viewer": params.boardImages,
         "video-viewer": params.boardVideo,
         "spreadsheet-viewer": params.boardSpreadsheets,
@@ -349,7 +356,7 @@ export const InstallationProvider = ({
       },
       updateFactory: (options) => {
         void setParams({
-          boardSearch: options.search,
+          boardSearch: options["board-search"],
           boardImages: options["image-viewer"],
           boardVideo: options["video-viewer"],
           boardSpreadsheets: options["spreadsheet-viewer"],
