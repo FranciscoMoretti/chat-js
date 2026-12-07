@@ -19,6 +19,7 @@
     ],
     "paths": {
       "@/*": ["./*", "../chat/*"],
+      "@/components/factory-board/*": ["../board/components/factory-board/*"],
       "@/components/app-icons": [
         "./components/create-preview/application-icons.generated.tsx"
       ],
@@ -154,5 +155,5 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "factory-scaffold"]
+  "exclude": ["node_modules"]
 }

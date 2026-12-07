@@ -15,6 +15,8 @@ export default defineConfig({
     "apps/chat/hooks/use-highlighted-code.ts",
     "apps/chat/lib/highlighter.tsx",
     "examples/**",
+    // These files are verified in the installed Board scaffold.
+    "apps/board/scaffold/**",
     "apps/site/components/create-preview/ui/**",
     "apps/site/components/create-preview/application-icons.generated.tsx",
     // Vendored MIT shadcn Create source; preserve upstream formatting and patterns.

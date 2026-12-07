@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { z } from "zod";
-import { makeBoardClient } from "../factory-board/board-client";
+import { makeBoardClient } from "@/components/factory-board/board-client";
 import { createFactoryFixtureTransport } from "./factory-fixture-transport";
 import fixtures from "./factory-preview-fixtures.mts";
 

@@ -1,4 +1,4 @@
-import { release as factoryRelease } from "../factory-scaffold/revision.generated.json";
+import { release as factoryRelease } from "../public/create/factory/revision.generated.json";
 import cliPackage from "../../../packages/cli/package.json";
 import type { FactoryAgentDraft } from "./create-factory-agent";
 import { encodeFactoryAgent } from "./create-factory-agent";

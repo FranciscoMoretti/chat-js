@@ -1,0 +1,165 @@
+{
+  "model": "anthropic/claude-opus-5.5",
+  "reasoning": [
+    "provider-default",
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh"
+  ],
+  "capabilities": [
+    {
+      "id": "tool/read_file",
+      "title": "Read file",
+      "description": "Read text files in the agent sandbox.",
+      "default": true,
+      "source": "export { default } from \"eve/tools/read_file\";\n"
+    },
+    {
+      "id": "tool/write_file",
+      "title": "Write file",
+      "description": "Write files in the agent sandbox.",
+      "default": true,
+      "source": "export { default } from \"eve/tools/write_file\";\n"
+    },
+    {
+      "id": "tool/web_fetch",
+      "title": "Web fetch",
+      "description": "Fetch a public web page for reference.",
+      "default": true,
+      "source": "export { default } from \"eve/tools/web_fetch\";\n"
+    },
+    {
+      "id": "tool/web_search",
+      "title": "Web search",
+      "description": "Search the web using the worker’s Exa provider.",
+      "default": true,
+      "source": "import { webSearch } from \"eve/tools/web_search\";\n\nexport default webSearch({ provider: \"exa\" });\n"
+    },
+    {
+      "id": "tool/glob",
+      "title": "Find files",
+      "description": "Find files by pattern in the workspace.",
+      "default": false,
+      "source": "export { default } from \"eve/tools/glob\";\n"
+    },
+    {
+      "id": "tool/sleep",
+      "title": "Wait",
+      "description": "Pause briefly inside an active agent turn.",
+      "default": false,
+      "source": "export { sleep as default } from \"eve/tools/sleep\";\n"
+    },
+    {
+      "id": "extension/agent-browser",
+      "title": "Agent Browser",
+      "description": "Use the browser tools in Factory’s sandbox.",
+      "default": true,
+      "source": "import browser from \"@agent-browser/eve\";\n\n// A browser in the sandbox (headless Chrome through agent-browser), for trying changes and showing them.\n// One named session, so the ui-demo skill's recorder (agent-browser --session browser record …) records\n// the same tab the browser tools drive.\nexport default browser({ session: \"browser\" });\n"
+    },
+    {
+      "id": "tool/no_reply",
+      "title": "No reply",
+      "description": "End the turn without sending a response.",
+      "default": false,
+      "source": "export { noReply as default } from \"eve/tools/no_reply\";\n"
+    }
+  ],
+  "runtime": "1.6.0",
+  "bundled": [
+    {
+      "id": "tool/bash",
+      "title": "Bash",
+      "description": "Run commands within Factory’s sandbox."
+    },
+    {
+      "id": "tool/edit_file",
+      "title": "Edit File",
+      "description": "Replace exact text in files within Factory’s sandbox."
+    },
+    {
+      "id": "tool/grep",
+      "title": "Grep",
+      "description": "Find text in files within Factory’s sandbox."
+    },
+    {
+      "id": "tool/narrate",
+      "title": "Narrate",
+      "description": "Add voice and captions to an active Agent Browser recording. Requires Chromium and FFmpeg in the sandbox."
+    },
+    {
+      "id": "channel/factory-board",
+      "title": "Board tools and triggers",
+      "description": "Read tasks, reply in the same Board thread, and schedule follow-ups with Factory’s repository access policy."
+    },
+    {
+      "id": "instrumentation/otel",
+      "title": "OpenTelemetry",
+      "description": "Record Factory turns and outgoing requests in Agent Runs."
+    },
+    {
+      "id": "skill/add-service",
+      "title": "Add Service",
+      "description": "Shipped with the Factory worker."
+    },
+    {
+      "id": "skill/board",
+      "title": "Board",
+      "description": "Shipped with the Factory worker."
+    },
+    {
+      "id": "skill/check-ins",
+      "title": "Check Ins",
+      "description": "Shipped with the Factory worker."
+    },
+    {
+      "id": "skill/feedback",
+      "title": "Feedback",
+      "description": "Shipped with the Factory worker."
+    },
+    {
+      "id": "skill/onboard-repo",
+      "title": "Onboard Repo",
+      "description": "Shipped with the Factory worker."
+    },
+    {
+      "id": "skill/open-pr",
+      "title": "Open PR",
+      "description": "Shipped with the Factory worker."
+    },
+    {
+      "id": "skill/pr-lifecycle",
+      "title": "PR Lifecycle",
+      "description": "Shipped with the Factory worker."
+    },
+    {
+      "id": "skill/reproduce-bug",
+      "title": "Reproduce Bug",
+      "description": "Shipped with the Factory worker."
+    },
+    {
+      "id": "skill/review-pr",
+      "title": "Review PR",
+      "description": "Shipped with the Factory worker."
+    },
+    {
+      "id": "skill/try-it",
+      "title": "Try It",
+      "description": "Shipped with the Factory worker."
+    },
+    {
+      "id": "skill/ui-demo",
+      "title": "UI Demo",
+      "description": "Shipped with the Factory worker."
+    }
+  ],
+  "unavailable": {
+    "tool/agent": "Factory’s subagents cannot inherit a Board thread’s credentials.",
+    "tool/ask_question": "Factory asks for input in the Board thread.",
+    "extension/board": "Factory already supplies the Board integration.",
+    "channel/web": "This installs a separate web app. The generated app already has a primary interface.",
+    "channel/web-tanstack": "This installs a separate web app. The generated app already has a primary interface."
+  }
+}
