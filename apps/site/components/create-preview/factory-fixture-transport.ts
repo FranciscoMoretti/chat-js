@@ -515,7 +515,8 @@ export const createFactoryFixtureTransport = ({
       pageSize === undefined ? undefined : start + pageSize
     );
     return {
-      threads: page,
+      // Board returns the newest page first, with its threads oldest first.
+      threads: page.toReversed(),
       cursor: String(cursor),
       older:
         start + page.length < threads.length
