@@ -12,7 +12,6 @@ import {
   configureBoardApplication,
   configureBoardWorker,
 } from "#cli/helpers/board-application";
-import { boardAppSelectionSchema } from "../../../registry/board-app-selection";
 import {
   readCreateInstallation,
   assertExclusiveInstallation,
@@ -204,6 +203,9 @@ const prepareCreateSetup = async (
     targetDir
   );
   const plugins = new Set(plan.plugins.map((plugin) => plugin.id));
+  if (selection.app?.kind === "board" && plugins.has("desktop")) {
+    throw new Error("The desktop companion requires a Chat app.");
+  }
   const providers: readonly AuthProvider[] =
     selection.auth ?? defaultAuthProviders;
   return {
@@ -251,14 +253,6 @@ const configureCreate = async (
     };
   }
   const selection = await createSelectionFromFlags(project.targetDir, options);
-  if (options.app === "board") {
-    selection.app = boardAppSelectionSchema.parse({ kind: "board" });
-    if (!selection.plugins.includes("board-search")) {
-      selection.plugins.push("board-search");
-    }
-  } else if (options.app === "chat") {
-    selection.app = { kind: "chat" };
-  }
   if (!options.yes) {
     return await promptCreateMenu(
       project,
@@ -529,9 +523,6 @@ const createProject = async (
     throw new Error(
       "Create a Board with Bun so its worker lockfile is honored."
     );
-  }
-  if (board && setup.withElectron) {
-    throw new Error("The desktop companion requires a Chat app.");
   }
   logger.break();
   logger.info(`Creating ${project.projectName}…`);
