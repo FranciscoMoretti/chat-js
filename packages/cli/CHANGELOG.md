@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.11
+
+Create Board as a first-class app with a pinned Factory worker, optional Search, and a replayable install recipe. Uses registry `0.2.0-beta.19`.
+
 ## 1.0.0-beta.10
 
 Scaffold Factory Board from ChatJS Create with registry `0.2.0-beta.18`. Generated apps use the selected icon library across ChatJS controls.

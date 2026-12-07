@@ -1,4 +1,5 @@
 import { expect, it, spyOn } from "bun:test";
+import { rejects } from "node:assert/strict";
 import * as clack from "@clack/prompts";
 import * as registry from "#cli/registry/shadcn";
 import { stdin } from "node:process";
@@ -74,6 +75,114 @@ it("keeps explicit plugin flags separate from the default picker", async () => {
     sandbox: "default",
     storage: { source: "vercel-blob", options: {} },
   });
+});
+
+it("configures the Factory worker through Board flags and the interactive tool picker", async () => {
+  const initial = await createSelectionFromFlags(project.targetDir, {
+    app: "board",
+    disabledDefaultTool: ["tool/web_fetch"],
+    eveItem: ["@chatjs/deep-research"],
+  });
+  expect(initial.agent).toBeUndefined();
+  expect(initial.plugins).toEqual(["board-search"]);
+  expect(initial.app).toMatchObject({
+    kind: "board",
+    backend: "managed",
+    agent: { reasoning: "provider-default" },
+  });
+  const select = spyOn(clack, "select");
+  for (const answer of [
+    "agent",
+    "tool",
+    "default",
+    "back",
+    "back",
+    "setup",
+    "back",
+    "review",
+    "create",
+  ]) {
+    select.mockResolvedValueOnce(answer);
+  }
+  const multi = spyOn(clack, "multiselect").mockResolvedValueOnce([
+    "tool/read_file",
+    "tool/glob",
+  ]);
+  try {
+    const result = await promptCreateMenu(
+      project,
+      initial,
+      [],
+      async ({ selection }) =>
+        await Promise.resolve({ selection, setup: selection })
+    );
+    expect(multi.mock.calls[0]?.[0].initialValues).not.toContain(
+      "tool/web_fetch"
+    );
+    expect(multi.mock.calls[0]?.[0].initialValues).toContain("tool/web_search");
+    expect(
+      multi.mock.calls[0]?.[0].options.map(({ value }) => value)
+    ).toContain("tool/web_fetch");
+    expect(select.mock.calls[1]?.[0].options).not.toContainEqual(
+      expect.objectContaining({ value: "sandbox" })
+    );
+    expect(select.mock.calls[2]?.[0].options.map(({ value }) => value)).toEqual(
+      ["default", "eve", "back"]
+    );
+    expect(select.mock.calls[6]?.[0].options).not.toContainEqual(
+      expect.objectContaining({ value: "platforms" })
+    );
+    expect(result.setup.app).toEqual({
+      kind: "board",
+      backend: "managed",
+      agent: {
+        capabilities: ["tool/read_file", "tool/glob"],
+        reasoning: "provider-default",
+      },
+    });
+    expect(result.setup.agent).toBeUndefined();
+    expect(result.setup.eve).toEqual(["@chatjs/deep-research"]);
+  } finally {
+    multi.mockRestore();
+    select.mockRestore();
+  }
+});
+
+it("rejects unsupported Board agent and desktop flags before installation", async () => {
+  const board = { app: "board" } as const;
+  await rejects(
+    createSelectionFromFlags(project.targetDir, {
+      ...board,
+      agentConfig: { reasoning: "low", defaultTools: true, approval: "never" },
+    }),
+    /--agent-config/u
+  );
+  await rejects(
+    createSelectionFromFlags(project.targetDir, { ...board, electron: true }),
+    /The desktop companion requires a Chat app/u
+  );
+  await rejects(
+    createSelectionFromFlags(project.targetDir, {
+      ...board,
+      plugin: ["@chatjs/desktop"],
+    }),
+    /The desktop companion requires a Chat app/u
+  );
+  await rejects(
+    createSelectionFromFlags(project.targetDir, {
+      ...board,
+      disabledDefaultTool: ["tool/bash"],
+    }),
+    /selectable default tool/u
+  );
+  await rejects(
+    createSelectionFromFlags(project.targetDir, {
+      ...board,
+      disabledDefaultTool: ["tool/web_fetch"],
+      eveItem: ["tool/web_fetch"],
+    }),
+    /Remove the disable override/u
+  );
 });
 
 it("selects one picker across registry addresses and can remove it in the menu", async () => {

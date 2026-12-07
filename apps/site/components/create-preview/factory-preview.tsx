@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { makeBoardClient } from "@/components/factory-board/board-client";
 import { FactoryBoard } from "@/components/factory-board/factory-board";
+import { BoardSearch } from "../../../../packages/registry/src/plugins/board-search/src/board-search";
 import { usePreviewDesignSystem } from "./design-system-context";
 import { createFactoryFixtureTransport } from "./factory-fixture-transport";
 import fixtures from "./factory-preview-fixtures.mts";
@@ -19,12 +20,14 @@ const PreviewBoardContent = ({
   scene: string;
 }) => {
   const { resolvedTheme, setTheme } = useTheme();
+  const [searchEnabled, setSearchEnabled] = useState(true);
   // One in-memory Board per preview, including writes between scene changes.
   // oxlint-disable-next-line react/hook-use-state
   const [{ fixture, board }] = useState(() => {
     const transport = createFactoryFixtureTransport({
       readOnly: scenario === "read-only",
       rejectReplies: scenario === "reply-error",
+      searchPageSize: scenario === "search-pages" ? 1 : undefined,
     });
     return { fixture: transport, board: makeBoardClient(transport) };
   });
@@ -35,17 +38,27 @@ const PreviewBoardContent = ({
         window.location.origin
       );
     };
-    const receive = (event: MessageEvent<{ type?: string }>) => {
+    const receive = (
+      event: MessageEvent<{ type?: string; boardSearch?: boolean }>
+    ) => {
       if (
-        event.origin === window.location.origin &&
-        event.source === window.parent &&
-        event.data?.type === "chatjs:create-request-preview-ready"
+        event.origin !== window.location.origin ||
+        event.source !== window.parent
       ) {
+        return;
+      }
+      if (event.data?.type === "chatjs:create-request-preview-ready") {
         ready();
       }
+      if (
+        event.data?.type === "chatjs:create-installation" &&
+        typeof event.data.boardSearch === "boolean"
+      ) {
+        setSearchEnabled(event.data.boardSearch);
+      }
     };
-    ready();
     window.addEventListener("message", receive);
+    ready();
     return () => {
       window.removeEventListener("message", receive);
       fixture.dispose();
@@ -55,6 +68,9 @@ const PreviewBoardContent = ({
     <FactoryBoard
       key={scene}
       fixture={board}
+      search={
+        searchEnabled && scenario !== "without-search" ? BoardSearch : undefined
+      }
       channelPrefix="project-factory/"
       initialLocation={
         factoryPreviewScenes[scene] ??

@@ -107,9 +107,9 @@ jobs:
         env:
           VERIFY_EXTERNAL_GATEWAY: ${{ inputs.full || steps.scope.outputs.external_gateway == 'true' }}
         run: |
-          cases='^(chat plugins: guest-chat installs|full installation: whole-tree parity)'
+          cases='^(chat plugins: guest-chat installs|full installation: whole-tree parity|creates a Board)'
           if [ "$VERIFY_EXTERNAL_GATEWAY" = "true" ]; then
-            cases='^(acme: independently installed|chat plugins: guest-chat installs|full installation: whole-tree parity)'
+            cases='^(acme: independently installed|chat plugins: guest-chat installs|full installation: whole-tree parity|creates a Board)'
           fi
           bun run --cwd packages/cli test:gateways --test-name-pattern "$cases"
       - name: Pack prepared scaffold inputs

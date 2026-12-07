@@ -298,6 +298,12 @@ export const installedBilling: readonly UsageBilling[] = [${billing.map(({ name 
       "installed",
       `export const installedPlugins: ReadonlySet<string> = new Set(${plugins.length > 0 ? JSON.stringify(plugins.map((plugin) => plugin.id)) : ""});`,
     ],
+    [
+      "installed-board-search",
+      plugins.some(({ id }) => id === "board-search")
+        ? '"use client";\nexport { BoardSearch as installedBoardSearch } from "@/chatjs/plugins/board-search/board-search";'
+        : "export const installedBoardSearch = undefined;",
+    ],
     ["installed-routers", renderRouters(plugins)],
     ["installed-instrumentation", renderInstrumentation(plugins)],
     [

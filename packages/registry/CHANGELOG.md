@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.19
+
+Share Search UI between Chat and Board while keeping each interface’s data and navigation adapter independent. Pair with `chat-js@1.0.0-beta.11`.
+
 ## 0.2.0-beta.18
 
 Pair with `chat-js@1.0.0-beta.10` and share Search and media viewer controls with Factory Board.

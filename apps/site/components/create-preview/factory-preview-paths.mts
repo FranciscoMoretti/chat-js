@@ -1,4 +1,4 @@
-import type { BoardLocation } from "../factory-board/board-location";
+import type { BoardLocation } from "@/components/factory-board/board-location";
 
 export const fixtureThread = "10";
 export const factoryPreviewScenes: Readonly<Record<string, BoardLocation>> = {

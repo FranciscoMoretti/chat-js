@@ -1,0 +1,151 @@
+"use client";
+
+import type { ChannelView } from "@vercel/board";
+import type { ComponentProps } from "react";
+import { ChatAccount } from "@/components/chat/chat-account";
+import {
+  ListFilter,
+  Braces,
+  ListTodo,
+  Plus,
+  Search,
+} from "@/components/app-icons";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
+import type { BoardLocation } from "./board-location";
+import { ChannelGlyph } from "./channel-glyph";
+
+export const BoardSidebar = ({
+  account,
+  channels,
+  location,
+  navigate,
+  onSearch,
+  onCreateChannel,
+  loading,
+}: {
+  account: ComponentProps<typeof ChatAccount>;
+  channels: ChannelView[];
+  location: BoardLocation;
+  navigate: (location: BoardLocation) => void;
+  onSearch?: () => void;
+  onCreateChannel?: () => void;
+  loading: boolean;
+}) => {
+  const { setOpenMobile } = useSidebar();
+  const open = (next: BoardLocation) => {
+    navigate(next);
+    setOpenMobile(false);
+  };
+  return (
+    <Sidebar variant="sidebar" collapsible="offcanvas">
+      <SidebarHeader className="gap-3 border-b p-3">
+        <div className="flex items-center gap-2 px-1 pt-1">
+          <span className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center rounded-lg">
+            <Braces className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <span className="block truncate text-sm font-semibold">
+              Factory
+            </span>
+            <span className="text-muted-foreground block text-xs">Board</span>
+          </div>
+        </div>
+        {onSearch && (
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                className="bg-sidebar-accent"
+                onClick={onSearch}
+                disabled={!channels.length}
+              >
+                <Search />
+                <span>Search Board</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        )}
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={location.view === "activity"}
+                onClick={() => {
+                  open({ view: "activity" });
+                }}
+              >
+                <ListFilter />
+                <span>Activity</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={location.view === "tasks"}
+                onClick={() => {
+                  open({ view: "tasks" });
+                }}
+              >
+                <ListTodo />
+                <span>Tasks</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+        <SidebarGroup>
+          <div className="flex items-center justify-between">
+            <SidebarGroupLabel>Channels</SidebarGroupLabel>
+            {onCreateChannel && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="New channel"
+                onClick={onCreateChannel}
+              >
+                <Plus />
+              </Button>
+            )}
+          </div>
+          <SidebarMenu>
+            {channels.map(({ path }) => (
+              <SidebarMenuItem key={path}>
+                <SidebarMenuButton
+                  isActive={
+                    location.view === "channel" && location.channel === path
+                  }
+                  onClick={() => {
+                    open({ view: "channel", channel: path });
+                  }}
+                  title={path}
+                >
+                  <ChannelGlyph />
+                  <span>{path.split("/").at(-1)}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+            {!channels.length && (
+              <p className="text-muted-foreground px-2 text-xs">
+                {loading ? "Loading channels…" : "No channels yet."}
+              </p>
+            )}
+          </SidebarMenu>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter className="border-t">
+        <ChatAccount {...account} />
+      </SidebarFooter>
+    </Sidebar>
+  );
+};

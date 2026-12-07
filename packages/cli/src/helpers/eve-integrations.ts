@@ -8,7 +8,10 @@ import {
   eveItemIdSchema,
 } from "../../../registry/eve-catalog";
 import type { PackageManager } from "#cli/types";
-import { optionalDirectoryFiles } from "#cli/utils/installation-files";
+import {
+  optionalDirectoryFiles,
+  optionalFile,
+} from "#cli/utils/installation-files";
 import { runCommand } from "#cli/utils/run-command";
 
 const safePath = (file: string): boolean =>
@@ -115,16 +118,21 @@ export const installEveIntegrations = async (
       // eslint-disable-next-line no-await-in-loop -- Native installers mutate shared project files.
       await runCommand(packageManager, [...prefix, ...args], cwd, "inherit");
     }
-    const files = [
-      ...(await optionalDirectoryFiles(cwd, "agent")),
-      ".env.example",
-    ].toSorted();
+    const envExample = ".env.example";
+    const [agentFiles, env] = await Promise.all([
+      optionalDirectoryFiles(cwd, "agent"),
+      optionalFile(path.join(cwd, envExample)),
+    ]);
     sources = await Promise.all(
-      files.map(async (file) => {
+      agentFiles.toSorted().map(async (file) => {
         const content = await readFile(path.join(cwd, file), "utf-8");
         return { path: file, content, sha256: digest(content) };
       })
     );
+    if (env !== null) {
+      const content = env.toString("utf-8");
+      sources.unshift({ path: envExample, content, sha256: digest(content) });
+    }
     validateEveSources(sources);
   }
   await mkdir(path.join(cwd, "chatjs"), { recursive: true });

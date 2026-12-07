@@ -13,6 +13,7 @@ import { modelPreferencesItem } from "./model-preferences/manifest";
 import { sharingItem } from "./sharing/manifest";
 import { aiTitlesItem } from "./ai-titles/manifest";
 import { searchItem } from "./search/manifest";
+import { boardSearchItem } from "./board-search/manifest";
 import { followupSuggestionsItem } from "./followup-suggestions/manifest";
 import { feedbackItem } from "./feedback/manifest";
 import { projectsItem } from "./projects/manifest";
@@ -30,6 +31,7 @@ export const pluginItems = [
   feedbackItem,
   followupSuggestionsItem,
   searchItem,
+  boardSearchItem,
   desktopItem,
   creditsItem,
   guestChatItem,

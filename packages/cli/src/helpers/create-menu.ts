@@ -9,6 +9,8 @@ import {
   promptValue,
 } from "#cli/helpers/prompts";
 import {
+  boardDefaultCapabilities,
+  disableBoardDefaultTools,
   editAgent,
   editExternalMedia,
   externalMedia,
@@ -26,6 +28,7 @@ import { registryItems } from "../../../registry/registry-items";
 import { installationCatalog } from "../../../registry/installation-catalog";
 
 import type { InstallationSelection } from "../../../registry/installation";
+import { boardAppSelectionSchema } from "../../../registry/board-app-selection";
 import { groupAppPlugins } from "../../../registry/create-groups";
 import {
   defaultAgentConfiguration,
@@ -47,6 +50,7 @@ import {
   setupMenu,
   createSections,
   createFieldKeys,
+  createFlag,
 } from "../../../registry/create-catalog";
 import type { CreateSelectionFlags } from "./selection-options";
 
@@ -58,10 +62,56 @@ interface Draft {
 
 const pluginAddress = (source: string): string => itemAddress(source, "tool");
 
+type AppFlags = CreateSelectionFlags & { readonly app?: "chat" | "board" };
+
+const appFromFlags = (flags: AppFlags): InstallationSelection["app"] => {
+  if (flags.app === undefined) {
+    return undefined;
+  }
+  if (flags.app === "chat") {
+    return { kind: "chat" };
+  }
+  const unsupported = [
+    "agentConfig",
+    "sandboxProvider",
+    "tool",
+    "imageGenerationTool",
+    "videoGenerationTool",
+  ] as const;
+  const supplied = unsupported.filter((flag) => flags[flag] !== undefined);
+  if (supplied.length > 0) {
+    throw new Error(
+      `${supplied.map(createFlag).join(", ")} can only configure a Chat agent. For Board, use app.agent in --installation or install portable capabilities with --eve-item.`
+    );
+  }
+  return boardAppSelectionSchema.parse({
+    kind: "board",
+    agent:
+      flags.disabledDefaultTool === undefined
+        ? undefined
+        : disableBoardDefaultTools(
+            flags.disabledDefaultTool,
+            flags.eveItem ?? []
+          ),
+  });
+};
+
+const applyBoardPlugins = (plugins: Map<string, string>): void => {
+  if (plugins.has(pluginAddress(createCatalog.electron.pluginId))) {
+    throw new Error("The desktop companion requires a Chat app.");
+  }
+  const search = pluginAddress("board-search");
+  if (!plugins.has(search)) {
+    plugins.set(search, "board-search");
+  }
+};
+
 export const createSelectionFromFlags = async (
   cwd: string,
-  flags: CreateSelectionFlags
+  flags: AppFlags
 ): Promise<InstallationSelection> => {
+  const app = appFromFlags(flags);
+  const board = app?.kind === "board";
   const media = [
     ["image", flags.imageGenerationTool],
     ["video", flags.videoGenerationTool],
@@ -91,12 +141,16 @@ export const createSelectionFromFlags = async (
       }
     }
   }
+  if (board) {
+    applyBoardPlugins(plugins);
+  }
   return installationSelectionSchema.parse({
     ...selected,
+    app,
     plugins: [...plugins.values()],
     tools: [...new Set([...(selected.tools ?? []), ...tools])],
     agent:
-      flags.disabledDefaultTool === undefined
+      board || flags.disabledDefaultTool === undefined
         ? selected.agent
         : {
             ...(selected.agent ?? defaultAgentConfiguration),
@@ -173,13 +227,18 @@ const editAppearance = async (draft: Draft): Promise<void> => {
 
 const editPlugins = async (draft: Draft, cwd: string): Promise<void> => {
   const items = await listRegistryItems(cwd);
-  const groups = groupAppPlugins(installationCatalog(items));
+  const groups = groupAppPlugins(
+    installationCatalog(items),
+    draft.selection.app?.kind
+  );
   for (;;) {
     // eslint-disable-next-line no-await-in-loop -- Each menu visit edits the current selection.
     const section = await choose(
       "Which plugin group would you like to configure?",
       [
-        { value: "picker", label: "Model selection" },
+        ...(draft.selection.app?.kind === "board"
+          ? []
+          : [{ value: "picker", label: "Model selection" }]),
         ...groups.map(({ title }) => ({ value: title, label: title })),
         back,
       ]
@@ -219,10 +278,16 @@ const editPlugins = async (draft: Draft, cwd: string): Promise<void> => {
 };
 
 const editSetup = async (draft: Draft, cwd: string): Promise<void> => {
+  const menu =
+    draft.selection.app?.kind === "board"
+      ? setupMenu.filter(
+          ({ value }) => value !== createCatalog.electron.menu.value
+        )
+      : setupMenu;
   for (;;) {
     /* eslint-disable no-await-in-loop -- Setup returns here after each edit. */
     const section = await choose("What would you like to configure in Setup?", [
-      ...setupMenu,
+      ...menu,
       back,
     ]);
     if (section === back.value) {
@@ -303,19 +368,31 @@ const catalogTitles = (ids: readonly string[]): string =>
     )
     .join(", ");
 
+const summarizeAgent = (selection: Readonly<InstallationSelection>): string => {
+  const { app, sandbox, tools, eve } = selection;
+  const sandboxName =
+    sandboxOptions.find(({ value }) => value === sandbox)?.label ?? sandbox;
+  const worker =
+    app?.kind === "board"
+      ? `${(app.agent?.capabilities ?? boardDefaultCapabilities).length} selected Factory capabilities · Vercel Sandbox`
+      : `${enabledEveDefaultTools(selection.agent).length} default tools · ${sandboxName}`;
+  const capabilities = [...tools, ...(eve ?? [])];
+  return capabilities.length > 0
+    ? `${worker} · ${catalogTitles(capabilities)}`
+    : worker;
+};
+
 const summarize = (
   selection: Readonly<InstallationSelection>,
   preset: string | undefined,
   shadcnArgs: readonly string[]
 ): void => {
-  const { gateway, plugins, sandbox, storage, tools, eve } = selection;
+  const { gateway, plugins, storage } = selection;
   const gatewayName =
     gatewayOptions.find(({ value }) => value === gateway)?.label ?? gateway;
   const storageName =
     storageOptions.find(({ value }) => value === storage?.source)?.label ??
     storage?.source;
-  const sandboxName =
-    sandboxOptions.find(({ value }) => value === sandbox)?.label ?? sandbox;
   const auth = (selection.auth ?? defaultAuthProviders).map(
     (provider) => authProviderLabels[provider]
   );
@@ -324,7 +401,7 @@ const summarize = (
     [
       `Appearance  ${preset ?? (shadcnArgs.length ? "Supplied shadcn options" : "Rhea")}`,
       `Plugins     ${catalogTitles(plugins.filter((id) => pluginAddress(id) !== desktop)) || "None selected"}`,
-      `Agent       ${enabledEveDefaultTools(selection.agent).length} default tools · ${sandboxName}${tools.length > 0 || (eve?.length ?? 0) > 0 ? ` · ${catalogTitles([...tools, ...(eve ?? [])])}` : ""}`,
+      `Agent       ${summarizeAgent(selection)}`,
       `Setup       ${gatewayName} · ${storageName} · ${plugins.some((id) => pluginAddress(id) === desktop) ? "Web and Electron" : "Web"} · ${auth.join(", ")}`,
     ].join("\n")
   );
@@ -339,7 +416,10 @@ export const promptCreateMenu = async <Setup>(
     selection: Readonly<InstallationSelection>;
   }>
 ): Promise<{ setup: Setup; appearance: readonly string[] }> => {
-  const draft: Draft = { selection, useDefaultModelPicker: true };
+  const draft: Draft = {
+    selection,
+    useDefaultModelPicker: selection.app?.kind !== "board",
+  };
   const cwd = project.targetDir;
   for (;;) {
     /* eslint-disable no-await-in-loop -- Menu navigation is sequential and review uses the latest edits. */

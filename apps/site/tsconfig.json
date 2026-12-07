@@ -19,6 +19,7 @@
     ],
     "paths": {
       "@/*": ["./*", "../chat/*"],
+      "@/components/factory-board/*": ["../board/components/factory-board/*"],
       "@/components/app-icons": [
         "./components/create-preview/application-icons.generated.tsx"
       ],
@@ -75,7 +76,7 @@
       "@/components/ui/command": [
         "./components/create-preview/preview-command.tsx"
       ],
-      "@/chatjs/plugins/search/search-command": [
+      "@/chatjs/ui/search/search-command": [
         "./components/create-preview/preview-search.tsx"
       ],
       "@/chatjs/plugins/search/search-surface": [
@@ -154,5 +155,5 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "factory-scaffold"]
+  "exclude": ["node_modules"]
 }

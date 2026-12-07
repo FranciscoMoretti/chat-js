@@ -292,7 +292,12 @@ const matching = (query: URLSearchParams, message: MessageView) => {
 export const createFactoryFixtureTransport = ({
   readOnly,
   rejectReplies,
-}: Readonly<{ readOnly: boolean; rejectReplies: boolean }>) => {
+  searchPageSize,
+}: Readonly<{
+  readOnly: boolean;
+  rejectReplies: boolean;
+  searchPageSize?: number;
+}>) => {
   const identity: Me = readOnly
     ? { ...fixtures.identity, can: { "project-factory/": ["read"] } }
     : fixtures.identity;
@@ -487,6 +492,38 @@ export const createFactoryFixtureTransport = ({
     return { tasks, cursor: tasks.at(-1)?.message.id ?? String(after) };
   };
 
+  const listThreads = (
+    roots: readonly MessageView[],
+    all: readonly MessageView[],
+    params: URLSearchParams
+  ) => {
+    const threads = roots
+      .map(summarize)
+      .filter(({ message }) =>
+        all.some(
+          (one) =>
+            (one.id === message.id || one.re === message.id) &&
+            matching(params, one)
+        )
+      )
+      .toReversed();
+    const before = params.get("before");
+    const start = threads.findIndex(({ message }) => message.id === before) + 1;
+    const pageSize = params.has("text") ? searchPageSize : undefined;
+    const page = threads.slice(
+      start,
+      pageSize === undefined ? undefined : start + pageSize
+    );
+    return {
+      threads: page,
+      cursor: String(cursor),
+      older:
+        start + page.length < threads.length
+          ? (page.at(-1)?.message.id ?? null)
+          : null,
+    };
+  };
+
   const read = async (
     request: Request,
     key: string,
@@ -532,20 +569,7 @@ export const createFactoryFixtureTransport = ({
         });
       }
       case "/threads": {
-        return Response.json({
-          threads: roots
-            .map(summarize)
-            .filter(({ message }) =>
-              all.some(
-                (one) =>
-                  (one.id === message.id || one.re === message.id) &&
-                  matching(params, one)
-              )
-            )
-            .toReversed(),
-          cursor: String(cursor),
-          older: null,
-        });
+        return Response.json(listThreads(roots, all, params));
       }
       case "/tasks": {
         return Response.json(listTasks(roots, params));

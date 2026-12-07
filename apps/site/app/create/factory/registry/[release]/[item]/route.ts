@@ -1,4 +1,4 @@
-import { release as current } from "@/factory-scaffold/revision.generated.json";
+import { release as current } from "@/public/create/factory/revision.generated.json";
 import appearance from "@/public/create/appearance.json";
 import agent from "@/public/create/factory/factory-agent.json";
 import board from "@/public/create/factory/factory-board.json";

@@ -136,7 +136,7 @@
       "adaptedSha256": "7e49845827447091a6493473779a05ba45cb8302e3703a6f9e4225dd6315cce2"
     },
     "base/search-command.tsx": {
-      "source": "packages/registry/src/plugins/search/src/search-command.tsx",
+      "source": "packages/registry/src/ui/search/search-command.tsx",
       "sha256": "d11cfc370df75547e70bfb638ee4070fdd4ad71f6455b4b5ae047e5c0725f756",
       "adaptedSha256": "edea32bd8e260b8821c7ba4a8ce26b47b255e2e19fa09774bf7a1278360323a8"
     },
@@ -439,7 +439,7 @@
       "adaptedSha256": "fadc92842aaf3fd85cefa916eaa0945282aea1128ed37c76937c6e0800f77d17"
     },
     "ui-sdk/search-command.tsx": {
-      "source": "packages/registry/src/plugins/search/src/search-command.ui-sdk.tsx",
+      "source": "packages/registry/src/ui/search/search-command.ui-sdk.tsx",
       "sha256": "3ab3176d3ed405ed0863f3bd1794fea14fbaf129bf2c62820e13d4df1061b4bb",
       "adaptedSha256": "f018de44cfb24054edbb69c7f1eec2dfb77fc6a35495b533219ffb56e862bc50"
     },

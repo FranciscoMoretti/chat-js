@@ -47,12 +47,16 @@ const removeFixtureFiles = async (): Promise<void> => {
 };
 
 const external = externalGatewayFixture();
+let registryAvailable = true;
 const registryServer = Bun.serve({
   async fetch(
     request: Readonly<Pick<Request, "url" | "json">> & {
       readonly headers: Readonly<Pick<Headers, "get">>;
     }
   ): Promise<Response> {
+    if (!registryAvailable) {
+      return new Response(null, { status: 503 });
+    }
     const path = new URL(request.url).pathname;
     if (path === "/paid-counter.json") {
       return Response.json(nativeToolFixture);
@@ -184,7 +188,7 @@ export function createStorageAdapter(options: {bucket: string}) {
         usage: { completion_tokens: 1, prompt_tokens: 1, total_tokens: 2 },
       });
     }
-    if (/^\/[a-z0-9-]+\.json$/u.test(path)) {
+    if (/^\/(?:radix\/|ui-sdk\/|eve\/)?[a-z0-9-]+\.json$/u.test(path)) {
       const file = Bun.file(
         nodePath.join(cliDirectory, "../registry/dist/r", path.slice(1))
       );
@@ -254,6 +258,128 @@ afterAll(async () => {
     removeFiles: removeFixtureFiles,
     server: registryServer,
   });
+});
+
+it("creates a Board with its selected Search plugin and replays the worker and migration", async () => {
+  const selection = {
+    app: {
+      kind: "board",
+      backend: "postgres",
+      agent: {
+        reasoning: "low",
+        capabilities: ["tool/glob", "@chatjs/deep-research"],
+      },
+    },
+    gateway: "vercel",
+    storage: { source: "memory" },
+    plugins: ["board-search"],
+  };
+  const name = "board-installed";
+  const replayName = "board-replayed";
+  const cwd = nodePath.join(root, name);
+  const create = async (directory: string, app: typeof selection) => {
+    await run(root, [
+      "node",
+      cliEntry,
+      "create",
+      directory,
+      "--yes",
+      "--installation",
+      JSON.stringify(app),
+      "--",
+      "--base",
+      "ui-sdk",
+    ]);
+  };
+  const originalEveRegistryUrl = process.env.CHATJS_EVE_REGISTRY_URL;
+  process.env.CHATJS_EVE_REGISTRY_URL = `http://127.0.0.1:${registryServer.port}/eve/{name}.json`;
+  try {
+    await create(name, selection);
+  } finally {
+    if (originalEveRegistryUrl === undefined) {
+      delete process.env.CHATJS_EVE_REGISTRY_URL;
+    } else {
+      process.env.CHATJS_EVE_REGISTRY_URL = originalEveRegistryUrl;
+    }
+  }
+  const recipePath = "chatjs/agent-recipe.json";
+  const { parseAgentRecipe } = await import("../src/helpers/agent-recipe");
+  const recipe = parseAgentRecipe(
+    await Bun.file(nodePath.join(cwd, recipePath)).json()
+  );
+  const workerTool = "integrations/factory/agent/tools/deepResearch.ts";
+  expect(await Bun.file(nodePath.join(cwd, workerTool)).exists()).toBe(true);
+  expect(
+    await Bun.file(nodePath.join(cwd, "agent/tools/deepResearch.ts")).exists()
+  ).toBe(false);
+  expect(
+    recipe.eve?.some((file) => file.path === "agent/tools/deepResearch.ts")
+  ).toBe(true);
+  const search = "chatjs/generated/installed-board-search.ts";
+  const chatSearch = "chatjs/plugins/search/db/search-schema.ts";
+  expect(
+    await Bun.file(nodePath.join(cwd, "application.config.ts")).text()
+  ).toContain('boardBackend: "postgres"');
+  expect(await Bun.file(nodePath.join(cwd, search)).text()).toContain(
+    "plugins/board-search"
+  );
+  expect(await Bun.file(nodePath.join(cwd, chatSearch)).exists()).toBe(false);
+  expect(
+    recipe.board?.some((file) => file.content.includes("FactoryBoardAccount"))
+  ).toBe(true);
+  await run(cwd, ["bun", "run", "test:types"]);
+
+  registryAvailable = false;
+  try {
+    await run(root, [
+      "node",
+      cliEntry,
+      "create",
+      replayName,
+      "--yes",
+      "--recipe",
+      nodePath.join(cwd, recipePath),
+    ]);
+  } finally {
+    registryAvailable = true;
+  }
+  const replay = nodePath.join(root, replayName);
+  expect(await Bun.file(nodePath.join(replay, workerTool)).text()).toBe(
+    await Bun.file(nodePath.join(cwd, workerTool)).text()
+  );
+  expect(await Bun.file(nodePath.join(replay, search)).text()).toBe(
+    await Bun.file(nodePath.join(cwd, search)).text()
+  );
+  await Promise.all(
+    (recipe.board ?? []).map(async (artifact) => {
+      expect(await Bun.file(nodePath.join(replay, artifact.path)).text()).toBe(
+        artifact.content
+      );
+    })
+  );
+
+  const plain = "board-without-search";
+  await create(plain, {
+    ...selection,
+    app: {
+      kind: "board",
+      backend: "managed",
+      agent: { reasoning: "low", capabilities: [] },
+    },
+    plugins: [],
+  });
+  const minimal = nodePath.join(root, plain);
+  expect(await Bun.file(nodePath.join(minimal, search)).text()).toContain(
+    "undefined"
+  );
+  expect(
+    await Bun.file(
+      nodePath.join(minimal, "chatjs/plugins/board-search/board-search.tsx")
+    ).exists()
+  ).toBe(false);
+  expect(await Bun.file(nodePath.join(minimal, chatSearch)).exists()).toBe(
+    false
+  );
 });
 
 const gatewaySource = (gateway: string): string => {

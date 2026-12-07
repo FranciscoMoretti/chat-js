@@ -19,6 +19,65 @@ import {
 } from "../../../registry/eve-catalog";
 import { createCatalog } from "../../../registry/create-catalog";
 import type { MediaKind } from "../../../registry/provider-capabilities";
+import factoryPreset from "../../../../apps/board/scaffold/integrations/factory/agent-preset.json";
+import type { BoardAppSelection } from "../../../registry/board-app-selection";
+
+export const boardDefaultCapabilities = factoryPreset.capabilities
+  .filter((capability) => capability.default)
+  .map(({ id }) => id);
+
+export const disableBoardDefaultTools = (
+  tools: readonly string[],
+  eveItems: readonly string[]
+): NonNullable<BoardAppSelection["agent"]> => {
+  for (const tool of tools) {
+    if (!boardDefaultCapabilities.includes(tool)) {
+      throw new Error(
+        `Factory does not have a selectable default tool named ${tool}.`
+      );
+    }
+    if (eveItems.includes(tool)) {
+      throw new Error(`Remove the disable override before installing ${tool}.`);
+    }
+  }
+  return {
+    reasoning: "provider-default",
+    capabilities: boardDefaultCapabilities.filter((id) => !tools.includes(id)),
+  };
+};
+
+const isFactoryCapability = (id: string) =>
+  factoryPreset.capabilities.some((capability) => capability.id === id) ||
+  factoryPreset.bundled.some((capability) => capability.id === id) ||
+  Object.hasOwn(factoryPreset.unavailable, id);
+
+const editFactoryCapabilities = async (app: BoardAppSelection) => {
+  const current = app.agent?.capabilities ?? boardDefaultCapabilities;
+  const options = factoryPreset.capabilities.map(
+    ({ id, title, description }) => ({
+      value: id,
+      label: title,
+      hint: description,
+    })
+  );
+  const capabilities = await chooseMany(
+    "Which Factory capabilities would you like to enable?",
+    options,
+    current.filter((id) => options.some((option) => option.value === id))
+  );
+  if (capabilities !== undefined) {
+    app.agent = {
+      ...app.agent,
+      reasoning: app.agent?.reasoning ?? "provider-default",
+      capabilities: [
+        ...current.filter(
+          (id) => !options.some((option) => option.value === id)
+        ),
+        ...capabilities,
+      ],
+    };
+  }
+};
 
 const mediaSlots = { image: "generateImage", video: "generateVideo" } as const;
 
@@ -164,11 +223,13 @@ export const editExternalMedia = async (
   return true;
 };
 
-const loadEveCatalog = async () => {
+const loadEveCatalog = async (board: boolean) => {
   const items = await createCatalog.eveItem.choices.load();
   return items.filter(
     (item) =>
-      !eveDefaultToolIds.some((id) => id === item.id) &&
+      !(board
+        ? isFactoryCapability(item.id)
+        : eveDefaultToolIds.some((id) => id === item.id)) &&
       eveCompositionIssue(item.id) === undefined
   );
 };
@@ -238,7 +299,11 @@ const editEveAddresses = async (
           if (!parsed.success) {
             return parsed.error.issues[0]?.message;
           }
-          if (eveDefaultToolIds.some((tool) => tool === parsed.data)) {
+          if (selection.app?.kind === "board") {
+            if (isFactoryCapability(parsed.data)) {
+              return "Factory manages this capability through its worker preset.";
+            }
+          } else if (eveDefaultToolIds.some((tool) => tool === parsed.data)) {
             return "Use Default EVE tools to configure this tool.";
           }
           return eveCompositionIssue(parsed.data);
@@ -294,15 +359,21 @@ const editEveAddresses = async (
 const editAgentTools = async (
   selection: InstallationSelection,
   cwd: string,
-  getCatalog: typeof loadEveCatalog
+  getCatalog: () => ReturnType<typeof loadEveCatalog>
 ): Promise<void> => {
+  const board = selection.app?.kind === "board" ? selection.app : undefined;
   for (;;) {
     /* eslint-disable no-await-in-loop -- Tools returns here after each edit. */
     const action = await choose("Tools", [
-      { value: "app", label: createCatalog.tool.label },
-      { value: "default", label: createCatalog.disabledDefaultTool.label },
+      ...(board ? [] : [{ value: "app", label: createCatalog.tool.label }]),
+      {
+        value: "default",
+        label: board
+          ? "Factory capabilities"
+          : createCatalog.disabledDefaultTool.label,
+      },
       { value: "eve", label: "More EVE tools" },
-      { value: "media", label: "External media tool" },
+      ...(board ? [] : [{ value: "media", label: "External media tool" }]),
       back,
     ]);
     if (action === back.value) {
@@ -312,7 +383,9 @@ const editAgentTools = async (
       await editAppTools(selection, cwd);
     }
     if (action === "default") {
-      await editDefaultTools(selection);
+      await (board
+        ? editFactoryCapabilities(board)
+        : editDefaultTools(selection));
     }
     if (action === "media") {
       await editExternalMedia(selection, cwd);
@@ -333,6 +406,7 @@ export const editAgent = async (
   selection: InstallationSelection,
   cwd: string
 ): Promise<void> => {
+  const board = selection.app?.kind === "board";
   const categories = [
     ...Object.entries(eveCategories).map(([value, label]) => ({
       value,
@@ -342,14 +416,16 @@ export const editAgent = async (
   ];
   let loaded: Awaited<ReturnType<typeof loadEveCatalog>> | undefined;
   const getCatalog = async () => {
-    loaded ??= await loadEveCatalog();
+    loaded ??= await loadEveCatalog(board);
     return loaded;
   };
   for (;;) {
     // eslint-disable-next-line no-await-in-loop -- Agent can be edited in any order.
     const section = await choose("What would you like to configure in Agent?", [
       ...categories,
-      { value: "sandbox", label: createCatalog.sandboxProvider.label },
+      ...(board
+        ? []
+        : [{ value: "sandbox", label: createCatalog.sandboxProvider.label }]),
       { value: "address", label: "Manage capabilities by address" },
       back,
     ]);

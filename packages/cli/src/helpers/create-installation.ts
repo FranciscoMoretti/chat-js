@@ -58,6 +58,11 @@ export const readCreateInstallation = (input: CreateInstallationInput) => {
     );
   }
   const requested = readInstallationInput(appPreset ?? installation ?? "");
+  if (requested.app?.kind === "board" && requested.agent !== undefined) {
+    throw new Error(
+      "Use app.agent to configure the Factory worker in a Board preset."
+    );
+  }
   const resolution = resolveInstallationSelection(
     {
       ...requested,

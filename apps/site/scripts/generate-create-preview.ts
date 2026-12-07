@@ -236,18 +236,24 @@ sources["style-registry.css"] = {
   adaptedSha256: hash(adapted),
 };
 const previewSearchModules = {
-  "search-command": ["base", "ui-sdk"],
-  "search-surface": ["base", "radix", "ui-sdk"],
+  "search-command": {
+    target: "chatjs/ui/search/search-command.tsx",
+    bases: ["base", "ui-sdk"],
+  },
+  "search-surface": {
+    target: "chatjs/plugins/search/search-surface.tsx",
+    bases: ["base", "radix", "ui-sdk"],
+  },
 } as const;
 await Promise.all(
-  Object.entries(previewSearchModules).flatMap(([name, searchBases]) => {
+  Object.entries(previewSearchModules).flatMap(([name, module]) => {
     const entry = uiImplementations.find(
-      ({ target }) => target === `chatjs/plugins/search/${name}.tsx`
+      ({ target }) => target === module.target
     );
     if (!entry) {
       throw new Error(`Missing native Search implementations for ${name}.`);
     }
-    return searchBases.map(async (base) => {
+    return module.bases.map(async (base) => {
       const sourcePath = uiSourcePath(entry, base);
       const sourceContent = await readFile(
         new URL(`../../../${sourcePath}`, import.meta.url),

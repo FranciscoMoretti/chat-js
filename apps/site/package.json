@@ -19,6 +19,7 @@
     "@base-ui/react": "^1.8.0",
     "@chat-js/registry": "workspace:*",
     "@chat-js/thread": "workspace:*",
+    "@chatjs/board": "workspace:*",
     "@chatjs/brand": "workspace:*",
     "@chatjs/chat": "workspace:*",
     "@hookform/resolvers": "^5.2.1",

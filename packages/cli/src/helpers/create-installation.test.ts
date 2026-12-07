@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { encodeAppPreset } from "../../../registry/app-preset";
+import type { InstallationSelection } from "../../../registry/installation";
 import { expect, test } from "bun:test";
 import {
   assertExclusiveInstallation,
@@ -54,6 +55,34 @@ test("complete selection rejects invalid or ambiguous inputs before scaffolding"
       yes: true,
     });
   }).not.toThrow();
+});
+
+test("Board presets configure their worker through app.agent", () => {
+  const selection: InstallationSelection = {
+    app: {
+      kind: "board",
+      backend: "managed",
+      agent: {
+        model: "test/model",
+        reasoning: "low",
+        capabilities: ["tool/read_file"],
+      },
+    },
+    gateway: "vercel",
+    plugins: [],
+    tools: [],
+  };
+  expect(
+    readCreateInstallation({ appPreset: encodeAppPreset(selection) })
+  ).toEqual(selection);
+  expect(() =>
+    readCreateInstallation({
+      installation: JSON.stringify({
+        ...selection,
+        agent: { model: "test/ignored" },
+      }),
+    })
+  ).toThrow("Use app.agent to configure the Factory worker");
 });
 
 test("generated shell command preserves custom values as one argument", () => {

@@ -1,7 +1,5 @@
-import { release as factoryRelease } from "../factory-scaffold/revision.generated.json";
-import cliPackage from "../../../packages/cli/package.json";
 import type { FactoryAgentDraft } from "./create-factory-agent";
-import { encodeFactoryAgent } from "./create-factory-agent";
+import { boardBackends } from "../../../packages/registry/board-app-selection";
 import type { InstallationSelection } from "../../../packages/registry/installation";
 import { defaultAuthProviders } from "../../../packages/registry/installation";
 import { createCatalog } from "../../../packages/registry/create-catalog";
@@ -14,9 +12,7 @@ export const interfaceLabels = {
   board: "Board",
 } as const;
 
-export const factoryCliVersion = cliPackage.version;
-export const factoryDirectory = "my-factory";
-export const factoryBoardBackends = ["managed", "postgres"] as const;
+export const factoryBoardBackends = boardBackends;
 export type FactoryBoardBackend = (typeof factoryBoardBackends)[number];
 export const defaultFactoryBoardBackend =
   "managed" satisfies FactoryBoardBackend;
@@ -47,53 +43,26 @@ export const factoryBoardBackendChoices = {
 >;
 export const managedBoardStorage = "Included with Vercel Board";
 export const defaultFactoryGateway = createCatalog.gateway.defaultValue;
-const registryItems = ["factory-board", "factory-worker", "factory-agent"];
 
-export const factoryInstallation = (
-  gateway: string,
-  auth: NonNullable<InstallationSelection["auth"]> = defaultAuthProviders,
-  storage?: InstallationSelection["storage"]
-): InstallationSelection => ({
+export const factoryInstallation = ({
+  gateway,
+  auth = defaultAuthProviders,
+  storage,
+  backend = defaultFactoryBoardBackend,
+  agent,
+  search = true,
+}: Readonly<{
+  gateway: string;
+  auth?: NonNullable<InstallationSelection["auth"]>;
+  storage?: InstallationSelection["storage"];
+  backend?: FactoryBoardBackend;
+  agent?: FactoryAgentDraft;
+  search?: boolean;
+}>): InstallationSelection => ({
+  app: { kind: "board", backend, agent },
   gateway,
   auth,
   storage,
-  plugins: ["search"],
+  plugins: search ? ["board-search"] : [],
   tools: [],
 });
-
-export const factorySetupArguments = ({
-  origin,
-  agent,
-  backend,
-}: Readonly<{
-  origin: string;
-  agent: Readonly<FactoryAgentDraft>;
-  backend: FactoryBoardBackend;
-}>) => {
-  const encoded = encodeFactoryAgent(agent);
-  return [
-    ["cd", factoryDirectory],
-    [
-      "bunx",
-      "--bun",
-      "shadcn",
-      "add",
-      "--yes",
-      "--overwrite",
-      ...registryItems.map(
-        (name) =>
-          new URL(
-            `/create/factory/registry/${factoryRelease}/${name}.json`,
-            origin
-          ).href
-      ),
-    ],
-    [
-      "bun",
-      "scripts/install-factory.mts",
-      "--board-backend",
-      backend,
-      ...(encoded === null ? [] : ["--agent", encoded]),
-    ],
-  ];
-};

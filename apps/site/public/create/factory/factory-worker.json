@@ -228,8 +228,8 @@
       "content": "import { defineTool } from \"eve/tools\";\nimport { bash } from \"eve/tools/bash\";\nimport { threadOf } from \"../lib/board\";\nimport { isLocalBoardServer } from \"../../lib/local-board\";\nimport { give } from \"../lib/credentials\";\n\n// eve's bash, renewing the sandbox's credentials first when they're near their end.\nexport default defineTool({\n  ...bash,\n  async *execute(input, ctx) {\n    const thread = threadOf(ctx.session);\n    if (thread && (!isLocalBoardServer() || process.env.FACTORY_LOCAL_SANDBOX === \"1\")) await give(ctx, thread);\n    const output = await bash.execute(input, ctx);\n    if (Symbol.asyncIterator in Object(output)) yield* output as AsyncIterable<never>;\n    else yield output as never;\n  },\n});\n"
     },
     {
-      "path": "integrations/factory/agent/tools/edit_file.ts",
       "type": "registry:file",
+      "path": "integrations/factory/agent/tools/edit_file.ts",
       "target": "~/integrations/factory/agent/tools/edit_file.ts",
       "content": "export { default } from \"eve/tools/edit_file\";\n"
     },
@@ -390,20 +390,20 @@
       "content": "export const factoryAgent = {\n  model: \"anthropic/claude-opus-5.5\",\n  reasoning: \"provider-default\",\n  defaultTools: true,\n} as const;\n"
     },
     {
-      "path": "integrations/factory/lib/gateway.ts",
       "type": "registry:file",
+      "path": "integrations/factory/lib/gateway.ts",
       "target": "~/integrations/factory/lib/gateway.ts",
       "content": "import { gatewayType } from \"../../../chatjs/providers/gateway-defaults\";\n\n// The generated scaffold narrows gatewayType to the adapter it installed.\nconst installedGateway: string = gatewayType;\nexport const usesVercelGateway = installedGateway === \"vercel\";\n"
     },
     {
-      "path": "integrations/factory/lib/account-schema.ts",
       "type": "registry:file",
+      "path": "integrations/factory/lib/account-schema.ts",
       "target": "~/integrations/factory/lib/account-schema.ts",
       "content": "import { pgSchema, pgTable, text } from \"drizzle-orm/pg-core\";\n\nimport { user } from \"../../../lib/db/schema\";\n\n// Drizzle creates the namespace. Board owns the tables and their migrations.\nexport const factoryBoardSchema = pgSchema(\"factory_board\");\n\nexport const factoryBoardAccount = pgTable(\"FactoryBoardAccount\", {\n  userId: text(\"userId\").primaryKey().references(() => user.id, { onDelete: \"cascade\" }),\n  handle: text(\"handle\").notNull().unique(),\n});\n"
     },
     {
-      "path": "integrations/factory/lib/board-account.ts",
       "type": "registry:file",
+      "path": "integrations/factory/lib/board-account.ts",
       "target": "~/integrations/factory/lib/board-account.ts",
       "content": "import { createHash } from \"node:crypto\";\nimport { eq } from \"drizzle-orm\";\n\nimport { db } from \"../../../lib/db/client\";\nimport { factoryBoardAccount } from \"./account-schema\";\n\ntype Account = { id: string; name: string; image?: string | null };\n\nfunction newHandle(account: Account): string {\n  const name = account.name.normalize(\"NFKD\").toLowerCase()\n    .replace(/\\p{M}/gu, \"\").replace(/[^a-z0-9]+/gu, \"-\")\n    .replace(/^-|-$/gu, \"\").slice(0, 13).replace(/-$/u, \"\") || \"member\";\n  const key = createHash(\"sha256\").update(account.id).digest(\"hex\").slice(0, 16);\n  return `m-${name}-${key}`;\n}\n\nexport async function boardAccount(account: Account) {\n  const find = async () => (await db.select({ handle: factoryBoardAccount.handle })\n    .from(factoryBoardAccount).where(eq(factoryBoardAccount.userId, account.id)))[0];\n  let identity = await find();\n  if (!identity) {\n    await db.insert(factoryBoardAccount)\n      .values({ userId: account.id, handle: newHandle(account) })\n      .onConflictDoNothing({ target: factoryBoardAccount.userId });\n    identity = await find();\n    if (!identity) throw new Error(\"Could not bind the Board account.\");\n  }\n  const image = account.image ? URL.parse(account.image) : null;\n  const avatar = image?.protocol === \"https:\" ? image.href : undefined;\n  return { handle: identity.handle, name: account.name, avatar };\n}\n"
     },
