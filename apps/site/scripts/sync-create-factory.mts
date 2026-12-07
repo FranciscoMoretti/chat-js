@@ -14,7 +14,7 @@ const boardPin = `@vercel/board@${version}`;
 const check = process.argv.includes("--check");
 if (
   installedBoard.version !== version ||
-  String(sitePackage.dependencies["@vercel/board"]) !== version
+  sitePackage.dependencies["@vercel/board"] !== version
 ) {
   throw new Error(
     `Factory preview has Board ${installedBoard.version}, expected ${version}. Run bun install.`
