@@ -2,7 +2,7 @@
 
 import { LoaderCircle, MessageSquare, X } from "lucide-react";
 import type { ComponentType } from "react";
-import React, { useRef } from "react";
+import React, { useCallback, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -52,16 +52,20 @@ interface SearchResult {
 
 export const SearchResultsView = <Result extends SearchResult>({
   query,
+  inputLabel,
+  autoFocus = false,
   onQueryChange,
   onClose,
   searching,
   pending,
   error,
+  errorMessage,
   items,
   isSearch,
   onSelect,
   onRetry,
   pagination,
+  emptyMessage,
   surface = "chats",
   icons,
 }: {
@@ -73,11 +77,14 @@ export const SearchResultsView = <Result extends SearchResult>({
     >
   >;
   readonly query: string;
+  readonly inputLabel?: string;
+  readonly autoFocus?: boolean;
   readonly onQueryChange: (query: string) => void;
   readonly onClose: () => void;
   readonly searching: boolean;
   readonly pending: boolean;
   readonly error: boolean;
+  readonly errorMessage?: string;
   readonly items: readonly Result[];
   readonly isSearch: boolean;
   readonly onSelect: (item: Result) => void;
@@ -85,13 +92,30 @@ export const SearchResultsView = <Result extends SearchResult>({
   readonly pagination?: {
     readonly loading: boolean;
     readonly disabled: boolean;
+    readonly label?: string;
     readonly onLoadMore: () => void;
   };
+  readonly emptyMessage?: string;
 }): React.JSX.Element => {
   const Spinner = icons?.spinner ?? LoaderCircle;
   const ResultIcon = icons?.result ?? MessageSquare;
   const CloseIcon = icons?.close ?? X;
   const inputRef = useRef<HTMLInputElement>(null);
+  const attachInput = useCallback(
+    (input: HTMLInputElement | null): (() => void) | undefined => {
+      inputRef.current = input;
+      if (input === null || !autoFocus) {
+        return undefined;
+      }
+      const frame = requestAnimationFrame(() => {
+        input.focus();
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+      };
+    },
+    [autoFocus]
+  );
   const renderContents = (input: React.JSX.Element): React.JSX.Element => (
     <>
       <div className="flex items-center pe-2 *:data-[slot=command-input-wrapper]:min-w-0 *:data-[slot=command-input-wrapper]:flex-1">
@@ -159,7 +183,9 @@ export const SearchResultsView = <Result extends SearchResult>({
         )}
         {error && (
           <Alert variant="destructive">
-            <AlertDescription>Could not search {surface}.</AlertDescription>
+            <AlertDescription>
+              {errorMessage ?? `Could not search ${surface}.`}
+            </AlertDescription>
             <AlertAction>
               <Button variant="ghost" size="sm" onClick={onRetry}>
                 Retry
@@ -170,9 +196,10 @@ export const SearchResultsView = <Result extends SearchResult>({
         {!pending && !error && !searching && items.length === 0 && (
           <Empty className="p-4">
             <EmptyDescription>
-              {isSearch
-                ? `No ${surface} found. Try different words.`
-                : `Your recent ${surface} will appear here.`}
+              {emptyMessage ??
+                (isSearch
+                  ? `No ${surface} found. Try different words.`
+                  : `Your recent ${surface} will appear here.`)}
             </EmptyDescription>
           </Empty>
         )}
@@ -210,7 +237,9 @@ export const SearchResultsView = <Result extends SearchResult>({
               pagination.onLoadMore();
             }}
           >
-            {pagination.loading ? "Loading…" : `Load more ${surface}`}
+            {pagination.loading
+              ? "Loading…"
+              : (pagination.label ?? `Load more ${surface}`)}
           </Button>
         )}
       </CommandList>
@@ -218,9 +247,10 @@ export const SearchResultsView = <Result extends SearchResult>({
   );
   return (
     <SearchCommand
-      inputRef={inputRef}
+      inputRef={autoFocus ? attachInput : inputRef}
       inputLabel={
-        surface === "chats" ? "Search conversations" : "Search threads"
+        inputLabel ??
+        (surface === "chats" ? "Search conversations" : "Search threads")
       }
       query={query}
       onQueryChange={onQueryChange}
