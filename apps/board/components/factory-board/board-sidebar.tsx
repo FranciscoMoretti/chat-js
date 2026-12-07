@@ -39,7 +39,7 @@ export const BoardSidebar = ({
   channels: ChannelView[];
   location: BoardLocation;
   navigate: (location: BoardLocation) => void;
-  onSearch: () => void;
+  onSearch?: () => void;
   onCreateChannel?: () => void;
   loading: boolean;
 }) => {
@@ -62,18 +62,20 @@ export const BoardSidebar = ({
             <span className="text-muted-foreground block text-xs">Board</span>
           </div>
         </div>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              className="bg-sidebar-accent"
-              onClick={onSearch}
-              disabled={!channels.length}
-            >
-              <Search />
-              <span>Search Board</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        {onSearch && (
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                className="bg-sidebar-accent"
+                onClick={onSearch}
+                disabled={!channels.length}
+              >
+                <Search />
+                <span>Search Board</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        )}
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>

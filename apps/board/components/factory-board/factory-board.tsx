@@ -8,7 +8,7 @@ import {
 import { compileAccess } from "@vercel/board/access";
 import type { MessageView } from "@vercel/board";
 import { startTransition, useEffect, useState } from "react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ComponentType } from "react";
 import type { ChatAccount } from "@/components/chat/chat-account";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { boardApi, makeBoardClient } from "./board-client";
@@ -16,7 +16,7 @@ import type { FactoryBoardClient } from "./board-client";
 import { BoardContent } from "./board-content";
 import { boardHref, boardLocation } from "./board-location";
 import type { BoardLocation } from "./board-location";
-import { BoardSearch } from "./board-search";
+import type { BoardSearchProps } from "./board-search-props";
 import { BoardSidebar } from "./board-sidebar";
 import { BoardThread } from "./board-thread";
 import { NewChannel } from "./new-channel";
@@ -27,6 +27,7 @@ interface BoardProps {
   initialLocation: BoardLocation;
   channelPrefix: string;
   fixture?: FactoryBoardClient;
+  search?: ComponentType<BoardSearchProps>;
 }
 
 const BoardPanel = ({
@@ -35,13 +36,17 @@ const BoardPanel = ({
   initialLocation,
   channelPrefix,
   installed,
-}: Pick<BoardProps, "account" | "initialLocation" | "channelPrefix"> & {
+  search: Search,
+}: Omit<BoardProps, "fixture"> & {
   board: FactoryBoardClient;
   installed: boolean;
 }) => {
   const cache = useQueryClient();
   const [location, setLocation] = useState(initialLocation);
   const [searchOpen, setSearchOpen] = useState(false);
+  if (Search === undefined && searchOpen) {
+    setSearchOpen(false);
+  }
   const [newChannelOpen, setNewChannelOpen] = useState(false);
   const [tasksState, setTasksState] = useState("open");
   const data = useBoardView(board, location, tasksState);
@@ -58,7 +63,7 @@ const BoardPanel = ({
       window.history.pushState(null, "", boardHref(next));
     }
   };
-  const openMessage = (message: MessageView) => {
+  const openMessage = (message: Pick<MessageView, "id" | "channel">) => {
     setSearchOpen(false);
     navigate({
       view: location.view === "tasks" && !searchOpen ? "tasks" : "channel",
@@ -87,6 +92,11 @@ const BoardPanel = ({
     };
   }, [installed]);
   useEffect(() => {
+    if (!Search) {
+      return () => {
+        /* A Board without Search owns no keyboard shortcut. */
+      };
+    }
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -97,7 +107,7 @@ const BoardPanel = ({
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [Search]);
   useEffect(() => {
     if (!installed) {
       return () => {
@@ -132,9 +142,13 @@ const BoardPanel = ({
         location={location}
         navigate={navigate}
         loading={data.channelLoading}
-        onSearch={() => {
-          setSearchOpen(true);
-        }}
+        onSearch={
+          Search
+            ? () => {
+                setSearchOpen(true);
+              }
+            : undefined
+        }
         onCreateChannel={
           access?.can("post", `${channelPrefix}new`) === true
             ? () => {
@@ -170,9 +184,9 @@ const BoardPanel = ({
           )}
         </div>
       </SidebarInset>
-      {searchOpen && (
-        <BoardSearch
-          board={board}
+      {Search && searchOpen && (
+        <Search
+          loadThreads={board.threads}
           channels={data.channels}
           selected={data.channel}
           onSelect={openMessage}
