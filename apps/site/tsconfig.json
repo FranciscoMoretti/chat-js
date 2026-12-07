@@ -76,7 +76,7 @@
       "@/components/ui/command": [
         "./components/create-preview/preview-command.tsx"
       ],
-      "@/chatjs/plugins/search/search-command": [
+      "@/chatjs/ui/search/search-command": [
         "./components/create-preview/preview-search.tsx"
       ],
       "@/chatjs/plugins/search/search-surface": [

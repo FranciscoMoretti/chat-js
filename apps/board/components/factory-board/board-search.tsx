@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { SearchCommand } from "@/chatjs/plugins/search/search-command";
+import { SearchCommand } from "@/chatjs/ui/search/search-command";
 import { CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";

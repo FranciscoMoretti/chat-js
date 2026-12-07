@@ -30,10 +30,9 @@ export const uiImplementations: readonly UiImplementation[] = [
       "packages/registry/src/plugins/search/src/search-surface.ui-sdk.tsx",
   },
   {
-    target: "chatjs/plugins/search/search-command.tsx",
-    source: "packages/registry/src/plugins/search/src/search-command.tsx",
-    "ui-sdk":
-      "packages/registry/src/plugins/search/src/search-command.ui-sdk.tsx",
+    target: "chatjs/ui/search/search-command.tsx",
+    source: "packages/registry/src/ui/search/search-command.tsx",
+    "ui-sdk": "packages/registry/src/ui/search/search-command.ui-sdk.tsx",
   },
   {
     target: "chatjs/plugins/sharing/ui/share-menu-surface.tsx",

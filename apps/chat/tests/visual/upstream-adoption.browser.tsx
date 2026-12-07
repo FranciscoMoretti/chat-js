@@ -6,7 +6,7 @@ import { EveInteraction } from "@/components/eve/eve-pending-input";
 import type { Interaction, Answer } from "eve/events";
 
 import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
-import { EveSearchResultsView } from "@/chatjs/plugins/search/search-results-view";
+import { SearchResultsView } from "@/chatjs/ui/search/search-results-view";
 import { mount, unmount } from "./primitive-mount";
 import "./sandbox.css";
 
@@ -140,16 +140,12 @@ for (const viewport of [
     const fixture = await mount(
       <main dir={viewport.dir} className="mx-auto grid max-w-2xl gap-4 p-4">
         {[false, true].map((error) => (
-          <EveSearchResultsView
+          <SearchResultsView
             key={String(error)}
-            disableLoadMore
             error={error}
-            hasMore={false}
             isSearch
             items={[]}
-            loadingMore={false}
             onClose={noop}
-            onLoadMore={noop}
             onQueryChange={noop}
             onRetry={retry}
             onSelect={noop}

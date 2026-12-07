@@ -8,15 +8,12 @@ const searchFiles = [
   "chatjs/plugins/search/router.ts",
   "chatjs/plugins/search/search-backfill.ts",
   "chatjs/plugins/search/search-chats.tsx",
-  "chatjs/plugins/search/search-command.tsx",
   "chatjs/plugins/search/search-surface.tsx",
   "chatjs/plugins/search/search-surface-props.ts",
   "chatjs/plugins/search/search-hook.ts",
   "chatjs/plugins/search/search-queries.ts",
-  "chatjs/plugins/search/search-results-view.tsx",
   "chatjs/plugins/search/search-schema.ts",
   "chatjs/plugins/search/search-text.ts",
-  "chatjs/plugins/search/use-debounced-search.ts",
   "agent/hooks/search.ts",
 ];
 
@@ -29,19 +26,7 @@ const searchItem = definePluginItem(
       "lucide-react",
     ],
     name: "search",
-    board: {
-      description: "Find messages and open threads across Board channels.",
-      slot: "thread-search",
-    },
-    registryDependencies: [
-      "alert",
-      "button",
-      "command",
-      "dialog",
-      "empty",
-      "sidebar",
-      "skeleton",
-    ],
+    registryDependencies: ["dialog", "sidebar", "@chatjs/search-ui"],
     description: "Search chat titles and conversation text",
     files: searchFiles.map((file) => ({
       path: file.startsWith("chatjs/plugins/search/")

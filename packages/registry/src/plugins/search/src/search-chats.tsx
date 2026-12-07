@@ -19,8 +19,8 @@ import { SearchSurface } from "@/chatjs/plugins/search/search-surface";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { useTRPC } from "@/trpc/react";
 
-import { EveSearchResultsView } from "./search-results-view";
-import { useDebouncedSearch } from "./use-debounced-search";
+import { SearchResultsView } from "@/chatjs/ui/search/search-results-view";
+import { useDebouncedSearch } from "@/chatjs/ui/search/use-debounced-search";
 
 const SearchResults = ({
   onSelect,
@@ -122,7 +122,7 @@ const SearchResults = ({
     return true;
   });
   return (
-    <EveSearchResultsView
+    <SearchResultsView
       onClose={onClose}
       query={query}
       onQueryChange={(value) => {
@@ -144,18 +144,24 @@ const SearchResults = ({
       error={failed}
       items={distinct}
       isSearch={isSearch}
-      onSelect={onSelect}
+      onSelect={({ branchId }) => {
+        onSelect(branchId);
+      }}
 
       onRetry={() => {
         void active.refetch();
       }}
-      hasMore={!waiting && !failed && active.hasNextPage}
-      loadingMore={active.isFetchingNextPage}
-
-      onLoadMore={() => {
-        void active.fetchNextPage();
-      }}
-      disableLoadMore={active.isFetching || changingQuery}
+      pagination={
+        !waiting && !failed && active.hasNextPage
+          ? {
+              loading: active.isFetchingNextPage,
+              disabled: active.isFetching || changingQuery,
+              onLoadMore: () => {
+                void active.fetchNextPage();
+              },
+            }
+          : undefined
+      }
     />
   );
 };
