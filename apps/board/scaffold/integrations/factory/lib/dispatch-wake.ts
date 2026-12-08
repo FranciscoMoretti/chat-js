@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-export type AgentMessage = { thread: string; key: string; text: string };
+export type AgentMessage = { thread: string; key: string; text: string; directMention?: boolean };
 export type Deliver = (message: AgentMessage, signal: AbortSignal) => Promise<void>;
 
 const attemptTimeoutMs = 30_000;

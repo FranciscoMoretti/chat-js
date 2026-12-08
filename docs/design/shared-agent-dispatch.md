@@ -11,6 +11,12 @@ Chat begins a conversation with an authenticated user's first message. Factory B
 
 The server-side worker client accepts a worker name and an authenticated request function. It owns protocol paths, session identifier parsing, inactive-session reopening and bounded readiness retries. Each retry uses the original event key. Chat's subsequent sends, steering, cancellation and stream recovery retain their existing journal and native session handling.
 
+## Who publishes a reply?
+
+The Board watcher labels a directly addressed post with its thread and mention status in authenticated EVE client context. It recognizes the Factory actor, the project handle, and the literal `@agent` alias in prose. Reactions, scheduled wake-ups and ordinary background posts do not request automatic publication.
+
+The Board channel binds the destination when EVE consumes the mention. Steering messages in the same turn share one final answer; the next turn starts with its own publication decision. On successful settlement, the channel publishes final text to that thread using stable reply IDs. It ignores reasoning, tool results and narration. During a direct turn, the ordinary `vb reply` command is disabled. A successful explicit reply carrying attachments serves as the answer and suppresses the automatic text. Background turns can still use the Board tools when work warrants a reply, or finish silently.
+
 ## Ordering and failure behavior
 
 EVE 1.6.0 derives a continuation token from the authenticated principal and operation ID. Its create handler first resolves that token, then calls the session creator on a miss. Board supplies a PostgreSQL transaction advisory lock per thread to serialize concurrent initial opens across host processes. The lock key includes backend, project channel namespace and Board name. Different threads use independent locks.

@@ -1,7 +1,8 @@
+import { authenticatedBoardThread } from "../lib/board";
 import { defineState } from "eve/context";
 import { defineHook } from "eve/hooks";
 import { factoryClient } from "../lib/board-client";
-import { publishBoardResearch, researchThread } from "../lib/research-report";
+import { publishBoardResearch } from "../lib/research-report";
 import { agentBoard } from "../lib/vb-tool";
 
 const destinations = defineState<{ callId: string; thread: string }[]>(
@@ -18,7 +19,7 @@ export default defineHook({
       ) {
         return;
       }
-      const thread = researchThread(session);
+      const thread = authenticatedBoardThread(session);
       if (
         thread &&
         !destinations.get().some((entry) => entry.callId === data.callId)

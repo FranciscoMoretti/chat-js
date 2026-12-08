@@ -1,11 +1,9 @@
+import { authenticatedBoardThread } from "../../../apps/board/scaffold/integrations/factory/agent/lib/board";
 import { rejects } from "node:assert/strict";
 import { expect, mock, test } from "bun:test";
 import { toolOutputSchema } from "../../../apps/chat/lib/eve/tool-result";
 import { researchResult } from "./tools/deep-research/agent/lib/research/schemas";
-import {
-  publishBoardResearch,
-  researchThread,
-} from "../../../apps/board/scaffold/integrations/factory/agent/lib/research-report";
+import { publishBoardResearch } from "../../../apps/board/scaffold/integrations/factory/agent/lib/research-report";
 
 const local = {
   authenticator: "factory-board",
@@ -18,15 +16,17 @@ const runtime = { ...local, authenticator: "oidc", principalType: "runtime" };
 test("only a root Factory worker binds Board publication to its authenticated thread", () => {
   for (const identity of [local, runtime]) {
     expect(
-      researchThread({ auth: { initiator: identity, current: identity } })
+      authenticatedBoardThread({
+        auth: { initiator: identity, current: identity },
+      })
     ).toBe("123");
     expect(
-      researchThread({
+      authenticatedBoardThread({
         auth: { initiator: { ...identity, attributes: {} }, current: identity },
       })
     ).toBe("123");
     expect(
-      researchThread({
+      authenticatedBoardThread({
         parent: {},
         auth: { initiator: identity, current: identity },
       })
@@ -37,7 +37,7 @@ test("only a root Factory worker binds Board publication to its authenticated th
       { ...identity, attributes: { boardThread: "234" } },
     ]) {
       expect(
-        researchThread({ auth: { initiator: identity, current } })
+        authenticatedBoardThread({ auth: { initiator: identity, current } })
       ).toBeUndefined();
     }
   }

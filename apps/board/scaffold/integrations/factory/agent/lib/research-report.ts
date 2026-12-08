@@ -1,44 +1,5 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
-
-type Identity = {
-  attributes: Readonly<Record<string, string | readonly string[]>>;
-  authenticator: string;
-  principalId: string;
-  principalType: string;
-};
-
-export function researchThread(session: {
-  parent?: unknown;
-  auth: { current: Identity | null; initiator: Identity | null };
-}): string | undefined {
-  const { current, initiator } = session.auth;
-  if (
-    session.parent ||
-    !current ||
-    !initiator ||
-    current.principalId !== initiator.principalId ||
-    current.authenticator !== initiator.authenticator ||
-    current.principalType !== initiator.principalType
-  ) {
-    return;
-  }
-  const local =
-    current.authenticator === "factory-board" &&
-    current.principalType === "service";
-  const hosted =
-    current.authenticator === "oidc" && current.principalType === "runtime";
-  const thread = current.attributes.boardThread;
-  if (
-    (local || hosted) &&
-    typeof thread === "string" &&
-    thread &&
-    (initiator.attributes.boardThread === undefined ||
-      initiator.attributes.boardThread === thread)
-  ) {
-    return thread;
-  }
-}
+import { boardPartSize, publishBoardText, type BoardReply } from "./publish-text";
 
 // Consume the established v1 output from the optional native registry item.
 // Both current and previous v1 producers use the same format and sandbox path.
@@ -53,8 +14,6 @@ const reportReceipt = z.object({
   ]),
 });
 
-const partSize = 9_000;
-
 export async function publishBoardResearch(input: {
   output: unknown;
   sessionId: string;
@@ -64,10 +23,7 @@ export async function publishBoardResearch(input: {
     resolvePath: (path: string) => string;
     readTextFile: (input: { path: string }) => PromiseLike<string | null>;
   }>;
-  reply: (
-    thread: string,
-    message: { id: string; text: string }
-  ) => Promise<unknown>;
+  reply: BoardReply;
 }) {
   const { output } = reportReceipt.parse(input.output);
   if (output.format !== "report") {
@@ -87,50 +43,10 @@ export async function publishBoardResearch(input: {
     );
   }
   // Reject oversized reports before posting the first part. Board accepts 10k characters per message.
-  if (report.length > 8 * partSize) {
+  if (report.length > 8 * boardPartSize) {
     throw new Error(
       "The report exceeds the Board publication limit of 72,000 characters."
     );
   }
-  const key = createHash("sha256")
-    .update(JSON.stringify([input.sessionId, input.callId]))
-    .digest("hex");
-  let offset = 0;
-  let part = 0;
-  while (offset < report.length) {
-    let end = Math.min(offset + partSize, report.length);
-    if (
-      end < report.length &&
-      /[\uD800-\uDBFF]/u.test(report.charAt(end - 1))
-    ) {
-      // Keep the surrogate pair together and fit even a 72k report into eight replies.
-      end++;
-    }
-    const content = report.slice(offset, end);
-    const text =
-      report.length > partSize
-        ? `**Research report · part ${part + 1}**\n\n${content}`
-        : content;
-    const message = { id: `deep-research-${key}-${part}`, text };
-    try {
-      await input.reply(input.thread, message);
-    } catch (error) {
-      // A lost HTTP response may follow a successful write. Reuse the exact reply ID and bytes.
-      const status =
-        error instanceof Error && "status" in error ? error.status : undefined;
-      if (
-        !(
-          error instanceof TypeError ||
-          status === 408 ||
-          status === 429 ||
-          (typeof status === "number" && status >= 500)
-        )
-      ) {
-        throw error;
-      }
-      await input.reply(input.thread, message);
-    }
-    offset = end;
-    part++;
-  }
+  await publishBoardText({ ...input, id: input.callId, prefix: "deep-research", label: "Research report", text: report });
 }
