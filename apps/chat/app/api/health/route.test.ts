@@ -10,10 +10,16 @@ const HTTP_STATUS = {
 };
 
 const database = vi.hoisted(() => vi.fn<() => Promise<void>>());
-const readinessWorkers = vi.hoisted(() => ["chat"]);
+const workers = vi.hoisted((): Record<string, string> => ({ chat: "." }));
+const dependencies = vi.hoisted(() => ["database"]);
+const backend = vi.hoisted(() => vi.fn<() => Promise<void>>());
 vi.mock("node:timers/promises", { spy: true });
-vi.mock("@/lib/db/health", () => ({ checkDatabase: database }));
-vi.mock("@/lib/eve/readiness-workers", () => ({ readinessWorkers }));
+vi.mock("@/application.config", () => ({
+  application: { workers, dependencies },
+}));
+vi.mock("@/lib/eve/worker-dependencies", () => ({
+  workerDependencies: { database, board: backend },
+}));
 vi.mock("@/lib/env", () => ({
   env: {
     EVE_INTERNAL_ORIGIN: "http://localhost:3790",
@@ -22,7 +28,9 @@ vi.mock("@/lib/env", () => ({
 }));
 
 afterEach(() => {
-  readinessWorkers.splice(0, readinessWorkers.length, "chat");
+  dependencies.splice(0, dependencies.length, "database");
+  Reflect.deleteProperty(workers, "factory");
+  workers.chat = ".";
   vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.resetAllMocks();
@@ -30,7 +38,8 @@ afterEach(() => {
 });
 
 test("checks the installed Factory worker in a Board app", async () => {
-  readinessWorkers.splice(0, readinessWorkers.length, "factory");
+  Reflect.deleteProperty(workers, "chat");
+  workers.factory = "./integrations/factory";
   database.mockResolvedValue();
   const fetchWorker = vi
     .fn()
@@ -107,5 +116,22 @@ test("a failed shared worker makes the production instance unavailable", async (
   );
   const response = await GET();
   expect(response.status).toBe(unavailableStatus);
+  expect(await response.json()).toEqual({ status: "unavailable" });
+});
+
+test("an unavailable backend takes a healthy worker out of readiness", async () => {
+  database.mockResolvedValue();
+  dependencies.push("board");
+  backend.mockRejectedValue(new Error("private backend connection details"));
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ ok: true, status: "ready", workflowId: "factory" })
+      )
+  );
+  const response = await GET();
+  expect(response.status).toBe(HTTP_STATUS.serviceUnavailable);
   expect(await response.json()).toEqual({ status: "unavailable" });
 });

@@ -21,7 +21,8 @@ import { eveMessageFileKeys } from "./file-references";
 import { eveMessageTitle } from "./message-input";
 import { loadEveModelDefinition } from "./model-selection";
 import { prepareEveMessage } from "./prepare-message";
-import { z } from "zod";
+import type { z } from "zod";
+import { workerDispatch } from "./worker-dispatch";
 
 type PreparedContentPart<Part> = {
   readonly [Field in keyof Part]: Field extends "type" ? Part[Field] : unknown;
@@ -29,7 +30,6 @@ type PreparedContentPart<Part> = {
 
 const logger = createModuleLogger("eve/creation");
 const SESSION_DISPATCH_TIMEOUT_MS = 30_000;
-const MINIMUM_SESSION_IDENTIFIER_LENGTH = 1;
 const creationFailure = (cause: unknown): Response => {
   if (cause instanceof EveWorkspaceBusyError) {
     return Response.json(
@@ -91,29 +91,30 @@ export const executeEveConversationCreation = async (
       input.operationId,
       eveMessageTitle(input.message),
       async (operationId) => {
-        const result = await requestEveCreation(
-          ownerId,
-          "/eve/chat/v1/session",
-          {
-            body: JSON.stringify({
-              message: preparedMessage,
-              operationId,
-            }),
-            method: "POST",
-            signal: AbortSignal.timeout(SESSION_DISPATCH_TIMEOUT_MS),
-          },
-          input.modelId,
-          input.selectedTool
+        const worker = workerDispatch(
+          "chat",
+          async (path, init) =>
+            await requestEveCreation(
+              ownerId,
+              path,
+              init,
+              input.modelId,
+              input.selectedTool
+            )
+        );
+        const result = await worker.open(
+          operationId,
+          AbortSignal.timeout(SESSION_DISPATCH_TIMEOUT_MS),
+          preparedMessage
         );
         if (!result.ok) {
           throw new EveCreationTransportError(result.status);
         }
-        return z
-          .object({
-            sessionId: z.string().min(MINIMUM_SESSION_IDENTIFIER_LENGTH),
-            deliveryId: z.string().min(1),
-          })
-          .parse(await result.json());
+        const { sessionId, deliveryId } = result;
+        if (deliveryId === undefined) {
+          throw new EveCreationTransportError();
+        }
+        return { sessionId, deliveryId };
       },
       {
         fileKeys: eveMessageFileKeys(input.message),

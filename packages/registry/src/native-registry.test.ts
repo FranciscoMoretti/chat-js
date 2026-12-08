@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { RegistryItem } from "shadcn/schema";
-import { toolDefinitionSchema } from "../metadata";
+import { agentCapabilitySchema, toolDefinitionSchema } from "../metadata";
 import { registry } from "../registry";
 import { nativeRegistryItem } from "../native-registry";
 
@@ -86,4 +86,28 @@ test("Deep Research cannot borrow ChatJS imports or undeclared packages", async 
       )
     ).toThrow("dependency");
   }
+});
+
+test("both Deep Research distributions advertise the same supported execution identities", async () => {
+  const item = registry.items.find((entry) => entry.name === "deep-research");
+  if (!item) {
+    throw new Error("Missing Deep Research item");
+  }
+  const sources = await readSources(item);
+  const native = nativeRegistryItem(item, sources);
+  for (const distribution of [item, native]) {
+    expect(
+      agentCapabilitySchema.parse(distribution?.meta?.chatjsCapability)
+    ).toEqual({
+      contractVersion: 1,
+      executionIdentities: ["user", "service"],
+    });
+  }
+  const previous = {
+    ...item,
+    meta: { chatjs: toolDefinitionSchema.parse(item.meta?.chatjs) },
+  };
+  expect(
+    nativeRegistryItem(previous, sources)?.meta?.chatjsCapability
+  ).toBeUndefined();
 });

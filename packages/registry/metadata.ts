@@ -33,6 +33,12 @@ const composerSchema = z.object({
   shortName: z.string().min(REQUIRED_ITEM_COUNT),
 });
 
+// Shared by the Chat and standalone registry views. Older items can omit this metadata.
+const agentCapabilitySchema = z.object({
+  contractVersion: z.literal(1),
+  executionIdentities: z.array(z.enum(["user", "service"])).min(1),
+});
+
 const toolRegistrationSchema = z.object({
   accounting: z
     .union([
@@ -158,6 +164,7 @@ const pluginDefinitionSchema = z.strictObject({
 
 type PluginDefinition = z.infer<typeof pluginDefinitionSchema>;
 export {
+  agentCapabilitySchema,
   envRequirementSchema,
   pluginDefinitionSchema,
   pluginIdSchema,

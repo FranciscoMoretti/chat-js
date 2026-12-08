@@ -40,7 +40,10 @@ const hostFiles = await Promise.all(
     "components/chat/chat-composer.tsx",
     "components/composer/prompt-form.tsx",
     "lib/auth.ts",
+    "lib/db/runtime-client.ts",
     "lib/eve/connection-options.ts",
+    "lib/eve/worker-dispatch.ts",
+    "scripts/eve-setup.ts",
     "lib/url.ts",
   ].map(sourceFile)
 );
@@ -48,10 +51,10 @@ const runtimeFiles = [
   ...hostFiles,
   {
     type: "registry:file",
-    path: "lib/eve/readiness-workers.ts",
-    target: "~/lib/eve/readiness-workers.ts",
+    path: "lib/eve/worker-dependencies.ts",
+    target: "~/lib/eve/worker-dependencies.ts",
     content: await readFile(
-      boardSourcePath("lib/eve/readiness-workers.ts"),
+      boardSourcePath("lib/eve/worker-dependencies.ts"),
       "utf-8"
     ),
   },

@@ -9,7 +9,9 @@ import { application } from "../../../../../../application.config.ts";
 import { github, repos } from "@vercel/board/sync-github";
 import { channels, slack } from "@vercel/board/sync-slack";
 import { WATCHER } from "../../../../agent/lib/identity.ts";
-import { wakeAgent } from "../../../../agent/lib/wake.ts";
+import { runtimeDatabase } from "../../../../../../lib/db/runtime-client.ts";
+import { dispatchBoardWake } from "../../../../lib/dispatch-wake.ts";
+import { deliverWake, wakeAgent } from "../../../../agent/lib/wake.ts";
 import { channel, projectName } from "../../../../lib/project.ts";
 import { repoChannels, serviceChannels, slackChannels } from "./channels.ts";
 import { appLogin, withoutForksOrOwn } from "./github.ts";
@@ -56,6 +58,8 @@ const backend = localMode
 const localServer = isLocalBoardServer();
 const name = localMode ? previewBoardName : boardName;
 
+const sendWake = dispatchBoardWake(runtimeDatabase, JSON.stringify([application.boardBackend, channel(), name]), deliverWake);
+
 const options = {
   ...(name ? { name } : {}),
   ...(localServer ? {
@@ -75,7 +79,7 @@ const options = {
   watch: application.workers.factory ? {
     // A watcher writes as a profile named for its ID, and the agent as the deployment itself: the
     // board never wakes a watcher for its own writes, so this way the agent's check-ins reach it.
-    [WATCHER]: { tail: hears, run: (context) => wakeAgent(context) },
+    [WATCHER]: { tail: hears, run: (context) => wakeAgent(context, sendWake) },
   } : undefined,
 } satisfies BoardOptions;
 

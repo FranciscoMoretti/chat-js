@@ -1,5 +1,8 @@
 import { assertPostgresLifecycleCompatibility } from "@/lib/eve/lifecycle/postgres/compatibility";
 import { config } from "dotenv";
+import { application } from "../application.config";
+import { statSync } from "node:fs";
+import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { installEvePostgresQueueFence } from "@/lib/eve/lifecycle/postgres/eve-queue-fence";
 import { installEvePostgresResourceFence } from "@/lib/eve/lifecycle/postgres/eve-resource-fence";
@@ -61,6 +64,17 @@ const prepareEveSetupContext = (): {
   setup: ReturnType<typeof resolveEveSetup>;
 } => {
   const mode = readSetupMode();
+  for (const [name, root] of Object.entries(application.workers)) {
+    if (
+      statSync(path.join(root, "package.json"), {
+        throwIfNoEntry: false,
+      })?.isFile() !== true
+    ) {
+      throw new Error(
+        `ChatJS setup could not find the package.json for worker "${name}" in ${root}.`
+      );
+    }
+  }
   const setup = resolveEveSetup(
     resolveWorkflowWorld(),
     resolveWorkflowDatabaseUrl(process.env)

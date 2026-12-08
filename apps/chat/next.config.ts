@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withEve } from "eve/next";
+import { application } from "./application.config";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -38,6 +39,6 @@ const nextConfig: NextConfig = {
 };
 
 export default withEve(nextConfig, {
-  agents: { chat: "." },
+  agents: application.workers,
   devServerTimeoutMs: 600_000,
 });

@@ -64,6 +64,7 @@ const factoryItems = {
       "integrations/factory/agent/channels/eve.ts",
       "integrations/factory/agent/extensions/browser.ts",
       "integrations/factory/agent/hooks/credentials.ts",
+      "integrations/factory/agent/hooks/research-report.ts",
       "integrations/factory/agent/instructions/board.ts",
       "integrations/factory/agent/instrumentation/otel.ts",
       "integrations/factory/agent/lib/board-client.ts",
@@ -74,6 +75,7 @@ const factoryItems = {
       "integrations/factory/agent/lib/identity.ts",
       "integrations/factory/agent/lib/instructions.ts",
       "integrations/factory/agent/lib/policy.ts",
+      "integrations/factory/agent/lib/research-report.ts",
       "integrations/factory/agent/lib/services.ts",
       "integrations/factory/agent/lib/tokens.ts",
       "integrations/factory/agent/lib/vb-tool.ts",
@@ -105,6 +107,7 @@ const factoryItems = {
       "integrations/factory/app/api/board/[[...path]]/github.ts",
       "integrations/factory/app/api/board/[[...path]]/route.ts",
       "integrations/factory/bun.lock",
+      "integrations/factory/lib/dispatch-wake.ts",
       "integrations/factory/lib/first-task.ts",
       "integrations/factory/lib/fixture-slack.ts",
       "integrations/factory/lib/github.ts",
@@ -159,7 +162,10 @@ export const writeBoardTemplate = async (destination: string) => {
   const { files: board } = await readFactoryItem("factory-board");
   const { files: worker } = await readFactoryItem("factory-worker");
   const { files: agent } = await readFactoryItem("factory-agent");
-  const appFiles = ["integrations/database.ts", "lib/eve/readiness-workers.ts"];
+  const appFiles = [
+    "integrations/database.ts",
+    "lib/eve/worker-dependencies.ts",
+  ];
   const host = await Promise.all(
     appFiles.map(async (file) => ({
       path: file,
@@ -168,11 +174,7 @@ export const writeBoardTemplate = async (destination: string) => {
   );
   await Promise.all(
     [...board, ...worker, ...agent, ...host]
-      .filter(
-        ({ path: file }) =>
-          file !== "scripts/install-factory.mts" &&
-          file !== "application.config.ts"
-      )
+      .filter(({ path: file }) => file !== "scripts/install-factory.mts")
       .map(async ({ path: file, content }) => {
         const target = pathModule.join(destination, file);
         await mkdir(pathModule.dirname(target), { recursive: true });

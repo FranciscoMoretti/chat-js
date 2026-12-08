@@ -35,6 +35,12 @@ export const configureBoardApplication = async (
   if (!replay) {
     await runNativeShadcn(cwd, ["add", "--yes", "--overwrite", "context-menu"]);
   }
+  const configPath = path.join(cwd, "application.config.ts");
+  const config = await readFile(configPath, "utf-8");
+  const backendSetting = 'boardBackend: "managed",';
+  if (!config.includes(backendSetting)) {
+    throw new Error("Board template is missing its default backend setting.");
+  }
   const manifestPath = path.join(cwd, "package.json");
   const deployPath = path.join(cwd, "vercel.json");
   const manifest = parseJsonObject(
@@ -81,16 +87,11 @@ export const configureBoardApplication = async (
     writeJson(manifestPath, manifest),
     writeJson(deployPath, deployment),
     writeFile(
-      path.join(cwd, "application.config.ts"),
-      `export const application = {
-  interfaces: { chat: false, board: true },
-  boardBackend: ${JSON.stringify(app.backend)},
-  workers: { factory: "./integrations/factory" },
-} satisfies {
-  interfaces: { chat: boolean; board: boolean };
-  boardBackend: "managed" | "postgres";
-  workers: { factory?: string };
-};\n`
+      configPath,
+      config.replace(
+        backendSetting,
+        `boardBackend: ${JSON.stringify(app.backend)},`
+      )
     ),
     appendFile(path.join(cwd, ".gitignore"), "\n.board/\n.eve/\n"),
     appendFile(
