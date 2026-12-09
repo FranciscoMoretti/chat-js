@@ -18,6 +18,10 @@ Start with a working AI chat. Choose your models and tools. Own the code.
 
 > **ChatJS 1.0 is in beta.** Use `chat-js@beta` to try it. APIs, configuration, and generated code may change before the stable release.
 
+## Sponsors
+
+Support open-source ChatJS development and infrastructure. [View sponsorship options](https://www.chatjs.dev/sponsors)
+
 ## Quickstart
 
 Use Node.js 24 or newer. You can scaffold interactively from the terminal. The browser builder lets you preview the UI, configure the agent, and copy a tailored command. [Open the builder](https://www.chatjs.dev/create)

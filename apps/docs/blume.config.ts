@@ -1,3 +1,4 @@
+import { githubSponsorsUrl, sponsors } from "@chatjs/brand/sponsors";
 import { defineConfig } from "blume";
 
 const contentSections = [
@@ -61,6 +62,21 @@ export default defineConfig({
         href: "https://x.com/franmoretti_",
         label: "X",
       },
+      {
+        href: githubSponsorsUrl,
+        icon: "heart",
+        label: "Sponsor ChatJS",
+      },
+      ...sponsors.flatMap(({ github, name, tier, website }) =>
+        tier === "featured"
+          ? [
+              {
+                href: website ?? `https://github.com/${github}`,
+                label: `${name} (sponsor)`,
+              },
+            ]
+          : []
+      ),
     ],
     sidebar: {
       display: "group",

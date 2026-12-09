@@ -27,5 +27,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
       url: siteLinks.docsGettingStarted,
     },
+    {
+      changeFrequency: "weekly",
+      url: siteLinks.sponsors,
+    },
   ];
 }
