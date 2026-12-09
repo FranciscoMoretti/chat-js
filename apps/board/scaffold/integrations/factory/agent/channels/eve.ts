@@ -9,7 +9,8 @@ const boardService: AuthFn = (request) => {
 import { defaultEveAuth, eveChannel } from "eve/channels/eve";
 import { reply } from "eve/events";
 import { boardReplyState, directReply, directMentionHistoryId, replyAfterDelivery } from "../lib/direct-reply";
-import { publishBoardText } from "../lib/publish-text";
+import { start } from "eve/workflow/api";
+import { publishBoardAnswer } from "../lib/publish-answer";
 import { authenticatedBoardThread, wakeContext } from "../lib/board";
 
 // Where the board's watcher reaches the agent. A message that lands during a turn steers it (eve's
@@ -48,9 +49,7 @@ export default eveChannel({
         .filter(part => part.kind === "text" && part.phase === "reply" && !part.interrupted && typeof part.value === "string")
         .map(part => part.value).join("\n");
       if (!text.trim()) return;
-      const { factoryClient } = await import("../lib/board-client");
-      const { agentBoard } = await import("../lib/vb-tool");
-      await publishBoardText({ sessionId: session.id, turnId: data.turnId, thread: mode.thread, text, reply: (thread, message) => agentBoard(factoryClient).reply(thread, message) });
+      await start(publishBoardAnswer, [{ sessionId: session.id, turnId: data.turnId, thread: mode.thread, text }]);
     },
   },
 });

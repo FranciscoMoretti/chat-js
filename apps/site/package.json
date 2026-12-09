@@ -11,7 +11,7 @@
     "test:types": "next typegen . && tsc --noEmit",
     "format": "oxfmt --write .",
     "test:unit": "bun test ./components tests/home-assets.test.ts",
-    "sync:create": "bun scripts/sync-create-appearance.mts && bun scripts/sync-create-factory.mts",
+    "sync:create": "bun scripts/sync-create-appearance.mts",
     "predev": "bun run sync:create"
   },
   "dependencies": {

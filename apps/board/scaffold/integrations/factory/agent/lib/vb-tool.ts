@@ -54,9 +54,9 @@ export type SandboxFiles = {
  * derives the same token, with no store, and so does the thread's next session when this one ends.
  * The board takes 32 bytes, so it's the SHA-256 of `holder`.
  */
-export async function runVb(board: Board, args: string[], files: () => Promise<SandboxFiles>, holder: string, options: { refuse?: string[]; onSuccess?: () => void } = {}): Promise<string> {
+export async function runVb(board: Board, args: string[], files: () => Promise<SandboxFiles>, holder: string, refuse?: string[]): Promise<{ ok: boolean; text: string }> {
   const { code, stdout, stderr } = await vb(board, args, {
-    refuse: options.refuse,
+    refuse,
     claimToken: createHash("sha256").update(holder).digest("base64url"),
     readFile: async (path) => (await files()).readBinaryFile({ path: sandboxPath(path) }),
     writeFile: async (path, content, options?: { exclusive?: boolean }) => {
@@ -69,6 +69,6 @@ export async function runVb(board: Board, args: string[], files: () => Promise<S
       await sandbox.writeBinaryFile({ path: at, content });
     },
   });
-  if (code === 0) options.onSuccess?.();
-  return [stdout.trimEnd(), stderr.trimEnd(), code === 0 ? "" : `(exit ${code})`].filter(Boolean).join("\n") || "(no output)";
+  const text = [stdout.trimEnd(), stderr.trimEnd(), code === 0 ? "" : `(exit ${code})`].filter(Boolean).join("\n") || "(no output)";
+  return { ok: code === 0, text };
 }

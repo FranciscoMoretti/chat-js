@@ -1,12 +1,15 @@
 import { expect, test, vi } from "vitest";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
+import { workerRoot } from "./lib/eve/worker-root";
 import { withEve } from "eve/next";
 
-vi.mock("eve/next", () => ({ withEve: vi.fn() }));
+vi.mock("eve/next", () => ({ withEve: vi.fn(() => () => ({})) }));
 
-test("mounts Chat as the starter's single EVE project", async () => {
-  await import("./next.config");
+test("mounts the starter's configured EVE project for production", async () => {
+  const { default: configure } = await import("./next.config");
+  await configure(PHASE_PRODUCTION_BUILD, { defaultConfig: {} });
   expect(withEve).toHaveBeenCalledWith(expect.anything(), {
-    eveRoot: ".",
+    eveRoot: workerRoot,
     devServerTimeoutMs: 600_000,
   });
 });

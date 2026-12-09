@@ -1,6 +1,11 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { workerRoot } from "../lib/eve/worker-root.ts";
 import { workerCli } from "./worker-cli.mts";
+
+if (existsSync(".env.local")) {
+  process.loadEnvFile(".env.local");
+}
 
 const child = spawn(
   process.execPath,
