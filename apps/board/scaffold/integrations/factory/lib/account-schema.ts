@@ -1,4 +1,4 @@
-import { pgSchema, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+import { pgSchema, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 import { user } from "../../../lib/db/schema";
 
@@ -15,3 +15,10 @@ export const factoryWakeReceipt = pgTable("FactoryWakeReceipt", {
   thread: text("thread").notNull(),
   cursor: text("cursor").notNull(),
 }, (table) => [primaryKey({ columns: [table.board, table.thread, table.cursor] })]);
+
+export const factoryWakeLease = pgTable("FactoryWakeLease", {
+  board: text("board").notNull(),
+  thread: text("thread").notNull(),
+  owner: text("owner").notNull(),
+  expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
+}, (table) => [primaryKey({ columns: [table.board, table.thread] })]);

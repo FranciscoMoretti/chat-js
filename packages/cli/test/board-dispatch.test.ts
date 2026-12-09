@@ -33,6 +33,7 @@ const databaseTest = (
     try {
       await admin`create schema ${admin(schema)}`;
       await admin`create table ${admin(schema)}."FactoryWakeReceipt" ("board" text, "thread" text, "cursor" text, primary key ("board","thread","cursor"))`;
+      await admin`create table ${admin(schema)}."FactoryWakeLease" ("board" text, "thread" text, "owner" text not null, "expiresAt" timestamptz not null, primary key ("board","thread"))`;
       await run(admin, first, second, schema);
     } finally {
       await Promise.all([
@@ -116,7 +117,7 @@ databaseTest(
 );
 
 databaseTest(
-  "aborting a stalled receipt insert releases the thread lock and the pool slot",
+  "aborting a stalled receipt insert releases the pool and its uncommitted write",
   async (admin, first, _second, schema) => {
     await first`create function stall_receipt() returns trigger language plpgsql as $$
     begin
@@ -148,8 +149,10 @@ databaseTest(
       abort.abort();
       await rejects(attempt, { name: "AbortError" });
     }
+    // The remote accepted "blocked" but its local receipt never committed.
+    await first`update "FactoryWakeLease" set "expiresAt" = clock_timestamp()`;
     await wake({ ...message, key: "next" }, AbortSignal.timeout(1000));
-    expect(deliveries).toEqual(["next"]);
+    expect(deliveries).toEqual(["blocked", "next"]);
     expect(
       await first`select "cursor" from "FactoryWakeReceipt"`
     ).toMatchObject([{ cursor: "next" }]);
@@ -157,7 +160,7 @@ databaseTest(
 );
 
 databaseTest(
-  "an unresponsive remote delivery rolls back and permits a retry",
+  "remote delivery holds no pool slot and a timed-out owner can be reclaimed",
   async (_admin, first) => {
     const started = Promise.withResolvers<null>();
     const remote = Promise.withResolvers<null>();
@@ -174,9 +177,12 @@ databaseTest(
     const attempt = stalled(message, abort.signal);
     try {
       await started.promise;
+      const leases = await first`select "owner" from "FactoryWakeLease"`;
+      expect(leases.length).toBe(1);
       abort.abort();
       await rejects(attempt, { name: "AbortError" });
       const deliveries: string[] = [];
+      await first`update "FactoryWakeLease" set "expiresAt" = clock_timestamp()`;
       const retry = dispatchBoardWake(
         () => first,
         "board",
@@ -187,5 +193,62 @@ databaseTest(
     } finally {
       remote.resolve(null);
     }
+  }
+);
+
+databaseTest(
+  "a stale owner cannot finalize a cursor or release its successor",
+  async (_admin, first, second) => {
+    const family = "Board 'one' \\alpha";
+    const message = {
+      thread: "thread 'one' \\β",
+      text: "first",
+      key: "O'Brien",
+    };
+    const entered = Promise.withResolvers<null>();
+    const releaseOld = Promise.withResolvers<null>();
+    const old = dispatchBoardWake(
+      () => first,
+      family,
+      async () => {
+        entered.resolve(null);
+        await releaseOld.promise;
+      }
+    );
+    const oldAttempt = old(message, AbortSignal.timeout(2500));
+    await entered.promise;
+    await first`update "FactoryWakeLease" set "expiresAt" = clock_timestamp()`;
+    const replaced = Promise.withResolvers<null>();
+    const releaseNew = Promise.withResolvers<null>();
+    const fresh = dispatchBoardWake(
+      () => second,
+      family,
+      async () => {
+        replaced.resolve(null);
+        await releaseNew.promise;
+      }
+    );
+    const newAttempt = fresh(
+      { ...message, key: "replacement" },
+      AbortSignal.timeout(2500)
+    );
+    try {
+      await replaced.promise;
+      releaseOld.resolve(null);
+      await rejects(oldAttempt, /lease was reclaimed/u);
+      expect(
+        await first`select "cursor" from "FactoryWakeReceipt"`
+      ).toHaveLength(0);
+      expect(
+        await first`select "board", "thread" from "FactoryWakeLease"`
+      ).toMatchObject([{ board: family, thread: message.thread }]);
+    } finally {
+      releaseOld.resolve(null);
+      releaseNew.resolve(null);
+      await newAttempt;
+    }
+    expect(
+      await first`select "cursor" from "FactoryWakeReceipt"`
+    ).toMatchObject([{ cursor: "replacement" }]);
   }
 );
