@@ -38,6 +38,7 @@
       },
       "devDependencies": {
         "@types/react": "19.2.7",
+        "eve": "1.6.0",
         "postgres": "3.4.9",
       },
     },
