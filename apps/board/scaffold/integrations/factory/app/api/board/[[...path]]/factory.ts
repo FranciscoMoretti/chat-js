@@ -58,7 +58,7 @@ const backend = localMode
 const localServer = isLocalBoardServer();
 const name = localMode ? previewBoardName : boardName;
 
-const sendWake = dispatchBoardWake(runtimeDatabase, JSON.stringify([application.boardBackend, channel(), name]), deliverWake);
+const sendWake = dispatchBoardWake(() => runtimeDatabase().$client, JSON.stringify([application.boardBackend, channel(), name]), deliverWake);
 
 const options = {
   ...(name ? { name } : {}),
@@ -76,11 +76,11 @@ const options = {
     // join: vb sources slack join <channel> adds the app to a public channel when someone asks.
     slack: slack({ adapter: connectors.slack, join: true }, channels(slackChannels)),
   },
-  watch: application.workers.factory ? {
+  watch: {
     // A watcher writes as a profile named for its ID, and the agent as the deployment itself: the
     // board never wakes a watcher for its own writes, so this way the agent's check-ins reach it.
     [WATCHER]: { tail: hears, run: (context) => wakeAgent(context, sendWake) },
-  } : undefined,
+  },
 } satisfies BoardOptions;
 
 export const factory = backend ? board({ ...options, backend }) : board(options);

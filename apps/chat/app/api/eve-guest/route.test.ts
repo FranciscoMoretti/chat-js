@@ -143,9 +143,7 @@ test("protected custom-domain bootstrap uses this deployment rather than a separ
   settings.VERCEL_URL = "deployment.vercel.app";
   await POST(request({ modelId: "openai/gpt-5-nano" }));
   const [[url, init]] = mocks.fetch.mock.calls;
-  expect(url).toEqual(
-    new URL("https://deployment.vercel.app/eve/chat/v1/session")
-  );
+  expect(url).toEqual(new URL("https://deployment.vercel.app/eve/v1/session"));
   expect(new Headers(init.headers).get("x-vercel-trusted-oidc-idp-token")).toBe(
     "invocation-token"
   );
@@ -153,7 +151,7 @@ test("protected custom-domain bootstrap uses this deployment rather than a separ
 test("non-Vercel guest bootstrap stays on the application origin without leaking project identity", async () => {
   await POST(request({ modelId: "openai/gpt-5-nano" }));
   const [[url, init]] = mocks.fetch.mock.calls;
-  expect(url).toEqual(new URL("https://chat.example/eve/chat/v1/session"));
+  expect(url).toEqual(new URL("https://chat.example/eve/v1/session"));
   expect(
     new Headers(init.headers).get("x-vercel-trusted-oidc-idp-token")
   ).toBeNull();

@@ -28,6 +28,11 @@ export const AGENT_CAN = { [`${channel()}/`]: ["read", "post", "react", "label"]
  */
 export const agentBoard = (board: Board): Board => board.as(null, { can: AGENT_CAN });
 
+/** Only a canonical post to a channel in our namespace starts a thread unambiguously. */
+export function directTurnRefusals(args: readonly string[]) {
+  return args[0] === "post" && args[1]?.startsWith(`${channel()}/`) ? ["reply"] : ["reply", "post"];
+}
+
 /** The sandbox's home, where clones and skills live. */
 export const SANDBOX_HOME = "/home/vercel-sandbox";
 

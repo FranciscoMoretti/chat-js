@@ -1,5 +1,6 @@
 "use client";
 
+import { workerApi } from "@/lib/eve/worker-endpoint";
 import { hasText, nonEmptyText } from "@/components/text-value";
 
 import { useEveAgent } from "eve/react";
@@ -44,7 +45,7 @@ const retireGuest = async (
   binding: Readonly<Pick<Binding, "sessionId" | "credential">>
 ): Promise<void> => {
   try {
-    await fetch(`/eve/chat/v1/session/${binding.sessionId}/end`, {
+    await fetch(`${workerApi}/session/${binding.sessionId}/end`, {
       body: "{}",
       headers: {
         authorization: `Bearer ${binding.credential}`,
@@ -188,7 +189,6 @@ const GuestConversation = ({
   readonly initialDraft: string;
 }): ReactJSX.Element => {
   const agent = useEveAgent({
-    agent: "chat",
     auth: { bearer: binding.credential },
     initialSession: { sessionId: binding.sessionId, streamIndex: 0 },
   });

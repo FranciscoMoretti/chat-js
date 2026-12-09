@@ -217,7 +217,7 @@ test.each(["refused", "accepted-reply-lost"])(
     native.request.mockReset();
     native.request.mockImplementation(
       (_owner: string, path: string, init: { readonly body: string }) => {
-        expect(path).toBe("/eve/chat/v1/session");
+        expect(path).toBe("/eve/v1/session");
         if (mode === "accepted-reply-lost") {
           accepted.add(
             z.object({ operationId: z.string() }).parse(JSON.parse(init.body))
@@ -281,7 +281,7 @@ test("a verified hook atomically repairs creation and dispatch after a lost resp
   native.request.mockReset();
   native.request.mockImplementation(
     async (_owner: string, path: string, init: { readonly body: string }) => {
-      expect(path).toBe("/eve/chat/v1/session");
+      expect(path).toBe("/eve/v1/session");
       const { operationId } = z
         .object({ operationId: z.string() })
         .parse(JSON.parse(init.body));

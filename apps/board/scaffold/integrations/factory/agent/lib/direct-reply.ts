@@ -1,15 +1,28 @@
-import { defineState } from "eve/context";
+import { defineState, type SessionAuthContext } from "eve/context";
 
-type Destination = { turnId: string; thread: string; attached: boolean };
-const destination = defineState<Destination | null>("factory.direct-reply", () => null);
+type Identity = Pick<SessionAuthContext, "authenticator" | "principalType" | "principalId">;
+type DirectReply = { turnId: string; thread: string; deliveryId: string; attached: boolean };
+type Delivery = { turnId: string; deliveryId: string; history?: readonly { id?: string }[] };
+export const boardReplyState = defineState<DirectReply | null>("factory.direct-reply", () => null);
 
-export function markDirectReply(turnId: string, thread: string) {
-  destination.update(old => old?.turnId === turnId ? old : { turnId, thread, attached: false });
+export function directMentionHistoryId(auth: Identity, thread: string) {
+  return JSON.stringify(["factory.direct-mention", auth.authenticator, auth.principalType, auth.principalId, thread]);
 }
+
+export function replyAfterDelivery(previous: DirectReply | null, data: Delivery, auth: Identity, thread: string) {
+  const id = directMentionHistoryId(auth, thread);
+  if (!data.history?.some(entry => entry.id === id)) return previous;
+  if (previous?.turnId === data.turnId && previous.deliveryId === data.deliveryId) return previous;
+  return { turnId: data.turnId, deliveryId: data.deliveryId, thread, attached: false };
+}
+
 export function directReply(turnId: string | undefined) {
-  const value = destination.get();
+  const value = boardReplyState.get();
   return value && value.turnId === turnId ? value : null;
 }
-export function recordAttachmentReply(turnId: string) {
-  destination.update(old => old?.turnId === turnId ? { ...old, attached: true } : old);
+
+export function replyAfterAttachment(previous: DirectReply | null, answered: DirectReply) {
+  return previous?.turnId === answered.turnId && previous.deliveryId === answered.deliveryId
+    ? { ...previous, attached: true }
+    : previous;
 }

@@ -1,19 +1,17 @@
 import { createHash } from "node:crypto";
 
-export const boardPartSize = 9_000;
-export type BoardReply = (thread: string, message: { id: string; text: string }) => Promise<unknown>;
+const boardPartSize = 9_000;
+type BoardReply = (thread: string, message: { id: string; text: string }) => Promise<unknown>;
 
 export async function publishBoardText(input: {
   sessionId: string;
-  id: string;
-  prefix: string;
-  label: string;
+  turnId: string;
   thread: string;
   text: string;
   reply: BoardReply;
 }) {
   const key = createHash("sha256")
-    .update(JSON.stringify([input.sessionId, input.id]))
+    .update(JSON.stringify([input.sessionId, input.turnId]))
     .digest("hex");
   let offset = 0;
   let part = 0;
@@ -29,9 +27,9 @@ export async function publishBoardText(input: {
     const content = input.text.slice(offset, end);
     const text =
       input.text.length > boardPartSize
-        ? `**${input.label} · part ${part + 1}**\n\n${content}`
+        ? `**Answer · part ${part + 1}**\n\n${content}`
         : content;
-    const message = { id: `${input.prefix}-${key}-${part}`, text };
+    const message = { id: `board-answer-${key}-${part}`, text };
     try {
       await input.reply(input.thread, message);
     } catch (error) {

@@ -1,3 +1,4 @@
+import { workerRoot } from "../lib/eve/worker-root.ts";
 import { spawnSync } from "node:child_process";
 import {
   appendFile,
@@ -78,7 +79,7 @@ if (flags.length) {
 }
 
 const workerManifest = JSON.parse(
-  await readFile("integrations/factory/package.json", "utf-8")
+  await readFile(`${workerRoot}/package.json`, "utf-8")
 );
 if (workerManifest.dependencies["@vercel/board"] !== installedBoard.version) {
   throw new Error("Factory and its worker must use the same Board release.");
@@ -86,7 +87,7 @@ if (workerManifest.dependencies["@vercel/board"] !== installedBoard.version) {
 
 const worker = spawnSync(
   process.execPath,
-  ["install", "--cwd", "integrations/factory", "--frozen-lockfile"],
+  ["install", "--cwd", workerRoot, "--frozen-lockfile"],
   { stdio: "inherit" }
 );
 if (worker.error) throw worker.error;
@@ -123,6 +124,7 @@ const legacyInspectorBuild = "bun scripts/build-factory-inspector.mjs && ";
 while (manifest.scripts.build?.startsWith(legacyInspectorBuild)) {
   manifest.scripts.build = manifest.scripts.build.slice(legacyInspectorBuild.length);
 }
+manifest.scripts["eve:start"] = "NODE_ENV=production node scripts/start-eve.mts";
 manifest.scripts.dev = "node scripts/dev-factory.mts";
 manifest.scripts["factory:seed"] =
   "node --env-file=.env.local scripts/seed-factory-board.ts";

@@ -1,3 +1,4 @@
+import { workerApi } from "@/lib/eve/worker-endpoint";
 import { readGuestBody } from "@/chatjs/plugins/guest-chat/guest-body";
 import {
   createGuestRuntimeSession,
@@ -88,7 +89,7 @@ export const POST = async (
     new URL(host).origin
   );
   const response = await fetch(
-    new URL("/eve/chat/v1/session", connection.baseUrl),
+    new URL(`${workerApi}/session`, connection.baseUrl),
     {
       body: JSON.stringify({ operationId: claims.policyId }),
       cache: "no-store",

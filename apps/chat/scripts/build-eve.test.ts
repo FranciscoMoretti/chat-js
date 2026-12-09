@@ -49,7 +49,9 @@ it.each([
       commands.map((command) => [
         process.execPath,
         command,
-        { stdio: "inherit" },
+        command === compile
+          ? { stdio: "inherit", cwd: "." }
+          : { stdio: "inherit" },
       ])
     );
   }

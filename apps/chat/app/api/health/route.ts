@@ -5,6 +5,7 @@ import { z } from "zod";
 import { application } from "@/application.config";
 import { env } from "@/lib/env";
 import { getEveDeploymentHeaders } from "@/lib/eve/connection-options";
+import { workerApi } from "@/lib/eve/worker-endpoint";
 import { workerDependencies } from "@/lib/eve/worker-dependencies";
 
 const MINIMUM_WORKFLOW_ID_LENGTH = 1;
@@ -17,6 +18,20 @@ const eveHealth = z.object({
   workflowId: z.string().min(MINIMUM_WORKFLOW_ID_LENGTH),
 });
 
+const checkWorker = async (signal: AbortSignal): Promise<void> => {
+  const url = new URL(`${workerApi}/health`, env.EVE_INTERNAL_ORIGIN);
+  const response = await fetch(url, {
+    cache: "no-store",
+    headers: getEveDeploymentHeaders(url),
+    redirect: "error",
+    signal,
+  });
+  if (!response.ok) {
+    throw new Error("Eve unavailable");
+  }
+  eveHealth.parse(await response.json());
+};
+
 export const GET = async (): Promise<Response> => {
   // Public readiness reveals no database, agent or credential details.
   // The shared worker must be ready before the host sends traffic to this instance.
@@ -28,22 +43,7 @@ export const GET = async (): Promise<Response> => {
         ...application.dependencies.map(async (name) => {
           await workerDependencies[name](signal);
         }),
-        ...Object.keys(application.workers).map(async (worker) => {
-          const url = new URL(
-            `/eve/${encodeURIComponent(worker)}/v1/health`,
-            env.EVE_INTERNAL_ORIGIN
-          );
-          const response = await fetch(url, {
-            cache: "no-store",
-            headers: getEveDeploymentHeaders(url),
-            redirect: "error",
-            signal,
-          });
-          if (!response.ok) {
-            throw new Error("Eve unavailable");
-          }
-          eveHealth.parse(await response.json());
-        }),
+        checkWorker(signal),
       ]),
       (async () => {
         await delay(READINESS_TIMEOUT_MS, null, { signal: timeout.signal });

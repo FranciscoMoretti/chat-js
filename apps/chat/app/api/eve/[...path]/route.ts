@@ -374,7 +374,7 @@ const handle = async (
     const dispatch = async (dispatchBody = body): Promise<Response> => {
       const result = await eveRequest(
         principal.ownerId,
-        `/eve/chat/${path.join("/")}${query.size > NO_QUERY_PARAMETERS ? `?${query}` : ""}`,
+        `/eve/${path.join("/")}${query.size > NO_QUERY_PARAMETERS ? `?${query}` : ""}`,
         {
           body: dispatchBody,
           method: request.method,

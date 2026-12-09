@@ -26,7 +26,7 @@ vi.mock("../lib/eve/server", async (importOriginal) => {
       ...args: Parameters<typeof actual.eveRequest>
     ): Promise<Response> => {
       const response = await actual.eveRequest(...args);
-      if (args[1] !== "/eve/chat/v1/session") {
+      if (args[1] !== "/eve/v1/session") {
         return response;
       }
       probe.dispatches += 1;
@@ -124,11 +124,11 @@ test("native acceptance deduplicates concurrent callers and rejects foreign or f
       };
       const foreign = await actual.eveRequest(
         "foreign",
-        "/eve/chat/v1/session",
+        "/eve/v1/session",
         init
       );
       expect(foreign.status).toBe(401);
-      const forged = await actual.eveRequest(owner, "/eve/chat/v1/session", {
+      const forged = await actual.eveRequest(owner, "/eve/v1/session", {
         ...init,
         body: JSON.stringify({
           forwardedPrincipal: { current: { principalId: "foreign" } },
@@ -142,7 +142,7 @@ test("native acceptance deduplicates concurrent callers and rejects foreign or f
           async () =>
             await actual.eveRequest(
               owner,
-              "/eve/chat/v1/session",
+              "/eve/v1/session",
               init,
               "google/gemini-2.5-flash-lite"
             )
@@ -164,7 +164,7 @@ test("native acceptance deduplicates concurrent callers and rejects foreign or f
       expect(receipts[0]).toEqual(receipts[1]);
       const foreignStream = await actual.eveRequest(
         "foreign",
-        `/eve/chat/v1/session/${receipts[0].sessionId}/stream`
+        `/eve/v1/session/${receipts[0].sessionId}/stream`
       );
       expect(foreignStream.status).toBe(401);
 

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { registryItemSchema, registrySchema } from "shadcn/schema";
 import { auditDependencies } from "@chat-js/registry-validation/ownership";
-import { agentCapabilitySchema, toolDefinitionSchema } from "./metadata";
+import { toolDefinitionSchema } from "./metadata";
 import { versionedRegistryItem } from "./dependency-contract";
 
 /** A distribution view of the same capability, excluding application contributions. */
@@ -74,15 +74,6 @@ export const nativeRegistryItem = (
       type: "registry:item",
       title: item.title,
       description: item.description,
-      ...(item.meta?.chatjsCapability === undefined
-        ? {}
-        : {
-            meta: {
-              chatjsCapability: agentCapabilitySchema.parse(
-                item.meta.chatjsCapability
-              ),
-            },
-          }),
       dependencies: native.dependencies,
       files,
     })

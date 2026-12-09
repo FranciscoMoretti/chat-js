@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { workerApi } from "./worker-endpoint";
 import { z } from "zod";
 
 const openedSession = z.object({
@@ -10,10 +11,9 @@ const sessionError = z.object({ code: z.string().optional() });
 
 /** Server-side EVE v1 operations. The injected request supplies origin and identity. */
 export const workerDispatch = (
-  worker: string,
   request: (path: string, init: RequestInit) => Promise<Response>
 ) => {
-  const sessions = `/eve/${encodeURIComponent(worker)}/v1/session`;
+  const sessions = `${workerApi}/session`;
   const post = async (path: string, body: object, signal: AbortSignal) =>
     await request(path, { method: "POST", body: JSON.stringify(body), signal });
 

@@ -8,7 +8,7 @@ const boardService: AuthFn = (request) => {
 };
 import { defaultEveAuth, eveChannel } from "eve/channels/eve";
 import { reply } from "eve/events";
-import { directReply, markDirectReply } from "../lib/direct-reply";
+import { boardReplyState, directReply, directMentionHistoryId, replyAfterDelivery } from "../lib/direct-reply";
 import { publishBoardText } from "../lib/publish-text";
 import { authenticatedBoardThread, wakeContext } from "../lib/board";
 
@@ -23,17 +23,23 @@ export default eveChannel({
     return {
       auth: auth && board ? {
         ...auth,
-        attributes: { ...auth.attributes, boardThread: board.thread, boardDirectMention: board.directMention ? "yes" : "no" },
+        attributes: { ...auth.attributes, boardThread: board.thread },
       } : auth,
+      // EVE preserves channel-imported history separately on each consumed delivery,
+      // even when a batch shares the most recent session auth and model context.
+      history: auth && board?.directMention ? [{
+        id: directMentionHistoryId(auth, board.thread),
+        role: "user",
+        text: "Factory Board will publish your final answer to this mention.",
+      }] : undefined,
       clientContext: [],
     };
   },
   events: {
     "delivery.consumed"({ data }, { session }) {
       const thread = authenticatedBoardThread(session);
-      if (thread && session.auth.current?.attributes.boardDirectMention === "yes") {
-        markDirectReply(data.turnId, thread);
-      }
+      const auth = session.auth.current;
+      if (thread && auth) boardReplyState.update(previous => replyAfterDelivery(previous, data, auth, thread));
     },
     async "turn.settled"({ data }, { view, session }) {
       const mode = directReply(data.turnId);
@@ -44,7 +50,7 @@ export default eveChannel({
       if (!text.trim()) return;
       const { factoryClient } = await import("../lib/board-client");
       const { agentBoard } = await import("../lib/vb-tool");
-      await publishBoardText({ sessionId: session.id, id: data.turnId, prefix: "board-answer", label: "Answer", thread: mode.thread, text, reply: (thread, message) => agentBoard(factoryClient).reply(thread, message) });
+      await publishBoardText({ sessionId: session.id, turnId: data.turnId, thread: mode.thread, text, reply: (thread, message) => agentBoard(factoryClient).reply(thread, message) });
     },
   },
 });

@@ -76,7 +76,7 @@ const READY_MS = [250, 500, 1_000, 2_000];
 
 export const deliverWake: Deliver = async ({ thread, key, text, directMention }, signal) => {
   const token = await ownToken();
-  const worker = workerDispatch("factory", (path, init) => fetch(new URL(path, ORIGIN), {
+  const worker = workerDispatch((path, init) => fetch(new URL(path, ORIGIN), {
     ...init,
     redirect: "error",
     headers: {

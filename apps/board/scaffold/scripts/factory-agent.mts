@@ -5,7 +5,8 @@ import { z } from "zod";
 import { gatewayModelDefaults } from "../chatjs/providers/gateway-defaults";
 import { usesVercelGateway } from "../integrations/factory/lib/gateway";
 
-const workerRoot = "integrations/factory";
+import { workerRoot } from "../lib/eve/worker-root.ts";
+
 const modelPattern = /^[^\s\p{Cc}]+$/u;
 const capabilityId = z.string().max(2000).regex(/^(?:[a-z][a-z0-9_-]*\/[a-z][a-z0-9_-]*(?:\/[a-z0-9_-]+)*|@(?:chatjs|skills)\/[a-zA-Z0-9_-]+(?:\/(?!\.{1,2}(?:\/|$))[a-zA-Z0-9_.-]+)*)$/u);
 const presetSchema = z.object({

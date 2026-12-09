@@ -16,7 +16,9 @@ import type { EveSources } from "./eve-integrations";
 import type { AgentRecipe } from "./agent-recipe";
 import type { ReadonlyInput } from "./readonly-input";
 
-export const boardWorkerPath = "integrations/factory";
+import { workerRoot as boardWorkerPath } from "../../../../apps/board/scaffold/lib/eve/worker-root";
+
+export { workerRoot as boardWorkerPath } from "../../../../apps/board/scaffold/lib/eve/worker-root";
 export const boardWorkerFiles = [
   `${boardWorkerPath}/package.json`,
   `${boardWorkerPath}/bun.lock`,
@@ -31,6 +33,11 @@ export const configureBoardApplication = async (
   app: ReadonlyInput<BoardAppSelection>,
   replay: boolean
 ): Promise<void> => {
+  // The fresh base template includes Chat's worker. Board supplies its own.
+  await Promise.all([
+    rm(path.join(cwd, "agent"), { recursive: true, force: true }),
+    rm(path.join(cwd, "lib/eve/installed-tools.test.ts"), { force: true }),
+  ]);
   await scaffoldBoardTemplate(cwd);
   if (!replay) {
     await runNativeShadcn(cwd, ["add", "--yes", "--overwrite", "context-menu"]);

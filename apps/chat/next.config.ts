@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import { withEve } from "eve/next";
-import { application } from "./application.config";
+import { workerRoot } from "./lib/eve/worker-root";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -39,6 +39,6 @@ const nextConfig: NextConfig = {
 };
 
 export default withEve(nextConfig, {
-  agents: application.workers,
+  eveRoot: workerRoot,
   devServerTimeoutMs: 600_000,
 });

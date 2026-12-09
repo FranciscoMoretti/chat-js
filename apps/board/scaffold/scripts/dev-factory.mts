@@ -2,7 +2,8 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { once } from "node:events";
 import { resolve } from "node:path";
-import { application } from "../application.config.ts";
+import { workerRoot } from "../lib/eve/worker-root.ts";
+import { workerCli } from "./worker-cli.mts";
 import { isLocalBoardServer, localBoardConnection, localFactoryOrigin } from "../integrations/factory/lib/local-board.ts";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -32,12 +33,9 @@ const env: NodeJS.ProcessEnv = {
       }
     : {}),
 };
-const workerRoot = application.workers.factory;
-const worker =
-  workerRoot &&
-  spawn(
+const worker = spawn(
     process.execPath,
-    ["node_modules/eve/bin/eve.js", "dev", "--no-ui", "--port", workerPort],
+    [workerCli, "dev", "--no-ui", "--port", workerPort],
     {
       cwd: workerRoot,
       stdio: "inherit",
@@ -58,19 +56,17 @@ const next = spawn(
     stdio: "inherit",
     env: {
       ...env,
-      FACTORY_WORKER_ORIGIN: worker
-        ? `http://127.0.0.1:${workerPort}`
-        : undefined,
+      FACTORY_WORKER_ORIGIN: `http://127.0.0.1:${workerPort}`,
     },
   }
 );
 const stop = () => {
-  worker && worker.kill();
+  worker.kill();
   next.kill();
 };
 process.once("SIGINT", stop);
 process.once("SIGTERM", stop);
-if (worker) worker.once("exit", () => next.kill());
+worker.once("exit", () => next.kill());
 const [code] = await once(next, "exit");
-if (worker) worker.kill();
+worker.kill();
 process.exitCode = code ?? 1;

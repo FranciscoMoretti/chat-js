@@ -10,12 +10,11 @@ const HTTP_STATUS = {
 };
 
 const database = vi.hoisted(() => vi.fn<() => Promise<void>>());
-const workers = vi.hoisted((): Record<string, string> => ({ chat: "." }));
 const dependencies = vi.hoisted(() => ["database"]);
 const backend = vi.hoisted(() => vi.fn<() => Promise<void>>());
 vi.mock("node:timers/promises", { spy: true });
 vi.mock("@/application.config", () => ({
-  application: { workers, dependencies },
+  application: { dependencies },
 }));
 vi.mock("@/lib/eve/worker-dependencies", () => ({
   workerDependencies: { database, board: backend },
@@ -29,30 +28,10 @@ vi.mock("@/lib/env", () => ({
 
 afterEach(() => {
   dependencies.splice(0, dependencies.length, "database");
-  Reflect.deleteProperty(workers, "factory");
-  workers.chat = ".";
   vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.resetAllMocks();
   vi.restoreAllMocks();
-});
-
-test("checks the installed Factory worker in a Board app", async () => {
-  Reflect.deleteProperty(workers, "chat");
-  workers.factory = "./integrations/factory";
-  database.mockResolvedValue();
-  const fetchWorker = vi
-    .fn()
-    .mockResolvedValue(
-      Response.json({ ok: true, status: "ready", workflowId: "factory" })
-    );
-  vi.stubGlobal("fetch", fetchWorker);
-  const response = await GET();
-  expect(response.status).toBe(HTTP_STATUS.ok);
-  expect(fetchWorker).toHaveBeenCalledExactlyOnceWith(
-    new URL("http://localhost:3790/eve/factory/v1/health"),
-    expect.objectContaining({ redirect: "error" })
-  );
 });
 
 test("requires a genuine Eve health response, not a login page", async () => {
@@ -79,7 +58,7 @@ test("reports ready only with database and Eve available", async () => {
   const resolvedResult2 = await GET();
   expect(resolvedResult2.status).toBe(HTTP_STATUS.ok);
   expect(fetch).toHaveBeenCalledExactlyOnceWith(
-    new URL("http://localhost:3790/eve/chat/v1/health"),
+    new URL("http://localhost:3790/eve/v1/health"),
     expect.objectContaining({ cache: "no-store", redirect: "error" })
   );
   expect(timeout.mock.calls[0]?.[2]?.signal?.aborted).toBe(true);
@@ -108,7 +87,7 @@ test("a failed shared worker makes the production instance unavailable", async (
   vi.stubGlobal(
     "fetch",
     vi.fn((url: { readonly pathname: string }) => {
-      if (url.pathname === "/eve/chat/v1/health") {
+      if (url.pathname === "/eve/v1/health") {
         throw new Error("shared process exited");
       }
       return Response.json({ ok: true, status: "ready", workflowId: "test" });

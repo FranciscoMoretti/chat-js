@@ -1,6 +1,6 @@
 import type { RegistryItem } from "shadcn/schema";
 
-import { agentCapabilitySchema, toolDefinitionSchema } from "../../metadata";
+import { toolDefinitionSchema } from "../../metadata";
 
 const researchAgentFiles = [
   "agent/tools/deepResearch.ts",
@@ -18,7 +18,7 @@ const researchAgentDirectories = ["agent/lib/research"];
 const researchItem: RegistryItem = {
   dependencies: ["lucide-react"],
   description:
-    "Research using the session’s configured connections and sandbox. Supports user and service sessions. Chat adds optional progress and account-bound file delivery. Factory publishes reports to the originating Board thread.",
+    "Research with installed EVE capabilities; produces a sandbox report. ChatJS adds optional progress UI.",
   files: [
     ...[
       "renderer.tsx",
@@ -40,10 +40,6 @@ const researchItem: RegistryItem = {
     })),
   ],
   meta: {
-    chatjsCapability: agentCapabilitySchema.parse({
-      contractVersion: 1,
-      executionIdentities: ["user", "service"],
-    }),
     chatjs: toolDefinitionSchema.parse({
       agentCategory: "extension",
       contractVersion: 1,

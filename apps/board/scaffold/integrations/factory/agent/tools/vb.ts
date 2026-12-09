@@ -1,8 +1,8 @@
 import { defineTool } from "eve/tools";
 import { factoryClient } from "../lib/board-client.ts";
-import { directReply, recordAttachmentReply } from "../lib/direct-reply";
+import { boardReplyState, directReply, replyAfterAttachment } from "../lib/direct-reply";
 import { threadOf } from "../lib/board";
-import { agentBoard, inputSchema, runVb } from "../lib/vb-tool.ts";
+import { agentBoard, directTurnRefusals, inputSchema, runVb } from "../lib/vb-tool.ts";
 
 // The agent's vb tool: vb's board commands, from the function on the factory's own board handle,
 // in one request each. There's no `vb` in the sandbox.
@@ -18,6 +18,6 @@ export default defineTool({
     const attachment = mode && !mode.attached && args.length >= 5 && args.length % 2 === 1 && args[0] === "reply" && args[1] === mode.thread &&
       !!args[2] && !args[2].startsWith("-") && args.slice(3).every((arg, index) => index % 2 === 0 ? arg === "--attach" : !!arg && !arg.startsWith("-"));
     return runVb(agentBoard(factoryClient), args, () => ctx.getSandbox(), threadOf(ctx.session) ?? ctx.session.id,
-      attachment ? { onSuccess: () => recordAttachmentReply(turn) } : mode ? { refuse: ["reply"] } : {});
+      attachment ? { onSuccess: () => boardReplyState.update(previous => replyAfterAttachment(previous, mode)) } : mode ? { refuse: directTurnRefusals(args) } : {});
   },
 });

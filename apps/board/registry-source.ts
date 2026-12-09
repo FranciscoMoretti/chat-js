@@ -27,6 +27,7 @@ const factoryItems = {
       "app/board/[[...path]]/installed-board.tsx",
       "app/board/[[...path]]/page.tsx",
       "application.config.ts",
+      "lib/eve/worker-root.ts",
       "integrations/factory/lib/board-origin.ts",
       "next.config.ts",
       "proxy.ts",
@@ -52,7 +53,7 @@ const factoryItems = {
     $schema: "https://ui.shadcn.com/schema/registry-item.json",
     type: "registry:item",
     name: "factory-worker",
-    title: "Named Factory Eve worker",
+    title: "Factory Board worker",
     description:
       "Factory's agent project, Board trigger and worker host, with the original Eve distribution.",
     files: [
@@ -64,7 +65,6 @@ const factoryItems = {
       "integrations/factory/agent/channels/eve.ts",
       "integrations/factory/agent/extensions/browser.ts",
       "integrations/factory/agent/hooks/credentials.ts",
-      "integrations/factory/agent/hooks/research-report.ts",
       "integrations/factory/agent/instructions/board.ts",
       "integrations/factory/agent/instrumentation/otel.ts",
       "integrations/factory/agent/lib/board-client.ts",
@@ -78,7 +78,6 @@ const factoryItems = {
       "integrations/factory/agent/lib/identity.ts",
       "integrations/factory/agent/lib/instructions.ts",
       "integrations/factory/agent/lib/policy.ts",
-      "integrations/factory/agent/lib/research-report.ts",
       "integrations/factory/agent/lib/services.ts",
       "integrations/factory/agent/lib/tokens.ts",
       "integrations/factory/agent/lib/vb-tool.ts",

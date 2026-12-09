@@ -1,3 +1,4 @@
+import { workerApi } from "@/lib/eve/worker-endpoint";
 import { z } from "zod";
 import { Client, ClientError } from "eve/client";
 
@@ -32,17 +33,20 @@ const resolveCleanupSession = async (
     modelId: guest.modelId,
     policyId: guest.id,
   });
-  const response = await fetch(`${connection.baseUrl}/v1/session`, {
-    method: "POST",
-    redirect: "error",
-    headers: {
-      ...connection.headers,
-      authorization: `Bearer ${connection.auth.bearer}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ operationId: guest.id }),
-    signal,
-  });
+  const response = await fetch(
+    new URL(`${workerApi}/session`, connection.baseUrl).href,
+    {
+      method: "POST",
+      redirect: "error",
+      headers: {
+        ...connection.headers,
+        authorization: `Bearer ${connection.auth.bearer}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ operationId: guest.id }),
+      signal,
+    }
+  );
   if (!response.ok) {
     throw new Error("Guest creation reconciliation remains unresolved.");
   }

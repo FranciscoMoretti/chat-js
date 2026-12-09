@@ -92,7 +92,6 @@ export const executeEveConversationCreation = async (
       eveMessageTitle(input.message),
       async (operationId) => {
         const worker = workerDispatch(
-          "chat",
           async (path, init) =>
             await requestEveCreation(
               ownerId,

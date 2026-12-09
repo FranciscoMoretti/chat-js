@@ -1,24 +1,15 @@
-# Worker configuration
+# One worker per starter
 
-## Goal
+Chat and Board each own one EVE worker. A worker can expose several channels and run several capabilities. Each app sends requests to its own worker at EVE’s standard `/eve/v1` endpoint. App callers provide their authenticated transport, and the shared dispatch client opens the session or delivers an event.
 
-A generated app declares its named EVE workers once. Local startup, deployment, setup, and host readiness derive the worker names and project directories from that declaration. Both supplied apps keep their existing public worker URLs.
+## Resolution
 
-## Design
+Each starter ships an internal `lib/eve/worker-root.ts` used by Next, setup and the worker launch scripts. Chat’s EVE project lives at the app root. Board’s lives in `integrations/factory`, where the CLI installs its selected capabilities. Both use EVE’s single-project integration. The public application config contains app choices such as Board’s backend and its dependency checks.
 
-| Consumer | Chat | Board |
-| --- | --- | --- |
-| App declaration | `application.workers.chat` points to the app root | `application.workers.factory` points to `./integrations/factory`. The app also selects its Board backend. |
-| Development and deployment | Next passes the map to EVE, which manages the process | The dev launcher supervises the Factory process and Next. Deployment passes the same map to EVE. |
-| Setup | Validate the declared worker projects, then prepare the configured workflow world | Use the same validation against the nested project and prepare the shared workflow world once. |
-| Host readiness | Check the account database and each named EVE health endpoint | Additionally perform a bounded channel-list read through the configured Board client. |
-
-The declaration lives in `application.config.ts` and contains ordinary TypeScript data that both Next and standalone Node scripts can load. The same declaration lists required dependencies by name. Server-side adapters in `lib/eve/worker-dependencies.ts` implement those names, so loading Next configuration never initializes a database or an SDK. Board's existing Factory client selects managed Board, self-hosted PostgreSQL, or development SQLite. A channel-list read exercises the actual selected backend, including its credentials and routing. Only the success or failure of this read contributes to the public result. On first use, the Board SDK can perform its configured backend initialization, including existing PostgreSQL auto-migrations.
-
-Setup validates worker directories before provisioning. This allows failures in project assembly to surface before database changes. EVE's existing setup continues to prepare the workflow world once per application.
-
-## Failure and verification
-
-A failed database check, unreachable worker, or inaccessible Board backend yields HTTP 503 with `{"status":"unavailable"}`. All checks must succeed for HTTP 200 with `{"status":"ready"}`. The request deadline bounds the response. Concurrent probes reuse an in-flight backend read until it settles. Chat's Next-managed dev process and Board's two-process dev supervisor keep their existing shutdown and port behavior.
-
-The route tests exercise failed database, worker and Board dependencies, unexpected EVE responses, and the deadline. The Board probe has also been exercised with the actual SQLite and PostgreSQL SDK adapters and an unavailable PostgreSQL endpoint. A hosted managed Board requires deployment credentials for live acceptance. The scaffold suite checks the named worker mount; the canonical application declaration is also included in the legacy Factory registry payload.
+| Consumer | Behavior |
+| --- | --- |
+| Development | Next manages Chat’s worker. Board supervises its local worker and routes the same endpoint to its loopback process. |
+| Build and deployment | The standalone EVE build uses the starter’s project directory. Next passes that directory to EVE for a Vercel service or self-hosted worker. |
+| Setup | Validate the starter’s agent project before preparing the shared workflow database. |
+| Readiness | Check the worker and account database. Board also reads a channel list through its selected backend. A failed or timed-out check yields HTTP 503. |
+| Dispatch | Every channel uses the starter endpoint. Authentication, thread binding and publication policy belong to the channel. |
