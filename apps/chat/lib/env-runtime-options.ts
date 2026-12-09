@@ -72,7 +72,7 @@ const createEveInternalOriginSchema = (): z.ZodURL =>
       }
     )
     .describe(
-      "Optional application gateway origin serving /eve/chat/v1; defaults to the current deployment or local app"
+      "Optional application gateway origin serving /eve/v1; defaults to the current deployment or local app"
     );
 
 const createWorkflowPostgresUrlSchema = (

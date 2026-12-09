@@ -19,7 +19,7 @@ export const getEveDeploymentHeaders = (url: URL): Record<string, string> => {
  */
 export const getEveConnectionOptions = (
   ownerId: string,
-  host = new URL("/eve/chat", env.EVE_INTERNAL_ORIGIN).href
+  host = env.EVE_INTERNAL_ORIGIN
 ): {
   auth: { bearer: string };
   headers: Record<string, string>;

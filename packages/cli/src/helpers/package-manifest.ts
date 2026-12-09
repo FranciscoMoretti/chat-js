@@ -106,7 +106,7 @@ const configureChatAppScripts = (scripts: ScriptMap): void => {
   scripts.build =
     "tsx lib/db/migrate.ts --deployment && tsx scripts/build-eve.ts --next-host && next build";
   scripts.prod =
-    "tsx scripts/check-env.ts && tsx lib/db/migrate.ts && eve build && next build && next start";
+    "tsx scripts/check-env.ts && tsx lib/db/migrate.ts && tsx scripts/build-eve.ts --next-host && next build && next start";
   scripts.lint =
     "next typegen . && ultracite check . --type-aware --report-unused-disable-directives-severity error";
   scripts.format = "oxfmt --write .";

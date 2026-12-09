@@ -1,11 +1,11 @@
 type ApplicationConfig = {
   interfaces: { chat: boolean; board: boolean };
   boardBackend: "managed" | "postgres";
-  workers: { chat?: string; factory?: string };
+  dependencies: readonly ("database" | "board")[];
 };
 
 export const application: ApplicationConfig = {
   interfaces: { chat: false, board: true },
   boardBackend: "managed",
-  workers: { factory: "./integrations/factory" },
+  dependencies: ["database", "board"],
 };

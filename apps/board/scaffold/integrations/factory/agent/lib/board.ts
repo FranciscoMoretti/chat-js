@@ -1,10 +1,8 @@
-// The board thread a session works on: named by each wake-up, kept on the session by channels/eve.ts.
+import { z } from "zod";
 
-/** The thread a wake-up names, or null when it names none. */
-export function threadFrom(context: unknown): string | null {
-  const thread = (context as { board?: { thread?: unknown } } | null)?.board?.thread;
-  return typeof thread === "string" && thread ? thread : null;
-}
+export const wakeContext = z.object({
+  board: z.object({ thread: z.string().min(1), directMention: z.boolean().optional() }),
+});
 
 type Auth = { attributes: Readonly<Record<string, string | readonly string[]>> } | null | undefined;
 
@@ -15,4 +13,43 @@ export function threadOf(session: { auth: { current: Auth; initiator: Auth } }):
     if (typeof thread === "string" && thread) return thread;
   }
   return null;
+}
+
+type Identity = {
+  attributes: Readonly<Record<string, string | readonly string[]>>;
+  authenticator: string;
+  principalId: string;
+  principalType: string;
+};
+
+export function authenticatedBoardThread(session: {
+  parent?: unknown;
+  auth: { current: Identity | null; initiator: Identity | null };
+}): string | undefined {
+  const { current, initiator } = session.auth;
+  if (
+    session.parent ||
+    !current ||
+    !initiator ||
+    current.principalId !== initiator.principalId ||
+    current.authenticator !== initiator.authenticator ||
+    current.principalType !== initiator.principalType
+  ) {
+    return;
+  }
+  const local =
+    current.authenticator === "factory-board" &&
+    current.principalType === "service";
+  const hosted =
+    current.authenticator === "oidc" && current.principalType === "runtime";
+  const thread = current.attributes.boardThread;
+  if (
+    (local || hosted) &&
+    typeof thread === "string" &&
+    thread &&
+    (initiator.attributes.boardThread === undefined ||
+      initiator.attributes.boardThread === thread)
+  ) {
+    return thread;
+  }
 }

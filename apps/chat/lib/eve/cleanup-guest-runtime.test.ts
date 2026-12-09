@@ -23,7 +23,7 @@ vi.mock("./deletion-lifecycle", () => {
 });
 vi.mock("@/chatjs/plugins/guest-chat/guest-cleanup-auth", () => ({
   getGuestCleanupConnectionOptions: () => ({
-    baseUrl: "http://localhost/eve/chat",
+    baseUrl: "http://localhost",
     auth: { bearer: "cleanup-only" },
     headers: {},
   }),
@@ -99,7 +99,7 @@ test("replays interrupted creation with original operation identity before retir
   const result = await cleanupGuestRuntimeSessions();
   expect(result.retiredCount).toBe(1);
   expect(fetch).toHaveBeenCalledWith(
-    "http://localhost/eve/chat/v1/session",
+    "http://localhost/eve/v1/session",
     expect.objectContaining({ body: JSON.stringify({ operationId: "policy" }) })
   );
   expect(calls.bind).toHaveBeenCalledWith("policy", "owner", "recovered");

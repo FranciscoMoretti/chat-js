@@ -28,6 +28,11 @@ export const AGENT_CAN = { [`${channel()}/`]: ["read", "post", "react", "label"]
  */
 export const agentBoard = (board: Board): Board => board.as(null, { can: AGENT_CAN });
 
+/** Only a canonical post to a channel in our namespace starts a thread unambiguously. */
+export function directTurnRefusals(args: readonly string[]) {
+  return args[0] === "post" && args[1]?.startsWith(`${channel()}/`) ? ["reply"] : ["reply", "post"];
+}
+
 /** The sandbox's home, where clones and skills live. */
 export const SANDBOX_HOME = "/home/vercel-sandbox";
 
@@ -49,8 +54,9 @@ export type SandboxFiles = {
  * derives the same token, with no store, and so does the thread's next session when this one ends.
  * The board takes 32 bytes, so it's the SHA-256 of `holder`.
  */
-export async function runVb(board: Board, args: string[], files: () => Promise<SandboxFiles>, holder: string): Promise<string> {
+export async function runVb(board: Board, args: string[], files: () => Promise<SandboxFiles>, holder: string, refuse?: string[]): Promise<{ ok: boolean; text: string }> {
   const { code, stdout, stderr } = await vb(board, args, {
+    refuse,
     claimToken: createHash("sha256").update(holder).digest("base64url"),
     readFile: async (path) => (await files()).readBinaryFile({ path: sandboxPath(path) }),
     writeFile: async (path, content, options?: { exclusive?: boolean }) => {
@@ -63,5 +69,6 @@ export async function runVb(board: Board, args: string[], files: () => Promise<S
       await sandbox.writeBinaryFile({ path: at, content });
     },
   });
-  return [stdout.trimEnd(), stderr.trimEnd(), code === 0 ? "" : `(exit ${code})`].filter(Boolean).join("\n") || "(no output)";
+  const text = [stdout.trimEnd(), stderr.trimEnd(), code === 0 ? "" : `(exit ${code})`].filter(Boolean).join("\n") || "(no output)";
+  return { ok: code === 0, text };
 }

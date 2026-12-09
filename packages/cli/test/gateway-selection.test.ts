@@ -308,6 +308,9 @@ it("creates a Board with its selected Search plugin and replays the worker and m
     await Bun.file(nodePath.join(cwd, recipePath)).json()
   );
   const workerTool = "integrations/factory/agent/tools/deepResearch.ts";
+  expect(await Bun.file(nodePath.join(cwd, "agent/agent.ts")).exists()).toBe(
+    false
+  );
   expect(await Bun.file(nodePath.join(cwd, workerTool)).exists()).toBe(true);
   expect(
     await Bun.file(nodePath.join(cwd, "agent/tools/deepResearch.ts")).exists()
@@ -344,6 +347,9 @@ it("creates a Board with its selected Search plugin and replays the worker and m
     registryAvailable = true;
   }
   const replay = nodePath.join(root, replayName);
+  expect(await Bun.file(nodePath.join(replay, "agent/agent.ts")).exists()).toBe(
+    false
+  );
   expect(await Bun.file(nodePath.join(replay, workerTool)).text()).toBe(
     await Bun.file(nodePath.join(cwd, workerTool)).text()
   );

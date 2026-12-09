@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { fileURLToPath } from "node:url";
+import { workerRoot } from "../lib/eve/worker-root";
+import { workerCli } from "./worker-cli.mts";
 
 const spawn = vi.hoisted(() => vi.fn());
 vi.mock("dotenv", () => ({ config: vi.fn() }));
@@ -7,10 +8,7 @@ vi.mock("node:child_process", () => ({ spawnSync: spawn }));
 
 const originalArgs = process.argv;
 const check = ["--import", "tsx", "scripts/check-workflow-backend.ts"];
-const compile = [
-  fileURLToPath(new URL("bin/eve.js", import.meta.resolve("eve/package.json"))),
-  "build",
-];
+const compile = [workerCli, "build"];
 
 afterEach(() => {
   process.argv = originalArgs;
@@ -49,7 +47,9 @@ it.each([
       commands.map((command) => [
         process.execPath,
         command,
-        { stdio: "inherit" },
+        command === compile
+          ? { stdio: "inherit", cwd: workerRoot }
+          : { stdio: "inherit" },
       ])
     );
   }

@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import { withEve } from "eve/next";
-import { application } from "./application.config";
+import { workerApi } from "./lib/eve/worker-endpoint";
+import { workerRoot } from "./lib/eve/worker-root";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -40,35 +41,16 @@ const nextConfig: NextConfig = {
 };
 
 const configure = (phase: string, context: { defaultConfig: NextConfig }) => {
-  const { factory, ...standardWorkers } = application.workers;
-  const factoryOrigin = process.env.FACTORY_WORKER_ORIGIN;
-  if (phase === PHASE_DEVELOPMENT_SERVER && factory && factoryOrigin) {
-    const config: NextConfig = {
+  const origin = process.env.FACTORY_WORKER_ORIGIN;
+  if (phase === PHASE_DEVELOPMENT_SERVER && origin) {
+    return {
       ...nextConfig,
-      async rewrites() {
-        return {
-          beforeFiles: [
-            {
-              source: "/eve/factory/v1/:path+",
-              destination: `${factoryOrigin}/eve/v1/:path+`,
-            },
-          ],
-        };
-      },
+      rewrites: () => Promise.resolve({
+        beforeFiles: [{ source: `${workerApi}/:path*`, destination: `${origin}${workerApi}/:path*` }],
+      }),
     };
-    return Object.keys(standardWorkers).length
-      ? withEve(config, {
-          agents: standardWorkers,
-          devServerTimeoutMs: 600_000,
-        })(phase, context)
-      : config;
   }
-  return Object.keys(application.workers).length
-    ? withEve(nextConfig, {
-        agents: application.workers,
-        devServerTimeoutMs: 600_000,
-      })(phase, context)
-    : nextConfig;
+  return withEve(nextConfig, { eveRoot: workerRoot, devServerTimeoutMs: 600_000 })(phase, context);
 };
 
 export default configure;

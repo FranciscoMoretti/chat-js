@@ -1,12 +1,13 @@
+import { boardTemplateFiles } from "../../board/template-source";
+import boardPackage from "../../board/package.json";
+import workerPackage from "../../board/scaffold/integrations/factory/package.json";
+import sitePackage from "../package.json";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_PRESET_CONFIG, encodePreset } from "shadcn/preset";
 import { decodeAppPreset } from "../../../packages/registry/app-preset";
 import { agentConfigurationSchema } from "../../../packages/registry/agent-configuration";
 import { uiImplementations } from "../../../packages/registry/ui-implementations";
-import board from "../public/create/factory/factory-board.json";
-import worker from "../public/create/factory/factory-worker.json";
-import agentRegistry from "../public/create/factory/factory-agent.json";
 import { encodeFactoryAgent, readFactoryAgent } from "./create-factory-agent";
 import {
   createCommand,
@@ -93,15 +94,16 @@ const commandSelection = (command: string) =>
       ?.code ?? ""
   );
 
-void test("Factory overlays preserve the scaffold's native UI sources", () => {
+void test("Board preview and starter use the same Board version and preserve native UI sources", () => {
+  const version = boardPackage.dependencies["@vercel/board"];
+  assert.equal(sitePackage.dependencies["@vercel/board"], version);
+  assert.equal(workerPackage.dependencies["@vercel/board"], version);
   const nativeTargets = new Set(uiImplementations.map(({ target }) => target));
-  for (const item of [board, worker, agentRegistry]) {
-    for (const { path } of item.files) {
-      assert.ok(
-        !path.startsWith("components/ui/") && !nativeTargets.has(path),
-        path
-      );
-    }
+  for (const path of boardTemplateFiles) {
+    assert.ok(
+      !path.startsWith("components/ui/") && !nativeTargets.has(path),
+      path
+    );
   }
 });
 

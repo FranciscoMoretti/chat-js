@@ -5,11 +5,16 @@
   "dependencies": {
     "@tanstack/react-query": "^5.104.1",
     "@vercel/board": "0.64.0",
+    "mdast-util-from-markdown": "2.1.0",
     "next": "16.5.0",
+    "pg": "8.20.0",
     "react": "19.2.3",
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@types/react": "19.2.7"
+    "@types/pg": "8.23.1",
+    "@types/react": "19.2.7",
+    "eve": "1.6.0",
+    "postgres": "3.4.9"
   }
 }

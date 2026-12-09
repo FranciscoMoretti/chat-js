@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { writeBoardTemplate } from "../apps/board/registry-source";
+import { writeBoardTemplate } from "../apps/board/template-source";
 import { cp, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import {
   normalizeScaffoldContent,

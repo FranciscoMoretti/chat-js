@@ -48,7 +48,7 @@ The [documented installer](https://eve.dev/docs/install-integrations) supports `
 
 Important distinction: current `channel/slack` registry JSON has no source files of its own. `--skip-setup` installs its dependency but does **not** create a working Slack channel. The setup continuation creates that file. A builder should track installed, configured, connected, and deployed status separately.
 
-The portable Slack instructions print the generic `/eve/v1/slack` route. This ChatJS app explicitly mounts `agents: { chat: "." }`; the pinned Next.js documentation says named mounts use `/eve/<name>/v1/*`. Its public webhook configuration should therefore use `/eve/chat/v1/slack`. This is a static routing inference, not a live webhook verification.
+The portable Slack instructions and the ChatJS starter use the same webhook path, `/eve/v1/slack`.
 
 ## Application compatibility: confirmed gaps
 

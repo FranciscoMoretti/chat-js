@@ -256,24 +256,6 @@ test("Create selects one primary UI and exports the matching setup", async ({
     app: { kind: "board", backend: "managed" },
     plugins: ["board-search"],
   });
-  const revision = await import(
-    "../public/create/factory/revision.generated.json",
-    {
-      with: { type: "json" },
-    }
-  );
-  const registryUrl = `/create/factory/registry/${revision.default.release}/factory-board.json`;
-  const currentRegistry = await page.request.get(registryUrl);
-  const publicRegistry = await page.request.get(
-    "/create/factory/factory-board.json"
-  );
-  expect(currentRegistry.ok()).toBe(true);
-  expect(await currentRegistry.json()).toEqual(await publicRegistry.json());
-  expect(currentRegistry.headers()["cache-control"]).toContain("immutable");
-  const outdated = registryUrl.replace(/[a-f0-9]{64}/u, "0".repeat(64));
-  const rejected = await page.request.get(outdated);
-  expect(rejected.status()).toBe(404);
-  expect(await rejected.text()).toContain("copy a current install command");
   await uiVerify.snapshot("Board-only install command");
   await page.keyboard.press("Escape");
 

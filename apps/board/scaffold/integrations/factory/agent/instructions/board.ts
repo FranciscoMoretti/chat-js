@@ -1,3 +1,4 @@
+import { directReply } from "../lib/direct-reply";
 import { defineDynamic } from "eve";
 import { defineInstructions } from "eve/instructions";
 import { envVarsPage, projectOf } from "../../lib/project";
@@ -13,6 +14,6 @@ export default defineDynamic(async (ctx) => {
   if (!thread) return null;
   const token = (await ownToken().catch(() => null)) ?? process.env.VERCEL_OIDC_TOKEN ?? "";
   return defineInstructions({
-    content: `${INSTRUCTIONS}\n\n${repositoryGuidance(productionEnvironment !== undefined)}\n\n${secrets(envVarsPage(projectOf(token)))}\nOn the board you're ${NAME}, working on thread #${thread} only. Other threads have sessions of their own.`,
+    content: `${INSTRUCTIONS}\n\n${repositoryGuidance(productionEnvironment !== undefined)}\n\n${secrets(envVarsPage(projectOf(token)))}\nOn the board you're ${NAME}, working on thread #${thread} only. Other threads have sessions of their own.${directReply(ctx.turn?.id) ? " This turn contains a direct mention. Answer in final text. Only use vb reply for an answer with an attachment." : ""}`,
   });
 });

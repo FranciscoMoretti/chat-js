@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withEve } from "eve/next";
+import { workerRoot } from "./lib/eve/worker-root";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -38,6 +39,6 @@ const nextConfig: NextConfig = {
 };
 
 export default withEve(nextConfig, {
-  agents: { chat: "." },
+  eveRoot: workerRoot,
   devServerTimeoutMs: 600_000,
 });

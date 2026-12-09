@@ -1,0 +1,90 @@
+import { authenticatedBoardThread } from "../../../apps/board/scaffold/integrations/factory/agent/lib/board";
+import { expect, test } from "bun:test";
+import { channel } from "../../../apps/board/scaffold/integrations/factory/lib/project";
+import { directTurnRefusals } from "../../../apps/board/scaffold/integrations/factory/agent/lib/vb-tool";
+import { mentionsFactory } from "../../../apps/board/scaffold/integrations/factory/agent/lib/mentions";
+
+test("only prose mentions of the Factory actor, its project or @agent request a reply", () => {
+  const actor = "vercel:project:123";
+  const matches = (text: string) => mentionsFactory(text, actor, "factory-v2");
+  for (const text of [
+    "cc @[vercel:project:123]",
+    "~~~ts\n@other\n~~~~\n@agent",
+    "Before ``a `nested` example`` and then @agent",
+    "An unmatched `` delimiter leaves @agent in prose",
+    "Hey @agent!",
+    "@Factory-V2, help",
+  ]) {
+    expect(matches(text)).toBe(true);
+  }
+  for (const text of [
+    "@[vercel:project:123+someone]",
+    "@agent-b",
+    "@agent/person",
+    "@other/agent",
+    "person@agent.example",
+    "`@agent`",
+    "``sample ` @agent ` sample``",
+    "``multiple\n@agent\nlines``",
+    "````md\n```\n@agent\n````",
+    "~~~md\n```\n@[vercel:project:123]\n```\n~~~",
+    "> ~~~~\n> ~~~\n> @agent",
+    "~~~unclosed\n@factory-v2",
+    "```\n@[vercel:project:123]\n```",
+  ]) {
+    expect(matches(text)).toBe(false);
+  }
+});
+
+const local = {
+  authenticator: "factory-board",
+  principalType: "service",
+  principalId: "factory",
+  attributes: { boardThread: "123" },
+};
+const runtime = { ...local, authenticator: "oidc", principalType: "runtime" };
+
+test("only a root Factory worker binds Board publication to its authenticated thread", () => {
+  for (const identity of [local, runtime]) {
+    expect(
+      authenticatedBoardThread({
+        auth: { initiator: identity, current: identity },
+      })
+    ).toBe("123");
+    expect(
+      authenticatedBoardThread({
+        auth: { initiator: { ...identity, attributes: {} }, current: identity },
+      })
+    ).toBe("123");
+    expect(
+      authenticatedBoardThread({
+        parent: {},
+        auth: { initiator: identity, current: identity },
+      })
+    ).toBeUndefined();
+    for (const current of [
+      { ...identity, principalType: "user" },
+      { ...identity, principalId: "someone-else" },
+      { ...identity, attributes: { boardThread: "234" } },
+    ]) {
+      expect(
+        authenticatedBoardThread({ auth: { initiator: identity, current } })
+      ).toBeUndefined();
+    }
+  }
+});
+
+test("a direct turn refuses post as a reply alias, including flags and reply IDs", () => {
+  for (const args of [
+    ["post", "123", "answer"],
+    ["post", "#456", "answer"],
+    ["--json", "post", "123", "answer"],
+    ["post", "--no-sync", "456", "answer"],
+    ["post", "--attach", channel("uploads"), "123", "answer"],
+  ]) {
+    expect(directTurnRefusals(args)).toContain("post");
+  }
+  expect(
+    directTurnRefusals(["post", channel("feedback"), "New feedback"])
+  ).toEqual(["reply"]);
+});

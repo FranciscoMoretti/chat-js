@@ -315,7 +315,7 @@ export default defineSandbox(() => environment.open());
     .object({ ownerId: z.string(), sessionId: z.string() })
     .parse(rows.at(0));
   const client = new Client({
-    baseUrl: `${baseUrl}/eve/chat`,
+    baseUrl,
     auth: { bearer: gatewaySecret },
     headers: { "x-chatjs-owner": row.ownerId },
   });

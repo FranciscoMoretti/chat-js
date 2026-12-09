@@ -67,7 +67,7 @@ test("anonymous chat stays disposable and disappears on reload", async ({
     animations: "disabled",
     path: testInfo.outputPath("guest-response.png"),
   });
-  const stream = `/eve/chat/v1/session/${binding.sessionId}/stream?includeTailIndex=1`;
+  const stream = `/eve/v1/session/${binding.sessionId}/stream?includeTailIndex=1`;
   const unauthenticated = await page.request.get(stream);
   const otherSession = await page.request.get(
     stream.replace(binding.sessionId, "someone-else"),
@@ -126,7 +126,7 @@ test("guest bootstrap failures preserve the draft and expired sessions offer a f
       },
     });
   });
-  await page.route("**/eve/chat/v1/session/**", async (route) => {
+  await page.route("**/eve/v1/session/**", async (route) => {
     await route.fulfill({
       json: { error: "This temporary chat has expired." },
       status: 401,
@@ -205,7 +205,7 @@ test("New Chat discards late bootstrap results and retires their session", async
       },
     });
   });
-  await page.route("**/eve/chat/v1/session/**", async (route) => {
+  await page.route("**/eve/v1/session/**", async (route) => {
     if (route.request().method() === "POST") {
       messages.push(new URL(route.request().url()).pathname);
     }
@@ -227,7 +227,7 @@ test("New Chat discards late bootstrap results and retires their session", async
   await retired;
   await expect(composer).toHaveValue("Fresh draft");
   await expect(page.getByRole("log")).toHaveCount(0);
-  expect(messages).toEqual(["/eve/chat/v1/session/discarded-session/end"]);
+  expect(messages).toEqual(["/eve/v1/session/discarded-session/end"]);
 });
 
 test("back-forward cache restoration starts a fresh guest chat", async ({
@@ -242,7 +242,7 @@ test("back-forward cache restoration starts a fresh guest chat", async ({
       },
     });
   });
-  await page.route("**/eve/chat/v1/session/**", async (route) => {
+  await page.route("**/eve/v1/session/**", async (route) => {
     await route.fulfill({ json: { error: "Expired" }, status: 401 });
   });
   await page.goto("/");

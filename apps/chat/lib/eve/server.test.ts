@@ -34,7 +34,7 @@ describe("EVE deployment authentication", () => {
     mocks.env.VERCEL = "1";
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response());
     vi.stubGlobal("fetch", fetcher);
-    await eveRequest("owner", "/eve/chat/v1/operation/operation");
+    await eveRequest("owner", "/eve/v1/operation/operation");
     const headers = new Headers(
       (fetcher.mock.calls[FIRST_CALL][INIT_ARGUMENT] ?? {}).headers
     );
@@ -49,7 +49,7 @@ describe("EVE deployment authentication", () => {
     mocks.env.EVE_INTERNAL_ORIGIN = "https://worker.example.com";
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response());
     vi.stubGlobal("fetch", fetcher);
-    await eveRequest("owner", "/eve/chat/v1/health");
+    await eveRequest("owner", "/eve/v1/health");
     const headers = new Headers(
       (fetcher.mock.calls[FIRST_CALL][INIT_ARGUMENT] ?? {}).headers
     );
@@ -61,8 +61,8 @@ describe("EVE deployment authentication", () => {
     mocks.oidc.mockReturnValueOnce("first").mockReturnValueOnce("second");
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response());
     vi.stubGlobal("fetch", fetcher);
-    await eveRequest("owner", "/eve/chat/v1/health");
-    await eveRequest("owner", "/eve/chat/v1/health");
+    await eveRequest("owner", "/eve/v1/health");
+    await eveRequest("owner", "/eve/v1/health");
     expect(
       fetcher.mock.calls.map(([, init]) =>
         new Headers(init?.headers).get("x-vercel-trusted-oidc-idp-token")
@@ -72,25 +72,23 @@ describe("EVE deployment authentication", () => {
   it("keeps local requests independent of Vercel identity", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response());
     vi.stubGlobal("fetch", fetcher);
-    await eveRequest("owner", "/eve/chat/v1/health");
+    await eveRequest("owner", "/eve/v1/health");
     expect(mocks.oidc).not.toHaveBeenCalled();
   });
 });
 
-it("sends protocol requests directly to the named chat worker", async () => {
+it("sends protocol requests directly to the starter's worker", async () => {
   const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response());
   vi.stubGlobal("fetch", fetcher);
-  await eveRequest("owner", "/eve/chat/v1/operation/recovery?kind=seed");
+  await eveRequest("owner", "/eve/v1/operation/recovery?kind=seed");
   expect(fetcher.mock.calls[FIRST_CALL][URL_ARGUMENT]).toEqual(
-    new URL(
-      "https://preview.example.com/eve/chat/v1/operation/recovery?kind=seed"
-    )
+    new URL("https://preview.example.com/eve/v1/operation/recovery?kind=seed")
   );
   expect((fetcher.mock.calls[FIRST_CALL][INIT_ARGUMENT] ?? {}).redirect).toBe(
     "error"
   );
 });
-it("routes the real SDK directly to the named chat worker", async () => {
+it("routes the real SDK directly to the starter's worker", async () => {
   const { Client } = await import("eve/client");
   const { getEveConnectionOptions } = await import("./connection-options");
   const fetcher = vi
@@ -101,7 +99,7 @@ it("routes the real SDK directly to the named chat worker", async () => {
   vi.stubGlobal("fetch", fetcher);
   await new Client(getEveConnectionOptions("owner")).health();
   expect(fetcher.mock.calls[FIRST_CALL][URL_ARGUMENT]).toBe(
-    "https://preview.example.com/eve/chat/v1/health"
+    "https://preview.example.com/eve/v1/health"
   );
   expect((fetcher.mock.calls[FIRST_CALL][INIT_ARGUMENT] ?? {}).redirect).toBe(
     "error"

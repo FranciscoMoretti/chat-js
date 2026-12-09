@@ -2,13 +2,14 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { z } from "zod";
 
-import { checkDatabase } from "@/lib/db/health";
+import { application } from "@/application.config";
 import { env } from "@/lib/env";
 import { getEveDeploymentHeaders } from "@/lib/eve/connection-options";
-import { readinessWorkers } from "@/lib/eve/readiness-workers";
+import { workerApi } from "@/lib/eve/worker-endpoint";
+import { workerDependencies } from "@/lib/eve/worker-dependencies";
 
 const MINIMUM_WORKFLOW_ID_LENGTH = 1;
-const EVE_HEALTH_TIMEOUT_MS = 4000;
+const DEPENDENCY_TIMEOUT_MS = 4000;
 const READINESS_TIMEOUT_MS = 4500;
 
 const eveHealth = z.object({
@@ -17,30 +18,32 @@ const eveHealth = z.object({
   workflowId: z.string().min(MINIMUM_WORKFLOW_ID_LENGTH),
 });
 
+const checkWorker = async (signal: AbortSignal): Promise<void> => {
+  const url = new URL(`${workerApi}/health`, env.EVE_INTERNAL_ORIGIN);
+  const response = await fetch(url, {
+    cache: "no-store",
+    headers: getEveDeploymentHeaders(url),
+    redirect: "error",
+    signal,
+  });
+  if (!response.ok) {
+    throw new Error("Eve unavailable");
+  }
+  eveHealth.parse(await response.json());
+};
+
 export const GET = async (): Promise<Response> => {
   // Public readiness reveals no database, agent or credential details.
   // The shared worker must be ready before the host sends traffic to this instance.
   const timeout = new AbortController();
+  const signal = AbortSignal.timeout(DEPENDENCY_TIMEOUT_MS);
   try {
     await Promise.race([
       Promise.all([
-        checkDatabase(),
-        ...readinessWorkers.map(async (worker) => {
-          const url = new URL(
-            `/eve/${encodeURIComponent(worker)}/v1/health`,
-            env.EVE_INTERNAL_ORIGIN
-          );
-          const response = await fetch(url, {
-            cache: "no-store",
-            headers: getEveDeploymentHeaders(url),
-            redirect: "error",
-            signal: AbortSignal.timeout(EVE_HEALTH_TIMEOUT_MS),
-          });
-          if (!response.ok) {
-            throw new Error("Eve unavailable");
-          }
-          eveHealth.parse(await response.json());
+        ...application.dependencies.map(async (name) => {
+          await workerDependencies[name](signal);
         }),
+        checkWorker(signal),
       ]),
       (async () => {
         await delay(READINESS_TIMEOUT_MS, null, { signal: timeout.signal });

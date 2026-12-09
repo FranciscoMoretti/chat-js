@@ -140,7 +140,7 @@ test("forwards steering through admission for the exact native session", async (
   });
   expect(mocks.eveRequest.mock.calls[0]?.slice(0, 3)).toEqual([
     "owner",
-    "/eve/chat/v1/session/native",
+    "/eve/v1/session/native",
     expect.objectContaining({
       body: JSON.stringify({ message: "prepared", turnPolicy: "steer" }),
     }),
@@ -175,7 +175,7 @@ test("keeps app correlation out of the native message body", async () => {
   expect(response.status).toBe(200);
   expect(mocks.eveRequest).toHaveBeenCalledExactlyOnceWith(
     "owner",
-    "/eve/chat/v1/session/native",
+    "/eve/v1/session/native",
     expect.objectContaining({
       body: JSON.stringify({
         message: "prepared",
@@ -316,7 +316,7 @@ test("forwards bounded history with the owner and browser cancellation signal", 
   // oxlint-disable unicorn/no-useless-undefined -- Preserve the five-argument mock contract, including the absent model and selected tool.
   expect(mocks.eveRequest).toHaveBeenCalledExactlyOnceWith(
     "owner",
-    "/eve/chat/v1/session/native/stream?follow=false&startIndex=3&streamControlVersion=1",
+    "/eve/v1/session/native/stream?follow=false&startIndex=3&streamControlVersion=1",
     expect.objectContaining({ method: "GET", signal: incoming.signal }),
     undefined,
     undefined
