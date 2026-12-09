@@ -1,5 +1,9 @@
 # chat-js
 
+## Unreleased
+
+Add `chat-js sponsors` to show the people and companies supporting ChatJS.
+
 ## 1.0.0-beta.12
 
 Create a self-hosted Factory Board with a Postgres backend, account-based access, a standalone Eve worker, and optional direct GitHub and Slack connections. Uses registry `0.2.0-beta.20`.

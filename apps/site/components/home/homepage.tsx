@@ -82,7 +82,8 @@ export const Homepage = () => (
     <footer className="canopy-footer">
       <p>
         Built by <a href="https://x.com/franmoretti_">Francisco</a>. Explore the
-        source on <a href={siteLinks.github}>GitHub</a>.
+        source on <a href={siteLinks.github}>GitHub</a> or{" "}
+        <Link href="/sponsors">sponsor ChatJS</Link>.
       </p>
     </footer>
   </div>

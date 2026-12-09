@@ -1,3 +1,5 @@
+import { sponsorshipUrl } from "@chatjs/brand/sponsors";
+
 const siteConfig = {
   appScreenshot: "/chatjs_preview_light.png",
   creator: "@franmoretti_",
@@ -38,6 +40,7 @@ const siteLinks = {
   github: siteConfig.githubUrl,
   home: siteConfig.url,
   sitemap: `${siteConfig.url}/sitemap.xml`,
+  sponsors: sponsorshipUrl,
   threads: `${siteConfig.url}/threads`,
 } as const;
 

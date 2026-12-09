@@ -6,6 +6,7 @@
   "exports": {
     "./navigation.css": "./src/navigation.css",
     "./identity": "./src/identity.ts",
+    "./sponsors": "./src/sponsors.ts",
     "./square": "./src/square.ts"
   },
   "scripts": {

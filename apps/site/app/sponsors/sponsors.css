@@ -1,0 +1,144 @@
+.sponsors-page {
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+  background: var(--carbon-background);
+  color: var(--carbon-foreground);
+  font-family: CarbonGeist, Arial, sans-serif;
+}
+
+.sponsors-main {
+  max-width: 880px;
+  flex: 1;
+  padding-block: clamp(52px, 8vw, 112px) 64px;
+}
+
+.sponsors-intro {
+  margin-bottom: 32px;
+}
+
+.sponsors-intro h1 {
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-weight: 630;
+  letter-spacing: -0.065em;
+  line-height: 1;
+}
+
+.sponsors-intro p {
+  margin-top: 14px;
+  color: var(--carbon-muted);
+  line-height: 1.55;
+}
+
+.sponsors-tiers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sponsors-tier {
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--carbon-line);
+  border-radius: 12px;
+  background: var(--carbon-surface);
+}
+
+.sponsors-featured {
+  border-color: light-dark(#aea99b, #54534d);
+}
+
+.sponsors-tier h2,
+.sponsors-roster h2 {
+  font-size: 1.125rem;
+  font-weight: 620;
+  letter-spacing: -0.025em;
+}
+
+.sponsors-price {
+  margin-block: 14px 18px;
+  color: var(--carbon-muted);
+  font-size: 0.875rem;
+}
+
+.sponsors-price strong {
+  color: var(--carbon-foreground);
+  font-size: 2.125rem;
+  font-weight: 620;
+  letter-spacing: -0.05em;
+}
+
+.sponsors-tier ul {
+  display: grid;
+  gap: 10px;
+  font-size: 0.875rem;
+}
+
+.sponsors-tier li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sponsors-tier li svg {
+  flex: none;
+  color: var(--carbon-muted);
+}
+
+.sponsors-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 20px;
+}
+
+.sponsors-actions p {
+  max-width: 68ch;
+  color: var(--carbon-muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.sponsors-actions p a {
+  color: var(--carbon-foreground);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.sponsors-roster {
+  margin-top: 40px;
+}
+
+.sponsors-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.sponsors-list li,
+.sponsors-list a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sponsors-list li {
+  padding: 8px 12px;
+  border: 1px solid var(--carbon-line);
+  border-radius: 8px;
+}
+
+.sponsors-list img {
+  border-radius: 50%;
+}
+
+.sponsors-list a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 580px) {
+  .sponsors-tiers {
+    grid-template-columns: 1fr;
+  }
+}

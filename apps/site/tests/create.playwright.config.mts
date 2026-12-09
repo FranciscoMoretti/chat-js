@@ -20,6 +20,7 @@ export default defineConfig({
     "create-parity.spec.mts",
     "create-shared-screen.spec.mts",
     "create-shared-controls.spec.mts",
+    "sponsors.spec.mts",
   ],
   workers: 1,
   timeout: 120_000,

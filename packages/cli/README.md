@@ -2,6 +2,10 @@
 
 CLI to scaffold and extend ChatJS apps.
 
+## Sponsors
+
+Support open-source ChatJS development and infrastructure. [View sponsorship options](https://www.chatjs.dev/sponsors)
+
 ## Usage
 
 ```bash
