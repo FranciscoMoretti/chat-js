@@ -17,6 +17,7 @@ The CLI installs the same Drizzle and Postgres.js code for every Postgres host. 
 | --- | --- | --- |
 | Neon | Project dashboard → **Connect**, then select your branch, role, and database | Use the pooled URL for runtime if needed and the direct URL for migrations |
 | Supabase | Project **Connect** panel | Use the connection mode appropriate to your deployment. Transaction pooling requires `DATABASE_PREPARE=false`. Use a direct or suitable session connection for migrations |
+| Prisma Postgres | Prisma Console → your database → **Connect to your database**, then generate a connection string | Use the pooled URL (`pooled.db.prisma.io`) for runtime with `DATABASE_PREPARE=false` and the direct URL (`db.prisma.io`) for migrations. For local or self-hosted workflows, also set `WORKFLOW_POSTGRES_URL` to the direct URL |
 | Local or another Postgres host | Your database administrator or host's Postgres connection details | Set `DATABASE_URL`. Leave the migration URL and pooling overrides unset unless needed |
 
 Use Postgres credentials, not a host's HTTP API URL or API key. `DATABASE_URL` and `DATABASE_MIGRATION_URL` must target the same application database and branch. The URLs can use different endpoints and roles, such as a limited runtime role and a migration role.
@@ -49,7 +50,7 @@ DATABASE_MAX_CONNECTIONS=5
 
 Use your host's connection strings and TLS settings. Do not disable certificate verification to make a connection succeed. For remote connections, require verified TLS (for example, `sslmode=verify-full`) and configure your host's CA trust when needed. Postgres.js does not enable TLS for a URL without TLS settings. `db:connect` uses those same settings and does not enforce a separate TLS policy. Local or private-network connections retain the settings you explicitly supply. Keep passwords in your environment.
 
-For [Supabase transaction pooling](https://supabase.com/docs/guides/database/postgres-js), disable prepared statements. Use a direct or suitable session connection for schema operations. [Neon](https://neon.com/docs/connect/connection-pooling) also recommends a direct connection for migration tools. A local Postgres instance or another host can use one URL for both purposes.
+For [Supabase transaction pooling](https://supabase.com/docs/guides/database/postgres-js), disable prepared statements. Use a direct or suitable session connection for schema operations. [Neon](https://neon.com/docs/connect/connection-pooling) also recommends a direct connection for migration tools. The [Prisma Postgres](https://www.prisma.io/docs/postgres/database/connection-pooling) pooled host uses transaction pooling and does not deliver `LISTEN` notifications. ChatJS does not recognize that host as a transaction pooler, so point `DATABASE_MIGRATION_URL` and any local or self-hosted `WORKFLOW_POSTGRES_URL` at the direct host yourself. Prisma Postgres connection strings use `sslmode=require`, and both hosts also accept `sslmode=verify-full`. A local Postgres instance or another host can use one URL for both purposes.
 
 ## EVE workflow database
 
