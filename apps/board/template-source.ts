@@ -2,6 +2,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 
 export const boardTemplateFiles = [
+  "FACTORY.md",
   "app/api/board-scheduler/route.ts",
   "app/api/board/[[...path]]/route.ts",
   "app/api/factory-board/[...path]/route.ts",
@@ -64,6 +65,7 @@ export const boardTemplateFiles = [
   "integrations/factory/agent/tools/bash.ts",
   "integrations/factory/agent/tools/edit_file.ts",
   "integrations/factory/agent/tools/end_turn.ts",
+  "integrations/factory/agent/tools/github_issue.ts",
   "integrations/factory/agent/tools/grep.ts",
   "integrations/factory/agent/tools/narrate.ts",
   "integrations/factory/agent/tools/read_fixture_policy.ts",
@@ -77,8 +79,10 @@ export const boardTemplateFiles = [
   "integrations/factory/lib/account-schema.ts",
   "integrations/factory/lib/agent-settings.ts",
   "integrations/factory/lib/board-account.ts",
+  "integrations/factory/lib/board-membership.ts",
   "integrations/factory/lib/board-origin.ts",
   "integrations/factory/lib/board-storage.ts",
+  "integrations/factory/lib/direct-github.ts",
   "integrations/factory/lib/dispatch-wake.ts",
   "integrations/factory/lib/first-task.ts",
   "integrations/factory/lib/fixture-slack.ts",

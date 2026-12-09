@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import { withEve } from "eve/next";
+import { application } from "./application.config";
 import { workerApi } from "./lib/eve/worker-endpoint";
 import { workerRoot } from "./lib/eve/worker-root";
 
@@ -42,11 +43,11 @@ const nextConfig: NextConfig = {
 
 const configure = (phase: string, context: { defaultConfig: NextConfig }) => {
   const origin = process.env.FACTORY_WORKER_ORIGIN;
-  if (phase === PHASE_DEVELOPMENT_SERVER && origin) {
+  if (application.boardHosting === "self-hosted" || (phase === PHASE_DEVELOPMENT_SERVER && origin)) {
     return {
       ...nextConfig,
       rewrites: () => Promise.resolve({
-        beforeFiles: [{ source: `${workerApi}/:path*`, destination: `${origin}${workerApi}/:path*` }],
+        beforeFiles: origin ? [{ source: `${workerApi}/:path*`, destination: `${origin}${workerApi}/:path*` }] : [],
       }),
     };
   }

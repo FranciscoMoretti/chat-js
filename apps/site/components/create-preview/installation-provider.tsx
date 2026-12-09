@@ -28,10 +28,16 @@ import {
   appInterfaces,
   defaultFactoryBoardBackend,
   defaultFactoryGateway,
+  defaultFactoryHosting,
+  factoryHostingOptions,
   factoryBoardBackends,
   factoryInstallation,
 } from "../create-interfaces";
-import type { AppInterface, FactoryBoardBackend } from "../create-interfaces";
+import type {
+  AppInterface,
+  FactoryBoardBackend,
+  FactoryHosting,
+} from "../create-interfaces";
 import {
   readInstallationSelection,
   startingInstallation,
@@ -64,6 +70,8 @@ type InstallationContextValue = Readonly<{
   }>;
   setFactoryGateway: (id: string) => void;
   boardBackend: FactoryBoardBackend;
+  boardHosting: FactoryHosting;
+  setBoardHosting: (hosting: FactoryHosting) => void;
   boardSearch: boolean;
   setBoardSearch: (enabled: boolean) => void;
   factoryStorage: Readonly<{
@@ -141,6 +149,9 @@ export const InstallationProvider = ({
       gateways.map(({ id }) => id)
     ).withDefault(defaultFactoryGateway),
     boardSearch: parseAsBoolean.withDefault(true),
+    boardHosting: parseAsStringLiteral(factoryHostingOptions).withDefault(
+      defaultFactoryHosting
+    ),
     boardBackend: parseAsStringLiteral(factoryBoardBackends).withDefault(
       defaultFactoryBoardBackend
     ),
@@ -256,7 +267,10 @@ export const InstallationProvider = ({
       ? factoryGateway.definition
       : undefined;
   const factoryStorage = useMemo(() => {
-    const { storage } = installation ?? startingInstallation;
+    const storage =
+      params.boardHosting === "self-hosted" && appPreset === null
+        ? undefined
+        : (installation ?? startingInstallation).storage;
     const selection = storage ?? { source: "memory", options: {} };
     const provider = builtInCatalog.find(
       (item) =>
@@ -277,11 +291,20 @@ export const InstallationProvider = ({
     );
     return {
       selection,
-      title: provider?.title ?? selection.source,
+      title:
+        params.boardHosting === "self-hosted" && selection.source === "memory"
+          ? "Private disk"
+          : (provider?.title ?? selection.source),
       requirements,
       issues: issues.map((issue) => `File storage: ${issue}`),
     };
-  }, [builtInCatalog, installation, params.boardGateway]);
+  }, [
+    appPreset,
+    builtInCatalog,
+    installation,
+    params.boardGateway,
+    params.boardHosting,
+  ]);
 
   const value = useMemo<InstallationContextValue>(
     () => ({
@@ -309,7 +332,17 @@ export const InstallationProvider = ({
           }),
         }));
       },
-      boardBackend: params.boardBackend,
+      boardHosting: params.boardHosting,
+      setBoardHosting: (boardHosting) => {
+        void setParams({
+          boardHosting,
+          ...(boardHosting === "self-hosted" && { boardBackend: "postgres" }),
+        });
+      },
+      boardBackend:
+        params.boardHosting === "self-hosted"
+          ? "postgres"
+          : params.boardBackend,
       boardSearch: params.boardSearch,
       setBoardSearch: (boardSearch) => {
         void setParams({ boardSearch });
@@ -436,6 +469,7 @@ export const InstallationProvider = ({
       params.__previewScenario,
       params.ui,
       params.boardBackend,
+      params.boardHosting,
       params.boardSearch,
       params.boardAuth,
       params.boardGateway,

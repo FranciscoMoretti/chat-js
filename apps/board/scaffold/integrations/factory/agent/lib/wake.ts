@@ -2,9 +2,9 @@ import type { AgentMessage, Deliver } from "../../lib/dispatch-wake.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import type { WatcherContext } from "@vercel/board";
 import { workerDispatch } from "../../../../lib/eve/worker-dispatch.ts";
-import { byAgent, NAME, ORIGIN, ownToken } from "./identity.ts";
+import { byAgent, NAME, ORIGIN, wakeToken } from "./identity.ts";
 import { mentionsFactory } from "./mentions.ts";
-import { factoryPrincipal, isLocalBoardServer } from "../../lib/local-board.ts";
+import { factoryPrincipal, usesBoardServiceAuth } from "../../lib/local-board.ts";
 
 // All the board sees of the agent: its watcher hands over every message posted where it tails, and
 // reactions to the agent's own messages. The agent reads the thread and decides what each needs.
@@ -28,7 +28,7 @@ export async function wakeAgent({ event, board }: WatcherContext, deliver: Deliv
     const principal = await own(board);
     const self = byAgent(message.by, principal) || byAgent(message.by, factoryPrincipal);
     if (self && message.schedule === undefined) return;
-    directMention = !self && !message.schedule && mentionsFactory(message.text, isLocalBoardServer() ? factoryPrincipal : principal, NAME);
+    directMention = !self && !message.schedule && mentionsFactory(message.text, usesBoardServiceAuth() ? factoryPrincipal : principal, NAME);
     const summary = message.re ? `New message #${message.id} in board thread #${thread}.` : `New board thread #${thread}.`;
     text = `${summary} Read the thread with vb. ${directMention ? "The channel will publish your final answer." : "Use vb reply if the team needs an answer."}\n\n${JSON.stringify({
       text: message.text.slice(0, 4_000),
@@ -75,13 +75,15 @@ export async function sendToAgent(board: Pick<WatcherContext["board"], "reply">,
 const READY_MS = [250, 500, 1_000, 2_000];
 
 export const deliverWake: Deliver = async ({ thread, key, text, directMention }, signal) => {
-  const token = await ownToken();
-  const worker = workerDispatch((path, init) => fetch(new URL(path, ORIGIN), {
+  const token = await wakeToken();
+  const origin = process.env.FACTORY_WORKER_ORIGIN ?? ORIGIN;
+  const worker = workerDispatch((path, init) => fetch(new URL(path, origin), {
     ...init,
     redirect: "error",
     headers: {
       "content-type": "application/json",
-      ...(token ? { authorization: `Bearer ${token}`, "x-vercel-trusted-oidc-idp-token": token } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(!usesBoardServiceAuth() && token ? { "x-vercel-trusted-oidc-idp-token": token } : {}),
     },
   }));
   await worker.deliver(`thread-${thread}`, { message: text, clientContext: { board: { thread, directMention: directMention === true } }, idempotencyKey: key }, signal, READY_MS);

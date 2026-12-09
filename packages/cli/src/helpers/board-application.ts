@@ -28,10 +28,20 @@ const writeJson = async (file: string, value: unknown) => {
   await writeFile(file, `${JSON.stringify(value, null, 2)}\n`);
 };
 
+const readWorkerDependencies = async (cwd: string) => {
+  const manifest = parseJsonObject(
+    await readFile(path.join(cwd, boardWorkerFiles[0]), "utf-8"),
+    "Board worker package manifest"
+  );
+  return z
+    .object({ "@vercel/board": z.string(), eve: z.string() })
+    .parse(manifest.dependencies);
+};
+
 export const configureBoardApplication = async (
   cwd: string,
   app: ReadonlyInput<BoardAppSelection>,
-  replay: boolean
+  recipe?: AgentRecipe
 ): Promise<void> => {
   // The fresh base template includes Chat's worker. Board supplies its own.
   await Promise.all([
@@ -39,7 +49,7 @@ export const configureBoardApplication = async (
     rm(path.join(cwd, "lib/eve/installed-tools.test.ts"), { force: true }),
   ]);
   await scaffoldBoardTemplate(cwd);
-  if (!replay) {
+  if (!recipe) {
     await runNativeShadcn(cwd, ["add", "--yes", "--overwrite", "context-menu"]);
   }
   const configPath = path.join(cwd, "application.config.ts");
@@ -54,22 +64,21 @@ export const configureBoardApplication = async (
     await readFile(manifestPath, "utf-8"),
     "Package manifest"
   );
-  const workerManifest = parseJsonObject(
-    await readFile(path.join(cwd, boardWorkerFiles[0]), "utf-8"),
-    "Board worker package manifest"
-  );
-  const dependencies = requireJsonObject(manifest.dependencies, "Dependencies");
-  const boardVersion = z
-    .string()
-    .parse(
-      requireJsonObject(
-        workerManifest.dependencies,
-        "Board worker dependencies"
-      )["@vercel/board"]
+  if (!recipe) {
+    const dependencies = requireJsonObject(
+      manifest.dependencies,
+      "Dependencies"
     );
-  dependencies["@vercel/board"] = boardVersion;
+    const workerDependencies = await readWorkerDependencies(cwd);
+    dependencies["@vercel/board"] = workerDependencies["@vercel/board"];
+    dependencies.eve = workerDependencies.eve;
+  }
   const scripts = requireJsonObject(manifest.scripts, "Scripts");
   scripts.dev = "node scripts/dev-factory.mts";
+  if (app.hosting === "self-hosted") {
+    scripts["factory:build"] = "node scripts/dev-factory.mts --build";
+    scripts.start = "node scripts/dev-factory.mts --production";
+  }
   scripts["factory:seed"] =
     "node --env-file=.env.local scripts/seed-factory-board.ts";
 
@@ -77,7 +86,7 @@ export const configureBoardApplication = async (
     await readFile(deployPath, "utf-8"),
     "Vercel configuration"
   );
-  if (app.backend === "postgres") {
+  if (app.backend === "postgres" && app.hosting !== "self-hosted") {
     deployment.functions = {
       "app/api/board-scheduler/route.ts": {
         experimentalTriggers: [
@@ -95,10 +104,15 @@ export const configureBoardApplication = async (
     writeJson(deployPath, deployment),
     writeFile(
       configPath,
-      config.replace(
-        backendSetting,
-        `boardBackend: ${JSON.stringify(app.backend)},`
-      )
+      config
+        .replace(
+          backendSetting,
+          `boardBackend: ${JSON.stringify(app.backend)},`
+        )
+        .replace(
+          'boardHosting: "vercel",',
+          `boardHosting: ${JSON.stringify(app.hosting ?? "vercel")},`
+        )
     ),
     appendFile(path.join(cwd, ".gitignore"), "\n.board/\n.eve/\n"),
     appendFile(
@@ -106,8 +120,30 @@ export const configureBoardApplication = async (
       [
         "",
         "# Factory Board",
-        "# Generate a separate secret for the local worker.",
+        "# Verified ChatJS account emails allowed into this Board.",
+        "FACTORY_OWNER_EMAIL=",
+        "FACTORY_MEMBER_EMAILS=",
+        "# Separate service secrets (use openssl rand -hex 32 for each).",
         "FACTORY_BOARD_SECRET=",
+        "FACTORY_WORKER_SECRET=",
+        ...(app.hosting === "self-hosted"
+          ? [
+              "# Self-hosted requires a persistent Node host and Docker.",
+              "# FACTORY_FILES_DIR=.board/files",
+              "# FACTORY_OWN_REPO=",
+              "# HOSTNAME_BIND=127.0.0.1",
+              "# PORT=3000",
+              "# Optional direct GitHub App for this Factory:",
+              "# FACTORY_GITHUB_APP_ID=",
+              "# FACTORY_GITHUB_INSTALLATION_ID=",
+              "# FACTORY_GITHUB_PRIVATE_KEY=",
+              "# FACTORY_GITHUB_WEBHOOK_SECRET=",
+              "# FACTORY_GITHUB_APP_SLUG=",
+              "# Optional direct Slack app:",
+              "# FACTORY_SLACK_BOT_TOKEN=",
+              "# FACTORY_SLACK_SIGNING_SECRET=",
+            ]
+          : []),
         "FACTORY_WORKER_PORT=3001",
         "# Optional override for a separate Board Postgres database.",
         "# FACTORY_BOARD_DATABASE_URL=",
@@ -128,6 +164,7 @@ export const configureBoardWorker = async (
   recipe?: AgentRecipe
 ): Promise<EveSources> => {
   const worker = path.join(cwd, boardWorkerPath);
+  const { eve: runtime } = await readWorkerDependencies(cwd);
   const selectionFile = path.join(worker, ".chatjs-native-items.json");
   try {
     await runCommand(
@@ -154,13 +191,21 @@ export const configureBoardWorker = async (
       );
     }
     await runCommand("bun", ["install", "--frozen-lockfile"], worker);
-    return await installEveIntegrations(
+    const sources = await installEveIntegrations(
       worker,
       capabilities,
       "bun",
       recipe ? (recipe.eve ?? []) : undefined,
       registries
     );
+    if (!recipe && capabilities.length > 0) {
+      const { eve: installedRuntime } = await readWorkerDependencies(cwd);
+      if (installedRuntime !== runtime) {
+        // An item may pin its tested Eve version. The Factory selects its runtime.
+        await runCommand("bun", ["add", "--exact", `eve@${runtime}`], worker);
+      }
+    }
+    return sources;
   } finally {
     await rm(selectionFile, { force: true });
   }

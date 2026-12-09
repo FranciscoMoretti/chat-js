@@ -1,7 +1,6 @@
-import { application } from "../../../../application.config.ts";
 import { ownRepo } from "../../lib/github.ts";
 import { projectName } from "../../lib/project.ts";
-import { isLocalBoardServer } from "../../lib/local-board.ts";
+import { factoryWorkerSecret, usesBoardServiceAuth } from "../../lib/local-board.ts";
 
 // Who the agent is on the board: this deployment, writing as itself. It has no profile of its own,
 // so the board, and Slack, show it by its Vercel project's name and not as a name "via" that project.
@@ -13,14 +12,18 @@ export const NAME = projectName();
 export const OWN_REPO = ownRepo();
 
 /** This deployment's own origin: its URL on Vercel, the dev server's locally. Not `PORT` under eve, whose dev process has its own. */
-export const ORIGIN = !isLocalBoardServer() && process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : process.env.APP_URL ?? `http://127.0.0.1:${process.env.PORT ?? 3229}`;
+export const ORIGIN = !usesBoardServiceAuth() && process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : process.env.APP_URL ?? `http://127.0.0.1:${process.env.PORT ?? 3229}`;
 
 /**
  * This deployment's OIDC token on Vercel, and none on your machine. It's what the deployment calls
  * itself with: Deployment Protection's Trusted Sources let a project reach its own environment with
  * it, in `x-vercel-trusted-oidc-idp-token`, and no other.
  */
-export const ownToken = async (): Promise<string | null> => (isLocalBoardServer() ? process.env.FACTORY_BOARD_SECRET ?? null : process.env.VERCEL_URL ? (await import("@vercel/oidc")).getVercelOidcToken() : null);
+export const ownToken = async (): Promise<string | null> => (usesBoardServiceAuth() ? process.env.FACTORY_BOARD_SECRET ?? null : process.env.VERCEL_URL ? (await import("@vercel/oidc")).getVercelOidcToken() : null);
+
+export const wakeToken = async () => usesBoardServiceAuth() ? factoryWorkerSecret() ?? null : ownToken();
+
+export const boardInternalOrigin = () => process.env.FACTORY_BOARD_ORIGIN || ORIGIN;
 
 type Author = { principal: string; profile: string | null };
 

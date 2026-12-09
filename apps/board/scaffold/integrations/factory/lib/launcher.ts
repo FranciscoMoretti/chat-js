@@ -20,11 +20,10 @@ export type Launcher = {
   running: Running | null;
 };
 
-/** Checks this deployment as `host` sees it: a preview can be open while production is closed. */
+/** Check the configured hosting and integrations. */
 export async function check(host: string | null): Promise<Launcher> {
   const home = channel();
   const deps = await liveDeps(boardDeps(factory), { connectors, repoChannels, slackChannels, board: boardName, home });
-  deps.host = host;
   const result = await setup(deps);
   const team = await deps.oidc().then((token) => projectOf(token)?.team, () => undefined);
   const local = isLocal(deps.env);

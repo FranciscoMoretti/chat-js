@@ -64,6 +64,7 @@ const useSetupRequirements = (): {
     ui,
     factoryModel,
     boardBackend,
+    boardHosting,
     factoryGateway,
     factoryStorage,
     boardAuth,
@@ -77,6 +78,7 @@ const useSetupRequirements = (): {
       ),
       requirements: factoryRequirements(
         boardBackend,
+        boardHosting,
         factoryGateway,
         boardAuth,
         factoryStorage

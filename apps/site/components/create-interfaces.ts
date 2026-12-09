@@ -1,5 +1,8 @@
 import type { FactoryAgentDraft } from "./create-factory-agent";
-import { boardBackends } from "../../../packages/registry/board-app-selection";
+import {
+  boardBackends,
+  boardHostingOptions,
+} from "../../../packages/registry/board-app-selection";
 import type { InstallationSelection } from "../../../packages/registry/installation";
 import { defaultAuthProviders } from "../../../packages/registry/installation";
 import { createCatalog } from "../../../packages/registry/create-catalog";
@@ -10,6 +13,22 @@ export type AppInterface = (typeof appInterfaces)[number];
 export const interfaceLabels = {
   chat: "Chat",
   board: "Board",
+} as const;
+
+export const factoryHostingOptions = boardHostingOptions;
+export type { BoardHosting as FactoryHosting } from "../../../packages/registry/board-app-selection";
+export const defaultFactoryHosting = "vercel";
+export const factoryHostingChoices = {
+  vercel: {
+    label: "Vercel",
+    caption: "Managed deployment",
+    icon: "setup/vercel",
+  },
+  "self-hosted": {
+    label: "Self-hosted",
+    caption: "Your Node server",
+    icon: "monitor",
+  },
 } as const;
 
 export const factoryBoardBackends = boardBackends;
@@ -49,6 +68,7 @@ export const factoryInstallation = ({
   auth = defaultAuthProviders,
   storage,
   backend = defaultFactoryBoardBackend,
+  hosting = defaultFactoryHosting,
   agent,
   search = true,
 }: Readonly<{
@@ -56,10 +76,16 @@ export const factoryInstallation = ({
   auth?: NonNullable<InstallationSelection["auth"]>;
   storage?: InstallationSelection["storage"];
   backend?: FactoryBoardBackend;
+  hosting?: (typeof factoryHostingOptions)[number];
   agent?: FactoryAgentDraft;
   search?: boolean;
 }>): InstallationSelection => ({
-  app: { kind: "board", backend, agent },
+  app: {
+    kind: "board",
+    backend,
+    agent,
+    ...(hosting !== "vercel" && { hosting }),
+  },
   gateway,
   auth,
   storage,

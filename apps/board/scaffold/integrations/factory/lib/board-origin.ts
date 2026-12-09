@@ -1,68 +1,29 @@
 import { authBaseUrl } from "@/lib/auth";
-import { closed } from "./setup";
-import { isLocalBoardServer } from "./local-board";
 
-const local = isLocalBoardServer();
-const protectionCheckTtlMs = 60_000;
-let protectionCheck:
-  | { host: string; checkedAt: number; result: Promise<boolean | Error> }
-  | undefined;
-
-const deploymentProtection = (host: string) => {
-  if (
-    protectionCheck?.host === host &&
-    Date.now() - protectionCheck.checkedAt < protectionCheckTtlMs
-  ) {
-    return protectionCheck.result;
-  }
-  const result = closed(host, fetch);
-  protectionCheck = { host, checkedAt: Date.now(), result };
-  void result.then((value) => {
-    if (value instanceof Error && protectionCheck?.result === result) {
-      protectionCheck = undefined;
-    }
-  });
-  return result;
+export const boardWriteOriginMatches = (headers: Pick<Headers, "get">) => {
+  const origin = URL.parse(authBaseUrl);
+  return origin !== null && headers.get("origin") === origin.origin;
 };
 
-export const boardOriginResponse = async (
+export function boardOriginResponse(
   url: URL,
-  page = false
-): Promise<Response | undefined> => {
-  if (local) {
-    if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
-      return;
-    }
-    return new Response("Open the local Board on a loopback URL.", {
-      status: 403,
-    });
-  }
+  headers: Pick<Headers, "get">,
+  page = false,
+): Response | undefined {
   const origin = URL.parse(authBaseUrl);
-  const deployment = process.env.VERCEL_URL;
-  const protectedOrigin = origin?.protocol === "https:" && Boolean(deployment);
-  if (
-    protectedOrigin &&
-    page &&
-    url.origin === `https://${deployment}` &&
-    url.origin !== origin.origin
-  ) {
-    return new Response(null, {
-      status: 307,
-      headers: {
-        location: origin.origin + url.pathname + url.search,
-        "cache-control": "no-store",
-      },
-    });
+  if (origin) {
+    // Next can normalize the request URL to its listener. Compare the actual Host
+    // to the configured public origin, including TLS terminated at a reverse proxy.
+    const protocol = headers.get("x-forwarded-proto") ?? url.protocol.slice(0, -1);
+    if (origin.origin === url.origin || (origin.host === headers.get("host") && origin.protocol === protocol + ":")) return;
   }
-  const status =
-    protectedOrigin && url.origin === origin.origin
-      ? await deploymentProtection(origin.host)
-      : false;
-  if (status === true) {
-    return;
+  if (page && origin) {
+    origin.pathname = url.pathname;
+    origin.search = url.search;
+    return Response.redirect(origin, 307);
   }
-  return new Response("Open the Board on its protected app URL.", {
-    status: status instanceof Error ? 503 : 403,
+  return new Response("Open Board from this app’s configured URL.", {
+    status: 403,
     headers: { "cache-control": "no-store" },
   });
-};
+}

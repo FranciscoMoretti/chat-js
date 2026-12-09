@@ -35,7 +35,7 @@
     "@trpc/tanstack-react-query": "^11.1.2",
     "@ui-sdk/react": "0.1.0-beta.24",
     "@vercel/analytics": "^1.5.0",
-    "@vercel/board": "0.64.0",
+    "@vercel/board": "0.67.0",
     "ai": "7.0.137",
     "chat-js": "workspace:*",
     "class-variance-authority": "^0.7.1",

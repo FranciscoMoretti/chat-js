@@ -1,7 +1,8 @@
 import { application } from "@/application.config";
 import { factory } from "@/integrations/factory/app/api/board/[[...path]]/factory";
 import { boardAccount } from "@/integrations/factory/lib/board-account";
-import { boardOriginResponse } from "@/integrations/factory/lib/board-origin";
+import { boardMembership } from "@/integrations/factory/lib/board-membership";
+import { boardOriginResponse, boardWriteOriginMatches } from "@/integrations/factory/lib/board-origin";
 import { channel } from "@/integrations/factory/lib/project";
 import { auth } from "@/lib/auth";
 
@@ -63,16 +64,6 @@ const limitedBody = async (request: Request, limit: number) => {
   return result;
 };
 
-const writeMatchesOrigin = (request: Request, url: URL) => {
-  const supplied = URL.parse(request.headers.get("origin") ?? "");
-  return (
-    supplied !== null &&
-    supplied.protocol === url.protocol &&
-    (supplied.host === url.host ||
-      supplied.host === request.headers.get("host"))
-  );
-};
-
 const handle = async (request: Request): Promise<Response> => {
   if (!application.interfaces.board) {
     return error(404, "not_found", "Board is unavailable.");
@@ -91,11 +82,11 @@ const handle = async (request: Request): Promise<Response> => {
     (!attachment &&
       !eventStream &&
       request.headers.get("x-factory-board") !== "1") ||
-    (!reading && !writeMatchesOrigin(request, url))
+    (!reading && !boardWriteOriginMatches(request.headers))
   ) {
     return error(403, "forbidden", "Open the Board from this app.");
   }
-  const blocked = await boardOriginResponse(url);
+  const blocked = boardOriginResponse(url, request.headers);
   if (blocked) {
     return blocked;
   }
@@ -107,6 +98,9 @@ const handle = async (request: Request): Promise<Response> => {
     return error(401, "unauthorized", "Sign in to open Board.");
   }
 
+  if (!boardMembership(session.user)) {
+    return error(403, "forbidden", "This account has not been invited to the Board.");
+  }
   const account = await boardAccount(session.user);
   const profile = account.avatar
     ? { name: account.handle, avatar: account.avatar }

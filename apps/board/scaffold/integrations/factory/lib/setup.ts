@@ -93,7 +93,6 @@ export type Deps = {
   env: Env;
   synced: Synced;
   /** The host the checks were asked on: what strangers could reach. Production's when unknown. */
-  host?: string | null;
   fetch: typeof fetch;
   /** This deployment's OIDC token. */
   oidc(): Promise<string>;
@@ -148,21 +147,6 @@ function dashboard(project: Project) {
   return { base, settings: (path: string) => (project ? `${base}/settings/${path}` : base), team: project ? `https://vercel.com/${project.team}` : base };
 }
 
-/**
- * Whether `host` turns strangers away, or why that couldn't be told: asked from outside, without
- * credentials. It asks for a static file, so an open deployment answers without rendering a page that
- * asks again.
- */
-export async function closed(host: string | undefined, request: typeof fetch): Promise<boolean | Error> {
-  if (!host) return new Error("no host to check");
-  const status = await request(`https://${host}/icon.svg`, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(10_000) }).then(
-    (response) => response.status,
-    (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
-  );
-  if (status instanceof Error) return status;
-  return status === 401 || status === 403 || (status >= 300 && status < 400);
-}
-
 /** Signing in on your machine. */
 const signIn = () => todo("Link this directory, then restart the dev server", { commands: ["vercel link", "vercel env pull"] });
 
@@ -196,19 +180,11 @@ export const inspectCommand = (team: string | undefined, board: string | null, o
   return `npx @vercel/board inspect${team ? ` --scope ${team}` : ""}${board ? ` --name ${board}` : ""}`;
 };
 
-/** The steps, in order. While strangers can open this deployment, or that can't be told, only how to protect it. */
+/** Check the configured hosting and integrations. */
 export async function setup(deps: Deps): Promise<Setup> {
   const local = isLocal(deps.env);
   const token = await deps.oidc().catch(() => null);
   const project = token ? projectOf(token) : null;
-  if (!local) {
-    const shut = await closed(deps.host ?? deps.env.VERCEL_PROJECT_PRODUCTION_URL, deps.fetch);
-    if (shut instanceof Error) return { open: true, task: todo("Couldn't check that this deployment is protected", { hint: message(shut) }) };
-    if (!shut) {
-      const link = { href: dashboard(project).settings("deployment-protection"), label: "Open Deployment Protection" };
-      return { open: true, task: todo("Turn on Vercel Authentication for all deployments", { link }) };
-    }
-  }
   const vercel = await vercelStep(deps, local, project);
   const found: Found = { me: vercel.me, recent: [], waiting: null, unmapped: [], install: null, pulls: null, first: null };
   const [connected, mirrored] = [githubStep(deps, project, found), slackStep(deps, project)];
@@ -222,7 +198,6 @@ async function vercelStep(deps: Deps, local: boolean, project: Project): Promise
   const signedOut = local && !deps.env.VERCEL_OIDC_TOKEN;
   const tasks: Task[] = [];
   if (!local) {
-    tasks.push(done("Turn on Deployment Protection"));
     if (!project) {
       tasks.push(todo("Turn on OIDC Federation, then redeploy", { link: { href: links.settings("security"), label: "Open Security settings" } }));
       return { step: step("vercel", tasks), me: null };

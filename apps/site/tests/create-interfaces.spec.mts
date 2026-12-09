@@ -768,3 +768,51 @@ test("Factory mobile preview keeps task and thread navigation reachable", async 
   await expect(chat).toBeChecked();
   await expect(board).not.toBeChecked();
 });
+
+test("Board Setup exports self-hosted Factory and keeps hosting in shared links", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/create?ui=board&tab=setup");
+  const infrastructure = page.getByRole("region", { name: "Infrastructure" });
+  const hosting = infrastructure.getByRole("radiogroup", { name: "Hosting" });
+  await expect(hosting.getByRole("radio", { name: "Vercel" })).toBeChecked();
+  await hosting.getByText("Self-hosted", { exact: true }).click();
+  const backend = infrastructure.getByRole("radiogroup", {
+    name: "Board backend",
+  });
+  await expect(
+    backend.getByRole("radio", { name: "Bring your own Postgres" })
+  ).toBeChecked();
+  await expect(
+    backend.getByRole("radio", { name: "Vercel-managed" })
+  ).toBeDisabled();
+  await expect(
+    infrastructure.getByRole("radio", { name: "Private disk" })
+  ).toBeChecked();
+  await expect(page).toHaveURL(/boardHosting=self-hosted/u);
+  await infrastructure.scrollIntoViewIfNeeded();
+  await uiVerify.snapshot("Self-hosted Factory Board infrastructure");
+  await infrastructure.screenshot({
+    path: testInfo.outputPath("self-hosted-infrastructure.png"),
+  });
+
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  const command = page.getByTestId("create-command");
+  const selection = commandSelection(await command.textContent());
+  expect(selection.app).toMatchObject({
+    kind: "board",
+    backend: "postgres",
+    hosting: "self-hosted",
+  });
+  await page.keyboard.press("Escape");
+
+  const url = await shareUrl(page, "boardHosting=");
+  expect(new URL(url).searchParams.get("boardHosting")).toBe("self-hosted");
+  await page.goto(url);
+  await expect(
+    hosting.getByRole("radio", { name: "Self-hosted" })
+  ).toBeChecked();
+});

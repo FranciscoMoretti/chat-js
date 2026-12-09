@@ -1,6 +1,6 @@
 import { validFactoryModel } from "../create-factory-agent";
 import { managedBoardStorage } from "../create-interfaces";
-import type { FactoryBoardBackend } from "../create-interfaces";
+import type { FactoryBoardBackend, FactoryHosting } from "../create-interfaces";
 import { authProviderEnv } from "../../../../packages/registry/installation";
 import type { InstallationSelection } from "../../../../packages/registry/installation";
 
@@ -77,8 +77,24 @@ export const databaseRequirement = (mode: "chat" | FactoryBoardBackend) => ({
   variables: ["DATABASE_URL"],
 });
 
+const factoryStorageNote = (
+  hosting: FactoryHosting,
+  {
+    selection,
+    title,
+  }: Readonly<{ selection: { source: string }; title: string }>
+) => {
+  if (selection.source !== "memory") {
+    return `Configure private file storage with ${title} through the ChatJS Files SDK adapter.`;
+  }
+  return hosting === "self-hosted"
+    ? "Mount a persistent volume at .board/files or configure FACTORY_FILES_DIR."
+    : "Files are held in memory and disappear on restart. Use this for local development.";
+};
+
 export const factoryRequirements = (
   backend: FactoryBoardBackend,
+  hosting: FactoryHosting,
   gateway: { title: string; requirements: readonly string[] },
   auth: NonNullable<InstallationSelection["auth"]>,
   storage: {
@@ -94,11 +110,11 @@ export const factoryRequirements = (
     ...(backend === "managed"
       ? { note: `${managedBoardStorage}.` }
       : {
-          note:
-            storage.selection.source === "memory"
-              ? "Files are held in memory and disappear on restart. Use this for local development."
-              : `Configure private file storage with ${storage.title} through the ChatJS Files SDK adapter.`,
-          variables: storage.requirements,
+          note: factoryStorageNote(hosting, storage),
+          variables:
+            hosting === "self-hosted" && storage.selection.source === "memory"
+              ? ["FACTORY_FILES_DIR (optional)"]
+              : storage.requirements,
         }),
   },
   {
@@ -108,17 +124,48 @@ export const factoryRequirements = (
   },
   {
     title: "Run locally",
-    note: "Use Node.js 24 or newer and Bun. Generate a separate Board secret. Run bun run setup, then bun run dev. For a SQLite demo, set FACTORY_LOCAL_BOARD=1 and run bun run factory:seed to add sample data.",
-    variables: ["FACTORY_BOARD_SECRET"],
+    note:
+      hosting === "self-hosted"
+        ? "Use Node.js 24 or newer, Bun, Postgres, and Docker. Generate two different service secrets, then run bun run setup and bun run dev."
+        : "Use Node.js 24 or newer and Bun. Generate a separate Board secret. Run bun run setup, then bun run dev. For a SQLite demo, set FACTORY_LOCAL_BOARD=1 and run bun run factory:seed to add sample data.",
+    variables:
+      hosting === "self-hosted"
+        ? ["FACTORY_BOARD_SECRET", "FACTORY_WORKER_SECRET"]
+        : ["FACTORY_BOARD_SECRET"],
   },
   {
     title: "Account sign-in",
-    note: "Board uses the same ChatJS account and session. Configure the OAuth providers you selected for the app.",
-    variables: auth.flatMap((provider) => authProviderEnv[provider]),
+    note: "Set the owner’s verified email and a comma-separated list of invited member emails. Configure the sign-in providers you selected.",
+    variables: [
+      "FACTORY_OWNER_EMAIL",
+      "FACTORY_MEMBER_EMAILS",
+      ...auth.flatMap((provider) => authProviderEnv[provider]),
+    ],
   },
   {
     title: "Hosted access",
-    note: "The generated starter requires Vercel Deployment Protection for hosted Board access. Use that protected URL as APP_URL, register it with your OAuth providers, and enable Trusted Sources for the agent’s callbacks.",
-    variables: ["APP_URL"],
+    note:
+      hosting === "self-hosted"
+        ? "Set your public HTTPS URL. Generate two distinct service secrets, then run bun run setup, bun run factory:build, and bun run start on a persistent host with Docker."
+        : "Use your production URL and register it with your sign-in providers. If you enable Vercel Deployment Protection, enable Trusted Sources for worker callbacks.",
+    variables:
+      hosting === "self-hosted"
+        ? ["APP_URL", "FACTORY_BOARD_SECRET", "FACTORY_WORKER_SECRET"]
+        : ["APP_URL"],
   },
+  ...(hosting === "self-hosted"
+    ? [
+        {
+          title: "GitHub App (optional)",
+          note: "Install your GitHub App on the repository, map it to a Board channel, and send signed events to /api/board/webhooks/github. See FACTORY.md in your app.",
+          variables: [
+            "FACTORY_GITHUB_APP_ID",
+            "FACTORY_GITHUB_INSTALLATION_ID",
+            "FACTORY_GITHUB_PRIVATE_KEY",
+            "FACTORY_GITHUB_WEBHOOK_SECRET",
+            "FACTORY_GITHUB_APP_SLUG",
+          ],
+        },
+      ]
+    : []),
 ];

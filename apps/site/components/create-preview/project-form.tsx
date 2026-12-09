@@ -18,6 +18,7 @@ import { encodeAppPreset } from "../../../../packages/registry/app-preset";
 import { createCommand } from "@/components/create-model";
 import {
   factoryBoardBackendChoices,
+  factoryHostingChoices,
   factoryInstallation,
   managedBoardStorage,
   interfaceLabels,
@@ -117,6 +118,7 @@ const useCreationOutput = (
     factoryModel,
     factoryGateway,
     boardBackend,
+    boardHosting,
     boardAuth,
     factoryStorage,
   } = useInstallation();
@@ -130,6 +132,7 @@ const useCreationOutput = (
         auth: boardAuth,
         storage,
         backend: boardBackend,
+        hosting: boardHosting,
         agent: factoryAgent,
         search: boardSearch,
       });
@@ -173,6 +176,7 @@ const SelectionSummary = ({
     factoryGateway,
     factoryStorage,
     boardBackend,
+    boardHosting,
   } = useInstallation();
   const chat = ui === "chat";
   const board = ui === "board";
@@ -184,6 +188,12 @@ const SelectionSummary = ({
           <dt className="text-muted-foreground">Primary UI</dt>
           <dd>{interfaceLabels[ui]}</dd>
         </div>
+        {board && (
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">Hosting</dt>
+            <dd>{factoryHostingChoices[boardHosting].label}</dd>
+          </div>
+        )}
         {board && (
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">Board backend</dt>
