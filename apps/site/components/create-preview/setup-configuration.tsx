@@ -43,6 +43,8 @@ import { useInstallation } from "./installation-provider";
 import {
   factoryBoardBackendChoices,
   factoryBoardBackends,
+  factoryHostingChoices,
+  factoryHostingOptions,
   managedBoardStorage,
 } from "../create-interfaces";
 import { FeatureChoices } from "./installation-choices";
@@ -80,12 +82,14 @@ const ProviderTile = ({
   title,
   caption,
   icon,
+  disabled,
 }: Readonly<{
   id: string;
   value: string;
   title: string;
   caption: string;
   icon: CreateIcon;
+  disabled?: boolean;
 }>) => (
   <SetupTile
     title={title}
@@ -95,6 +99,7 @@ const ProviderTile = ({
     control={
       <RadioGroupItem
         id={id}
+        disabled={disabled}
         value={value}
         aria-label={title}
         className={setupTileControl}
@@ -149,11 +154,21 @@ const ProviderChoices = ({
   readonly kind: "gateway" | "storage";
   readonly title: string;
 }) => {
-  const { catalog } = useInstallation();
+  const { catalog, ui, boardHosting } = useInstallation();
   const { value, select } = useProviderSelection(kind);
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
-  const choices = registryChoices(catalog, kind);
+  const disk =
+    kind === "storage" && ui === "board" && boardHosting === "self-hosted";
+  const choices = registryChoices(catalog, kind).map((choice) =>
+    disk && choice.value === "memory"
+      ? {
+          ...choice,
+          label: "Private disk",
+          hint: "Store files in a private directory on your server.",
+        }
+      : choice
+  );
   const selectedDescription = choices.find(
     (choice) => choice.value === value
   )?.hint;
@@ -197,7 +212,11 @@ const ProviderChoices = ({
             id={`${kind}-${choice.value}`}
             value={choice.value}
             title={choice.label}
-            caption={providerCaptions[choice.value] ?? title}
+            caption={
+              disk && choice.value === "memory"
+                ? "Local volume"
+                : (providerCaptions[choice.value] ?? title)
+            }
             icon={
               choice.icon ??
               (kind === "storage"
@@ -390,8 +409,47 @@ const factorySetupSections = setupSections.filter(
   ({ id }) => id !== "platforms"
 );
 
+const FactoryHostingSetup = () => {
+  const { boardHosting, setBoardHosting } = useInstallation();
+  return (
+    <div>
+      <h3 className="mb-3 text-sm font-medium">Hosting</h3>
+      <RadioGroup
+        aria-label="Hosting"
+        value={boardHosting}
+        className={setupTileGrid}
+        onValueChange={(value) => {
+          const choice = factoryHostingOptions.find((id) => id === value);
+          if (choice) {
+            setBoardHosting(choice);
+          }
+        }}
+      >
+        {factoryHostingOptions.map((value) => {
+          const { label, caption, icon } = factoryHostingChoices[value];
+          return (
+            <ProviderTile
+              key={value}
+              id={`board-hosting-${value}`}
+              value={value}
+              title={label}
+              caption={caption}
+              icon={icon}
+            />
+          );
+        })}
+      </RadioGroup>
+      <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+        {boardHosting === "self-hosted"
+          ? "Run Factory on your own host with Postgres and Docker."
+          : "Deploy Factory on Vercel. ChatJS accounts control access to the Board."}
+      </p>
+    </div>
+  );
+};
+
 const FactoryInfrastructure = () => {
-  const { boardBackend, setBoardBackend } = useInstallation();
+  const { boardBackend, setBoardBackend, boardHosting } = useInstallation();
   const selected = factoryBoardBackendChoices[boardBackend];
   return (
     <div>
@@ -413,6 +471,7 @@ const FactoryInfrastructure = () => {
             <ProviderTile
               key={value}
               id={`board-backend-${value}`}
+              disabled={boardHosting === "self-hosted" && value === "managed"}
               value={value}
               title={label}
               caption={caption}
@@ -422,20 +481,26 @@ const FactoryInfrastructure = () => {
         })}
       </RadioGroup>
       <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-        {selected.description}
+        {boardHosting === "self-hosted"
+          ? "Postgres stores Board data and pending schedules."
+          : selected.description}
       </p>
     </div>
   );
 };
 
 const FileStorageSetup = () => {
-  const { ui, boardBackend, factoryStorage } = useInstallation();
+  const { ui, boardBackend, boardHosting, factoryStorage } = useInstallation();
   const board = ui === "board";
   const managed = board && boardBackend === "managed";
   const boardDescription = managed
     ? `${managedBoardStorage}.`
     : "Choose a Files SDK provider for private Board files.";
   const description = board ? boardDescription : fileStorage.description;
+  const localStorageNote =
+    boardHosting === "self-hosted"
+      ? "Use a persistent volume for Board files."
+      : "Use temporary storage for local development.";
   return (
     <div id="setup-storage" className="scroll-mt-20 lg:scroll-mt-6">
       <h3 className="text-sm font-medium">{fileStorage.label}</h3>
@@ -447,7 +512,7 @@ const FileStorageSetup = () => {
           {board && factoryStorage.selection.source !== "vercel-blob" && (
             <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
               {factoryStorage.selection.source === "memory"
-                ? "Use temporary storage for local development."
+                ? localStorageNote
                 : "Board uploads up to 4 MiB per file with this provider."}
             </p>
           )}
@@ -513,7 +578,12 @@ export const SetupConfiguration = () => {
                         Set <code>DATABASE_URL</code> after installation.
                       </p>
                     </div>
-                    {board && <FactoryInfrastructure />}
+                    {board && (
+                      <>
+                        <FactoryHostingSetup />
+                        <FactoryInfrastructure />
+                      </>
+                    )}
                     <FileStorageSetup />
                   </div>
                 </Section>

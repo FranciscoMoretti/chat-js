@@ -4,7 +4,7 @@
   "type": "module",
   "dependencies": {
     "@tanstack/react-query": "^5.104.1",
-    "@vercel/board": "0.64.0",
+    "@vercel/board": "0.67.0",
     "mdast-util-from-markdown": "2.1.0",
     "next": "16.5.0",
     "pg": "8.20.0",

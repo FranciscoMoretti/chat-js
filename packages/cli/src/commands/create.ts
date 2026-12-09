@@ -543,7 +543,7 @@ const createProject = async (
       });
       await writeConfiguration(stagedProject, setup);
       if (board) {
-        await configureBoardApplication(stage, board, recipe !== undefined);
+        await configureBoardApplication(stage, board, recipe);
       }
       const installed = await installRegistryItems(
         packageManager,

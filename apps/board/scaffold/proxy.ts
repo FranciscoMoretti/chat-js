@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { application } from "./application.config";
+import { boardMembership } from "./integrations/factory/lib/board-membership";
 import { boardOriginResponse } from "./integrations/factory/lib/board-origin";
 
 import { auth } from "@/lib/auth";
@@ -90,10 +91,16 @@ export const proxy = async (
   const { pathname } = url;
   if (pathname === "/board" || pathname.startsWith("/board/")) {
     if (!application.interfaces.board) return new NextResponse("Not found", { status: 404 });
-    const blocked = await boardOriginResponse(new URL(url.href), true);
+    const blocked = boardOriginResponse(new URL(url.href), req.headers, true);
     if (blocked) return new NextResponse(blocked.body, { status: blocked.status, headers: blocked.headers });
     const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
-    if (session?.user) return undefined;
+    if (session?.user) {
+      if (boardMembership(session.user)) return undefined;
+      return new NextResponse("This account has not been invited to the Board.", {
+        status: 403,
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
     const login = new URL("/login", url);
     login.searchParams.set("returnTo", pathname + url.search);
     return NextResponse.redirect(login, 303);

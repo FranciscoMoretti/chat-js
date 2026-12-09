@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.20
+
+Support hosting selection in Board Create recipes. Pair with `chat-js@1.0.0-beta.12`.
+
 ## 0.2.0-beta.19
 
 Share Search UI between Chat and Board while keeping each interface’s data and navigation adapter independent. Pair with `chat-js@1.0.0-beta.11`.

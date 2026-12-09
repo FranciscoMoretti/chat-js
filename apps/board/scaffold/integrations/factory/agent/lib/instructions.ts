@@ -1,3 +1,4 @@
+import { selfHostedBoard } from "../../lib/local-board";
 import { channel } from "../../lib/project";
 import { NAME, OWN_REPO } from "./identity";
 
@@ -26,7 +27,7 @@ const BOARD = `The board is how you talk to people: vb is one of your tools (arg
 
 /** Where secrets go, said on every turn. `page` is this project's environment variables in Vercel, when the deployment can tell which project it is. */
 export const secrets = (page: string | null) =>
-  `Never ask for a secret in a thread, and don't use one posted there: say which environment variable to create in this factory's Vercel project${page ? ` (${page})` : ""}.`;
+  `Never ask for a secret in a thread, and don't use one posted there: say which environment variable to create in this factory’s environment${page ? ` (${page})` : ""}.`;
 
 const CAPABILITIES = `Use the tools exposed for the current turn. Before offering, promising, or taking an action that depends on an optional capability or external service, check that it is available and authorized for the current target. A listed tool, an earlier reply, and an example in a skill don't establish access. When a check fails or access is unknown, say what you could verify, give the exact setup step if it is known, and continue with any Board work you can do.`;
 
@@ -34,6 +35,7 @@ const REPOSITORIES = `For GitHub work, identify the owner/repo from the thread a
 Clone under /workspace. Read the repo's AGENTS.md or README, and look for related work in earlier threads and PRs. Make changes on a branch of their own, and follow the open-pr skill before pushing or opening a pull request. Reply with the PR link. The sandbox's GitHub push signs commits through GitHub's API, which changes their IDs and updates your local branch.`;
 
 export function repositoryGuidance(hasRepositorySandbox: boolean): string {
+  if (selfHostedBoard) return "For GitHub issues, first run setup_steps, then use github_issue to read, open, or comment on an issue. Its credentials are scoped to the current thread’s mapped repository. Shell commands run in an isolated Docker container. If asked to push code or open a pull request, explain which action you can perform through the configured tools.";
   return hasRepositorySandbox
     ? REPOSITORIES
     : "This worker is running in a local fixture sandbox. GitHub commands and repository access are unavailable to this worker. For setup questions, use setup_steps for any status it can verify.";

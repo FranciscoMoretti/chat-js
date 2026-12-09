@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
 import { gatewayMetadata } from "../../registry/src/gateways/metadata";
+import factoryPackage from "../../../apps/board/scaffold/integrations/factory/package.json";
 import cliPackage from "../package.json";
 import { GATEWAYS } from "../src/types";
 import { externalGatewayFixture } from "./external-gateway";
@@ -25,6 +26,20 @@ const root = await mkdtemp(
 );
 const cliDirectory = nodePath.join(import.meta.dir, "..");
 const cliEntry = nodePath.join(root, "cli/node_modules/chat-js/dist/index.js");
+
+const expectFactoryVersions = async (directory: string) => {
+  await Promise.all(
+    ["package.json", "integrations/factory/package.json"].map(async (file) => {
+      const manifest = parsePackageJson(
+        await Bun.file(nodePath.join(directory, file)).text()
+      );
+      expect(manifest.dependencies).toMatchObject({
+        "@vercel/board": factoryPackage.dependencies["@vercel/board"],
+        eve: factoryPackage.dependencies.eve,
+      });
+    })
+  );
+};
 
 const removeFixtureFiles = async (): Promise<void> => {
   if (process.env.CHATJS_KEEP_GATEWAY_FIXTURE === "1") {
@@ -265,12 +280,13 @@ it("creates a Board with its selected Search plugin and replays the worker and m
     app: {
       kind: "board",
       backend: "postgres",
+      hosting: "self-hosted",
       agent: {
         reasoning: "low",
         capabilities: ["tool/glob", "@chatjs/deep-research"],
       },
     },
-    gateway: "vercel",
+    gateway: "openai-compatible",
     storage: { source: "memory" },
     plugins: ["board-search"],
   };
@@ -323,6 +339,11 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   expect(
     await Bun.file(nodePath.join(cwd, "application.config.ts")).text()
   ).toContain('boardBackend: "postgres"');
+  expect(
+    await Bun.file(nodePath.join(cwd, "application.config.ts")).text()
+  ).toContain('boardHosting: "self-hosted"');
+  const deployment = await Bun.file(nodePath.join(cwd, "vercel.json")).text();
+  expect(deployment).not.toContain("experimentalTriggers");
   expect(await Bun.file(nodePath.join(cwd, search)).text()).toContain(
     "plugins/board-search"
   );
@@ -330,6 +351,7 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   expect(
     recipe.board?.some((file) => file.content.includes("FactoryBoardAccount"))
   ).toBe(true);
+  await expectFactoryVersions(cwd);
   await run(cwd, ["bun", "run", "test:types"]);
 
   registryAvailable = false;
@@ -350,6 +372,7 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   expect(await Bun.file(nodePath.join(replay, "agent/agent.ts")).exists()).toBe(
     false
   );
+  await expectFactoryVersions(replay);
   expect(await Bun.file(nodePath.join(replay, workerTool)).text()).toBe(
     await Bun.file(nodePath.join(cwd, workerTool)).text()
   );
@@ -370,6 +393,7 @@ it("creates a Board with its selected Search plugin and replays the worker and m
     app: {
       kind: "board",
       backend: "managed",
+      hosting: "vercel",
       agent: { reasoning: "low", capabilities: [] },
     },
     plugins: [],

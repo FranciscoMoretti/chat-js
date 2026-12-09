@@ -67,7 +67,7 @@
       "source": "export { noReply as default } from \"eve/tools/no_reply\";\n"
     }
   ],
-  "runtime": "1.6.0",
+  "runtime": "1.10.0",
   "bundled": [
     {
       "id": "tool/bash",

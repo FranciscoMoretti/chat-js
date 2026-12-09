@@ -2,10 +2,11 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { installAgentBrowser } from "@agent-browser/eve/sandbox";
 import { defineSandbox } from "eve/sandbox";
+import { DEFAULT_EVE_GIT_SANDBOX_IMAGE, DockerSandbox } from "eve/sandbox/docker";
 import { JustBashSandbox } from "eve/sandbox/just-bash";
 import { VercelSandbox } from "eve/sandbox/vercel";
 import { placeholders } from "./lib/services";
-import { isLocalBoardServer } from "../lib/local-board.ts";
+import { isLocalBoardServer, selfHostedBoard } from "../lib/local-board.ts";
 
 /** Pinned: asking GitHub's API for the latest hits the unauthenticated rate limit sandboxes share. */
 const GH = "2.102.0";
@@ -35,7 +36,7 @@ sudo ln -sf /usr/local/lib/factory/git /usr/local/bin/git
 const gitFile = (name: string) => readFile(join(process.cwd(), "agent/lib/git", name), "utf8");
 
 const localFixture = isLocalBoardServer() && process.env.FACTORY_LOCAL_SANDBOX !== "1";
-export const productionEnvironment = localFixture ? undefined : VercelSandbox.environment({
+export const productionEnvironment = localFixture || selfHostedBoard ? undefined : VercelSandbox.environment({
   prepare: async (sandbox) => {
     // A file, not `bash -c "…"`: inside double quotes the script's newlines stay `\n` and its `$(…)` run too early.
     await sandbox.writeTextFile({ path: "/tmp/factory-tools.sh", content: TOOLS });
@@ -63,10 +64,20 @@ const fixtureEnvironment = JustBashSandbox.environment({
   },
 });
 
-export const environment = productionEnvironment ?? fixtureEnvironment;
+const dockerEnvironment = selfHostedBoard ? DockerSandbox.environment({
+  image: DEFAULT_EVE_GIT_SANDBOX_IMAGE,
+  prepare: async (sandbox) => {
+    // Browser tools are optional. Workspace commands stay inside this container.
+    const result = await sandbox.run({ command: 'sudo npm install -g pnpm && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg' });
+    if (result.exitCode !== 0) console.warn("[factory] optional sandbox tooling:", result.stderr.slice(-500));
+    await installAgentBrowser(sandbox).catch((error: unknown) => console.warn("[factory] browser setup:", error));
+  },
+}) : undefined;
+
+export const environment = dockerEnvironment ?? productionEnvironment ?? fixtureEnvironment;
 
 export default defineSandbox(() =>
-  productionEnvironment === undefined ? fixtureEnvironment.open() : productionEnvironment.open({
+  dockerEnvironment ? dockerEnvironment.open({ networkPolicy: "deny-all" }) : productionEnvironment === undefined ? fixtureEnvironment.open() : productionEnvironment.open({
     resources: { vcpus: 4 },
     timeout: 45 * 60_000,
     networkPolicy: "deny-all",

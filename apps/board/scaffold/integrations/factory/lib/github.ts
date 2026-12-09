@@ -2,6 +2,7 @@ type Env = Record<string, string | undefined>;
 
 /** This factory's own repo, on a deployment from Git: null anywhere else. */
 export function ownRepo(env: Env = process.env): string | null {
+  if (env.FACTORY_OWN_REPO) return env.FACTORY_OWN_REPO;
   return env.VERCEL_GIT_REPO_OWNER && env.VERCEL_GIT_REPO_SLUG ? `${env.VERCEL_GIT_REPO_OWNER}/${env.VERCEL_GIT_REPO_SLUG}` : null;
 }
 

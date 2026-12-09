@@ -1,8 +1,28 @@
 import { factory } from "./factory";
-
-// What Vercel's API sends this deployment: the wake-ups that run the board's watchers and sync, and
-// the platforms' webhooks. The board itself is configured in factory.ts.
+import { selfHostedBoard, verifyBoardWorker } from "../../../../lib/local-board";
+import { channel } from "../../../../lib/project";
 
 export const maxDuration = 300;
 
-export const GET = factory.fetch, POST = factory.fetch;
+function handle(request: Request): Promise<Response> | Response {
+  if (!selfHostedBoard) return factory.fetch(request);
+  const path = new URL(request.url).pathname;
+  if (request.method === "POST" && /^\/api\/board\/webhooks\/(?:github|slack)$/u.test(path)) {
+    return factory.fetch(request);
+  }
+  const credential = request.headers.get("authorization")?.match(/^Bearer (.+)$/iu)?.[1];
+  if (!verifyBoardWorker(credential ?? null)) return new Response("Unauthorized", { status: 401 });
+  const headers = new Headers(request.headers);
+  headers.set("x-board-can", `${channel()}/=read,post,react,label`);
+  headers.delete("x-board-profile");
+  const forwarded = new Request(request.url, {
+    method: request.method,
+    headers,
+    signal: request.signal,
+    ...(request.body && { body: request.body, duplex: "half" }),
+  });
+  return factory.fetch(forwarded);
+}
+
+export const GET = handle;
+export const POST = handle;
