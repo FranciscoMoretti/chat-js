@@ -17,6 +17,8 @@ Use standard shadcn `dependencies` for npm packages and `registryDependencies` f
 
 ## Generate and publish JSON
 
+If you maintain a separate repository, follow [Publish a Third-Party Tool](/registry/third-party) to build your registry and make it available in Create.
+
 Run `bun run --cwd packages/registry build`. The build serializes the typed registry definition and descriptors, then runs shadcn to embed source files in `packages/registry/dist/r/*.json`. Treat these files as generated artifacts.
 
 Publish the generated item files at your registry endpoint. Configure an alias using a URL template ending in `{name}.json`, as described in [Namespaces](/registry/namespaces). Consumers install those files through shadcn or the ChatJS CLI, and own the resulting source in their app.

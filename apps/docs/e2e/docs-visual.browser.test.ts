@@ -26,6 +26,7 @@ const pages = [
   { name: "tools", path: "/docs/tools/authoring" },
   { name: "namespaces", path: "/docs/registry/namespaces" },
   { name: "publishing", path: "/docs/registry/authoring" },
+  { name: "third-party-registry", path: "/docs/registry/third-party" },
   { name: "registry-mirror", path: "/docs/registry/mirror" },
   { name: "registry-validation", path: "/docs/registry/validation" },
   { name: "registry-testing", path: "/docs/registry/testing" },

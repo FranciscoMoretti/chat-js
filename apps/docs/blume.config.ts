@@ -225,6 +225,7 @@ export default defineConfig({
                 "/registry",
                 "/registry/namespaces",
                 "/registry/authoring",
+                "/registry/third-party",
                 "/registry/mirror",
                 "/registry/validation",
                 "/registry/testing",
