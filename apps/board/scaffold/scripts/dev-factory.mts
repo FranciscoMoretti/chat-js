@@ -16,19 +16,12 @@ if (production && !selfHostedBoard) {
   throw new Error("This command requires a self-hosted Factory starter.");
 }
 if (build) {
-  for (const [command, args, cwd] of [
-    ["bun", ["run", "build"], process.cwd()],
-    [process.execPath, [workerCli, "build"], workerRoot],
-  ] as const) {
-    const result = spawnSync(command, args, {
-      cwd,
-      env: { ...process.env, NODE_ENV: "production" },
-      stdio: "inherit",
-    });
-    if (result.error) throw result.error;
-    if (result.status !== 0) process.exit(result.status ?? 1);
-  }
-  process.exit(0);
+  const result = spawnSync("bun", ["run", "build"], {
+    env: { ...process.env, NODE_ENV: "production" },
+    stdio: "inherit",
+  });
+  if (result.error) throw result.error;
+  process.exit(result.status ?? 1);
 }
 
 const page = production ? new URL(process.env.APP_URL ?? "") : localFactoryOrigin();
