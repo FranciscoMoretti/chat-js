@@ -196,13 +196,9 @@ const PureModelSelector = ({
   readonly PopoverButton: React.ComponentType<
     Pick<
       React.ComponentProps<typeof Button>,
-      | "children"
-      | "className"
-      | "size"
-      | "variant"
-      | "aria-expanded"
-      | "aria-label"
-    >
+      "className" | "size" | "variant" | "aria-expanded" | "aria-label"
+    > &
+      Pick<React.ComponentProps<"button">, "children">
   >;
   readonly chatModels: readonly PickerModel[];
   readonly allModels: readonly PickerModel[];

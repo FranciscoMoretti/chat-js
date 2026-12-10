@@ -1,3 +1,4 @@
+import { projectChannelIds } from "../../../../packages/registry/project-channels";
 import { serializeAppPreset } from "../../../../packages/registry/app-preset-wire";
 import type { canopyBuildDefaults } from "./canopy-catalog";
 
@@ -39,9 +40,16 @@ export const canopyCreateHref = (
   const ids = [...selected];
   const builtInTools = new Set<string>(defaults.tools);
   const disabledDefaultTools = defaults.tools.filter((id) => !selected.has(id));
+  const channels = projectChannelIds.filter((id) =>
+    selected.has(`channel/${id}`)
+  );
+  const channelItems = new Set(channels.map((id) => `channel/${id}`));
   const app = serializeAppPreset({
     agent: { ...defaults.agent, disabledDefaultTools },
-    eve: ids.filter((id) => id.includes("/") && !builtInTools.has(id)),
+    ...(channels.length > 0 && { channels }),
+    eve: ids.filter(
+      (id) => id.includes("/") && !builtInTools.has(id) && !channelItems.has(id)
+    ),
     ...defaults.installation,
     plugins: ids.filter((id) => !id.includes("/") && !appTools.has(id)),
     tools: ids.filter((id) => appTools.has(id)),

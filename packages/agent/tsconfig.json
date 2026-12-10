@@ -5,6 +5,9 @@
     "target": "ES2022",
     "types": ["node"],
     "strict": true,
+    "paths": {
+      "chat": ["./node_modules/chat", "../../node_modules/chat"]
+    },
     "noEmit": true,
     "skipLibCheck": true
   },
