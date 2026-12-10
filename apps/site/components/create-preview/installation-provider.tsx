@@ -185,17 +185,11 @@ export const InstallationProvider = ({
     search.get("factoryAgent")
   );
   const saveFactoryAgent = useCallback(
-    (
-      agent: FactoryAgentDraft,
-      changes: Readonly<{
-        ui?: AppInterface;
-        tab?: "app";
-      }> = {}
-    ) => {
+    (agent: FactoryAgentDraft) => {
       const preset = encodeFactoryAgent(agent);
       startTransition(async () => {
         setBoardPreset(preset);
-        await setParams({ ...changes, factoryAgent: preset });
+        await setParams({ factoryAgent: preset });
       });
     },
     [setBoardPreset, setParams]
@@ -486,14 +480,15 @@ export const InstallationProvider = ({
               description: excluded.join(", "),
             });
           }
-          saveFactoryAgent(
-            {
+          void setParams({
+            ui,
+            tab: "app",
+            factoryAgent: encodeFactoryAgent({
               model: agent?.model,
               reasoning: agent?.reasoning ?? "provider-default",
               capabilities: capabilities.filter(supportsFactoryItem),
-            },
-            { ui, tab: "app" }
-          );
+            }),
+          });
           return;
         }
         void setParams({ ui, tab: "app" });
