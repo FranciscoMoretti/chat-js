@@ -29,8 +29,11 @@ export const factoryEveVersion = preset.runtime;
 export const factoryRequiredCapabilities = preset.bundled;
 export const defaultFactoryModel = preset.model;
 
+export const isBundledFactoryItem = (id: string): boolean =>
+  factoryRequiredCapabilities.some((item) => item.id === id);
+
 export const factoryCapabilityIssue = (id: string): string | undefined => {
-  if (factoryRequiredCapabilities.some((item) => item.id === id)) {
+  if (isBundledFactoryItem(id)) {
     return "Included by Factory.";
   }
   return (

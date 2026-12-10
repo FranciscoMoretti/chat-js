@@ -239,11 +239,12 @@ const createTabParser = parseAsStringLiteral(createTabValues)
 
 const CreateWorkspace = () => {
   const [view, setView] = useQueryState("tab", createTabParser);
-  const { ui, setUi, channels, installation } = useInstallation();
-  const selectInterface = (next: AppInterface) => {
-    setUi(next);
-    void setView("app");
-  };
+  const {
+    ui,
+    setUi: selectInterface,
+    channels,
+    installation,
+  } = useInstallation();
   const [setupRequest, setSetupRequest] = useState<{
     destination?: SetupDestination;
   } | null>(null);

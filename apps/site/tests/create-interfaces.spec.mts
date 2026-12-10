@@ -870,7 +870,10 @@ test("Create exports a Slack-only agent without an application", async ({
     page.getByRole("checkbox", { name: "Slack", exact: true })
   ).toBeChecked();
   await uiVerify.snapshot("Agent-only project with Slack");
-  await page.getByRole("radio", { name: "Chat", exact: true }).click();
+  const chat = page.getByRole("radio", { name: "Chat", exact: true });
+  await chat.click();
+  await expect(chat).toBeChecked();
+  await expect(page.getByTestId("agent-command")).toHaveCount(0);
   await expect(
     page.getByRole("checkbox", { name: "Slack", exact: true })
   ).toBeChecked();
@@ -902,7 +905,7 @@ test("Switching to Board preserves standalone registry items for the return trip
   uiVerify,
 }) => {
   uiVerify.disableAutoSnapshot();
-  const eve = ["https://example.com/r/tool.json", "@acme/helper"];
+  const eve = ["https://example.com/r/tool.json", "@acme/helper", "tool/bash"];
   const app = encodeAppPreset({
     app: { kind: "none" },
     tools: [],
@@ -912,9 +915,15 @@ test("Switching to Board preserves standalone registry items for the return trip
   });
   await page.goto(`/create?ui=none&app=${app}`);
   await page.getByRole("radio", { name: "Board", exact: true }).click();
+  const notification = page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "Some agent items are unavailable in Board" });
+  await expect(notification).toContainText("@acme/helper");
+  await expect(notification).not.toContainText("tool/bash");
   await expect(
-    page.getByText("Some agent items are unavailable in Board")
-  ).toBeVisible();
+    page.getByRole("radio", { name: "Board", exact: true })
+  ).toBeChecked();
+  await expect(page.getByTestId("agent-command")).toHaveCount(0);
   await page.getByRole("radio", { name: "Agent only", exact: true }).click();
   await expect
     .poll(
