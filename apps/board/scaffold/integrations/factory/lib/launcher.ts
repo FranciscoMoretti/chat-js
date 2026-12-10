@@ -1,3 +1,4 @@
+import { application } from "../../../application.config";
 import { boardName, connectors, factory, repoChannels, slackChannels } from "../app/api/board/[[...path]]/factory";
 import { ownRepo } from "./github.ts";
 import { channel, projectOf } from "./project.ts";
@@ -23,7 +24,7 @@ export type Launcher = {
 /** Check the configured hosting and integrations. */
 export async function check(host: string | null): Promise<Launcher> {
   const home = channel();
-  const deps = await liveDeps(boardDeps(factory), { connectors, repoChannels, slackChannels, board: boardName, home });
+  const deps = await liveDeps(boardDeps(factory), { connectors, repoChannels, slackChannels, slackDelivery: application.slackDelivery, board: boardName, home });
   const result = await setup(deps);
   const team = await deps.oidc().then((token) => projectOf(token)?.team, () => undefined);
   const local = isLocal(deps.env);

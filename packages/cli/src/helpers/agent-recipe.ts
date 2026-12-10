@@ -9,6 +9,7 @@ import {
   resolvedItemSchema,
   validateResolvedItems,
 } from "#cli/registry/resolved-items";
+import factoryPreset from "../../../../apps/board/agent-preset.json";
 import { boardWorkerFiles } from "./board-application";
 import { optionalDirectoryFiles } from "#cli/utils/installation-files";
 
@@ -59,15 +60,41 @@ export type AgentRecipe = z.infer<typeof recipeSchema>;
 const digest = (content: string): string =>
   createHash("sha256").update(content).digest("hex");
 
+const validateWorkerRecipe = (recipe: AgentRecipe) => {
+  if (
+    recipe.selection.app?.kind === "none" &&
+    (recipe.appearance.length ||
+      recipe.capabilities.length ||
+      recipe.native.some(
+        ({ path: file }) => file !== "package.json" && file !== "bun.lock"
+      ))
+  ) {
+    throw new Error(
+      "Standalone agent recipes can only contain worker dependencies and native EVE sources."
+    );
+  }
+  const installedItems = (recipe.selection.eve ?? []).filter(
+    (id) =>
+      recipe.selection.app?.kind !== "board" ||
+      !factoryPreset.capabilities.some((item) => item.id === id)
+  );
+  if (installedItems.length > 0 && (recipe.eve?.length ?? 0) === 0) {
+    throw new Error("Recipe is missing its installed EVE source.");
+  }
+  if (recipe.eve !== undefined) {
+    validateEveSources(recipe.eve);
+    if (!installedItems.length && recipe.eve.length > 0) {
+      throw new Error(
+        "Recipe contains EVE sources without a selected native registry item."
+      );
+    }
+  }
+};
+
 export const parseAgentRecipe = (value: unknown): AgentRecipe => {
   const recipe = recipeSchema.parse(value);
   validateResolvedItems(recipe.capabilities);
-  if ((recipe.selection.eve?.length ?? 0) > 0) {
-    if ((recipe.eve?.length ?? 0) === 0) {
-      throw new Error("Recipe is missing its installed EVE source.");
-    }
-    validateEveSources(recipe.eve);
-  }
+  validateWorkerRecipe(recipe);
   if (recipe.selection.app?.kind === "board") {
     if (recipe.generator !== `chat-js@${packageJson.version}`) {
       throw new Error(
@@ -95,7 +122,11 @@ export const parseAgentRecipe = (value: unknown): AgentRecipe => {
     }
     seen.add(file.path);
   }
-  for (const file of ["components.json", "package.json", "bun.lock"]) {
+  const required =
+    recipe.selection.app?.kind === "none"
+      ? ["package.json", "bun.lock"]
+      : ["components.json", "package.json", "bun.lock"];
+  for (const file of required) {
     if (!seen.has(file)) {
       throw new Error(
         `Recipe is missing ${file}; generation will not substitute a newer version.`
@@ -110,12 +141,15 @@ export const writeAgentRecipe = async (
   cwd: string,
   input: Pick<AgentRecipe, "selection" | "appearance" | "capabilities" | "eve">
 ): Promise<void> => {
-  const files = [
-    ...new Set([
-      ...nativePaths,
-      ...(await optionalDirectoryFiles(cwd, "components/ui")),
-    ]),
-  ].toSorted();
+  const files =
+    input.selection.app?.kind === "none"
+      ? ["package.json", "bun.lock"]
+      : [
+          ...new Set([
+            ...nativePaths,
+            ...(await optionalDirectoryFiles(cwd, "components/ui")),
+          ]),
+        ].toSorted();
   const native = await Promise.all(
     files.map(async (file) => {
       try {

@@ -83,6 +83,7 @@ test("fresh workers reload declarations, preserve transforms, fan out changes an
     const copies = [
       "packages/registry/src",
       "packages/registry/scripts",
+      "packages/hosting/worker.mts",
       "packages/registry-validation/src",
       "packages/registry-validation/package.json",
       "packages/cli/src",

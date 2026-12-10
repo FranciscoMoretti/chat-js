@@ -7,7 +7,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 
 import { encodeFactoryAgent } from "@/components/create-factory-agent"
 import { defaultFactoryBoardBackend, defaultFactoryGateway, defaultFactoryHosting } from "@/components/create-interfaces"
-import { encodeInstallationQuery, startingInstallation } from "@/components/create-model"
+import { encodeInstallationQuery, startingInstallation, agentOnlySelection } from "@/components/create-model"
 import { useInstallation } from "@/components/create-preview/installation-provider"
 import { copyToClipboardWithMeta } from "@/components/create-preview/copy-clipboard"
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button"
@@ -18,7 +18,7 @@ import { defaultAuthProviders } from "../../../../../packages/registry/installat
 export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSections)[number]["value"] }) {
   const [params] = useDesignSystemSearchParams()
   const presetCode = usePresetCode()
-  const { installation, ui, factoryAgent, factoryGateway, boardBackend, boardHosting, boardAuth, boardSearch, factoryStorage } = useInstallation()
+  const { installation, ui, channels, factoryAgent, factoryGateway, boardBackend, boardHosting, boardAuth, boardSearch, factoryStorage } = useInstallation()
   const [hasCopied, setHasCopied] = React.useState(false)
 
   const getShareUrl = () => {
@@ -27,6 +27,14 @@ export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSecti
     const appearance = ["preset", "base", "item", "rtl", "pointer", "size"]
     const allowed = ui === "board" ? appearance : [...appearance, "storage-config", "app", "installation"]
     for (const key of [...url.searchParams.keys()]) if (!allowed.includes(key)) url.searchParams.delete(key)
+    if (channels.length) url.searchParams.set("channels", channels.join(","))
+    if (ui === "none") {
+      const agentUrl = new URL(url.pathname, url.origin)
+      agentUrl.searchParams.set("ui", "none")
+      if (channels.length) agentUrl.searchParams.set("channels", channels.join(","))
+      if (installation?.agent || installation?.eve?.length || installation?.registrySources?.length || installation?.eveRegistries) agentUrl.searchParams.set("app", encodeInstallationQuery(agentOnlySelection(installation, [...channels])).app)
+      return agentUrl.toString()
+    }
     url.searchParams.set("tab", tab)
     url.searchParams.set("preset", presetCode)
     url.searchParams.set("base", params.base)
@@ -49,7 +57,7 @@ export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSecti
       return url.toString()
     }
     if (installation) {
-      for (const [key, value] of Object.entries(encodeInstallationQuery(installation))) {
+      for (const [key, value] of Object.entries(encodeInstallationQuery({ ...installation, channels: [...channels] }))) {
         if (value === null) url.searchParams.delete(key)
         else url.searchParams.set(key, value)
       }
@@ -74,7 +82,7 @@ export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSecti
       },
     })
     setHasCopied(copied)
-  }, [params, presetCode, installation, ui, factoryAgent, factoryGateway.id, boardBackend, boardHosting, boardAuth, boardSearch, factoryStorage.selection, tab])
+  }, [params, presetCode, installation, ui, channels, factoryAgent, factoryGateway.id, boardBackend, boardHosting, boardAuth, boardSearch, factoryStorage.selection, tab])
 
   return (
     <Button variant="outline" className="hidden sm:flex" disabled={!installation && ui !== "board"} onClick={handleCopy}>

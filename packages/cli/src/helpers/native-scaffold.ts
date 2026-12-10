@@ -17,7 +17,7 @@ import { initializeShadcn, runNativeShadcn } from "./initialize-shadcn";
 import { parseJsonObject, requireJsonObject } from "./json-object";
 import { prepareScaffoldUi } from "./scaffold-ui";
 import { cleanNativeLayoutImports } from "./native-layout";
-import { configureAppIcons } from "../../../../apps/chat/scripts/configure-app-icons.mts";
+import { configureAppIcons } from "../../../../apps/chat/template-appearance";
 
 const shellFiles = [
   "package.json",
@@ -40,13 +40,14 @@ export const scaffoldNativeProject = async (
   cwd: string,
   packageManager: PackageManager,
   args: readonly string[],
-  recipe?: AgentRecipe
+  recipe?: AgentRecipe,
+  app: "chat" | "board" = "chat"
 ): Promise<void> => {
   // Keep the core payload outside the framework root so native file discovery
   // never sees a preconfigured Base application or its primitives.
   const core = await mkdtemp(path.join(path.dirname(cwd), ".chatjs-core-"));
   try {
-    await scaffoldFromTemplate(core, { packageManager });
+    await scaffoldFromTemplate(core, { packageManager, app });
     const config = parseJsonObject(
       await readFile(path.join(core, "components.json"), "utf-8"),
       "Template components.json"

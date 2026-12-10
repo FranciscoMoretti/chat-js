@@ -58,11 +58,6 @@ export const readCreateInstallation = (input: CreateInstallationInput) => {
     );
   }
   const requested = readInstallationInput(appPreset ?? installation ?? "");
-  if (requested.app?.kind === "board" && requested.agent !== undefined) {
-    throw new Error(
-      "Use app.agent to configure the Factory worker in a Board preset."
-    );
-  }
   const resolution = resolveInstallationSelection(
     {
       ...requested,
@@ -78,7 +73,10 @@ export const readCreateInstallation = (input: CreateInstallationInput) => {
   if (resolution.issues.length) {
     throw new Error(resolution.issues.join("\n"));
   }
-  if (resolution.selection.gateway === undefined) {
+  if (
+    resolution.selection.gateway === undefined &&
+    resolution.selection.app?.kind !== "none"
+  ) {
     throw new Error("The app selection requires a model gateway.");
   }
   // The installation planner fetches and validates these using shadcn, just

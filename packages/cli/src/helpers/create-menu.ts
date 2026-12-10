@@ -10,7 +10,7 @@ import {
 } from "#cli/helpers/prompts";
 import {
   boardDefaultCapabilities,
-  disableBoardDefaultTools,
+  selectedFactoryCapabilities,
   editAgent,
   editExternalMedia,
   externalMedia,
@@ -62,17 +62,18 @@ interface Draft {
 
 const pluginAddress = (source: string): string => itemAddress(source, "tool");
 
-type AppFlags = CreateSelectionFlags & { readonly app?: "chat" | "board" };
+type AppFlags = CreateSelectionFlags & {
+  readonly app?: "chat" | "board" | "none";
+};
 
 const appFromFlags = (flags: AppFlags): InstallationSelection["app"] => {
   if (flags.app === undefined) {
     return undefined;
   }
-  if (flags.app === "chat") {
-    return { kind: "chat" };
+  if (flags.app === "chat" || flags.app === "none") {
+    return { kind: flags.app };
   }
   const unsupported = [
-    "agentConfig",
     "sandboxProvider",
     "tool",
     "imageGenerationTool",
@@ -81,19 +82,17 @@ const appFromFlags = (flags: AppFlags): InstallationSelection["app"] => {
   const supplied = unsupported.filter((flag) => flags[flag] !== undefined);
   if (supplied.length > 0) {
     throw new Error(
-      `${supplied.map(createFlag).join(", ")} can only configure a Chat agent. For Board, use app.agent in --installation or install portable capabilities with --eve-item.`
+      `${supplied.map(createFlag).join(", ")} can only configure a Chat agent. Install portable Board capabilities with --eve-item.`
     );
   }
-  return boardAppSelectionSchema.parse({
-    kind: "board",
-    agent:
-      flags.disabledDefaultTool === undefined
-        ? undefined
-        : disableBoardDefaultTools(
-            flags.disabledDefaultTool,
-            flags.eveItem ?? []
-          ),
-  });
+  if (
+    flags.disabledDefaultTool?.some(
+      (tool) => !boardDefaultCapabilities.includes(tool)
+    ) === true
+  ) {
+    throw new Error("Factory does not have that selectable default tool.");
+  }
+  return boardAppSelectionSchema.parse({ kind: "board" });
 };
 
 const applyBoardPlugins = (plugins: Map<string, string>): void => {
@@ -105,6 +104,31 @@ const applyBoardPlugins = (plugins: Map<string, string>): void => {
     plugins.set(search, "board-search");
   }
 };
+
+const providerSelection = (
+  flags: AppFlags,
+  app: InstallationSelection["app"],
+  selected: Partial<InstallationSelection>
+) => ({
+  gateway:
+    selected.gateway ??
+    (app?.kind === "none" ? undefined : createCatalog.gateway.defaultValue),
+  sandbox:
+    selected.sandbox ??
+    (app?.kind === "none"
+      ? undefined
+      : createCatalog.sandboxProvider.defaultValue),
+  storage:
+    app?.kind === "none" &&
+    flags.storageProvider === undefined &&
+    flags.storageConfig === undefined
+      ? undefined
+      : {
+          source:
+            flags.storageProvider ?? createCatalog.storageProvider.defaultValue,
+          options: flags.storageConfig ?? {},
+        },
+});
 
 export const createSelectionFromFlags = async (
   cwd: string,
@@ -150,7 +174,7 @@ export const createSelectionFromFlags = async (
     plugins: [...plugins.values()],
     tools: [...new Set([...(selected.tools ?? []), ...tools])],
     agent:
-      board || flags.disabledDefaultTool === undefined
+      flags.disabledDefaultTool === undefined
         ? selected.agent
         : {
             ...(selected.agent ?? defaultAgentConfiguration),
@@ -161,13 +185,7 @@ export const createSelectionFromFlags = async (
               ]),
             ],
           },
-    gateway: selected.gateway ?? createCatalog.gateway.defaultValue,
-    sandbox: selected.sandbox ?? createCatalog.sandboxProvider.defaultValue,
-    storage: {
-      source:
-        flags.storageProvider ?? createCatalog.storageProvider.defaultValue,
-      options: flags.storageConfig ?? {},
-    },
+    ...providerSelection(flags, app, selected),
   });
 };
 
@@ -374,7 +392,7 @@ const summarizeAgent = (selection: Readonly<InstallationSelection>): string => {
     sandboxOptions.find(({ value }) => value === sandbox)?.label ?? sandbox;
   const worker =
     app?.kind === "board"
-      ? `${(app.agent?.capabilities ?? boardDefaultCapabilities).length} selected Factory capabilities · Vercel Sandbox`
+      ? `${selectedFactoryCapabilities(selection).length} selected Factory capabilities · Vercel Sandbox`
       : `${enabledEveDefaultTools(selection.agent).length} default tools · ${sandboxName}`;
   const capabilities = [...tools, ...(eve ?? [])];
   return capabilities.length > 0
@@ -425,7 +443,9 @@ export const promptCreateMenu = async <Setup>(
     /* eslint-disable no-await-in-loop -- Menu navigation is sequential and review uses the latest edits. */
     const action = await choose(`Create ${project.projectName}`, [
       { value: "review", label: "Create with current settings" },
-      ...createSections,
+      ...createSections.filter(
+        (section) => selection.app?.kind !== "none" || section.value === "agent"
+      ),
     ]);
     try {
       if (action === "appearance") {
@@ -442,7 +462,13 @@ export const promptCreateMenu = async <Setup>(
       }
       if (action === "review") {
         const { setup, selection: plannedSelection } = await prepare(draft);
-        summarize(plannedSelection, draft.preset, shadcnArgs);
+        if (plannedSelection.app?.kind === "none") {
+          log.info(
+            `Agent · channels: ${plannedSelection.channels?.join(", ") ?? "none"}`
+          );
+        } else {
+          summarize(plannedSelection, draft.preset, shadcnArgs);
+        }
         const answer = await choose(`Ready to create ${project.projectName}?`, [
           { value: "create", label: "Create app" },
           { ...back, label: "Edit selections" },

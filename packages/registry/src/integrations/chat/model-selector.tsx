@@ -7,7 +7,8 @@ import { LoginCtaBanner } from "@/components/upgrade-cta/login-cta-banner";
 import { getEnabledFeatures } from "@/lib/features-config";
 import { useChatModels } from "@/providers/chat-models-provider";
 import { useSession } from "@/providers/session-provider";
-import { ModelSelectorView } from "./model-selector-view";
+import { PopoverButton } from "@/components/popover-button";
+import { ModelSelectorView } from "@/chatjs/ui/model-selector/model-selector-view";
 
 const enabledFeatures = getEnabledFeatures();
 
@@ -27,6 +28,7 @@ const ConnectedModelSelector = (
   return (
     <ModelSelectorView
       {...props}
+      PopoverButton={PopoverButton}
       options={isAnonymous ? undefined : props.options}
       chatModels={models}
       allModels={allModels}

@@ -40,7 +40,7 @@ export const parallelResponsesItem = definePluginItem(
       "lucide-react",
       "uuid",
     ],
-    registryDependencies: ["button", "@chatjs/model-selector-ui"],
+    registryDependencies: ["button", "@chatjs/chat-model-selector"],
     files: sourceFiles.map((file) => ({
       path: `src/plugins/parallel-responses/src/${file}`,
       target: `~/chatjs/plugins/parallel-responses/${file}`,

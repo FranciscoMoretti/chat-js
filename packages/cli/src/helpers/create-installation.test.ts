@@ -57,32 +57,45 @@ test("complete selection rejects invalid or ambiguous inputs before scaffolding"
   }).not.toThrow();
 });
 
-test("Board presets configure their worker through app.agent", () => {
-  const selection: InstallationSelection = {
-    app: {
-      kind: "board",
-      backend: "managed",
-      agent: {
-        model: "test/model",
-        reasoning: "low",
-        capabilities: ["tool/read_file"],
-      },
-    },
-    gateway: "vercel",
-    plugins: [],
-    tools: [],
-  };
-  expect(
-    readCreateInstallation({ appPreset: encodeAppPreset(selection) })
-  ).toEqual(selection);
+test("presets configure the same agent and channels with or without a UI", () => {
+  const agent = {
+    model: "test/model",
+    reasoning: "low",
+    defaultTools: false,
+    approval: "always",
+  } as const;
+  for (const app of [
+    { kind: "none" },
+    { kind: "chat" },
+    { kind: "board", backend: "managed" },
+  ] as const) {
+    const selection: InstallationSelection = {
+      app,
+      agent,
+      plugins: [],
+      tools: [],
+      channels: ["slack"],
+      eve: ["tool/read_file", "channel/slack", "channel/teams"],
+      ...(app.kind !== "none" && { gateway: "vercel" }),
+    };
+    const parsed = readCreateInstallation({
+      appPreset: encodeAppPreset(selection),
+    });
+    expect(parsed).toMatchObject({
+      app,
+      agent,
+      eve: ["tool/read_file"],
+      channels: ["slack", "teams"],
+    });
+  }
   expect(() =>
     readCreateInstallation({
       installation: JSON.stringify({
-        ...selection,
-        agent: { model: "test/ignored" },
+        app: { kind: "none" },
+        plugins: ["search"],
       }),
     })
-  ).toThrow("Use app.agent to configure the Factory worker");
+  ).toThrow("without a UI");
 });
 
 test("generated shell command preserves custom values as one argument", () => {

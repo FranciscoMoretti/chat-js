@@ -4,6 +4,7 @@ export const demoInputs = [
   "packages/registry/*.{ts,json}",
   "packages/registry/scripts/**/*.ts",
   "packages/registry/src/**",
+  "packages/hosting/worker.mts",
   "packages/registry-validation/src/**",
   "packages/registry-validation/package.json",
   "packages/cli/src/**",

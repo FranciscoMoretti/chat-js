@@ -11,7 +11,10 @@ import {
   DEFAULT_PRESET_CONFIG,
   encodePreset,
 } from "shadcn/preset";
-import { decodeAppPreset } from "../../../packages/registry/app-preset";
+import {
+  decodeAppPreset,
+  encodeAppPreset,
+} from "../../../packages/registry/app-preset";
 import fixtures from "../components/create-preview/factory-preview-fixtures.mts";
 
 const createPreview = (page: Page) =>
@@ -202,7 +205,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   const picker = page.getByRole("radiogroup", { name: "Primary UI" });
   const chat = picker.getByRole("radio", { name: "Chat", exact: true });
   const board = picker.getByRole("radio", { name: "Board", exact: true });
-  await expect(picker.getByRole("radio")).toHaveCount(2);
+  await expect(picker.getByRole("radio")).toHaveCount(3);
   await expect(chat).toBeChecked();
   await picker.getByText("Board", { exact: true }).click();
   await expect(board).toBeChecked();
@@ -544,8 +547,8 @@ test("Board shares Chat's gateway catalog and exports the selected adapter", asy
     command ?? ""
   )?.groups?.value;
   expect(decodeAppPreset(preset ?? "").gateway).toBe("openai");
-  expect(commandSelection(command).app).toMatchObject({
-    kind: "board",
+  expect(commandSelection(command)).toMatchObject({
+    app: { kind: "board" },
     agent: { model: "gpt-5-nano" },
   });
   await page
@@ -667,15 +670,12 @@ test("Factory agent settings survive sharing and configure the generated worker"
   const getCode = page.getByRole("button", { name: "Get Code", exact: true });
   const command = page.getByTestId("create-command");
   await getCode.click();
-  const { app } = commandSelection(await command.textContent());
-  expect(app).toMatchObject({
-    kind: "board",
+  const selection = commandSelection(await command.textContent());
+  expect(selection).toMatchObject({
+    app: { kind: "board" },
     agent: { model: "openai/gpt-4.1-mini", reasoning: "low" },
   });
-  if (app?.kind !== "board") {
-    throw new Error("Expected a Board preset");
-  }
-  expect(app.agent?.capabilities).toEqual(
+  expect(selection.eve).toEqual(
     expect.arrayContaining([
       "tool/glob",
       "memory/file",
@@ -690,7 +690,7 @@ test("Factory agent settings survive sharing and configure the generated worker"
     "extension/agent-browser",
     "tool/narrate",
   ]) {
-    expect(app.agent?.capabilities).not.toContain(omitted);
+    expect(selection.eve).not.toContain(omitted);
   }
   await page.keyboard.press("Escape");
 
@@ -760,8 +760,8 @@ test("Factory mobile preview keeps task and thread navigation reachable", async 
       return { width, height };
     })
   );
-  expect(cardSizes).toHaveLength(2);
-  expect(cardSizes[0]).toEqual(cardSizes[1]);
+  expect(cardSizes).toHaveLength(3);
+  expect(cardSizes).toEqual([cardSizes[0], cardSizes[0], cardSizes[0]]);
   await uiVerify.snapshot("Equal-size mobile app interface cards");
   await page.screenshot({ path: testInfo.outputPath("app-picker-mobile.png") });
   await board.press("ArrowUp");
@@ -815,4 +815,53 @@ test("Board Setup exports self-hosted Factory and keeps hosting in shared links"
   await expect(
     hosting.getByRole("radio", { name: "Self-hosted" })
   ).toBeChecked();
+});
+
+test("Create exports a Slack-only agent without an application", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  const app = encodeAppPreset({
+    agent: {
+      model: "test/custom-model",
+      defaultTools: true,
+      reasoning: "provider-default",
+      approval: "never",
+    },
+    eve: ["skill/research"],
+    plugins: [],
+    tools: [],
+  });
+  await page.goto(`/create?tab=app&app=${app}`);
+  await page.getByRole("radio", { name: "Agent only" }).click();
+  await page.getByRole("checkbox", { name: "Slack", exact: true }).check();
+  const command = page.getByTestId("agent-command");
+  await expect
+    .poll(async () => commandSelection(await command.textContent()).channels)
+    .toEqual(["slack"]);
+  expect(commandSelection(await command.textContent()).app).toEqual({
+    kind: "none",
+  });
+  await expect(command).not.toContainText("--base");
+  await expect(page.locator('iframe[title="Preview"]')).toHaveCount(0);
+  const url = await shareUrl(page, "ui=none");
+  await page.goto(url);
+  await expect(
+    page.getByRole("checkbox", { name: "Slack", exact: true })
+  ).toBeChecked();
+  await uiVerify.snapshot("Agent-only project with Slack");
+  await page.getByRole("radio", { name: "Chat", exact: true }).click();
+  await expect(
+    page.getByRole("checkbox", { name: "Slack", exact: true })
+  ).toBeChecked();
+  await page.getByRole("checkbox", { name: "Slack", exact: true }).uncheck();
+  const chatUrl = await shareUrl(page, "app=");
+  const selection = decodeAppPreset(
+    new URL(chatUrl).searchParams.get("app") ?? ""
+  );
+  expect(selection.app?.kind ?? "chat").toBe("chat");
+  expect(selection.channels ?? []).toEqual([]);
+  expect(selection.agent?.model).toBe("test/custom-model");
+  expect(selection.eve).toEqual(["skill/research"]);
 });

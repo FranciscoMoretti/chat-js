@@ -259,6 +259,11 @@ const nativeCapabilityIssues = (
   });
 };
 
+const gatewayIssues = (selection: InstallationSelection) =>
+  selection.gateway === undefined && selection.app?.kind !== "none"
+    ? ["Choose a model gateway."]
+    : [];
+
 export const resolveInstallationSelection = (
   input: Readonly<InstallationSelection>,
   catalog: readonly InstallationCatalogItem[]
@@ -267,8 +272,7 @@ export const resolveInstallationSelection = (
   const selection = installationSelectionSchema.parse(input);
   const selected = new Map<string, InstallationCatalogItem>();
   const reasons: Record<string, string[]> = {};
-  const issues: string[] =
-    requested.gateway === undefined ? ["Choose a model gateway."] : [];
+  const issues = gatewayIssues(requested);
   const find = (source: string, kind: Definition["kind"]) =>
     catalog.find(
       (item) =>

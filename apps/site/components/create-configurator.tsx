@@ -34,6 +34,8 @@ import {
   SetupSummary,
 } from "./create-preview/setup-configuration";
 import type { AppInterface } from "./create-interfaces";
+import { agentOnlyCommand, agentOnlySelection } from "./create-model";
+import { copyToClipboardWithMeta } from "./create-preview/copy-clipboard";
 import { InterfaceOptions } from "./create-preview/interface-options";
 import { previewScenes } from "./create-preview/preview-capabilities";
 import { AgentConfiguration } from "./create-preview/agent-configuration";
@@ -65,6 +67,9 @@ const CreateSurface = () => {
     resolution?.selection.plugins.includes("image-gallery") === true;
   if (guest && !guestEnabled) {
     setGuest(false);
+  }
+  if (ui === "none") {
+    return null;
   }
   if (isUiBase(params.base) && params.template === "next") {
     return (
@@ -141,6 +146,9 @@ const CreateEditor = ({
   view: string;
 }>) => {
   const { ui } = useInstallation();
+  if (ui === "none") {
+    return null;
+  }
   const previewItems = previewScenes[ui].map((scene) => ({
     ...scene,
     type: "registry:block" as const,
@@ -230,7 +238,7 @@ const createTabParser = parseAsStringLiteral(createTabValues)
 
 const CreateWorkspace = () => {
   const [view, setView] = useQueryState("tab", createTabParser);
-  const { setUi } = useInstallation();
+  const { ui, setUi, channels, installation } = useInstallation();
   const selectInterface = (next: AppInterface) => {
     setUi(next);
     void setView("app");
@@ -261,6 +269,44 @@ const CreateWorkspace = () => {
       ?.querySelector<HTMLElement>('input, select, button, [role="radio"]')
       ?.focus({ preventScroll: true });
   }, [setupRequest, view]);
+  if (ui === "none") {
+    const command = agentOnlyCommand(
+      agentOnlySelection(installation, [...channels])
+    );
+    return (
+      <main className="bg-background text-foreground min-h-svh">
+        <header className="flex items-center justify-between border-b px-6 py-3">
+          <div className="chatjs-section-nav">
+            <Brand />
+            <span aria-hidden="true">/</span>
+            <span>Create</span>
+          </div>
+          <div className="flex gap-2">
+            <ModeSwitcher keyboardShortcut />
+            <ShareButton tab="app" />
+          </div>
+        </header>
+        <div className="mx-auto grid max-w-4xl items-start gap-6 p-6 md:grid-cols-2">
+          <InterfaceOptions ui={ui} setUi={selectInterface} />
+          <section className="grid min-w-0 gap-4 rounded-xl border p-4">
+            <h1 className="font-semibold">Create your agent</h1>
+            <pre className="bg-muted overflow-x-auto rounded-md p-3 text-sm">
+              <code data-testid="agent-command">{command}</code>
+            </pre>
+            <Button
+              onClick={() => {
+                void copyToClipboardWithMeta(command, {
+                  name: "copy_chatjs_create",
+                });
+              }}
+            >
+              Copy command
+            </Button>
+          </section>
+        </div>
+      </main>
+    );
+  }
   return (
     <Tabs
       value={view}

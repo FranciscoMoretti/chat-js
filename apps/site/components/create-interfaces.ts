@@ -7,12 +7,13 @@ import type { InstallationSelection } from "../../../packages/registry/installat
 import { defaultAuthProviders } from "../../../packages/registry/installation";
 import { createCatalog } from "../../../packages/registry/create-catalog";
 
-export const appInterfaces = ["chat", "board"] as const;
+export const appInterfaces = ["chat", "board", "none"] as const;
 export type AppInterface = (typeof appInterfaces)[number];
 
 export const interfaceLabels = {
   chat: "Chat",
   board: "Board",
+  none: "Agent only",
 } as const;
 
 export const factoryHostingOptions = boardHostingOptions;
@@ -83,9 +84,17 @@ export const factoryInstallation = ({
   app: {
     kind: "board",
     backend,
-    agent,
     ...(hosting !== "vercel" && { hosting }),
   },
+  ...(agent && {
+    agent: {
+      model: agent.model,
+      reasoning: agent.reasoning,
+      defaultTools: false,
+      approval: "never",
+    },
+    eve: agent.capabilities,
+  }),
   gateway,
   auth,
   storage,

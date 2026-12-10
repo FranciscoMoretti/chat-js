@@ -1,12 +1,11 @@
 import type { AuthProvider, CoreFeatureKey, Gateway } from "#cli/types";
 import {
-  applyDefaults,
-  configDescriptionSchema,
-} from "../../../../apps/chat/lib/config-schema";
+  describeChatConfig,
+  starterChatDefaults,
+} from "../../../../apps/chat/starter-config";
 import type { GatewayDefinition } from "../../../registry/src/gateways/definition";
 import type { ReadonlyInput } from "./readonly-input";
 import { builtInGateways } from "#cli/registry/gateways";
-import { z } from "zod";
 
 const defaultsFor = (
   input: ReadonlyInput<{
@@ -34,36 +33,7 @@ const configPropertyPath = (prefix: string, key: string): string => {
   return `${prefix}.${key}`;
 };
 
-const extractDescriptions = (schema: unknown): ReadonlyMap<string, string> => {
-  const result = new Map<string, string>();
-  const visit = (node: unknown, prefix: string): void => {
-    if (!(node instanceof z.ZodType)) {
-      return;
-    }
-    if (
-      typeof node.description === "string" &&
-      node.description !== "" &&
-      prefix !== ""
-    ) {
-      result.set(prefix, node.description);
-    }
-
-    if (node instanceof z.ZodObject) {
-      for (const [key, property] of Object.entries(node.shape)) {
-        visit(property, configPropertyPath(prefix, key));
-      }
-    }
-    if (node instanceof z.ZodDiscriminatedUnion) {
-      for (const option of node.options.values()) {
-        visit(option, prefix);
-      }
-    }
-  };
-  visit(schema, "");
-  return result;
-};
-
-const descriptions = extractDescriptions(configDescriptionSchema);
+const descriptions = describeChatConfig();
 
 const INTEGER_SEPARATOR_THRESHOLD = 10_000;
 const INDENTATION_STEP = 1;
@@ -259,7 +229,7 @@ export const buildConfigTs = (
   const defaults = defaultsFor(input);
   const { roles, ...gatewayDefaults } = defaults;
   const fullConfig = {
-    ...applyDefaults(appConfig),
+    ...starterChatDefaults(appConfig),
     ai: {
       ...gatewayDefaults,
       ...ai,

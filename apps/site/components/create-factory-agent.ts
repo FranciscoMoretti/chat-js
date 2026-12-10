@@ -4,7 +4,7 @@ import {
   eveCompositionIssue,
   eveItemIdSchema,
 } from "../../../packages/registry/eve-catalog";
-import agentPreset from "../../board/scaffold/integrations/factory/agent-preset.json";
+import agentPreset from "../../board/agent-preset.json";
 
 const capabilitySchema = z.object({
   id: z.string(),

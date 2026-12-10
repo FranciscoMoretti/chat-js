@@ -1,6 +1,7 @@
 "use client";
 
 import { CategoryNavigation, categoryLayout } from "./category-navigation";
+import { projectChannelIds } from "../../../../packages/registry/project-channels";
 import { createCatalog } from "../../../../packages/registry/create-catalog";
 import { AgentCategoryIcon } from "./agent-category-icon";
 import { CapabilityRow } from "./capability-row";
@@ -94,6 +95,8 @@ const boardCatalogItems = (
 const useCatalogChoices = () => {
   const {
     ui,
+    channels,
+    setChannels,
     externalEveItems,
     externalRegistryUrls,
     listedExternalAddresses,
@@ -112,6 +115,7 @@ const useCatalogChoices = () => {
   const enabled = [
     ...new Set([
       ...selected,
+      ...channels.map((id) => `channel/${id}`),
       ...(board
         ? factoryRequiredCapabilities.map(({ id }) => id)
         : enabledEveDefaultTools(installation?.agent)),
@@ -163,6 +167,15 @@ const useCatalogChoices = () => {
     appTools.filter((item) => isAppItemSelected(item)).length +
     unavailable.length;
   const toggle = (id: string, checked: boolean) => {
+    const channel = projectChannelIds.find((name) => `channel/${name}` === id);
+    if (channel) {
+      setChannels(
+        checked
+          ? [...new Set([...channels, channel])]
+          : channels.filter((name) => name !== channel)
+      );
+      return;
+    }
     const selection = checked
       ? [...selected, id]
       : selected.filter((item) => item !== id);

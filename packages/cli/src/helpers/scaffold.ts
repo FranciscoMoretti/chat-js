@@ -2,6 +2,7 @@ import { selectCoreDependencies } from "../../../registry/core-dependencies";
 import { registry } from "../../../registry/registry";
 import { itemClaims } from "../../../registry/src/installation-ownership";
 import { targetPath } from "../../../registry/src/file-ownership";
+import { findTemplateDir, getCliPackageRoot } from "./template-directory";
 import { copyDevelopmentSupervisor } from "./copy-development-supervisor";
 import {
   access,
@@ -51,40 +52,8 @@ const PNPM_BUILD_SCRIPT_ALLOWLIST = [
   "sharp",
 ] as const;
 
-const getCliPackageRoot = (): string => {
-  const directory = import.meta.dirname;
-
-  for (const relativePath of ["..", "../.."]) {
-    const candidate = pathModule.resolve(directory, relativePath);
-    if (existsSync(pathModule.join(candidate, "package.json"))) {
-      return candidate;
-    }
-  }
-
-  throw new Error("Could not locate the chat-js package root.");
-};
-
 const getRepoRoot = (): string =>
   pathModule.resolve(getCliPackageRoot(), "../..");
-
-const findTemplateDir = (name: string): string | null => {
-  const cliRoot = getCliPackageRoot();
-  const candidate = pathModule.join(cliRoot, "templates", name);
-  if (existsSync(candidate)) {
-    return candidate;
-  }
-  return null;
-};
-
-export const scaffoldBoardTemplate = async (destination: string) => {
-  const source = findTemplateDir("board-app");
-  if (source === null) {
-    throw new Error(
-      "The Board template is missing. Run the CLI template sync."
-    );
-  }
-  await cp(source, destination, { recursive: true });
-};
 
 const shouldCopyChatAppFilePath = (
   sourceDir: string,
@@ -246,6 +215,7 @@ const copyChatTemplateFromRepoSource = async (
   await cp(sourceDir, destination, {
     filter: (filePath) =>
       shouldCopyChatAppFilePath(sourceDir, filePath) &&
+      pathModule.relative(sourceDir, filePath) !== "template-appearance.ts" &&
       pathModule.relative(sourceDir, filePath) !==
         pathModule.join("lib", "db", "migrations"),
     recursive: true,
@@ -265,7 +235,8 @@ const copyElectronTemplateFromRepoSource = async (
 };
 const normalizeChatAppFiles = async (
   destination: string,
-  packageManager: PackageManager
+  packageManager: PackageManager,
+  app: "chat" | "board"
 ): Promise<void> => {
   await normalizeScaffoldContent(destination);
 
@@ -292,7 +263,9 @@ const normalizeChatAppFiles = async (
   );
   // Deployment branch rules belong to the reference app.
   delete vercelJson.git;
-  vercelJson.installCommand = `${packageManager} install`;
+  if (app === "chat") {
+    vercelJson.installCommand = `${packageManager} install`;
+  }
   vercelJson.buildCommand = runScript(packageManager, "build");
   await writeFile(
     vercelJsonPath,
@@ -364,20 +337,29 @@ const scaffoldFromTemplate = async (
   destination: string,
   options: {
     readonly packageManager?: PackageManager;
+    readonly app?: "chat" | "board";
   } = {}
 ): Promise<void> => {
   const packageManager = options.packageManager ?? "bun";
-  const templateDir = findTemplateDir("chat-app");
-
-  await (typeof templateDir === "string" && templateDir !== ""
-    ? cp(templateDir, destination, {
-        filter: (file) =>
-          shouldCopyChatAppFilePath(templateDir, file) &&
-          pathModule.relative(templateDir, file) !==
-            pathModule.join("lib", "db", "migrations"),
-        recursive: true,
-      })
-    : copyChatTemplateFromRepoSource(destination));
+  const app = options.app ?? "chat";
+  const host = findTemplateDir("host");
+  const product = findTemplateDir(`${app}-app`);
+  if (host !== null && product !== null) {
+    await cp(host, destination, {
+      recursive: true,
+      filter: (file) =>
+        pathModule.relative(host, file) !==
+        pathModule.join("lib", "db", "migrations"),
+    });
+    await cp(product, destination, { recursive: true });
+  } else {
+    if (app === "board") {
+      throw new Error(
+        "Missing Board or host template. Run the CLI template sync."
+      );
+    }
+    await copyChatTemplateFromRepoSource(destination);
+  }
 
   // The registry owns its declared files, including adapters outside plugin folders.
   // Remove the reference installation before generating fresh provider defaults.
@@ -472,7 +454,7 @@ const scaffoldFromTemplate = async (
     }
   }
   await initializePluginUi(destination);
-  await normalizeChatAppFiles(destination, packageManager);
+  await normalizeChatAppFiles(destination, packageManager, app);
 };
 
 interface ElectronScaffoldOptions {

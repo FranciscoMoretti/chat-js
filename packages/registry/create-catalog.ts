@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { projectChannelIds } from "./project-channels";
 import {
   agentConfigurationSchema,
   eveDefaultToolIds,
@@ -137,6 +138,15 @@ export const createCatalog = {
     kind: "multiple",
     description: "Install a ChatJS tool by name or registry address.",
     ...bind("tools", addresses),
+  },
+  channel: {
+    section: "agent",
+    label: "Channels",
+    kind: "multiple",
+    choices: projectChannelIds,
+    description:
+      "Receive and reply to messages through a native agent channel.",
+    ...bind("channels", z.array(z.enum(projectChannelIds))),
   },
   eveItem: {
     section: "agent",

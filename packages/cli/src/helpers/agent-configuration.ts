@@ -2,6 +2,32 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { agentConfigurationSchema } from "../../../registry/agent-configuration";
 
+const approvalExpressions = {
+  never: undefined,
+  always: '() => "user-approval"',
+  consequential:
+    '({ toolAnnotations }) => toolAnnotations?.readOnlyHint === true ? "approved" : "user-approval"',
+};
+
+const writeDisabledTools = async (
+  cwd: string,
+  disabledDefaultTools: readonly string[] | undefined
+) => {
+  if (disabledDefaultTools !== undefined && disabledDefaultTools.length > 0) {
+    const toolsDirectory = path.join(cwd, "agent/tools");
+    await mkdir(toolsDirectory, { recursive: true });
+    await Promise.all(
+      disabledDefaultTools.map(async (id) => {
+        await writeFile(
+          path.join(toolsDirectory, `${id.slice("tool/".length)}.ts`),
+          'import { disableTool } from "eve/tools";\n\nexport default disableTool();\n',
+          { flag: "wx" }
+        );
+      })
+    );
+  }
+};
+
 /** Fresh scaffolds only. Subsequent installation must preserve authored agent source. */
 export const writeAgentConfiguration = async (
   cwd: string,
@@ -18,12 +44,6 @@ export const writeAgentConfiguration = async (
       ? []
       : [`modelIds: ${JSON.stringify(modelIds)}`]),
   ];
-  const approvalExpressions = {
-    never: undefined,
-    always: '() => "user-approval"',
-    consequential:
-      '({ toolAnnotations }) => toolAnnotations?.readOnlyHint === true ? "approved" : "user-approval"',
-  };
   const approvalExpression = approvalExpressions[approval];
   await mkdir(path.join(cwd, "agent"), { recursive: true });
   await mkdir(path.join(cwd, "integrations/chat"), { recursive: true });
@@ -61,17 +81,36 @@ export const writeAgentConfiguration = async (
       "",
     ].join("\n")
   );
-  if (disabledDefaultTools !== undefined && disabledDefaultTools.length > 0) {
-    const toolsDirectory = path.join(cwd, "agent/tools");
-    await mkdir(toolsDirectory, { recursive: true });
-    await Promise.all(
-      disabledDefaultTools.map(async (id) => {
-        await writeFile(
-          path.join(toolsDirectory, `${id.slice("tool/".length)}.ts`),
-          'import { disableTool } from "eve/tools";\n\nexport default disableTool();\n',
-          { flag: "wx" }
-        );
-      })
-    );
-  }
+  await writeDisabledTools(cwd, disabledDefaultTools);
+};
+
+export const writeNativeAgentConfiguration = async (
+  cwd: string,
+  input: unknown
+) => {
+  const {
+    approval,
+    modelIds: _modelIds,
+    disabledDefaultTools,
+    ...options
+  } = agentConfigurationSchema.parse(input ?? {});
+  // modelIds configures the web model picker. A standalone agent uses its single model.
+  const approvalPolicy = approvalExpressions[approval];
+  await writeFile(
+    path.join(cwd, "agent-options.ts"),
+    [
+      'import type { defineAgent } from "eve";',
+      "",
+      "export const agentOptions = {",
+      ...Object.entries(options).map(
+        ([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)},`
+      ),
+      ...(approvalPolicy === undefined
+        ? []
+        : [`  approval: ${approvalPolicy},`]),
+      "} satisfies Parameters<typeof defineAgent>[0];",
+      "",
+    ].join("\n")
+  );
+  await writeDisabledTools(cwd, disabledDefaultTools);
 };

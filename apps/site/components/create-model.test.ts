@@ -146,15 +146,18 @@ void test("Factory serializes supported agent settings in the app preset", () =>
   );
   assert.deepEqual(agent.capabilities, ["tool/glob", "memory/file"]);
   assert.deepEqual(readFactoryAgent(encodeFactoryAgent(agent)), agent);
-  const { app } = commandSelection(
+  const selection = commandSelection(
     createCommand(
       DEFAULT_PRESET_CONFIG,
       "base",
       factoryInstallation({ gateway: "vercel", agent })
     )
   );
-  assert.equal(app?.kind, "board");
-  assert.deepEqual(app.agent, agent);
+  assert.equal(selection.app?.kind, "board");
+  assert.equal(selection.agent?.model, agent.model);
+  assert.equal(selection.agent?.reasoning, agent.reasoning);
+  assert.equal(selection.agent?.defaultTools, false);
+  assert.deepEqual(selection.eve, agent.capabilities);
 });
 
 void test("Factory forwards the native appearance preset and direction", () => {

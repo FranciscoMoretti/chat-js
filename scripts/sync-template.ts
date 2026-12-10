@@ -1,6 +1,22 @@
 #!/usr/bin/env bun
-import { writeBoardTemplate } from "../apps/board/template-source";
-import { cp, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  chatProductPaths,
+  isChatProductPath,
+} from "../packages/cli/src/helpers/product-template";
+import {
+  boardTemplateFiles,
+  writeBoardTemplate,
+} from "../apps/board/template-source";
+import { existsSync } from "node:fs";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import {
   normalizeScaffoldContent,
   shouldCopyChatAppFile,
@@ -28,7 +44,14 @@ const rootPackageJsonPath = join(rootDir, "package.json");
 
 // --- chat-app ---
 const sourceDir = join(rootDir, "apps", "chat");
-const templateDir = join(rootDir, "packages", "cli", "templates", "chat-app");
+const templateDir = join(rootDir, "packages", "cli", "templates", "host");
+const chatProductDir = join(
+  rootDir,
+  "packages",
+  "cli",
+  "templates",
+  "chat-app"
+);
 
 const boardTemplateDir = join(
   rootDir,
@@ -176,10 +199,32 @@ const copyElectronTemplate = async (destination: string): Promise<void> => {
 const copyTemplate = async (destination: string): Promise<void> => {
   await rm(destination, { force: true, recursive: true });
   await cp(sourceDir, destination, {
-    filter: shouldCopyFilePath,
+    filter: (file) =>
+      shouldCopyFilePath(file) &&
+      !isChatProductPath(relative(sourceDir, file)) &&
+      relative(sourceDir, file) !== "template-appearance.ts",
     recursive: true,
   });
   await applyTemplateTransforms(destination);
+  const overlaps = boardTemplateFiles.filter((file) =>
+    existsSync(join(destination, file))
+  );
+  if (overlaps.length > 0) {
+    throw new Error(`Shared host and Board both own: ${overlaps.join(", ")}`);
+  }
+};
+const copyChatProduct = async (destination: string): Promise<void> => {
+  await rm(destination, { force: true, recursive: true });
+  await mkdir(destination, { recursive: true });
+  await Promise.all(
+    chatProductPaths.map(async (file) => {
+      const source = join(sourceDir, file);
+      await cp(source, join(destination, file), {
+        recursive: true,
+        filter: shouldCopyFilePath,
+      });
+    })
+  );
 };
 const copyBoardTemplate = async (destination: string): Promise<void> => {
   await rm(destination, { force: true, recursive: true });
@@ -240,9 +285,27 @@ const assertSynced = async (
   return reportSnapshotParity(label, expectedSnapshot, actualSnapshot);
 };
 
+const agentTemplateDir = join(rootDir, "packages", "cli", "templates", "agent");
+
+const copyAgentTemplate = async (destination: string) => {
+  await rm(destination, { force: true, recursive: true });
+  await Promise.all(
+    ["scaffold", "channels"].map(async (directory) => {
+      // These two trees are authored as ordinary EVE source in the agent workspace.
+      await cp(
+        join(rootDir, "packages", "agent", directory),
+        join(destination, directory),
+        { recursive: true }
+      );
+    })
+  );
+};
+
 if (isCheck) {
   const results = await Promise.all([
-    assertSynced("chat-app", templateDir, copyTemplate),
+    assertSynced("agent", agentTemplateDir, copyAgentTemplate),
+    assertSynced("host", templateDir, copyTemplate),
+    assertSynced("chat-app", chatProductDir, copyChatProduct),
     assertSynced("board-app", boardTemplateDir, copyBoardTemplate),
     assertSynced("electron", electronTemplateDir, copyElectronTemplate),
   ]);
@@ -250,7 +313,10 @@ if (isCheck) {
     process.exit(FAILURE_EXIT_STATUS);
   }
 } else {
+  await copyAgentTemplate(agentTemplateDir);
   await copyTemplate(templateDir);
+  console.log("Synced templates/host from the shared Next host.");
+  await copyChatProduct(chatProductDir);
   console.log("Synced templates/chat-app from apps/chat.");
   await copyBoardTemplate(boardTemplateDir);
   console.log("Synced templates/board-app from apps/board.");

@@ -59,8 +59,14 @@ import type { ExternalRegistryCatalog } from "../../lib/external-registry";
 import { loadRegistrySources, registryDiscoveryUrl } from "./registry-sources";
 import type { RegistrySourcesResult } from "./registry-sources";
 
+import { projectChannelIds } from "../../../../packages/registry/project-channels";
+
+type ProjectChannel = (typeof projectChannelIds)[number];
+
 type InstallationContextValue = Readonly<{
   ui: AppInterface;
+  channels: readonly ProjectChannel[];
+  setChannels: (channels: ProjectChannel[]) => void;
   factoryAgent: Readonly<FactoryAgentDraft>;
   factoryModel: string;
   factoryGateway: Readonly<{
@@ -140,7 +146,8 @@ export const InstallationProvider = ({
   );
   const [params, setParams] = useQueryStates({
     app: parseAsString,
-    ui: parseAsStringLiteral(appInterfaces).withDefault("chat"),
+    ui: parseAsStringLiteral(appInterfaces),
+    channels: parseAsArrayOf(parseAsStringLiteral(projectChannelIds)),
     factoryAgent: parseAsString,
     boardAuth: parseAsArrayOf(parseAsStringLiteral(authProviders)).withDefault(
       defaultAuthProviders
@@ -308,7 +315,18 @@ export const InstallationProvider = ({
 
   const value = useMemo<InstallationContextValue>(
     () => ({
-      ui: params.ui,
+      ui: params.ui ?? (installation?.app?.kind === "none" ? "none" : "chat"),
+      channels: params.channels ?? installation?.channels ?? [],
+      setChannels: (channels) => {
+        void setParams({
+          channels,
+          ...(installation?.channels &&
+            encodeInstallationQuery({
+              ...installation,
+              channels,
+            })),
+        });
+      },
       factoryAgent,
       factoryModel:
         factoryAgent.model ??
@@ -366,7 +384,18 @@ export const InstallationProvider = ({
         }));
       },
       setUi: (ui) => {
-        void setParams({ ui });
+        const app =
+          installation?.app?.kind === "none" && ui !== "none"
+            ? encodeInstallationQuery({
+                ...startingInstallation,
+                agent: installation.agent,
+                eve: installation.eve,
+                eveRegistries: installation.eveRegistries,
+                registrySources: installation.registrySources,
+                channels: params.channels ?? installation.channels,
+              })
+            : {};
+        void setParams({ ui, ...app });
       },
       catalog,
       externalEveItems,
@@ -468,6 +497,7 @@ export const InstallationProvider = ({
       saveInstallation,
       params.__previewScenario,
       params.ui,
+      params.channels,
       params.boardBackend,
       params.boardHosting,
       params.boardSearch,

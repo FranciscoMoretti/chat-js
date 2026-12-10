@@ -1,0 +1,21 @@
+{
+  "name": "@chatjs/hosting",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:types": "tsc --noEmit",
+    "test:unit": "bun test board"
+  },
+  "dependencies": {
+    "@chat-adapter/github": "4.45.0",
+    "@chat-adapter/slack": "4.45.0",
+    "@vercel/board": "0.67.0",
+    "chat": "4.45.0",
+    "files-sdk": "2.5.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/node": "22.13.10",
+    "typescript": "6.0.2"
+  }
+}

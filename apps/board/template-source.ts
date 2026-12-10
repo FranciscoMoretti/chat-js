@@ -1,6 +1,8 @@
 import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 
+export { workerRoot as boardWorkerPath } from "./scaffold/lib/eve/worker-root";
+
 export const boardTemplateFiles = [
   "FACTORY.md",
   "app/api/board-scheduler/route.ts",
@@ -9,6 +11,7 @@ export const boardTemplateFiles = [
   "app/api/launcher/steps/route.ts",
   "app/board/[[...path]]/installed-board.tsx",
   "app/board/[[...path]]/page.tsx",
+  "app/page.tsx",
   "application.config.ts",
   "components/factory-board/board-attachments.tsx",
   "components/factory-board/board-client.ts",
@@ -82,7 +85,10 @@ export const boardTemplateFiles = [
   "integrations/factory/lib/board-membership.ts",
   "integrations/factory/lib/board-origin.ts",
   "integrations/factory/lib/board-storage.ts",
-  "integrations/factory/lib/direct-github.ts",
+  "integrations/factory/hosting/backend.ts",
+  "integrations/factory/hosting/direct-github.ts",
+  "integrations/factory/hosting/storage.ts",
+  "integrations/factory/hosting/sync.ts",
   "integrations/factory/lib/dispatch-wake.ts",
   "integrations/factory/lib/first-task.ts",
   "integrations/factory/lib/fixture-slack.ts",
@@ -108,18 +114,28 @@ export const boardTemplateFiles = [
   "vercel.json",
 ] as const;
 
+const templateSource = (file: (typeof boardTemplateFiles)[number]): URL => {
+  if (file === "integrations/factory/agent-preset.json") {
+    return new URL("agent-preset.json", import.meta.url);
+  }
+  if (file.startsWith("integrations/factory/hosting/")) {
+    return new URL(
+      `../../packages/hosting/board/${path.basename(file)}`,
+      import.meta.url
+    );
+  }
+  return new URL(
+    file.startsWith("components/factory-board/") ? file : `scaffold/${file}`,
+    import.meta.url
+  );
+};
+
 export const writeBoardTemplate = async (destination: string) => {
   await Promise.all(
     boardTemplateFiles.map(async (file) => {
-      const source = new URL(
-        file.startsWith("components/factory-board/")
-          ? file
-          : `scaffold/${file}`,
-        import.meta.url
-      );
       const target = path.join(destination, file);
       await mkdir(path.dirname(target), { recursive: true });
-      await copyFile(source, target);
+      await copyFile(templateSource(file), target);
     })
   );
 };

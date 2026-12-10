@@ -3,19 +3,23 @@ title: "Architecture"
 description: "Follow a message from the browser through ChatJS to EVE and the model provider. See where transcripts, application metadata, and usage are stored."
 ---
 
-ChatJS runs the web app and authenticates access to its conversations. EVE runs the agent defined in `agent/agent.ts` and loads its instructions, hooks, channels, and tools from the `agent/` directory. For the framework conventions, see the [EVE documentation](https://eve.dev/docs/getting-started).
-
-## System Overview
+A ChatJS project runs one EVE worker. Choose its channels independently of the optional Chat or Board application. For example, a Slack-only project contains an EVE worker and the Slack channel. It runs without Next.js or either application’s database migrations.
 
 ```mermaid
 flowchart LR
-    Browser[Browser] --> App[Next.js]
-    App --> Eve[EVE]
-    Eve --> AI[AI Providers]
-    Eve --> Tools[Tools]
+    Slack[Slack or Teams] --> Worker[EVE worker]
+    Web[Chat browser] --> Chat[Chat application] --> Worker
+    Board[Board thread] --> Watch[Board watcher] --> Worker
+    Worker --> Model[Model provider]
 ```
 
-The current ChatJS application uses:
+EVE’s HTTP and web channel exposes the worker’s session and event-stream API under `/eve/v1`. A custom web client can use that channel directly. The Chat application adds conversation permissions and branch history. Board owns thread membership and decides which posts wake its worker. Selecting the direct Slack channel for a Board project routes Slack events to EVE and turns off Board's Slack sync. Without the direct channel, Board can sync Slack threads and wake the worker through its watch.
+
+Each installed channel supplies its own credential requirements. Hosting runs the worker and any web server and supplies the resources the selection needs. For example, the WhatsApp adapter uses Redis for its channel state.
+
+## Inside the Chat application
+
+The Chat starter uses the following modules.
 
 - **Next.js App Router** for the frontend and API routes
 - **EVE** for conversation execution, message persistence, tool calls, and stream recovery

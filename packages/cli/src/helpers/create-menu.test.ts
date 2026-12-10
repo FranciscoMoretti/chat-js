@@ -83,12 +83,11 @@ it("configures the Factory worker through Board flags and the interactive tool p
     disabledDefaultTool: ["tool/web_fetch"],
     eveItem: ["@chatjs/deep-research"],
   });
-  expect(initial.agent).toBeUndefined();
+  expect(initial.agent?.disabledDefaultTools).toEqual(["tool/web_fetch"]);
   expect(initial.plugins).toEqual(["board-search"]);
   expect(initial.app).toMatchObject({
     kind: "board",
     backend: "managed",
-    agent: { reasoning: "provider-default" },
   });
   const select = spyOn(clack, "select");
   for (const answer of [
@@ -135,13 +134,13 @@ it("configures the Factory worker through Board flags and the interactive tool p
     expect(result.setup.app).toEqual({
       kind: "board",
       backend: "managed",
-      agent: {
-        capabilities: ["tool/read_file", "tool/glob"],
-        reasoning: "provider-default",
-      },
     });
-    expect(result.setup.agent).toBeUndefined();
-    expect(result.setup.eve).toEqual(["@chatjs/deep-research"]);
+    expect(result.setup.agent?.defaultTools).toBe(false);
+    expect(result.setup.eve).toEqual([
+      "@chatjs/deep-research",
+      "tool/read_file",
+      "tool/glob",
+    ]);
   } finally {
     multi.mockRestore();
     select.mockRestore();
@@ -150,13 +149,11 @@ it("configures the Factory worker through Board flags and the interactive tool p
 
 it("rejects unsupported Board agent and desktop flags before installation", async () => {
   const board = { app: "board" } as const;
-  await rejects(
-    createSelectionFromFlags(project.targetDir, {
-      ...board,
-      agentConfig: { reasoning: "low", defaultTools: true, approval: "never" },
-    }),
-    /--agent-config/u
-  );
+  const selection = await createSelectionFromFlags(project.targetDir, {
+    ...board,
+    agentConfig: { reasoning: "low", defaultTools: true, approval: "never" },
+  });
+  expect(selection.agent?.reasoning).toBe("low");
   await rejects(
     createSelectionFromFlags(project.targetDir, { ...board, electron: true }),
     /The desktop companion requires a Chat app/u

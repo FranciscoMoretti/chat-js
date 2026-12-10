@@ -1,0 +1,16 @@
+{
+  "name": "@chatjs/agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@chat-adapter/state-redis": "4.44.0",
+    "@chat-adapter/whatsapp": "4.44.0",
+    "@types/node": "22.13.10",
+    "chat": "4.44.0",
+    "eve": "1.6.0",
+    "typescript": "6.0.2"
+  }
+}
