@@ -50,7 +50,7 @@ test("sponsorship options are reachable from the homepage", async ({
     page.getByRole("region", { name: "Sponsor", exact: true })
   ).toContainText("$5 / month");
   await expect(
-    page.getByRole("region", { name: "Special sponsor" })
+    page.getByRole("region", { name: "Special sponsor", exact: true })
   ).toContainText("$100 / month");
   await expect(
     page.getByRole("link", { name: "Become a sponsor", exact: true })
