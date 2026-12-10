@@ -896,3 +896,31 @@ test("Agent only reports an invalid shared preset", async ({
     0
   );
 });
+
+test("Switching to Board preserves standalone registry items for the return trip", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  const eve = ["https://example.com/r/tool.json", "@acme/helper"];
+  const app = encodeAppPreset({
+    app: { kind: "none" },
+    tools: [],
+    plugins: [],
+    eve,
+    eveRegistries: { "@acme": "https://example.com/r/{name}.json" },
+  });
+  await page.goto(`/create?ui=none&app=${app}`);
+  await page.getByRole("radio", { name: "Board", exact: true }).click();
+  await expect(
+    page.getByText("Some agent items are unavailable in Board")
+  ).toBeVisible();
+  await page.getByRole("radio", { name: "Agent only", exact: true }).click();
+  await expect
+    .poll(
+      async () =>
+        commandSelection(await page.getByTestId("agent-command").textContent())
+          .eve
+    )
+    .toEqual(eve);
+});

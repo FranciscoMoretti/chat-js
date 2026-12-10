@@ -40,19 +40,25 @@ export const factoryCapabilityIssue = (id: string): string | undefined => {
   );
 };
 
+const factoryItemSchema = z
+  .string()
+  .refine((id) => eveItemIdSchema.safeParse(id).success)
+  .refine(
+    (id) =>
+      id.startsWith("@chatjs/") ||
+      id.startsWith("@skills/") ||
+      (!id.includes(":") && !id.startsWith("@"))
+  );
+
+export const supportsFactoryItem = (id: string): boolean =>
+  factoryItemSchema.safeParse(id).success &&
+  factoryCapabilityIssue(id) === undefined;
+
 const draftSchema = z.object({
   model: z.string().max(200).optional(),
   reasoning: z.enum(agentReasoningLevels),
   capabilities: z
-    .array(
-      z.string().refine((id) => {
-        const fromCatalog =
-          id.startsWith("@chatjs/") ||
-          id.startsWith("@skills/") ||
-          (!id.includes(":") && !id.startsWith("@"));
-        return fromCatalog && eveItemIdSchema.safeParse(id).success;
-      })
-    )
+    .array(factoryItemSchema)
     .transform((ids) =>
       [...new Set(ids)].filter(
         (id) =>

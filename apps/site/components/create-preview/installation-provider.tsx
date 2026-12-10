@@ -8,6 +8,7 @@ import {
   useMemo,
   useOptimistic,
 } from "react";
+import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
 import useSWR, { mutate as refreshRegistryCache } from "swr";
 import type { ReactNode } from "react";
@@ -23,6 +24,7 @@ import {
   encodeFactoryAgent,
   readFactoryAgent,
   validFactoryModel,
+  supportsFactoryItem,
 } from "../create-factory-agent";
 import type { FactoryAgentDraft } from "../create-factory-agent";
 import {
@@ -114,6 +116,7 @@ const InstallationContext = createContext<InstallationContextValue | null>(
   null
 );
 
+const noChannels: ProjectChannel[] = [];
 const noSources: NonNullable<InstallationSelection["registrySources"]> = [];
 const registryKey = (sources: readonly RegistrySource[]) =>
   ["external-registry-catalogs", sources.map(registryDiscoveryUrl)] as const;
@@ -327,10 +330,12 @@ export const InstallationProvider = ({
     (params.boardGateway === defaultFactoryGateway
       ? defaultFactoryModel
       : (factoryGatewayDefinition?.defaults.workflows.chat ?? ""));
+  const projectChannels =
+    installation?.channels ?? params.channels ?? noChannels;
   const value = useMemo<InstallationContextValue>(
     () => ({
       ui: params.ui ?? (installation?.app?.kind === "none" ? "none" : "chat"),
-      channels: installation?.channels ?? params.channels ?? [],
+      channels: projectChannels,
       setChannels: (channels) => {
         if (params.ui === "board" && appPreset === null) {
           void setParams({ channels });
@@ -408,14 +413,32 @@ export const InstallationProvider = ({
             },
           });
           const project = agentOnlySelection(
-            { ...installation, ...board },
-            params.channels ?? installation?.channels ?? []
+            {
+              ...installation,
+              ...board,
+              eve: [
+                ...(board.eve ?? []),
+                ...(installation?.eve ?? []).filter(
+                  (id) => !supportsFactoryItem(id)
+                ),
+              ],
+            },
+            projectChannels
           );
           saveInstallation(project, { ui });
           return;
         }
         if (installation?.app?.kind === "none" && ui !== "none") {
           const { agent } = installation;
+          const capabilities = installation.eve ?? factoryAgent.capabilities;
+          const excluded = capabilities.filter(
+            (id) => !supportsFactoryItem(id)
+          );
+          if (ui === "board" && excluded.length) {
+            toast.info("Some agent items are unavailable in Board", {
+              description: excluded.join(", "),
+            });
+          }
           saveInstallation(
             {
               ...startingInstallation,
@@ -423,7 +446,7 @@ export const InstallationProvider = ({
               eve: installation.eve,
               eveRegistries: installation.eveRegistries,
               registrySources: installation.registrySources,
-              channels: params.channels ?? installation.channels,
+              channels: projectChannels,
             },
             {
               ui,
@@ -431,7 +454,7 @@ export const InstallationProvider = ({
                 factoryAgent: encodeFactoryAgent({
                   model: agent?.model,
                   reasoning: agent?.reasoning ?? "provider-default",
-                  capabilities: installation.eve ?? factoryAgent.capabilities,
+                  capabilities: capabilities.filter(supportsFactoryItem),
                 }),
               }),
             }
@@ -541,7 +564,7 @@ export const InstallationProvider = ({
       saveInstallation,
       params.__previewScenario,
       params.ui,
-      params.channels,
+      projectChannels,
       params.boardBackend,
       params.boardHosting,
       params.boardSearch,
