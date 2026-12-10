@@ -704,6 +704,22 @@ test("Factory agent settings survive sharing and configure the generated worker"
   await expect(glob).toBeChecked();
   await expect(memory).toBeChecked();
 
+  await page.getByRole("tab", { name: "App", exact: true }).click();
+  await page.getByRole("radio", { name: "Agent only" }).click();
+  const standalone = page.getByTestId("agent-command");
+  await expect
+    .poll(async () => commandSelection(await standalone.textContent()).agent)
+    .toEqual(selection.agent);
+  expect(commandSelection(await standalone.textContent()).eve).toEqual(
+    selection.eve
+  );
+  const agentUrl = await shareUrl(page, "ui=none");
+  await page.goto(agentUrl);
+  expect(commandSelection(await standalone.textContent()).eve).toEqual(
+    selection.eve
+  );
+  await page.goto(shared);
+  await agent.click();
   await model.fill("invalid model ID");
   await getCode.click();
   await expect(

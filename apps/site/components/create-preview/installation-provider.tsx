@@ -22,6 +22,7 @@ import {
   defaultFactoryModel,
   encodeFactoryAgent,
   readFactoryAgent,
+  validFactoryModel,
 } from "../create-factory-agent";
 import type { FactoryAgentDraft } from "../create-factory-agent";
 import {
@@ -39,6 +40,7 @@ import type {
   FactoryHosting,
 } from "../create-interfaces";
 import {
+  agentOnlySelection,
   readInstallationSelection,
   startingInstallation,
   encodeInstallationQuery,
@@ -313,6 +315,11 @@ export const InstallationProvider = ({
     params.boardHosting,
   ]);
 
+  const factoryModel =
+    factoryAgent.model ??
+    (params.boardGateway === defaultFactoryGateway
+      ? defaultFactoryModel
+      : (factoryGatewayDefinition?.defaults.workflows.chat ?? ""));
   const value = useMemo<InstallationContextValue>(
     () => ({
       ui: params.ui ?? (installation?.app?.kind === "none" ? "none" : "chat"),
@@ -328,11 +335,7 @@ export const InstallationProvider = ({
         });
       },
       factoryAgent,
-      factoryModel:
-        factoryAgent.model ??
-        (params.boardGateway === defaultFactoryGateway
-          ? defaultFactoryModel
-          : (factoryGatewayDefinition?.defaults.workflows.chat ?? "")),
+      factoryModel,
       factoryGateway: {
         id: params.boardGateway,
         title: factoryGateway?.title ?? params.boardGateway,
@@ -384,6 +387,21 @@ export const InstallationProvider = ({
         }));
       },
       setUi: (ui) => {
+        if (params.ui === "board" && ui === "none") {
+          const board = factoryInstallation({
+            gateway: params.boardGateway,
+            agent: {
+              ...factoryAgent,
+              model: validFactoryModel(factoryModel) ? factoryModel : undefined,
+            },
+          });
+          const project = agentOnlySelection(
+            { ...installation, ...board },
+            params.channels ?? installation?.channels ?? []
+          );
+          void setParams({ ui, ...encodeInstallationQuery(project) });
+          return;
+        }
         const app =
           installation?.app?.kind === "none" && ui !== "none"
             ? encodeInstallationQuery({
@@ -506,6 +524,7 @@ export const InstallationProvider = ({
       factoryAgent,
       factoryGateway,
       factoryGatewayDefinition,
+      factoryModel,
       factoryStorage,
       sources,
       setParams,
