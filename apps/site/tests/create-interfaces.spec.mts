@@ -239,6 +239,9 @@ test("Create selects one primary UI and exports the matching setup", async ({
       .getByRole("region", { name: "Authentication" })
       .getByRole("checkbox", { name: "GitHub OAuth" })
   ).toBeChecked();
+  await expect(
+    setup.getByRole("radiogroup", { name: "Board backend" })
+  ).toBeVisible();
   await uiVerify.snapshot("Board Setup choices");
 
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
