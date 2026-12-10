@@ -189,7 +189,6 @@ export const InstallationProvider = ({
       changes: Readonly<{
         ui?: AppInterface;
         tab?: "app";
-        boardGateway?: string;
       }> = {}
     ) => {
       const preset = encodeFactoryAgent(agent);
@@ -405,10 +404,13 @@ export const InstallationProvider = ({
           ) ?? [],
       },
       setFactoryGateway: (boardGateway) => {
-        saveFactoryAgent(
-          { ...factoryAgent, model: undefined },
-          { boardGateway }
-        );
+        void setParams((current) => ({
+          boardGateway,
+          factoryAgent: encodeFactoryAgent({
+            ...readFactoryAgent(current.factoryAgent),
+            model: undefined,
+          }),
+        }));
       },
       boardHosting: params.boardHosting,
       setBoardHosting: (boardHosting) => {
