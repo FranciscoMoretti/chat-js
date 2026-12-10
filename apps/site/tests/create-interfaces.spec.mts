@@ -933,3 +933,37 @@ test("Switching to Board preserves standalone registry items for the return trip
     )
     .toEqual(eve);
 });
+
+test("Board keeps its settings when conversion exceeds the EVE item limit", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  const app = encodeAppPreset({
+    app: { kind: "none" },
+    tools: [],
+    plugins: [],
+    eve: Array.from(
+      { length: 200 },
+      (_, i) => `https://example.com/r/${i}.json`
+    ),
+  });
+  const params = new URLSearchParams({
+    ui: "board",
+    tab: "app",
+    app,
+    factoryAgent: JSON.stringify({
+      reasoning: "low",
+      capabilities: ["memory/file"],
+    }),
+  });
+  await page.goto(`/create?${params}`);
+  await page.getByRole("radio", { name: "Agent only", exact: true }).click();
+  await expect(
+    page.getByText("Could not update project settings")
+  ).toBeVisible();
+  await expect(
+    page.getByRole("radio", { name: "Board", exact: true })
+  ).toBeChecked();
+  expect(new URL(page.url()).searchParams.get("app")).toBe(app);
+});

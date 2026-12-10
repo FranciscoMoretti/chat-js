@@ -46,7 +46,6 @@ import {
   agentOnlySelection,
   readInstallationSelection,
   startingInstallation,
-  encodeInstallationQuery,
 } from "../create-model";
 import type { CreateProvider } from "../create-model";
 import { resolveInstallationSelection } from "../../../../packages/registry/installation-catalog";
@@ -56,7 +55,9 @@ import {
   authProviders,
   authSelectionSchema,
   defaultAuthProviders,
+  installationSelectionSchema,
 } from "../../../../packages/registry/installation";
+import { serializeAppPreset } from "../../../../packages/registry/app-preset-wire";
 import { registryItemTemplate } from "../../../../packages/registry/registry-source";
 import type { RegistrySource } from "../../../../packages/registry/registry-source";
 import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
@@ -206,13 +207,22 @@ export const InstallationProvider = ({
         ui?: AppInterface;
         tab?: "app";
         channels?: ProjectChannel[] | null;
-        factoryAgent?: string | null;
       }> = {}
     ) => {
-      const query = encodeInstallationQuery(selection);
+      const result = installationSelectionSchema.safeParse(selection);
+      if (!result.success) {
+        const [issue] = result.error.issues;
+        toast.error("Could not update project settings", {
+          description: [issue.path.join("."), issue.message]
+            .filter(Boolean)
+            .join(" — "),
+        });
+        return;
+      }
+      const app = serializeAppPreset(result.data);
       startTransition(async () => {
-        setAppPreset(query.app);
-        await setParams({ ...changes, ...query });
+        setAppPreset(app);
+        await setParams({ ...changes, app });
       });
     },
     [setAppPreset, setParams]
