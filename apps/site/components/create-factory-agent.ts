@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { projectChannelIds } from "../../../packages/registry/project-channels";
 import { agentReasoningLevels } from "../../../packages/registry/agent-configuration";
 import {
   eveCompositionIssue,
   eveItemIdSchema,
 } from "../../../packages/registry/eve-catalog";
-import agentPreset from "../../board/scaffold/integrations/factory/agent-preset.json";
+import agentPreset from "../../board/agent-preset.json";
 
 const capabilitySchema = z.object({
   id: z.string(),
@@ -28,8 +29,11 @@ export const factoryEveVersion = preset.runtime;
 export const factoryRequiredCapabilities = preset.bundled;
 export const defaultFactoryModel = preset.model;
 
+export const isBundledFactoryItem = (id: string): boolean =>
+  factoryRequiredCapabilities.some((item) => item.id === id);
+
 export const factoryCapabilityIssue = (id: string): string | undefined => {
-  if (factoryRequiredCapabilities.some((item) => item.id === id)) {
+  if (isBundledFactoryItem(id)) {
     return "Included by Factory.";
   }
   return (
@@ -39,21 +43,31 @@ export const factoryCapabilityIssue = (id: string): string | undefined => {
   );
 };
 
+const factoryItemSchema = z
+  .string()
+  .refine((id) => eveItemIdSchema.safeParse(id).success)
+  .refine(
+    (id) =>
+      id.startsWith("@chatjs/") ||
+      id.startsWith("@skills/") ||
+      (!id.includes(":") && !id.startsWith("@"))
+  );
+
+export const supportsFactoryItem = (id: string): boolean =>
+  factoryItemSchema.safeParse(id).success &&
+  factoryCapabilityIssue(id) === undefined;
+
 const draftSchema = z.object({
   model: z.string().max(200).optional(),
   reasoning: z.enum(agentReasoningLevels),
   capabilities: z
-    .array(
-      z.string().refine((id) => {
-        const fromCatalog =
-          id.startsWith("@chatjs/") ||
-          id.startsWith("@skills/") ||
-          (!id.includes(":") && !id.startsWith("@"));
-        return fromCatalog && eveItemIdSchema.safeParse(id).success;
-      })
-    )
+    .array(factoryItemSchema)
     .transform((ids) =>
-      [...new Set(ids)].filter((id) => factoryCapabilityIssue(id) === undefined)
+      [...new Set(ids)].filter(
+        (id) =>
+          factoryCapabilityIssue(id) === undefined &&
+          !projectChannelIds.some((channel) => id === `channel/${channel}`)
+      )
     ),
 });
 

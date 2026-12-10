@@ -8,6 +8,7 @@ import {
   useMemo,
   useOptimistic,
 } from "react";
+import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
 import useSWR, { mutate as refreshRegistryCache } from "swr";
 import type { ReactNode } from "react";
@@ -22,6 +23,9 @@ import {
   defaultFactoryModel,
   encodeFactoryAgent,
   readFactoryAgent,
+  validFactoryModel,
+  supportsFactoryItem,
+  isBundledFactoryItem,
 } from "../create-factory-agent";
 import type { FactoryAgentDraft } from "../create-factory-agent";
 import {
@@ -39,9 +43,9 @@ import type {
   FactoryHosting,
 } from "../create-interfaces";
 import {
+  agentOnlySelection,
   readInstallationSelection,
   startingInstallation,
-  encodeInstallationQuery,
 } from "../create-model";
 import type { CreateProvider } from "../create-model";
 import { resolveInstallationSelection } from "../../../../packages/registry/installation-catalog";
@@ -51,7 +55,9 @@ import {
   authProviders,
   authSelectionSchema,
   defaultAuthProviders,
+  installationSelectionSchema,
 } from "../../../../packages/registry/installation";
+import { serializeAppPreset } from "../../../../packages/registry/app-preset-wire";
 import { registryItemTemplate } from "../../../../packages/registry/registry-source";
 import type { RegistrySource } from "../../../../packages/registry/registry-source";
 import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
@@ -59,8 +65,14 @@ import type { ExternalRegistryCatalog } from "../../lib/external-registry";
 import { loadRegistrySources, registryDiscoveryUrl } from "./registry-sources";
 import type { RegistrySourcesResult } from "./registry-sources";
 
+import { projectChannelIds } from "../../../../packages/registry/project-channels";
+
+type ProjectChannel = (typeof projectChannelIds)[number];
+
 type InstallationContextValue = Readonly<{
   ui: AppInterface;
+  channels: readonly ProjectChannel[];
+  setChannels: (channels: ProjectChannel[]) => void;
   factoryAgent: Readonly<FactoryAgentDraft>;
   factoryModel: string;
   factoryGateway: Readonly<{
@@ -106,6 +118,7 @@ const InstallationContext = createContext<InstallationContextValue | null>(
   null
 );
 
+const noChannels: ProjectChannel[] = [];
 const noSources: NonNullable<InstallationSelection["registrySources"]> = [];
 const registryKey = (sources: readonly RegistrySource[]) =>
   ["external-registry-catalogs", sources.map(registryDiscoveryUrl)] as const;
@@ -140,7 +153,9 @@ export const InstallationProvider = ({
   );
   const [params, setParams] = useQueryStates({
     app: parseAsString,
-    ui: parseAsStringLiteral(appInterfaces).withDefault("chat"),
+    tab: parseAsString,
+    ui: parseAsStringLiteral(appInterfaces),
+    channels: parseAsArrayOf(parseAsStringLiteral(projectChannelIds)),
     factoryAgent: parseAsString,
     boardAuth: parseAsArrayOf(parseAsStringLiteral(authProviders)).withDefault(
       defaultAuthProviders
@@ -164,24 +179,78 @@ export const InstallationProvider = ({
   // Keep the controls responsive while creating the shareable URL. Read the
   // committed preset from the router so a completed write cannot leave the UI
   // showing the previous selection.
-  const [appPreset, setAppPreset] = useOptimistic(useSearchParams().get("app"));
-  const saveInstallation = useCallback(
-    (selection: InstallationSelection) => {
-      const query = encodeInstallationQuery(selection);
+  const search = useSearchParams();
+  const [appPreset, setAppPreset] = useOptimistic(search.get("app"));
+  const [boardPreset, setBoardPreset] = useOptimistic(
+    search.get("factoryAgent")
+  );
+  const saveFactoryAgent = useCallback(
+    (
+      agent: FactoryAgentDraft,
+      changes: { ui?: AppInterface; tab?: "app" } = {}
+    ) => {
+      const preset = encodeFactoryAgent(agent);
+      const committed = setParams({ ...changes, factoryAgent: preset });
       startTransition(async () => {
-        setAppPreset(query.app);
-        await setParams(query);
+        setBoardPreset(preset);
+        await committed;
+      });
+    },
+    [setBoardPreset, setParams]
+  );
+  const saveInstallation = useCallback(
+    (
+      selection: InstallationSelection,
+      changes: Readonly<{
+        ui?: AppInterface;
+        tab?: "app";
+        channels?: ProjectChannel[] | null;
+      }> = {}
+    ) => {
+      const result = installationSelectionSchema.safeParse(selection);
+      if (!result.success) {
+        const [issue] = result.error.issues;
+        toast.error("Could not update project settings", {
+          description: [issue.path.join("."), issue.message]
+            .filter(Boolean)
+            .join(" — "),
+        });
+        return;
+      }
+      const app = serializeAppPreset(result.data);
+      startTransition(async () => {
+        setAppPreset(app);
+        await setParams({ ...changes, app });
       });
     },
     [setAppPreset, setParams]
   );
-  const installation = useMemo(() => {
+  const savedSelection = useMemo(() => {
     const query = new URLSearchParams();
     if (appPreset !== null) {
       query.set("app", appPreset);
     }
     return readInstallationSelection(query, gateways, storageProviders);
   }, [appPreset, gateways, storageProviders]);
+  const activeUi =
+    params.ui ?? (savedSelection?.app?.kind === "none" ? "none" : "chat");
+  // The active UI selects the product. Restore web defaults when editing a shared
+  // standalone preset so web commands are valid even during a pending URL update.
+  const installation = useMemo(() => {
+    if (savedSelection?.app?.kind !== "none" || activeUi === "none") {
+      return savedSelection;
+    }
+    const { agent, eve, eveRegistries, registrySources, channels } =
+      savedSelection;
+    return {
+      ...startingInstallation,
+      agent,
+      eve,
+      eveRegistries,
+      registrySources,
+      channels,
+    };
+  }, [savedSelection, activeUi]);
   const sources = installation?.registrySources ?? noSources;
   const { data: registryResults, mutate: refreshRegistries } = useSWR(
     sources.length ? registryKey(sources) : null,
@@ -254,8 +323,8 @@ export const InstallationProvider = ({
     [installation, catalog]
   );
   const factoryAgent = useMemo(
-    () => readFactoryAgent(params.factoryAgent),
-    [params.factoryAgent]
+    () => readFactoryAgent(boardPreset),
+    [boardPreset]
   );
   const factoryGateway = catalog.find(
     (item) =>
@@ -306,15 +375,34 @@ export const InstallationProvider = ({
     params.boardHosting,
   ]);
 
+  const factoryModel =
+    factoryAgent.model ??
+    (params.boardGateway === defaultFactoryGateway
+      ? defaultFactoryModel
+      : (factoryGatewayDefinition?.defaults.workflows.chat ?? ""));
+  const projectChannels =
+    installation?.channels ?? params.channels ?? noChannels;
   const value = useMemo<InstallationContextValue>(
     () => ({
-      ui: params.ui,
+      ui: activeUi,
+      channels: projectChannels,
+      setChannels: (channels) => {
+        if (params.ui === "board" && appPreset === null) {
+          void setParams({ channels });
+          return;
+        }
+        if (installation) {
+          saveInstallation(
+            {
+              ...installation,
+              channels,
+            },
+            { channels }
+          );
+        }
+      },
       factoryAgent,
-      factoryModel:
-        factoryAgent.model ??
-        (params.boardGateway === defaultFactoryGateway
-          ? defaultFactoryModel
-          : (factoryGatewayDefinition?.defaults.workflows.chat ?? "")),
+      factoryModel,
       factoryGateway: {
         id: params.boardGateway,
         title: factoryGateway?.title ?? params.boardGateway,
@@ -358,15 +446,55 @@ export const InstallationProvider = ({
         void setParams({ boardBackend });
       },
       updateFactoryAgent: (options) => {
-        void setParams((current) => ({
-          factoryAgent: encodeFactoryAgent({
-            ...readFactoryAgent(current.factoryAgent),
-            ...options,
-          }),
-        }));
+        saveFactoryAgent({ ...factoryAgent, ...options });
       },
       setUi: (ui) => {
-        void setParams({ ui });
+        if (params.ui === "board" && ui === "none") {
+          const board = factoryInstallation({
+            gateway: params.boardGateway,
+            agent: {
+              ...factoryAgent,
+              model: validFactoryModel(factoryModel) ? factoryModel : undefined,
+            },
+          });
+          const project = agentOnlySelection(
+            {
+              ...installation,
+              ...board,
+              eve: [
+                ...(board.eve ?? []),
+                ...(installation?.eve ?? []).filter(
+                  (id) => !supportsFactoryItem(id)
+                ),
+              ],
+            },
+            projectChannels
+          );
+          saveInstallation(project, { ui, tab: "app" });
+          return;
+        }
+        if (activeUi === "none" && ui === "board" && installation) {
+          const { agent } = installation;
+          const capabilities = installation.eve ?? factoryAgent.capabilities;
+          const excluded = capabilities.filter(
+            (id) => !supportsFactoryItem(id) && !isBundledFactoryItem(id)
+          );
+          if (excluded.length) {
+            toast.info("Some agent items are unavailable in Board", {
+              description: excluded.join(", "),
+            });
+          }
+          saveFactoryAgent(
+            {
+              model: agent?.model,
+              reasoning: agent?.reasoning ?? "provider-default",
+              capabilities: capabilities.filter(supportsFactoryItem),
+            },
+            { ui, tab: "app" }
+          );
+          return;
+        }
+        void setParams({ ui, tab: "app" });
       },
       catalog,
       externalEveItems,
@@ -455,6 +583,8 @@ export const InstallationProvider = ({
       },
     }),
     [
+      activeUi,
+      appPreset,
       catalog,
       externalEveItems,
       listedExternalAddresses,
@@ -466,8 +596,10 @@ export const InstallationProvider = ({
       storageProviders,
       installation,
       saveInstallation,
+      saveFactoryAgent,
       params.__previewScenario,
       params.ui,
+      projectChannels,
       params.boardBackend,
       params.boardHosting,
       params.boardSearch,
@@ -476,6 +608,7 @@ export const InstallationProvider = ({
       factoryAgent,
       factoryGateway,
       factoryGatewayDefinition,
+      factoryModel,
       factoryStorage,
       sources,
       setParams,

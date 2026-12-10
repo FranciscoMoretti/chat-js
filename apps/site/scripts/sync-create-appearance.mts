@@ -1,5 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { appIconPreviewSource } from "../../chat/scripts/configure-app-icons.mts";
+import { appIconPreviewSource } from "../../chat/template-appearance";
 
 const files = await Promise.all(
   [

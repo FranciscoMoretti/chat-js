@@ -15,6 +15,7 @@ const ModelRowComponent = ({
 }: {
   readonly model: {
     readonly id: string;
+    readonly owned_by: string;
     readonly name: string;
     readonly reasoning?: boolean;
   };
@@ -27,7 +28,7 @@ const ModelRowComponent = ({
     <TableRow>
       <TableCell className="w-full py-2.5 pl-0 whitespace-normal">
         <div className="flex items-center gap-2.5">
-          <ModelLogo modelId={model.id} />
+          <ModelLogo provider={model.owned_by} />
           <span className="text-sm font-medium">{model.name}</span>
           {}
           {model.reasoning === true && (

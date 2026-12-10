@@ -82,6 +82,7 @@ export type Synced = {
   connectors: { github: string; slack: string };
   repoChannels: Record<string, string>;
   slackChannels: Record<string, string>;
+  slackDelivery?: "board" | "eve";
   /** The board's name, or null for the team's default board. */
   board: string | null;
   /** This factory's own channel on the board: it hears that one and the ones under it. */
@@ -370,6 +371,9 @@ async function githubStep(deps: Deps, project: Project, found: Found): Promise<S
 }
 
 async function slackStep(deps: Deps, project: Project): Promise<Step> {
+  if (deps.synced.slackDelivery === "eve") {
+    return step("slack", [todo("Verify direct Slack delivery", { hint: "Follow CHANNELS.md in the project root, then mention the agent in Slack and confirm it replies." })], true);
+  }
   const connector = deps.synced.connectors.slack;
   const wanted = Object.keys(deps.synced.slackChannels);
   const CONNECT = "Create a Slack connector";

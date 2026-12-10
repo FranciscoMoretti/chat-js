@@ -18,6 +18,7 @@ const researchTestFiles = [
 // Runtime regressions, historical migration tools and sample evaluations stay
 // in the reference repository rather than becoming downstream app source.
 const REPOSITORY_ONLY_FILES = new Set([
+  "starter-config.ts",
   "agent/channels/slack.ts",
   "agent/connections/notion.ts",
   "lib/eve/portable-providers.test.ts",

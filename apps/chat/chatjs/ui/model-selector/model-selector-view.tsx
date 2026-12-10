@@ -1,11 +1,9 @@
 "use client";
 
-import type { getEnabledFeatures } from "@/lib/features-config";
+import type { LucideIcon } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
-import { PopoverButton } from "@/components/popover-button";
-import { nonEmptyText } from "@/components/text-value";
-import type { AppModelDefinition, AppModelId } from "@/lib/ai/app-models";
+
 import { CheckIcon, ChevronUpIcon, FilterIcon, SearchIcon } from "lucide-react";
 import React, { memo, useCallback, useMemo, useState } from "react";
 
@@ -23,8 +21,6 @@ import { Popover, PopoverContent } from "@/components/ui/popover";
 
 import type { JSX as ReactJSX } from "react";
 
-import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-
 import { cn } from "@/lib/utils";
 import { ModelLogo } from "@/chatjs/ui/model-logo";
 
@@ -35,10 +31,25 @@ const stopEventPropagation = (event: {
 };
 
 type FeatureFilter = Record<string, boolean>;
-type Features = ReturnType<typeof getEnabledFeatures>;
+type Features = readonly {
+  readonly key: string;
+  readonly name: string;
+  readonly description: string;
+  readonly icon: LucideIcon;
+}[];
+
+interface PickerModel {
+  readonly id: string;
+  readonly name: string;
+  readonly owned_by: string;
+  readonly reasoning: boolean;
+  readonly toolCall?: boolean;
+  readonly input?: Readonly<{ image: boolean; pdf: boolean; audio: boolean }>;
+  readonly output?: Readonly<{ image: boolean; audio: boolean }>;
+}
 
 const getFeatureIcons = (
-  model: Readonly<Pick<AppModelDefinition, "toolCall" | "input">>,
+  model: Readonly<Pick<PickerModel, "toolCall" | "input">>,
   enabled: Features
 ): React.ReactNode[] => {
   const icons: React.ReactNode[] = [];
@@ -95,7 +106,7 @@ const PureCommandItem = ({
   enabledFeatures,
 }: {
   readonly enabledFeatures: Features;
-  readonly model: ReadonlyNativeSurface<AppModelDefinition>;
+  readonly model: PickerModel;
   readonly disabled?: boolean;
   readonly isSelected: boolean;
   readonly prefix?: React.ReactNode;
@@ -135,7 +146,7 @@ const PureCommandItem = ({
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {prefix}
           <div className="shrink-0">
-            <ModelLogo modelId={model.id} />
+            <ModelLogo provider={model.owned_by} />
           </div>
           <span className="flex min-w-0 items-center gap-1.5 font-medium">
             <span className="truncate">{model.name}</span>
@@ -165,6 +176,8 @@ const PureCommandItem = ({
 
 const CommandItem = memo(PureCommandItem);
 
+const displayName = (name?: string) => (name === "" ? undefined : name);
+
 const PureModelSelector = ({
   options,
   selectedModelId,
@@ -178,9 +191,17 @@ const PureModelSelector = ({
   enabledFeatures,
   footer,
   disabledModelsNotice,
+  PopoverButton,
 }: {
-  readonly chatModels: readonly ReadonlyNativeSurface<AppModelDefinition>[];
-  readonly allModels: readonly ReadonlyNativeSurface<AppModelDefinition>[];
+  readonly PopoverButton: React.ComponentType<
+    Pick<
+      React.ComponentProps<typeof Button>,
+      "className" | "size" | "variant" | "aria-expanded" | "aria-label"
+    > &
+      Pick<React.ComponentProps<"button">, "children">
+  >;
+  readonly chatModels: readonly PickerModel[];
+  readonly allModels: readonly PickerModel[];
   readonly modelsDisabled: boolean;
   readonly enabledFeatures: Features;
   readonly footer?: React.ReactNode;
@@ -191,11 +212,9 @@ const PureModelSelector = ({
     readonly suffix?: string;
     readonly onChange: (ids: string[]) => void;
     readonly renderPrefix?: (selected: boolean) => React.ReactNode;
-    readonly renderAction?: (
-      model: ReadonlyNativeSurface<AppModelDefinition>
-    ) => React.ReactNode;
+    readonly renderAction?: (model: PickerModel) => React.ReactNode;
   };
-  readonly selectedModelId: AppModelId;
+  readonly selectedModelId: string;
   readonly fallbackModelName?: string;
   readonly onModelSelectionChangeAction?: (
     selection: string
@@ -220,19 +239,17 @@ const PureModelSelector = ({
   }, [initialFilters]);
   interface ModelItem {
     readonly disabled: boolean;
-    readonly model: ReadonlyNativeSurface<AppModelDefinition>;
+    readonly model: PickerModel;
   }
 
   const pickerValue = options?.values ? [...options.values] : selectedModelId;
 
   const models = useMemo<ModelItem[]>(
     () =>
-      chatModels.map(
-        (chatModel: ReadonlyNativeSurface<AppModelDefinition>) => ({
-          disabled: modelsDisabled,
-          model: chatModel,
-        })
-      ),
+      chatModels.map((chatModel: PickerModel) => ({
+        disabled: modelsDisabled,
+        model: chatModel,
+      })),
     [modelsDisabled, chatModels]
   );
 
@@ -255,10 +272,7 @@ const PureModelSelector = ({
         model,
       }: {
         readonly model: Readonly<
-          Pick<
-            AppModelDefinition,
-            "reasoning" | "toolCall" | "input" | "output"
-          >
+          Pick<PickerModel, "reasoning" | "toolCall" | "input" | "output">
         >;
       }) =>
         Object.entries(featureFilters).every(
@@ -274,19 +288,19 @@ const PureModelSelector = ({
                 return model.toolCall === true;
               }
               case "imageInput": {
-                return model.input?.image;
+                return model.input?.image === true;
               }
               case "pdfInput": {
-                return model.input?.pdf;
+                return model.input?.pdf === true;
               }
               case "audioInput": {
-                return model.input?.audio;
+                return model.input?.audio === true;
               }
               case "imageOutput": {
-                return model.output?.image;
+                return model.output?.image === true;
               }
               case "audioOutput": {
-                return model.output?.audio;
+                return model.output?.audio === true;
               }
               default: {
                 return true;
@@ -325,8 +339,7 @@ const PureModelSelector = ({
     // Fallback: look in all models to at least display the model name
     // This handles cases where preferences are loading or model was disabled
     const fallbackModel = allModels.find(
-      (model: Readonly<Pick<AppModelDefinition, "id">>) =>
-        model.id === selectedModelId
+      (model: Readonly<Pick<PickerModel, "id">>) => model.id === selectedModelId
     );
     if (fallbackModel) {
       return {
@@ -348,7 +361,7 @@ const PureModelSelector = ({
     () => Object.values(featureFilters).filter(Boolean).length,
     [featureFilters]
   );
-  const modelName = nonEmptyText(selectedItem?.model.name) ?? fallbackModelName;
+  const modelName = displayName(selectedItem?.model.name) ?? fallbackModelName;
   const triggerLabel = (modelName ?? "Select model") + (options?.suffix ?? "");
   const changeModels = (value: string | string[] | null) => {
     if (typeof value === "string") {
@@ -378,7 +391,7 @@ const PureModelSelector = ({
         <div className="flex items-center gap-2">
           {selectedItem && (
             <div className="shrink-0">
-              <ModelLogo modelId={selectedItem.model.id} />
+              <ModelLogo provider={selectedItem.model.owned_by} />
             </div>
           )}
           <p className="inline-flex items-center gap-1.5 truncate">

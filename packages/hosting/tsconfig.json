@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "module": "Preserve",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "ESNext",
+    "types": ["node", "bun"],
+    "paths": {
+      "chat": ["./node_modules/chat", "../../node_modules/chat"]
+    }
+  },
+  "include": ["board/**/*.ts", "worker.mts"]
+}

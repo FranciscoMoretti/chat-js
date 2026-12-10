@@ -26,19 +26,28 @@ const configureFactoryAgent = async (input: string | undefined): Promise<void> =
   const { dependencies } = z.object({ dependencies: z.object({ eve: z.string() }) }).parse(JSON.parse(await readFile(path.join(workerRoot, "package.json"), "utf-8")));
   if (dependencies.eve !== preset.runtime) throw new Error("The Factory preset targets Eve " + preset.runtime + ".");
   const bundled = new Set(preset.bundled.map((item) => item.id));
-  const config = input === undefined
-    ? { model: undefined, reasoning: "provider-default", capabilities: preset.capabilities.filter((item) => item.default).map((item) => item.id) }
-    : z.strictObject({
-        model: z.string().trim().max(200).regex(modelPattern).optional(),
-        reasoning: z.string().refine((value) => preset.reasoning.includes(value)),
-        capabilities: z.array(capabilityId).refine((ids) =>
-          ids.every((id) => !bundled.has(id) && !Object.hasOwn(preset.unavailable, id)),
-          "Factory’s bundled or unavailable capabilities cannot be selected."
-        ),
-      }).parse(JSON.parse(input));
+  const { agent, items } = z.object({
+    agent: z.object({
+      model: z.string().optional(),
+      reasoning: z.string().default("provider-default"),
+      defaultTools: z.boolean().default(true),
+      disabledDefaultTools: z.array(z.string()).default([]),
+      approval: z.literal("never", "Board runs unattended and cannot prompt for tool approval.").optional(),
+      limits: z.object({ sessionTimeoutMs: z.union([z.number(),z.literal(false)]).optional() }).optional(),
+      compaction: z.object({threshold: z.number().optional(), model: z.string().optional()}).optional(),
+    }).prefault({}),
+    items: z.array(z.string()).default([]),
+  }).parse(JSON.parse(input ?? "{}"));
+  for (const id of agent.disabledDefaultTools) {
+    if (!preset.capabilities.some(item => item.default && item.id === id)) throw new Error(`${id} is not a selectable default tool in Board.`);
+  }
+  for (const id of items) {
+    if (bundled.has(id) || Object.hasOwn(preset.unavailable, id)) throw new Error(`Factory already bundles or cannot use ${id}.`);
+  }
   await mkdir(path.join(workerRoot, "agent/tools"), { recursive: true });
   await mkdir(path.join(workerRoot, "agent/extensions"), { recursive: true });
-  const selected = new Set(config.capabilities);
+  const defaults = agent.defaultTools ? preset.capabilities.filter(item => item.default && !agent.disabledDefaultTools.includes(item.id)).map(item => item.id) : [];
+  const selected = new Set([...defaults, ...items]);
   await Promise.all(preset.capabilities.map(async (capability) => {
     const filename = capability.id.replace(/^tool\//u, "tools/").replace(/^extension\/agent-browser$/u, "extensions/browser");
     const destination = path.join(workerRoot, "agent", filename + ".ts");
@@ -51,8 +60,10 @@ const configureFactoryAgent = async (input: string | undefined): Promise<void> =
   await writeFile(
     path.join(workerRoot, "lib/agent-settings.ts"),
     "export const factoryAgent = " + JSON.stringify({
-      model: config.model ?? (usesVercelGateway ? preset.model : gatewayModelDefaults.workflows.chat),
-      reasoning: config.reasoning,
+      model: agent.model ?? (usesVercelGateway ? preset.model : gatewayModelDefaults.workflows.chat),
+      reasoning: agent.reasoning,
+      limits: agent.limits ?? {},
+      compaction: agent.compaction ?? null,
       defaultTools: false,
     }, null, 2) + " as const;\n"
   );

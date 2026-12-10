@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import { defaultAgentConfiguration } from "../../../registry/agent-configuration";
+import { serializeAppPreset } from "../../../registry/app-preset-wire";
 import { encodeAppPreset } from "../../../registry/app-preset";
 import type { InstallationSelection } from "../../../registry/installation";
 import { expect, test } from "bun:test";
@@ -57,32 +59,91 @@ test("complete selection rejects invalid or ambiguous inputs before scaffolding"
   }).not.toThrow();
 });
 
-test("Board presets configure their worker through app.agent", () => {
-  const selection: InstallationSelection = {
-    app: {
-      kind: "board",
-      backend: "managed",
-      agent: {
-        model: "test/model",
-        reasoning: "low",
-        capabilities: ["tool/read_file"],
-      },
-    },
-    gateway: "vercel",
-    plugins: [],
-    tools: [],
-  };
-  expect(
-    readCreateInstallation({ appPreset: encodeAppPreset(selection) })
-  ).toEqual(selection);
+test("presets configure the same agent and channels with or without a UI", () => {
+  const agent = {
+    model: "test/model",
+    reasoning: "low",
+    defaultTools: false,
+    approval: "never",
+  } as const;
+  for (const app of [
+    { kind: "none" },
+    { kind: "chat" },
+    { kind: "board", backend: "managed" },
+  ] as const) {
+    const selection: InstallationSelection = {
+      app,
+      agent,
+      plugins: [],
+      tools: [],
+      channels: ["slack"],
+      eve: ["tool/read_file", "channel/slack", "channel/teams"],
+      ...(app.kind !== "none" && { gateway: "vercel" }),
+    };
+    const parsed = readCreateInstallation({
+      appPreset: encodeAppPreset(selection),
+    });
+    expect(parsed).toMatchObject({
+      app,
+      agent,
+      eve: ["tool/read_file"],
+      channels: ["slack", "teams"],
+    });
+  }
   expect(() =>
     readCreateInstallation({
       installation: JSON.stringify({
-        ...selection,
-        agent: { model: "test/ignored" },
+        app: { kind: "none" },
+        plugins: ["search"],
       }),
     })
-  ).toThrow("Use app.agent to configure the Factory worker");
+  ).toThrow("without a UI");
+});
+
+test.each(["always", "consequential"] as const)(
+  "Board rejects the %s approval policy in JSON and saved presets",
+  (approval) => {
+    const selection = {
+      app: { kind: "board", backend: "managed" },
+      gateway: "vercel",
+      agent: { ...defaultAgentConfiguration, approval },
+      tools: [],
+      plugins: [],
+    } satisfies InstallationSelection;
+    expect(() =>
+      readCreateInstallation({ installation: JSON.stringify(selection) })
+    ).toThrow("Board runs unattended");
+    expect(() =>
+      readCreateInstallation({ appPreset: serializeAppPreset(selection) })
+    ).toThrow("Board runs unattended");
+  }
+);
+
+test("Board validates embedded disable overrides in JSON and saved presets", () => {
+  const selection = {
+    app: { kind: "board", backend: "managed" },
+    gateway: "vercel",
+    agent: {
+      ...defaultAgentConfiguration,
+      disabledDefaultTools: ["tool/bash"],
+    },
+    tools: [],
+    plugins: [],
+  } satisfies InstallationSelection;
+  expect(() =>
+    readCreateInstallation({ installation: JSON.stringify(selection) })
+  ).toThrow("tool/bash is not a selectable default tool");
+  expect(() =>
+    readCreateInstallation({ appPreset: serializeAppPreset(selection) })
+  ).toThrow("tool/bash is not a selectable default tool");
+  expect(
+    readCreateInstallation({
+      installation: JSON.stringify({
+        ...selection,
+        agent: { disabledDefaultTools: ["tool/web_fetch"] },
+      }),
+    }).agent?.disabledDefaultTools
+  ).toEqual(["tool/web_fetch"]);
 });
 
 test("generated shell command preserves custom values as one argument", () => {

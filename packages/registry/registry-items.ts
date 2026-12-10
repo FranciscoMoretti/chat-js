@@ -1,4 +1,8 @@
-import { modelSelectorUiItem, modelLogoItem } from "./model-selector-ui";
+import {
+  modelSelectorUiItem,
+  modelLogoItem,
+  chatModelSelectorItem,
+} from "./model-selector-ui";
 import { spreadsheetGridItem } from "./spreadsheet-grid";
 import { builtInSandboxes } from "./src/sandboxes/catalog";
 import type { RegistryItem } from "shadcn/schema";
@@ -114,6 +118,7 @@ const registryItems: RegistryItem[] = (
     spreadsheetGridItem,
     modelLogoItem,
     modelSelectorUiItem,
+    chatModelSelectorItem,
     searchUiItem,
     researchItem,
   ] satisfies RegistryItem[]

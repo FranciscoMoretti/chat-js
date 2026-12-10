@@ -1,8 +1,21 @@
 import { expect, test } from "bun:test";
-import { access, mkdtemp, readFile, rm } from "node:fs/promises";
+import {
+  access,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { writeAgentConfiguration } from "./agent-configuration";
+import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
+import { enabledEveDefaultTools } from "../../../registry/agent-configuration";
+import {
+  writeNativeAgentConfiguration,
+  writeAgentConfiguration,
+} from "./agent-configuration";
 
 test("native configuration preserves model settings without generating authored capabilities", async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), "chatjs-agent-config-"));
@@ -98,6 +111,62 @@ test("writes native disable overrides only for unchecked defaults", async () => 
     expect(
       access(path.join(cwd, "agent/tools/read_file.ts"))
     ).rejects.toThrow();
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+
+test("standalone defaults match the tool picker and generated overrides typecheck with a model or without one", async () => {
+  const agentPackage = fileURLToPath(
+    new URL("../../../agent/", import.meta.url)
+  );
+  // Resolve EVE and TypeScript through the standalone starter's workspace dependencies.
+  const cwd = await mkdtemp(path.join(agentPackage, ".options-test-"));
+  try {
+    const settingsCases = [
+      ["implicit", undefined],
+      ["empty", {}],
+      ["reasoning", { reasoning: "low", approval: "consequential" }],
+      ["model", { model: "test/model", defaultTools: false }],
+    ] as const;
+    const entries = await Promise.all(
+      settingsCases.map(async ([name, settings]) => {
+        const directory = path.join(cwd, name);
+        await mkdir(path.join(directory, "agent"), { recursive: true });
+        await copyFile(
+          path.join(agentPackage, "scaffold/agent/agent.ts"),
+          path.join(directory, "agent/agent.ts")
+        );
+        await writeNativeAgentConfiguration(directory, settings);
+        return path.join(directory, "agent/agent.ts");
+      })
+    );
+    const implicit = await readFile(
+      path.join(cwd, "implicit/agent-options.ts"),
+      "utf-8"
+    );
+    expect(implicit).toBe(
+      await readFile(path.join(cwd, "empty/agent-options.ts"), "utf-8")
+    );
+    expect(implicit).toContain(
+      `"defaultTools": ${enabledEveDefaultTools().length > 0}`
+    );
+    execFileSync(
+      process.execPath,
+      [
+        fileURLToPath(import.meta.resolve("typescript/bin/tsc")),
+        "--ignoreConfig",
+        "--noEmit",
+        "--strict",
+        "--skipLibCheck",
+        "--module",
+        "preserve",
+        "--target",
+        "ESNext",
+        ...entries,
+      ],
+      { cwd }
+    );
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }

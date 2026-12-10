@@ -113,6 +113,7 @@ const useCreationOutput = (
   const {
     resolution,
     ui,
+    channels,
     factoryAgent,
     boardSearch,
     factoryModel,
@@ -125,7 +126,7 @@ const useCreationOutput = (
   const chat = ui === "chat";
   const storage =
     boardBackend === "postgres" ? factoryStorage.selection : undefined;
-  const installation = chat
+  const product = chat
     ? resolution?.selection
     : factoryInstallation({
         gateway: factoryGateway.id,
@@ -136,6 +137,12 @@ const useCreationOutput = (
         agent: factoryAgent,
         search: boardSearch,
       });
+  const installation = product && {
+    ...product,
+    ...(channels.length
+      ? { channels: [...channels] }
+      : { channels: undefined }),
+  };
   const preset = decodePreset(presetCode);
   const { base } = params;
   const supported = params.template === "next" && isUiBase(base);

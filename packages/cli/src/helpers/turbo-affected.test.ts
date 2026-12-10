@@ -85,6 +85,8 @@ test.each([
   ["apps/chat/package.json", true],
   ["apps/electron/forge.config.ts", true],
   ["packages/thread/src/index.ts", false],
+  ["packages/agent/channels/slack.ts", true],
+  ["packages/hosting/board/backend.ts", true],
   ["scripts/sync-template.ts", true],
   ["scripts/sync-template-snapshot.ts", true],
   [".github/workflows/cli-scaffold.yml", true],

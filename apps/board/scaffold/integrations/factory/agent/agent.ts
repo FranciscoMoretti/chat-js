@@ -3,6 +3,7 @@ import { defineDynamic } from "eve/models";
 import { factoryAgent } from "../lib/agent-settings";
 
 export default defineAgent({
+  compaction: factoryAgent.compaction ?? undefined,
   defaultTools: factoryAgent.defaultTools,
   model: defineDynamic(async () => {
     const { resolveEveModel } = await import("../../../lib/eve/model-selection");
@@ -23,5 +24,6 @@ export default defineAgent({
   limits: {
     // Board-triggered turns have no surface for an Eve usage approval prompt.
     sessionUsage: () => false,
+    ...factoryAgent.limits,
   },
 });

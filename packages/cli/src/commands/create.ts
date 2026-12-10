@@ -17,7 +17,14 @@ import {
   assertExclusiveInstallation,
 } from "#cli/helpers/create-installation";
 import { optionalDirectoryFiles } from "#cli/utils/installation-files";
-import { writeAgentConfiguration } from "#cli/helpers/agent-configuration";
+import {
+  installProjectChannels,
+  scaffoldAgentProject,
+} from "#cli/helpers/project-channels";
+import {
+  writeAgentConfiguration,
+  writeNativeAgentConfiguration,
+} from "#cli/helpers/agent-configuration";
 import { recordInstalledSource } from "#cli/utils/source-receipt";
 import { scaffoldNativeProject } from "#cli/helpers/native-scaffold";
 import { createStagedProject } from "#cli/helpers/staged-project";
@@ -33,7 +40,7 @@ import { configureSandboxProvider } from "#cli/helpers/sandbox-provider";
 import { resolveSandbox } from "#cli/registry/sandboxes";
 import { installPlan, plannedSourceTargets } from "#cli/utils/install-plan";
 import { intro, outro } from "@clack/prompts";
-import { promptAuth, promptProjectName } from "#cli/helpers/prompts";
+import { choose, promptAuth, promptProjectName } from "#cli/helpers/prompts";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { scaffoldElectron, scaffoldFromGit } from "#cli/helpers/scaffold";
 import type { Command } from "commander";
@@ -111,7 +118,7 @@ const shellPath = (value: string): string => {
 
 const createOptionsSchema = z.object({
   recipe: z.string().optional(),
-  app: z.enum(["chat", "board"]).optional(),
+  app: z.enum(["chat", "board", "none"]).optional(),
   appPreset: z.string().optional(),
   installation: z.string().optional(),
   fromGit: z.string().optional(),
@@ -237,13 +244,51 @@ const configureCreate = async (
   options: Readonly<CreateOptions>,
   project: Readonly<ProjectTarget>,
   appearance: readonly string[]
-): Promise<{ setup: CreateSetup; appearance: readonly string[] }> => {
-  if (options.installation !== undefined || options.appPreset !== undefined) {
-    const selection = readCreateInstallation({
-      appPreset: options.appPreset,
-      installation: options.installation,
-      storageConfig: options.storageConfig,
-    });
+): Promise<
+  | { setup: CreateSetup; appearance: readonly string[] }
+  | { agentOnly: InstallationSelection }
+> => {
+  const preset =
+    options.installation !== undefined || options.appPreset !== undefined;
+  const chooseStarter = !preset && !options.yes && options.app === undefined;
+  const starter = chooseStarter
+    ? await choose("Which interface should this agent have?", [
+        { value: "chat", label: "Chat" },
+        { value: "board", label: "Board" },
+        { value: "none", label: "No UI · standalone agent" },
+      ] as const)
+    : options.app;
+  const selection = preset
+    ? readCreateInstallation({
+        appPreset: options.appPreset,
+        installation: options.installation,
+        storageConfig: options.storageConfig,
+      })
+    : await createSelectionFromFlags(project.targetDir, {
+        ...options,
+        app: createOptionsSchema.shape.app.parse(starter),
+      });
+  if (selection.app?.kind === "none") {
+    if (appearance.length > 0) {
+      throw new Error("Choose an app to apply shadcn appearance options.");
+    }
+    if (options.yes || preset) {
+      return { agentOnly: selection };
+    }
+    const reviewed = await promptCreateMenu(
+      project,
+      selection,
+      [],
+      async (draft) => {
+        const selected = readCreateInstallation({
+          installation: JSON.stringify(draft.selection),
+        });
+        return await Promise.resolve({ setup: selected, selection: selected });
+      }
+    );
+    return { agentOnly: reviewed.setup };
+  }
+  if (preset) {
     if (!options.yes && selection.auth === undefined) {
       selection.auth = await promptAuth();
     }
@@ -252,7 +297,6 @@ const configureCreate = async (
       appearance,
     };
   }
-  const selection = await createSelectionFromFlags(project.targetDir, options);
   if (!options.yes) {
     return await promptCreateMenu(
       project,
@@ -279,13 +323,15 @@ const scaffoldProject = async (
   packageManager: PackageManager,
   withElectron: boolean,
   shadcnArgs: readonly string[],
+  app: "chat" | "board",
   recipe?: AgentRecipe
 ): Promise<void> => {
   await scaffoldNativeProject(
     project.targetDir,
     packageManager,
     shadcnArgs,
-    recipe
+    recipe,
+    app
   );
   if (withElectron) {
     await scaffoldElectron(project.targetDir, {
@@ -322,10 +368,12 @@ const writeConfiguration = async (
         gatewayDefaults: setup.gatewaySelection.definition.defaults,
       })
     );
-    await writeAgentConfiguration(
-      project.targetDir,
-      setup.plan.selection.agent
-    );
+    if (setup.plan.selection.app?.kind !== "board") {
+      await writeAgentConfiguration(
+        project.targetDir,
+        setup.plan.selection.agent
+      );
+    }
     configSpinner.succeed("Configuration written.");
   } catch (error) {
     configSpinner.fail("Failed to write configuration.");
@@ -452,6 +500,9 @@ const printNextSteps = (
       "  Hosted Board uses the Board backend and scheduler selected at creation."
     );
   }
+  if ((setup.plan.selection.channels?.length ?? 0) > 0) {
+    logger.log("  Follow CHANNELS.md to connect your messaging providers.");
+  }
   if (hasEveSetup) {
     const setupFile =
       setup.plan.selection.app?.kind === "board"
@@ -512,11 +563,60 @@ const createProject = async (
     logger.info("Follow the repository’s setup instructions.");
     return;
   }
-  const { setup, appearance } = await configureCreate(
-    options,
-    project,
-    shadcnArgs
-  );
+  const configured = await configureCreate(options, project, shadcnArgs);
+  if ("agentOnly" in configured) {
+    const selection = configured.agentOnly;
+    await createStagedProject(project.targetDir, async (stage) => {
+      await scaffoldAgentProject(stage, project.projectName);
+      if (recipe) {
+        await Promise.all(
+          recipe.native.map(async (file) => {
+            await writeFile(path.join(stage, file.path), file.content);
+          })
+        );
+      }
+      await writeNativeAgentConfiguration(stage, selection.agent);
+      await installProjectChannels(
+        stage,
+        selection.channels ?? [],
+        packageManager,
+        "agent"
+      );
+      await runCommand(
+        packageManager,
+        recipe ? ["install", "--frozen-lockfile"] : ["install"],
+        stage
+      );
+      const eve = await installEveIntegrations(
+        stage,
+        selection.eve ?? [],
+        packageManager,
+        recipe?.eve,
+        selection.eveRegistries
+      );
+      if (packageManager === "bun") {
+        await writeAgentRecipe(stage, {
+          selection,
+          eve,
+          appearance: [],
+          capabilities: [],
+        });
+      }
+    });
+    outro(`Created agent ${project.projectName}.`);
+    logger.log(`  cd -- ${shellPath(project.displayPath)}`);
+    if ((selection.channels?.length ?? 0) > 0) {
+      logger.log("  Follow CHANNELS.md to connect your messaging providers.");
+    }
+    if ((selection.eve?.length ?? 0) > 0) {
+      logger.log(
+        "  Follow chatjs/eve-setup.md to configure your selected EVE capabilities."
+      );
+    }
+    logger.log(`  ${packageManager} run dev`);
+    return;
+  }
+  const { setup, appearance } = configured;
   const { app } = setup.plan.selection;
   const board = app?.kind === "board" ? app : undefined;
   if (board && packageManager !== "bun") {
@@ -535,6 +635,7 @@ const createProject = async (
         packageManager,
         setup.withElectron,
         appearance,
+        board ? "board" : "chat",
         recipe
       );
       // Resolve only after native init has selected the actual library.
@@ -543,7 +644,20 @@ const createProject = async (
       });
       await writeConfiguration(stagedProject, setup);
       if (board) {
-        await configureBoardApplication(stage, board, recipe);
+        await configureBoardApplication(
+          stage,
+          board,
+          recipe,
+          setup.plan.selection.channels?.includes("slack") ?? false
+        );
+      }
+      if (!board) {
+        await installProjectChannels(
+          stage,
+          setup.plan.selection.channels ?? [],
+          packageManager,
+          "chat"
+        );
       }
       const installed = await installRegistryItems(
         packageManager,
@@ -554,7 +668,14 @@ const createProject = async (
       const items = setup.plan.selection.eve ?? [];
       const registries = setup.plan.selection.eveRegistries ?? {};
       const eve = board
-        ? await configureBoardWorker(stage, board, items, registries, recipe)
+        ? await configureBoardWorker(
+            stage,
+            setup.plan.selection.agent,
+            items,
+            registries,
+            setup.plan.selection.channels ?? [],
+            recipe
+          )
         : await installEveIntegrations(
             stage,
             items,
@@ -562,6 +683,7 @@ const createProject = async (
             recipe?.eve,
             registries
           );
+
       if (recipe) {
         const lockfile = recipe.native.find((file) => file.path === "bun.lock");
         if (!lockfile) {
@@ -590,7 +712,10 @@ const createProject = async (
 };
 
 export const create = selectionCommand("create")
-  .option("--app <app>", "Choose the Chat or Board starter (chat or board)")
+  .option(
+    "--app <app>",
+    "Choose a UI starter (chat, board) or create a standalone EVE agent (none)"
+  )
   .option("--app-preset <code>", "App preset code; bypasses feature defaults")
   .option(
     "--recipe <path>",

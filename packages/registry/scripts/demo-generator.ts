@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { format } from "oxfmt";
 import demoFormatConfig from "../../../apps/chat/oxfmt.config";
 import { demoInstallation } from "../installation";
@@ -10,8 +11,20 @@ const generateDemo = async (
     previous?: Readonly<Record<string, string>>;
   }> = {}
 ): Promise<{ files: Map<string, string>; ownedPaths: readonly string[] }> => {
-  const installation = await generateInstallation(demoInstallation, options);
+  const hostFile = "chatjs/core/hosting/worker.mts";
+  const { [hostFile]: _host, ...previous } = options.previous ?? {};
+  const installation = await generateInstallation(demoInstallation, {
+    ...options,
+    previous: options.previous && previous,
+  });
   const { files } = installation;
+  files.set(
+    hostFile,
+    await readFile(
+      new URL("../../hosting/worker.mts", import.meta.url),
+      "utf-8"
+    )
+  );
   const results = await Promise.allSettled(
     [...files].map(async ([file, source]) => {
       if (
@@ -44,7 +57,7 @@ const generateDemo = async (
   }
   return {
     files,
-    ownedPaths: installation.ownedPaths,
+    ownedPaths: [...installation.ownedPaths, hostFile],
   };
 };
 export { generateDemo };

@@ -35,6 +35,7 @@ const checkComposition = (selected: ReadonlySet<string>) => {
     new Set([
       ...enabledEveDefaultTools(agent),
       ...(eve ?? []),
+      ...(result.selection.channels ?? []).map((id) => `channel/${id}`),
       ...tools,
       ...plugins,
     ]),

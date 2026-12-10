@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import type { TurnModelPickerProps } from "@/chatjs/core/chat/turn-model-picker";
-import { ModelSelector } from "@/chatjs/ui/model-selector/model-selector";
+import { ModelSelector } from "@/chatjs/integrations/chat/model-selector";
 import { config } from "@/lib/config";
 import { selectedModelIds } from "./selected-model-ids";
 import { useChatModels } from "@/providers/chat-models-provider";

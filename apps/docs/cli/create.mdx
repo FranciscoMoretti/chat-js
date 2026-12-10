@@ -21,6 +21,8 @@ npx chat-js@beta [directory] [options]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-y, --yes` | `false` | Skip prompts and use the supplied options or defaults. |
+| `--app <kind>` | Chat | Select `chat`, `board`, or `none` for an agent without a web application. |
+| `--channel <id>` | None | Install a direct EVE channel. Repeat for Slack (`slack`), Microsoft Teams (`teams`), or WhatsApp (`whatsapp`). |
 | `--sandbox-provider <provider>` | Automatic | Native EVE sandbox: `default`, `vercel`, `docker`, `just-bash`, or a registry address. Python and Node execution require a native process backend. |
 | `--video-generation-tool <item>` | Not applicable | Enable the built-in `generate-video` tool or an external registry item. |
 | `--image-generation-tool <item>` | Not applicable | Enable the built-in `generate-image` tool or an external registry item. |
@@ -75,9 +77,17 @@ Share links retain the selected tab, added sources, and selections. **Get Code**
 
 ## What gets generated
 
-A fresh scaffold contains the Next.js app, its native EVE agent under `agent/`, installed source under `chatjs/`, and app-owned composition in `integrations/`. The CLI writes `chat.config.ts` for your selections and prints the environment variables they require. See [Project structure](/project-structure) for the file map.
+A fresh Chat scaffold contains the Next.js app, its native EVE agent under `agent/`, installed source under `chatjs/`, and app-owned composition in `integrations/`. The CLI writes `chat.config.ts` for your selections and prints the environment variables they require. See [Project structure](/project-structure) for the file map.
 
 ## Examples
+
+**Create a worker for Slack**
+
+```bash
+bunx chat-js@beta create my-agent --app none --channel slack --yes
+```
+
+The generated project contains editable EVE source under `agent/`. Configure the channel credentials before receiving Slack messages. The agent-only install skips shadcn setup.
 
 **Interactive setup (recommended)**
 

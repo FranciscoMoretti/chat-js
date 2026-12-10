@@ -99,9 +99,15 @@ for (const width of [1440, 845, 390]) {
       await expect
         .poll(() => {
           const code = new URL(page.url()).searchParams.get("app");
-          return code === null ? [] : (decodeAppPreset(code).eve ?? []);
+          if (code === null) {
+            return false;
+          }
+          const selection = decodeAppPreset(code);
+          return id === "channel/slack"
+            ? selection.channels?.includes("slack")
+            : selection.eve?.includes(id);
         })
-        .toContain(id);
+        .toBe(true);
     }
     /* oxlint-enable eslint/no-await-in-loop */
     await expect(
@@ -391,7 +397,8 @@ for (const width of [1440, 845, 390]) {
       "@acme": "https://registry.example/r/{name}.json",
     });
     expect(recipe.eve).toContain("instrumentation/braintrust");
-    expect(recipe.eve).toContain("channel/slack");
+    expect(recipe.channels).toEqual(["slack"]);
+    expect(recipe.eve).not.toContain("channel/slack");
     expect(recipe.eve).toContain("connection/notion");
     expect(recipe.eve).toContain("connection/linear");
     expect(recipe.eve).toContain("connection/tavily");
@@ -468,7 +475,8 @@ test("Native defaults can be unchecked without reinstalling the remaining tools"
   const recipe = commandAppPreset(
     await page.getByTestId("create-command").textContent()
   );
-  expect(recipe.eve).toEqual(["channel/slack"]);
+  expect(recipe.channels).toEqual(["slack"]);
+  expect(recipe.eve).toEqual([]);
   expect(recipe.agent?.defaultTools).toBe(true);
   expect(recipe.agent?.disabledDefaultTools).toEqual(["tool/bash"]);
   await page.goto(`/create?app=${encodeAppPreset(recipe)}`);

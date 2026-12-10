@@ -70,8 +70,11 @@ const groupChoices = (
 
 export const groupAppPlugins = (
   catalog: readonly InstallationCatalogItem[],
-  ui: "chat" | "board" = "chat"
+  ui: "chat" | "board" | "none" = "chat"
 ) => {
+  if (ui === "none") {
+    return [];
+  }
   const setupIds = new Set<string>(setupPluginGroups.flatMap(({ ids }) => ids));
   return groupChoices(
     catalog.filter(

@@ -4,8 +4,12 @@ import * as clack from "@clack/prompts";
 import * as registry from "#cli/registry/shadcn";
 import { stdin } from "node:process";
 import { createSelectionFromFlags, promptCreateMenu } from "./create-menu";
+import { editAgent } from "./create-agent";
 import { storageItems } from "../../../registry/src/storage/items";
 import { registryResolution } from "#cli/registry/resolution-context";
+import { boardSelectableDefaultTools } from "../../../registry/board-app-selection";
+import { eveDefaultToolIds } from "../../../registry/agent-configuration";
+import factoryPreset from "../../../../apps/board/agent-preset.json";
 import { DEFAULT_PRESET_CONFIG, encodePreset } from "shadcn/preset";
 import { ProviderRequirementError } from "#cli/utils/installation-requirements";
 
@@ -83,12 +87,11 @@ it("configures the Factory worker through Board flags and the interactive tool p
     disabledDefaultTool: ["tool/web_fetch"],
     eveItem: ["@chatjs/deep-research"],
   });
-  expect(initial.agent).toBeUndefined();
+  expect(initial.agent?.disabledDefaultTools).toEqual(["tool/web_fetch"]);
   expect(initial.plugins).toEqual(["board-search"]);
   expect(initial.app).toMatchObject({
     kind: "board",
     backend: "managed",
-    agent: { reasoning: "provider-default" },
   });
   const select = spyOn(clack, "select");
   for (const answer of [
@@ -135,28 +138,64 @@ it("configures the Factory worker through Board flags and the interactive tool p
     expect(result.setup.app).toEqual({
       kind: "board",
       backend: "managed",
-      agent: {
-        capabilities: ["tool/read_file", "tool/glob"],
-        reasoning: "provider-default",
-      },
     });
-    expect(result.setup.agent).toBeUndefined();
-    expect(result.setup.eve).toEqual(["@chatjs/deep-research"]);
+    expect(result.setup.agent?.defaultTools).toBe(false);
+    expect(result.setup.eve).toEqual([
+      "@chatjs/deep-research",
+      "tool/read_file",
+      "tool/glob",
+    ]);
   } finally {
     multi.mockRestore();
     select.mockRestore();
   }
 });
 
+it("preselects the generated standalone default tools when the agent settings are absent", async () => {
+  const selection = await createSelectionFromFlags(project.targetDir, {
+    app: "none",
+  });
+  const select = spyOn(clack, "select")
+    .mockResolvedValueOnce("tool")
+    .mockResolvedValueOnce("default")
+    .mockResolvedValueOnce("back")
+    .mockResolvedValueOnce("back");
+  const multi = spyOn(clack, "multiselect").mockResolvedValueOnce([
+    ...eveDefaultToolIds,
+  ]);
+  try {
+    await editAgent(selection, project.targetDir);
+    expect(multi.mock.calls[0]?.[0].initialValues).toEqual([
+      ...eveDefaultToolIds,
+    ]);
+    expect(selection.agent).toMatchObject({
+      defaultTools: true,
+      disabledDefaultTools: [],
+    });
+  } finally {
+    select.mockRestore();
+    multi.mockRestore();
+  }
+});
+
+it("accepts exactly the Factory default EVE tools that can be disabled", () => {
+  const defaults = new Set(
+    factoryPreset.capabilities
+      .filter((item) => item.default)
+      .map((item) => item.id)
+  );
+  expect([...boardSelectableDefaultTools].toSorted()).toEqual(
+    eveDefaultToolIds.filter((id) => defaults.has(id)).toSorted()
+  );
+});
+
 it("rejects unsupported Board agent and desktop flags before installation", async () => {
   const board = { app: "board" } as const;
-  await rejects(
-    createSelectionFromFlags(project.targetDir, {
-      ...board,
-      agentConfig: { reasoning: "low", defaultTools: true, approval: "never" },
-    }),
-    /--agent-config/u
-  );
+  const selection = await createSelectionFromFlags(project.targetDir, {
+    ...board,
+    agentConfig: { reasoning: "low", defaultTools: true, approval: "never" },
+  });
+  expect(selection.agent?.reasoning).toBe("low");
   await rejects(
     createSelectionFromFlags(project.targetDir, { ...board, electron: true }),
     /The desktop companion requires a Chat app/u
@@ -167,6 +206,25 @@ it("rejects unsupported Board agent and desktop flags before installation", asyn
       plugin: ["@chatjs/desktop"],
     }),
     /The desktop companion requires a Chat app/u
+  );
+  await rejects(
+    createSelectionFromFlags(project.targetDir, {
+      ...board,
+      agentConfig: { approval: "always", defaultTools: true, reasoning: "low" },
+    }),
+    /Board runs unattended/u
+  );
+  await rejects(
+    createSelectionFromFlags(project.targetDir, {
+      ...board,
+      agentConfig: {
+        reasoning: "low",
+        defaultTools: true,
+        approval: "never",
+        disabledDefaultTools: ["tool/bash"],
+      },
+    }),
+    /selectable default tool/u
   );
   await rejects(
     createSelectionFromFlags(project.targetDir, {

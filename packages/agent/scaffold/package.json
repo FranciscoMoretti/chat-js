@@ -1,0 +1,17 @@
+{
+  "name": "chatjs-agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "eve dev",
+    "build": "eve build",
+    "start": "eve start",
+    "agent:info": "eve info --json"
+  },
+  "dependencies": {
+    "eve": "1.6.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

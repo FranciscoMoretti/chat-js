@@ -40,7 +40,7 @@ function isSameParams(
 }
 
 export function Preview({ ui, galleryEnabled, guestEnabled, guest, onGuestChange }: {
-  readonly ui: AppInterface
+  readonly ui: Exclude<AppInterface,"none">
   readonly galleryEnabled: boolean
   readonly guestEnabled: boolean
   readonly guest: boolean

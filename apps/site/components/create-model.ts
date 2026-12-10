@@ -29,12 +29,42 @@ const quoteArgument = (value: string): string =>
     ? value
     : `'${value.replaceAll("'", "'\\''")}'`;
 
+export const agentOnlySelection = (
+  selection: Readonly<InstallationSelection> | null,
+  channels: NonNullable<InstallationSelection["channels"]>[number][]
+): InstallationSelection => ({
+  app: { kind: "none" },
+  channels,
+  agent: selection?.agent,
+  eve: selection?.eve,
+  eveRegistries: selection?.eveRegistries,
+  registrySources: selection?.registrySources,
+  plugins: [],
+  tools: [],
+});
+
+export const agentOnlyCommand = (selection: InstallationSelection): string =>
+  [
+    "bunx",
+    `chat-js@${cliPackage.version}`,
+    "create",
+    "my-agent",
+    "--yes",
+    "--app-preset",
+    encodeAppPreset(selection),
+  ]
+    .map(quoteArgument)
+    .join(" ");
+
 export const createCommand = (
   preset: Readonly<PresetConfig>,
   base: UiBase,
   installation: Readonly<InstallationSelection>,
   options?: Readonly<{ rtl: boolean; pointer: boolean }>
 ): string => {
+  if (installation.app?.kind === "none") {
+    return agentOnlyCommand(installation);
+  }
   const code = encodeAppPreset(installation);
   const args = [
     "bunx",

@@ -1,9 +1,11 @@
 import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { installProjectChannels } from "./project-channels";
+import type { ProjectChannelId } from "../../../registry/project-channels";
+import type { AgentConfiguration } from "../../../registry/agent-configuration";
 import { eveItemIdSchema } from "../../../registry/eve-catalog";
 import type { BoardAppSelection } from "../../../registry/board-app-selection";
-import { scaffoldBoardTemplate } from "./scaffold";
 import { runNativeShadcn } from "./initialize-shadcn";
 import {
   isStringArray,
@@ -16,9 +18,8 @@ import type { EveSources } from "./eve-integrations";
 import type { AgentRecipe } from "./agent-recipe";
 import type { ReadonlyInput } from "./readonly-input";
 
-import { workerRoot as boardWorkerPath } from "../../../../apps/board/scaffold/lib/eve/worker-root";
+import { boardWorkerPath } from "../../../../apps/board/template-source";
 
-export { workerRoot as boardWorkerPath } from "../../../../apps/board/scaffold/lib/eve/worker-root";
 export const boardWorkerFiles = [
   `${boardWorkerPath}/package.json`,
   `${boardWorkerPath}/bun.lock`,
@@ -41,14 +42,9 @@ const readWorkerDependencies = async (cwd: string) => {
 export const configureBoardApplication = async (
   cwd: string,
   app: ReadonlyInput<BoardAppSelection>,
-  recipe?: AgentRecipe
+  recipe?: AgentRecipe,
+  directSlack = false
 ): Promise<void> => {
-  // The fresh base template includes Chat's worker. Board supplies its own.
-  await Promise.all([
-    rm(path.join(cwd, "agent"), { recursive: true, force: true }),
-    rm(path.join(cwd, "lib/eve/installed-tools.test.ts"), { force: true }),
-  ]);
-  await scaffoldBoardTemplate(cwd);
   if (!recipe) {
     await runNativeShadcn(cwd, ["add", "--yes", "--overwrite", "context-menu"]);
   }
@@ -106,6 +102,10 @@ export const configureBoardApplication = async (
       configPath,
       config
         .replace(
+          'slackDelivery: "board",',
+          `slackDelivery: ${JSON.stringify(directSlack ? "eve" : "board")},`
+        )
+        .replace(
           backendSetting,
           `boardBackend: ${JSON.stringify(app.backend)},`
         )
@@ -139,9 +139,13 @@ export const configureBoardApplication = async (
               "# FACTORY_GITHUB_PRIVATE_KEY=",
               "# FACTORY_GITHUB_WEBHOOK_SECRET=",
               "# FACTORY_GITHUB_APP_SLUG=",
-              "# Optional direct Slack app:",
-              "# FACTORY_SLACK_BOT_TOKEN=",
-              "# FACTORY_SLACK_SIGNING_SECRET=",
+              ...(directSlack
+                ? []
+                : [
+                    "# Optional Slack app for the Board mirror:",
+                    "# FACTORY_SLACK_BOT_TOKEN=",
+                    "# FACTORY_SLACK_SIGNING_SECRET=",
+                  ]),
             ]
           : []),
         "FACTORY_WORKER_PORT=3001",
@@ -158,9 +162,10 @@ export const configureBoardApplication = async (
 
 export const configureBoardWorker = async (
   cwd: string,
-  app: BoardAppSelection,
+  agent: AgentConfiguration | undefined,
   items: readonly string[],
   registries: Readonly<Record<string, string>>,
+  channels: readonly ProjectChannelId[],
   recipe?: AgentRecipe
 ): Promise<EveSources> => {
   const worker = path.join(cwd, boardWorkerPath);
@@ -169,18 +174,14 @@ export const configureBoardWorker = async (
   try {
     await runCommand(
       "bun",
-      [
-        "scripts/factory-agent.mts",
-        ...(app.agent === undefined ? [] : [JSON.stringify(app.agent)]),
-      ],
+      ["scripts/factory-agent.mts", JSON.stringify({ agent, items })],
       cwd
     );
     const value: unknown = JSON.parse(await readFile(selectionFile, "utf-8"));
     if (!isStringArray(value)) {
       throw new TypeError("Expected a list of Board worker capabilities.");
     }
-    const selected = value.map((id) => eveItemIdSchema.parse(id));
-    const capabilities = [...new Set([...selected, ...items])];
+    const capabilities = value.map((id) => eveItemIdSchema.parse(id));
     if (recipe?.board) {
       await Promise.all(
         recipe.board
@@ -190,7 +191,14 @@ export const configureBoardWorker = async (
           })
       );
     }
-    await runCommand("bun", ["install", "--frozen-lockfile"], worker);
+    await installProjectChannels(worker, channels, "bun", "board", cwd);
+    await runCommand(
+      "bun",
+      recipe || !channels.length
+        ? ["install", "--frozen-lockfile"]
+        : ["install"],
+      worker
+    );
     const sources = await installEveIntegrations(
       worker,
       capabilities,

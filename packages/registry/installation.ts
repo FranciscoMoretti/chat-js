@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { appSelectionSchema } from "./board-app-selection";
+import { projectChannelIds } from "./project-channels";
+import {
+  appSelectionSchema,
+  boardSelectableDefaultTools,
+} from "./board-app-selection";
 import { eveItemIdSchema, eveRegistriesSchema } from "./eve-catalog";
 import { registryItemTemplate, registrySourcesSchema } from "./registry-source";
 import { agentConfigurationSchema } from "./agent-configuration";
@@ -56,10 +60,11 @@ export const isPickerPlugin = (id: string) =>
   pickerPluginIds.has(localPluginId(id));
 
 /** Registry addresses, not runtime flags. Creation and demo sync use the same input. */
-const installationSelectionSchema = z
+const projectSelectionSchema = z
   .strictObject({
     app: appSelectionSchema.optional(),
     agent: agentConfigurationSchema.optional(),
+    channels: z.array(z.enum(projectChannelIds)).optional(),
     eveRegistries: eveRegistriesSchema.optional(),
     registrySources: registrySourcesSchema.optional(),
     eve: z
@@ -73,6 +78,48 @@ const installationSelectionSchema = z
     storage: storageSelectionSchema.optional(),
     sandbox: registryAddressSchema.optional(),
     tools: z.array(registryAddressSchema).default([]),
+  })
+  .superRefine((selection, context) => {
+    if (selection.app?.kind !== "board" || selection.agent === undefined) {
+      return;
+    }
+    if (selection.agent.approval !== "never") {
+      context.addIssue({
+        code: "custom",
+        path: ["agent", "approval"],
+        message:
+          "Board runs unattended and cannot prompt for tool approval. Select the never approval policy.",
+      });
+    }
+    for (const [index, tool] of (
+      selection.agent.disabledDefaultTools ?? []
+    ).entries()) {
+      if (!boardSelectableDefaultTools.includes(tool)) {
+        context.addIssue({
+          code: "custom",
+          path: ["agent", "disabledDefaultTools", index],
+          message: `${tool} is not a selectable default tool in Board.`,
+        });
+      }
+    }
+  })
+  .superRefine((selection, context) => {
+    if (
+      selection.app?.kind === "none" &&
+      (selection.gateway !== undefined ||
+        selection.storage ||
+        selection.sandbox !== undefined ||
+        selection.auth ||
+        selection.plugins.length ||
+        selection.tools.length)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["app"],
+        message:
+          "A project without a UI accepts agent configuration, channels and native EVE items. Choose Chat or Board to install app providers or plugins.",
+      });
+    }
   })
   .superRefine((selection, context) => {
     if (
@@ -124,6 +171,27 @@ const installationSelectionSchema = z
       }
     }
   });
+
+const installationSelectionSchema = projectSelectionSchema.transform(
+  (selection) => {
+    const channels = new Set(selection.channels);
+    const eve = selection.eve?.filter((id) => {
+      const channel = projectChannelIds.find(
+        (candidate) => id === `channel/${candidate}`
+      );
+      if (!channel) {
+        return true;
+      }
+      channels.add(channel);
+      return false;
+    });
+    return {
+      ...selection,
+      ...(channels.size > 0 && { channels: [...channels] }),
+      ...(eve !== undefined && { eve }),
+    };
+  }
+);
 
 type InstallationSelection = z.infer<typeof installationSelectionSchema>;
 

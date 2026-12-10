@@ -1,0 +1,6 @@
+.env
+.env*.local
+.eve/
+.output/
+.vercel/
+node_modules/

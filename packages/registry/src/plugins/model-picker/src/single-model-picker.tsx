@@ -4,7 +4,7 @@ import type { JSX } from "react";
 import type { TurnModelPickerProps } from "@/chatjs/core/chat/turn-model-picker";
 import { selectedModelIds } from "@/lib/eve/default-turn-models";
 import { useDefaultModel } from "@/providers/default-model-provider";
-import { ModelSelector } from "@/chatjs/ui/model-selector/model-selector";
+import { ModelSelector } from "@/chatjs/integrations/chat/model-selector";
 import { useOptimisticModelSelection } from "@/chatjs/ui/model-selector/use-optimistic-model-selection";
 
 export const TurnModelPicker = ({

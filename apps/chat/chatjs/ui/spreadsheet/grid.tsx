@@ -5,7 +5,6 @@ import React, { memo, useMemo, useState } from "react";
 import { parse, unparse } from "papaparse";
 import type { CellClickArgs, CellMouseEvent } from "react-data-grid";
 import DataGrid, { textEditor } from "react-data-grid";
-import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { cn } from "@/lib/utils";
 import { useTheme } from "next-themes";
 
@@ -32,7 +31,7 @@ const PureSpreadsheetGrid = ({
   content,
   onChange,
   isReadonly,
-}: ReadonlyNativeSurface<SpreadsheetGridProps>): React.JSX.Element => {
+}: Readonly<SpreadsheetGridProps>): React.JSX.Element => {
   const { resolvedTheme } = useTheme();
 
   const parseData = useMemo(() => {
@@ -43,15 +42,13 @@ const PureSpreadsheetGrid = ({
     }
     const result = parse<string[]>(content, { skipEmptyLines: true });
 
-    const paddedData = result.data.map(
-      (row: ReadonlyNativeSurface<string[]>): string[] => {
-        const paddedRow = [...row];
-        while (paddedRow.length < MIN_COLS) {
-          paddedRow.push("");
-        }
-        return paddedRow;
+    const paddedData = result.data.map((row: readonly string[]): string[] => {
+      const paddedRow = [...row];
+      while (paddedRow.length < MIN_COLS) {
+        paddedRow.push("");
       }
-    );
+      return paddedRow;
+    });
 
     while (paddedData.length < MIN_ROWS) {
       paddedData.push(Array.from({ length: MIN_COLS }, (): string => ""));
@@ -91,27 +88,23 @@ const PureSpreadsheetGrid = ({
 
   const initialRows = useMemo(
     () =>
-      parseData.map(
-        (row: ReadonlyNativeSurface<string[]>, rowIndex: number) => {
-          const rowData: Record<string, string | number> = {
-            id: rowIndex,
-            rowNumber: rowIndex + 1,
-          };
+      parseData.map((row: readonly string[], rowIndex: number) => {
+        const rowData: Record<string, string | number> = {
+          id: rowIndex,
+          rowNumber: rowIndex + 1,
+        };
 
-          for (const [colIndex, col] of columns.slice(1).entries()) {
-            rowData[col.key] = row[colIndex] || "";
-          }
-
-          return rowData;
+        for (const [colIndex, col] of columns.slice(1).entries()) {
+          rowData[col.key] = row[colIndex] || "";
         }
-      ),
+
+        return rowData;
+      }),
     [parseData, columns]
   );
 
   const [localRows, setLocalRows] =
-    useState<ReadonlyNativeSurface<Record<string, string | number>[]>>(
-      initialRows
-    );
+    useState<readonly Readonly<Record<string, string | number>>[]>(initialRows);
 
   const [previousRows, setPreviousRows] = useState(initialRows);
   if (previousRows !== initialRows) {
@@ -120,7 +113,7 @@ const PureSpreadsheetGrid = ({
   }
 
   const handleRowsChange = (
-    newRows: ReadonlyNativeSurface<Record<string, string | number>[]>
+    newRows: readonly Readonly<Record<string, string | number>>[]
   ): void => {
     if (isReadonly === true) {
       return;
@@ -129,10 +122,10 @@ const PureSpreadsheetGrid = ({
     setLocalRows(newRows);
 
     const updatedData = newRows.map(
-      (row: ReadonlyNativeSurface<Record<string, string | number>>) =>
+      (row: Readonly<Record<string, string | number>>) =>
         columns
           .slice(1)
-          .map((col: ReadonlyNativeSurface<(typeof columns)[number]>) => {
+          .map((col: Readonly<Pick<(typeof columns)[number], "key">>) => {
             const value = row[col.key];
             if (typeof value === "number") {
               return value === 0 || Number.isNaN(value) ? "" : value;
@@ -154,9 +147,12 @@ const PureSpreadsheetGrid = ({
       }}
       enableVirtualization
       onCellClick={(
-        args: ReadonlyNativeSurface<
-          CellClickArgs<Record<string, string | number>>
-        >,
+        args: {
+          readonly column: { readonly key: string };
+          readonly selectCell: CellClickArgs<
+            Record<string, string | number>
+          >["selectCell"];
+        },
         event: Readonly<Pick<CellMouseEvent, "preventGridDefault">>
       ): void => {
         if (args.column.key !== "rowNumber" && !(isReadonly === true)) {

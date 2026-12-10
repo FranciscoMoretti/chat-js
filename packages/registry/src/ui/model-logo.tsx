@@ -1,26 +1,19 @@
 "use client";
 
 import Image from "next/image";
-import React, { useMemo } from "react";
+import React from "react";
 
 import type { JSX as ReactJSX } from "react";
 
 import { cn } from "@/lib/utils";
-import { useChatModels } from "@/providers/chat-models-provider";
 
 export const ModelLogo = ({
-  modelId,
+  provider,
   className,
 }: {
-  readonly modelId: string;
+  readonly provider: string;
   readonly className?: string;
 }): ReactJSX.Element | null => {
-  const { getModelById } = useChatModels();
-  const provider = useMemo(() => {
-    const model = getModelById(modelId);
-    return model?.owned_by ?? modelId.split("/")[0] ?? "";
-  }, [getModelById, modelId]);
-
   if (!provider) {
     return null;
   }

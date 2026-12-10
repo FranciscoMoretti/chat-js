@@ -312,7 +312,7 @@ test("namespaced selections and missing providers remain editable", async ({
   await page
     .getByRole("textbox", { name: "Search storage providers" })
     .fill("no matching provider");
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(page.getByTestId("setup-scroll").getByRole("status")).toHaveText(
     "No providers match “no matching provider”."
   );
   await uiVerify.snapshot("empty provider search");

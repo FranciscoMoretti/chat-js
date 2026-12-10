@@ -281,11 +281,10 @@ it("creates a Board with its selected Search plugin and replays the worker and m
       kind: "board",
       backend: "postgres",
       hosting: "self-hosted",
-      agent: {
-        reasoning: "low",
-        capabilities: ["tool/glob", "@chatjs/deep-research"],
-      },
     },
+    agent: { reasoning: "low", defaultTools: false },
+    eve: ["tool/glob", "@chatjs/deep-research"],
+    channels: ["slack"],
     gateway: "openai-compatible",
     storage: { source: "memory" },
     plugins: ["board-search"],
@@ -334,6 +333,41 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   expect(
     recipe.eve?.some((file) => file.path === "agent/tools/deepResearch.ts")
   ).toBe(true);
+  const installedFile = (file: string) => Bun.file(nodePath.join(cwd, file));
+  const chatOnly = [
+    "agent/agent.ts",
+    "agent/channels/slack.ts",
+    "lib/eve/installed-tools.test.ts",
+    "app/(chat)/chat/[chatId]/page.tsx",
+    "app/api/agent-conversations/route.ts",
+    "app/api/eve/[...path]/route.ts",
+  ];
+  expect(
+    await Promise.all(
+      chatOnly.map(async (file) => await installedFile(file).exists())
+    )
+  ).toEqual(chatOnly.map(() => false));
+  const boardFiles = [
+    "app/page.tsx",
+    "app/(auth)/login/page.tsx",
+    "app/(chat)/settings/page.tsx",
+    "app/board/[[...path]]/page.tsx",
+    "app/api/board/[[...path]]/route.ts",
+    "integrations/factory/hosting/backend.ts",
+    "integrations/factory/hosting/sync.ts",
+    "integrations/factory/agent/channels/slack.ts",
+  ];
+  expect(
+    await Promise.all(
+      boardFiles.map(async (file) => await installedFile(file).exists())
+    )
+  ).toEqual(boardFiles.map(() => true));
+  expect(await installedFile("integrations/database.ts").text()).toContain(
+    "integrations/factory/lib/account-schema.ts"
+  );
+  expect(await installedFile("application.config.ts").text()).toContain(
+    'slackDelivery: "eve"'
+  );
   const search = "chatjs/generated/installed-board-search.ts";
   const chatSearch = "chatjs/plugins/search/db/search-schema.ts";
   expect(
@@ -394,11 +428,20 @@ it("creates a Board with its selected Search plugin and replays the worker and m
       kind: "board",
       backend: "managed",
       hosting: "vercel",
-      agent: { reasoning: "low", capabilities: [] },
     },
+    channels: [],
+    eve: [],
     plugins: [],
   });
   const minimal = nodePath.join(root, plain);
+  expect(
+    await Bun.file(nodePath.join(minimal, "application.config.ts")).text()
+  ).toContain('slackDelivery: "board"');
+  expect(
+    await Bun.file(
+      nodePath.join(minimal, "integrations/factory/agent/channels/slack.ts")
+    ).exists()
+  ).toBe(false);
   expect(await Bun.file(nodePath.join(minimal, search)).text()).toContain(
     "undefined"
   );
