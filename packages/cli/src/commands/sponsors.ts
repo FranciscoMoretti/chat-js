@@ -7,7 +7,7 @@ const sponsorResponse = z.object({
     z.object({
       github: z.string(),
       name: z.string(),
-      tier: z.enum(["featured", "supporter"]),
+      tier: z.enum(["featured", "supporter", "backer"]),
     })
   ),
 });
@@ -27,8 +27,9 @@ export const sponsors = new Command("sponsors")
       );
 
       for (const [tier, heading] of [
-        ["featured", "Featured sponsors"],
-        ["supporter", "Supporters"],
+        ["featured", "Special sponsors"],
+        ["supporter", "Active sponsors"],
+        ["backer", "Backers"],
       ] as const) {
         const group = entries.filter((sponsor) => sponsor.tier === tier);
         if (group.length > 0) {

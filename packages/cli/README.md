@@ -1,10 +1,6 @@
 # chat-js
 
-CLI to scaffold and extend ChatJS apps.
-
-## Sponsors
-
-Support open-source ChatJS development and infrastructure. [View sponsorship options](https://www.chatjs.dev/sponsors)
+CLI for building AI apps with ChatJS.
 
 ## Usage
 
@@ -35,6 +31,16 @@ The CLI installs only that item's adapter files and declared dependencies. Gener
 Run `bun --filter chat-js test:gateways` from the repository root to verify independent installs of all built-ins and an external registry gateway.
 
 After publication, run `bun --filter chat-js test:published` to create an app using the public npm CLI and registry, then check its types, lint, dependency versions, and native sandbox imports without local tarball overrides.
+
+## Sponsors
+
+<!-- sponsor-credits:start -->
+<p>
+<a href="https://haydenbleasel.com/"><img src="https://github.com/haydenbleasel.png?size=48" width="24" height="24" alt=""> Hayden Bleasel</a>
+</p>
+<!-- sponsor-credits:end -->
+
+Support open-source ChatJS development and infrastructure. [Sponsor ChatJS](https://www.chatjs.dev/sponsors)
 
 ## Installation and migration
 

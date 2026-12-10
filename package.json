@@ -71,7 +71,8 @@
     "test:visual:site:install": "dotenv -e .env.worktree.local -e .env.local -- bun run worktree-env site -- bun apps/site/tests/get-started.visual.ts",
     "test:visual:home": "dotenv -e .env.worktree.local -e .env.local -- bun run worktree-env site -- bun apps/site/tests/homepage.visual.ts",
     "brand:generate": "bun --filter @chatjs/brand generate",
-    "brand:check": "bun --filter @chatjs/brand check"
+    "brand:check": "bun --filter @chatjs/brand check",
+    "sponsors:sync": "bun scripts/sync-sponsor-credits.ts"
   },
   "devDependencies": {
     "@changesets/changelog-github": "^0.5.2",
