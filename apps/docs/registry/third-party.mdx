@@ -1,44 +1,31 @@
 ---
-title: Publish a Third-Party Tool
-description: "Publish a ChatJS tool from your own shadcn registry, verify its installation, and share it through ChatJS Create."
+title: Publish a Third-Party Registry Item
+description: "Learn how to package a ChatJS registry item in your own repository, publish it over HTTPS, and verify installation through the CLI and ChatJS Create."
 ---
 
-You can publish a ChatJS tool from your own repository. Host the built shadcn registry on a public HTTPS URL so developers can install the tool with the ChatJS CLI or select it in Create.
+You can publish a ChatJS registry item from your own repository. Host the built shadcn registry on a public HTTPS URL so developers can install the item with the ChatJS CLI. Developers can also browse your registry in Create.
 
-Start with a generated ChatJS app for testing and a working server-side tool built with EVE’s `defineTool`. See [Authoring Tools](/tools/authoring) for execution, result receipts, and optional renderers.
+Start with a generated ChatJS app for testing and a working implementation that follows the [contract for its item category](/registry/authoring). The walkthrough uses a tool from the Quiver registry. See [Authoring Tools](/tools/authoring) for execution, result receipts, and optional renderers.
 
 ## Define the item
 
-Choose a unique item ID and a distinct tool export. The example below uses `chert-messaging` and `chertMessaging` for a tool that calls Chert’s [iMessage API](https://chert.dev/imessage). Use the tool’s actual required environment variables and keep credential reads on the server.
+Add the item to your source shadcn registry definition with a unique name, a title, and a description. Use the shadcn type and ChatJS metadata required by its category. For a tool, use `registry:item` and list its server exports, optional renderer exports, and required environment variables in `meta.chatjs`. Keep credential reads on the server.
 
-Save the descriptor below as `src/chert-messaging/chatjs.json` alongside `tool.ts`, which exports `chertMessaging`.
+Include the same tool descriptor as an installed `chatjs.json` file. [Quiver's registry source](https://github.com/FranciscoMoretti/quiver-registry/blob/v0.1.1/registry.ts) generates both copies from one definition. This excerpt shows how its `generate-svg` item registers its exports and declares the API key.
 
 ```json
 {
   "contractVersion": 1,
   "kind": "tool",
-  "id": "chert-messaging",
-  "tools": [{ "toolExport": "chertMessaging" }],
-  "envRequirements": [{ "options": [["CHERT_API_KEY"]] }]
+  "id": "generate-svg",
+  "tools": [
+    { "toolExport": "generateSvg", "rendererExport": "GenerateSvgRenderer" }
+  ],
+  "envRequirements": [{ "options": [["QUIVERAI_API_KEY"]] }]
 }
 ```
 
-In your source `registry.json`, add an entry named `chert-messaging` with `type: "registry:item"`, a title, and a description. Set `meta.chatjs` to the same object as the descriptor. Use the `files` array below to set explicit installation targets.
-
-```json
-[
-  {
-    "path": "src/chert-messaging/tool.ts",
-    "type": "registry:file",
-    "target": "~/chatjs/tools/chert-messaging/tool.ts"
-  },
-  {
-    "path": "src/chert-messaging/chatjs.json",
-    "type": "registry:file",
-    "target": "~/chatjs/tools/chert-messaging/chatjs.json"
-  }
-]
-```
+List each source file with an explicit target in the item’s `files` array. In Quiver’s item, `src/generate-svg/tool.ts` installs to `~/chatjs/tools/generate-svg/tool.ts`, and the generated descriptor installs to `~/chatjs/tools/generate-svg/chatjs.json`.
 
 Declare any npm packages you import in `dependencies`, such as `zod` or the provider SDK. Declare reusable registry items in `registryDependencies`. Full item URLs let users install those dependencies without configuring another namespace. If you supply a ChatJS renderer, include `renderer.tsx` in the file list and set `rendererExport` in both copies of the descriptor.
 
@@ -55,14 +42,14 @@ Publish `public/r/registry.json` and the generated item JSON files. For example,
 Run these commands in a disposable ChatJS app with your own public item URL.
 
 ```bash
-bunx chat-js@beta add https://registry.example.com/r/chert-messaging.json --dry-run
-bunx chat-js@beta add https://registry.example.com/r/chert-messaging.json --yes
+bunx chat-js@beta add https://registry.example.com/r/my-item.json --dry-run
+bunx chat-js@beta add https://registry.example.com/r/my-item.json --yes
 bun run test:types
 ```
 
-Confirm the installer reports your environment requirements and adds your tool to `chatjs/generated/tools.ts`. Set the required credentials in `.env.local`, then call the tool from chat with a test account. If you ship a renderer, confirm it appears in `chatjs/generated/ui.ts` and renders a real result.
+Confirm that the expected files and dependencies were installed. For a tool, check the reported environment requirements and its entry in `chatjs/generated/tools.ts`. Set the required credentials in `.env.local`, then call the tool from chat with a test account. If you ship a renderer, confirm it appears in `chatjs/generated/ui.ts` and renders a real result.
 
-In [ChatJS Create](https://www.chatjs.dev/create?tab=agent), open **Agent → Add registry** and paste your public `registry.json` URL. Select your tool, then use **Get Code** to verify that the generated command includes your item. Share the index URL for browsing and the item URL for direct installation.
+To verify a tool in [ChatJS Create](https://www.chatjs.dev/create?tab=agent), open **Agent → Add registry** and paste your public `registry.json` URL. Select your tool, then use **Get Code** to verify that the generated command includes it. Share the index URL for browsing and the item URL for direct installation.
 
 ## Working example with Quiver
 
