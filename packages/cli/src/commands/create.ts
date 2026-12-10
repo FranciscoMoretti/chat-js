@@ -575,9 +575,7 @@ const createProject = async (
           })
         );
       }
-      if (selection.agent) {
-        await writeNativeAgentConfiguration(stage, selection.agent);
-      }
+      await writeNativeAgentConfiguration(stage, selection.agent);
       await installProjectChannels(
         stage,
         selection.channels ?? [],

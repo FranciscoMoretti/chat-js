@@ -40,6 +40,7 @@ import { InterfaceOptions } from "./create-preview/interface-options";
 import { previewScenes } from "./create-preview/preview-capabilities";
 import { AgentConfiguration } from "./create-preview/agent-configuration";
 import {
+  InvalidInstallation,
   InstallationPanel,
   InstallationRequirements,
 } from "./create-preview/installation-panel";
@@ -270,6 +271,9 @@ const CreateWorkspace = () => {
       ?.focus({ preventScroll: true });
   }, [setupRequest, view]);
   if (ui === "none") {
+    if (!installation) {
+      return <InvalidInstallation />;
+    }
     const command = agentOnlyCommand(
       agentOnlySelection(installation, [...channels])
     );

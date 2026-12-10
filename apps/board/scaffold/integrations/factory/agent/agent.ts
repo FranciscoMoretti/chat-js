@@ -2,14 +2,8 @@ import { defineAgent } from "eve";
 import { defineDynamic } from "eve/models";
 import { factoryAgent } from "../lib/agent-settings";
 
-const approvalFor = (mode: "never" | "always" | "consequential"): Parameters<typeof defineAgent>[0]["approval"] => {
-  if (mode === "never") return undefined;
-  return ({ toolAnnotations }) => mode === "consequential" && toolAnnotations?.readOnlyHint === true ? "approved" : "user-approval";
-};
-
 export default defineAgent({
   compaction: factoryAgent.compaction ?? undefined,
-  approval: approvalFor(factoryAgent.approval),
   defaultTools: factoryAgent.defaultTools,
   model: defineDynamic(async () => {
     const { resolveEveModel } = await import("../../../lib/eve/model-selection");

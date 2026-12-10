@@ -32,12 +32,15 @@ const configureFactoryAgent = async (input: string | undefined): Promise<void> =
       reasoning: z.string().default("provider-default"),
       defaultTools: z.boolean().default(true),
       disabledDefaultTools: z.array(z.string()).default([]),
-      approval: z.enum(["never", "always", "consequential"]).default("never"),
+      approval: z.literal("never", "Board runs unattended and cannot prompt for tool approval.").optional(),
       limits: z.object({ sessionTimeoutMs: z.union([z.number(),z.literal(false)]).optional() }).optional(),
       compaction: z.object({threshold: z.number().optional(), model: z.string().optional()}).optional(),
     }).prefault({}),
     items: z.array(z.string()).default([]),
   }).parse(JSON.parse(input ?? "{}"));
+  for (const id of agent.disabledDefaultTools) {
+    if (!preset.capabilities.some(item => item.default && item.id === id)) throw new Error(`${id} is not a selectable default tool in Board.`);
+  }
   for (const id of items) {
     if (bundled.has(id) || Object.hasOwn(preset.unavailable, id)) throw new Error(`Factory already bundles or cannot use ${id}.`);
   }
@@ -59,7 +62,6 @@ const configureFactoryAgent = async (input: string | undefined): Promise<void> =
     "export const factoryAgent = " + JSON.stringify({
       model: agent.model ?? (usesVercelGateway ? preset.model : gatewayModelDefaults.workflows.chat),
       reasoning: agent.reasoning,
-      approval: agent.approval,
       limits: agent.limits ?? {},
       compaction: agent.compaction ?? null,
       defaultTools: false,

@@ -98,8 +98,8 @@ if (scenario === "minimal") {
   }
 }
 const attachesFiles = ["uploads", "acceptance"].includes(scenario);
-// EVE writes the Slack channel file during provider setup.
-assert.equal(await Bun.file("agent/channels/slack.ts").exists(), false);
+assert.equal(await Bun.file("agent/channels/slack.ts").exists(), scenario === "selection");
+assert.equal(await Bun.file("CHANNELS.md").exists(), scenario === "selection");
 assert.equal(await Bun.file("agent/connections/notion.ts").exists(), scenario === "selection");
 assert.equal(await Bun.file("agent/channels/eve.ts").exists(), true);
 assert.equal(await Bun.file("chatjs/plugins/attachment-uploads/plugin.json").exists(), attachesFiles);
@@ -133,8 +133,10 @@ if (scenario === "selection") {
   assert.deepEqual((await readdir("chatjs/plugins")).sort(), ["feedback", "projects"]);
   assert.equal(await Bun.file("chatjs/tools/attach-workspace-file/tool.ts").exists(), false);
   const setup = await Bun.file("chatjs/eve-setup.md").text();
-  assert.ok(setup.includes("eve add channel/slack --skip-install"));
-  assert.ok((await Bun.file("chatjs/agent-recipe.json").json()).selection.eve.includes("channel/slack"));
+  assert.match(await Bun.file("CHANNELS.md").text(), /\/eve\/v1\/slack/);
+  const { selection } = await Bun.file("chatjs/agent-recipe.json").json();
+  assert.deepEqual(selection.channels, ["slack"]);
+  assert.equal(selection.eve.includes("channel/slack"), false);
   for (const provider of ["notion", "tavily", "firecrawl"]) {
     assert.ok(setup.includes(`eve add connection/${provider} --skip-install`));
   }
@@ -147,7 +149,7 @@ if (process.env.CHATJS_NATIVE_SCENARIO === "selection") {
   assert.equal(await Bun.file("agent/instructions/configured.md").exists(), false);
   assert.match(await Bun.file("agent/skills/vercel-react-best-practices/SKILL.md").text(), /React/);
 }
-const paths = [...(scenario === "acceptance" ? ["agent/tools/web_fetch.ts"] : []), ...(attachesFiles ? ["chatjs/tools/attach-workspace-file/tool.ts"] : []), ...(scenario === "uploads" ? ["agent/sandbox.ts"] : []), "chatjs/agent-recipe.json", "agent/agent.ts", ...(process.env.CHATJS_NATIVE_SCENARIO === "selection" ? ["agent/tools/web_fetch.ts", "agent/connections/notion.ts", "agent/connections/tavily.ts", "agent/connections/firecrawl.ts", "agent/skills/vercel-react-best-practices/SKILL.md"] : []), "components.json", "app/globals.css", "app/layout.tsx", "chat.config.ts", "chatjs/providers/storage-options.ts", "lib/utils.ts", "lib/id.ts", "lib/file-language.ts", "components/ui/button.tsx"];
+const paths = [...(scenario === "acceptance" ? ["agent/tools/web_fetch.ts"] : []), ...(attachesFiles ? ["chatjs/tools/attach-workspace-file/tool.ts"] : []), ...(scenario === "uploads" ? ["agent/sandbox.ts"] : []), "chatjs/agent-recipe.json", "agent/agent.ts", ...(process.env.CHATJS_NATIVE_SCENARIO === "selection" ? ["agent/channels/slack.ts", "CHANNELS.md", "agent/tools/web_fetch.ts", "agent/connections/notion.ts", "agent/connections/tavily.ts", "agent/connections/firecrawl.ts", "agent/skills/vercel-react-best-practices/SKILL.md"] : []), "components.json", "app/globals.css", "app/layout.tsx", "chat.config.ts", "chatjs/providers/storage-options.ts", "lib/utils.ts", "lib/id.ts", "lib/file-language.ts", "components/ui/button.tsx"];
 const before = Object.fromEntries(await Promise.all(paths.map(async path => [path, await Bun.file(path).text()])));
 await Bun.write(`${root}/before.json`, JSON.stringify(before));
 '
@@ -189,13 +191,12 @@ if [ "$CHATJS_NATIVE_SCENARIO" = selection ]; then
   bun -e '
     import { strict as assert } from "node:assert";
     const root = process.env.CHATJS_NATIVE_FIXTURE;
-    for (const file of ["agent/connections/notion.ts", "agent/agent.ts", "agent/skills/vercel-react-best-practices/SKILL.md", "agent/connections/tavily.ts", "agent/connections/firecrawl.ts", "agent/tools/deepResearch.ts", "chatjs/tools/deep-research/renderer.tsx", "components/ui/button.tsx"]) {
+    for (const file of ["agent/channels/slack.ts", "CHANNELS.md", "agent/connections/notion.ts", "agent/agent.ts", "agent/skills/vercel-react-best-practices/SKILL.md", "agent/connections/tavily.ts", "agent/connections/firecrawl.ts", "agent/tools/deepResearch.ts", "chatjs/tools/deep-research/renderer.tsx", "components/ui/button.tsx"]) {
       assert.equal(await Bun.file(file).text(), await Bun.file(`${root}/app/${file}`).text(), file);
     }
     const original = await Bun.file(`${root}/app/chatjs/agent-recipe.json`).json();
     const replayed = await Bun.file("chatjs/agent-recipe.json").json();
-    assert.equal(await Bun.file("agent/channels/slack.ts").exists(), false);
-    assert.ok((await Bun.file("chatjs/eve-setup.md").text()).includes("eve add channel/slack --skip-install"));
+    assert.deepEqual(replayed.selection.channels, ["slack"]);
     assert.deepEqual(replayed.capabilities, original.capabilities);
     assert.deepEqual(replayed.selection, original.selection);
   '

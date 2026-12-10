@@ -175,11 +175,18 @@ export const InstallationProvider = ({
   // showing the previous selection.
   const [appPreset, setAppPreset] = useOptimistic(useSearchParams().get("app"));
   const saveInstallation = useCallback(
-    (selection: InstallationSelection) => {
+    (
+      selection: InstallationSelection,
+      changes: Readonly<{
+        ui?: AppInterface;
+        channels?: ProjectChannel[] | null;
+        factoryAgent?: string | null;
+      }> = {}
+    ) => {
       const query = encodeInstallationQuery(selection);
       startTransition(async () => {
         setAppPreset(query.app);
-        await setParams(query);
+        await setParams({ ...changes, ...query });
       });
     },
     [setAppPreset, setParams]
@@ -323,16 +330,21 @@ export const InstallationProvider = ({
   const value = useMemo<InstallationContextValue>(
     () => ({
       ui: params.ui ?? (installation?.app?.kind === "none" ? "none" : "chat"),
-      channels: params.channels ?? installation?.channels ?? [],
+      channels: installation?.channels ?? params.channels ?? [],
       setChannels: (channels) => {
-        void setParams({
-          channels,
-          ...(installation?.channels &&
-            encodeInstallationQuery({
+        if (params.ui === "board" && appPreset === null) {
+          void setParams({ channels });
+          return;
+        }
+        if (installation) {
+          saveInstallation(
+            {
               ...installation,
               channels,
-            })),
-        });
+            },
+            { channels }
+          );
+        }
       },
       factoryAgent,
       factoryModel,
@@ -399,21 +411,34 @@ export const InstallationProvider = ({
             { ...installation, ...board },
             params.channels ?? installation?.channels ?? []
           );
-          void setParams({ ui, ...encodeInstallationQuery(project) });
+          saveInstallation(project, { ui });
           return;
         }
-        const app =
-          installation?.app?.kind === "none" && ui !== "none"
-            ? encodeInstallationQuery({
-                ...startingInstallation,
-                agent: installation.agent,
-                eve: installation.eve,
-                eveRegistries: installation.eveRegistries,
-                registrySources: installation.registrySources,
-                channels: params.channels ?? installation.channels,
-              })
-            : {};
-        void setParams({ ui, ...app });
+        if (installation?.app?.kind === "none" && ui !== "none") {
+          const { agent } = installation;
+          saveInstallation(
+            {
+              ...startingInstallation,
+              agent,
+              eve: installation.eve,
+              eveRegistries: installation.eveRegistries,
+              registrySources: installation.registrySources,
+              channels: params.channels ?? installation.channels,
+            },
+            {
+              ui,
+              ...(ui === "board" && {
+                factoryAgent: encodeFactoryAgent({
+                  model: agent?.model,
+                  reasoning: agent?.reasoning ?? "provider-default",
+                  capabilities: installation.eve ?? factoryAgent.capabilities,
+                }),
+              }),
+            }
+          );
+          return;
+        }
+        void setParams({ ui });
       },
       catalog,
       externalEveItems,
@@ -502,6 +527,7 @@ export const InstallationProvider = ({
       },
     }),
     [
+      appPreset,
       catalog,
       externalEveItems,
       listedExternalAddresses,

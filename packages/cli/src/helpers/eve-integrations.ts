@@ -141,7 +141,7 @@ export const installEveIntegrations = async (
     [
       "# EVE capability setup",
       "",
-      "EVE installed the selected registry items without running provider setup. Some integrations, including Slack, create their agent files during setup.",
+      "EVE installed the selected registry items without running provider setup. Some integrations create their agent files during setup.",
       "",
       "Review each integration’s documentation, then complete its native setup where provided:",
       "",

@@ -22,7 +22,9 @@ export const chatProductPaths = [
   "vercel.json",
 ] as const;
 
-export const isChatProductPath = (relative: string) =>
-  chatProductPaths.some(
-    (entry) => relative === entry || relative.startsWith(`${entry}/`)
+export const isChatProductPath = (relative: string): boolean => {
+  const normalized = relative.replaceAll("\\", "/");
+  return chatProductPaths.some(
+    (entry) => normalized === entry || normalized.startsWith(`${entry}/`)
   );
+};

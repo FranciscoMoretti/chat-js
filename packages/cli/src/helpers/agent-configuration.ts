@@ -108,7 +108,7 @@ export const writeNativeAgentConfiguration = async (
       ...(approvalPolicy === undefined
         ? []
         : [`  approval: ${approvalPolicy},`]),
-      "} satisfies Parameters<typeof defineAgent>[0];",
+      "} satisfies Partial<Parameters<typeof defineAgent>[0]>;",
       "",
     ].join("\n")
   );

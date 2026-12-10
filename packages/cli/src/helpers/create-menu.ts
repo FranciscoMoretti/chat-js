@@ -9,7 +9,6 @@ import {
   promptValue,
 } from "#cli/helpers/prompts";
 import {
-  boardDefaultCapabilities,
   selectedFactoryCapabilities,
   editAgent,
   editExternalMedia,
@@ -84,13 +83,6 @@ const appFromFlags = (flags: AppFlags): InstallationSelection["app"] => {
     throw new Error(
       `${supplied.map(createFlag).join(", ")} can only configure a Chat agent. Install portable Board capabilities with --eve-item.`
     );
-  }
-  if (
-    flags.disabledDefaultTool?.some(
-      (tool) => !boardDefaultCapabilities.includes(tool)
-    ) === true
-  ) {
-    throw new Error("Factory does not have that selectable default tool.");
   }
   return boardAppSelectionSchema.parse({ kind: "board" });
 };

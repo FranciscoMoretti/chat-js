@@ -718,8 +718,11 @@ test("Factory agent settings survive sharing and configure the generated worker"
   expect(commandSelection(await standalone.textContent()).eve).toEqual(
     selection.eve
   );
-  await page.goto(shared);
+  await page.getByRole("radio", { name: "Board", exact: true }).click();
   await agent.click();
+  await expect(model).toHaveValue("openai/gpt-4.1-mini");
+  await expect(reasoning).toHaveValue("low");
+  await expect(memory).toBeChecked();
   await model.fill("invalid model ID");
   await getCode.click();
   await expect(
@@ -880,4 +883,16 @@ test("Create exports a Slack-only agent without an application", async ({
   expect(selection.channels ?? []).toEqual([]);
   expect(selection.agent?.model).toBe("test/custom-model");
   expect(selection.eve).toEqual(["skill/research"]);
+});
+
+test("Agent only reports an invalid shared preset", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.goto("/create?ui=none&app=bad");
+  await expect(page.getByText("Invalid installation options")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy command" })).toHaveCount(
+    0
+  );
 });

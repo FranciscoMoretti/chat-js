@@ -141,7 +141,13 @@ void test("Factory serializes supported agent settings in the app preset", () =>
     JSON.stringify({
       model: "openai/gpt-4.1-mini",
       reasoning: "low",
-      capabilities: ["tool/glob", "memory/file", "channel/web", "tool/glob"],
+      capabilities: [
+        "tool/glob",
+        "memory/file",
+        "channel/web",
+        "channel/slack",
+        "tool/glob",
+      ],
     })
   );
   assert.deepEqual(agent.capabilities, ["tool/glob", "memory/file"]);

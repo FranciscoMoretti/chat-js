@@ -4,8 +4,23 @@ import {
   shouldCopyChatAppFile,
   shouldCopyElectronFile,
 } from "./scaffold-content";
+import { isChatProductPath } from "./product-template";
 import path from "node:path";
 import { tmpdir } from "node:os";
+
+test("separates product paths from the host with either filesystem separator", () => {
+  for (const paths of [path.posix, path.win32]) {
+    expect(isChatProductPath(paths.join("integrations", "database.ts"))).toBe(
+      true
+    );
+    expect(
+      isChatProductPath(paths.join("app", "(chat)", "share", "page.tsx"))
+    ).toBe(true);
+    expect(
+      isChatProductPath(paths.join("app", "api", "health", "route.ts"))
+    ).toBe(false);
+  }
+});
 
 test.each([
   {

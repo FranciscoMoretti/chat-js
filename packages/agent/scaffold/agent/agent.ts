@@ -2,8 +2,9 @@ import { defineAgent } from "eve";
 
 import { agentOptions } from "../agent-options";
 
+const defaults = { model: "openai/gpt-5-mini" };
+
 export default defineAgent({
-  model: "openai/gpt-5-mini",
-  defaultTools: false,
+  ...defaults,
   ...agentOptions,
 });

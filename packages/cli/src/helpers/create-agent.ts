@@ -22,7 +22,7 @@ import type { MediaKind } from "../../../registry/provider-capabilities";
 import factoryPreset from "../../../../apps/board/agent-preset.json";
 import { projectChannelIds } from "../../../registry/project-channels";
 
-export const boardDefaultCapabilities = factoryPreset.capabilities
+const boardDefaultCapabilities = factoryPreset.capabilities
   .filter((capability) => capability.default)
   .map(({ id }) => id);
 

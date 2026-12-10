@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import { defaultAgentConfiguration } from "../../../registry/agent-configuration";
+import { serializeAppPreset } from "../../../registry/app-preset-wire";
 import { encodeAppPreset } from "../../../registry/app-preset";
 import type { InstallationSelection } from "../../../registry/installation";
 import { expect, test } from "bun:test";
@@ -62,7 +64,7 @@ test("presets configure the same agent and channels with or without a UI", () =>
     model: "test/model",
     reasoning: "low",
     defaultTools: false,
-    approval: "always",
+    approval: "never",
   } as const;
   for (const app of [
     { kind: "none" },
@@ -96,6 +98,52 @@ test("presets configure the same agent and channels with or without a UI", () =>
       }),
     })
   ).toThrow("without a UI");
+});
+
+test.each(["always", "consequential"] as const)(
+  "Board rejects the %s approval policy in JSON and saved presets",
+  (approval) => {
+    const selection = {
+      app: { kind: "board", backend: "managed" },
+      gateway: "vercel",
+      agent: { ...defaultAgentConfiguration, approval },
+      tools: [],
+      plugins: [],
+    } satisfies InstallationSelection;
+    expect(() =>
+      readCreateInstallation({ installation: JSON.stringify(selection) })
+    ).toThrow("Board runs unattended");
+    expect(() =>
+      readCreateInstallation({ appPreset: serializeAppPreset(selection) })
+    ).toThrow("Board runs unattended");
+  }
+);
+
+test("Board validates embedded disable overrides in JSON and saved presets", () => {
+  const selection = {
+    app: { kind: "board", backend: "managed" },
+    gateway: "vercel",
+    agent: {
+      ...defaultAgentConfiguration,
+      disabledDefaultTools: ["tool/bash"],
+    },
+    tools: [],
+    plugins: [],
+  } satisfies InstallationSelection;
+  expect(() =>
+    readCreateInstallation({ installation: JSON.stringify(selection) })
+  ).toThrow("tool/bash is not a selectable default tool");
+  expect(() =>
+    readCreateInstallation({ appPreset: serializeAppPreset(selection) })
+  ).toThrow("tool/bash is not a selectable default tool");
+  expect(
+    readCreateInstallation({
+      installation: JSON.stringify({
+        ...selection,
+        agent: { disabledDefaultTools: ["tool/web_fetch"] },
+      }),
+    }).agent?.disabledDefaultTools
+  ).toEqual(["tool/web_fetch"]);
 });
 
 test("generated shell command preserves custom values as one argument", () => {

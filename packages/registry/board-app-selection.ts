@@ -1,4 +1,11 @@
 import { z } from "zod";
+/** Default EVE tools that the Factory worker lets a project turn off. */
+export const boardSelectableDefaultTools: readonly string[] = [
+  "tool/read_file",
+  "tool/write_file",
+  "tool/web_fetch",
+  "tool/web_search",
+];
 
 export const boardBackends = ["managed", "postgres"] as const;
 export const boardHostingOptions = ["vercel", "self-hosted"] as const;

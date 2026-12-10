@@ -57,7 +57,7 @@ export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSecti
       return url.toString()
     }
     if (installation) {
-      for (const [key, value] of Object.entries(encodeInstallationQuery({ ...installation, channels: [...channels] }))) {
+      for (const [key, value] of Object.entries(encodeInstallationQuery({ ...installation, channels: channels.length ? [...channels] : undefined }))) {
         if (value === null) url.searchParams.delete(key)
         else url.searchParams.set(key, value)
       }

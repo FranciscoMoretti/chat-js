@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { projectChannelIds } from "../../../packages/registry/project-channels";
 import { agentReasoningLevels } from "../../../packages/registry/agent-configuration";
 import {
   eveCompositionIssue,
@@ -53,7 +54,11 @@ const draftSchema = z.object({
       })
     )
     .transform((ids) =>
-      [...new Set(ids)].filter((id) => factoryCapabilityIssue(id) === undefined)
+      [...new Set(ids)].filter(
+        (id) =>
+          factoryCapabilityIssue(id) === undefined &&
+          !projectChannelIds.some((channel) => id === `channel/${channel}`)
+      )
     ),
 });
 

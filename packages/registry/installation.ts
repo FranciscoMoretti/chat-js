@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { projectChannelIds } from "./project-channels";
-import { appSelectionSchema } from "./board-app-selection";
+import {
+  appSelectionSchema,
+  boardSelectableDefaultTools,
+} from "./board-app-selection";
 import { eveItemIdSchema, eveRegistriesSchema } from "./eve-catalog";
 import { registryItemTemplate, registrySourcesSchema } from "./registry-source";
 import { agentConfigurationSchema } from "./agent-configuration";
@@ -75,6 +78,30 @@ const projectSelectionSchema = z
     storage: storageSelectionSchema.optional(),
     sandbox: registryAddressSchema.optional(),
     tools: z.array(registryAddressSchema).default([]),
+  })
+  .superRefine((selection, context) => {
+    if (selection.app?.kind !== "board" || selection.agent === undefined) {
+      return;
+    }
+    if (selection.agent.approval !== "never") {
+      context.addIssue({
+        code: "custom",
+        path: ["agent", "approval"],
+        message:
+          "Board runs unattended and cannot prompt for tool approval. Select the never approval policy.",
+      });
+    }
+    for (const [index, tool] of (
+      selection.agent.disabledDefaultTools ?? []
+    ).entries()) {
+      if (!boardSelectableDefaultTools.includes(tool)) {
+        context.addIssue({
+          code: "custom",
+          path: ["agent", "disabledDefaultTools", index],
+          message: `${tool} is not a selectable default tool in Board.`,
+        });
+      }
+    }
   })
   .superRefine((selection, context) => {
     if (

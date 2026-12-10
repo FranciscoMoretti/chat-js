@@ -371,7 +371,9 @@ async function githubStep(deps: Deps, project: Project, found: Found): Promise<S
 }
 
 async function slackStep(deps: Deps, project: Project): Promise<Step> {
-  if (deps.synced.slackDelivery === "eve") return step("slack", [done("Slack delivers directly to the EVE worker")], true);
+  if (deps.synced.slackDelivery === "eve") {
+    return step("slack", [todo("Verify direct Slack delivery", { hint: "Follow CHANNELS.md in the project root, then mention the agent in Slack and confirm it replies." })], true);
+  }
   const connector = deps.synced.connectors.slack;
   const wanted = Object.keys(deps.synced.slackChannels);
   const CONNECT = "Create a Slack connector";
