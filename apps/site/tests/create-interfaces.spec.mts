@@ -221,6 +221,9 @@ test("Create selects one primary UI and exports the matching setup", async ({
   const thread = preview.getByRole("region", { name: "Thread", exact: true });
   await expect(thread).toContainText("Publishing guide");
   await expect(
+    preview.getByRole("heading", { name: "docs", exact: true })
+  ).toBeVisible();
+  await expect(
     preview.getByRole("button", { name: "Search Board", exact: true })
   ).toBeVisible();
   await uiVerify.snapshot("Board configuration and open thread");
@@ -750,12 +753,15 @@ test("Factory mobile preview keeps task and thread navigation reachable", async 
   await page.clock.setFixedTime(new Date(fixtures.time));
   const preview = createPreview(page);
   const thread = preview.getByRole("region", { name: "Thread", exact: true });
+  const channel = preview.getByRole("region", { name: "docs", exact: true });
   await expect(
     thread.getByRole("article").getByText("Publishing guide", { exact: true })
   ).toBeVisible();
+  await expect(channel).toBeHidden();
   await thread
     .getByRole("button", { name: "Close thread", exact: true })
     .click();
+  await expect(channel).toBeVisible();
   await preview
     .getByRole("button", { name: "Toggle Sidebar", exact: true })
     .click();

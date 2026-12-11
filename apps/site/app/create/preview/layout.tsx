@@ -5,6 +5,7 @@ import { HistoryScript } from "@/vendor/shadcn-create/components/history-buttons
 import { DarkModeScript } from "@/vendor/shadcn-create/components/mode-switcher";
 import { RandomizeScript } from "@/vendor/shadcn-create/components/random-button";
 import { OpenPresetScript } from "@/vendor/shadcn-create/components/open-preset";
+import "./preview.css";
 
 const PreviewLayout = ({ children }: Readonly<{ children: ReactNode }>) => (
   <>

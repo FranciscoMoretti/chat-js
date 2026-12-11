@@ -58,7 +58,6 @@ import { DirectionProvider as RadixDirectionProvider } from "./ui/radix/directio
 import { TooltipProvider as RadixTooltipProvider } from "./ui/radix/tooltip";
 import { UiDirection as SdkDirection } from "../../../chat/providers/ui-direction.ui-sdk";
 
-import "../../app/create/preview/preview.css";
 import { previewConversation } from "./scenarios";
 import type { PreviewEdit, PreviewSubmission } from "./scenarios";
 import { isUiBase } from "../../../../packages/registry/ui-bases";

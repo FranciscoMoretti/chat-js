@@ -77,6 +77,6 @@ body:has(.create-chat-preview) {
   font-family: var(--font-sans);
 }
 
-/* Render the same app compositions and installed plugin/tool surfaces. */
-@source "../../../../chat/components";
-@source "../../../../chat/chatjs";
+/* Preview scenes import shared app components and registry features directly. */
+@source "../../../../*/{components,chatjs}/**/*.{js,jsx,ts,tsx}";
+@source "../../../../../packages/registry/src";
