@@ -902,7 +902,9 @@ test("Create exports a Slack-only agent without an application", async ({
   const chatUrl = await shareUrl(page, "app=");
   expect(new URL(chatUrl).searchParams.get("tab")).toBe("channels");
   await page.goto(chatUrl);
-  await expect(page.getByRole("button", { name: "Back to Agent" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Back to Agent" })
+  ).toBeVisible();
   const selection = decodeAppPreset(
     new URL(chatUrl).searchParams.get("app") ?? ""
   );
