@@ -109,10 +109,9 @@ test("Board applies and exports the ChatJS appearance preset", async ({
   await expect(
     preview.getByRole("region", { name: "Thread", exact: true })
   ).toContainText("Publishing guide");
-  await expect(
-    page.getByText("Customize the Factory Board", { exact: false })
-  ).toBeVisible();
+  await expect(page.getByText("Board preview", { exact: true })).toBeVisible();
 
+  await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   const scenes = page.getByRole("group", { name: "Preview scene" });
   await scenes.getByRole("button", { name: "Tasks", exact: true }).click();
   await expect(
@@ -164,7 +163,7 @@ test("Board preserves UI SDK through preview, search, and export", async ({
   uiVerify.disableAutoSnapshot();
   await page.setViewportSize({ width: 1440, height: 920 });
   await page.goto("/create?base=ui-sdk&tab=app");
-  const picker = page.getByRole("radiogroup", { name: "Primary UI" });
+  const picker = page.getByRole("radiogroup", { name: "Web interface" });
   await picker.getByText("Board", { exact: true }).click();
   expect(new URL(page.url()).searchParams.get("base")).toBe("ui-sdk");
   const preview = createPreview(page);
@@ -202,7 +201,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   });
   await page.goto("/create");
   await page.getByRole("tab", { name: "App", exact: true }).click();
-  const picker = page.getByRole("radiogroup", { name: "Primary UI" });
+  const picker = page.getByRole("radiogroup", { name: "Web interface" });
   const chat = picker.getByRole("radio", { name: "Chat", exact: true });
   const board = picker.getByRole("radio", { name: "Board", exact: true });
   await expect(picker.getByRole("radio")).toHaveCount(3);
@@ -221,7 +220,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   const thread = preview.getByRole("region", { name: "Thread", exact: true });
   await expect(thread).toContainText("Publishing guide");
   await expect(
-    preview.getByRole("heading", { name: "docs", exact: true })
+    preview.getByRole("button", { name: "docs", exact: true })
   ).toBeVisible();
   await expect(
     preview.getByRole("button", { name: "Search Board", exact: true })
@@ -247,6 +246,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   ).toBeVisible();
   await uiVerify.snapshot("Board Setup choices");
 
+  await page.getByRole("tab", { name: "App", exact: true }).click();
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   await expect(thread).toContainText("Publishing guide");
   expect(boardRequests).toEqual([]);
@@ -276,6 +276,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   expect(params.get("tab")).toBe("agent");
   await page.goto(shared);
   await expect(agentTab).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "App", exact: true }).click();
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   await expect(
     preview.getByRole("button", { name: "Search Board", exact: true })
@@ -643,15 +644,17 @@ test("Factory agent settings survive sharing and configure the generated worker"
   await expect(glob).toBeChecked();
   await browser.click();
   await expect(browser).not.toBeChecked();
+  const memory = page.getByTestId("eve-memory/file").getByRole("checkbox");
+  await memory.check();
+  await page.getByTestId("eve-connection/linear").getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Channels", exact: true }).click();
   const boardTools = page.getByRole("checkbox", {
     name: /Board tools and triggers/u,
   });
   await expect(boardTools).toBeChecked();
   await expect(boardTools).toBeDisabled();
-  const memory = page.getByTestId("eve-memory/file").getByRole("checkbox");
-  await memory.check();
-  await page.getByTestId("eve-connection/linear").getByRole("checkbox").check();
   await page.getByTestId("eve-channel/discord").getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Back to Agent" }).click();
   await page
     .getByTestId("eve-instrumentation/braintrust")
     .getByRole("checkbox")
@@ -711,7 +714,8 @@ test("Factory agent settings survive sharing and configure the generated worker"
   await expect(memory).toBeChecked();
 
   await page.getByRole("tab", { name: "App", exact: true }).click();
-  await page.getByRole("radio", { name: "Agent only" }).click();
+  await page.getByRole("radio", { name: "No web app" }).click();
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
   const standalone = page.getByTestId("agent-command");
   await expect
     .poll(async () => commandSelection(await standalone.textContent()).agent)
@@ -719,11 +723,14 @@ test("Factory agent settings survive sharing and configure the generated worker"
   expect(commandSelection(await standalone.textContent()).eve).toEqual(
     selection.eve
   );
+  await page.keyboard.press("Escape");
   const agentUrl = await shareUrl(page, "ui=none");
   await page.goto(agentUrl);
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
   expect(commandSelection(await standalone.textContent()).eve).toEqual(
     selection.eve
   );
+  await page.keyboard.press("Escape");
   await page.getByRole("radio", { name: "Board", exact: true }).click();
   await agent.click();
   await expect(model).toHaveValue("openai/gpt-4.1-mini");
@@ -777,7 +784,7 @@ test("Factory mobile preview keeps task and thread navigation reachable", async 
   await uiVerify.snapshot("Factory Board mobile task thread");
 
   await page.getByRole("tab", { name: "App", exact: true }).click();
-  const picker = page.getByRole("radiogroup", { name: "Primary UI" });
+  const picker = page.getByRole("radiogroup", { name: "Web interface" });
   const board = picker.getByRole("radio", { name: "Board", exact: true });
   const chat = picker.getByRole("radio", { name: "Chat", exact: true });
   await expect(board).toBeChecked();
@@ -862,8 +869,11 @@ test("Create exports a Slack-only agent without an application", async ({
     tools: [],
   });
   await page.goto(`/create?tab=app&app=${app}`);
-  await page.getByRole("radio", { name: "Agent only" }).click();
+  await page.getByRole("radio", { name: "No web app" }).click();
+  await page.getByRole("button", { name: "Choose messaging channels" }).click();
   await page.getByRole("checkbox", { name: "Slack", exact: true }).check();
+  await page.getByRole("tab", { name: "App", exact: true }).click();
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
   const command = page.getByTestId("agent-command");
   await expect
     .poll(async () => commandSelection(await command.textContent()).channels)
@@ -873,19 +883,21 @@ test("Create exports a Slack-only agent without an application", async ({
   });
   await expect(command).not.toContainText("--base");
   await expect(page.locator('iframe[title="Preview"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
   const url = await shareUrl(page, "ui=none");
   await page.goto(url);
   await expect(
-    page.getByRole("checkbox", { name: "Slack", exact: true })
-  ).toBeChecked();
+    page.getByRole("region", { name: "Selected channels" })
+  ).toContainText("Slack");
   await uiVerify.snapshot("Agent-only project with Slack");
   const chat = page.getByRole("radio", { name: "Chat", exact: true });
   await chat.click();
   await expect(chat).toBeChecked();
   await expect(page.getByTestId("agent-command")).toHaveCount(0);
   await expect(
-    page.getByRole("checkbox", { name: "Slack", exact: true })
-  ).toBeChecked();
+    page.getByRole("region", { name: "Selected channels" })
+  ).toContainText("Slack");
+  await page.getByRole("button", { name: "Edit channels" }).click();
   await page.getByRole("checkbox", { name: "Slack", exact: true }).uncheck();
   const chatUrl = await shareUrl(page, "app=");
   const selection = decodeAppPreset(
@@ -933,7 +945,8 @@ test("Switching to Board preserves standalone registry items for the return trip
     page.getByRole("radio", { name: "Board", exact: true })
   ).toBeChecked();
   await expect(page.getByTestId("agent-command")).toHaveCount(0);
-  await page.getByRole("radio", { name: "Agent only", exact: true }).click();
+  await page.getByRole("radio", { name: "No web app", exact: true }).click();
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
   await expect
     .poll(
       async () =>
@@ -967,7 +980,7 @@ test("Board keeps its settings when conversion exceeds the EVE item limit", asyn
     }),
   });
   await page.goto(`/create?${params}`);
-  await page.getByRole("radio", { name: "Agent only", exact: true }).click();
+  await page.getByRole("radio", { name: "No web app", exact: true }).click();
   await expect(
     page.getByText("Could not update project settings")
   ).toBeVisible();

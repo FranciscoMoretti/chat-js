@@ -344,6 +344,7 @@ export const InstallationPanel = ({
                   {title}
                 </h3>
                 <FeatureChoices
+                  descriptions
                   items={items}
                   onConfigureSetup={onConfigureSetup}
                 />

@@ -176,6 +176,7 @@ export const FeatureChoices = ({
   className,
   cards = false,
   compact = false,
+  descriptions = false,
   onSelectionChange,
   onConfigureSetup,
 }: {
@@ -183,6 +184,7 @@ export const FeatureChoices = ({
   readonly className?: string;
   readonly cards?: boolean;
   readonly compact?: boolean;
+  readonly descriptions?: boolean;
   readonly onSelectionChange?: (selection: InstallationSelection) => void;
   readonly onConfigureSetup?: ConfigureSetup;
 }) => {
@@ -282,6 +284,13 @@ export const FeatureChoices = ({
                 {icon}
                 {item.title}
               </FieldLabel>
+              <p
+                hidden={!descriptions}
+                className="create-plugin-description"
+                id={`${control.id}-description`}
+              >
+                {description}
+              </p>
               {onConfigureSetup &&
                 actions.map((action) => (
                   <Button
@@ -301,7 +310,10 @@ export const FeatureChoices = ({
             {definition.kind === "tool" ? (
               <Checkbox {...control} />
             ) : (
-              <Switch {...control} />
+              <Switch
+                {...control}
+                aria-describedby={`${control.id}-description`}
+              />
             )}
           </div>
         );

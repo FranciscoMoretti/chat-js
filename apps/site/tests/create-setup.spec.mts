@@ -373,10 +373,16 @@ test("Create restores the selected tab from the URL and browser history", async 
   const appearance = page.getByRole("tab", { name: "Appearance", exact: true });
   await expect(setup).toHaveAttribute("aria-selected", "true");
 
+  await page.getByRole("tab", { name: "App", exact: true }).click();
   await plugins.click();
   await expect(page).toHaveURL(/tab=plugins/u);
   await page.goBack();
+  await expect(
+    page.getByRole("tab", { name: "Interface", exact: true })
+  ).toHaveAttribute("aria-selected", "true");
+  await page.goBack();
   await expect(setup).toHaveAttribute("aria-selected", "true");
+  await page.goForward();
   await page.goForward();
   await expect(plugins).toHaveAttribute("aria-selected", "true");
   await page.reload();
@@ -385,5 +391,7 @@ test("Create restores the selected tab from the URL and browser history", async 
   await appearance.click();
   await expect(page).toHaveURL(/tab=appearance/u);
   await page.goto("/create?tab=unknown");
-  await expect(appearance).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("tab", { name: "Interface", exact: true })
+  ).toHaveAttribute("aria-selected", "true");
 });

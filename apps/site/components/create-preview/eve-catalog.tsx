@@ -45,7 +45,7 @@ const reservedAgentAnchors = new Set(["registries", "sandbox", "unavailable"]);
 const categoryAnchor = (category: string) =>
   reservedAgentAnchors.has(category) ? `category:${category}` : category;
 
-const fetchCatalog = async (url: string): Promise<EveCatalogItem[]> => {
+export const fetchCatalog = async (url: string): Promise<EveCatalogItem[]> => {
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(
@@ -55,7 +55,7 @@ const fetchCatalog = async (url: string): Promise<EveCatalogItem[]> => {
   return eveCatalogItemsSchema.parse(await response.json());
 };
 
-const boardCatalogItems = (
+export const boardCatalogItems = (
   data: readonly EveCatalogItem[],
   selected: readonly string[]
 ) => {
@@ -92,7 +92,7 @@ const boardCatalogItems = (
   return [...boardItems.values()];
 };
 
-const useCatalogChoices = () => {
+export const useCatalogChoices = () => {
   const {
     ui,
     channels,
@@ -129,18 +129,19 @@ const useCatalogChoices = () => {
     ...selectedAppTools,
     ...selectedAppPlugins,
   ]);
-  const appTools = board
-    ? []
-    : catalog.filter((item) =>
-        item.address === undefined
-          ? item.definition?.kind === "tool" &&
-            item.definition.agentCategory !== undefined &&
-            !selected.includes(`@chatjs/${item.name}`)
-          : (listedExternalAddresses.has(item.address) ||
-              selectedAppAddresses.has(item.address)) &&
-            (item.definition?.kind === "tool" ||
-              item.definition?.kind === "plugin")
-      );
+  const appTools =
+    board || ui === "none"
+      ? []
+      : catalog.filter((item) =>
+          item.address === undefined
+            ? item.definition?.kind === "tool" &&
+              item.definition.agentCategory !== undefined &&
+              !selected.includes(`@chatjs/${item.name}`)
+            : (listedExternalAddresses.has(item.address) ||
+                selectedAppAddresses.has(item.address)) &&
+              (item.definition?.kind === "tool" ||
+                item.definition?.kind === "plugin")
+        );
   const isAppItemSelected = (item: (typeof appTools)[number]) =>
     (item.definition?.kind === "plugin"
       ? selectedAppPlugins
@@ -332,11 +333,13 @@ export const EveCatalog = ({
   readonly children: ReactNode;
   readonly factoryModel?: ReactNode;
 }) => {
+  const { ui } = useInstallation();
+
   const choices = useCatalogChoices();
   const {
     board,
     enabled,
-    selectedCount,
+    selectedCount: totalSelected,
     toggle,
     externalEveItems,
     externalRegistryUrls,
@@ -344,6 +347,8 @@ export const EveCatalog = ({
     installation,
     update,
   } = choices;
+  const selectedCount =
+    totalSelected - enabled.filter((id) => id.startsWith("channel/")).length;
   const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
     "/api/eve-catalog",
     fetchCatalog,
@@ -364,7 +369,7 @@ export const EveCatalog = ({
     data: board ? (data ?? []) : [...(data ?? []), ...externalEveItems],
     skills: skills.data ?? [],
     selectedOnly,
-  });
+  }).filter((group) => group.id !== "channel");
   return (
     <section aria-label="EVE catalog" className={categoryLayout}>
       <CategoryNavigation
@@ -402,16 +407,20 @@ export const EveCatalog = ({
               />
             ),
           })),
-          {
-            id: "sandbox",
-            title: "Sandbox",
-            icon: (
-              <AgentCategoryIcon
-                category="sandbox"
-                className="size-3.5 shrink-0"
-              />
-            ),
-          },
+          ...(ui === "none"
+            ? []
+            : [
+                {
+                  id: "sandbox",
+                  title: "Sandbox",
+                  icon: (
+                    <AgentCategoryIcon
+                      category="sandbox"
+                      className="size-3.5 shrink-0"
+                    />
+                  ),
+                },
+              ]),
         ]}
       >
         <Button
