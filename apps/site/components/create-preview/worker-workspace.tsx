@@ -58,7 +58,7 @@ export const WorkerAgent = () => {
 };
 
 export const WorkerSetup = () => {
-  const { channels } = useInstallation();
+  const { channels, installation } = useInstallation();
   return (
     <section className="builder-worker-settings">
       <h2>Local setup</h2>
@@ -74,6 +74,12 @@ export const WorkerSetup = () => {
           <li>
             Connect {channels.join(", ")} using the webhook and credential
             instructions in <code>CHANNELS.md</code>.
+          </li>
+        )}
+        {Boolean(installation?.eve?.length) && (
+          <li>
+            Follow <code>chatjs/eve-setup.md</code> to configure the selected
+            EVE capabilities.
           </li>
         )}
         <li>

@@ -981,9 +981,17 @@ test("Board keeps its settings when conversion exceeds the EVE item limit", asyn
     app,
     factoryAgent: JSON.stringify({
       reasoning: "low",
-      capabilities: ["memory/file"],
+      capabilities: ["channel/discord", "memory/file"],
     }),
   });
+  await page.goto(`/create?${params}`);
+  await page.getByRole("radio", { name: "Chat", exact: true }).click();
+  await expect(
+    page.getByText("Could not update project settings")
+  ).toBeVisible();
+  await expect(
+    page.getByRole("radio", { name: "Board", exact: true })
+  ).toBeChecked();
   await page.goto(`/create?${params}`);
   await page.getByRole("radio", { name: "No web app", exact: true }).click();
   await expect(
@@ -993,4 +1001,55 @@ test("Board keeps its settings when conversion exceeds the EVE item limit", asyn
     page.getByRole("radio", { name: "Board", exact: true })
   ).toBeChecked();
   expect(new URL(page.url()).searchParams.get("app")).toBe(app);
+});
+
+test("Standalone worker setup, model, and sample message on a narrow screen", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const app = encodeAppPreset({
+    app: { kind: "none" },
+    plugins: [],
+    tools: [],
+    eve: ["channel/discord"],
+  });
+  await page.goto(`/create?ui=none&tab=channels&preset=random&app=${app}`);
+  await expect(
+    page.getByRole("button", { name: "Back to Agent" })
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Back to Agent" }).click();
+  await expect(page.getByLabel("Model ID")).toBeVisible();
+  await uiVerify.snapshot("Standalone worker agent on mobile");
+  await page.getByRole("tab", { name: "Setup", exact: true }).click();
+  await expect(page.getByText("chatjs/eve-setup.md")).toBeVisible();
+  await uiVerify.snapshot("Standalone worker setup on mobile");
+  await page.getByRole("tab", { name: "App", exact: true }).click();
+  await page.getByRole("button", { name: "Run sample message" }).click();
+  await expect(page.getByRole("log")).toContainText("Sample 1 · discord");
+  await uiVerify.snapshot("Standalone worker sample on mobile");
+});
+
+test("Imported channel adapters can be removed on a short screen", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 500, height: 300 });
+  const app = encodeAppPreset({
+    plugins: [],
+    tools: [],
+    eve: ["channel/web", "channel/chat-sdk-whatsapp"],
+  });
+  await page.goto(`/create?app=${app}`);
+  await page.getByRole("button", { name: "Edit channels" }).click();
+  const removeAdapter = async (id: string) => {
+    const row = page.getByTestId(`eve-channel/${id}`);
+    await expect(row.getByRole("checkbox")).toBeChecked();
+    await row.getByRole("checkbox").click();
+    await expect(row).toHaveCount(0);
+  };
+  await removeAdapter("web");
+  await removeAdapter("chat-sdk-whatsapp");
 });

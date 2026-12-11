@@ -22,17 +22,24 @@ const builtInChannels = [
 ];
 
 const channelDirectory = (
-  catalog: Awaited<ReturnType<typeof fetchCatalog>>
+  catalog: Awaited<ReturnType<typeof fetchCatalog>>,
+  selected: ReadonlySet<string>
 ) => {
   const known = new Map(builtInChannels.map((item) => [item.id, item]));
   for (const item of catalog) {
     if (
       item.category === "channel" &&
-      eveCompositionIssue(item.id) === undefined &&
       !known.has(item.id) &&
-      item.id !== "channel/chat-sdk-whatsapp"
+      (selected.has(item.id) ||
+        (eveCompositionIssue(item.id) === undefined &&
+          item.id !== "channel/chat-sdk-whatsapp"))
     ) {
       known.set(item.id, item);
+    }
+  }
+  for (const id of selected) {
+    if (id.startsWith("channel/") && !known.has(id)) {
+      known.set(id, { id, title: id.slice("channel/".length) });
     }
   }
   return [...known.values()];
@@ -46,7 +53,10 @@ export const SelectedChannels = ({
 }) => {
   const { ui, externalEveItems } = useInstallation();
   const { data } = useSWR("/api/eve-catalog", fetchCatalog);
-  const directory = channelDirectory([...(data ?? []), ...externalEveItems]);
+  const directory = channelDirectory(
+    [...(data ?? []), ...externalEveItems],
+    ids
+  );
   const names = [...ids].map(
     (id) =>
       directory.find((item) => item.id === id)?.title ??
@@ -91,7 +101,8 @@ export const Channels = () => {
   const rows = channelDirectory(
     ui === "board"
       ? boardCatalogItems(data ?? [], enabled)
-      : [...(data ?? []), ...externalEveItems]
+      : [...(data ?? []), ...externalEveItems],
+    new Set(enabled)
   );
   const query = search.trim().toLowerCase();
   const visible = rows.filter((item) =>

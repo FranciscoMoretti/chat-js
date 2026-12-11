@@ -987,9 +987,9 @@ for (const width of [390, 740]) {
     if (!sceneBounds) {
       throw new Error("Missing preview scene controls");
     }
-    expect(settingsBox.y - (sceneBounds.y + sceneBounds.height)).toBeLessThan(
-      32
-    );
+    const gap = settingsBox.y - (sceneBounds.y + sceneBounds.height);
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(32);
     await expect(
       page.getByText("Loading preview…", { exact: true })
     ).toBeHidden();

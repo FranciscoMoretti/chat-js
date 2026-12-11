@@ -703,3 +703,13 @@
     grid-column: auto;
   }
 }
+
+@media (width < 32rem) and (max-height: 32rem) {
+  .create-root:has(.create-workspace) {
+    height: auto;
+    overflow: visible;
+  }
+  .create-workspace > .create-inspector {
+    flex: auto;
+  }
+}

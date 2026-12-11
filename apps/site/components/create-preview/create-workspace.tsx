@@ -15,8 +15,6 @@ import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Brand } from "@/components/brand";
 import { CreateSurface, PreviewTools } from "./create-surface";
 import { interfaceLabels } from "@/components/create-interfaces";
-import { supportsFactoryItem } from "@/components/create-factory-agent";
-import type { AppInterface } from "@/components/create-interfaces";
 import { EveCatalog } from "@/components/create-preview/eve-catalog";
 import { InterfacePicker } from "@/components/create-preview/interface-options";
 import { InstallationRequirements } from "@/components/create-preview/installation-panel";
@@ -107,53 +105,15 @@ const appSections = [
   { id: "appearance", label: "Appearance", Icon: Palette },
   { id: "plugins", label: "Plugins", Icon: Puzzle },
 ] as const;
-const sharedAdapter = (id: string) =>
-  id.startsWith("channel/") && supportsFactoryItem(id);
 
 const AppOverview = ({ open, configure, view }: WorkspaceProps) => {
-  const {
-    ui,
-    setUi,
-    channels,
-    installation,
-    update,
-    factoryAgent,
-    updateFactoryAgent,
-  } = useInstallation();
+  const { ui, setUi, channels, installation, factoryAgent } = useInstallation();
   const appCapabilities =
     ui === "board" ? factoryAgent.capabilities : (installation?.eve ?? []);
   const selectedChannels = new Set([
     ...channels.map((channel) => `channel/${channel}`),
     ...appCapabilities.filter((id) => id.startsWith("channel/")),
   ]);
-  const select = (next: AppInterface) => {
-    if (next === ui) {
-      return;
-    }
-    if (ui !== "none" && next !== "none" && installation) {
-      const chat = installation.eve ?? [];
-      const board = factoryAgent.capabilities;
-      const source = ui === "board" ? board : chat;
-      const target = next === "board" ? board : chat;
-      const adapters = source.filter(sharedAdapter);
-      const previous = target.filter(sharedAdapter);
-      if (
-        previous.length !== adapters.length ||
-        adapters.some((id) => !previous.includes(id))
-      ) {
-        const capabilities = [
-          ...target.filter((id) => !sharedAdapter(id)),
-          ...adapters,
-        ];
-        if (next === "board") {
-          updateFactoryAgent({ capabilities });
-        } else {
-          update({ ...installation, eve: capabilities });
-        }
-      }
-    }
-    setUi(next);
-  };
   const manageChannels = () => {
     open("channels");
   };
@@ -174,7 +134,7 @@ const AppOverview = ({ open, configure, view }: WorkspaceProps) => {
   return (
     <>
       <section className="flex flex-col gap-3 p-4">
-        <InterfacePicker ui={ui} setUi={select} />
+        <InterfacePicker ui={ui} setUi={setUi} />
       </section>
       <SelectedChannels ids={selectedChannels} onEdit={manageChannels} />
     </>
@@ -426,7 +386,7 @@ export const CreateWorkspace = () => {
             <SettingsWorkspace view={view} open={open} configure={configure} />
           </Tabs.Panel>
         )}
-        <PresetHandler />
+        {ui !== "none" && <PresetHandler />}
       </Tabs.Root>
     </PreviewOverrideProvider>
   );
