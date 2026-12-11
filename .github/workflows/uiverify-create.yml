@@ -5,8 +5,8 @@ on:
     branches: [main]
     paths:
       - "apps/site/**"
-      - "apps/chat/components/**"
-      - "apps/chat/chatjs/**"
+      - "apps/*/components/**"
+      - "apps/*/chatjs/**"
       - "apps/chat/scripts/**"
       - "apps/chat/hooks/**"
       - "apps/chat/lib/**"
@@ -22,8 +22,8 @@ on:
   pull_request:
     paths:
       - "apps/site/**"
-      - "apps/chat/components/**"
-      - "apps/chat/chatjs/**"
+      - "apps/*/components/**"
+      - "apps/*/chatjs/**"
       - "apps/chat/scripts/**"
       - "apps/chat/hooks/**"
       - "apps/chat/lib/**"
