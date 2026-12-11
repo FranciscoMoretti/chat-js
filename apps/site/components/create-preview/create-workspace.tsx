@@ -393,7 +393,7 @@ export const CreateWorkspace = () => {
             {view === "setup" && ui !== "none" && (
               <SetupSummary onConfigureSetup={configure} />
             )}
-            <ShareButton tab={view === "channels" ? "agent" : view} />
+            <ShareButton tab={view} />
             {ui === "none" ? (
               <WorkerCode />
             ) : (

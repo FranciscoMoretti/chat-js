@@ -15,7 +15,7 @@ import { usePresetCode } from "@/vendor/shadcn-create/hooks/use-design-system"
 import { useDesignSystemSearchParams } from "@/vendor/shadcn-create/lib/search-params"
 import { defaultAuthProviders } from "../../../../../packages/registry/installation"
 
-export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSections)[number]["value"] }) {
+export function ShareButton({ tab }: { readonly tab: "app" | "channels" | (typeof createSections)[number]["value"] }) {
   const [params] = useDesignSystemSearchParams()
   const presetCode = usePresetCode()
   const { installation, ui, channels, factoryAgent, factoryGateway, boardBackend, boardHosting, boardAuth, boardSearch, factoryStorage } = useInstallation()
@@ -31,6 +31,7 @@ export function ShareButton({ tab }: { readonly tab: "app" | (typeof createSecti
     if (ui === "none") {
       const agentUrl = new URL(url.pathname, url.origin)
       agentUrl.searchParams.set("ui", "none")
+      if (tab !== "app") agentUrl.searchParams.set("tab", tab)
       if (channels.length) agentUrl.searchParams.set("channels", channels.join(","))
       if (installation?.agent || installation?.eve?.length || installation?.registrySources?.length || installation?.eveRegistries) agentUrl.searchParams.set("app", encodeInstallationQuery(agentOnlySelection(installation, [...channels])).app)
       return agentUrl.toString()
