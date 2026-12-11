@@ -305,7 +305,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await search.click();
   await expect(searchButton).toBeVisible();
 
-  await page.getByRole("tab", { name: "App", exact: true }).click();
+  await page.getByRole("tab", { name: "Interface", exact: true }).click();
   await chat.check();
   await expect(board).not.toBeChecked();
   await expect(createPreview(page).getByTestId("factory-board")).toHaveCount(0);
@@ -654,6 +654,8 @@ test("Factory agent settings survive sharing and configure the generated worker"
   await expect(boardTools).toBeChecked();
   await expect(boardTools).toBeDisabled();
   await page.getByTestId("eve-channel/discord").getByRole("checkbox").check();
+  await boardTools.scrollIntoViewIfNeeded();
+  await uiVerify.snapshot("Board agent extension and channel");
   await page.getByRole("button", { name: "Back to Agent" }).click();
   await page
     .getByTestId("eve-instrumentation/braintrust")
@@ -671,8 +673,6 @@ test("Factory agent settings survive sharing and configure the generated worker"
     .getByRole("button", { name: "Search skills", exact: true })
     .click();
   await page.getByRole("checkbox", { name: /React best practices/u }).check();
-  await boardTools.scrollIntoViewIfNeeded();
-  await uiVerify.snapshot("Board agent extension and channel");
   await model.scrollIntoViewIfNeeded();
   await uiVerify.snapshot("Board agent configuration");
 
