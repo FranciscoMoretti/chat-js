@@ -1,21 +1,19 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
 import { generateRandomPreset, isPresetCode } from "shadcn/preset"
 
 import { useDesignSystemSearchParams } from "@/vendor/shadcn-create/lib/search-params"
 
 export function PresetHandler() {
-  const router = useRouter()
   const [params, setParams] = useDesignSystemSearchParams()
   const hasConverted = React.useRef(false)
 
   React.useEffect(() => {
     if (params.preset === "random") {
-      router.replace(`/create?preset=${generateRandomPreset()}`)
+      void setParams({ preset: generateRandomPreset() }, { history: "replace" })
     }
-  }, [params.preset, router])
+  }, [params.preset, setParams])
 
   React.useEffect(() => {
     if (hasConverted.current) {

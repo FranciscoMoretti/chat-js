@@ -45,8 +45,6 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
   // going shallow (#11060).
   const [, setParams] = useDesignSystemSearchParams()
 
-  const [preset, setPreset] = React.useState<string | null>(null)
-
   const entriesRef = React.useRef<string[]>([])
   const indexRef = React.useRef(0)
   const maxIndexRef = React.useRef(0)
@@ -54,15 +52,14 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
   const [index, setIndex] = React.useState(0)
   const [maxIndex, setMaxIndex] = React.useState(0)
 
-  const onPresetChange = React.useCallback((nextPreset: string) => {
-    setPreset(nextPreset)
+  // Seed before the first interaction, even if PresetSync is still hydrating.
+  React.useLayoutEffect(() => {
+    if (!entriesRef.current.length) {
+      entriesRef.current = [new URL(window.location.href).searchParams.get("preset") ?? ""]
+    }
   }, [])
 
-  React.useEffect(() => {
-    // Seed history from the settled URL. Opening a shared preset is not an edit.
-    if (preset === null) {
-      return
-    }
+  const onPresetChange = React.useCallback((preset: string) => {
     if (entriesRef.current.length === 0) {
       entriesRef.current = [preset]
       return
@@ -83,7 +80,7 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
     maxIndexRef.current = nextIndex
     setIndex(nextIndex)
     setMaxIndex(nextIndex)
-  }, [preset])
+  }, [])
 
   const canGoBack = index > 0
   const canGoForward = index < maxIndex

@@ -3,6 +3,7 @@
 import * as React from "react"
 import { type RegistryItem } from "shadcn/schema"
 
+import { usePreviewOverride } from "./preview-override"
 import { useIsMobile } from "@/vendor/shadcn-create/hooks/use-mobile"
 import { getThemesForBaseColor, STYLES } from "@/vendor/shadcn-create/registry/config"
 import {
@@ -36,6 +37,8 @@ export function Customizer({
   itemsByBase: Record<string, Pick<RegistryItem, "name" | "title" | "type">[]>
 }) {
   const [params] = useDesignSystemSearchParams()
+  const { clearOverride } = usePreviewOverride()
+  React.useEffect(() => clearOverride, [clearOverride])
   const isMobile = useIsMobile()
   const anchorRef = React.useRef<HTMLDivElement | null>(null)
 

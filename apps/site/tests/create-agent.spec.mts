@@ -87,7 +87,6 @@ for (const width of [1440, 845, 390]) {
     for (const [name, id] of [
       ["Tavily", "connection/tavily"],
       ["Firecrawl", "connection/firecrawl"],
-      ["Slack", "channel/slack"],
       ["Notion", "connection/notion"],
     ]) {
       const choice = page.getByRole("checkbox", {
@@ -103,22 +102,11 @@ for (const width of [1440, 845, 390]) {
             return false;
           }
           const selection = decodeAppPreset(code);
-          return id === "channel/slack"
-            ? selection.channels?.includes("slack")
-            : selection.eve?.includes(id);
+          return selection.eve?.includes(id);
         })
         .toBe(true);
     }
     /* oxlint-enable eslint/no-await-in-loop */
-    await expect(
-      page.getByTestId("eve-channel/slack").locator("img")
-    ).toHaveJSProperty("complete", true);
-    expect(
-      await page
-        .getByTestId("eve-channel/slack")
-        .locator("img")
-        .evaluate((image: HTMLImageElement) => image.naturalWidth)
-    ).toBeGreaterThan(0);
     await expect(
       page
         .getByTestId("eve-connection/notion")
@@ -144,7 +132,6 @@ for (const width of [1440, 845, 390]) {
       [
         "Tools",
         "Connections",
-        "Channels",
         "Skills",
         "Extensions",
         "Memory",
@@ -209,17 +196,24 @@ for (const width of [1440, 845, 390]) {
       page.getByText(/does not automatically delete provider memory/u)
     ).toBeVisible();
     await uiVerify.snapshot("agent native memory retention");
-    await jumpToCategory(page, width, "Channels", "channel");
-    const channels = catalog.getByRole("region", {
-      name: "Channels",
-      exact: true,
-    });
-    await expect(
-      channels.getByText("Web chat provided by ChatJS.")
-    ).toBeVisible();
+    await page.getByRole("button", { name: "Channels", exact: true }).click();
+    const channels = page.getByRole("region", { name: "Messaging channels" });
+    await channels
+      .getByRole("checkbox", { name: "Slack", exact: true })
+      .check();
     await expect(channels.getByTestId("eve-channel/web")).toHaveCount(0);
+    await expect(
+      page.getByTestId("eve-channel/slack").locator("img")
+    ).toHaveJSProperty("complete", true);
+    expect(
+      await page
+        .getByTestId("eve-channel/slack")
+        .locator("img")
+        .evaluate((image: HTMLImageElement) => image.naturalWidth)
+    ).toBeGreaterThan(0);
     await uiVerify.snapshot("agent native channels and composition");
     await page.screenshot({ path: testInfo.outputPath("channels.png") });
+    await page.getByRole("button", { name: "Back to Agent" }).click();
     await jumpToCategory(page, width, "Tools", "tool");
     const attachment = catalog.getByRole("checkbox", {
       name: "Attach Workspace File",
@@ -458,18 +452,20 @@ test("Native defaults can be unchecked without reinstalling the remaining tools"
   await bash.scrollIntoViewIfNeeded();
   await uiVerify.snapshot("native defaults with Bash unchecked");
   await page.screenshot({ path: testInfo.outputPath("native-defaults.png") });
+  await page.getByRole("button", { name: "Channels", exact: true }).click();
   const slack = page.getByRole("checkbox", {
-    name: "Slack (channel/slack)",
+    name: "Slack",
     exact: true,
   });
   await slack.check();
+  await page.getByRole("button", { name: "Back to Agent" }).click();
   await expect(
-    page.getByRole("button", { name: "Selected · 7", exact: true })
+    page.getByRole("button", { name: "Selected · 6", exact: true })
   ).toBeVisible();
-  await page.getByRole("button", { name: "Selected · 7", exact: true }).click();
+  await page.getByRole("button", { name: "Selected · 6", exact: true }).click();
   await expect(
     page.getByTestId("capability-list").getByRole("checkbox")
-  ).toHaveCount(7);
+  ).toHaveCount(6);
   await expect(bash).toHaveCount(0);
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   const recipe = commandAppPreset(
@@ -580,32 +576,38 @@ test("Existing service logos render across every agent category", async ({
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await expect(page.getByTestId("eve-connection/candid")).toBeAttached();
   // Load offscreen images too, so this verifies the entire local asset set.
-  await page.locator("img").evaluateAll((images) => {
-    for (const image of images) {
-      if (image instanceof HTMLImageElement) {
-        image.loading = "eager";
+  const verifyLogos = async (items: readonly (typeof services)[number][]) => {
+    await page.locator("img").evaluateAll((images) => {
+      for (const image of images) {
+        if (image instanceof HTMLImageElement) {
+          image.loading = "eager";
+        }
       }
-    }
-  });
-  await Promise.all(
-    services.map(async ([id]) => {
-      const card = page.getByTestId(`eve-${id}`);
-      await expect(
-        card.locator('[data-capability-visual="brand"]')
-      ).toBeVisible();
-      await expect
-        .poll(
-          async () =>
-            await card
-              .locator("img")
-              .evaluate(
-                (image: HTMLImageElement) =>
-                  image.complete && image.naturalWidth > 0
-              )
-        )
-        .toBe(true);
-    })
-  );
+    });
+    await Promise.all(
+      items.map(async ([id]) => {
+        const card = page.getByTestId(`eve-${id}`);
+        await expect(
+          card.locator('[data-capability-visual="brand"]')
+        ).toBeVisible();
+        await expect
+          .poll(
+            async () =>
+              await card
+                .locator("img")
+                .evaluate(
+                  (image: HTMLImageElement) =>
+                    image.complete && image.naturalWidth > 0
+                )
+          )
+          .toBe(true);
+      })
+    );
+  };
+  await verifyLogos(services.filter(([id]) => !id.startsWith("channel/")));
+  await page.getByRole("button", { name: "Channels", exact: true }).click();
+  await verifyLogos(services.filter(([id]) => id.startsWith("channel/")));
+  await page.getByRole("button", { name: "Back to Agent" }).click();
   const capture = async (theme: string) => {
     await jumpToCategory(page, 1440, "Connections", "connection");
     await uiVerify.snapshot(`complete service logos ${theme}`);

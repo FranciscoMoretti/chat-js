@@ -22,13 +22,18 @@ export const checkCreateHistory = async (page: Page, origin: string) => {
       })
       .toBe(true);
   };
-  await page.goto(`${origin}/create?preset=b4Xa52`, {
+  await page.goto(`${origin}/create?tab=appearance&preset=b4Xa52`, {
     waitUntil: "domcontentloaded",
   });
   await expect(
     page.getByRole("button", { name: "Get Code", exact: true }).first()
   ).toBeEnabled();
-  await page.getByRole("tab", { name: "Appearance", exact: true }).click();
+  await expect(
+    page.getByRole("tab", { name: "Appearance", exact: true })
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.frameLocator("iframe").getByTestId("chat-preview")
+  ).toBeVisible();
   await expect(presetButton).toHaveAttribute("title", "--preset b4Xa52");
   await expect(undo).toBeDisabled();
   await expect(redo).toBeDisabled();
@@ -50,7 +55,12 @@ export const checkCreateHistory = async (page: Page, origin: string) => {
   await expect(
     page.getByRole("button", { name: "Get Code", exact: true }).first()
   ).toBeEnabled();
-  await page.getByRole("tab", { name: "Appearance", exact: true }).click();
+  await expect(
+    page.getByRole("tab", { name: "Appearance", exact: true })
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.frameLocator("iframe").getByTestId("chat-preview")
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Theme Green", exact: true })
   ).toBeVisible();

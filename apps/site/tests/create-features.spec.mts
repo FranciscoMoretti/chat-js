@@ -53,6 +53,7 @@ for (const width of [1440, 390]) {
     await expect(publish).toBeChecked();
     await publish.scrollIntoViewIfNeeded();
     await uiVerify.snapshot("publication tool in Agent");
+    await page.getByRole("tab", { name: "App", exact: true }).click();
     await page.getByRole("tab", { name: "Appearance", exact: true }).click();
     const download = preview.getByRole("button", {
       name: "Download launch-budget.csv",
@@ -101,7 +102,7 @@ test("Create sections share selections, dependencies and the install command", a
   const originalDocument = await preview.locator("body").elementHandle();
   await expect(
     page.getByRole("tablist", { name: "Create workspace" }).getByRole("tab")
-  ).toHaveText(["App", "Appearance", "Plugins", "Agent", "Setup"]);
+  ).toHaveText(["App", "Agent", "Setup"]);
   await page.getByRole("tab", { name: "Plugins", exact: true }).click();
   const panel = page.getByRole("region", { name: "Configure your app" });
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText([
@@ -199,6 +200,7 @@ test("Create sections share selections, dependencies and the install command", a
     .click();
   await uiVerify.snapshot("square setup provider tiles light");
   await page.screenshot({ path: testInfo.outputPath("stack-desktop.png") });
+  await page.getByRole("tab", { name: "App", exact: true }).click();
   await page.getByRole("tab", { name: "Plugins", exact: true }).click();
   expect(
     await originalDocument?.evaluate((element) => element.isConnected)
@@ -211,6 +213,7 @@ test("Create sections share selections, dependencies and the install command", a
   await expect(
     page.getByTestId("eve-connection/linear").getByRole("checkbox")
   ).toBeChecked();
+  await page.getByRole("tab", { name: "App", exact: true }).click();
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   await page
     .getByRole("button", { name: "Tool examples", exact: true })
@@ -376,6 +379,7 @@ for (const width of [1440, 390]) {
       path: testInfo.outputPath("ai-tools.png"),
       animations: "disabled",
     });
+    await page.getByRole("tab", { name: "App", exact: true }).click();
     await page.getByRole("tab", { name: "Plugins", exact: true }).click();
     await unchangedFrame();
     const feedback = page.getByRole("switch", {
@@ -436,6 +440,7 @@ for (const width of [1440, 390]) {
       page.getByRole("checkbox", { name: "Desktop", exact: true })
     ).toBeInViewport();
     await uiVerify.snapshot("platform plugins");
+    await page.getByRole("tab", { name: "App", exact: true }).click();
     await page.getByRole("tab", { name: "Plugins", exact: true }).click();
     await unchangedFrame();
     await page.getByRole("tab", { name: "Appearance", exact: true }).click();
@@ -838,6 +843,7 @@ for (const width of [1440, 390]) {
     await expect(
       page.getByRole("tab", { name: "Setup", exact: true })
     ).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "App", exact: true }).click();
     await page.getByRole("tab", { name: "Appearance", exact: true }).click();
     expect(await page.locator('iframe[title="Preview"]').boundingBox()).toEqual(
       frameBounds
@@ -971,11 +977,19 @@ for (const width of [390, 740]) {
     if (!viewportBox || !settingsBox) {
       throw new Error("Missing Create layout");
     }
-    expect(settingsBox.height).toBeLessThan(220);
-    expect(viewportBox.height).toBeGreaterThan(400);
-    expect(settingsBox.y - (viewportBox.y + viewportBox.height)).toBeLessThan(
-      32
-    );
+    expect(settingsBox.height).toBeGreaterThan(200);
+    expect(viewportBox.height).toBeGreaterThan(200);
+    const scene = page.getByRole("group", {
+      name: "Preview scene",
+      exact: true,
+    });
+    const sceneBounds = await scene.boundingBox();
+    if (!sceneBounds) {
+      throw new Error("Missing preview scene controls");
+    }
+    const gap = settingsBox.y - (sceneBounds.y + sceneBounds.height);
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(32);
     await expect(
       page.getByText("Loading preview…", { exact: true })
     ).toBeHidden();
@@ -998,10 +1012,6 @@ for (const width of [390, 740]) {
           element.scrollHeight > element.clientHeight
       )
     ).toBe(true);
-    const scene = page.getByRole("group", {
-      name: "Preview scene",
-      exact: true,
-    });
     const sceneBox = await scene.boundingBox();
     if (!sceneBox) {
       throw new Error("Missing scene controls");
@@ -1154,6 +1164,7 @@ for (const media of ["image", "video"]) {
         .scrollIntoViewIfNeeded();
       await uiVerify.snapshot(`${media} generation in native Tools category`);
       await page.screenshot({ path: testInfo.outputPath(`${media}-tool.png`) });
+      await page.getByRole("tab", { name: "App", exact: true }).click();
       await page.getByRole("tab", { name: "Plugins", exact: true }).click();
       const viewer = page.getByRole("switch", {
         name: `${title} viewer`,

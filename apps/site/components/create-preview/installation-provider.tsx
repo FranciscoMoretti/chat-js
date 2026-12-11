@@ -118,6 +118,31 @@ const InstallationContext = createContext<InstallationContextValue | null>(
   null
 );
 
+const isSharedChannel = (id: string) =>
+  id.startsWith("channel/") && supportsFactoryItem(id);
+
+const transferredCapabilities = (
+  from: AppInterface,
+  to: AppInterface,
+  chat: string[],
+  board: string[]
+) => {
+  if (from === to || from === "none" || to === "none") {
+    return null;
+  }
+  const source = from === "board" ? board : chat;
+  const target = to === "board" ? board : chat;
+  const previous = target.filter(isSharedChannel);
+  const channels = source.filter(isSharedChannel);
+  if (
+    previous.length === channels.length &&
+    channels.every((id) => previous.includes(id))
+  ) {
+    return null;
+  }
+  return [...target.filter((id) => !isSharedChannel(id)), ...channels];
+};
+
 const noChannels: ProjectChannel[] = [];
 const noSources: NonNullable<InstallationSelection["registrySources"]> = [];
 const registryKey = (sources: readonly RegistrySource[]) =>
@@ -492,6 +517,21 @@ export const InstallationProvider = ({
             },
             { ui, tab: "app" }
           );
+          return;
+        }
+        const capabilities = transferredCapabilities(
+          activeUi,
+          ui,
+          installation?.eve ?? [],
+          factoryAgent.capabilities
+        );
+        if (installation && capabilities) {
+          const changes = { ui, tab: "app" } as const;
+          if (ui === "board") {
+            saveFactoryAgent({ ...factoryAgent, capabilities }, changes);
+          } else {
+            saveInstallation({ ...installation, eve: capabilities }, changes);
+          }
           return;
         }
         void setParams({ ui, tab: "app" });

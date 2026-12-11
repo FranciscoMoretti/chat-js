@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import {
   createCatalog,
   registryChoices,
@@ -141,19 +142,29 @@ const ChatAgentConfiguration = ({
 
 export const AgentConfiguration = ({
   onConfigureSetup,
+  headingAction,
 }: {
   readonly onConfigureSetup: ConfigureSetup;
+  readonly headingAction?: ReactNode;
 }) => {
   const { ui } = useInstallation();
+  const heading = (
+    <h1 className="text-2xl font-semibold tracking-tight">Build your agent</h1>
+  );
   return (
     <div
       className="h-full overflow-y-auto overscroll-contain"
       data-testid="agent-scroll"
     >
       <div className="mx-auto max-w-6xl space-y-8 px-5 py-6 sm:px-8 sm:py-10">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Build your agent
-        </h1>
+        {headingAction === undefined ? (
+          heading
+        ) : (
+          <header className="flex flex-wrap items-center justify-between gap-3">
+            {heading}
+            {headingAction}
+          </header>
+        )}
         {ui === "board" ? (
           <FactoryAgentConfiguration>
             <AgentSandbox />
