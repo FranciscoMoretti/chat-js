@@ -328,6 +328,19 @@ test("refresh responses cannot replace the saved authorization-server pins", asy
   expect(mocks.save).toHaveBeenCalledTimes(1);
 });
 
+test("a missing or foreign callback session cannot fall back to existing credentials", async () => {
+  mocks.read.mockResolvedValueOnce(null).mockResolvedValueOnce({
+    ...stored,
+    mcpConnectorId: "other",
+  });
+  await expect(provider().adoptState("missing")).rejects.toThrow(
+    "Invalid MCP OAuth session"
+  );
+  await expect(provider().adoptState("foreign")).rejects.toThrow(
+    "Invalid MCP OAuth session"
+  );
+});
+
 test("callback states cannot be adopted after a connector changes server URL", async () => {
   stored = { ...stored, serverUrl: "https://other.example.test/mcp" };
   await expect(provider().adoptState("state")).rejects.toThrow(

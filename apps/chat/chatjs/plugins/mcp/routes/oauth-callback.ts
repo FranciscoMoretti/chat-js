@@ -1,3 +1,4 @@
+import { auth } from "@/lib/auth";
 import { MissingCredentialsError } from "@/lib/required-credentials";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
@@ -9,9 +10,8 @@ import {
   removeMcpClient,
 } from "@/chatjs/plugins/mcp/oauth/mcp-client-manager";
 import {
-  deletePendingSessionByState,
+  consumePendingOAuthSession,
   getMcpConnectorById,
-  getSessionByState,
 } from "@/chatjs/plugins/mcp/db/mcp-queries";
 import { createModuleLogger } from "@/lib/logger";
 import { invalidateAllMcpCaches } from "@/chatjs/plugins/mcp/oauth/cache";
@@ -55,14 +55,10 @@ const oauthFailureResponse = (
   >,
   oauthError: unknown
 ): NextResponse => {
-  const errorMessage =
-    oauthError instanceof Error ? oauthError.message : "Token exchange failed";
   log.error(
     {
       connectorId: connector.id,
-      error: oauthError,
-      errorMessage,
-      errorStack: oauthError instanceof Error ? oauthError.stack : undefined,
+      errorType: oauthError instanceof Error ? oauthError.name : "unknown",
     },
     "OAuth token exchange failed"
   );
@@ -77,17 +73,7 @@ const oauthFailureResponse = (
 export const GET = async (
   request: ReadonlyNativeSurface<NextRequest>
 ): Promise<NextResponse> => {
-  const {
-    code,
-    state,
-    error,
-    error_description: errorDesc,
-  } = loadMcpOAuthCallbackSearchParams(request);
-
-  log.info(
-    { error, hasCode: Boolean(code), hasState: Boolean(state) },
-    "OAuth callback received"
-  );
+  const { code, state, error } = loadMcpOAuthCallbackSearchParams(request);
 
   try {
     requireMcpCredentials();
@@ -98,47 +84,49 @@ export const GET = async (
     throw setupError;
   }
 
-  if (hasNonEmptyValue(error)) {
-    log.error({ error, errorDesc }, "OAuth error from provider");
-    const pending = hasNonEmptyValue(state)
-      ? await getSessionByState({ state })
-      : undefined;
-    if (pending && !pending.tokens && hasNonEmptyValue(state)) {
-      const deleted = await deletePendingSessionByState({ state });
-      if (deleted) {
-        await removeMcpClient(deleted.mcpConnectorId, state);
-        invalidateAllMcpCaches(deleted.mcpConnectorId);
-      }
-    }
-    return redirectToConnector({
-      connectorId: pending?.mcpConnectorId,
-      errorMessage:
-        "Authorization was not completed. Please try connecting again.",
-    });
-  }
-  if (!(hasNonEmptyValue(code) && hasNonEmptyValue(state))) {
-    log.error(
-      { code: Boolean(code), state: Boolean(state) },
-      "Missing code or state"
-    );
+  const cancel = hasNonEmptyValue(error);
+  if (!hasNonEmptyValue(state) || !(cancel || hasNonEmptyValue(code))) {
     return redirectToConnector({
       errorMessage: "Missing authorization code or state parameter",
     });
   }
 
-  // Look up the session by state
-  const session = await getSessionByState({ state });
-
-  if (!session) {
-    log.error({ state }, "Session not found for state");
+  // Desktop opens the system browser. Both sessions must authenticate as
+  // the same connector owner, even when they have different cookie jars.
+  const login = await auth.api.getSession({
+    headers: request.headers,
+    query: { disableCookieCache: true },
+  });
+  const userId = login?.user.id;
+  if (!hasNonEmptyValue(userId)) {
+    return redirectToConnector({
+      errorMessage:
+        "Sign in to the account that started this connection and try again.",
+    });
+  }
+  const session = await consumePendingOAuthSession({
+    state,
+    userId,
+    cancel,
+  });
+  if (!session || !hasNonEmptyValue(session.state)) {
     return redirectToConnector({
       errorMessage: "Invalid or expired session. Please try again.",
     });
   }
 
-  // Get the connector to get its configuration
+  if (cancel || !hasNonEmptyValue(code)) {
+    await removeMcpClient(session.mcpConnectorId, state);
+    invalidateAllMcpCaches(session.mcpConnectorId);
+    return redirectToConnector({
+      connectorId: session.mcpConnectorId,
+      errorMessage:
+        "Authorization was not completed. Please try connecting again.",
+    });
+  }
+
   const connector = await getMcpConnectorById({ id: session.mcpConnectorId });
-  if (!connector) {
+  if (connector?.userId !== userId) {
     log.error({ connectorId: session.mcpConnectorId }, "Connector not found");
     return redirectToConnector({
       errorMessage: "MCP connector not found",
@@ -158,7 +146,7 @@ export const GET = async (
     });
 
     // Complete the OAuth flow (don't connect first - just exchange the code)
-    await mcpClient.finishAuth(code, state);
+    await mcpClient.finishAuth(code, session.state);
     invalidateAllMcpCaches(connector.id);
 
     log.info(

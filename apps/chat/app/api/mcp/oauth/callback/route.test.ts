@@ -9,29 +9,18 @@ const HTTP_STATUS = {
 };
 const PUBLIC_ORIGIN = "https://chat.example.test";
 
-const mocks = vi.hoisted(() => {
-  const params: {
-    code: string | null;
-    error: string | null;
-    error_description: string | null;
-    state: string;
-  } = {
-    code: "code",
-    error: null,
-    error_description: null,
-    state: "state",
-  };
-  return {
-    deleteSession: vi.fn(),
-    finishAuth: vi.fn(),
-    getConnector: vi.fn(),
-    getSession: vi.fn(),
-    invalidate: vi.fn(),
-    params,
-    removeClient: vi.fn(),
-    requireCredentials: vi.fn(),
-  };
-});
+const mocks = vi.hoisted(() => ({
+  consume: vi.fn(),
+  finishAuth: vi.fn(),
+  getConnector: vi.fn(),
+  getSession: vi.fn(),
+  invalidate: vi.fn(),
+  removeClient: vi.fn(),
+  requireCredentials: vi.fn(),
+}));
+vi.mock("@/lib/auth", () => ({
+  auth: { api: { getSession: mocks.getSession } },
+}));
 vi.mock("@/chatjs/plugins/mcp/setup", () => ({
   requireMcpCredentials: mocks.requireCredentials,
 }));
@@ -43,9 +32,8 @@ vi.mock("@/chatjs/plugins/mcp/oauth/cache", () => ({
   invalidateAllMcpCaches: mocks.invalidate,
 }));
 vi.mock("@/chatjs/plugins/mcp/db/mcp-queries", () => ({
-  deletePendingSessionByState: mocks.deleteSession,
+  consumePendingOAuthSession: mocks.consume,
   getMcpConnectorById: mocks.getConnector,
-  getSessionByState: mocks.getSession,
 }));
 vi.mock("@/lib/logger", () => ({
   createModuleLogger: (): {
@@ -53,23 +41,35 @@ vi.mock("@/lib/logger", () => ({
     info: (...arguments_: readonly unknown[]) => unknown;
   } => ({ error: vi.fn(), info: vi.fn() }),
 }));
-vi.mock("@/chatjs/plugins/mcp/search/mcp-search-params.server", () => ({
-  loadMcpOAuthCallbackSearchParams: (): typeof mocks.params => mocks.params,
-}));
-
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.params = {
-    code: "code",
-    error: null,
-    error_description: null,
-    state: "state",
-  };
+  mocks.getSession.mockResolvedValue({ user: { id: "owner" } });
 });
 
+it.each(["code=code", "error=access_denied"])(
+  "requires an authenticated account before processing %s",
+  async (result) => {
+    mocks.getSession.mockResolvedValue(null);
+    const response = await GET(
+      new NextRequest(
+        `${PUBLIC_ORIGIN}/api/mcp/oauth/callback?${result}&state=state`
+      )
+    );
+    expect(response.headers.get("location")).toContain(
+      "/settings/connectors?error="
+    );
+    expect(mocks.consume).not.toHaveBeenCalled();
+    expect(mocks.finishAuth).not.toHaveBeenCalled();
+    expect(mocks.removeClient).not.toHaveBeenCalled();
+  }
+);
+
 it("returns a successful proxy-hosted callback to the browser's origin", async () => {
-  mocks.getSession.mockResolvedValue({ mcpConnectorId: "connector" });
-  mocks.getConnector.mockResolvedValue({ id: "connector" });
+  mocks.consume.mockResolvedValue({
+    mcpConnectorId: "connector",
+    state: "private-key",
+  });
+  mocks.getConnector.mockResolvedValue({ id: "connector", userId: "owner" });
 
   const response = await GET(
     new NextRequest(
@@ -77,7 +77,12 @@ it("returns a successful proxy-hosted callback to the browser's origin", async (
     )
   );
 
-  expect(mocks.finishAuth).toHaveBeenCalledWith("code", "state");
+  expect(mocks.consume).toHaveBeenCalledWith({
+    state: "state",
+    userId: "owner",
+    cancel: false,
+  });
+  expect(mocks.finishAuth).toHaveBeenCalledWith("code", "private-key");
   expect(response.status).toBe(HTTP_STATUS.temporaryRedirect);
   expect(response.headers.get("location")).toBe(
     "/settings/connectors/connector?connected=1"
@@ -125,18 +130,13 @@ it("redirects an OAuth callback with an explicit setup error before accessing co
 });
 
 it("provider cancellation deletes only pending state and returns a safe connector-scoped message", async () => {
-  mocks.params = {
-    code: null,
-    error: "access_denied",
-    error_description: "secret provider detail",
+  mocks.consume.mockResolvedValue({
+    mcpConnectorId: "connector",
     state: "state",
-  };
-  const pending = { mcpConnectorId: "connector", state: "state", tokens: null };
-  mocks.getSession.mockResolvedValue(pending);
-  mocks.deleteSession.mockResolvedValue(pending);
+  });
   const response = await GET(
     new NextRequest(
-      "https://chat.example.test/api/mcp/oauth/callback?error=access_denied&state=state"
+      "https://chat.example.test/api/mcp/oauth/callback?error=access_denied&state=state&error_description=secret"
     )
   );
   const location = new URL(
@@ -148,73 +148,42 @@ it("provider cancellation deletes only pending state and returns a safe connecto
     "Authorization was not completed. Please try connecting again."
   );
   expect(location.toString()).not.toContain("secret");
-  expect(mocks.deleteSession).toHaveBeenCalledWith({ state: "state" });
+  expect(mocks.consume).toHaveBeenCalledWith({
+    state: "state",
+    userId: "owner",
+    cancel: true,
+  });
   expect(mocks.removeClient).toHaveBeenCalledWith("connector", "state");
   expect(mocks.invalidate).toHaveBeenCalledWith("connector");
 });
 
-it.each([
-  undefined,
-  {
-    mcpConnectorId: "connector",
-    state: "state",
-    tokens: { access_token: "active" },
-  },
-])(
-  "provider errors do not delete an authenticated or unmatched session: %j",
-  async (
-    session: Readonly<
-      | {
-          mcpConnectorId: string;
-          state: string;
-          readonly tokens: { readonly access_token: string };
-        }
-      | undefined
-    >
-  ) => {
-    mocks.params = {
-      code: null,
-      error: "access_denied",
-      error_description: null,
-      state: "state",
-    };
-    mocks.getSession.mockResolvedValue(session);
-    const response = await GET(
-      new NextRequest(
-        "https://chat.example.test/api/mcp/oauth/callback?error=access_denied&state=state"
-      )
-    );
-    const location = new URL(
-      response.headers.get("location") ?? "",
-      PUBLIC_ORIGIN
-    );
-    expect(location.pathname).toBe(
-      session ? "/settings/connectors/connector" : "/settings/connectors"
-    );
-    expect(mocks.deleteSession).not.toHaveBeenCalled();
-    expect(mocks.removeClient).not.toHaveBeenCalled();
-    expect(mocks.invalidate).not.toHaveBeenCalled();
-  }
-);
-
-it("an attempt completed between lookup and deletion retains its client", async () => {
-  mocks.params = {
-    code: null,
-    error: "access_denied",
-    error_description: null,
-    state: "state",
-  };
-  mocks.getSession.mockResolvedValue({
-    mcpConnectorId: "connector",
-    state: "state",
-    tokens: null,
-  });
-  mocks.deleteSession.mockResolvedValue(null);
-  await GET(
+it("does not invalidate another account's client on rejected cancellation", async () => {
+  mocks.consume.mockResolvedValue(null);
+  const response = await GET(
     new NextRequest(
-      "https://chat.example.test/api/mcp/oauth/callback?error=access_denied&state=state"
+      `${PUBLIC_ORIGIN}/api/mcp/oauth/callback?error=access_denied&state=state`
     )
+  );
+  expect(response.headers.get("location")).toContain(
+    "/settings/connectors?error="
   );
   expect(mocks.removeClient).not.toHaveBeenCalled();
   expect(mocks.invalidate).not.toHaveBeenCalled();
 });
+
+it.each([null, "other"])(
+  "rechecks ownership before exchange for connector owner %s",
+  async (userId) => {
+    mocks.consume.mockResolvedValue({
+      mcpConnectorId: "connector",
+      state: "private-key",
+    });
+    mocks.getConnector.mockResolvedValue({ id: "connector", userId });
+    await GET(
+      new NextRequest(
+        `${PUBLIC_ORIGIN}/api/mcp/oauth/callback?code=code&state=state`
+      )
+    );
+    expect(mocks.finishAuth).not.toHaveBeenCalled();
+  }
+);

@@ -3,10 +3,22 @@ import type {
   OAuthClientMetadata,
   OAuthTokens,
 } from "@ai-sdk/mcp";
-import { and, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  sql,
+} from "drizzle-orm";
 import type { McpOAuthSession } from "@/chatjs/plugins/mcp/db/mcp-schema";
 import { db } from "@/lib/db/client";
-import { mcpOAuthSession } from "@/chatjs/plugins/mcp/db/mcp-schema";
+import {
+  mcpConnector,
+  mcpOAuthSession,
+} from "@/chatjs/plugins/mcp/db/mcp-schema";
 import { createModuleLogger } from "@/lib/logger";
 
 const AUTHENTICATED_SESSION_LIMIT = 1;
@@ -110,7 +122,7 @@ const requireSessionByState = async (
     .where(eq(mcpOAuthSession.state, state));
   const session = rows.at(FIRST_QUERY_ROW_INDEX);
   if (!session) {
-    throw new Error(`Session with state ${state} not found`);
+    throw new Error("OAuth session not found");
   }
   return session;
 };
@@ -191,7 +203,7 @@ const updateSessionByState = async ({
     .returning();
   const session = sessionRows.at(FIRST_QUERY_ROW_INDEX);
   if (!session) {
-    throw new Error(`Session with state ${state} not found`);
+    throw new Error("OAuth session not found");
   }
   return session;
 };
@@ -212,7 +224,7 @@ const saveTokensAndCleanup = async ({
   const session = sessionRows.at(FIRST_QUERY_ROW_INDEX);
 
   if (!session) {
-    throw new Error(`Session with state ${state} not found`);
+    throw new Error("OAuth session not found");
   }
 
   try {
@@ -235,20 +247,41 @@ const saveTokensAndCleanup = async ({
 
   return session;
 };
-/** Remove only an unfinished OAuth attempt, atomically preserving any token winner.
- * @param {Readonly<{ state: string }>} options - State identifying the unfinished authorization attempt.
- * @returns {Promise<McpOAuthSession | null>} The removed row when no token winner was present.
- */
-const deletePendingSessionByState = async (
-  options: Readonly<{ state: string }>
-): Promise<McpOAuthSession | null> => {
-  const { state } = options;
-  const [session] = await db
-    .delete(mcpOAuthSession)
-    .where(
-      and(eq(mcpOAuthSession.state, state), isNull(mcpOAuthSession.tokens))
+// Claim or cancel in one statement. Rotate the public state before exchanging
+// the code so concurrent callbacks cannot reuse it, even on another instance.
+// The SDK uses the new private key to read the same verifier and store tokens.
+const consumePendingOAuthSession = async ({
+  state,
+  userId,
+  cancel,
+}: {
+  readonly state: string;
+  readonly userId: string;
+  readonly cancel: boolean;
+}): Promise<{ mcpConnectorId: string; state: string | null } | null> => {
+  const pending = and(
+    eq(mcpOAuthSession.state, state),
+    isNull(mcpOAuthSession.tokens),
+    sql`${mcpOAuthSession.createdAt} > now() - interval '10 minutes'`,
+    inArray(
+      mcpOAuthSession.mcpConnectorId,
+      db
+        .select({ id: mcpConnector.id })
+        .from(mcpConnector)
+        .where(eq(mcpConnector.userId, userId))
     )
-    .returning();
+  );
+  const fields = {
+    mcpConnectorId: mcpOAuthSession.mcpConnectorId,
+    state: mcpOAuthSession.state,
+  };
+  const [session] = cancel
+    ? await db.delete(mcpOAuthSession).where(pending).returning(fields)
+    : await db
+        .update(mcpOAuthSession)
+        .set({ state: crypto.randomUUID() })
+        .where(and(pending, isNotNull(mcpOAuthSession.codeVerifier)))
+        .returning(fields);
   return session ?? null;
 };
 const deleteSessionByState = async ({
@@ -269,7 +302,7 @@ const deleteSessionsByConnectorId = async ({
 };
 export {
   createOAuthSession,
-  deletePendingSessionByState,
+  consumePendingOAuthSession,
   deleteSessionByState,
   deleteSessionsByConnectorId,
   getAuthenticatedSession,

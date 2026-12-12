@@ -276,7 +276,7 @@ const mcpProcedures = {
         });
       }
       log.info(
-        { authUrl: authUrl.toString(), connectorId: connector.id },
+        { connectorId: connector.id },
         "OAuth authorization URL generated"
       );
 
