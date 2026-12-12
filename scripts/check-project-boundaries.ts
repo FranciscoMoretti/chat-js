@@ -9,14 +9,16 @@ const moduleKey = (file: string) => file.replace(/\.[cm]?[jt]sx?$/u, "");
 const mounted = new Set([...host.keys()].map(moduleKey));
 const layerModules = (layer: string) =>
   new Set(
-    [
-      ...new Bun.Glob("**/*").scanSync(
-        path.join(root, "packages", layer, "next")
-      ),
-    ].map(moduleKey)
+    [...new Bun.Glob("**/*").scanSync(path.join(root, "packages", layer))].map(
+      moduleKey
+    )
   );
-const web = layerModules("web");
-const ui = layerModules("ui");
+const web = layerModules("web/next");
+const ui = layerModules("ui/next");
+const runtime = layerModules("hosting/runtime");
+const adapters = "packages/hosting/adapters/";
+const adapterModules = layerModules("hosting/adapters");
+const adapterRoot = /^packages\/hosting\/adapters\/[^/]+\//u;
 
 const injected =
   /^(?:chatjs\/(?:generated|providers)\/|(?:app\.config|agent\.config|integrations\/database|lib\/db\/schema|lib\/eve\/worker-(?:root|dependencies))$)/u;
@@ -34,6 +36,7 @@ const directories = [
   "packages/ui",
   "packages/agent",
   "packages/hosting",
+  "packages/observability",
   "packages/registry/src/ui",
   "packages/cli/src",
 ];
@@ -59,13 +62,32 @@ const crossesRuntimeBoundary = (
   specifier: string,
   target: string
 ) => {
-  const runtime = "packages/hosting/runtime/";
-  if (!source.startsWith(runtime)) {
+  const runtimeRoot = "packages/hosting/runtime/";
+  const adapter = adapterRoot.exec(source)?.[0];
+  if (source.startsWith(runtimeRoot)) {
+    // A relative import must resolve in the standalone runtime, even if
+    // a host also installs a module at that location.
+    return specifier.startsWith(".")
+      ? !target.startsWith(runtimeRoot) ||
+          !runtime.has(moduleKey(target.slice(runtimeRoot.length)))
+      : !specifier.startsWith("node:");
+  }
+  if (adapter === undefined) {
     return false;
   }
-  return specifier.startsWith(".")
-    ? !target.startsWith(runtime)
-    : /^(?:next(?:\/|$)|@\/)/u.test(specifier);
+  if (!specifier.startsWith(".")) {
+    return /^(?:next(?:\/|$)|@\/)/u.test(specifier);
+  }
+  // Adapters compile in the app with the runtime installed under lib/.
+  if (!target.startsWith(adapter)) {
+    return true;
+  }
+  const key = moduleKey(target.slice(adapter.length));
+  return !(
+    key === "integrations/database" ||
+    (key.startsWith("lib/") && runtime.has(key.slice(4))) ||
+    adapterModules.has(moduleKey(target.slice(adapters.length)))
+  );
 };
 
 const checkFile = async (

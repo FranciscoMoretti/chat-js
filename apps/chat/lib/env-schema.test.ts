@@ -107,7 +107,8 @@ test("core environment ignores credentials owned by absent integrations", async 
 });
 
 test("database and worker validation only require credentials for their own service", async () => {
-  const { databaseEnvSchema, eveEnvSchema } = await import("./hosting-env");
+  const { databaseEnvSchema } = await import("./db/env-schema");
+  const { eveEnvSchema } = await import("./eve/env-schema");
   const database = { DATABASE_URL: "postgresql://localhost/chatjs" };
   expect(databaseEnvSchema.parse(database).DATABASE_URL).toBe(
     database.DATABASE_URL

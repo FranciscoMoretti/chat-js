@@ -1,0 +1,13 @@
+{
+  "name": "@chatjs/observability",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "22.13.10",
+    "pino": "^9.9.0",
+    "typescript": "6.0.2"
+  }
+}

@@ -19,6 +19,16 @@ Installed registry files in **our reference app** are disposable generated outpu
 
 The ChatJS adapter derives current output ownership from the resolved installation plan, plus composition-generator and provider-configuration outputs. The mirror rejects unauthorized current outputs, path traversal and symlinked destinations before publishing. Treat the manifest as ownership configuration: adding a path authorizes its later deletion. It is not an inventory of every app file.
 
+## Hosting and observability
+
+The Next host mounts these additional sources when it assembles Chat and Board.
+
+- `packages/hosting/adapters/{eve,postgres}/` supply deployment settings, authentication and database access.
+- `packages/observability/pino/` provides structured logging under `lib/`.
+- `packages/web/next/lib/eve/` owns EVE client requests, the worker health probe and web worker configuration. The standalone scaffold calls `defineAgent` directly.
+
+The web health route passes the EVE probe and application dependencies to the shared readiness check. The runtime in `packages/hosting/runtime/` runs independently of the host and database.
+
 ## Native UI variants
 
 Feature state, queries, mutations and library-independent presentation stay shared. `ui-implementations.ts` explicitly declares the few feature-level boundaries that need different native composition. Each entry names an installed target, its canonical Base source (the unsuffixed reference implementation), and a neighboring `.radix.tsx` implementation. Boundaries that need different UI SDK composition also declare a `.ui-sdk.tsx` file. The remaining UI SDK boundaries share the unsuffixed implementation. Ordinary components import shadcn directly. Repeated compositions such as hints, action buttons and navigation links have small native implementations, rather than duplicating application state or translating JSX.

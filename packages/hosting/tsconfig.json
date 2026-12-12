@@ -7,9 +7,16 @@
     "strict": true,
     "target": "ESNext",
     "types": ["node", "bun"],
+    "rootDirs": ["runtime", "adapters/eve/lib", "adapters/postgres/lib"],
     "paths": {
       "chat": ["./node_modules/chat", "../../node_modules/chat"]
     }
   },
-  "include": ["board/**/*.ts", "runtime/**/*.ts", "worker.mts"]
+  "include": [
+    "board/**/*.ts",
+    "runtime/**/*.ts",
+    "adapters/*/lib/**/*.ts",
+    "worker.mts",
+    "readiness.test.ts"
+  ]
 }

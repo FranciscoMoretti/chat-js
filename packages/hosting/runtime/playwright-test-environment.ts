@@ -15,3 +15,20 @@ export const isPlaywrightTestEnvironment = (
   isNonEmptyString(env.PLAYWRIGHT_TEST_BASE_URL) ||
   isEnabledFlag(env.PLAYWRIGHT) ||
   isEnabledFlag(env.CI_PLAYWRIGHT);
+
+const isPlaywrightTestEnvironmentEnabled = isPlaywrightTestEnvironment(
+  process.env
+);
+
+export const playwrightDefault = (
+  value: unknown,
+  fallback: string
+): unknown => {
+  if (
+    isPlaywrightTestEnvironmentEnabled &&
+    (value === null || value === undefined || value === "")
+  ) {
+    return fallback;
+  }
+  return value;
+};

@@ -4,7 +4,7 @@ import { EveUsageReconciliationBusyError } from "@/lib/eve/usage-reconciliation-
 import { databaseConnection } from "./connection";
 import { db } from "./client";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { databaseEnvSchema } from "@/lib/hosting-env";
+import { databaseEnvSchema } from "@/lib/db/env-schema";
 import postgres from "postgres";
 import { z } from "zod";
 import { isDeepStrictEqual } from "node:util";
