@@ -978,17 +978,11 @@ for (const width of [1440, 390]) {
         path: testInfo.outputPath("registry-sources-dark.png"),
       });
       await themeToggle.click();
-      await page.getByRole("button", { name: "Share", exact: true }).click();
-      const shared = await page.evaluate(
-        async () => await navigator.clipboard.readText()
-      );
-      const sharedUrl = new URL(shared);
-      expect(sharedUrl.pathname).toBe("/create");
-      expect(sharedUrl.searchParams.get("tab")).toBe("agent");
-      await page.goto(shared);
-    } else {
-      await page.reload();
     }
+    const url = new URL(page.url());
+    expect(url.pathname).toBe("/create");
+    expect(url.searchParams.get("tab")).toBe("agent");
+    await page.reload();
     await expect(agentTab).toHaveAttribute("aria-selected", "true");
     await expect(svg).toBeChecked();
     await expect(insight).toBeChecked();

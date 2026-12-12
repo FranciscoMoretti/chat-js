@@ -590,12 +590,8 @@ test("Get Code selects each library without replacing the preview", async ({
     preview.getByRole("button", { name: "Send", exact: true })
   ).toBeEnabled();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  const shared = await page.evaluate(
-    async () => await navigator.clipboard.readText()
-  );
-  expect(new URL(shared).searchParams.get("base")).toBe("ui-sdk");
-  await page.goto(shared);
+  await expect(page).toHaveURL(/[?&]base=ui-sdk(?:&|$)/u);
+  await page.reload();
   await expect(preview.getByTestId("chat-preview")).toBeVisible();
   await page
     .getByRole("button", { name: "Get Code", exact: true })

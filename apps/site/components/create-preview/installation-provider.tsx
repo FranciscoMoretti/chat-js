@@ -195,7 +195,7 @@ export const InstallationProvider = ({
     boardBackend: parseAsStringLiteral(factoryBoardBackends).withDefault(
       defaultFactoryBoardBackend
     ),
-    // Test-only fault injection; never included in shared or installation URLs.
+    // Test-only fault injection. Excluded from the installation command.
     __previewScenario: parseAsStringLiteral([
       "ready",
       "mutation-error",

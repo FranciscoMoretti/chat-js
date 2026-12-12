@@ -44,7 +44,6 @@ import type {
 import { ModeSwitcher } from "@/vendor/shadcn-create/components/mode-switcher";
 import { PresetHandler } from "@/vendor/shadcn-create/components/preset-handler";
 import { PreviewOverrideProvider } from "@/vendor/shadcn-create/components/preview-override";
-import { ShareButton } from "@/vendor/shadcn-create/components/share-button";
 import {
   Worker,
   WorkerAgent,
@@ -441,7 +440,6 @@ export const CreateWorkspace = () => {
               {view === "setup" && ui !== "none" && (
                 <SetupSummary onConfigureSetup={configure} />
               )}
-              <ShareButton tab={view} />
               {ui === "none" ? (
                 <WorkerCode />
               ) : (

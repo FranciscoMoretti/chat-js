@@ -91,7 +91,7 @@ test("live Create shares production plugin controllers", async ({
   expect(backendRequests).toEqual([]);
 });
 
-test("native controls style the open production dialog and Share restores the full installation", async ({
+test("native controls style the open production dialog and the browser URL restores the full installation", async ({
   page,
   uiVerify,
 }) => {
@@ -105,7 +105,7 @@ test("native controls style the open production dialog and Share restores the fu
     storage: { source: "s3", options: { bucket: "public-files" } },
   };
   await page.goto(
-    `/create?item=preview-02&app=${encodeAppPreset(installationSelectionSchema.parse(selection))}&__previewScenario=mutation-error`
+    `/create?item=preview-02&app=${encodeAppPreset(installationSelectionSchema.parse(selection))}`
   );
   await expect(page).toHaveURL(/app=agent1_[A-Za-z0-9_-]+(?:&|$)/u);
   const preview = page.frameLocator('iframe[title="Preview"]');
@@ -135,11 +135,7 @@ test("native controls style the open production dialog and Share restores the fu
     .not.toBe(initialRadius);
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  const shareUrl = await page.evaluate(
-    async () => await navigator.clipboard.readText()
-  );
-  const shared = new URL(shareUrl);
+  const shared = new URL(page.url());
   expect(shared.searchParams.get("app")).toMatch(/^agent1_[A-Za-z0-9_-]+$/u);
   const restored = readInstallationInput(shared.searchParams.get("app") ?? "");
   expect({ ...restored, plugins: restored.plugins.toSorted() }).toEqual({
@@ -152,7 +148,7 @@ test("native controls style the open production dialog and Share restores the fu
   expect(shared.searchParams.has("scenario")).toBe(false);
   expect(shared.searchParams.has("__previewScenario")).toBe(false);
   expect(shared.searchParams.has("preset")).toBe(true);
-  await page.goto(shareUrl);
+  await page.reload();
   await expect(preview.getByTestId("chat-preview")).toHaveAttribute(
     "data-style",
     "lyra"
@@ -179,11 +175,7 @@ test("native controls style the open production dialog and Share restores the fu
   await expect(
     preview.getByRole("button", { name: /^Chat menu:/u })
   ).toBeVisible();
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  const disabledUrl = await page.evaluate(
-    async () => await navigator.clipboard.readText()
-  );
-  await page.goto(disabledUrl);
+  await page.reload();
   await expect(preview.getByTestId("chat-preview")).toBeVisible();
   await expect(preview.getByTestId("message-upvote")).toHaveCount(0);
   await expect(

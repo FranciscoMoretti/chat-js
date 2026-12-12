@@ -26,15 +26,9 @@ const commandSelection = (command: string | null) =>
       ?.code ?? ""
   );
 
-const shareUrl = async (page: Page, expectedState: string) => {
-  await page.evaluate(async () => {
-    await navigator.clipboard.writeText("");
-  });
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  const read = async () =>
-    await page.evaluate(async () => await navigator.clipboard.readText());
-  await expect.poll(read).toContain(expectedState);
-  return await read();
+const configurationUrl = async (page: Page, expectedState: string) => {
+  await expect.poll(() => page.url()).toContain(expectedState);
+  return page.url();
 };
 
 test("Chat app controls use the selected icon library", async ({
@@ -152,7 +146,7 @@ test("Board applies and exports the ChatJS appearance preset", async ({
     radius: "none",
   });
   await page.keyboard.press("Escape");
-  const shared = await shareUrl(page, `preset=${code}`);
+  const shared = await configurationUrl(page, `preset=${code}`);
   expect(new URL(shared).searchParams.get("ui")).toBe("board");
 });
 
@@ -268,13 +262,14 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await uiVerify.snapshot("Board-only install command");
   await page.keyboard.press("Escape");
 
-  const shared = await shareUrl(page, "ui=board");
+  const shared = await configurationUrl(page, "ui=board");
   const params = new URL(shared).searchParams;
   expect(params.get("ui")).toBe("board");
-  expect(params.has("preset")).toBe(true);
+  const preset = params.get("preset") ?? "b0";
   expect(params.has("factory")).toBe(false);
   expect(params.get("tab")).toBe("agent");
   await page.goto(shared);
+  expect(new URL(page.url()).searchParams.get("preset") ?? "b0").toBe(preset);
   await expect(agentTab).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "App", exact: true }).click();
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
@@ -292,7 +287,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await expect(searchButton).toHaveCount(0);
   await expect(thread).toContainText("Publishing guide");
   await uiVerify.snapshot("Board Plugins with Search disabled");
-  const sharedWithoutSearch = await shareUrl(page, "boardSearch=false");
+  const sharedWithoutSearch = await configurationUrl(page, "boardSearch=false");
   await page.goto(sharedWithoutSearch);
   await expect(search).not.toBeChecked();
   await expect(searchButton).toHaveCount(0);
@@ -399,11 +394,10 @@ test("Board Setup shares and exports the chosen backend", async ({
   await expect(infrastructure).toContainText(
     "Use temporary storage for local development."
   );
-  const sharedMemory = await shareUrl(page, "boardBackend=postgres");
-  expect(
-    decodeAppPreset(new URL(sharedMemory).searchParams.get("app") ?? "").storage
-      ?.source
-  ).toBe("memory");
+  await expect(page).toHaveURL(/[?&]app=agent1_/u);
+  await page.reload();
+  await expect(postgres).toBeChecked();
+  await expect(memory).toBeChecked();
 
   const r2 = storage.getByRole("radio", { name: "Cloudflare R2" });
   await r2.check();
@@ -424,7 +418,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
-  const shared = await shareUrl(page, "boardBackend=postgres");
+  const shared = await configurationUrl(page, "boardBackend=postgres");
   expect(new URL(shared).searchParams.get("boardBackend")).toBe("postgres");
   expect(new URL(shared).searchParams.get("boardAuth")).toBe("google");
   await page.goto(shared);
@@ -543,7 +537,7 @@ test("Board shares Chat's gateway catalog and exports the selected adapter", asy
   await model.fill("gpt-5-nano");
   await expect(model).toHaveAttribute("aria-invalid", "false");
 
-  const shared = await shareUrl(page, "boardGateway=openai");
+  const shared = await configurationUrl(page, "boardGateway=openai");
   expect(new URL(shared).searchParams.get("boardGateway")).toBe("openai");
   await page.goto(shared);
   await agent.click();
@@ -703,7 +697,7 @@ test("Factory agent settings survive sharing and configure the generated worker"
   }
   await page.keyboard.press("Escape");
 
-  const shared = await shareUrl(page, "factoryAgent=");
+  const shared = await configurationUrl(page, "factoryAgent=");
   await page.goto(shared);
   await agent.click();
   await expect(model).toHaveValue("openai/gpt-4.1-mini");
@@ -724,7 +718,7 @@ test("Factory agent settings survive sharing and configure the generated worker"
     selection.eve
   );
   await page.keyboard.press("Escape");
-  const agentUrl = await shareUrl(page, "ui=none");
+  const agentUrl = await configurationUrl(page, "ui=none");
   await page.goto(agentUrl);
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   expect(commandSelection(await standalone.textContent()).eve).toEqual(
@@ -844,7 +838,7 @@ test("Board Setup exports self-hosted Factory and keeps hosting in shared links"
   });
   await page.keyboard.press("Escape");
 
-  const url = await shareUrl(page, "boardHosting=");
+  const url = await configurationUrl(page, "boardHosting=");
   expect(new URL(url).searchParams.get("boardHosting")).toBe("self-hosted");
   await page.goto(url);
   await expect(
@@ -884,7 +878,7 @@ test("Create exports a Slack-only agent without an application", async ({
   await expect(command).not.toContainText("--base");
   await expect(page.locator('iframe[title="Preview"]')).toHaveCount(0);
   await page.keyboard.press("Escape");
-  const url = await shareUrl(page, "ui=none");
+  const url = await configurationUrl(page, "ui=none");
   await page.goto(url);
   await expect(
     page.getByRole("region", { name: "Selected channels" })
@@ -899,7 +893,8 @@ test("Create exports a Slack-only agent without an application", async ({
   ).toContainText("Slack");
   await page.getByRole("button", { name: "Edit channels" }).click();
   await page.getByRole("checkbox", { name: "Slack", exact: true }).uncheck();
-  const chatUrl = await shareUrl(page, "app=");
+  await expect(page).not.toHaveURL(/[?&]channels=slack/u);
+  const chatUrl = await configurationUrl(page, "tab=channels");
   expect(new URL(chatUrl).searchParams.get("tab")).toBe("channels");
   await page.goto(chatUrl);
   await expect(

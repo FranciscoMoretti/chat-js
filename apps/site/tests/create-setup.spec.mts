@@ -16,7 +16,6 @@ for (const ui of ["chat", "board"] as const) {
       name: "Toggle theme",
       exact: true,
     });
-    const share = page.getByRole("button", { name: "Share", exact: true });
     const summary = page.getByRole("button", { name: "Your app summary" });
     const getCode = page.getByRole("button", { name: "Get Code", exact: true });
     await expect(getCode).toBeEnabled();
@@ -41,16 +40,15 @@ for (const ui of ["chat", "board"] as const) {
       return Math.max(...centers);
     };
 
-    const desktopControls = [theme, share, summary, getCode, tabs];
+    const desktopControls = [theme, summary, getCode, tabs];
     await expectSingleRow(desktopControls);
     if (ui === "board") {
-      await uiVerify.snapshot("Setup navbar at 1152px");
+      await uiVerify.snapshot("Setup navigation and Get Code at 1152px");
     }
     await page.setViewportSize({ width: 1024, height: 800 });
     await expectSingleRow(desktopControls);
 
     await page.setViewportSize({ width: 390, height: 800 });
-    await expect(share).toBeHidden();
     const actionsY = await expectSingleRow([theme, summary, getCode]);
     const [tabsY] = await row([tabs]);
     expect(tabsY).toBeGreaterThan(actionsY);

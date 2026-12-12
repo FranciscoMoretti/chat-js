@@ -1,8 +1,5 @@
 import { installationSelectionSchema } from "../../../packages/registry/installation";
-import {
-  readInstallationInput,
-  encodeAppPreset,
-} from "../../../packages/registry/app-preset";
+import { encodeAppPreset } from "../../../packages/registry/app-preset";
 import { commandAppPreset, attachPreviewFile } from "./create-fixtures.mts";
 /* eslint-disable no-await-in-loop -- Each native picker interaction must settle before the next. */
 import assert from "node:assert/strict";
@@ -350,10 +347,7 @@ try {
   await page.getByRole("button", { name: "Toggle theme", exact: true }).click();
   await frame.locator('[data-mode="dark"]').waitFor();
   await capture("create-custom-dark");
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  const share = await page.evaluate(
-    async () => await navigator.clipboard.readText()
-  );
+  const configurationUrl = page.url();
   const sharedPreset = await code();
   await page
     .getByRole("button", { name: "Tool examples", exact: true })
@@ -376,7 +370,7 @@ try {
   await frame.getByText("Hello from my app", { exact: true }).waitFor();
   await frame.getByText(/This is a local preview/u).waitFor();
 
-  await page.goto(share, { waitUntil: "domcontentloaded" });
+  await page.goto(configurationUrl, { waitUntil: "domcontentloaded" });
   await waitForPreset(sharedPreset);
   assert.equal(await code(), sharedPreset);
   await page
@@ -461,26 +455,27 @@ try {
     token: "private",
     app: encodeAppPreset(
       installationSelectionSchema.parse({
+        gateway: "vercel",
         storage: { source: "s3", options: { bucket: "public-bucket" } },
       })
     ),
   });
   await page.goto(`${origin}/create?${publicQuery}`);
   await waitForPreset("b0");
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  const publicLink = new URL(
-    await page.evaluate(async () => await navigator.clipboard.readText())
-  );
-  assert.equal(publicLink.searchParams.has("token"), false);
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  const publicCommand = await dialog
+    .getByTestId("create-command")
+    .textContent();
   assert.equal(
-    readInstallationInput(publicLink.searchParams.get("app") ?? "").storage
-      ?.options?.bucket,
+    commandAppPreset(publicCommand).storage?.options.bucket,
     "public-bucket"
   );
+  assert.doesNotMatch(publicCommand ?? "", /private/u);
   publicQuery.set(
     "app",
     encodeAppPreset(
       installationSelectionSchema.parse({
+        gateway: "vercel",
         storage: {
           source: "s3",
           options: { bucket: "public-bucket", secret: "private" },
@@ -489,8 +484,9 @@ try {
     )
   );
   await page.goto(`${origin}/create?${publicQuery}`);
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Share", exact: true })
+    dialog.getByRole("button", { name: "Copy Command", exact: true })
   ).toBeDisabled();
 
   await page.goto(`${origin}/create?preset=invalid`);
