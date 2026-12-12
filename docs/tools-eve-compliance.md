@@ -6,7 +6,7 @@ Audited against the installed `npm:@chat-js/eve@0.61.0-chatjs.0` documentation a
 
 The definition format follows EVE's ordinary-tool API. The follow-up fix propagates unexpected exceptions, native authorization signals, and cancellation unchanged. Expected domain failures are explicitly reported with `usage.fail()` and remain application results with cost receipts. Nested execution remains deliberately restricted internal composition, not a second EVE dispatcher.
 
-The findings below describe the initial audit. Current behavior and restrictions are documented in [Authoring Tools](../apps/docs/tools/authoring.mdx).
+The findings below describe the initial audit. Current behavior and restrictions are documented in [Build a tool](../apps/docs/tools/build.mdx).
 
 ## What matches
 

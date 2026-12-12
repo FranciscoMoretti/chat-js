@@ -1,0 +1,49 @@
+---
+title: Install registry items
+description: "Choose the right registry URL, preview an installation, and add tools, plugins or providers to a new or existing ChatJS application."
+---
+
+An **item URL** such as `https://example.com/r/text-stats.json` installs one integration. An **index URL** such as `https://example.com/r/registry.json` lists a collection. If you have an index, look for the publisher's installation command or [browse the collection](#browse-a-registry-in-create).
+
+## Preview a tool
+
+Run these commands from the root of a [ChatJS app](/quickstart). Replace the example URL with the publisher's item URL. Review the file targets, dependencies and source before installing code from another repository.
+
+```bash
+item=https://example.com/r/text-stats.json
+bunx chat-js@beta add "$item" --dry-run
+bunx chat-js@beta add "$item"
+```
+
+Use [`--files-only`](/cli/add#inspect-activation-first) to inspect source separately. The CLI also accepts built-in names, [namespace addresses](/registry/namespaces) and local JSON paths. Remote items require HTTPS, with HTTP allowed on loopback for local testing.
+
+## Choose the right command
+
+Replace `ITEM` with the individual item URL. A new app takes its selections from [create](/cli/create). In an existing app, [add](/cli/add) requires `--replace` to switch the selected provider.
+
+| Item | New app | Existing app |
+| --- | --- | --- |
+| Tool | `create my-app --tool ITEM` | `add ITEM` |
+| Plugin | `create my-app --plugin ITEM` | `add --plugin ITEM` |
+| Gateway | `create my-app --gateway ITEM` | `add --gateway ITEM --replace` |
+| Storage | `create my-app --storage-provider ITEM` | `add --storage-provider ITEM --replace` |
+| Sandbox | `create my-app --sandbox-provider ITEM` | `add --sandbox-provider ITEM --replace` |
+
+Prefix each command with `bunx chat-js@beta`. For example, install a gateway while creating a new app.
+
+```bash
+bunx chat-js@beta create my-app \
+  --gateway https://example.com/r/acme-gateway.json
+```
+
+Review [model overrides](/gateways/build#switch-an-existing-app) when switching gateways. For storage, supply any required `--storage-config` options and [migrate existing objects](/storage#changing-providers) before switching production traffic.
+
+## Browse a registry in Create
+
+Open [ChatJS Create](https://www.chatjs.dev/create?tab=agent), choose **Agent → Add registry** and paste the public index URL. Select an item and check **Get Code** for the generated command. Create looks for item files beside the index unless you [configure installation addresses](/cli/create#external-registries-in-create).
+
+This dialog supports ChatJS tools, plugins and EVE capabilities. Use the CLI for external gateways, storage and sandbox providers. For a standalone EVE item, follow the [EVE installation instructions](/registry/publish#publish-for-standalone-eve).
+
+## Verify the installation
+
+Set the requested credentials in `.env.local`, run `bun run check-env` and `bun run test:types`, then exercise the feature. If a plugin adds database tables, follow the [migration steps](/plugins/using-plugins#database-migrations). The CLI generates registrations automatically. After a direct shadcn installation of a tool or plugin, run [sync](/cli/sync) yourself.

@@ -9,6 +9,8 @@ npx chat-js@beta add [items...] [options]
 
 Accepts built-in names, standard `@namespace/item` addresses, complete item URLs, and local registry JSON paths. Run inside a ChatJS app with `chat.config.ts`.
 
+[Install a registry item](/registry/installation) using its individual URL. To distribute your own integration, [create a registry](/registry/create).
+
 Run `chat-js add --dry-run` in a terminal to browse tools, plugins, and providers and preview your selection. You can also enter a registry address. With `--yes` or in a script, supply the items or provider flags on the command line.
 
 | Flag | Default | Description |
@@ -67,7 +69,7 @@ Gateway replacement updates the gateway discriminator and provider configuration
 If source installation or registration fails, the command exits unsuccessfully. Previous tool-provider source is restored, but newly installed source or packages may remain. Review the partial installation and retry the same `add` command with `--overwrite`, or integrate the source manually and run `sync`. This CLI supports creation, add, explicit exclusive replacement, and plugin removal with `chat-js remove`. It does not automatically upgrade older app templates.
 
 - [Tool Registry](/tools/overview) explains customizations.
-- [Tools](/tools/authoring) explains authoring.
+- [Build a tool](/tools/build) covers execution and rendering.
 
 ## Inspect activation first
 

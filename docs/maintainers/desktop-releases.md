@@ -1,9 +1,6 @@
----
-title: Desktop Release Process
-description: "Follow the repository release workflow for publishing matched CLI and registry prereleases and distributing the Electron companion’s artifacts."
----
+# Desktop Release Process
 
-This page describes the ChatJS monorepo release process. Scaffolded apps receive the Electron source and Forge configuration, but do not inherit this release automation. For your own app, start with [Desktop Distribution](/deployment/desktop).
+This page describes the ChatJS monorepo release process. Scaffolded apps receive the Electron source and Forge configuration, but do not inherit this release automation. For your own app, start with [Desktop Distribution](https://www.chatjs.dev/docs/deployment/desktop).
 
 ## Release Flow
 
@@ -17,7 +14,7 @@ The release flow is:
 4. The npm release workflow publishes the public packages versioned by Changesets. Its Changesets publish command excludes the `chat-js` CLI during beta
 5. The desktop artifact workflow reads the new `apps/electron/package.json` version, builds macOS, Windows, and Linux artifacts, and publishes them to GitHub Releases under the package-scoped tag `@chat-js/electron@<version>`
 
-This workflow publishes downloadable installers. Its package-scoped tags are skipped by the default updater's [SemVer release filter](https://github.com/electron/update.electronjs.org/blob/main/src/updates.ts), so these releases do not provide automatic updates through `update.electronjs.org`. For your own app, use compatible tags such as `v1.2.3` and the platform requirements in [Desktop Distribution](/deployment/desktop).
+This workflow publishes downloadable installers. Its package-scoped tags are skipped by the default updater's [SemVer release filter](https://github.com/electron/update.electronjs.org/blob/main/src/updates.ts), so these releases do not provide automatic updates through `update.electronjs.org`. For your own app, use compatible tags such as `v1.2.3` and the platform requirements in [Desktop Distribution](https://www.chatjs.dev/docs/deployment/desktop).
 
 That keeps versioning, changelogs, and release triggering consistent for packages managed by Changesets. The publish destinations are:
 

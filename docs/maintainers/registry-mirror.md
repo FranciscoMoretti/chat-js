@@ -1,7 +1,4 @@
----
-title: Registry Mirror
-description: "Edit registry-owned source, regenerate the copies consumed by the reference app, and check the mirror manifest before committing a change."
----
+# Registry Mirror
 
 Use `registry-mirror` when developing registry items in the ChatJS repository. It copies the selected registry source into `apps/chat` and keeps the running reference app up to date.
 
@@ -45,6 +42,6 @@ The check reports drift without changing output. When preparing a scaffold updat
 
 If generation fails, existing output stays in place. The initial app launch waits, or an already running preview is marked stale. Fix the source and save to retry. File publication is not atomic across the whole installation.
 
-For module internals, shutdown behavior and runner comparisons, see `packages/registry/DEVELOPMENT.md` in the repository. Use [Building and Testing](/registry/testing) to verify an item before distribution.
+For module internals, shutdown behavior and runner comparisons, see `packages/registry/DEVELOPMENT.md` in the repository. Use [Building and Testing](registry-testing.md) to verify an item before distribution.
 
-The mirror and [Registry Validation](/registry/validation) reuse the same ChatJS assembly module. The mirror publishes the demo snapshot while validation checks a consumer snapshot. Neither maintains a separate list of plugin files.
+The mirror and [Registry Validation](registry-validation.md) reuse the same ChatJS assembly module. The mirror publishes the demo snapshot while validation checks a consumer snapshot. Neither maintains a separate list of plugin files.

@@ -1,7 +1,4 @@
----
-title: Git Worktrees
-description: "Run two ChatJS checkouts side by side with Git worktrees, install their dependencies, and find the app URLs assigned to each development environment."
----
+# Git Worktrees
 
 Use a separate Git worktree when you need to run two versions of the ChatJS repository at once. Each checkout has its own dependencies and local environment files.
 
@@ -15,7 +12,7 @@ cd ../chatjs-feature-auth
 bun install
 ```
 
-Configure the reference app's credentials in the worktree's root `.env.local`, as you would for a fresh checkout. Use an isolated database when testing schema changes. See [Neon branching](/cookbook/neon-branching) for the repository helpers.
+Configure the reference app's credentials in the worktree's root `.env.local`, as you would for a fresh checkout. Use an isolated database when testing schema changes. See [Neon branching](neon-branching.md) for the repository helpers.
 
 ## Give the checkout its own ports
 

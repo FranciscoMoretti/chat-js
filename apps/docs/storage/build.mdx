@@ -1,5 +1,5 @@
 ---
-title: Custom Storage
+title: Build a storage provider
 description: "Build a ChatJS storage adapter, declare its registry contract and non-secret options, and verify the installed provider with real file operations."
 ---
 
@@ -45,7 +45,7 @@ For this S3 wrapper, declare `files-sdk`, `@aws-sdk/client-s3`, `@aws-sdk/s3-pre
 
 ## Install and verify
 
-Publish the generated JSON through your registry, then run:
+Follow [Create a registry](/registry/create) to package the factory and its metadata. [Publish your registry](/registry/publish), then substitute your item URL and options in this command.
 
 ```bash
 npx chat-js@beta create my-app --yes \

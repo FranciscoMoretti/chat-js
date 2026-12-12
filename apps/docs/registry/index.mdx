@@ -1,55 +1,30 @@
 ---
-title: Registry Overview
-description: "Explore the ChatJS registry, distinguish tools and plugins from provider selections, and locate the canonical source and generated installation files."
+title: Registry overview
+description: "Find the right integration for your app, install editable source, or share your own tools, plugins and providers through a shadcn registry."
 ---
 
-Use the ChatJS registry to install editable source and the dependencies required by your selected extensions. shadcn distributes and installs items. The ChatJS CLI configures the app and generates tool registrations from installed descriptors.
+A registry is a collection of installable source files and their dependencies. Each **item** describes one integration. ChatJS uses shadcn to install those files and the ChatJS CLI to connect them to your app. You own the installed source and can edit it.
 
-## Categories
+## Use an existing item
 
-Choose a category based on what you want to change in your app.
+If someone shared an item URL, [install the item](/registry/installation) directly. If they shared a registry index, you can browse supported items in ChatJS Create or [configure a namespace](/registry/namespaces) for repeated use.
 
-| Category | App behavior | Start here |
+## Build an integration
+
+Start with what you want to change. You can implement an integration for one app and decide later whether to distribute it.
+
+| Goal | Use | Build |
 | --- | --- | --- |
-| Gateways | Select or replace the AI backend | [Choose a gateway](/gateways/overview) |
-| File Storage | Select or replace the file storage adapter | [Choose storage](/storage) |
-| Sandboxes | Select execution infrastructure for tools and supported persistent EVE sessions | [Configure sandboxes](/deployment/sandboxes) |
-| Tools | Add server tools and their result renderers to an existing app | [Install tools](/tools/install) |
-| Plugins | Add optional app capabilities and integrations | [Choose plugins](/plugins/overview) |
+| Connect a model API | [Gateways](/gateways/overview) | [Build a gateway](/gateways/build) |
+| Add an agent action | [Tools](/tools/overview) | [Build a tool](/tools/build) |
+| Add an app feature | [Plugins](/plugins/overview) | [Build a plugin](/plugins/build) |
+| Store files | [File storage](/storage/providers) | [Build a storage provider](/storage/build) |
+| Run commands | [Sandboxes](/sandboxes/providers) | [Build a sandbox provider](/sandboxes/build) |
 
-Select providers during `create` or change them later with `add`. Use `--gateway`, `--storage-provider`, or `--sandbox-provider` to select the provider, and pass `--replace` when switching an installed provider. For tools and plugins, run `chat-js add <item>` and follow the item’s setup instructions. See [add](/cli/add) for options and examples.
+## Share your work
 
-## Agent categories and app plugins
+[Create a registry](/registry/create) in your own repository, test it in a fresh app, then [publish the files](/registry/publish) over HTTPS. One registry can distribute several kinds of items. You can share a direct installation command without getting listed in the built-in catalog.
 
-In Create, tools belong under **Agent → Tools** and Deep Research under **Agent → Extensions**. This placement is independent of **Source: ChatJS** and **Requires ChatJS**. Image/video generation and file publication require application services. Research runs independently and can optionally use ChatJS presentation.
+## Where the code goes
 
-Image, video and spreadsheet viewers remain optional **Plugins**. Sharing is a plugin and Desktop is under **Setup → Platforms**. Installing a generation or publication tool does not install a viewer.
-
-The native EVE distribution under `dist/r/eve/` excludes application presentation and services. It supports ordinary tool modules and bundles of native agent files, including Deep Research. See [Deep Research](/tools/deep-research) for its two installation options.
-
-## Source and ownership
-
-| Location in the repository | Responsibility |
-| --- | --- |
-| `packages/registry/src/gateways/<id>/gateway.ts` | Canonical gateway implementations |
-| `packages/registry/src/storage/<id>/storage-provider.ts` | Canonical storage adapter entry points |
-| `packages/registry/src/tools/<id>/` | Canonical tools and renderers |
-| `packages/registry/registry-items.ts` | Media tool definitions and collection of installable items |
-| `packages/registry/registry.ts` | Assemble the item and storage catalogs and validate the registry |
-| `packages/registry/dist/r/` | Generated registry JSON for distribution |
-| `apps/chat/chatjs/core/gateway/` | Shared gateway source copied into every generated app |
-| `packages/cli/` | App creation, installation, and registration generation |
-| `apps/chat/` | Working reference app and app template source |
-
-Author and test TypeScript source. The registry build serializes metadata and runs shadcn to embed that source in distributable JSON. Do not edit generated JSON.
-
-Your app owns the installed source. Its selected gateway occupies `chatjs/providers/gateway.ts`. Built-in registry tools coexist under `chatjs/tools/<id>/`. Keep manual tool registrations in `integrations/tools/execution.ts` and `integrations/tools/ui.ts`, leaving `tools.ts` and `ui.ts` to the generator. Product tools under `tools/platform/` remain part of the app.
-
-## Registry guides
-
-- [Namespaces](/registry/namespaces) explains item addresses and installation targets.
-- [Authoring and publishing](/registry/authoring) explains the source-to-JSON workflow.
-- [Publish a third-party registry item](/registry/third-party) shows how to host your own registry and verify installation.
-- [Registry Mirror](/registry/mirror) explains how to preview canonical changes in the reference app.
-- [Registry validation](/registry/validation) explains dependency ownership, composed type checks and real-install parity.
-- [Building and testing](/registry/testing) explains how to verify distributed items.
+The item declares its file targets. A gateway installs at `chatjs/providers/gateway.ts`. Tools can coexist under `chatjs/tools/<id>/`. Keep app-owned tool registrations in `integrations/tools/execution.ts` and `integrations/tools/ui.ts`. The CLI regenerates the installed lists during [sync](/cli/sync). See [Source ownership](/core/source-ownership) before editing generated files.
