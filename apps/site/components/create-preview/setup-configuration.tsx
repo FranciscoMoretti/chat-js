@@ -1,4 +1,5 @@
 "use client";
+import { IntegrationChecklist } from "./integration-checklist";
 import { ChoiceSearch } from "./choice-search";
 
 import type { CreateIcon } from "../../../../packages/registry/create-icons";
@@ -597,6 +598,7 @@ export const SetupConfiguration = () => {
                   </>
                 )}
                 <FileStorageSetup />
+                <IntegrationChecklist />
               </div>
             </Section>
             {!board &&

@@ -1,7 +1,15 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import { Boxes, Bot, LayoutGrid, Palette, Puzzle, Server } from "lucide-react";
+import {
+  ArrowUpRight,
+  Boxes,
+  Bot,
+  LayoutGrid,
+  Palette,
+  Puzzle,
+  Server,
+} from "lucide-react";
 import { useCallback, useMemo, useEffect, useRef, useState } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useMounted } from "@/vendor/shadcn-create/hooks/use-mounted";
@@ -97,13 +105,7 @@ const WorkspaceTabList = ({
 );
 
 const AppOverview = ({ open, configure, view }: WorkspaceProps) => {
-  const { ui, setUi, channels, installation, boardAgent } = useInstallation();
-  const appCapabilities =
-    ui === "board" ? boardAgent.capabilities : (installation?.eve ?? []);
-  const selectedChannels = new Set([
-    ...channels.map((channel) => `channel/${channel}`),
-    ...appCapabilities.filter((id) => id.startsWith("channel/")),
-  ]);
+  const { ui, setUi } = useInstallation();
   const manageChannels = () => {
     open("channels");
   };
@@ -126,7 +128,33 @@ const AppOverview = ({ open, configure, view }: WorkspaceProps) => {
       <section className="flex flex-col gap-3 p-4">
         <InterfacePicker ui={ui} setUi={setUi} />
       </section>
-      <SelectedChannels ids={selectedChannels} onEdit={manageChannels} />
+      <SelectedChannels onEdit={manageChannels} />
+      {ui === "none" && (
+        <div className="space-y-2 border-t p-4 text-sm">
+          <h2 className="font-medium">Add a web interface later</h2>
+          <p className="text-muted-foreground text-xs leading-relaxed">
+            Get Code creates the worker only. These guides set up a separate
+            frontend.
+          </p>
+          <div className="flex flex-wrap gap-4">
+            {[
+              ["EVE Web Chat", "eve"],
+              ["assistant-ui", "assistant-ui"],
+            ].map(([name, slug]) => (
+              <a
+                key={slug}
+                className="inline-flex items-center gap-1 text-xs hover:underline"
+                target="_blank"
+                rel="noreferrer"
+                href={`https://eve.dev/integrations/${slug}`}
+              >
+                {name}
+                <ArrowUpRight aria-hidden="true" className="size-3" />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
     </>
   );
 };

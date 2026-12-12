@@ -176,6 +176,7 @@ export const FeatureChoices = ({
   className,
   cards = false,
   compact = false,
+  idPrefix = "",
   descriptions = false,
   onSelectionChange,
   onConfigureSetup,
@@ -184,6 +185,7 @@ export const FeatureChoices = ({
   readonly className?: string;
   readonly cards?: boolean;
   readonly compact?: boolean;
+  readonly idPrefix?: string;
   readonly descriptions?: boolean;
   readonly onSelectionChange?: (selection: InstallationSelection) => void;
   readonly onConfigureSetup?: ConfigureSetup;
@@ -214,7 +216,7 @@ export const FeatureChoices = ({
           onCheckedChange,
         } = selection;
         const control = {
-          id: `feature-${compact ? "agent-" : ""}${item.address ?? item.name}`,
+          id: `${idPrefix}feature-${compact ? "agent-" : ""}${item.address ?? item.name}`,
           "aria-label": item.title,
           checked,
           disabled,

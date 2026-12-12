@@ -1,5 +1,6 @@
 "use client";
 
+import { IntegrationChecklist } from "./integration-checklist";
 import {
   databaseRequirement,
   factorySetupIssues,
@@ -112,6 +113,7 @@ const Checklist = ({
         No additional credentials required.
       </p>
     )}
+    <IntegrationChecklist />
   </div>
 );
 

@@ -22,6 +22,7 @@ export const CategoryNavigation = ({
   sections,
   headerAction,
   action,
+  search,
   children,
   channelCount,
 }: {
@@ -30,6 +31,7 @@ export const CategoryNavigation = ({
   readonly sections: readonly Category[];
   readonly headerAction?: ReactNode;
   readonly action?: ReactNode;
+  readonly search?: ReactNode;
   readonly children: ReactNode;
   readonly channelCount?: number;
 }) => {
@@ -164,6 +166,7 @@ export const CategoryNavigation = ({
             <span>{{ none: "Worker", board: "Board", chat: "Chat" }[ui]}</span>
           )}
         </div>
+        {search}
         <select
           aria-label="Jump to category"
           value={current ?? ""}

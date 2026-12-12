@@ -34,7 +34,7 @@ export const SetupTile = ({
         className="relative h-full min-w-0 items-start gap-3"
       >
         {control}
-        <span className="create-symbol">{visual}</span>
+        {visual}
         <div className="min-w-0 space-y-1">
           <FieldTitle className="text-sm leading-5 break-words">
             {title}

@@ -642,6 +642,14 @@ test("Existing service logos render across every agent category", async ({
   await verifyLogos(services.filter(([id]) => !id.startsWith("channel/")));
   await page.getByRole("button", { name: "Channels", exact: true }).click();
   await verifyLogos(services.filter(([id]) => id.startsWith("channel/")));
+  const themeToggle = page.getByRole("button", {
+    name: "Toggle theme",
+    exact: true,
+  });
+  await uiVerify.snapshot("Monochrome channels in light mode");
+  await themeToggle.click();
+  await uiVerify.snapshot("Monochrome channels in dark mode");
+  await themeToggle.click();
   await page.getByRole("button", { name: "Back to Agent" }).click();
   const capture = async (theme: string) => {
     await jumpToCategory(page, 1440, "Connections", "connection");
@@ -744,10 +752,41 @@ test("an imported native research selection remains one Extension choice", async
   await expect(
     page.getByRole("checkbox", { name: /Deep Research/u })
   ).toHaveCount(1);
+  await page.getByRole("tab", { name: "Setup", exact: true }).click();
+  const checklist = page.getByRole("group", { name: "Integration setup" });
+  await expect(
+    checklist.getByRole("link", { name: "Deep Research" })
+  ).toBeAttached();
+  await expect(checklist).toContainText("chatjs/eve-setup.md");
+  await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await research.click();
   await expect(
     page.getByRole("checkbox", { name: "Deep Research", exact: true })
   ).not.toBeChecked();
+});
+
+test("standalone setup keeps the generated instructions for an unlisted EVE address", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.route("**/api/eve-catalog", async (route) => {
+    await route.fulfill({ json: [] });
+  });
+  const app = encodeAppPreset({
+    app: { kind: "none" },
+    plugins: [],
+    tools: [],
+    eve: ["https://example.com/r/custom.json"],
+  });
+  await page.goto(`/create?ui=none&tab=setup&app=${app}`);
+  const checklist = page.getByRole("group", { name: "Integration setup" });
+  await expect(checklist).toContainText("chatjs/eve-setup.md");
+  await expect(checklist).not.toContainText("Checking selected integrations");
+  await expect(checklist).toBeVisible();
+  await uiVerify.snapshot("Setup for an unlisted EVE address");
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("chatjs/eve-setup.md");
 });
 
 for (const width of [1440, 390]) {
@@ -1127,6 +1166,10 @@ test("Portable presets replace only their own items and remain editable", async 
   await expect(
     page.getByRole("checkbox", { name: "Deep Research", exact: true })
   ).not.toBeChecked();
+  await page.getByRole("tab", { name: "Setup", exact: true }).click();
+  await expect(
+    page.getByRole("group", { name: "Integration setup" })
+  ).toHaveCount(0);
 });
 
 test("Custom Agent categories stay distinct from workspace sections and inherited keys", async ({
@@ -1163,4 +1206,181 @@ test("Custom Agent categories stay distinct from workspace sections and inherite
   await expect(
     page.getByRole("region", { name: "Messaging channels" })
   ).toBeVisible();
+});
+
+for (const [ui, width] of [
+  ["chat", 1280],
+  ["board", 390],
+  ["none", 320],
+] as const) {
+  test(`Integration discovery and setup follow the ${ui} preset`, async ({
+    page,
+    uiVerify,
+  }, testInfo) => {
+    uiVerify.disableAutoSnapshot();
+    await page.setViewportSize({ width, height: 840 });
+    await page.route("**/api/eve-catalog", async (route) => {
+      await route.fulfill({
+        json: parseEveCatalog({
+          items: [
+            ...catalogFixture.items,
+            {
+              name: "channel/linear",
+              title: "Linear Agent",
+              description: "Delegate issues to an agent.",
+            },
+            {
+              name: "channel/chat-sdk-whatsapp",
+              title: "WhatsApp",
+              description: "Messaging through WhatsApp Business Cloud.",
+            },
+            {
+              name: "channel/twilio",
+              title: "Twilio",
+              description: "Send SMS messages.",
+            },
+          ],
+        }),
+      });
+    });
+    await page.goto(`/create?ui=${ui}&tab=channels`);
+    await expect(page.locator(".create-root")).toHaveAttribute(
+      "aria-busy",
+      "false"
+    );
+    const channel = page.getByTestId("eve-channel/whatsapp");
+    await expect(channel).toContainText("WhatsApp Business Cloud");
+    await expect(
+      channel.locator('[data-capability-visual="brand"] img')
+    ).toHaveCSS("opacity", "1");
+    const search = page.getByLabel("Find a channel");
+    await search.fill("SMS");
+    await expect(page.getByTestId("eve-channel/twilio")).toBeVisible();
+    await expect(channel).toHaveCount(0);
+    await search.clear();
+    await channel.getByRole("checkbox").check();
+    await channel.getByRole("button", { name: "About WhatsApp" }).click();
+    const details = page.getByRole("dialog");
+    await expect(details).toContainText("REDIS_URL");
+    await expect(details.getByRole("link")).toHaveAttribute(
+      "href",
+      "https://eve.dev/integrations/chat-sdk-whatsapp"
+    );
+    if (ui === "board") {
+      await uiVerify.snapshot("Channel credentials on mobile");
+    }
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Search Agent" }).click();
+    const input = page.getByLabel("Search all capabilities");
+    await expect(input).toBeFocused();
+    await input.fill("linear");
+    await expect(
+      details.getByTestId("search-eve-channel/linear")
+    ).toBeVisible();
+    const connection = details.getByTestId("search-eve-connection/linear");
+    await expect(connection).toContainText("MCP");
+    await connection.getByRole("checkbox").check();
+    if (ui === "chat") {
+      await uiVerify.snapshot("Linear connection and channel in Agent search");
+    }
+    await input.fill("no matching providers");
+    await expect(details).toContainText("No matches.");
+    if (ui === "none") {
+      await uiVerify.snapshot("No integration matches on a small screen");
+    }
+    await input.fill("braintrust");
+    await details.getByRole("checkbox", { name: /Braintrust/u }).check();
+    await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: "Setup", exact: true }).click();
+    const checklist = page.getByRole("group", { name: "Integration setup" });
+    await expect(checklist).toContainText("BRAINTRUST_API_KEY");
+    await expect(checklist).toContainText("WHATSAPP_ACCESS_TOKEN");
+    await expect(checklist).toContainText(
+      ui === "board"
+        ? "integrations/factory/chatjs/eve-setup.md"
+        : "chatjs/eve-setup.md"
+    );
+    await checklist.scrollIntoViewIfNeeded();
+    if (ui === "chat") {
+      await uiVerify.snapshot("Integration requirements under Infrastructure");
+    }
+    await page.getByRole("button", { name: "Get Code", exact: true }).click();
+    if (ui !== "none") {
+      await details.getByText("After installation", { exact: true }).click();
+    }
+    const summary = details.getByRole("group", { name: "Integration setup" });
+    await expect(summary).toContainText("BRAINTRUST_API_KEY");
+    await expect(summary).toContainText("REDIS_URL");
+    await expect(
+      summary.getByRole("link", { name: "Linear", exact: true })
+    ).toHaveAttribute("href", "https://eve.dev/integrations/linear");
+    const code = details.getByTestId(
+      ui === "none" ? "agent-command" : "create-command"
+    );
+    const selection = commandAppPreset(await code.textContent());
+    expect(selection.channels).toEqual(["whatsapp"]);
+    expect(selection.eve).toContain("connection/linear");
+    expect(selection.eve).toContain("instrumentation/braintrust");
+    expect(selection.eve).not.toContain("channel/chat-sdk-whatsapp");
+    await summary.scrollIntoViewIfNeeded();
+    if (ui === "none") {
+      await uiVerify.snapshot("Standalone install with provider setup");
+    }
+    await page.screenshot({
+      path: testInfo.outputPath("integration-checklist.png"),
+    });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth)
+    ).toBe(width);
+  });
+}
+
+test("Channels keep visible icons while the catalog and logos load or fail", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 390, height: 940 });
+  const catalog = Promise.withResolvers<null>();
+  const logos = Promise.withResolvers<null>();
+  let unavailable = true;
+  await page.route("**/api/eve-catalog", async (route) => {
+    await catalog.promise;
+    await route.fulfill(
+      unavailable
+        ? { status: 503, json: { error: "unavailable" } }
+        : { json: parseEveCatalog(catalogFixture) }
+    );
+  });
+  await page.route("**/capability-icons/*.svg", async (route) => {
+    await logos.promise;
+    await (route.request().url().endsWith("/microsoft-teams.svg")
+      ? route.abort()
+      : route.continue());
+  });
+  await page.goto("/create?tab=channels", { waitUntil: "domcontentloaded" });
+  const channels = page.getByRole("region", { name: "Messaging channels" });
+  const slack = channels.getByTestId("eve-channel/slack");
+  const teams = channels.getByTestId("eve-channel/teams");
+  await expect(channels.getByRole("status")).toContainText(
+    "Loading more channels"
+  );
+  await expect(channels.locator("[data-capability-visual] svg")).toHaveCount(3);
+  await expect(slack.locator("[data-capability-visual] svg")).toBeVisible();
+  await expect(slack.locator("img")).toHaveCSS("opacity", "0");
+  await uiVerify.snapshot("Channel symbols while service marks load");
+  logos.resolve(null);
+  catalog.resolve(null);
+  await expect(slack.locator("img")).toHaveCSS("opacity", "1");
+  await expect(teams.locator("img")).toHaveCount(0);
+  await expect(teams.locator("[data-capability-visual] svg")).toBeVisible();
+  await expect(channels.getByRole("alert")).toBeVisible();
+  await uiVerify.snapshot("Channels with a missing logo and offline catalog");
+  unavailable = false;
+  await channels
+    .getByRole("button", { name: "Reload channel catalog" })
+    .click();
+  await expect(channels.getByTestId("eve-channel/discord")).toBeVisible();
+  await expect(channels.getByRole("alert")).toHaveCount(0);
+  await expect(channels.getByRole("status")).toHaveCount(0);
 });

@@ -92,6 +92,12 @@ export const eveCompositionIssue = (id: string): string | undefined =>
     ? "ChatJS already provides web chat. This item installs a separate frontend and requires manual composition."
     : undefined;
 
+const connectSetup = z.object({
+  args: z
+    .tuple([z.literal("integration"), z.literal("connect")])
+    .rest(z.unknown()),
+});
+
 export const parseEveCatalog = (input: unknown) =>
   catalogSchema
     .parse(input)
@@ -105,9 +111,13 @@ export const parseEveCatalog = (input: unknown) =>
       category: item.name.split("/")[0],
       requires: item.meta?.eve?.requires,
       setup: item.meta?.eve?.setup !== undefined,
+      ...(connectSetup.safeParse(item.meta?.eve?.setup).success && {
+        setupMethod: "connect" as const,
+      }),
       environment: Object.keys(item.envVars ?? {}),
       docs: new URL(
-        item.meta?.eve?.docs?.startsWith("/docs/") === true
+        item.meta?.eve?.docs?.startsWith("/docs/") === true ||
+          item.meta?.eve?.docs?.startsWith("/integrations/") === true
           ? item.meta.eve.docs
           : "/docs/install-integrations",
         "https://eve.dev"
@@ -139,6 +149,7 @@ export const eveCatalogItemsSchema = z.array(
     requiresChatJS: z.boolean().optional(),
     requires: z.string().optional(),
     setup: z.boolean(),
+    setupMethod: z.literal("connect").optional(),
     environment: z.array(z.string()),
     docs: z.url(),
   })

@@ -1,6 +1,13 @@
 "use client";
 
-import { resolveAgentCapabilities } from "../../../../packages/registry/agent-capabilities";
+import useSWR from "swr";
+import { portableChatjsCapabilities } from "../../../../packages/registry/chatjs-capabilities";
+import { channelDirectory } from "./integration-catalog";
+import {
+  capabilityPolicy,
+  portableModules,
+  resolveAgentCapabilities,
+} from "../../../../packages/registry/agent-capabilities";
 import { projectChannelIds } from "../../../../packages/registry/project-channels";
 import { createCatalog } from "../../../../packages/registry/create-catalog";
 
@@ -38,10 +45,7 @@ export const fetchCatalog = async (url: string): Promise<EveCatalogItem[]> => {
   return eveCatalogItemsSchema.parse(await response.json());
 };
 
-export const boardCatalogItems = (
-  data: readonly EveCatalogItem[],
-  selected: readonly string[]
-) => {
+const boardCatalogItems = (data: readonly EveCatalogItem[]) => {
   const boardItems = new Map(
     data
       .filter((item) => item.requiresChatJS !== true)
@@ -69,11 +73,6 @@ export const boardCatalogItems = (
         current?.docs ?? (included ? "https://eve.dev/docs" : fallback.docs),
     });
   }
-  for (const id of selected) {
-    if (!boardItems.has(id)) {
-      boardItems.set(id, selectedCapability(id));
-    }
-  }
   return [...boardItems.values()];
 };
 
@@ -82,7 +81,6 @@ export const useCatalogChoices = () => {
     ui,
     channels,
     setChannels,
-    externalEveItems,
     externalRegistryUrls,
     listedExternalAddresses,
     registryResults,
@@ -201,18 +199,70 @@ export const useCatalogChoices = () => {
   };
   return {
     appTools,
+    policy: capabilityPolicy(ui),
     board,
-    catalog,
     enabled,
     selected,
     selectedAppTools,
     selectedAppPlugins,
-    externalEveItems,
     externalRegistryUrls,
     unavailable,
     installation,
     update,
     selectedCount,
     toggle,
+  };
+};
+
+// Share one catalog snapshot across Agent, the App summary and setup checklists.
+export const useIntegrationCatalog = () => {
+  const { ui, installation, boardAgent, channels, externalEveItems, catalog } =
+    useInstallation();
+  const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
+    "/api/eve-catalog",
+    fetchCatalog,
+    { revalidateOnFocus: false, shouldRetryOnError: false }
+  );
+  const selected =
+    ui === "board" ? boardAgent.capabilities : (installation?.eve ?? []);
+  const { native } = resolveAgentCapabilities(ui, { eve: selected });
+  // Imported adapters must stay visible for removal even when the CLI rejects them.
+  const projectIds = channels.map((name) => `channel/${name}`);
+  const channelIds = new Set([...projectIds, ...selected]);
+  const setupIds = new Set([...projectIds, ...native]);
+  const providers =
+    ui === "board"
+      ? boardCatalogItems(data ?? [])
+      : [...(data ?? []), ...externalEveItems];
+  const items = [
+    ...providers,
+    ...portableModules
+      .filter((module) => !providers.some((item) => item.id === module.id))
+      .map(({ id, title, description }) => ({
+        ...selectedCapability(id),
+        title,
+        description,
+        category: id.split("/")[0],
+      })),
+    ...portableChatjsCapabilities(catalog),
+  ];
+  const directory = channelDirectory(items, channelIds);
+  const selectedChannels = directory.filter((item) => channelIds.has(item.id));
+  const integrations = [
+    ...selectedChannels.filter((item) => setupIds.has(item.id)),
+    ...items.filter(
+      (item) => item.category !== "channel" && setupIds.has(item.id)
+    ),
+  ];
+  return {
+    items,
+    directory,
+    selectedChannels,
+    // Only native EVE installs generate a setup file, including unlisted addresses.
+    hasEveSetup: native.length > 0,
+    integrations,
+    error,
+    isLoading,
+    mutate,
   };
 };

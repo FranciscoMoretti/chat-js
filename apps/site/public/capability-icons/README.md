@@ -1,6 +1,6 @@
 # Capability marks
 
-Local presentation assets. The explicit registry ID mapping lives in `components/create-preview/capability-icons.json`. New entries use category icons until mapped. No runtime logo service is used.
+Local presentation assets. The explicit registry ID mapping lives in `packages/registry/capability-icons.json`. New entries use category icons until mapped. No runtime logo service is used.
 
 Logos identify their respective services; trademarks belong to their owners. Assets from Simple Icons are distributed under CC0; gilbarbara/logos distributes logo artwork for identification under its upstream terms. Source URLs below record provenance.
 
@@ -117,3 +117,16 @@ Setup feature marks added 2026-11-14:
 - `electron.svg`: https://cdn.jsdelivr.net/gh/gilbarbara/logos@main/logos/electron.svg.
 
 - `docker.svg`: https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/docker.svg (Simple Icons, CC0; Docker blue).
+
+Service marks from the [EVE directory](https://eve.dev/integrations), 2026-12-12. SVG artwork is preserved under the same upstream terms as the EVE marks above.
+
+- [attio.svg](https://eve.dev/integrations/attio)
+- [brightdata.svg](https://eve.dev/integrations/brightdata)
+- [exa.svg](https://eve.dev/integrations/exa)
+- [fireflies.svg](https://eve.dev/integrations/fireflies)
+- [gitlab.svg](https://eve.dev/integrations/gitlab)
+- [incident-io.svg](https://eve.dev/integrations/incident-io)
+- [inkbox.svg](https://eve.dev/integrations/inkbox)
+- [jira.svg](https://eve.dev/integrations/jira)
+- [tinyfish.svg](https://eve.dev/integrations/tinyfish)
+- [eve.svg](https://eve.dev/integrations/code)

@@ -1,6 +1,6 @@
 import { Cpu, Database, Minus, Monitor, PlugZap, Route } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import styles from "./setup-provider-mark.module.css";
+import styles from "./capability-visual.module.css";
 import { CapabilityVisual } from "./capability-visual";
 
 import type {
@@ -26,23 +26,15 @@ export const SetupProviderMark = ({
   readonly icon?: CreateIcon;
 }) => {
   const Symbol = isSymbol(icon) ? symbols[icon] : undefined;
-  if (Symbol !== undefined) {
-    return (
-      <span
-        aria-hidden="true"
-        className="text-muted-foreground flex size-9 items-center justify-center"
-      >
-        <Symbol className="size-8" strokeWidth={1.5} />
-      </span>
-    );
-  }
-  const monochrome =
-    icon === "setup/vercel" ||
-    icon === "setup/openai" ||
-    icon === "setup/github";
-  return (
-    <span className={`${styles.mark} ${monochrome ? styles.monochrome : ""}`}>
-      <CapabilityVisual id={icon} />
+  return Symbol === undefined ? (
+    <CapabilityVisual id={icon} />
+  ) : (
+    <span
+      aria-hidden="true"
+      className={styles.visual}
+      data-capability-visual="symbol"
+    >
+      <Symbol strokeWidth={1.75} />
     </span>
   );
 };

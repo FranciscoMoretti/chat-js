@@ -33,8 +33,6 @@ export const boardItemsFor = (items: readonly string[]) =>
 
 export const isBundledBoardItem = (id: string) =>
   agentCapability("board", id).kind === "required";
-export const boardCapabilityIssue = (id: string) =>
-  agentCapability("board", id).issue;
 export const supportsBoardItem = (id: string) => {
   const { kind } = agentCapability("board", id);
   return kind === "native" || kind === "local";

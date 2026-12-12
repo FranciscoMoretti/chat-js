@@ -6,11 +6,12 @@ import { CategoryNavigation } from "./category-navigation";
 import { AgentCategoryIcon } from "./agent-category-icon";
 import { CapabilityRow } from "./capability-row";
 import { eveDefaultToolIds } from "../../../../packages/registry/agent-configuration";
-import { FeatureChoices } from "./installation-choices";
+import { IntegrationChoices } from "./integration-choices";
+import { AgentSearch } from "./agent-search";
+import { matchesIntegration } from "./integration-catalog";
 import { ConfigurationSection } from "./configuration-section";
 import { catalogItemAddress } from "../../../../packages/registry/installation-catalog";
 
-import { portableChatjsCapabilities } from "../../../../packages/registry/chatjs-capabilities";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import useSWR from "swr";
@@ -33,18 +34,14 @@ import { ChoiceSearch } from "./choice-search";
 import { useInstallation } from "./installation-provider";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
 import {
-  capabilityPolicy,
-  portableModules,
-} from "../../../../packages/registry/agent-capabilities";
-import {
   agentPresetIds,
   agentPresets,
 } from "../../../../packages/registry/agent-presets";
 
 import {
   useCatalogChoices,
+  useIntegrationCatalog,
   fetchCatalog,
-  boardCatalogItems,
 } from "./catalog-choices";
 
 const reservedAgentAnchors = new Set([
@@ -60,7 +57,6 @@ const categoryAnchor = (category: string) =>
 const agentGroups = ({
   appTools,
   board,
-  catalog,
   data,
   enabled,
   selected,
@@ -71,7 +67,6 @@ const agentGroups = ({
 }: {
   readonly appTools: readonly InstallationCatalogItem[];
   readonly board: boolean;
-  readonly catalog: readonly InstallationCatalogItem[];
   readonly data: readonly EveCatalogItem[];
   readonly enabled: readonly string[];
   readonly selected: readonly string[];
@@ -89,16 +84,7 @@ const agentGroups = ({
       ).includes(catalogItemAddress(item))
   );
   const catalogItems = [
-    ...data,
-    ...portableModules
-      .filter((module) => !data.some((item) => item.id === module.id))
-      .map(({ id, title, description }) => ({
-        ...selectedCapability(id),
-        title,
-        description,
-        category: id.split("/")[0],
-      })),
-    ...portableChatjsCapabilities(catalog).filter(
+    ...data.filter(
       (item) =>
         !appTools.some(
           (app) =>
@@ -107,24 +93,30 @@ const agentGroups = ({
     ),
     ...skills,
   ];
-  const items = board
-    ? boardCatalogItems(catalogItems, selected)
-    : [
-        ...catalogItems,
-        ...[...new Set([...eveDefaultToolIds, ...selected])]
-          .filter((id) => !catalogItems.some((item) => item.id === id))
-          .map((id) =>
-            eveDefaultToolIds.some((tool) => tool === id)
-              ? {
-                  ...selectedCapability(id),
-                  title: id.slice("tool/".length).replaceAll("_", " "),
-                  category: "tool",
-                  description: "",
-                  docs: "https://eve.dev/docs/concepts/built-in-tools",
-                }
-              : selectedCapability(id)
-          ),
-      ];
+  // Resolve missing selections only after adding portable tools and skills.
+  // Channels, including unknown imported adapters, have their own directory.
+  const items = catalogItems.filter(
+    (item) => !board || item.requiresChatJS !== true
+  );
+  const available = new Set(items.map((item) => item.id));
+  const defaults = board ? [] : eveDefaultToolIds;
+  for (const id of new Set([...defaults, ...selected])) {
+    if (available.has(id) || id.startsWith("channel/")) {
+      continue;
+    }
+    const fallback = selectedCapability(id);
+    items.push(
+      defaults.some((tool) => tool === id)
+        ? {
+            ...fallback,
+            title: id.slice("tool/".length).replaceAll("_", " "),
+            category: "tool",
+            description: "",
+            docs: "https://eve.dev/docs/concepts/built-in-tools",
+          }
+        : fallback
+    );
+  }
   const categories = new Map<string, string>(
     Object.entries({
       ...eveCategories,
@@ -248,26 +240,24 @@ export const EveCatalog = ({
 }) => {
   const { ui } = useInstallation();
 
-  const policy = capabilityPolicy(ui);
   const choices = useCatalogChoices();
   const {
     board,
     enabled,
     selectedCount: totalSelected,
-    toggle,
-    externalEveItems,
-    externalRegistryUrls,
     unavailable,
     installation,
     update,
   } = choices;
   const channelCount = enabled.filter((id) => id.startsWith("channel/")).length;
   const selectedCount = totalSelected - channelCount;
-  const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
-    "/api/eve-catalog",
-    fetchCatalog,
-    { revalidateOnFocus: false, shouldRetryOnError: false }
-  );
+  const {
+    items: catalogItems,
+    directory,
+    error,
+    isLoading,
+    mutate,
+  } = useIntegrationCatalog();
   const [skillInput, setSkillInput] = useState("");
   const [skillQuery, setSkillQuery] = useState("");
   const skills = useSWR<EveCatalogItem[], Error>(
@@ -279,17 +269,41 @@ export const EveCatalog = ({
   );
   const [queries, setQueries] = useState(() => new Map<string, string>());
   const [selectedOnly, setSelectedOnly] = useState(false);
-  const groups = agentGroups({
+  const groupOptions = {
     ...choices,
-    data: board ? (data ?? []) : [...(data ?? []), ...externalEveItems],
+    data: catalogItems,
     skills: skills.data ?? [],
-    selectedOnly,
+  };
+  const allGroups = agentGroups({
+    ...groupOptions,
+    selectedOnly: false,
   }).filter((group) => group.id !== "channel");
+  const groups = selectedOnly
+    ? agentGroups({ ...groupOptions, selectedOnly: true }).filter(
+        (group) => group.id !== "channel"
+      )
+    : allGroups;
   return (
     <section aria-label="EVE catalog" className="h-full">
       <CategoryNavigation
         label="Agent categories"
         channelCount={channelCount}
+        search={
+          <AgentSearch
+            groups={[
+              ...allGroups,
+              {
+                title: "Channels",
+                id: "channel",
+                items: directory,
+                appItems: [],
+              },
+            ]}
+            controls={choices}
+            loading={isLoading}
+            failed={error !== undefined}
+          />
+        }
         prefix="agent"
         headerAction={<AgentPresets />}
         sections={[
@@ -435,13 +449,12 @@ export const EveCatalog = ({
             {groups.map((group) => {
               const input = queries.get(group.id) ?? "";
               const query = input.trim().toLowerCase();
-              const match = (item: { title: string; description?: string }) =>
-                !query ||
-                [item.title, item.description].some(
-                  (text) => text?.toLowerCase().includes(query) === true
-                );
-              const apps = group.appItems.filter(match);
-              const items = group.items.filter(match);
+              const apps = group.appItems.filter((item) =>
+                matchesIntegration(item, query)
+              );
+              const items = group.items.filter((item) =>
+                matchesIntegration(item, query)
+              );
               return (
                 <ConfigurationSection
                   key={group.id}
@@ -561,42 +574,11 @@ export const EveCatalog = ({
                       No matches. Try another search.
                     </output>
                   )}
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {apps.length > 0 && (
-                      <FeatureChoices
-                        items={apps}
-                        compact
-                        className="contents"
-                      />
-                    )}
-                    {items.map((item) => {
-                      const issue =
-                        policy.classify(item.id).issue ??
-                        policy.dependencyIssue(item.id, enabled);
-                      return (
-                        <CapabilityRow
-                          key={item.id}
-                          title={item.title}
-                          visualId={item.id}
-                          category={item.category}
-                          description={item.description}
-                          source={item.source}
-                          registryUrl={externalRegistryUrls.get(item.id)}
-                          requiresChatJS={item.requiresChatJS}
-                          docs={item.docs}
-                          reason={issue}
-                          testId={`eve-${item.id}`}
-                          controlId={`capability-${item.id}`}
-                          controlLabel={`${item.title} (${item.id})`}
-                          checked={enabled.includes(item.id)}
-                          disabled={board && issue !== undefined}
-                          onCheckedChange={(checked) => {
-                            toggle(item.id, checked);
-                          }}
-                        />
-                      );
-                    })}
-                  </div>
+                  <IntegrationChoices
+                    items={items}
+                    apps={apps}
+                    controls={choices}
+                  />
                 </ConfigurationSection>
               );
             })}
