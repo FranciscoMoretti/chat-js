@@ -134,14 +134,15 @@ test("Create sections share selections, dependencies and the install command", a
       .getByTestId("setup-scroll")
       .getByRole("region", { name: "Observability", exact: true })
   ).toHaveCount(0);
-  await expect(
-    page.getByRole("navigation", { name: "Setup sections" }).getByRole("link")
-  ).toHaveText([
-    "Models & Gateways",
-    "Infrastructure",
-    "Platforms",
-    "Authentication",
-  ]);
+  const setupLinks = page
+    .getByRole("navigation", { name: "Setup sections" })
+    .getByRole("link");
+  await expect(setupLinks).toHaveCount(4);
+  await expect(setupLinks.nth(0)).toHaveAccessibleName("Models & Gateways");
+  await expect(setupLinks.nth(1)).toHaveAccessibleName("Infrastructure");
+  await expect(setupLinks.nth(2)).toHaveAccessibleName("Platforms");
+  await expect(setupLinks.nth(3)).toHaveAccessibleName("Authentication");
+  await expect(setupLinks.nth(0)).toContainText("Vercel AI Gateway");
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   const tools = page.getByRole("region", {
     name: "Tools",

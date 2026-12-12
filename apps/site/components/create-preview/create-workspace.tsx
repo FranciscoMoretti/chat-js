@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useCallback, useMemo, useEffect, useRef, useState } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { useMounted } from "@/vendor/shadcn-create/hooks/use-mounted";
 import { Brand } from "@/components/brand";
 import { CreateSurface, PreviewTools } from "./create-surface";
 import { interfaceLabels } from "@/components/create-interfaces";
@@ -24,6 +25,7 @@ import {
   views,
 } from "./workspace-navigation";
 import type { View } from "./workspace-navigation";
+import { RegistryCapabilityForm } from "./registry-capability-form";
 import { RegistrySourcesPanel } from "./registry-sources-panel";
 import { Separator } from "@/vendor/shadcn-create/styles/base-nova/ui/separator";
 import { CategoryNavigation } from "./category-navigation";
@@ -71,7 +73,7 @@ const WorkerCode = () => (
     <DialogTrigger render={<Button id="create-get-code" />}>
       Get Code
     </DialogTrigger>
-    <DialogContent>
+    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-auto">
       <DialogTitle className="sr-only">Install the worker</DialogTitle>
       <Worker />
     </DialogContent>
@@ -291,6 +293,7 @@ const parentSection = {
 } as const;
 
 export const CreateWorkspace = () => {
+  const mounted = useMounted();
   const { ui, installation } = useInstallation();
   const [tab, setTab] = useQueryState("tab", parser);
   const [request, setRequest] = useState<{
@@ -339,7 +342,9 @@ export const CreateWorkspace = () => {
     if (!request?.destination || request.view !== view) {
       return;
     }
-    const node = document.querySelector(`#${view}-${request.destination}`);
+    const anchor =
+      request.destination === "tools" ? "tool" : request.destination;
+    const node = document.querySelector(`#${view}-${anchor}`);
     node?.scrollIntoView({ block: "start" });
     node
       ?.querySelector<HTMLElement>("input,select,button")
@@ -366,6 +371,8 @@ export const CreateWorkspace = () => {
     <WorkspaceNavigation.Provider value={navigation}>
       <PreviewOverrideProvider>
         <Tabs.Root
+          inert={!mounted}
+          aria-busy={!mounted}
           value={section}
           onValueChange={(value) => {
             const next = sections.find(({ id }) => id === value);
@@ -401,7 +408,7 @@ export const CreateWorkspace = () => {
                   <Boxes />
                   <span>Registries</span>
                 </DialogTrigger>
-                <DialogContent className="max-h-[85dvh] overflow-auto sm:max-w-xl">
+                <DialogContent className="max-h-[85dvh] overflow-auto p-5 sm:max-w-xl">
                   <DialogTitle className="sr-only">Registries</DialogTitle>
                   {ui === "board" ? (
                     <>
@@ -413,7 +420,10 @@ export const CreateWorkspace = () => {
                       </p>
                     </>
                   ) : (
-                    <RegistrySourcesPanel />
+                    <>
+                      <RegistrySourcesPanel />
+                      <RegistryCapabilityForm />
+                    </>
                   )}
                 </DialogContent>
               </Dialog>

@@ -1,4 +1,5 @@
 "use client";
+import { ChoiceSearch } from "./choice-search";
 
 import type { CreateIcon } from "../../../../packages/registry/create-icons";
 import { storageFieldValue } from "../../../../packages/registry/storage-fields";
@@ -186,7 +187,7 @@ const ProviderChoices = ({
   return (
     <div>
       {hasMore && expanded && (
-        <Input
+        <ChoiceSearch
           aria-label="Search storage providers"
           placeholder="Search storage providers…"
           value={query}
@@ -522,12 +523,47 @@ const FileStorageSetup = () => {
   );
 };
 
+const useSectionSummaries = () => {
+  const { catalog, installation, resolution, ui, boardBackend } =
+    useInstallation();
+  const board = ui === "board";
+  const { boardAuth, factoryGateway, factoryStorage, boardHosting } =
+    useInstallation();
+  const providerName = (
+    kind: "gateway" | "storage",
+    value: string | undefined
+  ) =>
+    registryChoices(catalog, kind).find((item) => item.value === value)?.label;
+  const selected = resolution?.selection ?? installation;
+  return {
+    gateway: board
+      ? factoryGateway.title
+      : providerName("gateway", selected?.gateway),
+    infrastructure: board
+      ? [
+          factoryHostingChoices[boardHosting].label,
+          boardBackend === "managed"
+            ? managedBoardStorage
+            : factoryStorage.title,
+        ].join(" · ")
+      : providerName("storage", selected?.storage?.source ?? "memory"),
+    auth: (board ? boardAuth : (selected?.auth ?? defaultAuthProviders))
+      .map((id) => authTiles[id].title)
+      .join(", "),
+    platforms:
+      selected?.plugins.includes(createCatalog.electron.pluginId) === true
+        ? "Web · Desktop"
+        : "Web",
+  };
+};
+
 export const SetupConfiguration = () => {
   const { catalog, installation, resolution, ui, boardBackend } =
     useInstallation();
   const board = ui === "board";
   const database = databaseRequirement(board ? boardBackend : "chat");
   const sections = board ? factorySetupSections : setupSections;
+  const summaries = useSectionSummaries();
   if (!board && !(installation && resolution)) {
     return <InvalidInstallation />;
   }
@@ -540,6 +576,7 @@ export const SetupConfiguration = () => {
         sections={sections.map(({ id, title, Icon }) => ({
           id,
           title,
+          detail: summaries[id],
           icon: <Icon aria-hidden="true" className="size-3.5 shrink-0" />,
         }))}
       >

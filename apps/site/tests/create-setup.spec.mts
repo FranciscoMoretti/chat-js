@@ -452,3 +452,64 @@ for (const width of [390, 1280]) {
     ).toHaveAttribute("aria-selected", "true");
   });
 }
+
+test("Short phones can reach appearance, plugins and the install action", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/create");
+  await page.getByRole("tab", { name: "Appearance" }).click();
+  const content = page.locator(
+    '.create-sidebar-panel [data-slot="card-content"]'
+  );
+  await expect(content).toHaveCSS("overflow-y", "auto");
+  await content.hover();
+  await page.mouse.wheel(0, 1000);
+  await expect
+    .poll(async () => await content.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  await uiVerify.snapshot("Scrollable appearance settings on a short phone");
+  await page.getByRole("tab", { name: "Plugins" }).click();
+  const search = page.getByRole("searchbox", { name: "Find a plugin" });
+  await search.fill("Feedback");
+  await expect(
+    page.getByRole("checkbox", { name: "Feedback", exact: true })
+  ).toBeInViewport();
+  await page.getByRole("button", { name: "Collapse preview" }).click();
+  await expect(page.getByTestId("preview-viewport")).toBeHidden();
+  await page.getByRole("button", { name: "Show preview" }).click();
+  await expect(page.getByTestId("preview-viewport")).toBeInViewport();
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Copy Command", exact: true })
+  ).toBeInViewport({ ratio: 1 });
+  await uiVerify.snapshot("Visible install action on a short phone");
+});
+
+test("Setup actions stay reachable with enlarged text in both orientations", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.goto("/create?tab=setup");
+  const action = page.getByRole("button", { name: "Get Code", exact: true });
+  await expect(action).toBeEnabled();
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  const checkHeader = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await expect(action).toBeInViewport({ ratio: 1 });
+    await expect(
+      page.getByRole("button", { name: "Registries", exact: true })
+    ).toBeInViewport({ ratio: 1 });
+    await expect(
+      page.getByRole("button", { name: "Your app summary" })
+    ).toBeInViewport({ ratio: 1 });
+    await action.click({ trial: true });
+  };
+  await checkHeader(320, 780);
+  await checkHeader(640, 360);
+  await checkHeader(1001, 800);
+  await uiVerify.snapshot("Setup header at double text size");
+});

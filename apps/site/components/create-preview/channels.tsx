@@ -12,7 +12,7 @@ import {
 } from "./catalog-choices";
 import { factoryCapabilityIssue } from "@/components/create-factory-agent";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
-import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
+import { ChoiceSearch } from "./choice-search";
 import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
 import { eveCompositionIssue } from "../../../../packages/registry/eve-catalog";
 
@@ -119,7 +119,7 @@ export const Channels = () => {
         <h1>Channels</h1>
       </div>
       <p>Choose where people can reach your agent.</p>
-      <Input
+      <ChoiceSearch
         className="create-search"
         type="search"
         aria-label="Find a channel"

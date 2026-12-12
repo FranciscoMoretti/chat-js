@@ -98,6 +98,7 @@ export const WorkerSetup = () => {
 };
 
 export const Worker = () => {
+  const [copied, setCopied] = useState(false);
   const { installation, channels } = useInstallation();
   if (!installation) {
     return <InvalidInstallation />;
@@ -105,6 +106,11 @@ export const Worker = () => {
   const command = agentOnlyCommand(
     agentOnlySelection(installation, [...channels])
   );
+  const copy = async () => {
+    setCopied(
+      await copyToClipboardWithMeta(command, { name: "copy_chatjs_create" })
+    );
+  };
   return (
     <div className="builder-worker">
       <section>
@@ -114,18 +120,16 @@ export const Worker = () => {
           Create the project locally with the channels and capabilities you
           selected.
         </p>
-        <pre>
+        <pre className="max-h-[35dvh] overflow-auto">
           <code data-testid="agent-command">{command}</code>
         </pre>
         <Button
           size="sm"
           onClick={() => {
-            void copyToClipboardWithMeta(command, {
-              name: "copy_chatjs_create",
-            });
+            void copy();
           }}
         >
-          Copy command
+          {copied ? "Copied" : "Copy command"}
         </Button>
       </section>
     </div>

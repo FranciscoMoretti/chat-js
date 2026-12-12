@@ -220,8 +220,8 @@ try {
   assert.equal(nativeGlyphs.size, PRESET_ICON_LIBRARIES.length);
   assert.equal(
     appGlyphs.size,
-    1,
-    "Native init leaves app-owned Lucide glyphs unchanged"
+    PRESET_ICON_LIBRARIES.length,
+    "The preview send button follows each selected icon library"
   );
   await pick("Style", "Nova");
   await pick("Theme", "Rose");
@@ -302,6 +302,7 @@ try {
   await page
     .getByLabel("Storage bucket", { exact: true })
     .fill("my-chat-uploads");
+  await page.getByRole("tab", { name: "App", exact: true }).click();
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   await page
     .getByRole("button", { name: "Get Code", exact: true })

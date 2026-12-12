@@ -1,5 +1,6 @@
 "use client";
 
+import { ListFilter } from "lucide-react";
 import { CategoryNavigation } from "./category-navigation";
 
 import { AgentCategoryIcon } from "./agent-category-icon";
@@ -9,7 +10,6 @@ import { FeatureChoices } from "./installation-choices";
 import { ConfigurationSection } from "./configuration-section";
 import { catalogItemAddress } from "../../../../packages/registry/installation-catalog";
 
-import { RegistryCapabilityForm } from "./registry-capability-form";
 import { portableChatjsCapabilities } from "../../../../packages/registry/chatjs-capabilities";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -21,7 +21,7 @@ import {
 } from "../../../../packages/registry/eve-catalog";
 import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
-import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
+import { ChoiceSearch } from "./choice-search";
 import { useInstallation } from "./installation-provider";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
 import { factoryCapabilityIssue } from "../create-factory-agent";
@@ -207,6 +207,16 @@ export const EveCatalog = ({
                   icon: <AgentCategoryIcon category="model" />,
                 },
               ]),
+          ...(unavailable.length > 0
+            ? [
+                {
+                  id: "unavailable",
+                  title: "Unavailable selections",
+                  icon: <AgentCategoryIcon category="other" />,
+                  count: unavailable.length,
+                },
+              ]
+            : []),
           ...groups.map((group) => ({
             id: categoryAnchor(group.id),
             title: group.title,
@@ -244,7 +254,8 @@ export const EveCatalog = ({
           <Button
             variant={selectedOnly ? "secondary" : "ghost"}
             size="sm"
-            className="shrink-0 lg:mt-4 lg:w-full lg:justify-start"
+            className="shrink-0"
+            title="Show only selected capabilities"
             aria-pressed={selectedOnly}
             onClick={(event) => {
               setSelectedOnly(!selectedOnly);
@@ -254,7 +265,7 @@ export const EveCatalog = ({
                 ?.scrollTo({ top: 0 });
             }}
           >
-            Selected · {selectedCount}
+            <ListFilter aria-hidden="true" /> Selected · {selectedCount}
           </Button>
         }
       >
@@ -344,13 +355,6 @@ export const EveCatalog = ({
                   icon={<AgentCategoryIcon category={group.id} />}
                   description={categoryDescriptions[group.id]}
                 >
-                  {group.id === "channel" && (
-                    <p className="text-muted-foreground mb-3 text-xs leading-5">
-                      {board
-                        ? "Factory uses Board for replies and follow-ups. Optional channels connect directly to Eve."
-                        : "Web chat provided by ChatJS."}
-                    </p>
-                  )}
                   {board && group.id === "connection" && (
                     <p className="text-muted-foreground mb-3 text-xs leading-5">
                       Board-triggered turns use a service identity. Connections
@@ -383,7 +387,7 @@ export const EveCatalog = ({
                           }
                         }}
                       >
-                        <Input
+                        <ChoiceSearch
                           aria-label="Search skills.sh"
                           placeholder="Search skills.sh…"
                           value={skillInput}
@@ -399,6 +403,12 @@ export const EveCatalog = ({
                           Search skills
                         </Button>
                       </form>
+                      {!skillQuery && (
+                        <p className="text-muted-foreground text-sm">
+                          Search skills.sh by name or topic. Try “React” or
+                          “accessibility”.
+                        </p>
+                      )}
                       {skills.isLoading && (
                         <output className="text-muted-foreground block text-xs">
                           Searching skills.sh…
@@ -432,7 +442,7 @@ export const EveCatalog = ({
                     </p>
                   )}
                   {group.id !== "skill" && (
-                    <Input
+                    <ChoiceSearch
                       type="search"
                       className="create-filter"
                       placeholder={`Search ${group.title.toLowerCase()}`}
@@ -491,7 +501,7 @@ export const EveCatalog = ({
               );
             })}
           </div>
-          {!board && <RegistryCapabilityForm />}
+
           {children}
         </div>
       </CategoryNavigation>

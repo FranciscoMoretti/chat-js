@@ -107,7 +107,7 @@ export const RegistrySourcesPanel = () => {
       aria-label="External registries"
       className="scroll-mt-20 lg:scroll-mt-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 pe-8">
         <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
           <Database aria-hidden="true" className="size-4" />
           Registries
@@ -223,6 +223,10 @@ export const RegistrySourcesPanel = () => {
           </DialogContent>
         </Dialog>
       </div>
+      <p className="text-muted-foreground mt-3 text-sm leading-relaxed">
+        ChatJS and EVE are included. Add a registry to browse its capabilities
+        in Create.
+      </p>
       {sources.length > 0 && (
         <ul className="mt-3 grid gap-2">
           {sources.map((source) => {

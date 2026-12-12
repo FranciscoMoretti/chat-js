@@ -354,8 +354,8 @@ export const ProjectForm = ({
       >
         Get Code
       </DialogTrigger>
-      <DialogContent className="no-scrollbar top-[64px] flex max-h-[calc(100svh-5rem)] translate-y-0 flex-col rounded-2xl p-0 shadow-xl **:data-[slot=dialog-close]:top-4.5 **:data-[slot=dialog-close]:right-4 sm:max-w-md">
-        <div className="flex min-w-0 flex-1 flex-col gap-0 overflow-hidden rounded-2xl">
+      <DialogContent className="no-scrollbar flex max-h-[calc(100dvh-2rem)] flex-col rounded-2xl p-0 shadow-xl **:data-[slot=dialog-close]:top-4.5 **:data-[slot=dialog-close]:right-4 sm:max-w-md">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-0 overflow-hidden rounded-2xl">
           <DialogHeader className="border-b px-6 py-5">
             <DialogTitle className="sr-only">
               Create your ChatJS app
@@ -363,6 +363,7 @@ export const ProjectForm = ({
             <ToggleGroup
               value={[activeTab]}
               onValueChange={(values) => {
+                setCopied(false);
                 setActiveTab(values[0] ?? "new-project");
               }}
               aria-label="Project type"
@@ -485,7 +486,7 @@ export const ProjectForm = ({
                 </FieldSet>
               </FieldGroup>
             )}
-            <DialogFooter className="m-0 min-w-0 p-6">
+            <div className="min-w-0 border-t px-6 pt-4 pb-1">
               <div className="flex w-full min-w-0 flex-col gap-3">
                 {activeTab === "new-project" && (
                   <Tabs
@@ -495,6 +496,7 @@ export const ProjectForm = ({
                         (item) => item === value
                       );
                       if (manager) {
+                        setCopied(false);
                         setPackageManager(manager);
                       }
                     }}
@@ -565,18 +567,20 @@ export const ProjectForm = ({
                     })}
                   </ul>
                 )}
-                <Button
-                  onClick={() => {
-                    void copy();
-                  }}
-                  disabled={activeTab === "new-project" && !command}
-                  className="h-9 w-full"
-                >
-                  {copied ? "Copied" : copyLabel}
-                </Button>
               </div>
-            </DialogFooter>
+            </div>
           </div>
+          <DialogFooter className="m-0 shrink-0 border-t px-6 py-4">
+            <Button
+              onClick={() => {
+                void copy();
+              }}
+              disabled={activeTab === "new-project" && !command}
+              className="h-9 w-full"
+            >
+              {copied ? "Copied" : copyLabel}
+            </Button>
+          </DialogFooter>
         </div>
       </DialogContent>
     </Dialog>

@@ -18,7 +18,7 @@ import {
   AlertDescription,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/alert";
 import { FieldLabel } from "@/vendor/shadcn-create/styles/base-nova/ui/field";
-import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
+import { ChoiceSearch } from "./choice-search";
 import { ScrollArea } from "@/vendor/shadcn-create/styles/base-nova/ui/scroll-area";
 import {
   Popover,
@@ -282,25 +282,25 @@ export const InstallationPanel = ({
       aria-label="Configure your app"
       className="bg-card flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border"
     >
-      <div className="border-b px-4 py-4">
-        <h2 className="text-sm font-medium">Plugins</h2>
-        <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-          Choose what people can do in your app.
-        </p>
-        {!board && (
-          <Input
-            className="mt-3"
-            type="search"
-            placeholder="Find a plugin"
-            aria-label="Find a plugin"
-            value={filter}
-            onChange={(event) => {
-              setFilter(event.target.value);
-            }}
-          />
-        )}
-      </div>
       <ScrollArea className="min-h-0 flex-1">
+        <div className="create-plugins-header border-b px-4 py-4">
+          <h2 className="text-sm font-medium">Plugins</h2>
+          <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+            Choose what people can do in your app.
+          </p>
+          {!board && (
+            <ChoiceSearch
+              className="mt-3"
+              type="search"
+              placeholder="Find a plugin"
+              aria-label="Find a plugin"
+              value={filter}
+              onChange={(event) => {
+                setFilter(event.target.value);
+              }}
+            />
+          )}
+        </div>
         <div className="space-y-5 p-4">
           {!filter && !board && installation && choice && (
             <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2">

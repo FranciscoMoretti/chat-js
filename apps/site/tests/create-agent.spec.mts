@@ -284,7 +284,10 @@ for (const width of [1440, 845, 390]) {
     await jumpToCategory(page, width, "Skills", "skill");
     await uiVerify.snapshot("registry skills search selection");
     await page.screenshot({ path: testInfo.outputPath("skills.png") });
-    await page.getByText("Add from another registry", { exact: true }).click();
+    await page.getByRole("button", { name: "Registries", exact: true }).click();
+    await page
+      .getByText("Add a capability by address", { exact: true })
+      .click();
     await page
       .getByLabel("Registry item", { exact: true })
       .fill("@acme/analytics");
@@ -295,6 +298,10 @@ for (const width of [1440, 845, 390]) {
     await page
       .getByRole("button", { name: "Add capability", exact: true })
       .click();
+    await expect(
+      page.getByText("Added @acme/analytics to your agent.")
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
     await page
       .getByTestId("eve-@acme/analytics")
       .getByRole("button", { name: "About @acme/analytics" })

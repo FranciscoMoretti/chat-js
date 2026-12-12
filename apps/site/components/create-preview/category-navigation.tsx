@@ -14,6 +14,7 @@ interface Category {
   title: string;
   icon: ReactNode;
   count?: number;
+  detail?: string;
 }
 export const CategoryNavigation = ({
   label,
@@ -34,7 +35,7 @@ export const CategoryNavigation = ({
   const { view, open, destination, remember } = useWorkspaceNavigation();
   const agent = prefix === "agent";
   const channel = view === "channels";
-  const items = agent
+  const items: readonly Category[] = agent
     ? [
         ...sections,
         {
@@ -164,11 +165,16 @@ export const CategoryNavigation = ({
           ))}
         </select>
         <div className="create-rail-links">
-          {items.map(({ id, title, icon, count }) => {
+          {items.map(({ id, title, icon, count, detail }) => {
             const contents = (
               <>
                 {icon}
-                {title}
+                <span>
+                  {title}
+                  {detail !== undefined && (
+                    <span className="create-category-detail">{detail}</span>
+                  )}
+                </span>
                 {count !== undefined && count > 0 && (
                   <small>{count} selected</small>
                 )}
