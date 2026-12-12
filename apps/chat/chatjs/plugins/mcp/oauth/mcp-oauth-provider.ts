@@ -250,7 +250,6 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
         {
           currentRedirectUri: this.redirectUrl,
           savedRedirectUri: clientInfo.redirect_uris[0],
-          state: authData.state,
         },
         "clientInformation: redirect URI mismatch, invalidating session"
       );
@@ -431,23 +430,10 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
     const existingVerifier = (this.cachedAuthData ?? {}).codeVerifier;
 
     if (typeof existingVerifier === "string" && existingVerifier !== "") {
-      log.info(
-        {
-          state: this.currentOAuthState,
-        },
-        "saveCodeVerifier: SKIPPING - verifier already exists"
-      );
-
       return;
     }
 
-    log.info(
-      {
-        state: this.currentOAuthState,
-      },
-      "saveCodeVerifier: saving first verifier"
-      // Optimistic in-memory set so a concurrent call in this instance will skip.
-    );
+    // Optimistic in-memory set so a concurrent call in this instance will skip.
     if (this.cachedAuthData) {
       this.cachedAuthData = {
         ...this.cachedAuthData,
@@ -469,13 +455,6 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
   }
   public async codeVerifier(): Promise<string> {
     const authData = await this.getAuthData();
-    log.info(
-      {
-        hasCodeVerifier: Boolean((authData ?? {}).codeVerifier),
-        state: this.currentOAuthState,
-      },
-      "codeVerifier called"
-    );
     if (
       !authData ||
       typeof authData.codeVerifier !== "string" ||
@@ -488,49 +467,16 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
   /**
    * Adopt state from another instance (multi-instance support).
    * Used when the callback needs to reconcile with an existing session.
-   * @param {string} state - Candidate persisted state; absent or foreign-connector rows are ignored.
+   * @param {string} state - Session key claimed by the authenticated callback.
    */
   public async adoptState(state: string): Promise<void> {
-    if (!state) {
-      log.warn("adoptState called with empty state");
-      return;
-      // If already initialized with this exact state, skip DB lookup
-    }
-    if (this.initialized && this.currentOAuthState === state) {
-      log.info({ state }, "adoptState: already initialized with this state");
-      return;
-    }
-
     const session = await getSessionByState({ state });
-    if (!session) {
-      log.warn({ state }, "adoptState: session not found");
-      return;
-    }
-    if (session.mcpConnectorId !== this.config.mcpConnectorId) {
-      log.warn(
-        {
-          expectedConnectorId: this.config.mcpConnectorId,
-          sessionConnectorId: session.mcpConnectorId,
-          state,
-        },
-        "adoptState: connector ID mismatch"
-      );
-      return;
+    if (!session || session.mcpConnectorId !== this.config.mcpConnectorId) {
+      throw new Error("Invalid MCP OAuth session");
     }
     if (session.serverUrl !== this.config.serverUrl) {
       throw new Error("OAuth session belongs to a different MCP server");
     }
-    log.info(
-      {
-        hasClientInfo: Boolean(session.clientInfo),
-        hasCodeVerifier: Boolean(session.codeVerifier),
-        hasTokens: Boolean(session.tokens),
-        previousState: this.currentOAuthState,
-        state,
-        wasInitialized: this.initialized,
-      },
-      "adoptState: adopting session (overriding previous state if any)"
-    );
     this.currentOAuthState = state;
     this.cachedAuthData = session;
     this.initialized = true;

@@ -268,10 +268,7 @@ export class MCPClient {
       // If OAuth required error, status becomes "authorizing"
       if (error instanceof OAuthAuthorizationRequiredError) {
         this.connectionStatus = "authorizing";
-        log.info(
-          { authUrl: error.authorizationUrl.toString(), connectorId: this.id },
-          "OAuth authorization required"
-        );
+        log.info({ connectorId: this.id }, "OAuth authorization required");
         return;
       }
 

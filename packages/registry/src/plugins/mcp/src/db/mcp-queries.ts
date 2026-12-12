@@ -8,7 +8,7 @@ export {
 } from "./mcp-connector-queries";
 export {
   createOAuthSession,
-  deletePendingSessionByState,
+  consumePendingOAuthSession,
   deleteSessionByState,
   deleteSessionsByConnectorId,
   getAuthenticatedSession,
