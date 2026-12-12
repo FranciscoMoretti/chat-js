@@ -10,10 +10,10 @@ export const applications = {
   none: noneApplication,
 } as const;
 
+const [first, ...rest] = Object.values(applications);
 export const appSelectionSchema = z.discriminatedUnion("kind", [
-  applications.chat.selection,
-  applications.board.selection,
-  applications.none.selection,
+  first.selection,
+  ...rest.map(({ selection }) => selection),
 ]);
 export type ApplicationId = keyof typeof applications;
 export type WebApplicationId = {
@@ -24,6 +24,10 @@ export type WebApplicationId = {
 
 export const applicationIds = appSelectionSchema.options.map(
   (option) => option.shape.kind.value
+);
+
+export const webApplicationIds = applicationIds.filter(
+  (id): id is WebApplicationId => applications[id].web
 );
 
 export const approvalIssue = (

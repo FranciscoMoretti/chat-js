@@ -20,6 +20,7 @@ import {
   storageDefinitionSchema,
   toolDefinitionSchema,
 } from "./metadata";
+import { applications } from "./applications";
 import { installationSelectionSchema } from "./installation";
 import type { InstallationSelection } from "./installation";
 
@@ -260,7 +261,8 @@ const nativeCapabilityIssues = (
 };
 
 const gatewayIssues = (selection: InstallationSelection) =>
-  selection.gateway === undefined && selection.app?.kind !== "none"
+  selection.gateway === undefined &&
+  applications[selection.app?.kind ?? "chat"].web
     ? ["Choose a model gateway."]
     : [];
 

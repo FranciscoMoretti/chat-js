@@ -73,12 +73,6 @@ export const readCreateInstallation = (input: CreateInstallationInput) => {
   if (resolution.issues.length) {
     throw new Error(resolution.issues.join("\n"));
   }
-  if (
-    resolution.selection.gateway === undefined &&
-    resolution.selection.app?.kind !== "none"
-  ) {
-    throw new Error("The app selection requires a model gateway.");
-  }
   // The installation planner fetches and validates these using shadcn, just
   // as it does for explicit --tool and --plugin selections.
   return {

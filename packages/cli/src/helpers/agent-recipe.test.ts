@@ -2,31 +2,34 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
+import { assemblies, installMigrations } from "./application-assembly";
+import { applications } from "../../../registry/applications";
 import { parseAgentRecipe, recipePath, writeAgentRecipe } from "./agent-recipe";
+
+const nativeFiles = [
+  "components.json",
+  "package.json",
+  "bun.lock",
+  "app/globals.css",
+  "app/layout.tsx",
+  "lib/utils.ts",
+  "components/ui/button.tsx",
+];
+const writeFixture = async (directory: string, artifacts: string[] = []) => {
+  await Promise.all(
+    [...nativeFiles, ...artifacts].map(async (file) => {
+      const target = path.join(directory, file);
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, `original ${file}`);
+    })
+  );
+};
 
 // A fresh scaffold exports known public sources, never local credentials or later edits.
 test("recipes retain exact native source and reject changed payloads, missing locks and traversal", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "chatjs-recipe-test-"));
   try {
-    await Promise.all(
-      ["components/ui", "app", "lib"].map(async (folder) => {
-        await mkdir(path.join(directory, folder), { recursive: true });
-      })
-    );
-    const files = [
-      "components.json",
-      "package.json",
-      "bun.lock",
-      "app/globals.css",
-      "app/layout.tsx",
-      "lib/utils.ts",
-      "components/ui/button.tsx",
-    ];
-    await Promise.all(
-      files.map(async (file) => {
-        await writeFile(path.join(directory, file), `original ${file}`);
-      })
-    );
+    await writeFixture(directory);
     await writeFile(
       path.join(directory, ".env.local"),
       "PRIVATE_API_KEY=secret-value"
@@ -40,7 +43,7 @@ test("recipes retain exact native source and reject changed payloads, missing lo
     const recipe = parseAgentRecipe(JSON.parse(source));
     expect(source).not.toContain("secret-value");
     expect(recipe.native.map((file) => file.path).toSorted()).toEqual(
-      files.toSorted()
+      nativeFiles.toSorted()
     );
     expect(() =>
       parseAgentRecipe({
@@ -62,6 +65,65 @@ test("recipes retain exact native source and reject changed payloads, missing lo
         ],
       })
     ).toThrow("Invalid native scaffold path");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("only Board replays its worker dependencies and database migrations", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "chatjs-board-recipe-"));
+  try {
+    const worker = applications.board.workerRoot;
+    const migration = "lib/db/migrations/0000_init.sql";
+    const artifacts = [
+      `${worker}/bun.lock`,
+      `${worker}/package.json`,
+      migration,
+    ];
+    await writeFixture(directory, artifacts);
+    await writeAgentRecipe(directory, {
+      selection: {
+        app: { kind: "board", backend: "managed" },
+        plugins: [],
+        tools: [],
+      },
+      appearance: [],
+      capabilities: [],
+    });
+    const recipe = parseAgentRecipe(
+      await Bun.file(path.join(directory, recipePath)).json()
+    );
+    expect(recipe.artifacts?.map(({ path: file }) => file)).toEqual(
+      artifacts.toSorted()
+    );
+    const replay = path.join(directory, "replay");
+    await installMigrations(replay, "bun", assemblies.board.web, recipe);
+    expect(await readFile(path.join(replay, migration), "utf-8")).toBe(
+      `original ${migration}`
+    );
+    expect(await Bun.file(path.join(replay, worker, "bun.lock")).exists()).toBe(
+      false
+    );
+    expect(() =>
+      parseAgentRecipe({ ...recipe, selection: { app: { kind: "chat" } } })
+    ).toThrow("cannot contain application artifacts");
+    for (const file of artifacts) {
+      expect(() =>
+        parseAgentRecipe({
+          ...recipe,
+          artifacts: recipe.artifacts?.filter((item) => item.path !== file),
+        })
+      ).toThrow("missing the Factory worker lock or Board migration");
+    }
+    expect(() =>
+      parseAgentRecipe({
+        ...recipe,
+        artifacts: [
+          ...(recipe.artifacts ?? []),
+          { ...recipe.native[0], path: `${worker}/agent/agent.ts` },
+        ],
+      })
+    ).toThrow("Invalid Board artifact path");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

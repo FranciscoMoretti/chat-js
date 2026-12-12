@@ -13,14 +13,10 @@ import type { InstallationSelection } from "../../../registry/installation";
 import type { PackageManager } from "#cli/types";
 import { generateBaseline } from "#cli/utils/generate-baseline";
 import { runCommand } from "#cli/utils/run-command";
-import { writeAgentConfiguration } from "./agent-configuration";
-import type { AgentRecipe } from "./agent-recipe";
-import { boardAssembly } from "./board-application";
+import type { AgentRecipe, RecipeFile } from "./agent-recipe";
+import * as installers from "./installers.generated";
 import { installEveIntegrations } from "./eve-integrations";
-import {
-  installProjectChannels,
-  scaffoldAgentProject,
-} from "./project-channels";
+import { installProjectChannels } from "./project-channels";
 import { parseJsonObject, requireJsonObject } from "./json-object";
 
 interface Stage {
@@ -34,46 +30,30 @@ type WebConfiguration = Stage & {
   gateway: string;
   defaultModel: string;
 };
-export interface WebAssembly {
-  product: WebApplicationId;
+type Registration = readonly [name: string, source: string];
+export interface WebAssembly<Id extends WebApplicationId = WebApplicationId> {
+  product: Id;
   configure: (input: WebConfiguration) => Promise<void>;
-  migrations?: (recipe: AgentRecipe) => AgentRecipe["board"];
+  registrations?: (
+    shared: readonly Registration[],
+    plugins: readonly string[]
+  ) => readonly Registration[];
+  migrations?: (artifacts: readonly RecipeFile[]) => readonly RecipeFile[];
 }
-export interface Assembly {
-  web?: WebAssembly;
-  scaffold?: (stage: Stage, name: string) => Promise<void>;
+export type Assembly<Id extends ApplicationId> = (Id extends WebApplicationId
+  ? { web: WebAssembly<Id>; scaffold?: never }
+  : {
+      web?: never;
+      scaffold: (stage: Stage, name: string) => Promise<void>;
+    }) & {
+  artifacts?: {
+    paths: (cwd: string) => Promise<string[]>;
+    validate: (paths: ReadonlySet<string>) => void;
+  };
   prepareWorker?: (input: Stage, selected: readonly string[]) => Promise<void>;
-}
-
-/** Adapters own product files. The staging pipeline owns ordering and recipe capture. */
-const assemblies: Record<ApplicationId, Assembly> = {
-  chat: {
-    web: {
-      product: "chat",
-      async configure({ cwd, selection, app, agent }) {
-        await writeFile(
-          path.join(cwd, "app.config.ts"),
-          `${app}\nexport const application = { dependencies: ${JSON.stringify(applications.chat.dependencies)} as const };\n`
-        );
-        await writeAgentConfiguration(cwd, selection.agent, agent);
-      },
-    },
-  },
-  board: boardAssembly,
-  none: {
-    async scaffold({ cwd, selection, recipe }: Stage, name: string) {
-      await scaffoldAgentProject(cwd, name);
-      if (recipe) {
-        await Promise.all(
-          recipe.native.map(async (file) => {
-            await writeFile(path.join(cwd, file.path), file.content);
-          })
-        );
-      }
-      await writeAgentConfiguration(cwd, selection.agent);
-    },
-  },
 };
+
+export const assemblies: { [Id in ApplicationId]: Assembly<Id> } = installers;
 
 export const planApplication = (
   selection: InstallationSelection,
@@ -110,7 +90,7 @@ export const installMigrations = async (
   web: WebAssembly,
   recipe?: AgentRecipe
 ) => {
-  const files = recipe && web.migrations?.(recipe);
+  const files = recipe && web.migrations?.(recipe.artifacts ?? []);
   if (!files) {
     await generateBaseline(cwd, packageManager);
     return;

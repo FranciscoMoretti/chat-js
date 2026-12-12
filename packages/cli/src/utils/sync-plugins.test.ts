@@ -6,7 +6,15 @@ import { feedbackItem } from "../../../registry/src/plugins/feedback/manifest";
 import { followupSuggestionsItem } from "../../../registry/src/plugins/followup-suggestions/manifest";
 import { rejects } from "node:assert/strict";
 import { afterEach, expect, test } from "bun:test";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -20,6 +28,7 @@ import { installItems } from "#cli/registry/shadcn";
 
 import { mcpFiles, mcpItem } from "../../../registry/src/plugins/mcp/manifest";
 
+import { sync } from "../commands/sync";
 import { installPlan } from "./install-plan";
 import { planInstallation } from "./installation-plan";
 
@@ -871,9 +880,9 @@ test.each([...runtimeContributions, { entry: "cleanup.ts", contribution: {} }])(
     await initializePluginUi(root);
     const readRegistrations = async () =>
       await Promise.all(
-        pluginRegistrationTargets
-          .filter((file) => !file.endsWith("/installed-board-search.ts"))
-          .map(async (file) => await readFile(path.join(root, file), "utf-8"))
+        pluginRegistrationTargets("chat").map(
+          async (file) => await readFile(path.join(root, file), "utf-8")
+        )
       );
     const before = await readRegistrations();
     const directory = path.join(root, "chatjs/plugins/fixture");
@@ -1059,4 +1068,18 @@ test("Board only mounts its web and search registrations, including on subsequen
   await syncPlugins(root);
   expect(await registration("turn-models")).toBe(false);
   expect(await registration("navigation")).toBe(true);
+});
+
+test("sync leaves standalone agent recipes free of web registrations", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "chatjs-standalone-"));
+  roots.push(root);
+  const chatjs = path.join(root, "chatjs");
+  await mkdir(chatjs);
+  await writeFile(
+    path.join(chatjs, "agent-recipe.json"),
+    JSON.stringify({ selection: { app: { kind: "none" } } })
+  );
+
+  await sync.parseAsync(["--cwd", root], { from: "user" });
+  expect(await readdir(chatjs)).toEqual(["agent-recipe.json"]);
 });

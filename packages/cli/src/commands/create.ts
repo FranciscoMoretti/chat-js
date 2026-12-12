@@ -275,7 +275,7 @@ const configureCreate = async (
         ...options,
         app: createOptionsSchema.shape.app.parse(starter),
       });
-  if (selection.app?.kind === "none") {
+  if (!applications[selection.app?.kind ?? "chat"].web) {
     if (appearance.length > 0) {
       throw new Error("Choose an app to apply shadcn appearance options.");
     }
@@ -667,10 +667,7 @@ const createProject = async (
 };
 
 export const create = selectionCommand("create")
-  .option(
-    "--app <app>",
-    "Choose a UI starter (chat, board) or create a standalone EVE agent (none)"
-  )
+  .option("--app <app>", `Choose a starter (${applicationIds.join(", ")})`)
   .option(
     "--agent-preset <name>",
     "Start with general, coding or research capabilities"

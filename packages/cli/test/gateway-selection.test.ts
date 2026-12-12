@@ -402,10 +402,12 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   );
   expect(await Bun.file(nodePath.join(cwd, chatSearch)).exists()).toBe(false);
   expect(
-    recipe.board?.some((file) => file.content.includes("FactoryBoardAccount"))
+    recipe.artifacts?.some((file) =>
+      file.content.includes("FactoryBoardAccount")
+    )
   ).toBe(true);
   expect(
-    recipe.board?.some((file) =>
+    recipe.artifacts?.some((file) =>
       file.content.includes('CREATE TABLE "EveChat"')
     )
   ).toBe(false);
@@ -438,7 +440,7 @@ it("creates a Board with its selected Search plugin and replays the worker and m
     await Bun.file(nodePath.join(cwd, search)).text()
   );
   await Promise.all(
-    (recipe.board ?? []).map(async (artifact) => {
+    (recipe.artifacts ?? []).map(async (artifact) => {
       expect(await Bun.file(nodePath.join(replay, artifact.path)).text()).toBe(
         artifact.content
       );
