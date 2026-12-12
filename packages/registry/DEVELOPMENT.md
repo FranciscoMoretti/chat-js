@@ -10,7 +10,7 @@ Installed registry files in **our reference app** are disposable generated outpu
 - Registry declarations and manifests: declare new files, renamed targets, removals and contributions there.
 - Tools and providers: their canonical files under `packages/registry/src`.
 - Chat selection lives in `demoInstallation` in `packages/registry/installation.ts`. The [Board reference app](../../apps/board/README.md) has its own selection in `scripts/sync-board.ts`.
-- The shared Next host is assembled by [nextHost](../web/next-host.ts) from `packages/{ui,web,agent,hosting}/next/` and the hosting layers. `packages/hosting/runtime/` mounts under `lib/` and runs independently of the host and database. `packages/hosting/adapters/{eve,postgres}/` supply deployment settings, authentication and database access. `packages/observability/pino/` provides structured logging under `lib/`. `packages/web/next/lib/eve/` owns the EVE client, health probe and web worker configuration. The standalone scaffold calls `defineAgent` directly. The web adapter owns the health route and passes the EVE probe and application dependencies to the shared readiness check. Other sources use install-relative paths. Each path must have one owner. The web apps supply their own database schema and worker adapters. The Chat mirror tracks their installed copies. Board generates its own ignored copies on startup.
+- The shared Next host is assembled by [nextHost](../web/next-host.ts) from `packages/{ui,web,agent,hosting}/next/` and `packages/hosting/runtime/`. Runtime files mount under `lib/` and use relative imports. The web adapter owns the health route. Other sources use install-relative paths. Each path must have one owner. The web apps supply their own database schema and worker adapters. The Chat mirror tracks their installed copies. Board generates its own ignored copies on startup.
 - Each starter’s `application.mts` declares its selection schema, worker root, required and optional capabilities, and constraints. Register the descriptor in `applications.ts` and its installer in `packages/cli/src/helpers/application-assembly.ts`. Keep the descriptor safe to import in Create. The CLI excludes it from generated projects.
 - `agent-presets.ts` expands editable starting selections for all three starters. `project-templates.ts` composes Factory from Coding and Board integrations. Only the expanded installation goes into a recipe. The resolver in `agent-capabilities.ts` separates required app capabilities, local modules from `packages/agent/presets/capabilities.json` and app descriptors, and external EVE registry items.
 - Application-owned files: credentials, dependency manifests, `app.config.ts`, `agent.config.ts`, UI ordering and custom extensions stay in the application.
@@ -18,6 +18,16 @@ Installed registry files in **our reference app** are disposable generated outpu
 `bun demo:sync` performs one reconciliation. `bun demo:check` verifies current output without changing it. Commit generated source and `packages/registry/mirror-manifest.json` together. The manifest contains **paths only**: it grants cleanup ownership for previously generated files. Missing generated files are restored; edited generated files are overwritten; previously recorded files absent from the next installation are deleted. Unrecorded files are never swept from a directory. There is no content baseline or `--discard` option.
 
 The ChatJS adapter derives current output ownership from the resolved installation plan, plus composition-generator and provider-configuration outputs. The mirror rejects unauthorized current outputs, path traversal and symlinked destinations before publishing. Treat the manifest as ownership configuration: adding a path authorizes its later deletion. It is not an inventory of every app file.
+
+## Hosting and observability
+
+The Next host mounts these additional sources when it assembles Chat and Board.
+
+- `packages/hosting/adapters/{eve,postgres}/` supply deployment settings, authentication and database access.
+- `packages/observability/pino/` provides structured logging under `lib/`.
+- `packages/web/next/lib/eve/` owns EVE client requests, the worker health probe and web worker configuration. The standalone scaffold calls `defineAgent` directly.
+
+The web health route passes the EVE probe and application dependencies to the shared readiness check. The runtime in `packages/hosting/runtime/` runs independently of the host and database.
 
 ## Native UI variants
 
