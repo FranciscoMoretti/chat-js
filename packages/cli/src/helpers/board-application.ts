@@ -6,6 +6,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import type { AgentConfiguration } from "../../../registry/agent-configuration";
+import { optionalDirectoryFiles } from "#cli/utils/installation-files";
 import type { Assembly } from "./application-assembly";
 import { runNativeShadcn } from "./initialize-shadcn";
 import { parseJsonObject, requireJsonObject } from "./json-object";
@@ -15,7 +16,7 @@ import type { ReadonlyInput } from "./readonly-input";
 type BoardAppSelection = z.infer<typeof applications.board.selection>;
 const boardWorkerPath = applications.board.workerRoot;
 
-export const boardWorkerFiles = [
+const boardWorkerFiles = [
   `${boardWorkerPath}/package.json`,
   `${boardWorkerPath}/bun.lock`,
 ] as const;
@@ -227,9 +228,9 @@ const prepareBoardWorker = async (
   recipe?: AgentRecipe
 ) => {
   const worker = path.join(cwd, boardWorkerPath);
-  if (recipe?.board) {
+  if (recipe?.artifacts) {
     await Promise.all(
-      recipe.board
+      recipe.artifacts
         .filter((file) => file.path.startsWith(`${boardWorkerPath}/`))
         .map(async (file) => {
           await writeFile(path.join(cwd, file.path), file.content);
@@ -257,13 +258,58 @@ const prepareBoardWorker = async (
   );
 };
 
-export const boardAssembly: Assembly = {
+const boardRegistrations = new Set([
+  "installed",
+  "installed-plugin-config",
+  "installed-auth",
+  "installed-auth-ui",
+  "installed-layout",
+  "installed-sign-out",
+  "installed-navigation",
+]);
+
+export const assembly: Assembly<"board"> = {
+  artifacts: {
+    async paths(cwd) {
+      return [
+        ...boardWorkerFiles,
+        ...(await optionalDirectoryFiles(cwd, "lib/db/migrations")),
+      ];
+    },
+    validate(paths) {
+      for (const file of paths) {
+        if (
+          !boardWorkerFiles.some((workerFile) => file === workerFile) &&
+          !/^lib\/db\/migrations\/(?:[a-zA-Z0-9_-]+\.sql|meta\/[a-zA-Z0-9_-]+\.json)$/u.test(
+            file
+          )
+        ) {
+          throw new Error(`Invalid Board artifact path: ${file}`);
+        }
+      }
+      if (
+        !boardWorkerFiles.every((workerFile) => paths.has(workerFile)) ||
+        ![...paths].some((file) => file.endsWith(".sql"))
+      ) {
+        throw new Error(
+          "Recipe is missing the Factory worker lock or Board migration."
+        );
+      }
+    },
+  },
   web: {
     product: "board",
-    migrations: (recipe) =>
-      recipe.board?.filter((file) =>
-        file.path.startsWith("lib/db/migrations/")
-      ),
+    registrations: (shared, plugins) => [
+      ...shared.filter(([name]) => boardRegistrations.has(name)),
+      [
+        "installed-board-search",
+        plugins.includes("board-search")
+          ? '"use client";\nexport { BoardSearch as installedBoardSearch } from "@/chatjs/plugins/board-search/board-search";'
+          : "export const installedBoardSearch = undefined;",
+      ],
+    ],
+    migrations: (artifacts) =>
+      artifacts.filter((file) => file.path.startsWith("lib/db/migrations/")),
     async configure({ cwd, selection, app, agent, defaultModel, recipe }) {
       if (selection.app?.kind !== "board") {
         throw new Error("Missing Board backend selection.");

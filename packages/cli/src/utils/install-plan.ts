@@ -1,5 +1,5 @@
 import { assertUiCompatibility } from "./ui-compatibility";
-import { pluginRegistrationTargets } from "./sync-plugins";
+import { allPluginRegistrationTargets } from "./sync-plugins";
 import { randomUUID } from "node:crypto";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -103,7 +103,7 @@ const installPlan = async (
     "pnpm-lock.yaml",
     "yarn.lock",
     ...toolRegistrationTargets,
-    ...pluginRegistrationTargets,
+    ...allPluginRegistrationTargets,
     ...(options.rollbackTargets ?? []),
   ];
   const snapshotTargets = [...new Set([...targets, ...rollbackTargets])];

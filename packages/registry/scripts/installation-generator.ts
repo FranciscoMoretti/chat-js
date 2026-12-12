@@ -13,6 +13,7 @@ import {
   storageConfigurationTargets,
 } from "../../cli/src/helpers/storage-provider";
 import type { InstallationSelection } from "../installation";
+import type { WebApplicationId } from "../applications";
 import { registryDescriptor } from "../descriptor";
 import {
   syncTools,
@@ -100,6 +101,7 @@ const resolveProviders = async (
 
 const configureInstallation = async (
   directory: string,
+  app: WebApplicationId,
   providers: Awaited<ReturnType<typeof resolveProviders>>,
   plan: Awaited<ReturnType<typeof planInstallation>>
 ): Promise<void> => {
@@ -109,7 +111,7 @@ const configureInstallation = async (
   await syncTools(directory, { expected: plan.expected });
   // The mirror preserves app-owned order; consumer validation supplies its core UI.
   await syncPlugins(directory, {
-    app: plan.selection.app?.kind === "board" ? "board" : "chat",
+    app,
     expected: plan.plugins.map((plugin) => plugin.id),
   });
   await updateEnvironmentExample(
@@ -133,10 +135,9 @@ const generateInstallation = async (
   items: RegistryItem[];
   timings: Record<string, number>;
 }> => {
+  const app = selection.app?.kind === "board" ? "board" : "chat";
   const nativeRoot =
-    selection.app?.kind === "board"
-      ? sharedUi
-      : path.resolve(registryRoot, "../../apps/chat");
+    app === "board" ? sharedUi : path.resolve(registryRoot, "../../apps/chat");
   const timings: Record<string, number> = {};
   const beforeCapture = performance.now();
   const items = await captureRegistry();
@@ -167,7 +168,7 @@ const generateInstallation = async (
       })
     );
   };
-  if (selection.app?.kind !== "board") {
+  if (app !== "board") {
     await checkPrerequisites(nativeDependencies);
   }
   timings.captureMs = performance.now() - beforeCapture;
@@ -202,7 +203,7 @@ const generateInstallation = async (
       const plan = await planInstallation(directory, selection, {
         fresh: true,
       });
-      if (selection.app?.kind === "board") {
+      if (app === "board") {
         await checkPrerequisites(
           plan.items.flatMap((item) =>
             (item.registryDependencies ?? []).filter((dep) =>
@@ -234,7 +235,7 @@ const generateInstallation = async (
       const beforeConfigure = performance.now();
       const providers = await resolveProviders(selection, directory);
       if (!incrementalItem) {
-        await configureInstallation(directory, providers, plan);
+        await configureInstallation(directory, app, providers, plan);
       }
       timings.configureMs = performance.now() - beforeConfigure;
       const excluded = new Set(bootstrapPaths);
@@ -253,7 +254,7 @@ const generateInstallation = async (
           })
         ),
         ...toolRegistrationTargets,
-        ...pluginRegistrationTargets,
+        ...pluginRegistrationTargets(app),
         ...gatewayConfigurationTargets,
         ...storageConfigurationTargets,
       ].filter((file) => !excluded.has(file));

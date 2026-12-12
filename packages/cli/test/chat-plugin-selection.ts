@@ -212,7 +212,7 @@ export const testChatPluginSelections = (
       // Compare the shared renderer with independently packaged registry installation.
       // Targets come from manifests and the real registration generator, not a test inventory.
       const targets = new Set([
-        ...pluginRegistrationTargets,
+        ...pluginRegistrationTargets("chat"),
         ...predicted.items
           .filter(
             (item) =>
