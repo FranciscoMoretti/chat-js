@@ -5,6 +5,7 @@ import { authentication } from "@/integrations/auth/server";
 import { isPlaywrightTestEnvironment } from "@/lib/constants";
 
 const EVE_CHAT_PAGE = /^\/chat\/[^/]+$/u;
+const UNSAFE_RETURN_CHARACTER = /[\\\p{Cc}]/u;
 
 const isPublicApiRoute = (pathname: string): boolean =>
   // Eve routes enforce their own gateway authentication in the worker.
@@ -35,34 +36,43 @@ const isPublicPage = (pathname: string): boolean => {
 const isAuthPage = (pathname: string): boolean =>
   pathname.startsWith("/login") || pathname.startsWith("/register");
 
-const getSafeReturnTo = (
-  url: Readonly<{ searchParams: Readonly<{ get: URLSearchParams["get"] }> }>
-): string => {
-  const returnTo = url.searchParams.get("returnTo");
-  if (returnTo?.startsWith("/") !== true || returnTo.startsWith("//")) {
-    return "/";
-  }
-  return returnTo;
-};
 type ReadonlyRedirectUrl = Readonly<
   Omit<URL, "searchParams"> & { searchParams: Readonly<URLSearchParams> }
 >;
+
+const getSafeReturnTo = (url: ReadonlyRedirectUrl): URL => {
+  const returnTo = url.searchParams.get("returnTo");
+  if (
+    returnTo?.startsWith("/") !== true ||
+    returnTo.startsWith("//") ||
+    UNSAFE_RETURN_CHARACTER.test(returnTo)
+  ) {
+    return new URL("/", url);
+  }
+  const destination = new URL(returnTo, url);
+  // Next.js can serialize a same-origin redirect as a relative path.
+  if (
+    destination.origin !== url.origin ||
+    destination.pathname.startsWith("//")
+  ) {
+    return new URL("/", url);
+  }
+  return destination;
+};
 
 const resolvePageResponse = ({
   isPluginAuthRoute,
   isLoggedIn,
   pathname,
-  returnTo,
   url,
 }: {
   readonly isPluginAuthRoute: boolean;
   readonly isLoggedIn: boolean;
   readonly pathname: string;
-  readonly returnTo: string;
   readonly url: ReadonlyRedirectUrl;
 }): NextResponse | undefined => {
   if (isLoggedIn && isAuthPage(pathname) && !isPluginAuthRoute) {
-    return NextResponse.redirect(new URL(returnTo, url));
+    return NextResponse.redirect(getSafeReturnTo(url));
   }
 
   if (isPluginAuthRoute || isAuthPage(pathname) || isPublicPage(pathname)) {
@@ -96,13 +106,11 @@ export const proxy = async (
   const session = await auth.api.getSession({ headers: req.headers });
   const isLoggedIn = Boolean(session?.user);
   const isPluginAuthRoute = authentication.isAuthRoute(url);
-  const returnTo = getSafeReturnTo(url);
 
   return resolvePageResponse({
     isPluginAuthRoute,
     isLoggedIn,
     pathname,
-    returnTo,
     url,
   });
 };
