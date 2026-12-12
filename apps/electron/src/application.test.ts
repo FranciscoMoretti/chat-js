@@ -61,7 +61,11 @@ const launch = async () => {
     openDevTools: () => {},
     send: () => {},
     session: { cookies },
-    setWindowOpenHandler: () => {},
+    setWindowOpenHandler: mock(
+      (
+        _handler: (details: { readonly url: string }) => { action: string }
+      ) => {}
+    ),
   });
   // oxlint-disable-next-line unicorn/prefer-event-target
   const win = Object.assign(new EventEmitter(), {
@@ -221,6 +225,28 @@ test("a trusted main-frame navigation hands connector OAuth to the browser", asy
   });
   expect(preventDefault).toHaveBeenCalledTimes(4);
   expect(openExternal).toHaveBeenCalledTimes(1);
+});
+
+test("new windows are denied and only web URLs reach the browser", async () => {
+  const { contents, openExternal } = await launch();
+  const [[openWindow]] = contents.setWindowOpenHandler.mock.calls;
+  for (const url of [
+    "file:///example",
+    "smb://example.test/",
+    "custom:example",
+    "not a URL",
+  ]) {
+    expect(openWindow({ url }).action).toBe("deny");
+  }
+  expect(openExternal).not.toHaveBeenCalled();
+
+  const providerUrl = "https://provider.example.test/authorize?state=example";
+  expect(openWindow({ url: providerUrl }).action).toBe("deny");
+  expect(openWindow({ url: "http://example.test" }).action).toBe("deny");
+  expect(openExternal.mock.calls).toEqual([
+    [providerUrl],
+    ["http://example.test/"],
+  ]);
 });
 
 test("only the app's trusted main frame can use auth IPC", async () => {
