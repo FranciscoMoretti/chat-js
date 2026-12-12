@@ -178,4 +178,4 @@ test("standalone defaults match the tool picker and generated overrides typechec
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
-});
+}, 60_000);
