@@ -41,4 +41,4 @@ With the proxy running, start the app, open the model picker, select `chat-main`
 
 ## Image Generation
 
-The stock LiteLLM gateway has no default image model in its registry metadata. The CLI therefore rejects the built-in `generate-image` tool with this gateway, even if the proxy exposes an image endpoint. To use that endpoint, install an [external image tool](/tools/generate-image#external-implementations) that calls it, or package a [custom gateway](/gateways/custom) with image capability and an image model in `defaults.roles.image`.
+The stock LiteLLM gateway has no default image model in its registry metadata. The CLI therefore rejects the built-in `generate-image` tool with this gateway, even if the proxy exposes an image endpoint. To use that endpoint, install an [external image tool](/tools/generate-image#external-implementations) that calls it, or package a [custom gateway](/gateways/build) with image capability and an image model in `defaults.roles.image`.

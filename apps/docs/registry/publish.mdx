@@ -1,0 +1,52 @@
+---
+title: Publish a registry
+description: "Host a registry over HTTPS, verify an installation from another project and share the right link for the ChatJS CLI or Create."
+---
+
+Start with [a registry that installs locally](/registry/create). Publishing makes the same files available to other developers. You control hosting, releases and maintenance.
+
+## Host the generated files
+
+Run `bunx shadcn@latest build` in your registry repository. Publish the contents of `public/r/` together on a static HTTPS host or as versioned GitHub release assets. Use versioned URLs if you want people to be able to repeat an installation later.
+
+- **Item URL** · Share a file such as `https://example.com/r/text-stats.json` with a [CLI installation command](/registry/installation#choose-the-right-command). The built file includes the source.
+- **Index URL** · Share `https://example.com/r/registry.json` to browse tools, plugins and EVE capabilities in [ChatJS Create](/registry/installation#browse-a-registry-in-create). Keep each `{name}.json` beside the index. For a provider-only registry, share the item URLs and CLI commands.
+
+You can also give repeat users a [namespace](/registry/namespaces) that maps short names to your hosted files.
+
+## Verify a release
+
+Install from the public URL in a separate [ChatJS app](/quickstart) with no access to your local registry files. For the word-count example, run the following with your own host.
+
+```bash
+item=https://example.com/r/text-stats.json
+bunx chat-js@beta add "$item" --dry-run
+bunx chat-js@beta add "$item" --yes
+bun run test:types
+```
+
+Confirm that the expected source and dependencies are present. Configure the required credentials, start the app and try the integration. For a gateway, [send a message](/gateways/build#build-and-test-locally). For a tool, check the result in the conversation. If you share an index, open it in Create and verify the command under **Get Code**.
+
+## Working example with Quiver
+
+The [Quiver registry repository](https://github.com/FranciscoMoretti/quiver-registry) publishes a tool and its streaming SVG renderer. Add its [release index](https://github.com/FranciscoMoretti/quiver-registry/releases/download/v0.1.1/registry.json) in Create or use the following command in an existing app.
+
+```bash
+bunx chat-js@beta add https://github.com/FranciscoMoretti/quiver-registry/releases/download/v0.1.1/generate-svg.json --yes
+```
+
+The demo configuration includes Image Gallery, reference uploads, Vercel Blob, and Google sign-in.
+
+```bash
+bunx chat-js@beta create quiver-demo --yes \
+  --tool https://github.com/FranciscoMoretti/quiver-registry/releases/download/v0.1.1/generate-svg.json \
+  --plugin image-gallery --attachments --storage-provider vercel-blob --auth google
+```
+
+Set `QUIVERAI_API_KEY` and the app credentials listed by the CLI, then follow the [Quickstart](/quickstart) to set up the app. You can also try the [live Quiver demo](https://quiver-demo.chatjs.dev/login).
+
+## Publish for standalone EVE
+
+If you also want users to install your integration directly into an EVE project, publish a native item with explicit `agent/` file targets and without ChatJS-specific imports. For example, a tool can target `agent/tools/`, while a channel that lets people reach an agent can target `agent/channels/`. Users can install the hosted item directly with `eve add <item-url>`. See [Add Integrations](https://eve.dev/docs/install-integrations).
+
+For an official EVE catalog listing, start with an issue in `vercel/eve` and describe the integration, setup, and proposed category. For an extension, EVE asks for maintainer agreement and a public npm package compatible with the current release. Follow [Contributing to EVE](https://github.com/vercel/eve/blob/main/CONTRIBUTING.md#adding-an-integration-to-the-registry) for the registry and gallery requirements.

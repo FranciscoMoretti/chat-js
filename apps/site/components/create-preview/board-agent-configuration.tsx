@@ -35,7 +35,7 @@ export const BoardAgentConfiguration = () => {
 
   return (
     <EveCatalog
-      boardModel={
+      modelSection={
         <ConfigurationSection
           id="model"
           prefix="agent"

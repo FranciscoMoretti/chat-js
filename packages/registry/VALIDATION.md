@@ -24,7 +24,7 @@ flowchart TD
 
 `installation-generator.ts` is the shared ChatJS assembly adapter used by demo mirroring and consumer validation. It supplies the catalog, planner, provider configuration and registration writers to `withRegistryProject`. Core defaults, dependency inheritance, matrix selection and parity exclusions remain ChatJS policy. Changes to the engine invalidate the mirror watch inputs and Turbo checks.
 
-See the [documentation guide](../../apps/docs/registry/validation.mdx). The new package is private to the workspace and is not published.
+See the [documentation guide](../../docs/maintainers/registry-validation.md). The new package is private to the workspace and is not published.
 
 ## Sources of truth
 

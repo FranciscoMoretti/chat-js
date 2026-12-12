@@ -378,6 +378,11 @@ body:has(.canopy-page) {
     font-size: 12px;
   }
 }
+@media (max-width: 360px) and (max-height: 584px) {
+  .canopy-footer {
+    padding-block: 6px;
+  }
+}
 @media (max-width: 360px) {
   .canopy-footer-credit:has(.canopy-sponsor-avatars) {
     flex-direction: column;

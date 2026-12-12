@@ -1,0 +1,89 @@
+---
+title: Create a registry
+description: "Package source and metadata in a shadcn registry, build installable JSON files and try a local item in a separate ChatJS app."
+---
+
+A registry can live in your own repository. Start with Bun, Node.js 24 or newer and a [ChatJS app](/quickstart) for testing. This example packages the [word-count tool](/tools/build). For a complete provider example, see [Build a gateway](/gateways/build).
+
+## Collect the source files
+
+Create a directory named `my-registry` beside your test app. Save the [server tool](/tools/build#native-execution), [renderer](/tools/build#renderer) and [descriptor](/tools/build#item-metadata) under `text-stats/`.
+
+```text
+my-registry/
+  registry.json
+  text-stats/
+    tool.ts
+    renderer.tsx
+    chatjs.json
+```
+
+## Define the index
+
+Save the following file at the registry root. Each entry in `items` has a unique name. Each file pairs its source `path` with an installation `target` relative to the receiving app's root.
+
+```json title="registry.json"
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "my-registry",
+  "homepage": "https://example.com",
+  "items": [
+    {
+      "name": "text-stats",
+      "type": "registry:item",
+      "title": "Word count",
+      "description": "Count words in text.",
+      "dependencies": ["zod"],
+      "files": [
+        {
+          "path": "text-stats/tool.ts",
+          "type": "registry:file",
+          "target": "~/chatjs/tools/text-stats/tool.ts"
+        },
+        {
+          "path": "text-stats/renderer.tsx",
+          "type": "registry:file",
+          "target": "~/chatjs/tools/text-stats/renderer.tsx"
+        },
+        {
+          "path": "text-stats/chatjs.json",
+          "type": "registry:file",
+          "target": "~/chatjs/tools/text-stats/chatjs.json"
+        }
+      ],
+      "meta": {
+        "chatjs": {
+          "contractVersion": 1,
+          "kind": "tool",
+          "id": "text-stats",
+          "tools": [
+            { "toolExport": "textStats", "rendererExport": "TextStatsRenderer" }
+          ],
+          "envRequirements": []
+        }
+      }
+    }
+  ]
+}
+```
+
+The CLI reads `meta.chatjs` before installation. The app reads the installed `chatjs.json` during sync. Keep them identical. For larger registries, [Quiver's registry source](https://github.com/FranciscoMoretti/quiver-registry/blob/v0.1.1/registry.ts) shows how to generate both from a single definition.
+
+List npm packages under `dependencies` and other registry items under `registryDependencies`. Use absolute item URLs for dependencies that should work without namespace setup. Keep secrets out of distributed files.
+
+## Build and install locally
+
+Run the [shadcn build](https://ui.shadcn.com/docs/registry/getting-started) from `my-registry`. Replace `my-app` with your test app's directory name.
+
+```bash
+bunx shadcn@latest build
+cd ../my-app
+bunx chat-js@beta add ../my-registry/public/r/text-stats.json --yes
+bun run test:types
+```
+
+Check `chatjs/generated/tools.ts` and `chatjs/generated/ui.ts` for the new registrations. Run your app and ask the agent to count the words in “one two three”. The renderer should display **3 words**.
+
+## Add another item
+
+Add another entry to the same `items` array and rebuild. Each [category](/registry#build-an-integration) defines its own metadata and targets. Providers have a single installation slot per category. Use the [installation command for that category](/registry/installation#choose-the-right-command) when testing. Once the local installation works, [publish your registry](/registry/publish).

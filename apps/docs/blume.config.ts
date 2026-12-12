@@ -11,6 +11,7 @@ const contentSections = [
   "gateways",
   "reference",
   "registry",
+  "sandboxes",
   "tools",
   "storage",
 ] as const;
@@ -115,7 +116,7 @@ export default defineConfig({
             "/gateways/openai",
             "/gateways/openai-compatible",
             "/gateways/litellm",
-            "/gateways/custom",
+            "/gateways/build",
           ],
         },
         {
@@ -131,7 +132,7 @@ export default defineConfig({
             "/tools/generate-image",
             "/tools/generate-video",
             "/tools/canvas",
-            "/tools/authoring",
+            "/tools/build",
           ],
         },
         {
@@ -141,7 +142,6 @@ export default defineConfig({
           items: [
             "/plugins/overview",
             "/plugins/using-plugins",
-            "/plugins/create-plugin",
             "/plugins/projects",
             "/plugins/feedback",
             "/plugins/search",
@@ -156,6 +156,31 @@ export default defineConfig({
             "/plugins/followup-suggestions",
             "/plugins/mcp",
             "/plugins/attachments",
+            "/plugins/build",
+          ],
+        },
+        {
+          label: "File Storage",
+          icon: "hard-drive",
+          collapsed: true,
+          items: ["/storage", "/storage/providers", "/storage/build"],
+        },
+        {
+          label: "Sandboxes",
+          icon: "box",
+          collapsed: true,
+          items: ["/sandboxes", "/sandboxes/providers", "/sandboxes/build"],
+        },
+        {
+          label: "Registry",
+          icon: "package",
+          collapsed: true,
+          items: [
+            "/registry",
+            "/registry/installation",
+            "/registry/create",
+            "/registry/publish",
+            "/registry/namespaces",
           ],
         },
         {
@@ -190,13 +215,6 @@ export default defineConfig({
               ],
             },
             "/reference/database",
-            {
-              label: "File Storage",
-              icon: "hard-drive",
-              collapsed: true,
-              items: ["/storage", "/storage/custom"],
-            },
-            "/deployment/sandboxes",
             "/deployment/desktop",
           ],
         },
@@ -208,9 +226,7 @@ export default defineConfig({
             "/cookbook",
             "/cookbook/tool-part",
             "/cookbook/explicit-tool-selection",
-            "/cookbook/neon-branching",
             "/cookbook/dev-auth-bypass",
-            "/cookbook/git-worktrees",
           ],
         },
         {
@@ -233,20 +249,6 @@ export default defineConfig({
                 "/cli/remove",
               ],
             },
-            {
-              label: "Registry",
-              icon: "package",
-              collapsed: true,
-              items: [
-                "/registry",
-                "/registry/namespaces",
-                "/registry/authoring",
-                "/registry/third-party",
-                "/registry/mirror",
-                "/registry/validation",
-                "/registry/testing",
-              ],
-            },
             "/reference/config",
             "/reference/plugin-api",
             "/reference/env-vars",
@@ -262,19 +264,48 @@ export default defineConfig({
                 "/reference/standalone/stop-resumable-streams",
               ],
             },
-            {
-              label: "Contributing",
-              collapsed: true,
-              items: ["/reference/desktop-releases"],
-            },
           ],
         },
       ],
     },
   },
   redirects: [
+    { from: "/gateways/custom", to: "/gateways/build" },
+    { from: "/tools/authoring", to: "/tools/build" },
+    { from: "/plugins/create-plugin", to: "/plugins/build" },
+    { from: "/storage/custom", to: "/storage/build" },
+    { from: "/deployment/sandboxes", to: "/sandboxes" },
+    { from: "/registry/third-party", to: "/registry/publish" },
+    {
+      from: "/registry/authoring",
+      to: "https://github.com/FranciscoMoretti/chat-js/blob/main/docs/maintainers/registry-authoring.md",
+    },
+    {
+      from: "/registry/testing",
+      to: "https://github.com/FranciscoMoretti/chat-js/blob/main/docs/maintainers/registry-testing.md",
+    },
+    {
+      from: "/registry/validation",
+      to: "https://github.com/FranciscoMoretti/chat-js/blob/main/docs/maintainers/registry-validation.md",
+    },
+    {
+      from: "/registry/mirror",
+      to: "https://github.com/FranciscoMoretti/chat-js/blob/main/docs/maintainers/registry-mirror.md",
+    },
+    {
+      from: "/reference/desktop-releases",
+      to: "https://github.com/FranciscoMoretti/chat-js/blob/main/docs/maintainers/desktop-releases.md",
+    },
+    {
+      from: "/cookbook/git-worktrees",
+      to: "https://github.com/FranciscoMoretti/chat-js/blob/main/docs/maintainers/git-worktrees.md",
+    },
+    {
+      from: "/cookbook/neon-branching",
+      to: "https://github.com/FranciscoMoretti/chat-js/blob/main/docs/maintainers/neon-branching.md",
+    },
     { from: "/core/plugins", to: "/plugins/using-plugins" },
-    { from: "/cookbook/create-plugin", to: "/plugins/create-plugin" },
+    { from: "/cookbook/create-plugin", to: "/plugins/build" },
     { from: "/core/branching", to: "/core/conversations" },
     { from: "/core/parallel-responses", to: "/core/conversations" },
     { from: "/core/multi-model", to: "/customization/models" },
@@ -311,7 +342,7 @@ export default defineConfig({
     { from: "/features/attachments", to: "/plugins/attachments" },
     { from: "/features/mcp", to: "/plugins/mcp" },
     { from: "/features/sharing", to: "/plugins/sharing" },
-    { from: "/plugins/authoring", to: "/plugins/create-plugin" },
+    { from: "/plugins/authoring", to: "/plugins/build" },
     { from: "/plugins/integration-points", to: "/reference/plugin-api" },
     { from: "/features/projects", to: "/plugins/projects" },
     {
@@ -323,7 +354,7 @@ export default defineConfig({
     { from: "/core/registry", to: "/registry" },
     { from: "/core/tool-registry", to: "/tools/overview" },
     { from: "/cookbook/add-tools", to: "/tools/install" },
-    { from: "/cookbook/tools", to: "/tools/authoring" },
+    { from: "/cookbook/tools", to: "/tools/build" },
   ],
   search: {
     popular: [

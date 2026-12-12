@@ -50,7 +50,7 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
           <FieldLabel
             key={value}
             htmlFor={id}
-            className="bg-card has-data-checked:border-foreground/60! has-data-checked:bg-accent/60! h-full min-w-0 cursor-pointer rounded-lg"
+            className="create-choice h-full min-w-0 cursor-pointer"
           >
             <Field
               orientation="horizontal"
@@ -58,7 +58,7 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
             >
               <span
                 aria-hidden="true"
-                className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md"
+                className="text-muted-foreground flex size-5 shrink-0 items-center justify-center"
               >
                 <Icon className="size-4" />
               </span>

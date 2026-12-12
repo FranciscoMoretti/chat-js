@@ -1,9 +1,9 @@
 ---
-title: Sandboxes
-description: "Choose a native EVE sandbox for your agent, configure its credentials, and publish workspace files that users should be able to download later."
+title: Sandbox providers
+description: "Compare Automatic, Docker, Vercel Sandbox and just-bash, then select an environment and configure credentials for your agent."
 ---
 
-The agent's `agent/sandbox.ts` selects a native EVE sandbox environment. EVE owns its files, processes, resume and cleanup. ChatJS assembles the selected file and keeps authorization on application-owned uploads and published files.
+Choose a provider based on where your agent runs and whether it needs native processes. To package your own environment, [build a sandbox provider](/sandboxes/build).
 
 ## Select a provider
 
@@ -49,11 +49,3 @@ VERCEL_TOKEN=your_token_here
 ```
 
 The generated `.env.example` and `check-env` command describe the selected environment requirements. Secrets belong in environment variables.
-
-## Files and documents
-
-Sandbox paths are agent workspace files. To make a finished file available after the sandbox ends, install `attach-workspace-file` and persistent application storage. The tool creates an immutable byte snapshot with ChatJS access controls. Optional viewer plugins can open it in chat. See [Code execution and publication](/tools/code-execution).
-
-## Lifecycle and accounting
-
-EVE manages sandbox sessions, cancellation and background processes. ChatJS does not restore a second sandbox filesystem or maintain a custom execution provider. Native execution does not add a fixed ChatJS tool charge. Infrastructure provider billing remains separate from model usage.

@@ -126,7 +126,7 @@ Setup uses your configured connections and does not create databases or provisio
 
 The agent and setup commands share backend selection in `lib/eve/world-config.ts`: managed Workflow on Vercel, PostgreSQL locally/self-hosted. Managed setup skips PostgreSQL initialization. Changing the world requires rebuilding EVE and planning any data migration. The CLI does not offer a world chooser yet.
 
-In the monorepo, these setup commands also work from the repository root. Neither an application build nor a successful connectivity check initializes the workflow database. `eve:check` checks required tables only for PostgreSQL; on Vercel it reports the managed backend without checking SQL tables. Neither check verifies end-to-end lifecycle behavior.
+Neither an application build nor a successful connectivity check initializes the workflow database. `eve:check` checks required tables only for PostgreSQL; on Vercel it reports the managed backend without checking SQL tables. Neither check verifies end-to-end lifecycle behavior.
 
 ## Database Management
 
@@ -156,15 +156,13 @@ bun db:migrate
 
 In a generated app, edit the schema that owns the table. For a plugin table, find its installed schema path in `chatjs/generated/installed-database.ts`.
 
-When contributing to the ChatJS repository, edit the plugin schema in `packages/registry/src/plugins/<id>/src/` and run `bun demo:sync` from the repository root. The reference app uses a generated copy of that schema.
-
 From the app directory:
 
 1. Run `bun db:generate` to produce a migration file in `lib/db/migrations/`.
 2. Review the generated SQL to confirm the diff is correct.
 3. Run `bun db:migrate` to apply it.
 
-Test schema changes against an isolated database before applying them to production. If you use Neon, [Neon Branching](/cookbook/neon-branching) is an optional workflow.
+Test schema changes against an isolated database before applying them to production.
 
 ## Deployment and migrations
 
@@ -193,4 +191,4 @@ Do not restart older versions against the migrated schema. Keep preview database
 
 ## Optional Neon development
 
-In the repository checkout, `bun dev:neon` and `bun db:migrate:neon` use the selected Neon branch for application queries and migrations. A separately configured `WORKFLOW_POSTGRES_URL` still takes precedence for workflows. See [Neon branching](/cookbook/neon-branching) for how to isolate both connections. In a generated app, configure the branch connection strings directly in `.env.local`.
+Set the Neon branch connection strings in your app’s `.env.local`. If you configure `WORKFLOW_POSTGRES_URL`, point it at the isolated branch as well.

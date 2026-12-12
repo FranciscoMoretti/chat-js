@@ -3,7 +3,7 @@ title: Tools Overview
 description: "Explore the ChatJS tool catalog, see what gets installed for each tool, and connect tools from your own or a third-party shadcn registry."
 ---
 
-The ChatJS registry distributes editable source code using shadcn. A tool includes server logic, dependencies, and a declarative registration descriptor. Tools can include their own client renderer. Media generation and workspace attachments include renderers for their output. Installed tools become part of your app's typed tool system. All installed and custom tools use native EVE definitions. Registry tools declare their exports and any UI compatibility requirements in a [versioned descriptor](/tools/authoring#item-metadata). Custom tools are registered directly in `integrations/tools/execution.ts` without a descriptor.
+The ChatJS registry distributes editable source code using shadcn. A tool includes server logic, dependencies, and a declarative registration descriptor. Tools can include their own client renderer. Media generation and workspace attachments include renderers for their output. Installed tools become part of your app's typed tool system. All installed and custom tools use native EVE definitions. Registry tools declare their exports and any UI compatibility requirements in a [versioned descriptor](/tools/build#item-metadata). Custom tools are registered directly in `integrations/tools/execution.ts` without a descriptor.
 
 ```bash
 npx chat-js@beta add deep-research
@@ -38,21 +38,7 @@ Registry items specify explicit file targets. This integration uses `chatjs/tool
 
 ## External registries
 
-Keep the generated `@chatjs` namespace in `components.json`. To add an external source, merge its entry into the existing `registries` object. For example:
-
-```json
-{
-  "registries": {
-    "@acme": "https://example.com/r/{name}.json"
-  }
-}
-```
-
-```bash
-npx chat-js@beta add @acme/my-tool
-```
-
-You can also pass a complete registry item URL or local JSON path. Registry requests require HTTPS, with HTTP allowed for local loopback development. `--registry` has been replaced by standard namespace configuration.
+[Install a tool](/registry/installation) by URL or local path, or configure a [namespace](/registry/namespaces) for a registry you use regularly.
 
 ## Direct shadcn installation
 
@@ -68,9 +54,8 @@ Tool environment requirements live in `chatjs.json`, generated from typed item m
 ## Related
 
 - [Registry Overview](/registry) for categories, source ownership, and distribution
-
 - [CLI add](/cli/add) for command options
 - [Adding Tools](/tools/install) for the installation steps
-- [Tools](/tools/authoring) for source authoring
+- [Build a tool](/tools/build) to add execution logic and a renderer
 
 For external web search and retrieval, see [Web search](/tools/web-search).

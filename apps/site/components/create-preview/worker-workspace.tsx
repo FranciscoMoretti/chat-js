@@ -60,40 +60,45 @@ export const WorkerAgent = () => {
 export const WorkerSetup = () => {
   const { channels, installation } = useInstallation();
   return (
-    <section className="builder-worker-settings">
-      <h2>Local setup</h2>
-      <ol>
-        <li>
-          Run the install command, then open <code>my-agent</code>.
-        </li>
-        <li>
-          Copy <code>.env.example</code> to <code>.env</code> and set your AI
-          Gateway key.
-        </li>
-        {channels.length > 0 && (
+    <>
+      <section id="setup-local" className="builder-worker-settings">
+        <h2>Local setup</h2>
+        <ol>
           <li>
-            Connect {channels.join(", ")} using the webhook and credential
-            instructions in <code>CHANNELS.md</code>.
+            Run the install command, then open <code>my-agent</code>.
           </li>
-        )}
-        {Boolean(installation?.eve?.length) && (
           <li>
-            Follow <code>chatjs/eve-setup.md</code> to configure the selected
-            EVE capabilities.
+            Copy <code>.env.example</code> to <code>.env</code> and set your AI
+            Gateway key.
           </li>
-        )}
-        <li>
-          Run <code>bun dev</code> to start your worker.
-        </li>
-      </ol>
-      <h2>Check discovery</h2>
-      <code>bun run agent:info</code>
-      <p>Lists the worker’s channels, tools, and compilation diagnostics.</p>
-    </section>
+          {channels.length > 0 && (
+            <li>
+              Connect {channels.join(", ")} using the webhook and credential
+              instructions in <code>CHANNELS.md</code>.
+            </li>
+          )}
+          {Boolean(installation?.eve?.length) && (
+            <li>
+              Follow <code>chatjs/eve-setup.md</code> to configure the selected
+              EVE capabilities.
+            </li>
+          )}
+          <li>
+            Run <code>bun dev</code> to start your worker.
+          </li>
+        </ol>
+      </section>
+      <section id="setup-check" className="builder-worker-settings">
+        <h2>Check discovery</h2>
+        <code>bun run agent:info</code>
+        <p>Lists the worker’s channels, tools, and compilation diagnostics.</p>
+      </section>
+    </>
   );
 };
 
 export const Worker = () => {
+  const [copiedCommand, setCopiedCommand] = useState<string>();
   const { installation, channels } = useInstallation();
   if (!installation) {
     return <InvalidInstallation />;
@@ -101,6 +106,12 @@ export const Worker = () => {
   const command = agentOnlyCommand(
     agentOnlySelection(installation, [...channels])
   );
+  const copy = async () => {
+    const success = await copyToClipboardWithMeta(command, {
+      name: "copy_chatjs_create",
+    });
+    setCopiedCommand(success ? command : undefined);
+  };
   return (
     <div className="builder-worker">
       <section>
@@ -110,18 +121,16 @@ export const Worker = () => {
           Create the project locally with the channels and capabilities you
           selected.
         </p>
-        <pre>
+        <pre className="max-h-[35dvh] overflow-auto">
           <code data-testid="agent-command">{command}</code>
         </pre>
         <Button
           size="sm"
           onClick={() => {
-            void copyToClipboardWithMeta(command, {
-              name: "copy_chatjs_create",
-            });
+            void copy();
           }}
         >
-          Copy command
+          {copiedCommand === command ? "Copied" : "Copy command"}
         </Button>
       </section>
     </div>

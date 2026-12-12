@@ -1,64 +1,250 @@
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { ArrowLeft, Network } from "lucide-react";
+import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
+import { useInstallation } from "./installation-provider";
+import { Channels } from "./channels";
+import {
+  useWorkspaceNavigation,
+  WorkspaceFooter,
+} from "./workspace-navigation";
 
-export const categoryLayout =
-  "grid items-start gap-6 lg:grid-cols-[10rem_minmax(0,1fr)]";
-
+interface Category {
+  id: string;
+  title: string;
+  icon: ReactNode;
+  count?: number;
+  detail?: string;
+}
 export const CategoryNavigation = ({
   label,
   prefix,
   sections,
+  action,
   children,
+  channelCount,
 }: {
   readonly label: string;
-  readonly prefix: string;
-  readonly sections: readonly {
-    id: string;
-    title: string;
-    icon: ReactNode;
-    count?: number;
-  }[];
-  readonly children?: ReactNode;
-}) => (
-  <nav
-    aria-label={label}
-    className="bg-background sticky top-0 z-10 flex items-center gap-2 py-2 lg:top-6 lg:block lg:space-y-1 lg:py-0"
-  >
-    <select
-      aria-label="Jump to category"
-      className="border-input bg-background h-10 min-w-0 flex-1 rounded-md border px-3 text-sm lg:hidden"
-      value=""
-      onChange={(event) => {
-        document
-          .querySelector(`#${CSS.escape(`${prefix}-${event.target.value}`)}`)
-          ?.scrollIntoView({ block: "start" });
-      }}
-    >
-      <option value="" disabled>
-        Jump to category
-      </option>
-      {sections.map(({ id, title, count }) => (
-        <option key={id} value={id}>
-          {title}
-          {count === undefined ? "" : ` (${count})`}
-        </option>
-      ))}
-    </select>
-    {sections.map(({ id, title, icon, count }) => (
-      <a
-        key={id}
-        href={`#${prefix}-${id}`}
-        aria-label={title}
-        className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-ring hidden items-center gap-2 rounded-md px-2 py-2 text-xs font-medium focus-visible:outline-2 lg:flex"
+  readonly prefix: "agent" | "setup";
+  readonly sections: readonly Category[];
+  readonly action?: ReactNode;
+  readonly children: ReactNode;
+  readonly channelCount?: number;
+}) => {
+  const { ui } = useInstallation();
+  const { view, open, destination, remember } = useWorkspaceNavigation();
+  const agent = prefix === "agent";
+  const channel = view === "channels";
+  const items: readonly Category[] = agent
+    ? [
+        ...sections,
+        {
+          id: "channels",
+          title: "Channels",
+          icon: <Network />,
+          count: channelCount,
+        },
+      ]
+    : sections;
+  const ref = useRef<HTMLElement>(null);
+  const [active, setActive] = useState(destination ?? sections[0]?.id);
+  const ids = sections.map((s) => s.id).join(" ");
+  const index = channel
+    ? items.length - 1
+    : Math.max(
+        0,
+        items.findIndex((s) => s.id === active)
+      );
+  const current = items[index]?.id;
+  const jump = (id: string) => {
+    if (id === "channels") {
+      open("channels");
+      return;
+    }
+    if (channel) {
+      open("agent", id);
+      return;
+    }
+    const section = ref.current?.querySelector(
+      `#${CSS.escape(`${prefix}-${id}`)}`
+    );
+    section?.scrollIntoView({ block: "start" });
+    const heading = section?.querySelector("h2");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  };
+  // Filtering rebuilds the section list without requesting a new scroll.
+  useEffect(() => {
+    if (!channel && destination !== undefined) {
+      ref.current
+        ?.querySelector(`#${CSS.escape(`${prefix}-${destination}`)}`)
+        ?.scrollIntoView({ block: "start" });
+    }
+  }, [channel, destination, prefix, ref]);
+  useEffect(() => {
+    const container = ref.current;
+    const observer = new AbortController();
+    if (container && !channel) {
+      const targets = ids.split(" ").flatMap((id) => {
+        const el = container.querySelector(`#${CSS.escape(`${prefix}-${id}`)}`);
+        return el ? [{ id, el }] : [];
+      });
+      const update = () => {
+        const top = container.getBoundingClientRect().top + 64;
+        const nearest =
+          targets.findLast(({ el }) => el.getBoundingClientRect().top <= top) ??
+          targets[0];
+        if (targets.length > 0) {
+          setActive(nearest.id);
+          remember(prefix, nearest.id);
+        }
+      };
+      update();
+      container.addEventListener("scroll", update, {
+        passive: true,
+        signal: observer.signal,
+      });
+    }
+    return () => {
+      observer.abort();
+    };
+  }, [channel, ids, prefix, remember, ref]);
+  const step = (i: number) => {
+    const item = items[i];
+    if (i >= 0 && i < items.length) {
+      return {
+        title: item.title,
+        handleClick: () => {
+          jump(item.id);
+        },
+      };
+    }
+    if (i < 0) {
+      if (!agent) {
+        return {
+          title: "Channels",
+          handleClick: () => {
+            open("channels");
+          },
+        };
+      }
+      return ui === "none"
+        ? {
+            title: "Interface",
+            handleClick: () => {
+              open("app");
+            },
+          }
+        : {
+            title: "Plugins",
+            handleClick: () => {
+              open("plugins");
+            },
+          };
+    }
+    return agent
+      ? {
+          title: "Setup",
+          handleClick: () => {
+            open("setup");
+          },
+        }
+      : undefined;
+  };
+  return (
+    <div className="create-settings-grid">
+      <nav className="create-categories" aria-label={label}>
+        <div className="create-rail-title">
+          {agent ? "Agent settings" : "Project setup"}
+          <span>{{ none: "Worker", board: "Board", chat: "Chat" }[ui]}</span>
+        </div>
+        <select
+          aria-label="Jump to category"
+          value={current ?? ""}
+          onChange={(e) => {
+            jump(e.target.value);
+          }}
+        >
+          {items.map(({ id, title }) => (
+            <option value={id} key={id}>
+              {title}
+            </option>
+          ))}
+        </select>
+        <div className="create-rail-links">
+          {items.map(({ id, title, icon, count, detail }) => {
+            const contents = (
+              <>
+                {icon}
+                <span>
+                  {title}
+                  {detail !== undefined && (
+                    <span className="create-category-detail">{detail}</span>
+                  )}
+                </span>
+                {count !== undefined && count > 0 && (
+                  <small>{count} selected</small>
+                )}
+              </>
+            );
+            return id === "channels" ? (
+              <Button
+                key={id}
+                variant="ghost"
+                aria-current={channel ? "page" : undefined}
+                aria-label={title}
+                onClick={() => {
+                  jump(id);
+                }}
+              >
+                {contents}
+              </Button>
+            ) : (
+              <a
+                key={id}
+                href={`#${prefix}-${id}`}
+                aria-current={current === id ? "location" : undefined}
+                aria-label={title}
+                onClick={(e) => {
+                  e.preventDefault();
+                  jump(id);
+                }}
+              >
+                {contents}
+              </a>
+            );
+          })}
+        </div>
+        {!channel && action}
+      </nav>
+      <main
+        ref={ref}
+        className="create-editor"
+        data-testid={`${prefix}-scroll`}
       >
-        {icon}
-        {title}
-        {count !== undefined && (
-          <span aria-hidden="true" className="ms-auto text-[10px] tabular-nums">
-            {count}
-          </span>
-        )}
-      </a>
-    ))}
-    {children}
-  </nav>
-);
+        <div className="create-editor-body">
+          {channel ? (
+            <div className="create-channels-page">
+              <Channels />
+              <Button
+                variant="ghost"
+                className="mt-5"
+                onClick={() => {
+                  open("agent");
+                }}
+              >
+                <ArrowLeft />
+                Back to Agent
+              </Button>
+            </div>
+          ) : (
+            children
+          )}
+        </div>
+      </main>
+      <WorkspaceFooter previous={step(index - 1)} next={step(index + 1)} />
+    </div>
+  );
+};

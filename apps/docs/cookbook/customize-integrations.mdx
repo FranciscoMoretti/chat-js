@@ -108,7 +108,7 @@ To supply an entirely app-owned billing adapter, pass it to `composeBilling` ins
 
 Sync writes static installation lists and maps under `chatjs/generated/`. It does not rewrite `integrations/` or the composition helpers. Runtime callers keep importing the same app-owned modules as the installed selection changes.
 
-Prefer importing the generated lists when your composition should follow installation automatically. If you directly import a plugin implementation to wrap it, your app now depends on that plugin. Removal detects supported static imports and requires you to resolve that dependency first. See [Create a plugin](/plugins/create-plugin) for packaging and installation metadata.
+Prefer importing the generated lists when your composition should follow installation automatically. If you directly import a plugin implementation to wrap it, your app now depends on that plugin. Removal detects supported static imports and requires you to resolve that dependency first. See [Build a plugin](/plugins/build) for packaging and installation metadata.
 
 Keep chat lifecycle and billing modules safe for Next.js server code and native EVE. Do not import React, route handlers, or Next.js request helpers into them. Browser UI retains its separate [typed slot interface](/reference/plugin-api#client-slots).
 
@@ -131,7 +131,7 @@ All runtime consumers go through app-owned composition. There is no shared plugi
 | `plugin-catalog.ts`, `tools/catalog.ts` | Client-safe installation names |
 | `providers/gateway.ts`, `providers/storage.ts` | Wrap the installed gateway and storage factories |
 
-Most composition modules import generated registrations. Gateway and storage import the selected implementations directly. To change the agent’s execution environment, edit `agent/sandbox.ts`. [Sandbox configuration](/deployment/sandboxes)
+Most composition modules import generated registrations. Gateway and storage import the selected implementations directly. To change the agent’s execution environment, edit `agent/sandbox.ts`. [Sandbox configuration](/sandboxes)
 
 ### Add or wrap tools
 
@@ -141,7 +141,7 @@ Add its shared definition to `integrations/tools/definitions.ts` for catalog mem
 
 ### Shared tool definitions
 
-Keep schemas and display metadata in a browser-safe `definition.ts`. Server execution and the renderer import the same definition. For this example, save the [word-count definition](/tools/authoring#shared-definitions) in `tools/local/text-stats/definition.ts`.
+Keep schemas and display metadata in a browser-safe `definition.ts`. Server execution and the renderer import the same definition. For this example, save the [word-count definition](/tools/build#shared-definitions) in `tools/local/text-stats/definition.ts`.
 
 ```ts
 // integrations/tools/definitions.ts

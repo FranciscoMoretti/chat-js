@@ -1,15 +1,15 @@
 ---
-title: Authoring Tools
+title: Build a tool
 description: "Define a native EVE tool, share schemas with its ChatJS renderer, declare registry metadata, and register its server and client implementations."
 ---
 
-Author tools as real TypeScript files that you can import, type-check, and test. Canonical implementations live in `packages/registry/src/tools/<id>/`. The app consumes installed copies through local imports.
+Use an [app-owned tool](#native-services-and-custom-tools) to add behavior to a single project. To distribute the tool, package the same execution code with a descriptor and an optional renderer. This guide builds a word counter. Save the three files below to [create a registry](/registry/create) with it.
 
 ## Native execution
 
 Every installed or custom tool uses EVE's `defineTool()`. EVE owns input validation, execution, approvals, and model-output policies. Use the shared receipt helper when your tool reports costs:
 
-```ts
+```ts title="tool.ts"
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 
@@ -42,7 +42,7 @@ EVE may interrupt execution before a final receipt settles. These helpers do not
 
 Export a renderer built with `defineToolRenderer`. It validates persisted input and output against your schemas before calling your component. Renderer props are inferred from those schemas, without importing the server tool:
 
-```tsx
+```tsx title="renderer.tsx"
 "use client";
 
 import { z } from "zod";
@@ -108,9 +108,9 @@ Use EVE's native sandbox tools for document creation and editing. Install `attac
 
 ## Item metadata
 
-Declare the tool’s source files, targets and package dependencies in its registry item. The built-in image and video items in `packages/registry/registry-items.ts` illustrate the layout. This JSON shows the ChatJS metadata for the word-count tool.
+Declare the tool’s source files, targets and package dependencies in its registry item. This JSON shows the ChatJS metadata for the word-count tool.
 
-```json
+```json title="chatjs.json"
 {
   "contractVersion": 1,
   "kind": "tool",
@@ -187,19 +187,7 @@ For local custom tools, add native definitions to `integrations/tools/execution.
 
 ## Build and verify
 
-```bash
-bun run --cwd packages/registry test:types
-bun run --cwd packages/registry test:unit
-bun run --cwd packages/registry build
-```
-
-The build script emits `registry.json`, then pinned shadcn reads the sources and generates `dist/r/*.json`. Publish those generated files from your registry endpoint.
-
-Install the item into an independent ChatJS app and type-check it. Exercise it through an EVE worker to verify durable execution, rendering, cancellation, and usage where relevant:
-
-```bash
-npx chat-js@beta add https://example.com/r/text-stats.json
-```
+Save the word counter as `tool.ts`, its renderer as `renderer.tsx` and its metadata as `chatjs.json`. Follow [Create a registry](/registry/create) to package these files and test them in a separate app. Ask the agent to count the words in a short sentence. Check the rendered result, then [publish the registry](/registry/publish).
 
 ## Related
 

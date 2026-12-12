@@ -1,7 +1,4 @@
----
-title: Neon Branching
-description: "Use the ChatJS repository scripts to create an isolated Neon database branch, run schema changes against it, and return to the main database."
----
+# Neon Branching
 
 ## Problem
 

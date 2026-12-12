@@ -39,7 +39,7 @@ const scenes = [
     title: "Help me build a small app people will",
   },
   {
-    label: "Chat",
+    label: "Conversation",
     item: "preview-02",
     title: "Help me build a small app people will",
   },
@@ -47,8 +47,8 @@ const scenes = [
 const expectScene = async (scene: (typeof scenes)[number]) => {
   console.log("Checking scene", scene.label, page.url());
   await expect(
-    page.getByRole("button", { name: scene.label, exact: true })
-  ).toHaveAttribute("aria-pressed", "true");
+    page.getByRole("tab", { name: scene.label, exact: true })
+  ).toHaveAttribute("aria-selected", "true");
   await expect
     .poll(() => new URL(page.url()).searchParams.get("item") ?? "preview-02")
     .toBe(scene.item);
@@ -68,9 +68,7 @@ try {
     waitUntil: "domcontentloaded",
   });
   await expectScene(scenes[2]);
-  await page
-    .getByRole("button", { name: "Tool examples", exact: true })
-    .click();
+  await page.getByRole("tab", { name: "Tool examples", exact: true }).click();
   await expectScene(scenes[1]);
   await page.goBack({ waitUntil: "domcontentloaded" });
   await expectScene(scenes[2]);
@@ -100,9 +98,7 @@ try {
   );
   for (let iteration = 0; iteration < 6; iteration += 1) {
     for (const scene of scenes) {
-      await page
-        .getByRole("button", { name: scene.label, exact: true })
-        .click();
+      await page.getByRole("tab", { name: scene.label, exact: true }).click();
       await expectScene(scene);
       await expect(frame.getByTestId("chat-preview")).toHaveAttribute(
         "data-preset",
@@ -117,9 +113,7 @@ try {
   // Do not wait for intermediate iframe loads: the final request must win.
   for (let iteration = 0; iteration < 3; iteration += 1) {
     for (const scene of scenes) {
-      await page
-        .getByRole("button", { name: scene.label, exact: true })
-        .click();
+      await page.getByRole("tab", { name: scene.label, exact: true }).click();
     }
   }
   await expectScene(scenes[2]);
@@ -131,7 +125,7 @@ try {
   await expect(
     frame.getByRole("button", { name: "Remove attachment" })
   ).toBeVisible();
-  await page.getByRole("button", { name: "New chat", exact: true }).click();
+  await page.getByRole("tab", { name: "New chat", exact: true }).click();
   await expectScene(scenes[0]);
   await expect(
     frame.getByRole("button", { name: "Remove attachment" })
@@ -165,7 +159,7 @@ try {
     "data-mode",
     "light"
   );
-  await page.getByRole("button", { name: "New chat", exact: true }).click();
+  await page.getByRole("tab", { name: "New chat", exact: true }).click();
   await expectScene(scenes[0]);
   await expect(frame.getByTestId("chat-preview")).toHaveAttribute(
     "data-mode",

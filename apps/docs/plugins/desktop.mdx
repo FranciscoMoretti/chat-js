@@ -56,8 +56,6 @@ Desktop is enabled by installation. There is no `desktopApp.enabled` flag.
 | `app/(auth)/device-login/page.tsx` | Thin route adapter |
 | `electron/` | Companion source and build tooling |
 
-Repository contributors edit the canonical web plugin in `packages/registry/src/plugins/desktop/src/` and run `bun demo:sync`. The reference companion remains in `apps/electron/`.
-
 ## Integration points
 
 Desktop provides server authentication, an authentication form wrapper and sign-out handler, modified-link navigation, and a layout component. These are explicit contracts in the [Plugin API](/reference/plugin-api). Each authentication or navigation slot accepts one provider. The layout placement is shared with other plugins.

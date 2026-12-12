@@ -15,7 +15,7 @@ ChatJS uses a **gateway** to discover models and route chat requests through the
 | [LiteLLM](/gateways/litellm) | Models configured on your proxy | `LITELLM_BASE_URL` and a key if required | No built-in image or video tool |
 | [OpenAI Compatible](/gateways/openai-compatible) | Models exposed by your compatible endpoint | `OPENAI_COMPATIBLE_BASE_URL` and a key if required | Image, if supported by the endpoint |
 
-Media generation also requires installing the tool and configuring durable storage. To package a different backend, see [Custom gateway](/gateways/custom).
+Media generation also requires installing the tool and configuring durable storage. To package a different backend, see [Build a gateway](/gateways/build).
 
 ## Configuration
 
@@ -40,4 +40,4 @@ The installed adapter queries the gateway at runtime. ChatJS caches the returned
 ## Related
 
 - [Models](/customization/models) for model configuration and visibility
-- [Custom Gateway](/gateways/custom) for implementing your own gateway
+- [Build a gateway](/gateways/build) for implementing your own gateway

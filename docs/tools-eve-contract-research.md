@@ -2,7 +2,7 @@
 
 Investigación del 2026-09-27. Alcance: contrato de autoría, ejecución durable y accounting; no implementación ni ejecución de tests.
 
-Este documento conserva el diagnóstico previo a la implementación. La integración actual está documentada en [Authoring Tools](../apps/docs/tools/authoring.mdx): un único contrato nativo EVE versión 1 para tools instaladas y custom, renderers inferidos de sus schemas y recibos genéricos. Las alternativas y asimetrías descritas abajo son históricas.
+Este documento conserva el diagnóstico previo a la implementación. La integración actual está documentada en [Build a tool](../apps/docs/tools/build.mdx): un único contrato nativo EVE versión 1 para tools instaladas y custom, renderers inferidos de sus schemas y recibos genéricos. Las alternativas y asimetrías descritas abajo son históricas.
 
 ## Fuentes y versión
 

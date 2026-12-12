@@ -56,11 +56,11 @@ export const CapabilityRow = ({
     data-testid={testId}
     data-selected={checked}
     data-disabled={disabled}
-    className="bg-card hover:border-foreground/40 data-[selected=true]:border-foreground has-[:focus-visible]:outline-ring relative flex min-w-0 rounded-md border has-[:focus-visible]:outline-2"
+    className="create-choice has-[:focus-visible]:outline-ring relative flex min-h-20 min-w-0 rounded-md border has-[:focus-visible]:outline-2"
   >
     <label
       htmlFor={controlId}
-      className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md py-4 ps-4 pe-11 [-webkit-tap-highlight-color:transparent] has-[:disabled]:cursor-default motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out motion-safe:not-has-[:disabled]:active:scale-[0.96]"
+      className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md py-4 ps-4 pe-11 [-webkit-tap-highlight-color:transparent] has-[:disabled]:cursor-default"
     >
       <CapabilityVisual id={visualId} category={category} />
       <span className="min-w-0 flex-1">
@@ -89,7 +89,7 @@ export const CapabilityRow = ({
             </span>
           )}
         </span>
-        <span className="text-muted-foreground mt-1 line-clamp-2 text-xs leading-5">
+        <span className="text-muted-foreground mt-1 line-clamp-2 text-[13px] leading-5">
           {description}
         </span>
         {reason !== undefined && (
@@ -103,7 +103,7 @@ export const CapabilityRow = ({
           id={controlId}
           nativeButton
           render={<button aria-label={controlLabel} type="button" />}
-          className="absolute! end-3 top-4 shrink-0"
+          className="absolute! end-4 top-4 shrink-0"
           checked={checked}
           disabled={disabled}
           onCheckedChange={onCheckedChange}
@@ -116,7 +116,7 @@ export const CapabilityRow = ({
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-foreground absolute end-1.5 bottom-1.5 size-7"
+            className="text-muted-foreground absolute end-2.5 bottom-1.5 size-7"
           />
         }
         aria-label={`About ${title}`}

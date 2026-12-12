@@ -10,7 +10,7 @@ import {
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
-import { Switch } from "@/vendor/shadcn-create/styles/base-nova/ui/switch";
+
 import { FieldLabel } from "@/vendor/shadcn-create/styles/base-nova/ui/field";
 import {
   Popover,
@@ -229,8 +229,8 @@ export const FeatureChoices = ({
                   size="icon"
                   className={
                     cards
-                      ? "text-muted-foreground absolute start-1 top-1 size-7"
-                      : "text-muted-foreground size-7"
+                      ? "text-muted-foreground absolute end-2.5 bottom-1.5 size-7"
+                      : "text-muted-foreground relative size-7"
                   }
                 />
               }
@@ -274,12 +274,13 @@ export const FeatureChoices = ({
         return (
           <div
             key={item.address ?? item.name}
-            className="flex min-h-12 items-center gap-2 py-2"
+            className="create-choice create-plugin-choice"
+            data-selected={checked}
           >
             <div className="min-w-0 flex-1">
               <FieldLabel
                 htmlFor={control.id}
-                className="items-center text-xs font-normal"
+                className="items-center text-sm font-medium after:absolute after:inset-0 after:cursor-pointer"
               >
                 {icon}
                 {item.title}
@@ -297,7 +298,7 @@ export const FeatureChoices = ({
                     key={action.destination}
                     variant="link"
                     size="sm"
-                    className="h-auto justify-start p-0 text-xs"
+                    className="relative h-auto justify-start p-0 text-xs"
                     onClick={() => {
                       onConfigureSetup(action.destination);
                     }}
@@ -307,14 +308,12 @@ export const FeatureChoices = ({
                 ))}
             </div>
             {details}
-            {definition.kind === "tool" ? (
-              <Checkbox {...control} />
-            ) : (
-              <Switch
-                {...control}
-                aria-describedby={`${control.id}-description`}
-              />
-            )}
+            <Checkbox
+              {...control}
+              aria-describedby={
+                descriptions ? `${control.id}-description` : undefined
+              }
+            />
           </div>
         );
       })}
