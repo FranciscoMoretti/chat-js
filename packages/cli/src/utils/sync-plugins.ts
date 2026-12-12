@@ -365,12 +365,13 @@ export const installedPluginConfig = { ${config.map(({ name }) => name).join(", 
     ),
   ]);
 };
-const pluginRegistrationTargets = [
-  ...new Set(
-    webApplicationIds.flatMap((id) => [
-      ...renderPluginRegistrations([], "", id).keys(),
-    ])
-  ),
+const pluginRegistrationTargets = (app: WebApplicationId) => [
+  ...renderPluginRegistrations([], "", app).keys(),
+];
+
+// Source reference checks and installation snapshots cover every generated path.
+const allPluginRegistrationTargets = [
+  ...new Set(webApplicationIds.flatMap(pluginRegistrationTargets)),
 ];
 
 const planPluginRegistrations = async (
@@ -434,6 +435,7 @@ const initializePluginUi = async (
 };
 
 export {
+  allPluginRegistrationTargets,
   initializePluginUi,
   planPluginRegistrations,
   pluginRegistrationTargets,

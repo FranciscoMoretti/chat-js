@@ -24,7 +24,7 @@ import {
 } from "./plugin-source-references";
 import { preflight } from "./preflight";
 import { readRetainedSchemas } from "./retained-plugin-schemas";
-import { pluginRegistrationTargets } from "./sync-plugins";
+import { allPluginRegistrationTargets } from "./sync-plugins";
 import {
   hash,
   readReceipt,
@@ -154,7 +154,7 @@ export const installationStatus = async (
   const references = await findSourceReferences(
     cwd,
     targets,
-    new Set(pluginRegistrationTargets)
+    new Set(allPluginRegistrationTargets)
   );
   const items = owners.map(({ plugin, files, preserved, removalIssue }) => ({
     id: plugin.id,

@@ -871,9 +871,9 @@ test.each([...runtimeContributions, { entry: "cleanup.ts", contribution: {} }])(
     await initializePluginUi(root);
     const readRegistrations = async () =>
       await Promise.all(
-        pluginRegistrationTargets
-          .filter((file) => !file.endsWith("/installed-board-search.ts"))
-          .map(async (file) => await readFile(path.join(root, file), "utf-8"))
+        pluginRegistrationTargets("chat").map(
+          async (file) => await readFile(path.join(root, file), "utf-8")
+        )
       );
     const before = await readRegistrations();
     const directory = path.join(root, "chatjs/plugins/fixture");
