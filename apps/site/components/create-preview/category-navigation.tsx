@@ -69,6 +69,14 @@ export const CategoryNavigation = ({
       ?.querySelector(`#${CSS.escape(`${prefix}-${id}`)}`)
       ?.scrollIntoView({ block: "start" });
   };
+  // Filtering rebuilds the section list without requesting a new scroll.
+  useEffect(() => {
+    if (!channel && destination !== undefined) {
+      ref.current
+        ?.querySelector(`#${CSS.escape(`${prefix}-${destination}`)}`)
+        ?.scrollIntoView({ block: "start" });
+    }
+  }, [channel, destination, prefix, ref]);
   useEffect(() => {
     const container = ref.current;
     const observer = new AbortController();
@@ -87,11 +95,6 @@ export const CategoryNavigation = ({
           remember(prefix, nearest.id);
         }
       };
-      if (destination !== undefined) {
-        container
-          .querySelector(`#${CSS.escape(`${prefix}-${destination}`)}`)
-          ?.scrollIntoView({ block: "start" });
-      }
       update();
       container.addEventListener("scroll", update, {
         passive: true,
@@ -101,7 +104,7 @@ export const CategoryNavigation = ({
     return () => {
       observer.abort();
     };
-  }, [channel, ids, prefix, remember, destination, ref]);
+  }, [channel, ids, prefix, remember, ref]);
   const step = (i: number) => {
     const item = items[i];
     if (i >= 0 && i < items.length) {

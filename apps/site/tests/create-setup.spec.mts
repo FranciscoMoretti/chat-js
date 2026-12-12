@@ -449,6 +449,29 @@ for (const width of [390, 1280]) {
   });
 }
 
+test("filtering selected capabilities resets a restored category", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.route("**/api/eve-catalog", async (route) => {
+    await route.fulfill({ json: parseEveCatalog(catalogFixture) });
+  });
+  await page.goto("/create?tab=agent");
+  const sandbox = page.getByRole("link", { name: "Sandbox", exact: true });
+  await expect(page.getByTestId("eve-tool/web_fetch")).toBeVisible();
+  await sandbox.click();
+  await expect(sandbox).toHaveAttribute("aria-current", "location");
+  await page.getByRole("tab", { name: "Setup", exact: true }).click();
+  await page.getByRole("tab", { name: "Agent", exact: true }).click();
+  await expect(sandbox).toHaveAttribute("aria-current", "location");
+  await page.getByRole("button", { name: /^Selected ·/u }).click();
+  await expect(page.locator("#agent-tool h2")).toBeInViewport();
+  await uiVerify.snapshot(
+    "Selected capabilities start at Tools after returning to Agent"
+  );
+});
+
 test("Short phones can reach appearance, plugins and the install action", async ({
   page,
   uiVerify,
