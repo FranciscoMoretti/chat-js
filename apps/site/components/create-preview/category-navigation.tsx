@@ -20,6 +20,7 @@ export const CategoryNavigation = ({
   label,
   prefix,
   sections,
+  headerAction,
   action,
   children,
   channelCount,
@@ -27,6 +28,7 @@ export const CategoryNavigation = ({
   readonly label: string;
   readonly prefix: "agent" | "setup";
   readonly sections: readonly Category[];
+  readonly headerAction?: ReactNode;
   readonly action?: ReactNode;
   readonly children: ReactNode;
   readonly channelCount?: number;
@@ -157,8 +159,10 @@ export const CategoryNavigation = ({
     <div className="create-settings-grid">
       <nav className="create-categories" aria-label={label}>
         <div className="create-rail-title">
-          {agent ? "Agent settings" : "Project setup"}
-          <span>{{ none: "Worker", board: "Board", chat: "Chat" }[ui]}</span>
+          <div>{agent ? "Agent settings" : "Project setup"}</div>
+          {headerAction ?? (
+            <span>{{ none: "Worker", board: "Board", chat: "Chat" }[ui]}</span>
+          )}
         </div>
         <select
           aria-label="Jump to category"

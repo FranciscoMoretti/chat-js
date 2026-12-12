@@ -1,3 +1,5 @@
+import type { ApplicationId } from "../../../registry/applications";
+import { applications } from "../../../registry/applications";
 import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ProjectChannelId } from "../../../registry/project-channels";
@@ -7,7 +9,7 @@ import { findTemplateDir } from "./template-directory";
 import { parseJsonObject, requireJsonObject } from "./json-object";
 
 const agentTemplate = () => {
-  const root = findTemplateDir("agent");
+  const root = findTemplateDir(applications.none.template);
   if (root === null) {
     throw new Error(
       "The agent template is missing. Run the CLI template sync."
@@ -50,15 +52,15 @@ const setup = {
 } as const;
 
 export const installProjectChannels = async (
-  workerDir: string,
+  projectRoot: string,
   channels: readonly ProjectChannelId[],
   packageManager: PackageManager,
-  starter: "chat" | "board" | "agent",
-  projectRoot = workerDir
+  starter: ApplicationId
 ): Promise<void> => {
   if (channels.length === 0) {
     return;
   }
+  const workerDir = path.join(projectRoot, applications[starter].workerRoot);
   const mounts = path.join(workerDir, "agent", "channels");
   await mkdir(mounts, { recursive: true });
   const sources = path.join(agentTemplate(), "channels");
@@ -80,7 +82,7 @@ export const installProjectChannels = async (
       manifest.dependencies,
       "Worker dependencies"
     );
-    const version = starter === "board" ? "4.45.0" : "4.44.0";
+    const version = applications[starter].chatSdk;
     for (const name of [
       "chat",
       "@chat-adapter/whatsapp",
@@ -109,8 +111,8 @@ export const installProjectChannels = async (
     pnpm: "pnpm exec",
     yarn: "yarn",
   }[packageManager];
-  const relativeWorker = path.relative(projectRoot, workerDir) || ".";
-  const envName = starter === "agent" ? ".env" : ".env.local";
+  const relativeWorker = applications[starter].workerRoot;
+  const envName = applications[starter].web ? ".env.local" : ".env";
   const sections = channels.map((id) =>
     [
       `## ${id}`,

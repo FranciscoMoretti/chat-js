@@ -4,7 +4,7 @@ import {
   resolveEveEnvironment,
   resolveWorkflowDatabaseUrl,
 } from "./environment";
-import { getEveRuntimeEnvOptions } from "@/lib/env-schema";
+import { getEveRuntimeEnvOptions } from "@/lib/env-runtime-options";
 import { z } from "zod";
 
 const base = {

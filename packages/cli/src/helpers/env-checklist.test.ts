@@ -19,7 +19,6 @@ describe("collectEnvChecklist", () => {
       },
       coreFeatures: {
         attachments: false,
-        followupSuggestions: false,
         feedback: false,
         mcp: false,
         projects: false,
@@ -41,7 +40,6 @@ describe("collectEnvChecklist", () => {
       },
       coreFeatures: {
         attachments: false,
-        followupSuggestions: false,
         feedback: false,
         mcp: false,
         projects: false,
@@ -70,7 +68,6 @@ describe("collectEnvChecklist", () => {
       },
       coreFeatures: {
         attachments: false,
-        followupSuggestions: false,
         feedback: false,
         mcp: true,
         projects: false,
@@ -104,7 +101,6 @@ describe("collectEnvChecklist", () => {
       auth: { github: false, google: false, vercel: false },
       coreFeatures: {
         attachments: false,
-        followupSuggestions: false,
         feedback: false,
         mcp: false,
         projects: false,
@@ -130,7 +126,6 @@ it("includes every installed MCP requirement and preserves combined and alternat
       auth: { github: false, google: false, vercel: false },
       coreFeatures: {
         attachments: false,
-        followupSuggestions: false,
         feedback: false,
         mcp: true,
         projects: false,
@@ -162,7 +157,6 @@ it("keeps each credential set together and puts secret generation under App secr
     auth: { github: true, google: false, vercel: false },
     coreFeatures: {
       attachments: false,
-      followupSuggestions: false,
       feedback: false,
       mcp: false,
       projects: false,

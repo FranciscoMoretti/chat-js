@@ -11,7 +11,7 @@ import {
 } from "@/vendor/shadcn-create/styles/base-nova/ui/radio-group";
 import { AgentCategoryIcon } from "./agent-category-icon";
 import { EveCatalog } from "./eve-catalog";
-import { FactoryAgentConfiguration } from "./factory-agent-configuration";
+import { BoardAgentConfiguration } from "./board-agent-configuration";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { InvalidInstallation } from "./installation-panel";
 import { useInstallation } from "./installation-provider";
@@ -22,14 +22,8 @@ const sandboxVisualIds: Readonly<Record<string, string>> = {
   vercel: "setup/vercel",
   "just-bash": "tool/bash",
 };
-const factorySandboxReason = (id: string): string =>
-  id === "vercel"
-    ? "Included with Factory’s repository setup and credential policy."
-    : "Factory’s repository workflows use Vercel Sandbox.";
-
 const AgentSandbox = () => {
-  const { ui, catalog, installation, update } = useInstallation();
-  const board = ui === "board";
+  const { catalog, installation, update } = useInstallation();
   return (
     <section
       id="agent-sandbox"
@@ -44,13 +38,11 @@ const AgentSandbox = () => {
         aria-label="Sandbox"
         className="mt-5 grid gap-3 md:grid-cols-2"
         value={
-          board
-            ? "vercel"
-            : (installation?.[createCatalog.sandboxProvider.target] ??
-              createCatalog.sandboxProvider.defaultValue)
+          installation?.[createCatalog.sandboxProvider.target] ??
+          createCatalog.sandboxProvider.defaultValue
         }
         onValueChange={(value) => {
-          if (!board && installation && typeof value === "string") {
+          if (installation && typeof value === "string") {
             update({ ...installation, sandbox: value });
           }
         }}
@@ -86,18 +78,12 @@ const AgentSandbox = () => {
                   ) : undefined
                 }
                 controlId={controlId}
-                checked={
-                  (board ? "vercel" : (installation?.sandbox ?? "default")) ===
-                  id
-                }
-                disabled={board}
-                reason={board ? factorySandboxReason(id) : undefined}
+                checked={(installation?.sandbox ?? "default") === id}
                 control={
                   <RadioGroupItem
                     id={controlId}
                     value={id}
                     aria-label={item.label}
-                    disabled={board}
                     className="absolute! end-3 top-4 shrink-0"
                   />
                 }
@@ -149,9 +135,7 @@ export const AgentConfiguration = ({
     <>
       <h1 className="sr-only">Build your agent</h1>
       {ui === "board" ? (
-        <FactoryAgentConfiguration>
-          <AgentSandbox />
-        </FactoryAgentConfiguration>
+        <BoardAgentConfiguration />
       ) : (
         <ChatAgentConfiguration onConfigureSetup={onConfigureSetup} />
       )}

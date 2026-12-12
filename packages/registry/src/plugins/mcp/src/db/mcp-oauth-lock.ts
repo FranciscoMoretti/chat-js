@@ -2,12 +2,14 @@ import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import postgres from "postgres";
 
 import { databaseConnection } from "@/lib/db/connection";
-import { env } from "@/lib/env";
+import { databaseEnvSchema } from "@/lib/hosting-env";
 
 const OAUTH_LOCK_POOL_IDLE_TIMEOUT_SECONDS = 20;
 const MAXIMUM_OAUTH_LOCK_CONNECTIONS = 2;
 const OAUTH_REFRESH_LOCK_TIMEOUT = "40s";
-const connectionConfig = databaseConnection(env);
+const connectionConfig = databaseConnection(
+  databaseEnvSchema.parse(process.env)
+);
 const lockPool = postgres(connectionConfig.url, {
   ...connectionConfig.options,
   idle_timeout: OAUTH_LOCK_POOL_IDLE_TIMEOUT_SECONDS,

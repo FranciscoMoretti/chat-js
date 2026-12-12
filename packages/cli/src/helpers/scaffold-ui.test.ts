@@ -12,8 +12,10 @@ import {
 } from "../../../registry/ui-implementations";
 
 const root = path.resolve(import.meta.dir, "../../../..");
-const core = uiImplementations.filter((entry) =>
-  entry.source.startsWith("apps/chat/")
+const core = uiImplementations.filter(
+  (entry) =>
+    entry.source.startsWith("apps/chat/") ||
+    entry.source.startsWith("packages/ui/next/")
 );
 const createFixture = async (base: UiBase): Promise<string> => {
   const cwd = await mkdtemp(path.join(tmpdir(), "native-selection-"));
@@ -35,7 +37,10 @@ const createFixture = async (base: UiBase): Promise<string> => {
         ...new Set(uiBases.map((variant) => uiSourcePath(entry, variant))),
       ])
       .map(async (file) => {
-        const destination = path.join(cwd, file.slice("apps/chat/".length));
+        const destination = path.join(
+          cwd,
+          file.replace(/^(?:apps\/chat|packages\/ui\/next)\//u, "")
+        );
         await mkdir(path.dirname(destination), { recursive: true });
         await writeFile(
           destination,
@@ -70,7 +75,10 @@ test.each(uiBases)(
             await Bun.file(
               path.join(
                 cwd,
-                uiSourcePath(entry, "radix").slice("apps/chat/".length)
+                uiSourcePath(entry, "radix").replace(
+                  /^(?:apps\/chat|packages\/ui\/next)\//u,
+                  ""
+                )
               )
             ).exists()
           ).toBe(false);
@@ -91,7 +99,10 @@ test.each(["base", "radix"] as const)(
       const missingPath =
         missing === "base"
           ? entry.target
-          : uiSourcePath(entry, "radix").slice("apps/chat/".length);
+          : uiSourcePath(entry, "radix").replace(
+              /^(?:apps\/chat|packages\/ui\/next)\//u,
+              ""
+            );
       await rm(path.join(cwd, missingPath));
       const source =
         'import { Button } from "@/components/ui/button"; export const View = () => <Button render={<a href="/" />} />;';

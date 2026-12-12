@@ -1,24 +1,19 @@
-import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
+import { applications } from "../../../registry/applications";
+import { findTemplateDir } from "./template-directory";
+import { writeDisabledTools } from "./agent-configuration";
+import { appendFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { installProjectChannels } from "./project-channels";
-import type { ProjectChannelId } from "../../../registry/project-channels";
+
 import type { AgentConfiguration } from "../../../registry/agent-configuration";
-import { eveItemIdSchema } from "../../../registry/eve-catalog";
-import type { BoardAppSelection } from "../../../registry/board-app-selection";
+import type { Assembly } from "./application-assembly";
 import { runNativeShadcn } from "./initialize-shadcn";
-import {
-  isStringArray,
-  parseJsonObject,
-  requireJsonObject,
-} from "./json-object";
-import { runCommand } from "#cli/utils/run-command";
-import { installEveIntegrations } from "./eve-integrations";
-import type { EveSources } from "./eve-integrations";
+import { parseJsonObject, requireJsonObject } from "./json-object";
 import type { AgentRecipe } from "./agent-recipe";
 import type { ReadonlyInput } from "./readonly-input";
 
-import { boardWorkerPath } from "../../../../apps/board/template-source";
+type BoardAppSelection = z.infer<typeof applications.board.selection>;
+const boardWorkerPath = applications.board.workerRoot;
 
 export const boardWorkerFiles = [
   `${boardWorkerPath}/package.json`,
@@ -39,7 +34,39 @@ const readWorkerDependencies = async (cwd: string) => {
     .parse(manifest.dependencies);
 };
 
-export const configureBoardApplication = async (
+const renderBoardAgentOptions = (
+  agent: ReadonlyInput<AgentConfiguration> | undefined,
+  chatModel: string
+): string => {
+  const options = {
+    model: agent?.model ?? chatModel,
+    reasoning: agent?.reasoning ?? "provider-default",
+    limits: agent?.limits ?? {},
+    compaction: agent?.compaction,
+    defaultTools: agent?.defaultTools ?? true,
+  };
+  return `export const agentOptions = ${JSON.stringify(options, null, 2)} as const;\n`;
+};
+
+export const renderBoardApplication = (
+  app: ReadonlyInput<BoardAppSelection>,
+  directSlack: boolean
+): string => `type ApplicationConfig = {
+  slackDelivery: "board" | "eve";
+  boardBackend: "managed" | "postgres";
+  boardHosting: "vercel" | "self-hosted";
+  dependencies: readonly ("database" | "board")[];
+};
+
+export const application: ApplicationConfig = {
+  slackDelivery: "${directSlack ? "eve" : "board"}",
+  boardBackend: "${app.backend}",
+  boardHosting: "${app.hosting ?? "vercel"}",
+  dependencies: [${applications.board.dependencies.map((name) => JSON.stringify(name)).join(", ")}],
+};
+`;
+
+const configureBoardApplication = async (
   cwd: string,
   app: ReadonlyInput<BoardAppSelection>,
   recipe?: AgentRecipe,
@@ -47,12 +74,6 @@ export const configureBoardApplication = async (
 ): Promise<void> => {
   if (!recipe) {
     await runNativeShadcn(cwd, ["add", "--yes", "--overwrite", "context-menu"]);
-  }
-  const configPath = path.join(cwd, "application.config.ts");
-  const config = await readFile(configPath, "utf-8");
-  const backendSetting = 'boardBackend: "managed",';
-  if (!config.includes(backendSetting)) {
-    throw new Error("Board template is missing its default backend setting.");
   }
   const manifestPath = path.join(cwd, "package.json");
   const deployPath = path.join(cwd, "vercel.json");
@@ -98,22 +119,6 @@ export const configureBoardApplication = async (
   await Promise.all([
     writeJson(manifestPath, manifest),
     writeJson(deployPath, deployment),
-    writeFile(
-      configPath,
-      config
-        .replace(
-          'slackDelivery: "board",',
-          `slackDelivery: ${JSON.stringify(directSlack ? "eve" : "board")},`
-        )
-        .replace(
-          backendSetting,
-          `boardBackend: ${JSON.stringify(app.backend)},`
-        )
-        .replace(
-          'boardHosting: "vercel",',
-          `boardHosting: ${JSON.stringify(app.hosting ?? "vercel")},`
-        )
-    ),
     appendFile(path.join(cwd, ".gitignore"), "\n.board/\n.eve/\n"),
     appendFile(
       path.join(cwd, ".env.example"),
@@ -160,61 +165,123 @@ export const configureBoardApplication = async (
   ]);
 };
 
-export const configureBoardWorker = async (
-  cwd: string,
-  agent: AgentConfiguration | undefined,
-  items: readonly string[],
-  registries: Readonly<Record<string, string>>,
-  channels: readonly ProjectChannelId[],
-  recipe?: AgentRecipe
-): Promise<EveSources> => {
-  const worker = path.join(cwd, boardWorkerPath);
-  const { eve: runtime } = await readWorkerDependencies(cwd);
-  const selectionFile = path.join(worker, ".chatjs-native-items.json");
-  try {
-    await runCommand(
-      "bun",
-      ["scripts/factory-agent.mts", JSON.stringify({ agent, items })],
-      cwd
-    );
-    const value: unknown = JSON.parse(await readFile(selectionFile, "utf-8"));
-    if (!isStringArray(value)) {
-      throw new TypeError("Expected a list of Board worker capabilities.");
+const boardModules = (selected: readonly string[]) => {
+  const files: Record<string, string[]> = {
+    "integration/board-repository": [
+      "sandbox.ts",
+      "lib/git",
+      "lib/credentials.ts",
+      "lib/tokens.ts",
+      "lib/policy.ts",
+      "hooks/credentials.ts",
+      "tools/setup_steps.ts",
+      "tools/github_issue.ts",
+      "tools/read_fixture_policy.ts",
+      ...(selected.includes("tool/bash") ? ["tools/bash.ts"] : []),
+    ],
+    "instructions/board-workflow": [
+      "instructions/factory.ts",
+      "lib/instructions.ts",
+    ],
+    "tool/narrate": ["tools/narrate.ts"],
+    "instrumentation/otel": ["instrumentation/otel.ts"],
+    "extension/agent-browser": ["extensions/browser.ts"],
+  };
+  return applications.board.optional.flatMap(({ id }) => {
+    if (!selected.includes(id)) {
+      return [];
     }
-    const capabilities = value.map((id) => eveItemIdSchema.parse(id));
-    if (recipe?.board) {
-      await Promise.all(
-        recipe.board
-          .filter((file) => file.path.startsWith(`${boardWorkerPath}/`))
-          .map(async (file) => {
-            await writeFile(path.join(cwd, file.path), file.content);
-          })
-      );
+    return id.startsWith("skill/")
+      ? [id.replace("skill/", "skills/")]
+      : files[id];
+  });
+};
+
+const configureWorkerDependencies = async (
+  worker: string,
+  selected: readonly string[]
+) => {
+  const manifestPath = path.join(worker, "package.json");
+  const manifest = parseJsonObject(
+    await readFile(manifestPath, "utf-8"),
+    "Worker manifest"
+  );
+  const deps = requireJsonObject(manifest.dependencies, "Worker dependencies");
+  if (!selected.includes("integration/board-repository")) {
+    if (!selected.includes("extension/agent-browser")) {
+      delete deps["@agent-browser/eve"];
     }
-    await installProjectChannels(worker, channels, "bun", "board", cwd);
-    await runCommand(
-      "bun",
-      recipe || !channels.length
-        ? ["install", "--frozen-lockfile"]
-        : ["install"],
-      worker
-    );
-    const sources = await installEveIntegrations(
-      worker,
-      capabilities,
-      "bun",
-      recipe ? (recipe.eve ?? []) : undefined,
-      registries
-    );
-    if (!recipe && capabilities.length > 0) {
-      const { eve: installedRuntime } = await readWorkerDependencies(cwd);
-      if (installedRuntime !== runtime) {
-        // An item may pin its tested Eve version. The Factory selects its runtime.
-        await runCommand("bun", ["add", "--exact", `eve@${runtime}`], worker);
-      }
-    }
-    return sources;
-  } finally {
-    await rm(selectionFile, { force: true });
+    delete deps["@vercel/sandbox"];
+    delete requireJsonObject(
+      manifest.devDependencies,
+      "Worker dev dependencies"
+    )["just-bash"];
   }
+  await writeJson(manifestPath, manifest);
+};
+
+const prepareBoardWorker = async (
+  cwd: string,
+  selected: readonly string[],
+  agent: ReadonlyInput<AgentConfiguration> | undefined,
+  recipe?: AgentRecipe
+) => {
+  const worker = path.join(cwd, boardWorkerPath);
+  if (recipe?.board) {
+    await Promise.all(
+      recipe.board
+        .filter((file) => file.path.startsWith(`${boardWorkerPath}/`))
+        .map(async (file) => {
+          await writeFile(path.join(cwd, file.path), file.content);
+        })
+    );
+  }
+  await writeDisabledTools(worker, agent?.disabledDefaultTools);
+  if (!recipe) {
+    await configureWorkerDependencies(worker, selected);
+  }
+  const files = boardModules(selected);
+  if (!files.length) {
+    return;
+  }
+  const overlay = findTemplateDir("factory");
+  if (overlay === null) {
+    throw new Error("Board integration files are missing.");
+  }
+  await Promise.all(
+    files.map(async (file) => {
+      const target = path.join(worker, "agent", file);
+      await mkdir(path.dirname(target), { recursive: true });
+      await cp(path.join(overlay, file), target, { recursive: true });
+    })
+  );
+};
+
+export const boardAssembly: Assembly = {
+  web: {
+    product: "board",
+    migrations: (recipe) =>
+      recipe.board?.filter((file) =>
+        file.path.startsWith("lib/db/migrations/")
+      ),
+    async configure({ cwd, selection, app, agent, defaultModel, recipe }) {
+      if (selection.app?.kind !== "board") {
+        throw new Error("Missing Board backend selection.");
+      }
+      const direct = selection.channels?.includes("slack") ?? false;
+      await writeFile(
+        path.join(cwd, "app.config.ts"),
+        `${app}\n${renderBoardApplication(selection.app, direct)}\n`
+      );
+      const options = renderBoardAgentOptions(selection.agent, defaultModel);
+      await writeFile(
+        path.join(cwd, "agent.config.ts"),
+        `${agent}\n${options}`
+      );
+      await configureBoardApplication(cwd, selection.app, recipe, direct);
+    },
+  },
+  async prepareWorker({ cwd, recipe, selection }, selected) {
+    await prepareBoardWorker(cwd, selected, selection.agent, recipe);
+  },
 };

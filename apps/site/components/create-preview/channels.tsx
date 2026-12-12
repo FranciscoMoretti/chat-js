@@ -10,7 +10,7 @@ import {
   fetchCatalog,
   useCatalogChoices,
 } from "./catalog-choices";
-import { factoryCapabilityIssue } from "@/components/create-factory-agent";
+import { boardCapabilityIssue } from "@/components/create-board-agent";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { ChoiceSearch } from "./choice-search";
 import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
@@ -134,7 +134,7 @@ export const Channels = () => {
           const issue =
             ui === "board" &&
             !builtInChannels.some((built) => built.id === item.id)
-              ? factoryCapabilityIssue(item.id)
+              ? boardCapabilityIssue(item.id)
               : undefined;
           return (
             <label

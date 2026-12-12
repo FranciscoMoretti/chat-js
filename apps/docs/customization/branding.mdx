@@ -44,12 +44,12 @@ This produces `icon.png`, `icon.icns`, and `icon.ico` under `electron/build/` fo
 
 ## Metadata
 
-Update `chat.config.ts`:
+Update `app.config.ts`:
 
-```ts title="chat.config.ts"
-import type { ConfigInput } from "@/lib/config-schema";
+```ts title="app.config.ts"
+import type { AppConfig } from "@/lib/web-config";
 
-const config: ConfigInput = {
+const config: AppConfig = {
   appName: "Your App Name",
   appDescription: "Your app description",
   appUrl: "https://yourdomain.com",

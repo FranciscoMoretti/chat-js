@@ -53,7 +53,7 @@ const prepareNativeCore = async (): Promise<Map<string, Uint8Array>> => {
   const directory = await mkdtemp(path.join(tmpdir(), "chatjs-native-parity-"));
   try {
     await scaffoldNativeProject(directory, "bun", []);
-    await writeAgentConfiguration(directory, {});
+    await writeAgentConfiguration(directory, {}, "export default {};");
     return await readInstallationProject(directory);
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -110,22 +110,16 @@ export const compareInstallationProjects = async (
 export const verifyInstallationParity = async (
   cwd: string,
   selection: InstallationSelection,
-  name: string,
-  pluginsAtCreation: readonly string[] = []
+  name: string
 ): Promise<void> => {
   fixture.core ??= await prepareNativeCore();
-  const predicted = await renderValidationProject(
-    fixture.core,
-    selection,
-    {
-      name,
-      title: name
-        .split("-")
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(" "),
-    },
-    pluginsAtCreation
-  );
+  const predicted = await renderValidationProject(fixture.core, selection, {
+    name,
+    title: name
+      .split("-")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" "),
+  });
   if (selection.plugins.includes("desktop")) {
     const bytes = predicted.files.get("tsconfig.json");
     if (!bytes) {

@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { createFileContentResponse } from "./file-content-response";
 import { keyFromFileUrl } from "./file-url";
 
-vi.mock("@/lib/config", () => ({
-  config: { appPrefix: "file-response-test" },
+vi.mock("@/app.config", () => ({
+  default: { appPrefix: "file-response-test" },
 }));
 
 vi.mock("@/chatjs/providers/storage-options", () => ({

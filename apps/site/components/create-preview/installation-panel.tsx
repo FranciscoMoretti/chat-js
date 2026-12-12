@@ -55,10 +55,21 @@ export const InvalidInstallation = () => (
 );
 
 export const useInstallationIssues = () => {
-  const { ui, resolution, factoryModel, boardBackend, factoryStorage } =
-    useInstallation();
+  const {
+    ui,
+    resolution,
+    installation,
+    boardModel,
+    boardBackend,
+    factoryStorage,
+  } = useInstallation();
   return ui === "board"
-    ? factorySetupIssues(factoryModel, boardBackend, factoryStorage.issues)
+    ? factorySetupIssues(
+        boardModel,
+        boardBackend,
+        factoryStorage.issues,
+        installation?.agent
+      )
     : (resolution?.issues ?? ["Invalid installation options in this link."]);
 };
 

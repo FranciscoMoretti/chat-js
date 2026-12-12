@@ -5,7 +5,7 @@ import type {
 } from "@ai-sdk/provider";
 import { APICallError } from "@ai-sdk/provider";
 import { generateText, Output, streamText } from "ai";
-import type { ModelMessage } from "ai";
+import { textCompaction } from "eve/experimental/compaction";
 import { expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -74,34 +74,6 @@ it("attributes an Eve summary on a reused turn wrapper to maintenance", async ()
   const store = ledger();
   // Run the installed EVE compaction engine so editing either its request
   // envelope or the ledger's classifier can break the contract test.
-  const enginePath = new URL(
-    "harness/compaction/engine.js",
-    import.meta.resolve("eve")
-  );
-  const engine: unknown = await import(enginePath.href).catch(
-    (error: unknown) => {
-      throw new Error("Cannot load the pinned EVE compaction engine", {
-        cause: error,
-      });
-    }
-  );
-  type CompactMessages = (
-    history: ModelMessage[],
-    limits: { threshold: number; target: number; recentWindowSize: number },
-    summarize: (request: {
-      messages: ModelMessage[];
-      system: string;
-    }) => Promise<string>,
-    forceSummary: boolean
-  ) => Promise<unknown>;
-  const { compactMessages } = z
-    .object({
-      compactMessages: z.custom<CompactMessages>(
-        (value) => typeof value === "function",
-        "The pinned EVE compaction engine must export compactMessages"
-      ),
-    })
-    .parse(engine);
   const provider = {
     ...model(),
     doStream: async () =>
@@ -127,24 +99,43 @@ it("attributes an Eve summary on a reused turn wrapper to maintenance", async ()
       }),
   };
   const wrapped = wrapEveModel(provider, scope, store);
-  const summarize = vi.fn(
-    async ({
-      messages,
-      system,
-    }: {
-      messages: ModelMessage[];
-      system: string;
-    }) =>
-      await streamText({ instructions: system, messages, model: wrapped }).text
-  );
-  await compactMessages(
-    [{ role: "user", content: "Summarize this fixture's progress." }],
-    { threshold: 4096, target: 2048, recentWindowSize: 1 },
-    summarize,
-    true
-  );
-  expect(summarize).toHaveBeenCalledOnce();
-  const [[{ system: prompt }]] = summarize.mock.calls;
+  const prompts: string[] = [];
+  await textCompaction()({
+    history: [
+      {
+        kind: "user",
+        role: "user",
+        content: "Summarize this fixture's progress.",
+      },
+    ],
+    requested: true,
+    overflow: false,
+    tokens: 100,
+    fixedTokens: 0,
+    session: { id: scope.sessionId },
+    model: {
+      provider: wrapped.provider,
+      modelId: wrapped.modelId,
+      contextWindowTokens: 8192,
+    },
+    estimate: (messages) => messages.length * 100,
+    abortSignal: new AbortController().signal,
+    call: async ({ messages, system }) => {
+      prompts.push(z.string().parse(system));
+      const summary = streamText({
+        instructions: system,
+        messages: [...messages],
+        model: wrapped,
+      });
+      return {
+        messages: [],
+        text: await summary.text,
+        finishReason: await summary.finishReason,
+      };
+    },
+  });
+  expect(prompts).toHaveLength(1);
+  const [prompt] = prompts;
   await wrapped.doGenerate({
     prompt: [{ role: "user", content: [{ type: "text", text: prompt }] }],
   });

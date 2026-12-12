@@ -1,5 +1,14 @@
-import { env } from "@/lib/env";
+import { serverEnvSchema } from "./env-schema";
+import { z } from "zod";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
+
+// Worker tools need the public origin without loading OAuth or session credentials.
+const originEnv = z.object({
+  APP_URL: serverEnvSchema.APP_URL,
+  VERCEL_ENV: serverEnvSchema.VERCEL_ENV,
+  VERCEL_BRANCH_URL: serverEnvSchema.VERCEL_BRANCH_URL,
+  VERCEL_URL: serverEnvSchema.VERCEL_URL,
+});
 
 /**
  * Returns the base URL for the application.
@@ -7,6 +16,7 @@ import { isNonEmptyString } from "@/lib/is-non-empty-string";
  * @returns {string} Configured app URL, deployed HTTPS origin, or localhost origin using the active listener port.
  */
 export const getBaseUrl = (): string => {
+  const env = originEnv.parse(process.env);
   if (typeof env.APP_URL === "string" && env.APP_URL !== "") {
     return env.APP_URL;
   }
@@ -28,6 +38,7 @@ export const getBaseUrl = (): string => {
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 export const getAuthBaseUrl = (configuredUrl: string): string => {
+  const env = originEnv.parse(process.env);
   if (isNonEmptyString(env.APP_URL)) {
     return env.APP_URL;
   }

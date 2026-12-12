@@ -1,7 +1,8 @@
-import { env } from "@/lib/env";
+import { getEveEnv } from "./connection-env";
 import { getVercelOidcTokenSync } from "@vercel/oidc";
 
 export const getEveDeploymentHeaders = (url: URL): Record<string, string> => {
+  const env = getEveEnv();
   const sameDeployment = [env.VERCEL_URL, env.VERCEL_BRANCH_URL].some(
     (hostname) => Boolean(hostname) && url.origin === `https://${hostname}`
   );
@@ -19,7 +20,7 @@ export const getEveDeploymentHeaders = (url: URL): Record<string, string> => {
  */
 export const getEveConnectionOptions = (
   ownerId: string,
-  host = env.EVE_INTERNAL_ORIGIN
+  host = getEveEnv().EVE_INTERNAL_ORIGIN
 ): {
   auth: { bearer: string };
   headers: Record<string, string>;
@@ -28,7 +29,7 @@ export const getEveConnectionOptions = (
 } => {
   const url = URL.parse(host);
   return {
-    auth: { bearer: env.EVE_GATEWAY_SECRET ?? "" },
+    auth: { bearer: getEveEnv().EVE_GATEWAY_SECRET },
     headers: {
       "x-chatjs-owner": ownerId,
       ...(url === null ? {} : getEveDeploymentHeaders(url)),

@@ -18,9 +18,9 @@ import { createCommand } from "@/components/create-model";
 import {
   factoryBoardBackendChoices,
   factoryHostingChoices,
-  factoryInstallation,
+  boardInstallation,
   managedBoardStorage,
-  interfaceLabels,
+  interfaceLabel,
 } from "@/components/create-interfaces";
 import { useInstallation } from "@/components/create-preview/installation-provider";
 import {
@@ -117,7 +117,8 @@ const useCreationOutput = (
     resolution,
     ui,
     channels,
-    factoryAgent,
+    boardAgent,
+    installation: project,
     boardSearch,
     factoryGateway,
     boardBackend,
@@ -130,13 +131,14 @@ const useCreationOutput = (
     boardBackend === "postgres" ? factoryStorage.selection : undefined;
   const product = chat
     ? resolution?.selection
-    : factoryInstallation({
+    : boardInstallation({
         gateway: factoryGateway.id,
         auth: boardAuth,
         storage,
         backend: boardBackend,
         hosting: boardHosting,
-        agent: factoryAgent,
+        agent: boardAgent,
+        projectAgent: project?.agent,
         search: boardSearch,
       });
   const installation = product && {
@@ -179,7 +181,7 @@ const SelectionSummary = ({
     resolution,
     catalog,
     ui,
-    factoryModel,
+    boardModel,
     factoryGateway,
     factoryStorage,
     boardBackend,
@@ -193,7 +195,7 @@ const SelectionSummary = ({
       <dl className="space-y-2 text-xs">
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">Primary UI</dt>
-          <dd>{interfaceLabels[ui]}</dd>
+          <dd>{interfaceLabel(ui)}</dd>
         </div>
         {board && (
           <div className="flex justify-between gap-4">
@@ -229,7 +231,7 @@ const SelectionSummary = ({
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-muted-foreground">Model ID</dt>
-              <dd className="min-w-0 text-right break-all">{factoryModel}</dd>
+              <dd className="min-w-0 text-right break-all">{boardModel}</dd>
             </div>
           </>
         )}
@@ -452,7 +454,7 @@ export const ProjectForm = ({
                     className="text-destructive px-6 py-4 text-sm"
                   >
                     {board
-                      ? "Choose Next.js with Base UI, Radix UI, or UI SDK to create Factory Board."
+                      ? "Choose Next.js with Base UI, Radix UI, or UI SDK to create Board."
                       : "Choose Next.js with Base UI, Radix UI, or UI SDK to create ChatJS."}
                   </p>
                 )}

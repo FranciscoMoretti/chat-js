@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "bun install --frozen-lockfile && bun install --cwd integrations/factory --frozen-lockfile",
+  "buildCommand": "bun run build"
+}

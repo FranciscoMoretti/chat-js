@@ -1,0 +1,92 @@
+import type { ReadonlyNativeSurface } from "./readonly-native-surface";
+
+type EnvVarName = keyof NodeJS.ProcessEnv;
+const ALTERNATIVE_SEPARATOR = /\s+or\s+/u;
+const CREDENTIAL_SEPARATOR = /[+,]/u;
+
+const normalizedCredentialGroups = (
+  groups: readonly (readonly string[])[]
+): string =>
+  groups
+    .map((group) => group.toSorted().join(" + "))
+    .toSorted()
+    .join(" or ");
+
+interface EnvRequirement {
+  readonly allOf?: readonly EnvRequirement[];
+  readonly description?: string;
+  readonly options: readonly (readonly EnvVarName[])[];
+  readonly runtimeAuth?: string;
+}
+
+const formatRequirementDescription = (
+  requirement: ReadonlyNativeSurface<EnvRequirement>
+): string => {
+  if (requirement.allOf) {
+    return requirement.allOf
+      .map((group) => `(${formatRequirementDescription(group)})`)
+      .join(" and ");
+  }
+  const keys = requirement.options
+    .map((option) => option.join(" + "))
+    .join(" or ");
+  const describedOptions = (requirement.description ?? "")
+    .split(ALTERNATIVE_SEPARATOR)
+    .map((option) =>
+      option.split(CREDENTIAL_SEPARATOR).map((name) => name.trim())
+    );
+  const groupsAlreadyListed =
+    normalizedCredentialGroups(describedOptions) ===
+    normalizedCredentialGroups(
+      requirement.options.map((option) => option.map(String))
+    );
+  if (
+    typeof requirement.description === "string" &&
+    requirement.description !== "" &&
+    keys !== "" &&
+    !groupsAlreadyListed
+  ) {
+    return `${requirement.description} (${keys})`;
+  }
+
+  if (
+    typeof requirement.description === "string" &&
+    requirement.description !== ""
+  ) {
+    return requirement.description;
+  }
+  return keys;
+};
+
+const isRequirementSatisfied = (
+  requirement: ReadonlyNativeSurface<EnvRequirement>,
+  env: Readonly<NodeJS.ProcessEnv>
+): boolean => {
+  if (requirement.allOf) {
+    return requirement.allOf.every((group) =>
+      isRequirementSatisfied(group, env)
+    );
+  }
+  return (
+    (requirement.runtimeAuth === "vercel-oidc" && env.VERCEL === "1") ||
+    requirement.options.some((option) =>
+      option.every((name) => Boolean(env[name]))
+    )
+  );
+};
+
+const getMissingRequirement = (
+  requirement: ReadonlyNativeSurface<EnvRequirement>,
+  env: Readonly<NodeJS.ProcessEnv>
+): string | null => {
+  if (isRequirementSatisfied(requirement, env)) {
+    return null;
+  }
+  return formatRequirementDescription(requirement);
+};
+export {
+  formatRequirementDescription,
+  getMissingRequirement,
+  isRequirementSatisfied,
+};
+export type { EnvRequirement };

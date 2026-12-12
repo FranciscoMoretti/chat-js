@@ -1,0 +1,139 @@
+import { defineApplication } from "../../packages/registry/define-application";
+
+const boardBackends = ["managed", "postgres"] as const;
+const boardHostingOptions = ["vercel", "self-hosted"] as const;
+
+export const boardApplication = defineApplication((z) => ({
+  selection: z
+    .strictObject({
+      kind: z.literal("board"),
+      backend: z.enum(boardBackends).default("managed"),
+      hosting: z.enum(boardHostingOptions).optional(),
+    })
+    .refine(
+      ({ hosting, backend }) =>
+        hosting !== "self-hosted" || backend === "postgres",
+      {
+        path: ["backend"],
+        message: "Select Postgres for self-hosted Board.",
+      }
+    ),
+  label: "Board",
+  backends: boardBackends,
+  hostingOptions: boardHostingOptions,
+  dependencies: ["database", "board"],
+  modelPicker: false,
+  desktop: false,
+  setup: [
+    "Generate a separate FACTORY_BOARD_SECRET for the local worker.",
+    "Hosted Board uses the Board backend and scheduler selected at creation.",
+  ],
+  web: true,
+  template: "board-app",
+  workerRoot: "integrations/factory",
+  chatSdk: "4.45.0",
+  interactiveApproval: false,
+  requiresBun: true,
+  optional: [
+    {
+      id: "extension/agent-browser",
+      registryItem: true,
+      title: "Agent Browser",
+      description: "Use the browser tools in the agent sandbox.",
+    },
+    {
+      id: "tool/narrate",
+      title: "Narrate",
+      description:
+        "Add voice and captions to an active Agent Browser recording. Requires Chromium and FFmpeg in the sandbox.",
+    },
+    {
+      id: "instrumentation/otel",
+      registryItem: true,
+      title: "OpenTelemetry",
+      description: "Record agent turns and outgoing requests in Agent Runs.",
+    },
+    {
+      id: "skill/add-service",
+      title: "Add Service",
+      description: "Board workflow skill.",
+    },
+    { id: "skill/board", title: "Board", description: "Board workflow skill." },
+    {
+      id: "skill/check-ins",
+      title: "Check Ins",
+      description: "Board workflow skill.",
+    },
+    {
+      id: "skill/feedback",
+      title: "Feedback",
+      description: "Board workflow skill.",
+    },
+    {
+      id: "skill/onboard-repo",
+      title: "Onboard Repo",
+      description: "Board workflow skill.",
+    },
+    {
+      id: "skill/open-pr",
+      title: "Open PR",
+      description: "Board workflow skill.",
+    },
+    {
+      id: "skill/pr-lifecycle",
+      title: "PR Lifecycle",
+      description: "Board workflow skill.",
+    },
+    {
+      id: "skill/reproduce-bug",
+      title: "Reproduce Bug",
+      description: "Board workflow skill.",
+    },
+    {
+      id: "skill/review-pr",
+      title: "Review PR",
+      description: "Board workflow skill.",
+    },
+    {
+      id: "skill/try-it",
+      title: "Try It",
+      description: "Board workflow skill.",
+    },
+    {
+      id: "skill/ui-demo",
+      title: "UI Demo",
+      description: "Board workflow skill.",
+    },
+    {
+      id: "integration/board-repository",
+      title: "Repository sandbox",
+      description:
+        "Use a development sandbox with repository permissions scoped to the Board thread.",
+    },
+    {
+      id: "instructions/board-workflow",
+      requires: "integration/board-repository",
+      title: "Board workflow",
+      description:
+        "Guide repository setup and development work in Board threads.",
+    },
+  ],
+  required: [
+    {
+      id: "channel/factory-board",
+      title: "Board tools and triggers",
+      description:
+        "Read tasks, reply in Board threads and schedule follow-ups.",
+    },
+  ],
+  unavailable: {
+    "tool/agent": "Subagents cannot inherit a Board thread’s credentials.",
+    "tool/ask_question": "Board asks for input in the Board thread.",
+    "extension/board": "Board already supplies the Board integration.",
+    "channel/web":
+      "This installs a separate web app. The generated app already has a primary interface.",
+    "channel/web-tanstack":
+      "This installs a separate web app. The generated app already has a primary interface.",
+  },
+  registries: ["@skills", "@chatjs"],
+}));

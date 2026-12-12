@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { nextHost } from "../../web/next-host";
 import { format } from "oxfmt";
 import demoFormatConfig from "../../../apps/chat/oxfmt.config";
 import { demoInstallation } from "../installation";
@@ -11,20 +11,15 @@ const generateDemo = async (
     previous?: Readonly<Record<string, string>>;
   }> = {}
 ): Promise<{ files: Map<string, string>; ownedPaths: readonly string[] }> => {
-  const hostFile = "chatjs/core/hosting/worker.mts";
-  const { [hostFile]: _host, ...previous } = options.previous ?? {};
+  const host = await nextHost();
+  const previous = Object.fromEntries(
+    Object.entries(options.previous ?? {}).filter(([file]) => !host.has(file))
+  );
   const installation = await generateInstallation(demoInstallation, {
     ...options,
     previous: options.previous && previous,
   });
   const { files } = installation;
-  files.set(
-    hostFile,
-    await readFile(
-      new URL("../../hosting/worker.mts", import.meta.url),
-      "utf-8"
-    )
-  );
   const results = await Promise.allSettled(
     [...files].map(async ([file, source]) => {
       if (
@@ -45,6 +40,12 @@ const generateDemo = async (
       throw result.reason;
     }
   }
+  for (const [file, source] of host) {
+    if (files.has(file)) {
+      throw new Error(`Registry overlaps host source: ${file}`);
+    }
+    files.set(file, source);
+  }
   const defaults = files.get("chatjs/providers/gateway-defaults.ts");
   if (defaults !== undefined) {
     files.set(
@@ -57,7 +58,7 @@ const generateDemo = async (
   }
   return {
     files,
-    ownedPaths: [...installation.ownedPaths, hostFile],
+    ownedPaths: [...installation.ownedPaths, ...host.keys()],
   };
 };
 export { generateDemo };

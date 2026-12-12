@@ -1,3 +1,6 @@
+import type { WebApplicationId } from "../../../registry/applications";
+import { applications } from "../../../registry/applications";
+import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -18,7 +21,6 @@ const researchTestFiles = [
 // Runtime regressions, historical migration tools and sample evaluations stay
 // in the reference repository rather than becoming downstream app source.
 const REPOSITORY_ONLY_FILES = new Set([
-  "starter-config.ts",
   "agent/channels/slack.ts",
   "agent/connections/notion.ts",
   "lib/eve/portable-providers.test.ts",
@@ -83,6 +85,7 @@ const REPOSITORY_ONLY_FILES = new Set([
   "lib/db/feedback-plugin.test.ts",
   "lib/db/slack.test.ts",
   "lib/eve/native-agent.test.ts",
+  "lib/config-schema.test.ts",
   "lib/eve/followup-runtime.test.ts",
   "lib/eve/followup-completion.test.ts",
   "lib/eve/followup-sdk-usage.test.ts",
@@ -185,6 +188,42 @@ const shouldCopyChatAppFile = (relativePath: string): boolean =>
   !relativePath.endsWith("-visual-fixture.tsx") &&
   !relativePath.endsWith(".visual.css") &&
   !isRepositoryOnlyFile(relativePath);
+
+const boardDevelopmentFiles = [
+  "AGENTS.md",
+  "README.md",
+  "next-env.d.ts",
+  "app.config.ts",
+  "agent.config.ts",
+  "tests",
+  "chatjs",
+  "lib/db/migrations",
+  `${applications.board.workerRoot}/hosting`,
+];
+export const shouldCopyProductFile = (
+  app: WebApplicationId,
+  relativePath: string,
+  host: ReadonlyMap<string, string>
+): boolean => {
+  const file = relativePath.split(path.sep).join("/");
+  if (file === "application.mts" || host.has(file)) {
+    return false;
+  }
+  if (app === "chat") {
+    return shouldCopyChatAppFile(relativePath);
+  }
+  if (file === `${applications.board.workerRoot}/bun.lock`) {
+    return true;
+  }
+  return (
+    shouldCopyAppFile(relativePath) &&
+    !file.split("/").some((part) => part.startsWith(".")) &&
+    !/\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(file) &&
+    !boardDevelopmentFiles.some(
+      (name) => file === name || file.startsWith(`${name}/`)
+    )
+  );
+};
 
 const shouldCopyElectronFile = (relativePath: string): boolean =>
   shouldCopyAppFile(relativePath) &&
@@ -343,7 +382,9 @@ const normalizeStandaloneLintConfig = async (
 const normalizeScaffoldContent = async (destination: string): Promise<void> => {
   await normalizePackageManifest(path.join(destination, "package.json"));
   await normalizeTsConfig(path.join(destination, "tsconfig.json"));
-  await removeReferenceVisualProject(destination);
+  if (existsSync(path.join(destination, "playwright.config.ts"))) {
+    await removeReferenceVisualProject(destination);
+  }
   await normalizeStandaloneLintConfig(destination);
 };
 export {

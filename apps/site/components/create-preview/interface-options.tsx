@@ -12,7 +12,7 @@ import {
   RadioGroup,
   RadioGroupItem,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/radio-group";
-import { appInterfaces, interfaceLabels } from "../create-interfaces";
+import { appInterfaces, interfaceLabel } from "../create-interfaces";
 import type { AppInterface } from "../create-interfaces";
 
 const interfaceDetails = {
@@ -64,7 +64,7 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
               </span>
               <FieldContent className="min-w-0">
                 <FieldTitle>
-                  {value === "none" ? "No web app" : interfaceLabels[value]}
+                  {value === "none" ? "No web app" : interfaceLabel(value)}
                 </FieldTitle>
                 <FieldDescription id={`${id}-description`} className="text-xs">
                   {caption}
@@ -74,7 +74,7 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
                 id={id}
                 value={value}
                 aria-label={
-                  value === "none" ? "No web app" : interfaceLabels[value]
+                  value === "none" ? "No web app" : interfaceLabel(value)
                 }
                 aria-describedby={`${id}-description`}
               />

@@ -11,12 +11,10 @@ const planToolConfig = async (
   const configs = definitions.flatMap((definition) =>
     definition.config ? [{ id: definition.id, key: definition.config.key }] : []
   );
-  const keys = new Set(["followupSuggestions"]);
+  const keys = new Set<string>();
   for (const config of configs) {
     if (keys.has(config.key)) {
-      throw new Error(
-        `Duplicate or reserved tool configuration key: ${config.key}`
-      );
+      throw new Error(`Duplicate tool configuration key: ${config.key}`);
     }
     keys.add(config.key);
   }

@@ -1,5 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { env } from "@/lib/env";
+import { getEveEnv } from "@/lib/eve/connection-env";
 import { z } from "zod";
 
 import { GUEST_POLICY } from "@/chatjs/plugins/guest-chat/guest-policy";
@@ -21,7 +21,7 @@ const claimsSchema = z
   .strict();
 
 const signature = (payload: string): Buffer =>
-  createHmac("sha256", env.EVE_GATEWAY_SECRET)
+  createHmac("sha256", getEveEnv().EVE_GATEWAY_SECRET)
     .update(`chatjs:disposable-guest:v2:${payload}`)
     .digest();
 

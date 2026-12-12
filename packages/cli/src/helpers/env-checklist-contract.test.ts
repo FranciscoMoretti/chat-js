@@ -4,7 +4,6 @@ import { collectEnvChecklist, formatEnvChecklist } from "./env-checklist";
 
 const unselectedFeatures = {
   attachments: false,
-  followupSuggestions: false,
   feedback: false,
   mcp: false,
   projects: false,

@@ -11,5 +11,5 @@
       "chat": ["./node_modules/chat", "../../node_modules/chat"]
     }
   },
-  "include": ["board/**/*.ts", "worker.mts"]
+  "include": ["board/**/*.ts", "runtime/**/*.ts", "worker.mts"]
 }

@@ -14,14 +14,14 @@ import type { JSX as ReactJSX } from "react";
 
 import { useRouter } from "next/navigation";
 
-import { useChatNavigation } from "./chat/chat-navigation";
+import { useNavigation } from "./navigation-context";
 import { useSession } from "@/providers/session-provider";
 
 const PureHeaderActions = (): ReactJSX.Element => {
   const { data: session } = useSession();
   const user = session?.user;
   const router = useRouter();
-  const navigation = useChatNavigation();
+  const navigation = useNavigation();
 
   return (
     <ChatHeaderActions>

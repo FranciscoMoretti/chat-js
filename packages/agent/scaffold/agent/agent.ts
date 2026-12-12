@@ -1,10 +1,5 @@
 import { defineAgent } from "eve";
+import { projectAgent } from "../lib/eve/project-agent";
+import { agentOptions } from "../agent.config";
 
-import { agentOptions } from "../agent-options";
-
-const defaults = { model: "openai/gpt-5-mini" };
-
-export default defineAgent({
-  ...defaults,
-  ...agentOptions,
-});
+export default defineAgent(projectAgent(agentOptions));

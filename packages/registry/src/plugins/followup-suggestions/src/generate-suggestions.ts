@@ -1,7 +1,7 @@
 import { claimEveFollowup, finishEveFollowup } from "./followup-queries";
 import { Output, generateText } from "ai";
 import type { FollowupContext } from "./followup-context";
-import { config } from "@/lib/config";
+import { agentConfig } from "@/lib/agent-config";
 import { createModuleLogger } from "@/lib/logger";
 import { eveFollowupSuggestions } from "./suggestion-output";
 import { accountEveModel } from "@/lib/eve/model-accounting";
@@ -17,11 +17,11 @@ export const generateEveFollowupSuggestions = async (
   scope: ModelCallScope & { readonly turnId: string; readonly eventId: string }
 ): Promise<void> => {
   if (
-    !(config.ai.tools.followupSuggestions.enabled && context.assistant.trim())
+    !(agentConfig.tools.followupSuggestions.enabled && context.assistant.trim())
   ) {
     return undefined;
   }
-  const modelId = config.ai.tools.followupSuggestions.default;
+  const modelId = agentConfig.tools.followupSuggestions.default;
   try {
     const chatId = await claimEveFollowup(
       scope.ownerId,

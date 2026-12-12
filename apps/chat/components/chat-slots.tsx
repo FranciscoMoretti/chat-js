@@ -26,7 +26,7 @@ export const ChatHeaderActions = defineSlot<ChatActionProps>();
 export const MessageResponses = defineSlot<ChatResponseProps>();
 export const MessageActions = defineSlot<ChatMessageProps>();
 export const ChatSuggestions = defineSlot<ChatSuggestionsProps>();
-export const AccountSummary = defineSlot();
+export { AccountSummary } from "./account-slots";
 export const ComposerAttachments = defineSlot<ComposerControlProps>();
 export const ComposerExtensions = defineSlot<ComposerControlProps>();
 export const SettingsLinks = defineSlot();

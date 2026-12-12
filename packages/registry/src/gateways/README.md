@@ -1,6 +1,6 @@
 # Gateway registry
 
-Gateway items use the shadcn `registry-item.json` format. ChatJS reads `meta.chatjs` to select the adapter and configure the existing app during creation. The ChatJS CLI performs this activation; running shadcn's file installer alone does not configure `chat.config.ts`.
+Gateway items use the shadcn `registry-item.json` format. ChatJS reads `meta.chatjs` to select the adapter and configure the existing app during creation. The ChatJS CLI performs this activation; running shadcn's file installer alone does not configure `agent.config.ts`.
 
 ```sh
 chat-js create my-chat --gateway vercel

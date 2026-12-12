@@ -15,7 +15,7 @@ import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
 import type { Session } from "@/lib/auth";
 
-import config from "@/chat.config";
+import config from "@/app.config";
 
 import authClient from "@/chatjs/plugins/desktop/desktop-auth-client";
 

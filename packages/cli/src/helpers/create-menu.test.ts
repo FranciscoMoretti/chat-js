@@ -1,3 +1,4 @@
+import { factoryProject } from "../../../registry/project-templates";
 import { expect, it, spyOn } from "bun:test";
 import { rejects } from "node:assert/strict";
 import * as clack from "@clack/prompts";
@@ -7,9 +8,9 @@ import { createSelectionFromFlags, promptCreateMenu } from "./create-menu";
 import { editAgent } from "./create-agent";
 import { storageItems } from "../../../registry/src/storage/items";
 import { registryResolution } from "#cli/registry/resolution-context";
-import { boardSelectableDefaultTools } from "../../../registry/board-app-selection";
+import { capabilityPolicy } from "../../../registry/agent-capabilities";
 import { eveDefaultToolIds } from "../../../registry/agent-configuration";
-import factoryPreset from "../../../../apps/board/agent-preset.json";
+import { agentPresetIds, agentPresets } from "../../../registry/agent-presets";
 import { DEFAULT_PRESET_CONFIG, encodePreset } from "shadcn/preset";
 import { ProviderRequirementError } from "#cli/utils/installation-requirements";
 
@@ -168,24 +169,34 @@ it("preselects the generated standalone default tools when the agent settings ar
     expect(multi.mock.calls[0]?.[0].initialValues).toEqual([
       ...eveDefaultToolIds,
     ]);
-    expect(selection.agent).toMatchObject({
-      defaultTools: true,
-      disabledDefaultTools: [],
-    });
+    expect(selection.agent?.defaultTools).toBe(false);
+    expect(selection.eve).toEqual([...eveDefaultToolIds]);
   } finally {
     select.mockRestore();
     multi.mockRestore();
   }
 });
 
-it("accepts exactly the Factory default EVE tools that can be disabled", () => {
-  const defaults = new Set(
-    factoryPreset.capabilities
-      .filter((item) => item.default)
-      .map((item) => item.id)
+it("expands presets without a runtime mode or automatic repository access", async () => {
+  await Promise.all(
+    (["none", "chat", "board"] as const).flatMap((app) =>
+      agentPresetIds.map(async (agentPreset) => {
+        const draft = await createSelectionFromFlags(".", { app, agentPreset });
+        expect(draft.agent).toMatchObject({ defaultTools: false });
+        expect(draft.agent).not.toHaveProperty("preset");
+        expect(draft.eve).toEqual(agentPresets[agentPreset].items);
+      })
+    )
   );
-  expect([...boardSelectableDefaultTools].toSorted()).toEqual(
-    eveDefaultToolIds.filter((id) => defaults.has(id)).toSorted()
+  const factory = await createSelectionFromFlags(".", {
+    projectTemplate: "factory",
+    disabledDefaultTool: ["tool/bash"],
+  });
+  expect(factory.app).toEqual(factoryProject.app);
+  expect(factory.eve).toContain("integration/board-repository");
+  expect(factory.eve).not.toContain("tool/bash");
+  expect(capabilityPolicy("board").selectable).toEqual(
+    eveDefaultToolIds.filter((id) => id !== "tool/agent")
   );
 });
 
@@ -213,25 +224,6 @@ it("rejects unsupported Board agent and desktop flags before installation", asyn
       agentConfig: { approval: "always", defaultTools: true, reasoning: "low" },
     }),
     /Board runs unattended/u
-  );
-  await rejects(
-    createSelectionFromFlags(project.targetDir, {
-      ...board,
-      agentConfig: {
-        reasoning: "low",
-        defaultTools: true,
-        approval: "never",
-        disabledDefaultTools: ["tool/bash"],
-      },
-    }),
-    /selectable default tool/u
-  );
-  await rejects(
-    createSelectionFromFlags(project.targetDir, {
-      ...board,
-      disabledDefaultTool: ["tool/bash"],
-    }),
-    /selectable default tool/u
   );
   await rejects(
     createSelectionFromFlags(project.targetDir, {

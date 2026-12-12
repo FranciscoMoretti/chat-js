@@ -23,8 +23,8 @@ vi.mock("./model-accounting", () => ({ accountEveModel: mocks.account }));
 vi.mock("../logger", () => ({
   createModuleLogger: () => ({ error: mocks.logError }),
 }));
-vi.mock("../config", () => ({
-  config: { ai: { tools: { followupSuggestions: mocks.feature } } },
+vi.mock("../agent-config", () => ({
+  agentConfig: { tools: { followupSuggestions: mocks.feature } },
 }));
 const exchange = {
   assistant: "Rain is liquid precipitation.",

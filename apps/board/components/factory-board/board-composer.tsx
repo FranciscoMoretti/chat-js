@@ -2,7 +2,7 @@
 
 import { startTransition, useRef, useState } from "react";
 import { Clock, ListTodo, Paperclip } from "@/components/app-icons";
-import { ChatComposer } from "@/components/chat/chat-composer";
+import { Composer } from "@/components/composer/composer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { boardFileCount, boardFileLimit } from "./board-client";
@@ -174,7 +174,7 @@ export const BoardComposer = ({
         />
       )}
       <ComposerStatus readOnly={readOnly} error={mutationError} />
-      <ChatComposer
+      <Composer
         label={thread === undefined ? "Message" : "Reply"}
         placeholder={
           thread === undefined

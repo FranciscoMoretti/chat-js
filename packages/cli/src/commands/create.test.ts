@@ -42,7 +42,7 @@ it.each([false, true])(
         recursive: true,
       });
       await mkdir(path.join(source, "chatjs/providers"), { recursive: true });
-      await writeFile(path.join(source, "chat.config.ts"), config);
+      await writeFile(path.join(source, "agent.config.ts"), config);
       await writeFile(
         path.join(source, "chatjs/providers/gateway.ts"),
         "export const gateway = {};\n"
@@ -73,14 +73,14 @@ it.each([false, true])(
       from: "user",
     });
     expect(
-      await Bun.file(path.join(destination, "chat.config.ts")).exists()
+      await Bun.file(path.join(destination, "agent.config.ts")).exists()
     ).toBe(chatjs);
     expect(
       await readFile(path.join(destination, "package.json"), "utf-8")
     ).toBe(manifest);
     if (chatjs) {
       expect(
-        await readFile(path.join(destination, "chat.config.ts"), "utf-8")
+        await readFile(path.join(destination, "agent.config.ts"), "utf-8")
       ).toBe(config);
       expect(
         await readFile(

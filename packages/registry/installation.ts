@@ -2,8 +2,10 @@ import { z } from "zod";
 import { projectChannelIds } from "./project-channels";
 import {
   appSelectionSchema,
-  boardSelectableDefaultTools,
-} from "./board-app-selection";
+  applications,
+  approvalIssue,
+} from "./applications";
+import { capabilityPolicy } from "./agent-capabilities";
 import { eveItemIdSchema, eveRegistriesSchema } from "./eve-catalog";
 import { registryItemTemplate, registrySourcesSchema } from "./registry-source";
 import { agentConfigurationSchema } from "./agent-configuration";
@@ -80,32 +82,53 @@ const projectSelectionSchema = z
     tools: z.array(registryAddressSchema).default([]),
   })
   .superRefine((selection, context) => {
-    if (selection.app?.kind !== "board" || selection.agent === undefined) {
+    const app = selection.app?.kind ?? "chat";
+    const policy = capabilityPolicy(app);
+    // Preserve manual integrations in imported drafts so the user can remove
+    // them. The installation plan still rejects unresolved items.
+    for (const [index, id] of (selection.eve ?? []).entries()) {
+      const capability = policy.classify(id);
+      const { kind } = capability;
+      const issue =
+        capability.issue ?? policy.dependencyIssue(id, selection.eve ?? []);
+      if (kind === "manual" || issue === undefined) {
+        continue;
+      }
+      context.addIssue({
+        code: "custom",
+        path: ["eve", index],
+        message: `${id}: ${issue}`,
+      });
+    }
+    if (selection.agent === undefined) {
       return;
     }
-    if (selection.agent.approval !== "never") {
+    const message = approvalIssue(
+      selection.app?.kind ?? "chat",
+      selection.agent
+    );
+    if (message !== undefined) {
       context.addIssue({
         code: "custom",
         path: ["agent", "approval"],
-        message:
-          "Board runs unattended and cannot prompt for tool approval. Select the never approval policy.",
+        message,
       });
     }
     for (const [index, tool] of (
       selection.agent.disabledDefaultTools ?? []
     ).entries()) {
-      if (!boardSelectableDefaultTools.includes(tool)) {
+      if (!policy.selectable.includes(tool)) {
         context.addIssue({
           code: "custom",
           path: ["agent", "disabledDefaultTools", index],
-          message: `${tool} is not a selectable default tool in Board.`,
+          message: `${tool} is not a selectable default tool in ${applications[app].label}.`,
         });
       }
     }
   })
   .superRefine((selection, context) => {
     if (
-      selection.app?.kind === "none" &&
+      !applications[selection.app?.kind ?? "chat"].web &&
       (selection.gateway !== undefined ||
         selection.storage ||
         selection.sandbox !== undefined ||
