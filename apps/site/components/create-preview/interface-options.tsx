@@ -12,8 +12,9 @@ import {
   RadioGroup,
   RadioGroupItem,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/radio-group";
-import { appInterfaces, interfaceLabels } from "../create-interfaces";
-import type { AppInterface } from "../create-interfaces";
+import { applicationIds } from "../../../../packages/registry/applications";
+import type { ApplicationId } from "../../../../packages/registry/applications";
+import { interfaceLabel } from "../create-interfaces";
 
 const interfaceDetails = {
   chat: { icon: MessagesSquare, caption: "Agent chats and history" },
@@ -22,8 +23,8 @@ const interfaceDetails = {
 } as const;
 
 type InterfacePickerProps = Readonly<{
-  ui: AppInterface;
-  setUi: (ui: AppInterface) => void;
+  ui: ApplicationId;
+  setUi: (ui: ApplicationId) => void;
 }>;
 
 export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
@@ -37,13 +38,13 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
       className="auto-rows-fr"
       value={ui}
       onValueChange={(next) => {
-        const choice = appInterfaces.find((value) => value === next);
+        const choice = applicationIds.find((value) => value === next);
         if (choice !== undefined && choice !== ui) {
           setUi(choice);
         }
       }}
     >
-      {appInterfaces.map((value) => {
+      {applicationIds.map((value) => {
         const { icon: Icon, caption } = interfaceDetails[value];
         const id = `app-ui-${value}`;
         return (
@@ -64,7 +65,7 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
               </span>
               <FieldContent className="min-w-0">
                 <FieldTitle>
-                  {value === "none" ? "No web app" : interfaceLabels[value]}
+                  {value === "none" ? "No web app" : interfaceLabel(value)}
                 </FieldTitle>
                 <FieldDescription id={`${id}-description`} className="text-xs">
                   {caption}
@@ -74,7 +75,7 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
                 id={id}
                 value={value}
                 aria-label={
-                  value === "none" ? "No web app" : interfaceLabels[value]
+                  value === "none" ? "No web app" : interfaceLabel(value)
                 }
                 aria-describedby={`${id}-description`}
               />

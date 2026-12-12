@@ -9,8 +9,11 @@ Installed registry files in **our reference app** are disposable generated outpu
 - Plugin implementation: `packages/registry/src/plugins/<id>/src/`; framework adapters: the adjacent `adapters/` directory.
 - Registry declarations and manifests: declare new files, renamed targets, removals and contributions there.
 - Tools and providers: their canonical files under `packages/registry/src`.
-- Selection: only `demoInstallation` in `packages/registry/installation.ts`.
-- Application-owned files: credentials, dependency manifests, `chat.config.ts`, UI ordering and custom extensions stay in the application.
+- Chat selection lives in `demoInstallation` in `packages/registry/installation.ts`. The [Board reference app](../../apps/board/README.md) has its own selection in `scripts/sync-board.ts`.
+- The shared Next host is assembled by [nextHost](../web/next-host.ts) from `packages/{ui,web,agent,hosting}/next/` and `packages/hosting/runtime/`. Runtime files mount under `lib/` and use relative imports. The web adapter owns the health route. Other sources use install-relative paths. Each path must have one owner. The web apps supply their own database schema and worker adapters. The Chat mirror tracks their installed copies. Board generates its own ignored copies on startup.
+- Each starter’s `application.mts` declares its selection schema, worker root, required and optional capabilities, and constraints. Register the descriptor in `applications.ts` and its installer in `packages/cli/src/helpers/application-assembly.ts`. Keep the descriptor safe to import in Create. The CLI excludes it from generated projects.
+- `agent-presets.ts` expands editable starting selections for all three starters. `project-templates.ts` composes Factory from Coding and Board integrations. Only the expanded installation goes into a recipe. The resolver in `agent-capabilities.ts` separates required app capabilities, local modules from `packages/agent/presets/capabilities.json` and app descriptors, and external EVE registry items.
+- Application-owned files: credentials, dependency manifests, `app.config.ts`, `agent.config.ts`, UI ordering and custom extensions stay in the application.
 
 `bun demo:sync` performs one reconciliation. `bun demo:check` verifies current output without changing it. Commit generated source and `packages/registry/mirror-manifest.json` together. The manifest contains **paths only**: it grants cleanup ownership for previously generated files. Missing generated files are restored; edited generated files are overwritten; previously recorded files absent from the next installation are deleted. Unrecorded files are never swept from a directory. There is no content baseline or `--discard` option.
 

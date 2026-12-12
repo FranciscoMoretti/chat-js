@@ -14,7 +14,7 @@ import type { ChatSuggestionsProps } from "../../../chat/chatjs/core/chat/contra
 import { EveResponseGroupCards } from "../../../chat/chatjs/plugins/parallel-responses/eve-response-group-cards";
 import { ChatSuggestions } from "../../../chat/components/chat-slots";
 import { ChatMessageEditor } from "../../../chat/components/chat/chat-message-editor";
-import { ChatNavigationContext } from "../../../chat/components/chat/chat-navigation";
+import { NavigationContext } from "../../../chat/components/navigation-context";
 import { ChatSidebar } from "../../../chat/components/chat/chat-sidebar";
 import { EveChatError } from "../../../chat/components/eve/eve-chat-error";
 import { EveChatHeader } from "../../../chat/components/eve/eve-chat-header";
@@ -341,9 +341,9 @@ export const ChatPreview = () => {
             />
           )}
           <Activity mode={guest ? "hidden" : "visible"}>
-            <ChatNavigationContext
+            <NavigationContext
               value={{
-                chatId: welcome ? null : sampleConversation.id,
+                activeId: welcome ? null : sampleConversation.id,
                 navigate: (href) => {
                   if (href === "/") {
                     selectScene("preview");
@@ -623,7 +623,7 @@ export const ChatPreview = () => {
                   />
                 </ChatWorkspace>
               </ChatWorkspaceProvider>
-            </ChatNavigationContext>
+            </NavigationContext>
           </Activity>
         </PreviewRuntime>
       </PreviewPlugins>

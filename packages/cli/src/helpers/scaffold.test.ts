@@ -76,15 +76,8 @@ describe("buildConfigTs", (): void => {
         google: false,
         vercel: false,
       },
-      coreFeatures: {
-        attachments: false,
-        followupSuggestions: true,
-        feedback: false,
-        mcp: false,
-        projects: false,
-      },
       gateway: "vercel",
-    });
+    }).app;
 
     for (const field of [
       "legal",
@@ -111,15 +104,8 @@ describe("buildConfigTs", (): void => {
         google: false,
         vercel: false,
       },
-      coreFeatures: {
-        attachments: false,
-        followupSuggestions: true,
-        feedback: false,
-        mcp: false,
-        projects: false,
-      },
       gateway: "openai-compatible",
-    });
+    }).agent;
 
     expect(output).toContain('gateway: "openai-compatible"');
     expect(output).not.toContain("image: {");
@@ -218,7 +204,7 @@ describe("scaffoldFromTemplate", (): void => {
     const manifest = z
       .object({ dependencies: z.record(z.string(), z.string()) })
       .parse(manifestValue);
-    expect(manifest.dependencies.eve).toBe("1.6.0");
+    expect(manifest.dependencies.eve).toBe("1.10.0");
     expect(
       await Bun.file(
         pathModule.join(
@@ -293,6 +279,7 @@ describe("scaffoldFromTemplate", (): void => {
       "scripts/repair-search-preview.sql",
       "lib/db/eve-followup.test.ts",
       "lib/db/feedback-plugin.test.ts",
+      "lib/config-schema.test.ts",
       "lib/eve/followup-runtime.test.ts",
       "lib/eve/followup-completion.test.ts",
       "lib/eve/followup-sdk-usage.test.ts",
@@ -697,7 +684,7 @@ describe("scaffoldFromTemplate", (): void => {
           )
         ).toBe(false);
         expect(packageJson.dependencies["@better-auth/core"]).toBe("1.6.2");
-        expect(packageJson.dependencies.eve).toBe("1.6.0");
+        expect(packageJson.dependencies.eve).toBe("1.10.0");
         expect(packageJson.dependencies["@ai-sdk/mcp"]).toBeUndefined();
         expect(
           packageJson.dependencies["@modelcontextprotocol/sdk"]

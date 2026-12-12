@@ -66,20 +66,34 @@ it("keeps native headers and searchParams receiver through an authenticated redi
   );
 });
 
-it.each(["", "//external.example/path", "https://external.example/path"])(
-  "rejects unsafe returnTo %s",
-  async (returnTo) => {
-    mocks.session.mockResolvedValue({ user: { id: "registered-user" } });
-    const request = new NextRequest(
-      `http://localhost/login?returnTo=${encodeURIComponent(returnTo)}`
-    );
-    const response = await proxy(request);
-    if (!response) {
-      throw new Error("Expected an authenticated login redirect");
-    }
-    expect(response.headers.get("location")).toBe("http://localhost/");
+it("preserves a local path, query and fragment after registration", async () => {
+  mocks.session.mockResolvedValue({ user: { id: "registered-user" } });
+  const url = new URL("https://chat.example.test/register");
+  url.searchParams.set("returnTo", "/chat/fixture?view=models#reply");
+  const response = await proxy(new NextRequest(url));
+  expect(response?.headers.get("location")).toBe(
+    "https://chat.example.test/chat/fixture?view=models#reply"
+  );
+});
+
+it.each([
+  "",
+  "//external.example/path",
+  "https://external.example/path",
+  "/\\external.example/path",
+  "/\t/external.example/path",
+  "/chat/..//external.example/path",
+])("rejects unsafe returnTo %s", async (returnTo) => {
+  mocks.session.mockResolvedValue({ user: { id: "registered-user" } });
+  const request = new NextRequest(
+    `http://localhost/login?returnTo=${encodeURIComponent(returnTo)}`
+  );
+  const response = await proxy(request);
+  if (!response) {
+    throw new Error("Expected an authenticated login redirect");
   }
-);
+  expect(response.headers.get("location")).toBe("http://localhost/");
+});
 
 it.each([
   "/login?client_id=electron",

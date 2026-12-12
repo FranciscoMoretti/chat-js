@@ -1,11 +1,11 @@
 "use client";
 
+import { resolveAgentCapabilities } from "../../../../packages/registry/agent-capabilities";
 import { projectChannelIds } from "../../../../packages/registry/project-channels";
 import { createCatalog } from "../../../../packages/registry/create-catalog";
 
 import {
   defaultAgentConfiguration,
-  enabledEveDefaultTools,
   eveDefaultToolIds,
 } from "../../../../packages/registry/agent-configuration";
 
@@ -20,9 +20,9 @@ import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 import { useInstallation } from "./installation-provider";
 
 import {
-  factoryCapabilities,
-  factoryRequiredCapabilities,
-} from "../create-factory-agent";
+  boardCapabilities,
+  boardRequiredCapabilities,
+} from "../create-board-agent";
 import {
   registryDiscoveryUrl,
   unavailableRegistryItems,
@@ -47,10 +47,12 @@ export const boardCatalogItems = (
       .filter((item) => item.requiresChatJS !== true)
       .map((item) => [item.id, item])
   );
-  const bundled = new Set(factoryRequiredCapabilities.map(({ id }) => id));
+  const bundled = new Set<string>(
+    boardRequiredCapabilities.map(({ id }) => id)
+  );
   for (const capability of [
-    ...factoryCapabilities,
-    ...factoryRequiredCapabilities,
+    ...boardCapabilities,
+    ...boardRequiredCapabilities,
   ]) {
     const current = boardItems.get(capability.id);
     const fallback = selectedCapability(capability.id);
@@ -62,7 +64,7 @@ export const boardCatalogItems = (
       category: capability.id.split("/")[0],
       title: current?.title ?? capability.title,
       description: current?.description ?? capability.description,
-      source: included ? "Factory" : (current?.source ?? fallback.source),
+      source: included ? "Board" : (current?.source ?? fallback.source),
       docs:
         current?.docs ?? (included ? "https://eve.dev/docs" : fallback.docs),
     });
@@ -88,20 +90,20 @@ export const useCatalogChoices = () => {
     resolution,
     update,
     catalog,
-    factoryAgent,
-    updateFactoryAgent,
+    boardAgent,
+    updateBoardAgent,
   } = useInstallation();
   const board = ui === "board";
   const selected = board
-    ? factoryAgent.capabilities
+    ? boardAgent.capabilities
     : (installation?.[createCatalog.eveItem.target] ?? []);
+  const capabilities = resolveAgentCapabilities(ui, installation ?? {});
   const enabled = [
     ...new Set([
       ...selected,
       ...channels.map((id) => `channel/${id}`),
-      ...(board
-        ? factoryRequiredCapabilities.map(({ id }) => id)
-        : enabledEveDefaultTools(installation?.agent)),
+      ...capabilities.selected,
+      ...capabilities.required,
     ]),
   ];
   const selectedAppTools =
@@ -164,7 +166,7 @@ export const useCatalogChoices = () => {
       ? [...selected, id]
       : selected.filter((item) => item !== id);
     if (board) {
-      updateFactoryAgent({ capabilities: selection });
+      updateBoardAgent({ capabilities: selection });
       return;
     }
     if (!installation) {

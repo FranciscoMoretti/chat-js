@@ -132,6 +132,18 @@ const parseWebUrl = (url: string): URL | null => {
     : null;
 };
 
+const openInBrowser = async (url: string): Promise<void> => {
+  const destination = parseWebUrl(url);
+  if (!destination) {
+    return;
+  }
+  try {
+    await shell.openExternal(destination.href);
+  } catch (error) {
+    console.warn("[electron-main] failed to open link in browser", error);
+  }
+};
+
 const isAppUrl = (url: string): boolean =>
   parseWebUrl(url)?.origin === APP_ORIGIN;
 
@@ -601,21 +613,14 @@ const createWindow = (): BrowserWindow => {
   }
 
   win.webContents.on("will-navigate", (event) => {
-    const destination = parseWebUrl(event.url);
-    if (destination?.origin === APP_ORIGIN) {
+    if (isAppUrl(event.url)) {
       return;
     }
     event.preventDefault();
 
     // Connector authorization navigates directly from the app to the provider.
-    if (destination && isAppMainFrame(win.webContents, event.initiator)) {
-      void (async (): Promise<void> => {
-        try {
-          await shell.openExternal(destination.href);
-        } catch (error) {
-          console.warn("[electron-main] failed to open link in browser", error);
-        }
-      })();
+    if (isAppMainFrame(win.webContents, event.initiator)) {
+      void openInBrowser(event.url);
     }
   });
   win.webContents.on("will-redirect", (event) => {
@@ -639,9 +644,9 @@ const createWindow = (): BrowserWindow => {
     }
   });
 
-  // Open all new-window requests (including OAuth popups) in the default browser.
+  // Only web links, including OAuth popups, may leave Electron.
   win.webContents.setWindowOpenHandler(({ url }: Readonly<{ url: string }>) => {
-    void shell.openExternal(url);
+    void openInBrowser(url);
     return { action: "deny" };
   });
 

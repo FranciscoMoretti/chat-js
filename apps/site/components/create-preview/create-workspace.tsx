@@ -97,9 +97,9 @@ const WorkspaceTabList = ({
 );
 
 const AppOverview = ({ open, configure, view }: WorkspaceProps) => {
-  const { ui, setUi, channels, installation, factoryAgent } = useInstallation();
+  const { ui, setUi, channels, installation, boardAgent } = useInstallation();
   const appCapabilities =
-    ui === "board" ? factoryAgent.capabilities : (installation?.eve ?? []);
+    ui === "board" ? boardAgent.capabilities : (installation?.eve ?? []);
   const selectedChannels = new Set([
     ...channels.map((channel) => `channel/${channel}`),
     ...appCapabilities.filter((id) => id.startsWith("channel/")),
@@ -157,7 +157,7 @@ const SettingsWorkspace = ({ view, configure }: WorkspaceProps) => {
   }
   return ui === "none" ? (
     <EveCatalog
-      factoryModel={
+      modelSection={
         <ConfigurationSection prefix="agent" id="model" title="Model">
           <WorkerAgent />
         </ConfigurationSection>

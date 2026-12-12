@@ -243,7 +243,7 @@ const readProviderId = async (
 
 /**
  * Change the discriminator; preserve editable model/parameter selections.
- * @param {string} cwd Project directory containing chat.config.ts.
+ * @param {string} cwd Project directory containing agent.config.ts.
  * @param {ReadonlyNative<GatewaySelection>} selection Gateway whose ID replaces the active discriminator.
  * @returns {Promise<string>} Updated configuration source without writing the file.
  */
@@ -251,7 +251,7 @@ const gatewayConfigEdit = async (
   cwd: string,
   selection: ReadonlyNative<GatewaySelection>
 ): Promise<string> => {
-  const file = path.join(cwd, "chat.config.ts");
+  const file = path.join(cwd, "agent.config.ts");
   const source = await readFile(file, "utf-8");
   const parsed = ts.createSourceFile(
     file,
@@ -344,7 +344,7 @@ const gatewayConfigEdit = async (
   }
   if (gateway === undefined) {
     throw new Error(
-      "chat.config.ts must have a literal ai.gateway without later spreads or computed keys that could override it to replace the gateway automatically. Integrate the new gateway configuration manually."
+      "agent.config.ts must have a literal ai.gateway without later spreads or computed keys that could override it to replace the gateway automatically. Integrate the new gateway configuration manually."
     );
   }
   return (

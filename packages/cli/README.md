@@ -18,6 +18,17 @@ After install, the binary is:
 
 - `chat-js`
 
+### Agent presets and project templates
+
+```sh
+chat-js create my-chat --app chat --agent-preset general --yes
+chat-js create my-agent --app none --agent-preset research --yes
+chat-js create my-board --app board --agent-preset coding --yes
+chat-js create my-factory --project-template factory --yes
+```
+
+All three starters accept `general`, `coding` and `research`. Presets expand into editable EVE items. You can add items with `--eve-item` and change them in the interactive Agent menu. The generated recipe records the resulting choices. Coding uses the agent sandbox without granting repository access. The Factory project template adds Board and its thread-scoped repository integration. Configure provider credentials locally.
+
 Choose the existing app's gateway interactively, or pass a built-in name, external registry item URL, or local JSON path:
 
 ```sh

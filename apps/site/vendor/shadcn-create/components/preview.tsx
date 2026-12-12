@@ -3,7 +3,7 @@
 import * as React from "react"
 
 import { CMD_K_FORWARD_TYPE } from "@/vendor/shadcn-create/components/action-menu"
-import type { AppInterface } from "@/components/create-interfaces"
+import type { WebApplicationId } from "../../../../../packages/registry/applications"
 import { galleryPreviewScene, previewScenes } from "@/components/create-preview/preview-capabilities"
 import { ChatPreviewSync } from "@/components/create-preview/preview-sync"
 import { PreviewRecovery } from "@/components/create-preview/preview-recovery"
@@ -39,7 +39,7 @@ function isSameParams(
 }
 
 export function Preview({ ui, galleryEnabled, item, guest, onGuestChange }: {
-  readonly ui: Exclude<AppInterface,"none">
+  readonly ui: WebApplicationId
   readonly galleryEnabled: boolean
   readonly item: string
   readonly guest: boolean

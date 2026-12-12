@@ -1,13 +1,13 @@
-import { AUTHENTICATION_DEFAULTS } from "../../../apps/chat/lib/config-schema";
+import { AUTHENTICATION_DEFAULTS } from "../../web/next/lib/web-config";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { scaffoldFromTemplate } from "../../cli/src/helpers/scaffold";
 import { prepareScaffoldUi } from "../../cli/src/helpers/scaffold-ui";
+import { renderAgentConfiguration } from "../../cli/src/helpers/agent-configuration";
 import { buildConfigTs } from "../../cli/src/helpers/config-builder";
 import { parsePackageJson } from "../../cli/src/helpers/package-manifest";
 import { readProjectFiles } from "@chat-js/registry-validation";
-import type { CoreFeatureKey } from "../../cli/src/types";
 import { gatewayDefinitionSchema } from "../src/gateways/definition";
 import type { InstallationSelection } from "../installation";
 import { generateInstallation } from "./installation-generator";
@@ -41,8 +41,7 @@ const defaultIdentity = { name: "validation-app", title: "Validation App" };
 export const renderValidationProject = async (
   core: ReadonlyMap<string, Uint8Array>,
   selection: InstallationSelection,
-  identity = defaultIdentity,
-  pluginsAtCreation: readonly string[] = []
+  identity = defaultIdentity
 ) => {
   const installation = await generateInstallation(selection, {
     projectFiles: core,
@@ -59,24 +58,21 @@ export const renderValidationProject = async (
       (item) => gatewayDefinitionSchema.safeParse(item.meta?.chatjs).success
     )?.meta?.chatjs
   );
-  const coreFeatures: Record<CoreFeatureKey, boolean> = {
-    attachments: false,
-    mcp: false,
-    projects: false,
-    feedback: false,
-    followupSuggestions: pluginsAtCreation.includes("followup-suggestions"),
-  };
+  const config = buildConfigTs({
+    appName: identity.title,
+    appPrefix: identity.name,
+    appUrl: "http://localhost:3000",
+    gateway: gateway.id,
+    gatewayDefaults: gateway.defaults,
+    auth: AUTHENTICATION_DEFAULTS,
+  });
   put(
-    "chat.config.ts",
-    buildConfigTs({
-      appName: identity.title,
-      appPrefix: identity.name,
-      appUrl: "http://localhost:3000",
-      gateway: gateway.id,
-      gatewayDefaults: gateway.defaults,
-      coreFeatures,
-      auth: AUTHENTICATION_DEFAULTS,
-    })
+    "app.config.ts",
+    `${config.app}\nexport const application = { dependencies: ["database"] as const };\n`
+  );
+  put(
+    "agent.config.ts",
+    renderAgentConfiguration(selection.agent, config.agent).source
   );
   const manifest = parsePackageJson(
     new TextDecoder().decode(files.get("package.json"))

@@ -253,7 +253,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   const command = page.getByTestId("create-command");
   await expect(command).toContainText(
-    `chat-js@${cliPackage.version} create my-factory`
+    `chat-js@${cliPackage.version} create my-board`
   );
   expect(commandSelection(await command.textContent())).toMatchObject({
     app: { kind: "board", backend: "managed" },
@@ -563,7 +563,7 @@ test("Board shares Chat's gateway catalog and exports the selected adapter", asy
   await expect(checklist).not.toContainText("AI_GATEWAY_API_KEY");
 });
 
-test("Factory agent settings survive sharing and configure the generated worker", async ({
+test("Factory template edits survive sharing and configure the generated worker", async ({
   page,
   uiVerify,
 }) => {
@@ -595,12 +595,26 @@ test("Factory agent settings survive sharing and configure the generated worker"
       }),
     });
   });
-  await page.goto("/create?ui=board&factory=false");
+  await page.goto("/create?ui=board");
   const agent = page.getByRole("tab", { name: "Agent", exact: true });
   await agent.click();
   await expect(
     page.getByRole("heading", { name: "Build your agent" })
   ).toBeVisible();
+  const repository = page
+    .getByTestId("eve-integration/board-repository")
+    .getByRole("checkbox");
+  await expect(repository).not.toBeChecked();
+  await page.getByRole("button", { name: "Agent presets" }).click();
+  await page.getByRole("button", { name: /^Coding /u }).click();
+  await expect(
+    page.getByTestId("eve-skill/code-review").getByRole("checkbox")
+  ).toBeChecked();
+  await expect(repository).not.toBeChecked();
+  await uiVerify.snapshot("Board with portable Coding preset");
+  await page.getByRole("button", { name: "Agent presets" }).click();
+  await page.getByRole("button", { name: "Apply Factory template" }).click();
+  await expect(repository).toBeChecked();
   const model = page.getByRole("textbox", { name: "Model ID" });
   const reasoning = page.getByLabel("Reasoning effort");
   const webFetch = page.getByTestId("eve-tool/web_fetch").getByRole("checkbox");
@@ -610,18 +624,18 @@ test("Factory agent settings survive sharing and configure the generated worker"
     .getByRole("checkbox");
   const editFile = page.getByTestId("eve-tool/edit_file");
   await expect(editFile.getByRole("checkbox")).toBeChecked();
-  await expect(editFile.getByRole("checkbox")).toBeDisabled();
+  await expect(editFile.getByRole("checkbox")).toBeEnabled();
   const narrate = page.getByTestId("eve-tool/narrate");
   await expect(narrate.getByRole("checkbox")).toBeChecked();
-  await expect(narrate.getByRole("checkbox")).toBeDisabled();
-  await expect(narrate).toContainText("Included by Factory.");
+  await expect(narrate.getByRole("checkbox")).toBeEnabled();
+
   await narrate.getByRole("button", { name: "About Narrate" }).click();
   const narrateDetails = page
     .getByRole("dialog")
     .filter({ hasText: "Narrate" });
   await expect(narrateDetails).toContainText("Requires Chromium and FFmpeg");
-  await expect(narrateDetails).toContainText("Source: Factory");
-  await uiVerify.snapshot("Factory bundled Narrate tool");
+
+  await uiVerify.snapshot("Factory optional Narrate tool");
   await page.keyboard.press("Escape");
   await expect(narrateDetails).toBeHidden();
   await expect(model).toHaveValue("anthropic/claude-opus-5.5");
@@ -630,11 +644,15 @@ test("Factory agent settings survive sharing and configure the generated worker"
   await model.fill("openai/gpt-4.1-mini");
   await reasoning.selectOption("low");
   await expect
-    .poll(() => new URL(page.url()).searchParams.get("factoryAgent"))
-    .toContain('"reasoning":"low"');
+    .poll(
+      () =>
+        decodeAppPreset(new URL(page.url()).searchParams.get("app") ?? "").agent
+          ?.reasoning
+    )
+    .toBe("low");
   await webFetch.click();
   await expect(webFetch).not.toBeChecked();
-  await glob.click();
+  await narrate.getByRole("checkbox").uncheck();
   await expect(glob).toBeChecked();
   await browser.click();
   await expect(browser).not.toBeChecked();
@@ -664,10 +682,7 @@ test("Factory agent settings survive sharing and configure the generated worker"
   await expect(
     page.getByTestId("eve-instrumentation/otel").getByRole("checkbox")
   ).toBeChecked();
-  await expect(
-    page.getByRole("radio", { name: "Vercel Sandbox" })
-  ).toBeChecked();
-  await expect(page.getByRole("radio", { name: "Docker" })).toBeDisabled();
+  await expect(repository).toBeChecked();
   await page.getByRole("textbox", { name: "Search skills.sh" }).fill("react");
   await page
     .getByRole("button", { name: "Search skills", exact: true })
@@ -686,6 +701,8 @@ test("Factory agent settings survive sharing and configure the generated worker"
   });
   expect(selection.eve).toEqual(
     expect.arrayContaining([
+      "integration/board-repository",
+      "instructions/board-workflow",
       "tool/glob",
       "memory/file",
       "connection/linear",
@@ -703,7 +720,7 @@ test("Factory agent settings survive sharing and configure the generated worker"
   }
   await page.keyboard.press("Escape");
 
-  const shared = await configurationUrl(page, "factoryAgent=");
+  const shared = await configurationUrl(page, "app=");
   await page.goto(shared);
   await agent.click();
   await expect(model).toHaveValue("openai/gpt-4.1-mini");
@@ -712,6 +729,7 @@ test("Factory agent settings survive sharing and configure the generated worker"
   await expect(browser).not.toBeChecked();
   await expect(glob).toBeChecked();
   await expect(memory).toBeChecked();
+  await expect(repository).toBeChecked();
 
   await page.getByRole("tab", { name: "App", exact: true }).click();
   await page.getByRole("radio", { name: "No web app" }).click();
@@ -720,15 +738,17 @@ test("Factory agent settings survive sharing and configure the generated worker"
   await expect
     .poll(async () => commandSelection(await standalone.textContent()).agent)
     .toEqual(selection.agent);
-  expect(commandSelection(await standalone.textContent()).eve).toEqual(
-    selection.eve
-  );
+  const portable = commandSelection(await standalone.textContent()).eve;
+  expect(portable).toContain("skill/code-review");
+  expect(portable).not.toContain("integration/board-repository");
+  expect(portable).not.toContain("instructions/board-workflow");
+  expect(portable).not.toContain("skill/open-pr");
   await page.keyboard.press("Escape");
   const agentUrl = await configurationUrl(page, "ui=none");
   await page.goto(agentUrl);
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   expect(commandSelection(await standalone.textContent()).eve).toEqual(
-    selection.eve
+    portable
   );
   await page.keyboard.press("Escape");
   await page.getByRole("radio", { name: "Board", exact: true }).click();
@@ -834,9 +854,18 @@ test("Board Setup exports self-hosted Factory and keeps hosting in shared links"
     path: testInfo.outputPath("self-hosted-infrastructure.png"),
   });
 
+  await page.getByRole("tab", { name: "Agent", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Model ID" })
+    .fill("test/self-hosted");
+  await page.getByRole("tab", { name: "Setup", exact: true }).click();
+  await expect(
+    infrastructure.getByRole("radio", { name: "Private disk" })
+  ).toBeChecked();
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   const command = page.getByTestId("create-command");
   const selection = commandSelection(await command.textContent());
+  expect(selection.storage?.source).toBe("memory");
   expect(selection.app).toMatchObject({
     kind: "board",
     backend: "postgres",
@@ -927,6 +956,92 @@ test("Agent only reports an invalid shared preset", async ({
   );
 });
 
+test("One project carries its agent through Chat, Board and standalone", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.route("**/api/eve-catalog", async (route) => {
+    await route.fulfill({ json: parseEveCatalog(catalogFixture) });
+  });
+  const agent = {
+    model: "test/portable",
+    reasoning: "high",
+    approval: "never",
+    defaultTools: true,
+    disabledDefaultTools: ["tool/web_fetch"],
+    compaction: { threshold: 0.7 },
+    limits: { sessionTimeoutMs: 60_000 },
+  } as const;
+  const project = {
+    plugins: ["model-picker"],
+    tools: [],
+    channels: ["slack" as const],
+    eve: ["memory/file", "connection/linear"],
+    gateway: "vercel",
+  };
+  const app = encodeAppPreset({
+    ...project,
+    agent: { ...agent, disabledDefaultTools: ["tool/web_fetch"] },
+  });
+  await page.goto(`/create?tab=app&app=${app}`);
+  const board = page.getByRole("radio", { name: "Board", exact: true });
+  await board.click();
+  await page.getByRole("tab", { name: "Agent", exact: true }).click();
+  const model = page.getByRole("textbox", { name: "Model ID" });
+  await expect(model).toHaveValue(agent.model);
+  await expect(page.getByLabel("Reasoning effort")).toHaveValue("high");
+  await expect(
+    page.getByTestId("eve-tool/web_fetch").getByRole("checkbox")
+  ).not.toBeChecked();
+  await expect(
+    page.getByTestId("eve-memory/file").getByRole("checkbox")
+  ).toBeChecked();
+  await model.fill("test/updated");
+  const code = page.getByRole("button", { name: "Get Code", exact: true });
+  await code.click();
+  const selection = commandSelection(
+    await page.getByTestId("create-command").textContent()
+  );
+  expect(selection.agent).toMatchObject({
+    model: "test/updated",
+    limits: agent.limits,
+    compaction: agent.compaction,
+  });
+  expect(selection.eve).toEqual(expect.arrayContaining(project.eve));
+  expect(selection.eve).not.toContain("tool/web_fetch");
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "App", exact: true }).click();
+  await page.getByRole("radio", { name: "No web app" }).click();
+  await code.click();
+  const worker = commandSelection(
+    await page.getByTestId("agent-command").textContent()
+  );
+  expect(worker.agent).toEqual({ ...agent, model: "test/updated" });
+  expect(worker.channels).toEqual(project.channels);
+  expect(worker.eve).toEqual(project.eve);
+  await page.keyboard.press("Escape");
+  const chat = page.getByRole("radio", { name: "Chat", exact: true });
+  await chat.click();
+  const url = await configurationUrl(page, "app=");
+  const restored = decodeAppPreset(new URL(url).searchParams.get("app") ?? "");
+  expect(restored).toMatchObject({ ...project, agent: worker.agent });
+  const guarded = encodeAppPreset({
+    ...restored,
+    agent: {
+      ...agent,
+      disabledDefaultTools: ["tool/web_fetch"],
+      approval: "always",
+    },
+  });
+  await page.goto(`/create?tab=app&app=${guarded}`);
+  await board.click();
+  await expect(chat).toBeChecked();
+  await expect(page.getByText(/Board runs unattended/u)).toBeVisible();
+  await uiVerify.snapshot("Board respects interactive approval policy");
+});
+
 test("Switching to Board preserves standalone registry items for the return trip", async ({
   page,
   uiVerify,
@@ -962,7 +1077,7 @@ test("Switching to Board preserves standalone registry items for the return trip
     .toEqual(eve);
 });
 
-test("Board keeps its settings when conversion exceeds the EVE item limit", async ({
+test("Board keeps its settings when applying a preset exceeds the EVE item limit", async ({
   page,
   uiVerify,
 }) => {
@@ -976,31 +1091,16 @@ test("Board keeps its settings when conversion exceeds the EVE item limit", asyn
       (_, i) => `https://example.com/r/${i}.json`
     ),
   });
-  const params = new URLSearchParams({
-    ui: "board",
-    tab: "app",
-    app,
-    factoryAgent: JSON.stringify({
-      reasoning: "low",
-      capabilities: ["channel/discord", "memory/file"],
-    }),
-  });
+  const params = new URLSearchParams({ ui: "board", tab: "agent", app });
   await page.goto(`/create?${params}`);
-  await page.getByRole("radio", { name: "Chat", exact: true }).click();
+  await page.getByRole("button", { name: "Agent presets" }).click();
+  await page.getByRole("button", { name: "Apply Factory template" }).click();
   await expect(
     page.getByText("Could not update project settings")
   ).toBeVisible();
   await expect(
-    page.getByRole("radio", { name: "Board", exact: true })
-  ).toBeChecked();
-  await page.goto(`/create?${params}`);
-  await page.getByRole("radio", { name: "No web app", exact: true }).click();
-  await expect(
-    page.getByText("Could not update project settings")
-  ).toBeVisible();
-  await expect(
-    page.getByRole("radio", { name: "Board", exact: true })
-  ).toBeChecked();
+    page.getByTestId("eve-integration/board-repository").getByRole("checkbox")
+  ).not.toBeChecked();
   expect(new URL(page.url()).searchParams.get("app")).toBe(app);
 });
 

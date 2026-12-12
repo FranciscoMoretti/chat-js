@@ -15,6 +15,7 @@ import {
   linear,
   notion,
   sentry,
+  sharedAuthorizationTrpc,
   signedIn,
   wiki,
 } from "./fixtures";
@@ -195,12 +196,15 @@ test("connecting a connector that needs authorization", async () => {
     .toBeVisible();
 });
 
-const details = async (connectorId: string): Promise<void> => {
+const details = async (
+  connectorId: string,
+  trpc = connectorsTrpc
+): Promise<void> => {
   await renderRoute(
     settings(
       <ConnectorDetailsPage params={Promise.resolve({ connectorId })} />
     ),
-    request(`/settings/connectors/${connectorId}`)
+    { ...request(`/settings/connectors/${connectorId}`), trpc }
   );
 };
 
@@ -219,6 +223,30 @@ test("connector details awaiting authorization", async () => {
   await expect
     .element(page.getByRole("button", { name: "Connect", exact: true }))
     .toBeVisible();
+});
+
+test("shared connector awaiting authorization is read-only", async () => {
+  await details(notion.id, sharedAuthorizationTrpc);
+  await expect
+    .element(
+      page.getByText("This shared connector is read-only.", { exact: false })
+    )
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Connect", exact: true }))
+    .not.toBeInTheDocument();
+  await page.screenshot({
+    path: "__screenshots__/shared-connector-authorization.png",
+  });
+});
+
+test("a shared connector link cannot open the authorization dialog", async () => {
+  await renderRoute(settings(<ConnectorsPage />), {
+    ...request("/settings/connectors"),
+    search: `dialog=connect&connectorId=${github.id}`,
+  });
+  await expect.element(page.getByText("Built-in connectors")).toBeVisible();
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
 });
 
 test("connector details for an incompatible server", async () => {

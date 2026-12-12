@@ -3,13 +3,13 @@ import React, { useState } from "react";
 import type { ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 
-import { ChatComposer } from "../components/chat/chat-composer";
+import { Composer } from "../components/composer/composer";
 import { MessageScrollerProvider } from "../components/ui/message-scroller";
 import { EveThinkingMessage } from "../components/eve/eve-thinking-message";
 
 const states: {
   name: string;
-  status: ComponentProps<typeof ChatComposer>["status"];
+  status: ComponentProps<typeof Composer>["status"];
   cancellable: boolean;
   stopDisabled?: boolean;
   parts?: EveMessage["parts"];
@@ -64,7 +64,7 @@ const Fixture = (): React.JSX.Element => {
                 messages={parts ? [{ id: name, parts, role: "assistant" }] : []}
               />
             </MessageScrollerProvider>
-            <ChatComposer
+            <Composer
               disabled={status !== "ready"}
               draft=""
               onDraftChange={() => {

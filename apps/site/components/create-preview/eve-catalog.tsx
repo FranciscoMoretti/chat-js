@@ -1,6 +1,6 @@
 "use client";
 
-import { ListFilter } from "lucide-react";
+import { ListFilter, Layers } from "lucide-react";
 import { CategoryNavigation } from "./category-navigation";
 
 import { AgentCategoryIcon } from "./agent-category-icon";
@@ -21,10 +21,25 @@ import {
 } from "../../../../packages/registry/eve-catalog";
 import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/vendor/shadcn-create/styles/base-nova/ui/dialog";
 import { ChoiceSearch } from "./choice-search";
 import { useInstallation } from "./installation-provider";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
-import { factoryCapabilityIssue } from "../create-factory-agent";
+import {
+  capabilityPolicy,
+  portableModules,
+} from "../../../../packages/registry/agent-capabilities";
+import {
+  agentPresetIds,
+  agentPresets,
+} from "../../../../packages/registry/agent-presets";
 
 import {
   useCatalogChoices,
@@ -75,6 +90,14 @@ const agentGroups = ({
   );
   const catalogItems = [
     ...data,
+    ...portableModules
+      .filter((module) => !data.some((item) => item.id === module.id))
+      .map(({ id, title, description }) => ({
+        ...selectedCapability(id),
+        title,
+        description,
+        category: id.split("/")[0],
+      })),
     ...portableChatjsCapabilities(catalog).filter(
       (item) =>
         !appTools.some(
@@ -102,7 +125,14 @@ const agentGroups = ({
               : selectedCapability(id)
           ),
       ];
-  const categories = new Map<string, string>(Object.entries(eveCategories));
+  const categories = new Map<string, string>(
+    Object.entries({
+      ...eveCategories,
+      integration: "Integrations",
+      instructions: "Instructions",
+    })
+  );
+
   for (const item of items) {
     if (!categories.has(item.category)) {
       categories.set(item.category, item.category);
@@ -136,6 +166,71 @@ const agentGroups = ({
     );
 };
 
+const AgentPresets = () => {
+  const { ui, applyPreset, applyFactory } = useInstallation();
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        render={
+          <Button variant="outline" size="sm" aria-label="Agent presets" />
+        }
+      >
+        <Layers aria-hidden="true" />
+        Presets
+      </DialogTrigger>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-auto">
+        <DialogHeader>
+          <DialogTitle>Agent presets</DialogTitle>
+          <DialogDescription>
+            Choose a starting point for your agent. This replaces the previous
+            preset’s tools, skills and instructions. You can edit them
+            afterwards.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-2">
+          {agentPresetIds.map((id) => (
+            <Button
+              key={id}
+              variant="outline"
+              className="h-auto flex-col items-start justify-start gap-1 p-3 text-left whitespace-normal"
+              onClick={() => {
+                applyPreset(id);
+                setOpen(false);
+              }}
+            >
+              <span className="font-medium">{agentPresets[id].label}</span>
+              <span className="text-muted-foreground text-sm leading-relaxed font-normal">
+                {agentPresets[id].description}
+              </span>
+            </Button>
+          ))}
+        </div>
+        {ui === "board" && (
+          <div className="grid justify-items-start gap-2 border-t pt-4">
+            <h3 className="text-sm font-medium">Board project template</h3>
+            <p className="text-muted-foreground text-sm leading-relaxed">
+              Factory combines Coding with Board Search, development workflows
+              and a sandbox. Repository access depends on the current Board
+              thread.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                applyFactory();
+                setOpen(false);
+              }}
+            >
+              Apply Factory template
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 const categoryDescriptions: Record<string, string> = {
   tool: "Choose which actions your agent can take.",
   connection: "Connect your agent to external services.",
@@ -146,13 +241,14 @@ const categoryDescriptions: Record<string, string> = {
 };
 export const EveCatalog = ({
   children,
-  factoryModel,
+  modelSection,
 }: {
-  readonly children: ReactNode;
-  readonly factoryModel?: ReactNode;
+  readonly children?: ReactNode;
+  readonly modelSection?: ReactNode;
 }) => {
   const { ui } = useInstallation();
 
+  const policy = capabilityPolicy(ui);
   const choices = useCatalogChoices();
   const {
     board,
@@ -195,8 +291,9 @@ export const EveCatalog = ({
         label="Agent categories"
         channelCount={channelCount}
         prefix="agent"
+        headerAction={<AgentPresets />}
         sections={[
-          ...(factoryModel === undefined
+          ...(modelSection === undefined
             ? []
             : [
                 {
@@ -233,7 +330,7 @@ export const EveCatalog = ({
               />
             ),
           })),
-          ...(ui === "none"
+          ...(ui === "none" || board
             ? []
             : [
                 {
@@ -268,7 +365,7 @@ export const EveCatalog = ({
         }
       >
         <div className="min-w-0 space-y-7">
-          {factoryModel}
+          {modelSection}
           {!board && installation && unavailable.length > 0 && (
             <ConfigurationSection
               prefix="agent"
@@ -473,9 +570,9 @@ export const EveCatalog = ({
                       />
                     )}
                     {items.map((item) => {
-                      const issue = board
-                        ? factoryCapabilityIssue(item.id)
-                        : eveCompositionIssue(item.id);
+                      const issue =
+                        policy.classify(item.id).issue ??
+                        policy.dependencyIssue(item.id, enabled);
                       return (
                         <CapabilityRow
                           key={item.id}

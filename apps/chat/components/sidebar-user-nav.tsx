@@ -3,7 +3,7 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
-import { ChatAccount } from "./chat/chat-account";
+import { AccountMenu } from "./account-menu";
 import { useSession } from "@/providers/session-provider";
 import authClient from "@/lib/auth-client";
 import { signOutWithPlugin } from "@/integrations/auth/sign-out";
@@ -42,4 +42,4 @@ export const useAccountControl = () => {
   };
 };
 
-export const SidebarUserNav = () => <ChatAccount {...useAccountControl()} />;
+export const SidebarUserNav = () => <AccountMenu {...useAccountControl()} />;

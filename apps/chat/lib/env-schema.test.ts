@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getEveRuntimeEnvOptions } from "./env-schema";
+import { getEveRuntimeEnvOptions } from "./env-runtime-options";
 
 import { z } from "zod";
 
@@ -104,4 +104,18 @@ test("core environment ignores credentials owned by absent integrations", async 
   expect(parsed).not.toHaveProperty("LITELLM_BASE_URL");
   expect(parsed).not.toHaveProperty("OPENAI_COMPATIBLE_BASE_URL");
   expect(parsed).not.toHaveProperty("VERCEL_SANDBOX_IMAGE_PYTHON");
+});
+
+test("database and worker validation only require credentials for their own service", async () => {
+  const { databaseEnvSchema, eveEnvSchema } = await import("./hosting-env");
+  const database = { DATABASE_URL: "postgresql://localhost/chatjs" };
+  expect(databaseEnvSchema.parse(database).DATABASE_URL).toBe(
+    database.DATABASE_URL
+  );
+  expect(
+    eveEnvSchema.parse({ ...valid, AUTH_SECRET: "", DATABASE_URL: "" })
+  ).not.toHaveProperty("AUTH_SECRET");
+  expect(
+    eveEnvSchema.safeParse({ ...valid, EVE_GATEWAY_SECRET: "short" }).success
+  ).toBe(false);
 });

@@ -14,7 +14,7 @@ import React from "react";
 import { ActiveTool } from "@/components/composer/active-tool";
 import { ComposerMenu } from "@/components/composer/composer-menu";
 import { ContextBar } from "@/components/context-bar";
-import { ChatComposer } from "@/components/chat/chat-composer";
+import { Composer } from "@/components/composer/composer";
 import type { UiToolName } from "@/lib/ai/types";
 import type { DraftAttachment } from "@/lib/eve/draft";
 import { useChatModels } from "@/providers/chat-models-provider";
@@ -61,7 +61,7 @@ interface ComposerCapabilities {
 }
 
 type ComposerProps = Omit<
-  ComponentProps<typeof ChatComposer>,
+  ComponentProps<typeof Composer>,
   "tools" | "attachments" | "hasAttachments" | "onPaste"
 > & {
   /** Model IDs used for capability checks; selection state belongs to the caller. */
@@ -114,7 +114,7 @@ const CapableComposer = ({
       }}
     >
       {files.enabled && <input {...uploads.inputProps} />}
-      <ChatComposer
+      <Composer
         {...props}
         attachments={
           <ContextBar
@@ -181,7 +181,7 @@ export const EveComposer = ({
   const { modelPicker, modelIds: _modelIds, ...composer } = props;
   return (
     <fieldset className="min-w-0" aria-label="Message composer">
-      <ChatComposer
+      <Composer
         {...composer}
         tools={
           <fieldset

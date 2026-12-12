@@ -9,8 +9,9 @@ Paths on this page start at the root of your generated app. In the ChatJS reposi
 
 | If you want to… | Start here |
 | --- | --- |
-| Change branding, OAuth providers, or model defaults | `chat.config.ts`. See [Configuration](/core/configuration). |
-| Change the agent's model policy or tool approvals | `agent/agent.ts`. EVE loads the channels, instructions, hooks, and tools under `agent/`. |
+| Change branding or OAuth providers | `app.config.ts` |
+| Change model defaults or agent behavior | `agent.config.ts`. See [Configuration](/core/configuration). |
+| Change tool approvals or worker wiring | `agent.config.ts` for policy and `agent/agent.ts` for wiring. EVE loads the channels, instructions, hooks, and tools under `agent/`. |
 | Change instructions for signed-in chats | `lib/ai/prompts.ts`, loaded by `agent/instructions/chat.ts`. See [Prompts](/customization/prompts). |
 | Adjust the transcript or composer layout | `components/chat/chat-conversation-screen.tsx`. See [Chat layout](/cookbook/chat-layout). |
 | Change sign-in or session handling | `lib/auth.ts` on the server and `lib/auth-client.ts` in the browser. See [Authentication](/customization/authentication). |

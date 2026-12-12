@@ -4,12 +4,17 @@ import { EveUsageReconciliationBusyError } from "@/lib/eve/usage-reconciliation-
 import { databaseConnection } from "./connection";
 import { db } from "./client";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { env } from "@/lib/env";
+import { databaseEnvSchema } from "@/lib/hosting-env";
 import postgres from "postgres";
 import { z } from "zod";
 import { isDeepStrictEqual } from "node:util";
 
-import { eveConversation, eveUsage, user } from "./schema";
+import {
+  eveConversation,
+  eveUsage,
+  eveUsageReconciliation,
+  user,
+} from "./schema";
 
 const ZERO_CENTS = 0;
 const MINIMUM_COST_USD = 0;
@@ -331,7 +336,7 @@ const withManagedUsageReconciliation = async (
 ): Promise<void> => {
   // Recovery queries use the app pool. Holding its only connection here would
   // deadlock deployments configured with DATABASE_MAX_CONNECTIONS=1.
-  const settings = databaseConnection(env);
+  const settings = databaseConnection(databaseEnvSchema.parse(process.env));
   const connection = postgres(settings.url, {
     ...settings.options,
     max: 1,
@@ -340,7 +345,7 @@ const withManagedUsageReconciliation = async (
   try {
     const usageDb = drizzle(connection);
     type UsageLockTransaction = Readonly<
-      Pick<typeof usageDb, "select" | "selectDistinct" | "execute" | "update">
+      Pick<typeof usageDb, "select" | "selectDistinct" | "execute" | "insert">
     >;
     await usageDb.transaction(async (tx: UsageLockTransaction) => {
       await tx.execute(sql`select set_config('lock_timeout', '5s', true)`);
@@ -349,9 +354,13 @@ const withManagedUsageReconciliation = async (
       );
       const [owner] = await tx
         .select({
-          sweepDue: sql<boolean>`${user.eveUsageReconciledAt} is null or ${user.eveUsageReconciledAt} < clock_timestamp() - interval '1 minute'`,
+          sweepDue: sql<boolean>`${eveUsageReconciliation.reconciledAt} is null or ${eveUsageReconciliation.reconciledAt} < clock_timestamp() - interval '1 minute'`,
         })
         .from(user)
+        .leftJoin(
+          eveUsageReconciliation,
+          eq(eveUsageReconciliation.ownerId, user.id)
+        )
         .where(eq(user.id, ownerId));
       const hasOwner = Boolean(owner);
       if (!hasOwner) {
@@ -373,10 +382,14 @@ const withManagedUsageReconciliation = async (
       );
       if (owner.sweepDue) {
         // The now() function uses transaction start: a long sweep cannot buy another minute of stale evidence.
+        const reconciledAt = sql`now()`;
         await tx
-          .update(user)
-          .set({ eveUsageReconciledAt: sql`now()` })
-          .where(eq(user.id, ownerId));
+          .insert(eveUsageReconciliation)
+          .values({ ownerId, reconciledAt })
+          .onConflictDoUpdate({
+            target: eveUsageReconciliation.ownerId,
+            set: { reconciledAt },
+          });
       }
     });
   } catch (error) {

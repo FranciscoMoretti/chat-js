@@ -47,6 +47,11 @@ beforeAll(async () => {
     );
   /* oxlint-disable no-await-in-loop -- Schema migrations depend on earlier entries. */
   for (const { tag } of journal.entries) {
+    if (tag === "0032_usage_reconciliation") {
+      await postgres.exec(
+        `INSERT INTO "user" (id, name, email, eve_usage_reconciled_at) VALUES ('legacy', 'Legacy', 'legacy@example.test', '2026-05-01');`
+      );
+    }
     await postgres.exec(
       await readFile(new URL(`migrations/${tag}.sql`, import.meta.url), "utf-8")
     );
@@ -62,6 +67,16 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await postgres.close();
+});
+
+it("preserves the last sweep on upgrade and deletes it with the account", async () => {
+  expect(
+    await rows(
+      `SELECT "ownerId" FROM "EveUsageReconciliation" WHERE "reconciledAt" = '2026-05-01'`
+    )
+  ).toEqual([{ ownerId: "legacy" }]);
+  await postgres.exec(`DELETE FROM "user" WHERE id = 'legacy'`);
+  expect(await rows('SELECT * FROM "EveUsageReconciliation"')).toEqual([]);
 });
 
 it("grants the existing starting balance, rounds once per turn and deduplicates replay", async () => {

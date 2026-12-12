@@ -1,3 +1,8 @@
+import { factoryProject } from "../../../registry/project-templates";
+import type { AgentPresetId } from "../../../registry/agent-presets";
+import { agentPresets } from "../../../registry/agent-presets";
+import { applications } from "../../../registry/applications";
+import type { ApplicationId } from "../../../registry/applications";
 import { decodePreset } from "shadcn/preset";
 import { log } from "@clack/prompts";
 import type { Option } from "@clack/prompts";
@@ -9,7 +14,7 @@ import {
   promptValue,
 } from "#cli/helpers/prompts";
 import {
-  selectedFactoryCapabilities,
+  selectedBoardCapabilities,
   editAgent,
   editExternalMedia,
   externalMedia,
@@ -27,7 +32,6 @@ import { registryItems } from "../../../registry/registry-items";
 import { installationCatalog } from "../../../registry/installation-catalog";
 
 import type { InstallationSelection } from "../../../registry/installation";
-import { boardAppSelectionSchema } from "../../../registry/board-app-selection";
 import { groupAppPlugins } from "../../../registry/create-groups";
 import {
   defaultAgentConfiguration,
@@ -62,7 +66,9 @@ interface Draft {
 const pluginAddress = (source: string): string => itemAddress(source, "tool");
 
 type AppFlags = CreateSelectionFlags & {
-  readonly app?: "chat" | "board" | "none";
+  readonly app?: ApplicationId;
+  readonly agentPreset?: AgentPresetId;
+  readonly projectTemplate?: "factory";
 };
 
 const appFromFlags = (flags: AppFlags): InstallationSelection["app"] => {
@@ -84,7 +90,7 @@ const appFromFlags = (flags: AppFlags): InstallationSelection["app"] => {
       `${supplied.map(createFlag).join(", ")} can only configure a Chat agent. Install portable Board capabilities with --eve-item.`
     );
   }
-  return boardAppSelectionSchema.parse({ kind: "board" });
+  return applications.board.selection.parse({ kind: "board" });
 };
 
 const applyBoardPlugins = (plugins: Map<string, string>): void => {
@@ -122,11 +128,51 @@ const providerSelection = (
         },
 });
 
+const configureStartingAgent = (
+  flags: AppFlags,
+  selected: Partial<InstallationSelection>,
+  gateway?: string
+) => {
+  const preset = flags.agentPreset
+    ? agentPresets[flags.agentPreset].items
+    : undefined;
+  const initial = flags.projectTemplate ? factoryProject.eve : preset;
+  if (initial) {
+    const disabled = [
+      ...(flags.disabledDefaultTool ?? []),
+      ...(selected.agent?.disabledDefaultTools ?? []),
+    ];
+    selected.eve = [
+      ...initial.filter((item) => !disabled.some((id) => id === item)),
+      ...(selected.eve ?? []),
+    ];
+    selected.agent = {
+      ...defaultAgentConfiguration,
+      ...(flags.projectTemplate &&
+        gateway === "vercel" && {
+          model: factoryProject.agent.model,
+        }),
+      ...selected.agent,
+      defaultTools: false,
+    };
+  }
+};
+
 export const createSelectionFromFlags = async (
   cwd: string,
   flags: AppFlags
 ): Promise<InstallationSelection> => {
-  const app = appFromFlags(flags);
+  if (
+    flags.projectTemplate &&
+    (flags.agentPreset || (flags.app && flags.app !== "board"))
+  ) {
+    throw new Error(
+      "The Factory project template includes Board and the Coding preset."
+    );
+  }
+  const app = appFromFlags(
+    flags.projectTemplate ? { ...flags, app: "board" } : flags
+  );
   const board = app?.kind === "board";
   const media = [
     ["image", flags.imageGenerationTool],
@@ -160,6 +206,8 @@ export const createSelectionFromFlags = async (
   if (board) {
     applyBoardPlugins(plugins);
   }
+  const providers = providerSelection(flags, app, selected);
+  configureStartingAgent(flags, selected, providers.gateway);
   return installationSelectionSchema.parse({
     ...selected,
     app,
@@ -177,7 +225,7 @@ export const createSelectionFromFlags = async (
               ]),
             ],
           },
-    ...providerSelection(flags, app, selected),
+    ...providers,
   });
 };
 
@@ -384,7 +432,7 @@ const summarizeAgent = (selection: Readonly<InstallationSelection>): string => {
     sandboxOptions.find(({ value }) => value === sandbox)?.label ?? sandbox;
   const worker =
     app?.kind === "board"
-      ? `${selectedFactoryCapabilities(selection).length} selected Factory capabilities · Vercel Sandbox`
+      ? `${selectedBoardCapabilities(selection).length} selected Board capabilities`
       : `${enabledEveDefaultTools(selection.agent).length} default tools · ${sandboxName}`;
   const capabilities = [...tools, ...(eve ?? [])];
   return capabilities.length > 0
@@ -428,7 +476,8 @@ export const promptCreateMenu = async <Setup>(
 ): Promise<{ setup: Setup; appearance: readonly string[] }> => {
   const draft: Draft = {
     selection,
-    useDefaultModelPicker: selection.app?.kind !== "board",
+    useDefaultModelPicker:
+      applications[selection.app?.kind ?? "chat"].modelPicker,
   };
   const cwd = project.targetDir;
   for (;;) {

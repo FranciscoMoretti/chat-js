@@ -1,9 +1,9 @@
 ---
 title: config
-description: "Print the effective configuration for a ChatJS project as JSON, including the defaults applied to the values in chat.config.ts."
+description: "Print the effective configuration for a ChatJS project as JSON, including agent settings and web defaults."
 ---
 
-Defaults from `applyDefaults` are merged into your `chat.config.ts` and the result is printed as JSON.
+Inspect your project settings as JSON.
 
 ```bash
 npx chat-js@beta config [options]
@@ -17,13 +17,7 @@ npx chat-js@beta config [options]
 
 ## How it works
 
-The command spawns a short-lived process using your package manager inside your project directory that:
-
-1. Imports your `chat.config.ts`
-2. Passes it through `applyDefaults` from `@/lib/config-schema`
-3. Prints the result as formatted JSON to stdout
-
-This means the output always reflects the effective configuration your app will use at runtime, including any defaults that are not explicitly set in `chat.config.ts`.
+In a web project the CLI loads `agent.config.ts` and `app.config.ts` in a separate process. It prints the resolved web and AI defaults alongside `application` and `agentOptions`. Standalone projects print the native `agentOptions` from `agent.config.ts`. JSON omits functions such as approval callbacks.
 
 ## Example
 

@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   usage: vi.fn(),
 }));
 vi.mock("../env", () => ({ env: mocks.env }));
+vi.mock("./connection-env", () => ({ getEveEnv: () => mocks.env }));
 vi.mock("./server", () => ({ assertEveConfigured: vi.fn() }));
 vi.mock("../db/eve-queries", () => ({
   beginEveConversationDeletion: mocks.begin,

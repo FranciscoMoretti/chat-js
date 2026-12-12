@@ -1,23 +1,15 @@
-import type { FactoryAgentDraft } from "./create-factory-agent";
-import {
-  boardBackends,
-  boardHostingOptions,
-} from "../../../packages/registry/board-app-selection";
+import type { BoardAgentDraft } from "./create-board-agent";
 import type { InstallationSelection } from "../../../packages/registry/installation";
 import { defaultAuthProviders } from "../../../packages/registry/installation";
 import { createCatalog } from "../../../packages/registry/create-catalog";
 
-export const appInterfaces = ["chat", "board", "none"] as const;
-export type AppInterface = (typeof appInterfaces)[number];
+import { applications } from "../../../packages/registry/applications";
 
-export const interfaceLabels = {
-  chat: "Chat",
-  board: "Board",
-  none: "Agent only",
-} as const;
+export const interfaceLabel = (id: keyof typeof applications) =>
+  applications[id].label;
 
-export const factoryHostingOptions = boardHostingOptions;
-export type { BoardHosting as FactoryHosting } from "../../../packages/registry/board-app-selection";
+export const factoryHostingOptions = applications.board.hostingOptions;
+export type FactoryHosting = (typeof factoryHostingOptions)[number];
 export const defaultFactoryHosting = "vercel";
 export const factoryHostingChoices = {
   vercel: {
@@ -32,7 +24,7 @@ export const factoryHostingChoices = {
   },
 } as const;
 
-export const factoryBoardBackends = boardBackends;
+export const factoryBoardBackends = applications.board.backends;
 export type FactoryBoardBackend = (typeof factoryBoardBackends)[number];
 export const defaultFactoryBoardBackend =
   "managed" satisfies FactoryBoardBackend;
@@ -64,13 +56,14 @@ export const factoryBoardBackendChoices = {
 export const managedBoardStorage = "Included with Vercel Board";
 export const defaultFactoryGateway = createCatalog.gateway.defaultValue;
 
-export const factoryInstallation = ({
+export const boardInstallation = ({
   gateway,
   auth = defaultAuthProviders,
   storage,
   backend = defaultFactoryBoardBackend,
   hosting = defaultFactoryHosting,
   agent,
+  projectAgent,
   search = true,
 }: Readonly<{
   gateway: string;
@@ -78,7 +71,8 @@ export const factoryInstallation = ({
   storage?: InstallationSelection["storage"];
   backend?: FactoryBoardBackend;
   hosting?: (typeof factoryHostingOptions)[number];
-  agent?: FactoryAgentDraft;
+  agent?: BoardAgentDraft;
+  projectAgent?: InstallationSelection["agent"];
   search?: boolean;
 }>): InstallationSelection => ({
   app: {
@@ -91,7 +85,9 @@ export const factoryInstallation = ({
       model: agent.model,
       reasoning: agent.reasoning,
       defaultTools: false,
-      approval: "never",
+      approval: projectAgent?.approval ?? "never",
+      ...(projectAgent?.limits && { limits: projectAgent.limits }),
+      ...(projectAgent?.compaction && { compaction: projectAgent.compaction }),
     },
     eve: agent.capabilities,
   }),

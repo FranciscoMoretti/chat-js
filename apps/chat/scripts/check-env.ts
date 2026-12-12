@@ -4,8 +4,8 @@
  * Validates environment requirements for installed integrations.
  * Run via `bun run check-env` or automatically in prebuild.
  */
+import { authEnvRequirements } from "@/lib/auth-requirements";
 import {
-  authEnvRequirements,
   getMissingRequirement,
   isRequirementSatisfied,
 } from "@/lib/config-requirements";
@@ -19,7 +19,7 @@ import { config } from "@/lib/config";
 import { databaseEnvOptions } from "@/lib/db/connection";
 import fs from "node:fs/promises";
 import { gatewayEnvRequirements } from "@/chatjs/providers/gateway-defaults";
-import { getEveRuntimeEnvOptions } from "@/lib/env-schema";
+import { getEveRuntimeEnvOptions } from "@/lib/env-runtime-options";
 import { isPlaywrightTestEnvironment } from "@/lib/playwright-test-environment";
 import { config as loadEnvConfig } from "dotenv";
 import path from "node:path";

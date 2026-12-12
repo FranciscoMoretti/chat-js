@@ -1,4 +1,3 @@
-import type { AuthenticationConfig } from "./config-schema";
 import type { ReadonlyNativeSurface } from "./readonly-native-surface";
 
 type EnvVarName = keyof NodeJS.ProcessEnv;
@@ -59,22 +58,6 @@ const formatRequirementDescription = (
   return keys;
 };
 
-const authEnvRequirements: Record<keyof AuthenticationConfig, EnvRequirement> =
-  {
-    github: {
-      description: "AUTH_GITHUB_ID, AUTH_GITHUB_SECRET",
-      options: [["AUTH_GITHUB_ID", "AUTH_GITHUB_SECRET"]],
-    },
-    google: {
-      description: "AUTH_GOOGLE_ID, AUTH_GOOGLE_SECRET",
-      options: [["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET"]],
-    },
-    vercel: {
-      description: "VERCEL_APP_CLIENT_ID, VERCEL_APP_CLIENT_SECRET",
-      options: [["VERCEL_APP_CLIENT_ID", "VERCEL_APP_CLIENT_SECRET"]],
-    },
-  };
-
 const isRequirementSatisfied = (
   requirement: ReadonlyNativeSurface<EnvRequirement>,
   env: Readonly<NodeJS.ProcessEnv>
@@ -102,7 +85,6 @@ const getMissingRequirement = (
   return formatRequirementDescription(requirement);
 };
 export {
-  authEnvRequirements,
   formatRequirementDescription,
   getMissingRequirement,
   isRequirementSatisfied,

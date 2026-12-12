@@ -871,9 +871,9 @@ test.each([...runtimeContributions, { entry: "cleanup.ts", contribution: {} }])(
     await initializePluginUi(root);
     const readRegistrations = async () =>
       await Promise.all(
-        pluginRegistrationTargets.map(
-          async (file) => await readFile(path.join(root, file), "utf-8")
-        )
+        pluginRegistrationTargets
+          .filter((file) => !file.endsWith("/installed-board-search.ts"))
+          .map(async (file) => await readFile(path.join(root, file), "utf-8"))
       );
     const before = await readRegistrations();
     const directory = path.join(root, "chatjs/plugins/fixture");
@@ -1041,4 +1041,22 @@ test("a plugin with layout and chat UI participates in both scopes", async () =>
   );
   expect(sources[0]).toContain("@/chatjs/plugins/mixed/chat-ui");
   expect(sources[1]).toContain("@/chatjs/plugins/mixed/layout-ui");
+});
+
+test("Board only mounts its web and search registrations, including on subsequent sync", async () => {
+  const root = await fixture();
+  const registration = async (name: string) =>
+    await Bun.file(
+      path.join(root, "chatjs/generated", `installed-${name}.ts`)
+    ).exists();
+  await syncPlugins(root, { app: "board" });
+  expect(await registration("board-search")).toBe(true);
+  expect(await registration("turn-models")).toBe(false);
+  await writeFile(
+    path.join(root, "chatjs/agent-recipe.json"),
+    JSON.stringify({ selection: { app: { kind: "board" } } })
+  );
+  await syncPlugins(root);
+  expect(await registration("turn-models")).toBe(false);
+  expect(await registration("navigation")).toBe(true);
 });

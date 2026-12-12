@@ -42,6 +42,20 @@
       "exports": {
         "PORT": "{port}"
       }
+    },
+    "board": {
+      "offset": 5,
+      "exports": {
+        "APP_URL": "{url}",
+        "PORT": "{port}",
+        "FACTORY_WORKER_PORT": "{apps.boardWorker.port}"
+      }
+    },
+    "boardWorker": {
+      "offset": 6,
+      "exports": {
+        "PORT": "{port}"
+      }
     }
   }
 }

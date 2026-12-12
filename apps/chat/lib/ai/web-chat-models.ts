@@ -1,11 +1,11 @@
 import { webModels } from "@/integrations/chat/models";
-import { config } from "@/lib/config";
+import { agentConfig, agentModel } from "@/lib/agent-config";
 import type { ModelData } from "./model-data";
 
 type AppModelDefinition = ModelData & { readonly apiModelId: string };
 
 const getConfiguredWebChatModel = (
-  defaultModelId: string = config.ai.workflows.chat
+  defaultModelId: string = agentModel
 ): string => webModels.model ?? defaultModelId;
 
 const isWebChatModelAllowed = (modelId: string): boolean => {
@@ -18,12 +18,12 @@ const isWebChatModelAllowed = (modelId: string): boolean => {
 };
 
 const providerRank = (provider: string): number => {
-  const index = config.ai.providerOrder.indexOf(provider);
-  return index === -1 ? config.ai.providerOrder.length : index;
+  const index = agentConfig.providerOrder.indexOf(provider);
+  return index === -1 ? agentConfig.providerOrder.length : index;
 };
 
-const recommendedIds = new Set<string>(config.ai.curatedDefaults);
-const disabledIds = new Set<string>(config.ai.disabledModels);
+const recommendedIds = new Set<string>(agentConfig.curatedDefaults);
+const disabledIds = new Set<string>(agentConfig.disabledModels);
 
 const buildWebChatModels = (
   models: readonly ModelData[]

@@ -20,7 +20,7 @@ Import the app's Git repository into Vercel. If the app lives in a monorepo, sel
 
 Set `AUTH_SECRET` and `EVE_GATEWAY_SECRET` to independently generated secrets. Run `openssl rand -base64 32` once for each. Supply credentials for every enabled OAuth provider and any installed capabilities in the generated `.env.example`. Make them available during build and runtime. [Environment variables](/reference/env-vars)
 
-For production, set `APP_URL` to your public origin and register that origin's OAuth callback URLs. For example, GitHub uses `https://yourdomain.com/api/auth/callback/github`. Without an explicit `APP_URL`, production auth falls back to `appUrl` in `chat.config.ts`.
+For production, set `APP_URL` to your public origin and register that origin's OAuth callback URLs. For example, GitHub uses `https://yourdomain.com/api/auth/callback/github`. Without an explicit `APP_URL`, production auth falls back to `appUrl` in `app.config.ts`.
 
 ### Preview origins and OAuth
 

@@ -143,13 +143,13 @@ if (scenario === "selection") {
 
 }
 if (process.env.CHATJS_NATIVE_SCENARIO === "selection") {
-  assert.match(await Bun.file("agent/agent.ts").text(), /openai\/gpt-5-mini/);
+  assert.match(await Bun.file("agent.config.ts").text(), /openai\/gpt-5-mini/);
   assert.equal(await Bun.file("agent/tools/deepResearch.ts").exists(), true);
   assert.equal(await Bun.file("chatjs/tools/deep-research/renderer.tsx").exists(), true);
   assert.equal(await Bun.file("agent/instructions/configured.md").exists(), false);
   assert.match(await Bun.file("agent/skills/vercel-react-best-practices/SKILL.md").text(), /React/);
 }
-const paths = [...(scenario === "acceptance" ? ["agent/tools/web_fetch.ts"] : []), ...(attachesFiles ? ["chatjs/tools/attach-workspace-file/tool.ts"] : []), ...(scenario === "uploads" ? ["agent/sandbox.ts"] : []), "chatjs/agent-recipe.json", "agent/agent.ts", ...(process.env.CHATJS_NATIVE_SCENARIO === "selection" ? ["agent/channels/slack.ts", "CHANNELS.md", "agent/tools/web_fetch.ts", "agent/connections/notion.ts", "agent/connections/tavily.ts", "agent/connections/firecrawl.ts", "agent/skills/vercel-react-best-practices/SKILL.md"] : []), "components.json", "app/globals.css", "app/layout.tsx", "chat.config.ts", "chatjs/providers/storage-options.ts", "lib/utils.ts", "lib/id.ts", "lib/file-language.ts", "components/ui/button.tsx"];
+const paths = [...(scenario === "acceptance" ? ["agent/tools/web_fetch.ts"] : []), ...(attachesFiles ? ["chatjs/tools/attach-workspace-file/tool.ts"] : []), ...(scenario === "uploads" ? ["agent/sandbox.ts"] : []), "chatjs/agent-recipe.json", "agent/agent.ts", ...(process.env.CHATJS_NATIVE_SCENARIO === "selection" ? ["agent/channels/slack.ts", "CHANNELS.md", "agent/tools/web_fetch.ts", "agent/connections/notion.ts", "agent/connections/tavily.ts", "agent/connections/firecrawl.ts", "agent/skills/vercel-react-best-practices/SKILL.md"] : []), "components.json", "app/globals.css", "app/layout.tsx", "agent.config.ts", "app.config.ts", "chatjs/providers/storage-options.ts", "lib/utils.ts", "lib/id.ts", "lib/file-language.ts", "components/ui/button.tsx"];
 const before = Object.fromEntries(await Promise.all(paths.map(async path => [path, await Bun.file(path).text()])));
 await Bun.write(`${root}/before.json`, JSON.stringify(before));
 '

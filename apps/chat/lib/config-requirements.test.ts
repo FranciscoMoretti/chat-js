@@ -1,5 +1,5 @@
+import { authEnvRequirements } from "./auth-requirements";
 import {
-  authEnvRequirements,
   formatRequirementDescription,
   getMissingRequirement,
 } from "./config-requirements";

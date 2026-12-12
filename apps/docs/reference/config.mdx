@@ -1,15 +1,18 @@
 ---
 title: Config Reference
-description: "Look up the inputs accepted by chat.config.ts, including model defaults, authentication, branding, and settings contributed by installed tools."
+description: "Look up the inputs accepted by agent.config.ts and app.config.ts, including model defaults, authentication, branding, and settings contributed by installed tools."
 ---
 
-`lib/config-schema.ts` composes the core configuration contract with schemas contributed by installed tools. `ConfigInput` accepts overrides, while `Config` describes the parsed result with defaults. Import those types from your installed source instead of copying a parallel schema:
+In Chat and Board, use `ConfigInput` for the default export in `agent.config.ts` and `AppConfig` for the default export in `app.config.ts`. The web app reads both. The worker reads its model defaults and installed tool schemas through `lib/agent-config.ts`. The named `agentOptions` export supplies EVE settings such as reasoning and tool policy.
 
 ```typescript title="config-types.ts"
-import type { Config, ConfigInput } from "@/lib/config-schema";
+import type { Config } from "@/lib/config";
+import type { ConfigInput } from "@/lib/config-schema";
+import type { AppConfig } from "@/lib/web-config";
 
 export type AppConfiguration = Config;
-export type AppConfigurationInput = ConfigInput;
+export type AppConfigurationInput = AppConfig;
+export type AgentConfigurationInput = ConfigInput;
 export type AiConfiguration = Config["ai"];
 ```
 
@@ -44,7 +47,7 @@ Tools can declare `requiresTools`, `requiresGateway` (`image` or `video`) and `r
 | `ai.tools.followupSuggestions.enabled`, `.default` | Follow-up generation policy and model |
 | `ai.tools.image.default`, `video.default` | Optional media model defaults for a capable gateway |
 
-Tool-specific entries in this table exist only when their owning tool is installed. `followupSuggestions` remains core. Unknown or uninstalled tool options are rejected instead of silently ignored. Gateway roles (`smart`, `balanced`, `fast`, `image`, `video`) supply defaults. You still override a tool through `ai.tools` in `chat.config.ts`.
+Tool-specific entries in this table exist only when their owning tool is installed. `followupSuggestions` remains core. Unknown or uninstalled tool options are rejected instead of silently ignored. Gateway roles (`smart`, `balanced`, `fast`, `image`, `video`) supply defaults. You still override a tool through `ai.tools` in `agent.config.ts`.
 
 Search, retrieval, execution, media and research availability come from installed source. They have no `enabled` input. Built-in gateway choices are Vercel, OpenRouter, OpenAI, OpenAI Compatible and LiteLLM. External gateway registry items supply their own discriminator and defaults. Model IDs and upstream availability must be checked with the selected provider.
 
@@ -65,4 +68,4 @@ For example, a minimal app omits MCP, uploads and tools and needs no credentials
 
 Guest model and rate limits belong to [Guest Chat](/plugins/guest-chat) in `chatjs/plugins/guest-chat/guest-policy.ts`. Core has no anonymous model or quota settings. Guest access limits do not replace a verified retention schedule.
 
-Deep Research inherits the native EVE agent model configuration. Its workflow bounds live in `agent/lib/research/configuration.ts`, outside `chat.config.ts`.
+Deep Research inherits the native EVE agent model configuration. Its workflow bounds live in `agent/lib/research/configuration.ts`, outside `agent.config.ts`.

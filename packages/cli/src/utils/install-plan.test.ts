@@ -231,7 +231,7 @@ test.each(["registration", "finalization"] as const)(
         { replace: true }
       );
       const env = path.join(root, ".env.example");
-      const config = path.join(root, "chat.config.ts");
+      const config = path.join(root, "agent.config.ts");
       const manifest = path.join(root, "package.json");
       const dependencies = path.join(
         root,
@@ -271,7 +271,7 @@ test.each(["registration", "finalization"] as const)(
               await writeFile(lockfile, "partial dependency install");
               throw new Error("fixture finalization failed");
             },
-            rollbackTargets: [".env.example", "chat.config.ts"],
+            rollbackTargets: [".env.example", "agent.config.ts"],
           },
           async () => {
             await writeFile(env, "MODIFIED=1\n");

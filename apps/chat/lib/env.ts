@@ -1,10 +1,9 @@
 import { clientEnvSchema, serverEnvSchema } from "./env-schema";
 
 import { createEnv } from "@t3-oss/env-nextjs";
-import { gatewayEnvVariables } from "@/chatjs/providers/gateway-defaults";
 import { resolveEveEnvironment } from "./eve/environment";
 
-const env = createEnv({
+export const env = createEnv({
   client: clientEnvSchema,
   experimental__runtimeEnv: {
     ...(typeof window === "undefined"
@@ -16,9 +15,3 @@ const env = createEnv({
   },
   server: serverEnvSchema,
 });
-
-// Registry gateways declare their environment independently of the app schema.
-const gatewayEnv = Object.fromEntries(
-  gatewayEnvVariables.map((name) => [name, process.env[name]])
-);
-export { env, gatewayEnv };

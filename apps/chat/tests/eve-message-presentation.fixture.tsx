@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 
 import type { ReadonlyEveMessage } from "@/lib/eve/readonly-message-types";
 
-import { ChatComposer } from "../components/chat/chat-composer";
+import { Composer } from "../components/composer/composer";
 import { ChatMessageList } from "../components/chat/chat-message-list";
 import { MessageSiblingsView } from "../components/message-siblings-view";
 import { ResponseChoiceCards } from "@/chatjs/plugins/parallel-responses/response-choice-cards";
@@ -69,7 +69,7 @@ const Editor = ({
   const [draft, setDraft] = useState("First user message");
   return (
     <div className="w-full space-y-2" data-testid="inline-editor">
-      <ChatComposer
+      <Composer
         autoFocus
         draft={draft}
         disabled={false}

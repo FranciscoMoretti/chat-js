@@ -1,6 +1,7 @@
 import { definePluginItem } from "../define-item";
 
 const followupSuggestionsFiles = [
+  "chatjs/plugins/followup-suggestions/configuration-schema.ts",
   "chatjs/plugins/followup-suggestions/chat-server.ts",
   "chatjs/plugins/followup-suggestions/chat-ui.ts",
   "chatjs/plugins/followup-suggestions/followup-completion.ts",

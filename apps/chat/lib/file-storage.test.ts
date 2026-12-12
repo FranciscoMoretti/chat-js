@@ -9,8 +9,8 @@ import assert from "node:assert/strict";
 import { fileIdsForStorageKeys } from "./db/file-storage-keys";
 import { keyFromFileUrl } from "./file-url";
 
-vi.mock("@/lib/config", () => ({
-  config: { appPrefix: "storage-test" },
+vi.mock("@/app.config", () => ({
+  default: { appPrefix: "storage-test" },
 }));
 
 vi.mock("@/chatjs/providers/storage-options", () => ({

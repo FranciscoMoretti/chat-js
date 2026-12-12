@@ -19,7 +19,7 @@ In an existing ChatJS app with registry-based image tools:
 npx chat-js@beta add generate-image
 ```
 
-Set `ai.tools.image.default` in `chat.config.ts`. Installation makes the tool available. There is no separate `enabled` flag.
+Set `ai.tools.image.default` in `agent.config.ts`. Installation makes the tool available. There is no separate `enabled` flag.
 
 You receive `chatjs/tools/generate-image/tool.ts`, `renderer.tsx`, and `chatjs.json`. Sync generates the registration and credential configuration. Fresh apps without image generation receive neither this implementation nor its renderer. Shared image viewing and storage helpers remain available to other app features.
 
@@ -44,7 +44,7 @@ On success, the tool receipt’s `output` contains `fileId`, `imageUrl`, and `pr
 
 If the selected chat model supports image output, the tool uses it. Otherwise, it uses `ai.tools.image.default`. The gateway supplies either a dedicated image model or a language model that supports image output.
 
-```ts title="chat.config.ts"
+```ts title="agent.config.ts"
 import { defineConfig } from "@/lib/config-schema";
 
 export default defineConfig({

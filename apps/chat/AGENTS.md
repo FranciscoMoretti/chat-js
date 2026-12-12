@@ -27,7 +27,7 @@ These instructions apply to this application directory.
 ## Environment and configuration
 
 - Core environment variables use `lib/env.ts`. Installables own server-side environment readers and format validation; declare credential requirements in their manifests for the joint `scripts/check-env.ts` check.
-- Keep one editable `chat.config.ts`. Tool configuration schemas own their defaults and validation and compose through generated `chatjs/generated/installed-config.ts`. Keep credential readers out of this client-visible schema graph.
+- Keep model and worker settings in `agent.config.ts` and web settings in `app.config.ts`. Tool configuration schemas own their defaults and validation and compose through generated `chatjs/generated/installed-config.ts`. Keep credential readers out of this client-visible schema graph.
 
 ## TypeScript and React
 

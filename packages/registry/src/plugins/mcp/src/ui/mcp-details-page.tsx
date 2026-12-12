@@ -95,7 +95,7 @@ const DetailsSection = ({
 
 const DiscoveryContent = ({
   isLoading,
-  showConnectButton,
+  canEdit,
   onConnect,
   isIncompatible,
   connectionError,
@@ -105,7 +105,7 @@ const DiscoveryContent = ({
   discovery,
 }: {
   readonly isLoading: boolean;
-  readonly showConnectButton: boolean;
+  readonly canEdit: boolean;
   readonly onConnect: () => void;
   readonly isIncompatible: boolean;
   readonly connectionError?: string;
@@ -129,14 +129,16 @@ const DiscoveryContent = ({
     );
   }
 
-  if (showConnectButton) {
+  if (needsOAuth && !isIncompatible) {
     return (
       <div className="flex flex-col items-center gap-4 py-12 text-center">
         <p className="text-sm font-medium">Authorization required</p>
         <p className="text-muted-foreground max-w-xs text-xs">
-          Connect this connector to access its tools and resources.
+          {canEdit
+            ? "Connect this connector to access its tools and resources."
+            : "This shared connector is read-only. Ask your administrator to restore access."}
         </p>
-        <Button onClick={onConnect}>Connect</Button>
+        {canEdit ? <Button onClick={onConnect}>Connect</Button> : null}
       </div>
     );
   }
@@ -478,7 +480,6 @@ export const McpDetailsPage = ({
     );
   }
 
-  const showConnectButton = needsOAuth && !isIncompatible;
   const showDiscovery = Boolean(discovery) && !needsOAuth && !isIncompatible;
 
   return (
@@ -550,6 +551,7 @@ export const McpDetailsPage = ({
       <Separator className="my-2" />
 
       <DiscoveryContent
+        canEdit={canEdit}
         connectionError={connectionStatus?.error}
         discovery={discovery ?? null}
         discoveryError={discoveryError}
@@ -559,7 +561,6 @@ export const McpDetailsPage = ({
         onConnect={(): void => {
           setConnectOpen(true);
         }}
-        showConnectButton={showConnectButton}
         showDiscovery={showDiscovery}
       />
 
@@ -568,7 +569,7 @@ export const McpDetailsPage = ({
         onClose={(): void => {
           setConnectOpen(false);
         }}
-        open={connectOpen}
+        open={canEdit && connectOpen}
       />
     </SettingsPageContent>
   );

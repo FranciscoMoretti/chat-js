@@ -688,6 +688,11 @@ export const connectorsTrpc = {
     connectionStatus[input.id] ?? { needsAuth: false, status: "disconnected" },
 };
 
+export const sharedAuthorizationTrpc = {
+  ...connectorsTrpc,
+  "mcp.list": [{ ...notion, userId: null }],
+};
+
 const [launch] = projects;
 export const launchProject = launch ?? projects[0];
 
