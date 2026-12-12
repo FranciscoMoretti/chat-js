@@ -12,7 +12,6 @@ import { matchesIntegration } from "./integration-catalog";
 import { ConfigurationSection } from "./configuration-section";
 import { catalogItemAddress } from "../../../../packages/registry/installation-catalog";
 
-import { portableChatjsCapabilities } from "../../../../packages/registry/chatjs-capabilities";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import useSWR from "swr";
@@ -46,7 +45,6 @@ const categoryAnchor = (category: string) =>
 const agentGroups = ({
   appTools,
   board,
-  catalog,
   data,
   enabled,
   selected,
@@ -57,7 +55,6 @@ const agentGroups = ({
 }: {
   readonly appTools: readonly InstallationCatalogItem[];
   readonly board: boolean;
-  readonly catalog: readonly InstallationCatalogItem[];
   readonly data: readonly EveCatalogItem[];
   readonly enabled: readonly string[];
   readonly selected: readonly string[];
@@ -75,8 +72,7 @@ const agentGroups = ({
       ).includes(catalogItemAddress(item))
   );
   const catalogItems = [
-    ...data,
-    ...portableChatjsCapabilities(catalog).filter(
+    ...data.filter(
       (item) =>
         !appTools.some(
           (app) =>

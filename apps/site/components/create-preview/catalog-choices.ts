@@ -1,6 +1,7 @@
 "use client";
 
 import useSWR from "swr";
+import { portableChatjsCapabilities } from "../../../../packages/registry/chatjs-capabilities";
 import { channelDirectory } from "./integration-catalog";
 import { projectChannelIds } from "../../../../packages/registry/project-channels";
 import { createCatalog } from "../../../../packages/registry/create-catalog";
@@ -193,7 +194,6 @@ export const useCatalogChoices = () => {
   return {
     appTools,
     board,
-    catalog,
     enabled,
     selected,
     selectedAppTools,
@@ -209,8 +209,14 @@ export const useCatalogChoices = () => {
 
 // Share one catalog snapshot across Agent, the App summary and setup checklists.
 export const useIntegrationCatalog = () => {
-  const { ui, installation, factoryAgent, channels, externalEveItems } =
-    useInstallation();
+  const {
+    ui,
+    installation,
+    factoryAgent,
+    channels,
+    externalEveItems,
+    catalog,
+  } = useInstallation();
   const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
     "/api/eve-catalog",
     fetchCatalog,
@@ -222,10 +228,11 @@ export const useIntegrationCatalog = () => {
     ...channels.map((name) => `channel/${name}`),
     ...selected,
   ]);
-  const items =
+  const providers =
     ui === "board"
       ? boardCatalogItems(data ?? [])
       : [...(data ?? []), ...externalEveItems];
+  const items = [...providers, ...portableChatjsCapabilities(catalog)];
   const directory = channelDirectory(items, ids);
   const selectedChannels = directory.filter((item) => ids.has(item.id));
   const integrations = [
@@ -236,7 +243,8 @@ export const useIntegrationCatalog = () => {
     items,
     directory,
     selectedChannels,
-    hasSelection: ids.size > 0,
+    // The CLI writes a setup file for every EVE selection, even an unlisted address.
+    hasEveSetup: selected.length > 0,
     integrations,
     error,
     isLoading,

@@ -7,7 +7,7 @@ import { integrationInfo } from "./integration-catalog";
 
 export const IntegrationChecklist = () => {
   const { ui } = useInstallation();
-  const { integrations, error, isLoading, hasSelection } =
+  const { integrations, error, isLoading, hasEveSetup } =
     useIntegrationCatalog();
   const steps = integrations.filter(
     (item) =>
@@ -21,11 +21,7 @@ export const IntegrationChecklist = () => {
         "instrumentation",
       ].includes(item.category)
   );
-  const hasNative = steps.some((item) => !integrationInfo(item).template);
-  if (
-    !hasSelection ||
-    (steps.length === 0 && error === undefined && !isLoading)
-  ) {
+  if (!hasEveSetup && steps.length === 0) {
     return null;
   }
   return (
@@ -45,7 +41,7 @@ export const IntegrationChecklist = () => {
           after installation.
         </p>
       )}
-      {hasNative && (
+      {hasEveSetup && (
         <p className="text-muted-foreground text-xs">
           Follow{" "}
           <code className="break-all">

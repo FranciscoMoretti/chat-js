@@ -752,10 +752,41 @@ test("an imported native research selection remains one Extension choice", async
   await expect(
     page.getByRole("checkbox", { name: /Deep Research/u })
   ).toHaveCount(1);
+  await page.getByRole("tab", { name: "Setup", exact: true }).click();
+  const checklist = page.getByRole("group", { name: "Integration setup" });
+  await expect(
+    checklist.getByRole("link", { name: "Deep Research" })
+  ).toBeAttached();
+  await expect(checklist).toContainText("chatjs/eve-setup.md");
+  await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await research.click();
   await expect(
     page.getByRole("checkbox", { name: "Deep Research", exact: true })
   ).not.toBeChecked();
+});
+
+test("standalone setup keeps the generated instructions for an unlisted EVE address", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.route("**/api/eve-catalog", async (route) => {
+    await route.fulfill({ json: [] });
+  });
+  const app = encodeAppPreset({
+    app: { kind: "none" },
+    plugins: [],
+    tools: [],
+    eve: ["https://example.com/r/custom.json"],
+  });
+  await page.goto(`/create?ui=none&tab=setup&app=${app}`);
+  const checklist = page.getByRole("group", { name: "Integration setup" });
+  await expect(checklist).toContainText("chatjs/eve-setup.md");
+  await expect(checklist).not.toContainText("Checking selected integrations");
+  await expect(checklist).toBeVisible();
+  await uiVerify.snapshot("Setup for an unlisted EVE address");
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("chatjs/eve-setup.md");
 });
 
 for (const width of [1440, 390]) {
