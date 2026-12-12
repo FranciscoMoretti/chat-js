@@ -123,8 +123,7 @@ test("Create sections share selections, dependencies and the install command", a
     .getByRole("checkbox", { name: "Credits", exact: true })
     .scrollIntoViewIfNeeded();
   await uiVerify.snapshot("access plugins");
-  await page.getByRole("button", { name: "Setup requirements" }).click();
-  await page.getByRole("button", { name: "Open Setup", exact: true }).click();
+  await page.getByRole("tab", { name: "Setup", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Set up your app." })
   ).toBeVisible();
@@ -192,8 +191,8 @@ test("Create sections share selections, dependencies and the install command", a
     "my-chat-files"
   );
   await expect(
-    page.getByRole("button", { name: "Setup requirements" })
-  ).toContainText("Ready to install");
+    page.getByRole("button", { name: /^Review setup/u })
+  ).toHaveCount(0);
   await page
     .getByRole("link", { name: "Models & Gateways", exact: true })
     .click();
@@ -292,8 +291,8 @@ test("namespaced selections and missing providers remain editable", async ({
   await expect(gateway.getByRole("radio", { checked: true })).toHaveCount(0);
   await selectChoice(page, "Model gateway", "Vercel AI Gateway");
   await expect(
-    page.getByRole("button", { name: "Setup requirements" })
-  ).toContainText("Ready to install");
+    page.getByRole("button", { name: /^Review setup/u })
+  ).toHaveCount(0);
   const storage = page.getByRole("radiogroup", {
     name: "File storage",
     exact: true,
@@ -393,9 +392,12 @@ for (const width of [1440, 390]) {
       .click();
     await unchangedFrame();
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Setup requirements" }).click();
-    await unchangedFrame();
-    await page.keyboard.press("Escape");
+    await expect(
+      page.getByText("Ready to install", { exact: true })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /^Review setup/u })
+    ).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath("design.png"),
       animations: "disabled",
@@ -593,6 +595,60 @@ test("Get Code selects each library without replacing the preview", async ({
   await expect(command).toContainText("--base base");
 });
 
+const incompleteStorageUrl = `/create?app=${encodeAppPreset(
+  installationSelectionSchema.parse({
+    gateway: "vercel",
+    plugins: [],
+    tools: [],
+    storage: { source: "s3", options: {} },
+    sandbox: "vercel",
+  })
+)}`;
+
+test.describe("Touch setup", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("a style and missing storage can be configured across rotation", async ({
+    page,
+    uiVerify,
+  }) => {
+    uiVerify.disableAutoSnapshot();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto(incompleteStorageUrl);
+    await page.getByRole("tab", { name: "Appearance" }).tap();
+    const style = page.getByRole("button", { name: "Style Nova" });
+    await expect(style).toBeInViewport({ ratio: 1 });
+    await uiVerify.snapshot("Landscape appearance with a setup warning");
+    await style.tap();
+    const lyra = page.getByRole("menuitemradio", { name: "Lyra" });
+    await lyra.tap();
+    await expect(lyra).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "Style Lyra" })
+    ).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const warning = page.getByRole("button", { name: /^Review setup/u });
+    await warning.tap();
+    await page.getByRole("button", { name: "Configure storage" }).tap();
+    const bucket = page.getByLabel("Storage bucket", { exact: true });
+    await expect(bucket).toBeFocused();
+    await expect(bucket).toBeInViewport({ ratio: 1 });
+    await uiVerify.snapshot("Missing storage field after rotation");
+    await bucket.fill("preview-files");
+    await expect(warning).toHaveCount(0);
+    await page.getByRole("button", { name: "Get Code", exact: true }).tap();
+    await page.getByText("After installation", { exact: true }).tap();
+    await expect(page.getByLabel("Environment and access")).toContainText(
+      "DATABASE_URL"
+    );
+    await page.getByRole("button", { name: "Copy Command", exact: true }).tap();
+    await expect(
+      page.getByRole("button", { name: "Copied", exact: true })
+    ).toBeVisible();
+  });
+});
+
 /* eslint-disable no-await-in-loop -- Exercise dependent selections sequentially to measure each layout change. */
 // Dependency explanations and validation status must not move selection targets.
 for (const width of [1440, 1024, 390]) {
@@ -604,16 +660,7 @@ for (const width of [1440, 1024, 390]) {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewportSize({ width, height: 950 });
-    const installation = {
-      gateway: "vercel",
-      plugins: [],
-      tools: [],
-      storage: { source: "s3", options: {} },
-      sandbox: "vercel",
-    };
-    await page.goto(
-      `/create?app=${encodeAppPreset(installationSelectionSchema.parse(installation))}`
-    );
+    await page.goto(incompleteStorageUrl);
     await expect(
       page.frameLocator('iframe[title="Preview"]').getByTestId("chat-preview")
     ).toBeVisible();
@@ -633,9 +680,8 @@ for (const width of [1440, 1024, 390]) {
       exact: true,
     });
     const scroll = page.getByTestId("agent-scroll");
-    const requirements = page.getByRole("button", {
-      name: "Setup requirements",
-    });
+    const warning = page.getByRole("button", { name: /^Review setup/u });
+    const steps = page.getByRole("navigation", { name: "Configuration steps" });
     const geometry = async () =>
       await tools.locator('label[for^="feature-"]').evaluateAll((cards) =>
         cards.map((card) => {
@@ -649,13 +695,22 @@ for (const width of [1440, 1024, 390]) {
           };
         })
       );
-    await expect(requirements).toContainText("Review setup · 1 choice needed");
-    const beforeRequirements = await requirements.boundingBox();
+    await expect(warning).toHaveText("Review setup · 1 choice needed");
+    const beforeSteps = await steps.boundingBox();
+    await warning.click();
+    const issues = page.getByRole("list", { name: "Installation issues" });
+    await expect(issues).toContainText(/bucket/iu);
+    await uiVerify.snapshot("Storage warning before configuring the bucket");
+    await issues.getByRole("button", { name: "Configure storage" }).click();
+    await expect(
+      page.getByLabel("Storage bucket", { exact: true })
+    ).toBeInViewport();
     await page
       .getByLabel("Storage bucket", { exact: true })
       .fill("preview-files");
-    await expect(requirements).toContainText("Ready to install");
-    expect(await requirements.boundingBox()).toEqual(beforeRequirements);
+    await expect(warning).toHaveCount(0);
+    await uiVerify.snapshot("Setup navigation after resolving the warning");
+    expect(await steps.boundingBox()).toEqual(beforeSteps);
     await page.getByRole("tab", { name: "Agent", exact: true }).click();
     const before = await geometry();
     // Each click is explicitly brought into view before measuring: browser scrolling
@@ -695,7 +750,7 @@ for (const width of [1440, 1024, 390]) {
       expect(await geometry()).toEqual(before);
     }
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
-    expect(await requirements.boundingBox()).toEqual(beforeRequirements);
+    expect(await steps.boundingBox()).toEqual(beforeSteps);
     expect(errors).toEqual([]);
   });
 }
@@ -801,10 +856,14 @@ for (const width of [1440, 390]) {
     const frameBounds = await page
       .locator('iframe[title="Preview"]')
       .boundingBox();
-    await page.getByRole("button", { name: "Setup requirements" }).click();
+    await page.getByRole("button", { name: /^Review setup/u }).click();
     await expect(page.getByLabel("Installation issues")).toBeVisible();
     await uiVerify.snapshot("tool results and setup requirements");
-    await page.getByRole("button", { name: "Open Setup", exact: true }).click();
+    await page
+      .getByLabel("Installation issues")
+      .getByRole("button", { name: "Configure storage" })
+      .first()
+      .click();
     await expect(
       page.getByRole("tab", { name: "Setup", exact: true })
     ).toHaveAttribute("aria-selected", "true");

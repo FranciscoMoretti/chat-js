@@ -13,7 +13,7 @@ export type SetupDestination =
   | "sandbox"
   | "tools"
   | "plugins";
-export type ConfigureSetup = (destination?: SetupDestination) => void;
+export type ConfigureSetup = (destination: SetupDestination) => void;
 export const factoryModelIssue = "Enter a model ID from the selected gateway.";
 
 export const factorySetupIssues = (

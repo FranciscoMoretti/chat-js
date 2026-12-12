@@ -408,11 +408,9 @@ test("Board Setup shares and exports the chosen backend", async ({
   await bucket.scrollIntoViewIfNeeded();
   await uiVerify.snapshot("Board Postgres with Cloudflare R2");
 
-  await page.getByRole("button", { name: "Setup requirements" }).click();
-  await expect(page.getByLabel("Environment and access")).toContainText(
-    "Set FACTORY_BOARD_DATABASE_URL only if you want a separate Board database."
-  );
-  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: /^Review setup/u })
+  ).toHaveCount(0);
 
   const shared = await configurationUrl(page, "boardBackend=postgres");
   expect(new URL(shared).searchParams.get("boardBackend")).toBe("postgres");
@@ -452,6 +450,9 @@ test("Board Setup shares and exports the chosen backend", async ({
   await expect(
     checklist.getByRole("heading", { name: "File storage" })
   ).toBeVisible();
+  await expect(checklist).toContainText(
+    "Set FACTORY_BOARD_DATABASE_URL only if you want a separate Board database."
+  );
   await expect(checklist).toContainText("Cloudflare R2");
   await expect(checklist).toContainText("R2_ACCOUNT_ID");
   await expect(

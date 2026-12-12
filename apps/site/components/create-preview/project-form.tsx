@@ -3,7 +3,6 @@
 // ChatJS adaptation of upstream ProjectForm. Native dialog, field/toggle/tabs
 // structure is retained; ChatJS's existing installation selection replaces the
 // upstream framework/template choices because ChatJS owns its Next.js scaffold.
-import { factorySetupIssues, setupAction } from "./setup-guidance";
 import type { ConfigureSetup } from "./setup-guidance";
 import * as React from "react";
 import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
@@ -24,7 +23,11 @@ import {
   interfaceLabels,
 } from "@/components/create-interfaces";
 import { useInstallation } from "@/components/create-preview/installation-provider";
-import { InstallationChecklist } from "./installation-panel";
+import {
+  InstallationChecklist,
+  InstallationIssues,
+  useInstallationIssues,
+} from "./installation-panel";
 import {
   BASES,
   buildThemeForPreset,
@@ -116,7 +119,6 @@ const useCreationOutput = (
     channels,
     factoryAgent,
     boardSearch,
-    factoryModel,
     factoryGateway,
     boardBackend,
     boardHosting,
@@ -146,9 +148,7 @@ const useCreationOutput = (
   const preset = decodePreset(presetCode);
   const { base } = params;
   const supported = params.template === "next" && isUiBase(base);
-  const issues = chat
-    ? (resolution?.issues ?? ["Invalid installation options in this link."])
-    : factorySetupIssues(factoryModel, boardBackend, factoryStorage.issues);
+  const issues = useInstallationIssues();
   const runner = chat ? RUNNERS[packageManager] : RUNNERS.bun;
   const command =
     preset && installation && supported && issues.length === 0
@@ -541,31 +541,14 @@ export const ProjectForm = ({
                     </div>
                   </Tabs>
                 )}
-                {activeTab === "new-project" && (
-                  <ul
-                    className="text-muted-foreground list-disc pl-4 text-xs"
-                    aria-label="Installation issues"
-                  >
-                    {warnings.map((warning) => {
-                      const action = setupAction(warning);
-                      return (
-                        <li key={warning} className="mb-3">
-                          <p>{warning}</p>
-                          <Button
-                            variant="link"
-                            size="sm"
-                            className="h-auto p-0 text-xs"
-                            onClick={() => {
-                              setOpen(false);
-                              onConfigureSetup(action.destination);
-                            }}
-                          >
-                            {action.label}
-                          </Button>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                {activeTab === "new-project" && warnings.length > 0 && (
+                  <InstallationIssues
+                    issues={warnings}
+                    onConfigureSetup={(destination) => {
+                      setOpen(false);
+                      onConfigureSetup(destination);
+                    }}
+                  />
                 )}
               </div>
             </div>

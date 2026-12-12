@@ -44,15 +44,6 @@
   font-weight: 620;
   letter-spacing: -0.02em;
 }
-.builder-panel-footer {
-  flex-shrink: 0;
-  border-top: 1px solid var(--builder-divider);
-  padding: 3px 8px;
-}
-.builder-panel-footer button {
-  min-height: 38px;
-  font-size: 11px;
-}
 .builder-channel-section {
   padding: 20px 17px;
   border-bottom: 1px solid var(--builder-divider);
@@ -222,9 +213,6 @@
   }
   .builder-surface iframe.min-w-\[64rem\] {
     min-height: 40rem;
-  }
-  .builder-panel-footer {
-    padding: 0 8px;
   }
   .builder-channel-section {
     padding: 13px;
@@ -742,7 +730,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 3px;
-  padding: 10px 13px;
+  padding: 10px 8px;
   height: auto;
   cursor: pointer;
 }
@@ -772,10 +760,6 @@
 .create-steps span svg {
   width: 14px;
   height: 14px;
-}
-.create-root .builder-panel-footer button {
-  font-size: 12px;
-  min-height: 38px;
 }
 .create-root .create-choice {
   position: relative;
@@ -994,14 +978,28 @@
     width: 100%;
   }
 }
-@media (max-width: 760px) and (max-height: 600px) {
+@media (max-height: 600px) {
+  .create-steps {
+    padding: 5px 8px;
+  }
   .create-steps button {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+    padding: 6px 8px;
+    min-height: 36px;
   }
   .create-steps span {
     font-size: 0;
+    gap: 0;
+  }
+  /* Keep the picker reachable even when a setup warning takes another row. */
+  .create-sidebar-panel > [data-slot="card"] {
+    height: auto;
+    max-height: none;
+  }
+  .create-sidebar-panel [data-slot="card-content"] {
+    overflow: visible;
   }
 }
 .create-root
@@ -1070,20 +1068,6 @@
   .create-workspace > .create-tabs button {
     font-size: 12px;
   }
-  .create-steps {
-    padding: 5px 8px;
-  }
-  .create-steps button {
-    padding: 6px 8px;
-    min-height: 32px;
-  }
-  .create-steps button span {
-    gap: 0;
-  }
-  .create-root .builder-panel-footer button {
-    min-height: 28px;
-    padding-block: 4px;
-  }
 }
 .create-root .create-category-detail {
   display: block;
@@ -1144,17 +1128,25 @@
   .create-steps strong {
     font-size: 12px;
   }
+}
+@media (height > 600px) {
+  .create-sidebar-panel [data-slot="card-content"] {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (min-width: 768px) and (max-height: 600px) {
+  .create-sidebar-panel [data-slot="card-footer"] > button {
+    width: auto;
+    flex: 1;
+  }
+}
+@media (max-width: 760px), (max-height: 600px) {
   .create-sidebar-panel [data-slot="card-footer"] {
     display: flex;
     flex-direction: row;
     gap: 6px;
   }
-}
-.create-sidebar-panel [data-slot="card-content"] {
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-@media (max-width: 760px) {
   .create-plugins-header {
     padding: 12px 16px;
   }

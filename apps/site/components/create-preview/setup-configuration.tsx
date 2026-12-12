@@ -272,6 +272,7 @@ const StorageOptions = () => {
               </FieldLabel>
               <Input
                 id={`storage-${key}`}
+                required={field.optional !== true}
                 type={field.type === "port" ? "number" : "text"}
                 value={
                   typeof value === "string" || typeof value === "number"

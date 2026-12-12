@@ -290,6 +290,14 @@ export const CreateWorkspace = () => {
     const anchor =
       request.destination === "tools" ? "tool" : request.destination;
     const node = document.querySelector(`#${view}-${anchor}`);
+    const invalid = node?.querySelector<HTMLElement>(
+      'input:invalid, input[aria-invalid="true"]'
+    );
+    if (invalid) {
+      invalid.scrollIntoView({ block: "center" });
+      invalid.focus({ preventScroll: true });
+      return;
+    }
     node?.scrollIntoView({ block: "start" });
     node
       ?.querySelector<HTMLElement>("input,select,button")
@@ -302,10 +310,7 @@ export const CreateWorkspace = () => {
       open,
       configure,
       remember,
-      destination:
-        request?.view === view
-          ? (request.section ?? request.destination)
-          : undefined,
+      destination: request?.view === view ? request.section : undefined,
     }),
     [view, open, configure, remember, request]
   );

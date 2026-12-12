@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
-import { InstallationRequirements } from "./installation-panel";
+import { SetupWarning } from "./installation-panel";
 import { useInstallation } from "./installation-provider";
 import type { ConfigureSetup } from "./setup-guidance";
 
@@ -45,6 +45,7 @@ export const WorkspaceFooter = ({
   const { ui } = useInstallation();
   return (
     <footer className="create-footer">
+      {ui !== "none" && <SetupWarning onConfigureSetup={configure} />}
       <nav aria-label="Configuration steps" className="create-steps">
         {previous && (
           <Button
@@ -86,11 +87,6 @@ export const WorkspaceFooter = ({
           </Button>
         )}
       </nav>
-      {ui !== "none" && (
-        <div className="builder-panel-footer">
-          <InstallationRequirements onConfigureSetup={configure} />
-        </div>
-      )}
     </footer>
   );
 };
