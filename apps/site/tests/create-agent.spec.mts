@@ -1163,6 +1163,9 @@ for (const [ui, width] of [
     );
     const channel = page.getByTestId("eve-channel/whatsapp");
     await expect(channel).toContainText("WhatsApp Business Cloud");
+    await expect(
+      channel.locator('[data-capability-visual="brand"] img')
+    ).toHaveCSS("opacity", "1");
     const search = page.getByLabel("Find a channel");
     await search.fill("SMS");
     await expect(page.getByTestId("eve-channel/twilio")).toBeVisible();
@@ -1244,3 +1247,53 @@ for (const [ui, width] of [
     ).toBe(width);
   });
 }
+
+test("Channels keep visible icons while the catalog and logos load or fail", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 390, height: 940 });
+  const catalog = Promise.withResolvers<null>();
+  const logos = Promise.withResolvers<null>();
+  let unavailable = true;
+  await page.route("**/api/eve-catalog", async (route) => {
+    await catalog.promise;
+    await route.fulfill(
+      unavailable
+        ? { status: 503, json: { error: "unavailable" } }
+        : { json: parseEveCatalog(catalogFixture) }
+    );
+  });
+  await page.route("**/capability-icons/*.svg", async (route) => {
+    await logos.promise;
+    await (route.request().url().endsWith("/microsoft-teams.svg")
+      ? route.abort()
+      : route.continue());
+  });
+  await page.goto("/create?tab=channels", { waitUntil: "domcontentloaded" });
+  const channels = page.getByRole("region", { name: "Messaging channels" });
+  const slack = channels.getByTestId("eve-channel/slack");
+  const teams = channels.getByTestId("eve-channel/teams");
+  await expect(channels.getByRole("status")).toContainText(
+    "Loading more channels"
+  );
+  await expect(channels.locator("[data-capability-visual] svg")).toHaveCount(3);
+  await expect(slack.locator("[data-capability-visual] svg")).toBeVisible();
+  await expect(slack.locator("img")).toHaveCSS("opacity", "0");
+  await uiVerify.snapshot("Channel symbols while service marks load");
+  logos.resolve(null);
+  catalog.resolve(null);
+  await expect(slack.locator("img")).toHaveCSS("opacity", "1");
+  await expect(teams.locator("img")).toHaveCount(0);
+  await expect(teams.locator("[data-capability-visual] svg")).toBeVisible();
+  await expect(channels.getByRole("alert")).toBeVisible();
+  await uiVerify.snapshot("Channels with a missing logo and offline catalog");
+  unavailable = false;
+  await channels
+    .getByRole("button", { name: "Reload channel catalog" })
+    .click();
+  await expect(channels.getByTestId("eve-channel/discord")).toBeVisible();
+  await expect(channels.getByRole("alert")).toHaveCount(0);
+  await expect(channels.getByRole("status")).toHaveCount(0);
+});

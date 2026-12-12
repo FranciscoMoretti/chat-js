@@ -57,7 +57,6 @@
   text-wrap: pretty;
 }
 .builder-section-title,
-.builder-more,
 .builder-stage-label {
   display: flex;
   align-items: center;
@@ -65,13 +64,6 @@
 }
 .builder-section-title h3 {
   font-weight: 620;
-}
-.builder-more {
-  font-size: 11px;
-  border-radius: 5px;
-  padding: 6px;
-  color: var(--muted-foreground);
-  cursor: pointer;
 }
 .builder-channel-section .builder-note {
   margin-top: 12px;

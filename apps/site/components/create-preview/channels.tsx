@@ -48,7 +48,7 @@ export const SelectedChannels = ({
 export const Channels = () => {
   const { ui, channels } = useInstallation();
   const choices = useCatalogChoices();
-  const { directory, error, mutate } = useIntegrationCatalog();
+  const { directory, error, isLoading, mutate } = useIntegrationCatalog();
   const [search, setSearch] = useState("");
   const visible = directory.filter((item) => matchesIntegration(item, search));
   return (
@@ -72,17 +72,33 @@ export const Channels = () => {
         }}
       />
       <IntegrationChoices items={visible} controls={choices} />
-      {visible.length === 0 && <p>No matching channels.</p>}
+      {isLoading && (
+        <output className="text-muted-foreground mt-3 block text-sm">
+          Loading more channels…
+        </output>
+      )}
+      {!isLoading && error === undefined && visible.length === 0 && (
+        <p>No matching channels.</p>
+      )}
       {error !== undefined && (
-        <button
-          type="button"
-          className="builder-more"
-          onClick={() => {
-            void mutate();
-          }}
+        <div
+          className="mt-4 flex flex-wrap items-center gap-2 text-sm"
+          role="alert"
         >
-          Reload channel catalog
-        </button>
+          <span className="text-muted-foreground">
+            Couldn’t load the full channel catalog.
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void mutate();
+            }}
+          >
+            Reload channel catalog
+          </Button>
+        </div>
       )}
       {ui === "board" && (
         <p className="builder-note">
