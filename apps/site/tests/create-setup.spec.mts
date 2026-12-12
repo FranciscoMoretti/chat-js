@@ -509,3 +509,38 @@ test("Setup actions stay reachable with enlarged text in both orientations", asy
   await checkHeader(1001, 800);
   await uiVerify.snapshot("Setup header at double text size");
 });
+
+test("Workspace and app tabs keep keyboard focus and selection independent", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1280, height: 840 });
+  await page.goto("/create?tab=plugins");
+  const workspace = page.getByRole("tablist", { name: "Create workspace" });
+  const settings = page.getByRole("tablist", { name: "App settings" });
+  const app = workspace.getByRole("tab", { name: "App", exact: true });
+  const agent = workspace.getByRole("tab", { name: "Agent", exact: true });
+  const plugins = settings.getByRole("tab", { name: "Plugins" });
+  const appearance = settings.getByRole("tab", { name: "Appearance" });
+  await expect(plugins).toHaveAttribute("aria-selected", "true");
+  await app.press("ArrowRight");
+  await expect(agent).toBeFocused();
+  await expect(app).toHaveAttribute("aria-selected", "true");
+  await uiVerify.snapshot("Workspace focus with App and Plugins selected");
+  await plugins.press("ArrowLeft");
+  await expect(appearance).toBeFocused();
+  await expect(plugins).toHaveAttribute("aria-selected", "true");
+  await appearance.press("Enter");
+  await expect(appearance).toHaveAttribute("aria-selected", "true");
+  await expect(app).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("tabpanel", { name: "Appearance", exact: true })
+  ).toBeVisible();
+  await app.press("ArrowRight");
+  await agent.press("Enter");
+  await expect(settings).toBeHidden();
+  await agent.press("ArrowLeft");
+  await app.press("Enter");
+  await expect(appearance).toHaveAttribute("aria-selected", "true");
+});

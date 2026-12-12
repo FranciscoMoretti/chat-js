@@ -1,5 +1,6 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
 import {
   Boxes,
   Bot,
@@ -52,7 +53,12 @@ import { Customizer } from "@/vendor/shadcn-create/components/customizer";
 import { uiBases } from "../../../../packages/registry/ui-bases";
 import { previewScenes } from "./preview-capabilities";
 import { InstallationPanel, InvalidInstallation } from "./installation-panel";
-import { Tabs } from "@base-ui/react/tabs";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/vendor/shadcn-create/styles/base-nova/ui/tabs";
 import "@/components/carbon.css";
 import "./create-workspace.css";
 
@@ -106,6 +112,23 @@ const appSections = [
   { id: "appearance", label: "Appearance", Icon: Palette },
   { id: "plugins", label: "Plugins", Icon: Puzzle },
 ] as const;
+
+const WorkspaceTabList = ({
+  label,
+  items,
+}: {
+  readonly label: string;
+  readonly items: readonly { id: View; label: string; Icon: LucideIcon }[];
+}) => (
+  <TabsList aria-label={label} variant="line" className="create-tabs">
+    {items.map(({ id, label: title, Icon }) => (
+      <TabsTrigger key={id} value={id}>
+        <Icon aria-hidden="true" className="size-[16px]" />
+        {title}
+      </TabsTrigger>
+    ))}
+  </TabsList>
+);
 
 const AppOverview = ({ open, configure, view }: WorkspaceProps) => {
   const { ui, setUi, channels, installation, factoryAgent } = useInstallation();
@@ -197,7 +220,7 @@ const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
   };
   const { ui } = useInstallation();
   return (
-    <Tabs.Root
+    <Tabs
       value={view}
       onValueChange={(value) => {
         const tab = appSections.find(({ id }) => id === value);
@@ -205,30 +228,24 @@ const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
           open(tab.id);
         }
       }}
-      className="create-workspace"
+      className="create-workspace gap-0"
     >
-      <Tabs.List className="create-app-nav" aria-label="App settings">
-        {appSections
-          .filter(({ id }) => ui !== "none" || id === "app")
-          .map(({ id, label, Icon }) => (
-            <Tabs.Tab key={id} value={id}>
-              <Icon size={16} />
-              {label}
-            </Tabs.Tab>
-          ))}
-      </Tabs.List>
+      <WorkspaceTabList
+        label="App settings"
+        items={ui === "none" ? [appSections[0]] : appSections}
+      />
       <aside
         className="builder-inspector create-inspector"
         aria-label="App configuration"
       >
         <h1 className="sr-only">App configuration</h1>
-        <Tabs.Panel
+        <TabsContent
           key={ui + view}
           value={view}
           className="create-sidebar-panel"
         >
           <AppOverview view={view} open={open} configure={configure} />
-        </Tabs.Panel>
+        </TabsContent>
         <WorkspaceFooter
           previous={step(index - 1)}
           next={
@@ -275,7 +292,7 @@ const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
           {ui === "none" ? <LiveWorker /> : <CreateSurface />}
         </div>
       </main>
-    </Tabs.Root>
+    </Tabs>
   );
 };
 
@@ -366,7 +383,7 @@ export const CreateWorkspace = () => {
   return (
     <WorkspaceNavigation.Provider value={navigation}>
       <PreviewOverrideProvider>
-        <Tabs.Root
+        <Tabs
           inert={!mounted}
           aria-busy={!mounted}
           value={section}
@@ -424,14 +441,7 @@ export const CreateWorkspace = () => {
                 </DialogContent>
               </Dialog>
             </div>
-            <Tabs.List aria-label="Create workspace" className="create-nav">
-              {sections.map(({ id, label, Icon }) => (
-                <Tabs.Tab value={id} key={id}>
-                  <Icon size={15} />
-                  {label}
-                </Tabs.Tab>
-              ))}
-            </Tabs.List>
+            <WorkspaceTabList label="Create workspace" items={sections} />
             <div className="builder-header-actions">
               <ModeSwitcher keyboardShortcut />
               {ui === "none" ? (
@@ -441,7 +451,7 @@ export const CreateWorkspace = () => {
               )}
             </div>
           </header>
-          <Tabs.Panel
+          <TabsContent
             value="app"
             keepMounted
             className={
@@ -453,9 +463,9 @@ export const CreateWorkspace = () => {
               open={open}
               configure={configure}
             />
-          </Tabs.Panel>
+          </TabsContent>
           {section !== "app" && (
-            <Tabs.Panel
+            <TabsContent
               value={section}
               key={view + ui}
               className="create-settings"
@@ -468,10 +478,10 @@ export const CreateWorkspace = () => {
                 open={open}
                 configure={configure}
               />
-            </Tabs.Panel>
+            </TabsContent>
           )}
           {ui !== "none" && <PresetHandler />}
-        </Tabs.Root>
+        </Tabs>
       </PreviewOverrideProvider>
     </WorkspaceNavigation.Provider>
   );
