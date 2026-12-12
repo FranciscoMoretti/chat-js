@@ -1,0 +1,149 @@
+---
+title: Build a gateway
+description: "Build and publish a gateway registry item that developers can install with one ChatJS command. Test it locally before you share it."
+---
+
+Use the [built-in adapter](/gateways/openai-compatible) to connect your own app to an OpenAI-compatible endpoint. Publish a gateway to give other developers a preconfigured endpoint, model list and workflow defaults. They supply their own API key.
+
+For example, a developer could start a new app with a fictional provider called Acme by running this command.
+
+```bash
+bunx chat-js@beta create my-chat \
+  --gateway https://registry.example.com/r/acme-gateway.json
+```
+
+Already have a published item? [Install it in an existing app](#switch-an-existing-app).
+
+## Write the adapter
+
+Start in an empty directory with Bun and Node.js 24 or newer. You'll create two files, `gateway.ts` and `registry.json`. This example uses an OpenAI-compatible chat completions endpoint and a fixed catalog of one model. Replace the example API URL and every occurrence of `acme-chat` with values your service supports.
+
+```typescript title="gateway.ts"
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import type { GatewayProvider } from "@/chatjs/core/gateway/gateway-provider";
+import type { AiGatewayModel } from "@/chatjs/core/gateway/models";
+import { GatewayRuntime } from "@/chatjs/core/gateway/runtime";
+
+export class Gateway extends GatewayRuntime implements GatewayProvider<"acme"> {
+  readonly type = "acme";
+  readonly createImageModel = null;
+  readonly createVideoModel = null;
+
+  createLanguageModel(modelId: string) {
+    const provider = createOpenAICompatible({
+      name: this.type,
+      baseURL: "https://api.example.com/v1",
+      apiKey: this.env.ACME_API_KEY,
+    });
+    return provider(modelId);
+  }
+
+  async fetchModels(): Promise<AiGatewayModel[]> {
+    return [
+      {
+        id: "acme-chat",
+        name: "Acme Chat",
+        owned_by: "acme",
+        type: "language",
+        object: "model",
+        description: "Acme's default chat model",
+        context_window: 128000,
+        max_tokens: 8192,
+        created: 0,
+        pricing: {},
+      },
+    ];
+  }
+}
+```
+
+The generated app supplies the `@/chatjs/core` imports. Set the token limits to match your model. For a live catalog, see how the [OpenAI-compatible adapter](https://github.com/FranciscoMoretti/chat-js/blob/main/packages/registry/src/gateways/openai-compatible/gateway.ts) reads `/models`. If your API also lists embedding or media models, filter those out of the chat picker.
+
+## Define the registry item
+
+Save this as `registry.json` next to the adapter. The item name determines the published filename. The gateway ID must match the adapter's `type`. Declare the key's **name** here and keep its value in the consuming app's `.env.local`.
+
+```json title="registry.json"
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "acme",
+  "homepage": "https://registry.example.com",
+  "items": [
+    {
+      "name": "acme-gateway",
+      "title": "Acme Gateway",
+      "description": "Use Acme Chat with an Acme API key.",
+      "type": "registry:item",
+      "dependencies": ["@ai-sdk/openai-compatible@3.0.92"],
+      "files": [
+        {
+          "path": "gateway.ts",
+          "type": "registry:file",
+          "target": "~/chatjs/providers/gateway.ts"
+        }
+      ],
+      "meta": {
+        "chatjs": {
+          "kind": "gateway",
+          "contractVersion": 1,
+          "id": "acme",
+          "capabilities": { "image": false, "video": false },
+          "envRequirements": [{ "options": [["ACME_API_KEY"]] }],
+          "defaults": {
+            "curatedDefaults": ["acme-chat"],
+            "disabledModels": [],
+            "providerOrder": ["acme"],
+            "roles": {
+              "smart": "acme-chat",
+              "balanced": "acme-chat",
+              "fast": "acme-chat"
+            },
+            "workflows": {
+              "chat": "acme-chat",
+              "chatImageCompatible": "acme-chat",
+              "pdf": "acme-chat",
+              "title": "acme-chat"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+Choose models that support each workflow you enable. The `image` and `video` flags describe media generation. To offer generation, implement the corresponding factory, enable the capability and set its model ID in `defaults.roles`. See the [gateway contract](https://github.com/FranciscoMoretti/chat-js/blob/main/packages/registry/src/gateways/README.md) for optional credentials and supporting files.
+
+## Build and test locally
+
+Run these commands from the directory containing both files. The shadcn build embeds the adapter source into the item. The ChatJS CLI then installs it and configures a fresh app.
+
+```bash
+bunx shadcn@latest build
+bunx chat-js@beta create acme-demo --yes \
+  --gateway ./public/r/acme-gateway.json
+cd acme-demo
+bun run test:types
+```
+
+Check that `chatjs/providers/gateway.ts` contains your adapter and `chatjs/providers/gateway-defaults.ts` lists your model IDs. Copy `.env.example` to `.env.local`, set `ACME_API_KEY` and follow the [Quickstart](/quickstart) to configure the database and sign-in. Open the picker, select **Acme Chat** and send a message. A streaming reply verifies the API connection. The fixed catalog alone cannot verify credentials.
+
+## Publish and share
+
+Host the contents of `public/r/` at `https://registry.example.com/r/`, replacing the example domain with yours. You can publish from your own repository without changing ChatJS. See [Publish a registry](/registry/publish) for hosting and verification.
+
+Share **the item URL** ending in `/r/acme-gateway.json` with the [create](/cli/create) command at the top of this page. Run it from a clean directory to verify that the hosted file installs independently of your source.
+
+The other file, `registry.json`, is an index. ChatJS Create's **Add registry** dialog supports [tools and plugins](/registry/installation) but cannot load a gateway-only index. Use the CLI's `--gateway` flag for your gateway.
+
+## Switch an existing app
+
+From the app root, preview the change before replacing the current gateway.
+
+```bash
+item=https://registry.example.com/r/acme-gateway.json
+bunx chat-js@beta add --gateway "$item" --replace --dry-run
+bunx chat-js@beta add --gateway "$item" --replace
+```
+
+[Replacement](/cli/add) preserves existing model overrides. Review the model IDs in `chat.config.ts`, set the new key in `.env.local` and test a chat before deploying.

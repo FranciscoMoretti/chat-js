@@ -30,4 +30,4 @@ The shadcn adapter supports embedded content, explicit `~/` file targets and pre
 
 Run `bun run test:types` and `bun run test:unit` here. Tests use an independent temporary dependency fixture and compare an unrelated notes registry against the unmodified shadcn CLI. Bun and Node must be available. Real installation tests can access the package registry.
 
-The package is not published. See the [ChatJS validation guide](../../apps/docs/registry/validation.mdx).
+The package is not published. See the [ChatJS validation guide](../../docs/maintainers/registry-validation.md).

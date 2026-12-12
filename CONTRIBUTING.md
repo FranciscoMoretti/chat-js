@@ -20,4 +20,11 @@ Use `bun dev:info` to find your local app URLs and `bun dev:docs` to work on the
 
 For registry changes, edit `packages/registry/src` and the relevant manifests. The development server mirrors them into `apps/chat`.
 
-Run `bun lint`, `bun test:types`, and the relevant tests before opening a PR. [Repository instructions](AGENTS.md) · [Registry development](packages/registry/DEVELOPMENT.md) · [Release process](https://www.chatjs.dev/docs/reference/desktop-releases)
+Run `bun lint`, `bun test:types`, and the relevant tests before opening a PR. [Repository instructions](AGENTS.md) · [Registry development](packages/registry/DEVELOPMENT.md)
+
+## Maintainer guides
+
+- [Git worktrees](docs/maintainers/git-worktrees.md) and [Neon branches](docs/maintainers/neon-branching.md)
+- [Contributing registry items](docs/maintainers/registry-authoring.md) and [previewing the registry mirror](docs/maintainers/registry-mirror.md)
+- [Registry validation](docs/maintainers/registry-validation.md) and [installation tests](docs/maintainers/registry-testing.md)
+- [CLI, registry and desktop releases](docs/maintainers/desktop-releases.md)

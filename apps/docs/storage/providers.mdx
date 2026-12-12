@@ -1,0 +1,62 @@
+---
+title: Storage providers
+description: "Select a file storage adapter in the CLI, supply its non-secret options, and configure credentials for the generated ChatJS app."
+---
+
+Use a durable provider for uploads and generated files. If your app already stores files, [plan the migration](/storage#changing-providers) before replacing its adapter.
+
+## Choose a provider
+
+The interactive installer asks you to choose a file storage provider when your selected features require one:
+
+```bash
+npx chat-js@beta create my-app
+```
+
+To skip prompts, pass `--yes` along with the provider and its non-secret options.
+
+```bash
+npx chat-js@beta create my-app --yes \
+  --storage-provider s3 \
+  --storage-config '{"bucket":"uploads","region":"us-east-1"}'
+```
+
+The installer derives its choices, peer dependencies, and environment hints from the Files SDK provider catalog. See the [Files SDK provider reference](https://files-sdk.dev/docs/providers) for the available providers and their configuration requirements.
+
+For an app without file-backed features, choose **Show all providers → No persistent storage** (`memory`). The in-memory adapter loses files when the process restarts. Choose a persistent provider for uploads and generated files.
+
+The installer omits `box`, `bun-s3`, `convex`, `fs` and `s3-fetch`. You can integrate these adapters manually if your runtime and credential handling support them.
+
+<Callout type="note">
+  `--storage-config` is only for non-secret adapter options such as a bucket,
+  region, endpoint, or runtime binding. Keep tokens, passwords, private keys,
+  and other credentials in environment variables or your provider SDK's
+  credential chain.
+</Callout>
+
+You can also select a third-party registry item with a namespace, HTTPS URL, or local JSON path:
+
+```bash
+npx chat-js@beta create my-app --yes \
+  --storage-provider https://example.com/r/acme-storage.json \
+  --storage-config '{"bucket":"uploads"}'
+```
+
+The external item must implement the [storage authoring contract](/storage/build). Its identifier does not need to be in Files SDK's provider catalog.
+
+## Credentials
+
+Credential requirements depend on the selected provider. Built-in items derive requirements from Files SDK metadata. External items declare their own requirements. The app validates the generated requirements at build time. Some providers can also use an SDK credential chain such as an IAM role, shared profile, workload identity, or runtime binding.
+
+Copy `.env.example` to `.env.local` for local development, then set the values generated for your provider. For deployment, use your platform's secret management instead of committing credentials.
+
+See [Environment variables](/reference/env-vars) for the ChatJS-wide rules.
+
+### Vercel Blob
+
+Vercel Blob is the default durable provider for generated ChatJS apps. Connect a Blob store to your Vercel project to receive `BLOB_READ_WRITE_TOKEN` automatically, or set the token in `.env.local` for local development.
+
+```bash
+npx chat-js@beta create my-app \
+  --storage-provider vercel-blob
+```

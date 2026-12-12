@@ -1,5 +1,5 @@
 ---
-title: Create a plugin
+title: Build a plugin
 description: "Package a ChatJS plugin for a shadcn registry, declare its installed files, and connect server, UI, database, and native EVE entry points."
 ---
 
@@ -7,11 +7,11 @@ Publish a standard shadcn registry item with `meta.chatjs.kind: "plugin"`. Plugi
 
 ## Prerequisites
 
-Use a working ChatJS app and a shadcn registry. Read [Using plugins](/plugins/using-plugins) before packaging a new capability.
+Use a working ChatJS app and [a shadcn registry](/registry/create). Read [Using plugins](/plugins/using-plugins) before packaging a new capability.
 
 ## 1. Organize the source
 
-In this repository, keep a plugin's installation manifest in `packages/registry/src/plugins/<id>/manifest.ts`, its implementation in `src/`, and its framework entrypoints in `adapters/`. Map implementation files into `~/chatjs/plugins/<id>/`. Map thin Next and EVE entrypoints into their required `app/` and `agent/` locations. List every distributed file explicitly. Tests and authoring metadata stay in the repository.
+Map implementation files into `~/chatjs/plugins/<id>/`. Map thin Next and EVE entrypoints into their required `app/` and `agent/` locations. List every distributed file explicitly. Tests and authoring metadata stay in the repository.
 
 Sync generates imports for the conventional entry files listed in each plugin’s descriptor.
 
@@ -58,16 +58,32 @@ For example, this excerpt from the MCP descriptor shows how the file list regist
 }
 ```
 
-For built-in plugins, `definePluginItem` derives the installed `plugin.json` file list from the registry targets. MCP declares its database schemas and credential requirements and ships a default-exported format check in `validate-env.ts`. tRPC rejects overlapping namespaces when the app composes its routers. Each UI scope checks that plugin IDs are unique. Only one installed plugin can own uploads or model visibility.
+Include a `plugin.json` descriptor at `~/chatjs/plugins/<id>/plugin.json` and declare its metadata in `meta.chatjs`. MCP declares its database schemas and credential requirements and ships a default-exported format check in `validate-env.ts`. tRPC rejects overlapping namespaces when the app composes its routers. Each UI scope checks that plugin IDs are unique. Only one installed plugin can own uploads or model visibility.
 
 Use `registryDependencies` to install another item and `requiresPlugins` to require its plugin ID in the installed selection. Declare `requiresStorage: true` for plugins requiring durable file storage.
 
 Database schema paths must belong to `chatjs/plugins/<id>/`. Sync composes them for Drizzle through `chatjs/generated/installed-database.ts`. Adding or syncing a plugin preserves migration history and does not apply SQL. Environment readers belong to the plugin and remain separate from client-visible configuration.
 
-## 4. Install and verify
+## 4. Package the plugin
+
+Use the [registry index](/registry/create#define-the-index) as a template. Replace the entire `text-stats` item with your plugin. For a plugin named `my-plugin`, make these changes in `registry.json`.
+
+1. Set `name` to `my-plugin`, keep `type` as `registry:item`, and list your plugin's dependencies.
+2. Replace the tool files with your plugin files. Map `my-plugin/plugin.json` to `~/chatjs/plugins/my-plugin/plugin.json` and `my-plugin/chat-ui.ts` to `~/chatjs/plugins/my-plugin/chat-ui.ts`. Include every component imported by the UI entry point.
+3. Copy the contents of `plugin.json` into `meta.chatjs`. Use `kind: "plugin"`, set `id` to `my-plugin`, and list the installed implementation paths in `files` without the `~/` prefix.
+
+Run `bunx shadcn@latest build` in `my-registry`. The item name determines the output filename, `public/r/my-plugin.json`.
+
+## 5. Install and verify
+
+From a test app alongside `my-registry`, run the following command. Substitute your item name if you changed it.
+
+```bash
+bunx chat-js@beta add --plugin ../my-registry/public/r/my-plugin.json
+```
 
 Run `chat-js sync` after a direct shadcn installation. Sync validates descriptors, checks owned files, and generates TypeScript imports. At startup, Next.js runs the default function from each installed plugin’s `instrumentation.ts`.
 
 `chat-js add` and `sync` update generated installed-plugin lists. They preserve plugin component edits and application JSX. Move slots or add local components in the layout to change placement. Within a slot, contributions follow the installed list and declaration order.
 
-Verify both an app without the plugin and an app with it installed. Exercise the plugin's routes and UI, and check that client entrypoints cannot reach server-only code. In this repository, edit canonical source, run `bun demo:sync`, and commit the generated reference copies and mirror manifest with it.
+Verify both an app without the plugin and an app with it installed. Exercise the plugin's routes and UI, and check that client entrypoints cannot reach server-only code. Then [publish the registry](/registry/publish).

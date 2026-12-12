@@ -14,7 +14,7 @@ ChatJS separates **installed source**, **runtime policy**, and **deployment infr
 | Tools | Model-facing operations such as search, image generation, and file publication | [Tools](/tools/overview) |
 | Gateway | Inference and model discovery | [Models & Gateways](/gateways/overview) |
 | Storage | Files SDK adapter for durable files | [File Storage](/storage) |
-| Sandbox | Execution infrastructure and persistent EVE session files where supported | [Sandboxes](/deployment/sandboxes) |
+| Sandbox | Execution infrastructure and persistent EVE session files where supported | [Sandboxes](/sandboxes) |
 
 Runtime settings configure the source you installed. They do not install missing capabilities. See [Source Ownership](/core/source-ownership) before customizing that source.
 
@@ -74,7 +74,7 @@ bunx chat-js@beta add --gateway openai --replace
 
 Replacement requires `--replace`. Modified or untracked provider source requires review and explicit `--overwrite`. Keep a version-control checkpoint before replacing customized source. The CLI preserves runtime model overrides, so review their IDs for the selected gateway and run `bun run check-env` after supplying credentials. Registry addresses can select external providers too. The CLI removes unused dependency entries that its installation receipt owns, and refreshes its marked environment-example sections. It preserves pre-existing dependencies, user-changed versions, dependencies referenced by remaining source and environment entries outside those sections. ChatJS supports new installations rather than upgrades from older templates.
 
-Configure [web search connections](/tools/web-search) through EVE. Code execution uses native EVE `bash` in the agent sandbox. EVE owns session files and lifecycle; ChatJS keeps authorization on application resources. See [Sandboxes](/deployment/sandboxes) for the native environment choices.
+Configure [web search connections](/tools/web-search) through EVE. Code execution uses native EVE `bash` in the agent sandbox. EVE owns session files and lifecycle; ChatJS keeps authorization on application resources. See [Sandboxes](/sandboxes) for the native environment choices.
 
 A minimal scaffold can omit optional integrations:
 

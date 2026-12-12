@@ -11,13 +11,6 @@ Vitest runs tests alongside their source. From an app directory, run the full un
 bun run test:unit
 ```
 
-In the ChatJS repository, run a targeted test from the reference app. For example, this exercises the connection settings used by Drizzle.
-
-```bash
-cd apps/chat
-bunx vitest run lib/db/connection.test.ts
-```
-
 ## Browser tests
 
 Run the app's Playwright script from the app directory. For a fresh development machine, install Chromium first.
@@ -32,8 +25,6 @@ Playwright reads `.env.local`. Its web server starts the app’s `dev` script wi
 ```bash
 bunx playwright test --list
 ```
-
-The repository also has reference-only browser scenarios, including live tool checks. See [Registry testing](/registry/testing) for the registry and visual suites.
 
 ## Agent behavior
 
