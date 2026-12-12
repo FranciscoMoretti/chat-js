@@ -526,7 +526,7 @@ export const ConnectorsSettings = (): React.JSX.Element => {
       <McpConnectDialog
         connector={connectConnector}
         onClose={handleConnectDialogClose}
-        open={connectOpen}
+        open={connectConnector !== null && connectConnector.userId !== null}
       />
     </SettingsPageContent>
   );

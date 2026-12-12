@@ -233,7 +233,7 @@ const mcpProcedures = {
       assertMcpReady();
       const connector = await getConnectorWithPermission({
         id: input.id,
-        permission: "own-or-global",
+        permission: "own",
         userId: ctx.user.id,
       });
 
@@ -395,7 +395,7 @@ const mcpProcedures = {
       assertMcpReady();
       await getConnectorWithPermission({
         id: input.id,
-        permission: "own-or-global",
+        permission: "own",
         userId: ctx.user.id,
       });
       await deleteSessionsByConnectorId({ mcpConnectorId: input.id });
