@@ -453,6 +453,14 @@ test("Native defaults can be unchecked without reinstalling the remaining tools"
   );
   const bash = page.getByTestId("eve-tool/bash").getByRole("checkbox");
   const fetch = page.getByTestId("eve-tool/web_fetch").getByRole("checkbox");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveClass(/dark/u);
+  await page.evaluate(async () => await document.fonts.ready);
+  await uiVerify.snapshot(
+    "Selected tools with single and multiline descriptions in dark mode"
+  );
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveClass(/light/u);
   await bash.uncheck();
   await fetch.uncheck();
   await fetch.check();

@@ -794,12 +794,17 @@
   )::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 0 0 0 auto;
+  width: min(50%, 12rem);
+  border-radius: inherit;
   pointer-events: none;
   z-index: -1;
-  background: url("/home/blocks/contours.webp") no-repeat right top/auto 700%;
-  opacity: 0.22;
-  mask-image: linear-gradient(to left, #000, transparent 28%);
+  background: var(--foreground);
+  opacity: 0.26;
+  mask:
+    linear-gradient(to left, #000, transparent),
+    url("/home/blocks/contours.webp") top right / 100% auto no-repeat;
+  mask-composite: intersect;
 }
 .create-root .create-choice:hover {
   border-color: var(--choice-ink);
