@@ -1,5 +1,6 @@
 "use client";
 
+import { IntegrationChecklist } from "./integration-checklist";
 import { useState } from "react";
 import { Terminal, Play } from "lucide-react";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
@@ -58,7 +59,7 @@ export const WorkerAgent = () => {
 };
 
 export const WorkerSetup = () => {
-  const { channels, installation } = useInstallation();
+  const { channels } = useInstallation();
   return (
     <>
       <section id="setup-local" className="builder-worker-settings">
@@ -77,16 +78,11 @@ export const WorkerSetup = () => {
               instructions in <code>CHANNELS.md</code>.
             </li>
           )}
-          {Boolean(installation?.eve?.length) && (
-            <li>
-              Follow <code>chatjs/eve-setup.md</code> to configure the selected
-              EVE capabilities.
-            </li>
-          )}
           <li>
             Run <code>bun dev</code> to start your worker.
           </li>
         </ol>
+        <IntegrationChecklist />
       </section>
       <section id="setup-check" className="builder-worker-settings">
         <h2>Check discovery</h2>
@@ -132,6 +128,7 @@ export const Worker = () => {
         >
           {copiedCommand === command ? "Copied" : "Copy command"}
         </Button>
+        <IntegrationChecklist />
       </section>
     </div>
   );

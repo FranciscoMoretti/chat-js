@@ -1,5 +1,7 @@
 "use client";
 
+import useSWR from "swr";
+import { channelDirectory } from "./integration-catalog";
 import { projectChannelIds } from "../../../../packages/registry/project-channels";
 import { createCatalog } from "../../../../packages/registry/create-catalog";
 
@@ -38,10 +40,7 @@ export const fetchCatalog = async (url: string): Promise<EveCatalogItem[]> => {
   return eveCatalogItemsSchema.parse(await response.json());
 };
 
-export const boardCatalogItems = (
-  data: readonly EveCatalogItem[],
-  selected: readonly string[]
-) => {
+const boardCatalogItems = (data: readonly EveCatalogItem[]) => {
   const boardItems = new Map(
     data
       .filter((item) => item.requiresChatJS !== true)
@@ -67,11 +66,6 @@ export const boardCatalogItems = (
         current?.docs ?? (included ? "https://eve.dev/docs" : fallback.docs),
     });
   }
-  for (const id of selected) {
-    if (!boardItems.has(id)) {
-      boardItems.set(id, selectedCapability(id));
-    }
-  }
   return [...boardItems.values()];
 };
 
@@ -80,7 +74,6 @@ export const useCatalogChoices = () => {
     ui,
     channels,
     setChannels,
-    externalEveItems,
     externalRegistryUrls,
     listedExternalAddresses,
     registryResults,
@@ -205,12 +198,48 @@ export const useCatalogChoices = () => {
     selected,
     selectedAppTools,
     selectedAppPlugins,
-    externalEveItems,
     externalRegistryUrls,
     unavailable,
     installation,
     update,
     selectedCount,
     toggle,
+  };
+};
+
+// Share one catalog snapshot across Agent, the App summary and setup checklists.
+export const useIntegrationCatalog = () => {
+  const { ui, installation, factoryAgent, channels, externalEveItems } =
+    useInstallation();
+  const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
+    "/api/eve-catalog",
+    fetchCatalog,
+    { revalidateOnFocus: false, shouldRetryOnError: false }
+  );
+  const selected =
+    ui === "board" ? factoryAgent.capabilities : (installation?.eve ?? []);
+  const ids = new Set([
+    ...channels.map((name) => `channel/${name}`),
+    ...selected,
+  ]);
+  const items =
+    ui === "board"
+      ? boardCatalogItems(data ?? [])
+      : [...(data ?? []), ...externalEveItems];
+  const directory = channelDirectory(items, ids);
+  const selectedChannels = directory.filter((item) => ids.has(item.id));
+  const integrations = [
+    ...selectedChannels,
+    ...items.filter((item) => item.category !== "channel" && ids.has(item.id)),
+  ];
+  return {
+    items,
+    directory,
+    selectedChannels,
+    hasSelection: ids.size > 0,
+    integrations,
+    error,
+    isLoading,
+    mutate,
   };
 };

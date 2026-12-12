@@ -2,67 +2,21 @@
 
 import { ArrowRight, Network } from "lucide-react";
 import { useState } from "react";
-import useSWR from "swr";
-import { CapabilityVisual } from "@/components/create-preview/capability-visual";
-import { useInstallation } from "@/components/create-preview/installation-provider";
-import {
-  boardCatalogItems,
-  fetchCatalog,
-  useCatalogChoices,
-} from "./catalog-choices";
-import { factoryCapabilityIssue } from "@/components/create-factory-agent";
+import { useInstallation } from "./installation-provider";
+import { useIntegrationCatalog, useCatalogChoices } from "./catalog-choices";
+import { IntegrationChoices } from "./integration-choices";
+import { matchesIntegration } from "./integration-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { ChoiceSearch } from "./choice-search";
-import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
-import { eveCompositionIssue } from "../../../../packages/registry/eve-catalog";
 
-const builtInChannels = [
-  { id: "channel/slack", title: "Slack" },
-  { id: "channel/teams", title: "Microsoft Teams" },
-  { id: "channel/whatsapp", title: "WhatsApp" },
-];
-
-const channelDirectory = (
-  catalog: Awaited<ReturnType<typeof fetchCatalog>>,
-  selected: ReadonlySet<string>
-) => {
-  const known = new Map(builtInChannels.map((item) => [item.id, item]));
-  for (const item of catalog) {
-    if (
-      item.category === "channel" &&
-      !known.has(item.id) &&
-      (selected.has(item.id) ||
-        (eveCompositionIssue(item.id) === undefined &&
-          item.id !== "channel/chat-sdk-whatsapp"))
-    ) {
-      known.set(item.id, item);
-    }
-  }
-  for (const id of selected) {
-    if (id.startsWith("channel/") && !known.has(id)) {
-      known.set(id, { id, title: id.slice("channel/".length) });
-    }
-  }
-  return [...known.values()];
-};
 export const SelectedChannels = ({
-  ids,
   onEdit,
 }: {
-  readonly ids: ReadonlySet<string>;
   readonly onEdit: () => void;
 }) => {
-  const { ui, externalEveItems } = useInstallation();
-  const { data } = useSWR("/api/eve-catalog", fetchCatalog);
-  const directory = channelDirectory(
-    [...(data ?? []), ...externalEveItems],
-    ids
-  );
-  const names = [...ids].map(
-    (id) =>
-      directory.find((item) => item.id === id)?.title ??
-      id.slice("channel/".length)
-  );
+  const { ui } = useInstallation();
+  const { selectedChannels } = useIntegrationCatalog();
+  const names = selectedChannels.map((item) => item.title);
   return (
     <section
       aria-label="Selected channels"
@@ -93,22 +47,10 @@ export const SelectedChannels = ({
 
 export const Channels = () => {
   const { ui, channels } = useInstallation();
-  const { enabled, toggle, externalEveItems } = useCatalogChoices();
-  const { data, error, mutate } = useSWR<
-    Awaited<ReturnType<typeof fetchCatalog>>,
-    Error
-  >("/api/eve-catalog", fetchCatalog);
+  const choices = useCatalogChoices();
+  const { directory, error, mutate } = useIntegrationCatalog();
   const [search, setSearch] = useState("");
-  const rows = channelDirectory(
-    ui === "board"
-      ? boardCatalogItems(data ?? [], enabled)
-      : [...(data ?? []), ...externalEveItems],
-    new Set(enabled)
-  );
-  const query = search.trim().toLowerCase();
-  const visible = rows.filter((item) =>
-    [item.title.toLowerCase(), item.id].some((value) => value.includes(query))
-  );
+  const visible = directory.filter((item) => matchesIntegration(item, search));
   return (
     <section
       className="builder-channel-section"
@@ -129,37 +71,7 @@ export const Channels = () => {
           setSearch(event.target.value);
         }}
       />
-      <div className="builder-channel-list">
-        {visible.map((item) => {
-          const issue =
-            ui === "board" &&
-            !builtInChannels.some((built) => built.id === item.id)
-              ? factoryCapabilityIssue(item.id)
-              : undefined;
-          return (
-            <label
-              key={item.id}
-              data-testid={`eve-${item.id}`}
-              className="builder-channel create-choice"
-              title={issue}
-            >
-              <CapabilityVisual id={item.id} category="channel" />
-              <span>
-                {item.title}
-                {issue !== undefined && <small>{issue}</small>}
-              </span>
-              <Checkbox
-                aria-label={item.title}
-                checked={enabled.includes(item.id)}
-                disabled={Boolean(issue)}
-                onCheckedChange={(checked) => {
-                  toggle(item.id, checked);
-                }}
-              />
-            </label>
-          );
-        })}
-      </div>
+      <IntegrationChoices items={visible} controls={choices} />
       {visible.length === 0 && <p>No matching channels.</p>}
       {error !== undefined && (
         <button

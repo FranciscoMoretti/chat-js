@@ -1,5 +1,6 @@
 import { CapabilityVisual } from "./capability-visual";
 import { registryAccent } from "./registry-sources";
+import { Badge } from "@/vendor/shadcn-create/styles/base-nova/ui/badge";
 import { ArrowUpRight, Database, Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
@@ -16,6 +17,7 @@ import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
 export const CapabilityRow = ({
   title,
   badge,
+  badges,
   registryUrl,
   visualId,
   category,
@@ -35,6 +37,7 @@ export const CapabilityRow = ({
 }: {
   readonly title: string;
   readonly badge?: string;
+  readonly badges?: readonly string[];
   readonly registryUrl?: string;
   readonly visualId: string;
   readonly category?: string;
@@ -66,6 +69,15 @@ export const CapabilityRow = ({
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-5 font-medium">
           <span className="min-w-0 break-words">{title}</span>
+          {badges?.map((label) => (
+            <Badge
+              key={label}
+              variant="secondary"
+              className="text-muted-foreground h-4 rounded-sm px-1.5 text-[10px] font-normal"
+            >
+              {label}
+            </Badge>
+          ))}
           {(badge !== undefined || registryUrl !== undefined) && (
             <span
               title={
@@ -125,7 +137,7 @@ export const CapabilityRow = ({
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-72 max-w-[calc(100vw-2rem)] motion-reduce:animate-none!"
+        className="max-h-[min(80dvh,var(--available-height))] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain p-4 motion-reduce:animate-none!"
       >
         <PopoverHeader>
           <PopoverTitle>{title}</PopoverTitle>

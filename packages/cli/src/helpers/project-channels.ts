@@ -1,5 +1,6 @@
 import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { projectChannelCredentials } from "../../../registry/project-channels";
 import type { ProjectChannelId } from "../../../registry/project-channels";
 import type { PackageManager } from "#cli/types";
 import { optionalFile } from "#cli/utils/installation-files";
@@ -27,18 +28,6 @@ export const scaffoldAgentProject = async (cwd: string, name: string) => {
   manifest.name = name;
   await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`);
 };
-
-const credentials = {
-  slack: ["SLACK_BOT_TOKEN", "SLACK_SIGNING_SECRET"],
-  teams: ["MICROSOFT_APP_ID", "MICROSOFT_APP_PASSWORD"],
-  whatsapp: [
-    "WHATSAPP_APP_SECRET",
-    "WHATSAPP_ACCESS_TOKEN",
-    "WHATSAPP_PHONE_NUMBER_ID",
-    "WHATSAPP_VERIFY_TOKEN",
-    "REDIS_URL",
-  ],
-} as const;
 
 const setup = {
   slack:
@@ -95,7 +84,9 @@ export const installProjectChannels = async (
   const existingEnv = await optionalFile(envFile);
   const env = existingEnv?.toString("utf-8") ?? "";
   const additions = channels.flatMap((id) =>
-    credentials[id].filter((name) => !new RegExp(`^${name}=`, "mu").test(env))
+    projectChannelCredentials[id].filter(
+      (name) => !new RegExp(`^${name}=`, "mu").test(env)
+    )
   );
   if (additions.length > 0) {
     await writeFile(
@@ -115,7 +106,7 @@ export const installProjectChannels = async (
     [
       `## ${id}`,
       `Configure the public worker URL with path \`/eve/v1/${id}\`. ${setup[id]}`,
-      `Self-managed configuration requires ${credentials[id].map((name) => `\`${name}\``).join(", ")}.`,
+      `Self-managed configuration requires ${projectChannelCredentials[id].map((name) => `\`${name}\``).join(", ")}.`,
       ...(id === "whatsapp"
         ? []
         : [

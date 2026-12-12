@@ -1027,6 +1027,12 @@ test("Standalone worker setup, model, and sample message on a narrow screen", as
   await expect(page.getByText("chatjs/eve-setup.md")).toBeVisible();
   await uiVerify.snapshot("Standalone worker setup on mobile");
   await page.getByRole("tab", { name: "App", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "EVE Web Chat" })
+  ).toHaveAttribute("href", "https://eve.dev/integrations/eve");
+  await expect(
+    page.getByRole("link", { name: "assistant-ui" })
+  ).toHaveAttribute("href", "https://eve.dev/integrations/assistant-ui");
   await page.getByRole("button", { name: "Run sample message" }).click();
   await expect(page.getByRole("log")).toContainText("Sample 1 · discord");
   await uiVerify.snapshot("Standalone worker sample on mobile");
