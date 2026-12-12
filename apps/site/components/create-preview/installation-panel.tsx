@@ -156,10 +156,8 @@ export const InstallationChecklist = () => {
 
 export const InstallationRequirements = ({
   onConfigureSetup,
-  compact = false,
 }: {
-  readonly onConfigureSetup?: ConfigureSetup;
-  readonly compact?: boolean;
+  readonly onConfigureSetup: ConfigureSetup;
 }) => {
   const [open, setOpen] = useState(false);
   const { issues, requirements, capabilities } = useSetupRequirements();
@@ -170,24 +168,20 @@ export const InstallationRequirements = ({
         render={
           <Button
             variant="ghost"
-            className={
-              compact
-                ? "size-8 p-0"
-                : "h-auto min-h-15 w-full justify-between py-2 text-start whitespace-normal"
-            }
+            className="h-auto min-h-15 w-full justify-between py-2 text-start whitespace-normal"
           />
         }
         aria-label="Setup requirements"
       >
         <span className="flex min-w-0 items-center gap-2">
           {issues.length ? <CircleAlert /> : <CircleCheck />}
-          <span className={compact ? "sr-only" : "min-w-0"}>
+          <span className="min-w-0">
             {issues.length
               ? `Review setup · ${choices.length} ${choices.length === 1 ? "choice" : "choices"} needed`
               : "Ready to install"}
           </span>
         </span>
-        {!compact && <Settings2 data-icon="inline-end" />}
+        <Settings2 data-icon="inline-end" />
       </PopoverTrigger>
       <PopoverContent
         side="top"
@@ -220,19 +214,17 @@ export const InstallationRequirements = ({
                     {issues.map((issue) => (
                       <li key={issue}>
                         <p>{issue}</p>
-                        {onConfigureSetup && (
-                          <Button
-                            variant="link"
-                            size="sm"
-                            className="h-auto p-0 text-xs"
-                            onClick={() => {
-                              setOpen(false);
-                              onConfigureSetup(setupAction(issue).destination);
-                            }}
-                          >
-                            {setupAction(issue).label}
-                          </Button>
-                        )}
+                        <Button
+                          variant="link"
+                          size="sm"
+                          className="h-auto p-0 text-xs"
+                          onClick={() => {
+                            setOpen(false);
+                            onConfigureSetup(setupAction(issue).destination);
+                          }}
+                        >
+                          {setupAction(issue).label}
+                        </Button>
                       </li>
                     ))}
                   </ul>
@@ -245,16 +237,14 @@ export const InstallationRequirements = ({
             </div>
           </div>
         </ScrollArea>
-        {onConfigureSetup && (
-          <Button
-            onClick={() => {
-              setOpen(false);
-              onConfigureSetup();
-            }}
-          >
-            Open Setup
-          </Button>
-        )}
+        <Button
+          onClick={() => {
+            setOpen(false);
+            onConfigureSetup();
+          }}
+        >
+          Open Setup
+        </Button>
       </PopoverContent>
     </Popover>
   );

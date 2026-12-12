@@ -32,10 +32,7 @@ import { CategoryNavigation } from "./category-navigation";
 import { ConfigurationSection } from "./configuration-section";
 import { useInstallation } from "@/components/create-preview/installation-provider";
 import { AgentConfiguration } from "@/components/create-preview/agent-configuration";
-import {
-  SetupConfiguration,
-  SetupSummary,
-} from "@/components/create-preview/setup-configuration";
+import { SetupConfiguration } from "@/components/create-preview/setup-configuration";
 import { ProjectForm } from "@/components/create-preview/project-form";
 import type {
   ConfigureSetup,
@@ -437,9 +434,6 @@ export const CreateWorkspace = () => {
             </Tabs.List>
             <div className="builder-header-actions">
               <ModeSwitcher keyboardShortcut />
-              {view === "setup" && ui !== "none" && (
-                <SetupSummary onConfigureSetup={configure} />
-              )}
               {ui === "none" ? (
                 <WorkerCode />
               ) : (

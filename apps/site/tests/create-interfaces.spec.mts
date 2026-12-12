@@ -408,14 +408,10 @@ test("Board Setup shares and exports the chosen backend", async ({
   await bucket.scrollIntoViewIfNeeded();
   await uiVerify.snapshot("Board Postgres with Cloudflare R2");
 
-  await page.getByRole("button", { name: "Your app summary" }).click();
-  const summary = page.getByRole("complementary", { name: "Your app summary" });
-  await expect(summary).toContainText("Bring your own Postgres");
-  await summary.getByRole("button", { name: "Setup requirements" }).click();
+  await page.getByRole("button", { name: "Setup requirements" }).click();
   await expect(page.getByLabel("Environment and access")).toContainText(
     "Set FACTORY_BOARD_DATABASE_URL only if you want a separate Board database."
   );
-  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
   const shared = await configurationUrl(page, "boardBackend=postgres");
@@ -431,6 +427,9 @@ test("Board Setup shares and exports the chosen backend", async ({
   ).toBeChecked();
   const getCode = page.getByRole("button", { name: "Get Code", exact: true });
   await getCode.click();
+  await expect(
+    page.getByRole("region", { name: "Selection summary" })
+  ).toContainText("Bring your own Postgres");
   const command = await page.getByTestId("create-command").textContent();
   const preset = /--app-preset (?<value>agent1_[A-Za-z0-9_-]+)/u.exec(
     command ?? ""

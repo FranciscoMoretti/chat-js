@@ -191,13 +191,9 @@ test("Create sections share selections, dependencies and the install command", a
   await expect(page.getByLabel("Storage bucket", { exact: true })).toHaveValue(
     "my-chat-files"
   );
-  await page
-    .getByRole("button", { name: "Your app summary", exact: true })
-    .click();
   await expect(
-    page.getByRole("complementary", { name: "Your app summary" })
+    page.getByRole("button", { name: "Setup requirements" })
   ).toContainText("Ready to install");
-  await page.keyboard.press("Escape");
   await page
     .getByRole("link", { name: "Models & Gateways", exact: true })
     .click();
@@ -297,13 +293,9 @@ test("namespaced selections and missing providers remain editable", async ({
   const gateway = page.getByRole("radiogroup", { name: "Model gateway" });
   await expect(gateway.getByRole("radio", { checked: true })).toHaveCount(0);
   await selectChoice(page, "Model gateway", "Vercel AI Gateway");
-  await page
-    .getByRole("button", { name: "Your app summary", exact: true })
-    .click();
   await expect(
-    page.getByRole("complementary", { name: "Your app summary" })
+    page.getByRole("button", { name: "Setup requirements" })
   ).toContainText("Ready to install");
-  await page.keyboard.press("Escape");
   const storage = page.getByRole("radiogroup", {
     name: "File storage",
     exact: true,
@@ -643,8 +635,8 @@ for (const width of [1440, 1024, 390]) {
       exact: true,
     });
     const scroll = page.getByTestId("agent-scroll");
-    const summary = page.getByRole("complementary", {
-      name: "Your app summary",
+    const requirements = page.getByRole("button", {
+      name: "Setup requirements",
     });
     const geometry = async () =>
       await tools.locator('label[for^="feature-"]').evaluateAll((cards) =>
@@ -659,37 +651,13 @@ for (const width of [1440, 1024, 390]) {
           };
         })
       );
-    const summaryGeometry = async () =>
-      await summary.evaluate((element) => {
-        const bounds = element.getBoundingClientRect();
-        return {
-          height: bounds.height,
-          controls: [...element.querySelectorAll("button")].map((button) => {
-            const rect = button.getBoundingClientRect();
-            return {
-              x: rect.x - bounds.x,
-              y: rect.y - bounds.y,
-              width: rect.width,
-              height: rect.height,
-            };
-          }),
-        };
-      });
-    await page
-      .getByRole("button", { name: "Your app summary", exact: true })
-      .click();
-    const beforeSummary = await summaryGeometry();
-    await expect(summary).toContainText("Review setup · 1 choice needed");
-    await page.keyboard.press("Escape");
+    await expect(requirements).toContainText("Review setup · 1 choice needed");
+    const beforeRequirements = await requirements.boundingBox();
     await page
       .getByLabel("Storage bucket", { exact: true })
       .fill("preview-files");
-    await page
-      .getByRole("button", { name: "Your app summary", exact: true })
-      .click();
-    await expect(summary).toContainText("Ready to install");
-    expect(await summaryGeometry()).toEqual(beforeSummary);
-    await page.keyboard.press("Escape");
+    await expect(requirements).toContainText("Ready to install");
+    expect(await requirements.boundingBox()).toEqual(beforeRequirements);
     await page.getByRole("tab", { name: "Agent", exact: true }).click();
     const before = await geometry();
     // Each click is explicitly brought into view before measuring: browser scrolling
@@ -729,10 +697,7 @@ for (const width of [1440, 1024, 390]) {
       expect(await geometry()).toEqual(before);
     }
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
-    await page
-      .getByRole("button", { name: "Your app summary", exact: true })
-      .click();
-    expect(await summaryGeometry()).toEqual(beforeSummary);
+    expect(await requirements.boundingBox()).toEqual(beforeRequirements);
     expect(errors).toEqual([]);
   });
 }

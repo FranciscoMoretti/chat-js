@@ -189,7 +189,7 @@ const SelectionSummary = ({
   const board = ui === "board";
   return (
     <section aria-label="Selection summary" className="space-y-3 px-6 py-4">
-      <h2 className="text-sm font-medium">Your app</h2>
+      <h2 className="text-sm font-medium">Configuration</h2>
       <dl className="space-y-2 text-xs">
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">Primary UI</dt>

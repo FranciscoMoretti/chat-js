@@ -16,7 +16,6 @@ for (const ui of ["chat", "board"] as const) {
       name: "Toggle theme",
       exact: true,
     });
-    const summary = page.getByRole("button", { name: "Your app summary" });
     const getCode = page.getByRole("button", { name: "Get Code", exact: true });
     await expect(getCode).toBeEnabled();
     await page.evaluate(async () => await document.fonts.ready);
@@ -40,7 +39,7 @@ for (const ui of ["chat", "board"] as const) {
       return Math.max(...centers);
     };
 
-    const desktopControls = [theme, summary, getCode, tabs];
+    const desktopControls = [theme, getCode, tabs];
     await expectSingleRow(desktopControls);
     if (ui === "board") {
       await uiVerify.snapshot("Setup navigation and Get Code at 1152px");
@@ -49,7 +48,7 @@ for (const ui of ["chat", "board"] as const) {
     await expectSingleRow(desktopControls);
 
     await page.setViewportSize({ width: 390, height: 800 });
-    const actionsY = await expectSingleRow([theme, summary, getCode]);
+    const actionsY = await expectSingleRow([theme, getCode]);
     const [tabsY] = await row([tabs]);
     expect(tabsY).toBeGreaterThan(actionsY);
   });
@@ -160,15 +159,14 @@ for (const width of [1440, 845, 390]) {
     await expect(
       page.getByRole("button", { name: "Get Code", exact: true })
     ).toHaveCount(1);
-    await page
-      .getByRole("button", { name: "Your app summary", exact: true })
-      .click();
-    const summary = page.getByRole("complementary", {
-      name: "Your app summary",
-    });
+    await page.getByRole("button", { name: "Get Code", exact: true }).click();
+    const summary = page.getByRole("region", { name: "Selection summary" });
+    await expect(
+      summary.getByRole("heading", { name: "Configuration", exact: true })
+    ).toBeVisible();
     await expect(summary).toContainText("OpenAI");
     await expect(summary).toContainText("PostgreSQL");
-    await uiVerify.snapshot("Setup header summary");
+    await uiVerify.snapshot("Configuration in Get Code");
     await page.screenshot({ path: testInfo.outputPath("summary.png") });
     await page.keyboard.press("Escape");
     await expect(summary).toBeHidden();
@@ -502,7 +500,7 @@ test("Setup actions stay reachable with enlarged text in both orientations", asy
       page.getByRole("button", { name: "Registries", exact: true })
     ).toBeInViewport({ ratio: 1 });
     await expect(
-      page.getByRole("button", { name: "Your app summary" })
+      page.getByRole("button", { name: "Toggle theme" })
     ).toBeInViewport({ ratio: 1 });
     await action.click({ trial: true });
   };

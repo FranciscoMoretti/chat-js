@@ -19,17 +19,9 @@ import { SetupTile, setupTileGrid, setupTileControl } from "./setup-tile";
 import { SetupProviderMark } from "./setup-provider-mark";
 import { ConfigurationSection as Section } from "./configuration-section";
 import { useState } from "react";
-import { Boxes, Cpu, Monitor, ClipboardList, KeyRound } from "lucide-react";
+import { Boxes, Cpu, Monitor, KeyRound } from "lucide-react";
 import { CategoryNavigation } from "./category-navigation";
-import {
-  Popover,
-  PopoverTrigger,
-  PopoverContent,
-  PopoverHeader,
-  PopoverTitle,
-} from "@/vendor/shadcn-create/styles/base-nova/ui/popover";
 import { databaseRequirement } from "./setup-guidance";
-import type { ConfigureSetup } from "./setup-guidance";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
 import {
@@ -53,15 +45,7 @@ import {
   choicesInGroup,
   setupPluginGroups,
 } from "../../../../packages/registry/create-groups";
-import {
-  InstallationRequirements,
-  InvalidInstallation,
-} from "./installation-panel";
-
-const providers = [
-  createCatalog.gateway,
-  createCatalog.storageProvider,
-] as const;
+import { InvalidInstallation } from "./installation-panel";
 
 const providerCaptions: Readonly<Record<string, string>> = {
   vercel: "Managed platform",
@@ -75,7 +59,7 @@ const providerCaptions: Readonly<Record<string, string>> = {
   memory: "Temporary files",
 };
 
-const [gateway, fileStorage] = providers;
+const { gateway, storageProvider: fileStorage } = createCatalog;
 
 const ProviderTile = ({
   id,
@@ -641,112 +625,5 @@ export const SetupConfiguration = () => {
         </div>
       </CategoryNavigation>
     </>
-  );
-};
-
-export const SetupSummary = ({
-  onConfigureSetup,
-}: {
-  readonly onConfigureSetup: ConfigureSetup;
-}) => {
-  const {
-    catalog,
-    installation,
-    resolution,
-    ui,
-    factoryAgent,
-    boardBackend,
-    factoryGateway,
-    factoryStorage,
-  } = useInstallation();
-  const board = ui === "board";
-  const boardFileStorage =
-    boardBackend === "managed" ? managedBoardStorage : factoryStorage.title;
-  const [open, setOpen] = useState(false);
-  if (!board && (!installation || !resolution)) {
-    return null;
-  }
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={<Button variant="outline" size="sm" />}
-        aria-label="Your app summary"
-      >
-        <ClipboardList aria-hidden="true" className="size-4" />
-        <span className="hidden sm:inline">Your app</span>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="max-h-[calc(100svh-8rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain p-4 motion-reduce:animate-none!"
-      >
-        <aside aria-label="Your app summary" className="flex flex-col gap-4">
-          <PopoverHeader>
-            <PopoverTitle>Your app</PopoverTitle>
-          </PopoverHeader>
-          <dl className="space-y-4 text-sm">
-            {providers.map(({ source: kind, label: title }) => {
-              const source =
-                kind === "storage"
-                  ? (resolution?.selection.storage?.source ?? "memory")
-                  : resolution?.selection[kind];
-              const item = catalog.find(
-                (entry) =>
-                  entry.definition?.kind === kind &&
-                  entry.definition.id === source
-              );
-              const boardProvider =
-                kind === "storage" ? boardFileStorage : factoryGateway.title;
-              return (
-                <div key={kind}>
-                  <dt className="text-muted-foreground text-xs">{title}</dt>
-                  <dd className="mt-1 truncate font-medium">
-                    {board
-                      ? boardProvider
-                      : (item?.title ??
-                        (kind === "gateway" ? "Choose a gateway" : "None"))}
-                  </dd>
-                </div>
-              );
-            })}
-            <div>
-              <dt className="text-muted-foreground text-xs">Database</dt>
-              <dd className="mt-1 font-medium">PostgreSQL</dd>
-            </div>
-            {board && (
-              <div>
-                <dt className="text-muted-foreground text-xs">Board backend</dt>
-                <dd className="mt-1 truncate font-medium">
-                  {factoryBoardBackendChoices[boardBackend].label}
-                </dd>
-              </div>
-            )}
-            {!board && (
-              <div className="flex items-center justify-between border-t pt-4">
-                <dt>Plugins</dt>
-                <dd className="tabular-nums">
-                  {resolution?.selection.plugins.length}
-                </dd>
-              </div>
-            )}
-            <div className="flex items-center justify-between">
-              <dt>Tools</dt>
-              <dd className="tabular-nums">
-                {board
-                  ? factoryAgent.capabilities.length
-                  : resolution?.selection.tools.length}
-              </dd>
-            </div>
-          </dl>
-          <div className="-mx-2">
-            <InstallationRequirements
-              onConfigureSetup={(destination) => {
-                setOpen(false);
-                onConfigureSetup(destination);
-              }}
-            />
-          </div>
-        </aside>
-      </PopoverContent>
-    </Popover>
   );
 };
