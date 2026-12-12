@@ -1,5 +1,8 @@
 import { assemblies } from "#cli/helpers/application-assembly";
-import { webApplicationIds } from "../../../registry/applications";
+import {
+  applicationIds,
+  webApplicationIds,
+} from "../../../registry/applications";
 import type { WebApplicationId } from "../../../registry/applications";
 import { z } from "zod";
 import { hasPluginEntry } from "../../../registry/plugin-entry";
@@ -171,19 +174,22 @@ export const installedInstrumentation: readonly InstrumentationRegistration[] = 
 
 const recipeApp = z.object({
   selection: z.object({
-    app: z.object({ kind: z.enum(webApplicationIds) }).optional(),
+    app: z.object({ kind: z.enum(applicationIds) }).optional(),
   }),
 });
 // During creation the recipe has not been written yet. Later sync/add/remove
 // operations read the app selection recorded at installation.
-const installedWebApp = async (cwd: string): Promise<WebApplicationId> => {
+const installedWebApp = async (
+  cwd: string
+): Promise<WebApplicationId | undefined> => {
   try {
     const source = await readFile(
       path.join(cwd, "chatjs/agent-recipe.json"),
       "utf-8"
     );
     const recipe: unknown = JSON.parse(source);
-    return recipeApp.parse(recipe).selection.app?.kind ?? "chat";
+    const id = recipeApp.parse(recipe).selection.app?.kind ?? "chat";
+    return assemblies[id].web?.product;
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       return "chat";
@@ -380,6 +386,10 @@ const planPluginRegistrations = async (
   retainedSchemas?: Readonly<Record<string, readonly string[]>>,
   app?: WebApplicationId
 ): Promise<Map<string, string>> => {
+  const webApp = app ?? (await installedWebApp(cwd));
+  if (webApp === undefined) {
+    return new Map();
+  }
   await assertCurrentInstallationLayout(cwd);
   await assertUiCompatibility(cwd, plugins);
   assertUniqueContributions(plugins);
@@ -388,11 +398,7 @@ const planPluginRegistrations = async (
     plugins.map((plugin) => plugin.id),
     retainedSchemas
   );
-  return renderPluginRegistrations(
-    plugins,
-    databaseSchemas,
-    app ?? (await installedWebApp(cwd))
-  );
+  return renderPluginRegistrations(plugins, databaseSchemas, webApp);
 };
 
 const syncPlugins = async (
@@ -437,6 +443,7 @@ const initializePluginUi = async (
 export {
   allPluginRegistrationTargets,
   initializePluginUi,
+  installedWebApp,
   planPluginRegistrations,
   pluginRegistrationTargets,
   syncPlugins,
