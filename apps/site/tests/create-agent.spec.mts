@@ -1094,12 +1094,19 @@ test("Portable presets replace only their own items and remain editable", async 
     await route.fulfill({ json: [] });
   });
   await page.goto("/create?tab=agent");
-  const presets = page.getByRole("region", {
+  const trigger = page.getByRole("button", { name: "Agent presets" });
+  const presets = page.getByRole("dialog", {
     name: "Agent presets",
     exact: true,
   });
   const choose = async (name: string) => {
+    await trigger.click();
+    if (name === "Coding") {
+      await uiVerify.snapshot("Agent presets above the settings list");
+    }
     await presets.getByRole("button", { name }).click();
+    await expect(presets).toBeHidden();
+    await expect(trigger).toBeFocused();
   };
   const toggle = (id: string) =>
     page.getByTestId(`eve-${id}`).getByRole("checkbox");

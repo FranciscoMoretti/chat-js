@@ -1,6 +1,6 @@
 "use client";
 
-import { ListFilter } from "lucide-react";
+import { ListFilter, Layers } from "lucide-react";
 import { CategoryNavigation } from "./category-navigation";
 
 import { AgentCategoryIcon } from "./agent-category-icon";
@@ -21,6 +21,14 @@ import {
 } from "../../../../packages/registry/eve-catalog";
 import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/vendor/shadcn-create/styles/base-nova/ui/dialog";
 import { ChoiceSearch } from "./choice-search";
 import { useInstallation } from "./installation-provider";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
@@ -40,7 +48,6 @@ import {
 } from "./catalog-choices";
 
 const reservedAgentAnchors = new Set([
-  "presets",
   "channels",
   "model",
   "registries",
@@ -161,43 +168,66 @@ const agentGroups = ({
 
 const AgentPresets = () => {
   const { ui, applyPreset, applyFactory } = useInstallation();
+  const [open, setOpen] = useState(false);
   return (
-    <ConfigurationSection
-      id="presets"
-      prefix="agent"
-      title="Agent presets"
-      icon={<AgentCategoryIcon category="presets" />}
-      description="Applying a preset replaces the previous preset’s tools and instructions. You can edit each choice below."
-    >
-      <div className="grid gap-3 md:grid-cols-3">
-        {agentPresetIds.map((id) => (
-          <Button
-            key={id}
-            variant="outline"
-            className="h-auto flex-col items-start justify-start gap-1 p-4 text-left whitespace-normal"
-            onClick={() => {
-              applyPreset(id);
-            }}
-          >
-            <span className="font-medium">{agentPresets[id].label}</span>
-            <span className="text-muted-foreground text-sm leading-relaxed font-normal">
-              {agentPresets[id].description}
-            </span>
-          </Button>
-        ))}
-      </div>
-      {ui === "board" && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-muted-foreground flex-1 basis-64 text-sm leading-relaxed">
-            Factory combines Coding with Board Search, development workflows and
-            a sandbox. Repository access depends on the current Board thread.
-          </p>
-          <Button variant="outline" size="sm" onClick={applyFactory}>
-            Apply Factory template
-          </Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        render={
+          <Button variant="outline" size="sm" aria-label="Agent presets" />
+        }
+      >
+        <Layers aria-hidden="true" />
+        Presets
+      </DialogTrigger>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-auto">
+        <DialogHeader>
+          <DialogTitle>Agent presets</DialogTitle>
+          <DialogDescription>
+            Choose a starting point for your agent. This replaces the previous
+            preset’s tools, skills and instructions. You can edit them
+            afterwards.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-2">
+          {agentPresetIds.map((id) => (
+            <Button
+              key={id}
+              variant="outline"
+              className="h-auto flex-col items-start justify-start gap-1 p-3 text-left whitespace-normal"
+              onClick={() => {
+                applyPreset(id);
+                setOpen(false);
+              }}
+            >
+              <span className="font-medium">{agentPresets[id].label}</span>
+              <span className="text-muted-foreground text-sm leading-relaxed font-normal">
+                {agentPresets[id].description}
+              </span>
+            </Button>
+          ))}
         </div>
-      )}
-    </ConfigurationSection>
+        {ui === "board" && (
+          <div className="grid justify-items-start gap-2 border-t pt-4">
+            <h3 className="text-sm font-medium">Board project template</h3>
+            <p className="text-muted-foreground text-sm leading-relaxed">
+              Factory combines Coding with Board Search, development workflows
+              and a sandbox. Repository access depends on the current Board
+              thread.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                applyFactory();
+                setOpen(false);
+              }}
+            >
+              Apply Factory template
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 };
 
@@ -261,16 +291,8 @@ export const EveCatalog = ({
         label="Agent categories"
         channelCount={channelCount}
         prefix="agent"
+        headerAction={<AgentPresets />}
         sections={[
-          ...(selectedOnly
-            ? []
-            : [
-                {
-                  id: "presets",
-                  title: "Agent presets",
-                  icon: <AgentCategoryIcon category="presets" />,
-                },
-              ]),
           ...(modelSection === undefined
             ? []
             : [
@@ -343,7 +365,6 @@ export const EveCatalog = ({
         }
       >
         <div className="min-w-0 space-y-7">
-          {!selectedOnly && <AgentPresets />}
           {modelSection}
           {!board && installation && unavailable.length > 0 && (
             <ConfigurationSection

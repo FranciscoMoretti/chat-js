@@ -605,12 +605,14 @@ test("Factory template edits survive sharing and configure the generated worker"
     .getByTestId("eve-integration/board-repository")
     .getByRole("checkbox");
   await expect(repository).not.toBeChecked();
+  await page.getByRole("button", { name: "Agent presets" }).click();
   await page.getByRole("button", { name: /^Coding /u }).click();
   await expect(
     page.getByTestId("eve-skill/code-review").getByRole("checkbox")
   ).toBeChecked();
   await expect(repository).not.toBeChecked();
   await uiVerify.snapshot("Board with portable Coding preset");
+  await page.getByRole("button", { name: "Agent presets" }).click();
   await page.getByRole("button", { name: "Apply Factory template" }).click();
   await expect(repository).toBeChecked();
   const model = page.getByRole("textbox", { name: "Model ID" });
@@ -1091,6 +1093,7 @@ test("Board keeps its settings when applying a preset exceeds the EVE item limit
   });
   const params = new URLSearchParams({ ui: "board", tab: "agent", app });
   await page.goto(`/create?${params}`);
+  await page.getByRole("button", { name: "Agent presets" }).click();
   await page.getByRole("button", { name: "Apply Factory template" }).click();
   await expect(
     page.getByText("Could not update project settings")
