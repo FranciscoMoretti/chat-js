@@ -125,6 +125,22 @@ for (const width of [1440, 845, 390]) {
             )
       )
       .toBe(true);
+    const checkMarks = async () => {
+      const marks = gateway.locator("[data-capability-visual]");
+      await expect(marks).toHaveCount(await gateway.getByRole("radio").count());
+      const painted = await gateway
+        .locator("[data-capability-visual], [data-capability-visual] > *")
+        .evaluateAll((nodes) =>
+          nodes
+            .filter(
+              (node) =>
+                getComputedStyle(node).backgroundColor !== "rgba(0, 0, 0, 0)"
+            )
+            .map((node) => node.closest("label")?.textContent)
+        );
+      expect(painted).toEqual([]);
+    };
+    await checkMarks();
     const tileSizes = await gateway.locator("label").evaluateAll((tiles) =>
       tiles.map((tile) => {
         const bounds = tile.getBoundingClientRect();
@@ -157,6 +173,16 @@ for (const width of [1440, 845, 390]) {
     });
     await uiVerify.snapshot("Setup aligned category navigation");
     await page.screenshot({ path: testInfo.outputPath("gateways.png") });
+    if (width === 1440) {
+      const theme = page.getByRole("button", {
+        name: "Toggle theme",
+        exact: true,
+      });
+      await theme.click();
+      await checkMarks();
+      await uiVerify.snapshot("Monochrome gateway marks in dark mode");
+      await theme.click();
+    }
     await expect(
       page.getByRole("button", { name: "Get Code", exact: true })
     ).toHaveCount(1);

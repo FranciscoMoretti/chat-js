@@ -765,35 +765,6 @@
   border-color: var(--choice-ink);
   color: var(--choice-ink);
 }
-:is(.create-root, .create-agent-search) .create-choice [data-capability-visual],
-.create-root .create-symbol {
-  width: 20px;
-  height: 20px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-:is(.create-root, .create-agent-search)
-  .create-choice
-  [data-capability-visual]
-  img {
-  width: 20px;
-  height: 20px;
-  padding: 1px;
-  filter: grayscale(1);
-  border-radius: 3px;
-}
-:is(.create-root, .create-agent-search)
-  .create-choice
-  [data-capability-visual]
-  svg,
-.create-root .create-symbol svg {
-  width: 18px;
-  height: 18px;
-}
 :is(.create-root, .create-agent-search)
   .create-choices
   .create-choice
@@ -966,14 +937,6 @@
   :is([role="radio"], [role="checkbox"])[aria-checked="false"] {
   border-color: light-dark(#918f83, #838175);
   background: none;
-}
-.create-root .create-symbol > span {
-  width: 20px;
-  height: 20px;
-}
-.create-root .create-symbol [data-capability-visual] img {
-  background: #f3f2ed;
-  padding: 2px;
 }
 .create-editor-body .builder-worker-settings {
   align-content: start;

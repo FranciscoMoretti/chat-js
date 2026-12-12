@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import styles from "./capability-visual.module.css";
 import { AgentCategoryIcon } from "./agent-category-icon";
 import { capabilitySymbol } from "./capability-symbol";
 import { capabilityBrandIcon } from "./capability-visuals";
@@ -21,7 +22,7 @@ export const CapabilityVisual = ({
   return (
     <span
       aria-hidden="true"
-      className="bg-muted text-muted-foreground relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border"
+      className={styles.visual}
       data-capability-visual={loaded ? "brand" : fallbackKind}
     >
       {!loaded &&
@@ -34,10 +35,9 @@ export const CapabilityVisual = ({
           key={icon}
           src={icon}
           alt=""
-          width={32}
-          height={32}
+          width={18}
+          height={18}
           loading="lazy"
-          className="absolute size-8 bg-white object-contain p-1.5"
           style={{ opacity: loaded ? 1 : 0 }}
           ref={(element) => {
             // A server-rendered logo may finish before hydration attaches onLoad.

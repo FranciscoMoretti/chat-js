@@ -56,7 +56,7 @@ export const IntegrationChecklist = () => {
           for provider setup.
         </p>
       )}
-      <ul className="divide-y rounded-md border px-3 empty:hidden [&_img]:grayscale">
+      <ul className="divide-y rounded-md border px-3 empty:hidden">
         {steps.map((item) => {
           const info = integrationInfo(item);
           return (

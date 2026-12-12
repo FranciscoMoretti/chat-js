@@ -642,6 +642,14 @@ test("Existing service logos render across every agent category", async ({
   await verifyLogos(services.filter(([id]) => !id.startsWith("channel/")));
   await page.getByRole("button", { name: "Channels", exact: true }).click();
   await verifyLogos(services.filter(([id]) => id.startsWith("channel/")));
+  const themeToggle = page.getByRole("button", {
+    name: "Toggle theme",
+    exact: true,
+  });
+  await uiVerify.snapshot("Monochrome channels in light mode");
+  await themeToggle.click();
+  await uiVerify.snapshot("Monochrome channels in dark mode");
+  await themeToggle.click();
   await page.getByRole("button", { name: "Back to Agent" }).click();
   const capture = async (theme: string) => {
     await jumpToCategory(page, 1440, "Connections", "connection");

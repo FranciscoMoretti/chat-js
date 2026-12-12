@@ -1,0 +1,83 @@
+.visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: color-mix(in srgb, var(--foreground) 80%, transparent);
+}
+
+.visual svg,
+.visual img {
+  width: 18px;
+  height: 18px;
+}
+
+.visual img {
+  position: absolute;
+  object-fit: contain;
+  /* Preserve tonal detail inside multi-part marks such as Teams and Slack. */
+  --ink: brightness(0.55);
+  filter: grayscale(1) var(--ink) opacity(0.82);
+  mix-blend-mode: multiply;
+}
+
+:global(.dark) .visual img {
+  filter: grayscale(1) var(--ink) invert(1) opacity(0.82);
+  mix-blend-mode: screen;
+}
+
+/* Some provider files include their own flat backdrop. Normalize the ink
+   before blending away the backdrop against the current card color. */
+.visual
+  img:is(
+    [src$="/chat-sdk-lark.svg"],
+    [src$="/honeycomb.io.png"],
+    [src$="/miro.svg"],
+    [src$="/recall.png"],
+    [src$="/sent.dm.ico"],
+    [src$="/supermemory.ai.ico"],
+    [src$="/tinybird.co.ico"]
+  ) {
+  --ink: brightness(0.86) contrast(3);
+  scale: 1.35;
+}
+
+.visual
+  img:is(
+    [src$="/blitzreels.com.png"],
+    [src$="/brightdata.svg"],
+    [src$="/browser-use.com.png"],
+    [src$="/browserbase.svg"],
+    [src$="/chat-sdk-kapso.svg"],
+    [src$="/context.dev.png"],
+    [src$="/context7.com.png"],
+    [src$="/embat.io.png"],
+    [src$="/flora.ai.ico"],
+    [src$="/getdial.ai.ico"],
+    [src$="/liveblocks.io.ico"],
+    [src$="/todoist.svg"],
+    [src$="/waydock.ai.ico"],
+    [src$="/zernio.com.ico"]
+  ) {
+  --ink: brightness(0.74) contrast(4.5) invert(1);
+  scale: 1.4;
+}
+
+.visual img[src$="/kernel.sh.ico"] {
+  --ink: brightness(1.45) contrast(2);
+  scale: 1.5;
+}
+
+.visual img[src$="/aws-s3.svg"] {
+  --ink: brightness(0.77) contrast(10) invert(1);
+  width: 24px;
+  max-width: none;
+  height: 24px;
+}
+
+.visual img[src$="/electron.svg"] {
+  --ink: brightness(0) drop-shadow(0 0 0 black);
+  scale: 1.1;
+}
