@@ -70,7 +70,7 @@ for (const width of [1440, 845, 390]) {
     const agentNav = await page
       .getByRole("navigation", { name: "Agent categories" })
       .boundingBox();
-    const agentHeading = await page.locator("#agent-tool h2").boundingBox();
+    const agentHeading = await page.locator("#agent-presets h2").boundingBox();
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
     const setupNav = page.getByRole("navigation", { name: "Setup sections" });
     const setupNavBox = await setupNav.boundingBox();
@@ -433,6 +433,9 @@ for (const width of [390, 1280]) {
     await advanceTo("Plugins");
     await advanceTo("Agent");
     await expect(page.locator(".create-settings")).toBeFocused();
+    await expect(page.locator("#agent-presets h2")).toBeInViewport();
+    await advanceTo("Tools");
+    await expect(page.locator("#agent-tool h2")).toBeInViewport();
     await advanceTo("Connections");
     await expect(page.locator("#agent-connection h2")).toBeInViewport();
     await expect(page.locator("iframe[title=Preview]")).toBeHidden();
@@ -473,6 +476,7 @@ test("filtering selected capabilities resets a restored category", async ({
   await expect(sandbox).toHaveAttribute("aria-current", "location");
   await page.getByRole("button", { name: /^Selected ·/u }).click();
   await expect(page.locator("#agent-tool h2")).toBeInViewport();
+  await expect(page.locator("#agent-presets")).toHaveCount(0);
   await uiVerify.snapshot(
     "Selected capabilities start at Tools after returning to Agent"
   );

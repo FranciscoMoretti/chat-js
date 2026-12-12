@@ -4,6 +4,9 @@ import {
   BookOpen,
   BrainCircuit,
   Layers,
+  FileText,
+  Blocks,
+  SlidersHorizontal,
   MessagesSquare,
   Plug,
   Puzzle,
@@ -12,6 +15,10 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 const categoryIcons: Readonly<Record<string, LucideIcon>> = {
+  presets: SlidersHorizontal,
+  model: BrainCircuit,
+  integration: Blocks,
+  instructions: FileText,
   tool: Wrench,
   sandbox: Cpu,
   connection: Plug,

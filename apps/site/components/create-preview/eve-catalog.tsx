@@ -262,11 +262,15 @@ export const EveCatalog = ({
         channelCount={channelCount}
         prefix="agent"
         sections={[
-          {
-            id: "presets",
-            title: "Agent presets",
-            icon: <AgentCategoryIcon category="presets" />,
-          },
+          ...(selectedOnly
+            ? []
+            : [
+                {
+                  id: "presets",
+                  title: "Agent presets",
+                  icon: <AgentCategoryIcon category="presets" />,
+                },
+              ]),
           ...(modelSection === undefined
             ? []
             : [
@@ -339,7 +343,7 @@ export const EveCatalog = ({
         }
       >
         <div className="min-w-0 space-y-7">
-          <AgentPresets />
+          {!selectedOnly && <AgentPresets />}
           {modelSection}
           {!board && installation && unavailable.length > 0 && (
             <ConfigurationSection
