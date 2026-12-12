@@ -53,6 +53,10 @@ test("preview device stays selected while undo and redo follow appearance edits"
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   const redo = page.getByRole("button", { name: "Redo", exact: true });
   await expect(desktop).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".create-root")).toHaveAttribute(
+    "aria-busy",
+    "false"
+  );
   await desktop.press("ArrowRight");
   await expect(mobile).toBeFocused();
   await mobile.press("Space");

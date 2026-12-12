@@ -547,6 +547,10 @@ test("Workspace and app tabs keep keyboard focus and selection independent", asy
   const plugins = settings.getByRole("tab", { name: "Plugins" });
   const appearance = settings.getByRole("tab", { name: "Appearance" });
   await expect(plugins).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".create-root")).toHaveAttribute(
+    "aria-busy",
+    "false"
+  );
   await app.press("ArrowRight");
   await expect(agent).toBeFocused();
   await expect(app).toHaveAttribute("aria-selected", "true");
