@@ -1,5 +1,7 @@
 "use client";
 
+import { applicationIds } from "../../../../packages/registry/applications";
+import type { ApplicationId } from "../../../../packages/registry/applications";
 import { factoryProject } from "../../../../packages/registry/project-templates";
 import {
   createContext,
@@ -32,7 +34,6 @@ import {
 } from "../create-board-agent";
 import type { BoardAgentDraft } from "../create-board-agent";
 import {
-  appInterfaces,
   defaultFactoryBoardBackend,
   defaultFactoryGateway,
   defaultFactoryHosting,
@@ -40,11 +41,7 @@ import {
   factoryBoardBackends,
   boardInstallation,
 } from "../create-interfaces";
-import type {
-  AppInterface,
-  FactoryBoardBackend,
-  FactoryHosting,
-} from "../create-interfaces";
+import type { FactoryBoardBackend, FactoryHosting } from "../create-interfaces";
 import {
   readInstallationSelection,
   startingInstallation,
@@ -77,7 +74,7 @@ import { projectChannelIds } from "../../../../packages/registry/project-channel
 type ProjectChannel = (typeof projectChannelIds)[number];
 
 type InstallationContextValue = Readonly<{
-  ui: AppInterface;
+  ui: ApplicationId;
   channels: readonly ProjectChannel[];
   setChannels: (channels: ProjectChannel[]) => void;
   applyPreset: (id: AgentPresetId) => void;
@@ -105,7 +102,7 @@ type InstallationContextValue = Readonly<{
   setBoardAuth: (auth: NonNullable<InstallationSelection["auth"]>) => void;
   setBoardBackend: (backend: FactoryBoardBackend) => void;
   updateBoardAgent: (options: Readonly<Partial<BoardAgentDraft>>) => void;
-  setUi: (ui: AppInterface) => void;
+  setUi: (ui: ApplicationId) => void;
   catalog: readonly InstallationCatalogItem[];
   externalEveItems: readonly EveCatalogItem[];
   listedExternalAddresses: ReadonlySet<string>;
@@ -163,7 +160,7 @@ export const InstallationProvider = ({
   const [params, setParams] = useQueryStates({
     app: parseAsString,
     tab: parseAsString,
-    ui: parseAsStringLiteral(appInterfaces),
+    ui: parseAsStringLiteral(applicationIds),
     channels: parseAsArrayOf(parseAsStringLiteral(projectChannelIds)),
     boardItems: parseAsArrayOf(parseAsString),
     boardAuth: parseAsArrayOf(parseAsStringLiteral(authProviders)).withDefault(
