@@ -83,13 +83,11 @@ const verifyPickerFiles = async (cwd: string, selection: string) => {
   const visiblePicker =
     selection === "model-picker" || selection === "parallel-responses";
   for (const file of [
-    "model-selector.tsx",
-    "model-selector-view.tsx",
-    "use-optimistic-model-selection.ts",
+    "chatjs/integrations/chat/model-selector.tsx",
+    "chatjs/ui/model-selector/model-selector-view.tsx",
+    "chatjs/ui/model-selector/use-optimistic-model-selection.ts",
   ]) {
-    expect(existsSync(path.join(cwd, "chatjs/ui/model-selector", file))).toBe(
-      visiblePicker
-    );
+    expect(existsSync(path.join(cwd, file))).toBe(visiblePicker);
   }
   expect(
     existsSync(

@@ -1,7 +1,5 @@
-import { eveCompositionIssue } from "../../../../packages/registry/eve-catalog";
 import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
-import { factoryCapabilityIssue } from "../create-factory-agent";
 import { CapabilityRow } from "./capability-row";
 import { FeatureChoices } from "./installation-choices";
 import { integrationInfo } from "./integration-catalog";
@@ -9,7 +7,7 @@ import type { useCatalogChoices } from "./catalog-choices";
 
 export type CatalogControls = Pick<
   ReturnType<typeof useCatalogChoices>,
-  "board" | "enabled" | "externalRegistryUrls" | "toggle"
+  "board" | "policy" | "enabled" | "externalRegistryUrls" | "toggle"
 >;
 
 export const IntegrationDetails = ({ item }: { item: EveCatalogItem }) => {
@@ -51,7 +49,7 @@ export const IntegrationChoices = ({
   controls: CatalogControls;
   search?: boolean;
 }) => {
-  const { board, enabled, externalRegistryUrls, toggle } = controls;
+  const { board, policy, enabled, externalRegistryUrls, toggle } = controls;
   return (
     <div className={search ? "grid gap-2" : "grid gap-3 md:grid-cols-2"}>
       {apps && apps.length > 0 && (
@@ -64,9 +62,9 @@ export const IntegrationChoices = ({
       )}
       {items.map((item) => {
         const info = integrationInfo(item);
-        const issue = board
-          ? factoryCapabilityIssue(item.id)
-          : eveCompositionIssue(item.id);
+        const issue =
+          policy.classify(item.id).issue ??
+          policy.dependencyIssue(item.id, enabled);
         return (
           <CapabilityRow
             key={item.id}

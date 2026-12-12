@@ -459,6 +459,7 @@ for (const width of [390, 1280]) {
     await advanceTo("Plugins");
     await advanceTo("Agent");
     await expect(page.locator(".create-settings")).toBeFocused();
+    await expect(page.locator("#agent-tool h2")).toBeInViewport();
     await advanceTo("Connections");
     await expect(page.locator("#agent-connection h2")).toBeInViewport();
     await expect(page.locator("iframe[title=Preview]")).toBeHidden();
@@ -499,6 +500,9 @@ test("filtering selected capabilities resets a restored category", async ({
   await expect(sandbox).toHaveAttribute("aria-current", "location");
   await page.getByRole("button", { name: /^Selected ·/u }).click();
   await expect(page.locator("#agent-tool h2")).toBeInViewport();
+  await expect(
+    page.getByRole("button", { name: "Agent presets" })
+  ).toBeVisible();
   await uiVerify.snapshot(
     "Selected capabilities start at Tools after returning to Agent"
   );

@@ -10,11 +10,11 @@ const mocks = vi.hoisted(() => ({
   owns: vi.fn(),
 }));
 vi.mock("../db/eve-subagents", () => ({ getEveSubagent: mocks.child }));
-vi.mock("../env", () => ({
-  env: {
+vi.mock("./connection-env", () => ({
+  getEveEnv: () => ({
     EVE_GATEWAY_SECRET: "fixture-secret",
     WORKFLOW_POSTGRES_URL: "postgresql://local",
-  },
+  }),
 }));
 vi.mock("../db/eve-queries", () => ({
   getDeletingEveConversationForSession: mocks.deleting,

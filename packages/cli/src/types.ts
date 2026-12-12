@@ -24,7 +24,6 @@ const CORE_FEATURE_KEYS = [
   "mcp",
   "projects",
   "feedback",
-  "followupSuggestions",
 ] as const;
 
 type CoreFeatureKey = (typeof CORE_FEATURE_KEYS)[number];

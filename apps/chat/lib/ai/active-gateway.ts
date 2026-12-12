@@ -1,15 +1,19 @@
 import { createGateway } from "@/integrations/providers/gateway";
 import type { GatewayProvider } from "./gateways/registry";
-import { config } from "@/lib/config";
+import {
+  gatewayEnvVariables,
+  gatewayType,
+} from "@/chatjs/providers/gateway-defaults";
 import { createModuleLogger } from "@/lib/logger";
-import { gatewayEnv } from "@/lib/env";
 
 let activeGateway: GatewayProvider | null = null;
 
 export const getActiveGateway = (): GatewayProvider => {
   activeGateway ??= createGateway({
-    env: gatewayEnv,
-    logger: createModuleLogger(`ai/gateways/${config.ai.gateway}`),
+    env: Object.fromEntries(
+      gatewayEnvVariables.map((name) => [name, process.env[name]])
+    ),
+    logger: createModuleLogger(`ai/gateways/${gatewayType}`),
   });
   return activeGateway;
 };

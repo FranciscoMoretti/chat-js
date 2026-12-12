@@ -47,12 +47,12 @@ Choose a model that supports the attached file types. The composer blocks sendin
 
 ## Options
 
-Set limits and accepted types under `attachments` in `chat.config.ts`:
+Set limits and accepted types under `attachments` in `app.config.ts`:
 
-```ts title="chat.config.ts"
-import { defineConfig } from "@/lib/config-schema";
+```ts title="app.config.ts"
+import type { AppConfig } from "@/lib/web-config";
 
-export default defineConfig({
+export default {
   attachments: {
     maxBytes: 1024 * 1024,
     maxDimension: 2048,
@@ -62,7 +62,7 @@ export default defineConfig({
       "application/pdf": [".pdf"],
     },
   },
-});
+} satisfies AppConfig;
 ```
 
 `maxBytes` limits the uploaded size after compression. `maxDimension` limits image width and height when compressing JPEG or PNG files that exceed `maxBytes`. Images already within the byte limit are uploaded unchanged, even if their dimensions are larger.

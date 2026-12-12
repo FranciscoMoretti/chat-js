@@ -9,7 +9,7 @@ import { guestPreviewCatalog } from "./preview-runtime";
 import { SessionContext } from "../../../chat/providers/session-context";
 import { Plugins } from "../../../chat/chatjs/core/ui/slots";
 import { ChatSidebar } from "../../../chat/components/chat/chat-sidebar";
-import { ChatNavigationContext } from "../../../chat/components/chat/chat-navigation";
+import { NavigationContext } from "../../../chat/components/navigation-context";
 import {
   ChatWorkspace,
   ChatWorkspaceProvider,
@@ -107,9 +107,9 @@ export const GuestPreview = ({
   const content = (
     <SessionContext value={guestSession}>
       <Plugins plugins={noPlugins}>
-        <ChatNavigationContext
+        <NavigationContext
           value={{
-            chatId: null,
+            activeId: null,
             navigate: (href) => {
               if (href === "/login") {
                 signIn();
@@ -167,7 +167,7 @@ export const GuestPreview = ({
               </GuestChatLayout>
             </ChatWorkspace>
           </ChatWorkspaceProvider>
-        </ChatNavigationContext>
+        </NavigationContext>
       </Plugins>
     </SessionContext>
   );

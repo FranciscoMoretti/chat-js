@@ -5,33 +5,43 @@ import { handleError } from "#cli/utils/handle-error";
 import { inferPackageManager } from "#cli/utils/get-package-manager";
 import { once } from "node:events";
 import path from "node:path";
+import { existsSync } from "node:fs";
 import { spawn } from "node:child_process";
 
 const EXIT_SUCCESS = 0;
 
 const EVAL_SCRIPT = `
-import userConfig from "./chat.config.ts";
-import { applyDefaults } from "./lib/config-schema";
-console.log(JSON.stringify(applyDefaults(userConfig), null, 2));
+import { config } from "./lib/config";
+import { agentOptions } from "./agent.config.ts";
+import { application } from "./app.config.ts";
+console.log(JSON.stringify({ ...config, application, agentOptions }, null, 2));
 `;
 
-const getTsEvalCommand = (pm: PackageManager): [string, string[]] => {
+const AGENT_EVAL_SCRIPT = `
+import { agentOptions } from "./agent.config.ts";
+console.log(JSON.stringify({ agentOptions }, null, 2));
+`;
+
+const getTsEvalCommand = (
+  pm: PackageManager,
+  script: string
+): [string, string[]] => {
   switch (pm) {
     case "bun": {
-      return ["bun", ["--eval", EVAL_SCRIPT]];
+      return ["bun", ["--eval", script]];
     }
     case "pnpm": {
-      return ["pnpm", ["dlx", "tsx", "--eval", EVAL_SCRIPT]];
+      return ["pnpm", ["dlx", "tsx", "--eval", script]];
     }
     case "yarn": {
-      return ["yarn", ["dlx", "tsx", "--eval", EVAL_SCRIPT]];
+      return ["yarn", ["dlx", "tsx", "--eval", script]];
     }
     case "npm": {
-      return ["npx", ["tsx", "--eval", EVAL_SCRIPT]];
+      return ["npx", ["tsx", "--eval", script]];
     }
     // No default
   }
-  return ["npx", ["tsx", "--eval", EVAL_SCRIPT]];
+  return ["npx", ["tsx", "--eval", script]];
 };
 
 export const config = new Command()
@@ -45,7 +55,12 @@ export const config = new Command()
       const cwd = path.resolve(opts.cwd);
 
       const pm = inferPackageManager(cwd);
-      const [cmd, args] = getTsEvalCommand(pm);
+      const [cmd, args] = getTsEvalCommand(
+        pm,
+        existsSync(path.join(cwd, "app.config.ts"))
+          ? EVAL_SCRIPT
+          : AGENT_EVAL_SCRIPT
+      );
 
       const child = spawn(cmd, args, {
         cwd,

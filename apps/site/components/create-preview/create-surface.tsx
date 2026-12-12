@@ -10,7 +10,7 @@ import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { useDesignSystemSearchParams } from "@/vendor/shadcn-create/lib/search-params";
 import { useInstallation } from "./installation-provider";
 
-import { interfaceLabels } from "@/components/create-interfaces";
+import { interfaceLabel } from "@/components/create-interfaces";
 import { WorkerPreview } from "./worker-workspace";
 import { galleryPreviewScene, previewScenes } from "./preview-capabilities";
 import {
@@ -113,7 +113,7 @@ const PreviewToolbar = ({
       ) : (
         <div className="builder-stage-label">
           <Monitor size={16} />
-          {ui === "none" ? "Worker preview" : `${interfaceLabels[ui]} preview`}
+          {ui === "none" ? "Worker preview" : `${interfaceLabel(ui)} preview`}
         </div>
       )}
       {children}

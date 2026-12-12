@@ -130,7 +130,7 @@ await writeFile(
   )
 );
 await writeFile(
-  path.join(cwd, "agent-options.ts"),
+  path.join(cwd, "agent.config.ts"),
   `import { mockModel } from "eve/evals";
 export const agentOptions = { model: mockModel(({ userMessages }) => {
   const first = userMessages.some(text => text.includes("first-token"));

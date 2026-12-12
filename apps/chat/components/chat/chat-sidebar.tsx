@@ -2,7 +2,7 @@
 import { Suspense, use } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ComponentProps } from "react";
-import { ChatAccount } from "./chat-account";
+import { AccountMenu } from "../account-menu";
 import { EveHistoryList } from "../eve/eve-history-list";
 import {
   Sidebar,
@@ -85,7 +85,7 @@ export const ChatSidebar = ({
   readonly direction?: "ltr" | "rtl";
   readonly ownerId?: Owner | Promise<Owner>;
   readonly history: SidebarData | Promise<SidebarData>;
-  readonly account: ComponentProps<typeof ChatAccount>;
+  readonly account: ComponentProps<typeof AccountMenu>;
   readonly onChatSelect?: (id: string) => void;
   readonly chatId?: string;
   readonly onProjectSelect?: (id: string) => void;
@@ -127,7 +127,7 @@ export const ChatSidebar = ({
     </ScrollArea>
     <SidebarSeparator className="data-horizontal:w-auto" />
     <SidebarFooter>
-      <ChatAccount {...account} />
+      <AccountMenu {...account} />
     </SidebarFooter>
   </Sidebar>
 );

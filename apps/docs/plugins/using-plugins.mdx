@@ -31,7 +31,7 @@ New apps receive an initial migration for their selected plugins. Adding or sync
 
 ### Configuration
 
-Installed source determines which capabilities are available. Keep runtime preferences in `chat.config.ts` and credentials in the environment variables listed by the plugin. For example, Follow-up Suggestions also needs its `enabled` option set to `true`.
+Installed source determines which capabilities are available. Keep runtime preferences in `agent.config.ts` and credentials in the environment variables listed by the plugin. For example, Follow-up Suggestions also needs its `enabled` option set to `true`.
 
 The CLI updates generated plugin lists. Edit the installed plugin components directly, or wrap them in ordinary React components. Typed slots in the app layout determine where contributions appear. `composer-controls.ts` contains app-owned tool controls, while attachment and connector slots sit beside them in the composer JSX.
 

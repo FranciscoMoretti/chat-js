@@ -1,4 +1,4 @@
-import type { AuthenticationConfig } from "./config-schema";
+import type { AuthenticationConfig } from "./web-config";
 
 interface SocialAuthSignInOptions {
   disableRedirect?: boolean;

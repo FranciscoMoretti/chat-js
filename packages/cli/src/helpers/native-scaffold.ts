@@ -17,7 +17,7 @@ import { initializeShadcn, runNativeShadcn } from "./initialize-shadcn";
 import { parseJsonObject, requireJsonObject } from "./json-object";
 import { prepareScaffoldUi } from "./scaffold-ui";
 import { cleanNativeLayoutImports } from "./native-layout";
-import { configureAppIcons } from "../../../../apps/chat/template-appearance";
+import { configureAppIcons } from "../../../ui/next/scripts/configure-app-icons.mts";
 
 const shellFiles = [
   "package.json",
@@ -135,7 +135,7 @@ export const scaffoldNativeProject = async (
       ...requireJsonObject(config.registries, "ChatJS registries"),
     };
     await writeFile(configPath, `${JSON.stringify(native, null, 2)}\n`);
-    await prepareScaffoldUi(cwd);
+    await prepareScaffoldUi(cwd, app);
     await configureAppIcons(cwd);
   } finally {
     await rm(core, { recursive: true, force: true });

@@ -20,9 +20,9 @@ OPENAI_API_KEY=sk-...
 bunx chat-js@beta add --gateway openai
 ```
 
-In your existing `chat.config.ts`, merge the workflow values below into the `ai` block. Keep the other settings for your app.
+In your existing `agent.config.ts`, merge the workflow values below into the `ai` block. Keep the other settings for your app.
 
-```typescript title="chat.config.ts"
+```typescript title="agent.config.ts"
 import { defineConfig } from "@/lib/config-schema";
 
 export default defineConfig({
@@ -55,7 +55,7 @@ Unlike the Vercel and OpenRouter gateways which use `provider/model` format, the
 - `gpt-4o`
 - `o3-mini`
 
-The gateway provides **type-safe model IDs** extracted from the `@ai-sdk/openai` SDK, giving you autocomplete in `chat.config.ts`.
+The gateway provides **type-safe model IDs** extracted from the `@ai-sdk/openai` SDK, giving you autocomplete in `agent.config.ts`.
 
 ## Image Generation
 

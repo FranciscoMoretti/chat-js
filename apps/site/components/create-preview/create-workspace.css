@@ -870,7 +870,10 @@
     padding: 8px;
     font-size: 14px;
   }
-  .create-rail-title,
+  .create-rail-title {
+    display: contents;
+  }
+  .create-rail-title > :is(div, span),
   .create-rail-links {
     display: none;
   }

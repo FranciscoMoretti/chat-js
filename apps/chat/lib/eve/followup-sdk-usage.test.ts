@@ -63,14 +63,12 @@ beforeEach(() => {
   mocks.begin.mockReset();
   mocks.finish.mockReset();
 });
-vi.mock("../config", () => ({
-  config: {
-    ai: {
-      tools: {
-        followupSuggestions: {
-          default: "google/gemini-2.5-flash-lite",
-          enabled: true,
-        },
+vi.mock("../agent-config", () => ({
+  agentConfig: {
+    tools: {
+      followupSuggestions: {
+        default: "google/gemini-2.5-flash-lite",
+        enabled: true,
       },
     },
   },

@@ -185,7 +185,7 @@ const SettingsWorkspace = ({ view, configure }: WorkspaceProps) => {
   }
   return ui === "none" ? (
     <EveCatalog
-      factoryModel={
+      modelSection={
         <ConfigurationSection prefix="agent" id="model" title="Model">
           <WorkerAgent />
         </ConfigurationSection>

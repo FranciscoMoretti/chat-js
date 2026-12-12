@@ -9,7 +9,7 @@ import {
   resolvedItemSchema,
   validateResolvedItems,
 } from "#cli/registry/resolved-items";
-import factoryPreset from "../../../../apps/board/agent-preset.json";
+import { resolveAgentCapabilities } from "../../../registry/agent-capabilities";
 import { boardWorkerFiles } from "./board-application";
 import { optionalDirectoryFiles } from "#cli/utils/installation-files";
 
@@ -73,11 +73,10 @@ const validateWorkerRecipe = (recipe: AgentRecipe) => {
       "Standalone agent recipes can only contain worker dependencies and native EVE sources."
     );
   }
-  const installedItems = (recipe.selection.eve ?? []).filter(
-    (id) =>
-      recipe.selection.app?.kind !== "board" ||
-      !factoryPreset.capabilities.some((item) => item.id === id)
-  );
+  const installedItems = resolveAgentCapabilities(
+    recipe.selection.app?.kind ?? "chat",
+    recipe.selection
+  ).native;
   if (installedItems.length > 0 && (recipe.eve?.length ?? 0) === 0) {
     throw new Error("Recipe is missing its installed EVE source.");
   }

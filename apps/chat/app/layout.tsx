@@ -9,6 +9,7 @@ import { UiDirection, UiTooltipProvider } from "@/providers/ui-direction";
 import React from "react";
 import { Toaster } from "sonner";
 
+import { WebNavigation } from "@/components/web-navigation";
 import { ThemeProvider } from "@/components/theme-provider";
 import { LayoutPlugins } from "@/components/layout-plugins";
 import { config } from "@/lib/config";
@@ -100,7 +101,7 @@ const RootLayout = ({
         >
           <UiTooltipProvider>
             <Toaster position="top-center" />
-            {children}
+            <WebNavigation>{children}</WebNavigation>
           </UiTooltipProvider>
         </ThemeProvider>
       </UiDirection>

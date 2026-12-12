@@ -48,6 +48,7 @@ const settings = vi.hoisted(
     VERCEL_URL: "",
   })
 );
+vi.mock("@/lib/eve/connection-env", () => ({ getEveEnv: () => settings }));
 vi.mock("@/lib/env", () => ({ env: settings }));
 vi.mock("@vercel/oidc", () => ({
   getVercelOidcTokenSync: () => "invocation-token",

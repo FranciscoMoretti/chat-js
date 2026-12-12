@@ -9,58 +9,56 @@ import type { InstallationSelection } from "../../../registry/installation";
 import { toolDefinitionSchema } from "../../../registry/metadata";
 import {
   defaultAgentConfiguration,
-  enabledEveDefaultTools,
   eveDefaultToolIds,
 } from "../../../registry/agent-configuration";
 import {
   eveCategories,
-  eveCompositionIssue,
   eveRegistriesSchema,
 } from "../../../registry/eve-catalog";
 import { createCatalog } from "../../../registry/create-catalog";
 import type { MediaKind } from "../../../registry/provider-capabilities";
-import factoryPreset from "../../../../apps/board/agent-preset.json";
+import {
+  agentPresetIds,
+  agentPresets,
+  applyAgentPreset,
+} from "../../../registry/agent-presets";
+import { applications } from "../../../registry/applications";
 import { projectChannelIds } from "../../../registry/project-channels";
 
-const boardDefaultCapabilities = factoryPreset.capabilities
-  .filter((capability) => capability.default)
-  .map(({ id }) => id);
+import {
+  agentCapability,
+  capabilityPolicy,
+  portableModules,
+  resolveAgentCapabilities,
+} from "../../../registry/agent-capabilities";
 
-export const selectedFactoryCapabilities = (
-  selection: InstallationSelection
-) => {
-  const defaults =
-    selection.agent?.defaultTools === false
-      ? []
-      : boardDefaultCapabilities.filter(
-          (id) =>
-            selection.agent?.disabledDefaultTools?.some(
-              (tool) => tool === id
-            ) !== true
-        );
-  return [...new Set([...defaults, ...(selection.eve ?? [])])];
-};
+export const selectedBoardCapabilities = (selection: InstallationSelection) =>
+  resolveAgentCapabilities("board", selection).selected;
 
-const isFactoryCapability = (id: string) =>
-  factoryPreset.capabilities.some((capability) => capability.id === id) ||
-  factoryPreset.bundled.some((capability) => capability.id === id) ||
-  Object.hasOwn(factoryPreset.unavailable, id);
-
-const editFactoryCapabilities = async (selection: InstallationSelection) => {
-  const current = selectedFactoryCapabilities(selection);
-  const options = factoryPreset.capabilities.map(
-    ({ id, title, description }) => ({
+const editLocalCapabilities = async (selection: InstallationSelection) => {
+  const app = selection.app?.kind ?? "chat";
+  const current = resolveAgentCapabilities(app, selection).selected;
+  const options = [...portableModules, ...applications[app].optional]
+    .filter((item) => agentCapability(app, item.id).kind === "local")
+    .map(({ id, title, description }) => ({
       value: id,
       label: title,
       hint: description,
-    })
-  );
+    }));
   const capabilities = await chooseMany(
-    "Which Factory capabilities would you like to enable?",
+    "Which agent capabilities would you like to enable?",
     options,
     current.filter((id) => options.some((option) => option.value === id))
   );
   if (capabilities !== undefined) {
+    const policy = capabilityPolicy(app);
+    const missing = capabilities.flatMap(
+      (id) => policy.dependencyIssue(id, capabilities) ?? []
+    );
+    if (missing.length) {
+      log.warn(missing.join(" "));
+      return;
+    }
     selection.agent = {
       ...(selection.agent ?? defaultAgentConfiguration),
       defaultTools: false,
@@ -150,30 +148,6 @@ const editAppTools = async (
   }
 };
 
-const editDefaultTools = async (
-  selection: InstallationSelection
-): Promise<void> => {
-  const options = eveDefaultToolIds.map((id) => ({
-    value: id,
-    label: id.slice("tool/".length).replaceAll("_", " "),
-  }));
-  const selected = await chooseMany(
-    "Which default EVE tools would you like to enable?",
-    options,
-    [...enabledEveDefaultTools(selection.agent)]
-  );
-  if (selected === undefined) {
-    return;
-  }
-  selection.agent = {
-    ...(selection.agent ?? defaultAgentConfiguration),
-    defaultTools: true,
-    disabledDefaultTools: eveDefaultToolIds.filter(
-      (id) => !selected.includes(id)
-    ),
-  };
-};
-
 export const editExternalMedia = async (
   selection: InstallationSelection,
   cwd: string,
@@ -217,14 +191,12 @@ export const editExternalMedia = async (
   return true;
 };
 
-const loadEveCatalog = async (board: boolean) => {
+const loadEveCatalog = async (selection: InstallationSelection) => {
   const items = await createCatalog.eveItem.choices.load();
   return items.filter(
     (item) =>
-      !(board
-        ? isFactoryCapability(item.id)
-        : eveDefaultToolIds.some((id) => id === item.id)) &&
-      eveCompositionIssue(item.id) === undefined
+      agentCapability(selection.app?.kind ?? "chat", item.id).kind ===
+        "native" && !eveDefaultToolIds.some((id) => id === item.id)
   );
 };
 
@@ -293,14 +265,8 @@ const editEveAddresses = async (
           if (!parsed.success) {
             return parsed.error.issues[0]?.message;
           }
-          if (selection.app?.kind === "board") {
-            if (isFactoryCapability(parsed.data)) {
-              return "Factory manages this capability through its worker preset.";
-            }
-          } else if (eveDefaultToolIds.some((tool) => tool === parsed.data)) {
-            return "Use Default EVE tools to configure this tool.";
-          }
-          return eveCompositionIssue(parsed.data);
+          return agentCapability(selection.app?.kind ?? "chat", parsed.data)
+            .issue;
         }
       );
       if (id !== undefined) {
@@ -355,7 +321,8 @@ const editAgentTools = async (
   cwd: string,
   getCatalog: () => ReturnType<typeof loadEveCatalog>
 ): Promise<void> => {
-  const board = selection.app?.kind === "board" ? selection.app : undefined;
+  const board = selection.app?.kind === "board";
+
   for (;;) {
     /* eslint-disable no-await-in-loop -- Tools returns here after each edit. */
     const action = await choose("Tools", [
@@ -364,9 +331,7 @@ const editAgentTools = async (
         : [{ value: "app", label: createCatalog.tool.label }]),
       {
         value: "default",
-        label: board
-          ? "Factory capabilities"
-          : createCatalog.disabledDefaultTool.label,
+        label: "Tools, skills and instructions",
       },
       { value: "eve", label: "More EVE tools" },
       ...(board || selection.app?.kind === "none"
@@ -381,9 +346,7 @@ const editAgentTools = async (
       await editAppTools(selection, cwd);
     }
     if (action === "default") {
-      await (board
-        ? editFactoryCapabilities(selection)
-        : editDefaultTools(selection));
+      await editLocalCapabilities(selection);
     }
     if (action === "media") {
       await editExternalMedia(selection, cwd);
@@ -414,12 +377,13 @@ export const editAgent = async (
   ];
   let loaded: Awaited<ReturnType<typeof loadEveCatalog>> | undefined;
   const getCatalog = async () => {
-    loaded ??= await loadEveCatalog(board);
+    loaded ??= await loadEveCatalog(selection);
     return loaded;
   };
   for (;;) {
     // eslint-disable-next-line no-await-in-loop -- Agent can be edited in any order.
     const section = await choose("What would you like to configure in Agent?", [
+      { value: "preset", label: "Apply an agent preset" },
       ...categories,
       ...(board || selection.app?.kind === "none"
         ? []
@@ -431,7 +395,20 @@ export const editAgent = async (
       return;
     }
     /* eslint-disable no-await-in-loop -- Each selection edits the current Agent configuration. */
-    if (section === "channel") {
+    if (section === "preset") {
+      const id = await choose("Which starting capabilities?", [
+        ...agentPresetIds.map((value) => ({
+          value,
+          label: agentPresets[value].label,
+          hint: agentPresets[value].description,
+        })),
+        back,
+      ]);
+      const preset = agentPresetIds.find((value) => value === id);
+      if (preset) {
+        Object.assign(selection, applyAgentPreset(selection, preset));
+      }
+    } else if (section === "channel") {
       const channels = await chooseMany(
         "Which channels should receive messages for this agent?",
         projectChannelIds.map((value) => ({ value, label: value })),

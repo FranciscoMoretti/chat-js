@@ -1,3 +1,6 @@
+import { workerRoot as boardWorker } from "../../../../apps/board/lib/eve/worker-root";
+import { workerRoot as chatWorker } from "../../../../apps/chat/lib/eve/worker-root";
+import { applications } from "../../../registry/applications";
 import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -23,13 +26,7 @@ test("Board channel installation preserves existing mounts and configures the pr
       "ALREADY_HERE=1\nSLACK_BOT_TOKEN=\n"
     );
     const install = async () => {
-      await installProjectChannels(
-        worker,
-        ["slack", "whatsapp"],
-        "bun",
-        "board",
-        root
-      );
+      await installProjectChannels(root, ["slack", "whatsapp"], "bun", "board");
     };
     await install();
     await install();
@@ -57,4 +54,9 @@ test("Board channel installation preserves existing mounts and configures the pr
   } finally {
     await rm(root, { force: true, recursive: true });
   }
+});
+
+test("packaging and each standalone web host agree on the worker directory", () => {
+  expect(applications.board.workerRoot).toBe(boardWorker);
+  expect(applications.chat.workerRoot).toBe(chatWorker);
 });

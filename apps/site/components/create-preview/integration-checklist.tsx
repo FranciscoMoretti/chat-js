@@ -1,3 +1,4 @@
+import { applications } from "../../../../packages/registry/applications";
 import { ArrowUpRight } from "lucide-react";
 import { CapabilityVisual } from "./capability-visual";
 import { useIntegrationCatalog } from "./catalog-choices";
@@ -7,6 +8,7 @@ import { integrationInfo } from "./integration-catalog";
 
 export const IntegrationChecklist = () => {
   const { ui } = useInstallation();
+  const { workerRoot } = applications[ui];
   const { integrations, error, isLoading, hasEveSetup } =
     useIntegrationCatalog();
   const steps = integrations.filter(
@@ -45,9 +47,7 @@ export const IntegrationChecklist = () => {
         <p className="text-muted-foreground text-xs">
           Follow{" "}
           <code className="break-all">
-            {ui === "board"
-              ? "integrations/factory/chatjs/eve-setup.md"
-              : "chatjs/eve-setup.md"}
+            {workerRoot === "." ? "" : `${workerRoot}/`}chatjs/eve-setup.md
           </code>{" "}
           for provider setup.
         </p>

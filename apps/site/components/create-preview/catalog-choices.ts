@@ -3,12 +3,16 @@
 import useSWR from "swr";
 import { portableChatjsCapabilities } from "../../../../packages/registry/chatjs-capabilities";
 import { channelDirectory } from "./integration-catalog";
+import {
+  capabilityPolicy,
+  portableModules,
+  resolveAgentCapabilities,
+} from "../../../../packages/registry/agent-capabilities";
 import { projectChannelIds } from "../../../../packages/registry/project-channels";
 import { createCatalog } from "../../../../packages/registry/create-catalog";
 
 import {
   defaultAgentConfiguration,
-  enabledEveDefaultTools,
   eveDefaultToolIds,
 } from "../../../../packages/registry/agent-configuration";
 
@@ -23,9 +27,9 @@ import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 import { useInstallation } from "./installation-provider";
 
 import {
-  factoryCapabilities,
-  factoryRequiredCapabilities,
-} from "../create-factory-agent";
+  boardCapabilities,
+  boardRequiredCapabilities,
+} from "../create-board-agent";
 import {
   registryDiscoveryUrl,
   unavailableRegistryItems,
@@ -47,10 +51,12 @@ const boardCatalogItems = (data: readonly EveCatalogItem[]) => {
       .filter((item) => item.requiresChatJS !== true)
       .map((item) => [item.id, item])
   );
-  const bundled = new Set(factoryRequiredCapabilities.map(({ id }) => id));
+  const bundled = new Set<string>(
+    boardRequiredCapabilities.map(({ id }) => id)
+  );
   for (const capability of [
-    ...factoryCapabilities,
-    ...factoryRequiredCapabilities,
+    ...boardCapabilities,
+    ...boardRequiredCapabilities,
   ]) {
     const current = boardItems.get(capability.id);
     const fallback = selectedCapability(capability.id);
@@ -62,7 +68,7 @@ const boardCatalogItems = (data: readonly EveCatalogItem[]) => {
       category: capability.id.split("/")[0],
       title: current?.title ?? capability.title,
       description: current?.description ?? capability.description,
-      source: included ? "Factory" : (current?.source ?? fallback.source),
+      source: included ? "Board" : (current?.source ?? fallback.source),
       docs:
         current?.docs ?? (included ? "https://eve.dev/docs" : fallback.docs),
     });
@@ -82,20 +88,20 @@ export const useCatalogChoices = () => {
     resolution,
     update,
     catalog,
-    factoryAgent,
-    updateFactoryAgent,
+    boardAgent,
+    updateBoardAgent,
   } = useInstallation();
   const board = ui === "board";
   const selected = board
-    ? factoryAgent.capabilities
+    ? boardAgent.capabilities
     : (installation?.[createCatalog.eveItem.target] ?? []);
+  const capabilities = resolveAgentCapabilities(ui, installation ?? {});
   const enabled = [
     ...new Set([
       ...selected,
       ...channels.map((id) => `channel/${id}`),
-      ...(board
-        ? factoryRequiredCapabilities.map(({ id }) => id)
-        : enabledEveDefaultTools(installation?.agent)),
+      ...capabilities.selected,
+      ...capabilities.required,
     ]),
   ];
   const selectedAppTools =
@@ -158,7 +164,7 @@ export const useCatalogChoices = () => {
       ? [...selected, id]
       : selected.filter((item) => item !== id);
     if (board) {
-      updateFactoryAgent({ capabilities: selection });
+      updateBoardAgent({ capabilities: selection });
       return;
     }
     if (!installation) {
@@ -193,6 +199,7 @@ export const useCatalogChoices = () => {
   };
   return {
     appTools,
+    policy: capabilityPolicy(ui),
     board,
     enabled,
     selected,
@@ -209,42 +216,50 @@ export const useCatalogChoices = () => {
 
 // Share one catalog snapshot across Agent, the App summary and setup checklists.
 export const useIntegrationCatalog = () => {
-  const {
-    ui,
-    installation,
-    factoryAgent,
-    channels,
-    externalEveItems,
-    catalog,
-  } = useInstallation();
+  const { ui, installation, boardAgent, channels, externalEveItems, catalog } =
+    useInstallation();
   const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
     "/api/eve-catalog",
     fetchCatalog,
     { revalidateOnFocus: false, shouldRetryOnError: false }
   );
   const selected =
-    ui === "board" ? factoryAgent.capabilities : (installation?.eve ?? []);
-  const ids = new Set([
-    ...channels.map((name) => `channel/${name}`),
-    ...selected,
-  ]);
+    ui === "board" ? boardAgent.capabilities : (installation?.eve ?? []);
+  const { native } = resolveAgentCapabilities(ui, { eve: selected });
+  // Imported adapters must stay visible for removal even when the CLI rejects them.
+  const projectIds = channels.map((name) => `channel/${name}`);
+  const channelIds = new Set([...projectIds, ...selected]);
+  const setupIds = new Set([...projectIds, ...native]);
   const providers =
     ui === "board"
       ? boardCatalogItems(data ?? [])
       : [...(data ?? []), ...externalEveItems];
-  const items = [...providers, ...portableChatjsCapabilities(catalog)];
-  const directory = channelDirectory(items, ids);
-  const selectedChannels = directory.filter((item) => ids.has(item.id));
+  const items = [
+    ...providers,
+    ...portableModules
+      .filter((module) => !providers.some((item) => item.id === module.id))
+      .map(({ id, title, description }) => ({
+        ...selectedCapability(id),
+        title,
+        description,
+        category: id.split("/")[0],
+      })),
+    ...portableChatjsCapabilities(catalog),
+  ];
+  const directory = channelDirectory(items, channelIds);
+  const selectedChannels = directory.filter((item) => channelIds.has(item.id));
   const integrations = [
-    ...selectedChannels,
-    ...items.filter((item) => item.category !== "channel" && ids.has(item.id)),
+    ...selectedChannels.filter((item) => setupIds.has(item.id)),
+    ...items.filter(
+      (item) => item.category !== "channel" && setupIds.has(item.id)
+    ),
   ];
   return {
     items,
     directory,
     selectedChannels,
-    // The CLI writes a setup file for every EVE selection, even an unlisted address.
-    hasEveSetup: selected.length > 0,
+    // Only native EVE installs generate a setup file, including unlisted addresses.
+    hasEveSetup: native.length > 0,
     integrations,
     error,
     isLoading,

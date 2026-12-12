@@ -27,7 +27,8 @@ export const installationFileKind = (
   }
   if (
     file.startsWith("integrations/") ||
-    file === "chat.config.ts" ||
+    file === "app.config.ts" ||
+    file === "agent.config.ts" ||
     file === ".env.example"
   ) {
     return "application";

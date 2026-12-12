@@ -1,8 +1,8 @@
-import type { AuthProvider, CoreFeatureKey, Gateway } from "#cli/types";
+import type { AuthProvider, Gateway } from "#cli/types";
 import {
   describeChatConfig,
   starterChatDefaults,
-} from "../../../../apps/chat/starter-config";
+} from "../../../web/starter-config";
 import type { GatewayDefinition } from "../../../registry/src/gateways/definition";
 import type { ReadonlyInput } from "./readonly-input";
 import { builtInGateways } from "#cli/registry/gateways";
@@ -186,13 +186,11 @@ const toConfigInput = (
     appUrl: string;
     gateway: Gateway;
     gatewayDefaults?: GatewayDefinition["defaults"];
-    coreFeatures: Record<CoreFeatureKey, boolean>;
     auth: Record<AuthProvider, boolean>;
   }>
 ): {
   ai: {
     gateway: Gateway;
-    tools: { followupSuggestions: { enabled: boolean } };
   };
   appName: string;
   appPrefix: string;
@@ -201,11 +199,6 @@ const toConfigInput = (
 } => ({
   ai: {
     gateway: input.gateway,
-    tools: {
-      followupSuggestions: {
-        enabled: input.coreFeatures.followupSuggestions,
-      },
-    },
   },
   appName: input.appName,
   appPrefix: input.appPrefix,
@@ -220,40 +213,32 @@ export const buildConfigTs = (
     appUrl: string;
     gateway: Gateway;
     gatewayDefaults?: GatewayDefinition["defaults"];
-    coreFeatures: Record<CoreFeatureKey, boolean>;
     auth: Record<AuthProvider, boolean>;
   }>
-): string => {
+): { app: string; agent: string } => {
   const partial = toConfigInput(input);
   const { ai, ...appConfig } = partial;
   const defaults = defaultsFor(input);
-  const { roles, ...gatewayDefaults } = defaults;
+  const { roles: _roles, ...gatewayDefaults } = defaults;
   const fullConfig = {
-    ...starterChatDefaults(appConfig),
     ai: {
       ...gatewayDefaults,
       ...ai,
-      tools: {
-        followupSuggestions: {
-          default: roles.fast,
-          ...ai.tools.followupSuggestions,
-        },
-      },
     },
   };
 
-  return `import { defineConfig } from "@/lib/config-schema";
+  return {
+    app: `import type { AppConfig } from "./lib/web-config";
 
-/**
- * ChatJS Configuration
- *
- * Edit this file to customize your app.
- * @see https://chatjs.dev/docs/reference/config
- */
-const config = defineConfig({
+export default {
+${generateConfig(starterChatDefaults(appConfig), INDENTATION_STEP, "")}
+} satisfies AppConfig;
+`,
+    agent: `import { defineConfig } from "./lib/config-schema";
+
+export default defineConfig({
 ${generateConfig(fullConfig, INDENTATION_STEP, "")}
 });
-
-export default config;
-`;
+`,
+  };
 };

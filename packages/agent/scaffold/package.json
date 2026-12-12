@@ -9,7 +9,7 @@
     "agent:info": "eve info --json"
   },
   "dependencies": {
-    "eve": "1.6.0"
+    "eve": "1.10.0"
   },
   "engines": {
     "node": ">=24"

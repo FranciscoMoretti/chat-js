@@ -45,14 +45,18 @@ const verifyEnvironmentBoundaries = (
 ): void => {
   for (const [file, reader] of [
     ["chatjs/plugins/mcp/setup.ts", "./validate-env"],
+    ["chatjs/plugins/mcp/db/mcp-oauth-lock.ts", "@/lib/hosting-env"],
   ] as const) {
     expect(required(expected, file)).toContain(`from "${reader}"`);
     expect(required(expected, file)).not.toContain('from "@/lib/env"');
   }
-  // Database credentials still belong to core, even for an installable query.
-  expect(
-    required(expected, "chatjs/plugins/mcp/db/mcp-oauth-lock.ts")
-  ).toContain('from "@/lib/env"');
+  for (const file of [
+    "chatjs/plugins/followup-suggestions/generate-suggestions.ts",
+    "chatjs/tools/generate-image/image-model.ts",
+    "chatjs/tools/generate-video/tool.ts",
+  ]) {
+    expect(required(expected, file)).not.toContain('from "@/lib/config"');
+  }
 };
 
 const verifyExcludedFiles = (

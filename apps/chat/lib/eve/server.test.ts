@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
     WORKFLOW_POSTGRES_URL: "postgres://localhost/test",
   },
 }));
-vi.mock("@/lib/env", () => ({ env: mocks.env }));
+vi.mock("@/lib/eve/connection-env", () => ({ getEveEnv: () => mocks.env }));
 vi.mock("@vercel/oidc", () => ({ getVercelOidcTokenSync: mocks.oidc }));
 
 beforeEach(() => {

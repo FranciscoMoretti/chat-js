@@ -1,10 +1,27 @@
-import { aiConfigSchema, applyDefaults, defineConfig } from "./config-schema";
+import { aiConfigSchema, applyDefaults } from "./ai-config";
+import { defineConfig } from "./config-schema";
 
 import { expect, test } from "vitest";
 import {
   gatewayModelDefaults,
   gatewayType,
 } from "@/chatjs/providers/gateway-defaults";
+
+test("installed follow-ups use the gateway fast model and respect explicit opt-out", () => {
+  expect(applyDefaults(defineConfig({})).ai.tools.followupSuggestions).toEqual({
+    enabled: true,
+    default: gatewayModelDefaults.roles.fast,
+  });
+  const disabled = defineConfig({
+    ai: {
+      gateway: gatewayType,
+      tools: { followupSuggestions: { enabled: false } },
+    },
+  });
+  expect(applyDefaults(disabled).ai.tools.followupSuggestions.enabled).toBe(
+    false
+  );
+});
 
 test("partial tool and workflow overrides retain required sibling defaults", () => {
   const input = defineConfig({

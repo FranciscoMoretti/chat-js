@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
 import { gatewayMetadata } from "../../registry/src/gateways/metadata";
-import factoryPackage from "../../../apps/board/scaffold/integrations/factory/package.json";
+import { factoryProject } from "../../registry/project-templates";
+import factoryPackage from "../../../apps/board/integrations/factory/package.json";
 import cliPackage from "../package.json";
 import { GATEWAYS } from "../src/types";
 import { externalGatewayFixture } from "./external-gateway";
@@ -275,6 +276,9 @@ afterAll(async () => {
   });
 });
 
+const workerFile = (directory: string, file: string) =>
+  Bun.file(nodePath.join(directory, "integrations/factory/agent", file));
+
 it("creates a Board with its selected Search plugin and replays the worker and migration", async () => {
   const selection = {
     app: {
@@ -283,7 +287,7 @@ it("creates a Board with its selected Search plugin and replays the worker and m
       hosting: "self-hosted",
     },
     agent: { reasoning: "low", defaultTools: false },
-    eve: ["tool/glob", "@chatjs/deep-research"],
+    eve: [...factoryProject.eve, "@chatjs/deep-research"],
     channels: ["slack"],
     gateway: "openai-compatible",
     storage: { source: "memory" },
@@ -335,6 +339,14 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   ).toBe(true);
   const installedFile = (file: string) => Bun.file(nodePath.join(cwd, file));
   const chatOnly = [
+    "app/api/cron/cleanup/route.ts",
+    "lib/eve/single-creation.ts",
+    "lib/eve/single-turn.ts",
+    "lib/eve/model-selection.ts",
+    "lib/ai/web-chat-models.ts",
+    "chatjs/generated/installed-creation.ts",
+    "chatjs/generated/installed-submit-turn.ts",
+    "chatjs/generated/installed-turn-models.ts",
     "agent/agent.ts",
     "agent/channels/slack.ts",
     "lib/eve/installed-tools.test.ts",
@@ -348,11 +360,18 @@ it("creates a Board with its selected Search plugin and replays the worker and m
     )
   ).toEqual(chatOnly.map(() => false));
   const boardFiles = [
+    "components/composer/composer.tsx",
+    "components/account-menu.tsx",
+    "lib/eve/resolve-model.ts",
+    "lib/db/auth-schema.ts",
     "app/page.tsx",
     "app/(auth)/login/page.tsx",
-    "app/(chat)/settings/page.tsx",
+    "app/settings/page.tsx",
     "app/board/[[...path]]/page.tsx",
     "app/api/board/[[...path]]/route.ts",
+    "integrations/factory/lib/board/board-client.ts",
+    "integrations/factory/lib/board/factory.ts",
+    "integrations/factory/lib/board/channels.ts",
     "integrations/factory/hosting/backend.ts",
     "integrations/factory/hosting/sync.ts",
     "integrations/factory/agent/channels/slack.ts",
@@ -365,17 +384,17 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   expect(await installedFile("integrations/database.ts").text()).toContain(
     "integrations/factory/lib/account-schema.ts"
   );
-  expect(await installedFile("application.config.ts").text()).toContain(
+  expect(await installedFile("app.config.ts").text()).toContain(
     'slackDelivery: "eve"'
   );
   const search = "chatjs/generated/installed-board-search.ts";
   const chatSearch = "chatjs/plugins/search/db/search-schema.ts";
-  expect(
-    await Bun.file(nodePath.join(cwd, "application.config.ts")).text()
-  ).toContain('boardBackend: "postgres"');
-  expect(
-    await Bun.file(nodePath.join(cwd, "application.config.ts")).text()
-  ).toContain('boardHosting: "self-hosted"');
+  expect(await Bun.file(nodePath.join(cwd, "app.config.ts")).text()).toContain(
+    'boardBackend: "postgres"'
+  );
+  expect(await Bun.file(nodePath.join(cwd, "app.config.ts")).text()).toContain(
+    'boardHosting: "self-hosted"'
+  );
   const deployment = await Bun.file(nodePath.join(cwd, "vercel.json")).text();
   expect(deployment).not.toContain("experimentalTriggers");
   expect(await Bun.file(nodePath.join(cwd, search)).text()).toContain(
@@ -385,6 +404,11 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   expect(
     recipe.board?.some((file) => file.content.includes("FactoryBoardAccount"))
   ).toBe(true);
+  expect(
+    recipe.board?.some((file) =>
+      file.content.includes('CREATE TABLE "EveChat"')
+    )
+  ).toBe(false);
   await expectFactoryVersions(cwd);
   await run(cwd, ["bun", "run", "test:types"]);
 
@@ -434,8 +458,36 @@ it("creates a Board with its selected Search plugin and replays the worker and m
     plugins: [],
   });
   const minimal = nodePath.join(root, plain);
+  await Promise.all(
+    [
+      "hooks/credentials.ts",
+      "sandbox.ts",
+      "tools/bash.ts",
+      "instructions/factory.ts",
+      "skills/open-pr/SKILL.md",
+    ].map(async (file) => {
+      expect(await workerFile(minimal, file).exists()).toBe(false);
+      expect(await workerFile(cwd, file).exists()).toBe(true);
+      expect(await workerFile(replay, file).exists()).toBe(true);
+    })
+  );
+  await Promise.all(
+    [
+      "channels/eve.ts",
+      "tools/vb.ts",
+      "instructions/board.ts",
+      "tools/end_turn.ts",
+    ].map(async (file) => {
+      expect(await workerFile(minimal, file).exists()).toBe(true);
+    })
+  );
   expect(
-    await Bun.file(nodePath.join(minimal, "application.config.ts")).text()
+    parseAgentRecipe(await Bun.file(nodePath.join(minimal, recipePath)).json())
+      .selection.agent?.defaultTools
+  ).toBe(false);
+  await run(minimal, ["bun", "run", "test:types"]);
+  expect(
+    await Bun.file(nodePath.join(minimal, "app.config.ts")).text()
   ).toContain('slackDelivery: "board"');
   expect(
     await Bun.file(
@@ -664,7 +716,7 @@ const verifyOptionalToolFiles = async (
     ).exists()
   ).toBe(gateway === "vercel");
   expect(
-    await readFile(nodePath.join(cwd, "chat.config.ts"), "utf-8")
+    await readFile(nodePath.join(cwd, "agent.config.ts"), "utf-8")
   ).not.toMatch(/(?:image|video):\s*\{[^}]*\benabled:/u);
 };
 
@@ -954,8 +1006,9 @@ assert.equal(result.text, "External gateway works.");
     await writeFile(
       nodePath.join(cwd, "probe-config.ts"),
       `import { getProvider } from "files-sdk/providers";
-import config from "./chat.config";
-import { applyDefaults, aiConfigSchema } from "./lib/config-schema";
+import config from "./agent.config";
+import { applyDefaults } from "./lib/ai-config";
+import { aiConfigSchema } from "./lib/ai-config";
 import assert from "node:assert/strict";
 assert.ok(getProvider("vercel-blob"));
 assert.equal(applyDefaults(config).ai.gateway, "${gateway}");
@@ -1103,6 +1156,38 @@ assert.equal(aiConfigSchema.safeParse({ ...ai, tools: { ...ai.tools, video: { de
   }, 180_000);
 }
 
+it("Coding installs ordinary EVE files without Board access in Chat and standalone", async () => {
+  await Promise.all(
+    (["none", "chat"] as const).map(async (app) => {
+      const directory = `coding-${app}`;
+      const cwd = nodePath.join(root, directory);
+      await run(root, [
+        "node",
+        cliEntry,
+        "create",
+        directory,
+        "--yes",
+        "--app",
+        app,
+        "--agent-preset",
+        "coding",
+      ]);
+      const file = (name: string) =>
+        Bun.file(nodePath.join(cwd, "agent", name));
+      expect(await file("tools/bash.ts").text()).toContain("eve/tools/bash");
+      expect(await file("skills/code-review/SKILL.md").exists()).toBe(true);
+      expect(await file("instructions/coding.ts").exists()).toBe(true);
+      expect(await file("hooks/credentials.ts").exists()).toBe(false);
+      expect(await file("instructions/factory.ts").exists()).toBe(false);
+      await run(cwd, [
+        "bun",
+        "run",
+        app === "chat" ? "test:types" : "agent:info",
+      ]);
+    })
+  );
+}, 180_000);
+
 it("native tools: a minimal scaffold installs external EVE tools and preserves durable usage", async () => {
   const cwd = nodePath.join(root, "native");
   await run(root, [
@@ -1176,7 +1261,7 @@ for (const installAtCreation of [false, true]) {
       ).exists()
     ).toBe(true);
     expect(
-      await readFile(nodePath.join(cwd, "chat.config.ts"), "utf-8")
+      await readFile(nodePath.join(cwd, "agent.config.ts"), "utf-8")
     ).not.toMatch(/\bmcp:/u);
     if (!installAtCreation) {
       await run(cwd, ["bun", "run", "test:types"]);
@@ -1233,8 +1318,8 @@ requireCredentials("mcp", descriptor.envRequirements, {NODE_ENV: "test", MCP_ENC
     );
     await run(cwd, ["bun", "mcp-setup-probe.ts"]);
     if (!installAtCreation) {
-      const previousConfig = `${await readFile(nodePath.join(cwd, "chat.config.ts"), "utf-8")}\n// User model configuration remains editable.\n`;
-      await writeFile(nodePath.join(cwd, "chat.config.ts"), previousConfig);
+      const previousConfig = `${await readFile(nodePath.join(cwd, "agent.config.ts"), "utf-8")}\n// User model configuration remains editable.\n`;
+      await writeFile(nodePath.join(cwd, "agent.config.ts"), previousConfig);
       const gatewayCore = nodePath.join(cwd, "chatjs/core/gateway/runtime.ts");
       const editedCore = `${await readFile(gatewayCore, "utf-8")}\n// Local gateway runtime customization.\n`;
       await writeFile(gatewayCore, editedCore);
@@ -1290,7 +1375,7 @@ requireCredentials("mcp", descriptor.envRequirements, {NODE_ENV: "test", MCP_ENC
         )
       ).toContain("after-gateway");
       const nextConfig = await readFile(
-        nodePath.join(cwd, "chat.config.ts"),
+        nodePath.join(cwd, "agent.config.ts"),
         "utf-8"
       );
       expect(nextConfig).toBe(

@@ -1,3 +1,4 @@
+import { requiresGuestBalanceMigrationRollout } from "./guest-balance-rollout";
 import path from "node:path";
 
 import { config } from "dotenv";
@@ -10,7 +11,6 @@ import { databaseConnection } from "./connection";
 import {
   KNOWN_CHATJS_TABLE_NAMES,
   getMigrationHistoryProblem,
-  requiresGuestBalanceMigrationRollout,
 } from "./migration-history";
 
 config({

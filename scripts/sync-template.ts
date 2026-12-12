@@ -1,13 +1,16 @@
 #!/usr/bin/env bun
+import type { WebApplicationId } from "../packages/registry/applications";
 import {
-  chatProductPaths,
-  isChatProductPath,
-} from "../packages/cli/src/helpers/product-template";
+  applications,
+  applicationIds,
+} from "../packages/registry/applications";
+import { parseArgs } from "node:util";
+import { nextHost } from "../packages/web/next-host";
 import {
-  boardTemplateFiles,
-  writeBoardTemplate,
-} from "../apps/board/template-source";
-import { existsSync } from "node:fs";
+  boardSources,
+  boardAgentRoot,
+  isBoardChannelFile,
+} from "./board-sources";
 import {
   cp,
   mkdir,
@@ -19,7 +22,7 @@ import {
 } from "node:fs/promises";
 import {
   normalizeScaffoldContent,
-  shouldCopyChatAppFile,
+  shouldCopyProductFile,
   shouldCopyElectronFile,
 } from "../packages/cli/src/helpers/scaffold-content";
 import { collectSnapshot } from "./sync-template-snapshot";
@@ -39,28 +42,18 @@ const MANIFEST_INDENT_SPACES = 2;
 const EMPTY_IMPORT_LIST_LENGTH = 0;
 const FAILURE_EXIT_STATUS = 1;
 const rootDir = resolve(import.meta.dir, "..");
-const isCheck = process.argv.includes("--check");
+const {
+  values: { app, check },
+} = parseArgs({
+  options: { app: { type: "string" }, check: { type: "boolean" } },
+});
+if (app !== undefined && !applicationIds.some((id) => id === app)) {
+  throw new Error("Expected --app chat, board, or none.");
+}
 const rootPackageJsonPath = join(rootDir, "package.json");
 
 // --- chat-app ---
-const sourceDir = join(rootDir, "apps", "chat");
 const templateDir = join(rootDir, "packages", "cli", "templates", "host");
-const chatProductDir = join(
-  rootDir,
-  "packages",
-  "cli",
-  "templates",
-  "chat-app"
-);
-
-const boardTemplateDir = join(
-  rootDir,
-  "packages",
-  "cli",
-  "templates",
-  "board-app"
-);
-
 // --- electron ---
 const electronSourceDir = join(rootDir, "apps", "electron");
 const electronTemplateDir = join(
@@ -72,9 +65,6 @@ const electronTemplateDir = join(
 );
 
 // ─── chat-app filter ────────────────────────────────────────────────────────
-
-const shouldCopyFilePath = (filePath: string): boolean =>
-  shouldCopyChatAppFile(relative(sourceDir, filePath));
 
 /** Files removed from the template after copying (relative to destination). */
 const TEMPLATE_REMOVED_FILES = [
@@ -141,16 +131,20 @@ const stampTemplateManifest = async (destination: string): Promise<void> => {
   );
 };
 
-const applyTemplateTransforms = async (destination: string): Promise<void> => {
+const applyTemplateTransforms = async (
+  destination: string,
+  product: WebApplicationId
+): Promise<void> => {
   await copyDevelopmentSupervisor(rootDir, destination);
   await normalizeScaffoldContent(destination);
-  await removeTemplateReferences(destination);
-  await rewriteTemplateStyles(destination);
+  if (product === "chat") {
+    await removeTemplateReferences(destination);
+  }
   await vendorPatchedPackage({
     destination,
     packageDir: await resolvePackageDirectory(
       "@workflow/world-postgres",
-      sourceDir
+      join(rootDir, "apps", product)
     ),
     packageName: "@workflow/world-postgres",
     patchPath: join(rootDir, "patches", "workflow-world-postgres@5.1.1.patch"),
@@ -196,40 +190,72 @@ const copyElectronTemplate = async (destination: string): Promise<void> => {
   });
   await applyElectronTemplateTransforms(destination);
 };
+const host = app === "none" ? new Map<string, string>() : await nextHost();
 const copyTemplate = async (destination: string): Promise<void> => {
   await rm(destination, { force: true, recursive: true });
-  await cp(sourceDir, destination, {
-    filter: (file) =>
-      shouldCopyFilePath(file) &&
-      !isChatProductPath(relative(sourceDir, file)) &&
-      relative(sourceDir, file) !== "template-appearance.ts",
-    recursive: true,
-  });
-  await applyTemplateTransforms(destination);
-  const overlaps = boardTemplateFiles.filter((file) =>
-    existsSync(join(destination, file))
-  );
-  if (overlaps.length > 0) {
-    throw new Error(`Shared host and Board both own: ${overlaps.join(", ")}`);
-  }
-};
-const copyChatProduct = async (destination: string): Promise<void> => {
-  await rm(destination, { force: true, recursive: true });
-  await mkdir(destination, { recursive: true });
   await Promise.all(
-    chatProductPaths.map(async (file) => {
-      const source = join(sourceDir, file);
-      await cp(source, join(destination, file), {
-        recursive: true,
-        filter: shouldCopyFilePath,
-      });
+    [...host].map(async ([file, content]) => {
+      const target = join(destination, file);
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, content);
     })
   );
+  await rewriteTemplateStyles(destination);
 };
-const copyBoardTemplate = async (destination: string): Promise<void> => {
-  await rm(destination, { force: true, recursive: true });
-  await writeBoardTemplate(destination);
+const copyFactory = async (destination: string) => {
+  const root = join(rootDir, "apps/board", boardAgentRoot);
+  await rm(destination, { recursive: true, force: true });
+  await cp(root, destination, {
+    recursive: true,
+    filter: (file) => {
+      const name = relative(root, file).split(path.sep).join("/");
+      return (
+        !isBoardChannelFile(name) &&
+        shouldCopyProductFile("board", `${boardAgentRoot}/${name}`, host)
+      );
+    },
+  });
 };
+
+const copyProduct =
+  (product: WebApplicationId) =>
+  async (destination: string): Promise<void> => {
+    const root = join(rootDir, "apps", product);
+    await rm(destination, { force: true, recursive: true });
+    await cp(root, destination, {
+      recursive: true,
+      filter: async (file) => {
+        const name = relative(root, file).split(path.sep).join("/");
+        if (!shouldCopyProductFile(product, name, host)) {
+          return false;
+        }
+        if (product !== "board" || !name.startsWith(`${boardAgentRoot}/`)) {
+          return true;
+        }
+        const info = await stat(file);
+        return (
+          info.isDirectory() ||
+          isBoardChannelFile(name.slice(boardAgentRoot.length + 1))
+        );
+      },
+    });
+    if (product === "board") {
+      await cp(join(rootDir, "packages/web/starter"), destination, {
+        recursive: true,
+      });
+      await Promise.all(
+        [...boardSources].map(async ([file, source]) => {
+          if (host.has(file)) {
+            throw new Error(`Shared host overlaps Board source: ${file}`);
+          }
+          const target = join(destination, file);
+          await mkdir(path.dirname(target), { recursive: true });
+          await cp(source, target);
+        })
+      );
+    }
+    await applyTemplateTransforms(destination, product);
+  };
 const reportSnapshotParity = (
   label: string,
   expectedSnapshot: Readonly<Pick<Map<string, string>, "entries">>,
@@ -285,7 +311,13 @@ const assertSynced = async (
   return reportSnapshotParity(label, expectedSnapshot, actualSnapshot);
 };
 
-const agentTemplateDir = join(rootDir, "packages", "cli", "templates", "agent");
+const agentTemplateDir = join(
+  rootDir,
+  "packages",
+  "cli",
+  "templates",
+  applications.none.template
+);
 
 const copyAgentTemplate = async (destination: string) => {
   await rm(destination, { force: true, recursive: true });
@@ -301,25 +333,57 @@ const copyAgentTemplate = async (destination: string) => {
   );
 };
 
-if (isCheck) {
-  const results = await Promise.all([
-    assertSynced("agent", agentTemplateDir, copyAgentTemplate),
-    assertSynced("host", templateDir, copyTemplate),
-    assertSynced("chat-app", chatProductDir, copyChatProduct),
-    assertSynced("board-app", boardTemplateDir, copyBoardTemplate),
-    assertSynced("electron", electronTemplateDir, copyElectronTemplate),
-  ]);
-  if (results.some((ok): boolean => !ok)) {
-    process.exit(FAILURE_EXIT_STATUS);
-  }
-} else {
-  await copyAgentTemplate(agentTemplateDir);
-  await copyTemplate(templateDir);
-  console.log("Synced templates/host from the shared Next host.");
-  await copyChatProduct(chatProductDir);
-  console.log("Synced templates/chat-app from apps/chat.");
-  await copyBoardTemplate(boardTemplateDir);
-  console.log("Synced templates/board-app from apps/board.");
-  await copyElectronTemplate(electronTemplateDir);
-  console.log("Synced templates/electron from apps/electron.");
-}
+const templates = [
+  {
+    label: "factory",
+    directory: join(rootDir, "packages/cli/templates/factory"),
+    copy: copyFactory,
+    enabled: app === undefined || app === "board",
+  },
+  {
+    label: applications.none.template,
+    directory: agentTemplateDir,
+    copy: copyAgentTemplate,
+    enabled: true,
+  },
+  {
+    label: "host",
+    directory: templateDir,
+    copy: copyTemplate,
+    enabled: app !== "none",
+  },
+  ...applicationIds.flatMap((id) => {
+    if (id === "none") {
+      return [];
+    }
+    const { template } = applications[id];
+    return [
+      {
+        label: template,
+        directory: join(rootDir, "packages", "cli", "templates", template),
+        copy: copyProduct(id),
+        enabled: app === undefined || app === id,
+      },
+    ];
+  }),
+  {
+    label: "electron",
+    directory: electronTemplateDir,
+    copy: copyElectronTemplate,
+    enabled: app === undefined || app === "chat",
+  },
+];
+await Promise.all(
+  templates
+    .filter(({ enabled }) => enabled)
+    .map(async ({ label, directory, copy }) => {
+      if (check === true) {
+        if (!(await assertSynced(label, directory, copy))) {
+          process.exitCode = FAILURE_EXIT_STATUS;
+        }
+      } else {
+        await copy(directory);
+        console.log(`Synced templates/${label}.`);
+      }
+    })
+);

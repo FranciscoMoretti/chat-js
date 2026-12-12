@@ -1,30 +1,13 @@
-import { databaseEnvOptions } from "./db/connection";
-
-import { getEveRuntimeEnvOptions } from "./env-runtime-options";
-
-import { isPlaywrightTestEnvironment } from "@/lib/playwright-test-environment";
-import { resolveEveEnvironment } from "./eve/environment";
+import {
+  databaseEnvSchema,
+  eveEnvSchema,
+  playwrightDefault,
+} from "./hosting-env";
 import { z } from "zod";
-
-const isPlaywrightTestEnvironmentEnabled = isPlaywrightTestEnvironment(
-  process.env
-);
-
-const eveRuntimeEnvOptions = getEveRuntimeEnvOptions();
 
 const clientEnvSchema = {
   NEXT_PUBLIC_REACT_QUERY_DEVTOOLS: z.enum(["0", "1"]).optional(),
   NEXT_PUBLIC_REACT_SCAN: z.enum(["0", "1"]).optional(),
-};
-
-const playwrightDefault = (value: unknown, fallback: string): unknown => {
-  if (
-    isPlaywrightTestEnvironmentEnabled &&
-    (value === null || value === undefined || value === "")
-  ) {
-    return fallback;
-  }
-  return value;
 };
 
 const MIN_NONEMPTY_ENV_VALUE_LENGTH = 1;
@@ -48,60 +31,23 @@ const serverEnvSchema = {
     .string()
     .optional()
     .describe("GitHub OAuth app client secret"),
-  // Authentication providers (enable in chat.config.ts)
+  // Authentication providers (enable in app.config.ts)
   AUTH_GOOGLE_ID: z.string().optional().describe("Google OAuth client ID"),
   AUTH_GOOGLE_SECRET: z
     .string()
     .optional()
     .describe("Google OAuth client secret"),
   AUTH_SECRET: z
-    .preprocess((value) => {
-      if (
-        isPlaywrightTestEnvironmentEnabled &&
-        (value === null || value === undefined || value === "")
-      ) {
-        return "playwright-test-auth-secret";
-      }
-      return value;
-    }, z.string().min(MIN_NONEMPTY_ENV_VALUE_LENGTH))
+    .preprocess(
+      (value) => playwrightDefault(value, "playwright-test-auth-secret"),
+      z.string().min(MIN_NONEMPTY_ENV_VALUE_LENGTH)
+    )
     .describe("NextAuth.js secret for signing session tokens"),
   // Optional cleanup cron job secret
   CRON_SECRET: z
     .string()
     .optional()
     .describe("Secret for cleanup cron job endpoint"),
-  ...databaseEnvOptions,
-  // Required core
-  DATABASE_URL: z
-    .preprocess((value) => {
-      if (
-        isPlaywrightTestEnvironmentEnabled &&
-        (value === null || value === undefined || value === "")
-      ) {
-        return "postgres://postgres:postgres@127.0.0.1:5432/playwright";
-      }
-      return value;
-    }, z.string().min(MIN_NONEMPTY_ENV_VALUE_LENGTH))
-    .describe("Postgres connection string"),
-  EVE_GATEWAY_SECRET: z.preprocess(
-    (value) => playwrightDefault(value, "playwright-test-eve-gateway-secret"),
-    eveRuntimeEnvOptions.EVE_GATEWAY_SECRET
-  ),
-  EVE_INTERNAL_ORIGIN: z.preprocess(
-    (value) =>
-      playwrightDefault(
-        value,
-        resolveEveEnvironment({
-          PLAYWRIGHT_TEST_BASE_URL: process.env.PLAYWRIGHT_TEST_BASE_URL,
-          PORT: process.env.PORT,
-        }).EVE_INTERNAL_ORIGIN
-      ),
-    eveRuntimeEnvOptions.EVE_INTERNAL_ORIGIN
-  ),
-  NODE_ENV: z
-    .enum(["development", "production", "test"])
-    .default("development"),
-  VERCEL: z.string().optional(),
   VERCEL_APP_CLIENT_ID: z
     .string()
     .optional()
@@ -110,20 +56,7 @@ const serverEnvSchema = {
     .string()
     .optional()
     .describe("Vercel OAuth integration client secret"),
-  VERCEL_BRANCH_URL: z
-    .string()
-    .optional()
-    .describe("Stable Vercel branch hostname"),
-  VERCEL_ENV: z.enum(["development", "preview", "production"]).optional(),
-  VERCEL_URL: z.string().optional().describe("Auto-set by Vercel platform"),
-  WORKFLOW_POSTGRES_URL: z.preprocess(
-    (value) =>
-      playwrightDefault(
-        value,
-        "postgres://postgres:postgres@127.0.0.1:5432/playwright-eve"
-      ),
-    eveRuntimeEnvOptions.WORKFLOW_POSTGRES_URL
-  ),
+  ...databaseEnvSchema.shape,
+  ...eveEnvSchema.shape,
 };
 export { clientEnvSchema, serverEnvSchema };
-export { getEveRuntimeEnvOptions } from "./env-runtime-options";

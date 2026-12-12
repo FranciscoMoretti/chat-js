@@ -45,6 +45,7 @@ vi.mock("../db/eve-billing", () => ({
   getEveUsageCursor: mocks.cursor,
   withManagedUsageReconciliation: mocks.managed,
 }));
+vi.mock("@/lib/eve/connection-env", () => ({ getEveEnv: () => mocks.env }));
 vi.mock("../env", () => ({
   env: mocks.env,
 }));

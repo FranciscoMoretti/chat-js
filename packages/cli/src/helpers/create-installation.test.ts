@@ -125,25 +125,25 @@ test("Board validates embedded disable overrides in JSON and saved presets", () 
     gateway: "vercel",
     agent: {
       ...defaultAgentConfiguration,
-      disabledDefaultTools: ["tool/bash"],
+      disabledDefaultTools: ["tool/agent"],
     },
     tools: [],
     plugins: [],
   } satisfies InstallationSelection;
   expect(() =>
     readCreateInstallation({ installation: JSON.stringify(selection) })
-  ).toThrow("tool/bash is not a selectable default tool");
+  ).toThrow("tool/agent is not a selectable default tool");
   expect(() =>
     readCreateInstallation({ appPreset: serializeAppPreset(selection) })
-  ).toThrow("tool/bash is not a selectable default tool");
+  ).toThrow("tool/agent is not a selectable default tool");
   expect(
     readCreateInstallation({
       installation: JSON.stringify({
         ...selection,
-        agent: { disabledDefaultTools: ["tool/web_fetch"] },
+        agent: { disabledDefaultTools: ["tool/bash"] },
       }),
     }).agent?.disabledDefaultTools
-  ).toEqual(["tool/web_fetch"]);
+  ).toEqual(["tool/bash"]);
 });
 
 test("generated shell command preserves custom values as one argument", () => {

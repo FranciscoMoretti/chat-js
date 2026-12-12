@@ -6,12 +6,10 @@ import type {
 } from "react";
 
 import Link from "next/link";
-import { useChatNavigation } from "./chat/chat-navigation";
+import { CaptureModifiedLinks, useNavigation } from "./navigation-context";
 import React from "react";
 
 import type { Route } from "next";
-
-import { handleModifiedNavigation } from "@/integrations/navigation";
 
 import { useRouter } from "next/navigation";
 
@@ -34,8 +32,8 @@ export const InternalLink = <T extends string>({
   ...props
 }: InternalLinkProps<T>): React.JSX.Element => {
   const router = useRouter();
-  const embedded = useChatNavigation();
-  const captureModifiedNavigation = handleModifiedNavigation();
+  const embedded = useNavigation();
+  const captureModifiedNavigation = React.useContext(CaptureModifiedLinks);
 
   const navigate = (): void => {
     onNavigate?.();

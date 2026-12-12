@@ -97,7 +97,7 @@ const pinBetterAuthVersions = (
   }
 };
 
-const configureChatAppScripts = (scripts: ScriptMap): void => {
+const configureWebAppScripts = (scripts: ScriptMap): void => {
   scripts.prebuild = "tsx scripts/check-env.ts";
   scripts.dev = "tsx scripts/check-env.ts && next dev";
   scripts["dev:supervise"] =
@@ -116,7 +116,7 @@ const configureChatAppScripts = (scripts: ScriptMap): void => {
 };
 
 const normalizeChatAppScripts = (scripts: ScriptMap): void => {
-  configureChatAppScripts(scripts);
+  configureWebAppScripts(scripts);
   for (const name of Object.keys(scripts)) {
     if (
       name.startsWith("db:branch:") ||
@@ -194,7 +194,7 @@ const normalizeElectronDevDependencies = (
 interface ScaffoldPackageOptions {
   readonly packageManager?: PackageManager;
   readonly persistPackageManager?: boolean;
-  readonly template?: "chat-app" | "electron";
+  readonly template?: "chat-app" | "board-app" | "electron";
   readonly tsxVersion?: string;
 }
 
@@ -222,6 +222,19 @@ const normalizeTemplatePackageJson = (
       if (packageJson.scripts) {
         normalizeChatAppScripts(packageJson.scripts);
       }
+      break;
+    }
+    case "board-app": {
+      const scripts = packageJson.scripts ?? {};
+      delete scripts["host:sync"];
+      delete scripts["test:unit"];
+      configureWebAppScripts(scripts);
+      scripts["test:types"] = "next typegen . && tsc --noEmit";
+      scripts.setup =
+        "tsx scripts/eve-setup.ts --validate && tsx lib/db/migrate.ts && tsx scripts/eve-setup.ts";
+      scripts["eve:setup"] = "tsx scripts/eve-setup.ts";
+      scripts["eve:check"] = "tsx scripts/eve-setup.ts --check";
+      packageJson.scripts = scripts;
       break;
     }
     case "electron": {

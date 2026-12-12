@@ -2,23 +2,30 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { expect, test } from "bun:test";
 import {
   shouldCopyChatAppFile,
+  shouldCopyProductFile,
   shouldCopyElectronFile,
 } from "./scaffold-content";
-import { isChatProductPath } from "./product-template";
+import { nextHost } from "../../../web/next-host";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
-test("separates product paths from the host with either filesystem separator", () => {
-  for (const paths of [path.posix, path.win32]) {
-    expect(isChatProductPath(paths.join("integrations", "database.ts"))).toBe(
-      true
-    );
-    expect(
-      isChatProductPath(paths.join("app", "(chat)", "share", "page.tsx"))
-    ).toBe(true);
-    expect(
-      isChatProductPath(paths.join("app", "api", "health", "route.ts"))
-    ).toBe(false);
+test("the web host contains shared source and no app-owned routes or tables", async () => {
+  const host = await nextHost();
+  expect(host.has("app/api/health/route.ts")).toBe(true);
+  expect(host.has("lib/readiness.ts")).toBe(true);
+  for (const app of ["chat", "board"] as const) {
+    expect(shouldCopyProductFile(app, "application.mts", host)).toBe(false);
+  }
+  expect(host.has("components/composer/composer.tsx")).toBe(true);
+  expect(host.has("lib/db/auth-schema.ts")).toBe(true);
+  for (const file of [
+    "app/page.tsx",
+    "integrations/database.ts",
+    "lib/db/schema.ts",
+    "lib/eve/single-turn.ts",
+    "lib/eve/model-selection.ts",
+  ]) {
+    expect(host.has(file)).toBe(false);
   }
 });
 
@@ -131,3 +138,31 @@ test.each([
     }
   }
 );
+
+test("Board distributes new product modules and keeps local state and mirrored UI out", async () => {
+  const host = await nextHost();
+  const include = (file: string) =>
+    shouldCopyProductFile("board", path.normalize(file), host);
+  for (const file of [
+    "app/calendar/page.tsx",
+    "lib/new-feature.ts",
+    "integrations/factory/bun.lock",
+    "integrations/factory/agent/lib/git/git",
+  ]) {
+    expect(include(file)).toBe(true);
+  }
+  for (const file of [
+    "app/layout.tsx",
+    "components/ui/button.tsx",
+    "components/account-menu.tsx",
+    "tests/config.ts",
+    "lib/db/migrations/0000.sql",
+    ".board/store.sqlite",
+    "integrations/factory/.env.local",
+    "integrations/factory/.eve/build/index.js",
+    "chatjs/generated/installed.ts",
+    "integrations/factory/hosting/backend.ts",
+  ]) {
+    expect(include(file)).toBe(false);
+  }
+});

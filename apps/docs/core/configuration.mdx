@@ -1,9 +1,9 @@
 ---
 title: Configuration & Extensions
-description: "Choose the tools, plugins, and providers to install, then configure model defaults, authentication, and other runtime settings in chat.config.ts."
+description: "Choose the tools, plugins, and providers to install, then configure model defaults, authentication, and other runtime settings."
 ---
 
-ChatJS separates **installed source**, **runtime policy**, and **deployment infrastructure**. The CLI installs plugins, tools, and selected gateway, storage, and sandbox providers. `chat.config.ts` supplies branding, model defaults, and authentication settings. Environment variables supply credentials and deployment connections.
+ChatJS separates **installed source**, **runtime policy**, and **deployment infrastructure**. The CLI installs plugins, tools, and selected gateway, storage, and sandbox providers. Use `agent.config.ts` for model defaults and EVE options. Web projects also have `app.config.ts` for branding, authentication, attachments, and application services. Environment variables supply credentials and deployment connections.
 
 ## Extension types
 
@@ -20,27 +20,43 @@ Runtime settings configure the source you installed. They do not install missing
 
 ## Runtime configuration
 
-The generated `chat.config.ts` is parsed by `lib/config-schema.ts` and exported as `config` from `@/lib/config`. Use the installed gateway's discriminator and override only the settings you need. This example applies to a Vercel gateway installation with `followup-suggestions` installed:
+In Chat and Board, edit the default export in each file and keep the named exports for your starter. Agent-only projects have just `agent.config.ts` with the native EVE `agentOptions` export.
 
-```typescript title="chat.config.ts"
-import type { ConfigInput } from "@/lib/config-schema";
+This example uses Chat with the Vercel gateway and the Follow-up Suggestions plugin.
 
-const config = {
-  appName: "Your App Name",
-  appPrefix: "your-app",
+```typescript title="agent.config.ts"
+import { defineConfig } from "@/lib/config-schema";
+
+export const agentOptions = {
+  reasoning: "provider-default",
+  defaultTools: true,
+} as const;
+
+export default defineConfig({
   ai: {
     gateway: "vercel",
     tools: {
       followupSuggestions: { enabled: true, default: "openai/gpt-5-nano" },
     },
   },
-  authentication: { google: false, github: true, vercel: false },
-} satisfies ConfigInput;
-
-export default config;
+});
 ```
 
-You keep one editable `chat.config.ts`. Each installed tool supplies its schema and defaults through the generated `chatjs/generated/installed-config.ts`. Its options appear in the inferred input type only while it is installed. Remove its overrides when removing a tool.
+```typescript title="app.config.ts"
+import type { AppConfig } from "@/lib/web-config";
+
+export const application = { dependencies: ["database"] as const };
+
+export default {
+  appName: "Your App Name",
+  appPrefix: "your-app",
+  authentication: { google: false, github: true, vercel: false },
+} satisfies AppConfig;
+```
+
+Use `agentConfig` from `@/lib/agent-config` in worker code. Web code can read the combined settings from `config` in `@/lib/config`.
+
+Each installed tool supplies its schema and defaults through the generated `chatjs/generated/installed-config.ts`. Its options appear in the inferred input type only while it is installed. Remove its overrides when removing a tool.
 
 Model settings do not install their tools. Follow-up suggestions retain an `enabled` runtime setting. Search, retrieval, code execution, image/video generation and deep research do not have `enabled` configuration fields.
 
@@ -88,4 +104,4 @@ Authentication booleans enable GitHub, Google or Vercel OAuth and require the co
 
 Set `features.parallelResponses` to `false` to hide multi-response selection after installing [Parallel Responses](/plugins/parallel-responses). Configure installed upload limits with `attachments.acceptedTypes`, `maxBytes` and `maxDimension`.
 
-Read installed descriptors and `.env.example` for credentials, then run `bun run check-env`. Never put secrets in `chat.config.ts` or `--storage-config`. See [Config reference](/reference/config) and [Gateway overview](/gateways/overview).
+Read installed descriptors and `.env.example` for credentials, then run `bun run check-env`. Never put secrets in either configuration file or `--storage-config`. See [Config reference](/reference/config) and [Gateway overview](/gateways/overview).

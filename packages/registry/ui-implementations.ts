@@ -91,13 +91,13 @@ export const uiImplementations: readonly UiImplementation[] = [
   },
   {
     target: "components/navigation-links.tsx",
-    source: "apps/chat/components/navigation-links.tsx",
-    radix: "apps/chat/components/navigation-links.radix.tsx",
+    source: "packages/ui/next/components/navigation-links.tsx",
+    radix: "packages/ui/next/components/navigation-links.radix.tsx",
   },
   {
     target: "components/sidebar-menus.tsx",
-    source: "apps/chat/components/sidebar-menus.tsx",
-    radix: "apps/chat/components/sidebar-menus.radix.tsx",
+    source: "packages/ui/next/components/sidebar-menus.tsx",
+    radix: "packages/ui/next/components/sidebar-menus.radix.tsx",
   },
   {
     target: "components/attachment-preview-trigger.tsx",
@@ -106,9 +106,9 @@ export const uiImplementations: readonly UiImplementation[] = [
   },
   {
     target: "providers/ui-direction.tsx",
-    source: "apps/chat/providers/ui-direction.tsx",
-    radix: "apps/chat/providers/ui-direction.radix.tsx",
-    "ui-sdk": "apps/chat/providers/ui-direction.ui-sdk.tsx",
+    source: "packages/ui/next/providers/ui-direction.tsx",
+    radix: "packages/ui/next/providers/ui-direction.radix.tsx",
+    "ui-sdk": "packages/ui/next/providers/ui-direction.ui-sdk.tsx",
   },
   {
     target: "chatjs/plugins/mcp/ui/transport-select.tsx",

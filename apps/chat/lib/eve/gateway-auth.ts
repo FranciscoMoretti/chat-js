@@ -12,7 +12,7 @@ import {
   readEveSessionMapping,
 } from "@/lib/db/eve-queries";
 import { getEveSubagent } from "@/lib/db/eve-subagents";
-import { env } from "@/lib/env";
+import { getEveEnv } from "./connection-env";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
 import { parseDeletionSessionRequest } from "./deletion-policy";
@@ -128,6 +128,7 @@ const ownsGatewaySession = async (
 export const authenticateEveGateway = async (
   request: ReadonlyNativeSurface<Request>
 ): Promise<SessionAuthentication | null> => {
+  const env = getEveEnv();
   if (!env.EVE_GATEWAY_SECRET) {
     return null;
   }

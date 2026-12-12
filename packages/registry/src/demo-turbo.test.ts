@@ -159,6 +159,8 @@ test("demo check hashes every owned copy and never restores app files; sync is u
 test.each([
   ["packages/registry/src/tools/attach-workspace-file/tool.ts", true],
   ["packages/registry/registry.ts", true],
+  ["packages/hosting/runtime/readiness.ts", true],
+  ["apps/board/application.mts", true],
   ["packages/registry-validation/src/shadcn.ts", true],
   ["packages/registry/installation.ts", true],
   ["packages/registry/mirror-manifest.json", true],

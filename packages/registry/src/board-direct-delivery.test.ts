@@ -4,7 +4,7 @@ import {
   replyAfterAttachment,
   replyAfterDelivery,
   sendDirectAttachment,
-} from "../../../apps/board/scaffold/integrations/factory/agent/lib/direct-reply";
+} from "../../../apps/board/integrations/factory/agent/lib/direct-reply";
 
 const caller = {
   authenticator: "factory-board",

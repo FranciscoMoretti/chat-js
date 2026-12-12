@@ -1,4 +1,4 @@
-import { getEveRuntimeEnvOptions } from "@/lib/env-schema";
+import { getEveRuntimeEnvOptions } from "@/lib/env-runtime-options";
 
 const parseEveDatabaseTarget = (databaseUrl: string): URL => {
   const validated = getEveRuntimeEnvOptions({}).WORKFLOW_POSTGRES_URL.safeParse(

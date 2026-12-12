@@ -13,17 +13,17 @@ const database = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const dependencies = vi.hoisted(() => ["database"]);
 const backend = vi.hoisted(() => vi.fn<() => Promise<void>>());
 vi.mock("node:timers/promises", { spy: true });
-vi.mock("@/application.config", () => ({
+vi.mock("@/app.config", () => ({
   application: { dependencies },
 }));
 vi.mock("@/lib/eve/worker-dependencies", () => ({
   workerDependencies: { database, board: backend },
 }));
-vi.mock("@/lib/env", () => ({
-  env: {
+vi.mock("@/lib/eve/connection-env", () => ({
+  getEveEnv: () => ({
     EVE_INTERNAL_ORIGIN: "http://localhost:3790",
     NODE_ENV: "production",
-  },
+  }),
 }));
 
 afterEach(() => {
