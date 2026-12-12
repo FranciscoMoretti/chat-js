@@ -4,7 +4,7 @@ export const galleryPreviewScene = "preview-gallery";
 
 export const previewScenes = {
   chat: [
-    { name: "preview-02", title: "Chat" },
+    { name: "preview-02", title: "Conversation" },
     { name: "preview", title: "New chat" },
     { name: "preview-tools", title: "Tool examples" },
   ],

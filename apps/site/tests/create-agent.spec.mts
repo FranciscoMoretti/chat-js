@@ -19,7 +19,7 @@ const jumpToCategory = async (
   title: string,
   id: string
 ) => {
-  await (width < 1024
+  await (width <= 760
     ? page
         .getByRole("navigation", { name: "Agent categories" })
         .getByLabel("Jump to category")
@@ -196,7 +196,9 @@ for (const width of [1440, 845, 390]) {
       page.getByText(/does not automatically delete provider memory/u)
     ).toBeVisible();
     await uiVerify.snapshot("agent native memory retention");
-    await page.getByRole("button", { name: "Channels", exact: true }).click();
+    await (width <= 760
+      ? page.getByLabel("Jump to category").selectOption("channels")
+      : page.getByRole("button", { name: "Channels", exact: true }).click());
     const channels = page.getByRole("region", { name: "Messaging channels" });
     await channels
       .getByRole("checkbox", { name: "Slack", exact: true })
@@ -282,7 +284,10 @@ for (const width of [1440, 845, 390]) {
     await jumpToCategory(page, width, "Skills", "skill");
     await uiVerify.snapshot("registry skills search selection");
     await page.screenshot({ path: testInfo.outputPath("skills.png") });
-    await page.getByText("Add from another registry", { exact: true }).click();
+    await page.getByRole("button", { name: "Registries", exact: true }).click();
+    await page
+      .getByText("Add a capability by address", { exact: true })
+      .click();
     await page
       .getByLabel("Registry item", { exact: true })
       .fill("@acme/analytics");
@@ -293,6 +298,10 @@ for (const width of [1440, 845, 390]) {
     await page
       .getByRole("button", { name: "Add capability", exact: true })
       .click();
+    await expect(
+      page.getByText("Added @acme/analytics to your agent.")
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
     await page
       .getByTestId("eve-@acme/analytics")
       .getByRole("button", { name: "About @acme/analytics" })
@@ -444,7 +453,33 @@ test("Native defaults can be unchecked without reinstalling the remaining tools"
   );
   const bash = page.getByTestId("eve-tool/bash").getByRole("checkbox");
   const fetch = page.getByTestId("eve-tool/web_fetch").getByRole("checkbox");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveClass(/dark/u);
+  await page.evaluate(async () => await document.fonts.ready);
+  await uiVerify.snapshot(
+    "Selected tools with single and multiline descriptions in dark mode"
+  );
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveClass(/light/u);
+  const search = page.getByRole("searchbox", { name: "Search tools" });
+  await search.fill("unmatched-search-query");
+  await expect(page.getByText("No matches. Try another search.")).toBeVisible();
+  await uiVerify.snapshot("No tools match the category search");
+  await search.clear();
   await bash.uncheck();
+  await page.getByRole("button", { name: "Registries", exact: true }).click();
+  await page.getByText("Add a capability by address", { exact: true }).click();
+  await page.getByLabel("Registry item", { exact: true }).fill("tool/bash");
+  await page
+    .getByRole("button", { name: "Add capability", exact: true })
+    .click();
+  await expect(
+    page.getByText("Check for conflicting selections in Agent.")
+  ).toBeVisible();
+  await expect(page.getByText("Added tool/bash to your agent.")).toHaveCount(0);
+  await uiVerify.snapshot("Adding a disabled default tool by address");
+  await page.keyboard.press("Escape");
+  await expect(bash).not.toBeChecked();
   await fetch.uncheck();
   await fetch.check();
   await expect(bash).not.toBeChecked();
@@ -831,6 +866,11 @@ for (const width of [1440, 390]) {
     await page.goto("/create");
     const agentTab = page.getByRole("tab", { name: "Agent", exact: true });
     await agentTab.click();
+    const registries = page.getByRole("button", {
+      name: "Registries",
+      exact: true,
+    });
+    await registries.click();
     const sources = page.getByRole("region", { name: "External registries" });
     const addButton = sources.getByRole("button", { name: "Add registry" });
     const dialog = page.getByRole("dialog", { name: "Add registry" });
@@ -876,6 +916,15 @@ for (const width of [1440, 390]) {
     await page.screenshot({ path: testInfo.outputPath("add-registry.png") });
     await submit.click();
 
+    await expect(dialog).toBeHidden();
+    const quiverSource = sources.getByText("Quiver", { exact: true });
+    const studioSource = sources.getByText("Studio · @studio", { exact: true });
+    const quiverColor = await quiverSource.evaluate(
+      (el) => getComputedStyle(el).color
+    );
+    await expect(studioSource).not.toHaveCSS("color", quiverColor);
+    await expect(page.locator("#agent-registries")).toHaveCount(1);
+    await page.keyboard.press("Escape");
     const tools = page.getByRole("region", { name: "Tools", exact: true });
     const svgCard = tools.getByRole("article").filter({
       has: page.getByText("Generate SVGs", { exact: true }),
@@ -891,13 +940,7 @@ for (const width of [1440, 390]) {
     const externalBadge = svgCard.getByTitle("External registry: Quiver");
     await expect(externalBadge).toHaveText("Quiver");
     await expect(externalBadge.locator("svg")).toBeVisible();
-    const quiverSource = sources.getByText("Quiver", { exact: true });
-    const studioSource = sources.getByText("Studio · @studio", { exact: true });
-    const quiverColor = await quiverSource.evaluate(
-      (element) => getComputedStyle(element).color
-    );
     await expect(externalBadge).toHaveCSS("color", quiverColor);
-    await expect(studioSource).not.toHaveCSS("color", quiverColor);
     const [titleBox, badgeBox] = await Promise.all([
       svgCard.getByText("Generate SVGs", { exact: true }).boundingBox(),
       externalBadge.boundingBox(),
@@ -912,7 +955,6 @@ for (const width of [1440, 390]) {
     await expect(svg).toBeChecked();
     await insight.check();
     await expect(insight).toBeChecked();
-    await expect(page.locator("#agent-registries")).toHaveCount(1);
     const registriesCategory = page.locator('[id="agent-category:registries"]');
     await expect(
       registriesCategory.getByRole("checkbox", { name: /Catalog audit/u })
@@ -926,7 +968,7 @@ for (const width of [1440, 390]) {
     await expect(
       page.getByRole("region", { name: "analysis" }).getByText("Studio")
     ).toBeVisible();
-    await jumpToCategory(page, width, "Registries", "registries");
+    await registries.click();
     await expect(sources.getByText("1 selected", { exact: true })).toHaveCount(
       2
     );
@@ -934,6 +976,7 @@ for (const width of [1440, 390]) {
     await page.screenshot({
       path: testInfo.outputPath("registry-sources.png"),
     });
+    await page.keyboard.press("Escape");
     if (width === 1440) {
       const themeToggle = page.getByRole("button", {
         name: "Toggle theme",
@@ -941,9 +984,11 @@ for (const width of [1440, 390]) {
       });
       await themeToggle.click();
       await expect(page.locator("html")).toHaveClass(/dark/u);
+      await registries.click();
       const darkQuiverColor = await quiverSource.evaluate(
         (element) => getComputedStyle(element).color
       );
+      await page.keyboard.press("Escape");
       await expect(externalBadge).toHaveCSS("color", darkQuiverColor);
       expect(darkQuiverColor).not.toBe(quiverColor);
       await expect(
@@ -959,17 +1004,11 @@ for (const width of [1440, 390]) {
         path: testInfo.outputPath("registry-sources-dark.png"),
       });
       await themeToggle.click();
-      await page.getByRole("button", { name: "Share", exact: true }).click();
-      const shared = await page.evaluate(
-        async () => await navigator.clipboard.readText()
-      );
-      const sharedUrl = new URL(shared);
-      expect(sharedUrl.pathname).toBe("/create");
-      expect(sharedUrl.searchParams.get("tab")).toBe("agent");
-      await page.goto(shared);
-    } else {
-      await page.reload();
     }
+    const url = new URL(page.url());
+    expect(url.pathname).toBe("/create");
+    expect(url.searchParams.get("tab")).toBe("agent");
+    await page.reload();
     await expect(agentTab).toHaveAttribute("aria-selected", "true");
     await expect(svg).toBeChecked();
     await expect(insight).toBeChecked();
@@ -995,9 +1034,11 @@ for (const width of [1440, 390]) {
     unavailable = true;
     await page.reload();
     await expect(agentTab).toHaveAttribute("aria-selected", "true");
+    await registries.click();
     await expect(
       sources.getByText(/Could not load Quiver.*selections are saved/u)
     ).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(insight).toBeChecked();
     const missing = page
       .getByRole("region", { name: "Unavailable selections" })
@@ -1021,11 +1062,14 @@ for (const width of [1440, 390]) {
     expect(recovered.registrySources).toHaveLength(2);
     await page.keyboard.press("Escape");
     unavailable = false;
+    await registries.click();
     await sources
       .getByRole("button", { name: "Retry registry", exact: true })
       .click();
+    await page.keyboard.press("Escape");
     await svg.check();
     await expect(svg).toBeChecked();
+    await registries.click();
     await sources
       .getByRole("button", { name: "Remove Quiver", exact: true })
       .click();
@@ -1035,7 +1079,44 @@ for (const width of [1440, 390]) {
     await removal
       .getByRole("button", { name: "Remove registry", exact: true })
       .click();
+    await page.keyboard.press("Escape");
     await expect(svg).toHaveCount(0);
     await expect(insight).toBeChecked();
   });
 }
+
+test("Custom Agent categories stay distinct from workspace sections and inherited keys", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  const json = parseEveCatalog(catalogFixture);
+  await page.route("**/api/eve-catalog", async (route) => {
+    await route.fulfill({
+      json: [
+        ...json,
+        ...["constructor", "channels", "model"].map((category) => ({
+          ...json[0],
+          category,
+          id: `@sample/${category}`,
+          title: "Example capability",
+        })),
+      ],
+    });
+  });
+  await page.goto("/create?ui=none&tab=agent");
+  await expect(page.locator("#agent-model")).toHaveCount(1);
+  await page.getByRole("link", { name: "model", exact: true }).click();
+  await expect(page.getByTestId("eve-@sample/model")).toBeInViewport();
+  await page.getByRole("link", { name: "channels", exact: true }).click();
+  await expect(page.getByTestId("eve-@sample/channels")).toBeInViewport();
+  await page.getByRole("link", { name: "constructor", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Search constructor" });
+  await search.fill("Example");
+  await expect(page.getByTestId("eve-@sample/constructor")).toBeInViewport();
+  await uiVerify.snapshot("Custom category search beside built-in navigation");
+  await page.getByRole("button", { name: "Channels", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Messaging channels" })
+  ).toBeVisible();
+});

@@ -1,4 +1,5 @@
 "use client";
+import { ChoiceSearch } from "./choice-search";
 
 import type { CreateIcon } from "../../../../packages/registry/create-icons";
 import { storageFieldValue } from "../../../../packages/registry/storage-fields";
@@ -18,17 +19,9 @@ import { SetupTile, setupTileGrid, setupTileControl } from "./setup-tile";
 import { SetupProviderMark } from "./setup-provider-mark";
 import { ConfigurationSection as Section } from "./configuration-section";
 import { useState } from "react";
-import { Boxes, Cpu, Monitor, ClipboardList, KeyRound } from "lucide-react";
-import { CategoryNavigation, categoryLayout } from "./category-navigation";
-import {
-  Popover,
-  PopoverTrigger,
-  PopoverContent,
-  PopoverHeader,
-  PopoverTitle,
-} from "@/vendor/shadcn-create/styles/base-nova/ui/popover";
+import { Boxes, Cpu, Monitor, KeyRound } from "lucide-react";
+import { CategoryNavigation } from "./category-navigation";
 import { databaseRequirement } from "./setup-guidance";
-import type { ConfigureSetup } from "./setup-guidance";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
 import {
@@ -52,15 +45,7 @@ import {
   choicesInGroup,
   setupPluginGroups,
 } from "../../../../packages/registry/create-groups";
-import {
-  InstallationRequirements,
-  InvalidInstallation,
-} from "./installation-panel";
-
-const providers = [
-  createCatalog.gateway,
-  createCatalog.storageProvider,
-] as const;
+import { InvalidInstallation } from "./installation-panel";
 
 const providerCaptions: Readonly<Record<string, string>> = {
   vercel: "Managed platform",
@@ -74,7 +59,7 @@ const providerCaptions: Readonly<Record<string, string>> = {
   memory: "Temporary files",
 };
 
-const [gateway, fileStorage] = providers;
+const { gateway, storageProvider: fileStorage } = createCatalog;
 
 const ProviderTile = ({
   id,
@@ -186,7 +171,7 @@ const ProviderChoices = ({
   return (
     <div>
       {hasMore && expanded && (
-        <Input
+        <ChoiceSearch
           aria-label="Search storage providers"
           placeholder="Search storage providers…"
           value={query}
@@ -287,6 +272,7 @@ const StorageOptions = () => {
               </FieldLabel>
               <Input
                 id={`storage-${key}`}
+                required={field.optional !== true}
                 type={field.type === "port" ? "number" : "text"}
                 value={
                   typeof value === "string" || typeof value === "number"
@@ -522,211 +508,123 @@ const FileStorageSetup = () => {
   );
 };
 
+const useSectionSummaries = () => {
+  const { catalog, installation, resolution, ui, boardBackend } =
+    useInstallation();
+  const board = ui === "board";
+  const { boardAuth, factoryGateway, factoryStorage, boardHosting } =
+    useInstallation();
+  const providerName = (
+    kind: "gateway" | "storage",
+    value: string | undefined
+  ) =>
+    registryChoices(catalog, kind).find((item) => item.value === value)?.label;
+  const selected = resolution?.selection ?? installation;
+  return {
+    gateway: board
+      ? factoryGateway.title
+      : providerName("gateway", selected?.gateway),
+    infrastructure: board
+      ? [
+          factoryHostingChoices[boardHosting].label,
+          boardBackend === "managed"
+            ? managedBoardStorage
+            : factoryStorage.title,
+        ].join(" · ")
+      : providerName("storage", selected?.storage?.source ?? "memory"),
+    auth: (board ? boardAuth : (selected?.auth ?? defaultAuthProviders))
+      .map((id) => authTiles[id].title)
+      .join(", "),
+    platforms:
+      selected?.plugins.includes(createCatalog.electron.pluginId) === true
+        ? "Web · Desktop"
+        : "Web",
+  };
+};
+
 export const SetupConfiguration = () => {
   const { catalog, installation, resolution, ui, boardBackend } =
     useInstallation();
   const board = ui === "board";
   const database = databaseRequirement(board ? boardBackend : "chat");
   const sections = board ? factorySetupSections : setupSections;
-  return (
-    <div
-      className="h-full overflow-y-auto overscroll-contain"
-      data-testid="setup-scroll"
-    >
-      <div className="mx-auto max-w-6xl space-y-8 px-5 py-6 sm:px-8 sm:py-10">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Set up your app.
-        </h1>
-        {board || (installation && resolution) ? (
-          <div className={categoryLayout}>
-            <CategoryNavigation
-              label="Setup sections"
-              prefix="setup"
-              sections={sections.map(({ id, title, Icon }) => ({
-                id,
-                title,
-                icon: <Icon aria-hidden="true" className="size-3.5 shrink-0" />,
-              }))}
-            />
-            <div className="min-w-0">
-              <div className="space-y-7 [&>section]:scroll-mt-20 [&>section]:lg:scroll-mt-6">
-                <Section
-                  id="gateway"
-                  title={createCatalog.gateway.menu.label}
-                  icon={<Cpu aria-hidden="true" className="size-4 shrink-0" />}
-                  description={gateway.description}
-                >
-                  <ProviderChoices
-                    kind={gateway.source}
-                    title={gateway.label}
-                  />
-                </Section>
-                <Section
-                  id="infrastructure"
-                  title={createCatalog.storageProvider.menu.label}
-                  icon={
-                    <Boxes aria-hidden="true" className="size-4 shrink-0" />
-                  }
-                >
-                  <div className="space-y-6">
-                    <div>
-                      <h3 className="text-sm font-medium">{database.title}</h3>
-                      <p className="text-muted-foreground mt-1 text-sm">
-                        {database.note}
-                      </p>
-                      <p className="text-muted-foreground mt-1 text-xs">
-                        Set <code>DATABASE_URL</code> after installation.
-                      </p>
-                    </div>
-                    {board && (
-                      <>
-                        <FactoryHostingSetup />
-                        <FactoryInfrastructure />
-                      </>
-                    )}
-                    <FileStorageSetup />
-                  </div>
-                </Section>
-                {!board &&
-                  setupPluginGroups.map(({ id, title, description, ids }) => (
-                    <Section
-                      key={id}
-                      id={id}
-                      title={title}
-                      description={description}
-                      icon={
-                        <Monitor
-                          aria-hidden="true"
-                          className="size-4 shrink-0"
-                        />
-                      }
-                    >
-                      <FeatureChoices
-                        items={choicesInGroup(
-                          catalog.filter(
-                            (item) => item.definition?.kind === "plugin"
-                          ),
-                          ids
-                        )}
-                        cards
-                      />
-                    </Section>
-                  ))}
-                <AuthenticationSetup />
-              </div>
-            </div>
-          </div>
-        ) : (
-          <InvalidInstallation />
-        )}
-      </div>
-    </div>
-  );
-};
-
-export const SetupSummary = ({
-  onConfigureSetup,
-}: {
-  readonly onConfigureSetup: ConfigureSetup;
-}) => {
-  const {
-    catalog,
-    installation,
-    resolution,
-    ui,
-    factoryAgent,
-    boardBackend,
-    factoryGateway,
-    factoryStorage,
-  } = useInstallation();
-  const board = ui === "board";
-  const boardFileStorage =
-    boardBackend === "managed" ? managedBoardStorage : factoryStorage.title;
-  const [open, setOpen] = useState(false);
-  if (!board && (!installation || !resolution)) {
-    return null;
+  const summaries = useSectionSummaries();
+  if (!board && !(installation && resolution)) {
+    return <InvalidInstallation />;
   }
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={<Button variant="outline" size="sm" />}
-        aria-label="Your app summary"
+    <>
+      <h1 className="sr-only">Set up your app.</h1>
+      <CategoryNavigation
+        label="Setup sections"
+        prefix="setup"
+        sections={sections.map(({ id, title, Icon }) => ({
+          id,
+          title,
+          detail: summaries[id],
+          icon: <Icon aria-hidden="true" className="size-3.5 shrink-0" />,
+        }))}
       >
-        <ClipboardList aria-hidden="true" className="size-4" />
-        <span className="hidden sm:inline">Your app</span>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="max-h-[calc(100svh-8rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain p-4 motion-reduce:animate-none!"
-      >
-        <aside aria-label="Your app summary" className="flex flex-col gap-4">
-          <PopoverHeader>
-            <PopoverTitle>Your app</PopoverTitle>
-          </PopoverHeader>
-          <dl className="space-y-4 text-sm">
-            {providers.map(({ source: kind, label: title }) => {
-              const source =
-                kind === "storage"
-                  ? (resolution?.selection.storage?.source ?? "memory")
-                  : resolution?.selection[kind];
-              const item = catalog.find(
-                (entry) =>
-                  entry.definition?.kind === kind &&
-                  entry.definition.id === source
-              );
-              const boardProvider =
-                kind === "storage" ? boardFileStorage : factoryGateway.title;
-              return (
-                <div key={kind}>
-                  <dt className="text-muted-foreground text-xs">{title}</dt>
-                  <dd className="mt-1 truncate font-medium">
-                    {board
-                      ? boardProvider
-                      : (item?.title ??
-                        (kind === "gateway" ? "Choose a gateway" : "None"))}
-                  </dd>
+        <div className="min-w-0">
+          <div className="space-y-7 [&>section]:scroll-mt-20 [&>section]:lg:scroll-mt-6">
+            <Section
+              id="gateway"
+              title={createCatalog.gateway.menu.label}
+              icon={<Cpu aria-hidden="true" className="size-4 shrink-0" />}
+              description={gateway.description}
+            >
+              <ProviderChoices kind={gateway.source} title={gateway.label} />
+            </Section>
+            <Section
+              id="infrastructure"
+              title={createCatalog.storageProvider.menu.label}
+              icon={<Boxes aria-hidden="true" className="size-4 shrink-0" />}
+            >
+              <div className="space-y-6">
+                <div>
+                  <h3 className="text-sm font-medium">{database.title}</h3>
+                  <p className="text-muted-foreground mt-1 text-sm">
+                    {database.note}
+                  </p>
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    Set <code>DATABASE_URL</code> after installation.
+                  </p>
                 </div>
-              );
-            })}
-            <div>
-              <dt className="text-muted-foreground text-xs">Database</dt>
-              <dd className="mt-1 font-medium">PostgreSQL</dd>
-            </div>
-            {board && (
-              <div>
-                <dt className="text-muted-foreground text-xs">Board backend</dt>
-                <dd className="mt-1 truncate font-medium">
-                  {factoryBoardBackendChoices[boardBackend].label}
-                </dd>
+                {board && (
+                  <>
+                    <FactoryHostingSetup />
+                    <FactoryInfrastructure />
+                  </>
+                )}
+                <FileStorageSetup />
               </div>
-            )}
-            {!board && (
-              <div className="flex items-center justify-between border-t pt-4">
-                <dt>Plugins</dt>
-                <dd className="tabular-nums">
-                  {resolution?.selection.plugins.length}
-                </dd>
-              </div>
-            )}
-            <div className="flex items-center justify-between">
-              <dt>Tools</dt>
-              <dd className="tabular-nums">
-                {board
-                  ? factoryAgent.capabilities.length
-                  : resolution?.selection.tools.length}
-              </dd>
-            </div>
-          </dl>
-          <div className="-mx-2">
-            <InstallationRequirements
-              onConfigureSetup={(destination) => {
-                setOpen(false);
-                onConfigureSetup(destination);
-              }}
-            />
+            </Section>
+            {!board &&
+              setupPluginGroups.map(({ id, title, description, ids }) => (
+                <Section
+                  key={id}
+                  id={id}
+                  title={title}
+                  description={description}
+                  icon={
+                    <Monitor aria-hidden="true" className="size-4 shrink-0" />
+                  }
+                >
+                  <FeatureChoices
+                    items={choicesInGroup(
+                      catalog.filter(
+                        (item) => item.definition?.kind === "plugin"
+                      ),
+                      ids
+                    )}
+                    cards
+                  />
+                </Section>
+              ))}
+            <AuthenticationSetup />
           </div>
-        </aside>
-      </PopoverContent>
-    </Popover>
+        </div>
+      </CategoryNavigation>
+    </>
   );
 };

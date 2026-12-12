@@ -3,7 +3,6 @@
 // ChatJS adaptation of upstream ProjectForm. Native dialog, field/toggle/tabs
 // structure is retained; ChatJS's existing installation selection replaces the
 // upstream framework/template choices because ChatJS owns its Next.js scaffold.
-import { factorySetupIssues, setupAction } from "./setup-guidance";
 import type { ConfigureSetup } from "./setup-guidance";
 import * as React from "react";
 import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
@@ -24,7 +23,11 @@ import {
   interfaceLabels,
 } from "@/components/create-interfaces";
 import { useInstallation } from "@/components/create-preview/installation-provider";
-import { InstallationChecklist } from "./installation-panel";
+import {
+  InstallationChecklist,
+  InstallationIssues,
+  useInstallationIssues,
+} from "./installation-panel";
 import {
   BASES,
   buildThemeForPreset,
@@ -116,7 +119,6 @@ const useCreationOutput = (
     channels,
     factoryAgent,
     boardSearch,
-    factoryModel,
     factoryGateway,
     boardBackend,
     boardHosting,
@@ -146,9 +148,7 @@ const useCreationOutput = (
   const preset = decodePreset(presetCode);
   const { base } = params;
   const supported = params.template === "next" && isUiBase(base);
-  const issues = chat
-    ? (resolution?.issues ?? ["Invalid installation options in this link."])
-    : factorySetupIssues(factoryModel, boardBackend, factoryStorage.issues);
+  const issues = useInstallationIssues();
   const runner = chat ? RUNNERS[packageManager] : RUNNERS.bun;
   const command =
     preset && installation && supported && issues.length === 0
@@ -189,7 +189,7 @@ const SelectionSummary = ({
   const board = ui === "board";
   return (
     <section aria-label="Selection summary" className="space-y-3 px-6 py-4">
-      <h2 className="text-sm font-medium">Your app</h2>
+      <h2 className="text-sm font-medium">Configuration</h2>
       <dl className="space-y-2 text-xs">
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">Primary UI</dt>
@@ -349,11 +349,13 @@ export const ProjectForm = ({
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button className={cn(className)} />}>
+      <DialogTrigger
+        render={<Button id="create-get-code" className={cn(className)} />}
+      >
         Get Code
       </DialogTrigger>
-      <DialogContent className="no-scrollbar top-[64px] flex max-h-[calc(100svh-5rem)] translate-y-0 flex-col rounded-2xl p-0 shadow-xl **:data-[slot=dialog-close]:top-4.5 **:data-[slot=dialog-close]:right-4 sm:max-w-md">
-        <div className="flex min-w-0 flex-1 flex-col gap-0 overflow-hidden rounded-2xl">
+      <DialogContent className="no-scrollbar flex max-h-[calc(100dvh-2rem)] flex-col rounded-2xl p-0 shadow-xl **:data-[slot=dialog-close]:top-4.5 **:data-[slot=dialog-close]:right-4 sm:max-w-md">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-0 overflow-hidden rounded-2xl">
           <DialogHeader className="border-b px-6 py-5">
             <DialogTitle className="sr-only">
               Create your ChatJS app
@@ -361,6 +363,7 @@ export const ProjectForm = ({
             <ToggleGroup
               value={[activeTab]}
               onValueChange={(values) => {
+                setCopied(false);
                 setActiveTab(values[0] ?? "new-project");
               }}
               aria-label="Project type"
@@ -483,7 +486,7 @@ export const ProjectForm = ({
                 </FieldSet>
               </FieldGroup>
             )}
-            <DialogFooter className="m-0 min-w-0 p-6">
+            <div className="min-w-0 border-t px-6 pt-4 pb-1">
               <div className="flex w-full min-w-0 flex-col gap-3">
                 {activeTab === "new-project" && (
                   <Tabs
@@ -493,6 +496,7 @@ export const ProjectForm = ({
                         (item) => item === value
                       );
                       if (manager) {
+                        setCopied(false);
                         setPackageManager(manager);
                       }
                     }}
@@ -537,44 +541,29 @@ export const ProjectForm = ({
                     </div>
                   </Tabs>
                 )}
-                {activeTab === "new-project" && (
-                  <ul
-                    className="text-muted-foreground list-disc pl-4 text-xs"
-                    aria-label="Installation issues"
-                  >
-                    {warnings.map((warning) => {
-                      const action = setupAction(warning);
-                      return (
-                        <li key={warning} className="mb-3">
-                          <p>{warning}</p>
-                          <Button
-                            variant="link"
-                            size="sm"
-                            className="h-auto p-0 text-xs"
-                            onClick={() => {
-                              setOpen(false);
-                              onConfigureSetup(action.destination);
-                            }}
-                          >
-                            {action.label}
-                          </Button>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                {activeTab === "new-project" && warnings.length > 0 && (
+                  <InstallationIssues
+                    issues={warnings}
+                    onConfigureSetup={(destination) => {
+                      setOpen(false);
+                      onConfigureSetup(destination);
+                    }}
+                  />
                 )}
-                <Button
-                  onClick={() => {
-                    void copy();
-                  }}
-                  disabled={activeTab === "new-project" && !command}
-                  className="h-9 w-full"
-                >
-                  {copied ? "Copied" : copyLabel}
-                </Button>
               </div>
-            </DialogFooter>
+            </div>
           </div>
+          <DialogFooter className="m-0 shrink-0 border-t px-6 py-4">
+            <Button
+              onClick={() => {
+                void copy();
+              }}
+              disabled={activeTab === "new-project" && !command}
+              className="h-9 w-full"
+            >
+              {copied ? "Copied" : copyLabel}
+            </Button>
+          </DialogFooter>
         </div>
       </DialogContent>
     </Dialog>

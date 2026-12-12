@@ -16,8 +16,6 @@ for (const ui of ["chat", "board"] as const) {
       name: "Toggle theme",
       exact: true,
     });
-    const share = page.getByRole("button", { name: "Share", exact: true });
-    const summary = page.getByRole("button", { name: "Your app summary" });
     const getCode = page.getByRole("button", { name: "Get Code", exact: true });
     await expect(getCode).toBeEnabled();
     await page.evaluate(async () => await document.fonts.ready);
@@ -41,17 +39,16 @@ for (const ui of ["chat", "board"] as const) {
       return Math.max(...centers);
     };
 
-    const desktopControls = [theme, share, summary, getCode, tabs];
+    const desktopControls = [theme, getCode, tabs];
     await expectSingleRow(desktopControls);
     if (ui === "board") {
-      await uiVerify.snapshot("Setup navbar at 1152px");
+      await uiVerify.snapshot("Setup navigation and Get Code at 1152px");
     }
     await page.setViewportSize({ width: 1024, height: 800 });
     await expectSingleRow(desktopControls);
 
     await page.setViewportSize({ width: 390, height: 800 });
-    await expect(share).toBeHidden();
-    const actionsY = await expectSingleRow([theme, summary, getCode]);
+    const actionsY = await expectSingleRow([theme, getCode]);
     const [tabsY] = await row([tabs]);
     expect(tabsY).toBeGreaterThan(actionsY);
   });
@@ -69,12 +66,11 @@ for (const width of [1440, 845, 390]) {
     });
     await page.goto("/create?tab=agent");
     await expect(page.getByTestId("eve-tool/web_fetch")).toBeVisible();
+    await expect(page.getByText("Loading EVE catalog…")).toBeHidden();
     const agentNav = await page
       .getByRole("navigation", { name: "Agent categories" })
       .boundingBox();
-    const agentHeading = await page
-      .locator("#agent-registries h2")
-      .boundingBox();
+    const agentHeading = await page.locator("#agent-tool h2").boundingBox();
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
     const setupNav = page.getByRole("navigation", { name: "Setup sections" });
     const setupNavBox = await setupNav.boundingBox();
@@ -83,7 +79,7 @@ for (const width of [1440, 845, 390]) {
     expect(setupNavBox?.width).toBe(agentNav?.width);
     expect(setupHeading?.x).toBe(agentHeading?.x);
     expect(setupHeading?.y).toBe(agentHeading?.y);
-    if (width < 1024) {
+    if (width <= 760) {
       await expect(setupNav.getByLabel("Jump to category")).toBeVisible();
       await setupNav
         .getByLabel("Jump to category")
@@ -136,8 +132,8 @@ for (const width of [1440, 845, 390]) {
       })
     );
     for (const size of tileSizes) {
-      expect(size.width).toBeLessThanOrEqual(200);
-      expect(Math.abs(size.width - size.height)).toBeLessThan(1);
+      expect(size.width).toBeGreaterThan(200);
+      expect(size.height).toBeLessThan(size.width);
     }
     await page.getByRole("radio", { name: "OpenAI", exact: true }).check();
     await expect(
@@ -164,15 +160,14 @@ for (const width of [1440, 845, 390]) {
     await expect(
       page.getByRole("button", { name: "Get Code", exact: true })
     ).toHaveCount(1);
-    await page
-      .getByRole("button", { name: "Your app summary", exact: true })
-      .click();
-    const summary = page.getByRole("complementary", {
-      name: "Your app summary",
-    });
+    await page.getByRole("button", { name: "Get Code", exact: true }).click();
+    const summary = page.getByRole("region", { name: "Selection summary" });
+    await expect(
+      summary.getByRole("heading", { name: "Configuration", exact: true })
+    ).toBeVisible();
     await expect(summary).toContainText("OpenAI");
     await expect(summary).toContainText("PostgreSQL");
-    await uiVerify.snapshot("Setup header summary");
+    await uiVerify.snapshot("Configuration in Get Code");
     await page.screenshot({ path: testInfo.outputPath("summary.png") });
     await page.keyboard.press("Escape");
     await expect(summary).toBeHidden();
@@ -263,7 +258,7 @@ for (const width of [1440, 845, 390]) {
     expect(featureSizes).toHaveLength(1);
     for (const size of featureSizes) {
       expect(Math.abs(size.width - tileSizes[0].width)).toBeLessThan(1);
-      expect(Math.abs(size.width - size.height)).toBeLessThan(1);
+      expect(size.height).toBeLessThan(size.width);
     }
     await expect(
       platforms.getByText("Source: ChatJS", { exact: true })
@@ -394,4 +389,209 @@ test("Create restores the selected tab from the URL and browser history", async 
   await expect(
     page.getByRole("tab", { name: "Interface", exact: true })
   ).toHaveAttribute("aria-selected", "true");
+});
+
+for (const width of [390, 1280]) {
+  test(`Create navigation keeps registry and preview actions separate at ${width}px`, async ({
+    page,
+    uiVerify,
+  }) => {
+    uiVerify.disableAutoSnapshot();
+    await page.setViewportSize({ width, height: 840 });
+    await page.route("**/api/eve-catalog", async (route) => {
+      await route.fulfill({ json: parseEveCatalog(catalogFixture) });
+    });
+    await page.goto("/create");
+    const button = page.getByRole("button", {
+      name: "Registries",
+      exact: true,
+    });
+    const divider = page.locator(".create-registry-separator");
+    await button.hover();
+    const bounds = await divider.boundingBox();
+    const trigger = await button.boundingBox();
+    if (!bounds || !trigger) {
+      throw new Error("Missing Create controls");
+    }
+    expect(bounds.x + bounds.width).toBeLessThan(trigger.x);
+    await uiVerify.snapshot("Registry hover excludes separator");
+    await divider.click();
+    await expect(page.getByRole("dialog", { name: "Registries" })).toBeHidden();
+    await button.click();
+    await expect(
+      page.getByRole("dialog", { name: "Registries" })
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(button).toBeFocused();
+    const steps = page.getByRole("navigation", { name: "Configuration steps" });
+    const advanceTo = async (title: string) => {
+      await steps
+        .getByRole("button", { name: `Next, ${title}`, exact: true })
+        .click();
+    };
+    await advanceTo("Appearance");
+    await advanceTo("Plugins");
+    await advanceTo("Agent");
+    await expect(page.locator(".create-settings")).toBeFocused();
+    await advanceTo("Connections");
+    await expect(page.locator("#agent-connection h2")).toBeInViewport();
+    await expect(page.locator("iframe[title=Preview]")).toBeHidden();
+    await uiVerify.snapshot("Agent selections with workspace navigation");
+    await page.getByRole("tab", { name: "Setup", exact: true }).click();
+    await steps.getByRole("button", { name: "Next, Infrastructure" }).click();
+    await expect(page.locator("#setup-infrastructure h2")).toBeInViewport();
+    await expect(page.locator("#setup-infrastructure h2")).toBeFocused();
+    await page.getByRole("tab", { name: "Agent", exact: true }).click();
+    await expect(page.locator("#agent-connection h2")).toBeInViewport();
+    await steps.getByRole("button", { name: "Previous, Tools" }).click();
+    await expect(page.locator("#agent-tool h2")).toBeInViewport();
+    await page.getByRole("tab", { name: "App", exact: true }).click();
+    await expect(
+      page.getByRole("tab", { name: "Plugins", exact: true })
+    ).toHaveAttribute("aria-selected", "true");
+  });
+}
+
+test("filtering selected capabilities resets a restored category", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.route("**/api/eve-catalog", async (route) => {
+    await route.fulfill({ json: parseEveCatalog(catalogFixture) });
+  });
+  await page.goto("/create?tab=agent");
+  const sandbox = page.getByRole("link", { name: "Sandbox", exact: true });
+  await expect(page.getByTestId("eve-tool/web_fetch")).toBeVisible();
+  await sandbox.click();
+  await expect(sandbox).toHaveAttribute("aria-current", "location");
+  await page.getByRole("button", { name: "Channels", exact: true }).click();
+  await page.getByRole("button", { name: "Back to Agent" }).click();
+  await expect(page.locator("#agent-sandbox h2")).toBeInViewport();
+  await page.getByRole("tab", { name: "Setup", exact: true }).click();
+  await page.getByRole("tab", { name: "Agent", exact: true }).click();
+  await expect(sandbox).toHaveAttribute("aria-current", "location");
+  await page.getByRole("button", { name: /^Selected ·/u }).click();
+  await expect(page.locator("#agent-tool h2")).toBeInViewport();
+  await uiVerify.snapshot(
+    "Selected capabilities start at Tools after returning to Agent"
+  );
+});
+
+test("Short phones can reach appearance, plugins and the install action", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/create");
+  await page.getByRole("tab", { name: "Appearance" }).click();
+  const content = page.locator(
+    '.create-sidebar-panel [data-slot="card-content"]'
+  );
+  await expect(content).toHaveCSS("overflow-y", "auto");
+  await content.hover();
+  await page.mouse.wheel(0, 1000);
+  await expect
+    .poll(async () => await content.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  await uiVerify.snapshot("Scrollable appearance settings on a short phone");
+  await page.getByRole("tab", { name: "Plugins" }).click();
+  const search = page.getByRole("searchbox", { name: "Find a plugin" });
+  await search.fill("Feedback");
+  await expect(
+    page.getByRole("checkbox", { name: "Feedback", exact: true })
+  ).toBeInViewport();
+  await page.getByRole("button", { name: "Collapse preview" }).click();
+  await expect(page.getByTestId("preview-viewport")).toBeHidden();
+  await page.setViewportSize({ width: 667, height: 375 });
+  await expect(page.getByTestId("preview-viewport")).toBeInViewport();
+  await uiVerify.snapshot("Preview restored after rotating a short phone");
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.getByRole("button", { name: "Show preview" }).click();
+  await expect(page.getByTestId("preview-viewport")).toBeInViewport();
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Copy Command", exact: true })
+  ).toBeInViewport({ ratio: 1 });
+  await uiVerify.snapshot("Visible install action on a short phone");
+});
+
+test("Setup actions stay reachable with enlarged text in both orientations", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.goto("/create?tab=setup");
+  const action = page.getByRole("button", { name: "Get Code", exact: true });
+  await expect(action).toBeEnabled();
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  const checkHeader = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await expect(action).toBeInViewport({ ratio: 1 });
+    await expect(
+      page.getByRole("button", { name: "Registries", exact: true })
+    ).toBeInViewport({ ratio: 1 });
+    await expect(
+      page.getByRole("button", { name: "Toggle theme" })
+    ).toBeInViewport({ ratio: 1 });
+    await action.click({ trial: true });
+  };
+  await checkHeader(320, 780);
+  await checkHeader(640, 360);
+  await checkHeader(1001, 800);
+  await uiVerify.snapshot("Setup header at double text size");
+});
+
+test("Workspace and app tabs keep keyboard focus and selection independent", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1280, height: 840 });
+  await page.goto("/create?tab=plugins");
+  const workspace = page.getByRole("tablist", { name: "Create workspace" });
+  const settings = page.getByRole("tablist", { name: "App settings" });
+  const app = workspace.getByRole("tab", { name: "App", exact: true });
+  const agent = workspace.getByRole("tab", { name: "Agent", exact: true });
+  const plugins = settings.getByRole("tab", { name: "Plugins" });
+  const appearance = settings.getByRole("tab", { name: "Appearance" });
+  await expect(plugins).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".create-root")).toHaveAttribute(
+    "aria-busy",
+    "false"
+  );
+  await app.press("ArrowRight");
+  await expect(agent).toBeFocused();
+  await expect(app).toHaveAttribute("aria-selected", "true");
+  await uiVerify.snapshot("Workspace focus with App and Plugins selected");
+  await plugins.press("ArrowLeft");
+  await expect(appearance).toBeFocused();
+  await expect(plugins).toHaveAttribute("aria-selected", "true");
+  await appearance.press("Enter");
+  await expect(appearance).toHaveAttribute("aria-selected", "true");
+  await expect(app).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("tabpanel", { name: "Appearance", exact: true })
+  ).toBeVisible();
+  await app.press("ArrowRight");
+  await agent.press("Enter");
+  await expect(settings).toBeHidden();
+  await agent.press("ArrowLeft");
+  await app.press("Enter");
+  await expect(appearance).toHaveAttribute("aria-selected", "true");
+});
+
+test("Unsupported preview can be reset on a short phone", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 390, height: 584 });
+  await page.goto("/create?template=vite");
+  const reset = page.getByRole("button", { name: "Use Base UI and Next.js" });
+  await expect(reset).toBeInViewport({ ratio: 1 });
+  await uiVerify.snapshot("Short phone preview recovery");
+  await reset.click();
+  await expect(page.getByTestId("preview-viewport")).toBeInViewport();
 });

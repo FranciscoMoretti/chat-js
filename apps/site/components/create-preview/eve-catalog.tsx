@@ -1,21 +1,15 @@
 "use client";
 
-import { CategoryNavigation, categoryLayout } from "./category-navigation";
-import { projectChannelIds } from "../../../../packages/registry/project-channels";
-import { createCatalog } from "../../../../packages/registry/create-catalog";
+import { ListFilter } from "lucide-react";
+import { CategoryNavigation } from "./category-navigation";
+
 import { AgentCategoryIcon } from "./agent-category-icon";
 import { CapabilityRow } from "./capability-row";
-import {
-  defaultAgentConfiguration,
-  enabledEveDefaultTools,
-  eveDefaultToolIds,
-} from "../../../../packages/registry/agent-configuration";
+import { eveDefaultToolIds } from "../../../../packages/registry/agent-configuration";
 import { FeatureChoices } from "./installation-choices";
 import { ConfigurationSection } from "./configuration-section";
-import { Database } from "lucide-react";
 import { catalogItemAddress } from "../../../../packages/registry/installation-catalog";
-import { RegistrySourcesPanel } from "./registry-sources-panel";
-import { RegistryCapabilityForm } from "./registry-capability-form";
+
 import { portableChatjsCapabilities } from "../../../../packages/registry/chatjs-capabilities";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -23,214 +17,30 @@ import useSWR from "swr";
 import {
   eveCategories,
   eveCompositionIssue,
-  eveCatalogItemsSchema,
   selectedCapability,
 } from "../../../../packages/registry/eve-catalog";
 import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
-import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
+import { ChoiceSearch } from "./choice-search";
 import { useInstallation } from "./installation-provider";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
-import {
-  factoryCapabilities,
-  factoryCapabilityIssue,
-  factoryRequiredCapabilities,
-} from "../create-factory-agent";
-import {
-  registryDiscoveryUrl,
-  unavailableRegistryItems,
-} from "./registry-sources";
+import { factoryCapabilityIssue } from "../create-factory-agent";
 
-const reservedAgentAnchors = new Set(["registries", "sandbox", "unavailable"]);
+import {
+  useCatalogChoices,
+  fetchCatalog,
+  boardCatalogItems,
+} from "./catalog-choices";
+
+const reservedAgentAnchors = new Set([
+  "channels",
+  "model",
+  "registries",
+  "sandbox",
+  "unavailable",
+]);
 const categoryAnchor = (category: string) =>
   reservedAgentAnchors.has(category) ? `category:${category}` : category;
-
-export const fetchCatalog = async (url: string): Promise<EveCatalogItem[]> => {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(
-      "EVE’s catalog could not be loaded. Your selections are preserved."
-    );
-  }
-  return eveCatalogItemsSchema.parse(await response.json());
-};
-
-export const boardCatalogItems = (
-  data: readonly EveCatalogItem[],
-  selected: readonly string[]
-) => {
-  const boardItems = new Map(
-    data
-      .filter((item) => item.requiresChatJS !== true)
-      .map((item) => [item.id, item])
-  );
-  const bundled = new Set(factoryRequiredCapabilities.map(({ id }) => id));
-  for (const capability of [
-    ...factoryCapabilities,
-    ...factoryRequiredCapabilities,
-  ]) {
-    const current = boardItems.get(capability.id);
-    const fallback = selectedCapability(capability.id);
-    const included = bundled.has(capability.id);
-    boardItems.set(capability.id, {
-      ...fallback,
-      ...current,
-      id: capability.id,
-      category: capability.id.split("/")[0],
-      title: current?.title ?? capability.title,
-      description: current?.description ?? capability.description,
-      source: included ? "Factory" : (current?.source ?? fallback.source),
-      docs:
-        current?.docs ?? (included ? "https://eve.dev/docs" : fallback.docs),
-    });
-  }
-  for (const id of selected) {
-    if (!boardItems.has(id)) {
-      boardItems.set(id, selectedCapability(id));
-    }
-  }
-  return [...boardItems.values()];
-};
-
-export const useCatalogChoices = () => {
-  const {
-    ui,
-    channels,
-    setChannels,
-    externalEveItems,
-    externalRegistryUrls,
-    listedExternalAddresses,
-    registryResults,
-    installation,
-    resolution,
-    update,
-    catalog,
-    factoryAgent,
-    updateFactoryAgent,
-  } = useInstallation();
-  const board = ui === "board";
-  const selected = board
-    ? factoryAgent.capabilities
-    : (installation?.[createCatalog.eveItem.target] ?? []);
-  const enabled = [
-    ...new Set([
-      ...selected,
-      ...channels.map((id) => `channel/${id}`),
-      ...(board
-        ? factoryRequiredCapabilities.map(({ id }) => id)
-        : enabledEveDefaultTools(installation?.agent)),
-    ]),
-  ];
-  const selectedAppTools =
-    resolution?.selection.tools ?? installation?.tools ?? [];
-  const selectedAppPlugins =
-    resolution?.selection.plugins ?? installation?.plugins ?? [];
-  const selectedAppAddresses = new Set([
-    ...selectedAppTools,
-    ...selectedAppPlugins,
-  ]);
-  const appTools =
-    board || ui === "none"
-      ? []
-      : catalog.filter((item) =>
-          item.address === undefined
-            ? item.definition?.kind === "tool" &&
-              item.definition.agentCategory !== undefined &&
-              !selected.includes(`@chatjs/${item.name}`)
-            : (listedExternalAddresses.has(item.address) ||
-                selectedAppAddresses.has(item.address)) &&
-              (item.definition?.kind === "tool" ||
-                item.definition?.kind === "plugin")
-        );
-  const isAppItemSelected = (item: (typeof appTools)[number]) =>
-    (item.definition?.kind === "plugin"
-      ? selectedAppPlugins
-      : selectedAppTools
-    ).includes(catalogItemAddress(item));
-  const pendingRegistries = new Set(
-    installation?.registrySources
-      ?.filter(
-        (source) =>
-          registryResults?.[registryDiscoveryUrl(source)] === undefined
-      )
-      .map((source) => source.url)
-  );
-  const unavailable =
-    installation === null || board
-      ? []
-      : unavailableRegistryItems(
-          installation,
-          catalog,
-          externalRegistryUrls
-        ).filter((item) => !pendingRegistries.has(item.registryUrl));
-  const selectedCount =
-    enabled.length +
-    appTools.filter((item) => isAppItemSelected(item)).length +
-    unavailable.length;
-  const toggle = (id: string, checked: boolean) => {
-    const channel = projectChannelIds.find((name) => `channel/${name}` === id);
-    if (channel) {
-      setChannels(
-        checked
-          ? [...new Set([...channels, channel])]
-          : channels.filter((name) => name !== channel)
-      );
-      return;
-    }
-    const selection = checked
-      ? [...selected, id]
-      : selected.filter((item) => item !== id);
-    if (board) {
-      updateFactoryAgent({ capabilities: selection });
-      return;
-    }
-    if (!installation) {
-      return;
-    }
-    const defaultTool = eveDefaultToolIds.find((tool) => tool === id);
-    const agent = installation.agent ?? defaultAgentConfiguration;
-    if (defaultTool !== undefined) {
-      const disabled = (agent.disabledDefaultTools ?? []).filter(
-        (tool) => tool !== defaultTool
-      );
-      if (!checked && agent.defaultTools) {
-        disabled.push(defaultTool);
-      }
-      update({
-        ...installation,
-        agent: {
-          ...agent,
-          disabledDefaultTools: disabled.length ? disabled : undefined,
-        },
-        eve:
-          checked && !agent.defaultTools
-            ? [...selected, id]
-            : selected.filter((item) => item !== id),
-      });
-      return;
-    }
-    update({
-      ...installation,
-      eve: selection,
-    });
-  };
-  return {
-    appTools,
-    board,
-    catalog,
-    enabled,
-    selected,
-    selectedAppTools,
-    selectedAppPlugins,
-    externalEveItems,
-    externalRegistryUrls,
-    unavailable,
-    installation,
-    update,
-    selectedCount,
-    toggle,
-  };
-};
 
 const agentGroups = ({
   appTools,
@@ -326,6 +136,14 @@ const agentGroups = ({
     );
 };
 
+const categoryDescriptions: Record<string, string> = {
+  tool: "Choose which actions your agent can take.",
+  connection: "Connect your agent to external services.",
+  skill: "Add instructions for recurring tasks.",
+  extension: "Choose additional capabilities for your agent.",
+  memory: "Choose how your agent remembers past interactions.",
+  instrumentation: "Choose where to send traces.",
+};
 export const EveCatalog = ({
   children,
   factoryModel,
@@ -347,8 +165,8 @@ export const EveCatalog = ({
     installation,
     update,
   } = choices;
-  const selectedCount =
-    totalSelected - enabled.filter((id) => id.startsWith("channel/")).length;
+  const channelCount = enabled.filter((id) => id.startsWith("channel/")).length;
+  const selectedCount = totalSelected - channelCount;
   const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
     "/api/eve-catalog",
     fetchCatalog,
@@ -363,6 +181,7 @@ export const EveCatalog = ({
     fetchCatalog,
     { revalidateOnFocus: false, shouldRetryOnError: false }
   );
+  const [queries, setQueries] = useState(() => new Map<string, string>());
   const [selectedOnly, setSelectedOnly] = useState(false);
   const groups = agentGroups({
     ...choices,
@@ -371,35 +190,42 @@ export const EveCatalog = ({
     selectedOnly,
   }).filter((group) => group.id !== "channel");
   return (
-    <section aria-label="EVE catalog" className={categoryLayout}>
+    <section aria-label="EVE catalog" className="h-full">
       <CategoryNavigation
         label="Agent categories"
+        channelCount={channelCount}
         prefix="agent"
         sections={[
-          ...(board
-            ? [
+          ...(factoryModel === undefined
+            ? []
+            : [
                 {
                   id: "model",
                   title: "Model",
                   icon: <AgentCategoryIcon category="model" />,
                 },
-              ]
-            : [
-                {
-                  id: "registries",
-                  title: "Registries",
-                  icon: (
-                    <Database
-                      className="size-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                  ),
-                },
               ]),
+          ...(unavailable.length > 0
+            ? [
+                {
+                  id: "unavailable",
+                  title: "Unavailable selections",
+                  icon: <AgentCategoryIcon category="other" />,
+                  count: unavailable.length,
+                },
+              ]
+            : []),
           ...groups.map((group) => ({
             id: categoryAnchor(group.id),
             title: group.title,
-            count: group.items.length + group.appItems.length,
+            count:
+              group.items.filter((item) => enabled.includes(item.id)).length +
+              group.appItems.filter((item) =>
+                (item.definition?.kind === "plugin"
+                  ? choices.selectedAppPlugins
+                  : choices.selectedAppTools
+                ).includes(catalogItemAddress(item))
+              ).length,
             icon: (
               <AgentCategoryIcon
                 category={group.id}
@@ -422,231 +248,266 @@ export const EveCatalog = ({
                 },
               ]),
         ]}
-      >
-        <Button
-          variant={selectedOnly ? "secondary" : "ghost"}
-          size="sm"
-          className="shrink-0 lg:mt-4 lg:w-full lg:justify-start"
-          aria-pressed={selectedOnly}
-          onClick={(event) => {
-            setSelectedOnly(!selectedOnly);
-            event.currentTarget
-              .closest('[data-testid="agent-scroll"]')
-              ?.scrollTo({ top: 0 });
-          }}
-        >
-          Selected · {selectedCount}
-        </Button>
-      </CategoryNavigation>
-      <div className="min-w-0 space-y-7">
-        {factoryModel}
-        {!board && installation && (
-          <>
-            <RegistrySourcesPanel />
-            {unavailable.length > 0 && (
-              <ConfigurationSection
-                prefix="agent"
-                id="unavailable"
-                title="Unavailable selections"
-              >
-                <div className="grid gap-3 md:grid-cols-2">
-                  {unavailable.map((item) => (
-                    <CapabilityRow
-                      key={item.address}
-                      title={item.title}
-                      visualId={item.address}
-                      category={item.kind}
-                      description="Registry metadata is unavailable. Uncheck this item to remove it."
-                      source={item.source}
-                      registryUrl={item.registryUrl}
-                      controlId={`unavailable-${item.address}`}
-                      controlLabel={`Unavailable registry item: ${item.address}`}
-                      checked
-                      onCheckedChange={() => {
-                        update({
-                          ...installation,
-                          [item.key]: installation[item.key].filter(
-                            (address) => address !== item.address
-                          ),
-                        });
-                      }}
-                    />
-                  ))}
-                </div>
-              </ConfigurationSection>
-            )}
-          </>
-        )}
-        {isLoading && (
-          <output className="text-muted-foreground text-sm">
-            Loading EVE catalog…
-          </output>
-        )}
-        {error !== undefined && (
-          <div
-            role="alert"
-            className="border-destructive/25 bg-destructive/5 space-y-2 rounded-lg border p-4 text-sm"
+        action={
+          <Button
+            variant={selectedOnly ? "secondary" : "ghost"}
+            size="sm"
+            className="shrink-0"
+            title="Show only selected capabilities"
+            aria-pressed={selectedOnly}
+            onClick={(event) => {
+              setSelectedOnly(!selectedOnly);
+              event.currentTarget
+                .closest(".create-settings-grid")
+                ?.querySelector(".create-editor")
+                ?.scrollTo({ top: 0 });
+            }}
           >
-            <p>
-              EVE’s catalog could not be loaded. Your selections are preserved.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                void mutate();
-              }}
-            >
-              Retry catalog
-            </Button>
-          </div>
-        )}
-        {selectedOnly && selectedCount === 0 && (
-          <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
-            No capabilities selected yet.
-          </p>
-        )}
-        <div
-          data-testid="capability-list"
-          className="space-y-7 [&>section]:scroll-mt-20 [&>section]:lg:scroll-mt-6"
-        >
-          {groups.map((group) => (
+            <ListFilter aria-hidden="true" /> Selected · {selectedCount}
+          </Button>
+        }
+      >
+        <div className="min-w-0 space-y-7">
+          {factoryModel}
+          {!board && installation && unavailable.length > 0 && (
             <ConfigurationSection
-              key={group.id}
               prefix="agent"
-              id={categoryAnchor(group.id)}
-              title={group.title}
-              icon={<AgentCategoryIcon category={group.id} />}
+              id="unavailable"
+              title="Unavailable selections"
             >
-              {group.id === "channel" && (
-                <p className="text-muted-foreground mb-3 text-xs leading-5">
-                  {board
-                    ? "Factory uses Board for replies and follow-ups. Optional channels connect directly to Eve."
-                    : "Web chat provided by ChatJS."}
-                </p>
-              )}
-              {board && group.id === "connection" && (
-                <p className="text-muted-foreground mb-3 text-xs leading-5">
-                  Board-triggered turns use a service identity. Connections that
-                  default to per-user OAuth need app-scoped credentials where
-                  supported, or a channel that authenticates a user.
-                </p>
-              )}
-              {group.id === "instrumentation" && (
-                <p className="text-muted-foreground mb-3 text-xs leading-5">
-                  <a
-                    href="https://eve.dev/docs/observability/agent-runs"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline underline-offset-4"
-                  >
-                    Vercel Agent Runs
-                  </a>{" "}
-                  is automatic on Preview and Production when trace sampling is
-                  enabled.
-                </p>
-              )}
-              {group.id === "skill" && !selectedOnly && (
-                <div className="mb-3 space-y-2">
-                  <form
-                    className="flex gap-2"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      if (skillInput.trim().length >= 2) {
-                        setSkillQuery(skillInput.trim());
-                      }
-                    }}
-                  >
-                    <Input
-                      aria-label="Search skills.sh"
-                      placeholder="Search skills.sh…"
-                      value={skillInput}
-                      onChange={(event) => {
-                        setSkillInput(event.target.value);
-                      }}
-                    />
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      disabled={skillInput.trim().length < 2}
-                    >
-                      Search skills
-                    </Button>
-                  </form>
-                  {skills.isLoading && (
-                    <output className="text-muted-foreground block text-xs">
-                      Searching skills.sh…
-                    </output>
-                  )}
-                  {skills.error !== undefined && (
-                    <p role="alert" className="text-sm">
-                      Could not search skills.sh.{" "}
-                      <Button
-                        variant="link"
-                        onClick={() => {
-                          void skills.mutate();
-                        }}
-                      >
-                        Retry skills search
-                      </Button>
-                    </p>
-                  )}
-                  {skills.data?.length === 0 && (
-                    <p className="text-muted-foreground text-xs">
-                      No skills found. Try another search.
-                    </p>
-                  )}
-                </div>
-              )}
-              {group.id === "memory" && (
-                <p className="text-muted-foreground mb-3 text-xs">
-                  {board
-                    ? "Memory providers manage retention independently of Board threads."
-                    : "Deleting a chat does not automatically delete provider memory."}
-                </p>
-              )}
               <div className="grid gap-3 md:grid-cols-2">
-                {group.appItems.length > 0 && (
-                  <FeatureChoices
-                    items={group.appItems}
-                    compact
-                    className="contents"
+                {unavailable.map((item) => (
+                  <CapabilityRow
+                    key={item.address}
+                    title={item.title}
+                    visualId={item.address}
+                    category={item.kind}
+                    description="Registry metadata is unavailable. Uncheck this item to remove it."
+                    source={item.source}
+                    registryUrl={item.registryUrl}
+                    controlId={`unavailable-${item.address}`}
+                    controlLabel={`Unavailable registry item: ${item.address}`}
+                    checked
+                    onCheckedChange={() => {
+                      update({
+                        ...installation,
+                        [item.key]: installation[item.key].filter(
+                          (address) => address !== item.address
+                        ),
+                      });
+                    }}
                   />
-                )}
-                {group.items.map((item) => {
-                  const issue = board
-                    ? factoryCapabilityIssue(item.id)
-                    : eveCompositionIssue(item.id);
-                  return (
-                    <CapabilityRow
-                      key={item.id}
-                      title={item.title}
-                      visualId={item.id}
-                      category={item.category}
-                      description={item.description}
-                      source={item.source}
-                      registryUrl={externalRegistryUrls.get(item.id)}
-                      requiresChatJS={item.requiresChatJS}
-                      docs={item.docs}
-                      reason={issue}
-                      testId={`eve-${item.id}`}
-                      controlId={`capability-${item.id}`}
-                      controlLabel={`${item.title} (${item.id})`}
-                      checked={enabled.includes(item.id)}
-                      disabled={board && issue !== undefined}
-                      onCheckedChange={(checked) => {
-                        toggle(item.id, checked);
-                      }}
-                    />
-                  );
-                })}
+                ))}
               </div>
             </ConfigurationSection>
-          ))}
+          )}
+          {isLoading && (
+            <output className="text-muted-foreground text-sm">
+              Loading EVE catalog…
+            </output>
+          )}
+          {error !== undefined && (
+            <div
+              role="alert"
+              className="border-destructive/25 bg-destructive/5 space-y-2 rounded-lg border p-4 text-sm"
+            >
+              <p>
+                EVE’s catalog could not be loaded. Your selections are
+                preserved.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void mutate();
+                }}
+              >
+                Retry catalog
+              </Button>
+            </div>
+          )}
+          {selectedOnly && selectedCount === 0 && (
+            <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
+              No capabilities selected yet.
+            </p>
+          )}
+          <div
+            data-testid="capability-list"
+            className="space-y-7 [&>section]:scroll-mt-20 [&>section]:lg:scroll-mt-6"
+          >
+            {groups.map((group) => {
+              const input = queries.get(group.id) ?? "";
+              const query = input.trim().toLowerCase();
+              const match = (item: { title: string; description?: string }) =>
+                !query ||
+                [item.title, item.description].some(
+                  (text) => text?.toLowerCase().includes(query) === true
+                );
+              const apps = group.appItems.filter(match);
+              const items = group.items.filter(match);
+              return (
+                <ConfigurationSection
+                  key={group.id}
+                  prefix="agent"
+                  id={categoryAnchor(group.id)}
+                  title={group.title}
+                  icon={<AgentCategoryIcon category={group.id} />}
+                  description={
+                    Object.hasOwn(categoryDescriptions, group.id)
+                      ? categoryDescriptions[group.id]
+                      : undefined
+                  }
+                >
+                  {board && group.id === "connection" && (
+                    <p className="text-muted-foreground mb-3 text-xs leading-5">
+                      Board-triggered turns use a service identity. Connections
+                      that default to per-user OAuth need app-scoped credentials
+                      where supported, or a channel that authenticates a user.
+                    </p>
+                  )}
+                  {group.id === "instrumentation" && (
+                    <p className="text-muted-foreground mb-3 text-xs leading-5">
+                      <a
+                        href="https://eve.dev/docs/observability/agent-runs"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-4"
+                      >
+                        Vercel Agent Runs
+                      </a>{" "}
+                      is automatic on Preview and Production when trace sampling
+                      is enabled.
+                    </p>
+                  )}
+                  {group.id === "skill" && !selectedOnly && (
+                    <div className="mb-3 space-y-2">
+                      <form
+                        className="flex gap-2"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          if (skillInput.trim().length >= 2) {
+                            setSkillQuery(skillInput.trim());
+                          }
+                        }}
+                      >
+                        <ChoiceSearch
+                          aria-label="Search skills.sh"
+                          placeholder="Search skills.sh…"
+                          value={skillInput}
+                          onChange={(event) => {
+                            setSkillInput(event.target.value);
+                          }}
+                        />
+                        <Button
+                          type="submit"
+                          variant="outline"
+                          disabled={skillInput.trim().length < 2}
+                        >
+                          Search skills
+                        </Button>
+                      </form>
+                      {!skillQuery && (
+                        <p className="text-muted-foreground text-sm">
+                          Search skills.sh by name or topic. Try “React” or
+                          “accessibility”.
+                        </p>
+                      )}
+                      {skills.isLoading && (
+                        <output className="text-muted-foreground block text-xs">
+                          Searching skills.sh…
+                        </output>
+                      )}
+                      {skills.error !== undefined && (
+                        <p role="alert" className="text-sm">
+                          Could not search skills.sh.{" "}
+                          <Button
+                            variant="link"
+                            onClick={() => {
+                              void skills.mutate();
+                            }}
+                          >
+                            Retry skills search
+                          </Button>
+                        </p>
+                      )}
+                      {skills.data?.length === 0 && (
+                        <p className="text-muted-foreground text-xs">
+                          No skills found. Try another search.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {group.id === "memory" && (
+                    <p className="text-muted-foreground mb-3 text-xs">
+                      {board
+                        ? "Memory providers manage retention independently of Board threads."
+                        : "Deleting a chat does not automatically delete provider memory."}
+                    </p>
+                  )}
+                  {group.id !== "skill" && (
+                    <ChoiceSearch
+                      type="search"
+                      className="create-filter"
+                      placeholder={`Search ${group.title.toLowerCase()}`}
+                      aria-label={`Search ${group.title.toLowerCase()}`}
+                      value={input}
+                      onChange={(event) => {
+                        const { value } = event.target;
+                        setQueries((previous) =>
+                          new Map(previous).set(group.id, value)
+                        );
+                      }}
+                    />
+                  )}
+                  {query && apps.length + items.length === 0 && (
+                    <output className="text-muted-foreground text-sm">
+                      No matches. Try another search.
+                    </output>
+                  )}
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {apps.length > 0 && (
+                      <FeatureChoices
+                        items={apps}
+                        compact
+                        className="contents"
+                      />
+                    )}
+                    {items.map((item) => {
+                      const issue = board
+                        ? factoryCapabilityIssue(item.id)
+                        : eveCompositionIssue(item.id);
+                      return (
+                        <CapabilityRow
+                          key={item.id}
+                          title={item.title}
+                          visualId={item.id}
+                          category={item.category}
+                          description={item.description}
+                          source={item.source}
+                          registryUrl={externalRegistryUrls.get(item.id)}
+                          requiresChatJS={item.requiresChatJS}
+                          docs={item.docs}
+                          reason={issue}
+                          testId={`eve-${item.id}`}
+                          controlId={`capability-${item.id}`}
+                          controlLabel={`${item.title} (${item.id})`}
+                          checked={enabled.includes(item.id)}
+                          disabled={board && issue !== undefined}
+                          onCheckedChange={(checked) => {
+                            toggle(item.id, checked);
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                </ConfigurationSection>
+              );
+            })}
+          </div>
+
+          {children}
         </div>
-        {!board && <RegistryCapabilityForm />}
-        {children}
-      </div>
+      </CategoryNavigation>
     </section>
   );
 };

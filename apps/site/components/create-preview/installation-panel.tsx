@@ -10,7 +10,7 @@ import {
 import type { ConfigureSetup, SetupRequirementGroup } from "./setup-guidance";
 import Link from "next/link";
 import { useState } from "react";
-import { CircleCheck, CircleAlert, ListChecks, Settings2 } from "lucide-react";
+import { ChevronRight, CircleAlert, ListChecks } from "lucide-react";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import {
   Alert,
@@ -18,6 +18,7 @@ import {
   AlertDescription,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/alert";
 import { FieldLabel } from "@/vendor/shadcn-create/styles/base-nova/ui/field";
+import { ChoiceSearch } from "./choice-search";
 import { ScrollArea } from "@/vendor/shadcn-create/styles/base-nova/ui/scroll-area";
 import {
   Popover,
@@ -25,7 +26,6 @@ import {
   PopoverContent,
   PopoverHeader,
   PopoverTitle,
-  PopoverDescription,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/popover";
 import { useInstallation } from "./installation-provider";
 import {
@@ -54,56 +54,12 @@ export const InvalidInstallation = () => (
   </Alert>
 );
 
-const useSetupRequirements = (): {
-  issues: readonly string[];
-  requirements: readonly SetupRequirementGroup[];
-  capabilities: number;
-} => {
-  const {
-    resolution,
-    ui,
-    factoryModel,
-    boardBackend,
-    boardHosting,
-    factoryGateway,
-    factoryStorage,
-    boardAuth,
-  } = useInstallation();
-  if (ui === "board") {
-    return {
-      issues: factorySetupIssues(
-        factoryModel,
-        boardBackend,
-        factoryStorage.issues
-      ),
-      requirements: factoryRequirements(
-        boardBackend,
-        boardHosting,
-        factoryGateway,
-        boardAuth,
-        factoryStorage
-      ),
-      capabilities: 0,
-    };
-  }
-  const requirements = [
-    ...new Set(
-      resolution?.items.flatMap(
-        (item) =>
-          item.definition?.envRequirements?.map((requirement) =>
-            requirement.options.map((option) => option.join(" + ")).join(" or ")
-          ) ?? []
-      )
-    ),
-  ];
-  return {
-    issues: resolution?.issues ?? [],
-    requirements: [
-      databaseRequirement("chat"),
-      ...(requirements.length > 0 ? [{ variables: requirements }] : []),
-    ],
-    capabilities: resolution?.selection.eve?.length ?? 0,
-  };
+export const useInstallationIssues = () => {
+  const { ui, resolution, factoryModel, boardBackend, factoryStorage } =
+    useInstallation();
+  return ui === "board"
+    ? factorySetupIssues(factoryModel, boardBackend, factoryStorage.issues)
+    : (resolution?.issues ?? ["Invalid installation options in this link."]);
 };
 
 const Checklist = ({
@@ -149,111 +105,120 @@ const Checklist = ({
 );
 
 export const InstallationChecklist = () => {
-  const { requirements } = useSetupRequirements();
-  return <Checklist requirements={requirements} />;
+  const {
+    resolution,
+    ui,
+    boardBackend,
+    boardHosting,
+    factoryGateway,
+    factoryStorage,
+    boardAuth,
+  } = useInstallation();
+  if (ui === "board") {
+    return (
+      <Checklist
+        requirements={factoryRequirements(
+          boardBackend,
+          boardHosting,
+          factoryGateway,
+          boardAuth,
+          factoryStorage
+        )}
+      />
+    );
+  }
+  const requirements = [
+    ...new Set(
+      resolution?.items.flatMap(
+        (item) =>
+          item.definition?.envRequirements?.map((requirement) =>
+            requirement.options.map((option) => option.join(" + ")).join(" or ")
+          ) ?? []
+      )
+    ),
+  ];
+  return (
+    <Checklist
+      requirements={[
+        databaseRequirement("chat"),
+        ...(requirements.length > 0 ? [{ variables: requirements }] : []),
+      ]}
+    />
+  );
 };
 
-export const InstallationRequirements = ({
+export const InstallationIssues = ({
+  issues,
   onConfigureSetup,
-  compact = false,
 }: {
-  readonly onConfigureSetup?: ConfigureSetup;
-  readonly compact?: boolean;
+  readonly issues: readonly string[];
+  readonly onConfigureSetup: ConfigureSetup;
+}) => (
+  <ul className="space-y-3 text-xs" aria-label="Installation issues">
+    {issues.map((issue) => {
+      const action = setupAction(issue);
+      return (
+        <li key={issue}>
+          <p className="text-muted-foreground break-words">{issue}</p>
+          <Button
+            variant="link"
+            size="sm"
+            className="h-auto px-0 py-1 text-xs pointer-coarse:min-h-10"
+            onClick={() => {
+              onConfigureSetup(action.destination);
+            }}
+          >
+            {action.label}
+          </Button>
+        </li>
+      );
+    })}
+  </ul>
+);
+
+export const SetupWarning = ({
+  onConfigureSetup,
+}: {
+  readonly onConfigureSetup: ConfigureSetup;
 }) => {
   const [open, setOpen] = useState(false);
-  const { issues, requirements, capabilities } = useSetupRequirements();
-  const choices = setupActions(issues);
+  const issues = useInstallationIssues();
+  if (issues.length === 0) {
+    return null;
+  }
+  const count = setupActions(issues).length;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
           <Button
             variant="ghost"
-            className={
-              compact
-                ? "size-8 p-0"
-                : "h-auto min-h-15 w-full justify-between py-2 text-start whitespace-normal"
-            }
+            className="min-h-10 w-full justify-start rounded-none px-4 text-xs"
           />
         }
-        aria-label="Setup requirements"
       >
-        <span className="flex min-w-0 items-center gap-2">
-          {issues.length ? <CircleAlert /> : <CircleCheck />}
-          <span className={compact ? "sr-only" : "min-w-0"}>
-            {issues.length
-              ? `Review setup · ${choices.length} ${choices.length === 1 ? "choice" : "choices"} needed`
-              : "Ready to install"}
-          </span>
-        </span>
-        {!compact && <Settings2 data-icon="inline-end" />}
+        <CircleAlert
+          aria-hidden="true"
+          className="text-amber-700 dark:text-amber-400"
+        />
+        Review setup · {count} {count === 1 ? "choice" : "choices"} needed
+        <ChevronRight aria-hidden="true" className="ms-auto" />
       </PopoverTrigger>
       <PopoverContent
         side="top"
         align="start"
-        className="w-80 max-w-[calc(100vw-2rem)]"
+        className="max-h-[min(20rem,var(--available-height))] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto p-4"
       >
         <PopoverHeader>
-          <PopoverTitle>Setup requirements</PopoverTitle>
-          <PopoverDescription>
-            Selections are saved in your link and install command.
-          </PopoverDescription>
+          <PopoverTitle>Complete your setup</PopoverTitle>
         </PopoverHeader>
-        <ScrollArea className="max-h-72 overflow-y-auto">
-          <div className="flex flex-col gap-4">
-            {capabilities > 0 && (
-              <p className="text-sm">
-                {capabilities} native EVE capabilities selected. Complete
-                provider setup after installation; live access is not verified
-                here.
-              </p>
-            )}
-            {issues.length > 0 && (
-              <Alert variant="destructive">
-                <AlertTitle>Complete your setup</AlertTitle>
-                <AlertDescription>
-                  <ul
-                    aria-label="Installation issues"
-                    className="list-disc pl-4"
-                  >
-                    {issues.map((issue) => (
-                      <li key={issue}>
-                        <p>{issue}</p>
-                        {onConfigureSetup && (
-                          <Button
-                            variant="link"
-                            size="sm"
-                            className="h-auto p-0 text-xs"
-                            onClick={() => {
-                              setOpen(false);
-                              onConfigureSetup(setupAction(issue).destination);
-                            }}
-                          >
-                            {setupAction(issue).label}
-                          </Button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </AlertDescription>
-              </Alert>
-            )}
-            <div className="flex flex-col gap-2">
-              <p className="text-sm font-medium">After installation</p>
-              <Checklist requirements={requirements} />
-            </div>
-          </div>
-        </ScrollArea>
-        {onConfigureSetup && (
-          <Button
-            onClick={() => {
-              setOpen(false);
-              onConfigureSetup();
-            }}
-          >
-            Open Setup
-          </Button>
-        )}
+        <InstallationIssues
+          issues={issues}
+          onConfigureSetup={(destination) => {
+            setOpen(false);
+            onConfigureSetup(destination);
+          }}
+        />
       </PopoverContent>
     </Popover>
   );
@@ -267,20 +232,41 @@ export const InstallationPanel = ({
   const { catalog, installation, resolution, ui, update } = useInstallation();
   const board = ui === "board";
   const choice = resolution && composerPickerChoice(resolution.selection);
+  const [filter, setFilter] = useState("");
+  const groups = groupAppPlugins(catalog, ui)
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        item.title.toLowerCase().includes(filter.trim().toLowerCase())
+      ),
+    }))
+    .filter((group) => group.items.length);
   return (
     <section
       aria-label="Configure your app"
       className="bg-card flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border"
     >
-      <div className="border-b px-4 py-4">
-        <h2 className="text-sm font-medium">Plugins</h2>
-        <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-          Choose what people can do in your app.
-        </p>
-      </div>
       <ScrollArea className="min-h-0 flex-1">
+        <div className="create-plugins-header border-b px-4 py-4">
+          <h2 className="text-sm font-medium">Plugins</h2>
+          <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+            Choose what people can do in your app.
+          </p>
+          {!board && (
+            <ChoiceSearch
+              className="mt-3"
+              type="search"
+              placeholder="Find a plugin"
+              aria-label="Find a plugin"
+              value={filter}
+              onChange={(event) => {
+                setFilter(event.target.value);
+              }}
+            />
+          )}
+        </div>
         <div className="space-y-5 p-4">
-          {!board && installation && choice && (
+          {!filter && !board && installation && choice && (
             <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2">
               <FieldLabel
                 htmlFor="composer-picker"
@@ -337,8 +323,13 @@ export const InstallationPanel = ({
               </Select>
             </div>
           )}
+          {filter && !groups.length && (
+            <output className="text-muted-foreground text-sm">
+              No matching plugins.
+            </output>
+          )}
           {board || (installation && choice) ? (
-            groupAppPlugins(catalog, ui).map(({ title, items }) => (
+            groups.map(({ title, items }) => (
               <section key={title} aria-label={title}>
                 <h3 className="text-muted-foreground mb-2 text-xs font-medium">
                   {title}

@@ -21,23 +21,16 @@ import { useOpenPresetTrigger } from "@/vendor/shadcn-create/hooks/use-open-pres
 import { useRandom } from "@/vendor/shadcn-create/hooks/use-random"
 import { useReset } from "@/vendor/shadcn-create/hooks/use-reset"
 import { useThemeToggle } from "@/vendor/shadcn-create/hooks/use-theme-toggle"
-
-const APPLE_PLATFORM_REGEX = /Mac|iPhone|iPad|iPod/
+import { useShortcuts } from "@/vendor/shadcn-create/hooks/use-shortcuts"
 
 export function MainMenu({ className }: React.ComponentProps<typeof Button>) {
-  const [isMac, setIsMac] = React.useState(false)
+  const shortcuts = useShortcuts()
   const { canGoBack, canGoForward, goBack, goForward } = useHistory()
   const { openActionMenu } = useActionMenuTrigger()
   const { openPreset } = useOpenPresetTrigger()
   const { randomize } = useRandom()
   const { toggleTheme } = useThemeToggle()
   const { setShowResetDialog } = useReset()
-
-  React.useEffect(() => {
-    const platform = navigator.platform
-    const userAgent = navigator.userAgent
-    setIsMac(APPLE_PLATFORM_REGEX.test(platform || userAgent))
-  }, [])
 
   return (
     <React.Fragment>
@@ -55,7 +48,7 @@ export function MainMenu({ className }: React.ComponentProps<typeof Button>) {
           <PickerGroup>
             <PickerItem onClick={openActionMenu}>
               Navigate...
-              <PickerShortcut>{isMac ? "⌘P" : "Ctrl+P"}</PickerShortcut>
+              <PickerShortcut>{shortcuts.navigate}</PickerShortcut>
             </PickerItem>
             <PickerItem onClick={openPreset}>
               Open Preset... <PickerShortcut>O</PickerShortcut>
@@ -70,11 +63,10 @@ export function MainMenu({ className }: React.ComponentProps<typeof Button>) {
           <PickerSeparator />
           <PickerGroup>
             <PickerItem onClick={goBack} disabled={!canGoBack}>
-              Undo <PickerShortcut>{isMac ? "⌘Z" : "Ctrl+Z"}</PickerShortcut>
+              Undo <PickerShortcut>{shortcuts.undo}</PickerShortcut>
             </PickerItem>
             <PickerItem onClick={goForward} disabled={!canGoForward}>
-              Redo{" "}
-              <PickerShortcut>{isMac ? "⇧⌘Z" : "Ctrl+Shift+Z"}</PickerShortcut>
+              Redo <PickerShortcut>{shortcuts.redo}</PickerShortcut>
             </PickerItem>
             <PickerSeparator />
             <PickerItem onClick={() => setShowResetDialog(true)}>

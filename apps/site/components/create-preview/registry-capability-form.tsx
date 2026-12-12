@@ -12,6 +12,7 @@ export const RegistryCapabilityForm = () => {
   const { installation, update } = useInstallation();
   const [address, setAddress] = useState("");
   const [template, setTemplate] = useState("");
+  const [added, setAdded] = useState("");
   const [error, setError] = useState<string>();
   const namespace = address.trim().startsWith("@")
     ? address.trim().split("/")[0]
@@ -21,7 +22,7 @@ export const RegistryCapabilityForm = () => {
   return (
     <details className="bg-muted/20 rounded-xl border border-dashed p-5">
       <summary className="cursor-pointer text-sm font-medium">
-        Add from another registry
+        Add a capability by address
       </summary>
       <form
         className="mt-4 max-w-xl space-y-4"
@@ -71,11 +72,16 @@ export const RegistryCapabilityForm = () => {
             setError(`Enter the registry URL template for ${namespace}.`);
             return;
           }
-          update({
+          const accepted = update({
             ...installation,
             eve: [...new Set([...(installation.eve ?? []), parsed.data])],
             eveRegistries: registries.data,
           });
+          if (!accepted) {
+            setError("Check for conflicting selections in Agent.");
+            return;
+          }
+          setAdded(parsed.data);
           setAddress("");
           setTemplate("");
           setError(undefined);
@@ -89,6 +95,7 @@ export const RegistryCapabilityForm = () => {
             placeholder="@skills/owner/repository/skill or HTTPS item URL"
             value={address}
             onChange={(event) => {
+              setAdded("");
               setAddress(event.target.value);
             }}
           />
@@ -114,6 +121,11 @@ export const RegistryCapabilityForm = () => {
           Use a native EVE item address when the publisher does not provide a
           browsable registry index.
         </p>
+        {added && (
+          <output className="block text-sm break-all">
+            Added {added} to your agent.
+          </output>
+        )}
         {error !== undefined && (
           <p role="alert" className="text-destructive text-sm">
             {error}

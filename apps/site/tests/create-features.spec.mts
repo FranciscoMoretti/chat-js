@@ -111,18 +111,19 @@ test("Create sections share selections, dependencies and the install command", a
     "Files & connections",
     "Access & usage",
   ]);
-  await expect(panel.getByRole("switch", { name: "Langfuse" })).toHaveCount(0);
+  await expect(panel.getByRole("checkbox", { name: "Langfuse" })).toHaveCount(
+    0
+  );
   await panel
-    .getByRole("switch", { name: "Attachment Uploads", exact: true })
+    .getByRole("checkbox", { name: "Attachment Uploads", exact: true })
     .check();
   await uiVerify.snapshot("design features");
   await page.screenshot({ path: testInfo.outputPath("features-desktop.png") });
   await panel
-    .getByRole("switch", { name: "Credits", exact: true })
+    .getByRole("checkbox", { name: "Credits", exact: true })
     .scrollIntoViewIfNeeded();
   await uiVerify.snapshot("access plugins");
-  await page.getByRole("button", { name: "Setup requirements" }).click();
-  await page.getByRole("button", { name: "Open Setup", exact: true }).click();
+  await page.getByRole("tab", { name: "Setup", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Set up your app." })
   ).toBeVisible();
@@ -132,14 +133,15 @@ test("Create sections share selections, dependencies and the install command", a
       .getByTestId("setup-scroll")
       .getByRole("region", { name: "Observability", exact: true })
   ).toHaveCount(0);
-  await expect(
-    page.getByRole("navigation", { name: "Setup sections" }).getByRole("link")
-  ).toHaveText([
-    "Models & Gateways",
-    "Infrastructure",
-    "Platforms",
-    "Authentication",
-  ]);
+  const setupLinks = page
+    .getByRole("navigation", { name: "Setup sections" })
+    .getByRole("link");
+  await expect(setupLinks).toHaveCount(4);
+  await expect(setupLinks.nth(0)).toHaveAccessibleName("Models & Gateways");
+  await expect(setupLinks.nth(1)).toHaveAccessibleName("Infrastructure");
+  await expect(setupLinks.nth(2)).toHaveAccessibleName("Platforms");
+  await expect(setupLinks.nth(3)).toHaveAccessibleName("Authentication");
+  await expect(setupLinks.nth(0)).toContainText("Vercel AI Gateway");
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   const tools = page.getByRole("region", {
     name: "Tools",
@@ -188,13 +190,9 @@ test("Create sections share selections, dependencies and the install command", a
   await expect(page.getByLabel("Storage bucket", { exact: true })).toHaveValue(
     "my-chat-files"
   );
-  await page
-    .getByRole("button", { name: "Your app summary", exact: true })
-    .click();
   await expect(
-    page.getByRole("complementary", { name: "Your app summary" })
-  ).toContainText("Ready to install");
-  await page.keyboard.press("Escape");
+    page.getByRole("button", { name: /^Review setup/u })
+  ).toHaveCount(0);
   await page
     .getByRole("link", { name: "Models & Gateways", exact: true })
     .click();
@@ -207,7 +205,7 @@ test("Create sections share selections, dependencies and the install command", a
   ).toBe(true);
   await expect(draft).toHaveValue("Keep this while configuring my setup");
   await expect(
-    panel.getByRole("switch", { name: "Attachment Uploads", exact: true })
+    panel.getByRole("checkbox", { name: "Attachment Uploads", exact: true })
   ).toBeChecked();
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await expect(
@@ -215,9 +213,7 @@ test("Create sections share selections, dependencies and the install command", a
   ).toBeChecked();
   await page.getByRole("tab", { name: "App", exact: true }).click();
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Tool examples", exact: true })
-    .click();
+  await page.getByRole("tab", { name: "Tool examples", exact: true }).click();
   await expect(page).toHaveURL(/item=preview-tools/u);
   await page.reload();
   const selectionQuery = new URL(page.url()).searchParams;
@@ -283,7 +279,10 @@ test("namespaced selections and missing providers remain editable", async ({
     `/create?app=${encodeAppPreset(installationSelectionSchema.parse({ plugins: ["@chatjs/feedback"], tools: [] }))}`
   );
   await page.getByRole("tab", { name: "Plugins", exact: true }).click();
-  const feedback = page.getByRole("switch", { name: "Feedback", exact: true });
+  const feedback = page.getByRole("checkbox", {
+    name: "Feedback",
+    exact: true,
+  });
   await expect(feedback).toBeChecked();
   await feedback.uncheck();
   await expect(feedback).not.toBeChecked();
@@ -291,13 +290,9 @@ test("namespaced selections and missing providers remain editable", async ({
   const gateway = page.getByRole("radiogroup", { name: "Model gateway" });
   await expect(gateway.getByRole("radio", { checked: true })).toHaveCount(0);
   await selectChoice(page, "Model gateway", "Vercel AI Gateway");
-  await page
-    .getByRole("button", { name: "Your app summary", exact: true })
-    .click();
   await expect(
-    page.getByRole("complementary", { name: "Your app summary" })
-  ).toContainText("Ready to install");
-  await page.keyboard.press("Escape");
+    page.getByRole("button", { name: /^Review setup/u })
+  ).toHaveCount(0);
   const storage = page.getByRole("radiogroup", {
     name: "File storage",
     exact: true,
@@ -382,7 +377,7 @@ for (const width of [1440, 390]) {
     await page.getByRole("tab", { name: "App", exact: true }).click();
     await page.getByRole("tab", { name: "Plugins", exact: true }).click();
     await unchangedFrame();
-    const feedback = page.getByRole("switch", {
+    const feedback = page.getByRole("checkbox", {
       name: "Feedback",
       exact: true,
     });
@@ -397,9 +392,12 @@ for (const width of [1440, 390]) {
       .click();
     await unchangedFrame();
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Setup requirements" }).click();
-    await unchangedFrame();
-    await page.keyboard.press("Escape");
+    await expect(
+      page.getByText("Ready to install", { exact: true })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /^Review setup/u })
+    ).toHaveCount(0);
     await page.screenshot({
       path: testInfo.outputPath("design.png"),
       animations: "disabled",
@@ -431,7 +429,7 @@ for (const width of [1440, 390]) {
       )
     ).toBe(true);
     const setupNav = page.getByRole("navigation", { name: "Setup sections" });
-    await (width < 1024
+    await (width <= 760
       ? setupNav
           .getByLabel("Jump to category")
           .selectOption({ label: "Platforms" })
@@ -584,12 +582,8 @@ test("Get Code selects each library without replacing the preview", async ({
     preview.getByRole("button", { name: "Send", exact: true })
   ).toBeEnabled();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  const shared = await page.evaluate(
-    async () => await navigator.clipboard.readText()
-  );
-  expect(new URL(shared).searchParams.get("base")).toBe("ui-sdk");
-  await page.goto(shared);
+  await expect(page).toHaveURL(/[?&]base=ui-sdk(?:&|$)/u);
+  await page.reload();
   await expect(preview.getByTestId("chat-preview")).toBeVisible();
   await page
     .getByRole("button", { name: "Get Code", exact: true })
@@ -599,6 +593,60 @@ test("Get Code selects each library without replacing the preview", async ({
   await expect(command).toContainText("--base ui-sdk");
   await dialog.getByRole("button", { name: "Base UI", exact: true }).click();
   await expect(command).toContainText("--base base");
+});
+
+const incompleteStorageUrl = `/create?app=${encodeAppPreset(
+  installationSelectionSchema.parse({
+    gateway: "vercel",
+    plugins: [],
+    tools: [],
+    storage: { source: "s3", options: {} },
+    sandbox: "vercel",
+  })
+)}`;
+
+test.describe("Touch setup", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("a style and missing storage can be configured across rotation", async ({
+    page,
+    uiVerify,
+  }) => {
+    uiVerify.disableAutoSnapshot();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto(incompleteStorageUrl);
+    await page.getByRole("tab", { name: "Appearance" }).tap();
+    const style = page.getByRole("button", { name: "Style Nova" });
+    await expect(style).toBeInViewport({ ratio: 1 });
+    await uiVerify.snapshot("Landscape appearance with a setup warning");
+    await style.tap();
+    const lyra = page.getByRole("menuitemradio", { name: "Lyra" });
+    await lyra.tap();
+    await expect(lyra).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "Style Lyra" })
+    ).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const warning = page.getByRole("button", { name: /^Review setup/u });
+    await warning.tap();
+    await page.getByRole("button", { name: "Configure storage" }).tap();
+    const bucket = page.getByLabel("Storage bucket", { exact: true });
+    await expect(bucket).toBeFocused();
+    await expect(bucket).toBeInViewport({ ratio: 1 });
+    await uiVerify.snapshot("Missing storage field after rotation");
+    await bucket.fill("preview-files");
+    await expect(warning).toHaveCount(0);
+    await page.getByRole("button", { name: "Get Code", exact: true }).tap();
+    await page.getByText("After installation", { exact: true }).tap();
+    await expect(page.getByLabel("Environment and access")).toContainText(
+      "DATABASE_URL"
+    );
+    await page.getByRole("button", { name: "Copy Command", exact: true }).tap();
+    await expect(
+      page.getByRole("button", { name: "Copied", exact: true })
+    ).toBeVisible();
+  });
 });
 
 /* eslint-disable no-await-in-loop -- Exercise dependent selections sequentially to measure each layout change. */
@@ -612,16 +660,7 @@ for (const width of [1440, 1024, 390]) {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewportSize({ width, height: 950 });
-    const installation = {
-      gateway: "vercel",
-      plugins: [],
-      tools: [],
-      storage: { source: "s3", options: {} },
-      sandbox: "vercel",
-    };
-    await page.goto(
-      `/create?app=${encodeAppPreset(installationSelectionSchema.parse(installation))}`
-    );
+    await page.goto(incompleteStorageUrl);
     await expect(
       page.frameLocator('iframe[title="Preview"]').getByTestId("chat-preview")
     ).toBeVisible();
@@ -641,9 +680,8 @@ for (const width of [1440, 1024, 390]) {
       exact: true,
     });
     const scroll = page.getByTestId("agent-scroll");
-    const summary = page.getByRole("complementary", {
-      name: "Your app summary",
-    });
+    const warning = page.getByRole("button", { name: /^Review setup/u });
+    const steps = page.getByRole("navigation", { name: "Configuration steps" });
     const geometry = async () =>
       await tools.locator('label[for^="feature-"]').evaluateAll((cards) =>
         cards.map((card) => {
@@ -657,37 +695,22 @@ for (const width of [1440, 1024, 390]) {
           };
         })
       );
-    const summaryGeometry = async () =>
-      await summary.evaluate((element) => {
-        const bounds = element.getBoundingClientRect();
-        return {
-          height: bounds.height,
-          controls: [...element.querySelectorAll("button")].map((button) => {
-            const rect = button.getBoundingClientRect();
-            return {
-              x: rect.x - bounds.x,
-              y: rect.y - bounds.y,
-              width: rect.width,
-              height: rect.height,
-            };
-          }),
-        };
-      });
-    await page
-      .getByRole("button", { name: "Your app summary", exact: true })
-      .click();
-    const beforeSummary = await summaryGeometry();
-    await expect(summary).toContainText("Review setup · 1 choice needed");
-    await page.keyboard.press("Escape");
+    await expect(warning).toHaveText("Review setup · 1 choice needed");
+    const beforeSteps = await steps.boundingBox();
+    await warning.click();
+    const issues = page.getByRole("list", { name: "Installation issues" });
+    await expect(issues).toContainText(/bucket/iu);
+    await uiVerify.snapshot("Storage warning before configuring the bucket");
+    await issues.getByRole("button", { name: "Configure storage" }).click();
+    await expect(
+      page.getByLabel("Storage bucket", { exact: true })
+    ).toBeInViewport();
     await page
       .getByLabel("Storage bucket", { exact: true })
       .fill("preview-files");
-    await page
-      .getByRole("button", { name: "Your app summary", exact: true })
-      .click();
-    await expect(summary).toContainText("Ready to install");
-    expect(await summaryGeometry()).toEqual(beforeSummary);
-    await page.keyboard.press("Escape");
+    await expect(warning).toHaveCount(0);
+    await uiVerify.snapshot("Setup navigation after resolving the warning");
+    expect(await steps.boundingBox()).toEqual(beforeSteps);
     await page.getByRole("tab", { name: "Agent", exact: true }).click();
     const before = await geometry();
     // Each click is explicitly brought into view before measuring: browser scrolling
@@ -727,10 +750,7 @@ for (const width of [1440, 1024, 390]) {
       expect(await geometry()).toEqual(before);
     }
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
-    await page
-      .getByRole("button", { name: "Your app summary", exact: true })
-      .click();
-    expect(await summaryGeometry()).toEqual(beforeSummary);
+    expect(await steps.boundingBox()).toEqual(beforeSteps);
     expect(errors).toEqual([]);
   });
 }
@@ -836,10 +856,14 @@ for (const width of [1440, 390]) {
     const frameBounds = await page
       .locator('iframe[title="Preview"]')
       .boundingBox();
-    await page.getByRole("button", { name: "Setup requirements" }).click();
+    await page.getByRole("button", { name: /^Review setup/u }).click();
     await expect(page.getByLabel("Installation issues")).toBeVisible();
     await uiVerify.snapshot("tool results and setup requirements");
-    await page.getByRole("button", { name: "Open Setup", exact: true }).click();
+    await page
+      .getByLabel("Installation issues")
+      .getByRole("button", { name: "Configure storage" })
+      .first()
+      .click();
     await expect(
       page.getByRole("tab", { name: "Setup", exact: true })
     ).toHaveAttribute("aria-selected", "true");
@@ -979,7 +1003,7 @@ for (const width of [390, 740]) {
     }
     expect(settingsBox.height).toBeGreaterThan(200);
     expect(viewportBox.height).toBeGreaterThan(200);
-    const scene = page.getByRole("group", {
+    const scene = page.getByRole("tablist", {
       name: "Preview scene",
       exact: true,
     });
@@ -987,7 +1011,7 @@ for (const width of [390, 740]) {
     if (!sceneBounds) {
       throw new Error("Missing preview scene controls");
     }
-    const gap = settingsBox.y - (sceneBounds.y + sceneBounds.height);
+    const gap = viewportBox.y - (sceneBounds.y + sceneBounds.height);
     expect(gap).toBeGreaterThanOrEqual(0);
     expect(gap).toBeLessThan(32);
     await expect(
@@ -1016,7 +1040,7 @@ for (const width of [390, 740]) {
     if (!sceneBox) {
       throw new Error("Missing scene controls");
     }
-    expect(sceneBox.y).toBeGreaterThan(viewportBox.y + viewportBox.height - 65);
+    expect(sceneBox).toEqual(sceneBounds);
     await viewport.hover({ position: { x: 15, y: 15 } });
     await page.mouse.wheel(300, 300);
     await expect
@@ -1056,9 +1080,12 @@ for (const width of [390, 740]) {
     if (!composer || !controls) {
       throw new Error("Missing composer or scene controls");
     }
-    expect(composer.y + composer.height).toBeLessThanOrEqual(controls.y);
+    expect(controls.y + controls.height).toBeLessThanOrEqual(composer.y);
+    expect(composer.y + composer.height).toBeLessThanOrEqual(
+      viewportBox.y + viewportBox.height + 1
+    );
     await page.getByRole("tab", { name: "Plugins", exact: true }).click();
-    await page.getByRole("switch", { name: "Feedback", exact: true }).check();
+    await page.getByRole("checkbox", { name: "Feedback", exact: true }).check();
     await expect(preview.getByTestId("message-upvote")).toBeVisible();
     await page.getByRole("tab", { name: "Appearance", exact: true }).click();
     expect(
@@ -1088,7 +1115,7 @@ test("phone landscape keeps the preview and plugin controls in view", async ({
   const plugins = page.getByRole("tabpanel", { name: "Plugins", exact: true });
   await expect(preview).toBeInViewport();
   await expect(plugins).toBeInViewport();
-  const scenes = page.getByRole("group", {
+  const scenes = page.getByRole("tablist", {
     name: "Preview scene",
     exact: true,
   });
@@ -1100,12 +1127,12 @@ test("phone landscape keeps the preview and plugin controls in view", async ({
     (pluginBounds?.x ?? 0) + (pluginBounds?.width ?? 0)
   );
   await uiVerify.snapshot("landscape plugins and preview");
-  const toolExamples = scenes.getByRole("button", { name: "Tool examples" });
-  const chat = scenes.getByRole("button", { name: "Chat", exact: true });
+  const toolExamples = scenes.getByRole("tab", { name: "Tool examples" });
+  const chat = scenes.getByRole("tab", { name: "Conversation", exact: true });
   await toolExamples.click();
-  await expect(toolExamples).toHaveAttribute("aria-pressed", "true");
+  await expect(toolExamples).toHaveAttribute("aria-selected", "true");
   await chat.click();
-  await expect(chat).toHaveAttribute("aria-pressed", "true");
+  await expect(chat).toHaveAttribute("aria-selected", "true");
   await expect(
     page.frameLocator("iframe").getByRole("heading", {
       name: "A small start. A great experience.",
@@ -1166,7 +1193,7 @@ for (const media of ["image", "video"]) {
       await page.screenshot({ path: testInfo.outputPath(`${media}-tool.png`) });
       await page.getByRole("tab", { name: "App", exact: true }).click();
       await page.getByRole("tab", { name: "Plugins", exact: true }).click();
-      const viewer = page.getByRole("switch", {
+      const viewer = page.getByRole("checkbox", {
         name: `${title} viewer`,
         exact: true,
       });

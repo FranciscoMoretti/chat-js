@@ -112,7 +112,7 @@ type InstallationContextValue = Readonly<{
   storageProviders: readonly CreateProvider[];
   installation: InstallationSelection | null;
   scenario: "ready" | "mutation-error";
-  update: (selection: InstallationSelection) => void;
+  update: (selection: InstallationSelection) => boolean;
 }>;
 const InstallationContext = createContext<InstallationContextValue | null>(
   null
@@ -195,7 +195,7 @@ export const InstallationProvider = ({
     boardBackend: parseAsStringLiteral(factoryBoardBackends).withDefault(
       defaultFactoryBoardBackend
     ),
-    // Test-only fault injection; never included in shared or installation URLs.
+    // Test-only fault injection. Excluded from the installation command.
     __previewScenario: parseAsStringLiteral([
       "ready",
       "mutation-error",
@@ -240,13 +240,14 @@ export const InstallationProvider = ({
             .filter(Boolean)
             .join(" — "),
         });
-        return;
+        return false;
       }
       const app = serializeAppPreset(result.data);
       startTransition(async () => {
         setAppPreset(app);
         await setParams({ ...changes, app });
       });
+      return true;
     },
     [setAppPreset, setParams]
   );
@@ -613,7 +614,7 @@ export const InstallationProvider = ({
           }
           return { ...source, selected: owned.length ? owned : undefined };
         });
-        saveInstallation({
+        return saveInstallation({
           ...selection,
           registrySources,
           eveRegistries: Object.keys(eveRegistries).length

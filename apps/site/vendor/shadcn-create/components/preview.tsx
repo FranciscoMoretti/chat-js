@@ -13,7 +13,6 @@ import {
 } from "@/vendor/shadcn-create/components/history-buttons"
 import { DARK_MODE_FORWARD_TYPE } from "@/vendor/shadcn-create/components/mode-switcher"
 import { usePreviewOverrideValue } from "@/vendor/shadcn-create/components/preview-override"
-import { PreviewSwitcher } from "@/vendor/shadcn-create/components/preview-switcher"
 import { RANDOMIZE_FORWARD_TYPE } from "@/vendor/shadcn-create/components/random-button"
 import { sendToIframe } from "@/vendor/shadcn-create/hooks/use-iframe-sync"
 import { OPEN_PRESET_FORWARD_TYPE } from "@/vendor/shadcn-create/hooks/use-open-preset"
@@ -39,20 +38,16 @@ function isSameParams(
   )
 }
 
-export function Preview({ ui, galleryEnabled, guestEnabled, guest, onGuestChange }: {
+export function Preview({ ui, galleryEnabled, item, guest, onGuestChange }: {
   readonly ui: Exclude<AppInterface,"none">
   readonly galleryEnabled: boolean
-  readonly guestEnabled: boolean
+  readonly item: string
   readonly guest: boolean
   readonly onGuestChange: (guest: boolean) => void
 }) {
   const [params, setParams] = useDesignSystemSearchParams()
   const override = usePreviewOverrideValue()
   const scenes = previewScenes[ui]
-  const item = scenes.some((scene) => scene.name === params.item) ||
-    (galleryEnabled && params.item === galleryPreviewScene)
-    ? params.item
-    : scenes[0].name
   const iframeRef = React.useRef<HTMLIFrameElement>(null)
   const lastSentParamsRef = React.useRef<typeof params | null>(null)
   const lastChatScene = React.useRef("preview-02")
@@ -229,7 +224,6 @@ export function Preview({ ui, galleryEnabled, guestEnabled, guest, onGuestChange
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-2xl ring ring-foreground/10 md:ring-muted dark:ring-foreground/10">
-      <PreviewSwitcher scenes={scenes} item={item} galleryEnabled={galleryEnabled} guestEnabled={guestEnabled} guest={guest} onGuestChange={onGuestChange} />
       <div data-testid="preview-viewport" className="relative z-0 mx-auto min-h-0 w-full flex-1 overflow-auto overscroll-contain bg-muted dark:bg-muted/30">
         <iframe
           ref={iframeRef}
@@ -238,8 +232,6 @@ export function Preview({ ui, galleryEnabled, guestEnabled, guest, onGuestChange
           style={{ width: params.size <= 100 ? "100%" : `${params.size}px` }}
           title="Preview"
         />
-        {/* Keep the floating scene controls clear of the composer at the end of the canvas. */}
-        <div aria-hidden="true" className="h-14 md:hidden" />
         <PreviewRecovery iframeRef={iframeRef} />
       </div>
       <ChatPreviewSync iframeRef={iframeRef} guest={guest} />
