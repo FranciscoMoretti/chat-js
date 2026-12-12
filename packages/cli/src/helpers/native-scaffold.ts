@@ -1,3 +1,4 @@
+import type { WebApplicationId } from "../../../registry/applications";
 import type { AgentRecipe } from "./agent-recipe";
 import {
   cp,
@@ -41,7 +42,7 @@ export const scaffoldNativeProject = async (
   packageManager: PackageManager,
   args: readonly string[],
   recipe?: AgentRecipe,
-  app: "chat" | "board" = "chat"
+  app: WebApplicationId = "chat"
 ): Promise<void> => {
   // Keep the core payload outside the framework root so native file discovery
   // never sees a preconfigured Base application or its primitives.

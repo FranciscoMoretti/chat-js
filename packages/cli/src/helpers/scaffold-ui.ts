@@ -1,3 +1,4 @@
+import type { WebApplicationId } from "../../../registry/applications";
 import { readFile, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -10,13 +11,13 @@ import { uiBases } from "../../../registry/ui-bases";
 import { readUiBase } from "#cli/utils/ui-compatibility";
 
 const relativeSource = (file: string) =>
-  file.replace(/^(?:apps\/chat|packages\/ui\/next)\//u, "");
+  file.replace(/^(?:apps\/[^/]+|packages\/ui\/next)\//u, "");
 
 // Only used on a freshly copied scaffold, after native init resolves the base.
 // Native primitives are never transformed; shadcn owns their implementation.
 export const prepareScaffoldUi = async (
   cwd: string,
-  app: "chat" | "board" = "chat"
+  app: WebApplicationId = "chat"
 ): Promise<void> => {
   const base = await readUiBase(cwd);
   if (!base) {
@@ -49,7 +50,7 @@ export const prepareScaffoldUi = async (
   const core = uiImplementations.filter(
     (entry) =>
       entry.source.startsWith("packages/ui/next/") ||
-      (app === "chat" && entry.source.startsWith("apps/chat/"))
+      entry.source.startsWith(`apps/${app}/`)
   );
   const variants = core.flatMap((entry) =>
     uiBases
