@@ -1,14 +1,12 @@
-import { boardTemplateFiles } from "../../board/template-source";
 import boardPackage from "../../board/package.json";
-import workerPackage from "../../board/scaffold/integrations/factory/package.json";
+import workerPackage from "../../board/integrations/factory/package.json";
 import sitePackage from "../package.json";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_PRESET_CONFIG, encodePreset } from "shadcn/preset";
 import { decodeAppPreset } from "../../../packages/registry/app-preset";
 import { agentConfigurationSchema } from "../../../packages/registry/agent-configuration";
-import { uiImplementations } from "../../../packages/registry/ui-implementations";
-import { encodeFactoryAgent, readFactoryAgent } from "./create-factory-agent";
+import { boardAgentView, withBoardAgent } from "./create-board-agent";
 import {
   createCommand,
   encodeInstallationQuery,
@@ -16,7 +14,7 @@ import {
   startingInstallation,
 } from "./create-model";
 
-import { factoryInstallation } from "./create-interfaces";
+import { boardInstallation } from "./create-interfaces";
 
 const gateways = [{ id: "vercel", title: "Vercel" }];
 const storage = [
@@ -94,32 +92,25 @@ const commandSelection = (command: string) =>
       ?.code ?? ""
   );
 
-void test("Board preview and starter use the same Board version and preserve native UI sources", () => {
+void test("Board preview and starter use the same Board version", () => {
   const version = boardPackage.dependencies["@vercel/board"];
   assert.equal(sitePackage.dependencies["@vercel/board"], version);
   assert.equal(workerPackage.dependencies["@vercel/board"], version);
-  const nativeTargets = new Set(uiImplementations.map(({ target }) => target));
-  for (const path of boardTemplateFiles) {
-    assert.ok(
-      !path.startsWith("components/ui/") && !nativeTargets.has(path),
-      path
-    );
-  }
 });
 
-void test("Factory exports the backend and optional Search as one app preset", () => {
+void test("Board exports the backend and optional Search as one app preset", () => {
   const managed = commandSelection(
     createCommand(
       DEFAULT_PRESET_CONFIG,
       "base",
-      factoryInstallation({ gateway: "vercel" })
+      boardInstallation({ gateway: "vercel" })
     )
   );
   const postgres = commandSelection(
     createCommand(
       DEFAULT_PRESET_CONFIG,
       "base",
-      factoryInstallation({
+      boardInstallation({
         backend: "postgres",
         gateway: "openai-compatible",
         search: false,
@@ -136,27 +127,33 @@ void test("Factory exports the backend and optional Search as one app preset", (
   assert.deepEqual(postgres.plugins, []);
 });
 
-void test("Factory serializes supported agent settings in the app preset", () => {
-  const agent = readFactoryAgent(
-    JSON.stringify({
+void test("Board serializes supported agent settings in the app preset", () => {
+  const agent = boardAgentView({
+    tools: [],
+    plugins: [],
+    agent: agentConfigurationSchema.parse({
       model: "openai/gpt-4.1-mini",
       reasoning: "low",
-      capabilities: [
-        "tool/glob",
-        "memory/file",
-        "channel/web",
-        "channel/slack",
-        "tool/glob",
-      ],
-    })
-  );
+      defaultTools: false,
+    }),
+    eve: [
+      "tool/glob",
+      "memory/file",
+      "channel/web",
+      "channel/slack",
+      "tool/glob",
+    ],
+  });
   assert.deepEqual(agent.capabilities, ["tool/glob", "memory/file"]);
-  assert.deepEqual(readFactoryAgent(encodeFactoryAgent(agent)), agent);
+  assert.deepEqual(
+    boardAgentView(withBoardAgent({ tools: [], plugins: [] }, agent)),
+    agent
+  );
   const selection = commandSelection(
     createCommand(
       DEFAULT_PRESET_CONFIG,
       "base",
-      factoryInstallation({ gateway: "vercel", agent })
+      boardInstallation({ gateway: "vercel", agent })
     )
   );
   assert.equal(selection.app?.kind, "board");
@@ -166,7 +163,7 @@ void test("Factory serializes supported agent settings in the app preset", () =>
   assert.deepEqual(selection.eve, agent.capabilities);
 });
 
-void test("Factory forwards the native appearance preset and direction", () => {
+void test("Board forwards the native appearance preset and direction", () => {
   const preset = {
     ...DEFAULT_PRESET_CONFIG,
     style: "vega",
@@ -176,7 +173,7 @@ void test("Factory forwards the native appearance preset and direction", () => {
   const command = createCommand(
     preset,
     "radix",
-    factoryInstallation({ gateway: "vercel" }),
+    boardInstallation({ gateway: "vercel" }),
     { rtl: true, pointer: true }
   );
   assert.ok(
@@ -184,4 +181,40 @@ void test("Factory forwards the native appearance preset and direction", () => {
       `--preset ${encodePreset(preset)} --base radix --rtl --pointer`
     )
   );
+});
+
+void test("Board edits retain unavailable items and only adjust selectable defaults", () => {
+  const agent = agentConfigurationSchema.parse({
+    model: "test/primary",
+    modelIds: ["test/secondary"],
+    limits: { sessionTimeoutMs: false },
+    disabledDefaultTools: ["tool/agent", "tool/web_search"],
+  });
+  const project = {
+    ...startingInstallation,
+    agent,
+    eve: ["memory/file", "@acme/custom"],
+    eveRegistries: { "@acme": "https://example.com/{name}.json" },
+  };
+  const view = boardAgentView(project);
+  assert.ok(!view.capabilities.includes("@acme/custom"));
+  assert.ok(!view.capabilities.includes("tool/web_search"));
+  const changed = withBoardAgent(project, {
+    ...view,
+    reasoning: "high",
+    capabilities: [
+      ...view.capabilities.filter((id) => id !== "tool/web_fetch"),
+      "tool/web_search",
+    ],
+  });
+  assert.deepEqual(changed.agent, {
+    ...agent,
+    reasoning: "high",
+    disabledDefaultTools: ["tool/web_fetch", "tool/agent"],
+  });
+  assert.deepEqual(changed.eve?.toSorted(), project.eve.toSorted());
+  assert.deepEqual(changed.eveRegistries, project.eveRegistries);
+  const next = boardAgentView(changed);
+  assert.ok(next.capabilities.includes("tool/web_search"));
+  assert.ok(!next.capabilities.includes("tool/web_fetch"));
 });

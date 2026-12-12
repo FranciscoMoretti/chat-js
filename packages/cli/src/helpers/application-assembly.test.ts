@@ -1,0 +1,127 @@
+import { expect, test } from "bun:test";
+import { applications, applicationIds } from "../../../registry/applications";
+import { installationSelectionSchema } from "../../../registry/installation";
+import {
+  agentCapability,
+  resolveAgentCapabilities,
+} from "../../../registry/agent-capabilities";
+import { planApplication } from "./application-assembly";
+import preset from "../../../agent/presets/capabilities.json";
+import chatPackage from "../../../../apps/chat/package.json";
+import boardPackage from "../../../../apps/board/package.json";
+import workerPackage from "../../../../apps/board/integrations/factory/package.json";
+import standalone from "../../../agent/scaffold/package.json";
+import registry from "../../../registry/package.json";
+import root from "../../../../package.json";
+
+test("starters and generated registry items target the same EVE version", () => {
+  const versions = [
+    root.overrides.eve,
+    registry.devDependencies.eve,
+    preset.runtime,
+    chatPackage.dependencies.eve,
+    boardPackage.dependencies.eve,
+    workerPackage.dependencies.eve,
+    standalone.dependencies.eve,
+  ];
+  expect(new Set(versions).size).toBe(1);
+});
+
+test.each(applicationIds)(
+  "the %s adapter matches its descriptor and channels stay out of EVE installs",
+  (id) => {
+    const selection = installationSelectionSchema.parse({
+      app: { kind: id },
+      eve: ["channel/slack", "memory/file"],
+    });
+    const plan = planApplication(selection, "bun");
+    expect(plan.assembly.web?.product).toBe(id === "none" ? undefined : id);
+    expect(Boolean(plan.assembly.scaffold)).toBe(!applications[id].web);
+    expect(plan.selection.channels).toEqual(["slack"]);
+    expect(plan.capabilities.native).toEqual(["memory/file"]);
+  }
+);
+
+test("Board projects separate required, local and registry items and reject incompatible imports before staging", () => {
+  const selection = installationSelectionSchema.parse({
+    app: { kind: "board" },
+    agent: { disabledDefaultTools: ["tool/web_fetch"] },
+    eve: ["tool/glob", "memory/file", "@chatjs/deep-research"],
+  });
+  const { capabilities } = planApplication(selection, "bun");
+  expect(capabilities.native).toEqual(["memory/file", "@chatjs/deep-research"]);
+  expect(capabilities.selected).toContain("tool/glob");
+  expect(capabilities.selected).not.toContain("tool/web_fetch");
+  expect(capabilities.required).toEqual(["channel/factory-board"]);
+  for (const id of [
+    "channel/factory-board",
+    "tool/agent",
+    "@acme/custom",
+    "https://example.com/tool.json",
+    "channel/web",
+  ]) {
+    const { issue } = agentCapability("board", id);
+    expect(issue).toBeDefined();
+    const project = { ...selection, eve: [id] };
+    expect(issue).toBe(
+      resolveAgentCapabilities("board", project).excluded[0].issue
+    );
+    expect(() => installationSelectionSchema.parse(project)).toThrow(id);
+  }
+});
+
+test("Board can run a native worker without Factory while retaining its channel constraints", () => {
+  const selection = installationSelectionSchema.parse({
+    app: { kind: "board" },
+    agent: { defaultTools: false },
+    channels: ["slack"],
+    eve: ["memory/file"],
+  });
+  const { capabilities } = planApplication(selection, "bun");
+  expect(capabilities.selected).toEqual(["memory/file"]);
+  expect(capabilities.required).toEqual(["channel/factory-board"]);
+  expect(capabilities.native).toEqual(["memory/file"]);
+  expect(agentCapability("board", "tool/bash").kind).toBe("local");
+  expect(() =>
+    installationSelectionSchema.parse({ ...selection, eve: ["tool/agent"] })
+  ).toThrow("tool/agent");
+  expect(() =>
+    installationSelectionSchema.parse({
+      ...selection,
+      agent: { approval: "always" },
+    })
+  ).toThrow("unattended");
+  expect(() =>
+    installationSelectionSchema.parse({
+      app: { kind: "none" },
+      agent: { preset: "factory" },
+    })
+  ).toThrow("preset");
+});
+
+test("repository permissions are never inferred from a workflow or a portable preset", () => {
+  const board = { app: { kind: "board" } };
+  const repository = "integration/board-repository";
+  const workflow = "instructions/board-workflow";
+  expect(() =>
+    installationSelectionSchema.parse({ ...board, eve: [workflow] })
+  ).toThrow("requires Repository sandbox");
+  expect(() =>
+    installationSelectionSchema.parse({
+      app: { kind: "none" },
+      eve: [repository],
+    })
+  ).toThrow(repository);
+  const project = installationSelectionSchema.parse({
+    ...board,
+    agent: { defaultTools: false },
+    eve: [repository, workflow],
+  });
+  expect(planApplication(project, "bun").capabilities.selected).toEqual([
+    repository,
+    workflow,
+  ]);
+  expect(agentCapability("chat", "extension/agent-browser").kind).toBe(
+    "native"
+  );
+});

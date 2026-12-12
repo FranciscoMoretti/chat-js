@@ -29,7 +29,6 @@ it("uses external defaults and every environment group with --yes", () => {
   ];
   const coreFeatures = {
     attachments: false,
-    followupSuggestions: false,
     feedback: false,
     mcp: false,
     projects: false,

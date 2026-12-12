@@ -1,4 +1,4 @@
-import { validFactoryModel } from "../create-factory-agent";
+import { boardAgentIssue, validBoardModel } from "../create-board-agent";
 import { managedBoardStorage } from "../create-interfaces";
 import type { FactoryBoardBackend, FactoryHosting } from "../create-interfaces";
 import { authProviderEnv } from "../../../../packages/registry/installation";
@@ -14,19 +14,23 @@ export type SetupDestination =
   | "tools"
   | "plugins";
 export type ConfigureSetup = (destination?: SetupDestination) => void;
-export const factoryModelIssue = "Enter a model ID from the selected gateway.";
+export const boardModelIssue = "Enter a model ID from the selected gateway.";
 
 export const factorySetupIssues = (
   model: string,
   backend: FactoryBoardBackend,
-  storageIssues: readonly string[]
+  storageIssues: readonly string[],
+  agent?: InstallationSelection["agent"]
 ) => [
-  ...(validFactoryModel(model) ? [] : [factoryModelIssue]),
+  ...[boardAgentIssue(agent)].filter(
+    (issue): issue is string => issue !== undefined
+  ),
+  ...(validBoardModel(model) ? [] : [boardModelIssue]),
   ...(backend === "postgres" ? storageIssues : []),
 ];
 
 export const setupAction = (issue: string) => {
-  if (issue === factoryModelIssue) {
+  if (issue === boardModelIssue) {
     return { destination: "model", label: "Edit model" } as const;
   }
   if (/sandbox|native Python|native processes/iu.test(issue)) {

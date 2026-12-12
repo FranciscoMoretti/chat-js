@@ -55,14 +55,13 @@ vi.mock("../ai/active-gateway", () => ({
     fetchModels: discoverModels,
   }),
 }));
-vi.mock("../config", () => ({
-  config: {
-    ai: {
-      disabledModels: ["disabled"],
-      providerOrder: [],
-      gateway: "test",
-      workflows: { chat: "plain" },
-    },
+vi.mock("../agent-config", () => ({
+  agentModel: "plain",
+  agentConfig: {
+    disabledModels: ["disabled"],
+    providerOrder: [],
+    gateway: "test",
+    workflows: { chat: "plain" },
   },
 }));
 
@@ -144,4 +143,24 @@ test("retries discovery after a gateway error and reuses the successful catalog"
 test("the worker accepts a model with an unknown context window", async () => {
   const resolved = await resolveEveModel("plain");
   expect(resolved.modelContextWindowTokens).toBeUndefined();
+});
+
+test("hosted worker model resolution respects disabled models and context overrides", async () => {
+  const { resolveConfiguredModel } = await import("./resolve-model");
+  const fallback = 16_384;
+  await expect(
+    resolveConfiguredModel("plain", { fallback })
+  ).resolves.toMatchObject({ modelContextWindowTokens: fallback });
+  await expect(
+    resolveConfiguredModel("thinking", { fallback })
+  ).resolves.toMatchObject({ modelContextWindowTokens: 2000 });
+  await expect(
+    resolveConfiguredModel("thinking", { fallback, override: "4096" })
+  ).resolves.toMatchObject({ modelContextWindowTokens: 4096 });
+  await expect(
+    resolveConfiguredModel("plain", { fallback, override: "0" })
+  ).rejects.toThrow("positive integer");
+  await expect(
+    resolveConfiguredModel("disabled", { fallback })
+  ).rejects.toThrow("not available");
 });

@@ -9,11 +9,15 @@ import { parseJsonObject, requireJsonObject } from "./json-object";
 import { uiBases } from "../../../registry/ui-bases";
 import { readUiBase } from "#cli/utils/ui-compatibility";
 
-const relativeSource = (file: string) => file.slice("apps/chat/".length);
+const relativeSource = (file: string) =>
+  file.replace(/^(?:apps\/chat|packages\/ui\/next)\//u, "");
 
 // Only used on a freshly copied scaffold, after native init resolves the base.
 // Native primitives are never transformed; shadcn owns their implementation.
-export const prepareScaffoldUi = async (cwd: string): Promise<void> => {
+export const prepareScaffoldUi = async (
+  cwd: string,
+  app: "chat" | "board" = "chat"
+): Promise<void> => {
   const base = await readUiBase(cwd);
   if (!base) {
     throw new Error(
@@ -42,8 +46,10 @@ export const prepareScaffoldUi = async (cwd: string): Promise<void> => {
           /\/(?:base\/|radix\/|ui-sdk\/)?\{name\}\.json/u,
           `/${base}/{name}.json`
         );
-  const core = uiImplementations.filter((entry) =>
-    entry.source.startsWith("apps/chat/")
+  const core = uiImplementations.filter(
+    (entry) =>
+      entry.source.startsWith("packages/ui/next/") ||
+      (app === "chat" && entry.source.startsWith("apps/chat/"))
   );
   const variants = core.flatMap((entry) =>
     uiBases

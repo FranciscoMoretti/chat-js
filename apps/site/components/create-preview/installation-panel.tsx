@@ -62,7 +62,8 @@ const useSetupRequirements = (): {
   const {
     resolution,
     ui,
-    factoryModel,
+    installation,
+    boardModel,
     boardBackend,
     boardHosting,
     factoryGateway,
@@ -72,9 +73,10 @@ const useSetupRequirements = (): {
   if (ui === "board") {
     return {
       issues: factorySetupIssues(
-        factoryModel,
+        boardModel,
         boardBackend,
-        factoryStorage.issues
+        factoryStorage.issues,
+        installation?.agent
       ),
       requirements: factoryRequirements(
         boardBackend,

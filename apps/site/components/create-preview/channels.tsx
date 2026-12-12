@@ -10,7 +10,7 @@ import {
   fetchCatalog,
   useCatalogChoices,
 } from "@/components/create-preview/eve-catalog";
-import { factoryCapabilityIssue } from "@/components/create-factory-agent";
+import { boardCapabilityIssue } from "@/components/create-board-agent";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
 import { eveCompositionIssue } from "../../../../packages/registry/eve-catalog";
@@ -133,7 +133,7 @@ export const Channels = () => {
           const issue =
             ui === "board" &&
             !builtInChannels.some((built) => built.id === item.id)
-              ? factoryCapabilityIssue(item.id)
+              ? boardCapabilityIssue(item.id)
               : undefined;
           return (
             <label

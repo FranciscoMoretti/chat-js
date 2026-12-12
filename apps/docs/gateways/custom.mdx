@@ -41,7 +41,7 @@ This is a metadata fragment, not a complete registry item. Read declared credent
 
 The shared runtime and types live in `chatjs/core/gateway/`. The CLI installs the selected adapter and dependencies, then writes `chatjs/providers/gateway-defaults.ts` with the gateway ID, defaults, capabilities, and environment declarations. `lib/env.ts` forwards those declared variables to the adapter, and `scripts/check-env.ts` checks the requirements. You do not add gateway entries to a central application registry or environment schema.
 
-The generated `chat.config.ts` selects your gateway. Add credentials to `.env.local`, then verify the app:
+The generated `agent.config.ts` selects your gateway. Add credentials to `.env.local`, then verify the app:
 
 ```sh
 bun test:types

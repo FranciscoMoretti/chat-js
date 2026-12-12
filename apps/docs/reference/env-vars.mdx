@@ -8,7 +8,7 @@ Use the generated `.env.example` for your installation. Core settings live in `l
 <Callout type="note">
   Missing required variables will cause the build to fail immediately. Variables
   that are required only when a feature or gateway is enabled are validated
-  based on your `chat.config.ts` settings and installed feature descriptors.
+  based on your `app.config.ts` settings and installed feature descriptors.
 </Callout>
 
 ## Required
@@ -27,7 +27,7 @@ Configure at least one OAuth provider and the connection required by your instal
 
 ## Authentication
 
-Enable providers in `chat.config.ts` under `authentication`. At least one must be enabled. The build validator checks that every enabled provider has its corresponding env vars set.
+Enable providers in `app.config.ts` under `authentication`. At least one must be enabled. The build validator checks that every enabled provider has its corresponding env vars set.
 
 See [authentication setup](/customization/authentication) for a complete configuration example and the callback URLs.
 
@@ -246,7 +246,7 @@ The shared `getBaseUrl()` helper resolves the application origin in this order:
 3. `https://${VERCEL_URL}`.
 4. `http://localhost:3000`.
 
-Better Auth uses `APP_URL` when set. On production Vercel deployments, its fallback is `appUrl` in `chat.config.ts`. Elsewhere, including previews, it uses `getBaseUrl()`. Register OAuth callbacks against the resulting auth origin. Do not carry a local or production `APP_URL` into a preview unless you intend to override its branch URL. This origin selection does not change `EVE_INTERNAL_ORIGIN`.
+Better Auth uses `APP_URL` when set. On production Vercel deployments, its fallback is `appUrl` in `app.config.ts`. Elsewhere, including previews, it uses `getBaseUrl()`. Register OAuth callbacks against the resulting auth origin. Do not carry a local or production `APP_URL` into a preview unless you intend to override its branch URL. This origin selection does not change `EVE_INTERNAL_ORIGIN`.
 
 ### Agent observability
 
@@ -268,7 +268,7 @@ Select observability integrations from EVE's instrumentation catalog in the buil
 
 ## Related
 
-- [Config Reference](/reference/config): runtime settings and installed capabilities in `chat.config.ts`
+- [Config Reference](/reference/config): runtime settings and installed capabilities in `app.config.ts`
 - [Deploy to Vercel](/deployment/vercel): how Vercel auto-sets several of these variables
 - [Gateways Overview](/gateways/overview): choosing and configuring an AI gateway
 - [Authentication](/customization/authentication): OAuth provider setup details

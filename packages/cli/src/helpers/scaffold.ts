@@ -1,3 +1,5 @@
+import type { WebApplicationId } from "../../../registry/applications";
+import { applications } from "../../../registry/applications";
 import { selectCoreDependencies } from "../../../registry/core-dependencies";
 import { registry } from "../../../registry/registry";
 import { itemClaims } from "../../../registry/src/installation-ownership";
@@ -215,7 +217,6 @@ const copyChatTemplateFromRepoSource = async (
   await cp(sourceDir, destination, {
     filter: (filePath) =>
       shouldCopyChatAppFilePath(sourceDir, filePath) &&
-      pathModule.relative(sourceDir, filePath) !== "template-appearance.ts" &&
       pathModule.relative(sourceDir, filePath) !==
         pathModule.join("lib", "db", "migrations"),
     recursive: true,
@@ -236,7 +237,7 @@ const copyElectronTemplateFromRepoSource = async (
 const normalizeChatAppFiles = async (
   destination: string,
   packageManager: PackageManager,
-  app: "chat" | "board"
+  app: WebApplicationId
 ): Promise<void> => {
   await normalizeScaffoldContent(destination);
 
@@ -337,21 +338,21 @@ const scaffoldFromTemplate = async (
   destination: string,
   options: {
     readonly packageManager?: PackageManager;
-    readonly app?: "chat" | "board";
+    readonly app?: WebApplicationId;
   } = {}
 ): Promise<void> => {
   const packageManager = options.packageManager ?? "bun";
   const app = options.app ?? "chat";
   const host = findTemplateDir("host");
-  const product = findTemplateDir(`${app}-app`);
+  const product = findTemplateDir(applications[app].template);
   if (host !== null && product !== null) {
-    await cp(host, destination, {
+    await cp(host, destination, { recursive: true });
+    await cp(product, destination, {
       recursive: true,
       filter: (file) =>
-        pathModule.relative(host, file) !==
+        pathModule.relative(product, file) !==
         pathModule.join("lib", "db", "migrations"),
     });
-    await cp(product, destination, { recursive: true });
   } else {
     if (app === "board") {
       throw new Error(
@@ -386,7 +387,7 @@ const scaffoldFromTemplate = async (
     parsePackageJson(await readFile(packageJsonPath, "utf-8")),
     {
       packageManager,
-      template: "chat-app",
+      template: applications[app].template,
     }
   );
   await writeFile(
@@ -453,7 +454,7 @@ const scaffoldFromTemplate = async (
       }
     }
   }
-  await initializePluginUi(destination);
+  await initializePluginUi(destination, app);
   await normalizeChatAppFiles(destination, packageManager, app);
 };
 

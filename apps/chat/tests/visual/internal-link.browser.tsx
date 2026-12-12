@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { takeSnapshot } from "@uiverify/vitest";
 
+import { WebNavigation } from "@/components/web-navigation";
 import { InternalLink } from "@/components/internal-link";
 import { createDomHarness } from "@/components/test-dom-harness";
 
@@ -37,17 +38,19 @@ test.each([
     let fixture: ReturnType<typeof createDomHarness> | undefined;
     act(() => {
       fixture = createDomHarness(
-        <InternalLink
-          href="/settings?view=models#selected"
-          onNavigate={onNavigate}
-          onClick={onClick}
-          onAuxClick={onAuxClick}
-          title="Settings"
-          aria-label="Open settings"
-          tabIndex={-1}
-        >
-          Settings
-        </InternalLink>
+        <WebNavigation>
+          <InternalLink
+            href="/settings?view=models#selected"
+            onNavigate={onNavigate}
+            onClick={onClick}
+            onAuxClick={onAuxClick}
+            title="Settings"
+            aria-label="Open settings"
+            tabIndex={-1}
+          >
+            Settings
+          </InternalLink>
+        </WebNavigation>
       );
     });
     try {
@@ -97,17 +100,19 @@ test.each([
     let fixture: ReturnType<typeof createDomHarness> | undefined;
     act(() => {
       fixture = createDomHarness(
-        <InternalLink
-          href="/settings"
-          onNavigate={onNavigate}
-          onClick={(event) => {
-            if (cancel === true) {
-              event.preventDefault();
-            }
-          }}
-        >
-          Settings
-        </InternalLink>
+        <WebNavigation>
+          <InternalLink
+            href="/settings"
+            onNavigate={onNavigate}
+            onClick={(event) => {
+              if (cancel === true) {
+                event.preventDefault();
+              }
+            }}
+          >
+            Settings
+          </InternalLink>
+        </WebNavigation>
       );
     });
     try {

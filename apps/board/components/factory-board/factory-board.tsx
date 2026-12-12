@@ -9,7 +9,7 @@ import { compileAccess } from "@vercel/board/access";
 import type { MessageView } from "@vercel/board";
 import { startTransition, useEffect, useState } from "react";
 import type { ComponentProps, ComponentType } from "react";
-import type { ChatAccount } from "@/components/chat/chat-account";
+import type { AccountMenu } from "@/components/account-menu";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { boardApi, makeBoardClient } from "./board-client";
 import type { FactoryBoardClient } from "./board-client";
@@ -23,7 +23,7 @@ import { NewChannel } from "./new-channel";
 import { queryRoot, useBoardView } from "./use-board-view";
 
 interface BoardProps {
-  account: ComponentProps<typeof ChatAccount>;
+  account: ComponentProps<typeof AccountMenu>;
   initialLocation: BoardLocation;
   channelPrefix: string;
   fixture?: FactoryBoardClient;

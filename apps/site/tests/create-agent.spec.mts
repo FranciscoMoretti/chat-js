@@ -74,9 +74,9 @@ for (const width of [1440, 845, 390]) {
     await expect(
       page.getByRole("heading", { name: "Build your agent" })
     ).toBeVisible();
-    await expect(page.getByLabel("Instructions", { exact: true })).toHaveCount(
-      0
-    );
+    await expect(
+      page.getByRole("textbox", { name: "Instructions", exact: true })
+    ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Add skill", exact: true })
     ).toHaveCount(0);
@@ -1039,3 +1039,40 @@ for (const width of [1440, 390]) {
     await expect(insight).toBeChecked();
   });
 }
+
+test("Portable presets replace only their own items and remain editable", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.route("**/api/eve-catalog", async (route) => {
+    await route.fulfill({ json: [] });
+  });
+  await page.goto("/create?tab=agent");
+  const presets = page.getByRole("region", {
+    name: "Agent presets",
+    exact: true,
+  });
+  const choose = async (name: string) => {
+    await presets.getByRole("button", { name }).click();
+  };
+  const toggle = (id: string) =>
+    page.getByTestId(`eve-${id}`).getByRole("checkbox");
+  await choose("Coding");
+  await expect(toggle("skill/code-review")).toBeChecked();
+  await expect(toggle("instructions/coding")).toBeChecked();
+  await expect(toggle("integration/board-repository")).toHaveCount(0);
+  await uiVerify.snapshot("Editable agent presets in Chat");
+  await page.screenshot({ path: testInfo.outputPath("presets.png") });
+  await toggle("tool/bash").uncheck();
+  await expect(toggle("tool/bash")).not.toBeChecked();
+  await choose("Research");
+  await expect(toggle("@chatjs/deep-research")).toBeChecked();
+  await expect(toggle("skill/code-review")).not.toBeChecked();
+  await choose("General purpose");
+  await expect(toggle("tool/web_fetch")).toBeChecked();
+  await expect(toggle("tool/bash")).not.toBeChecked();
+  await expect(
+    page.getByRole("checkbox", { name: "Deep Research", exact: true })
+  ).not.toBeChecked();
+});

@@ -7,10 +7,10 @@ import {
 import { authenticateDisposableGuest } from "@/chatjs/plugins/guest-chat/guest-auth";
 import { randomUUID } from "node:crypto";
 
-vi.mock("../env", () => ({
-  env: {
+vi.mock("./connection-env", () => ({
+  getEveEnv: () => ({
     EVE_GATEWAY_SECRET: "test-guest-signing-secret-at-least-32-characters",
-  },
+  }),
 }));
 const store = vi.hoisted(() => ({ read: vi.fn(), reserve: vi.fn() }));
 vi.mock("@/chatjs/plugins/guest-chat/guest-queries", () => ({

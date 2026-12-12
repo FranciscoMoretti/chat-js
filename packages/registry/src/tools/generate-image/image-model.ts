@@ -1,5 +1,5 @@
 import type { ToolModelProvider } from "@/lib/ai/tool-context";
-import { config } from "@/lib/config";
+import { agentConfig } from "@/lib/agent-config";
 
 type ImageModelSelection =
   | {
@@ -41,7 +41,7 @@ const resolveImageModel = async (
   if (selected.multimodal) {
     return selected;
   }
-  const defaultId = config.ai.tools.image.default;
+  const defaultId = agentConfig.tools.image.default;
   if (typeof defaultId !== "string") {
     throw new TypeError(
       "Set ai.tools.image.default to an image model supported by your gateway."

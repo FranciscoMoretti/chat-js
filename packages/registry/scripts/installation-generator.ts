@@ -41,7 +41,7 @@ const bootstrapPaths = [
 
 const registryRoot = path.resolve(import.meta.dir, "..");
 
-const demoRoot = path.resolve(registryRoot, "../../apps/chat");
+const sharedUi = path.resolve(registryRoot, "../ui/next");
 
 // Drain sibling formatter work before cleanup or process exit after one failure.
 // Native formatter callbacks can otherwise still be pending during teardown.
@@ -109,6 +109,7 @@ const configureInstallation = async (
   await syncTools(directory, { expected: plan.expected });
   // The mirror preserves app-owned order; consumer validation supplies its core UI.
   await syncPlugins(directory, {
+    app: plan.selection.app?.kind === "board" ? "board" : "chat",
     expected: plan.plugins.map((plugin) => plugin.id),
   });
   await updateEnvironmentExample(
@@ -132,6 +133,10 @@ const generateInstallation = async (
   items: RegistryItem[];
   timings: Record<string, number>;
 }> => {
+  const nativeRoot =
+    selection.app?.kind === "board"
+      ? sharedUi
+      : path.resolve(registryRoot, "../../apps/chat");
   const timings: Record<string, number> = {};
   const beforeCapture = performance.now();
   const items = await captureRegistry();
@@ -146,24 +151,33 @@ const generateInstallation = async (
       )
     ),
   ];
-  await Promise.all(
-    nativeDependencies.map(async (dependency) => {
-      const file = `components/ui/${dependency}.tsx`;
-      if (options.projectFiles?.has(file) === true) {
-        return;
-      }
-      if (options.projectFiles) {
-        throw new Error(
-          `Missing native prerequisite in validation host: ${file}`
-        );
-      }
-      await readFile(path.join(demoRoot, file));
-    })
-  );
+  const checkPrerequisites = async (dependencies: readonly string[]) => {
+    await Promise.all(
+      dependencies.map(async (dependency) => {
+        const file = `components/ui/${dependency}.tsx`;
+        if (options.projectFiles?.has(file) === true) {
+          return;
+        }
+        if (options.projectFiles) {
+          throw new Error(
+            `Missing native prerequisite in validation host: ${file}`
+          );
+        }
+        await readFile(path.join(nativeRoot, file));
+      })
+    );
+  };
+  if (selection.app?.kind !== "board") {
+    await checkPrerequisites(nativeDependencies);
+  }
   timings.captureMs = performance.now() - beforeCapture;
   const encoder = new TextEncoder();
   const projectFiles = new Map([
-    ["components.json", await readFile(path.join(demoRoot, "components.json"))],
+    [
+      "components.json",
+      options.projectFiles?.get("components.json") ??
+        (await readFile(path.join(sharedUi, "components.json"))),
+    ],
     ["package.json", encoder.encode('{"name":"demo-sync","dependencies":{}}')],
     [
       "tsconfig.json",
@@ -188,6 +202,15 @@ const generateInstallation = async (
       const plan = await planInstallation(directory, selection, {
         fresh: true,
       });
+      if (selection.app?.kind === "board") {
+        await checkPrerequisites(
+          plan.items.flatMap((item) =>
+            (item.registryDependencies ?? []).filter((dep) =>
+              nativeDependencies.includes(dep)
+            )
+          )
+        );
+      }
       const incrementalFiles = await incrementalPluginFiles({
         changes: options.changes,
         previous: options.previous,

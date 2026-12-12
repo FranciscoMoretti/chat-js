@@ -1,9 +1,10 @@
 import type { UiToolName } from "@/lib/ai/types";
-import { env } from "@/lib/env";
+import { getEveEnv } from "@/lib/eve/connection-env";
 import { getEveConnectionOptions } from "./connection-options";
 import { resolveWorkflowWorld } from "./world-config";
 
 const assertEveConfigured = (): void => {
+  const env = getEveEnv();
   if (
     !(
       typeof env.EVE_INTERNAL_ORIGIN === "string" &&

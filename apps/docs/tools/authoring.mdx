@@ -140,7 +140,7 @@ Every outer requirement must be satisfied. Within a requirement, `options` lists
 
 ## Configuration
 
-A tool can declare `"config": { "key": "myTool" }` in its descriptor and install `configuration-schema.ts` alongside `tool.ts`. Export a Zod schema named `configSchema`. Its input becomes `ai.tools.myTool` in the app's single `chat.config.ts`, and its output becomes the parsed runtime configuration. Supply defaults for omitted fields and for the omitted object:
+A tool can declare `"config": { "key": "myTool" }` in its descriptor and install `configuration-schema.ts` alongside `tool.ts`. Export a Zod schema named `configSchema`. Its input becomes `ai.tools.myTool` in the project's `agent.config.ts`, and its output becomes the parsed runtime configuration. Supply defaults for omitted fields and for the omitted object:
 
 ```ts title="configuration-schema.ts"
 import { z } from "zod";

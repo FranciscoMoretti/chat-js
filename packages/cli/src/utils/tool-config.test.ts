@@ -40,19 +40,20 @@ test("configuration only accepts installed tools, with typed partial overrides a
   );
   await linkWorkspaceDependencies(demo, root);
   await writeFile(
-    path.join(root, "chat.config.ts"),
-    'import { defineConfig } from "./lib/config-schema"; export default defineConfig({ appName: "Test", appPrefix: "test" });'
+    path.join(root, "agent.config.ts"),
+    'import { defineConfig } from "./lib/config-schema"; export const agentOptions = {}; export default defineConfig({});'
   );
   await writeFile(
     path.join(root, "probe.ts"),
     `
-import { defineConfig, applyDefaults } from "./lib/config-schema";
+import { defineConfig } from "./lib/config-schema";
+import { applyDefaults } from "./lib/ai-config";
 import { gatewayType } from "./chatjs/providers/gateway-defaults";
 import assert from "node:assert/strict";
-const input = defineConfig({ ai: { gateway: gatewayType, tools: { followupSuggestions: { enabled: true } } } });
-assert.deepEqual(Object.keys(applyDefaults(input).ai.tools), ["followupSuggestions"]);
-// @ts-expect-error An uninstalled option is rejected even alongside a valid core key.
-defineConfig({ ai: { gateway: gatewayType, tools: { followupSuggestions: {}, research: {} } } });
+const input = defineConfig({ ai: { gateway: gatewayType, tools: {} } });
+assert.deepEqual(Object.keys(applyDefaults(input).ai.tools), []);
+// @ts-expect-error A plugin option is only available when installed.
+defineConfig({ ai: { gateway: gatewayType, tools: { followupSuggestions: {} } } });
 `
   );
   await writeFile(
@@ -91,7 +92,9 @@ defineConfig({ ai: { gateway: gatewayType, tools: { followupSuggestions: {}, res
   await writeFile(
     path.join(root, "probe.ts"),
     `
-import { defineConfig, applyDefaults, aiConfigSchema } from "./lib/config-schema";
+import { defineConfig } from "./lib/config-schema";
+import { applyDefaults } from "./lib/ai-config";
+import { aiConfigSchema } from "./lib/ai-config";
 import { gatewayType, gatewayModelDefaults } from "./chatjs/providers/gateway-defaults";
 import assert from "node:assert/strict";
 const input = defineConfig({ ai: { gateway: gatewayType, tools: { research: { allowClarification: false } } } });
@@ -114,20 +117,14 @@ defineConfig({ ai: { gateway: gatewayType, tools: { research: {}, uninstalled: {
   await run(root, ["bun", "probe.ts"]);
 }, 60_000);
 
-test("configuration contributions cannot overwrite each other or core keys", async (): Promise<void> => {
+test("configuration contributions cannot overwrite each other", async (): Promise<void> => {
   const root = await fixture();
   await rejects(
     planToolConfig(root, [definition, { ...definition, id: "another" }]),
     /Duplicate/u
   );
-  await rejects(
-    planToolConfig(root, [
-      { ...definition, config: { key: "followupSuggestions" } },
-    ]),
-    /reserved/u
-  );
   await rejects(planToolConfig(root, [definition]), /ENOENT/u);
   expect(
-    await readFile(path.join(demo, "lib/config-schema.ts"), "utf-8")
+    await readFile(path.join(demo, "lib/ai-config.ts"), "utf-8")
   ).not.toContain("deepResearch");
 });

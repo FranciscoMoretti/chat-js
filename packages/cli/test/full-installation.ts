@@ -26,9 +26,9 @@ export const testFullInstallation = (root: string, cliEntry: string): void => {
       preset,
     ]);
     await run(cwd, ["node", cliEntry, "add", "deep-research", "--yes"]);
-    await verifyInstallationParity(cwd, selection, name, selection.plugins);
+    await verifyInstallationParity(cwd, selection, name);
     await run(cwd, ["node", cliEntry, "sync"]);
-    await verifyInstallationParity(cwd, selection, name, selection.plugins);
+    await verifyInstallationParity(cwd, selection, name);
     await run(cwd, ["bun", "run", "test:types"]);
     await run(cwd, ["bun", "run", "db:generate", "--name=full_installation"]);
     await writeFile(
@@ -63,12 +63,7 @@ process.env.AI_GATEWAY_API_KEY = "fixture-key";
       // oxlint-disable-next-line no-await-in-loop -- Each replacement is checked against a complete fresh prediction.
       await run(cwd, ["node", cliEntry, "add", ...added, "--replace", "--yes"]);
       // oxlint-disable-next-line no-await-in-loop -- Validate the installed state after each provider mutation.
-      await verifyInstallationParity(
-        cwd,
-        alternative.selection,
-        name,
-        selection.plugins
-      );
+      await verifyInstallationParity(cwd, alternative.selection, name);
     }
   }, 300_000);
 };

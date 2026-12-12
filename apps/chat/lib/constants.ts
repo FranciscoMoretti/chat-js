@@ -1,7 +1,9 @@
-import { config } from "@/lib/config";
+import app from "@/app.config";
+import { webConfigSchema } from "./web-config";
 import { isPlaywrightTestEnvironment as getIsPlaywrightTestEnvironment } from "@/lib/playwright-test-environment";
 
 const isPlaywrightTestEnvironment = getIsPlaywrightTestEnvironment(process.env);
 
-const FILE_STORAGE_PREFIX = `${config.appPrefix}/files/`;
-export { FILE_STORAGE_PREFIX, isPlaywrightTestEnvironment };
+const { appPrefix } = webConfigSchema.pick({ appPrefix: true }).parse(app);
+const FILE_STORAGE_PREFIX = `${appPrefix}/files/`;
+export { appPrefix, FILE_STORAGE_PREFIX, isPlaywrightTestEnvironment };

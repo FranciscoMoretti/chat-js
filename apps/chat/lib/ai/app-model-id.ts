@@ -3,10 +3,10 @@ import type {
   GatewayModelIdMap,
   GatewayType,
 } from "./gateways/registry";
-import type chatConfig from "@/chat.config";
+import type agentConfig from "@/agent.config";
 
-/** The gateway type actively selected in chat.config.ts */
-type ActiveGatewayType = typeof chatConfig extends {
+/** The gateway type actively selected in agent.config.ts */
+type ActiveGatewayType = typeof agentConfig extends {
   ai: { gateway: infer ConfiguredGateway extends GatewayType };
 }
   ? ConfiguredGateway

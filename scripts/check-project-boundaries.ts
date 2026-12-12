@@ -1,27 +1,72 @@
+import { nextHost } from "../packages/web/next-host";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
 
 const root = path.resolve(import.meta.dir, "..");
-const publicStarterFiles = new Set([
-  "apps/chat/starter-config",
-  "apps/chat/template-appearance",
-  "apps/board/agent-preset.json",
-  "apps/board/template-source",
-]);
+const host = await nextHost();
+const moduleKey = (file: string) => file.replace(/\.[cm]?[jt]sx?$/u, "");
+const mounted = new Set([...host.keys()].map(moduleKey));
+const layerModules = (layer: string) =>
+  new Set(
+    [
+      ...new Bun.Glob("**/*").scanSync(
+        path.join(root, "packages", layer, "next")
+      ),
+    ].map(moduleKey)
+  );
+const web = layerModules("web");
+const ui = layerModules("ui");
+
+const injected =
+  /^(?:chatjs\/(?:generated|providers)\/|(?:app\.config|agent\.config|integrations\/database|lib\/db\/schema|lib\/eve\/worker-(?:root|dependencies))$)/u;
 const scan = new Bun.Glob("**/*.{ts,tsx,mts,js,mjs,cjs}");
 const product =
   /^(?:apps\/(?:chat|board)(?:\/|$)|@chat-?js\/(?:chat|board)(?:\/|$))/u;
 const sharedUiAlias = /^@\/(?:chatjs\/ui\/|components\/ui\/|lib\/utils$)/u;
 const ignored =
-  /(?:^|\/)(?:node_modules|\.eve|\.next|dist|templates|coverage|test-results)(?:\/|$)/u;
+  /(?:^|\/)(?:node_modules|\.output|\.eve|\.next|dist|templates|coverage|test-results)(?:\/|$)/u;
 
 const directories = [
+  "apps/chat",
+  "apps/board",
+  "packages/web",
+  "packages/ui",
   "packages/agent",
   "packages/hosting",
   "packages/registry/src/ui",
   "packages/cli/src",
 ];
+
+const crossesHostBoundary = (directory: string, key: string) =>
+  (directory === "packages/agent" && key === "app.config") ||
+  (directory !== "packages/web" && web.has(key)) ||
+  ((directory === "packages/hosting" || directory === "packages/agent") &&
+    ui.has(key));
+
+const crossesBoardBoundary = (file: string, target: string) => {
+  const local = target.replace(/^(?:@|apps\/board)\//u, "");
+  const domain = file.startsWith("integrations/factory/lib/board/");
+  const worker = file.startsWith("integrations/factory/agent/");
+  return (
+    ((domain || worker) && /(?:^|\/)app\/api\//u.test(local)) ||
+    (domain && local.startsWith("integrations/factory/agent/"))
+  );
+};
+
+const crossesRuntimeBoundary = (
+  source: string,
+  specifier: string,
+  target: string
+) => {
+  const runtime = "packages/hosting/runtime/";
+  if (!source.startsWith(runtime)) {
+    return false;
+  }
+  return specifier.startsWith(".")
+    ? !target.startsWith(runtime)
+    : /^(?:next(?:\/|$)|@\/)/u.test(specifier);
+};
 
 const checkFile = async (
   directory: string,
@@ -35,6 +80,38 @@ const checkFile = async (
       const target = fileName.startsWith(".")
         ? path.posix.join(path.posix.dirname(source), fileName)
         : fileName;
+      const violation = [`${source} imports ${fileName}`];
+      if (crossesRuntimeBoundary(source, fileName, target)) {
+        return violation;
+      }
+      if (product.test(target) && !target.startsWith(`${directory}/`)) {
+        return violation;
+      }
+      if (directory === "apps/board" && crossesBoardBoundary(file, target)) {
+        return violation;
+      }
+      if (directory.startsWith("apps/")) {
+        return [];
+      }
+      if (
+        file.startsWith("next/") &&
+        (fileName.startsWith("@/") || fileName.startsWith("."))
+      ) {
+        const local = fileName.startsWith("@/")
+          ? fileName.slice(2)
+          : path.posix.join(path.posix.dirname(file.slice(5)), fileName);
+        const key = moduleKey(local);
+        const resolvedKey = mounted.has(key) ? key : `${key}/index`;
+        if (
+          crossesHostBoundary(
+            directory,
+            mounted.has(resolvedKey) ? resolvedKey : key
+          )
+        ) {
+          return violation;
+        }
+        return mounted.has(resolvedKey) || injected.test(key) ? [] : violation;
+      }
       if (
         fileName.startsWith("@/") &&
         !(
@@ -42,14 +119,9 @@ const checkFile = async (
           sharedUiAlias.test(fileName)
         )
       ) {
-        return [`${source} imports ${fileName}`];
+        return violation;
       }
-      const publicEntry =
-        directory === "packages/cli/src" &&
-        publicStarterFiles.has(target.replace(/\.[cm]?tsx?$/u, ""));
-      return product.test(target) && !publicEntry
-        ? [`${source} imports ${fileName}`]
-        : [];
+      return [];
     });
 };
 

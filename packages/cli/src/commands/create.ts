@@ -1,34 +1,30 @@
+import { agentPresetIds } from "../../../registry/agent-presets";
+import type { WebApplicationId } from "../../../registry/applications";
+import { applications, applicationIds } from "../../../registry/applications";
 import {
   selectionCommand,
   parseCreateFlags,
 } from "#cli/helpers/selection-options";
 import type { CreateSelectionFlags } from "#cli/helpers/selection-options";
 import { defaultAuthProviders } from "../../../registry/installation";
-import { installEveIntegrations } from "#cli/helpers/eve-integrations";
+import {
+  installWorker,
+  planApplication,
+  prepareWorker,
+  installMigrations,
+} from "#cli/helpers/application-assembly";
 import { registryResolution } from "#cli/registry/resolution-context";
 import { parseAgentRecipe, writeAgentRecipe } from "#cli/helpers/agent-recipe";
 import type { AgentRecipe } from "#cli/helpers/agent-recipe";
-import {
-  configureBoardApplication,
-  configureBoardWorker,
-} from "#cli/helpers/board-application";
 import {
   readCreateInstallation,
   assertExclusiveInstallation,
 } from "#cli/helpers/create-installation";
 import { optionalDirectoryFiles } from "#cli/utils/installation-files";
-import {
-  installProjectChannels,
-  scaffoldAgentProject,
-} from "#cli/helpers/project-channels";
-import {
-  writeAgentConfiguration,
-  writeNativeAgentConfiguration,
-} from "#cli/helpers/agent-configuration";
+import type { WebAssembly } from "#cli/helpers/application-assembly";
 import { recordInstalledSource } from "#cli/utils/source-receipt";
 import { scaffoldNativeProject } from "#cli/helpers/native-scaffold";
 import { createStagedProject } from "#cli/helpers/staged-project";
-import { generateBaseline } from "#cli/utils/generate-baseline";
 import {
   createSelectionFromFlags,
   promptCreateMenu,
@@ -41,7 +37,7 @@ import { resolveSandbox } from "#cli/registry/sandboxes";
 import { installPlan, plannedSourceTargets } from "#cli/utils/install-plan";
 import { intro, outro } from "@clack/prompts";
 import { choose, promptAuth, promptProjectName } from "#cli/helpers/prompts";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { scaffoldElectron, scaffoldFromGit } from "#cli/helpers/scaffold";
 import type { Command } from "commander";
 import type { ReadonlyInput } from "#cli/helpers/readonly-input";
@@ -118,7 +114,9 @@ const shellPath = (value: string): string => {
 
 const createOptionsSchema = z.object({
   recipe: z.string().optional(),
-  app: z.enum(["chat", "board", "none"]).optional(),
+  app: z.enum(applicationIds).optional(),
+  agentPreset: z.enum(agentPresetIds).optional(),
+  projectTemplate: z.literal("factory").optional(),
   appPreset: z.string().optional(),
   installation: z.string().optional(),
   fromGit: z.string().optional(),
@@ -202,7 +200,8 @@ const prepareCreateSetup = async (
       fresh: true,
       requireToolKind: true,
       useDefaultModelPicker:
-        useDefaultModelPicker && selection.app?.kind !== "board",
+        useDefaultModelPicker &&
+        applications[selection.app?.kind ?? "chat"].modelPicker,
     }
   );
   const gatewaySelection = await resolveGateway(
@@ -210,7 +209,10 @@ const prepareCreateSetup = async (
     targetDir
   );
   const plugins = new Set(plan.plugins.map((plugin) => plugin.id));
-  if (selection.app?.kind === "board" && plugins.has("desktop")) {
+  if (
+    !applications[selection.app?.kind ?? "chat"].desktop &&
+    plugins.has("desktop")
+  ) {
     throw new Error("The desktop companion requires a Chat app.");
   }
   const providers: readonly AuthProvider[] =
@@ -224,7 +226,6 @@ const prepareCreateSetup = async (
     coreFeatures: {
       attachments: plugins.has("attachment-uploads"),
       feedback: plugins.has("feedback"),
-      followupSuggestions: plugins.has("followup-suggestions"),
       mcp: plugins.has("mcp"),
       projects: plugins.has("projects"),
     },
@@ -250,13 +251,19 @@ const configureCreate = async (
 > => {
   const preset =
     options.installation !== undefined || options.appPreset !== undefined;
-  const chooseStarter = !preset && !options.yes && options.app === undefined;
+  const chooseStarter =
+    !preset &&
+    !options.projectTemplate &&
+    !options.yes &&
+    options.app === undefined;
   const starter = chooseStarter
-    ? await choose("Which interface should this agent have?", [
-        { value: "chat", label: "Chat" },
-        { value: "board", label: "Board" },
-        { value: "none", label: "No UI · standalone agent" },
-      ] as const)
+    ? await choose(
+        "Which interface should this agent have?",
+        applicationIds.map((value) => ({
+          value,
+          label: applications[value].label,
+        }))
+      )
     : options.app;
   const selection = preset
     ? readCreateInstallation({
@@ -323,7 +330,7 @@ const scaffoldProject = async (
   packageManager: PackageManager,
   withElectron: boolean,
   shadcnArgs: readonly string[],
-  app: "chat" | "board",
+  app: WebApplicationId,
   recipe?: AgentRecipe
 ): Promise<void> => {
   await scaffoldNativeProject(
@@ -342,7 +349,9 @@ const scaffoldProject = async (
 };
 const writeConfiguration = async (
   project: Readonly<ProjectTarget>,
-  setup: ReadonlyInput<CreateSetup>
+  setup: CreateSetup,
+  web: WebAssembly,
+  recipe?: AgentRecipe
 ): Promise<void> => {
   const configSpinner = spinner("Writing app configuration…").start();
   try {
@@ -356,24 +365,23 @@ const writeConfiguration = async (
       packageJsonPath,
       `${JSON.stringify(packageJson, null, JSON_INDENT)}\n`
     );
-    await writeFile(
-      path.join(project.targetDir, "chat.config.ts"),
-      buildConfigTs({
-        appName: project.appName,
-        appPrefix: project.appPrefix,
-        appUrl: project.appUrl,
-        auth: setup.auth,
-        coreFeatures: setup.coreFeatures,
-        gateway: setup.gateway,
-        gatewayDefaults: setup.gatewaySelection.definition.defaults,
-      })
-    );
-    if (setup.plan.selection.app?.kind !== "board") {
-      await writeAgentConfiguration(
-        project.targetDir,
-        setup.plan.selection.agent
-      );
-    }
+    const { app, agent } = buildConfigTs({
+      appName: project.appName,
+      appPrefix: project.appPrefix,
+      appUrl: project.appUrl,
+      auth: setup.auth,
+      gateway: setup.gateway,
+      gatewayDefaults: setup.gatewaySelection.definition.defaults,
+    });
+    await web.configure({
+      cwd: project.targetDir,
+      selection: setup.plan.selection,
+      recipe,
+      app,
+      agent,
+      gateway: setup.gateway,
+      defaultModel: setup.gatewaySelection.definition.defaults.workflows.chat,
+    });
     configSpinner.succeed("Configuration written.");
   } catch (error) {
     configSpinner.fail("Failed to write configuration.");
@@ -395,6 +403,7 @@ const installRegistryItems = async (
   packageManager: PackageManager,
   project: Readonly<ProjectTarget>,
   setup: ReadonlyInput<CreateSetup>,
+  web: WebAssembly,
   recipe?: AgentRecipe
 ): Promise<Awaited<ReturnType<typeof syncTools>>> => {
   const installSpinner = spinner("Installing app capabilities…").start();
@@ -418,22 +427,13 @@ const installRegistryItems = async (
           expected: plan.expected,
         });
         await syncPlugins(project.targetDir, {
+          app: web.product,
           expected: plan.plugins.map((plugin) => plugin.id),
         });
       }
     );
     await runCommand(packageManager, ["install"], project.targetDir);
-    await (recipe?.board
-      ? Promise.all(
-          recipe.board
-            .filter((file) => file.path.startsWith("lib/db/migrations/"))
-            .map(async (file) => {
-              const target = path.join(project.targetDir, file.path);
-              await mkdir(path.dirname(target), { recursive: true });
-              await writeFile(target, file.content);
-            })
-        )
-      : generateBaseline(project.targetDir, packageManager));
+    await installMigrations(project.targetDir, packageManager, web, recipe);
     await runCommand(
       packageManager,
       [
@@ -450,7 +450,8 @@ const installRegistryItems = async (
       ...plannedSourceTargets(plan),
       ...(await optionalDirectoryFiles(project.targetDir, "chatjs/core")),
       ...(await optionalDirectoryFiles(project.targetDir, "chatjs/providers")),
-      "chat.config.ts",
+      "app.config.ts",
+      "agent.config.ts",
       "chatjs/providers/gateway-defaults.ts",
       "chatjs/providers/storage-options.ts",
       ".env.example",
@@ -492,22 +493,21 @@ const printNextSteps = (
   logger.info("Fill in .env.local");
   logger.break();
   logger.log(formatEnvChecklist(envEntries));
-  if (setup.plan.selection.app?.kind === "board") {
-    logger.log(
-      "  Generate a separate FACTORY_BOARD_SECRET for the local worker."
-    );
-    logger.log(
-      "  Hosted Board uses the Board backend and scheduler selected at creation."
-    );
+  for (const instruction of applications[
+    setup.plan.selection.app?.kind ?? "chat"
+  ].setup) {
+    logger.log(`  ${instruction}`);
   }
   if ((setup.plan.selection.channels?.length ?? 0) > 0) {
     logger.log("  Follow CHANNELS.md to connect your messaging providers.");
   }
   if (hasEveSetup) {
+    const { workerRoot } =
+      applications[setup.plan.selection.app?.kind ?? "chat"];
     const setupFile =
-      setup.plan.selection.app?.kind === "board"
-        ? "integrations/factory/chatjs/eve-setup.md"
-        : "chatjs/eve-setup.md";
+      workerRoot === "."
+        ? "chatjs/eve-setup.md"
+        : `${workerRoot}/chatjs/eve-setup.md`;
     logger.log(
       `  Follow ${setupFile} to connect the selected EVE capabilities.`
     );
@@ -564,127 +564,59 @@ const createProject = async (
     return;
   }
   const configured = await configureCreate(options, project, shadcnArgs);
-  if ("agentOnly" in configured) {
-    const selection = configured.agentOnly;
-    await createStagedProject(project.targetDir, async (stage) => {
-      await scaffoldAgentProject(stage, project.projectName);
-      if (recipe) {
-        await Promise.all(
-          recipe.native.map(async (file) => {
-            await writeFile(path.join(stage, file.path), file.content);
-          })
-        );
-      }
-      await writeNativeAgentConfiguration(stage, selection.agent);
-      await installProjectChannels(
-        stage,
-        selection.channels ?? [],
-        packageManager,
-        "agent"
-      );
-      await runCommand(
-        packageManager,
-        recipe ? ["install", "--frozen-lockfile"] : ["install"],
-        stage
-      );
-      const eve = await installEveIntegrations(
-        stage,
-        selection.eve ?? [],
-        packageManager,
-        recipe?.eve,
-        selection.eveRegistries
-      );
-      if (packageManager === "bun") {
-        await writeAgentRecipe(stage, {
-          selection,
-          eve,
-          appearance: [],
-          capabilities: [],
-        });
-      }
-    });
-    outro(`Created agent ${project.projectName}.`);
-    logger.log(`  cd -- ${shellPath(project.displayPath)}`);
-    if ((selection.channels?.length ?? 0) > 0) {
-      logger.log("  Follow CHANNELS.md to connect your messaging providers.");
-    }
-    if ((selection.eve?.length ?? 0) > 0) {
-      logger.log(
-        "  Follow chatjs/eve-setup.md to configure your selected EVE capabilities."
-      );
-    }
-    logger.log(`  ${packageManager} run dev`);
-    return;
-  }
-  const { setup, appearance } = configured;
-  const { app } = setup.plan.selection;
-  const board = app?.kind === "board" ? app : undefined;
-  if (board && packageManager !== "bun") {
-    throw new Error(
-      "Create a Board with Bun so its worker lockfile is honored."
-    );
-  }
+  const selection =
+    "agentOnly" in configured
+      ? configured.agentOnly
+      : configured.setup.plan.selection;
+  const initial = planApplication(selection, packageManager);
   logger.break();
   logger.info(`Creating ${project.projectName}…`);
   const { installedTools, hasEveSetup } = await createStagedProject(
     project.targetDir,
     async (stage) => {
       const stagedProject = { ...project, targetDir: stage };
-      await scaffoldProject(
-        stagedProject,
-        packageManager,
-        setup.withElectron,
-        appearance,
-        board ? "board" : "chat",
-        recipe
-      );
-      // Resolve only after native init has selected the actual library.
-      setup.plan = await planInstallation(stage, setup.plan.selection, {
-        fresh: true,
-      });
-      await writeConfiguration(stagedProject, setup);
-      if (board) {
-        await configureBoardApplication(
-          stage,
-          board,
-          recipe,
-          setup.plan.selection.channels?.includes("slack") ?? false
+      let installed: Awaited<ReturnType<typeof syncTools>> = [];
+      let plan = initial;
+      if ("agentOnly" in configured) {
+        if (!plan.assembly.scaffold) {
+          throw new Error("Missing standalone scaffold.");
+        }
+        await plan.assembly.scaffold(
+          { cwd: stage, selection, recipe },
+          project.projectName
         );
-      }
-      if (!board) {
-        await installProjectChannels(
-          stage,
-          setup.plan.selection.channels ?? [],
+      } else {
+        const { setup, appearance } = configured;
+        const { web } = plan.assembly;
+        if (!web) {
+          throw new Error("Missing web application adapter.");
+        }
+        await scaffoldProject(
+          stagedProject,
           packageManager,
-          "chat"
+          setup.withElectron,
+          appearance,
+          web.product,
+          recipe
+        );
+        // Native init chooses the actual component library before final resolution.
+        setup.plan = await planInstallation(stage, selection, { fresh: true });
+        plan = planApplication(setup.plan.selection, packageManager);
+        await writeConfiguration(stagedProject, setup, web, recipe);
+      }
+      await prepareWorker(stage, plan, recipe);
+      const webSetup = "setup" in configured ? configured.setup : undefined;
+      if (webSetup && plan.assembly.web) {
+        installed = await installRegistryItems(
+          packageManager,
+          stagedProject,
+          webSetup,
+          plan.assembly.web,
+          recipe
         );
       }
-      const installed = await installRegistryItems(
-        packageManager,
-        stagedProject,
-        setup,
-        recipe
-      );
-      const items = setup.plan.selection.eve ?? [];
-      const registries = setup.plan.selection.eveRegistries ?? {};
-      const eve = board
-        ? await configureBoardWorker(
-            stage,
-            setup.plan.selection.agent,
-            items,
-            registries,
-            setup.plan.selection.channels ?? [],
-            recipe
-          )
-        : await installEveIntegrations(
-            stage,
-            items,
-            packageManager,
-            recipe?.eve,
-            registries
-          );
-
-      if (recipe) {
+      const eve = await installWorker(stage, plan, recipe);
+      if (recipe && webSetup) {
         const lockfile = recipe.native.find((file) => file.path === "bun.lock");
         if (!lockfile) {
           throw new Error("Recipe is missing its dependency lock.");
@@ -694,27 +626,58 @@ const createProject = async (
       }
       if (packageManager === "bun") {
         await writeAgentRecipe(stage, {
-          selection: setup.plan.selection,
-          appearance: [...appearance],
-          capabilities: setup.plan.resolvedItems,
+          selection: plan.selection,
+          appearance:
+            "appearance" in configured ? [...configured.appearance] : [],
+          capabilities: webSetup?.plan.resolvedItems ?? [],
           eve,
         });
-        await runCommand(
-          "bun",
-          ["run", "oxfmt", "--write", "chatjs/agent-recipe.json"],
-          stage
-        );
+        if (webSetup) {
+          await runCommand(
+            "bun",
+            ["run", "oxfmt", "--write", "chatjs/agent-recipe.json"],
+            stage
+          );
+        }
       }
       return { installedTools: installed, hasEveSetup: eve.length > 0 };
     }
   );
-  printNextSteps(packageManager, project, setup, installedTools, hasEveSetup);
+  if ("agentOnly" in configured) {
+    outro(`Created agent ${project.projectName}.`);
+    logger.log(`  cd -- ${shellPath(project.displayPath)}`);
+    if ((selection.channels?.length ?? 0) > 0) {
+      logger.log("  Follow CHANNELS.md to connect your messaging providers.");
+    }
+    if (hasEveSetup) {
+      logger.log(
+        "  Follow chatjs/eve-setup.md to configure your selected EVE capabilities."
+      );
+    }
+    logger.log(`  ${packageManager} run dev`);
+    return;
+  }
+  printNextSteps(
+    packageManager,
+    project,
+    configured.setup,
+    installedTools,
+    hasEveSetup
+  );
 };
 
 export const create = selectionCommand("create")
   .option(
     "--app <app>",
     "Choose a UI starter (chat, board) or create a standalone EVE agent (none)"
+  )
+  .option(
+    "--agent-preset <name>",
+    "Start with general, coding or research capabilities"
+  )
+  .option(
+    "--project-template <name>",
+    "Start with the Factory Board project (factory)"
   )
   .option("--app-preset <code>", "App preset code; bypasses feature defaults")
   .option(

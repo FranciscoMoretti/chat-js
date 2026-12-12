@@ -25,7 +25,7 @@ The bundle installs its workflow under `agent/tools/deepResearch.ts` and support
 
 Research uses EVE's built-in agent copies. Unlike declared subagents, those copies inherit the parent agent's tools, connections, skills, instructions, model, approvals, and shared sandbox. Install search or retrieval capabilities on the parent through EVE's documented registry commands or native connection files. Research needs no ChatJS provider selector or provider-specific adapter. EVE owns connection discovery, credentials, approvals, and execution.
 
-Configure the model and reasoning in `agent/agent.ts`, connections in `agent/connections/`, and the sandbox through EVE's sandbox configuration. Research uses the same model configuration as the parent; separate research model settings in `chat.config.ts` are no longer used. In a ChatJS app, native copies also inherit the application's model wrapper and optional billing hooks.
+Configure the model and reasoning in `agent.config.ts`, connections in `agent/connections/`, and the sandbox through EVE's sandbox configuration. Research uses the same model configuration as the parent. In a ChatJS app, native copies also inherit the application's model wrapper and optional billing hooks.
 
 Workflow-specific bounds live in `agent/lib/research/configuration.ts`:
 

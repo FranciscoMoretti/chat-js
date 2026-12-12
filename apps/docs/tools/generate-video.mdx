@@ -19,7 +19,7 @@ In a ChatJS app with registry-based media tools:
 npx chat-js@beta add generate-video
 ```
 
-Configure `ai.tools.video.default` in `chat.config.ts`. Installation makes the tool available without a separate `enabled` flag. You receive `chatjs/tools/generate-video/tool.ts`, `renderer.tsx`, and `chatjs.json`. Sync generates registrations and credential requirements. Fresh apps without video generation receive neither the built-in tool nor its renderer.
+Configure `ai.tools.video.default` in `agent.config.ts`. Installation makes the tool available without a separate `enabled` flag. You receive `chatjs/tools/generate-video/tool.ts`, `renderer.tsx`, and `chatjs.json`. Sync generates registrations and credential requirements. Fresh apps without video generation receive neither the built-in tool nor its renderer.
 
 ## Behavior
 
@@ -39,7 +39,7 @@ The tool records a fixed estimate of 50 cents when the provider returns a clip, 
 
 If the selected chat model supports video output, the tool uses it. Otherwise, it uses `ai.tools.video.default`. Only the built-in Vercel gateway currently declares video support.
 
-```ts title="chat.config.ts"
+```ts title="agent.config.ts"
 import { defineConfig } from "@/lib/config-schema";
 
 export default defineConfig({

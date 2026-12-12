@@ -333,7 +333,7 @@ test("file kinds separate application policy, installed source, generated wiring
   ];
   const application = [
     "integrations/chat/server.ts",
-    "chat.config.ts",
+    "agent.config.ts",
     ".env.example",
   ];
   await Promise.all(

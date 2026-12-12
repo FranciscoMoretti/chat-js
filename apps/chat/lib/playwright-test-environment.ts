@@ -1,4 +1,4 @@
-import { isNonEmptyString } from "@/lib/is-non-empty-string";
+import { isNonEmptyString } from "./is-non-empty-string";
 
 const isEnabledFlag = (value: string | undefined): boolean => {
   if (typeof value !== "string" || value === "") {

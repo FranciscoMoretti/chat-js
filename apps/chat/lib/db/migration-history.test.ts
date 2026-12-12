@@ -1,3 +1,4 @@
+import { requiresGuestBalanceMigrationRollout } from "./guest-balance-rollout";
 import { z } from "zod";
 import { readFileSync } from "node:fs";
 
@@ -6,7 +7,6 @@ import { describe, expect, test } from "vitest";
 import {
   KNOWN_CHATJS_TABLE_NAMES,
   getMigrationHistoryProblem,
-  requiresGuestBalanceMigrationRollout,
 } from "./migration-history";
 
 const baseline = { createdAt: 2, hash: "eve" };

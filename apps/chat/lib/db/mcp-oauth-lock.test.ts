@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, expect, it, vi } from "vitest";
 
 import { withMcpOAuthRefreshLock } from "../../chatjs/plugins/mcp/db/mcp-oauth-lock";
 
@@ -6,15 +6,14 @@ const mocks = vi.hoisted(() => ({ begin: vi.fn(), released: vi.fn() }));
 vi.mock("postgres", () => ({
   default: (): { begin: typeof mocks.begin } => ({ begin: mocks.begin }),
 }));
-vi.mock("@/lib/env", () => ({ env: {} }));
-vi.mock("@/lib/db/connection", () => ({
-  databaseConnection: (): {
-    options: Record<string, never>;
-    url: string;
-  } => ({ options: {}, url: "postgres://test" }),
-}));
+vi.hoisted(() => {
+  vi.stubEnv("DATABASE_URL", "postgres://test");
+});
 
 beforeEach(() => vi.clearAllMocks());
+afterAll(() => {
+  vi.unstubAllEnvs();
+});
 
 it("cancellation after lock acquisition waits for the active refresh to finish and release the transaction", async () => {
   mocks.begin.mockImplementation(

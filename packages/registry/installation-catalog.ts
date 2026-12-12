@@ -11,7 +11,7 @@ import {
 import { isCreateIcon } from "./create-icons";
 import type { CreateIcon } from "./create-icons";
 import { z } from "zod";
-import { eveCompositionIssue } from "./eve-catalog";
+import { resolveAgentCapabilities } from "./agent-capabilities";
 import type { RegistryItem } from "shadcn/schema";
 import { gatewayDefinitionSchema } from "./src/gateways/definition";
 import { sandboxDefinitionSchema } from "./sandbox-definition";
@@ -381,10 +381,10 @@ export const resolveInstallationSelection = (
     .filter((item) => item.definition?.kind === "tool")
     .map(catalogItemAddress);
   issues.push(
-    ...(selection.eve ?? []).flatMap((id) => {
-      const issue = eveCompositionIssue(id);
-      return issue === undefined ? [] : [issue];
-    }),
+    ...resolveAgentCapabilities(
+      selection.app?.kind ?? "chat",
+      selection
+    ).excluded.map(({ issue }) => issue),
     ...nativeCapabilityIssues(selection, catalog, definitions),
     ...providerIssues(definitions, gateway, storage, sandbox),
     ...toolIssues(definitions),

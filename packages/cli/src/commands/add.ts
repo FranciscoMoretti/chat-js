@@ -340,7 +340,7 @@ const logReplacementPlan = ({
   }
   if (gatewayChange) {
     log.info(
-      "Preserving model IDs and other runtime configuration in chat.config.ts. Review your model IDs and configure credentials for the new gateway."
+      "Preserving model IDs and other runtime configuration in agent.config.ts. Review your model IDs and configure credentials for the new gateway."
     );
   }
 };
@@ -419,7 +419,7 @@ export const add = selectionCommand("add")
           await exportAddSelection(cwd, items, options);
           return;
         }
-        await access(path.join(cwd, "chat.config.ts"));
+        await access(path.join(cwd, "agent.config.ts"));
         await assertUiCompatibility(cwd, [
           ...(await readInstalledPlugins(cwd)),
           ...(await readInstalledTools(cwd)),
@@ -482,7 +482,7 @@ export const add = selectionCommand("add")
             ],
             overwrite: options.overwrite,
             rollbackTargets: [
-              ...(hasNonEmptyValue(configEdit) ? ["chat.config.ts"] : []),
+              ...(hasNonEmptyValue(configEdit) ? ["agent.config.ts"] : []),
               ...(selectedGateway || selectedStorage || selectedSandbox
                 ? [".env.example"]
                 : []),
@@ -499,7 +499,7 @@ export const add = selectionCommand("add")
               await configureStorageProvider(cwd, selectedStorage);
             }
             if (hasNonEmptyValue(configEdit)) {
-              await writeFile(path.join(cwd, "chat.config.ts"), configEdit);
+              await writeFile(path.join(cwd, "agent.config.ts"), configEdit);
             }
             await syncTools(cwd, { expected: plan.expected });
             await syncPlugins(cwd, {

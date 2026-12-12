@@ -1,6 +1,6 @@
 "use client";
 
-import { useChatNavigation } from "./chat/chat-navigation";
+import { useNavigation } from "./navigation-context";
 import { useEffect } from "react";
 
 import { useRouter } from "next/navigation";
@@ -9,7 +9,7 @@ import { useSidebar } from "@/components/ui/sidebar";
 
 const KeyboardShortcuts = (): null => {
   const router = useRouter();
-  const embedded = useChatNavigation();
+  const embedded = useNavigation();
   const { setOpenMobile } = useSidebar();
 
   // Keyboard shortcut for new chat

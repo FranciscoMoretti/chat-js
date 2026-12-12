@@ -5,10 +5,10 @@ import type { createSections } from "../../../../../packages/registry/create-cat
 import { Share03Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
-import { encodeFactoryAgent } from "@/components/create-factory-agent"
 import { defaultFactoryBoardBackend, defaultFactoryGateway, defaultFactoryHosting } from "@/components/create-interfaces"
 import { encodeInstallationQuery, startingInstallation, agentOnlySelection } from "@/components/create-model"
 import { useInstallation } from "@/components/create-preview/installation-provider"
+import { boardItemsFor } from "@/components/create-board-agent"
 import { copyToClipboardWithMeta } from "@/components/create-preview/copy-clipboard"
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button"
 import { usePresetCode } from "@/vendor/shadcn-create/hooks/use-design-system"
@@ -18,7 +18,7 @@ import { defaultAuthProviders } from "../../../../../packages/registry/installat
 export function ShareButton({ tab }: { readonly tab: "app" | "channels" | (typeof createSections)[number]["value"] }) {
   const [params] = useDesignSystemSearchParams()
   const presetCode = usePresetCode()
-  const { installation, ui, channels, factoryAgent, factoryGateway, boardBackend, boardHosting, boardAuth, boardSearch, factoryStorage } = useInstallation()
+  const { installation, ui, channels, boardAgent, factoryGateway, boardBackend, boardHosting, boardAuth, boardSearch, factoryStorage } = useInstallation()
   const [hasCopied, setHasCopied] = React.useState(false)
 
   const getShareUrl = () => {
@@ -40,21 +40,25 @@ export function ShareButton({ tab }: { readonly tab: "app" | "channels" | (typeo
     url.searchParams.set("preset", presetCode)
     url.searchParams.set("base", params.base)
     if (ui === "board") {
+      const boardItems = boardItemsFor(boardAgent.capabilities)
+      if (boardItems.length) url.searchParams.set("boardItems", boardItems.join(","))
       url.searchParams.set("ui", ui)
       if (factoryGateway.id !== defaultFactoryGateway) url.searchParams.set("boardGateway", factoryGateway.id)
       if (boardHosting !== defaultFactoryHosting) url.searchParams.set("boardHosting", boardHosting)
       if (boardBackend !== defaultFactoryBoardBackend) url.searchParams.set("boardBackend", boardBackend)
-      if (boardBackend === "postgres") {
+      if (boardBackend === "postgres" || installation?.agent || installation?.eve?.length) {
         const { app } = encodeInstallationQuery({
           ...startingInstallation,
-          storage: factoryStorage.selection,
+          agent: installation?.agent,
+          eve: installation?.eve,
+          eveRegistries: installation?.eveRegistries,
+          registrySources: installation?.registrySources,
+          storage: boardBackend === "postgres" ? factoryStorage.selection : undefined,
         })
         url.searchParams.set("app", app)
       }
       if (!boardSearch) url.searchParams.set("boardSearch", "false")
       if (boardAuth.join(",") !== defaultAuthProviders.join(",")) url.searchParams.set("boardAuth", boardAuth.join(","))
-      const agent = encodeFactoryAgent(factoryAgent)
-      if (agent !== null) url.searchParams.set("factoryAgent", agent)
       return url.toString()
     }
     if (installation) {
@@ -83,7 +87,7 @@ export function ShareButton({ tab }: { readonly tab: "app" | "channels" | (typeo
       },
     })
     setHasCopied(copied)
-  }, [params, presetCode, installation, ui, channels, factoryAgent, factoryGateway.id, boardBackend, boardHosting, boardAuth, boardSearch, factoryStorage.selection, tab])
+  }, [params, presetCode, installation, ui, channels, boardAgent, factoryGateway.id, boardBackend, boardHosting, boardAuth, boardSearch, factoryStorage.selection, tab])
 
   return (
     <Button variant="outline" className="hidden sm:flex" disabled={!installation && ui !== "board"} onClick={handleCopy}>

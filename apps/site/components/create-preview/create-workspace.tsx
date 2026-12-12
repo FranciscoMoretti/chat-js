@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Brand } from "@/components/brand";
 import { CreateSurface, PreviewTools } from "./create-surface";
-import { interfaceLabels } from "@/components/create-interfaces";
+import { interfaceLabel } from "@/components/create-interfaces";
 import { EveCatalog } from "@/components/create-preview/eve-catalog";
 import { InterfacePicker } from "@/components/create-preview/interface-options";
 import { InstallationRequirements } from "@/components/create-preview/installation-panel";
@@ -107,9 +107,9 @@ const appSections = [
 ] as const;
 
 const AppOverview = ({ open, configure, view }: WorkspaceProps) => {
-  const { ui, setUi, channels, installation, factoryAgent } = useInstallation();
+  const { ui, setUi, channels, installation, boardAgent } = useInstallation();
   const appCapabilities =
-    ui === "board" ? factoryAgent.capabilities : (installation?.eve ?? []);
+    ui === "board" ? boardAgent.capabilities : (installation?.eve ?? []);
   const selectedChannels = new Set([
     ...channels.map((channel) => `channel/${channel}`),
     ...appCapabilities.filter((id) => id.startsWith("channel/")),
@@ -252,9 +252,7 @@ const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
         <header className="builder-stage-head">
           <div className="builder-stage-label">
             <Monitor size={16} />
-            {ui === "none"
-              ? "Worker preview"
-              : `${interfaceLabels[ui]} preview`}
+            {ui === "none" ? "Worker preview" : `${interfaceLabel(ui)} preview`}
           </div>
           {ui !== "none" && (
             <div className="builder-preview-tools">

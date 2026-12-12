@@ -441,8 +441,8 @@ const FactoryHostingSetup = () => {
       </RadioGroup>
       <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
         {boardHosting === "self-hosted"
-          ? "Run Factory on your own host with Postgres and Docker."
-          : "Deploy Factory on Vercel. ChatJS accounts control access to the Board."}
+          ? "Run Board on your own host with Postgres and Docker."
+          : "Deploy Board on Vercel. ChatJS accounts control access to the Board."}
       </p>
     </div>
   );
@@ -634,7 +634,7 @@ export const SetupSummary = ({
     installation,
     resolution,
     ui,
-    factoryAgent,
+    boardAgent,
     boardBackend,
     factoryGateway,
     factoryStorage,
@@ -712,7 +712,7 @@ export const SetupSummary = ({
               <dt>Tools</dt>
               <dd className="tabular-nums">
                 {board
-                  ? factoryAgent.capabilities.length
+                  ? boardAgent.capabilities.length
                   : resolution?.selection.tools.length}
               </dd>
             </div>

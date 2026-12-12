@@ -29,10 +29,8 @@ vi.mock(
     eveGeneratedFileUploader: () => mocks.upload,
   })
 );
-vi.mock("@/lib/config", () => ({
-  config: {
-    ai: { tools: { video: { default: "default-video" } } },
-  },
+vi.mock("@/lib/agent-config", () => ({
+  agentConfig: { tools: { video: { default: "default-video" } } },
 }));
 const input = { prompt: "Ocean" };
 beforeEach(() => {

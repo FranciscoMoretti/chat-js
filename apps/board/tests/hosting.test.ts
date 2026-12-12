@@ -3,13 +3,14 @@ import {
   decodeAppPreset,
   encodeAppPreset,
 } from "../../../packages/registry/app-preset";
-import { boardAppSelectionSchema } from "../../../packages/registry/board-app-selection";
-import { boardMembership } from "../scaffold/integrations/factory/lib/board-membership";
+import { boardApplication } from "../application.mts";
+import { boardMembership } from "../integrations/factory/lib/board-membership";
 
 const verified = (email: string) => ({ email, emailVerified: true });
 
 describe("Factory Board membership", () => {
-  const env = {
+  const env: NodeJS.ProcessEnv = {
+    NODE_ENV: "production",
     FACTORY_OWNER_EMAIL: "owner@example.com",
     FACTORY_MEMBER_EMAILS: " member@example.com, invited@example.com ",
   };
@@ -32,8 +33,8 @@ describe("Factory Board membership", () => {
     ).toBeNull();
     expect(
       boardMembership(verified("dev@localhost"), {
-        NODE_ENV: "development",
         ...env,
+        NODE_ENV: "development",
       })
     ).toBeNull();
   });
@@ -45,11 +46,13 @@ test("a portable Board preset keeps its hosting choice and requires Postgres", (
     backend: "postgres",
     hosting: "self-hosted",
   } as const;
-  expect(decodeAppPreset(encodeAppPreset({ app })).app).toEqual(app);
   expect(
-    boardAppSelectionSchema.safeParse({ ...app, backend: "managed" }).success
+    decodeAppPreset(encodeAppPreset({ app, plugins: [], tools: [] })).app
+  ).toEqual(app);
+  expect(
+    boardApplication.selection.safeParse({ ...app, backend: "managed" }).success
   ).toBe(false);
-  expect(boardAppSelectionSchema.parse({ kind: "board" })).toEqual({
+  expect(boardApplication.selection.parse({ kind: "board" })).toEqual({
     kind: "board",
     backend: "managed",
   });

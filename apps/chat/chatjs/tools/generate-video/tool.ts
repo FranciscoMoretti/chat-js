@@ -3,7 +3,7 @@ import type { ToolContext } from "eve/tools";
 import { defineTool } from "eve/tools";
 import { experimental_generateVideo as generateVideo } from "ai";
 
-import { config } from "@/lib/config";
+import { agentConfig } from "@/lib/agent-config";
 import { eveGeneratedFileUploader } from "@/lib/eve/generated-files";
 import { createEveToolCost } from "@/lib/eve/tool-cost";
 import { createModuleLogger } from "@/lib/logger";
@@ -62,7 +62,7 @@ const resolveVideoModel = async (
       // Not in app models registry, fall through
     }
   }
-  const modelId = config.ai.tools.video.default;
+  const modelId = agentConfig.tools.video.default;
   if (typeof modelId !== "string") {
     throw new TypeError(
       "Set ai.tools.video.default to a video model supported by your gateway."

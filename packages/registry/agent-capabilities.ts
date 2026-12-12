@@ -1,0 +1,127 @@
+import type { ApplicationPolicy } from "./define-application";
+import { eveDefaultToolIds } from "./agent-configuration";
+import modules from "../agent/presets/capabilities.json" with { type: "json" };
+import type { ApplicationId } from "./applications";
+import { applications } from "./applications";
+import { eveCompositionIssue, eveItemIdSchema } from "./eve-catalog";
+import { projectChannelIds } from "./project-channels";
+
+interface Selection {
+  readonly agent?: {
+    readonly defaultTools: boolean;
+    readonly disabledDefaultTools?: readonly string[];
+  };
+  readonly eve?: readonly string[];
+}
+
+export const portableModules = modules.items;
+export const capabilityPolicy = (app: ApplicationId) => {
+  const descriptor = applications[app];
+  const { optional, unavailable, registries }: ApplicationPolicy = descriptor;
+  const required: readonly string[] = descriptor.required.map(
+    (item) => item.id
+  );
+  const selectable: readonly string[] = eveDefaultToolIds.filter(
+    (id) => !Object.hasOwn(unavailable, id) && !required.includes(id)
+  );
+  const classify = (id: string) => {
+    if (projectChannelIds.some((channel) => id === `channel/${channel}`)) {
+      return { kind: "channel" } as const;
+    }
+    if (required.includes(id)) {
+      return {
+        kind: "required",
+        issue: `Included by ${descriptor.label}.`,
+      } as const;
+    }
+    if (Object.hasOwn(unavailable, id)) {
+      return { kind: "unavailable", issue: unavailable[id] } as const;
+    }
+    if (
+      optional.some((item) => item.id === id) ||
+      portableModules.some((item) => item.id === id)
+    ) {
+      return { kind: "local" } as const;
+    }
+    if (
+      Object.values(applications).some((application: ApplicationPolicy) =>
+        application.optional.some(
+          (item) => item.id === id && item.registryItem !== true
+        )
+      )
+    ) {
+      return {
+        kind: "unavailable",
+        issue: `This integration is unavailable in ${descriptor.label}.`,
+      } as const;
+    }
+    if (
+      registries &&
+      (id.startsWith("https://") ||
+        (id.startsWith("@") &&
+          !registries.some((namespace) => id.startsWith(`${namespace}/`))))
+    ) {
+      return {
+        kind: "unavailable",
+        issue: `${descriptor.label} accepts EVE, ${registries.join(" and ")} items.`,
+      } as const;
+    }
+    const issue = eveCompositionIssue(id);
+    if (issue !== undefined) {
+      return { kind: "manual", issue } as const;
+    }
+    if (!eveItemIdSchema.safeParse(id).success) {
+      return { kind: "unavailable", issue: "Invalid EVE item." } as const;
+    }
+    return { kind: "native" } as const;
+  };
+  const dependencyIssue = (id: string, enabled: readonly string[]) => {
+    const item = optional.find((candidate) => candidate.id === id);
+    const dependency = item?.requires;
+    const title =
+      optional.find((candidate) => candidate.id === dependency)?.title ??
+      dependency;
+    return dependency !== undefined && !enabled.includes(dependency)
+      ? `${item?.title ?? id} requires ${title}.`
+      : undefined;
+  };
+  return { selectable, required, classify, dependencyIssue };
+};
+export const agentCapability = (app: ApplicationId, id: string) =>
+  capabilityPolicy(app).classify(id);
+
+export const resolveAgentCapabilities = (
+  app: ApplicationId,
+  { agent, eve = [] }: Selection
+) => {
+  const policy = capabilityPolicy(app);
+  const defaults = policy.selectable;
+  const selected = new Set<string>(
+    agent?.defaultTools === false
+      ? []
+      : defaults.filter(
+          (id) => agent?.disabledDefaultTools?.includes(id) !== true
+        )
+  );
+  const native: string[] = [];
+  const excluded: { id: string; issue: string; index: number }[] = [];
+  for (const [index, id] of eve.entries()) {
+    const capability = policy.classify(id);
+    const { kind } = capability;
+    const issue = capability.issue ?? policy.dependencyIssue(id, eve);
+    if (issue !== undefined) {
+      excluded.push({ id, issue, index });
+    } else if (kind !== "channel") {
+      selected.add(id);
+      if (kind === "native") {
+        native.push(id);
+      }
+    }
+  }
+  return {
+    selected: [...selected],
+    required: policy.required,
+    native,
+    excluded,
+  };
+};

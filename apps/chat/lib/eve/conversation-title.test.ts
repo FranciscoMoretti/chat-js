@@ -19,8 +19,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("ai", () => ({ generateText: mocks.generate }));
 vi.mock("@/lib/ai/providers", () => ({ getLanguageModel: mocks.model }));
-vi.mock("@/lib/config", () => ({
-  config: { ai: { workflows: { title: "openai/gpt-5-nano" } } },
+vi.mock("@/lib/agent-config", () => ({
+  agentConfig: { workflows: { title: "openai/gpt-5-nano" } },
 }));
 vi.mock("@/chatjs/plugins/ai-titles/title-queries", () => ({
   isEveRootTitlePending: mocks.pending,
