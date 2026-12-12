@@ -214,9 +214,7 @@ test("Create sections share selections, dependencies and the install command", a
   ).toBeChecked();
   await page.getByRole("tab", { name: "App", exact: true }).click();
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Tool examples", exact: true })
-    .click();
+  await page.getByRole("tab", { name: "Tool examples", exact: true }).click();
   await expect(page).toHaveURL(/item=preview-tools/u);
   await page.reload();
   const selectionQuery = new URL(page.url()).searchParams;
@@ -946,7 +944,7 @@ for (const width of [390, 740]) {
     }
     expect(settingsBox.height).toBeGreaterThan(200);
     expect(viewportBox.height).toBeGreaterThan(200);
-    const scene = page.getByRole("group", {
+    const scene = page.getByRole("tablist", {
       name: "Preview scene",
       exact: true,
     });
@@ -954,7 +952,7 @@ for (const width of [390, 740]) {
     if (!sceneBounds) {
       throw new Error("Missing preview scene controls");
     }
-    const gap = settingsBox.y - (sceneBounds.y + sceneBounds.height);
+    const gap = viewportBox.y - (sceneBounds.y + sceneBounds.height);
     expect(gap).toBeGreaterThanOrEqual(0);
     expect(gap).toBeLessThan(32);
     await expect(
@@ -983,7 +981,7 @@ for (const width of [390, 740]) {
     if (!sceneBox) {
       throw new Error("Missing scene controls");
     }
-    expect(sceneBox.y).toBeGreaterThan(viewportBox.y + viewportBox.height - 65);
+    expect(sceneBox).toEqual(sceneBounds);
     await viewport.hover({ position: { x: 15, y: 15 } });
     await page.mouse.wheel(300, 300);
     await expect
@@ -1023,7 +1021,10 @@ for (const width of [390, 740]) {
     if (!composer || !controls) {
       throw new Error("Missing composer or scene controls");
     }
-    expect(composer.y + composer.height).toBeLessThanOrEqual(controls.y);
+    expect(controls.y + controls.height).toBeLessThanOrEqual(composer.y);
+    expect(composer.y + composer.height).toBeLessThanOrEqual(
+      viewportBox.y + viewportBox.height + 1
+    );
     await page.getByRole("tab", { name: "Plugins", exact: true }).click();
     await page.getByRole("checkbox", { name: "Feedback", exact: true }).check();
     await expect(preview.getByTestId("message-upvote")).toBeVisible();
@@ -1055,7 +1056,7 @@ test("phone landscape keeps the preview and plugin controls in view", async ({
   const plugins = page.getByRole("tabpanel", { name: "Plugins", exact: true });
   await expect(preview).toBeInViewport();
   await expect(plugins).toBeInViewport();
-  const scenes = page.getByRole("group", {
+  const scenes = page.getByRole("tablist", {
     name: "Preview scene",
     exact: true,
   });
@@ -1067,12 +1068,12 @@ test("phone landscape keeps the preview and plugin controls in view", async ({
     (pluginBounds?.x ?? 0) + (pluginBounds?.width ?? 0)
   );
   await uiVerify.snapshot("landscape plugins and preview");
-  const toolExamples = scenes.getByRole("button", { name: "Tool examples" });
-  const chat = scenes.getByRole("button", { name: "Chat", exact: true });
+  const toolExamples = scenes.getByRole("tab", { name: "Tool examples" });
+  const chat = scenes.getByRole("tab", { name: "Conversation", exact: true });
   await toolExamples.click();
-  await expect(toolExamples).toHaveAttribute("aria-pressed", "true");
+  await expect(toolExamples).toHaveAttribute("aria-selected", "true");
   await chat.click();
-  await expect(chat).toHaveAttribute("aria-pressed", "true");
+  await expect(chat).toHaveAttribute("aria-selected", "true");
   await expect(
     page.frameLocator("iframe").getByRole("heading", {
       name: "A small start. A great experience.",

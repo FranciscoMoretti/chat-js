@@ -349,14 +349,12 @@ try {
   await capture("create-custom-dark");
   const configurationUrl = page.url();
   const sharedPreset = await code();
-  await page
-    .getByRole("button", { name: "Tool examples", exact: true })
-    .click();
+  await page.getByRole("tab", { name: "Tool examples", exact: true }).click();
   await frame.getByRole("button", { name: /^Worked\b/u }).click();
   await frame.getByText("Launch research", { exact: true }).waitFor();
   await frame.locator('input[type="file"]').waitFor({ state: "attached" });
   await capture("create-tool-states");
-  await page.getByRole("button", { name: "New chat", exact: true }).click();
+  await page.getByRole("tab", { name: "New chat", exact: true }).click();
   await frame
     .getByRole("heading", { name: "How can I help you today?" })
     .waitFor();

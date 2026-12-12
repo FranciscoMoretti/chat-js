@@ -1,23 +1,12 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import {
-  Boxes,
-  Bot,
-  LayoutGrid,
-  Monitor,
-  ChevronDown,
-  ChevronUp,
-  Palette,
-  Puzzle,
-  Server,
-} from "lucide-react";
+import { Boxes, Bot, LayoutGrid, Palette, Puzzle, Server } from "lucide-react";
 import { useCallback, useMemo, useEffect, useRef, useState } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useMounted } from "@/vendor/shadcn-create/hooks/use-mounted";
 import { Brand } from "@/components/brand";
-import { CreateSurface, PreviewTools } from "./create-surface";
-import { interfaceLabels } from "@/components/create-interfaces";
+import { CreateSurface } from "./create-surface";
 import { EveCatalog } from "@/components/create-preview/eve-catalog";
 import { InterfacePicker } from "@/components/create-preview/interface-options";
 import {
@@ -42,12 +31,7 @@ import type {
 import { ModeSwitcher } from "@/vendor/shadcn-create/components/mode-switcher";
 import { PresetHandler } from "@/vendor/shadcn-create/components/preset-handler";
 import { PreviewOverrideProvider } from "@/vendor/shadcn-create/components/preview-override";
-import {
-  Worker,
-  WorkerAgent,
-  WorkerSetup,
-  WorkerPreview,
-} from "./worker-workspace";
+import { Worker, WorkerAgent, WorkerSetup } from "./worker-workspace";
 import { SelectedChannels } from "./channels";
 import { Customizer } from "@/vendor/shadcn-create/components/customizer";
 import { uiBases } from "../../../../packages/registry/ui-bases";
@@ -81,24 +65,6 @@ const WorkerCode = () => (
     </DialogContent>
   </Dialog>
 );
-const LiveWorker = () => {
-  const { installation, channels } = useInstallation();
-  const names = [
-    ...new Set([
-      ...channels,
-      ...(installation?.eve ?? [])
-        .filter((id) => id.startsWith("channel/"))
-        .map((id) => id.slice("channel/".length)),
-    ]),
-  ];
-  return (
-    <WorkerPreview
-      key={names.join(",")}
-      channels={names}
-      model={installation?.agent?.model ?? ""}
-    />
-  );
-};
 const sections = [
   { id: "app", label: "App", Icon: LayoutGrid },
   { id: "agent", label: "Agent", Icon: Bot },
@@ -205,7 +171,6 @@ const SettingsWorkspace = ({ view, configure }: WorkspaceProps) => {
 };
 
 const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
-  const [folded, setFolded] = useState(false);
   const index = appSections.findIndex((item) => item.id === view);
   const step = (position: number) => {
     const item = appSections[position];
@@ -258,40 +223,7 @@ const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
           }
         />
       </aside>
-      <main
-        className="builder-stage create-stage"
-        data-folded={folded}
-        aria-label="Application preview"
-      >
-        <header className="builder-stage-head">
-          <div className="builder-stage-label">
-            <Monitor size={16} />
-            {ui === "none"
-              ? "Worker preview"
-              : `${interfaceLabels[ui]} preview`}
-          </div>
-          {ui !== "none" && (
-            <div className="builder-preview-tools">
-              <PreviewTools />
-            </div>
-          )}
-          <Button
-            size="icon"
-            variant="ghost"
-            className="create-fold"
-            aria-label={folded ? "Show preview" : "Collapse preview"}
-            aria-expanded={!folded}
-            onClick={() => {
-              setFolded(!folded);
-            }}
-          >
-            {folded ? <ChevronDown /> : <ChevronUp />}
-          </Button>
-        </header>
-        <div className="builder-surface">
-          {ui === "none" ? <LiveWorker /> : <CreateSurface />}
-        </div>
-      </main>
+      <CreateSurface />
     </Tabs>
   );
 };

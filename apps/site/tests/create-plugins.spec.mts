@@ -207,12 +207,12 @@ test("Image Gallery opens a sample Library and returns to the previous scene", a
     .getByTestId("chat-preview")
     .getByRole("main")
     .getByRole("region", { name: "Image library" });
-  const scenes = page.getByRole("group", { name: "Preview scene" });
-  const libraryScene = scenes.getByRole("button", {
+  const scenes = page.getByRole("tablist", { name: "Preview scene" });
+  const libraryScene = scenes.getByRole("tab", {
     name: "Library",
     exact: true,
   });
-  await expect(libraryScene).toHaveAttribute("aria-pressed", "true");
+  await expect(libraryScene).toHaveAttribute("aria-selected", "true");
   await expect(draft).toBeHidden();
   await expect(
     library.getByRole("heading", { name: "November 2026" })
@@ -253,10 +253,10 @@ test("Image Gallery opens a sample Library and returns to the previous scene", a
   await page.keyboard.press("Escape");
   await expect(viewer).toBeHidden();
 
-  await scenes.getByRole("button", { name: "New chat", exact: true }).click();
+  await scenes.getByRole("tab", { name: "New chat", exact: true }).click();
   await expect(draft).toHaveValue("Keep this draft");
   await preview.getByRole("link", { name: "Library", exact: true }).click();
-  await expect(libraryScene).toHaveAttribute("aria-pressed", "true");
+  await expect(libraryScene).toHaveAttribute("aria-selected", "true");
   await expect(vector).toBeVisible();
   await expect(photo).toBeHidden();
   await toggle.uncheck();

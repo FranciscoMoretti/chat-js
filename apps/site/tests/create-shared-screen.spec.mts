@@ -134,21 +134,50 @@ test("host configuration does not cover the shared composer or reset its draft",
   await expect(frame.locator('[data-role="user"]').last()).toContainText(
     "Keep this draft"
   );
-  const scenes = page.getByRole("group", {
+  const scenes = page.getByRole("tablist", {
     name: "Preview scene",
     exact: true,
   });
+  const sceneBounds = await scenes.boundingBox();
+  const tools = await page
+    .getByRole("button", { name: "Desktop preview", exact: true })
+    .boundingBox();
+  if (!sceneBounds || !bounds || !tools) {
+    throw new Error("Missing preview toolbar or canvas");
+  }
+  expect(
+    Math.abs(
+      sceneBounds.x + sceneBounds.width / 2 - bounds.x - bounds.width / 2
+    )
+  ).toBeLessThan(1);
+  expect(
+    Math.abs(
+      sceneBounds.y + sceneBounds.height / 2 - tools.y - tools.height / 2
+    )
+  ).toBeLessThan(1);
+  expect(sceneBounds.y + sceneBounds.height).toBeLessThanOrEqual(bounds.y);
+  const conversation = scenes.getByRole("tab", {
+    name: "Conversation",
+    exact: true,
+  });
+  await conversation.press("ArrowRight");
+  const newChat = scenes.getByRole("tab", { name: "New chat", exact: true });
+  await expect(newChat).toBeFocused();
+  await expect(conversation).toHaveAttribute("aria-selected", "true");
+  await newChat.press("Enter");
+  await expect(newChat).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("tab", { name: "Appearance", exact: true })
+  ).toHaveAttribute("aria-selected", "true");
   for (const scene of [
     { button: "New chat", title: "" },
     { button: "Tool examples", title: "Help me build a small app people will" },
-    { button: "Chat", title: "Help me build a small app people will" },
+    { button: "Conversation", title: "Help me build a small app people will" },
   ]) {
-    await scenes
-      .getByRole("button", { name: scene.button, exact: true })
-      .click();
+    await scenes.getByRole("tab", { name: scene.button, exact: true }).click();
     await expect(
-      scenes.getByRole("button", { name: scene.button, exact: true })
-    ).toHaveAttribute("aria-pressed", "true");
+      scenes.getByRole("tab", { name: scene.button, exact: true })
+    ).toHaveAttribute("aria-selected", "true");
     await (scene.title
       ? expect(
           frame.getByRole("navigation", { name: "breadcrumb" })
@@ -171,7 +200,7 @@ test("host configuration does not cover the shared composer or reset its draft",
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(scenes).toBeInViewport();
   await expect(
-    scenes.getByRole("button", { name: "Tool examples", exact: true })
+    scenes.getByRole("tab", { name: "Tool examples", exact: true })
   ).toBeInViewport();
   expect(
     await page.evaluate(

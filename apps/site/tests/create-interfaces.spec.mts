@@ -106,13 +106,13 @@ test("Board applies and exports the ChatJS appearance preset", async ({
   await expect(page.getByText("Board preview", { exact: true })).toBeVisible();
 
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
-  const scenes = page.getByRole("group", { name: "Preview scene" });
-  await scenes.getByRole("button", { name: "Tasks", exact: true }).click();
+  const scenes = page.getByRole("tablist", { name: "Preview scene" });
+  await scenes.getByRole("tab", { name: "Tasks", exact: true }).click();
   await expect(
     preview.getByRole("heading", { name: "Tasks", exact: true })
   ).toBeVisible();
   await uiVerify.snapshot("Create appearance settings with Factory tasks");
-  await scenes.getByRole("button", { name: "Thread", exact: true }).click();
+  await scenes.getByRole("tab", { name: "Thread", exact: true }).click();
 
   const composer = preview
     .getByTestId("reply-composer")

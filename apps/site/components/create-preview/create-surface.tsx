@@ -1,6 +1,7 @@
 "use client";
+import type { ReactNode } from "react";
 import { useState } from "react";
-import { Monitor, Smartphone } from "lucide-react";
+import { Monitor, Smartphone, ChevronDown, ChevronUp } from "lucide-react";
 import { useIsMobile } from "../../../chat/hooks/use-mobile";
 import { isUiBase } from "../../../../packages/registry/ui-bases";
 import { Preview } from "@/vendor/shadcn-create/components/preview";
@@ -9,59 +10,44 @@ import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { useDesignSystemSearchParams } from "@/vendor/shadcn-create/lib/search-params";
 import { useInstallation } from "./installation-provider";
 
-export const CreateSurface = () => {
-  const [params, setParams] = useDesignSystemSearchParams();
-  const { resolution, ui } = useInstallation();
-  const [guest, setGuest] = useState(false);
-  const guestEnabled =
-    resolution?.selection.plugins.includes("guest-chat") === true;
-  const galleryEnabled =
-    resolution?.selection.plugins.includes("image-gallery") === true;
-  if (guest && !guestEnabled) {
-    setGuest(false);
-  }
-  if (ui === "none") {
-    return null;
-  }
-  if (isUiBase(params.base) && params.template === "next") {
-    return (
-      <Preview
-        ui={ui}
-        galleryEnabled={ui === "chat" && galleryEnabled}
-        guestEnabled={ui === "chat" && guestEnabled}
-        guest={ui === "chat" && guest && guestEnabled}
-        onGuestChange={setGuest}
-      />
-    );
-  }
+import { interfaceLabels } from "@/components/create-interfaces";
+import { WorkerPreview } from "./worker-workspace";
+import { galleryPreviewScene, previewScenes } from "./preview-capabilities";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/vendor/shadcn-create/styles/base-nova/ui/tabs";
+import { Separator } from "@/vendor/shadcn-create/styles/base-nova/ui/separator";
+
+const LiveWorker = () => {
+  const { installation, channels } = useInstallation();
+  const names = [
+    ...new Set([
+      ...channels,
+      ...(installation?.eve ?? [])
+        .filter((id) => id.startsWith("channel/"))
+        .map((id) => id.slice("channel/".length)),
+    ]),
+  ];
   return (
-    <div
-      role="alert"
-      className="flex flex-1 flex-col items-center justify-center gap-4 rounded-2xl border p-6 text-center"
-    >
-      <h1 className="text-xl font-semibold">
-        This setup is not available yet.
-      </h1>
-      <p>This preview uses Next.js and Base UI.</p>
-      <Button
-        onClick={() => {
-          void setParams({ base: "base", template: "next" });
-        }}
-      >
-        Use Base UI and Next.js
-      </Button>
-    </div>
+    <WorkerPreview
+      key={names.join(",")}
+      channels={names}
+      model={installation?.agent?.model ?? ""}
+    />
   );
 };
 
-export const PreviewTools = () => {
+const PreviewTools = () => {
   const [params, setParams] = useDesignSystemSearchParams();
   const isMobile = useIsMobile();
   const mobilePreview = params.size === 0 ? isMobile : params.size !== 100;
   return (
-    <div className="flex w-full items-center justify-end gap-2 md:w-auto">
+    <div className="builder-preview-tools">
       <HistoryButtons />
-      <div className="bg-border mx-1 h-4 w-px" />
+      <Separator orientation="vertical" className="mx-1 data-vertical:h-4" />
       <Button
         aria-label="Desktop preview"
         aria-pressed={!mobilePreview}
@@ -85,5 +71,172 @@ export const PreviewTools = () => {
         <Smartphone className="size-4" />
       </Button>
     </div>
+  );
+};
+
+const PreviewToolbar = ({
+  children,
+  folded,
+  setFolded,
+  guest,
+  setGuest,
+}: {
+  readonly children?: ReactNode;
+  readonly folded: boolean;
+  readonly setFolded: (folded: boolean) => void;
+  readonly guest?: boolean;
+  readonly setGuest?: (guest: boolean) => void;
+}) => {
+  const { ui } = useInstallation();
+  return (
+    <header className="builder-stage-head">
+      {setGuest ? (
+        <fieldset aria-label="Preview identity" className="preview-identity">
+          {[
+            { label: "Signed in", value: false },
+            { label: "Guest", value: true },
+          ].map(({ label, value }) => (
+            <Button
+              key={label}
+              variant="ghost"
+              size="sm"
+              aria-pressed={guest === value}
+              className="aria-pressed:bg-background h-7 px-1.5 text-xs"
+              onClick={() => {
+                setGuest(value);
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </fieldset>
+      ) : (
+        <div className="builder-stage-label">
+          <Monitor size={16} />
+          {ui === "none" ? "Worker preview" : `${interfaceLabels[ui]} preview`}
+        </div>
+      )}
+      {children}
+      <div className="preview-actions">
+        {ui !== "none" && <PreviewTools />}
+        <Button
+          size="icon"
+          variant="ghost"
+          className="create-fold"
+          aria-label={folded ? "Show preview" : "Collapse preview"}
+          aria-expanded={!folded}
+          onClick={() => {
+            setFolded(!folded);
+          }}
+        >
+          {folded ? <ChevronDown /> : <ChevronUp />}
+        </Button>
+      </div>
+    </header>
+  );
+};
+
+const shortTitles: Readonly<Record<string, string>> = {
+  "preview-02": "Chat",
+  "preview-tools": "Tools",
+};
+const library = { name: galleryPreviewScene, title: "Library" };
+
+export const CreateSurface = () => {
+  const [params, setParams] = useDesignSystemSearchParams();
+  const { resolution, ui } = useInstallation();
+  const [folded, setFolded] = useState(false);
+  const [guest, setGuest] = useState(false);
+  const supported = isUiBase(params.base) && params.template === "next";
+  const plugins = resolution?.selection.plugins;
+  const guestEnabled =
+    supported && ui === "chat" && plugins?.includes("guest-chat") === true;
+  const galleryEnabled =
+    ui === "chat" && plugins?.includes("image-gallery") === true;
+  if (guest && !guestEnabled) {
+    setGuest(false);
+  }
+  const stage = {
+    className: "builder-stage create-stage",
+    "data-folded": folded,
+    "aria-label": "Application preview",
+  };
+  if (ui === "none" || !supported) {
+    return (
+      <main {...stage}>
+        <PreviewToolbar folded={folded} setFolded={setFolded} />
+        <div className="builder-surface">
+          {ui === "none" ? (
+            <LiveWorker />
+          ) : (
+            <div
+              role="alert"
+              className="flex flex-1 flex-col items-center justify-center gap-4 rounded-2xl border p-6 text-center"
+            >
+              <h1 className="text-xl font-semibold">
+                This setup is not available yet.
+              </h1>
+              <p>This preview uses Next.js and Base UI.</p>
+              <Button
+                onClick={() => {
+                  void setParams({ base: "base", template: "next" });
+                }}
+              >
+                Use Base UI and Next.js
+              </Button>
+            </div>
+          )}
+        </div>
+      </main>
+    );
+  }
+  const scenes = previewScenes[ui];
+  const items = galleryEnabled ? [...scenes, library] : scenes;
+  const item = items.find(({ name }) => name === params.item) ?? scenes[0];
+  return (
+    <Tabs
+      render={<main {...stage} />}
+      className="gap-0"
+      value={item.name}
+      onValueChange={(value) => {
+        if (typeof value === "string") {
+          void setParams({ item: value });
+        }
+      }}
+    >
+      <PreviewToolbar
+        folded={folded}
+        setFolded={setFolded}
+        guest={guest}
+        setGuest={guestEnabled ? setGuest : undefined}
+      >
+        <TabsList
+          aria-label="Preview scene"
+          className="preview-scenes"
+          data-guest={guest}
+        >
+          {items.map(({ name, title }) => (
+            <TabsTrigger
+              value={name}
+              key={name}
+              aria-label={title}
+              className="cursor-pointer"
+            >
+              <span className="scene-long">{title}</span>
+              <span className="scene-short">{shortTitles[name] ?? title}</span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </PreviewToolbar>
+      <TabsContent value={item.name} className="builder-surface">
+        <Preview
+          ui={ui}
+          item={item.name}
+          galleryEnabled={galleryEnabled}
+          guest={guest}
+          onGuestChange={setGuest}
+        />
+      </TabsContent>
+    </Tabs>
   );
 };
