@@ -111,14 +111,16 @@ test("Create sections share selections, dependencies and the install command", a
     "Files & connections",
     "Access & usage",
   ]);
-  await expect(panel.getByRole("switch", { name: "Langfuse" })).toHaveCount(0);
+  await expect(panel.getByRole("checkbox", { name: "Langfuse" })).toHaveCount(
+    0
+  );
   await panel
-    .getByRole("switch", { name: "Attachment Uploads", exact: true })
+    .getByRole("checkbox", { name: "Attachment Uploads", exact: true })
     .check();
   await uiVerify.snapshot("design features");
   await page.screenshot({ path: testInfo.outputPath("features-desktop.png") });
   await panel
-    .getByRole("switch", { name: "Credits", exact: true })
+    .getByRole("checkbox", { name: "Credits", exact: true })
     .scrollIntoViewIfNeeded();
   await uiVerify.snapshot("access plugins");
   await page.getByRole("button", { name: "Setup requirements" }).click();
@@ -207,7 +209,7 @@ test("Create sections share selections, dependencies and the install command", a
   ).toBe(true);
   await expect(draft).toHaveValue("Keep this while configuring my setup");
   await expect(
-    panel.getByRole("switch", { name: "Attachment Uploads", exact: true })
+    panel.getByRole("checkbox", { name: "Attachment Uploads", exact: true })
   ).toBeChecked();
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await expect(
@@ -283,7 +285,10 @@ test("namespaced selections and missing providers remain editable", async ({
     `/create?app=${encodeAppPreset(installationSelectionSchema.parse({ plugins: ["@chatjs/feedback"], tools: [] }))}`
   );
   await page.getByRole("tab", { name: "Plugins", exact: true }).click();
-  const feedback = page.getByRole("switch", { name: "Feedback", exact: true });
+  const feedback = page.getByRole("checkbox", {
+    name: "Feedback",
+    exact: true,
+  });
   await expect(feedback).toBeChecked();
   await feedback.uncheck();
   await expect(feedback).not.toBeChecked();
@@ -382,7 +387,7 @@ for (const width of [1440, 390]) {
     await page.getByRole("tab", { name: "App", exact: true }).click();
     await page.getByRole("tab", { name: "Plugins", exact: true }).click();
     await unchangedFrame();
-    const feedback = page.getByRole("switch", {
+    const feedback = page.getByRole("checkbox", {
       name: "Feedback",
       exact: true,
     });
@@ -431,7 +436,7 @@ for (const width of [1440, 390]) {
       )
     ).toBe(true);
     const setupNav = page.getByRole("navigation", { name: "Setup sections" });
-    await (width < 1024
+    await (width <= 760
       ? setupNav
           .getByLabel("Jump to category")
           .selectOption({ label: "Platforms" })
@@ -1058,7 +1063,7 @@ for (const width of [390, 740]) {
     }
     expect(composer.y + composer.height).toBeLessThanOrEqual(controls.y);
     await page.getByRole("tab", { name: "Plugins", exact: true }).click();
-    await page.getByRole("switch", { name: "Feedback", exact: true }).check();
+    await page.getByRole("checkbox", { name: "Feedback", exact: true }).check();
     await expect(preview.getByTestId("message-upvote")).toBeVisible();
     await page.getByRole("tab", { name: "Appearance", exact: true }).click();
     expect(
@@ -1166,7 +1171,7 @@ for (const media of ["image", "video"]) {
       await page.screenshot({ path: testInfo.outputPath(`${media}-tool.png`) });
       await page.getByRole("tab", { name: "App", exact: true }).click();
       await page.getByRole("tab", { name: "Plugins", exact: true }).click();
-      const viewer = page.getByRole("switch", {
+      const viewer = page.getByRole("checkbox", {
         name: `${title} viewer`,
         exact: true,
       });

@@ -1,23 +1,33 @@
 "use client";
 
 import {
-  ArrowLeft,
+  Boxes,
   Bot,
   LayoutGrid,
   Monitor,
-  Network,
+  ChevronDown,
+  ChevronUp,
   Palette,
   Puzzle,
   Server,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useMemo, useEffect, useRef, useState } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Brand } from "@/components/brand";
 import { CreateSurface, PreviewTools } from "./create-surface";
 import { interfaceLabels } from "@/components/create-interfaces";
 import { EveCatalog } from "@/components/create-preview/eve-catalog";
 import { InterfacePicker } from "@/components/create-preview/interface-options";
-import { InstallationRequirements } from "@/components/create-preview/installation-panel";
+import {
+  WorkspaceFooter,
+  WorkspaceNavigation,
+  views,
+} from "./workspace-navigation";
+import type { View } from "./workspace-navigation";
+import { RegistrySourcesPanel } from "./registry-sources-panel";
+import { Separator } from "@/vendor/shadcn-create/styles/base-nova/ui/separator";
+import { CategoryNavigation } from "./category-navigation";
+import { ConfigurationSection } from "./configuration-section";
 import { useInstallation } from "@/components/create-preview/installation-provider";
 import { AgentConfiguration } from "@/components/create-preview/agent-configuration";
 import {
@@ -39,7 +49,7 @@ import {
   WorkerSetup,
   WorkerPreview,
 } from "./worker-workspace";
-import { Channels, SelectedChannels } from "./channels";
+import { SelectedChannels } from "./channels";
 import { Customizer } from "@/vendor/shadcn-create/components/customizer";
 import { uiBases } from "../../../../packages/registry/ui-bases";
 import { previewScenes } from "./preview-capabilities";
@@ -58,7 +68,9 @@ import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 
 const WorkerCode = () => (
   <Dialog>
-    <DialogTrigger render={<Button />}>Get Code</DialogTrigger>
+    <DialogTrigger render={<Button id="create-get-code" />}>
+      Get Code
+    </DialogTrigger>
     <DialogContent>
       <DialogTitle className="sr-only">Install the worker</DialogTitle>
       <Worker />
@@ -88,15 +100,6 @@ const sections = [
   { id: "agent", label: "Agent", Icon: Bot },
   { id: "setup", label: "Setup", Icon: Server },
 ] as const;
-const views = [
-  "app",
-  "appearance",
-  "plugins",
-  "agent",
-  "channels",
-  "setup",
-] as const;
-type View = (typeof views)[number];
 const parser = parseAsStringLiteral(views)
   .withDefault("app")
   .withOptions({ history: "push", clearOnDefault: false });
@@ -147,64 +150,53 @@ interface WorkspaceProps {
   readonly configure: ConfigureSetup;
 }
 
-const SettingsWorkspace = ({ view, open, configure }: WorkspaceProps) => {
+const SettingsWorkspace = ({ view, configure }: WorkspaceProps) => {
   const { ui } = useInstallation();
-  const channelAction = (
-    <Button
-      variant="outline"
-      onClick={() => {
-        open("channels");
-      }}
-    >
-      <Network size={16} />
-      Channels
-    </Button>
-  );
-  if (view === "channels") {
-    return (
-      <div className="create-settings-page create-channels-page">
-        <button
-          type="button"
-          className="create-back"
-          onClick={() => {
-            open("agent");
-          }}
-        >
-          <ArrowLeft size={15} />
-          Back to Agent
-        </button>
-        <Channels />
-      </div>
-    );
-  }
   if (view === "setup") {
     return ui === "none" ? (
-      <div className="create-settings-page">
-        <h1>Set up your worker</h1>
+      <CategoryNavigation
+        label="Setup sections"
+        prefix="setup"
+        sections={[
+          { id: "local", title: "Local setup", icon: <Server /> },
+          { id: "check", title: "Check discovery", icon: <Boxes /> },
+        ]}
+      >
         <WorkerSetup />
-      </div>
+      </CategoryNavigation>
     ) : (
       <SetupConfiguration />
     );
   }
   return ui === "none" ? (
-    <div data-testid="agent-scroll" className="create-settings-page">
-      <header className="create-settings-heading">
-        <h1>Build your agent</h1>
-        {channelAction}
-      </header>
-      <WorkerAgent />
-      <EveCatalog>{null}</EveCatalog>
-    </div>
+    <EveCatalog
+      factoryModel={
+        <ConfigurationSection prefix="agent" id="model" title="Model">
+          <WorkerAgent />
+        </ConfigurationSection>
+      }
+    >
+      {null}
+    </EveCatalog>
   ) : (
-    <AgentConfiguration
-      onConfigureSetup={configure}
-      headingAction={channelAction}
-    />
+    <AgentConfiguration onConfigureSetup={configure} />
   );
 };
 
 const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
+  const [folded, setFolded] = useState(false);
+  const index = appSections.findIndex((item) => item.id === view);
+  const step = (position: number) => {
+    const item = appSections[position];
+    return position >= 0 && position < appSections.length
+      ? {
+          title: item.label,
+          handleClick: () => {
+            open(item.id);
+          },
+        }
+      : undefined;
+  };
   const { ui } = useInstallation();
   return (
     <Tabs.Root
@@ -239,14 +231,21 @@ const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
         >
           <AppOverview view={view} open={open} configure={configure} />
         </Tabs.Panel>
-        {ui !== "none" && (
-          <footer className="builder-panel-footer">
-            <InstallationRequirements onConfigureSetup={configure} />
-          </footer>
-        )}
+        <WorkspaceFooter
+          previous={step(index - 1)}
+          next={
+            (ui === "none" ? undefined : step(index + 1)) ?? {
+              title: "Agent",
+              handleClick: () => {
+                open("agent");
+              },
+            }
+          }
+        />
       </aside>
       <main
         className="builder-stage create-stage"
+        data-folded={folded}
         aria-label="Application preview"
       >
         <header className="builder-stage-head">
@@ -261,6 +260,18 @@ const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
               <PreviewTools />
             </div>
           )}
+          <Button
+            size="icon"
+            variant="ghost"
+            className="create-fold"
+            aria-label={folded ? "Show preview" : "Collapse preview"}
+            aria-expanded={!folded}
+            onClick={() => {
+              setFolded(!folded);
+            }}
+          >
+            {folded ? <ChevronDown /> : <ChevronUp />}
+          </Button>
         </header>
         <div className="builder-surface">
           {ui === "none" ? <LiveWorker /> : <CreateSurface />}
@@ -285,28 +296,45 @@ export const CreateWorkspace = () => {
   const [request, setRequest] = useState<{
     view: View;
     destination?: SetupDestination;
+    section?: string;
   }>();
   const view =
     ui === "none" && (tab === "appearance" || tab === "plugins") ? "app" : tab;
   const section = parentSection[view];
-  const open = (next: View) => {
-    setRequest(undefined);
-    void setTab(next);
-  };
-  const configure: ConfigureSetup = (destination) => {
-    let next: View = "setup";
-    if (destination === "plugins") {
-      next = "plugins";
-    } else if (
-      destination === "tools" ||
-      destination === "model" ||
-      destination === "sandbox"
-    ) {
-      next = "agent";
-    }
-    setRequest({ view: next, destination });
-    void setTab(next);
-  };
+  const memory = useRef(new Map<string, string>());
+  const remember = useCallback(
+    (key: string, id: string) => {
+      memory.current.set(ui + key, id);
+    },
+    [ui]
+  );
+  useEffect(() => {
+    remember(`${parentSection[view]}-view`, view);
+  }, [remember, view]);
+  const open = useCallback(
+    (next: View, destination?: string) => {
+      setRequest({ view: next, section: destination });
+      void setTab(next);
+    },
+    [setTab]
+  );
+  const configure = useCallback<ConfigureSetup>(
+    (destination) => {
+      let next: View = "setup";
+      if (destination === "plugins") {
+        next = "plugins";
+      } else if (
+        destination === "tools" ||
+        destination === "model" ||
+        destination === "sandbox"
+      ) {
+        next = "agent";
+      }
+      setRequest({ view: next, destination });
+      void setTab(next);
+    },
+    [setTab]
+  );
   useEffect(() => {
     if (!request?.destination || request.view !== view) {
       return;
@@ -318,76 +346,131 @@ export const CreateWorkspace = () => {
       ?.focus({ preventScroll: true });
   }, [request, view]);
 
+  const navigation = useMemo(
+    () => ({
+      view,
+      open,
+      configure,
+      remember,
+      destination:
+        request?.view === view
+          ? (request.section ?? request.destination)
+          : undefined,
+    }),
+    [view, open, configure, remember, request]
+  );
   if (ui === "none" && !installation) {
     return <InvalidInstallation />;
   }
   return (
-    <PreviewOverrideProvider>
-      <Tabs.Root
-        value={section}
-        onValueChange={(value) => {
-          const next = sections.find(({ id }) => id === value);
-          if (next) {
-            open(next.id);
-          }
-        }}
-        className="chatjs-create-shell group/layout builder-root carbon-page create-root"
-        data-slot="layout"
-      >
-        <header className="builder-header create-header">
-          <div className="chatjs-section-nav">
-            <Brand />
-            <span aria-hidden="true">/</span>
-            <span>Create</span>
-          </div>
-          <Tabs.List aria-label="Create workspace" className="create-nav">
-            {sections.map(({ id, label, Icon }) => (
-              <Tabs.Tab value={id} key={id}>
-                <Icon size={15} />
-                {label}
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-          <div className="builder-header-actions">
-            <ModeSwitcher keyboardShortcut />
-            {view === "setup" && ui !== "none" && (
-              <SetupSummary onConfigureSetup={configure} />
-            )}
-            <ShareButton tab={view} />
-            {ui === "none" ? (
-              <WorkerCode />
-            ) : (
-              <ProjectForm onConfigureSetup={configure} />
-            )}
-          </div>
-        </header>
-        <Tabs.Panel
-          value="app"
-          keepMounted
-          className={
-            section === "app" ? "flex min-h-0 flex-1 flex-col" : "hidden"
-          }
+    <WorkspaceNavigation.Provider value={navigation}>
+      <PreviewOverrideProvider>
+        <Tabs.Root
+          value={section}
+          onValueChange={(value) => {
+            const next = sections.find(({ id }) => id === value);
+            if (next) {
+              const last = memory.current.get(`${ui + next.id}-view`);
+              const target = views.find((id) => id === last) ?? next.id;
+              open(target, memory.current.get(ui + target));
+            }
+          }}
+          className="chatjs-create-shell group/layout builder-root carbon-page create-root"
+          data-slot="layout"
         >
-          <AppWorkspace
-            view={section === "app" ? view : "app"}
-            open={open}
-            configure={configure}
-          />
-        </Tabs.Panel>
-        {section !== "app" && (
+          <header className="builder-header create-header">
+            <div className="chatjs-section-nav">
+              <Brand />
+              <span aria-hidden="true">/</span>
+              <span>Create</span>
+              <Separator
+                orientation="vertical"
+                className="create-registry-separator"
+              />
+              <Dialog>
+                <DialogTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Registries"
+                      className="create-registries"
+                    />
+                  }
+                >
+                  <Boxes />
+                  <span>Registries</span>
+                </DialogTrigger>
+                <DialogContent className="max-h-[85dvh] overflow-auto sm:max-w-xl">
+                  <DialogTitle className="sr-only">Registries</DialogTitle>
+                  {ui === "board" ? (
+                    <>
+                      <h2 className="font-semibold">Board registries</h2>
+                      <p>
+                        Board uses the built-in ChatJS and EVE catalogs. Custom
+                        registries are available for Chat and standalone
+                        workers.
+                      </p>
+                    </>
+                  ) : (
+                    <RegistrySourcesPanel />
+                  )}
+                </DialogContent>
+              </Dialog>
+            </div>
+            <Tabs.List aria-label="Create workspace" className="create-nav">
+              {sections.map(({ id, label, Icon }) => (
+                <Tabs.Tab value={id} key={id}>
+                  <Icon size={15} />
+                  {label}
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+            <div className="builder-header-actions">
+              <ModeSwitcher keyboardShortcut />
+              {view === "setup" && ui !== "none" && (
+                <SetupSummary onConfigureSetup={configure} />
+              )}
+              <ShareButton tab={view} />
+              {ui === "none" ? (
+                <WorkerCode />
+              ) : (
+                <ProjectForm onConfigureSetup={configure} />
+              )}
+            </div>
+          </header>
           <Tabs.Panel
-            value={section}
-            key={view + ui}
-            className="create-settings"
-            aria-label={
-              section === "agent" ? "Agent configuration" : "Project setup"
+            value="app"
+            keepMounted
+            className={
+              section === "app" ? "flex min-h-0 flex-1 flex-col" : "hidden"
             }
           >
-            <SettingsWorkspace view={view} open={open} configure={configure} />
+            <AppWorkspace
+              view={section === "app" ? view : "app"}
+              open={open}
+              configure={configure}
+            />
           </Tabs.Panel>
-        )}
-        {ui !== "none" && <PresetHandler />}
-      </Tabs.Root>
-    </PreviewOverrideProvider>
+          {section !== "app" && (
+            <Tabs.Panel
+              value={section}
+              key={view + ui}
+              className="create-settings"
+              aria-label={
+                section === "agent" ? "Agent configuration" : "Project setup"
+              }
+            >
+              <SettingsWorkspace
+                view={view}
+                open={open}
+                configure={configure}
+              />
+            </Tabs.Panel>
+          )}
+          {ui !== "none" && <PresetHandler />}
+        </Tabs.Root>
+      </PreviewOverrideProvider>
+    </WorkspaceNavigation.Provider>
   );
 };

@@ -18,6 +18,7 @@ import {
   AlertDescription,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/alert";
 import { FieldLabel } from "@/vendor/shadcn-create/styles/base-nova/ui/field";
+import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
 import { ScrollArea } from "@/vendor/shadcn-create/styles/base-nova/ui/scroll-area";
 import {
   Popover,
@@ -267,6 +268,15 @@ export const InstallationPanel = ({
   const { catalog, installation, resolution, ui, update } = useInstallation();
   const board = ui === "board";
   const choice = resolution && composerPickerChoice(resolution.selection);
+  const [filter, setFilter] = useState("");
+  const groups = groupAppPlugins(catalog, ui)
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        item.title.toLowerCase().includes(filter.trim().toLowerCase())
+      ),
+    }))
+    .filter((group) => group.items.length);
   return (
     <section
       aria-label="Configure your app"
@@ -277,10 +287,22 @@ export const InstallationPanel = ({
         <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
           Choose what people can do in your app.
         </p>
+        {!board && (
+          <Input
+            className="mt-3"
+            type="search"
+            placeholder="Find a plugin"
+            aria-label="Find a plugin"
+            value={filter}
+            onChange={(event) => {
+              setFilter(event.target.value);
+            }}
+          />
+        )}
       </div>
       <ScrollArea className="min-h-0 flex-1">
         <div className="space-y-5 p-4">
-          {!board && installation && choice && (
+          {!filter && !board && installation && choice && (
             <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2">
               <FieldLabel
                 htmlFor="composer-picker"
@@ -337,8 +359,13 @@ export const InstallationPanel = ({
               </Select>
             </div>
           )}
+          {filter && !groups.length && (
+            <output className="text-muted-foreground text-sm">
+              No matching plugins.
+            </output>
+          )}
           {board || (installation && choice) ? (
-            groupAppPlugins(catalog, ui).map(({ title, items }) => (
+            groups.map(({ title, items }) => (
               <section key={title} aria-label={title}>
                 <h3 className="text-muted-foreground mb-2 text-xs font-medium">
                   {title}

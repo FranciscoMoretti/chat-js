@@ -349,7 +349,7 @@ const checkBuild = async (page: Page) => {
   await page.getByRole("tab", { name: "Plugins", exact: true }).first().click();
   assert.equal(
     await page
-      .getByRole("switch", { name: "Projects", exact: true })
+      .getByRole("checkbox", { name: "Projects", exact: true })
       .isChecked(),
     updated === "true"
   );

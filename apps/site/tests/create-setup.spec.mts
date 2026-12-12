@@ -72,9 +72,7 @@ for (const width of [1440, 845, 390]) {
     const agentNav = await page
       .getByRole("navigation", { name: "Agent categories" })
       .boundingBox();
-    const agentHeading = await page
-      .locator("#agent-registries h2")
-      .boundingBox();
+    const agentHeading = await page.locator("#agent-tool h2").boundingBox();
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
     const setupNav = page.getByRole("navigation", { name: "Setup sections" });
     const setupNavBox = await setupNav.boundingBox();
@@ -83,7 +81,7 @@ for (const width of [1440, 845, 390]) {
     expect(setupNavBox?.width).toBe(agentNav?.width);
     expect(setupHeading?.x).toBe(agentHeading?.x);
     expect(setupHeading?.y).toBe(agentHeading?.y);
-    if (width < 1024) {
+    if (width <= 760) {
       await expect(setupNav.getByLabel("Jump to category")).toBeVisible();
       await setupNav
         .getByLabel("Jump to category")
@@ -136,8 +134,8 @@ for (const width of [1440, 845, 390]) {
       })
     );
     for (const size of tileSizes) {
-      expect(size.width).toBeLessThanOrEqual(200);
-      expect(Math.abs(size.width - size.height)).toBeLessThan(1);
+      expect(size.width).toBeGreaterThan(200);
+      expect(size.height).toBeLessThan(size.width);
     }
     await page.getByRole("radio", { name: "OpenAI", exact: true }).check();
     await expect(
@@ -263,7 +261,7 @@ for (const width of [1440, 845, 390]) {
     expect(featureSizes).toHaveLength(1);
     for (const size of featureSizes) {
       expect(Math.abs(size.width - tileSizes[0].width)).toBeLessThan(1);
-      expect(Math.abs(size.width - size.height)).toBeLessThan(1);
+      expect(size.height).toBeLessThan(size.width);
     }
     await expect(
       platforms.getByText("Source: ChatJS", { exact: true })
@@ -395,3 +393,62 @@ test("Create restores the selected tab from the URL and browser history", async 
     page.getByRole("tab", { name: "Interface", exact: true })
   ).toHaveAttribute("aria-selected", "true");
 });
+
+for (const width of [390, 1280]) {
+  test(`Create navigation keeps registry and preview actions separate at ${width}px`, async ({
+    page,
+    uiVerify,
+  }) => {
+    uiVerify.disableAutoSnapshot();
+    await page.setViewportSize({ width, height: 840 });
+    await page.route("**/api/eve-catalog", async (route) => {
+      await route.fulfill({ json: parseEveCatalog(catalogFixture) });
+    });
+    await page.goto("/create");
+    const button = page.getByRole("button", {
+      name: "Registries",
+      exact: true,
+    });
+    const divider = page.locator(".create-registry-separator");
+    await button.hover();
+    const bounds = await divider.boundingBox();
+    const trigger = await button.boundingBox();
+    if (!bounds || !trigger) {
+      throw new Error("Missing Create controls");
+    }
+    expect(bounds.x + bounds.width).toBeLessThan(trigger.x);
+    await uiVerify.snapshot("Registry hover excludes separator");
+    await divider.click();
+    await expect(page.getByRole("dialog", { name: "Registries" })).toBeHidden();
+    await button.click();
+    await expect(
+      page.getByRole("dialog", { name: "Registries" })
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(button).toBeFocused();
+    const steps = page.getByRole("navigation", { name: "Configuration steps" });
+    const advanceTo = async (title: string) => {
+      await steps
+        .getByRole("button", { name: `Next, ${title}`, exact: true })
+        .click();
+    };
+    await advanceTo("Appearance");
+    await advanceTo("Plugins");
+    await advanceTo("Agent");
+    await advanceTo("Connections");
+    await expect(page.locator("#agent-connection h2")).toBeInViewport();
+    await expect(page.locator("iframe[title=Preview]")).toBeHidden();
+    await uiVerify.snapshot("Agent selections with workspace navigation");
+    await page.getByRole("tab", { name: "Setup", exact: true }).click();
+    await steps.getByRole("button", { name: "Next, Infrastructure" }).click();
+    await expect(page.locator("#setup-infrastructure h2")).toBeInViewport();
+    await page.getByRole("tab", { name: "Agent", exact: true }).click();
+    await expect(page.locator("#agent-connection h2")).toBeInViewport();
+    await steps.getByRole("button", { name: "Previous, Tools" }).click();
+    await expect(page.locator("#agent-tool h2")).toBeInViewport();
+    await page.getByRole("tab", { name: "App", exact: true }).click();
+    await expect(
+      page.getByRole("tab", { name: "Plugins", exact: true })
+    ).toHaveAttribute("aria-selected", "true");
+  });
+}

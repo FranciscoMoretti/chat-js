@@ -283,7 +283,7 @@ try {
   await page.getByRole("tab", { name: "Plugins", exact: true }).click();
   const panel = page.getByRole("region", { name: "Configure your app" });
   await panel
-    .getByRole("switch", { name: "Attachment Uploads", exact: true })
+    .getByRole("checkbox", { name: "Attachment Uploads", exact: true })
     .check();
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await page

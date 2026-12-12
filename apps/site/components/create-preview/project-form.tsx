@@ -349,7 +349,9 @@ export const ProjectForm = ({
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button className={cn(className)} />}>
+      <DialogTrigger
+        render={<Button id="create-get-code" className={cn(className)} />}
+      >
         Get Code
       </DialogTrigger>
       <DialogContent className="no-scrollbar top-[64px] flex max-h-[calc(100svh-5rem)] translate-y-0 flex-col rounded-2xl p-0 shadow-xl **:data-[slot=dialog-close]:top-4.5 **:data-[slot=dialog-close]:right-4 sm:max-w-md">

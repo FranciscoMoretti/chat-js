@@ -19,7 +19,7 @@ import { SetupProviderMark } from "./setup-provider-mark";
 import { ConfigurationSection as Section } from "./configuration-section";
 import { useState } from "react";
 import { Boxes, Cpu, Monitor, ClipboardList, KeyRound } from "lucide-react";
-import { CategoryNavigation, categoryLayout } from "./category-navigation";
+import { CategoryNavigation } from "./category-navigation";
 import {
   Popover,
   PopoverTrigger,
@@ -528,99 +528,82 @@ export const SetupConfiguration = () => {
   const board = ui === "board";
   const database = databaseRequirement(board ? boardBackend : "chat");
   const sections = board ? factorySetupSections : setupSections;
+  if (!board && !(installation && resolution)) {
+    return <InvalidInstallation />;
+  }
   return (
-    <div
-      className="h-full overflow-y-auto overscroll-contain"
-      data-testid="setup-scroll"
-    >
-      <div className="mx-auto max-w-6xl space-y-8 px-5 py-6 sm:px-8 sm:py-10">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Set up your app.
-        </h1>
-        {board || (installation && resolution) ? (
-          <div className={categoryLayout}>
-            <CategoryNavigation
-              label="Setup sections"
-              prefix="setup"
-              sections={sections.map(({ id, title, Icon }) => ({
-                id,
-                title,
-                icon: <Icon aria-hidden="true" className="size-3.5 shrink-0" />,
-              }))}
-            />
-            <div className="min-w-0">
-              <div className="space-y-7 [&>section]:scroll-mt-20 [&>section]:lg:scroll-mt-6">
+    <>
+      <h1 className="sr-only">Set up your app.</h1>
+      <CategoryNavigation
+        label="Setup sections"
+        prefix="setup"
+        sections={sections.map(({ id, title, Icon }) => ({
+          id,
+          title,
+          icon: <Icon aria-hidden="true" className="size-3.5 shrink-0" />,
+        }))}
+      >
+        <div className="min-w-0">
+          <div className="space-y-7 [&>section]:scroll-mt-20 [&>section]:lg:scroll-mt-6">
+            <Section
+              id="gateway"
+              title={createCatalog.gateway.menu.label}
+              icon={<Cpu aria-hidden="true" className="size-4 shrink-0" />}
+              description={gateway.description}
+            >
+              <ProviderChoices kind={gateway.source} title={gateway.label} />
+            </Section>
+            <Section
+              id="infrastructure"
+              title={createCatalog.storageProvider.menu.label}
+              icon={<Boxes aria-hidden="true" className="size-4 shrink-0" />}
+            >
+              <div className="space-y-6">
+                <div>
+                  <h3 className="text-sm font-medium">{database.title}</h3>
+                  <p className="text-muted-foreground mt-1 text-sm">
+                    {database.note}
+                  </p>
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    Set <code>DATABASE_URL</code> after installation.
+                  </p>
+                </div>
+                {board && (
+                  <>
+                    <FactoryHostingSetup />
+                    <FactoryInfrastructure />
+                  </>
+                )}
+                <FileStorageSetup />
+              </div>
+            </Section>
+            {!board &&
+              setupPluginGroups.map(({ id, title, description, ids }) => (
                 <Section
-                  id="gateway"
-                  title={createCatalog.gateway.menu.label}
-                  icon={<Cpu aria-hidden="true" className="size-4 shrink-0" />}
-                  description={gateway.description}
-                >
-                  <ProviderChoices
-                    kind={gateway.source}
-                    title={gateway.label}
-                  />
-                </Section>
-                <Section
-                  id="infrastructure"
-                  title={createCatalog.storageProvider.menu.label}
+                  key={id}
+                  id={id}
+                  title={title}
+                  description={description}
                   icon={
-                    <Boxes aria-hidden="true" className="size-4 shrink-0" />
+                    <Monitor aria-hidden="true" className="size-4 shrink-0" />
                   }
                 >
-                  <div className="space-y-6">
-                    <div>
-                      <h3 className="text-sm font-medium">{database.title}</h3>
-                      <p className="text-muted-foreground mt-1 text-sm">
-                        {database.note}
-                      </p>
-                      <p className="text-muted-foreground mt-1 text-xs">
-                        Set <code>DATABASE_URL</code> after installation.
-                      </p>
-                    </div>
-                    {board && (
-                      <>
-                        <FactoryHostingSetup />
-                        <FactoryInfrastructure />
-                      </>
+                  <FeatureChoices
+                    items={choicesInGroup(
+                      catalog.filter(
+                        (item) => item.definition?.kind === "plugin"
+                      ),
+                      ids
                     )}
-                    <FileStorageSetup />
-                  </div>
+                    cards
+                  />
                 </Section>
-                {!board &&
-                  setupPluginGroups.map(({ id, title, description, ids }) => (
-                    <Section
-                      key={id}
-                      id={id}
-                      title={title}
-                      description={description}
-                      icon={
-                        <Monitor
-                          aria-hidden="true"
-                          className="size-4 shrink-0"
-                        />
-                      }
-                    >
-                      <FeatureChoices
-                        items={choicesInGroup(
-                          catalog.filter(
-                            (item) => item.definition?.kind === "plugin"
-                          ),
-                          ids
-                        )}
-                        cards
-                      />
-                    </Section>
-                  ))}
-                <AuthenticationSetup />
-              </div>
-            </div>
+              ))}
+            <AuthenticationSetup />
           </div>
-        ) : (
-          <InvalidInstallation />
-        )}
-      </div>
-    </div>
+        </div>
+      </CategoryNavigation>
+    </>
   );
 };
 

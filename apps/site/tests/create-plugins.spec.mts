@@ -9,8 +9,8 @@ import { test, expect } from "@uiverify/playwright";
 const setup = async (page: Page) => {
   await page.goto("/create?item=preview-02");
   await page.getByRole("tab", { name: "Plugins", exact: true }).first().click();
-  await page.getByRole("switch", { name: "Feedback", exact: true }).check();
-  await page.getByRole("switch", { name: "Projects", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Feedback", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Projects", exact: true }).check();
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   await expect(page).toHaveURL(/app=agent1_[A-Za-z0-9_-]+(?:&|$)/u);
   const preview = page.frameLocator('iframe[title="Preview"]');
@@ -159,10 +159,10 @@ test("native controls style the open production dialog and Share restores the fu
   );
   await page.getByRole("tab", { name: "Plugins", exact: true }).first().click();
   await expect(
-    page.getByRole("switch", { name: "Feedback", exact: true })
+    page.getByRole("checkbox", { name: "Feedback", exact: true })
   ).toBeChecked();
   await expect(
-    page.getByRole("switch", { name: "Projects", exact: true })
+    page.getByRole("checkbox", { name: "Projects", exact: true })
   ).toBeChecked();
   await expect(
     page.getByRole("tab", { name: "Preview", exact: true })
@@ -172,8 +172,8 @@ test("native controls style the open production dialog and Share restores the fu
     "aria-pressed",
     "true"
   );
-  await page.getByRole("switch", { name: "Feedback", exact: true }).uncheck();
-  await page.getByRole("switch", { name: "Projects", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Feedback", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Projects", exact: true }).uncheck();
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
   await expect(preview.getByTestId("message-upvote")).toHaveCount(0);
   await expect(
@@ -205,7 +205,7 @@ test("Image Gallery opens a sample Library and returns to the previous scene", a
     preview.getByRole("button", { name: "Send", exact: true })
   ).toBeEnabled();
   await page.getByRole("tab", { name: "Plugins", exact: true }).first().click();
-  const toggle = page.getByRole("switch", {
+  const toggle = page.getByRole("checkbox", {
     name: "Image Gallery",
     exact: true,
   });
@@ -487,8 +487,8 @@ test("Credits and Search toggle live without backend calls or leaving Create", a
   const preview = page.frameLocator('iframe[title="Preview"]');
   await expect(preview.getByTestId("chat-preview")).toBeVisible();
   await page.getByRole("tab", { name: "Plugins", exact: true }).click();
-  await page.getByRole("switch", { name: "Credits", exact: true }).check();
-  await page.getByRole("switch", { name: "Search", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Credits", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Search", exact: true }).check();
   await expect(preview.locator('[data-slot="sidebar-footer"]')).toContainText(
     "25.00"
   );
@@ -519,8 +519,8 @@ test("Credits and Search toggle live without backend calls or leaving Create", a
   await preview
     .getByRole("button", { name: "Close search", exact: true })
     .click();
-  await page.getByRole("switch", { name: "Credits", exact: true }).uncheck();
-  await page.getByRole("switch", { name: "Search", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Credits", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Search", exact: true }).uncheck();
   await expect(
     preview.getByRole("button", { name: /Search chats/u })
   ).toHaveCount(0);
@@ -556,7 +556,7 @@ test("plugin toggles mount real MCP, sharing and follow-up UI without backends",
   await expect(
     preview.getByRole("button", { name: "Composer options" })
   ).toHaveCount(0);
-  await page.getByRole("switch", { name: "Mcp", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Mcp", exact: true }).check();
   const openConnectors = async () => {
     await preview.getByRole("button", { name: "Composer options" }).click();
     await preview
@@ -573,11 +573,11 @@ test("plugin toggles mount real MCP, sharing and follow-up UI without backends",
   await page.screenshot({ path: testInfo.outputPath("mcp.png") });
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
-  await page.getByRole("switch", { name: "Mcp", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Mcp", exact: true }).uncheck();
   await expect(
     preview.getByRole("button", { name: "Composer options" })
   ).toHaveCount(0);
-  await page.getByRole("switch", { name: "Mcp", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Mcp", exact: true }).check();
   await openConnectors();
   await expect(connector).not.toBeChecked();
   await preview.getByRole("menuitem", { name: "Manage connectors" }).click();
@@ -587,7 +587,7 @@ test("plugin toggles mount real MCP, sharing and follow-up UI without backends",
     )
   ).toBeVisible();
   await expect(preview.getByTestId("chat-preview")).toBeVisible();
-  await page.getByRole("switch", { name: "Sharing", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Sharing", exact: true }).check();
   await preview
     .getByRole("button", { name: "Share chat", exact: true })
     .click();
@@ -609,12 +609,12 @@ test("plugin toggles mount real MCP, sharing and follow-up UI without backends",
     .getByRole("button", { name: "Make Private", exact: true })
     .click();
   await expect(dialog).toBeHidden();
-  await page.getByRole("switch", { name: "Sharing", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Sharing", exact: true }).uncheck();
   await expect(
     preview.getByRole("button", { name: "Share chat", exact: true })
   ).toHaveCount(0);
   await page
-    .getByRole("switch", { name: "Followup Suggestions", exact: true })
+    .getByRole("checkbox", { name: "Followup Suggestions", exact: true })
     .check();
   const suggestion = preview
     .getByRole("group", { name: "Related questions" })
@@ -629,7 +629,7 @@ test("plugin toggles mount real MCP, sharing and follow-up UI without backends",
     "What should I build first?"
   );
   await page
-    .getByRole("switch", { name: "Followup Suggestions", exact: true })
+    .getByRole("checkbox", { name: "Followup Suggestions", exact: true })
     .uncheck();
   await expect(suggestion).toHaveCount(0);
   expect(backendRequests).toEqual([]);
@@ -809,7 +809,7 @@ test("AI Titles updates the first-message title in the header and history", asyn
   };
   await expectTitle(title);
   await page.getByRole("tab", { name: "Plugins", exact: true }).click();
-  const toggle = page.getByRole("switch", { name: /ai titles/iu });
+  const toggle = page.getByRole("checkbox", { name: /ai titles/iu });
   await page.screenshot({
     path: testInfo.outputPath("fallback.png"),
     animations: "disabled",
@@ -869,7 +869,10 @@ test("Guest Chat switches preview identity and uses a temporary local conversati
   await draft.fill("Keep this signed-in draft");
   const before = await frame.boundingBox();
   await page.getByRole("tab", { name: "Plugins", exact: true }).click();
-  const plugin = page.getByRole("switch", { name: "Guest Chat", exact: true });
+  const plugin = page.getByRole("checkbox", {
+    name: "Guest Chat",
+    exact: true,
+  });
   const guestMode = page.getByRole("button", { name: "Guest", exact: true });
   const signedInMode = page.getByRole("button", {
     name: "Signed in",
@@ -964,11 +967,11 @@ test("the sample conversation previews selected Markdown renderers independently
     preview.getByRole("heading", { name: "A small start. A great experience." })
   ).toBeVisible();
   await page.getByRole("tab", { name: "Plugins", exact: true }).click();
-  const math = page.getByRole("switch", {
+  const math = page.getByRole("checkbox", {
     name: "Math equations",
     exact: true,
   });
-  const mermaid = page.getByRole("switch", {
+  const mermaid = page.getByRole("checkbox", {
     name: "Mermaid diagrams",
     exact: true,
   });
