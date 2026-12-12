@@ -4,6 +4,13 @@ import Script from "next/script"
 import { Redo02Icon, Undo02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/create-preview/ui/base/tooltip"
+import { useShortcuts } from "@/vendor/shadcn-create/hooks/use-shortcuts"
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button"
 import { useHistory } from "@/vendor/shadcn-create/hooks/use-history"
 
@@ -13,29 +20,52 @@ export const REDO_FORWARD_TYPE = "redo-forward"
 export function HistoryButtons() {
   const { canGoBack, canGoForward, goBack, goForward } = useHistory()
 
+  const shortcuts = useShortcuts()
+  const actions = [
+    {
+      label: "Undo",
+      icon: Undo02Icon,
+      enabled: canGoBack,
+      run: goBack,
+      shortcut: shortcuts.undo,
+    },
+    {
+      label: "Redo",
+      icon: Redo02Icon,
+      enabled: canGoForward,
+      run: goForward,
+      shortcut: shortcuts.redo,
+    },
+  ]
+
   return (
-    <div className="flex items-center gap-1">
-      <Button
-        variant="ghost"
-        size="icon"
-        title="Undo"
-        disabled={!canGoBack}
-        onClick={goBack}
-      >
-        <HugeiconsIcon icon={Undo02Icon} />
-        <span className="sr-only">Undo</span>
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        title="Redo"
-        disabled={!canGoForward}
-        onClick={goForward}
-      >
-        <HugeiconsIcon icon={Redo02Icon} />
-        <span className="sr-only">Redo</span>
-      </Button>
-    </div>
+    <TooltipProvider delay={350}>
+      <div className="flex items-center gap-1">
+        {actions.map(({ label, icon, enabled, run, shortcut }) => (
+          <Tooltip key={label}>
+            <TooltipTrigger render={<span className="inline-flex" />}>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={label}
+                disabled={!enabled}
+                onClick={run}
+              >
+                <HugeiconsIcon icon={icon} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent
+              role="tooltip"
+              side="bottom"
+              className="inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs shadow-sm"
+            >
+              {label}
+              <kbd className="font-sans text-xs opacity-75">{shortcut}</kbd>
+            </TooltipContent>
+          </Tooltip>
+        ))}
+      </div>
+    </TooltipProvider>
   )
 }
 

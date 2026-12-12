@@ -19,6 +19,10 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/tabs";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@/vendor/shadcn-create/styles/base-nova/ui/toggle-group";
 import { Separator } from "@/vendor/shadcn-create/styles/base-nova/ui/separator";
 
 const LiveWorker = () => {
@@ -48,28 +52,24 @@ const PreviewTools = () => {
     <div className="builder-preview-tools">
       <HistoryButtons />
       <Separator orientation="vertical" className="mx-1 data-vertical:h-4" />
-      <Button
-        aria-label="Desktop preview"
-        aria-pressed={!mobilePreview}
-        variant="ghost"
-        size="icon"
-        onClick={() => {
-          void setParams({ size: 100 });
+      <ToggleGroup
+        aria-label="Preview device"
+        size="sm"
+        spacing={1}
+        value={[mobilePreview ? "mobile" : "desktop"]}
+        onValueChange={([device]) => {
+          if (device) {
+            void setParams({ size: device === "mobile" ? 390 : 100 });
+          }
         }}
       >
-        <Monitor className="size-4" />
-      </Button>
-      <Button
-        aria-label="Mobile preview"
-        aria-pressed={mobilePreview}
-        variant="ghost"
-        size="icon"
-        onClick={() => {
-          void setParams({ size: 390 });
-        }}
-      >
-        <Smartphone className="size-4" />
-      </Button>
+        <ToggleGroupItem value="desktop" aria-label="Desktop preview">
+          <Monitor className="size-4" />
+        </ToggleGroupItem>
+        <ToggleGroupItem value="mobile" aria-label="Mobile preview">
+          <Smartphone className="size-4" />
+        </ToggleGroupItem>
+      </ToggleGroup>
     </div>
   );
 };

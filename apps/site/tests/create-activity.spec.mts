@@ -36,8 +36,45 @@ test("preset history replaces the redo branch", async ({ page, uiVerify }) => {
   });
   // Capture the affected host toolbar. Preview scenes have their own captures;
   // the archive renderer cannot replay this cross-document iframe.
-  await page.setViewportSize({ width: 1440, height: 64 });
+  await page.setViewportSize({ width: 1440, height: 116 });
   await uiVerify.snapshot("new history branch");
+});
+
+test("preview device stays selected while undo and redo follow appearance edits", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1366, height: 850 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/create?tab=appearance");
+  const desktop = page.getByRole("button", { name: "Desktop preview" });
+  const mobile = page.getByRole("button", { name: "Mobile preview" });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  await expect(desktop).toHaveAttribute("aria-pressed", "true");
+  await desktop.press("ArrowRight");
+  await expect(mobile).toBeFocused();
+  await mobile.press("Space");
+  await mobile.click();
+  await expect(mobile).toHaveAttribute("aria-pressed", "true");
+  await expect(desktop).toHaveAttribute("aria-pressed", "false");
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+
+  await page.getByRole("button", { name: "Style Nova" }).click();
+  await page.getByRole("menuitemradio", { name: "Lyra" }).click();
+  await page.keyboard.press("Escape");
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect(redo).toBeEnabled();
+  await expect(undo).toBeDisabled();
+  await expect(mobile).toHaveAttribute("aria-pressed", "true");
+  await redo.hover();
+  await expect(page.getByRole("tooltip")).toContainText(
+    /Redo.*(?:⇧⌘Z|Ctrl\+Shift\+Z)/u
+  );
+  await uiVerify.snapshot("Mobile preview selected and redo available");
 });
 
 // Real preview route, captured directly so every tool state remains visible in

@@ -142,6 +142,19 @@
   height: 28px;
   width: 28px;
 }
+.builder-preview-tools [data-slot="toggle-group-item"] {
+  min-width: 0;
+  padding: 0;
+  color: var(--muted-foreground);
+}
+.builder-preview-tools [data-slot="toggle-group-item"]:hover {
+  color: var(--foreground);
+}
+.builder-preview-tools [data-slot="toggle-group-item"][aria-pressed="true"] {
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+}
 .builder-preview-tools [data-slot="separator"] {
   align-self: center;
 }
