@@ -171,13 +171,16 @@ export const CreateSurface = () => {
           ) : (
             <div
               role="alert"
-              className="flex flex-1 flex-col items-center justify-center gap-4 rounded-2xl border p-6 text-center"
+              className="flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-2 overflow-y-auto rounded-2xl border p-2 text-center sm:gap-4 sm:p-6"
             >
-              <h1 className="text-xl font-semibold">
+              <h1 className="text-sm font-semibold sm:text-xl">
                 This setup is not available yet.
               </h1>
-              <p>This preview uses Next.js and Base UI.</p>
+              <p className="hidden sm:block">
+                This preview uses Next.js and Base UI.
+              </p>
               <Button
+                className="shrink-0"
                 onClick={() => {
                   void setParams({ base: "base", template: "next" });
                 }}

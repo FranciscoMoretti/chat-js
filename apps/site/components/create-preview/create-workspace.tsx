@@ -245,6 +245,7 @@ export const CreateWorkspace = () => {
     view: View;
     destination?: SetupDestination;
     section?: string;
+    focusPanel?: boolean;
   }>();
   const view =
     ui === "none" && (tab === "appearance" || tab === "plugins") ? "app" : tab;
@@ -261,10 +262,21 @@ export const CreateWorkspace = () => {
   }, [remember, view]);
   const open = useCallback(
     (next: View, destination?: string) => {
-      setRequest({ view: next, section: destination });
+      const returning = view === "channels" && next === "agent";
+      setRequest({
+        view: next,
+        section:
+          destination ??
+          (returning ? memory.current.get(ui + next) : undefined),
+        focusPanel: Boolean(
+          document.activeElement?.closest(
+            ".create-steps, .create-categories, .create-channels-page"
+          )
+        ),
+      });
       void setTab(next);
     },
-    [setTab]
+    [setTab, ui, view]
   );
   const configure = useCallback<ConfigureSetup>(
     (destination) => {
@@ -284,7 +296,19 @@ export const CreateWorkspace = () => {
     [setTab]
   );
   useEffect(() => {
-    if (!request?.destination || request.view !== view) {
+    if (request?.view !== view) {
+      return;
+    }
+    if (request.focusPanel === true) {
+      const selector =
+        parentSection[view] === "app"
+          ? ".create-sidebar-panel"
+          : ".create-settings";
+      document
+        .querySelector<HTMLElement>(selector)
+        ?.focus({ preventScroll: true });
+    }
+    if (!request.destination) {
       return;
     }
     const anchor =

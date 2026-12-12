@@ -29,6 +29,8 @@ export const AgentCategoryIcon = ({
   readonly category: string;
   readonly className?: string;
 }) => {
-  const Icon = categoryIcons[category] ?? Layers;
+  const Icon = Object.hasOwn(categoryIcons, category)
+    ? categoryIcons[category]
+    : Layers;
   return <Icon className={className} aria-hidden="true" />;
 };

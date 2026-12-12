@@ -98,7 +98,7 @@ export const WorkerSetup = () => {
 };
 
 export const Worker = () => {
-  const [copied, setCopied] = useState(false);
+  const [copiedCommand, setCopiedCommand] = useState<string>();
   const { installation, channels } = useInstallation();
   if (!installation) {
     return <InvalidInstallation />;
@@ -107,9 +107,10 @@ export const Worker = () => {
     agentOnlySelection(installation, [...channels])
   );
   const copy = async () => {
-    setCopied(
-      await copyToClipboardWithMeta(command, { name: "copy_chatjs_create" })
-    );
+    const success = await copyToClipboardWithMeta(command, {
+      name: "copy_chatjs_create",
+    });
+    setCopiedCommand(success ? command : undefined);
   };
   return (
     <div className="builder-worker">
@@ -129,7 +130,7 @@ export const Worker = () => {
             void copy();
           }}
         >
-          {copied ? "Copied" : "Copy command"}
+          {copiedCommand === command ? "Copied" : "Copy command"}
         </Button>
       </section>
     </div>

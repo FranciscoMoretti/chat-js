@@ -647,7 +647,13 @@ test("Factory agent settings survive sharing and configure the generated worker"
   });
   await expect(boardTools).toBeChecked();
   await expect(boardTools).toBeDisabled();
+  const channelStep = page.getByRole("button", {
+    name: "Channels",
+    exact: true,
+  });
+  await expect(channelStep).toContainText("1 selected");
   await page.getByTestId("eve-channel/discord").getByRole("checkbox").check();
+  await expect(channelStep).toContainText("2 selected");
   await boardTools.scrollIntoViewIfNeeded();
   await uiVerify.snapshot("Board agent extension and channel");
   await page.getByRole("button", { name: "Back to Agent" }).click();

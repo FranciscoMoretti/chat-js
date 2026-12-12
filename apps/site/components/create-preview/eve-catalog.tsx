@@ -32,7 +32,13 @@ import {
   boardCatalogItems,
 } from "./catalog-choices";
 
-const reservedAgentAnchors = new Set(["registries", "sandbox", "unavailable"]);
+const reservedAgentAnchors = new Set([
+  "channels",
+  "model",
+  "registries",
+  "sandbox",
+  "unavailable",
+]);
 const categoryAnchor = (category: string) =>
   reservedAgentAnchors.has(category) ? `category:${category}` : category;
 
@@ -145,7 +151,7 @@ export const EveCatalog = ({
   readonly children: ReactNode;
   readonly factoryModel?: ReactNode;
 }) => {
-  const { ui, channels, factoryAgent } = useInstallation();
+  const { ui } = useInstallation();
 
   const choices = useCatalogChoices();
   const {
@@ -159,8 +165,8 @@ export const EveCatalog = ({
     installation,
     update,
   } = choices;
-  const selectedCount =
-    totalSelected - enabled.filter((id) => id.startsWith("channel/")).length;
+  const channelCount = enabled.filter((id) => id.startsWith("channel/")).length;
+  const selectedCount = totalSelected - channelCount;
   const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
     "/api/eve-catalog",
     fetchCatalog,
@@ -175,7 +181,7 @@ export const EveCatalog = ({
     fetchCatalog,
     { revalidateOnFocus: false, shouldRetryOnError: false }
   );
-  const [queries, setQueries] = useState<Record<string, string>>({});
+  const [queries, setQueries] = useState(() => new Map<string, string>());
   const [selectedOnly, setSelectedOnly] = useState(false);
   const groups = agentGroups({
     ...choices,
@@ -187,15 +193,7 @@ export const EveCatalog = ({
     <section aria-label="EVE catalog" className="h-full">
       <CategoryNavigation
         label="Agent categories"
-        channelCount={
-          new Set([
-            ...channels.map((id) => `channel/${id}`),
-            ...(board
-              ? factoryAgent.capabilities
-              : (installation?.eve ?? [])
-            ).filter((id) => id.startsWith("channel/")),
-          ]).size
-        }
+        channelCount={channelCount}
         prefix="agent"
         sections={[
           ...(factoryModel === undefined
@@ -338,7 +336,8 @@ export const EveCatalog = ({
             className="space-y-7 [&>section]:scroll-mt-20 [&>section]:lg:scroll-mt-6"
           >
             {groups.map((group) => {
-              const query = queries[group.id]?.trim().toLowerCase();
+              const input = queries.get(group.id) ?? "";
+              const query = input.trim().toLowerCase();
               const match = (item: { title: string; description?: string }) =>
                 !query ||
                 [item.title, item.description].some(
@@ -353,7 +352,11 @@ export const EveCatalog = ({
                   id={categoryAnchor(group.id)}
                   title={group.title}
                   icon={<AgentCategoryIcon category={group.id} />}
-                  description={categoryDescriptions[group.id]}
+                  description={
+                    Object.hasOwn(categoryDescriptions, group.id)
+                      ? categoryDescriptions[group.id]
+                      : undefined
+                  }
                 >
                   {board && group.id === "connection" && (
                     <p className="text-muted-foreground mb-3 text-xs leading-5">
@@ -447,12 +450,12 @@ export const EveCatalog = ({
                       className="create-filter"
                       placeholder={`Search ${group.title.toLowerCase()}`}
                       aria-label={`Search ${group.title.toLowerCase()}`}
-                      value={queries[group.id] ?? ""}
+                      value={input}
                       onChange={(event) => {
-                        setQueries({
-                          ...queries,
-                          [group.id]: event.target.value,
-                        });
+                        const { value } = event.target;
+                        setQueries((previous) =>
+                          new Map(previous).set(group.id, value)
+                        );
                       }}
                     />
                   )}

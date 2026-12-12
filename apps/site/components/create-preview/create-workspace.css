@@ -734,7 +734,7 @@
 .create-steps {
   display: flex;
   gap: 8px;
-  padding: 13px 14px;
+  padding: 13px 10px;
 }
 .create-steps button {
   flex: 1;
@@ -925,16 +925,6 @@
   .create-stage .builder-surface {
     height: clamp(238px, 33dvh, 320px);
   }
-  .create-stage .create-fold {
-    display: inline-flex;
-  }
-  .create-stage[data-folded="true"] .preview-scenes,
-  .create-stage[data-folded="true"] .builder-surface {
-    display: none;
-  }
-  .create-stage[data-folded="true"] {
-    padding-bottom: 0;
-  }
   .create-settings-grid {
     display: flex;
     flex-direction: column;
@@ -1045,6 +1035,18 @@
   position: relative;
   top: 2px;
 }
+@media (width < 520px), (max-width: 760px) and (height > 600px) {
+  .create-stage .create-fold {
+    display: inline-flex;
+  }
+  .create-stage[data-folded="true"] .preview-scenes,
+  .create-stage[data-folded="true"] .builder-surface {
+    display: none;
+  }
+  .create-stage[data-folded="true"] {
+    padding-bottom: 0;
+  }
+}
 @media (min-width: 520px) and (max-width: 760px) and (max-height: 600px) {
   .create-workspace {
     display: grid;
@@ -1062,7 +1064,6 @@
     flex: 1;
     height: auto;
   }
-  .create-stage .create-fold,
   .create-workspace > .create-tabs button svg,
   .create-stage .builder-stage-label svg {
     display: none;

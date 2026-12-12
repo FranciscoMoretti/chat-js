@@ -72,11 +72,15 @@ export const RegistryCapabilityForm = () => {
             setError(`Enter the registry URL template for ${namespace}.`);
             return;
           }
-          update({
+          const accepted = update({
             ...installation,
             eve: [...new Set([...(installation.eve ?? []), parsed.data])],
             eveRegistries: registries.data,
           });
+          if (!accepted) {
+            setError("Check for conflicting selections in Agent.");
+            return;
+          }
           setAdded(parsed.data);
           setAddress("");
           setTemplate("");

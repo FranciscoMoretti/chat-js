@@ -461,7 +461,25 @@ test("Native defaults can be unchecked without reinstalling the remaining tools"
   );
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).toHaveClass(/light/u);
+  const search = page.getByRole("searchbox", { name: "Search tools" });
+  await search.fill("unmatched-search-query");
+  await expect(page.getByText("No matches. Try another search.")).toBeVisible();
+  await uiVerify.snapshot("No tools match the category search");
+  await search.clear();
   await bash.uncheck();
+  await page.getByRole("button", { name: "Registries", exact: true }).click();
+  await page.getByText("Add a capability by address", { exact: true }).click();
+  await page.getByLabel("Registry item", { exact: true }).fill("tool/bash");
+  await page
+    .getByRole("button", { name: "Add capability", exact: true })
+    .click();
+  await expect(
+    page.getByText("Check for conflicting selections in Agent.")
+  ).toBeVisible();
+  await expect(page.getByText("Added tool/bash to your agent.")).toHaveCount(0);
+  await uiVerify.snapshot("Adding a disabled default tool by address");
+  await page.keyboard.press("Escape");
+  await expect(bash).not.toBeChecked();
   await fetch.uncheck();
   await fetch.check();
   await expect(bash).not.toBeChecked();
@@ -1066,3 +1084,39 @@ for (const width of [1440, 390]) {
     await expect(insight).toBeChecked();
   });
 }
+
+test("Custom Agent categories stay distinct from workspace sections and inherited keys", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  const json = parseEveCatalog(catalogFixture);
+  await page.route("**/api/eve-catalog", async (route) => {
+    await route.fulfill({
+      json: [
+        ...json,
+        ...["constructor", "channels", "model"].map((category) => ({
+          ...json[0],
+          category,
+          id: `@sample/${category}`,
+          title: "Example capability",
+        })),
+      ],
+    });
+  });
+  await page.goto("/create?ui=none&tab=agent");
+  await expect(page.locator("#agent-model")).toHaveCount(1);
+  await page.getByRole("link", { name: "model", exact: true }).click();
+  await expect(page.getByTestId("eve-@sample/model")).toBeInViewport();
+  await page.getByRole("link", { name: "channels", exact: true }).click();
+  await expect(page.getByTestId("eve-@sample/channels")).toBeInViewport();
+  await page.getByRole("link", { name: "constructor", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Search constructor" });
+  await search.fill("Example");
+  await expect(page.getByTestId("eve-@sample/constructor")).toBeInViewport();
+  await uiVerify.snapshot("Custom category search beside built-in navigation");
+  await page.getByRole("button", { name: "Channels", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Messaging channels" })
+  ).toBeVisible();
+});

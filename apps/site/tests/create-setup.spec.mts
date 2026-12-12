@@ -66,6 +66,7 @@ for (const width of [1440, 845, 390]) {
     });
     await page.goto("/create?tab=agent");
     await expect(page.getByTestId("eve-tool/web_fetch")).toBeVisible();
+    await expect(page.getByText("Loading EVE catalog…")).toBeHidden();
     const agentNav = await page
       .getByRole("navigation", { name: "Agent categories" })
       .boundingBox();
@@ -431,6 +432,7 @@ for (const width of [390, 1280]) {
     await advanceTo("Appearance");
     await advanceTo("Plugins");
     await advanceTo("Agent");
+    await expect(page.locator(".create-settings")).toBeFocused();
     await advanceTo("Connections");
     await expect(page.locator("#agent-connection h2")).toBeInViewport();
     await expect(page.locator("iframe[title=Preview]")).toBeHidden();
@@ -438,6 +440,7 @@ for (const width of [390, 1280]) {
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
     await steps.getByRole("button", { name: "Next, Infrastructure" }).click();
     await expect(page.locator("#setup-infrastructure h2")).toBeInViewport();
+    await expect(page.locator("#setup-infrastructure h2")).toBeFocused();
     await page.getByRole("tab", { name: "Agent", exact: true }).click();
     await expect(page.locator("#agent-connection h2")).toBeInViewport();
     await steps.getByRole("button", { name: "Previous, Tools" }).click();
@@ -462,6 +465,9 @@ test("filtering selected capabilities resets a restored category", async ({
   await expect(page.getByTestId("eve-tool/web_fetch")).toBeVisible();
   await sandbox.click();
   await expect(sandbox).toHaveAttribute("aria-current", "location");
+  await page.getByRole("button", { name: "Channels", exact: true }).click();
+  await page.getByRole("button", { name: "Back to Agent" }).click();
+  await expect(page.locator("#agent-sandbox h2")).toBeInViewport();
   await page.getByRole("tab", { name: "Setup", exact: true }).click();
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await expect(sandbox).toHaveAttribute("aria-current", "location");
@@ -498,6 +504,10 @@ test("Short phones can reach appearance, plugins and the install action", async 
   ).toBeInViewport();
   await page.getByRole("button", { name: "Collapse preview" }).click();
   await expect(page.getByTestId("preview-viewport")).toBeHidden();
+  await page.setViewportSize({ width: 667, height: 375 });
+  await expect(page.getByTestId("preview-viewport")).toBeInViewport();
+  await uiVerify.snapshot("Preview restored after rotating a short phone");
+  await page.setViewportSize({ width: 375, height: 667 });
   await page.getByRole("button", { name: "Show preview" }).click();
   await expect(page.getByTestId("preview-viewport")).toBeInViewport();
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
@@ -570,4 +580,18 @@ test("Workspace and app tabs keep keyboard focus and selection independent", asy
   await agent.press("ArrowLeft");
   await app.press("Enter");
   await expect(appearance).toHaveAttribute("aria-selected", "true");
+});
+
+test("Unsupported preview can be reset on a short phone", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 390, height: 584 });
+  await page.goto("/create?template=vite");
+  const reset = page.getByRole("button", { name: "Use Base UI and Next.js" });
+  await expect(reset).toBeInViewport({ ratio: 1 });
+  await uiVerify.snapshot("Short phone preview recovery");
+  await reset.click();
+  await expect(page.getByTestId("preview-viewport")).toBeInViewport();
 });

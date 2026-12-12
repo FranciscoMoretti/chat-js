@@ -65,9 +65,15 @@ export const CategoryNavigation = ({
       open("agent", id);
       return;
     }
-    ref.current
-      ?.querySelector(`#${CSS.escape(`${prefix}-${id}`)}`)
-      ?.scrollIntoView({ block: "start" });
+    const section = ref.current?.querySelector(
+      `#${CSS.escape(`${prefix}-${id}`)}`
+    );
+    section?.scrollIntoView({ block: "start" });
+    const heading = section?.querySelector("h2");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
   };
   // Filtering rebuilds the section list without requesting a new scroll.
   useEffect(() => {
