@@ -5,8 +5,6 @@ import { createCatalog } from "../../../packages/registry/create-catalog";
 
 import { applications } from "../../../packages/registry/applications";
 
-export { applicationIds as appInterfaces } from "../../../packages/registry/applications";
-export type { ApplicationId as AppInterface } from "../../../packages/registry/applications";
 export const interfaceLabel = (id: keyof typeof applications) =>
   applications[id].label;
 

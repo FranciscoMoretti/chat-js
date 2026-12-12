@@ -595,7 +595,7 @@ test("Factory template edits survive sharing and configure the generated worker"
       }),
     });
   });
-  await page.goto("/create?ui=board&factory=false");
+  await page.goto("/create?ui=board");
   const agent = page.getByRole("tab", { name: "Agent", exact: true });
   await agent.click();
   await expect(
