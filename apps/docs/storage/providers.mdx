@@ -23,7 +23,9 @@ npx chat-js@beta create my-app --yes \
 
 The installer derives its choices, peer dependencies, and environment hints from the Files SDK provider catalog. See the [Files SDK provider reference](https://files-sdk.dev/docs/providers) for the available providers and their configuration requirements.
 
-The installer omits adapters that are not suitable for its generated production runtime. This includes non-persistent or development-only adapters, runtime-specific adapters such as Convex and Bun S3, and adapters whose production credentials must be embedded in constructor options. You can still integrate those adapters manually when your runtime and secret-management model support them.
+For an app without file-backed features, choose **Show all providers → No persistent storage** (`memory`). The in-memory adapter loses files when the process restarts. Choose a persistent provider for uploads and generated files.
+
+The installer omits `box`, `bun-s3`, `convex`, `fs` and `s3-fetch`. You can integrate these adapters manually if your runtime and credential handling support them.
 
 <Callout type="note">
   `--storage-config` is only for non-secret adapter options such as a bucket,

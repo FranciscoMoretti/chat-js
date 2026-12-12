@@ -64,12 +64,26 @@ Use `registryDependencies` to install another item and `requiresPlugins` to requ
 
 Database schema paths must belong to `chatjs/plugins/<id>/`. Sync composes them for Drizzle through `chatjs/generated/installed-database.ts`. Adding or syncing a plugin preserves migration history and does not apply SQL. Environment readers belong to the plugin and remain separate from client-visible configuration.
 
-## 4. Install and verify
+## 4. Package the plugin
 
-[Build your registry](/registry/create) and run `bunx chat-js@beta add --plugin ../my-registry/public/r/my-plugin.json` from a test app, adjusting the path to your built item. [Publish the registry](/registry/publish) once installation works.
+Use the [registry index](/registry/create#define-the-index) as a template. Replace the entire `text-stats` item with your plugin. For a plugin named `my-plugin`, make these changes in `registry.json`.
+
+1. Set `name` to `my-plugin`, keep `type` as `registry:item`, and list your plugin's dependencies.
+2. Replace the tool files with your plugin files. Map `my-plugin/plugin.json` to `~/chatjs/plugins/my-plugin/plugin.json` and `my-plugin/chat-ui.ts` to `~/chatjs/plugins/my-plugin/chat-ui.ts`. Include every component imported by the UI entry point.
+3. Copy the contents of `plugin.json` into `meta.chatjs`. Use `kind: "plugin"`, set `id` to `my-plugin`, and list the installed implementation paths in `files` without the `~/` prefix.
+
+Run `bunx shadcn@latest build` in `my-registry`. The item name determines the output filename, `public/r/my-plugin.json`.
+
+## 5. Install and verify
+
+From a test app alongside `my-registry`, run the following command. Substitute your item name if you changed it.
+
+```bash
+bunx chat-js@beta add --plugin ../my-registry/public/r/my-plugin.json
+```
 
 Run `chat-js sync` after a direct shadcn installation. Sync validates descriptors, checks owned files, and generates TypeScript imports. At startup, Next.js runs the default function from each installed plugin’s `instrumentation.ts`.
 
 `chat-js add` and `sync` update generated installed-plugin lists. They preserve plugin component edits and application JSX. Move slots or add local components in the layout to change placement. Within a slot, contributions follow the installed list and declaration order.
 
-Verify both an app without the plugin and an app with it installed. Exercise the plugin's routes and UI, and check that client entrypoints cannot reach server-only code.
+Verify both an app without the plugin and an app with it installed. Exercise the plugin's routes and UI, and check that client entrypoints cannot reach server-only code. Then [publish the registry](/registry/publish).
