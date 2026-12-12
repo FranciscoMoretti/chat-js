@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { databaseConnection } from "./connection";
-import { databaseEnvSchema } from "../hosting-env";
+import { databaseEnvSchema } from "./env-schema";
 
 const connect = (environment: Parameters<typeof databaseConnection>[0]) => {
   const { url, options } = databaseConnection(environment);

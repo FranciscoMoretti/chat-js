@@ -45,7 +45,7 @@ const verifyEnvironmentBoundaries = (
 ): void => {
   for (const [file, reader] of [
     ["chatjs/plugins/mcp/setup.ts", "./validate-env"],
-    ["chatjs/plugins/mcp/db/mcp-oauth-lock.ts", "@/lib/hosting-env"],
+    ["chatjs/plugins/mcp/db/mcp-oauth-lock.ts", "@/lib/db/env-schema"],
   ] as const) {
     expect(required(expected, file)).toContain(`from "${reader}"`);
     expect(required(expected, file)).not.toContain('from "@/lib/env"');

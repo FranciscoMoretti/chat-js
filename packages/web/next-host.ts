@@ -9,6 +9,9 @@ const mounts = [
   { source: "agent/next", target: "" },
   { source: "hosting/next", target: "" },
   { source: "hosting/runtime", target: "lib" },
+  { source: "hosting/adapters/eve", target: "" },
+  { source: "hosting/adapters/pino", target: "" },
+  { source: "hosting/adapters/postgres", target: "" },
 ];
 
 /** Source is compiled inside each app, including the standalone CLI output.

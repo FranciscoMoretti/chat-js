@@ -1,8 +1,6 @@
-import {
-  databaseEnvSchema,
-  eveEnvSchema,
-  playwrightDefault,
-} from "./hosting-env";
+import { databaseEnvSchema } from "./db/env-schema";
+import { eveEnvSchema } from "./eve/env-schema";
+import { playwrightDefault } from "./playwright-test-environment";
 import { z } from "zod";
 
 const clientEnvSchema = {

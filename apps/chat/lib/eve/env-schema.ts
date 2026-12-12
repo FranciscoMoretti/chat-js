@@ -1,45 +1,10 @@
-import { databaseEnvOptions } from "./db/connection";
-
-import { getEveRuntimeEnvOptions } from "./env-runtime-options";
-
-import { isPlaywrightTestEnvironment } from "./playwright-test-environment";
-import { resolveEveEnvironment } from "./eve/environment";
+import { getEveRuntimeEnvOptions } from "../env-runtime-options";
+import { playwrightDefault } from "../playwright-test-environment";
+import { resolveEveEnvironment } from "./environment";
 import { z } from "zod";
-
-const isPlaywrightTestEnvironmentEnabled = isPlaywrightTestEnvironment(
-  process.env
-);
 
 const eveRuntimeEnvOptions = getEveRuntimeEnvOptions();
 
-export const playwrightDefault = (
-  value: unknown,
-  fallback: string
-): unknown => {
-  if (
-    isPlaywrightTestEnvironmentEnabled &&
-    (value === null || value === undefined || value === "")
-  ) {
-    return fallback;
-  }
-  return value;
-};
-
-const MIN_NONEMPTY_ENV_VALUE_LENGTH = 1;
-
-export const databaseEnvSchema = z.object({
-  ...databaseEnvOptions,
-  DATABASE_URL: z
-    .preprocess(
-      (value) =>
-        playwrightDefault(
-          value,
-          "postgres://postgres:postgres@127.0.0.1:5432/playwright"
-        ),
-      z.string().min(MIN_NONEMPTY_ENV_VALUE_LENGTH)
-    )
-    .describe("Postgres connection string"),
-});
 export const eveEnvSchema = z.object({
   EVE_GATEWAY_SECRET: z.preprocess(
     (value) => playwrightDefault(value, "playwright-test-eve-gateway-secret"),

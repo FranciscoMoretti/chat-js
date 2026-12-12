@@ -1,4 +1,4 @@
-import { eveEnvSchema } from "../hosting-env";
+import { eveEnvSchema } from "./env-schema";
 import { resolveEveEnvironment } from "./environment";
 
 const readEveEnv = () =>

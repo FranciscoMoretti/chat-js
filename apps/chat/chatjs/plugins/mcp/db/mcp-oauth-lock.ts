@@ -2,7 +2,7 @@ import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import postgres from "postgres";
 
 import { databaseConnection } from "@/lib/db/connection";
-import { databaseEnvSchema } from "@/lib/hosting-env";
+import { databaseEnvSchema } from "@/lib/db/env-schema";
 
 const OAUTH_LOCK_POOL_IDLE_TIMEOUT_SECONDS = 20;
 const MAXIMUM_OAUTH_LOCK_CONNECTIONS = 2;

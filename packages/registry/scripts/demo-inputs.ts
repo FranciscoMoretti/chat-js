@@ -9,7 +9,7 @@ export const demoInputs = [
   "packages/agent/presets/**",
   "packages/agent/scaffold/lib/**",
   "packages/hosting/worker.mts",
-  "packages/hosting/runtime/**",
+  "packages/hosting/{runtime,adapters}/**",
   "packages/{agent,hosting,ui,web}/next/**",
   "packages/web/next-host.ts",
   "packages/registry-validation/src/**",

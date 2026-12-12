@@ -8,8 +8,10 @@ export default defineConfig({
   extends: [core, react, next, tanstack],
   // Oxlint does not inherit ignorePatterns from extended configs.
   ignorePatterns: [
-    // These sources are checked at their Chat mount paths, where @/ resolves to the installed adapters.
+    // These sources are checked at their Chat mount paths, where imports resolve to the installed adapters and runtime.
     "packages/{web,agent,hosting,ui}/next/**",
+    "packages/hosting/adapters/postgres/drizzle*.ts",
+    "packages/hosting/adapters/postgres/scripts/**",
     // Generated from the typed brand sources.
     "packages/brand/assets/runtime/*.js",
     ...(core.ignorePatterns ?? []),

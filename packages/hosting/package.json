@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test:types": "tsc --noEmit",
-    "test:unit": "bun test board"
+    "test:unit": "bun test board readiness.test.ts"
   },
   "dependencies": {
     "@chat-adapter/github": "4.45.0",

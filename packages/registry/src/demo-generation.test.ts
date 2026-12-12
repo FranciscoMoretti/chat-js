@@ -87,6 +87,7 @@ test("fresh workers reload declarations, preserve transforms, fan out changes an
       "packages/web/next-host.ts",
       "packages/hosting/next",
       "packages/hosting/runtime",
+      "packages/hosting/adapters",
       "packages/ui/next",
       "packages/web/next",
       "packages/agent/next",

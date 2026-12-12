@@ -251,7 +251,7 @@
     "@chat-js/registry#test:unit": {
       "dependsOn": ["^test:unit", "demo:check"],
       "inputs": [
-        "$TURBO_ROOT$/packages/hosting/runtime/**",
+        "$TURBO_ROOT$/packages/hosting/{runtime,adapters}/**",
         "$TURBO_ROOT$/apps/board/application.mts",
         "$TURBO_ROOT$/packages/agent/application.mts",
         "$TURBO_ROOT$/packages/agent/presets/**",
@@ -269,7 +269,7 @@
     "@chat-js/registry#test:types": {
       "dependsOn": ["^test:types"],
       "inputs": [
-        "$TURBO_ROOT$/packages/hosting/runtime/**",
+        "$TURBO_ROOT$/packages/hosting/{runtime,adapters}/**",
         "$TURBO_ROOT$/apps/board/application.mts",
         "$TURBO_ROOT$/packages/agent/application.mts",
         "$TURBO_ROOT$/packages/agent/presets/**",
@@ -326,7 +326,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/hosting/worker.mts",
-        "$TURBO_ROOT$/packages/hosting/runtime/**",
+        "$TURBO_ROOT$/packages/hosting/{runtime,adapters}/**",
         "$TURBO_ROOT$/apps/board/application.mts",
         "$TURBO_ROOT$/packages/agent/application.mts",
         "$TURBO_ROOT$/packages/agent/presets/**",
