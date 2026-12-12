@@ -7,7 +7,7 @@ export const demoInputs = [
   "apps/{chat,board}/application.mts",
   "packages/agent/application.mts",
   "packages/agent/presets/**",
-  "packages/agent/scaffold/lib/**",
+  "packages/observability/pino/**",
   "packages/hosting/worker.mts",
   "packages/hosting/{runtime,adapters}/**",
   "packages/{agent,hosting,ui,web}/next/**",

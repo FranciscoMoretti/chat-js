@@ -138,11 +138,6 @@ test("standalone defaults match the tool picker and generated overrides typechec
           path.join(agentPackage, "scaffold/agent/agent.ts"),
           path.join(directory, "agent/agent.ts")
         );
-        await mkdir(path.join(directory, "lib/eve"), { recursive: true });
-        await copyFile(
-          path.join(agentPackage, "scaffold/lib/eve/project-agent.ts"),
-          path.join(directory, "lib/eve/project-agent.ts")
-        );
         await writeAgentConfiguration(directory, settings);
         return path.join(directory, "agent/agent.ts");
       })

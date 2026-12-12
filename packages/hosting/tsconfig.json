@@ -7,12 +7,7 @@
     "strict": true,
     "target": "ESNext",
     "types": ["node", "bun"],
-    "rootDirs": [
-      "runtime",
-      "adapters/eve/lib",
-      "adapters/pino/lib",
-      "adapters/postgres/lib"
-    ],
+    "rootDirs": ["runtime", "adapters/eve/lib", "adapters/postgres/lib"],
     "paths": {
       "chat": ["./node_modules/chat", "../../node_modules/chat"]
     }

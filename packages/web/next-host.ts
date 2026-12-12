@@ -10,7 +10,7 @@ const mounts = [
   { source: "hosting/next", target: "" },
   { source: "hosting/runtime", target: "lib" },
   { source: "hosting/adapters/eve", target: "" },
-  { source: "hosting/adapters/pino", target: "" },
+  { source: "observability/pino", target: "lib" },
   { source: "hosting/adapters/postgres", target: "" },
 ];
 
@@ -44,13 +44,6 @@ export const nextHost = async (): Promise<Map<string, string>> => {
     })
   );
   const files = new Map<string, string>([
-    [
-      "lib/eve/project-agent.ts",
-      await readFile(
-        new URL("../agent/scaffold/lib/eve/project-agent.ts", import.meta.url),
-        "utf-8"
-      ),
-    ],
     [
       "chatjs/core/hosting/worker.mts",
       await readFile(

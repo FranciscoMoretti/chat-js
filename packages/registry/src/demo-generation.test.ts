@@ -91,7 +91,7 @@ test("fresh workers reload declarations, preserve transforms, fan out changes an
       "packages/ui/next",
       "packages/web/next",
       "packages/agent/next",
-      "packages/agent/scaffold/lib",
+      "packages/observability/pino",
       "packages/agent/presets/capabilities.json",
       "packages/agent/application.mts",
       "apps/board/application.mts",

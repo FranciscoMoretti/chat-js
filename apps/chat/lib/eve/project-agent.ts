@@ -15,31 +15,26 @@ export const projectAgent = <
   >,
 >(
   options: Options,
-  host?: Host
-) => {
-  if (!host) {
-    return options;
-  }
-  return {
-    ...options,
-    build: {
-      ...options.build,
-      externalDependencies: [
-        ...new Set([
-          "pino",
-          "pino-pretty",
-          "thread-stream",
-          "typescript",
-          ...(options.build?.externalDependencies ?? []),
-        ]),
-      ],
-    },
-    ...(host.workflow && {
-      experimental: { ...options.experimental, workflow: host.workflow },
-    }),
-    ...(host.unattended === true && {
-      // An unattended worker has no UI for EVE session usage prompts.
-      limits: { ...options.limits, sessionUsage: () => false },
-    }),
-  };
-};
+  host: Host
+) => ({
+  ...options,
+  build: {
+    ...options.build,
+    externalDependencies: [
+      ...new Set([
+        "pino",
+        "pino-pretty",
+        "thread-stream",
+        "typescript",
+        ...(options.build?.externalDependencies ?? []),
+      ]),
+    ],
+  },
+  ...(host.workflow && {
+    experimental: { ...options.experimental, workflow: host.workflow },
+  }),
+  ...(host.unattended === true && {
+    // An unattended worker has no UI for EVE session usage prompts.
+    limits: { ...options.limits, sessionUsage: () => false },
+  }),
+});

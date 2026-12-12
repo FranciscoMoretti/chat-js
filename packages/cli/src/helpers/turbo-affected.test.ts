@@ -87,6 +87,7 @@ test.each([
   ["packages/thread/src/index.ts", false],
   ["packages/agent/channels/slack.ts", true],
   ["packages/hosting/board/backend.ts", true],
+  ["packages/observability/pino/logger.ts", true],
   ["packages/agent/next/lib/eve/resolve-model.ts", true],
   ["packages/agent/presets/capabilities.json", true],
   ["packages/ui/next/components/composer/composer.tsx", true],

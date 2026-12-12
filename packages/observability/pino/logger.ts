@@ -1,10 +1,14 @@
 import pino, { stdTimeFunctions } from "pino";
-import type { Logger } from "pino";
+
+type ModuleLogger = Record<
+  "debug" | "info" | "warn" | "error",
+  (data: unknown, message?: string) => void
+>;
 
 // Structured stdout works in Next.js and Eve's bundled development runtime.
 // Pino transports spawn a worker whose relative module path is not preserved
 // in Eve's authored-module snapshots.
-const logger: Logger = pino({
+const logger = pino({
   base: { app: "chatjs" },
   level: process.env.NODE_ENV === "production" ? "info" : "debug",
   redact: {
@@ -20,5 +24,5 @@ const logger: Logger = pino({
   timestamp: stdTimeFunctions.isoTime,
 });
 
-export const createModuleLogger = (moduleName: string): Logger =>
+export const createModuleLogger = (moduleName: string): ModuleLogger =>
   logger.child({ module: moduleName });

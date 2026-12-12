@@ -36,6 +36,7 @@ const directories = [
   "packages/ui",
   "packages/agent",
   "packages/hosting",
+  "packages/observability",
   "packages/registry/src/ui",
   "packages/cli/src",
 ];

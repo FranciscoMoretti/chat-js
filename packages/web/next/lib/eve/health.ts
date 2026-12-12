@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { getEveEnv } from "./connection-env";
-import { getEveDeploymentHeaders } from "./connection-options";
+import { getEveDeploymentHeaders } from "./deployment-headers";
 import { workerApi } from "./worker-endpoint";
 
 const MINIMUM_WORKFLOW_ID_LENGTH = 1;

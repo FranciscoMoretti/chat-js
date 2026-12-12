@@ -160,6 +160,7 @@ test.each([
   ["packages/registry/src/tools/attach-workspace-file/tool.ts", true],
   ["packages/registry/registry.ts", true],
   ["packages/hosting/runtime/readiness.ts", true],
+  ["packages/observability/pino/logger.ts", true],
   ["packages/hosting/adapters/postgres/lib/db/connection.ts", true],
   ["apps/board/application.mts", true],
   ["packages/registry-validation/src/shadcn.ts", true],

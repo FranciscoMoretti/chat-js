@@ -447,6 +447,7 @@
     "lib/env.ts",
     "lib/eve/connection-env.ts",
     "lib/eve/connection-options.ts",
+    "lib/eve/deployment-headers.ts",
     "lib/eve/env-schema.ts",
     "lib/eve/environment.ts",
     "lib/eve/health.ts",
