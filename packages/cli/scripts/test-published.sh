@@ -125,6 +125,12 @@ for kind in board none; do
     exit 1
   fi
   test -f "$kind/HOSTING.md"
+  if [ "$kind" = board ]; then
+    bun run --cwd "$kind" test:types
+  else
+    bun run --cwd "$kind" agent:info > agent-info.json
+    node -e 'const info = require("./agent-info.json"); if (info.status !== "ready" || info.diagnostics.errors) process.exit(1)'
+  fi
   KIND="$kind" node --input-type=module -e '
     import assert from "node:assert/strict";
     import { readFile } from "node:fs/promises";
