@@ -151,6 +151,8 @@ test("Factory seed gives the live worker ownership of the blocked task", async (
   });
 });
 
+const opaqueMessageId = (id: string) => `msg_${id.padStart(6, "0")}`;
+
 test("Board keeps channel posts in place across replies and older pages", async ({
   uiVerify,
 }) => {
@@ -192,12 +194,32 @@ test("Board keeps channel posts in place across replies and older pages", async 
     await factory.edit(welcome.id, "Edited welcome");
     const tied = await channelPage(async (before) => {
       const page = await read(before);
-      for (const { message } of page.threads) {
+      for (const { message, last } of page.threads) {
+        message.id = opaqueMessageId(message.id);
         message.createdAt = welcome.createdAt;
+        if (last !== null) {
+          last.id = opaqueMessageId(last.id);
+        }
       }
       return page;
     }, null);
-    expect(tied.threads.map(({ message }) => message.id)).toEqual(recent);
+    expect(tied.threads.map(({ message }) => message.id)).toEqual(
+      recent.map(opaqueMessageId)
+    );
+
+    // Concurrent writers can timestamp a post before acquiring the append lock.
+    const skewed = await channelPage(async (before) => {
+      const page = await read(before);
+      for (const { message } of page.threads) {
+        if (message.id === welcome.id) {
+          message.createdAt = new Date(
+            Date.parse(welcome.createdAt) + 1000
+          ).toISOString();
+        }
+      }
+      return page;
+    }, null);
+    expect(skewed.threads.map(({ message }) => message.id)).toEqual(recent);
   } finally {
     await backend.close();
   }

@@ -5,7 +5,7 @@ import type { ChannelView, ThreadSummaryView } from "@vercel/board";
 import type { BoardLocation } from "./board-location";
 import { boardTaskPageSize } from "./board-client";
 import type { FactoryBoardClient } from "./board-client";
-import { channelPage } from "./channel-page";
+import { channelPage, channelPageSize } from "./channel-page";
 import type { ChannelCursor } from "./channel-page";
 
 export const queryRoot = ["factory-board"] as const;
@@ -45,7 +45,11 @@ const useChannelThreads = (
     }) =>
       await channelPage(
         async (before) =>
-          await board.threads({ channel: channel ?? "", before }, signal),
+          // Look one post ahead so a managed page usually needs just one read.
+          await board.threads(
+            { channel: channel ?? "", before, limit: channelPageSize + 1 },
+            signal
+          ),
         pageParam
       ),
     initialPageParam: null,

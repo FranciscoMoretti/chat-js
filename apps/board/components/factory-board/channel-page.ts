@@ -1,19 +1,30 @@
-import type { ThreadsPage, ThreadSummaryView } from "@vercel/board";
+import type {
+  MessageView,
+  ThreadsPage,
+  ThreadSummaryView,
+} from "@vercel/board";
 
 export const channelPageSize = 40;
 
 export interface ChannelCursor {
   before: string | null;
   pending: ThreadSummaryView[];
-  oldestActivity: number;
+  unreadThrough: number;
 }
 
-const postedAt = ({ message }: ThreadSummaryView) =>
-  Date.parse(message.createdAt);
+// The pinned SQLite and Postgres backends expose the append index as a
+// decimal message ID. Their clocks can disagree with append order. Managed
+// Board pages by activity time and uses opaque msg_ IDs.
+const logIndex = ({ id }: MessageView) =>
+  /^\d{1,15}$/u.test(id) ? Number(id) : undefined;
+const position = (message: MessageView) =>
+  logIndex(message) ?? Date.parse(message.createdAt);
 
-// Only break exact timestamp ties. Numeric collation preserves local log
-// positions and gives opaque IDs a stable order across edits and replies.
-const tieOrder = new Intl.Collator("en", { numeric: true });
+const unreadBound = (activity: MessageView) => {
+  const index = logIndex(activity);
+  // Log positions are unique. Managed pages can split a timestamp tie.
+  return index === undefined ? Date.parse(activity.createdAt) : index - 1;
+};
 
 // Board pages by last activity. A root on an unread page cannot be newer
 // than the oldest activity we've read. Keep displaced roots for later pages.
@@ -22,17 +33,15 @@ export const channelPage = async (
   cursor: ChannelCursor | null
 ) => {
   let before = cursor?.before;
-  let oldestActivity = cursor?.oldestActivity ?? Infinity;
+  let unreadThrough = cursor?.unreadThrough ?? Infinity;
   const pending = new Map(
     cursor?.pending.map((thread) => [thread.message.id, thread])
   );
   while (before !== null) {
-    const cutoff = oldestActivity;
-    const ready = [...pending.values()].filter((thread) => {
-      const time = postedAt(thread);
-      // A reply can pull a tied root ahead of others still on the next page.
-      return time > cutoff || (time === cutoff && thread.last === null);
-    });
+    const cutoff = unreadThrough;
+    const ready = [...pending.values()].filter(
+      ({ message }) => position(message) > cutoff
+    );
     if (before !== undefined && ready.length >= channelPageSize) {
       break;
     }
@@ -46,7 +55,7 @@ export const channelPage = async (
     before = page.older ?? null;
     const first = page.threads.at(0);
     if (first !== undefined) {
-      oldestActivity = Date.parse((first.last ?? first.message).createdAt);
+      unreadThrough = unreadBound(first.last ?? first.message);
     }
     for (const thread of page.threads) {
       pending.set(thread.message.id, thread);
@@ -55,7 +64,8 @@ export const channelPage = async (
 
   const ordered = [...pending.values()].toSorted(
     (a, b) =>
-      postedAt(a) - postedAt(b) || tieOrder.compare(a.message.id, b.message.id)
+      position(a.message) - position(b.message) ||
+      a.message.id.localeCompare(b.message.id, "en")
   );
   const threads = ordered.splice(-channelPageSize);
   return {
@@ -63,6 +73,6 @@ export const channelPage = async (
     older:
       before === null && ordered.length === 0
         ? null
-        : { before, pending: ordered, oldestActivity },
+        : { before, pending: ordered, unreadThrough },
   };
 };

@@ -10,7 +10,6 @@ import type {
   ThreadView,
   UploadTicket,
 } from "@vercel/board";
-import { channelPageSize } from "./channel-page";
 
 export const boardApi = "/api/factory-board";
 export const boardFileLimit = 100 * 1024 * 1024;
@@ -27,6 +26,7 @@ const taskClaimKey = (id: string, actor: string) =>
 interface ReadOptions {
   channel: string;
   before?: string;
+  limit?: number;
   text?: string;
 }
 interface MessageInput {
@@ -136,7 +136,7 @@ export const makeBoardClient = ({
       return channels;
     },
     threads: async (
-      { channel, before, text }: ReadOptions,
+      { channel, before, text, limit = 40 }: ReadOptions,
       signal: AbortSignal
     ) =>
       await call<ThreadsPage>(
@@ -144,7 +144,7 @@ export const makeBoardClient = ({
         { signal },
         {
           channel,
-          limit: String(channelPageSize),
+          limit: String(limit),
           ...(before === undefined ? {} : { before }),
           ...(text === undefined ? {} : { text }),
         }
