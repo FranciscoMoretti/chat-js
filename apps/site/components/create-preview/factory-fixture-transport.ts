@@ -388,7 +388,7 @@ export const createFactoryFixtureTransport = ({
       noSync: post.noSync,
       origin: null,
       from: null,
-      createdAt: fixtures.time,
+      createdAt: new Date(Date.parse(fixtures.time) + cursor).toISOString(),
       editedAt: null,
       deleted: false,
       undelivered: {},
@@ -506,16 +506,18 @@ export const createFactoryFixtureTransport = ({
             matching(params, one)
         )
       )
-      .toReversed();
+      // The SDK pages by the most recent post in each thread, including replies.
+      .toSorted(
+        (a, b) =>
+          Date.parse((b.last ?? b.message).createdAt) -
+          Date.parse((a.last ?? a.message).createdAt)
+      );
     const before = params.get("before");
     const start = threads.findIndex(({ message }) => message.id === before) + 1;
-    const pageSize = params.has("text") ? searchPageSize : undefined;
-    const page = threads.slice(
-      start,
-      pageSize === undefined ? undefined : start + pageSize
-    );
+    const limit = Number(params.get("limit") ?? 50);
+    const pageSize = params.has("text") ? (searchPageSize ?? limit) : limit;
+    const page = threads.slice(start, start + pageSize);
     return {
-      // Board returns the newest page first, with its threads oldest first.
       threads: page.toReversed(),
       cursor: String(cursor),
       older:

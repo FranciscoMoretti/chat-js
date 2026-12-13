@@ -6,6 +6,10 @@ import { expect, test } from "@uiverify/playwright";
 import { board } from "@vercel/board";
 import { local } from "@vercel/board/backend-local";
 import { z } from "zod";
+import {
+  channelPage,
+  channelPageSize,
+} from "../../board/components/factory-board/channel-page";
 import fixtures from "../components/create-preview/factory-preview-fixtures.mts";
 
 const boardChannel = "/create/preview?item=preview-board-channel";
@@ -145,6 +149,80 @@ test("Factory seed gives the live worker ownership of the blocked task", async (
     owner: worker.principal,
     state: "blocked",
   });
+});
+
+const opaqueMessageId = (id: string) => `msg_${id.padStart(6, "0")}`;
+
+test("Board keeps channel posts in place across replies and older pages", async ({
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  const backend = local({ memory: true });
+  const factory = board({ backend });
+  const channel = "rsi";
+  const read = async (before?: string) =>
+    await factory.threads({ channel, before, limit: channelPageSize });
+  try {
+    const welcome = await factory.post(channel, "Welcome to Factory");
+    const next = await factory.post(channel, "yo");
+    await factory.reply(welcome.id, "hello");
+    const initial = await channelPage(read, null);
+    expect(initial.threads.map(({ message }) => message.text)).toEqual([
+      "Welcome to Factory",
+      "yo",
+    ]);
+    expect(initial.threads[0]?.replies).toBe(1);
+
+    const recent = [next.id];
+    while (recent.length < channelPageSize) {
+      // Post sequentially so the expected order is the actual write order.
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      const post = await factory.post(channel, `Post ${recent.length}`);
+      recent.push(post.id);
+    }
+    await factory.reply(welcome.id, "another reply");
+    const latest = await channelPage(read, null);
+    expect(latest.threads.map(({ message }) => message.id)).toEqual(recent);
+    expect(latest.older).not.toBeNull();
+    const earlier = await channelPage(read, latest.older);
+    expect(earlier.threads).toMatchObject([
+      { message: { id: welcome.id }, replies: 2 },
+    ]);
+    expect(earlier.older).toBeNull();
+
+    // An edit must not promote an older root when timestamps tie at the boundary.
+    await factory.edit(welcome.id, "Edited welcome");
+    const tied = await channelPage(async (before) => {
+      const page = await read(before);
+      for (const { message, last } of page.threads) {
+        message.id = opaqueMessageId(message.id);
+        message.createdAt = welcome.createdAt;
+        if (last !== null) {
+          last.id = opaqueMessageId(last.id);
+        }
+      }
+      return page;
+    }, null);
+    expect(tied.threads.map(({ message }) => message.id)).toEqual(
+      recent.map(opaqueMessageId)
+    );
+
+    // Concurrent writers can timestamp a post before acquiring the append lock.
+    const skewed = await channelPage(async (before) => {
+      const page = await read(before);
+      for (const { message } of page.threads) {
+        if (message.id === welcome.id) {
+          message.createdAt = new Date(
+            Date.parse(welcome.createdAt) + 1000
+          ).toISOString();
+        }
+      }
+      return page;
+    }, null);
+    expect(skewed.threads.map(({ message }) => message.id)).toEqual(recent);
+  } finally {
+    await backend.close();
+  }
 });
 
 for (const target of ["Create preview", "installed Board"] as const) {
@@ -305,6 +383,10 @@ for (const target of ["Create preview", "installed Board"] as const) {
     await expect(
       thread.getByText("A reply through Factory", { exact: true })
     ).toHaveCount(1);
+    await expect(main.getByRole("article")).toContainText([
+      /Publishing guide[\s\S]*2 replies/u,
+      /A post through Factory/u,
+    ]);
     if (installed) {
       const file = thread.getByRole("link", {
         name: "Download installed-reply.txt",

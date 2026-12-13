@@ -5,6 +5,8 @@ import type { ChannelView, ThreadSummaryView } from "@vercel/board";
 import type { BoardLocation } from "./board-location";
 import { boardTaskPageSize } from "./board-client";
 import type { FactoryBoardClient } from "./board-client";
+import { channelPage, channelPageSize } from "./channel-page";
+import type { ChannelCursor } from "./channel-page";
 
 export const queryRoot = ["factory-board"] as const;
 const pollMs = 15_000;
@@ -39,14 +41,19 @@ const useChannelThreads = (
       pageParam,
     }: {
       signal: AbortSignal;
-      pageParam: string | null;
+      pageParam: ChannelCursor | null;
     }) =>
-      await board.threads(
-        { channel: channel ?? "", before: pageParam ?? undefined },
-        signal
+      await channelPage(
+        async (before) =>
+          // Look one post ahead so a managed page usually needs just one read.
+          await board.threads(
+            { channel: channel ?? "", before, limit: channelPageSize + 1 },
+            signal
+          ),
+        pageParam
       ),
     initialPageParam: null,
-    getNextPageParam: (page) => page.older ?? null,
+    getNextPageParam: (page) => page.older,
     enabled: enabled && channel !== undefined,
     refetchInterval: pollMs,
   });

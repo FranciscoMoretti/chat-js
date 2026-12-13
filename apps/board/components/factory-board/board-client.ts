@@ -26,6 +26,7 @@ const taskClaimKey = (id: string, actor: string) =>
 interface ReadOptions {
   channel: string;
   before?: string;
+  limit?: number;
   text?: string;
 }
 interface MessageInput {
@@ -135,7 +136,7 @@ export const makeBoardClient = ({
       return channels;
     },
     threads: async (
-      { channel, before, text }: ReadOptions,
+      { channel, before, text, limit = 40 }: ReadOptions,
       signal: AbortSignal
     ) =>
       await call<ThreadsPage>(
@@ -143,7 +144,7 @@ export const makeBoardClient = ({
         { signal },
         {
           channel,
-          limit: "40",
+          limit: String(limit),
           ...(before === undefined ? {} : { before }),
           ...(text === undefined ? {} : { text }),
         }
