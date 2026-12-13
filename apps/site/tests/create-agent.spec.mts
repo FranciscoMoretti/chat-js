@@ -1152,6 +1152,10 @@ test("Portable presets replace only their own items and remain editable", async 
   const toggle = (id: string) =>
     page.getByTestId(`eve-${id}`).getByRole("checkbox");
   await expect(trigger).toHaveText("Preset");
+  await expect(page.locator(".create-root")).toHaveAttribute(
+    "aria-busy",
+    "false"
+  );
   await trigger.press("Enter");
   await expect(presets).toBeVisible();
   await page.keyboard.press("c");
