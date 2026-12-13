@@ -975,7 +975,15 @@ test("Board Setup exports self-hosted Factory and keeps hosting in shared links"
   });
   await page.keyboard.press("Escape");
 
-  const url = await configurationUrl(page, "app=");
+  await expect(page).toHaveURL((url) => {
+    const app = url.searchParams.get("app");
+    return (
+      url.searchParams.get("tab") === "setup" &&
+      app !== null &&
+      decodeAppPreset(app).agent?.model === "test/self-hosted"
+    );
+  });
+  const url = page.url();
   await page.goto(url);
   await expect(
     hosting.getByRole("radio", { name: "Self-hosted" })

@@ -10,7 +10,16 @@ import {
   Puzzle,
   Server,
 } from "lucide-react";
-import { useCallback, useMemo, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  startTransition,
+  useOptimistic,
+  useCallback,
+  useMemo,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useMounted } from "@/vendor/shadcn-create/hooks/use-mounted";
 import { Brand } from "@/components/brand";
@@ -261,7 +270,23 @@ const parentSection = {
 export const CreateWorkspace = () => {
   const mounted = useMounted();
   const { ui, installation } = useInstallation();
-  const [tab, setTab] = useQueryState("tab", parser);
+  // A pending settings write can briefly replay the previous query. Keep
+  // the requested editor mounted until the router commits the tab change.
+  const search = useSearchParams();
+  const [, writeTab] = useQueryState("tab", parser);
+  const [tab, selectTab] = useOptimistic(
+    parser.parse(search.get("tab") ?? "") ?? parser.defaultValue
+  );
+  const setTab = useCallback(
+    (next: View) => {
+      const committed = writeTab(next);
+      startTransition(async () => {
+        selectTab(next);
+        await committed;
+      });
+    },
+    [selectTab, writeTab]
+  );
   const [selectedOnly, setSelectedOnly] = useState(false);
   const [request, setRequest] = useState<{
     view: View;
@@ -299,7 +324,7 @@ export const CreateWorkspace = () => {
           )
         ),
       });
-      void setTab(next);
+      setTab(next);
     },
     [setTab, ui, view]
   );
@@ -317,7 +342,7 @@ export const CreateWorkspace = () => {
         next = "agent";
       }
       setRequest({ view: next, destination });
-      void setTab(next);
+      setTab(next);
     },
     [setTab]
   );
