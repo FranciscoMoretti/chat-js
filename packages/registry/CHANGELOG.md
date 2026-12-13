@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.22
+
+Declare starter infrastructure and channel requirements and publish a versioned Markdown report contract for Deep Research. Pair with `chat-js@1.0.0-beta.14`.
+
 ## 0.2.0-beta.21
 
 Support shared hosting and agent configuration for web and standalone starters. Pair with `chat-js@1.0.0-beta.13`.

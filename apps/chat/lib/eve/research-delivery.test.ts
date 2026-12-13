@@ -36,7 +36,7 @@ const publish = async (current: typeof account) => {
 };
 
 it("publishes only for the initiating Chat account with configured storage", async () => {
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", undefined);
+  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
   await expect(publish(account)).resolves.toBeNull();
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", "fixture");
   await expect(

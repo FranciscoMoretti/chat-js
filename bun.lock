@@ -345,7 +345,7 @@
     },
     "packages/cli": {
       "name": "chat-js",
-      "version": "1.0.0-beta.13",
+      "version": "1.0.0-beta.14",
       "bin": {
         "chat-js": "./dist/index.js",
       },
@@ -402,7 +402,7 @@
     },
     "packages/registry": {
       "name": "@chat-js/registry",
-      "version": "0.2.0-beta.21",
+      "version": "0.2.0-beta.22",
       "devDependencies": {
         "@ai-sdk/anthropic": "4.0.104",
         "@ai-sdk/gateway": "4.0.145",

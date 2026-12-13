@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.14
+
+Share the Chat application with Create and install report publication for the selected starter. Include Board skill files in local scaffolds. Uses registry `0.2.0-beta.22`.
+
 ## 1.0.0-beta.13
 
 Install Create exports for Chat, Board and standalone EVE agents with shared hosting settings, channel selections and agent presets. Uses registry `0.2.0-beta.21`.
