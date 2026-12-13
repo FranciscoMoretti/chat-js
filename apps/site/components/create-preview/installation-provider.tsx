@@ -29,6 +29,7 @@ import {
 } from "nuqs";
 import {
   boardItemsFor,
+  isBoardItem,
   boardAgentIssue,
   boardAgentView,
   withBoardAgent,
@@ -138,6 +139,8 @@ const noSources: NonNullable<InstallationSelection["registrySources"]> = [];
 const registryKey = (sources: readonly RegistrySource[]) =>
   ["external-registry-catalogs", sources.map(registryDiscoveryUrl)] as const;
 
+const isBoardSearch = (id: string) =>
+  id === "board-search" || id === "@chatjs/board-search";
 const projectDefaults = (installation: InstallationSelection | null) => ({
   hostingTarget: installation?.hosting?.target ?? "vercel",
   gatewayId: installation?.gateway ?? defaultFactoryGateway,
@@ -178,7 +181,7 @@ export const InstallationProvider = ({
     ui: parseAsStringLiteral(applicationIds),
     channels: parseAsArrayOf(parseAsStringLiteral(projectChannelIds)),
     boardItems: parseAsArrayOf(parseAsString),
-    boardSearch: parseAsBoolean.withDefault(true),
+    boardSearch: parseAsBoolean,
     workerWorkflows: parseAsStringLiteral(["local", "postgres"] as const),
     boardBackend: parseAsStringLiteral(factoryBoardBackends).withDefault(
       defaultFactoryBoardBackend
@@ -196,6 +199,36 @@ export const InstallationProvider = ({
   const [appPreset, setAppPreset] = useOptimistic(search.get("app"));
   const [presetUndo, setPresetUndo] = useState<PresetUndo>();
   const [invalidModel, setInvalidModel] = useState<string>();
+  const imported = useMemo(() => {
+    const query = new URLSearchParams();
+    if (appPreset !== null) {
+      query.set("app", appPreset);
+    }
+    return readInstallationSelection(query, gateways, storageProviders);
+  }, [appPreset, gateways, storageProviders]);
+  const activeUi = params.ui ?? imported?.app?.kind ?? "chat";
+  // Imported Board commands package their own capabilities. Keep those in
+  // Board's URL controls when a different starter first saves the shared draft.
+  const { savedSelection, boardControls } = useMemo(() => {
+    if (activeUi === "board" || imported?.app?.kind !== "board") {
+      return { savedSelection: imported };
+    }
+    return {
+      savedSelection: {
+        ...imported,
+        app: { kind: "chat" } as const,
+        eve: imported.eve?.filter((id) => !isBoardItem(id)),
+        plugins: imported.plugins.filter((id) => !isBoardSearch(id)),
+      },
+      boardControls: {
+        boardBackend: imported.app.backend,
+        boardSearch: params.boardSearch ?? imported.plugins.some(isBoardSearch),
+        boardItems: boardItemsFor([
+          ...new Set([...(imported.eve ?? []), ...(params.boardItems ?? [])]),
+        ]),
+      },
+    };
+  }, [activeUi, imported, params.boardItems, params.boardSearch]);
   const saveInstallation = useCallback(
     (
       selection: InstallationSelection,
@@ -249,7 +282,7 @@ export const InstallationProvider = ({
       } else {
         setPresetUndo(undefined);
       }
-      const committed = setParams({ ...changes, app });
+      const committed = setParams({ ...boardControls, ...changes, app });
       startTransition(async () => {
         setAppPreset(app);
         await committed;
@@ -258,6 +291,7 @@ export const InstallationProvider = ({
     },
     [
       appPreset,
+      boardControls,
       invalidModel,
       params.boardBackend,
       params.boardItems,
@@ -267,20 +301,9 @@ export const InstallationProvider = ({
       setParams,
     ]
   );
-  const savedSelection = useMemo(() => {
-    const query = new URLSearchParams();
-    if (appPreset !== null) {
-      query.set("app", appPreset);
-    }
-    return readInstallationSelection(query, gateways, storageProviders);
-  }, [appPreset, gateways, storageProviders]);
-  const activeUi = params.ui ?? savedSelection?.app?.kind ?? "chat";
   // The active UI selects the product. Restore web defaults when editing a shared
   // standalone preset so web commands are valid even during a pending URL update.
   const installation = useMemo(() => {
-    if (activeUi === "chat" && savedSelection?.app?.kind === "board") {
-      return { ...savedSelection, app: { kind: "chat" } as const };
-    }
     if (savedSelection?.app?.kind !== "none" || activeUi === "none") {
       return savedSelection;
     }
@@ -501,7 +524,10 @@ export const InstallationProvider = ({
         hostingTarget === "self-hosted"
           ? "postgres"
           : (savedBackend ?? params.boardBackend),
-      boardSearch: params.boardSearch,
+      boardSearch:
+        params.boardSearch ??
+        (installation?.app?.kind !== "board" ||
+          installation.plugins.some(isBoardSearch)),
       setBoardSearch: (boardSearch) => {
         setPresetUndo(undefined);
         void setParams({ boardSearch });

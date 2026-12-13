@@ -511,6 +511,7 @@ test("Imported Board backend edits persist with compatible storage", async ({
   const app = encodeAppPreset({
     app: { kind: "board", backend: "managed" },
     plugins: [],
+    eve: ["skill/code-review", "integration/board-repository"],
     tools: [],
   });
   const open = async (preset: string) => {
@@ -549,9 +550,21 @@ test("Imported Board backend edits persist with compatible storage", async ({
     storage: { source: "vercel-blob" },
   });
   await expect(provider("Vercel Blob")).toBeChecked();
+  expect(saved().eve).toEqual(["skill/code-review"]);
+  expect(saved().plugins).not.toContain("board-search");
   await uiVerify.snapshot(
     "Chat storage after switching from an imported Board"
   );
+  await page.reload();
+  await page.getByRole("tab", { name: "App", exact: true }).click();
+  await provider("Board").check();
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  const board = commandSelection(
+    await page.getByTestId("create-command").textContent()
+  );
+  expect(board.eve).toContain("integration/board-repository");
+  expect(board.eve).toContain("skill/code-review");
+  expect(board.plugins).not.toContain("board-search");
 });
 
 test("Board shares Chat's gateway catalog and exports the selected adapter", async ({
