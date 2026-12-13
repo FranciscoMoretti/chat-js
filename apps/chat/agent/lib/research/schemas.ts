@@ -12,16 +12,24 @@ const researchArtifact = z.object({
 
 export type ResearchArtifact = z.infer<typeof researchArtifact>;
 
+const researchProgress = z.object({ format: z.literal("progress") });
+const researchQuestion = z.object({
+  answer: z.string(),
+  format: z.literal("clarifying_questions"),
+});
+const reportCard = z.object({
+  artifact: researchArtifact.optional(),
+  format: z.literal("report"),
+  title: z.string(),
+});
+
 const researchOutput = z.union([
-  z.object({ format: z.literal("progress") }),
-  z.object({ answer: z.string(), format: z.literal("clarifying_questions") }),
-  z.object({
-    artifact: researchArtifact.optional(),
-    format: z.literal("report"),
+  researchProgress,
+  researchQuestion,
+  reportCard.extend({
     mediaType: z.literal("text/markdown"),
     callId: z.string().min(1),
-    path: z.string(),
-    title: z.string(),
+    path: z.string().min(1),
   }),
 ]);
 
@@ -55,7 +63,9 @@ export {
   researchClarification,
   researchDecision,
   researchInput,
-  researchOutput,
+  reportCard,
+  researchProgress,
+  researchQuestion,
 };
 
 export interface ResearchUpdate {

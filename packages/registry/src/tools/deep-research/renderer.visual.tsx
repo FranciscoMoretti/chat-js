@@ -123,7 +123,8 @@ test("deep-research renders every state in the chat", async () => {
           tool={{
             input: { request: "Research a launch plan" },
             output: {
-              ...report,
+              format: "report",
+              title: report.title,
               artifact: {
                 fileId: "4da2a0e77db144f08aac133a",
                 mediaType: "text/plain",
