@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.21
+
+Support shared hosting and agent configuration for web and standalone starters. Pair with `chat-js@1.0.0-beta.13`.
+
 ## 0.2.0-beta.20
 
 Support hosting selection in Board Create recipes. Pair with `chat-js@1.0.0-beta.12`.

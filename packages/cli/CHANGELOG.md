@@ -1,6 +1,8 @@
 # chat-js
 
-## Unreleased
+## 1.0.0-beta.13
+
+Install Create exports for Chat, Board and standalone EVE agents with shared hosting settings, channel selections and agent presets. Uses registry `0.2.0-beta.21`.
 
 Add `chat-js sponsors` to show the people and companies supporting ChatJS.
 

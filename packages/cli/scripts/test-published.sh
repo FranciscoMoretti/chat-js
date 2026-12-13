@@ -48,6 +48,7 @@ const base = `https://unpkg.com/@chat-js/registry@${process.env.REGISTRY_VERSION
 const tool = `${base}deep-research.json`;
 process.stdout.write(encodeAppPreset({
   gateway: "vercel",
+  hosting: { target: "self-hosted", database: "postgres" },
   plugins: [],
   tools: [tool],
   storage: { source: "memory", options: {} },
@@ -56,16 +57,16 @@ process.stdout.write(encodeAppPreset({
 '
 )"
 cd "$fixture_root"
-if ! npx --yes "chat-js@$cli_version" create app --yes \
+if ! bunx "chat-js@$cli_version" create app --yes \
   --app-preset "$app_preset" \
   -- --preset b27I2r8C --base base --no-rtl --pointer > create.log 2>&1; then
   cat create.log >&2
   exit 1
 fi
 cd app
-npx --yes "chat-js@$cli_version" add --plugin feedback --yes
+bunx "chat-js@$cli_version" add --plugin feedback --yes
 test -f chatjs/plugins/feedback/plugin.json
-npx --yes "chat-js@$cli_version" remove --plugin feedback --yes
+bunx "chat-js@$cli_version" remove --plugin feedback --yes
 test ! -e chatjs/plugins/feedback/plugin.json
 test -f chatjs/plugins/feedback/feedback-schema.ts
 if ! bun run test:types > ../types.log 2>&1; then
@@ -87,6 +88,7 @@ assert.equal(eve.version, manifest.dependencies.eve);
 const components = JSON.parse(await readFile("components.json", "utf8"));
 const recipe = JSON.parse(await readFile("chatjs/agent-recipe.json", "utf8"));
 const registry = `https://unpkg.com/@chat-js/registry@${process.env.REGISTRY_VERSION}/dist/r/`;
+assert.equal(recipe.selection.hosting.target, "self-hosted");
 assert.deepEqual(recipe.selection.tools, [`${registry}deep-research.json`]);
 assert.equal(recipe.selection.registrySources[0].url, `${registry}registry.json`);
 assert.equal(manifest.dependencies["@chat-js/gateways"], undefined);
@@ -99,3 +101,46 @@ const sandbox = await import("eve/sandbox");
 assert.equal(typeof sandbox.DefaultSandbox.environment, "function");
 '
 echo "Published chat-js@$cli_version: external Deep Research app preset, Feedback add/remove, typecheck, lint and native sandbox imports passed."
+
+# Exercise the same self-hosted exports that Create sends to the public CLI.
+cd "$fixture_root"
+for kind in board none; do
+  preset="$(
+    cd "$cli_root"
+    KIND="$kind" bun -e '
+      import { encodeAppPreset } from "../registry/app-preset";
+      import { boardInstallation } from "../../apps/site/components/create-interfaces";
+      import { agentOnlySelection, startingInstallation } from "../../apps/site/components/create-model";
+      import { setupPresetChanges, setupPresets, nativeHosting } from "../../apps/site/components/create-setup-presets";
+      const kind = process.env.KIND;
+      const preset = setupPresets.find(p => p.target === "self-hosted" && p.workflows === "postgres");
+      const { selection, changes } = setupPresetChanges(startingInstallation, kind, preset);
+      process.stdout.write(encodeAppPreset(kind === "board"
+        ? boardInstallation({ backend: changes.boardBackend, gateway: "vercel", hosting: selection.hosting, storage: selection.storage })
+        : agentOnlySelection({ ...selection, hosting: nativeHosting(selection, changes.workerWorkflows) }, [])));
+    '
+  )"
+  if ! bunx "chat-js@$cli_version" create "$kind" --yes --app-preset "$preset" > "$kind.log" 2>&1; then
+    cat "$kind.log" >&2
+    exit 1
+  fi
+  test -f "$kind/HOSTING.md"
+  KIND="$kind" node --input-type=module -e '
+    import assert from "node:assert/strict";
+    import { readFile } from "node:fs/promises";
+    const kind = process.env.KIND;
+    const { selection } = JSON.parse(await readFile(kind + "/chatjs/agent-recipe.json", "utf8"));
+    assert.equal(selection.app.kind, kind);
+    assert.equal(selection.hosting.target, "self-hosted");
+    assert.equal(selection.hosting.database, "postgres");
+    if (kind === "board") {
+      assert.equal(selection.app.backend, "postgres");
+      assert.equal(selection.storage.source, "@chatjs/fs-storage");
+    } else {
+      assert.equal(selection.hosting.workflows, "postgres");
+      const pkg = JSON.parse(await readFile(kind + "/package.json", "utf8"));
+      assert.ok(pkg.dependencies["@workflow/world-postgres"]);
+    }
+  '
+done
+echo "Published chat-js@$cli_version: Board and standalone self-hosted exports passed."
