@@ -13,8 +13,16 @@ import { mountNative } from "@/tests/visual/native-eve-fixture";
 import { unmount } from "@/tests/visual/primitive-mount";
 
 const singleInvocation = 1;
-const header = <div />;
+vi.mock("@/components/eve/eve-chat-header", () => ({
+  EveChatHeader: () => <div />,
+}));
 const branchId = "11111111-1111-4111-8111-111111111111";
+const header = {
+  chatId: branchId,
+  branchId,
+  fallbackTitle: "Conversation",
+  hasMessages: false,
+};
 const sessionId = "fixture-conversation-session";
 const ownerId = "fixture-user";
 

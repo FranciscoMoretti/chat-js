@@ -12,7 +12,7 @@ import type { Answer, SessionView } from "eve/events";
 
 import { useEveDeliveryReceipt } from "./use-eve-delivery-receipt";
 
-import { ChatSuggestions, MessageResponses } from "@/components/chat-slots";
+import { MessageResponses } from "@/components/chat-slots";
 import { submitTurn } from "@/chatjs/generated/installed-submit-turn";
 import { TurnModelPicker } from "@/integrations/chat/model-picker";
 import {
@@ -27,7 +27,8 @@ import { withTaskCleanup } from "@/components/task-cleanup";
 import { hasText } from "@/components/text-value";
 
 import type { useEveAgent } from "eve/react";
-import type { JSX as ReactJSX, ReactNode } from "react";
+import type { ConversationHeader } from "../chat/chat-conversation-screen";
+import type { JSX as ReactJSX } from "react";
 import React from "react";
 
 import { AttachmentList } from "@/components/attachment-list";
@@ -626,7 +627,7 @@ const EveConversation = ({
   sessionId: string;
   branchId: string;
   ownerId: string;
-  header: ReactNode;
+  header: ConversationHeader;
   readonly initialMessage?: Parameters<typeof restoreDraft>[0];
   draftScopeId?: string;
 }): ReactJSX.Element => {
@@ -918,14 +919,7 @@ const EveConversation = ({
         messageKey: (message) =>
           controller.logicalId(branchId, message.id) ??
           `${sessionId}:${message.id}`,
-        onEdit: (message) => {
-          const following = messages.slice(messages.indexOf(message) + 1);
-          const nextUser = following.findIndex(
-            (candidate) => candidate.role === "user"
-          );
-          const response = following
-            .slice(0, nextUser === -1 ? following.length : nextUser)
-            .find((candidate) => candidate.role === "assistant");
+        onEdit: (message, response) => {
           const logicalId = controller.logicalId(branchId, message.id);
           const selection = hasText(logicalId)
             ? editSelection(snapshot, logicalId)
@@ -948,20 +942,17 @@ const EveConversation = ({
             response,
           });
         },
-        suggestions: (
-          <ChatSuggestions
-            sessionId={sessionId}
-            branchId={branchId}
-            events={agent.events}
-            lastMessage={lastMessage}
-            disabled={messageActionsDisabled}
-            onSelect={(suggestion) => {
-              void run(async () => {
-                await submitDraft(suggestion, [], false);
-              });
-            }}
-          />
-        ),
+        suggestions: {
+          sessionId,
+          branchId,
+          events: agent.events,
+          lastMessage,
+          onSelect: (suggestion) => {
+            void run(async () => {
+              await submitDraft(suggestion, [], false);
+            });
+          },
+        },
         showSuggestions: !actionLocks.messageList,
         respond: (response) => {
           startEventAction(async () => {

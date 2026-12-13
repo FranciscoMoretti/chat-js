@@ -18,14 +18,14 @@ import { useNavigation } from "./navigation-context";
 import { useSession } from "@/providers/session-provider";
 
 const PureHeaderActions = (): ReactJSX.Element => {
-  const { data: session } = useSession();
+  const { data: session, isPending } = useSession();
   const user = session?.user;
   const router = useRouter();
   const navigation = useNavigation();
 
   return (
     <ChatHeaderActions>
-      {!user && (
+      {!isPending && !user && (
         <Hint
           trigger={
             <Button

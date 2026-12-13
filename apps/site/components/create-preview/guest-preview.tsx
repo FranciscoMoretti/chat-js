@@ -8,13 +8,8 @@ import { ChatModelsContext } from "../../../chat/providers/chat-models-provider"
 import { guestPreviewCatalog } from "./preview-runtime";
 import { SessionContext } from "../../../chat/providers/session-context";
 import { Plugins } from "../../../chat/chatjs/core/ui/slots";
-import { ChatSidebar } from "../../../chat/components/chat/chat-sidebar";
 import { NavigationContext } from "../../../chat/components/navigation-context";
-import {
-  ChatWorkspace,
-  ChatWorkspaceProvider,
-} from "../../../chat/components/chat/chat-workspace";
-import { KeyboardShortcuts } from "../../../chat/components/keyboard-shortcuts";
+import { ChatApplication } from "../../../chat/components/chat/chat-application";
 import {
   GuestChatLayout,
   GuestConversationView,
@@ -117,56 +112,53 @@ export const GuestPreview = ({
             },
           }}
         >
-          <ChatWorkspaceProvider
-            defaultOpen={false}
-            data-testid="guest-preview"
-            className="create-chat-preview bg-background text-foreground flex h-dvh min-h-0 w-full text-sm"
+          <ChatApplication
+            frame={{
+              defaultOpen: false,
+              "data-testid": "guest-preview",
+              className:
+                "create-chat-preview bg-background text-foreground flex h-dvh min-h-0 w-full text-sm",
+            }}
+            sidebar={{
+              direction,
+              history: guestHistory,
+              account: {
+                user: undefined,
+                isPending: false,
+                theme,
+                onThemeChange,
+                onSignIn: signIn,
+                onSignOut: signIn,
+              },
+            }}
           >
-            <KeyboardShortcuts />
-            <ChatWorkspace
-              sidebar={
-                <ChatSidebar
-                  direction={direction}
-                  history={guestHistory}
-                  account={{
-                    user: undefined,
-                    isPending: false,
-                    theme,
-                    onThemeChange,
-                    onSignIn: signIn,
-                    onSignOut: signIn,
+            <GuestChatLayout>
+              {messages.length === 0 ? (
+                <GuestWelcomeView
+                  Picker={Picker}
+                  modelId={modelId}
+                  busy={busy}
+                  draft={draft}
+                  onDraftChange={setDraft}
+                  onSend={() => {
+                    send(draft.trim());
                   }}
                 />
-              }
-            >
-              <GuestChatLayout>
-                {messages.length === 0 ? (
-                  <GuestWelcomeView
-                    Picker={Picker}
-                    modelId={modelId}
-                    busy={busy}
-                    draft={draft}
-                    onDraftChange={setDraft}
-                    onSend={() => {
-                      send(draft.trim());
-                    }}
-                  />
-                ) : (
-                  <GuestConversationView
-                    Picker={Picker}
-                    modelId={modelId}
-                    messages={messages}
-                    busy={busy}
-                    expired={false}
-                    draft={draft}
-                    onDraftChange={setDraft}
-                    onSend={send}
-                    onStop={stop}
-                  />
-                )}
-              </GuestChatLayout>
-            </ChatWorkspace>
-          </ChatWorkspaceProvider>
+              ) : (
+                <GuestConversationView
+                  Picker={Picker}
+                  modelId={modelId}
+                  messages={messages}
+                  busy={busy}
+                  expired={false}
+                  draft={draft}
+                  onDraftChange={setDraft}
+                  onSend={send}
+                  onStop={stop}
+                />
+              )}
+            </GuestChatLayout>
+          </ChatApplication>
         </NavigationContext>
       </Plugins>
     </SessionContext>

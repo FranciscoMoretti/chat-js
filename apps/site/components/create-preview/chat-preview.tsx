@@ -12,13 +12,9 @@ import {
 } from "../../../../packages/registry/installation";
 import type { ChatSuggestionsProps } from "../../../chat/chatjs/core/chat/contracts";
 import { EveResponseGroupCards } from "../../../chat/chatjs/plugins/parallel-responses/eve-response-group-cards";
-import { ChatSuggestions } from "../../../chat/components/chat-slots";
 import { ChatMessageEditor } from "../../../chat/components/chat/chat-message-editor";
 import { NavigationContext } from "../../../chat/components/navigation-context";
-import { ChatSidebar } from "../../../chat/components/chat/chat-sidebar";
 import { EveChatError } from "../../../chat/components/eve/eve-chat-error";
-import { EveChatHeader } from "../../../chat/components/eve/eve-chat-header";
-import { KeyboardShortcuts } from "../../../chat/components/keyboard-shortcuts";
 import type {
   SelectedModelValue,
   UiToolName,
@@ -40,12 +36,8 @@ import { useDefaultModel } from "../../../chat/providers/default-model-provider"
 import { PreviewRuntime } from "./preview-runtime";
 import { previewTools } from "./preview-tools";
 
-import { ChatHeaderView } from "../../../chat/components/chat-header-view";
 import { ChatConversationScreen } from "../../../chat/components/chat/chat-conversation-screen";
-import {
-  ChatWorkspace,
-  ChatWorkspaceProvider,
-} from "../../../chat/components/chat/chat-workspace";
+import { ChatApplication } from "../../../chat/components/chat/chat-application";
 import { startingInstallation } from "../create-model";
 import { usePreviewDesignSystem } from "./design-system-context";
 import { IconLibraryContext } from "./icons";
@@ -373,256 +365,241 @@ export const ChatPreview = () => {
                 },
               }}
             >
-              <ChatWorkspaceProvider
-                className="create-chat-preview bg-background text-foreground flex h-dvh min-h-0 w-full text-sm"
-                data-testid="chat-preview"
-                data-base={params.base}
-                data-preset={code}
-                data-style={preset.style}
-                data-icons={preset.iconLibrary}
-                data-mode={mode}
+              <ChatApplication
+                frame={{
+                  "data-testid": "chat-preview",
+                  "data-base": params.base,
+                  "data-preset": code,
+                  "data-style": preset.style,
+                  "data-icons": preset.iconLibrary,
+                  "data-mode": mode,
+                  className:
+                    "create-chat-preview bg-background text-foreground flex h-dvh min-h-0 w-full text-sm",
+                }}
+                alternate={previewGalleryPanel(params.item, galleryEnabled)}
+                sidebar={{
+                  direction,
+                  chatId: sampleConversation.id,
+                  history: { ownerId: "preview-user", history: undefined },
+                  ownerId: "preview-user",
+                  onChatSelect: () => {
+                    selectScene("preview-02");
+                  },
+                  onProjectSelect: () => {
+                    selectScene("preview-02");
+                  },
+                  account: {
+                    user: previewSession.data.user,
+                    isPending: false,
+                    theme: resolvedTheme,
+                    onThemeChange: setTheme,
+                    onSignIn: () => {
+                      toast.info(
+                        "Authentication is available in the generated app."
+                      );
+                    },
+                    onSignOut: () => {
+                      toast.info(
+                        "This is a sample account; no session was signed out."
+                      );
+                    },
+                  },
+                }}
               >
-                <KeyboardShortcuts />
-                <ChatWorkspace
-                  alternate={previewGalleryPanel(params.item, galleryEnabled)}
-                  sidebar={
-                    <ChatSidebar
-                      direction={direction}
-                      chatId={sampleConversation.id}
-                      history={{ ownerId: "preview-user", history: undefined }}
-                      ownerId="preview-user"
-                      onChatSelect={() => {
-                        selectScene("preview-02");
-                      }}
-                      account={{
-                        user: previewSession.data.user,
-                        isPending: false,
-                        theme: resolvedTheme,
-                        onThemeChange: setTheme,
-                        onSignIn: () => {
-                          toast.info(
-                            "Authentication is available in the generated app."
-                          );
+                <ChatConversationScreen
+                  branchId={scene}
+                  header={
+                    welcome
+                      ? undefined
+                      : {
+                          chatId: sampleConversation.id,
+                          branchId: sampleConversation.id,
+                          fallbackTitle: conversationTitle,
+                          hasMessages: true,
+                        }
+                  }
+                  welcome={welcome}
+                  status={status}
+                  messageList={{
+                    branchId: sampleConversation.id,
+                    messages: transcriptMessages,
+                    renderResponses: (message) => {
+                      const modelIds = conversation.groups.get(message.id);
+                      if (!modelIds) {
+                        return null;
+                      }
+                      return (
+                        <EveResponseGroupCards
+                          candidates={modelIds.map((modelId, index) => ({
+                            operationId: String(index),
+                            modelName:
+                              previewModels.find(
+                                (model) => model.id === modelId
+                              )?.name ?? modelId,
+                            state: "bound",
+                            status: "ready",
+                            disabled: status !== "ready",
+                          }))}
+                          selectedOperationId={String(
+                            selectedResponses[message.id] ?? 0
+                          )}
+                          onSelect={(id) => {
+                            setTurnSelection(modelIds[Number(id)]);
+                            setSelectedResponses((previous) => ({
+                              ...previous,
+                              [message.id]: Number(id),
+                            }));
+                          }}
+                        />
+                      );
+                    },
+                    suggestions: {
+                      sessionId: "preview-session",
+                      branchId: sampleConversation.id,
+                      events: completionEvents,
+                      lastMessage,
+                      onSelect: (suggestion) => {
+                        const selection = previewTurnSelection(
+                          choice,
+                          modelSelection.value,
+                          defaultModel
+                        );
+                        submit(suggestion, [], selectedModelIds(selection));
+                      },
+                    },
+                    isReadonly: false,
+                    disabled: status !== "ready",
+                    respond: () => {
+                      /* Completed fixtures do not request input. */
+                    },
+                    onEdit: (message, response) => {
+                      const groupModels = conversation.groups.get(message.id);
+                      const replyModel = response?.metadata?.modelId;
+                      setEdit({
+                        id: message.id,
+                        selection: groupModels
+                          ? modelCounts(groupModels)
+                          : (replyModel ?? defaultModel),
+                        text: message.parts
+                          .filter((part) => part.type === "text")
+                          .map((part) => part.text)
+                          .join("\n"),
+                      });
+                    },
+                    editor: edit
+                      ? {
+                          messageId: edit.id,
+                          disabled: status !== "ready",
+                          onCancel: () => {
+                            setEdit(undefined);
+                          },
+                          content: (
+                            <ChatMessageEditor
+                              error={error}
+                              composer={
+                                <PreviewComposer
+                                  choice={choice}
+                                  value={edit.selection}
+                                  onChange={(selection) => {
+                                    setEdit({ ...edit, selection });
+                                  }}
+                                  draft={edit.text}
+                                  onDraftChange={(text) => {
+                                    setEdit({ ...edit, text });
+                                  }}
+                                  disabled={false}
+                                  onSubmit={(modelIds) => {
+                                    if (scenario === "mutation-error") {
+                                      setError(
+                                        "Sample edit failed. Your draft has been kept."
+                                      );
+                                      return;
+                                    }
+                                    const id = nextMessageId.current;
+                                    nextMessageId.current += 1;
+                                    setSelectedResponses((previous) => ({
+                                      ...previous,
+                                      [edit.id]: 0,
+                                    }));
+                                    setEdits((previous) => ({
+                                      ...previous,
+                                      [edit.id]: {
+                                        id,
+                                        text: edit.text,
+                                        modelIds,
+                                      },
+                                    }));
+                                    setEdit(undefined);
+                                    setError(undefined);
+                                    simulateResponse();
+                                  }}
+                                />
+                              }
+                            />
+                          ),
+                        }
+                      : undefined,
+                    onRegenerate: () => {
+                      simulateResponse();
+                    },
+                  }}
+                  notices={
+                    error === undefined ? undefined : (
+                      <EveChatError message={error} />
+                    )
+                  }
+                  composer={
+                    <PreviewComposer
+                      choice={choice}
+                      {...modelSelection}
+                      draft={draft}
+                      onDraftChange={setDraft}
+                      onSubmit={send}
+                      disabled={false}
+                      status={status}
+                      onStop={stopResponse}
+                      autoFocus={!welcome && messages.length > 0}
+                      capabilities={{
+                        selectedTool,
+                        onToolChange: setSelectedTool,
+                        files: {
+                          attachments: uploads ? attachments : [],
+                          setAttachments,
+                          uploadQueue: [],
+                          enabled: uploads,
+                          busy: false,
+                          errors: [],
+                          enqueue: async (files) => {
+                            const generation = attachmentGeneration.current;
+                            const digests = await Promise.all(
+                              files.map(
+                                async (file) =>
+                                  await attachmentDigest(
+                                    await file.arrayBuffer()
+                                  )
+                              )
+                            );
+                            if (generation !== attachmentGeneration.current) {
+                              return;
+                            }
+                            const added = files.map((file, index) => {
+                              const url = URL.createObjectURL(file);
+                              objectUrls.current.push(url);
+                              return draftAttachment.parse({
+                                name: file.name,
+                                contentType: file.type,
+                                digest: digests[index],
+                                url,
+                              });
+                            });
+                            setAttachments((current) => [...current, ...added]);
+                          },
                         },
-                        onSignOut: () => {
-                          toast.info(
-                            "This is a sample account; no session was signed out."
-                          );
-                        },
-                      }}
-                      onProjectSelect={() => {
-                        selectScene("preview-02");
                       }}
                     />
                   }
-                >
-                  <ChatConversationScreen
-                    branchId={scene}
-                    header={
-                      welcome ? (
-                        <ChatHeaderView breadcrumb={null} />
-                      ) : (
-                        <EveChatHeader
-                          chatId={sampleConversation.id}
-                          branchId={sampleConversation.id}
-                          fallbackTitle={conversationTitle}
-                          hasMessages
-                        />
-                      )
-                    }
-                    welcome={welcome}
-                    status={status}
-                    messageList={{
-                      branchId: sampleConversation.id,
-                      messages: transcriptMessages,
-                      renderResponses: (message) => {
-                        const modelIds = conversation.groups.get(message.id);
-                        if (!modelIds) {
-                          return null;
-                        }
-                        return (
-                          <EveResponseGroupCards
-                            candidates={modelIds.map((modelId, index) => ({
-                              operationId: String(index),
-                              modelName:
-                                previewModels.find(
-                                  (model) => model.id === modelId
-                                )?.name ?? modelId,
-                              state: "bound",
-                              status: "ready",
-                              disabled: status !== "ready",
-                            }))}
-                            selectedOperationId={String(
-                              selectedResponses[message.id] ?? 0
-                            )}
-                            onSelect={(id) => {
-                              setTurnSelection(modelIds[Number(id)]);
-                              setSelectedResponses((previous) => ({
-                                ...previous,
-                                [message.id]: Number(id),
-                              }));
-                            }}
-                          />
-                        );
-                      },
-                      suggestions: (
-                        <ChatSuggestions
-                          sessionId="preview-session"
-                          branchId={sampleConversation.id}
-                          events={completionEvents}
-                          lastMessage={lastMessage}
-                          disabled={status !== "ready"}
-                          onSelect={(suggestion) => {
-                            const selection = previewTurnSelection(
-                              choice,
-                              modelSelection.value,
-                              defaultModel
-                            );
-                            submit(suggestion, [], selectedModelIds(selection));
-                          }}
-                        />
-                      ),
-                      isReadonly: false,
-                      disabled: status !== "ready",
-                      respond: () => {
-                        /* Completed fixtures do not request input. */
-                      },
-                      onEdit: (message) => {
-                        const groupModels = conversation.groups.get(message.id);
-                        const index = transcriptMessages.findIndex(
-                          (entry) => entry.id === message.id
-                        );
-                        const replyModel =
-                          transcriptMessages[index + 1]?.metadata?.modelId;
-                        setEdit({
-                          id: message.id,
-                          selection: groupModels
-                            ? modelCounts(groupModels)
-                            : (replyModel ?? defaultModel),
-                          text: message.parts
-                            .filter((part) => part.type === "text")
-                            .map((part) => part.text)
-                            .join("\n"),
-                        });
-                      },
-                      editor: edit
-                        ? {
-                            messageId: edit.id,
-                            disabled: status !== "ready",
-                            onCancel: () => {
-                              setEdit(undefined);
-                            },
-                            content: (
-                              <ChatMessageEditor
-                                error={error}
-                                composer={
-                                  <PreviewComposer
-                                    choice={choice}
-                                    value={edit.selection}
-                                    onChange={(selection) => {
-                                      setEdit({ ...edit, selection });
-                                    }}
-                                    draft={edit.text}
-                                    onDraftChange={(text) => {
-                                      setEdit({ ...edit, text });
-                                    }}
-                                    disabled={false}
-                                    onSubmit={(modelIds) => {
-                                      if (scenario === "mutation-error") {
-                                        setError(
-                                          "Sample edit failed. Your draft has been kept."
-                                        );
-                                        return;
-                                      }
-                                      const id = nextMessageId.current;
-                                      nextMessageId.current += 1;
-                                      setSelectedResponses((previous) => ({
-                                        ...previous,
-                                        [edit.id]: 0,
-                                      }));
-                                      setEdits((previous) => ({
-                                        ...previous,
-                                        [edit.id]: {
-                                          id,
-                                          text: edit.text,
-                                          modelIds,
-                                        },
-                                      }));
-                                      setEdit(undefined);
-                                      setError(undefined);
-                                      simulateResponse();
-                                    }}
-                                  />
-                                }
-                              />
-                            ),
-                          }
-                        : undefined,
-                      onRegenerate: () => {
-                        simulateResponse();
-                      },
-                    }}
-                    notices={
-                      error === undefined ? undefined : (
-                        <EveChatError message={error} />
-                      )
-                    }
-                    composer={
-                      <PreviewComposer
-                        choice={choice}
-                        {...modelSelection}
-                        draft={draft}
-                        onDraftChange={setDraft}
-                        onSubmit={send}
-                        disabled={false}
-                        status={status}
-                        onStop={stopResponse}
-                        autoFocus={!welcome && messages.length > 0}
-                        capabilities={{
-                          selectedTool,
-                          onToolChange: setSelectedTool,
-                          files: {
-                            attachments: uploads ? attachments : [],
-                            setAttachments,
-                            uploadQueue: [],
-                            enabled: uploads,
-                            busy: false,
-                            errors: [],
-                            enqueue: async (files) => {
-                              const generation = attachmentGeneration.current;
-                              const digests = await Promise.all(
-                                files.map(
-                                  async (file) =>
-                                    await attachmentDigest(
-                                      await file.arrayBuffer()
-                                    )
-                                )
-                              );
-                              if (generation !== attachmentGeneration.current) {
-                                return;
-                              }
-                              const added = files.map((file, index) => {
-                                const url = URL.createObjectURL(file);
-                                objectUrls.current.push(url);
-                                return draftAttachment.parse({
-                                  name: file.name,
-                                  contentType: file.type,
-                                  digest: digests[index],
-                                  url,
-                                });
-                              });
-                              setAttachments((current) => [
-                                ...current,
-                                ...added,
-                              ]);
-                            },
-                          },
-                        }}
-                      />
-                    }
-                  />
-                </ChatWorkspace>
-              </ChatWorkspaceProvider>
+                />
+              </ChatApplication>
             </NavigationContext>
           </Activity>
         </PreviewRuntime>

@@ -226,20 +226,15 @@ const RuntimeSlot = ({
     (branch: { readonly id: string }) => branch.id === snapshot.branchId
   );
   const agent = snapshot.agents.get(snapshot.branchId);
-  const header = (
-    <EveChatHeader
-      chatId={runtime.chatId}
-      branchId={snapshot.branchId}
-      fallbackTitle={
-        identity.data?.title ??
-        runtime.title ??
-        (runtime.operation
-          ? eveMessageTitle(runtime.operation.message)
-          : "Chat")
-      }
-      hasMessages={snapshot.nodes.size > 0}
-    />
-  );
+  const header = {
+    chatId: runtime.chatId,
+    branchId: snapshot.branchId,
+    fallbackTitle:
+      identity.data?.title ??
+      runtime.title ??
+      (runtime.operation ? eveMessageTitle(runtime.operation.message) : "Chat"),
+    hasMessages: snapshot.nodes.size > 0,
+  };
   return (
     <>
       {snapshot.branches.map(
@@ -267,7 +262,7 @@ const RuntimeSlot = ({
             />
           ) : (
             <section className="flex h-full min-h-0 flex-col">
-              {header}
+              <EveChatHeader {...header} />
               {runtime.operation && (
                 <EveInitialMessage message={runtime.operation.message} />
               )}
