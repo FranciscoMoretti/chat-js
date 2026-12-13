@@ -8,7 +8,13 @@ export function reportDestination(session: Session) {
   if (!thread || !auth) return;
   return {
     thread,
-    identity: JSON.stringify([session.id, auth.authenticator, auth.principalType, auth.principalId, thread]),
+    identity: JSON.stringify([
+      session.id,
+      auth.authenticator,
+      auth.principalType,
+      auth.principalId,
+      thread,
+    ]),
   };
 }
 
@@ -33,21 +39,28 @@ export async function boardReport(input: {
   output: unknown;
   getSandbox: () => PromiseLike<{
     resolvePath: (path: string) => string;
-    readTextFile: (input: {path:string}) => PromiseLike<string|null>;
+    readTextFile: (input: { path: string }) => PromiseLike<string | null>;
   }>;
 }) {
-  if (input.outcome !== "completed" ||
-    reportDestination(input.session)?.identity !== input.destination.identity) return;
+  if (
+    input.outcome !== "completed" ||
+    reportDestination(input.session)?.identity !== input.destination.identity
+  )
+    return;
   const result = report.safeParse(input.output);
   if (!result.success) return;
   const { output } = result.data;
   if (output.callId !== input.callId) throw new Error("Report call mismatch.");
   const sandbox = await input.getSandbox();
-  const path = sandbox.resolvePath(`reports/run-${encodeURIComponent(input.callId)}/report.md`);
-  if (path !== output.path) throw new Error("Report outside the call workspace.");
-  const text = await sandbox.readTextFile({path});
+  const path = sandbox.resolvePath(
+    `reports/run-${encodeURIComponent(input.callId)}/report.md`
+  );
+  if (path !== output.path)
+    throw new Error("Report outside the call workspace.");
+  const text = await sandbox.readTextFile({ path });
   if (!text?.trim()) throw new Error("Missing report in the session sandbox.");
-  if (text.length > 72_000) throw new Error("Report exceeds the Board limit of 72,000 characters.");
+  if (text.length > 72_000)
+    throw new Error("Report exceeds the Board limit of 72,000 characters.");
   return {
     sessionId: input.session.id,
     turnId: JSON.stringify(["report", input.destination.thread, input.callId]),

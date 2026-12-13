@@ -233,7 +233,8 @@ export default [defineEval({ description: "native research preserves cited Markd
  turn.succeeded();
  const result = turn.requireToolCall("deepResearch").output.output;
  assert.equal(result.format, "report");
- assert.ok(result.path.startsWith("/workspace/research/"));
+ assert.equal(result.mediaType, "text/markdown");
+ assert.equal(result.path, "/workspace/reports/run-" + encodeURIComponent(result.callId) + "/report.md");
  assert.equal(result.fileId, undefined);
  const delivery = turn.requireToolCall("deliver_report").output;
  assert.equal(delivery.path, result.path);

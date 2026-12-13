@@ -5,26 +5,48 @@ import { publishBoardAnswer } from "./publish-answer";
 import { boardReport, reportDestination } from "./report";
 
 type Destination = NonNullable<ReturnType<typeof reportDestination>>;
-const pending = defineState<(Destination & {callId:string})[]>("board.report-calls", () => []);
+const pending = defineState<(Destination & { callId: string })[]>(
+  "board.report-calls",
+  () => []
+);
 
 export function reportHook(producers: readonly string[]) {
   return defineHook({
     events: {
-      "call.requested"({data}, {session}) {
-        if (data.capability.kind !== "tool" || !producers.includes(data.capability.name)) return;
+      "call.requested"({ data }, { session }) {
+        if (
+          data.capability.kind !== "tool" ||
+          !producers.includes(data.capability.name)
+        )
+          return;
         const destination = reportDestination(session);
-        if (!destination || pending.get().some(entry=>entry.callId===data.callId)) return;
-        pending.update(entries=>[...entries,{...destination,callId:data.callId}]);
+        if (
+          !destination ||
+          pending.get().some((entry) => entry.callId === data.callId)
+        )
+          return;
+        pending.update((entries) => [
+          ...entries,
+          { ...destination, callId: data.callId },
+        ]);
       },
-      async "call.settled"({data}, ctx) {
-        const destination = pending.get().find(entry=>entry.callId===data.callId);
+      async "call.settled"({ data }, ctx) {
+        const destination = pending
+          .get()
+          .find((entry) => entry.callId === data.callId);
         if (!destination) return;
         const answer = await boardReport({
-          destination, session:ctx.session, callId:data.callId,
-          outcome:data.outcome, output:data.output, getSandbox:()=>ctx.getSandbox(),
+          destination,
+          session: ctx.session,
+          callId: data.callId,
+          outcome: data.outcome,
+          output: data.output,
+          getSandbox: () => ctx.getSandbox(),
         });
-        if (answer) await start(publishBoardAnswer,[answer]);
-        pending.update(entries=>entries.filter(entry=>entry.callId!==data.callId));
+        if (answer) await start(publishBoardAnswer, [answer]);
+        pending.update((entries) =>
+          entries.filter((entry) => entry.callId !== data.callId)
+        );
       },
     },
   });
