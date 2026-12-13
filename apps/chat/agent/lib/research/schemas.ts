@@ -18,6 +18,8 @@ const researchOutput = z.union([
   z.object({
     artifact: researchArtifact.optional(),
     format: z.literal("report"),
+    mediaType: z.literal("text/markdown"),
+    callId: z.string().min(1),
     path: z.string(),
     title: z.string(),
   }),

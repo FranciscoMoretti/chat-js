@@ -1,6 +1,11 @@
 {
   "agentCategory": "extension",
   "requiresChatJS": false,
+  "publication": {
+    "contractVersion": 1,
+    "format": "report",
+    "executionIdentities": ["user", "service"]
+  },
   "native": {
     "layout": "agent",
     "files": [

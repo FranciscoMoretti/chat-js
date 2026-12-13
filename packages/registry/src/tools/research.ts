@@ -1,3 +1,4 @@
+import { researchCapability } from "../../report-capabilities";
 import type { RegistryItem } from "shadcn/schema";
 
 import { toolDefinitionSchema } from "../../metadata";
@@ -46,6 +47,7 @@ const researchItem: RegistryItem = {
       id: "deep-research",
       kind: "tool",
       requiresChatJS: false,
+      publication: researchCapability.publication,
       native: {
         layout: "agent",
         files: researchAgentFiles.map((file) => file.slice("agent/".length)),
@@ -63,7 +65,7 @@ const researchItem: RegistryItem = {
             shortName: "Research",
           },
           rendererExport: "DeepResearchRenderer",
-          toolExport: "deepResearch",
+          toolExport: researchCapability.tool,
           workflow: true,
           accounting: "none",
         },

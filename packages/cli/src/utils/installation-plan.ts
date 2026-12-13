@@ -1,3 +1,4 @@
+import { withChatReportTools } from "../../../registry/report-capabilities";
 import { hasPluginEntry } from "../../../registry/plugin-entry";
 import { resolveItemPayload } from "#cli/registry/resolved-items";
 import { assertCurrentInstallationLayout } from "./installation-layout";
@@ -56,7 +57,9 @@ export const planInstallation = async (
   if (options.fresh !== true) {
     await assertCurrentInstallationLayout(cwd);
   }
-  const selection = installationSelectionSchema.parse(input);
+  const selection = withChatReportTools(
+    installationSelectionSchema.parse(input)
+  );
   const installed = options.fresh === true ? [] : await readInstalledTools(cwd);
   const expected = new Map<string, ToolDefinition>();
   const sources = new Set<string>();

@@ -322,6 +322,8 @@ export default defineWorkflowTool({
     yield researchResult(
       {
         path: reportPath,
+        mediaType: "text/markdown",
+        callId: context.callId,
         title: brief.title,
         format: "report",
         ...(artifact && { artifact }),

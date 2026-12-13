@@ -52,7 +52,9 @@ export const toolExamples: Readonly<Partial<Record<string, ToolExample>>> = {
     label: "Research a launch plan",
     input: { request: "Research a launch plan" },
     output: {
-      path: "/workspace/research/example/report.md",
+      path: "/workspace/reports/run-example/report.md",
+      mediaType: "text/markdown",
+      callId: "example",
       title: "Launch research",
       format: "report",
     },

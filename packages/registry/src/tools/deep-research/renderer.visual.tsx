@@ -49,7 +49,9 @@ const finished: ResearchUpdate[] = [
 
 const report = {
   format: "report",
-  path: "/workspace/research/example/report.md",
+  path: "/workspace/reports/run-example/report.md",
+  mediaType: "text/markdown",
+  callId: "example",
   title: "Research report",
 };
 

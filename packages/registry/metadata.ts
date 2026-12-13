@@ -57,6 +57,13 @@ const toolDefinitionBase = z.object({
       slack: z.enum(["supported", "unverified", "unsupported"]),
     })
     .optional(),
+  publication: z
+    .strictObject({
+      contractVersion: z.literal(1),
+      format: z.literal("report"),
+      executionIdentities: z.array(z.enum(["user", "service"])).min(1),
+    })
+    .optional(),
   native: z
     .strictObject({
       layout: z.enum(["tool", "agent"]),

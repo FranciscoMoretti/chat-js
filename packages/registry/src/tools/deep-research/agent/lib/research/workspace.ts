@@ -14,7 +14,8 @@ const researchPath = (callId: string, name: string): string => {
   if (!/^[a-z0-9-]+\.md$/u.test(name)) {
     throw new Error("Invalid research workspace filename.");
   }
-  return `research/run-${encodeURIComponent(callId)}/${name}`;
+  const directory = name === "report.md" ? "reports" : "research";
+  return `${directory}/run-${encodeURIComponent(callId)}/${name}`;
 };
 
 // oxlint-disable-next-line eslint/func-style -- EVE durable steps require function declarations. Whole-file writes are safe to retry.
