@@ -9,7 +9,7 @@ import { IntegrationChecklist } from "./integration-checklist";
 import { useState } from "react";
 import { Terminal, Play } from "lucide-react";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
-import { agentOnlyCommand, agentOnlySelection } from "../create-model";
+import { agentOnlyCommand } from "../create-model";
 import { copyToClipboardWithMeta } from "./copy-clipboard";
 import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
 import { useInstallation } from "@/components/create-preview/installation-provider";
@@ -111,14 +111,10 @@ export const WorkerSetup = () => {
 
 export const Worker = () => {
   const [copiedCommand, setCopiedCommand] = useState<string>();
-  const { installation, channels, projectHosting } = useInstallation();
-  if (!installation) {
+  const { activeSelection: selection } = useInstallation();
+  if (!selection) {
     return <InvalidInstallation />;
   }
-  const selection = agentOnlySelection(
-    { ...installation, hosting: projectHosting },
-    [...channels]
-  );
   const command = agentOnlyCommand(selection);
   const plan = resolveInfrastructure(selection);
   const summary = [

@@ -9,7 +9,18 @@ export const boardApplication = defineApplication((z) => ({
   label: "Board",
   backends: boardBackends,
   dependencies: ["database", "board"],
-  infrastructure: { database: true, files: true, sandbox: false },
+  infrastructure: {
+    database: true,
+    files: true,
+    sandbox: false,
+    managedBackend: {
+      name: "managed",
+      selfHosted: "postgres",
+      targetIssue: "Select Postgres for self-hosted Board.",
+      storageIssue:
+        "Managed Board includes file storage. Select the Postgres backend for a separate provider.",
+    },
+  },
   modelPicker: false,
   desktop: false,
   setup: [

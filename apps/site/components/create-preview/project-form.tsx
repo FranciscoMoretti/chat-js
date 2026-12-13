@@ -19,7 +19,6 @@ import { createCommand } from "@/components/create-model";
 import {
   factoryBoardBackendChoices,
   hostingChoices,
-  boardInstallation,
   managedBoardStorage,
   interfaceLabel,
 } from "@/components/create-interfaces";
@@ -89,7 +88,7 @@ const formatCssVarsRule = (
     .map(([key, value]) => `  --${key}: ${value};`)
     .join("\n")}\n}`;
 
-const appPresetForSelection = (selection?: InstallationSelection) =>
+const appPresetForSelection = (selection: InstallationSelection | null) =>
   selection ? encodeAppPreset(selection) : null;
 
 type Appearance = ReturnType<typeof useDesignSystemSearchParams>[0];
@@ -114,44 +113,13 @@ const useCreationOutput = (
   packageManager: PackageManager
 ) => {
   const presetCode = getPresetCode(params);
-  const {
-    resolution,
-    ui,
-    channels,
-    boardAgent,
-    installation: project,
-    boardSearch,
-    factoryGateway,
-    boardBackend,
-    projectAuth,
-    factoryStorage,
-  } = useInstallation();
-  const chat = ui === "chat";
-  const storage =
-    boardBackend === "postgres" ? factoryStorage.selection : undefined;
-  const product = chat
-    ? resolution?.selection
-    : boardInstallation({
-        gateway: factoryGateway.id,
-        auth: projectAuth,
-        storage,
-        backend: boardBackend,
-        hosting: project?.hosting,
-        agent: boardAgent,
-        projectAgent: project?.agent,
-        search: boardSearch,
-      });
-  const installation = product && {
-    ...product,
-    ...(channels.length
-      ? { channels: [...channels] }
-      : { channels: undefined }),
-  };
+  const { ui, activeSelection: installation } = useInstallation();
+  const useSharedSettings = ui !== "board";
   const preset = decodePreset(presetCode);
   const { base } = params;
   const supported = params.template === "next" && isUiBase(base);
   const issues = useInstallationIssues();
-  const runner = chat ? RUNNERS[packageManager] : RUNNERS.bun;
+  const runner = useSharedSettings ? RUNNERS[packageManager] : RUNNERS.bun;
   const command =
     preset && installation && supported && issues.length === 0
       ? createCommand(preset, base, installation, params).replace(
@@ -188,7 +156,7 @@ const SelectionSummary = ({
     hostingTarget,
     projectHosting,
   } = useInstallation();
-  const chat = ui === "chat";
+  const useSharedSettings = ui !== "board";
   const board = ui === "board";
   return (
     <section aria-label="Selection summary" className="space-y-3 px-6 py-4">
@@ -243,7 +211,7 @@ const SelectionSummary = ({
             {params.style} · {params.theme}
           </dd>
         </div>
-        {chat && (
+        {useSharedSettings && (
           <>
             {(["plugins", "tools"] as const).map((kind) => {
               const titles =
