@@ -157,6 +157,9 @@ export const editStorage = async (
   cwd: string
 ): Promise<boolean> => {
   const current = selection.storage;
+  const available = storageOptions.filter(
+    ({ value }) => value !== "fs" || selection.hosting?.target === "self-hosted"
+  );
   let showAll = false;
   for (;;) {
     /* eslint-disable no-await-in-loop -- Each step can return to the current picker. */
@@ -165,9 +168,9 @@ export const editStorage = async (
         ? "Which file storage provider would you like to use?"
         : "Where should the app store files?",
       showAll
-        ? [...storageOptions, back]
+        ? [...available, back]
         : [
-            ...storageOptions.filter(({ value }) => isCommonStorage(value)),
+            ...available.filter(({ value }) => isCommonStorage(value)),
             { value: "more", label: "Show all providers" },
             external,
             back,

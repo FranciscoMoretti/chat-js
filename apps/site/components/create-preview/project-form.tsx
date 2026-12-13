@@ -12,12 +12,13 @@ import { ChevronDown, MousePointer2 } from "lucide-react";
 import { decodePreset } from "shadcn/preset";
 import { copyToClipboardWithMeta } from "@/components/create-preview/copy-clipboard";
 import type { InstallationSelection } from "../../../../packages/registry/installation";
+import { databaseChoices } from "../../../../packages/registry/infrastructure";
 import { isUiBase } from "../../../../packages/registry/ui-bases";
 import { encodeAppPreset } from "../../../../packages/registry/app-preset";
 import { createCommand } from "@/components/create-model";
 import {
   factoryBoardBackendChoices,
-  factoryHostingChoices,
+  hostingChoices,
   boardInstallation,
   managedBoardStorage,
   interfaceLabel,
@@ -122,8 +123,7 @@ const useCreationOutput = (
     boardSearch,
     factoryGateway,
     boardBackend,
-    boardHosting,
-    boardAuth,
+    projectAuth,
     factoryStorage,
   } = useInstallation();
   const chat = ui === "chat";
@@ -133,10 +133,10 @@ const useCreationOutput = (
     ? resolution?.selection
     : boardInstallation({
         gateway: factoryGateway.id,
-        auth: boardAuth,
+        auth: projectAuth,
         storage,
         backend: boardBackend,
-        hosting: boardHosting,
+        hosting: project?.hosting,
         agent: boardAgent,
         projectAgent: project?.agent,
         search: boardSearch,
@@ -185,7 +185,8 @@ const SelectionSummary = ({
     factoryGateway,
     factoryStorage,
     boardBackend,
-    boardHosting,
+    hostingTarget,
+    projectHosting,
   } = useInstallation();
   const chat = ui === "chat";
   const board = ui === "board";
@@ -197,12 +198,10 @@ const SelectionSummary = ({
           <dt className="text-muted-foreground">Primary UI</dt>
           <dd>{interfaceLabel(ui)}</dd>
         </div>
-        {board && (
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Hosting</dt>
-            <dd>{factoryHostingChoices[boardHosting].label}</dd>
-          </div>
-        )}
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted-foreground">Hosting</dt>
+          <dd>{hostingChoices[hostingTarget].label}</dd>
+        </div>
         {board && (
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">Board backend</dt>
@@ -211,7 +210,10 @@ const SelectionSummary = ({
         )}
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">Database</dt>
-          <dd>PostgreSQL</dd>
+          <dd>
+            PostgreSQL ·{" "}
+            {databaseChoices[projectHosting?.database ?? "postgres"].label}
+          </dd>
         </div>
         {board && (
           <div className="flex justify-between gap-4">

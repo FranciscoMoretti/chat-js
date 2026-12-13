@@ -31,21 +31,12 @@ export const appPluginGroups = [
   { title: "Access & usage", ids: ["guest-chat", "credits"] },
 ];
 
-export const setupPluginGroups = [
-  {
-    id: createCatalog.electron.menu.value,
-    title: createCatalog.electron.menu.label,
-    ids: [createCatalog.electron.pluginId],
-    description: "Web is included. Add a desktop companion for your app.",
-  },
-];
-
 interface ChoiceGroup {
   readonly title: string;
   readonly ids: readonly string[];
 }
 
-export const choicesInGroup = (
+const choicesInGroup = (
   items: readonly InstallationCatalogItem[],
   ids: readonly string[]
 ) => ids.flatMap((id) => items.filter((item) => item.definition?.id === id));
@@ -75,7 +66,6 @@ export const groupAppPlugins = (
   if (ui === "none") {
     return [];
   }
-  const setupIds = new Set<string>(setupPluginGroups.flatMap(({ ids }) => ids));
   return groupChoices(
     catalog.filter(
       (item) =>
@@ -85,7 +75,7 @@ export const groupAppPlugins = (
           ? item.board?.slot === "thread-search"
           : item.board?.slot !== "thread-search") &&
         !isPickerPlugin(item.definition.id) &&
-        !setupIds.has(item.definition.id)
+        item.definition.id !== createCatalog.electron.pluginId
     ),
     appPluginGroups,
     "Other plugins"

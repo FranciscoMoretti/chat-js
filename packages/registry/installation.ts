@@ -1,3 +1,4 @@
+import { hostingSchema, resolveInfrastructure } from "./infrastructure";
 import { z } from "zod";
 import { projectChannelIds } from "./project-channels";
 import {
@@ -65,6 +66,7 @@ export const isPickerPlugin = (id: string) =>
 const projectSelectionSchema = z
   .strictObject({
     app: appSelectionSchema.optional(),
+    hosting: hostingSchema.optional(),
     agent: agentConfigurationSchema.optional(),
     channels: z.array(z.enum(projectChannelIds)).optional(),
     eveRegistries: eveRegistriesSchema.optional(),
@@ -82,6 +84,9 @@ const projectSelectionSchema = z
     tools: z.array(registryAddressSchema).default([]),
   })
   .superRefine((selection, context) => {
+    for (const message of resolveInfrastructure(selection).issues) {
+      context.addIssue({ code: "custom", path: ["hosting"], message });
+    }
     const app = selection.app?.kind ?? "chat";
     const policy = capabilityPolicy(app);
     // Preserve manual integrations in imported drafts so the user can remove

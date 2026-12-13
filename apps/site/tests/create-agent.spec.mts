@@ -58,7 +58,7 @@ for (const width of [1440, 845, 390]) {
     await page.route("**/capability-icons/notion.svg", async (route) => {
       await route.fulfill({ status: 503, body: "" });
     });
-    // Imported model settings stay intact while their controls are hidden.
+    // Editing a model preserves the other imported settings.
     const initial = installationSelectionSchema.parse({
       gateway: "vercel",
       storage: { source: "vercel-blob" },
@@ -113,8 +113,9 @@ for (const width of [1440, 845, 390]) {
         .locator("[data-capability-visual]")
     ).toHaveAttribute("data-capability-visual", "category");
     await expect(
-      page.getByLabel(/^(?:Model|Model IDs|Reasoning|Compaction model)$/u)
-    ).toHaveCount(0);
+      page.getByRole("textbox", { name: "Model ID", exact: true })
+    ).toHaveValue("openai/gpt-5-mini");
+    await expect(page.getByLabel("Reasoning effort")).toHaveValue("high");
     await expect(
       page.getByText("Advanced settings", { exact: true })
     ).toHaveCount(0);
@@ -341,6 +342,7 @@ for (const width of [1440, 845, 390]) {
     await page
       .getByRole("checkbox", { name: "Deep Research", exact: true })
       .uncheck();
+    await page.getByRole("tab", { name: "Setup", exact: true }).click();
     const environment = page.getByRole("region", {
       name: "Sandbox",
       exact: true,
@@ -753,11 +755,13 @@ test("an imported native research selection remains one Extension choice", async
     page.getByRole("checkbox", { name: /Deep Research/u })
   ).toHaveCount(1);
   await page.getByRole("tab", { name: "Setup", exact: true }).click();
+  await page.getByRole("button", { name: "Requirements" }).click();
   const checklist = page.getByRole("group", { name: "Integration setup" });
   await expect(
     checklist.getByRole("link", { name: "Deep Research" })
   ).toBeAttached();
   await expect(checklist).toContainText("chatjs/eve-setup.md");
+  await page.keyboard.press("Escape");
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await research.click();
   await expect(
@@ -780,11 +784,13 @@ test("standalone setup keeps the generated instructions for an unlisted EVE addr
     eve: ["https://example.com/r/custom.json"],
   });
   await page.goto(`/create?ui=none&tab=setup&app=${app}`);
+  await page.getByRole("button", { name: "Requirements" }).click();
   const checklist = page.getByRole("group", { name: "Integration setup" });
   await expect(checklist).toContainText("chatjs/eve-setup.md");
   await expect(checklist).not.toContainText("Checking selected integrations");
   await expect(checklist).toBeVisible();
   await uiVerify.snapshot("Setup for an unlisted EVE address");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("chatjs/eve-setup.md");
 });
@@ -1133,22 +1139,40 @@ test("Portable presets replace only their own items and remain editable", async 
     await route.fulfill({ json: [] });
   });
   await page.goto("/create?tab=agent");
-  const trigger = page.getByRole("button", { name: "Agent presets" });
-  const presets = page.getByRole("dialog", {
-    name: "Agent presets",
-    exact: true,
-  });
+  const trigger = page
+    .getByRole("navigation", { name: "Agent categories" })
+    .getByRole("button", { name: "Agent presets" });
+  const presets = page.getByRole("menu", { name: "Agent presets" });
   const choose = async (name: string) => {
     await trigger.click();
-    if (name === "Coding") {
-      await uiVerify.snapshot("Agent presets above the settings list");
-    }
-    await presets.getByRole("button", { name }).click();
+    await presets.getByRole("menuitem", { name, exact: true }).click();
     await expect(presets).toBeHidden();
-    await expect(trigger).toBeFocused();
   };
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
   const toggle = (id: string) =>
     page.getByTestId(`eve-${id}`).getByRole("checkbox");
+  await expect(trigger).toHaveText("Preset");
+  await trigger.press("Enter");
+  await expect(presets).toBeVisible();
+  await page.keyboard.press("c");
+  await expect(presets).toContainText("Tools 7 → 8");
+  await expect(presets).toContainText("Skills 0 → 1");
+  await expect(toggle("skill/code-review")).not.toBeChecked();
+  expect(new URL(page.url()).searchParams.get("app")).toBeNull();
+  await uiVerify.snapshot("Agent sidebar preset preview on keyboard focus");
+  await page.keyboard.press("Enter");
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveText("Preset");
+  await expect(undo).toHaveAttribute("title", "Undo Coding");
+  await expect(toggle("skill/code-review")).toBeChecked();
+  await uiVerify.snapshot("Applied agent preset with sidebar undo");
+  await choose("Coding");
+  await undo.click();
+  await expect(trigger).toBeFocused();
+  await expect(toggle("skill/code-review")).not.toBeChecked();
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get("app"))
+    .toBeNull();
   await choose("Coding");
   await expect(toggle("skill/code-review")).toBeChecked();
   await expect(toggle("instructions/coding")).toBeChecked();
@@ -1157,6 +1181,7 @@ test("Portable presets replace only their own items and remain editable", async 
   await page.screenshot({ path: testInfo.outputPath("presets.png") });
   await toggle("tool/bash").uncheck();
   await expect(toggle("tool/bash")).not.toBeChecked();
+  await expect(undo).toHaveCount(0);
   await choose("Research");
   await expect(toggle("@chatjs/deep-research")).toBeChecked();
   await expect(toggle("skill/code-review")).not.toBeChecked();
@@ -1167,6 +1192,7 @@ test("Portable presets replace only their own items and remain editable", async 
     page.getByRole("checkbox", { name: "Deep Research", exact: true })
   ).not.toBeChecked();
   await page.getByRole("tab", { name: "Setup", exact: true }).click();
+  await page.getByRole("button", { name: "Requirements" }).click();
   await expect(
     page.getByRole("group", { name: "Integration setup" })
   ).toHaveCount(0);
@@ -1292,6 +1318,7 @@ for (const [ui, width] of [
     await details.getByRole("checkbox", { name: /Braintrust/u }).check();
     await page.keyboard.press("Escape");
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
+    await page.getByRole("button", { name: "Requirements" }).click();
     const checklist = page.getByRole("group", { name: "Integration setup" });
     await expect(checklist).toContainText("BRAINTRUST_API_KEY");
     await expect(checklist).toContainText("WHATSAPP_ACCESS_TOKEN");
@@ -1302,8 +1329,9 @@ for (const [ui, width] of [
     );
     await checklist.scrollIntoViewIfNeeded();
     if (ui === "chat") {
-      await uiVerify.snapshot("Integration requirements under Infrastructure");
+      await uiVerify.snapshot("Integration requirements in Setup");
     }
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Get Code", exact: true }).click();
     if (ui !== "none") {
       await details.getByText("After installation", { exact: true }).click();

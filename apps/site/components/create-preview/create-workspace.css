@@ -206,19 +206,6 @@
   border-radius: 7px;
   padding: 6px 8px;
 }
-.builder-worker-settings ol {
-  list-style: decimal;
-  margin-left: 18px;
-  display: grid;
-  gap: 8px;
-}
-.builder-worker-settings code {
-  font-size: 11px;
-  background: var(--muted);
-  border-radius: 3px;
-  padding: 2px 4px;
-}
-
 .worker-preview {
   flex: 1;
   display: grid;
@@ -568,7 +555,6 @@
   font-size: 14px;
   font-weight: 600;
 }
-.create-rail-title span,
 .create-rail-links small {
   margin-inline-start: auto;
   font-weight: 400;
@@ -577,6 +563,7 @@
 }
 .create-rail-links {
   padding: 14px 12px;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 4px;
 }
@@ -592,13 +579,25 @@
   border-radius: 6px;
   cursor: pointer;
 }
+.create-rail-links small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.create-rail-links span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .create-rail-links svg {
+  flex: none;
   height: 16px;
   width: 16px;
   color: var(--muted-foreground);
 }
-.create-rail-links :is(a, button):hover,
-.create-rail-links [aria-current] {
+.create-rail-links :is(a, button):hover {
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.create-rail-links :is(a, button)[aria-current] {
   background: var(--muted);
 }
 .create-rail-links button {
@@ -626,16 +625,20 @@
   padding: var(--gutter);
   min-height: 100%;
 }
-.create-editor-body :is(section[id], #setup-storage) {
+/* Only the final category needs extra space for its heading to reach the top. */
+.create-configuration-section {
   scroll-margin-top: var(--gutter);
 }
-.create-editor-body section[id] {
-  border: 0;
-  padding: 0;
-  min-height: calc(100cqh - var(--gutter));
-  margin: 0;
+.create-configuration-section:not(:last-child) {
+  margin-bottom: max(40px, var(--gutter));
+  padding-bottom: 36px;
+  border-bottom: 1px solid var(--border);
+}
+.create-configuration-section:last-child {
+  min-height: calc(100cqh - 2 * var(--gutter));
 }
 .create-editor-body .builder-worker-settings {
+  padding: 0;
   font-size: 14px;
 }
 .create-editor-body h2,
@@ -665,7 +668,7 @@
 .create-editor-body .create-choices,
 .create-editor-body [data-testid="capability-list"] .grid,
 .create-editor-body .builder-channel-section > .grid,
-.create-editor-body #agent-sandbox .grid {
+.create-editor-body #setup-sandbox .grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .create-footer {
@@ -796,7 +799,7 @@
   .create-editor-body .create-choices,
   .create-editor-body [data-testid="capability-list"] .grid,
   .create-editor-body .builder-channel-section > .grid,
-  .create-editor-body #agent-sandbox .grid {
+  .create-editor-body #setup-sandbox .grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -873,7 +876,7 @@
   .create-rail-title {
     display: contents;
   }
-  .create-rail-title > :is(div, span),
+  .create-rail-title > span,
   .create-rail-links {
     display: none;
   }
@@ -945,9 +948,6 @@
   align-content: start;
   gap: 16px;
 }
-.create-editor-body .builder-worker-settings ol {
-  gap: 18px;
-}
 .create-root .create-plugin-choice [role="checkbox"] {
   position: relative;
   top: 2px;
@@ -1005,25 +1005,20 @@
     font-size: 12px;
   }
 }
-.create-root .create-category-detail {
-  display: block;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  margin-top: 3px;
-  font-weight: 400;
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-.create-rail-links > a:has(.create-category-detail) {
-  align-items: flex-start;
-}
-.create-rail-links > a:has(.create-category-detail) svg {
-  margin-top: 2px;
-  flex: none;
-}
-.create-editor-body section[id] {
-  padding-bottom: var(--gutter);
-  min-height: 100cqh;
+@media (min-width: 761px) and (min-height: 501px) {
+  .create-rail-links {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 14px;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 8px,
+      black 14px,
+      black calc(100% - 12px),
+      transparent
+    );
+  }
 }
 .create-steps strong {
   text-overflow: clip;
@@ -1048,6 +1043,7 @@
 }
 @media (min-width: 761px) {
   .create-categories > button:not(.create-agent-search-trigger) {
+    margin-top: auto;
     border-top: 1px solid var(--border);
     border-radius: 0;
     padding-block: 20px;

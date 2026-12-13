@@ -1,6 +1,8 @@
 import { boardAgentIssue, validBoardModel } from "../create-board-agent";
 import { managedBoardStorage } from "../create-interfaces";
-import type { FactoryBoardBackend, FactoryHosting } from "../create-interfaces";
+import type { FactoryBoardBackend } from "../create-interfaces";
+import { databaseChoices } from "../../../../packages/registry/infrastructure";
+import type { ProjectHosting } from "../../../../packages/registry/infrastructure";
 import { authProviderEnv } from "../../../../packages/registry/installation";
 import type { InstallationSelection } from "../../../../packages/registry/installation";
 
@@ -72,33 +74,36 @@ const databaseNotes = {
     "ChatJS and Board share one PostgreSQL database by default. Board uses its own schema.",
 } as const;
 
-export const databaseRequirement = (mode: "chat" | FactoryBoardBackend) => ({
-  title: "Database",
-  note:
-    mode === "postgres"
-      ? `${databaseNotes.postgres} Set FACTORY_BOARD_DATABASE_URL only if you want a separate Board database.`
-      : databaseNotes[mode],
+export const databaseNote = (mode: "chat" | FactoryBoardBackend) =>
+  mode === "postgres"
+    ? `${databaseNotes.postgres} Set FACTORY_BOARD_DATABASE_URL only if you want a separate Board database.`
+    : databaseNotes[mode];
+
+export const databaseRequirement = (
+  mode: "chat" | FactoryBoardBackend,
+  database: ProjectHosting["database"] = "postgres"
+) => ({
+  title: `Database · ${databaseChoices[database].label}`,
+  note: `${databaseNote(mode)} ${databaseChoices[database].note} Run bun run setup after setting the connection string.`,
   variables: ["DATABASE_URL"],
 });
 
-const factoryStorageNote = (
-  hosting: FactoryHosting,
-  {
-    selection,
-    title,
-  }: Readonly<{ selection: { source: string }; title: string }>
-) => {
+const factoryStorageNote = ({
+  selection,
+  title,
+}: Readonly<{ selection: { source: string }; title: string }>) => {
+  if (selection.source === "fs") {
+    return "Mount a persistent private volume at CHATJS_FILES_DIR.";
+  }
   if (selection.source !== "memory") {
     return `Configure private file storage with ${title} through the ChatJS Files SDK adapter.`;
   }
-  return hosting === "self-hosted"
-    ? "Mount a persistent volume at .board/files or configure FACTORY_FILES_DIR."
-    : "Files are held in memory and disappear on restart. Use this for local development.";
+  return "Files are held in memory and disappear on restart. Use this for local development.";
 };
 
 export const factoryRequirements = (
   backend: FactoryBoardBackend,
-  hosting: FactoryHosting,
+  hosting: ProjectHosting | undefined,
   gateway: { title: string; requirements: readonly string[] },
   auth: NonNullable<InstallationSelection["auth"]>,
   storage: {
@@ -108,16 +113,16 @@ export const factoryRequirements = (
   }
 ): readonly SetupRequirementGroup[] => [
   { title: gateway.title, variables: gateway.requirements },
-  databaseRequirement(backend),
+  databaseRequirement(backend, hosting?.database),
   {
     title: "File storage",
     ...(backend === "managed"
       ? { note: `${managedBoardStorage}.` }
       : {
-          note: factoryStorageNote(hosting, storage),
+          note: factoryStorageNote(storage),
           variables:
-            hosting === "self-hosted" && storage.selection.source === "memory"
-              ? ["FACTORY_FILES_DIR (optional)"]
+            storage.selection.source === "fs"
+              ? ["CHATJS_FILES_DIR (optional)"]
               : storage.requirements,
         }),
   },
@@ -129,11 +134,11 @@ export const factoryRequirements = (
   {
     title: "Run locally",
     note:
-      hosting === "self-hosted"
+      hosting?.target === "self-hosted"
         ? "Use Node.js 24 or newer, Bun, Postgres, and Docker. Generate two different service secrets, then run bun run setup and bun run dev."
         : "Use Node.js 24 or newer and Bun. Generate a separate Board secret. Run bun run setup, then bun run dev. For a SQLite demo, set FACTORY_LOCAL_BOARD=1 and run bun run factory:seed to add sample data.",
     variables:
-      hosting === "self-hosted"
+      hosting?.target === "self-hosted"
         ? ["FACTORY_BOARD_SECRET", "FACTORY_WORKER_SECRET"]
         : ["FACTORY_BOARD_SECRET"],
   },
@@ -149,15 +154,15 @@ export const factoryRequirements = (
   {
     title: "Hosted access",
     note:
-      hosting === "self-hosted"
+      hosting?.target === "self-hosted"
         ? "Set your public HTTPS URL. Generate two distinct service secrets, then run bun run setup, bun run factory:build, and bun run start on a persistent host with Docker."
         : "Use your production URL and register it with your sign-in providers. If you enable Vercel Deployment Protection, enable Trusted Sources for worker callbacks.",
     variables:
-      hosting === "self-hosted"
+      hosting?.target === "self-hosted"
         ? ["APP_URL", "FACTORY_BOARD_SECRET", "FACTORY_WORKER_SECRET"]
         : ["APP_URL"],
   },
-  ...(hosting === "self-hosted"
+  ...(hosting?.target === "self-hosted"
     ? [
         {
           title: "GitHub App (optional)",

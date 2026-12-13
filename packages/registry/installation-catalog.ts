@@ -1,3 +1,4 @@
+import { resolveInfrastructure } from "./infrastructure";
 import {
   storageFields,
   storageOptionIssues,
@@ -266,12 +267,19 @@ const gatewayIssues = (selection: InstallationSelection) =>
     ? ["Choose a model gateway."]
     : [];
 
+const requestedSelection = (input: Readonly<InstallationSelection>) => {
+  const requested = installationSelectionSchema.parse(input);
+  if (!requested.storage && resolveInfrastructure(requested).storage === "fs") {
+    requested.storage = { source: "fs", options: {} };
+  }
+  return requested;
+};
 export const resolveInstallationSelection = (
   input: Readonly<InstallationSelection>,
   catalog: readonly InstallationCatalogItem[]
 ) => {
-  const requested = installationSelectionSchema.parse(input);
-  const selection = installationSelectionSchema.parse(input);
+  const requested = requestedSelection(input);
+  const selection = installationSelectionSchema.parse(requested);
   const selected = new Map<string, InstallationCatalogItem>();
   const reasons: Record<string, string[]> = {};
   const issues = gatewayIssues(requested);

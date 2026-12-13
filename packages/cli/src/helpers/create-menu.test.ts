@@ -288,9 +288,8 @@ it("edits registry addresses consistently across plugin groups, platform choices
     "plugins",
     "Other plugins",
     "back",
-    "setup",
+    "app",
     "platforms",
-    "back",
     "review",
     "create",
   ]) {
@@ -414,9 +413,8 @@ it("replays an interactive live EVE item and sign-in selection through the same 
     "agent",
     "other",
     "back",
-    "setup",
+    "app",
     "auth",
-    "back",
     "review",
     "create",
   ]) {

@@ -7,7 +7,7 @@ import { selfHostedBoard } from "./local-board.ts";
 
 export const boardStorage = createBoardStorage({
   provider: storageId,
-  diskDirectory: selfHostedBoard ? resolve(process.env.FACTORY_FILES_DIR || ".board/files") : undefined,
+  diskDirectory: selfHostedBoard ? resolve(process.env.CHATJS_FILES_DIR || ".chatjs-files") : undefined,
   storageOptions: storageOptions ?? {},
   createFiles: (options) => new Files({ adapter: createStorageAdapter(options), retries: 2 }),
 });

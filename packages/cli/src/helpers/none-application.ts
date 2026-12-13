@@ -1,3 +1,4 @@
+import { resolveInfrastructure } from "../../../registry/infrastructure";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { writeAgentConfiguration } from "./agent-configuration";
@@ -14,6 +15,11 @@ export const assembly: Assembly<"none"> = {
         })
       );
     }
-    await writeAgentConfiguration(cwd, selection.agent);
+    await writeAgentConfiguration(
+      cwd,
+      selection.agent,
+      undefined,
+      resolveInfrastructure(selection).workflows === "postgres"
+    );
   },
 };

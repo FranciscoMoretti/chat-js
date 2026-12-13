@@ -1,3 +1,10 @@
+import {
+  resolveInfrastructure,
+  withHostingTarget,
+  hostingTargets,
+  databaseChoices,
+  databaseProviders,
+} from "../../../registry/infrastructure";
 import { factoryProject } from "../../../registry/project-templates";
 import type { AgentPresetId } from "../../../registry/agent-presets";
 import { agentPresets } from "../../../registry/agent-presets";
@@ -50,7 +57,6 @@ import {
 import {
   createCatalog,
   registryChoices,
-  setupMenu,
   createSections,
   createFieldKeys,
   createFlag,
@@ -90,7 +96,12 @@ const appFromFlags = (flags: AppFlags): InstallationSelection["app"] => {
       `${supplied.map(createFlag).join(", ")} can only configure a Chat agent. Install portable Board capabilities with --eve-item.`
     );
   }
-  return applications.board.selection.parse({ kind: "board" });
+  return applications.board.selection.parse({
+    kind: "board",
+    backend:
+      flags.boardBackend ??
+      (flags.hosting === "self-hosted" ? "postgres" : "managed"),
+  });
 };
 
 const applyBoardPlugins = (plugins: Map<string, string>): void => {
@@ -113,17 +124,21 @@ const providerSelection = (
     (app?.kind === "none" ? undefined : createCatalog.gateway.defaultValue),
   sandbox:
     selected.sandbox ??
-    (app?.kind === "none"
+    (app?.kind === "none" || app?.kind === "board"
       ? undefined
       : createCatalog.sandboxProvider.defaultValue),
   storage:
-    app?.kind === "none" &&
+    (app?.kind === "none" ||
+      (app?.kind === "board" && app.backend === "managed")) &&
     flags.storageProvider === undefined &&
     flags.storageConfig === undefined
       ? undefined
       : {
           source:
-            flags.storageProvider ?? createCatalog.storageProvider.defaultValue,
+            flags.storageProvider ??
+            (flags.hosting === "self-hosted"
+              ? "fs"
+              : createCatalog.storageProvider.defaultValue),
           options: flags.storageConfig ?? {},
         },
 });
@@ -158,6 +173,34 @@ const configureStartingAgent = (
   }
 };
 
+const hostingFromFlags = (flags: AppFlags) =>
+  flags.hosting || flags.database || flags.workflows
+    ? {
+        target: flags.hosting ?? "vercel",
+        database: flags.database,
+        workflows: flags.workflows,
+      }
+    : undefined;
+
+const selectedApp = (flags: AppFlags) => {
+  const app = appFromFlags(
+    flags.projectTemplate ? { ...flags, app: "board" } : flags
+  );
+  if (flags.boardBackend && app?.kind !== "board") {
+    throw new Error("--board-backend requires Board.");
+  }
+  if (
+    app?.kind === "board" &&
+    app.backend === "managed" &&
+    (flags.storageProvider !== undefined || flags.storageConfig !== undefined)
+  ) {
+    throw new Error(
+      "Managed Board includes file storage. Select --board-backend postgres for a separate provider."
+    );
+  }
+  return app;
+};
+
 export const createSelectionFromFlags = async (
   cwd: string,
   flags: AppFlags
@@ -170,9 +213,7 @@ export const createSelectionFromFlags = async (
       "The Factory project template includes Board and the Coding preset."
     );
   }
-  const app = appFromFlags(
-    flags.projectTemplate ? { ...flags, app: "board" } : flags
-  );
+  const app = selectedApp(flags);
   const board = app?.kind === "board";
   const media = [
     ["image", flags.imageGenerationTool],
@@ -210,6 +251,7 @@ export const createSelectionFromFlags = async (
   configureStartingAgent(flags, selected, providers.gateway);
   return installationSelectionSchema.parse({
     ...selected,
+    hosting: hostingFromFlags(flags),
     app,
     plugins: [...plugins.values()],
     tools: [...new Set([...(selected.tools ?? []), ...tools])],
@@ -335,48 +377,117 @@ const editPlugins = async (draft: Draft, cwd: string): Promise<void> => {
   }
 };
 
+const setupOptions = (plan: ReturnType<typeof resolveInfrastructure>) => [
+  { value: "hosting", label: "Hosting" },
+  ...(plan.board ? [{ value: "board", label: "Board backend" }] : []),
+  ...(!plan.web && plan.selfHosted
+    ? [{ value: "workflows", label: "Workflow storage" }]
+    : []),
+  ...(plan.database ? [{ value: "database", label: "Database" }] : []),
+  ...(plan.storage === undefined
+    ? []
+    : [{ value: "storage", label: "File storage" }]),
+  ...(plan.sandbox ? [{ value: "sandbox", label: "Sandbox" }] : []),
+  back,
+];
 const editSetup = async (draft: Draft, cwd: string): Promise<void> => {
-  const menu =
-    draft.selection.app?.kind === "board"
-      ? setupMenu.filter(
-          ({ value }) => value !== createCatalog.electron.menu.value
-        )
-      : setupMenu;
   for (;;) {
-    /* eslint-disable no-await-in-loop -- Setup returns here after each edit. */
-    const section = await choose("What would you like to configure in Setup?", [
-      ...menu,
-      back,
-    ]);
+    /* eslint-disable no-await-in-loop -- Each choice changes the available services. */
+    const plan = resolveInfrastructure(draft.selection);
+    const section = await choose("Project setup", setupOptions(plan));
     if (section === back.value) {
       return;
     }
-    if (section === "gateway") {
-      await editGateway(draft.selection, cwd);
-    }
-    if (section === "auth") {
-      draft.selection.auth = await promptAuth(draft.selection.auth, true);
-    }
-    if (section === "infrastructure") {
-      while (
-        (await choose("Infrastructure", [
-          { value: "storage", label: createCatalog.storageProvider.label },
-          back,
-        ])) === "storage"
-      ) {
-        await editStorage(draft.selection, cwd);
+    if (section === "hosting") {
+      const target = await choose(
+        "Hosting",
+        hostingTargets.map((value) => ({
+          value,
+          label: value === "vercel" ? "Vercel" : "Self-hosted",
+        })),
+        plan.target
+      );
+      if (target === plan.target) {
+        continue;
       }
-    }
-    if (section === "platforms") {
-      const options = [
-        {
-          value: createCatalog.electron.pluginId,
-          label: createCatalog.electron.label,
-        },
-      ];
-      await editPluginChoices(draft, "Platforms (web is included)", options);
+      Object.assign(
+        draft.selection,
+        withHostingTarget(
+          draft.selection,
+          createCatalog.hosting.schema.parse(target)
+        )
+      );
+    } else if (section === "database") {
+      const database = await choose(
+        "PostgreSQL provider",
+        databaseProviders.map((value) => ({
+          value,
+          label: databaseChoices[value].label,
+        })),
+        plan.database
+      );
+      draft.selection.hosting = {
+        ...draft.selection.hosting,
+        target: plan.target,
+        database: createCatalog.database.schema.parse(database),
+      };
+    } else if (section === "board") {
+      const backend = plan.selfHosted
+        ? "postgres"
+        : await choose("Board backend", [
+            { value: "managed", label: "Vercel-managed" },
+            { value: "postgres", label: "PostgreSQL" },
+          ] as const);
+      draft.selection.app = {
+        kind: "board",
+        backend: createCatalog.boardBackend.schema.parse(backend),
+      };
+      if (backend === "managed") {
+        delete draft.selection.storage;
+      } else {
+        draft.selection.storage ??= {
+          source: plan.selfHosted ? "fs" : "vercel-blob",
+          options: {},
+        };
+      }
+    } else if (section === "workflows") {
+      const workflows = await choose("Workflow storage", [
+        { value: "local", label: "Local disk" },
+        { value: "postgres", label: "PostgreSQL" },
+      ] as const);
+      if (workflows === plan.workflows) {
+        continue;
+      }
+      draft.selection.hosting = {
+        target: plan.target,
+        workflows: createCatalog.workflows.schema.parse(workflows),
+      };
+    } else if (section === "storage") {
+      await editStorage(draft.selection, cwd);
+    } else if (section === "sandbox") {
+      await editSandbox(draft.selection, cwd);
     }
     /* eslint-enable no-await-in-loop */
+  }
+};
+
+const editApp = async (draft: Draft) => {
+  const { desktop } = applications[draft.selection.app?.kind ?? "chat"];
+  const section = await choose("App settings", [
+    createCatalog.auth.menu,
+    ...(desktop ? [createCatalog.electron.menu] : []),
+    back,
+  ]);
+  if (section === "auth") {
+    draft.selection.auth = await promptAuth(draft.selection.auth, true);
+  }
+  if (section === "platforms") {
+    await editPluginChoices(draft, "Platforms (web is included)", [
+      {
+        value: createCatalog.electron.pluginId,
+        label: createCatalog.electron.label,
+      },
+    ]);
   }
 };
 
@@ -455,16 +566,54 @@ const summarize = (
     (provider) => authProviderLabels[provider]
   );
   const desktop = pluginAddress(createCatalog.electron.pluginId);
+  const plan = resolveInfrastructure(selection);
+  const services = [
+    plan.target,
+    plan.database && databaseChoices[plan.database].label,
+    plan.board && `Board (${plan.board})`,
+    plan.storage !== undefined && storageName,
+    plan.redis && "Redis",
+  ].filter(Boolean);
   log.info(
     [
       `Appearance  ${preset ?? (shadcnArgs.length ? "Supplied shadcn options" : "Rhea")}`,
       `Plugins     ${catalogTitles(plugins.filter((id) => pluginAddress(id) !== desktop)) || "None selected"}`,
-      `Agent       ${summarizeAgent(selection)}`,
-      `Setup       ${gatewayName} · ${storageName} · ${plugins.some((id) => pluginAddress(id) === desktop) ? "Web and Electron" : "Web"} · ${auth.join(", ")}`,
+      `Agent       ${summarizeAgent(selection)} · ${gatewayName}`,
+      `Setup       ${services.join(" · ")}`,
+      `App         ${plugins.some((id) => pluginAddress(id) === desktop) ? "Web and Electron" : "Web"} · ${auth.join(", ")}`,
     ].join("\n")
   );
 };
 
+const interactiveSections = (selection: InstallationSelection) =>
+  createSections.filter(
+    (section) =>
+      selection.app?.kind !== "none" ||
+      section.value === "agent" ||
+      section.value === "setup"
+  );
+
+const reviewDraft = (
+  planned: InstallationSelection,
+  draft: Draft,
+  args: readonly string[]
+) => {
+  if (planned.app?.kind === "none") {
+    const plan = resolveInfrastructure(planned);
+    log.info(
+      [
+        `Agent · ${planned.channels?.join(", ") ?? "Local API"}`,
+        `Hosting · ${plan.target}`,
+        `Workflows · ${plan.workflows}`,
+        plan.database && `Database · ${databaseChoices[plan.database].label}`,
+      ]
+        .filter(Boolean)
+        .join("\n")
+    );
+  } else {
+    summarize(planned, draft.preset, args);
+  }
+};
 export const promptCreateMenu = async <Setup>(
   project: Readonly<{ projectName: string; targetDir: string }>,
   selection: InstallationSelection,
@@ -484,11 +633,12 @@ export const promptCreateMenu = async <Setup>(
     /* eslint-disable no-await-in-loop -- Menu navigation is sequential and review uses the latest edits. */
     const action = await choose(`Create ${project.projectName}`, [
       { value: "review", label: "Create with current settings" },
-      ...createSections.filter(
-        (section) => selection.app?.kind !== "none" || section.value === "agent"
-      ),
+      ...interactiveSections(selection),
     ]);
     try {
+      if (action === "app") {
+        await editApp(draft);
+      }
       if (action === "appearance") {
         await editAppearance(draft);
       }
@@ -503,13 +653,7 @@ export const promptCreateMenu = async <Setup>(
       }
       if (action === "review") {
         const { setup, selection: plannedSelection } = await prepare(draft);
-        if (plannedSelection.app?.kind === "none") {
-          log.info(
-            `Agent · channels: ${plannedSelection.channels?.join(", ") ?? "none"}`
-          );
-        } else {
-          summarize(plannedSelection, draft.preset, shadcnArgs);
-        }
+        reviewDraft(plannedSelection, draft, shadcnArgs);
         const answer = await choose(`Ready to create ${project.projectName}?`, [
           { value: "create", label: "Create app" },
           { ...back, label: "Edit selections" },

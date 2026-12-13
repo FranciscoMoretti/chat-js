@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  resolveInfrastructure,
+  databaseChoices,
+} from "../../../../packages/registry/infrastructure";
+import { hostingChoices } from "../create-interfaces";
 import { IntegrationChecklist } from "./integration-checklist";
 import { useState } from "react";
 import { Terminal, Play } from "lucide-react";
@@ -59,19 +64,30 @@ export const WorkerAgent = () => {
 };
 
 export const WorkerSetup = () => {
-  const { channels } = useInstallation();
+  const { channels, projectHosting } = useInstallation();
+  const database = databaseChoices[projectHosting?.database ?? "postgres"];
   return (
     <>
-      <section id="setup-local" className="builder-worker-settings">
-        <h2>Local setup</h2>
-        <ol>
+      <section className="grid gap-2 text-sm [&_code]:text-xs">
+        <h3 className="font-medium">Local setup</h3>
+        <ol className="text-muted-foreground ms-5 grid list-decimal gap-2">
           <li>
             Run the install command, then open <code>my-agent</code>.
           </li>
           <li>
-            Copy <code>.env.example</code> to <code>.env</code> and set your AI
-            Gateway key.
+            Copy <code>.env.example</code> to <code>.env</code> and set{" "}
+            <code>AI_GATEWAY_API_KEY</code>.
           </li>
+          {projectHosting?.workflows === "postgres" && (
+            <li>
+              <strong className="text-foreground font-medium">
+                Database · {database.label}
+              </strong>
+              <p>{database.note}</p>
+              Set <code>WORKFLOW_POSTGRES_URL</code> and run{" "}
+              <code>bun run db:migrate</code>.
+            </li>
+          )}
           {channels.length > 0 && (
             <li>
               Connect {channels.join(", ")} using the webhook and credential
@@ -84,8 +100,8 @@ export const WorkerSetup = () => {
         </ol>
         <IntegrationChecklist />
       </section>
-      <section id="setup-check" className="builder-worker-settings">
-        <h2>Check discovery</h2>
+      <section className="mt-6 grid gap-2 text-sm [&_code]:text-xs">
+        <h3 className="font-medium">Check discovery</h3>
         <code>bun run agent:info</code>
         <p>Lists the worker’s channels, tools, and compilation diagnostics.</p>
       </section>
@@ -95,13 +111,26 @@ export const WorkerSetup = () => {
 
 export const Worker = () => {
   const [copiedCommand, setCopiedCommand] = useState<string>();
-  const { installation, channels } = useInstallation();
+  const { installation, channels, projectHosting } = useInstallation();
   if (!installation) {
     return <InvalidInstallation />;
   }
-  const command = agentOnlyCommand(
-    agentOnlySelection(installation, [...channels])
+  const selection = agentOnlySelection(
+    { ...installation, hosting: projectHosting },
+    [...channels]
   );
+  const command = agentOnlyCommand(selection);
+  const plan = resolveInfrastructure(selection);
+  const summary = [
+    hostingChoices[plan.target].label,
+    { local: "Local disk", postgres: "PostgreSQL", vercel: "Vercel Workflow" }[
+      plan.workflows
+    ],
+    plan.database && databaseChoices[plan.database].label,
+    plan.redis && "Redis",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const copy = async () => {
     const success = await copyToClipboardWithMeta(command, {
       name: "copy_chatjs_create",
@@ -113,10 +142,7 @@ export const Worker = () => {
       <section>
         <Terminal size={28} />
         <h2>Run your EVE worker</h2>
-        <p>
-          Create the project locally with the channels and capabilities you
-          selected.
-        </p>
+        <p>{summary}</p>
         <pre className="max-h-[35dvh] overflow-auto">
           <code data-testid="agent-command">{command}</code>
         </pre>

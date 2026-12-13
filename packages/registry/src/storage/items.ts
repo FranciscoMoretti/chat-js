@@ -7,6 +7,7 @@ import type { CreateIcon } from "../../create-icons";
 import type { SupportedStorageId } from "./providers";
 
 const icons: Partial<Record<SupportedStorageId, CreateIcon>> = {
+  fs: "database",
   memory: "minus",
   "vercel-blob": "setup/vercel",
   r2: "setup/cloudflare",

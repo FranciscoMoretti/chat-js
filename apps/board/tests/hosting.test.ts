@@ -3,6 +3,7 @@ import {
   decodeAppPreset,
   encodeAppPreset,
 } from "../../../packages/registry/app-preset";
+import { installationSelectionSchema } from "../../../packages/registry/installation";
 import { boardApplication } from "../application.mts";
 import { boardMembership } from "../integrations/factory/lib/board-membership";
 
@@ -44,13 +45,22 @@ test("a portable Board preset keeps its hosting choice and requires Postgres", (
   const app = {
     kind: "board",
     backend: "postgres",
-    hosting: "self-hosted",
+  } as const;
+  const input = {
+    app,
+    hosting: { target: "self-hosted" },
+    plugins: [],
+    tools: [],
   } as const;
   expect(
-    decodeAppPreset(encodeAppPreset({ app, plugins: [], tools: [] })).app
-  ).toEqual(app);
+    decodeAppPreset(encodeAppPreset({ ...input, plugins: [], tools: [] }))
+      .hosting
+  ).toEqual(input.hosting);
   expect(
-    boardApplication.selection.safeParse({ ...app, backend: "managed" }).success
+    installationSelectionSchema.safeParse({
+      ...input,
+      app: { ...app, backend: "managed" },
+    }).success
   ).toBe(false);
   expect(boardApplication.selection.parse({ kind: "board" })).toEqual({
     kind: "board",

@@ -29,7 +29,11 @@ export const writeDisabledTools = async (
   }
 };
 
-export const renderAgentConfiguration = (input: unknown, aiSource?: string) => {
+export const renderAgentConfiguration = (
+  input: unknown,
+  aiSource?: string,
+  postgres = false
+) => {
   const { approval, modelIds, disabledDefaultTools, ...options } =
     agentConfigurationSchema.parse(input ?? {});
   const approvalPolicy = approvalExpressions[approval];
@@ -38,8 +42,11 @@ export const renderAgentConfiguration = (input: unknown, aiSource?: string) => {
   const source = [
     'import type { defineAgent } from "eve";',
     "",
-    aiSource,
+    ...(aiSource === undefined ? [] : [aiSource]),
     "export const agentOptions = {",
+    ...(postgres
+      ? ['  experimental: { workflow: { world: "@workflow/world-postgres" } },']
+      : []),
     ...Object.entries(settings).map(
       ([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)},`
     ),
@@ -54,11 +61,13 @@ export const renderAgentConfiguration = (input: unknown, aiSource?: string) => {
 export const writeAgentConfiguration = async (
   cwd: string,
   input: unknown,
-  aiSource?: string
+  aiSource?: string,
+  postgres = false
 ): Promise<void> => {
   const { source, modelIds, disabledDefaultTools } = renderAgentConfiguration(
     input,
-    aiSource
+    aiSource,
+    postgres
   );
   await writeFile(path.join(cwd, "agent.config.ts"), source);
   await writeDisabledTools(cwd, disabledDefaultTools);

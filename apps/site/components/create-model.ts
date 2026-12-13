@@ -34,6 +34,7 @@ export const agentOnlySelection = (
   channels: NonNullable<InstallationSelection["channels"]>[number][]
 ): InstallationSelection => ({
   app: { kind: "none" },
+  hosting: selection?.hosting,
   channels,
   agent: selection?.agent,
   eve: selection?.eve,

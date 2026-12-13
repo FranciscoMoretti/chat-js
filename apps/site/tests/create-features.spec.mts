@@ -125,7 +125,7 @@ test("Create sections share selections, dependencies and the install command", a
   await uiVerify.snapshot("access plugins");
   await page.getByRole("tab", { name: "Setup", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Set up your app." })
+    page.getByRole("heading", { name: "Set up your project" })
   ).toBeVisible();
   await expect(page.locator('iframe[title="Preview"]')).toBeHidden();
   await expect(
@@ -136,12 +136,19 @@ test("Create sections share selections, dependencies and the install command", a
   const setupLinks = page
     .getByRole("navigation", { name: "Setup sections" })
     .getByRole("link");
-  await expect(setupLinks).toHaveCount(4);
-  await expect(setupLinks.nth(0)).toHaveAccessibleName("Models & Gateways");
-  await expect(setupLinks.nth(1)).toHaveAccessibleName("Infrastructure");
-  await expect(setupLinks.nth(2)).toHaveAccessibleName("Platforms");
-  await expect(setupLinks.nth(3)).toHaveAccessibleName("Authentication");
-  await expect(setupLinks.nth(0)).toContainText("Vercel AI Gateway");
+  const sections = [
+    "Hosting",
+    "Workflows",
+    "Database",
+    "File storage",
+    "Sandbox",
+  ];
+  await expect(setupLinks).toHaveCount(sections.length);
+  await Promise.all(
+    sections.map(async (title, index) => {
+      await expect(setupLinks.nth(index)).toHaveAccessibleName(title);
+    })
+  );
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   const tools = page.getByRole("region", {
     name: "Tools",
@@ -181,7 +188,6 @@ test("Create sections share selections, dependencies and the install command", a
   await page
     .getByLabel("Storage bucket", { exact: true })
     .fill("my-chat-files");
-  await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await page
     .getByRole("radiogroup", { name: "Sandbox", exact: true })
     .getByRole("radio", { name: "Vercel Sandbox", exact: true })
@@ -193,9 +199,7 @@ test("Create sections share selections, dependencies and the install command", a
   await expect(
     page.getByRole("button", { name: /^Review setup/u })
   ).toHaveCount(0);
-  await page
-    .getByRole("link", { name: "Models & Gateways", exact: true })
-    .click();
+  await page.getByRole("link", { name: "Hosting", exact: true }).click();
   await uiVerify.snapshot("square setup provider tiles light");
   await page.screenshot({ path: testInfo.outputPath("stack-desktop.png") });
   await page.getByRole("tab", { name: "App", exact: true }).click();
@@ -286,13 +290,14 @@ test("namespaced selections and missing providers remain editable", async ({
   await expect(feedback).toBeChecked();
   await feedback.uncheck();
   await expect(feedback).not.toBeChecked();
-  await page.getByRole("tab", { name: "Setup", exact: true }).click();
+  await page.getByRole("tab", { name: "Agent", exact: true }).click();
   const gateway = page.getByRole("radiogroup", { name: "Model gateway" });
   await expect(gateway.getByRole("radio", { checked: true })).toHaveCount(0);
   await selectChoice(page, "Model gateway", "Vercel AI Gateway");
   await expect(
     page.getByRole("button", { name: /^Review setup/u })
   ).toHaveCount(0);
+  await page.getByRole("tab", { name: "Setup", exact: true }).click();
   const storage = page.getByRole("radiogroup", {
     name: "File storage",
     exact: true,
@@ -320,11 +325,13 @@ test("namespaced selections and missing providers remain editable", async ({
   ).toBeChecked();
   await expect(storage.getByRole("radio")).toHaveCount(5);
   // Native radio keyboard behavior and explicit opt-out survive URL serialization.
+  await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await gateway.getByRole("radio", { name: "Vercel AI Gateway" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(
     gateway.getByRole("radio", { name: "OpenAI", exact: true })
   ).toBeChecked();
+  await page.getByRole("tab", { name: "Setup", exact: true }).click();
   await selectChoice(page, "File storage", "No persistent storage");
   await expect(
     page
@@ -413,7 +420,7 @@ for (const width of [1440, 390]) {
       path: testInfo.outputPath("app-dark.png"),
       animations: "disabled",
     });
-    await page.getByRole("tab", { name: "Setup", exact: true }).click();
+    await page.getByRole("tab", { name: "Agent", exact: true }).click();
     await selectChoice(page, "Model gateway", "OpenRouter");
     await expect(
       page.getByRole("button", { name: "Get Code", exact: true }).first()
@@ -428,15 +435,13 @@ for (const width of [1440, 390]) {
         () => document.documentElement.scrollWidth <= window.innerWidth
       )
     ).toBe(true);
-    const setupNav = page.getByRole("navigation", { name: "Setup sections" });
-    await (width <= 760
-      ? setupNav
-          .getByLabel("Jump to category")
-          .selectOption({ label: "Platforms" })
-      : setupNav.getByRole("link", { name: "Platforms", exact: true }).click());
-    await expect(
-      page.getByRole("checkbox", { name: "Desktop", exact: true })
-    ).toBeInViewport();
+    await page.getByRole("tab", { name: "App", exact: true }).click();
+    await page.getByRole("tab", { name: "Interface", exact: true }).click();
+    const desktop = page.getByRole("checkbox", {
+      name: "Electron desktop app",
+    });
+    await desktop.scrollIntoViewIfNeeded();
+    await expect(desktop).toBeInViewport();
     await uiVerify.snapshot("platform plugins");
     await page.getByRole("tab", { name: "App", exact: true }).click();
     await page.getByRole("tab", { name: "Plugins", exact: true }).click();
@@ -639,9 +644,9 @@ test.describe("Touch setup", () => {
     await expect(warning).toHaveCount(0);
     await page.getByRole("button", { name: "Get Code", exact: true }).tap();
     await page.getByText("After installation", { exact: true }).tap();
-    await expect(page.getByLabel("Environment and access")).toContainText(
-      "DATABASE_URL"
-    );
+    await expect(
+      page.getByRole("dialog").getByLabel("Environment and access")
+    ).toContainText("DATABASE_URL");
     await page.getByRole("button", { name: "Copy Command", exact: true }).tap();
     await expect(
       page.getByRole("button", { name: "Copied", exact: true })
@@ -672,7 +677,7 @@ for (const width of [1440, 1024, 390]) {
     ).toBeHidden();
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
     await expect(
-      page.getByRole("heading", { name: "Set up your app." })
+      page.getByRole("heading", { name: "Set up your project" })
     ).toBeVisible();
     await page.evaluate(async () => await document.fonts.ready);
     const tools = page.getByRole("region", {

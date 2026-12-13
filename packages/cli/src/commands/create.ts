@@ -29,6 +29,8 @@ import {
   createSelectionFromFlags,
   promptCreateMenu,
 } from "#cli/helpers/create-menu";
+import { resolveInfrastructure } from "../../../registry/infrastructure";
+import { writeProjectHosting } from "#cli/helpers/project-hosting";
 import { resolveStorage } from "#cli/registry/storage";
 import type { InstallationSelection } from "../../../registry/installation";
 import type { AuthProvider, CoreFeatureKey, PackageManager } from "#cli/types";
@@ -186,7 +188,12 @@ const prepareCreateSetup = async (
   useDefaultModelPicker = false
 ): Promise<CreateSetup> => {
   const storage = applyStorageOptions(
-    await resolveStorage(selection.storage?.source ?? "memory", targetDir),
+    await resolveStorage(
+      selection.storage?.source ??
+        resolveInfrastructure(selection).storage ??
+        "memory",
+      targetDir
+    ),
     selection.storage?.options ?? {}
   );
   const plan = await planInstallation(
@@ -615,6 +622,7 @@ const createProject = async (
           recipe
         );
       }
+      await writeProjectHosting(stage, plan.selection);
       const eve = await installWorker(stage, plan, recipe);
       if (recipe && webSetup) {
         const lockfile = recipe.native.find((file) => file.path === "bun.lock");
@@ -654,9 +662,16 @@ const createProject = async (
         "  Follow chatjs/eve-setup.md to configure your selected EVE capabilities."
       );
     }
+    logger.log("  Follow HOSTING.md for runtime and workflow setup.");
+    if (resolveInfrastructure(selection).workflows === "postgres") {
+      logger.log(
+        `  Set WORKFLOW_POSTGRES_URL and run ${packageManager} run db:migrate`
+      );
+    }
     logger.log(`  ${packageManager} run dev`);
     return;
   }
+  logger.log("  Follow HOSTING.md for deployment and database setup.");
   printNextSteps(
     packageManager,
     project,

@@ -227,14 +227,14 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await setupTab.click();
   const setup = page.getByTestId("setup-scroll");
   await expect(setup).toContainText("DATABASE_URL");
-  await expect(setup).not.toContainText(
-    /AI_GATEWAY_API_KEY|FACTORY_BOARD_SECRET/u
-  );
+  await page.getByRole("button", { name: "Requirements" }).click();
   await expect(
-    page
-      .getByRole("region", { name: "Authentication" })
-      .getByRole("checkbox", { name: "GitHub OAuth" })
-  ).toBeChecked();
+    page.getByRole("dialog", { name: "Requirements" })
+  ).toContainText("FACTORY_BOARD_SECRET");
+  await page.keyboard.press("Escape");
+  await expect(
+    setup.getByRole("region", { name: "Authentication" })
+  ).toHaveCount(0);
   await expect(
     setup.getByRole("radiogroup", { name: "Board backend" })
   ).toBeVisible();
@@ -331,15 +331,19 @@ test("Board Setup shares and exports the chosen backend", async ({
   const setup = page.getByRole("tab", { name: "Setup", exact: true });
   await setup.click();
   const navigation = page.getByRole("navigation", { name: "Setup sections" });
-  await navigation.getByRole("link", { name: "Infrastructure" }).click();
+  await navigation.getByRole("link", { name: "Board backend" }).click();
   const backend = page.getByRole("radiogroup", { name: "Board backend" });
   const managed = backend.getByRole("radio", { name: "Vercel-managed" });
   const postgres = backend.getByRole("radio", {
     name: "Bring your own Postgres",
   });
   await expect(managed).toBeChecked();
+  await page.getByRole("tab", { name: "App", exact: true }).click();
+  await page.getByRole("tab", { name: "Interface", exact: true }).click();
   const authentication = page.getByRole("region", { name: "Authentication" });
-  await expect(authentication).toContainText("Board uses your ChatJS sign-in.");
+  await expect(authentication).toContainText(
+    "Choose at least one sign-in provider."
+  );
   await expect(authentication.locator("label")).toHaveCount(3);
   await authentication.getByText("Google", { exact: true }).click();
   await expect(
@@ -352,15 +356,14 @@ test("Board Setup shares and exports the chosen backend", async ({
   await authentication
     .getByRole("checkbox", { name: "GitHub OAuth" })
     .uncheck();
+  await setup.click();
   const storage = page.getByRole("radiogroup", {
     name: "File storage",
   });
   await expect(storage).toHaveCount(0);
-  const infrastructure = page.getByRole("region", { name: "Infrastructure" });
+  const infrastructure = page.getByTestId("setup-scroll");
   await infrastructure.scrollIntoViewIfNeeded();
-  await expect(
-    infrastructure.getByRole("heading", { name: "Database" })
-  ).toBeVisible();
+  await expect(infrastructure.locator("#setup-database h2")).toBeVisible();
   await expect(infrastructure).toContainText("DATABASE_URL");
   await expect(infrastructure).toContainText("Included with Vercel Board.");
   await uiVerify.snapshot("Board Setup with a Vercel-managed backend");
@@ -391,9 +394,11 @@ test("Board Setup shares and exports the chosen backend", async ({
   const memory = storage.getByRole("radio", { name: "No persistent storage" });
   await memory.check();
   await expect(memory).toBeChecked();
-  await expect(infrastructure).toContainText(
-    "Use temporary storage for local development."
-  );
+  await page.getByRole("button", { name: "Requirements" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Requirements" })
+  ).toContainText("Files are held in memory");
+  await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/[?&]app=agent1_/u);
   await page.reload();
   await expect(postgres).toBeChecked();
@@ -414,12 +419,15 @@ test("Board Setup shares and exports the chosen backend", async ({
 
   const shared = await configurationUrl(page, "boardBackend=postgres");
   expect(new URL(shared).searchParams.get("boardBackend")).toBe("postgres");
-  expect(new URL(shared).searchParams.get("boardAuth")).toBe("google");
+  expect(
+    decodeAppPreset(new URL(shared).searchParams.get("app") ?? "").auth
+  ).toEqual(["google"]);
   await page.goto(shared);
   await setup.click();
   await expect(postgres).toBeChecked();
   await expect(r2).toBeChecked();
   await expect(bucket).toHaveValue("factory-fixtures");
+  await page.getByRole("tab", { name: "App", exact: true }).click();
   await expect(
     authentication.getByRole("checkbox", { name: "Google OAuth" })
   ).toBeChecked();
@@ -443,7 +451,9 @@ test("Board Setup shares and exports the chosen backend", async ({
     .getByRole("dialog", { name: "Create your ChatJS app" })
     .getByText("After installation", { exact: true });
   await requirements.click();
-  const checklist = page.getByLabel("Environment and access");
+  const checklist = page
+    .getByRole("dialog")
+    .getByLabel("Environment and access");
   await expect(
     checklist.getByRole("heading", { name: "Database" })
   ).toBeVisible();
@@ -470,6 +480,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   await uiVerify.snapshot("Board requirements after installation");
   await page.screenshot({ path: testInfo.outputPath("installation.png") });
   await page.keyboard.press("Escape");
+  await setup.click();
   await managed.check();
   await getCode.click();
   expect(
@@ -499,10 +510,10 @@ test("Board shares Chat's gateway catalog and exports the selected adapter", asy
   uiVerify.disableAutoSnapshot();
   await page.setViewportSize({ width: 1440, height: 920 });
   await page.emulateMedia({ colorScheme: "light" });
-  const setup = page.getByRole("tab", { name: "Setup", exact: true });
+  const agent = page.getByRole("tab", { name: "Agent", exact: true });
   const gateway = page.getByRole("radiogroup", { name: "Model gateway" });
   await page.goto("/create");
-  await setup.click();
+  await agent.click();
   await expect(
     gateway.getByRole("radio", { name: "OpenAI Compatible" })
   ).toBeVisible();
@@ -514,7 +525,7 @@ test("Board shares Chat's gateway catalog and exports the selected adapter", asy
   expect(chatLabels).toContain("OpenAI");
 
   await page.goto("/create?ui=board");
-  await setup.click();
+  await agent.click();
   await expect(gateway.getByRole("radio")).toHaveCount(chatLabels.length);
   expect(
     await gateway
@@ -524,21 +535,23 @@ test("Board shares Chat's gateway catalog and exports the selected adapter", asy
       )
   ).toEqual(chatLabels);
   await gateway.getByRole("radio", { name: "OpenAI", exact: true }).check();
-  const gatewaySection = page.locator("#setup-gateway");
+  const gatewaySection = page.locator("#agent-gateway");
   await expect(gatewaySection).not.toContainText(
     /OPENAI_API_KEY|AI_GATEWAY_API_KEY/u
   );
   await uiVerify.snapshot("Board setup with the shared gateway catalog");
   await page.screenshot({ path: testInfo.outputPath("board-gateways.png") });
-  const agent = page.getByRole("tab", { name: "Agent", exact: true });
+
   await agent.click();
   const model = page.getByRole("textbox", { name: "Model ID" });
   await expect(model).toHaveValue("gpt-5-mini");
   await model.fill("gpt-5-nano");
   await expect(model).toHaveAttribute("aria-invalid", "false");
 
-  const shared = await configurationUrl(page, "boardGateway=openai");
-  expect(new URL(shared).searchParams.get("boardGateway")).toBe("openai");
+  const shared = await configurationUrl(page, "app=");
+  expect(
+    decodeAppPreset(new URL(shared).searchParams.get("app") ?? "").gateway
+  ).toBe("openai");
   await page.goto(shared);
   await agent.click();
   await expect(model).toHaveValue("gpt-5-nano");
@@ -556,7 +569,9 @@ test("Board shares Chat's gateway catalog and exports the selected adapter", asy
     .getByRole("dialog", { name: "Create your ChatJS app" })
     .getByText("After installation", { exact: true })
     .click();
-  const checklist = page.getByLabel("Environment and access");
+  const checklist = page
+    .getByRole("dialog")
+    .getByLabel("Environment and access");
   await expect(
     checklist.getByText("OPENAI_API_KEY", { exact: true })
   ).toBeVisible();
@@ -606,14 +621,14 @@ test("Factory template edits survive sharing and configure the generated worker"
     .getByRole("checkbox");
   await expect(repository).not.toBeChecked();
   await page.getByRole("button", { name: "Agent presets" }).click();
-  await page.getByRole("button", { name: /^Coding /u }).click();
+  await page.getByRole("menuitem", { name: "Coding", exact: true }).click();
   await expect(
     page.getByTestId("eve-skill/code-review").getByRole("checkbox")
   ).toBeChecked();
   await expect(repository).not.toBeChecked();
   await uiVerify.snapshot("Board with portable Coding preset");
   await page.getByRole("button", { name: "Agent presets" }).click();
-  await page.getByRole("button", { name: "Apply Factory template" }).click();
+  await page.getByRole("menuitem", { name: "Apply Factory template" }).click();
   await expect(repository).toBeChecked();
   const model = page.getByRole("textbox", { name: "Model ID" });
   const reasoning = page.getByLabel("Reasoning effort");
@@ -831,7 +846,7 @@ test("Board Setup exports self-hosted Factory and keeps hosting in shared links"
   uiVerify.disableAutoSnapshot();
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/create?ui=board&tab=setup");
-  const infrastructure = page.getByRole("region", { name: "Infrastructure" });
+  const infrastructure = page.getByTestId("setup-scroll");
   const hosting = infrastructure.getByRole("radiogroup", { name: "Hosting" });
   await expect(hosting.getByRole("radio", { name: "Vercel" })).toBeChecked();
   await hosting.getByText("Self-hosted", { exact: true }).click();
@@ -847,7 +862,7 @@ test("Board Setup exports self-hosted Factory and keeps hosting in shared links"
   await expect(
     infrastructure.getByRole("radio", { name: "Private disk" })
   ).toBeChecked();
-  await expect(page).toHaveURL(/boardHosting=self-hosted/u);
+  await expect(page).toHaveURL(/app=agent1_/u);
   await infrastructure.scrollIntoViewIfNeeded();
   await uiVerify.snapshot("Self-hosted Factory Board infrastructure");
   await infrastructure.screenshot({
@@ -865,16 +880,15 @@ test("Board Setup exports self-hosted Factory and keeps hosting in shared links"
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   const command = page.getByTestId("create-command");
   const selection = commandSelection(await command.textContent());
-  expect(selection.storage?.source).toBe("memory");
+  expect(selection.storage?.source).toBe("fs");
+  expect(selection.hosting?.target).toBe("self-hosted");
   expect(selection.app).toMatchObject({
     kind: "board",
     backend: "postgres",
-    hosting: "self-hosted",
   });
   await page.keyboard.press("Escape");
 
-  const url = await configurationUrl(page, "boardHosting=");
-  expect(new URL(url).searchParams.get("boardHosting")).toBe("self-hosted");
+  const url = await configurationUrl(page, "app=");
   await page.goto(url);
   await expect(
     hosting.getByRole("radio", { name: "Self-hosted" })
@@ -1094,7 +1108,7 @@ test("Board keeps its settings when applying a preset exceeds the EVE item limit
   const params = new URLSearchParams({ ui: "board", tab: "agent", app });
   await page.goto(`/create?${params}`);
   await page.getByRole("button", { name: "Agent presets" }).click();
-  await page.getByRole("button", { name: "Apply Factory template" }).click();
+  await page.getByRole("menuitem", { name: "Apply Factory template" }).click();
   await expect(
     page.getByText("Could not update project settings")
   ).toBeVisible();
@@ -1124,8 +1138,10 @@ test("Standalone worker setup, model, and sample message on a narrow screen", as
   await expect(page.getByLabel("Model ID")).toBeVisible();
   await uiVerify.snapshot("Standalone worker agent on mobile");
   await page.getByRole("tab", { name: "Setup", exact: true }).click();
+  await page.getByRole("button", { name: "Requirements" }).click();
   await expect(page.getByText("chatjs/eve-setup.md")).toBeVisible();
   await uiVerify.snapshot("Standalone worker setup on mobile");
+  await page.keyboard.press("Escape");
   await page.getByRole("tab", { name: "App", exact: true }).click();
   await expect(
     page.getByRole("link", { name: "EVE Web Chat" })
@@ -1160,3 +1176,165 @@ test("Imported channel adapters can be removed on a short screen", async ({
   await removeAdapter("web");
   await removeAdapter("chat-sdk-whatsapp");
 });
+
+test("Hosting follows the project while native workflows stay with the worker", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.goto("/create?tab=setup");
+  const tab = async (name: string) => {
+    await page.getByRole("tab", { name, exact: true }).click();
+  };
+  const provider = (name: string) =>
+    page.getByRole("radio", { name, exact: true });
+  await expect(provider("Private disk")).toHaveCount(0);
+  await provider("Self-hosted").check();
+  await expect(provider("Private disk")).toBeChecked();
+  await provider("Neon").check();
+  await provider("No persistent storage").check();
+  await tab("App");
+  await provider("Board").check();
+  await tab("Setup");
+  await expect(provider("Bring your own Postgres")).toBeChecked();
+  await expect(provider("Neon")).toBeChecked();
+  await expect(provider("No persistent storage")).toBeChecked();
+  await tab("App");
+  await provider("No web app").check();
+  await expect(
+    page.getByRole("region", { name: "Authentication" })
+  ).toHaveCount(0);
+  await tab("Setup");
+  await expect(provider("Local disk")).toBeChecked();
+  await expect(provider("Neon")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "File storage" })).toHaveCount(
+    0
+  );
+  await provider("PostgreSQL").check();
+  await expect(provider("Neon")).toBeChecked();
+  await provider("Railway").check();
+  await expect(
+    page.getByText("WORKFLOW_POSTGRES_URL", { exact: true }).first()
+  ).toBeVisible();
+  await uiVerify.snapshot(
+    "Standalone worker with durable PostgreSQL workflows"
+  );
+  await page.reload();
+  await expect(provider("Railway")).toBeChecked();
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  const selection = commandSelection(
+    await page.getByTestId("agent-command").textContent()
+  );
+  expect(selection.hosting).toEqual({
+    target: "self-hosted",
+    database: "railway",
+    workflows: "postgres",
+  });
+  expect(selection.auth).toBeUndefined();
+  expect(selection.storage).toBeUndefined();
+  expect(selection.gateway).toBeUndefined();
+  await page.goto(`/create?tab=setup&app=${encodeAppPreset(selection)}`);
+  await expect(provider("Railway")).toBeChecked();
+  await provider("Vercel").check();
+  await expect(provider("Railway")).toHaveCount(0);
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  expect(
+    commandSelection(await page.getByTestId("agent-command").textContent())
+      .hosting
+  ).toEqual({ target: "vercel" });
+});
+
+for (const ui of ["chat", "board", "none"] as const) {
+  test(`${ui} Setup presets expand into editable installation choices`, async ({
+    page,
+    uiVerify,
+  }) => {
+    uiVerify.disableAutoSnapshot();
+    await page.setViewportSize({
+      width: ui === "none" ? 390 : 1200,
+      height: 760,
+    });
+    await page.route("**/api/eve-catalog", async (route) => {
+      await route.fulfill({ json: parseEveCatalog(catalogFixture) });
+    });
+    await page.goto(`/create?tab=setup&ui=${ui}&boardBackend=postgres`);
+    const trigger = page
+      .getByRole("navigation", { name: "Setup sections" })
+      .getByRole("button", { name: "Setup presets" });
+    const presets = page.getByRole("menu", { name: "Setup presets" });
+    const item = (name: string) =>
+      presets.getByRole("menuitem", { name, exact: true });
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    await expect(trigger).toHaveText("Preset");
+    await trigger.click();
+    await item("Self-hosted").hover();
+    await expect(presets).toContainText("Hosting Vercel → Self-hosted");
+    await expect(
+      page.getByRole("radio", { name: "Vercel", exact: true })
+    ).toBeChecked();
+    expect(new URL(page.url()).searchParams.get("app")).toBeNull();
+    await uiVerify.snapshot(`${ui} infrastructure preset preview`);
+    const provider = (name: string) =>
+      page.getByRole("radio", { name, exact: true });
+    await item("Vercel").click();
+    await expect(presets).toBeHidden();
+    await expect(provider("Vercel")).toBeChecked();
+    if (ui === "board") {
+      await expect(provider("Vercel-managed")).toBeChecked();
+    }
+    if (ui !== "none") {
+      await expect(provider("Neon")).toBeChecked();
+    }
+    await trigger.click();
+    await item("Local development").click();
+    await expect(provider("Self-hosted")).toBeChecked();
+    await expect(
+      provider(ui === "none" ? "Local disk" : "No persistent storage")
+    ).toBeChecked();
+    await undo.click();
+    await expect(provider("Vercel")).toBeChecked();
+    if (ui === "board") {
+      await expect(provider("Vercel-managed")).toBeChecked();
+    }
+    await trigger.click();
+    await item("Self-hosted").click();
+    await expect(
+      provider(ui === "none" ? "PostgreSQL" : "Private disk")
+    ).toBeChecked();
+    await provider("Supabase").check();
+    await expect
+      .poll(() => {
+        const app = new URL(page.url()).searchParams.get("app");
+        return app === null
+          ? undefined
+          : decodeAppPreset(app).hosting?.database;
+      })
+      .toBe("supabase");
+    await page.reload();
+    await expect(provider("Supabase")).toBeChecked();
+    await expect(undo).toHaveCount(0);
+    await page.getByRole("button", { name: "Requirements" }).click();
+    const panel = page.getByRole("dialog", { name: "Requirements" });
+    await expect(panel).toContainText("Database · Supabase");
+    await expect(panel).toContainText(
+      ui === "none" ? "WORKFLOW_POSTGRES_URL" : "CHATJS_FILES_DIR"
+    );
+    await uiVerify.snapshot(`${ui} self-hosted requirements`);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Get Code", exact: true }).click();
+    const exported = commandSelection(
+      await page
+        .getByTestId(ui === "none" ? "agent-command" : "create-command")
+        .textContent()
+    );
+    expect(exported.hosting).toEqual({
+      target: "self-hosted",
+      database: "supabase",
+      ...(ui === "none" && { workflows: "postgres" }),
+    });
+    expect(exported.storage?.source).toBe(ui === "none" ? undefined : "fs");
+    if (ui === "board") {
+      expect(exported.app).toEqual({ kind: "board", backend: "postgres" });
+    }
+  });
+}

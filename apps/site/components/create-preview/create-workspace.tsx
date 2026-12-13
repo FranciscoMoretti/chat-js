@@ -26,7 +26,7 @@ import type { View } from "./workspace-navigation";
 import { RegistryCapabilityForm } from "./registry-capability-form";
 import { RegistrySourcesPanel } from "./registry-sources-panel";
 import { Separator } from "@/vendor/shadcn-create/styles/base-nova/ui/separator";
-import { CategoryNavigation } from "./category-navigation";
+import { AppAccess } from "./app-access";
 import { ConfigurationSection } from "./configuration-section";
 import { useInstallation } from "@/components/create-preview/installation-provider";
 import { AgentConfiguration } from "@/components/create-preview/agent-configuration";
@@ -39,7 +39,7 @@ import type {
 import { ModeSwitcher } from "@/vendor/shadcn-create/components/mode-switcher";
 import { PresetHandler } from "@/vendor/shadcn-create/components/preset-handler";
 import { PreviewOverrideProvider } from "@/vendor/shadcn-create/components/preview-override";
-import { Worker, WorkerAgent, WorkerSetup } from "./worker-workspace";
+import { Worker, WorkerAgent } from "./worker-workspace";
 import { SelectedChannels } from "./channels";
 import { Customizer } from "@/vendor/shadcn-create/components/customizer";
 import { uiBases } from "../../../../packages/registry/ui-bases";
@@ -129,6 +129,7 @@ const AppOverview = ({ open, configure, view }: WorkspaceProps) => {
         <InterfacePicker ui={ui} setUi={setUi} />
       </section>
       <SelectedChannels onEdit={manageChannels} />
+      <AppAccess />
       {ui === "none" && (
         <div className="space-y-2 border-t p-4 text-sm">
           <h2 className="font-medium">Add a web interface later</h2>
@@ -168,25 +169,17 @@ interface WorkspaceProps {
 const SettingsWorkspace = ({ view, configure }: WorkspaceProps) => {
   const { ui } = useInstallation();
   if (view === "setup") {
-    return ui === "none" ? (
-      <CategoryNavigation
-        label="Setup sections"
-        prefix="setup"
-        sections={[
-          { id: "local", title: "Local setup", icon: <Server /> },
-          { id: "check", title: "Check discovery", icon: <Boxes /> },
-        ]}
-      >
-        <WorkerSetup />
-      </CategoryNavigation>
-    ) : (
-      <SetupConfiguration />
-    );
+    return <SetupConfiguration />;
   }
   return ui === "none" ? (
     <EveCatalog
       modelSection={
-        <ConfigurationSection prefix="agent" id="model" title="Model">
+        <ConfigurationSection
+          prefix="agent"
+          id="model"
+          title="Model"
+          description="EVE uses Vercel AI Gateway for this standalone worker."
+        >
           <WorkerAgent />
         </ConfigurationSection>
       }
@@ -314,7 +307,7 @@ export const CreateWorkspace = () => {
       } else if (
         destination === "tools" ||
         destination === "model" ||
-        destination === "sandbox"
+        destination === "gateway"
       ) {
         next = "agent";
       }

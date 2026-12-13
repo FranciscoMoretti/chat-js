@@ -1,0 +1,149 @@
+import { test, expect } from "bun:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { installationSelectionSchema } from "../../../registry/installation";
+import {
+  resolveInfrastructure,
+  withHostingTarget,
+} from "../../../registry/infrastructure";
+import { decodeAppPreset, encodeAppPreset } from "../../../registry/app-preset";
+import { createSelectionFromFlags } from "./create-menu";
+import { writeProjectHosting } from "./project-hosting";
+import { writeAgentConfiguration } from "./agent-configuration";
+
+test.each(["chat", "board"] as const)(
+  "%s defaults to private disk on a Node host and preserves explicit storage",
+  async (app) => {
+    const project = await createSelectionFromFlags(".", {
+      app,
+      hosting: "self-hosted",
+      database: "neon",
+    });
+    const plan = resolveInfrastructure(project);
+    expect(plan).toMatchObject({
+      database: "neon",
+      workflows: "postgres",
+      storage: "fs",
+      sandbox: app === "chat",
+    });
+    expect(
+      resolveInfrastructure(withHostingTarget(project, "vercel")).storage
+    ).toBe("vercel-blob");
+    const memory = await createSelectionFromFlags(".", {
+      app,
+      hosting: "self-hosted",
+      storageProvider: "memory",
+    });
+    expect(resolveInfrastructure(memory).storage).toBe("memory");
+    const remote = { source: "r2", options: { bucket: "shared" } };
+    expect(
+      withHostingTarget({ ...project, storage: remote }, "vercel").storage
+    ).toEqual(remote);
+  }
+);
+
+test("managed Board includes storage but keeps the accounts database", async () => {
+  const project = await createSelectionFromFlags(".", {
+    app: "board",
+    database: "supabase",
+  });
+  expect(resolveInfrastructure(project)).toMatchObject({
+    database: "supabase",
+    board: "managed",
+    storage: undefined,
+    sandbox: false,
+  });
+  expect(project.storage).toBeUndefined();
+  expect(project.sandbox).toBeUndefined();
+  expect(withHostingTarget(project, "self-hosted").app).toEqual({
+    kind: "board",
+    backend: "postgres",
+  });
+});
+
+test("a native worker only requests dependencies used by the selected channels and world", async () => {
+  const project = await createSelectionFromFlags(".", {
+    app: "none",
+    hosting: "self-hosted",
+  });
+  expect(resolveInfrastructure(project)).toMatchObject({
+    database: undefined,
+    storage: undefined,
+    workflows: "local",
+    web: false,
+    redis: false,
+  });
+  expect(
+    resolveInfrastructure({ ...project, channels: ["whatsapp"] }).redis
+  ).toBe(true);
+  const hosted = await createSelectionFromFlags(".", {
+    app: "none",
+    hosting: "self-hosted",
+    workflows: "postgres",
+    database: "railway",
+  });
+  const selection = decodeAppPreset(encodeAppPreset(hosted));
+  expect(selection.hosting).toEqual({
+    target: "self-hosted",
+    database: "railway",
+    workflows: "postgres",
+  });
+  const cwd = await mkdtemp(path.join(tmpdir(), "native-hosting-"));
+  try {
+    await writeFile(
+      path.join(cwd, "package.json"),
+      JSON.stringify({
+        scripts: { dev: "eve dev" },
+        dependencies: { eve: "1.10.0" },
+      })
+    );
+    await writeProjectHosting(cwd, selection);
+    await writeAgentConfiguration(
+      cwd,
+      selection.agent,
+      undefined,
+      resolveInfrastructure(selection).workflows === "postgres"
+    );
+    const contents = async (file: string) =>
+      await Bun.file(path.join(cwd, file)).text();
+    expect(JSON.parse(await contents("package.json"))).toMatchObject({
+      scripts: { dev: "eve dev", "db:migrate": "bootstrap" },
+      dependencies: { "@workflow/world-postgres": "5.1.1" },
+    });
+    expect(await contents("HOSTING.md")).toContain("Railway");
+    expect(await contents(".env.example")).toContain("WORKFLOW_POSTGRES_URL=");
+    expect(await contents("agent.config.ts")).toContain(
+      'world: "@workflow/world-postgres"'
+    );
+    expect(await contents("agent.config.ts")).not.toContain("projectAgent");
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  { app: { kind: "board", backend: "managed" }, storage: { source: "s3" } },
+  { storage: { source: "fs" } },
+  { storage: { source: "@chatjs/fs-storage" } },
+  {
+    app: { kind: "none" },
+    hosting: { target: "vercel", workflows: "postgres" },
+  },
+  {
+    app: { kind: "none" },
+    hosting: { target: "self-hosted", database: "neon" },
+  },
+  {
+    app: { kind: "chat" },
+    hosting: { target: "self-hosted", workflows: "local" },
+  },
+  { app: { kind: "board", backend: "postgres", hosting: "self-hosted" } },
+  {
+    app: { kind: "board", backend: "managed" },
+    hosting: { target: "self-hosted" },
+  },
+  { hosting: { target: "self-hosted", databaseUrl: "secret" } },
+])("rejects incompatible or unsupported infrastructure %j", (input) => {
+  expect(installationSelectionSchema.safeParse(input).success).toBe(false);
+});

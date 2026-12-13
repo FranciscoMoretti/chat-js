@@ -1,3 +1,4 @@
+import { databaseProviders, hostingTargets } from "./infrastructure";
 import { z } from "zod";
 import { projectChannelIds } from "./project-channels";
 import {
@@ -18,6 +19,7 @@ import type { InstallationCatalogItem } from "./installation-catalog";
 import type { CreateIcon } from "./create-icons";
 
 export const createSections = [
+  { value: "app", label: "App" },
   { value: "appearance", label: "Appearance" },
   { value: "plugins", label: "Plugins" },
   { value: "agent", label: "Agent" },
@@ -75,11 +77,38 @@ type Field = FieldMetadata &
 
 // Public keys also name the CLI flags. Registry-backed choices are discovered at runtime.
 export const createCatalog = {
+  hosting: {
+    section: "setup",
+    label: "Hosting",
+    kind: "single",
+    schema: z.enum(hostingTargets),
+    description: "Deployment target (vercel or self-hosted).",
+  },
+  database: {
+    section: "setup",
+    label: "Database",
+    kind: "single",
+    schema: z.enum(databaseProviders),
+    description: "PostgreSQL provider (postgres, neon, supabase or railway).",
+  },
+  workflows: {
+    section: "setup",
+    label: "Workflows",
+    kind: "single",
+    schema: z.enum(["local", "postgres"]),
+    description: "Self-hosted standalone workflow storage (local or postgres).",
+  },
+  boardBackend: {
+    section: "setup",
+    label: "Board backend",
+    kind: "single",
+    schema: z.enum(["managed", "postgres"]),
+    description: "Board service (managed or postgres).",
+  },
   gateway: {
     add: "flag",
-    section: "setup",
+    section: "agent",
     label: "Model gateway",
-    menu: { value: "gateway", label: "Models & Gateways" },
     kind: "single",
     source: "gateway",
     description: "Choose how your app connects to AI models.",
@@ -92,7 +121,6 @@ export const createCatalog = {
     add: "flag",
     section: "setup",
     label: "File storage",
-    menu: { value: "infrastructure", label: "Infrastructure" },
     kind: "single",
     source: "storage",
     description: "Choose where attachments and generated files will live.",
@@ -112,7 +140,7 @@ export const createCatalog = {
   },
   sandboxProvider: {
     add: "flag",
-    section: "agent",
+    section: "setup",
     label: "Sandbox",
     kind: "single",
     source: "sandbox",
@@ -202,7 +230,7 @@ export const createCatalog = {
     schema: z.boolean(),
   },
   electron: {
-    section: "setup",
+    section: "app",
     label: "Electron desktop app",
     menu: { value: "platforms", label: "Platforms" },
     kind: "toggle",
@@ -211,7 +239,7 @@ export const createCatalog = {
     schema: z.boolean(),
   },
   auth: {
-    section: "setup",
+    section: "app",
     label: "Authentication",
     kind: "multiple",
     choices: authProviders,
@@ -243,6 +271,7 @@ export const createFlag = (key: CreateFieldKey): string =>
 
 export const commonStorageIds: readonly SupportedStorageId[] = [
   "memory",
+  "fs",
   "vercel-blob",
   "s3",
   "r2",
@@ -279,10 +308,6 @@ export const addProviderKeys = addFlagKeys.filter(
 export const removeFlagKeys = createFieldKeys.filter(
   (key): key is FieldKeysMatching<{ remove: string }> =>
     "remove" in createCatalog[key]
-);
-
-export const setupMenu = Object.values(createCatalog).flatMap((field) =>
-  field.section === "setup" && "menu" in field ? [field.menu] : []
 );
 
 export const registryChoices = (
