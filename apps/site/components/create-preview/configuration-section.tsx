@@ -20,7 +20,7 @@ export const ConfigurationSection = ({
   <section
     id={`${prefix}-${id}`}
     aria-label={title}
-    className="scroll-mt-6 border-b pb-9 last:border-0"
+    className="create-configuration-section"
   >
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div>

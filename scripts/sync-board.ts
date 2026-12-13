@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { application } from "../apps/board/app.config";
+import { resolveInfrastructure } from "../packages/registry/infrastructure";
 import { nextHost } from "../packages/web/next-host";
 import { generateInstallation } from "../packages/registry/scripts/installation-generator";
 import { publishFiles } from "../packages/registry/scripts/registry-mirror/publish";
@@ -11,10 +12,14 @@ const root = path.resolve(import.meta.dir, "..");
 const board = path.join(root, "apps/board");
 const manifestPath = path.join(board, ".host-manifest.json");
 await withMirrorLock(`${manifestPath}.lock`, async () => {
+  const app = { kind: "board", backend: application.boardBackend } as const;
+  const hosting = { target: application.boardHosting };
+  const plan = resolveInfrastructure({ app, hosting });
   const installation = await generateInstallation({
-    app: { kind: "board", backend: application.boardBackend },
+    app,
+    hosting,
     gateway: "vercel",
-    storage: { source: "vercel-blob" },
+    storage: { source: plan.storage ?? "memory" },
     plugins: ["board-search"],
     tools: [],
   });

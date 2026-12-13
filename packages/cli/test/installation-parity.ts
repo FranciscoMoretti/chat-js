@@ -16,6 +16,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { InstallationSelection } from "../../registry/installation";
+import { renderHostingGuide } from "../src/helpers/project-hosting";
 import { writeAgentConfiguration } from "../src/helpers/agent-configuration";
 import { parsePackageJson } from "../src/helpers/package-manifest";
 import formatConfig from "../../../apps/chat/oxfmt.config";
@@ -120,6 +121,10 @@ export const verifyInstallationParity = async (
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
       .join(" "),
   });
+  predicted.files.set(
+    "HOSTING.md",
+    new TextEncoder().encode(renderHostingGuide(selection))
+  );
   if (selection.plugins.includes("desktop")) {
     const bytes = predicted.files.get("tsconfig.json");
     if (!bytes) {

@@ -1,7 +1,7 @@
 import { log } from "@clack/prompts";
 import type { Option } from "@clack/prompts";
 import { back, choose, chooseMany, promptValue } from "#cli/helpers/prompts";
-import { editSandbox } from "#cli/helpers/create-providers";
+import { editGateway } from "#cli/helpers/create-providers";
 import { itemAddress, listTools, readItem } from "#cli/registry/shadcn";
 import { registryItems } from "../../../registry/registry-items";
 import { installationCatalog } from "../../../registry/installation-catalog";
@@ -367,7 +367,6 @@ export const editAgent = async (
   selection: InstallationSelection,
   cwd: string
 ): Promise<void> => {
-  const board = selection.app?.kind === "board";
   const categories = [
     ...Object.entries(eveCategories).map(([value, label]) => ({
       value,
@@ -385,9 +384,9 @@ export const editAgent = async (
     const section = await choose("What would you like to configure in Agent?", [
       { value: "preset", label: "Apply an agent preset" },
       ...categories,
-      ...(board || selection.app?.kind === "none"
+      ...(selection.app?.kind === "none"
         ? []
-        : [{ value: "sandbox", label: createCatalog.sandboxProvider.label }]),
+        : [{ value: "gateway", label: createCatalog.gateway.label }]),
       { value: "address", label: "Manage capabilities by address" },
       back,
     ]);
@@ -419,8 +418,8 @@ export const editAgent = async (
           channels.includes(channel)
         );
       }
-    } else if (section === "sandbox") {
-      await editSandbox(selection, cwd);
+    } else if (section === "gateway") {
+      await editGateway(selection, cwd);
     } else if (section === "address") {
       await editEveAddresses(selection);
     } else if (section === "tool") {

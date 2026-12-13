@@ -1,27 +1,15 @@
 import { defineApplication } from "../../packages/registry/define-application";
 
 const boardBackends = ["managed", "postgres"] as const;
-const boardHostingOptions = ["vercel", "self-hosted"] as const;
-
 export const boardApplication = defineApplication((z) => ({
-  selection: z
-    .strictObject({
-      kind: z.literal("board"),
-      backend: z.enum(boardBackends).default("managed"),
-      hosting: z.enum(boardHostingOptions).optional(),
-    })
-    .refine(
-      ({ hosting, backend }) =>
-        hosting !== "self-hosted" || backend === "postgres",
-      {
-        path: ["backend"],
-        message: "Select Postgres for self-hosted Board.",
-      }
-    ),
+  selection: z.strictObject({
+    kind: z.literal("board"),
+    backend: z.enum(boardBackends).default("managed"),
+  }),
   label: "Board",
   backends: boardBackends,
-  hostingOptions: boardHostingOptions,
   dependencies: ["database", "board"],
+  infrastructure: { database: true, files: true, sandbox: false },
   modelPicker: false,
   desktop: false,
   setup: [

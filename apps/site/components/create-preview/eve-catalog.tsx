@@ -1,6 +1,7 @@
 "use client";
 
-import { ListFilter, Layers } from "lucide-react";
+import { ListFilter } from "lucide-react";
+import { useWorkspaceNavigation } from "./workspace-navigation";
 import { CategoryNavigation } from "./category-navigation";
 
 import { AgentCategoryIcon } from "./agent-category-icon";
@@ -22,19 +23,16 @@ import {
 } from "../../../../packages/registry/eve-catalog";
 import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/vendor/shadcn-create/styles/base-nova/ui/dialog";
+import { PresetActions } from "./preset-actions";
+import { resolveAgentCapabilities } from "../../../../packages/registry/agent-capabilities";
+import { factoryProject } from "../../../../packages/registry/project-templates";
+import { boardItemsFor } from "../create-board-agent";
 import { ChoiceSearch } from "./choice-search";
 import { useInstallation } from "./installation-provider";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
 import {
   agentPresetIds,
+  applyAgentPreset,
   agentPresets,
 } from "../../../../packages/registry/agent-presets";
 
@@ -158,68 +156,66 @@ const agentGroups = ({
     );
 };
 
-const AgentPresets = () => {
-  const { ui, applyPreset, applyFactory } = useInstallation();
-  const [open, setOpen] = useState(false);
+const capabilityChanges = (
+  before: readonly string[],
+  after: readonly string[]
+) => {
+  const categories = [
+    ["tool/", "Tools"],
+    ["skill/", "Skills"],
+    ["instructions/", "Instructions"],
+    ["integration/", "Integrations"],
+    ["@chatjs/deep-research", "Deep Research"],
+  ];
+  return categories.flatMap(([prefix, title]) => {
+    const from = before.filter((item) => item.startsWith(prefix));
+    const to = after.filter((item) => item.startsWith(prefix));
+    if (from.length !== to.length) {
+      return [`${title} ${from.length} → ${to.length}`];
+    }
+    return from.some((item) => !to.includes(item)) ? [`${title} updated`] : [];
+  });
+};
+
+const AgentPresets = ({ enabled }: { enabled: readonly string[] }) => {
+  const { ui, installation, applyPreset, applyFactory } = useInstallation();
+  if (!installation) {
+    return null;
+  }
+  const preview = (id: (typeof agentPresetIds)[number], factory = false) => {
+    const project = applyAgentPreset(installation, id);
+    const next = new Set(resolveAgentCapabilities(ui, project).selected);
+    if (ui === "board") {
+      for (const item of boardItemsFor(
+        factory ? factoryProject.eve : enabled
+      )) {
+        next.add(item);
+      }
+    }
+    return capabilityChanges(enabled, [...next]);
+  };
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <Button variant="outline" size="sm" aria-label="Agent presets" />
-        }
-      >
-        <Layers aria-hidden="true" />
-        Presets
-      </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-auto">
-        <DialogHeader>
-          <DialogTitle>Agent presets</DialogTitle>
-          <DialogDescription>
-            Choose a starting point for your agent. This replaces the previous
-            preset’s tools, skills and instructions. You can edit them
-            afterwards.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-2">
-          {agentPresetIds.map((id) => (
-            <Button
-              key={id}
-              variant="outline"
-              className="h-auto flex-col items-start justify-start gap-1 p-3 text-left whitespace-normal"
-              onClick={() => {
-                applyPreset(id);
-                setOpen(false);
-              }}
-            >
-              <span className="font-medium">{agentPresets[id].label}</span>
-              <span className="text-muted-foreground text-sm leading-relaxed font-normal">
-                {agentPresets[id].description}
-              </span>
-            </Button>
-          ))}
-        </div>
-        {ui === "board" && (
-          <div className="grid justify-items-start gap-2 border-t pt-4">
-            <h3 className="text-sm font-medium">Board project template</h3>
-            <p className="text-muted-foreground text-sm leading-relaxed">
-              Factory combines Coding with Board Search, development workflows
-              and a sandbox. Repository access depends on the current Board
-              thread.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                applyFactory();
-                setOpen(false);
-              }}
-            >
-              Apply Factory template
-            </Button>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+    <PresetActions
+      scope="agent"
+      options={agentPresetIds.map((id) => ({
+        ...agentPresets[id],
+        preview: () => preview(id),
+        handleApply: () => {
+          applyPreset(id);
+        },
+      }))}
+      template={
+        ui === "board"
+          ? {
+              label: "Apply Factory template",
+              description:
+                "Coding with Board Search, workflows and a sandbox. Repository access depends on the thread.",
+              preview: () => preview("coding", true),
+              handleApply: applyFactory,
+            }
+          : undefined
+      }
+    />
   );
 };
 
@@ -238,8 +234,6 @@ export const EveCatalog = ({
   readonly children?: ReactNode;
   readonly modelSection?: ReactNode;
 }) => {
-  const { ui } = useInstallation();
-
   const choices = useCatalogChoices();
   const {
     board,
@@ -268,7 +262,7 @@ export const EveCatalog = ({
     { revalidateOnFocus: false, shouldRetryOnError: false }
   );
   const [queries, setQueries] = useState(() => new Map<string, string>());
-  const [selectedOnly, setSelectedOnly] = useState(false);
+  const { selectedOnly, setSelectedOnly } = useWorkspaceNavigation();
   const groupOptions = {
     ...choices,
     data: catalogItems,
@@ -305,9 +299,9 @@ export const EveCatalog = ({
           />
         }
         prefix="agent"
-        headerAction={<AgentPresets />}
+        headerAction={<AgentPresets enabled={enabled} />}
         sections={[
-          ...(modelSection === undefined
+          ...(selectedOnly || modelSection === undefined
             ? []
             : [
                 {
@@ -344,20 +338,6 @@ export const EveCatalog = ({
               />
             ),
           })),
-          ...(ui === "none" || board
-            ? []
-            : [
-                {
-                  id: "sandbox",
-                  title: "Sandbox",
-                  icon: (
-                    <AgentCategoryIcon
-                      category="sandbox"
-                      className="size-3.5 shrink-0"
-                    />
-                  ),
-                },
-              ]),
         ]}
         action={
           <Button
@@ -374,12 +354,16 @@ export const EveCatalog = ({
                 ?.scrollTo({ top: 0 });
             }}
           >
-            <ListFilter aria-hidden="true" /> Selected · {selectedCount}
+            <ListFilter aria-hidden="true" />
+            <span>
+              <span className="max-[440px]:sr-only">Selected · </span>
+              {selectedCount}
+            </span>
           </Button>
         }
       >
-        <div className="min-w-0 space-y-7">
-          {modelSection}
+        <div className="min-w-0">
+          {!selectedOnly && modelSection}
           {!board && installation && unavailable.length > 0 && (
             <ConfigurationSection
               prefix="agent"
@@ -442,10 +426,7 @@ export const EveCatalog = ({
               No capabilities selected yet.
             </p>
           )}
-          <div
-            data-testid="capability-list"
-            className="space-y-7 [&>section]:scroll-mt-20 [&>section]:lg:scroll-mt-6"
-          >
+          <div data-testid="capability-list">
             {groups.map((group) => {
               const input = queries.get(group.id) ?? "";
               const query = input.trim().toLowerCase();

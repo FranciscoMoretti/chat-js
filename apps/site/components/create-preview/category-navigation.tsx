@@ -29,8 +29,8 @@ export const CategoryNavigation = ({
   readonly label: string;
   readonly prefix: "agent" | "setup";
   readonly sections: readonly Category[];
-  readonly headerAction?: ReactNode;
-  readonly action?: ReactNode;
+  readonly headerAction: ReactNode;
+  readonly action: ReactNode;
   readonly search?: ReactNode;
   readonly children: ReactNode;
   readonly channelCount?: number;
@@ -51,6 +51,7 @@ export const CategoryNavigation = ({
       ]
     : sections;
   const ref = useRef<HTMLElement>(null);
+  const links = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(destination ?? sections[0]?.id);
   const ids = sections.map((s) => s.id).join(" ");
   const index = channel
@@ -60,6 +61,10 @@ export const CategoryNavigation = ({
         items.findIndex((s) => s.id === active)
       );
   const current = items[index]?.id;
+  // Keep long lists in sync with scrolling and the Previous / Next buttons.
+  useEffect(() => {
+    links.current?.children.item(index)?.scrollIntoView({ block: "nearest" });
+  }, [index]);
   const jump = (id: string) => {
     if (id === "channels") {
       open("channels");
@@ -72,6 +77,8 @@ export const CategoryNavigation = ({
     const section = ref.current?.querySelector(
       `#${CSS.escape(`${prefix}-${id}`)}`
     );
+    setActive(id);
+    remember(prefix, id);
     section?.scrollIntoView({ block: "start" });
     const heading = section?.querySelector("h2");
     if (heading) {
@@ -89,30 +96,44 @@ export const CategoryNavigation = ({
   }, [channel, destination, prefix, ref]);
   useEffect(() => {
     const container = ref.current;
-    const observer = new AbortController();
+    const targets = ids.split(" ").flatMap((id) => {
+      const el = container?.querySelector(`#${CSS.escape(`${prefix}-${id}`)}`);
+      return el ? [{ id, el }] : [];
+    });
+    const first = targets.at(0);
+    // Use the heading's scroll margin as the activation threshold, including
+    // after responsive layout changes or an asynchronously loaded catalog.
+    let inset = 0;
+    const update = () => {
+      if (!container || !first) {
+        return;
+      }
+      const top = container.getBoundingClientRect().top + inset;
+      const nearest =
+        targets.findLast(({ el }) => el.getBoundingClientRect().top <= top) ??
+        first;
+      setActive(nearest.id);
+      remember(prefix, nearest.id);
+    };
+    const measure = () => {
+      if (first) {
+        const margin = getComputedStyle(first.el).scrollMarginTop;
+        inset = Number(margin.replace("px", "")) + 1;
+        update();
+      }
+    };
+    const resize = new ResizeObserver(measure);
     if (container && !channel) {
-      const targets = ids.split(" ").flatMap((id) => {
-        const el = container.querySelector(`#${CSS.escape(`${prefix}-${id}`)}`);
-        return el ? [{ id, el }] : [];
-      });
-      const update = () => {
-        const top = container.getBoundingClientRect().top + 64;
-        const nearest =
-          targets.findLast(({ el }) => el.getBoundingClientRect().top <= top) ??
-          targets[0];
-        if (targets.length > 0) {
-          setActive(nearest.id);
-          remember(prefix, nearest.id);
-        }
-      };
-      update();
-      container.addEventListener("scroll", update, {
-        passive: true,
-        signal: observer.signal,
-      });
+      resize.observe(container);
+      for (const { el } of targets) {
+        resize.observe(el);
+      }
+      measure();
+      container.addEventListener("scroll", update, { passive: true });
     }
     return () => {
-      observer.abort();
+      container?.removeEventListener("scroll", update);
+      resize.disconnect();
     };
   }, [channel, ids, prefix, remember, ref]);
   const step = (i: number) => {
@@ -161,10 +182,8 @@ export const CategoryNavigation = ({
     <div className="create-settings-grid">
       <nav className="create-categories" aria-label={label}>
         <div className="create-rail-title">
-          <div>{agent ? "Agent settings" : "Project setup"}</div>
-          {headerAction ?? (
-            <span>{{ none: "Worker", board: "Board", chat: "Chat" }[ui]}</span>
-          )}
+          <span>{agent ? "Agent settings" : "Project setup"}</span>
+          {headerAction}
         </div>
         {search}
         <select
@@ -180,19 +199,19 @@ export const CategoryNavigation = ({
             </option>
           ))}
         </select>
-        <div className="create-rail-links">
+        <div ref={links} className="create-rail-links">
           {items.map(({ id, title, icon, count, detail }) => {
+            const summary =
+              detail ??
+              (count !== undefined && count > 0
+                ? `${count} selected`
+                : undefined);
             const contents = (
               <>
                 {icon}
-                <span>
-                  {title}
-                  {detail !== undefined && (
-                    <span className="create-category-detail">{detail}</span>
-                  )}
-                </span>
-                {count !== undefined && count > 0 && (
-                  <small>{count} selected</small>
+                <span>{title}</span>
+                {summary !== undefined && (
+                  <small title={summary}>{summary}</small>
                 )}
               </>
             );

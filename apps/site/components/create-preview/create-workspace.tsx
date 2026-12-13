@@ -10,7 +10,16 @@ import {
   Puzzle,
   Server,
 } from "lucide-react";
-import { useCallback, useMemo, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  startTransition,
+  useOptimistic,
+  useCallback,
+  useMemo,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useMounted } from "@/vendor/shadcn-create/hooks/use-mounted";
 import { Brand } from "@/components/brand";
@@ -26,7 +35,7 @@ import type { View } from "./workspace-navigation";
 import { RegistryCapabilityForm } from "./registry-capability-form";
 import { RegistrySourcesPanel } from "./registry-sources-panel";
 import { Separator } from "@/vendor/shadcn-create/styles/base-nova/ui/separator";
-import { CategoryNavigation } from "./category-navigation";
+import { AppAccess } from "./app-access";
 import { ConfigurationSection } from "./configuration-section";
 import { useInstallation } from "@/components/create-preview/installation-provider";
 import { AgentConfiguration } from "@/components/create-preview/agent-configuration";
@@ -39,7 +48,7 @@ import type {
 import { ModeSwitcher } from "@/vendor/shadcn-create/components/mode-switcher";
 import { PresetHandler } from "@/vendor/shadcn-create/components/preset-handler";
 import { PreviewOverrideProvider } from "@/vendor/shadcn-create/components/preview-override";
-import { Worker, WorkerAgent, WorkerSetup } from "./worker-workspace";
+import { Worker, WorkerAgent } from "./worker-workspace";
 import { SelectedChannels } from "./channels";
 import { Customizer } from "@/vendor/shadcn-create/components/customizer";
 import { uiBases } from "../../../../packages/registry/ui-bases";
@@ -129,6 +138,7 @@ const AppOverview = ({ open, configure, view }: WorkspaceProps) => {
         <InterfacePicker ui={ui} setUi={setUi} />
       </section>
       <SelectedChannels onEdit={manageChannels} />
+      <AppAccess />
       {ui === "none" && (
         <div className="space-y-2 border-t p-4 text-sm">
           <h2 className="font-medium">Add a web interface later</h2>
@@ -168,25 +178,17 @@ interface WorkspaceProps {
 const SettingsWorkspace = ({ view, configure }: WorkspaceProps) => {
   const { ui } = useInstallation();
   if (view === "setup") {
-    return ui === "none" ? (
-      <CategoryNavigation
-        label="Setup sections"
-        prefix="setup"
-        sections={[
-          { id: "local", title: "Local setup", icon: <Server /> },
-          { id: "check", title: "Check discovery", icon: <Boxes /> },
-        ]}
-      >
-        <WorkerSetup />
-      </CategoryNavigation>
-    ) : (
-      <SetupConfiguration />
-    );
+    return <SetupConfiguration />;
   }
   return ui === "none" ? (
     <EveCatalog
       modelSection={
-        <ConfigurationSection prefix="agent" id="model" title="Model">
+        <ConfigurationSection
+          prefix="agent"
+          id="model"
+          title="Model"
+          description="EVE uses Vercel AI Gateway for this standalone worker."
+        >
           <WorkerAgent />
         </ConfigurationSection>
       }
@@ -268,7 +270,24 @@ const parentSection = {
 export const CreateWorkspace = () => {
   const mounted = useMounted();
   const { ui, installation } = useInstallation();
-  const [tab, setTab] = useQueryState("tab", parser);
+  // A pending settings write can briefly replay the previous query. Keep
+  // the requested editor mounted until the router commits the tab change.
+  const search = useSearchParams();
+  const [, writeTab] = useQueryState("tab", parser);
+  const [tab, selectTab] = useOptimistic(
+    parser.parse(search.get("tab") ?? "") ?? parser.defaultValue
+  );
+  const setTab = useCallback(
+    (next: View) => {
+      const committed = writeTab(next);
+      startTransition(async () => {
+        selectTab(next);
+        await committed;
+      });
+    },
+    [selectTab, writeTab]
+  );
+  const [selectedOnly, setSelectedOnly] = useState(false);
   const [request, setRequest] = useState<{
     view: View;
     destination?: SetupDestination;
@@ -291,6 +310,9 @@ export const CreateWorkspace = () => {
   const open = useCallback(
     (next: View, destination?: string) => {
       const returning = view === "channels" && next === "agent";
+      if (parentSection[next] !== "agent") {
+        setSelectedOnly(false);
+      }
       setRequest({
         view: next,
         section:
@@ -302,7 +324,7 @@ export const CreateWorkspace = () => {
           )
         ),
       });
-      void setTab(next);
+      setTab(next);
     },
     [setTab, ui, view]
   );
@@ -314,12 +336,13 @@ export const CreateWorkspace = () => {
       } else if (
         destination === "tools" ||
         destination === "model" ||
-        destination === "sandbox"
+        destination === "gateway"
       ) {
+        setSelectedOnly(false);
         next = "agent";
       }
       setRequest({ view: next, destination });
-      void setTab(next);
+      setTab(next);
     },
     [setTab]
   );
@@ -361,10 +384,12 @@ export const CreateWorkspace = () => {
       view,
       open,
       configure,
+      selectedOnly,
+      setSelectedOnly,
       remember,
       destination: request?.view === view ? request.section : undefined,
     }),
-    [view, open, configure, remember, request]
+    [view, open, configure, selectedOnly, remember, request]
   );
   if (ui === "none" && !installation) {
     return <InvalidInstallation />;

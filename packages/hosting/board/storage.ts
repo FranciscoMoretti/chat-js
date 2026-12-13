@@ -61,7 +61,7 @@ export const createBoardStorage = <Options extends object>(options: {
   storageOptions: Options;
   createFiles: (options: Options) => Files;
 }): BlobStore => {
-  if (options.diskDirectory !== undefined && options.provider === "memory") {
+  if (options.diskDirectory !== undefined && options.provider === "fs") {
     return diskStorage(options.diskDirectory);
   }
   const vercel = options.provider === "vercel-blob" ? vercelBlob() : undefined;

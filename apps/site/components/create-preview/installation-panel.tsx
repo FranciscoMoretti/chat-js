@@ -37,6 +37,7 @@ import {
   SelectValue,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/select";
 import {
+  authProviderEnv,
   composerPickerChoice,
   pickerOptions,
   withComposerPickerChoice,
@@ -122,19 +123,19 @@ export const InstallationChecklist = () => {
     resolution,
     ui,
     boardBackend,
-    boardHosting,
+    projectHosting,
     factoryGateway,
     factoryStorage,
-    boardAuth,
+    projectAuth,
   } = useInstallation();
   if (ui === "board") {
     return (
       <Checklist
         requirements={factoryRequirements(
           boardBackend,
-          boardHosting,
+          projectHosting,
           factoryGateway,
-          boardAuth,
+          projectAuth,
           factoryStorage
         )}
       />
@@ -153,7 +154,25 @@ export const InstallationChecklist = () => {
   return (
     <Checklist
       requirements={[
-        databaseRequirement("chat"),
+        databaseRequirement("chat", projectHosting?.database),
+        {
+          title: "App secrets",
+          variables: ["AUTH_SECRET", "EVE_GATEWAY_SECRET"],
+        },
+        {
+          title: "Account sign-in",
+          variables: projectAuth.flatMap(
+            (provider) => authProviderEnv[provider]
+          ),
+        },
+        ...(resolution?.selection.storage?.source === "fs"
+          ? [
+              {
+                title: "Private disk",
+                variables: ["CHATJS_FILES_DIR (optional)"],
+              },
+            ]
+          : []),
         ...(requirements.length > 0 ? [{ variables: requirements }] : []),
       ]}
     />

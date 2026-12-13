@@ -1,15 +1,8 @@
 "use client";
 
-import {
-  createCatalog,
-  registryChoices,
-} from "../../../../packages/registry/create-catalog";
-import { CapabilityRow } from "./capability-row";
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@/vendor/shadcn-create/styles/base-nova/ui/radio-group";
-import { AgentCategoryIcon } from "./agent-category-icon";
+import { ConfigurationSection } from "./configuration-section";
+import { ModelGateway } from "./provider-choices";
+import { WorkerAgent } from "./worker-workspace";
 import { EveCatalog } from "./eve-catalog";
 import { BoardAgentConfiguration } from "./board-agent-configuration";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
@@ -17,84 +10,6 @@ import { InvalidInstallation } from "./installation-panel";
 import { useInstallation } from "./installation-provider";
 import type { ConfigureSetup } from "./setup-guidance";
 import { setupActions } from "./setup-guidance";
-
-const sandboxVisualIds: Readonly<Record<string, string>> = {
-  vercel: "setup/vercel",
-  "just-bash": "tool/bash",
-};
-const AgentSandbox = () => {
-  const { catalog, installation, update } = useInstallation();
-  return (
-    <section
-      id="agent-sandbox"
-      aria-label="Sandbox"
-      className="scroll-mt-20 border-t pt-7 lg:scroll-mt-6"
-    >
-      <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-        <AgentCategoryIcon category="sandbox" />
-        Sandbox
-      </h2>
-      <RadioGroup
-        aria-label="Sandbox"
-        className="mt-5 grid gap-3 md:grid-cols-2"
-        value={
-          installation?.[createCatalog.sandboxProvider.target] ??
-          createCatalog.sandboxProvider.defaultValue
-        }
-        onValueChange={(value) => {
-          if (installation && typeof value === "string") {
-            update({ ...installation, sandbox: value });
-          }
-        }}
-      >
-        {registryChoices(catalog, createCatalog.sandboxProvider.source).map(
-          (item) => {
-            const id = item.value;
-            const controlId = `agent-sandbox-${id}`;
-            return (
-              <CapabilityRow
-                key={id}
-                title={item.label}
-                description={item.hint}
-                visualId={sandboxVisualIds[id] ?? `sandbox/${id}`}
-                category="sandbox"
-                source="EVE"
-                docs={
-                  id === "default"
-                    ? "https://eve.dev/docs/sandbox/default"
-                    : undefined
-                }
-                details={
-                  id === "default" ? (
-                    <div className="space-y-0.5 pt-2">
-                      <p className="text-popover-foreground font-medium">
-                        Self-hosted production
-                      </p>
-                      <p>
-                        Run Docker during the build, or choose a sandbox
-                        provider.
-                      </p>
-                    </div>
-                  ) : undefined
-                }
-                controlId={controlId}
-                checked={(installation?.sandbox ?? "default") === id}
-                control={
-                  <RadioGroupItem
-                    id={controlId}
-                    value={id}
-                    aria-label={item.label}
-                    className="absolute! end-3 top-4 shrink-0"
-                  />
-                }
-              />
-            );
-          }
-        )}
-      </RadioGroup>
-    </section>
-  );
-};
 
 const ChatAgentConfiguration = ({
   onConfigureSetup,
@@ -106,8 +21,14 @@ const ChatAgentConfiguration = ({
     return <InvalidInstallation />;
   }
   return (
-    <EveCatalog>
-      <AgentSandbox />
+    <EveCatalog
+      modelSection={
+        <ConfigurationSection prefix="agent" id="model" title="Model">
+          <ModelGateway />
+          <WorkerAgent />
+        </ConfigurationSection>
+      }
+    >
       <div className="flex flex-wrap gap-2">
         {setupActions(resolution.issues).map((action) => (
           <Button

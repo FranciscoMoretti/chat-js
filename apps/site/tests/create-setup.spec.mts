@@ -70,28 +70,26 @@ for (const width of [1440, 845, 390]) {
     const agentNav = await page
       .getByRole("navigation", { name: "Agent categories" })
       .boundingBox();
-    const agentHeading = await page.locator("#agent-tool h2").boundingBox();
+    const agentHeading = await page.locator("#agent-model h2").boundingBox();
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
     const setupNav = page.getByRole("navigation", { name: "Setup sections" });
     const setupNavBox = await setupNav.boundingBox();
-    const setupHeading = await page.locator("#setup-gateway h2").boundingBox();
+    const setupHeading = await page.locator("#setup-hosting h2").boundingBox();
     expect(setupNavBox?.x).toBe(agentNav?.x);
     expect(setupNavBox?.width).toBe(agentNav?.width);
     expect(setupHeading?.x).toBe(agentHeading?.x);
     expect(setupHeading?.y).toBe(agentHeading?.y);
     if (width <= 760) {
       await expect(setupNav.getByLabel("Jump to category")).toBeVisible();
-      await setupNav
-        .getByLabel("Jump to category")
-        .selectOption("infrastructure");
+      await setupNav.getByLabel("Jump to category").selectOption("database");
     } else {
       await setupNav
-        .getByRole("link", { name: "Infrastructure", exact: true })
+        .getByRole("link", { name: "Database", exact: true })
         .click();
     }
-    const infrastructure = page.getByRole("region", { name: "Infrastructure" });
+    const infrastructure = page.getByRole("region", { name: "Database" });
     await expect(
-      infrastructure.getByRole("heading", { name: "Infrastructure" })
+      infrastructure.getByRole("heading", { name: "Database" })
     ).toBeInViewport();
     await expect(
       infrastructure.getByRole("heading", { name: "Database" })
@@ -102,7 +100,8 @@ for (const width of [1440, 845, 390]) {
       page
         .getByTestId("setup-scroll")
         .getByRole("radiogroup", { name: "Sandbox", exact: true })
-    ).toHaveCount(0);
+    ).toHaveCount(1);
+    await page.getByRole("tab", { name: "Agent", exact: true }).click();
     const gateway = page.getByRole("radiogroup", {
       name: "Model gateway",
       exact: true,
@@ -168,7 +167,7 @@ for (const width of [1440, 845, 390]) {
         .getByRole("radio", { name: "Vercel AI Gateway", exact: true })
         .hover();
     }
-    await page.getByTestId("setup-scroll").evaluate((element) => {
+    await page.getByTestId("agent-scroll").evaluate((element) => {
       element.scrollTo({ top: 0 });
     });
     await uiVerify.snapshot("Setup aligned category navigation");
@@ -200,6 +199,7 @@ for (const width of [1440, 845, 390]) {
     await page
       .getByRole("button", { name: "Toggle theme", exact: true })
       .click();
+    await page.getByRole("tab", { name: "Setup", exact: true }).click();
     const storage = page.getByRole("radiogroup", {
       name: "File storage",
       exact: true,
@@ -249,56 +249,27 @@ for (const width of [1440, 845, 390]) {
         .getByTestId("setup-scroll")
         .getByRole("region", { name: "Observability", exact: true })
     ).toHaveCount(0);
+    await page.getByRole("tab", { name: "App", exact: true }).click();
+    await page.getByRole("tab", { name: "Interface", exact: true }).click();
     const platforms = page.getByRole("region", {
       name: "Platforms",
       exact: true,
     });
-    await page.getByRole("checkbox", { name: "Desktop", exact: true }).check();
-    const featureMarks = page.locator(
-      '#setup-platforms [data-capability-visual="brand"]'
-    );
-    await expect(featureMarks).toHaveCount(1);
-    await expect
-      .poll(
-        async () =>
-          await featureMarks
-            .locator("img")
-            .evaluateAll((images) =>
-              images.every(
-                (image) =>
-                  image instanceof HTMLImageElement &&
-                  image.complete &&
-                  image.naturalWidth > 0
-              )
-            )
-      )
-      .toBe(true);
-    const featureSizes = await page
-      .locator("#setup-platforms label")
-      .evaluateAll((tiles) =>
-        tiles.map((tile) => {
-          const bounds = tile.getBoundingClientRect();
-          return { width: bounds.width, height: bounds.height };
-        })
-      );
-    expect(featureSizes).toHaveLength(1);
-    for (const size of featureSizes) {
-      expect(Math.abs(size.width - tileSizes[0].width)).toBeLessThan(1);
-      expect(size.height).toBeLessThan(size.width);
-    }
-    await expect(
-      platforms.getByText("Source: ChatJS", { exact: true })
-    ).toHaveCount(0);
+    const desktop = platforms.getByRole("checkbox", {
+      name: "Electron desktop app",
+    });
+    await desktop.check();
+    await expect(desktop).toBeChecked();
     await platforms.evaluate((element) => {
       element.scrollIntoView({ block: "start" });
     });
-    await uiVerify.snapshot("branded Setup feature tiles dark");
+    await uiVerify.snapshot("App access settings dark");
     await page.screenshot({ path: testInfo.outputPath("features-dark.png") });
     if (width === 1440) {
       await page
         .getByRole("button", { name: "Toggle theme", exact: true })
         .click();
-      await uiVerify.snapshot("branded Setup feature tiles light");
+      await uiVerify.snapshot("App access settings light");
       await page.screenshot({
         path: testInfo.outputPath("features-light.png"),
       });
@@ -458,16 +429,18 @@ for (const width of [390, 1280]) {
     await advanceTo("Appearance");
     await advanceTo("Plugins");
     await advanceTo("Agent");
+    await expect(page.locator("#agent-model h2")).toBeInViewport();
     await expect(page.locator(".create-settings")).toBeFocused();
+    await advanceTo("Tools");
     await expect(page.locator("#agent-tool h2")).toBeInViewport();
     await advanceTo("Connections");
     await expect(page.locator("#agent-connection h2")).toBeInViewport();
     await expect(page.locator("iframe[title=Preview]")).toBeHidden();
     await uiVerify.snapshot("Agent selections with workspace navigation");
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
-    await steps.getByRole("button", { name: "Next, Infrastructure" }).click();
-    await expect(page.locator("#setup-infrastructure h2")).toBeInViewport();
-    await expect(page.locator("#setup-infrastructure h2")).toBeFocused();
+    await steps.getByRole("button", { name: "Next, Workflows" }).click();
+    await expect(page.locator("#setup-workflows h2")).toBeInViewport();
+    await expect(page.locator("#setup-workflows h2")).toBeFocused();
     await page.getByRole("tab", { name: "Agent", exact: true }).click();
     await expect(page.locator("#agent-connection h2")).toBeInViewport();
     await steps.getByRole("button", { name: "Previous, Tools" }).click();
@@ -488,16 +461,16 @@ test("filtering selected capabilities resets a restored category", async ({
     await route.fulfill({ json: parseEveCatalog(catalogFixture) });
   });
   await page.goto("/create?tab=agent");
-  const sandbox = page.getByRole("link", { name: "Sandbox", exact: true });
+  const skills = page.getByRole("link", { name: "Skills", exact: true });
   await expect(page.getByTestId("eve-tool/web_fetch")).toBeVisible();
-  await sandbox.click();
-  await expect(sandbox).toHaveAttribute("aria-current", "location");
+  await skills.click();
+  await expect(skills).toHaveAttribute("aria-current", "location");
   await page.getByRole("button", { name: "Channels", exact: true }).click();
   await page.getByRole("button", { name: "Back to Agent" }).click();
-  await expect(page.locator("#agent-sandbox h2")).toBeInViewport();
+  await expect(page.locator("#agent-skill h2")).toBeInViewport();
   await page.getByRole("tab", { name: "Setup", exact: true }).click();
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
-  await expect(sandbox).toHaveAttribute("aria-current", "location");
+  await expect(skills).toHaveAttribute("aria-current", "location");
   await page.getByRole("button", { name: /^Selected ·/u }).click();
   await expect(page.locator("#agent-tool h2")).toBeInViewport();
   await expect(
@@ -625,3 +598,47 @@ test("Unsupported preview can be reset on a short phone", async ({
   await reset.click();
   await expect(page.getByTestId("preview-viewport")).toBeInViewport();
 });
+
+for (const { tab, last, next } of [
+  { tab: "agent", last: "Instructions", next: "Channels" },
+  { tab: "setup", last: "Sandbox", next: "Get Code" },
+]) {
+  test(`${tab} keeps the current category visible when scrolling a short window`, async ({
+    page,
+    uiVerify,
+  }) => {
+    uiVerify.disableAutoSnapshot();
+    await page.setViewportSize({ width: 1120, height: 540 });
+    await page.route("**/api/eve-catalog", async (route) => {
+      await route.fulfill({ json: parseEveCatalog(catalogFixture) });
+    });
+    await page.goto(`/create?tab=${tab}`);
+    const nav = page.getByRole("navigation", {
+      name: tab === "agent" ? "Agent categories" : "Setup sections",
+    });
+    const first = nav.getByRole("link").first();
+    const end = nav.getByRole("link", { name: last, exact: true });
+    await expect(end).toBeVisible();
+    await expect(page.getByText("Loading EVE catalog…")).toBeHidden();
+    const editor = page.getByTestId(`${tab}-scroll`);
+    await editor.evaluate((el) => {
+      el.scrollTo({ top: el.scrollHeight });
+    });
+    await expect(end).toHaveAttribute("aria-current", "location");
+    await expect(end).toBeInViewport({ ratio: 1 });
+    await expect(
+      nav.getByText(tab === "agent" ? "Agent settings" : "Project setup", {
+        exact: true,
+      })
+    ).toBeInViewport();
+    await expect(
+      page.getByRole("button", { name: `Next, ${next}`, exact: true })
+    ).toBeVisible();
+    await uiVerify.snapshot(`${tab} navigation at the final category`);
+    await editor.evaluate((el) => {
+      el.scrollTo({ top: 0 });
+    });
+    await expect(first).toHaveAttribute("aria-current", "location");
+    await expect(first).toBeInViewport({ ratio: 1 });
+  });
+}

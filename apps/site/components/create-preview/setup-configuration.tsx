@@ -1,630 +1,440 @@
 "use client";
-import { IntegrationChecklist } from "./integration-checklist";
-import { ChoiceSearch } from "./choice-search";
-
-import type { CreateIcon } from "../../../../packages/registry/create-icons";
-import { storageFieldValue } from "../../../../packages/registry/storage-fields";
 import {
-  createCatalog,
-  setupMenu,
-  registryChoices,
-  commonStorageIds,
-  isCommonStorage,
-} from "../../../../packages/registry/create-catalog";
-import {
-  authProviderLabels,
-  defaultAuthProviders,
-} from "../../../../packages/registry/installation";
-import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
-import { SetupTile, setupTileGrid, setupTileControl } from "./setup-tile";
-import { SetupProviderMark } from "./setup-provider-mark";
-import { ConfigurationSection as Section } from "./configuration-section";
-import { useState } from "react";
-import { Boxes, Cpu, Monitor, KeyRound } from "lucide-react";
-import { CategoryNavigation } from "./category-navigation";
-import { databaseRequirement } from "./setup-guidance";
+  Boxes,
+  Database,
+  HardDrive,
+  Server,
+  Workflow,
+  ListChecks,
+  Layers,
+  Network,
+} from "lucide-react";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
-import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
 import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@/vendor/shadcn-create/styles/base-nova/ui/radio-group";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/vendor/shadcn-create/styles/base-nova/ui/dialog";
 import {
-  Field,
-  FieldLabel,
-} from "@/vendor/shadcn-create/styles/base-nova/ui/field";
-import { useInstallation } from "./installation-provider";
+  nativeHosting,
+  setupPresetChanges,
+  setupPresets,
+} from "../create-setup-presets";
+import { PresetActions } from "./preset-actions";
+import { RadioGroup } from "@/vendor/shadcn-create/styles/base-nova/ui/radio-group";
 import {
-  factoryBoardBackendChoices,
-  factoryBoardBackends,
-  factoryHostingChoices,
-  factoryHostingOptions,
+  databaseChoices,
+  databaseProviders,
+  hostingTargets,
+  resolveInfrastructure,
+} from "../../../../packages/registry/infrastructure";
+import {
+  hostingChoices,
   managedBoardStorage,
+  factoryBoardBackendChoices,
 } from "../create-interfaces";
-import { FeatureChoices } from "./installation-choices";
+import { CategoryNavigation } from "./category-navigation";
+import { ConfigurationSection as Section } from "./configuration-section";
 import {
-  choicesInGroup,
-  setupPluginGroups,
-} from "../../../../packages/registry/create-groups";
-import { InvalidInstallation } from "./installation-panel";
+  InvalidInstallation,
+  InstallationChecklist,
+} from "./installation-panel";
+import { useInstallation } from "./installation-provider";
+import { BoardInfrastructure } from "./board-infrastructure";
+import {
+  ProviderTile,
+  ProviderChoices,
+  StorageOptions,
+} from "./provider-choices";
+import { setupTileGrid } from "./setup-tile";
+import { SandboxConfiguration } from "./sandbox-configuration";
+import { WorkerSetup } from "./worker-workspace";
+import { databaseNote } from "./setup-guidance";
 
-const providerCaptions: Readonly<Record<string, string>> = {
-  vercel: "Managed platform",
-  openai: "Direct API",
-  "openai-compatible": "Custom endpoint",
-  openrouter: "Model routing",
-  litellm: "Proxy gateway",
-  "vercel-blob": "Managed storage",
-  s3: "Object storage",
-  r2: "S3-compatible",
-  memory: "Temporary files",
-};
-
-const { gateway, storageProvider: fileStorage } = createCatalog;
-
-const ProviderTile = ({
-  id,
-  value,
-  title,
-  caption,
-  icon,
-  disabled,
-}: Readonly<{
-  id: string;
-  value: string;
-  title: string;
-  caption: string;
-  icon: CreateIcon;
-  disabled?: boolean;
-}>) => (
-  <SetupTile
-    title={title}
-    caption={caption}
-    controlId={id}
-    visual={<SetupProviderMark icon={icon} />}
-    control={
-      <RadioGroupItem
-        id={id}
-        disabled={disabled}
-        value={value}
-        aria-label={title}
-        className={setupTileControl}
-      />
-    }
-  />
-);
-
-const useProviderSelection = (kind: "gateway" | "storage") => {
-  const {
-    installation,
-    resolution,
-    update,
-    ui,
-    factoryGateway,
-    setFactoryGateway,
-    factoryStorage,
-  } = useInstallation();
-  if (ui === "board" && kind === "gateway") {
-    return {
-      value: factoryGateway.id,
-      select: setFactoryGateway,
-    };
-  }
-  const selected = resolution?.selection ?? installation;
-  const selectedStorage =
-    ui === "board" ? factoryStorage.selection : selected?.storage;
-  const selectedValue =
-    kind === "storage" ? selectedStorage?.source : selected?.gateway;
-  return {
-    value: selectedValue ?? (kind === "gateway" ? "" : "memory"),
-    select: (next: string) => {
-      if (!installation) {
-        return;
-      }
-      if (kind === "gateway") {
-        update({ ...installation, gateway: next });
-        return;
-      }
-      update({
-        ...installation,
-        storage: next === "memory" ? undefined : { source: next, options: {} },
-      });
-    },
-  };
-};
-
-const ProviderChoices = ({
-  kind,
-  title,
-}: {
-  readonly kind: "gateway" | "storage";
-  readonly title: string;
-}) => {
-  const { catalog, ui, boardHosting } = useInstallation();
-  const { value, select } = useProviderSelection(kind);
-  const [expanded, setExpanded] = useState(false);
-  const [query, setQuery] = useState("");
-  const disk =
-    kind === "storage" && ui === "board" && boardHosting === "self-hosted";
-  const choices = registryChoices(catalog, kind).map((choice) =>
-    disk && choice.value === "memory"
-      ? {
-          ...choice,
-          label: "Private disk",
-          hint: "Store files in a private directory on your server.",
-        }
-      : choice
-  );
-  const selectedDescription = choices.find(
-    (choice) => choice.value === value
-  )?.hint;
-  // A compact starting set is presentation only; every catalog provider remains selectable.
-  const hasMore =
-    kind === "storage" && choices.length > commonStorageIds.length;
-  const visibleChoices = choices.filter((choice) => {
-    if (hasMore && !expanded) {
-      return isCommonStorage(choice.value) || choice.value === value;
-    }
-    return `${choice.label} ${choice.hint}`
-      .toLowerCase()
-      .includes(query.toLowerCase());
-  });
+const HostingTargetSetup = () => {
+  const { hostingTarget, setHostingTarget } = useInstallation();
   return (
     <div>
-      {hasMore && expanded && (
-        <ChoiceSearch
-          aria-label="Search storage providers"
-          placeholder="Search storage providers…"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-          }}
-          className="mb-4"
-        />
-      )}
       <RadioGroup
-        aria-label={title}
-        value={value}
+        aria-label="Hosting"
+        value={hostingTarget}
         className={setupTileGrid}
-        onValueChange={(next) => {
-          if (typeof next === "string" && next !== value) {
-            select(next);
+        onValueChange={(value) => {
+          const choice = hostingTargets.find((id) => id === value);
+          if (choice) {
+            setHostingTarget(choice);
           }
         }}
       >
-        {visibleChoices.map((choice) => (
-          <ProviderTile
-            key={choice.value}
-            id={`${kind}-${choice.value}`}
-            value={choice.value}
-            title={choice.label}
-            caption={
-              disk && choice.value === "memory"
-                ? "Local volume"
-                : (providerCaptions[choice.value] ?? title)
-            }
-            icon={
-              choice.icon ??
-              (kind === "storage"
-                ? createCatalog.storageProvider.icon
-                : createCatalog.gateway.icon)
-            }
-          />
-        ))}
+        {hostingTargets.map((value) => {
+          const { label, caption, icon } = hostingChoices[value];
+          return (
+            <ProviderTile
+              key={value}
+              id={`hosting-${value}`}
+              value={value}
+              title={label}
+              caption={caption}
+              icon={icon}
+            />
+          );
+        })}
       </RadioGroup>
-      {selectedDescription !== undefined && selectedDescription !== "" && (
-        <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-          {selectedDescription}
-        </p>
+      <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+        {hostingTarget === "self-hosted"
+          ? "Run on a persistent Node.js server behind HTTPS."
+          : "Deploy the project on Vercel. Configure credentials in project settings."}
+      </p>
+    </div>
+  );
+};
+
+const workflowNotes = {
+  local: "Keep .eve/.workflow-data on persistent disk and run one instance.",
+  postgres:
+    "Use a direct or session connection to PostgreSQL for workflow state and retries.",
+  vercel:
+    "Vercel runs deployed workflows. Local development runs on your machine.",
+};
+const WorkflowSetup = ({
+  plan,
+}: {
+  readonly plan: ReturnType<typeof resolveInfrastructure>;
+}) => {
+  const { setWorkflows } = useInstallation();
+  const { web, workflows } = plan;
+  return (
+    <>
+      {!web && plan.selfHosted && (
+        <RadioGroup
+          aria-label="Workflow storage"
+          className={setupTileGrid}
+          value={workflows}
+          onValueChange={(value) => {
+            if (value === "local" || value === "postgres") {
+              setWorkflows(value === "local" ? "local" : "postgres");
+            }
+          }}
+        >
+          <ProviderTile
+            id="workflow-local"
+            value="local"
+            title="Local disk"
+            caption="Single process"
+            icon="monitor"
+          />
+          <ProviderTile
+            id="workflow-postgres"
+            value="postgres"
+            title="PostgreSQL"
+            caption="Shared, durable execution"
+            icon="database"
+          />
+        </RadioGroup>
       )}
-      {visibleChoices.length === 0 && (
-        <output className="text-muted-foreground block py-6 text-center text-sm">
-          No providers match “{query}”.
-        </output>
-      )}
-      {hasMore && (
+      <p className="text-muted-foreground mt-3 text-sm">
+        {workflowNotes[workflows]}
+      </p>
+    </>
+  );
+};
+const useSetupPlan = () => {
+  const { ui, boardBackend, projectHosting, channels, installation } =
+    useInstallation();
+  const app =
+    ui === "board"
+      ? ({ kind: ui, backend: boardBackend } as const)
+      : { kind: ui };
+  const storage =
+    ui === "none" || (ui === "board" && boardBackend === "managed")
+      ? undefined
+      : installation?.storage;
+  return resolveInfrastructure({
+    app,
+    hosting: projectHosting,
+    channels,
+    storage,
+  });
+};
+
+const workflowLabels = {
+  local: "Local disk",
+  postgres: "PostgreSQL",
+  vercel: "Vercel",
+};
+
+const SetupPresets = ({
+  plan,
+}: {
+  plan: ReturnType<typeof resolveInfrastructure>;
+}) => {
+  const { ui, installation, applySetupPreset, catalog } = useInstallation();
+  if (!installation) {
+    return null;
+  }
+  const details = (value: typeof plan) => ({
+    Hosting: hostingChoices[value.target].label,
+    Backend: value.board && factoryBoardBackendChoices[value.board].label,
+    Workflows: workflowLabels[value.workflows],
+    Database: value.database && databaseChoices[value.database].label,
+    Files:
+      value.board === "managed"
+        ? "Included"
+        : (catalog.find(
+            (item) =>
+              item.definition?.kind === "storage" &&
+              item.definition.id === value.storage
+          )?.title ?? value.storage),
+  });
+  return (
+    <PresetActions
+      scope="setup"
+      options={setupPresets.map((preset) => ({
+        label: preset.label,
+        description: preset.description[ui],
+        preview: () => {
+          const { selection, changes } = setupPresetChanges(
+            installation,
+            ui,
+            preset
+          );
+          const before = details(plan);
+          const after: Record<string, string | undefined> = details(
+            resolveInfrastructure({
+              app:
+                ui === "board"
+                  ? { kind: ui, backend: preset.backend }
+                  : { kind: ui },
+              hosting:
+                ui === "none"
+                  ? nativeHosting(selection, changes.workerWorkflows ?? null)
+                  : selection.hosting,
+              storage:
+                !plan.web || (ui === "board" && preset.backend === "managed")
+                  ? undefined
+                  : selection.storage,
+            })
+          );
+          return Object.entries(before).flatMap(([key, value]) =>
+            value === after[key]
+              ? []
+              : [`${key} ${value ?? "None"} → ${after[key] ?? "None"}`]
+          );
+        },
+        handleApply: () => {
+          applySetupPreset(preset);
+        },
+      }))}
+    />
+  );
+};
+
+const SetupRequirements = ({ web }: { web: boolean }) => (
+  <Dialog>
+    <DialogTrigger
+      render={
         <Button
           variant="ghost"
           size="sm"
-          className="mt-3"
-          onClick={() => {
-            setExpanded(!expanded);
-            setQuery("");
-          }}
-        >
-          {expanded
-            ? "Show fewer providers"
-            : `Show all ${choices.length} providers`}
-        </Button>
-      )}
-    </div>
-  );
-};
-
-const StorageOptions = () => {
-  const { catalog, installation, resolution, update, ui, factoryStorage } =
-    useInstallation();
-  const selection =
-    ui === "board" ? factoryStorage.selection : resolution?.selection.storage;
-  const storage = catalog.find(
-    (item) =>
-      item.definition?.kind === "storage" &&
-      item.definition.id === selection?.source
-  )?.definition;
-  if (
-    !installation ||
-    storage?.kind !== "storage" ||
-    storage.configFields === undefined ||
-    storage.configFields.length === 0
-  ) {
-    return null;
-  }
-  return (
-    <div className="bg-muted/30 mt-4 rounded-xl border p-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        {storage.configFields.map((field) => {
-          const { key } = field;
-          const value = selection?.options[key];
-          return (
-            <Field key={key}>
-              <FieldLabel htmlFor={`storage-${key}`}>
-                Storage {field.label}
-                {field.optional === true ? " (optional)" : ""}
-              </FieldLabel>
-              <Input
-                id={`storage-${key}`}
-                required={field.optional !== true}
-                type={field.type === "port" ? "number" : "text"}
-                value={
-                  typeof value === "string" || typeof value === "number"
-                    ? value
-                    : ""
-                }
-                onChange={(event) => {
-                  update({
-                    ...installation,
-                    storage: {
-                      source: storage.id,
-                      options: {
-                        ...selection?.options,
-                        [key]: storageFieldValue(field, event.target.value),
-                      },
-                    },
-                  });
-                }}
-              />
-            </Field>
-          );
-        })}
-      </div>
-      <p className="text-muted-foreground mt-3 text-xs">
-        Public configuration only. Add credentials in your app’s environment
-        after installation.
-      </p>
-    </div>
-  );
-};
-
-const setupIcons = {
-  gateway: Cpu,
-  infrastructure: Boxes,
-  platforms: Monitor,
-  auth: KeyRound,
-};
-const setupSections = setupMenu.map(({ value, label }) => ({
-  id: value,
-  title: label,
-  Icon: setupIcons[value],
-}));
-
-const authTiles = {
-  github: { title: "GitHub", icon: "setup/github" },
-  google: { title: "Google", icon: "setup/google" },
-  vercel: { title: "Vercel", icon: "setup/vercel" },
-} satisfies Record<
-  (typeof createCatalog.auth.choices)[number],
-  { title: string; icon: CreateIcon }
->;
-
-const AuthenticationSetup = () => {
-  const { installation, ui, update, boardAuth, setBoardAuth } =
-    useInstallation();
-  if (ui === "chat" && !installation) {
-    return null;
-  }
-  const board = ui === "board";
-  const selected = board
-    ? boardAuth
-    : (installation?.auth ?? defaultAuthProviders);
-  return (
-    <Section
-      id="auth"
-      title={createCatalog.auth.label}
-      description={
-        board
-          ? "Board uses your ChatJS sign-in. Choose at least one provider for the app."
-          : "Choose at least one sign-in provider."
+          className="shrink-0"
+          title="Requirements"
+        />
       }
-      icon={<KeyRound aria-hidden="true" className="size-4" />}
     >
-      <div className={setupTileGrid}>
-        {createCatalog.auth.choices.map((provider) => {
-          const checked = selected.includes(provider);
-          const { title, icon } = authTiles[provider];
-          const id = `auth-${provider}`;
-          return (
-            <SetupTile
-              key={provider}
-              title={title}
-              caption="OAuth"
-              controlId={id}
-              visual={<SetupProviderMark icon={icon} />}
-              control={
-                <Checkbox
-                  id={id}
-                  nativeButton
-                  render={
-                    <button
-                      aria-label={authProviderLabels[provider]}
-                      type="button"
-                    />
-                  }
-                  className={setupTileControl}
-                  checked={checked}
-                  disabled={checked && selected.length === 1}
-                  onCheckedChange={(enabled) => {
-                    const auth = enabled
-                      ? [...selected, provider]
-                      : selected.filter((choice) => choice !== provider);
-                    if (board) {
-                      setBoardAuth(auth);
-                    } else if (installation) {
-                      update({ ...installation, auth });
-                    }
-                  }}
-                />
-              }
-            />
-          );
-        })}
+      <ListChecks aria-hidden="true" />{" "}
+      <span className="max-[360px]:sr-only">Requirements</span>
+    </DialogTrigger>
+    <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-lg">
+      <DialogHeader>
+        <DialogTitle>Requirements</DialogTitle>
+        <DialogDescription>
+          Follow <code>HOSTING.md</code> after installation. Add credentials
+          locally or in your deployment environment.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="min-w-0 overflow-y-auto overscroll-contain border-t pt-4 wrap-anywhere">
+        {web ? <InstallationChecklist /> : <WorkerSetup />}
       </div>
-    </Section>
-  );
-};
-
-const factorySetupSections = setupSections.filter(
-  ({ id }) => id !== "platforms"
+    </DialogContent>
+  </Dialog>
 );
 
-const FactoryHostingSetup = () => {
-  const { boardHosting, setBoardHosting } = useInstallation();
-  return (
-    <div>
-      <h3 className="mb-3 text-sm font-medium">Hosting</h3>
-      <RadioGroup
-        aria-label="Hosting"
-        value={boardHosting}
-        className={setupTileGrid}
-        onValueChange={(value) => {
-          const choice = factoryHostingOptions.find((id) => id === value);
-          if (choice) {
-            setBoardHosting(choice);
-          }
-        }}
-      >
-        {factoryHostingOptions.map((value) => {
-          const { label, caption, icon } = factoryHostingChoices[value];
-          return (
-            <ProviderTile
-              key={value}
-              id={`board-hosting-${value}`}
-              value={value}
-              title={label}
-              caption={caption}
-              icon={icon}
-            />
-          );
-        })}
-      </RadioGroup>
-      <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-        {boardHosting === "self-hosted"
-          ? "Run Board on your own host with Postgres and Docker."
-          : "Deploy Board on Vercel. ChatJS accounts control access to the Board."}
-      </p>
-    </div>
-  );
-};
-
-const FactoryInfrastructure = () => {
-  const { boardBackend, setBoardBackend, boardHosting } = useInstallation();
-  const selected = factoryBoardBackendChoices[boardBackend];
-  return (
-    <div>
-      <h3 className="mb-3 text-sm font-medium">Board backend</h3>
-      <RadioGroup
-        aria-label="Board backend"
-        value={boardBackend}
-        className={setupTileGrid}
-        onValueChange={(value) => {
-          const choice = factoryBoardBackends.find((id) => id === value);
-          if (choice) {
-            setBoardBackend(choice);
-          }
-        }}
-      >
-        {factoryBoardBackends.map((value) => {
-          const { label, caption, icon } = factoryBoardBackendChoices[value];
-          return (
-            <ProviderTile
-              key={value}
-              id={`board-backend-${value}`}
-              disabled={boardHosting === "self-hosted" && value === "managed"}
-              value={value}
-              title={label}
-              caption={caption}
-              icon={icon}
-            />
-          );
-        })}
-      </RadioGroup>
-      <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-        {boardHosting === "self-hosted"
-          ? "Postgres stores Board data and pending schedules."
-          : selected.description}
-      </p>
-    </div>
-  );
-};
-
-const FileStorageSetup = () => {
-  const { ui, boardBackend, boardHosting, factoryStorage } = useInstallation();
-  const board = ui === "board";
-  const managed = board && boardBackend === "managed";
-  const boardDescription = managed
-    ? `${managedBoardStorage}.`
-    : "Choose a Files SDK provider for private Board files.";
-  const description = board ? boardDescription : fileStorage.description;
-  const localStorageNote =
-    boardHosting === "self-hosted"
-      ? "Use a persistent volume for Board files."
-      : "Use temporary storage for local development.";
-  return (
-    <div id="setup-storage" className="scroll-mt-20 lg:scroll-mt-6">
-      <h3 className="text-sm font-medium">{fileStorage.label}</h3>
-      <p className="text-muted-foreground mt-1 mb-3 text-sm">{description}</p>
-      {!managed && (
-        <>
-          <ProviderChoices kind="storage" title={fileStorage.label} />
-          <StorageOptions />
-          {board && factoryStorage.selection.source !== "vercel-blob" && (
-            <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-              {factoryStorage.selection.source === "memory"
-                ? localStorageNote
-                : "Board uploads up to 4 MiB per file with this provider."}
-            </p>
-          )}
-        </>
-      )}
-    </div>
-  );
-};
-
-const useSectionSummaries = () => {
-  const { catalog, installation, resolution, ui, boardBackend } =
-    useInstallation();
-  const board = ui === "board";
-  const { boardAuth, factoryGateway, factoryStorage, boardHosting } =
-    useInstallation();
-  const providerName = (
-    kind: "gateway" | "storage",
-    value: string | undefined
-  ) =>
-    registryChoices(catalog, kind).find((item) => item.value === value)?.label;
-  const selected = resolution?.selection ?? installation;
-  return {
-    gateway: board
-      ? factoryGateway.title
-      : providerName("gateway", selected?.gateway),
-    infrastructure: board
-      ? [
-          factoryHostingChoices[boardHosting].label,
-          boardBackend === "managed"
-            ? managedBoardStorage
-            : factoryStorage.title,
-        ].join(" · ")
-      : providerName("storage", selected?.storage?.source ?? "memory"),
-    auth: (board ? boardAuth : (selected?.auth ?? defaultAuthProviders))
-      .map((id) => authTiles[id].title)
-      .join(", "),
-    platforms:
-      selected?.plugins.includes(createCatalog.electron.pluginId) === true
-        ? "Web · Desktop"
-        : "Web",
-  };
-};
-
 export const SetupConfiguration = () => {
-  const { catalog, installation, resolution, ui, boardBackend } =
-    useInstallation();
-  const board = ui === "board";
-  const database = databaseRequirement(board ? boardBackend : "chat");
-  const sections = board ? factorySetupSections : setupSections;
-  const summaries = useSectionSummaries();
-  if (!board && !(installation && resolution)) {
+  const { installation, update, catalog } = useInstallation();
+  const plan = useSetupPlan();
+  if (!installation) {
     return <InvalidInstallation />;
   }
+  const { database, web, storage, workflows } = plan;
+  const label = (kind: "storage" | "sandbox", id: string) =>
+    catalog.find(
+      (item) => item.definition?.kind === kind && item.definition.id === id
+    )?.title ?? id;
+  const sections = [
+    {
+      id: "hosting",
+      title: "Hosting",
+      detail: hostingChoices[plan.target].label,
+      icon: <Server />,
+      content: <HostingTargetSetup />,
+    },
+    ...(plan.board
+      ? [
+          {
+            id: "board",
+            title: "Board backend",
+            detail: factoryBoardBackendChoices[plan.board].label,
+            icon: <Layers />,
+            content: <BoardInfrastructure />,
+          },
+        ]
+      : []),
+    {
+      id: "workflows",
+      title: "Workflows",
+      icon: <Workflow />,
+      detail: workflowLabels[workflows],
+      content: <WorkflowSetup plan={plan} />,
+    },
+    ...(database
+      ? [
+          {
+            id: "database",
+            title: "Database",
+            icon: <Database />,
+            detail: databaseChoices[database].label,
+            description: web
+              ? databaseNote(plan.board ?? "chat")
+              : "PostgreSQL stores workflow state for your EVE worker.",
+            content: (
+              <>
+                <RadioGroup
+                  aria-label="PostgreSQL provider"
+                  value={database}
+                  className={setupTileGrid}
+                  onValueChange={(value) => {
+                    const provider = databaseProviders.find(
+                      (id) => id === value
+                    );
+                    if (provider) {
+                      update({
+                        ...installation,
+                        hosting: {
+                          ...installation.hosting,
+                          target: plan.target,
+                          database: provider,
+                        },
+                      });
+                    }
+                  }}
+                >
+                  {databaseProviders.map((id) => (
+                    <ProviderTile
+                      key={id}
+                      id={`database-${id}`}
+                      value={id}
+                      title={databaseChoices[id].label}
+                      caption="PostgreSQL"
+                      icon="database"
+                    />
+                  ))}
+                </RadioGroup>
+                <p className="text-muted-foreground mt-3 text-sm">
+                  {databaseChoices[database].note} Set{" "}
+                  <code>{web ? "DATABASE_URL" : "WORKFLOW_POSTGRES_URL"}</code>{" "}
+                  after installation.
+                </p>
+              </>
+            ),
+          },
+        ]
+      : []),
+    ...(storage !== undefined || plan.board === "managed"
+      ? [
+          {
+            id: "storage",
+            title: "File storage",
+            icon: <HardDrive />,
+            detail:
+              storage === undefined ? "Included" : label("storage", storage),
+            content:
+              storage === undefined ? (
+                <p>{managedBoardStorage}.</p>
+              ) : (
+                <>
+                  <ProviderChoices kind="storage" title="File storage" />
+                  <StorageOptions />
+                  {storage === "fs" && !plan.board && (
+                    <p className="text-muted-foreground mt-2 text-xs">
+                      Use private disk for local development. Choose object
+                      storage for production.
+                    </p>
+                  )}
+                  {plan.board &&
+                    !["memory", "vercel-blob", "fs"].includes(storage) && (
+                      <p className="text-muted-foreground mt-3 text-xs">
+                        Board uploads up to 4 MiB per file with this provider.
+                      </p>
+                    )}
+                </>
+              ),
+          },
+        ]
+      : []),
+    ...(plan.sandbox
+      ? [
+          {
+            id: "sandbox",
+            title: "Sandbox",
+            icon: <Boxes />,
+            detail: label("sandbox", installation.sandbox ?? "default"),
+            content: <SandboxConfiguration />,
+          },
+        ]
+      : []),
+    ...(plan.redis
+      ? [
+          {
+            id: "cache",
+            title: "Cache",
+            icon: <Network />,
+            detail: "Redis",
+            content: (
+              <p>
+                WhatsApp requires persistent Redis. Set <code>REDIS_URL</code>{" "}
+                after installation. Follow the instructions in CHANNELS.md.
+              </p>
+            ),
+          },
+        ]
+      : []),
+  ];
   return (
     <>
-      <h1 className="sr-only">Set up your app.</h1>
+      <h1 className="sr-only">Set up your project</h1>
       <CategoryNavigation
         label="Setup sections"
         prefix="setup"
-        sections={sections.map(({ id, title, Icon }) => ({
-          id,
-          title,
-          detail: summaries[id],
-          icon: <Icon aria-hidden="true" className="size-3.5 shrink-0" />,
-        }))}
+        headerAction={<SetupPresets plan={plan} />}
+        action={<SetupRequirements web={web} />}
+        sections={sections}
       >
         <div className="min-w-0">
-          <div className="space-y-7 [&>section]:scroll-mt-20 [&>section]:lg:scroll-mt-6">
+          {sections.map((section) => (
             <Section
-              id="gateway"
-              title={createCatalog.gateway.menu.label}
-              icon={<Cpu aria-hidden="true" className="size-4 shrink-0" />}
-              description={gateway.description}
+              key={section.id}
+              id={section.id}
+              title={section.title}
+              description={
+                "description" in section ? section.description : undefined
+              }
             >
-              <ProviderChoices kind={gateway.source} title={gateway.label} />
+              {section.content}
             </Section>
-            <Section
-              id="infrastructure"
-              title={createCatalog.storageProvider.menu.label}
-              icon={<Boxes aria-hidden="true" className="size-4 shrink-0" />}
-            >
-              <div className="space-y-6">
-                <div>
-                  <h3 className="text-sm font-medium">{database.title}</h3>
-                  <p className="text-muted-foreground mt-1 text-sm">
-                    {database.note}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    Set <code>DATABASE_URL</code> after installation.
-                  </p>
-                </div>
-                {board && (
-                  <>
-                    <FactoryHostingSetup />
-                    <FactoryInfrastructure />
-                  </>
-                )}
-                <FileStorageSetup />
-                <IntegrationChecklist />
-              </div>
-            </Section>
-            {!board &&
-              setupPluginGroups.map(({ id, title, description, ids }) => (
-                <Section
-                  key={id}
-                  id={id}
-                  title={title}
-                  description={description}
-                  icon={
-                    <Monitor aria-hidden="true" className="size-4 shrink-0" />
-                  }
-                >
-                  <FeatureChoices
-                    items={choicesInGroup(
-                      catalog.filter(
-                        (item) => item.definition?.kind === "plugin"
-                      ),
-                      ids
-                    )}
-                    cards
-                  />
-                </Section>
-              ))}
-            <AuthenticationSetup />
-          </div>
+          ))}
         </div>
       </CategoryNavigation>
     </>

@@ -13,6 +13,7 @@ import {
 } from "@/vendor/shadcn-create/styles/base-nova/ui/field";
 import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
 import { AgentCategoryIcon } from "./agent-category-icon";
+import { ModelGateway } from "./provider-choices";
 import { EveCatalog } from "./eve-catalog";
 import { ConfigurationSection } from "./configuration-section";
 import { useInstallation } from "./installation-provider";
@@ -42,6 +43,7 @@ export const BoardAgentConfiguration = () => {
           title="Model"
           icon={<AgentCategoryIcon category="model" />}
         >
+          <ModelGateway />
           <div className="grid gap-5 md:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="factory-model">Model ID</FieldLabel>

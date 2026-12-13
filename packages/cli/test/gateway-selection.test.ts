@@ -284,13 +284,13 @@ it("creates a Board with its selected Search plugin and replays the worker and m
     app: {
       kind: "board",
       backend: "postgres",
-      hosting: "self-hosted",
     },
+    hosting: { target: "self-hosted" },
     agent: { reasoning: "low", defaultTools: false },
     eve: [...factoryProject.eve, "@chatjs/deep-research"],
     channels: ["slack"],
     gateway: "openai-compatible",
-    storage: { source: "memory" },
+    storage: { source: "fs" },
     plugins: ["board-search"],
   };
   const name = "board-installed";
@@ -453,8 +453,9 @@ it("creates a Board with its selected Search plugin and replays the worker and m
     app: {
       kind: "board",
       backend: "managed",
-      hosting: "vercel",
     },
+    hosting: { target: "vercel" },
+    storage: { source: "memory" },
     channels: [],
     eve: [],
     plugins: [],

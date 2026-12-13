@@ -1,3 +1,4 @@
+import type { ProjectHosting } from "../../../packages/registry/infrastructure";
 import type { BoardAgentDraft } from "./create-board-agent";
 import type { InstallationSelection } from "../../../packages/registry/installation";
 import { defaultAuthProviders } from "../../../packages/registry/installation";
@@ -8,10 +9,8 @@ import { applications } from "../../../packages/registry/applications";
 export const interfaceLabel = (id: keyof typeof applications) =>
   applications[id].label;
 
-export const factoryHostingOptions = applications.board.hostingOptions;
-export type FactoryHosting = (typeof factoryHostingOptions)[number];
-export const defaultFactoryHosting = "vercel";
-export const factoryHostingChoices = {
+export type { HostingTarget } from "../../../packages/registry/infrastructure";
+export const hostingChoices = {
   vercel: {
     label: "Vercel",
     caption: "Managed deployment",
@@ -61,7 +60,7 @@ export const boardInstallation = ({
   auth = defaultAuthProviders,
   storage,
   backend = defaultFactoryBoardBackend,
-  hosting = defaultFactoryHosting,
+  hosting,
   agent,
   projectAgent,
   search = true,
@@ -70,7 +69,7 @@ export const boardInstallation = ({
   auth?: NonNullable<InstallationSelection["auth"]>;
   storage?: InstallationSelection["storage"];
   backend?: FactoryBoardBackend;
-  hosting?: (typeof factoryHostingOptions)[number];
+  hosting?: ProjectHosting;
   agent?: BoardAgentDraft;
   projectAgent?: InstallationSelection["agent"];
   search?: boolean;
@@ -78,8 +77,8 @@ export const boardInstallation = ({
   app: {
     kind: "board",
     backend,
-    ...(hosting !== "vercel" && { hosting }),
   },
+  hosting,
   ...(agent && {
     agent: {
       model: agent.model,

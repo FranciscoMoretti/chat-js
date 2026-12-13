@@ -17,6 +17,7 @@ export interface ApplicationPolicy {
 
 interface Application extends ApplicationPolicy {
   label: string;
+  infrastructure: { database: boolean; files: boolean; sandbox: boolean };
   modelPicker: boolean;
   desktop: boolean;
   web: boolean;

@@ -6,11 +6,11 @@ import { Files } from "files-sdk";
 import { memory } from "files-sdk/memory";
 import { createBoardStorage } from "./storage";
 
-test("a self-hosted memory Board keeps attachment bytes and private metadata across instances", async () => {
+test("a private disk Board keeps attachment bytes and private metadata across instances", async () => {
   const diskDirectory = await mkdtemp(path.join(tmpdir(), "board-files-"));
   const storage = () =>
     createBoardStorage({
-      provider: "memory",
+      provider: "fs",
       storageOptions: {},
       diskDirectory,
       createFiles: () => {

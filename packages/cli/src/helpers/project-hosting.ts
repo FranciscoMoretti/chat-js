@@ -1,0 +1,83 @@
+import { appendFile, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import {
+  databaseChoices,
+  resolveInfrastructure,
+} from "../../../registry/infrastructure";
+import type { InstallationSelection } from "../../../registry/installation";
+import { parseJsonObject, requireJsonObject } from "./json-object";
+
+export const renderHostingGuide = (selection: InstallationSelection) => {
+  const plan = resolveInfrastructure(selection);
+  const persistentWorker = !plan.web && plan.workflows === "postgres";
+  const instructions = [
+    "# Project hosting",
+    plan.selfHosted
+      ? "Run on a persistent Node.js 24 server. Build with the project's build script and run the start script behind HTTPS."
+      : "Deploy the project to Vercel. Set production environment variables in project settings.",
+    plan.board &&
+      plan.selfHosted &&
+      "For Board use bun run factory:build before bun run start. See FACTORY.md for the worker and scheduler.",
+    plan.storage === "fs" &&
+      !plan.board &&
+      "The Files SDK disk adapter is intended for development on a single host. Choose private object storage for production.",
+    plan.web
+      ? "Copy .env.example to .env.local for local development. Configure the sign-in providers and generate separate authentication and worker secrets."
+      : "Copy .env.example to .env for local development. Run agent:info to verify EVE discovery.",
+    plan.database &&
+      `## PostgreSQL · ${databaseChoices[plan.database].label}\n\n${databaseChoices[plan.database].note} Set ${persistentWorker ? "WORKFLOW_POSTGRES_URL" : "DATABASE_URL"} and run the ${persistentWorker ? "db:migrate" : "setup"} script before starting.`,
+    plan.board &&
+      (plan.board === "managed"
+        ? "Board stores its own messages and files. PostgreSQL stores accounts."
+        : "Board uses a separate schema by default. Set FACTORY_BOARD_DATABASE_URL to use a separate database."),
+    plan.storage !== undefined &&
+      (plan.storage === "fs"
+        ? "Mount a persistent private volume at CHATJS_FILES_DIR. Keep it outside the public directory and use a single server."
+        : `File provider · ${plan.storage === "memory" ? "temporary memory, cleared on restart" : "see chatjs/providers/storage-options.ts and .env.example"}.`),
+    {
+      local:
+        "EVE stores workflows on local disk. Mount .eve/.workflow-data on persistent storage and run a single instance.",
+      postgres:
+        "Workflows use PostgreSQL. Use a direct or session connection and run migrations before upgrading.",
+      vercel: "Vercel manages deployed workflows.",
+    }[plan.workflows],
+    plan.redis &&
+      "WhatsApp uses persistent Redis. Set REDIS_URL and follow CHANNELS.md for credentials.",
+  ];
+  return `${instructions.filter(Boolean).join("\n\n")}\n`;
+};
+
+export const writeProjectHosting = async (
+  cwd: string,
+  selection: InstallationSelection
+) => {
+  const plan = resolveInfrastructure(selection);
+  if (plan.issues.length) {
+    throw new Error(plan.issues.join("\n"));
+  }
+  const persistentWorker = !plan.web && plan.workflows === "postgres";
+  if (persistentWorker) {
+    const file = path.join(cwd, "package.json");
+    const pkg = parseJsonObject(
+      await readFile(file, "utf-8"),
+      "Agent manifest"
+    );
+    requireJsonObject(pkg.dependencies, "Agent dependencies")[
+      "@workflow/world-postgres"
+    ] = "5.1.1";
+    requireJsonObject(pkg.scripts, "Agent scripts")["db:migrate"] = "bootstrap";
+    await writeFile(file, `${JSON.stringify(pkg, null, 2)}\n`);
+    await appendFile(
+      path.join(cwd, ".env.example"),
+      "\n# Direct PostgreSQL connection for durable EVE workflows\nWORKFLOW_POSTGRES_URL=\n"
+    );
+  }
+  if (plan.storage === "fs") {
+    await appendFile(path.join(cwd, ".gitignore"), "\n.chatjs-files/\n");
+    await appendFile(
+      path.join(cwd, ".env.example"),
+      "\n# Persistent private volume outside public/\nCHATJS_FILES_DIR=.chatjs-files\n"
+    );
+  }
+  await writeFile(path.join(cwd, "HOSTING.md"), renderHostingGuide(selection));
+};

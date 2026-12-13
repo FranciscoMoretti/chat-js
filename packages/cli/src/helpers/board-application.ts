@@ -1,3 +1,5 @@
+import { resolveInfrastructure } from "../../../registry/infrastructure";
+import type { HostingTarget } from "../../../registry/infrastructure";
 import { applications } from "../../../registry/applications";
 import { findTemplateDir } from "./template-directory";
 import { writeDisabledTools } from "./agent-configuration";
@@ -51,7 +53,8 @@ const renderBoardAgentOptions = (
 
 export const renderBoardApplication = (
   app: ReadonlyInput<BoardAppSelection>,
-  directSlack: boolean
+  directSlack: boolean,
+  target: HostingTarget = "vercel"
 ): string => `type ApplicationConfig = {
   slackDelivery: "board" | "eve";
   boardBackend: "managed" | "postgres";
@@ -62,7 +65,7 @@ export const renderBoardApplication = (
 export const application: ApplicationConfig = {
   slackDelivery: "${directSlack ? "eve" : "board"}",
   boardBackend: "${app.backend}",
-  boardHosting: "${app.hosting ?? "vercel"}",
+  boardHosting: "${target}",
   dependencies: [${applications.board.dependencies.map((name) => JSON.stringify(name)).join(", ")}],
 };
 `;
@@ -70,6 +73,7 @@ export const application: ApplicationConfig = {
 const configureBoardApplication = async (
   cwd: string,
   app: ReadonlyInput<BoardAppSelection>,
+  target: HostingTarget,
   recipe?: AgentRecipe,
   directSlack = false
 ): Promise<void> => {
@@ -93,7 +97,7 @@ const configureBoardApplication = async (
   }
   const scripts = requireJsonObject(manifest.scripts, "Scripts");
   scripts.dev = "node scripts/dev-factory.mts";
-  if (app.hosting === "self-hosted") {
+  if (target === "self-hosted") {
     scripts["factory:build"] = "node scripts/dev-factory.mts --build";
     scripts.start = "node scripts/dev-factory.mts --production";
   }
@@ -104,7 +108,7 @@ const configureBoardApplication = async (
     await readFile(deployPath, "utf-8"),
     "Vercel configuration"
   );
-  if (app.backend === "postgres" && app.hosting !== "self-hosted") {
+  if (app.backend === "postgres" && target !== "self-hosted") {
     deployment.functions = {
       "app/api/board-scheduler/route.ts": {
         experimentalTriggers: [
@@ -132,10 +136,9 @@ const configureBoardApplication = async (
         "# Separate service secrets (use openssl rand -hex 32 for each).",
         "FACTORY_BOARD_SECRET=",
         "FACTORY_WORKER_SECRET=",
-        ...(app.hosting === "self-hosted"
+        ...(target === "self-hosted"
           ? [
               "# Self-hosted requires a persistent Node host and Docker.",
-              "# FACTORY_FILES_DIR=.board/files",
               "# FACTORY_OWN_REPO=",
               "# HOSTNAME_BIND=127.0.0.1",
               "# PORT=3000",
@@ -315,16 +318,23 @@ export const assembly: Assembly<"board"> = {
         throw new Error("Missing Board backend selection.");
       }
       const direct = selection.channels?.includes("slack") ?? false;
+      const { target } = resolveInfrastructure(selection);
       await writeFile(
         path.join(cwd, "app.config.ts"),
-        `${app}\n${renderBoardApplication(selection.app, direct)}\n`
+        `${app}\n${renderBoardApplication(selection.app, direct, target)}\n`
       );
       const options = renderBoardAgentOptions(selection.agent, defaultModel);
       await writeFile(
         path.join(cwd, "agent.config.ts"),
         `${agent}\n${options}`
       );
-      await configureBoardApplication(cwd, selection.app, recipe, direct);
+      await configureBoardApplication(
+        cwd,
+        selection.app,
+        target,
+        recipe,
+        direct
+      );
     },
   },
   async prepareWorker({ cwd, recipe, selection }, selected) {
