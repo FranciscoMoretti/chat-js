@@ -29,7 +29,8 @@ vi.mock("@/agent/lib/research/workspace", () => ({
     content: string
   ) => {
     mocks.files.set(name, content);
-    return await Promise.resolve(`/workspace/research/test/${name}`);
+    const directory = name === "report.md" ? "reports" : "research";
+    return await Promise.resolve(`/workspace/${directory}/run-test/${name}`);
   },
   readResearchFiles: async (_context: unknown, names: readonly string[]) =>
     await Promise.resolve(
@@ -67,7 +68,9 @@ const nativeResult = vi.fn<(data: unknown) => AgentMessageResult>();
 let controller: AbortController;
 let context: WorkflowToolContext;
 const reportOutput = {
-  path: "/workspace/research/test/report.md",
+  path: "/workspace/reports/run-test/report.md",
+  callId: "test",
+  mediaType: "text/markdown",
   title: "Report",
   format: "report",
 };

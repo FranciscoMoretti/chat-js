@@ -16,6 +16,8 @@ export async function publishResearchReport(
     context.session.parent ||
     current?.authenticator !== "chatjs-gateway" ||
     initiator?.authenticator !== "chatjs-gateway" ||
+    current.principalType !== "user" ||
+    initiator.principalType !== "user" ||
     current.principalId !== initiator.principalId ||
     storageEnvRequirements.some(
       (requirement) => getMissingRequirement(requirement, process.env) !== null
