@@ -508,10 +508,19 @@ test("Imported Board backend edits persist with compatible storage", async ({
   uiVerify,
 }) => {
   uiVerify.disableAutoSnapshot();
+  const portable = [
+    "skill/code-review",
+    "extension/agent-browser",
+    "instrumentation/otel",
+  ];
   const app = encodeAppPreset({
     app: { kind: "board", backend: "managed" },
     plugins: [],
-    eve: ["skill/code-review", "integration/board-repository"],
+    eve: [
+      ...portable,
+      "integration/board-repository",
+      "instructions/board-workflow",
+    ],
     tools: [],
   });
   const open = async (preset: string) => {
@@ -550,7 +559,7 @@ test("Imported Board backend edits persist with compatible storage", async ({
     storage: { source: "vercel-blob" },
   });
   await expect(provider("Vercel Blob")).toBeChecked();
-  expect(saved().eve).toEqual(["skill/code-review"]);
+  expect(saved().eve).toEqual(portable);
   expect(saved().plugins).not.toContain("board-search");
   await uiVerify.snapshot(
     "Chat storage after switching from an imported Board"
@@ -562,9 +571,21 @@ test("Imported Board backend edits persist with compatible storage", async ({
   const board = commandSelection(
     await page.getByTestId("create-command").textContent()
   );
-  expect(board.eve).toContain("integration/board-repository");
-  expect(board.eve).toContain("skill/code-review");
+  expect(board.eve).toEqual(
+    expect.arrayContaining([
+      ...portable,
+      "integration/board-repository",
+      "instructions/board-workflow",
+    ])
+  );
   expect(board.plugins).not.toContain("board-search");
+
+  await page.goto(`/create?ui=none&app=${app}`);
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  const standalone = commandSelection(
+    await page.getByTestId("agent-command").textContent()
+  );
+  expect(standalone.eve).toEqual(portable);
 });
 
 test("Board shares Chat's gateway catalog and exports the selected adapter", async ({

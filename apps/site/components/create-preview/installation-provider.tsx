@@ -29,7 +29,7 @@ import {
 } from "nuqs";
 import {
   boardItemsFor,
-  isBoardItem,
+  splitBoardItems,
   boardAgentIssue,
   boardAgentView,
   withBoardAgent,
@@ -213,19 +213,21 @@ export const InstallationProvider = ({
     if (activeUi === "board" || imported?.app?.kind !== "board") {
       return { savedSelection: imported };
     }
+    const { eve, boardItems } = splitBoardItems(
+      imported.eve,
+      params.boardItems ?? []
+    );
     return {
       savedSelection: {
         ...imported,
         app: { kind: "chat" } as const,
-        eve: imported.eve?.filter((id) => !isBoardItem(id)),
+        eve,
         plugins: imported.plugins.filter((id) => !isBoardSearch(id)),
       },
       boardControls: {
         boardBackend: imported.app.backend,
         boardSearch: params.boardSearch ?? imported.plugins.some(isBoardSearch),
-        boardItems: boardItemsFor([
-          ...new Set([...(imported.eve ?? []), ...(params.boardItems ?? [])]),
-        ]),
+        boardItems,
       },
     };
   }, [activeUi, imported, params.boardItems, params.boardSearch]);

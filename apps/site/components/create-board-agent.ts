@@ -22,7 +22,7 @@ export const boardCapabilities = [
 ];
 export const boardEveVersion = modules.runtime;
 export const boardRequiredCapabilities = applications.board.required;
-export const isBoardItem = (id: string) =>
+const isBoardItem = (id: string) =>
   applications.board.optional.some((item) => item.id === id);
 const boardPolicy = capabilityPolicy("board");
 export const boardItemsFor = (items: readonly string[]) =>
@@ -30,6 +30,25 @@ export const boardItemsFor = (items: readonly string[]) =>
     (id) =>
       isBoardItem(id) && boardPolicy.dependencyIssue(id, items) === undefined
   );
+
+// A Board option can also be a registry entry supported by every agent.
+// Keep those entries in the project when separating Board's local controls.
+const sharedPolicy = capabilityPolicy("chat");
+export const splitBoardItems = (
+  eve: readonly string[] = [],
+  controls: readonly string[] = []
+) => {
+  const items = [...new Set([...eve, ...boardItemsFor(controls)])];
+  const local = new Set(
+    boardItemsFor(items).filter(
+      (id) => sharedPolicy.classify(id).kind === "unavailable"
+    )
+  );
+  return {
+    eve: items.filter((id) => !local.has(id)),
+    boardItems: [...local],
+  };
+};
 
 export const isBundledBoardItem = (id: string) =>
   agentCapability("board", id).kind === "required";
