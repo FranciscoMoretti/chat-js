@@ -10,6 +10,7 @@ import type {
   ThreadView,
   UploadTicket,
 } from "@vercel/board";
+import { channelPageSize } from "./channel-page";
 
 export const boardApi = "/api/factory-board";
 export const boardFileLimit = 100 * 1024 * 1024;
@@ -143,7 +144,7 @@ export const makeBoardClient = ({
         { signal },
         {
           channel,
-          limit: "40",
+          limit: String(channelPageSize),
           ...(before === undefined ? {} : { before }),
           ...(text === undefined ? {} : { text }),
         }
