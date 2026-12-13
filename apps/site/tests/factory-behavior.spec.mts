@@ -188,7 +188,8 @@ test("Board keeps channel posts in place across replies and older pages", async 
     ]);
     expect(earlier.older).toBeNull();
 
-    // Force a timestamp tie at the page boundary, regardless of machine speed.
+    // An edit must not promote an older root when timestamps tie at the boundary.
+    await factory.edit(welcome.id, "Edited welcome");
     const tied = await channelPage(async (before) => {
       const page = await read(before);
       for (const { message } of page.threads) {

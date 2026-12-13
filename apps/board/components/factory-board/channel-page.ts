@@ -11,6 +11,10 @@ export interface ChannelCursor {
 const postedAt = ({ message }: ThreadSummaryView) =>
   Date.parse(message.createdAt);
 
+// Only break exact timestamp ties. Numeric collation preserves local log
+// positions and gives opaque IDs a stable order across edits and replies.
+const tieOrder = new Intl.Collator("en", { numeric: true });
+
 // Board pages by last activity. A root on an unread page cannot be newer
 // than the oldest activity we've read. Keep displaced roots for later pages.
 export const channelPage = async (
@@ -51,7 +55,7 @@ export const channelPage = async (
 
   const ordered = [...pending.values()].toSorted(
     (a, b) =>
-      postedAt(a) - postedAt(b) || a.message.revision - b.message.revision
+      postedAt(a) - postedAt(b) || tieOrder.compare(a.message.id, b.message.id)
   );
   const threads = ordered.splice(-channelPageSize);
   return {
