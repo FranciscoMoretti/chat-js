@@ -104,7 +104,6 @@ type InstallationContextValue = Readonly<{
     selection: NonNullable<InstallationSelection["storage"]>;
     title: string;
     requirements: readonly string[];
-    issues: readonly string[];
   }>;
   projectAuth: NonNullable<InstallationSelection["auth"]>;
   projectHosting: ProjectHosting | undefined;
@@ -122,6 +121,7 @@ type InstallationContextValue = Readonly<{
     source: RegistrySource,
     catalog: ExternalRegistryCatalog
   ) => void;
+  installationIssues: readonly string[];
   resolution: ReturnType<typeof resolveInstallationSelection> | null;
   gateways: readonly CreateProvider[];
   storageProviders: readonly CreateProvider[];
@@ -349,17 +349,27 @@ export const InstallationProvider = ({
       ]),
     };
   }, [sources, registryResults, builtInCatalog]);
-  const { resolution, activeSelection } = useMemo(() => {
+  const { resolution, activeSelection, installationIssues } = useMemo(() => {
     if (!installation) {
-      return { resolution: null, activeSelection: null };
+      return {
+        resolution: null,
+        activeSelection: null,
+        installationIssues: ["Invalid installation options in this link."],
+      };
     }
     const parsed = installationSelectionSchema.safeParse(current.selection);
-    const resolved = parsed.success
-      ? resolveInstallationSelection(parsed.data, catalog)
-      : null;
+    if (!parsed.success) {
+      return {
+        resolution: null,
+        activeSelection: current.selection,
+        installationIssues: parsed.error.issues.map((issue) => issue.message),
+      };
+    }
+    const resolved = resolveInstallationSelection(parsed.data, catalog);
     return {
       resolution: resolved,
-      activeSelection: resolved?.selection ?? current.selection,
+      activeSelection: resolved.selection,
+      installationIssues: resolved.issues,
     };
   }, [installation, current, catalog]);
   const factoryGateway = catalog.find(
@@ -381,14 +391,12 @@ export const InstallationProvider = ({
       provider?.definition?.envRequirements?.map((requirement) =>
         requirement.options.map((option) => option.join(" + ")).join(" or ")
       ) ?? [];
-    const issues = activeUi === "board" ? (resolution?.issues ?? []) : [];
     return {
       selection,
       title: provider?.title ?? selection.source,
       requirements,
-      issues: issues.map((issue) => `File storage: ${issue}`),
     };
-  }, [builtInCatalog, storage, activeUi, resolution]);
+  }, [builtInCatalog, storage]);
 
   const boardModel =
     invalidModel ??
@@ -602,6 +610,7 @@ export const InstallationProvider = ({
         saveInstallation({ ...installation, registrySources });
       },
       resolution,
+      installationIssues,
       gateways,
       storageProviders,
       installation,
@@ -664,6 +673,7 @@ export const InstallationProvider = ({
       registryResults,
       refreshRegistries,
       resolution,
+      installationIssues,
       gateways,
       storageProviders,
       installation,

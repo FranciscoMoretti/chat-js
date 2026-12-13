@@ -1,4 +1,3 @@
-import { boardAgentIssue, validBoardModel } from "../create-board-agent";
 import { managedBoardStorage } from "../create-interfaces";
 import type { FactoryBoardBackend } from "../create-interfaces";
 import { databaseChoices } from "../../../../packages/registry/infrastructure";
@@ -17,19 +16,6 @@ export type SetupDestination =
   | "plugins";
 export type ConfigureSetup = (destination: SetupDestination) => void;
 export const boardModelIssue = "Enter a model ID from the selected gateway.";
-
-export const factorySetupIssues = (
-  model: string,
-  backend: FactoryBoardBackend,
-  storageIssues: readonly string[],
-  agent?: InstallationSelection["agent"]
-) => [
-  ...[boardAgentIssue(agent)].filter(
-    (issue): issue is string => issue !== undefined
-  ),
-  ...(validBoardModel(model) ? [] : [boardModelIssue]),
-  ...(backend === "postgres" ? storageIssues : []),
-];
 
 export const setupAction = (issue: string) => {
   if (issue === boardModelIssue) {
