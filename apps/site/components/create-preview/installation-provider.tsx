@@ -141,6 +141,8 @@ const registryKey = (sources: readonly RegistrySource[]) =>
 const projectDefaults = (installation: InstallationSelection | null) => ({
   hostingTarget: installation?.hosting?.target ?? "vercel",
   gatewayId: installation?.gateway ?? defaultFactoryGateway,
+  savedBackend:
+    installation?.app?.kind === "board" ? installation.app.backend : undefined,
 });
 export const InstallationProvider = ({
   catalog: builtInCatalog,
@@ -300,7 +302,8 @@ export const InstallationProvider = ({
       channels,
     };
   }, [savedSelection, activeUi]);
-  const { hostingTarget, gatewayId } = projectDefaults(installation);
+  const { hostingTarget, gatewayId, savedBackend } =
+    projectDefaults(installation);
   const sources = installation?.registrySources ?? noSources;
   const { data: registryResults, mutate: refreshRegistries } = useSWR(
     sources.length ? registryKey(sources) : null,
@@ -493,7 +496,9 @@ export const InstallationProvider = ({
         }
       },
       boardBackend:
-        hostingTarget === "self-hosted" ? "postgres" : params.boardBackend,
+        hostingTarget === "self-hosted"
+          ? "postgres"
+          : (savedBackend ?? params.boardBackend),
       boardSearch: params.boardSearch,
       setBoardSearch: (boardSearch) => {
         setPresetUndo(undefined);
@@ -502,6 +507,20 @@ export const InstallationProvider = ({
       factoryStorage,
       projectAuth: installation?.auth ?? defaultAuthProviders,
       setBoardBackend: (boardBackend) => {
+        // An imported Board owns its backend. A shared web draft keeps it
+        // in the URL so switching apps preserves Chat's storage selection.
+        if (installation?.app?.kind === "board") {
+          saveInstallation(
+            {
+              ...installation,
+              app: { ...installation.app, backend: boardBackend },
+              storage:
+                boardBackend === "managed" ? undefined : installation.storage,
+            },
+            { boardBackend }
+          );
+          return;
+        }
         setPresetUndo(undefined);
         void setParams({ boardBackend });
       },
@@ -694,6 +713,7 @@ export const InstallationProvider = ({
       storageProviders,
       installation,
       saveInstallation,
+      savedBackend,
       params.__previewScenario,
       projectChannels,
       params.boardBackend,

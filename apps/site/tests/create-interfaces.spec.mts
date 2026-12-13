@@ -503,6 +503,43 @@ test("Board Setup shares and exports the chosen backend", async ({
   ).toHaveCount(1);
 });
 
+test("Imported Board backend edits persist with compatible storage", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  const app = encodeAppPreset({
+    app: { kind: "board", backend: "managed" },
+    plugins: [],
+    tools: [],
+  });
+  const open = async (preset: string) => {
+    await page.goto(`/create?ui=board&tab=setup&app=${preset}`);
+  };
+  const saved = () =>
+    decodeAppPreset(new URL(page.url()).searchParams.get("app") ?? "");
+  const provider = (name: string) =>
+    page.getByRole("radio", { name, exact: true });
+  await open(app);
+  await provider("Bring your own Postgres").check();
+  await provider("Cloudflare R2").check();
+  await expect.poll(saved).toMatchObject({
+    app: { kind: "board", backend: "postgres" },
+    storage: { source: "r2" },
+  });
+  await open(encodeAppPreset(saved()));
+  await expect(provider("Bring your own Postgres")).toBeChecked();
+  await expect(provider("Cloudflare R2")).toBeChecked();
+  await provider("Vercel-managed").check();
+  await expect
+    .poll(() => saved().app)
+    .toEqual({
+      kind: "board",
+      backend: "managed",
+    });
+  expect(saved().storage).toBeUndefined();
+});
+
 test("Board shares Chat's gateway catalog and exports the selected adapter", async ({
   page,
   uiVerify,
