@@ -538,6 +538,20 @@ test("Imported Board backend edits persist with compatible storage", async ({
       backend: "managed",
     });
   expect(saved().storage).toBeUndefined();
+
+  await page.getByRole("tab", { name: "App", exact: true }).click();
+  await page.getByRole("radio", { name: "Chat", exact: true }).check();
+  await page.getByRole("tab", { name: "Setup", exact: true }).click();
+  await page.getByRole("button", { name: "Setup presets" }).click();
+  await page.getByRole("menuitem", { name: "Vercel", exact: true }).click();
+  await expect.poll(saved).toMatchObject({
+    app: { kind: "chat" },
+    storage: { source: "vercel-blob" },
+  });
+  await expect(provider("Vercel Blob")).toBeChecked();
+  await uiVerify.snapshot(
+    "Chat storage after switching from an imported Board"
+  );
 });
 
 test("Board shares Chat's gateway catalog and exports the selected adapter", async ({
@@ -809,6 +823,8 @@ test("Factory template edits survive sharing and configure the generated worker"
   await expect(reasoning).toHaveValue("low");
   await expect(memory).toBeChecked();
   await model.fill("invalid model ID");
+  await page.getByRole("button", { name: /^Selected ·/u }).click();
+  await expect(model).toHaveCount(0);
   await getCode.click();
   await expect(
     page.getByRole("button", { name: "Copy Command", exact: true })

@@ -55,6 +55,10 @@ test("managed Board includes storage but keeps the accounts database", async () 
     sandbox: false,
   });
   expect(project.storage).toBeUndefined();
+  expect(
+    resolveInfrastructure({ ...project, storage: { source: "memory-storage" } })
+      .issues
+  ).toEqual([]);
   expect(project.sandbox).toBeUndefined();
   expect(withHostingTarget(project, "self-hosted").app).toEqual({
     kind: "board",
@@ -126,6 +130,7 @@ test.each([
   { app: { kind: "board", backend: "managed" }, storage: { source: "s3" } },
   { storage: { source: "fs" } },
   { storage: { source: "@chatjs/fs-storage" } },
+  { storage: { source: "fs-storage" } },
   {
     app: { kind: "none" },
     hosting: { target: "vercel", workflows: "postgres" },

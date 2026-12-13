@@ -274,11 +274,13 @@ export const InstallationProvider = ({
     }
     return readInstallationSelection(query, gateways, storageProviders);
   }, [appPreset, gateways, storageProviders]);
-  const activeUi =
-    params.ui ?? (savedSelection?.app?.kind === "none" ? "none" : "chat");
+  const activeUi = params.ui ?? savedSelection?.app?.kind ?? "chat";
   // The active UI selects the product. Restore web defaults when editing a shared
   // standalone preset so web commands are valid even during a pending URL update.
   const installation = useMemo(() => {
+    if (activeUi === "chat" && savedSelection?.app?.kind === "board") {
+      return { ...savedSelection, app: { kind: "chat" } as const };
+    }
     if (savedSelection?.app?.kind !== "none" || activeUi === "none") {
       return savedSelection;
     }

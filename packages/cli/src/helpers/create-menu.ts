@@ -64,6 +64,7 @@ import {
 import type { CreateSelectionFlags } from "./selection-options";
 
 interface Draft {
+  workflowDatabase?: (typeof databaseProviders)[number];
   preset?: string;
   useDefaultModelPicker: boolean;
   selection: InstallationSelection;
@@ -458,9 +459,14 @@ const editSetup = async (draft: Draft, cwd: string): Promise<void> => {
       if (workflows === plan.workflows) {
         continue;
       }
+      // Local workflows cannot export a database. Remember it in the menu
+      // so switching back to Postgres restores the previous provider.
+      draft.workflowDatabase =
+        draft.selection.hosting?.database ?? draft.workflowDatabase;
       draft.selection.hosting = {
         target: plan.target,
         workflows: createCatalog.workflows.schema.parse(workflows),
+        ...(workflows === "postgres" && { database: draft.workflowDatabase }),
       };
     } else if (section === "storage") {
       await editStorage(draft.selection, cwd);

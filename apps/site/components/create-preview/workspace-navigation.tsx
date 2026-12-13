@@ -18,6 +18,8 @@ export const WorkspaceNavigation = createContext<{
   view: View;
   open: (next: View, destination?: string) => void;
   configure: ConfigureSetup;
+  selectedOnly: boolean;
+  setSelectedOnly: (selected: boolean) => void;
   remember: (view: View, destination: string) => void;
   destination?: string;
 } | null>(null);

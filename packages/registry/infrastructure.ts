@@ -45,10 +45,10 @@ const workflowStorage = (web: boolean, hosting?: ProjectHosting) => {
   return web ? "postgres" : (hosting.workflows ?? "local");
 };
 const fileStorage = (source: string | undefined, selfHosted: boolean) => {
-  if (source === "@chatjs/fs-storage") {
+  if (source === "fs-storage" || source === "@chatjs/fs-storage") {
     return "fs";
   }
-  if (source === "@chatjs/memory-storage") {
+  if (source === "memory-storage" || source === "@chatjs/memory-storage") {
     return "memory";
   }
   return source ?? (selfHosted ? "fs" : "memory");
@@ -136,7 +136,7 @@ export const withHostingTarget = (
   const storage = selection.storage?.source;
   const reset = selfHosted
     ? storage === undefined || storage === "vercel-blob"
-    : storage === "fs" || storage === "@chatjs/fs-storage";
+    : fileStorage(storage, false) === "fs";
   return {
     ...selection,
     app:

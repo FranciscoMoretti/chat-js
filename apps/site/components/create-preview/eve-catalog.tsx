@@ -1,6 +1,7 @@
 "use client";
 
 import { ListFilter } from "lucide-react";
+import { useWorkspaceNavigation } from "./workspace-navigation";
 import { CategoryNavigation } from "./category-navigation";
 
 import { AgentCategoryIcon } from "./agent-category-icon";
@@ -261,7 +262,7 @@ export const EveCatalog = ({
     { revalidateOnFocus: false, shouldRetryOnError: false }
   );
   const [queries, setQueries] = useState(() => new Map<string, string>());
-  const [selectedOnly, setSelectedOnly] = useState(false);
+  const { selectedOnly, setSelectedOnly } = useWorkspaceNavigation();
   const groupOptions = {
     ...choices,
     data: catalogItems,

@@ -7,38 +7,9 @@ import {
 import type { InstallationSelection } from "../../../registry/installation";
 import { parseJsonObject, requireJsonObject } from "./json-object";
 
-export const writeProjectHosting = async (
-  cwd: string,
-  selection: InstallationSelection
-) => {
+export const renderHostingGuide = (selection: InstallationSelection) => {
   const plan = resolveInfrastructure(selection);
-  if (plan.issues.length) {
-    throw new Error(plan.issues.join("\n"));
-  }
   const persistentWorker = !plan.web && plan.workflows === "postgres";
-  if (persistentWorker) {
-    const file = path.join(cwd, "package.json");
-    const pkg = parseJsonObject(
-      await readFile(file, "utf-8"),
-      "Agent manifest"
-    );
-    requireJsonObject(pkg.dependencies, "Agent dependencies")[
-      "@workflow/world-postgres"
-    ] = "5.1.1";
-    requireJsonObject(pkg.scripts, "Agent scripts")["db:migrate"] = "bootstrap";
-    await writeFile(file, `${JSON.stringify(pkg, null, 2)}\n`);
-    await appendFile(
-      path.join(cwd, ".env.example"),
-      "\n# Direct PostgreSQL connection for durable EVE workflows\nWORKFLOW_POSTGRES_URL=\n"
-    );
-  }
-  if (plan.storage === "fs") {
-    await appendFile(path.join(cwd, ".gitignore"), "\n.chatjs-files/\n");
-    await appendFile(
-      path.join(cwd, ".env.example"),
-      "\n# Persistent private volume outside public/\nCHATJS_FILES_DIR=.chatjs-files\n"
-    );
-  }
   const instructions = [
     "# Project hosting",
     plan.selfHosted
@@ -73,8 +44,40 @@ export const writeProjectHosting = async (
     plan.redis &&
       "WhatsApp uses persistent Redis. Set REDIS_URL and follow CHANNELS.md for credentials.",
   ];
-  await writeFile(
-    path.join(cwd, "HOSTING.md"),
-    `${instructions.filter(Boolean).join("\n\n")}\n`
-  );
+  return `${instructions.filter(Boolean).join("\n\n")}\n`;
+};
+
+export const writeProjectHosting = async (
+  cwd: string,
+  selection: InstallationSelection
+) => {
+  const plan = resolveInfrastructure(selection);
+  if (plan.issues.length) {
+    throw new Error(plan.issues.join("\n"));
+  }
+  const persistentWorker = !plan.web && plan.workflows === "postgres";
+  if (persistentWorker) {
+    const file = path.join(cwd, "package.json");
+    const pkg = parseJsonObject(
+      await readFile(file, "utf-8"),
+      "Agent manifest"
+    );
+    requireJsonObject(pkg.dependencies, "Agent dependencies")[
+      "@workflow/world-postgres"
+    ] = "5.1.1";
+    requireJsonObject(pkg.scripts, "Agent scripts")["db:migrate"] = "bootstrap";
+    await writeFile(file, `${JSON.stringify(pkg, null, 2)}\n`);
+    await appendFile(
+      path.join(cwd, ".env.example"),
+      "\n# Direct PostgreSQL connection for durable EVE workflows\nWORKFLOW_POSTGRES_URL=\n"
+    );
+  }
+  if (plan.storage === "fs") {
+    await appendFile(path.join(cwd, ".gitignore"), "\n.chatjs-files/\n");
+    await appendFile(
+      path.join(cwd, ".env.example"),
+      "\n# Persistent private volume outside public/\nCHATJS_FILES_DIR=.chatjs-files\n"
+    );
+  }
+  await writeFile(path.join(cwd, "HOSTING.md"), renderHostingGuide(selection));
 };

@@ -262,6 +262,7 @@ export const CreateWorkspace = () => {
   const mounted = useMounted();
   const { ui, installation } = useInstallation();
   const [tab, setTab] = useQueryState("tab", parser);
+  const [selectedOnly, setSelectedOnly] = useState(false);
   const [request, setRequest] = useState<{
     view: View;
     destination?: SetupDestination;
@@ -284,6 +285,9 @@ export const CreateWorkspace = () => {
   const open = useCallback(
     (next: View, destination?: string) => {
       const returning = view === "channels" && next === "agent";
+      if (parentSection[next] !== "agent") {
+        setSelectedOnly(false);
+      }
       setRequest({
         view: next,
         section:
@@ -309,6 +313,7 @@ export const CreateWorkspace = () => {
         destination === "model" ||
         destination === "gateway"
       ) {
+        setSelectedOnly(false);
         next = "agent";
       }
       setRequest({ view: next, destination });
@@ -354,10 +359,12 @@ export const CreateWorkspace = () => {
       view,
       open,
       configure,
+      selectedOnly,
+      setSelectedOnly,
       remember,
       destination: request?.view === view ? request.section : undefined,
     }),
-    [view, open, configure, remember, request]
+    [view, open, configure, selectedOnly, remember, request]
   );
   if (ui === "none" && !installation) {
     return <InvalidInstallation />;
