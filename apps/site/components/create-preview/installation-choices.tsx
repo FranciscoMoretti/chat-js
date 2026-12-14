@@ -118,7 +118,11 @@ const useFeatureSelection = (
     key: "plugins" | "tools",
     id: string
   ) {
-    if (ui === "board" && item.board?.slot === "thread-search") {
+    if (
+      ui === "board" &&
+      item.definition?.kind === "plugin" &&
+      item.definition.requiresHost === "thread-search"
+    ) {
       return {
         checked: boardSearch,
         disabled: false,

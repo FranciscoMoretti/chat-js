@@ -1,4 +1,3 @@
-import { boardReportTools } from "../../../registry/report-capabilities";
 import { resolveInfrastructure } from "../../../registry/infrastructure";
 import type { HostingTarget } from "../../../registry/infrastructure";
 import { applications } from "../../../registry/applications";
@@ -228,6 +227,7 @@ const configureWorkerDependencies = async (
 const prepareBoardWorker = async (
   cwd: string,
   selected: readonly string[],
+  reportTools: readonly string[],
   agent: ReadonlyInput<AgentConfiguration> | undefined,
   recipe?: AgentRecipe
 ) => {
@@ -246,7 +246,6 @@ const prepareBoardWorker = async (
     await configureWorkerDependencies(worker, selected);
   }
   const files = boardModules(selected);
-  const reportTools = boardReportTools(selected);
   if (reportTools.length) {
     files.push("lib/report-hook.ts", "lib/report.ts");
     const hooks = path.join(worker, "agent", "hooks");
@@ -271,16 +270,6 @@ const prepareBoardWorker = async (
     })
   );
 };
-
-const boardRegistrations = new Set([
-  "installed",
-  "installed-plugin-config",
-  "installed-auth",
-  "installed-auth-ui",
-  "installed-layout",
-  "installed-sign-out",
-  "installed-navigation",
-]);
 
 export const assembly: Assembly<"board"> = {
   artifacts: {
@@ -313,15 +302,6 @@ export const assembly: Assembly<"board"> = {
   },
   web: {
     product: "board",
-    registrations: (shared, plugins) => [
-      ...shared.filter(([name]) => boardRegistrations.has(name)),
-      [
-        "installed-board-search",
-        plugins.includes("board-search")
-          ? '"use client";\nexport { BoardSearch as installedBoardSearch } from "@/chatjs/plugins/board-search/board-search";'
-          : "export const installedBoardSearch = undefined;",
-      ],
-    ],
     migrations: (artifacts) =>
       artifacts.filter((file) => file.path.startsWith("lib/db/migrations/")),
     async configure({ cwd, selection, app, agent, defaultModel, recipe }) {
@@ -348,7 +328,13 @@ export const assembly: Assembly<"board"> = {
       );
     },
   },
-  async prepareWorker({ cwd, recipe, selection }, selected) {
-    await prepareBoardWorker(cwd, selected, selection.agent, recipe);
+  async prepareWorker({ cwd, recipe, selection }, selected, reportTools) {
+    await prepareBoardWorker(
+      cwd,
+      selected,
+      reportTools,
+      selection.agent,
+      recipe
+    );
   },
 };

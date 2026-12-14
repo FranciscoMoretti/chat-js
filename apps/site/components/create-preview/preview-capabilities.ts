@@ -1,3 +1,5 @@
+import { webApplicationIds } from "../../../../packages/registry/applications";
+
 // Host capabilities, separate from what can be installed. Keep this serializable
 // so the configurator never imports production plugin controllers.
 export const galleryPreviewScene = "preview-gallery";
@@ -15,8 +17,10 @@ export const previewScenes = {
   ],
 } as const;
 
-export const isBoardPreviewScene = (item: string) =>
-  previewScenes.board.some(({ name }) => name === item);
+export const previewApplication = (item: string) =>
+  webApplicationIds.find((id) =>
+    previewScenes[id].some(({ name }) => name === item)
+  ) ?? "chat";
 
 export const livePreviewPlugins = [
   "streamdown-math",

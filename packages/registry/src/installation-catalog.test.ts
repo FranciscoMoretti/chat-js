@@ -1,3 +1,4 @@
+import { applications, webApplicationIds, pluginIssue } from "../applications";
 import { defaultAgentConfiguration } from "../agent-configuration";
 import { expect, test } from "bun:test";
 import {
@@ -41,11 +42,29 @@ test("empty choices stay empty; backend plugins do not require preview implement
   expect(resolveInstallationSelection(minimal, catalog).selection).toEqual(
     minimal
   );
-  for (const item of catalog.filter(
-    (candidate) => candidate.definition?.kind === "plugin"
-  )) {
+  for (const item of catalog) {
+    const { definition } = item;
+    if (definition?.kind !== "plugin") {
+      continue;
+    }
+    const id = webApplicationIds.find(
+      (app) => pluginIssue(applications[app], definition) === undefined
+    );
+    if (!id) {
+      throw new Error(`No host registered for ${item.name}`);
+    }
+    const app = applications[id].selection.parse({ kind: id });
     const result = resolveInstallationSelection(
-      { ...minimal, sandbox: "vercel", plugins: [item.name] },
+      {
+        ...minimal,
+        app,
+        plugins: [item.name],
+        ...(applications[id].infrastructure.sandbox && { sandbox: "vercel" }),
+        storage:
+          applications[id].infrastructure.files && !("backend" in app)
+            ? minimal.storage
+            : undefined,
+      },
       catalog
     );
     expect(result.issues).toEqual([]);

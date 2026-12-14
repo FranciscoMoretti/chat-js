@@ -5,6 +5,8 @@ import {
   appSelectionSchema,
   applications,
   approvalIssue,
+  requestedPluginIssue,
+  pluginHost,
 } from "./applications";
 import { capabilityPolicy } from "./agent-capabilities";
 import { eveItemIdSchema, eveRegistriesSchema } from "./eve-catalog";
@@ -87,6 +89,29 @@ const projectSelectionSchema = z
     for (const message of resolveInfrastructure(selection).issues) {
       context.addIssue({ code: "custom", path: ["hosting"], message });
     }
+    const app = selection.app?.kind ?? "chat";
+    const host = applications[app];
+    if (host.web) {
+      for (const [index, source] of selection.plugins.entries()) {
+        const message = requestedPluginIssue(host, source);
+        if (message !== undefined) {
+          context.addIssue({
+            code: "custom",
+            path: ["plugins", index],
+            message,
+          });
+        }
+      }
+      if (selection.tools.length && !pluginHost(host).conversation) {
+        context.addIssue({
+          code: "custom",
+          path: ["tools"],
+          message: `${host.label} requires native EVE tools. Use --eve-item.`,
+        });
+      }
+    }
+  })
+  .superRefine((selection, context) => {
     const app = selection.app?.kind ?? "chat";
     const policy = capabilityPolicy(app);
     // Preserve manual integrations in imported drafts so the user can remove

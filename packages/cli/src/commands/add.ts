@@ -170,9 +170,9 @@ const prepareAdd = async (
       storage: storage
         ? { options: options.storageConfig ?? {}, source: storage.source }
         : undefined,
-      tools: items,
+      tools: [],
     },
-    { replace: options.replace }
+    { items, replace: options.replace }
   );
   // Provider registry URLs supplied positionally still receive normal ChatJS configuration.
   const gatewayItem = plan.items.find((item: RegistryItemInput): boolean =>

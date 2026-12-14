@@ -4,6 +4,8 @@ import {
   decodeAppPreset,
   readInstallationInput,
 } from "../app-preset";
+import { applyAgentPreset } from "../agent-presets";
+import { resolveProject } from "../project-plan";
 import { installationSelectionSchema } from "../installation";
 
 test("complete agent configuration round trips Unicode, skills and public provider options", () => {
@@ -47,4 +49,50 @@ test("obsolete presets and invalid authored configuration fail instead of losing
       installationSelectionSchema.parse({ agent: { [field]: [] } })
     ).toThrow();
   }
+});
+
+test("Research exports portable intent while Chat installs a single account tool", () => {
+  const manual = installationSelectionSchema.parse({
+    tools: ["generate-image"],
+    eve: ["memory/file"],
+  });
+  const plan = resolveProject(applyAgentPreset(manual, "research"));
+  expect(plan.distribution.tools).toEqual([
+    "generate-image",
+    "@chatjs/deep-research",
+  ]);
+  expect(plan.capabilities.native).not.toContain("@chatjs/deep-research");
+  const reopened = decodeAppPreset(encodeAppPreset(plan.selection));
+  expect(reopened.eve).toContain("@chatjs/deep-research");
+  const general = resolveProject(applyAgentPreset(reopened, "general"));
+  expect(general.selection.eve).toContain("memory/file");
+  expect(general.distribution.tools).toEqual(["generate-image"]);
+  expect(general.selection.eve).not.toContain("@chatjs/deep-research");
+  const explicit = applyAgentPreset(
+    { ...manual, tools: ["deep-research"] },
+    "research"
+  );
+  expect(explicit.eve).not.toContain("@chatjs/deep-research");
+  expect(applyAgentPreset(explicit, "general").tools).toEqual([
+    "deep-research",
+  ]);
+});
+
+test("presets cannot smuggle a plugin into an incompatible host", () => {
+  const app = { kind: "board", backend: "postgres" } as const;
+  for (const id of [
+    "search",
+    "image-viewer",
+    "spreadsheet-viewer",
+    "video-viewer",
+  ]) {
+    expect(() =>
+      readInstallationInput(JSON.stringify({ app, plugins: [`@chatjs/${id}`] }))
+    ).toThrow("conversation host");
+  }
+  expect(() => readInstallationInput('{"plugins":["board-search"]}')).toThrow(
+    "thread-search host"
+  );
+  const valid = { app, plugins: ["@chatjs/board-search"], tools: [] };
+  expect(decodeAppPreset(encodeAppPreset(valid))).toEqual(valid);
 });

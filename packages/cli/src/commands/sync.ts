@@ -4,7 +4,8 @@ import { readInstalledPlugins } from "#cli/utils/installed-plugins";
 import { Command } from "commander";
 import { handleError } from "#cli/utils/handle-error";
 import path from "node:path";
-import { installedWebApp, syncPlugins } from "#cli/utils/sync-plugins";
+import { installedWebApp } from "#cli/utils/installed-app";
+import { syncPlugins } from "#cli/utils/sync-plugins";
 import { readInstalledTools, syncTools } from "#cli/utils/sync-tools";
 
 export const sync = new Command("sync")

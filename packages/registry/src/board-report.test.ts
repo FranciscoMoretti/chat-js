@@ -5,7 +5,12 @@ import {
   reportDestination,
 } from "../../../apps/board/integrations/factory/agent/lib/report";
 import { publishBoardText } from "../../../apps/board/integrations/factory/agent/lib/publish-text";
-import { boardReportTools, withChatReportTools } from "../report-capabilities";
+import { resolveProject } from "../project-plan";
+import {
+  distributeReports,
+  researchCapability,
+  threadReportTools,
+} from "../report-capabilities";
 import { researchResult } from "./tools/deep-research/agent/lib/research/schemas";
 
 const identity = {
@@ -49,21 +54,21 @@ test("only installed producers may request channel delivery, and only Chat insta
     plugins: [],
     tools: [],
   };
-  expect(boardReportTools([])).toEqual([]);
-  expect(boardReportTools(["@acme/deep-research"])).toEqual([]);
-  expect(boardReportTools(selected.eve)).toEqual(["deepResearch"]);
-  expect(withChatReportTools(selected)).toMatchObject({
+  expect(threadReportTools([])).toEqual([]);
+  expect(threadReportTools(["@acme/deep-research"])).toEqual([]);
+  expect(threadReportTools(selected.eve)).toEqual(["deepResearch"]);
+  expect(resolveProject(selected).distribution).toMatchObject({
     tools: ["@chatjs/deep-research"],
     eve: ["tool/bash"],
   });
   expect(
-    withChatReportTools({ ...selected, app: { kind: "none" } }).tools
+    resolveProject({ ...selected, app: { kind: "none" } }).distribution.tools
   ).toEqual([]);
   expect(
-    withChatReportTools({
+    resolveProject({
       ...selected,
       app: { kind: "board", backend: "managed" },
-    }).tools
+    }).distribution.tools
   ).toEqual([]);
 });
 
@@ -154,4 +159,19 @@ test("replaying a partially posted report reuses the same keyed parts, including
       .map((part) => part.replace(/^\*\*Report · part \d+\*\*\n\n/u, ""))
       .join("")
   ).toBe(text);
+});
+
+test("a second trusted producer can use both destinations without matching by tool name", () => {
+  const producer = {
+    ...researchCapability,
+    source: "@chatjs/review",
+    tool: "review",
+  };
+  const selection = { eve: [producer.source], plugins: [], tools: [] };
+  expect(threadReportTools(selection.eve)).toEqual([]);
+  expect(threadReportTools(selection.eve, [producer])).toEqual(["review"]);
+  expect(distributeReports(selection, "account", [producer]).tools).toEqual([
+    producer.source,
+  ]);
+  expect(distributeReports(selection, "thread", [producer])).toBe(selection);
 });

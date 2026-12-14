@@ -8,6 +8,20 @@ export const boardApplication = defineApplication((z) => ({
   }),
   label: "Board",
   backends: boardBackends,
+  installer: "custom",
+  reports: "thread",
+  plugins: {
+    defaults: ["board-search"],
+    mounts: [
+      {
+        id: "board-search",
+        host: "thread-search",
+        entry: "board-search",
+        component: "BoardSearch",
+        binding: "installedBoardSearch",
+      },
+    ],
+  },
   dependencies: ["database", "board"],
   infrastructure: {
     database: true,

@@ -135,9 +135,12 @@ const generateInstallation = async (
   items: RegistryItem[];
   timings: Record<string, number>;
 }> => {
-  const app = selection.app?.kind === "board" ? "board" : "chat";
+  const app = selection.app?.kind ?? "chat";
+  if (app === "none") {
+    throw new Error("A standalone worker has no web installation.");
+  }
   const nativeRoot =
-    app === "board" ? sharedUi : path.resolve(registryRoot, "../../apps/chat");
+    app === "chat" ? path.resolve(registryRoot, "../../apps/chat") : sharedUi;
   const timings: Record<string, number> = {};
   const beforeCapture = performance.now();
   const items = await captureRegistry();
@@ -168,7 +171,7 @@ const generateInstallation = async (
       })
     );
   };
-  if (app !== "board") {
+  if (app === "chat") {
     await checkPrerequisites(nativeDependencies);
   }
   timings.captureMs = performance.now() - beforeCapture;
@@ -203,7 +206,7 @@ const generateInstallation = async (
       const plan = await planInstallation(directory, selection, {
         fresh: true,
       });
-      if (app === "board") {
+      if (app !== "chat") {
         await checkPrerequisites(
           plan.items.flatMap((item) =>
             (item.registryDependencies ?? []).filter((dep) =>

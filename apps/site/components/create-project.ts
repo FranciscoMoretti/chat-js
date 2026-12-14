@@ -1,4 +1,7 @@
-import { applications } from "../../../packages/registry/applications";
+import {
+  applications,
+  pluginHost,
+} from "../../../packages/registry/applications";
 import type { ApplicationId } from "../../../packages/registry/applications";
 import type { ProjectHosting } from "../../../packages/registry/infrastructure";
 import type { InstallationSelection } from "../../../packages/registry/installation";
@@ -105,7 +108,10 @@ export const resolveCreateProject = (
     return {
       ...draft,
       app,
-      plugins: applications[id].modelPicker ? startingInstallation.plugins : [],
+      plugins: [...pluginHost(applications[id]).defaults],
+      sandbox: applications[id].infrastructure.sandbox
+        ? startingInstallation.sandbox
+        : undefined,
       tools: [],
     };
   };

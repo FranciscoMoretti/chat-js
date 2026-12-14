@@ -153,6 +153,7 @@ const pluginDefinitionSchema = z.strictObject({
   uiBase: z.enum(uiBases).optional(),
   id: pluginIdSchema,
   kind: z.literal("plugin"),
+  requiresHost: pluginIdSchema.optional(),
   files: z.array(z.string().min(1)).default([]),
   databaseSchemas: z
     .array(z.string().regex(/^(?:[a-zA-Z0-9_-]+\/)+[a-zA-Z0-9_-]+\.ts$/u))

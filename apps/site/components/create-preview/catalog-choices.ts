@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  applications,
+  pluginHost,
+} from "../../../../packages/registry/applications";
 import useSWR from "swr";
 import { portableChatjsCapabilities } from "../../../../packages/registry/chatjs-capabilities";
 import { channelDirectory } from "./integration-catalog";
@@ -112,19 +116,18 @@ export const useCatalogChoices = () => {
     ...selectedAppTools,
     ...selectedAppPlugins,
   ]);
-  const appTools =
-    board || ui === "none"
-      ? []
-      : catalog.filter((item) =>
-          item.address === undefined
-            ? item.definition?.kind === "tool" &&
-              item.definition.agentCategory !== undefined &&
-              !selected.includes(`@chatjs/${item.name}`)
-            : (listedExternalAddresses.has(item.address) ||
-                selectedAppAddresses.has(item.address)) &&
-              (item.definition?.kind === "tool" ||
-                item.definition?.kind === "plugin")
-        );
+  const appTools = pluginHost(applications[ui]).conversation
+    ? catalog.filter((item) =>
+        item.address === undefined
+          ? item.definition?.kind === "tool" &&
+            item.definition.agentCategory !== undefined &&
+            !selected.includes(`@chatjs/${item.name}`)
+          : (listedExternalAddresses.has(item.address) ||
+              selectedAppAddresses.has(item.address)) &&
+            (item.definition?.kind === "tool" ||
+              item.definition?.kind === "plugin")
+      )
+    : [];
   const isAppItemSelected = (item: (typeof appTools)[number]) =>
     (item.definition?.kind === "plugin"
       ? selectedAppPlugins

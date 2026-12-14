@@ -93,6 +93,6 @@ export const boardInstallation = ({
   gateway,
   auth,
   storage,
-  plugins: search ? ["board-search"] : [],
+  plugins: search ? [...applications.board.plugins.defaults] : [],
   tools: [],
 });

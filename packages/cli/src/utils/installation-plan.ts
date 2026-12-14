@@ -1,4 +1,6 @@
-import { withChatReportTools } from "../../../registry/report-capabilities";
+import { resolveProject } from "../../../registry/project-plan";
+import { pluginIssue, pluginHost } from "../../../registry/applications";
+import { installedApp } from "./installed-app";
 import { hasPluginEntry } from "../../../registry/plugin-entry";
 import { resolveItemPayload } from "#cli/registry/resolved-items";
 import { assertCurrentInstallationLayout } from "./installation-layout";
@@ -16,7 +18,10 @@ import { gatewayDefinitionSchema } from "../../../registry/src/gateways/definiti
 import { itemAddress, readItem } from "#cli/registry/shadcn";
 
 import type { InstallationSelection } from "../../../registry/installation";
-import { installationSelectionSchema } from "../../../registry/installation";
+import {
+  installationSelectionSchema,
+  isPickerPlugin,
+} from "../../../registry/installation";
 
 import {
   pluginDefinitionSchema,
@@ -44,6 +49,8 @@ const EMPTY_DEPENDENCY_COUNT = 0;
 
 interface PlanOptions {
   readonly fresh?: boolean;
+  /** Positional add arguments can resolve to providers, plugins or tools. */
+  readonly items?: readonly string[];
   readonly replace?: boolean;
   readonly requireToolKind?: boolean;
   readonly useDefaultModelPicker?: boolean;
@@ -57,9 +64,9 @@ export const planInstallation = async (
   if (options.fresh !== true) {
     await assertCurrentInstallationLayout(cwd);
   }
-  const selection = withChatReportTools(
-    installationSelectionSchema.parse(input)
-  );
+  const app = options.fresh === true ? input.app : await installedApp(cwd);
+  const selection = installationSelectionSchema.parse({ ...input, app });
+  const { distribution, descriptor: host } = resolveProject(selection);
   const installed = options.fresh === true ? [] : await readInstalledTools(cwd);
   const expected = new Map<string, ToolDefinition>();
   const sources = new Set<string>();
@@ -97,6 +104,10 @@ export const planInstallation = async (
     switch (registryMetadataKind(metadata)) {
       case "plugin": {
         const definition = pluginDefinitionSchema.parse(metadata);
+        const issue = pluginIssue(host, definition);
+        if (issue !== undefined) {
+          throw new Error(issue);
+        }
         const previous = plugins.get(definition.id);
         if (
           previous &&
@@ -111,6 +122,11 @@ export const planInstallation = async (
       }
       case "tool": {
         const definition = toolDefinitionSchema.parse(metadata);
+        if (!pluginHost(host).conversation) {
+          throw new Error(
+            `${host.label} requires native EVE tools. Use --eve-item.`
+          );
+        }
         const previous = expected.get(definition.id);
         if (
           previous &&
@@ -150,7 +166,10 @@ export const planInstallation = async (
     );
   };
   await Promise.all([
-    ...selection.tools.map(async (source): Promise<void> => {
+    ...(options.items ?? []).map(async (source) => {
+      await visit(itemAddress(source, "tool"));
+    }),
+    ...distribution.tools.map(async (source): Promise<void> => {
       await visit(
         itemAddress(source, "tool"),
         options.requireToolKind === true ? "tool" : undefined
@@ -169,14 +188,17 @@ export const planInstallation = async (
   if (selection.storage) {
     await visit(itemAddress(selection.storage.source, "storage"), "storage");
   }
+  const picker = pluginHost(host).defaults.find(isPickerPlugin);
   if (
     options.useDefaultModelPicker === true &&
+    picker !== undefined &&
+    host.modelPicker &&
     ![...plugins.values()].some((plugin) =>
       hasPluginEntry(plugin, "turn-models.ts")
     )
   ) {
-    await visit(itemAddress("model-picker", "tool"), "plugin");
-    selection.plugins.push("model-picker");
+    await visit(itemAddress(picker, "tool"), "plugin");
+    selection.plugins.push(picker);
   }
   const providerChanges = await Promise.all(
     [...providers].map(async ([kind, next]: readonly [string, string]) => {

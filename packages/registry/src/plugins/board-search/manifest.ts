@@ -5,10 +5,6 @@ export const boardSearchItem = definePluginItem(
     name: "board-search",
     title: "Search",
     description: "Find messages and open threads in Board channels.",
-    board: {
-      description: "Find messages and open threads in Board channels.",
-      slot: "thread-search",
-    },
     dependencies: ["@tanstack/react-query"],
     registryDependencies: ["dialog", "@chatjs/search-ui"],
     files: [
@@ -19,5 +15,5 @@ export const boardSearchItem = definePluginItem(
       },
     ],
   },
-  { uiBase: "base" }
+  { uiBase: "base", requiresHost: "thread-search" }
 );

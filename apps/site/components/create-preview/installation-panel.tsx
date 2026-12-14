@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  applications,
+  pluginHost,
+} from "../../../../packages/registry/applications";
 import { validBoardModel } from "../create-board-agent";
 import { IntegrationChecklist } from "./integration-checklist";
 import {
@@ -251,7 +255,7 @@ export const InstallationPanel = ({
   readonly onConfigureSetup: ConfigureSetup;
 }) => {
   const { catalog, installation, resolution, ui, update } = useInstallation();
-  const board = ui === "board";
+  const host = applications[ui];
   const choice = resolution && composerPickerChoice(resolution.selection);
   const [filter, setFilter] = useState("");
   const groups = groupAppPlugins(catalog, ui)
@@ -273,7 +277,7 @@ export const InstallationPanel = ({
           <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
             Choose what people can do in your app.
           </p>
-          {!board && (
+          {pluginHost(host).conversation && (
             <ChoiceSearch
               className="mt-3"
               type="search"
@@ -287,7 +291,7 @@ export const InstallationPanel = ({
           )}
         </div>
         <div className="space-y-5 p-4">
-          {!filter && !board && installation && choice && (
+          {!filter && host.modelPicker && installation && choice && (
             <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2">
               <FieldLabel
                 htmlFor="composer-picker"
@@ -349,7 +353,7 @@ export const InstallationPanel = ({
               No matching plugins.
             </output>
           )}
-          {board || (installation && choice) ? (
+          {!host.modelPicker || (installation && choice) ? (
             groups.map(({ title, items }) => (
               <section key={title} aria-label={title}>
                 <h3 className="text-muted-foreground mb-2 text-xs font-medium">

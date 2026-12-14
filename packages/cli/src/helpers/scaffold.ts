@@ -354,9 +354,9 @@ const scaffoldFromTemplate = async (
         pathModule.join("lib", "db", "migrations"),
     });
   } else {
-    if (app === "board") {
+    if (app !== "chat") {
       throw new Error(
-        "Missing Board or host template. Run the CLI template sync."
+        `Missing ${applications[app].label} or host template. Run the CLI template sync.`
       );
     }
     await copyChatTemplateFromRepoSource(destination);
@@ -401,7 +401,8 @@ const scaffoldFromTemplate = async (
   );
   const consumerManifest = parsePackageJson(JSON.stringify(manifest));
   manifest.dependencies = selectCoreDependencies(
-    consumerManifest.dependencies ?? {}
+    consumerManifest.dependencies ?? {},
+    applications[app]
   );
   manifest.devDependencies = selectCoreDependencies(
     consumerManifest.devDependencies ?? {}

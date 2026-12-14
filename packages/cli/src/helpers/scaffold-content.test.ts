@@ -5,6 +5,7 @@ import {
   shouldCopyProductFile,
   shouldCopyElectronFile,
 } from "./scaffold-content";
+import chatTests from "./chat-starter-tests.json";
 import { nextHost } from "../../../web/next-host";
 import path from "node:path";
 import { tmpdir } from "node:os";
@@ -166,4 +167,25 @@ test("Board distributes new product modules and keeps local state and mirrored U
   ]) {
     expect(include(file)).toBe(false);
   }
+});
+
+test("only opted-in unit tests ship, and every listed test exists", async () => {
+  for (const file of [
+    "lib/eve/new-research.test.ts",
+    "app/experimental.spec.tsx",
+    "lib/ai/next.test.mts",
+  ]) {
+    expect(shouldCopyChatAppFile(file)).toBe(false);
+  }
+  expect(new Set(chatTests).size).toBe(chatTests.length);
+  await Promise.all(
+    chatTests.map(async (file) => {
+      expect(shouldCopyChatAppFile(file)).toBe(true);
+      expect(
+        await Bun.file(
+          path.resolve(import.meta.dir, "../../../../apps/chat", file)
+        ).exists()
+      ).toBe(true);
+    })
+  );
 });

@@ -1,3 +1,4 @@
+import chatTests from "./chat-starter-tests.json";
 import type { WebApplicationId } from "../../../registry/applications";
 import { applications } from "../../../registry/applications";
 import { existsSync } from "node:fs";
@@ -10,44 +11,19 @@ import {
 } from "../../../registry/src/tools/research";
 import { isJsonObject } from "./json-object";
 
-const researchTestFiles = [
-  "lib/eve/research-availability.test.ts",
-  "lib/eve/research-delivery.test.ts",
-  "lib/eve/research-tool.test.ts",
-  "lib/eve/research-steps.test.ts",
-  "lib/eve/research-search-updates.test.ts",
-  "tests/native-research-runtime.ts",
-];
+// Unit tests ship only when the app explicitly includes them. Feature tests
+// stay in the repository even when a new plugin directory is added.
+const starterTests = new Set(chatTests);
+const unitTest = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
 
 // Runtime regressions, historical migration tools and sample evaluations stay
 // in the reference repository rather than becoming downstream app source.
 const REPOSITORY_ONLY_FILES = new Set([
   "agent/channels/slack.ts",
   "agent/connections/notion.ts",
-  "lib/eve/portable-providers.test.ts",
-  "lib/db/retire-legacy-guests.test.ts",
-  "lib/eve/guest-ip.test.ts",
-  "app/api/eve-guest/route.test.ts",
-  "app/api/cron/cleanup/route.test.ts",
-  "lib/cleanup/job.test.ts",
-  "lib/eve/guest-model.test.ts",
-  "lib/eve/guest-retention.test.ts",
-  "lib/eve/cleanup-guest-runtime.test.ts",
-  "lib/eve/disposable-guest.test.ts",
-  "lib/eve/session-policy.test.ts",
-  "lib/eve/local-guest-cleanup-scheduler.test.ts",
-  "lib/db/guest-runtime.test.ts",
 
-  "scripts/installed-environment-validation.test.ts",
-  "lib/db/encrypted-text.test.ts",
-  "lib/electron-auth.test.ts",
-  "app/api/eve/[...path]/route-journal.test.ts",
-  "lib/db/eve-dispatch.test.ts",
-  "lib/eve/operation-token.test.ts",
-  "app/(chat)/api/files/upload/route.test.ts",
-  "app/api/mcp/oauth/callback/route.test.ts",
   ...researchAgentFiles,
-  ...researchTestFiles,
+  "tests/native-research-runtime.ts",
   "scripts/db-branch-create.sh",
   "scripts/db-branch-delete.sh",
   "scripts/db-branch-use.sh",
@@ -59,57 +35,8 @@ const REPOSITORY_ONLY_FILES = new Set([
   "playwright.visual.config.ts",
   "playwright.guest.config.ts",
   "lib/ai/eval-agent.ts",
-  "lib/db/eve-document-capabilities.test.ts",
-  "lib/db/eve-guest-rate.test.ts",
-  "lib/db/guest-runtime.test.ts",
-  "lib/db/eve-model-ledger.test.ts",
-  "lib/db/eve-billing.test.ts",
-  "lib/db/eve-query-lookups.test.ts",
-  "lib/db/eve-sandbox-run-coverage.test.ts",
-  "lib/db/migrations/eve-runtime-migration.test.ts",
-  "lib/db/eve-search.test.ts",
-  "lib/eve/search-text.test.ts",
-  "lib/eve/parallel-responses-router.test.ts",
-  "lib/eve/create-response-group.test.ts",
-  "lib/eve/response-group-lineage.test.ts",
-  "lib/eve/response-group.test.ts",
-  "lib/eve/logical-chat.test.ts",
-  "lib/eve/conversation-title.test.ts",
-  "lib/eve/model-runtime.test.ts",
-  "lib/db/ai-titles-plugin.test.ts",
-  "lib/db/sharing-plugin.test.ts",
-  "lib/eve/sharing-transcript.test.ts",
-  "lib/eve/search-hook.test.ts",
-  "lib/eve/search-backfill.test.ts",
   "scripts/repair-search-preview.sql",
-  "lib/db/eve-followup.test.ts",
-  "lib/db/feedback-plugin.test.ts",
-  "lib/db/slack.test.ts",
-  "lib/eve/native-agent.test.ts",
-  "lib/config-schema.test.ts",
-  "lib/eve/followup-runtime.test.ts",
-  "lib/eve/followup-completion.test.ts",
-  "lib/eve/followup-sdk-usage.test.ts",
-  "lib/eve/followup-suggestions.test.ts",
-  "lib/eve/generate-followup-suggestions.test.ts",
-  "lib/eve/project-instructions.test.ts",
-  "lib/project-icons.test.ts",
-  "lib/db/eve-subagents.test.ts",
-  "lib/db/eve-upload-retention.test.ts",
-  "lib/eve/core-tool-types.test.ts",
-  "lib/eve/document-execution.test.ts",
-  "lib/eve/attach-workspace-file.test.ts",
-  "lib/eve/document-deletion.test.ts",
-  "lib/eve/document-runs.test.ts",
-  "lib/eve/local-sandbox-inventory.test.ts",
-  "lib/eve/purge-local-sandbox.test.ts",
-  "lib/eve/tool-selection.test.ts",
-  "lib/eve/tool-usage.test.ts",
-  "lib/eve/mcp-setup.test.ts",
-  "app/api/mcp/oauth/callback/route.test.ts",
-  "lib/db/mcp-oauth-lock.test.ts",
   "tests/fixtures/eve-oauth-mcp-server.ts",
-  "tests/fixtures/eve-oauth-mcp-server.test.ts",
   "vitest.eve.config.ts",
   "vitest.eve-provider.config.ts",
 ]);
@@ -118,12 +45,7 @@ const isRepositoryOnlyFile = (relativePath: string): boolean => {
   const file = relativePath.split(path.sep).join("/");
   return (
     REPOSITORY_ONLY_FILES.has(file) ||
-    (file.endsWith(".test.ts") &&
-      (file.startsWith("lib/ai/mcp/") ||
-        file.startsWith("lib/db/mcp-") ||
-        file === "lib/eve/mcp-tools.test.ts" ||
-        file === "lib/eve/mcp-adapter.test.ts" ||
-        file === "lib/eve/mcp-registration.test.ts")) ||
+    (unitTest.test(file) && !starterTests.has(file)) ||
     researchAgentDirectories.some(
       (directory): boolean =>
         file === directory || file.startsWith(`${directory}/`)
@@ -190,7 +112,7 @@ const shouldCopyChatAppFile = (relativePath: string): boolean =>
   !relativePath.endsWith(".visual.css") &&
   !isRepositoryOnlyFile(relativePath);
 
-const boardDevelopmentFiles = [
+const webDevelopmentFiles = [
   "AGENTS.md",
   "README.md",
   "next-env.d.ts",
@@ -213,14 +135,14 @@ export const shouldCopyProductFile = (
   if (app === "chat") {
     return shouldCopyChatAppFile(relativePath);
   }
-  if (file === `${applications.board.workerRoot}/bun.lock`) {
+  if (app === "board" && file === `${applications.board.workerRoot}/bun.lock`) {
     return true;
   }
   return (
     shouldCopyAppFile(relativePath) &&
     !file.split("/").some((part) => part.startsWith(".")) &&
-    !/\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(file) &&
-    !boardDevelopmentFiles.some(
+    !unitTest.test(file) &&
+    !webDevelopmentFiles.some(
       (name) => file === name || file.startsWith(`${name}/`)
     )
   );
@@ -390,7 +312,6 @@ const normalizeScaffoldContent = async (destination: string): Promise<void> => {
 };
 export {
   normalizeScaffoldContent,
-  researchTestFiles,
   shouldCopyChatAppFile,
   shouldCopyElectronFile,
 };

@@ -12,7 +12,7 @@ import {
 import { isCreateIcon } from "./create-icons";
 import type { CreateIcon } from "./create-icons";
 import { z } from "zod";
-import { resolveAgentCapabilities } from "./agent-capabilities";
+import { resolveProject } from "./project-plan";
 import type { RegistryItem } from "shadcn/schema";
 import { gatewayDefinitionSchema } from "./src/gateways/definition";
 import { sandboxDefinitionSchema } from "./sandbox-definition";
@@ -21,7 +21,7 @@ import {
   storageDefinitionSchema,
   toolDefinitionSchema,
 } from "./metadata";
-import { applications } from "./applications";
+import { applications, pluginIssue } from "./applications";
 import { installationSelectionSchema } from "./installation";
 import type { InstallationSelection } from "./installation";
 
@@ -62,10 +62,6 @@ const parseDefinition = (input: unknown, name: string): Definition => {
     }
   }
 };
-export const boardPluginSchema = z.object({
-  description: z.string(),
-  slot: z.enum(["thread-search", "attachment-viewer"]),
-});
 
 export interface InstallationCatalogItem {
   name: string;
@@ -77,7 +73,6 @@ export interface InstallationCatalogItem {
   description: string;
   dependencies: string[];
   icon?: CreateIcon;
-  board?: z.infer<typeof boardPluginSchema>;
   definition?: Definition;
 }
 
@@ -90,7 +85,6 @@ export const installationCatalogItem = (
 ): InstallationCatalogItem => ({
   ...(isCreateIcon(item.meta?.icon) ? { icon: item.meta.icon } : {}),
   name: item.name,
-  board: boardPluginSchema.safeParse(item.meta?.board).data,
   title:
     item.title ??
     item.name
@@ -297,6 +291,15 @@ export const resolveInstallationSelection = (
       return;
     }
     selected.set(key, item);
+    if (item.definition?.kind === "plugin") {
+      const issue = pluginIssue(
+        applications[requested.app?.kind ?? "chat"],
+        item.definition
+      );
+      if (issue !== undefined) {
+        issues.push(issue);
+      }
+    }
     for (const name of item.dependencies) {
       const dependency = catalog.find(
         (candidate) => catalogItemKey(candidate) === name
@@ -390,11 +393,9 @@ export const resolveInstallationSelection = (
   selection.tools = capabilities
     .filter((item) => item.definition?.kind === "tool")
     .map(catalogItemAddress);
+  const project = resolveProject(selection);
   issues.push(
-    ...resolveAgentCapabilities(
-      selection.app?.kind ?? "chat",
-      selection
-    ).excluded.map(({ issue }) => issue),
+    ...project.capabilities.excluded.map(({ issue }) => issue),
     ...nativeCapabilityIssues(selection, catalog, definitions),
     ...providerIssues(definitions, gateway, storage, sandbox),
     ...toolIssues(definitions),
@@ -402,7 +403,7 @@ export const resolveInstallationSelection = (
   );
   return {
     requested,
-    selection,
+    ...project,
     reasons,
     issues: [...new Set(issues)],
     items: [...selected.values()],

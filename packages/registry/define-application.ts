@@ -15,7 +15,24 @@ export interface ApplicationPolicy {
   registries?: readonly string[];
 }
 
-interface Application extends ApplicationPolicy {
+export interface PluginHost {
+  conversation?: boolean;
+  defaults?: readonly string[];
+  mounts?: readonly {
+    id: string;
+    host: string;
+    entry: string;
+    component: string;
+    binding: string;
+  }[];
+}
+
+export interface Application extends ApplicationPolicy {
+  plugins?: PluginHost;
+  packages?: readonly string[];
+  dependencies?: readonly string[];
+  installer?: "custom";
+  reports?: "account" | "thread";
   label: string;
   infrastructure: {
     database: boolean;

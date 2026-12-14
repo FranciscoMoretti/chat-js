@@ -8,7 +8,11 @@ import {
 import { factoryProject } from "../../../registry/project-templates";
 import type { AgentPresetId } from "../../../registry/agent-presets";
 import { agentPresets } from "../../../registry/agent-presets";
-import { applications } from "../../../registry/applications";
+import {
+  applications,
+  hasAppPlugins,
+  pluginHost,
+} from "../../../registry/applications";
 import type { ApplicationId } from "../../../registry/applications";
 import { decodePreset } from "shadcn/preset";
 import { log } from "@clack/prompts";
@@ -48,6 +52,7 @@ import { ProviderRequirementError } from "#cli/utils/installation-requirements";
 
 import {
   composerPickerChoice,
+  isPickerPlugin,
   withComposerPickerChoice,
   pickerOptions,
   authProviderLabels,
@@ -82,8 +87,8 @@ const appFromFlags = (flags: AppFlags): InstallationSelection["app"] => {
   if (flags.app === undefined) {
     return undefined;
   }
-  if (flags.app === "chat" || flags.app === "none") {
-    return { kind: flags.app };
+  if (flags.app !== "board") {
+    return applications[flags.app].selection.parse({ kind: flags.app });
   }
   const unsupported = [
     "sandboxProvider",
@@ -105,16 +110,6 @@ const appFromFlags = (flags: AppFlags): InstallationSelection["app"] => {
   });
 };
 
-const applyBoardPlugins = (plugins: Map<string, string>): void => {
-  if (plugins.has(pluginAddress(createCatalog.electron.pluginId))) {
-    throw new Error("The desktop companion requires a Chat app.");
-  }
-  const search = pluginAddress("board-search");
-  if (!plugins.has(search)) {
-    plugins.set(search, "board-search");
-  }
-};
-
 const providerSelection = (
   flags: AppFlags,
   app: InstallationSelection["app"],
@@ -125,9 +120,9 @@ const providerSelection = (
     (app?.kind === "none" ? undefined : createCatalog.gateway.defaultValue),
   sandbox:
     selected.sandbox ??
-    (app?.kind === "none" || app?.kind === "board"
-      ? undefined
-      : createCatalog.sandboxProvider.defaultValue),
+    (applications[app?.kind ?? "chat"].infrastructure.sandbox
+      ? createCatalog.sandboxProvider.defaultValue
+      : undefined),
   storage:
     (app?.kind === "none" ||
       (app?.kind === "board" && app.backend === "managed")) &&
@@ -202,6 +197,25 @@ const selectedApp = (flags: AppFlags) => {
   return app;
 };
 
+const applyPluginDefaults = (
+  id: ApplicationId,
+  plugins: Map<string, string>
+) => {
+  const host = applications[id];
+  if (
+    !host.desktop &&
+    plugins.has(pluginAddress(createCatalog.electron.pluginId))
+  ) {
+    throw new Error("The desktop companion requires a Chat app.");
+  }
+  // Picker defaults are resolved after reading turn-model contributions.
+  for (const plugin of pluginHost(host).defaults) {
+    if (!isPickerPlugin(plugin) && !plugins.has(pluginAddress(plugin))) {
+      plugins.set(pluginAddress(plugin), plugin);
+    }
+  }
+};
+
 export const createSelectionFromFlags = async (
   cwd: string,
   flags: AppFlags
@@ -215,7 +229,6 @@ export const createSelectionFromFlags = async (
     );
   }
   const app = selectedApp(flags);
-  const board = app?.kind === "board";
   const media = [
     ["image", flags.imageGenerationTool],
     ["video", flags.videoGenerationTool],
@@ -245,9 +258,7 @@ export const createSelectionFromFlags = async (
       }
     }
   }
-  if (board) {
-    applyBoardPlugins(plugins);
-  }
+  applyPluginDefaults(app?.kind ?? "chat", plugins);
   const providers = providerSelection(flags, app, selected);
   configureStartingAgent(flags, selected, providers.gateway);
   return installationSelectionSchema.parse({
@@ -337,9 +348,9 @@ const editPlugins = async (draft: Draft, cwd: string): Promise<void> => {
     const section = await choose(
       "Which plugin group would you like to configure?",
       [
-        ...(draft.selection.app?.kind === "board"
-          ? []
-          : [{ value: "picker", label: "Model selection" }]),
+        ...(applications[draft.selection.app?.kind ?? "chat"].modelPicker
+          ? [{ value: "picker", label: "Model selection" }]
+          : []),
         ...groups.map(({ title }) => ({ value: title, label: title })),
         back,
       ]
@@ -593,13 +604,15 @@ const summarize = (
   );
 };
 
-const interactiveSections = (selection: InstallationSelection) =>
-  createSections.filter(
-    (section) =>
-      selection.app?.kind !== "none" ||
-      section.value === "agent" ||
-      section.value === "setup"
-  );
+const interactiveSections = (selection: InstallationSelection) => {
+  const host = applications[selection.app?.kind ?? "chat"];
+  return createSections.filter((section) => {
+    if (section.value === "plugins") {
+      return hasAppPlugins(host);
+    }
+    return host.web || section.value === "agent" || section.value === "setup";
+  });
+};
 
 const reviewDraft = (
   planned: InstallationSelection,

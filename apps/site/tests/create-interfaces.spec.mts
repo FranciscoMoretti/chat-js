@@ -277,6 +277,11 @@ test("Create selects one primary UI and exports the matching setup", async ({
     preview.getByRole("button", { name: "Search Board", exact: true })
   ).toBeVisible();
   await pluginsTab.click();
+  await expect(
+    page.getByRole("checkbox", {
+      name: /image viewer|spreadsheet viewer|video viewer/iu,
+    })
+  ).toHaveCount(0);
   const search = page.getByRole("checkbox", { name: "Search", exact: true });
   await expect(search).toBeChecked();
   await search.click();

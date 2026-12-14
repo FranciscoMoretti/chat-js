@@ -1,15 +1,16 @@
-import { assemblies } from "#cli/helpers/application-assembly";
+import { installedWebApp } from "./installed-app";
 import {
-  applicationIds,
+  applications,
+  pluginHost,
+  pluginIssue,
   webApplicationIds,
 } from "../../../registry/applications";
 import type { WebApplicationId } from "../../../registry/applications";
-import { z } from "zod";
 import { hasPluginEntry } from "../../../registry/plugin-entry";
 import { assertUiCompatibility } from "./ui-compatibility";
 import { writeGeneratedFiles } from "./write-generated-files";
 import { assertCurrentInstallationLayout } from "./installation-layout";
-import { readFile, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import type { PluginDefinition } from "../../../registry/metadata";
 import { readInstalledPlugins } from "./installed-plugins";
@@ -172,31 +173,16 @@ export const installedInstrumentation: readonly InstrumentationRegistration[] = 
     .join(",\n")}];`;
 };
 
-const recipeApp = z.object({
-  selection: z.object({
-    app: z.object({ kind: z.enum(applicationIds) }).optional(),
-  }),
-});
-// During creation the recipe has not been written yet. Later sync/add/remove
-// operations read the app selection recorded at installation.
-const installedWebApp = async (
-  cwd: string
-): Promise<WebApplicationId | undefined> => {
-  try {
-    const source = await readFile(
-      path.join(cwd, "chatjs/agent-recipe.json"),
-      "utf-8"
-    );
-    const recipe: unknown = JSON.parse(source);
-    const id = recipeApp.parse(recipe).selection.app?.kind ?? "chat";
-    return assemblies[id].web?.product;
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return "chat";
-    }
-    throw error;
-  }
-};
+const webRegistrations = new Set([
+  "installed",
+  "installed-plugin-config",
+  "installed-auth",
+  "installed-auth-ui",
+  "installed-layout",
+  "installed-sign-out",
+  "installed-navigation",
+]);
+
 const renderPluginRegistrations = (
   plugins: readonly PluginDefinition[],
   databaseSchemas: string,
@@ -353,11 +339,19 @@ export const installedPluginConfig = { ${config.map(({ name }) => name).join(", 
       `${imports(uploads)}\nimport type { AttachmentUploadIntegration } from "@/chatjs/core/installation/contracts";\nexport const installedUploads: readonly AttachmentUploadIntegration[] = [${uploads.map(({ name }) => name).join(", ")}];`,
     ],
   ] as const;
-  const registrations =
-    assemblies[app].web.registrations?.(
-      contents,
-      plugins.map(({ id }) => id)
-    ) ?? contents;
+  const host = pluginHost(applications[app]);
+  const registrations: (readonly [string, string])[] = host.conversation
+    ? [...contents]
+    : contents.filter(([name]) => webRegistrations.has(name));
+  for (const mount of host.mounts) {
+    const enabled = plugins.some((plugin) => plugin.id === mount.id);
+    registrations.push([
+      `installed-${mount.id}`,
+      enabled
+        ? `"use client";\nexport { ${mount.component} as ${mount.binding} } from "@/chatjs/plugins/${mount.id}/${mount.entry}";`
+        : `export const ${mount.binding} = undefined;`,
+    ]);
+  }
   return new Map([
     ["chatjs/generated/installed-database.ts", databaseSchemas],
     ...registrations.map(
@@ -391,6 +385,12 @@ const planPluginRegistrations = async (
     return new Map();
   }
   await assertCurrentInstallationLayout(cwd);
+  for (const plugin of plugins) {
+    const issue = pluginIssue(applications[webApp], plugin);
+    if (issue !== undefined) {
+      throw new Error(issue);
+    }
+  }
   await assertUiCompatibility(cwd, plugins);
   assertUniqueContributions(plugins);
   const databaseSchemas = await planDatabaseSchemas(
@@ -443,7 +443,6 @@ const initializePluginUi = async (
 export {
   allPluginRegistrationTargets,
   initializePluginUi,
-  installedWebApp,
   planPluginRegistrations,
   pluginRegistrationTargets,
   syncPlugins,

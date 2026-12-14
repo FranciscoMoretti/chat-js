@@ -313,3 +313,19 @@ test("validates plugin dependencies and exclusive storage slots before writing",
     await server.stop(true);
   }
 });
+
+test("add checks plugins against the recipe even when the request omits the app", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "chatjs-add-board-"));
+  roots.push(root);
+  await mkdir(path.join(root, "chatjs"));
+  await writeFile(
+    path.join(root, "chatjs/agent-recipe.json"),
+    JSON.stringify({
+      selection: { app: { kind: "board", backend: "postgres" } },
+    })
+  );
+  await rejects(
+    planInstallation(root, { plugins: ["search"], tools: [] }),
+    /conversation host/u
+  );
+});
