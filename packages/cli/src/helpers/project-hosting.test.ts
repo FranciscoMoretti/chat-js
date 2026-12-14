@@ -50,7 +50,7 @@ test("managed Board includes storage but keeps the accounts database", async () 
   });
   expect(resolveInfrastructure(project)).toMatchObject({
     database: "supabase",
-    board: "managed",
+    app: { kind: "board", backend: "managed" },
     storage: undefined,
     sandbox: false,
   });

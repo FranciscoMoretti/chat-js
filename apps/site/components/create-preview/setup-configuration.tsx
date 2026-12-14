@@ -18,11 +18,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/dialog";
-import {
-  nativeHosting,
-  setupPresetChanges,
-  setupPresets,
-} from "../create-setup-presets";
+import { setupPresetChanges, setupPresets } from "../create-setup-presets";
+import { resolveCreateProject } from "../create-project";
 import { PresetActions } from "./preset-actions";
 import { RadioGroup } from "@/vendor/shadcn-create/styles/base-nova/ui/radio-group";
 import {
@@ -105,10 +102,10 @@ const WorkflowSetup = ({
   readonly plan: ReturnType<typeof resolveInfrastructure>;
 }) => {
   const { setWorkflows } = useInstallation();
-  const { web, workflows } = plan;
+  const { workflows } = plan;
   return (
     <>
-      {!web && plan.selfHosted && (
+      {plan.canChooseWorkflows && (
         <RadioGroup
           aria-label="Workflow storage"
           className={setupTileGrid}
@@ -141,25 +138,6 @@ const WorkflowSetup = ({
     </>
   );
 };
-const useSetupPlan = () => {
-  const { ui, boardBackend, projectHosting, channels, installation } =
-    useInstallation();
-  const app =
-    ui === "board"
-      ? ({ kind: ui, backend: boardBackend } as const)
-      : { kind: ui };
-  const storage =
-    ui === "none" || (ui === "board" && boardBackend === "managed")
-      ? undefined
-      : installation?.storage;
-  return resolveInfrastructure({
-    app,
-    hosting: projectHosting,
-    channels,
-    storage,
-  });
-};
-
 const workflowLabels = {
   local: "Local disk",
   postgres: "PostgreSQL",
@@ -171,17 +149,21 @@ const SetupPresets = ({
 }: {
   plan: ReturnType<typeof resolveInfrastructure>;
 }) => {
-  const { ui, installation, applySetupPreset, catalog } = useInstallation();
+  const { ui, installation, applySetupPreset, catalog, projectControls } =
+    useInstallation();
   if (!installation) {
     return null;
   }
   const details = (value: typeof plan) => ({
     Hosting: hostingChoices[value.target].label,
-    Backend: value.board && factoryBoardBackendChoices[value.board].label,
+    Backend:
+      value.app.kind === "board"
+        ? factoryBoardBackendChoices[value.app.backend].label
+        : undefined,
     Workflows: workflowLabels[value.workflows],
     Database: value.database && databaseChoices[value.database].label,
     Files:
-      value.board === "managed"
+      value.app.kind === "board" && value.app.backend === "managed"
         ? "Included"
         : (catalog.find(
             (item) =>
@@ -194,7 +176,8 @@ const SetupPresets = ({
       scope="setup"
       options={setupPresets.map((preset) => ({
         label: preset.label,
-        description: preset.description[ui],
+        description:
+          preset.description[ui === "board" || ui === "none" ? ui : "chat"],
         preview: () => {
           const { selection, changes } = setupPresetChanges(
             installation,
@@ -203,20 +186,12 @@ const SetupPresets = ({
           );
           const before = details(plan);
           const after: Record<string, string | undefined> = details(
-            resolveInfrastructure({
-              app:
-                ui === "board"
-                  ? { kind: ui, backend: preset.backend }
-                  : { kind: ui },
-              hosting:
-                ui === "none"
-                  ? nativeHosting(selection, changes.workerWorkflows ?? null)
-                  : selection.hosting,
-              storage:
-                !plan.web || (ui === "board" && preset.backend === "managed")
-                  ? undefined
-                  : selection.storage,
-            })
+            resolveInfrastructure(
+              resolveCreateProject(selection, ui, {
+                ...projectControls,
+                ...changes,
+              }).selection
+            )
           );
           return Object.entries(before).flatMap(([key, value]) =>
             value === after[key]
@@ -263,12 +238,13 @@ const SetupRequirements = ({ web }: { web: boolean }) => (
 );
 
 export const SetupConfiguration = () => {
-  const { installation, update, catalog } = useInstallation();
-  const plan = useSetupPlan();
-  if (!installation) {
+  const { installation, activeSelection, update, catalog } = useInstallation();
+  if (!installation || !activeSelection) {
     return <InvalidInstallation />;
   }
+  const plan = resolveInfrastructure(activeSelection);
   const { database, web, storage, workflows } = plan;
+  const board = plan.app.kind === "board" ? plan.app.backend : undefined;
   const label = (kind: "storage" | "sandbox", id: string) =>
     catalog.find(
       (item) => item.definition?.kind === kind && item.definition.id === id
@@ -281,12 +257,12 @@ export const SetupConfiguration = () => {
       icon: <Server />,
       content: <HostingTargetSetup />,
     },
-    ...(plan.board
+    ...(board
       ? [
           {
             id: "board",
             title: "Board backend",
-            detail: factoryBoardBackendChoices[plan.board].label,
+            detail: factoryBoardBackendChoices[board].label,
             icon: <Layers />,
             content: <BoardInfrastructure />,
           },
@@ -307,7 +283,7 @@ export const SetupConfiguration = () => {
             icon: <Database />,
             detail: databaseChoices[database].label,
             description: web
-              ? databaseNote(plan.board ?? "chat")
+              ? databaseNote(board ?? "chat")
               : "PostgreSQL stores workflow state for your EVE worker.",
             content: (
               <>
@@ -352,7 +328,7 @@ export const SetupConfiguration = () => {
           },
         ]
       : []),
-    ...(storage !== undefined || plan.board === "managed"
+    ...(storage !== undefined || board === "managed"
       ? [
           {
             id: "storage",
@@ -367,13 +343,13 @@ export const SetupConfiguration = () => {
                 <>
                   <ProviderChoices kind="storage" title="File storage" />
                   <StorageOptions />
-                  {storage === "fs" && !plan.board && (
+                  {storage === "fs" && !board && (
                     <p className="text-muted-foreground mt-2 text-xs">
                       Use private disk for local development. Choose object
                       storage for production.
                     </p>
                   )}
-                  {plan.board &&
+                  {board &&
                     !["memory", "vercel-blob", "fs"].includes(storage) && (
                       <p className="text-muted-foreground mt-3 text-xs">
                         Board uploads up to 4 MiB per file with this provider.

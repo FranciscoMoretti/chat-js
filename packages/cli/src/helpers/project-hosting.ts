@@ -9,25 +9,26 @@ import { parseJsonObject, requireJsonObject } from "./json-object";
 
 export const renderHostingGuide = (selection: InstallationSelection) => {
   const plan = resolveInfrastructure(selection);
+  const board = plan.app.kind === "board" ? plan.app.backend : undefined;
   const persistentWorker = !plan.web && plan.workflows === "postgres";
   const instructions = [
     "# Project hosting",
     plan.selfHosted
       ? "Run on a persistent Node.js 24 server. Build with the project's build script and run the start script behind HTTPS."
       : "Deploy the project to Vercel. Set production environment variables in project settings.",
-    plan.board &&
+    board &&
       plan.selfHosted &&
       "For Board use bun run factory:build before bun run start. See FACTORY.md for the worker and scheduler.",
     plan.storage === "fs" &&
-      !plan.board &&
+      !board &&
       "The Files SDK disk adapter is intended for development on a single host. Choose private object storage for production.",
     plan.web
       ? "Copy .env.example to .env.local for local development. Configure the sign-in providers and generate separate authentication and worker secrets."
       : "Copy .env.example to .env for local development. Run agent:info to verify EVE discovery.",
     plan.database &&
       `## PostgreSQL · ${databaseChoices[plan.database].label}\n\n${databaseChoices[plan.database].note} Set ${persistentWorker ? "WORKFLOW_POSTGRES_URL" : "DATABASE_URL"} and run the ${persistentWorker ? "db:migrate" : "setup"} script before starting.`,
-    plan.board &&
-      (plan.board === "managed"
+    board &&
+      (board === "managed"
         ? "Board stores its own messages and files. PostgreSQL stores accounts."
         : "Board uses a separate schema by default. Set FACTORY_BOARD_DATABASE_URL to use a separate database."),
     plan.storage !== undefined &&

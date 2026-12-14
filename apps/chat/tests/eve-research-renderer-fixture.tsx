@@ -44,7 +44,9 @@ const parts: Extract<EveMessagePart, { type: "tool" }>[] = [
     output: createToolResult(
       {
         format: "report",
-        path: "/workspace/research/example/report.md",
+        path: "/workspace/reports/run-example/report.md",
+        mediaType: "text/markdown",
+        callId: "example",
         title: "Research report",
       },
       0.5

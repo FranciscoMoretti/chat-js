@@ -12,6 +12,7 @@ import { isJsonObject } from "./json-object";
 
 const researchTestFiles = [
   "lib/eve/research-availability.test.ts",
+  "lib/eve/research-delivery.test.ts",
   "lib/eve/research-tool.test.ts",
   "lib/eve/research-steps.test.ts",
   "lib/eve/research-search-updates.test.ts",

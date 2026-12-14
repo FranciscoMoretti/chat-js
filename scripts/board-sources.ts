@@ -35,3 +35,8 @@ const channelFiles = new Set([
 ]);
 export const isBoardChannelFile = (relative: string) =>
   channelFiles.has(relative);
+
+// EVE treats even an empty directory under skills/ as an installed skill.
+export const isBoardChannelPath = (relative: string) =>
+  isBoardChannelFile(relative) ||
+  [...channelFiles].some((file) => file.startsWith(`${relative}/`));

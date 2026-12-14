@@ -2,7 +2,6 @@ import { headers } from "next/headers";
 import components from "@/components.json";
 import { resolveEvePrincipal } from "@/lib/eve/principal";
 import { listEveConversations } from "@/lib/db/eve-queries";
-import { ConnectedChatSidebar } from "./chat/connected-chat-sidebar";
 
 const sidebarOwner = async () => {
   const principal = await resolveEvePrincipal(await headers());
@@ -22,13 +21,8 @@ const sidebarHistory = async (owner: Promise<string | undefined>) => {
   };
 };
 
-export const AppSidebar = () => {
+export const sidebarRuntime = () => {
   const ownerId = sidebarOwner();
-  return (
-    <ConnectedChatSidebar
-      direction={components.rtl ? "rtl" : "ltr"}
-      ownerId={ownerId}
-      history={sidebarHistory(ownerId)}
-    />
-  );
+  const direction = components.rtl ? "rtl" : "ltr";
+  return { direction, ownerId, history: sidebarHistory(ownerId) } as const;
 };

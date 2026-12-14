@@ -75,6 +75,9 @@ export const nativeRegistryItem = (
       title: item.title,
       description: item.description,
       dependencies: native.dependencies,
+      ...(definition.publication && {
+        meta: { chatjsCapability: definition.publication },
+      }),
       files,
     })
   );

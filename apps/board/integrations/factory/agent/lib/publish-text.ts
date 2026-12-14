@@ -8,6 +8,7 @@ export async function publishBoardText(input: {
   turnId: string;
   thread: string;
   text: string;
+  label?: "Report";
   reply: BoardReply;
 }) {
   const key = createHash("sha256")
@@ -27,7 +28,7 @@ export async function publishBoardText(input: {
     const content = input.text.slice(offset, end);
     const text =
       input.text.length > boardPartSize
-        ? `**Answer · part ${part + 1}**\n\n${content}`
+        ? `**${input.label ?? "Answer"} · part ${part + 1}**\n\n${content}`
         : content;
     const message = { id: `board-answer-${key}-${part}`, text };
     try {

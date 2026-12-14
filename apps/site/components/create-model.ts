@@ -71,7 +71,7 @@ export const createCommand = (
     "bunx",
     `chat-js@${cliPackage.version}`,
     "create",
-    installation.app?.kind === "board" ? "my-board" : "my-chat",
+    `my-${installation.app?.kind ?? "chat"}`,
     "--yes",
     "--app-preset",
     code,

@@ -1,3 +1,4 @@
+import { channelNeedsRedis } from "./project-channels";
 import type { InstallationSelection } from "./installation";
 import { z } from "zod";
 import { applications } from "./applications";
@@ -38,11 +39,22 @@ export type ProjectHosting = z.infer<typeof hostingSchema>;
 
 // Consumers declare their needs. A target supplies defaults without changing
 // a compatible explicit provider or adding a web server to a native worker.
-const workflowStorage = (web: boolean, hosting?: ProjectHosting) => {
-  if (hosting?.target !== "self-hosted") {
-    return "vercel";
-  }
-  return web ? "postgres" : (hosting.workflows ?? "local");
+type App = z.infer<typeof appSelectionSchema>;
+const servicesFor = (app: App) => {
+  const { infrastructure } = applications[app.kind];
+  const managed =
+    "managedBackend" in infrastructure &&
+    "backend" in app &&
+    app.backend === infrastructure.managedBackend.name
+      ? infrastructure.managedBackend
+      : undefined;
+  return {
+    ...infrastructure,
+    managed,
+    selectableWorkflows:
+      "selectableWorkflows" in infrastructure &&
+      infrastructure.selectableWorkflows,
+  };
 };
 const fileStorage = (source: string | undefined, selfHosted: boolean) => {
   if (source === "fs-storage" || source === "@chatjs/fs-storage") {
@@ -53,35 +65,34 @@ const fileStorage = (source: string | undefined, selfHosted: boolean) => {
   }
   return source ?? (selfHosted ? "fs" : "memory");
 };
-const infrastructureIssues = (
-  board: string | undefined,
-  storage: string,
-  web: boolean,
+const validateServices = (
+  services: ReturnType<typeof servicesFor>,
+  provider: string,
+  selfHosted: boolean,
   needsDatabase: boolean,
   hosting?: ProjectHosting
 ) => {
-  const selfHosted = hosting?.target === "self-hosted";
   const issues: string[] = [];
-  if (board === "managed" && selfHosted) {
-    issues.push("Select Postgres for self-hosted Board.");
+  if (services.managed) {
+    if (selfHosted) {
+      issues.push(services.managed.targetIssue);
+    } else if (provider !== "memory") {
+      issues.push(services.managed.storageIssue);
+    }
   }
-  if (board === "managed" && storage !== "memory" && !selfHosted) {
-    issues.push(
-      "Managed Board includes file storage. Select the Postgres backend for a separate provider."
-    );
-  }
-  if (storage === "fs" && !selfHosted && board !== "managed") {
+  if (!services.managed && provider === "fs" && !selfHosted) {
     issues.push("Private disk requires self-hosted infrastructure.");
   }
   if (hosting?.database && !needsDatabase) {
     issues.push("Choose PostgreSQL workflows before selecting a database.");
   }
-  if (hosting?.workflows && (web || !selfHosted)) {
+  const canChooseWorkflows = services.selectableWorkflows && selfHosted;
+  if (hosting?.workflows && !canChooseWorkflows) {
     issues.push(
       "Only a self-hosted standalone agent can select its workflow backend."
     );
   }
-  return issues;
+  return { issues, canChooseWorkflows };
 };
 
 export const resolveInfrastructure = (selection: {
@@ -91,36 +102,36 @@ export const resolveInfrastructure = (selection: {
   readonly channels?: readonly string[];
 }) => {
   const app = selection.app ?? { kind: "chat" };
-  const descriptor = applications[app.kind];
-  const target = selection.hosting?.target ?? "vercel";
+  const services = servicesFor(app);
+  const { hosting } = selection;
+  const target = hosting?.target ?? "vercel";
   const selfHosted = target === "self-hosted";
-  const board = app.kind === "board" ? app.backend : undefined;
-  const workflows = workflowStorage(descriptor.web, selection.hosting);
-  const needsDatabase =
-    descriptor.infrastructure.database || workflows === "postgres";
-  const files = descriptor.infrastructure.files && board !== "managed";
+  const localWorkflows = services.selectableWorkflows
+    ? (hosting?.workflows ?? "local")
+    : "postgres";
+  const workflows = selfHosted ? localWorkflows : "vercel";
+  const needsDatabase = services.database || workflows === "postgres";
   const provider = fileStorage(selection.storage?.source, selfHosted);
-  const storage = files ? provider : undefined;
-  const issues = infrastructureIssues(
-    board,
+  const storage = services.files && !services.managed ? provider : undefined;
+  const { issues, canChooseWorkflows } = validateServices(
+    services,
     provider,
-    descriptor.web,
+    selfHosted,
     needsDatabase,
-    selection.hosting
+    hosting
   );
   return {
+    app,
     target,
     selfHosted,
     workflows,
-    board,
+    canChooseWorkflows,
     storage,
     issues,
-    database: needsDatabase
-      ? (selection.hosting?.database ?? "postgres")
-      : undefined,
-    sandbox: descriptor.infrastructure.sandbox,
-    redis: selection.channels?.includes("whatsapp") ?? false,
-    web: descriptor.web,
+    database: needsDatabase ? (hosting?.database ?? "postgres") : undefined,
+    sandbox: services.sandbox,
+    redis: channelNeedsRedis(selection.channels),
+    web: applications[app.kind].web,
   } as const;
 };
 export const withHostingTarget = (
@@ -132,7 +143,7 @@ export const withHostingTarget = (
   }
   const { app } = selection;
   const selfHosted = target === "self-hosted";
-  const standalone = app?.kind === "none";
+  const services = servicesFor(app ?? { kind: "chat" });
   const storage = selection.storage?.source;
   const reset = selfHosted
     ? storage === undefined || storage === "vercel-blob"
@@ -140,18 +151,18 @@ export const withHostingTarget = (
   return {
     ...selection,
     app:
-      app?.kind === "board" && selfHosted
-        ? { ...app, backend: "postgres" }
+      app && "backend" in app && services.managed && selfHosted
+        ? { ...app, backend: services.managed.selfHosted }
         : app,
     hosting: {
       target,
-      ...(!standalone &&
+      ...(services.database &&
         selection.hosting?.database && {
           database: selection.hosting.database,
         }),
     },
     ...(reset &&
-      !standalone && {
+      services.files && {
         storage: { source: selfHosted ? "fs" : "vercel-blob", options: {} },
       }),
   };

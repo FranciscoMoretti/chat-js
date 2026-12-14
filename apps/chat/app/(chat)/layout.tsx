@@ -2,15 +2,10 @@ import { cookies, headers } from "next/headers";
 import React, { Suspense } from "react";
 
 import { getChatModels } from "@/app/actions/get-chat-models";
-import { AppSidebar } from "@/components/app-sidebar";
+import { sidebarRuntime } from "@/components/chat/sidebar-runtime";
+import { ConnectedChatApplication } from "@/components/chat/connected-chat-application";
 import { ChatLoadingShell } from "@/components/chat-loading-shell";
-import {
-  ChatWorkspace,
-  ChatWorkspaceProvider,
-} from "@/components/chat/chat-workspace";
-import { EveDeletionProvider } from "@/components/eve/eve-deletion-provider";
 import { EveRuntimeProvider } from "@/components/eve/eve-runtime-provider";
-import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import {
   getConfiguredWebChatModel,
   getDefaultWebChatModelId,
@@ -21,7 +16,6 @@ import type { ReadonlyReactNode } from "@/lib/readonly-react-node";
 import { ChatModelsProvider } from "@/providers/chat-models-provider";
 import { DefaultModelProvider } from "@/providers/default-model-provider";
 import { SessionProvider, SessionSeed } from "@/providers/session-provider";
-import { ChatPlugins } from "@/providers/chat-plugins";
 import { TRPCReactProvider } from "@/trpc/react";
 import { HydrateClient } from "@/trpc/server";
 
@@ -57,7 +51,6 @@ const ChatLayoutDynamic = async ({
 
       <ChatModelsProvider models={chatModels}>
         <DefaultModelProvider defaultModel={defaultModel}>
-          <KeyboardShortcuts />
           <EveRuntimeProvider
             key={principal?.ownerId ?? "anonymous"}
             ownerId={principal?.ownerId}
@@ -81,17 +74,14 @@ const ChatLayout = async ({
   return (
     <TRPCReactProvider>
       <SessionProvider>
-        <ChatWorkspaceProvider defaultOpen={defaultOpen}>
-          <ChatPlugins>
-            <EveDeletionProvider>
-              <ChatWorkspace sidebar={<AppSidebar />}>
-                <Suspense fallback={<ChatLoadingShell />}>
-                  <ChatLayoutDynamic>{children}</ChatLayoutDynamic>
-                </Suspense>
-              </ChatWorkspace>
-            </EveDeletionProvider>
-          </ChatPlugins>
-        </ChatWorkspaceProvider>
+        <ConnectedChatApplication
+          defaultOpen={defaultOpen}
+          sidebar={sidebarRuntime()}
+        >
+          <Suspense fallback={<ChatLoadingShell />}>
+            <ChatLayoutDynamic>{children}</ChatLayoutDynamic>
+          </Suspense>
+        </ConnectedChatApplication>
       </SessionProvider>
     </TRPCReactProvider>
   );

@@ -361,3 +361,71 @@ test("a reply chooses the continuation model while new chats remember the picker
   ).toBeVisible();
   await expect(picker).toContainText("Claude Sonnet 4");
 });
+
+// Point this at a disposable generated starter with a fixture model to exercise
+// the connected adapter and Create with the same signed-in interaction contract.
+const installedChat = process.env.CREATE_INSTALLED_CHAT_URL;
+for (const target of [
+  { name: "Create", url: "/create/preview?item=preview" },
+  ...(installedChat !== undefined && installedChat !== ""
+    ? [
+        {
+          name: "generated Chat",
+          url: new URL("/api/dev-login", installedChat).href,
+        },
+      ]
+    : []),
+]) {
+  test(`Chat application contract in ${target.name}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 1360, height: 900 });
+    const hydrationErrors: string[] = [];
+    page.on("pageerror", (error) => {
+      if (/hydration failed/iu.test(error.message)) {
+        hydrationErrors.push(error.message);
+      }
+    });
+    await page.goto(target.url);
+    const editor = page
+      .getByRole("main")
+      .getByRole("textbox", { name: "Message", exact: true });
+    const send = page.getByRole("button", { name: "Send", exact: true });
+    const welcome = page.getByRole("heading", {
+      name: "How can I help you today?",
+    });
+    await expect(welcome).toBeVisible({ timeout: 45_000 });
+    await expect(send).toBeDisabled();
+    await editor.fill("Check the signed-in conversation");
+    await expect(send).toBeEnabled();
+    await send.click();
+    const message = page
+      .locator('[data-role="user"]')
+      .filter({ hasText: "Check the signed-in conversation" });
+    await expect(message).toBeVisible({ timeout: 45_000 });
+    const edit = message.getByRole("button", {
+      name: "Edit message",
+      exact: true,
+    });
+    await message.hover();
+    await expect(edit).toBeEnabled({ timeout: 45_000 });
+    await edit.click();
+    const inline = page
+      .locator('[data-role="user"]')
+      .getByRole("textbox", { name: "Message", exact: true });
+    await expect(inline).toHaveValue("Check the signed-in conversation");
+    await page.screenshot({
+      path: info.outputPath("editing-turn.png"),
+      animations: "disabled",
+    });
+    await page
+      .locator('[data-role="user"]')
+      .getByRole("button", { name: "Cancel edit", exact: true })
+      .click();
+    await expect(inline).toBeHidden();
+    await page.getByRole("link", { name: /New Chat/u }).click();
+    await expect(welcome).toBeVisible();
+    await expect(editor).toHaveValue("");
+    expect(hydrationErrors).toEqual([]);
+  });
+}

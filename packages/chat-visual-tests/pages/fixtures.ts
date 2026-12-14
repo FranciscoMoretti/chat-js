@@ -100,6 +100,8 @@ const avatar = await assetDataUri(
   "image/png"
 );
 
+export const pendingSession = { data: null, isPending: true };
+
 export const session: Session = {
   session: {
     createdAt: daysAgo(30),
@@ -1361,7 +1363,9 @@ export const researchFileTranscripts = {
             status: "success",
             output: {
               format: "report",
-              path: "/workspace/research/example/report.md",
+              path: "/workspace/reports/run-example/report.md",
+              mediaType: "text/markdown",
+              callId: "example",
               title: "Research report",
               artifact: {
                 fileId: "research_report_file_0001",

@@ -1,7 +1,7 @@
 import { FatalError, getStepMetadata, RetryableError } from "eve/workflow";
 import { publishBoardText } from "./publish-text";
 
-type BoardAnswer = { sessionId: string; turnId: string; thread: string; text: string };
+type BoardAnswer = { sessionId: string; turnId: string; thread: string; text: string; label?: "Report" };
 
 /** EVE persists the answer and its destination before the first Board write. */
 export async function publishBoardAnswer(answer: BoardAnswer) {

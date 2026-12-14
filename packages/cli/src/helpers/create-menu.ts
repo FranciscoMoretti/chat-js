@@ -380,8 +380,10 @@ const editPlugins = async (draft: Draft, cwd: string): Promise<void> => {
 
 const setupOptions = (plan: ReturnType<typeof resolveInfrastructure>) => [
   { value: "hosting", label: "Hosting" },
-  ...(plan.board ? [{ value: "board", label: "Board backend" }] : []),
-  ...(!plan.web && plan.selfHosted
+  ...(plan.app.kind === "board"
+    ? [{ value: "board", label: "Board backend" }]
+    : []),
+  ...(plan.canChooseWorkflows
     ? [{ value: "workflows", label: "Workflow storage" }]
     : []),
   ...(plan.database ? [{ value: "database", label: "Database" }] : []),
@@ -576,7 +578,7 @@ const summarize = (
   const services = [
     plan.target,
     plan.database && databaseChoices[plan.database].label,
-    plan.board && `Board (${plan.board})`,
+    plan.app.kind === "board" && `Board (${plan.app.backend})`,
     plan.storage !== undefined && storageName,
     plan.redis && "Redis",
   ].filter(Boolean);

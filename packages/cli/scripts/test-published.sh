@@ -109,15 +109,13 @@ for kind in board none; do
     cd "$cli_root"
     KIND="$kind" bun -e '
       import { encodeAppPreset } from "../registry/app-preset";
-      import { boardInstallation } from "../../apps/site/components/create-interfaces";
-      import { agentOnlySelection, startingInstallation } from "../../apps/site/components/create-model";
-      import { setupPresetChanges, setupPresets, nativeHosting } from "../../apps/site/components/create-setup-presets";
+      import { resolveCreateProject } from "../../apps/site/components/create-project";
+      import { startingInstallation } from "../../apps/site/components/create-model";
+      import { setupPresetChanges, setupPresets } from "../../apps/site/components/create-setup-presets";
       const kind = process.env.KIND;
       const preset = setupPresets.find(p => p.target === "self-hosted" && p.workflows === "postgres");
       const { selection, changes } = setupPresetChanges(startingInstallation, kind, preset);
-      process.stdout.write(encodeAppPreset(kind === "board"
-        ? boardInstallation({ backend: changes.boardBackend, gateway: "vercel", hosting: selection.hosting, storage: selection.storage })
-        : agentOnlySelection({ ...selection, hosting: nativeHosting(selection, changes.workerWorkflows) }, [])));
+      process.stdout.write(encodeAppPreset(resolveCreateProject(selection, kind, changes).selection));
     '
   )"
   if ! bunx "chat-js@$cli_version" create "$kind" --yes --app-preset "$preset" > "$kind.log" 2>&1; then

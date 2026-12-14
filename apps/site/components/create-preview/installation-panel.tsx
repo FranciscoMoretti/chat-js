@@ -1,9 +1,10 @@
 "use client";
 
+import { validBoardModel } from "../create-board-agent";
 import { IntegrationChecklist } from "./integration-checklist";
 import {
   databaseRequirement,
-  factorySetupIssues,
+  boardModelIssue,
   factoryRequirements,
   setupAction,
   setupActions,
@@ -57,22 +58,10 @@ export const InvalidInstallation = () => (
 );
 
 export const useInstallationIssues = () => {
-  const {
-    ui,
-    resolution,
-    installation,
-    boardModel,
-    boardBackend,
-    factoryStorage,
-  } = useInstallation();
-  return ui === "board"
-    ? factorySetupIssues(
-        boardModel,
-        boardBackend,
-        factoryStorage.issues,
-        installation?.agent
-      )
-    : (resolution?.issues ?? ["Invalid installation options in this link."]);
+  const { ui, installationIssues, boardModel } = useInstallation();
+  return ui === "board" && !validBoardModel(boardModel)
+    ? [boardModelIssue, ...installationIssues]
+    : installationIssues;
 };
 
 const Checklist = ({

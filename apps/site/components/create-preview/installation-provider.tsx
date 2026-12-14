@@ -1,6 +1,8 @@
 "use client";
 
-import { nativeHosting, setupPresetChanges } from "../create-setup-presets";
+import { readProjectDraft, resolveCreateProject } from "../create-project";
+import type { ProjectControls } from "../create-project";
+import { setupPresetChanges } from "../create-setup-presets";
 import type { SetupPreset } from "../create-setup-presets";
 import { withHostingTarget } from "../../../../packages/registry/infrastructure";
 import type { ProjectHosting } from "../../../../packages/registry/infrastructure";
@@ -29,9 +31,7 @@ import {
 } from "nuqs";
 import {
   boardItemsFor,
-  splitBoardItems,
   boardAgentIssue,
-  boardAgentView,
   withBoardAgent,
   validBoardModel,
   supportsBoardItem,
@@ -42,7 +42,6 @@ import {
   defaultFactoryBoardBackend,
   defaultFactoryGateway,
   factoryBoardBackends,
-  boardInstallation,
 } from "../create-interfaces";
 import type { FactoryBoardBackend, HostingTarget } from "../create-interfaces";
 import {
@@ -70,7 +69,7 @@ import {
   agentPresets,
 } from "../../../../packages/registry/agent-presets";
 import type { AgentPresetId } from "../../../../packages/registry/agent-presets";
-import { projectChannelIds } from "../../../../packages/registry/project-channels";
+import type { projectChannelIds } from "../../../../packages/registry/project-channels";
 
 type ProjectChannel = (typeof projectChannelIds)[number];
 
@@ -105,7 +104,6 @@ type InstallationContextValue = Readonly<{
     selection: NonNullable<InstallationSelection["storage"]>;
     title: string;
     requirements: readonly string[];
-    issues: readonly string[];
   }>;
   projectAuth: NonNullable<InstallationSelection["auth"]>;
   projectHosting: ProjectHosting | undefined;
@@ -123,10 +121,13 @@ type InstallationContextValue = Readonly<{
     source: RegistrySource,
     catalog: ExternalRegistryCatalog
   ) => void;
+  installationIssues: readonly string[];
   resolution: ReturnType<typeof resolveInstallationSelection> | null;
   gateways: readonly CreateProvider[];
   storageProviders: readonly CreateProvider[];
   installation: InstallationSelection | null;
+  activeSelection: InstallationSelection | null;
+  projectControls: ProjectControls;
   scenario: "ready" | "mutation-error";
   update: (selection: InstallationSelection) => boolean;
 }>;
@@ -139,14 +140,6 @@ const noSources: NonNullable<InstallationSelection["registrySources"]> = [];
 const registryKey = (sources: readonly RegistrySource[]) =>
   ["external-registry-catalogs", sources.map(registryDiscoveryUrl)] as const;
 
-const isBoardSearch = (id: string) =>
-  id === "board-search" || id === "@chatjs/board-search";
-const projectDefaults = (installation: InstallationSelection | null) => ({
-  hostingTarget: installation?.hosting?.target ?? "vercel",
-  gatewayId: installation?.gateway ?? defaultFactoryGateway,
-  savedBackend:
-    installation?.app?.kind === "board" ? installation.app.backend : undefined,
-});
 export const InstallationProvider = ({
   catalog: builtInCatalog,
   children,
@@ -179,7 +172,6 @@ export const InstallationProvider = ({
     app: parseAsString,
     tab: parseAsString,
     ui: parseAsStringLiteral(applicationIds),
-    channels: parseAsArrayOf(parseAsStringLiteral(projectChannelIds)),
     boardItems: parseAsArrayOf(parseAsString),
     boardSearch: parseAsBoolean,
     workerWorkflows: parseAsStringLiteral(["local", "postgres"] as const),
@@ -207,40 +199,28 @@ export const InstallationProvider = ({
     return readInstallationSelection(query, gateways, storageProviders);
   }, [appPreset, gateways, storageProviders]);
   const activeUi = params.ui ?? imported?.app?.kind ?? "chat";
-  // Imported Board commands package their own capabilities. Keep those in
-  // Board's URL controls when a different starter first saves the shared draft.
-  const { savedSelection, boardControls } = useMemo(() => {
-    if (activeUi === "board" || imported?.app?.kind !== "board") {
-      return { savedSelection: imported };
-    }
-    const { eve, boardItems } = splitBoardItems(
-      imported.eve,
-      params.boardItems ?? []
-    );
-    return {
-      savedSelection: {
-        ...imported,
-        app: { kind: "chat" } as const,
-        eve,
-        plugins: imported.plugins.filter((id) => !isBoardSearch(id)),
-      },
-      boardControls: {
-        boardBackend: imported.app.backend,
-        boardSearch: params.boardSearch ?? imported.plugins.some(isBoardSearch),
-        boardItems,
-      },
-    };
-  }, [activeUi, imported, params.boardItems, params.boardSearch]);
+  const projectControls = useMemo(
+    () => ({
+      boardBackend: params.boardBackend,
+      boardItems: params.boardItems,
+      boardSearch: params.boardSearch,
+      workerWorkflows: params.workerWorkflows,
+    }),
+    [
+      params.boardBackend,
+      params.boardItems,
+      params.boardSearch,
+      params.workerWorkflows,
+    ]
+  );
+  const { installation, retained } = useMemo(
+    () => readProjectDraft(imported, activeUi, projectControls),
+    [imported, activeUi, projectControls]
+  );
   const saveInstallation = useCallback(
     (
       selection: InstallationSelection,
-      changes: Readonly<{
-        workerWorkflows?: "local" | "postgres" | null;
-        boardItems?: string[] | null;
-        boardSearch?: boolean;
-        boardBackend?: FactoryBoardBackend;
-        channels?: ProjectChannel[] | null;
-      }> = {},
+      changes: ProjectControls = {},
       preset?: PresetAction
     ) => {
       const result = installationSelectionSchema.safeParse(selection);
@@ -257,13 +237,7 @@ export const InstallationProvider = ({
       // Restore the exact URL draft, including Board and standalone controls
       // outside the encoded project. A later edit retires this one-step undo.
       if (preset) {
-        const previous = {
-          app: appPreset,
-          boardBackend: params.boardBackend,
-          boardItems: params.boardItems,
-          boardSearch: params.boardSearch,
-          workerWorkflows: params.workerWorkflows,
-        };
+        const previous = { app: appPreset, ...projectControls };
         const action: PresetUndo = {
           ...preset,
           app,
@@ -284,7 +258,7 @@ export const InstallationProvider = ({
       } else {
         setPresetUndo(undefined);
       }
-      const committed = setParams({ ...boardControls, ...changes, app });
+      const committed = setParams({ ...retained, ...changes, app });
       startTransition(async () => {
         setAppPreset(app);
         await committed;
@@ -293,44 +267,24 @@ export const InstallationProvider = ({
     },
     [
       appPreset,
-      boardControls,
+      retained,
+      projectControls,
       invalidModel,
-      params.boardBackend,
-      params.boardItems,
-      params.boardSearch,
-      params.workerWorkflows,
       setAppPreset,
       setParams,
     ]
   );
-  // The active UI selects the product. Restore web defaults when editing a shared
-  // standalone preset so web commands are valid even during a pending URL update.
-  const installation = useMemo(() => {
-    if (savedSelection?.app?.kind !== "none" || activeUi === "none") {
-      return savedSelection;
-    }
-    const { agent, eve, eveRegistries, registrySources, channels } =
-      savedSelection;
-    return {
-      ...startingInstallation,
-      ...(savedSelection.hosting && {
-        hosting: {
-          target: savedSelection.hosting.target,
-          database: savedSelection.hosting.database,
-        },
-        ...(savedSelection.hosting.target === "self-hosted" && {
-          storage: { source: "fs", options: {} },
-        }),
-      }),
-      agent,
-      eve,
-      eveRegistries,
-      registrySources,
-      channels,
-    };
-  }, [savedSelection, activeUi]);
-  const { hostingTarget, gatewayId, savedBackend } =
-    projectDefaults(installation);
+  const current = useMemo(
+    () =>
+      resolveCreateProject(
+        installation ?? startingInstallation,
+        activeUi,
+        projectControls
+      ),
+    [installation, activeUi, projectControls]
+  );
+  const { boardAgent, gatewayId, storage } = current;
+  const hostingTarget = current.selection.hosting?.target ?? "vercel";
   const sources = installation?.registrySources ?? noSources;
   const { data: registryResults, mutate: refreshRegistries } = useSWR(
     sources.length ? registryKey(sources) : null,
@@ -395,21 +349,29 @@ export const InstallationProvider = ({
       ]),
     };
   }, [sources, registryResults, builtInCatalog]);
-  const resolution = useMemo(
-    () =>
-      installation === null || activeUi === "board"
-        ? null
-        : resolveInstallationSelection(installation, catalog),
-    [installation, catalog, activeUi]
-  );
-  const boardAgent = useMemo(
-    () =>
-      boardAgentView(
-        installation ?? startingInstallation,
-        params.boardItems ?? []
-      ),
-    [installation, params.boardItems]
-  );
+  const { resolution, activeSelection, installationIssues } = useMemo(() => {
+    if (!installation) {
+      return {
+        resolution: null,
+        activeSelection: null,
+        installationIssues: ["Invalid installation options in this link."],
+      };
+    }
+    const parsed = installationSelectionSchema.safeParse(current.selection);
+    if (!parsed.success) {
+      return {
+        resolution: null,
+        activeSelection: current.selection,
+        installationIssues: parsed.error.issues.map((issue) => issue.message),
+      };
+    }
+    const resolved = resolveInstallationSelection(parsed.data, catalog);
+    return {
+      resolution: resolved,
+      activeSelection: resolved.selection,
+      installationIssues: resolved.issues,
+    };
+  }, [installation, current, catalog]);
   const factoryGateway = catalog.find(
     (item) =>
       item.definition?.kind === "gateway" && item.definition.id === gatewayId
@@ -419,11 +381,7 @@ export const InstallationProvider = ({
       ? factoryGateway.definition
       : undefined;
   const factoryStorage = useMemo(() => {
-    const { storage } = installation ?? startingInstallation;
-    const selection = storage ?? {
-      source: installation?.hosting?.target === "self-hosted" ? "fs" : "memory",
-      options: {},
-    };
+    const selection = storage;
     const provider = builtInCatalog.find(
       (item) =>
         item.definition?.kind === "storage" &&
@@ -433,44 +391,26 @@ export const InstallationProvider = ({
       provider?.definition?.envRequirements?.map((requirement) =>
         requirement.options.map((option) => option.join(" + ")).join(" or ")
       ) ?? [];
-    const { issues } = resolveInstallationSelection(
-      boardInstallation({
-        gateway: gatewayId,
-        backend: "postgres",
-        hosting: { target: hostingTarget },
-        storage: selection,
-        search: false,
-      }),
-      builtInCatalog
-    );
     return {
       selection,
       title: provider?.title ?? selection.source,
       requirements,
-      issues: issues.map((issue) => `File storage: ${issue}`),
     };
-  }, [builtInCatalog, installation, gatewayId, hostingTarget]);
+  }, [builtInCatalog, storage]);
 
   const boardModel =
     invalidModel ??
     boardAgent.model ??
     factoryGatewayDefinition?.defaults.workflows.chat ??
     "";
-  const projectChannels =
-    installation?.channels ?? params.channels ?? noChannels;
+  const projectChannels = activeSelection?.channels ?? noChannels;
   const value = useMemo<InstallationContextValue>(
     () => ({
       ui: activeUi,
       channels: projectChannels,
       setChannels: (channels) => {
         if (installation) {
-          saveInstallation(
-            {
-              ...installation,
-              channels,
-            },
-            { channels }
-          );
+          saveInstallation({ ...installation, channels });
         }
       },
       boardAgent,
@@ -500,10 +440,7 @@ export const InstallationProvider = ({
           );
         }
       },
-      projectHosting:
-        activeUi === "none"
-          ? nativeHosting(installation, params.workerWorkflows)
-          : installation?.hosting,
+      projectHosting: activeSelection?.hosting,
       setWorkflows: (workflows) => {
         if (installation?.app?.kind === "none") {
           saveInstallation({
@@ -522,14 +459,8 @@ export const InstallationProvider = ({
           void setParams({ workerWorkflows: workflows });
         }
       },
-      boardBackend:
-        hostingTarget === "self-hosted"
-          ? "postgres"
-          : (savedBackend ?? params.boardBackend),
-      boardSearch:
-        params.boardSearch ??
-        (installation?.app?.kind !== "board" ||
-          installation.plugins.some(isBoardSearch)),
+      boardBackend: current.boardBackend,
+      boardSearch: current.boardSearch,
       setBoardSearch: (boardSearch) => {
         setPresetUndo(undefined);
         void setParams({ boardSearch });
@@ -679,9 +610,12 @@ export const InstallationProvider = ({
         saveInstallation({ ...installation, registrySources });
       },
       resolution,
+      installationIssues,
       gateways,
       storageProviders,
       installation,
+      activeSelection,
+      projectControls,
       scenario: params.__previewScenario,
       update: (selection) => {
         const addresses = new Set([
@@ -739,17 +673,18 @@ export const InstallationProvider = ({
       registryResults,
       refreshRegistries,
       resolution,
+      installationIssues,
       gateways,
       storageProviders,
       installation,
       saveInstallation,
-      savedBackend,
+      activeSelection,
+      projectControls,
+      current.boardBackend,
+      current.boardSearch,
       params.__previewScenario,
       projectChannels,
-      params.boardBackend,
       hostingTarget,
-      params.boardSearch,
-      params.workerWorkflows,
       gatewayId,
       boardAgent,
       factoryGateway,

@@ -11,6 +11,7 @@ import {
   boardSources,
   boardAgentRoot,
   isBoardChannelFile,
+  isBoardChannelPath,
 } from "./board-sources";
 import {
   cp,
@@ -248,7 +249,7 @@ const copyProduct =
     await rm(destination, { force: true, recursive: true });
     await cp(root, destination, {
       recursive: true,
-      filter: async (file) => {
+      filter: (file) => {
         const name = relative(root, file).split(path.sep).join("/");
         if (!shouldCopyProductFile(product, name, host)) {
           return false;
@@ -256,11 +257,7 @@ const copyProduct =
         if (product !== "board" || !name.startsWith(`${boardAgentRoot}/`)) {
           return true;
         }
-        const info = await stat(file);
-        return (
-          info.isDirectory() ||
-          isBoardChannelFile(name.slice(boardAgentRoot.length + 1))
-        );
+        return isBoardChannelPath(name.slice(boardAgentRoot.length + 1));
       },
     });
     if (product === "board") {

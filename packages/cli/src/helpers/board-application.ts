@@ -1,3 +1,4 @@
+import { boardReportTools } from "../../../registry/report-capabilities";
 import { resolveInfrastructure } from "../../../registry/infrastructure";
 import type { HostingTarget } from "../../../registry/infrastructure";
 import { applications } from "../../../registry/applications";
@@ -245,6 +246,16 @@ const prepareBoardWorker = async (
     await configureWorkerDependencies(worker, selected);
   }
   const files = boardModules(selected);
+  const reportTools = boardReportTools(selected);
+  if (reportTools.length) {
+    files.push("lib/report-hook.ts", "lib/report.ts");
+    const hooks = path.join(worker, "agent", "hooks");
+    await mkdir(hooks, { recursive: true });
+    await writeFile(
+      path.join(hooks, "reports.ts"),
+      `import { reportHook } from "../lib/report-hook";\nexport default reportHook(${JSON.stringify(reportTools)});\n`
+    );
+  }
   if (!files.length) {
     return;
   }
