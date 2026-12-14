@@ -242,3 +242,21 @@ test("resolver emits inventory-compatible edges and excludes outside modules", a
     await rm(temporary, { recursive: true, force: true });
   }
 });
+
+test("a public primitive does not grant access to application tables or services", () => {
+  const [feature] = inventoryFiles(
+    [],
+    [
+      {
+        owner: "sample",
+        source: "source.ts",
+        target: "~/chatjs/plugins/sample/ui.ts",
+      },
+    ]
+  );
+  const status = (file: string) =>
+    crossingStatus(feature, inventoryFiles([file], [])[0], false, []);
+  expect(status("components/ui/button.tsx")).toBe("public-core-contract");
+  expect(status("lib/db/schema.ts")).toBe("needs-review");
+  expect(status("lib/private.ts")).toBe("needs-review");
+});

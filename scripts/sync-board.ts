@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { applications } from "../packages/registry/applications";
 import { application } from "../apps/board/app.config";
 import { resolveInfrastructure } from "../packages/registry/infrastructure";
 import { nextHost } from "../packages/web/next-host";
@@ -20,7 +21,7 @@ await withMirrorLock(`${manifestPath}.lock`, async () => {
     hosting,
     gateway: "vercel",
     storage: { source: plan.storage ?? "memory" },
-    plugins: ["board-search"],
+    plugins: [...applications.board.plugins.defaults],
     tools: [],
   });
   const host = await nextHost();
@@ -66,6 +67,7 @@ await withMirrorLock(`${manifestPath}.lock`, async () => {
     destinationRoot: board,
     manifestPath,
     ownedPaths,
+    items: installation.items.map(({ name }) => name),
     files,
     check: process.argv.includes("--check"),
   });

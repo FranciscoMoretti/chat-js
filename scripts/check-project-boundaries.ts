@@ -1,3 +1,4 @@
+import { webApplicationIds } from "../packages/registry/applications";
 import { nextHost } from "../packages/web/next-host";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -23,15 +24,16 @@ const adapterRoot = /^packages\/hosting\/adapters\/[^/]+\//u;
 const injected =
   /^(?:chatjs\/(?:generated|providers)\/|(?:app\.config|agent\.config|integrations\/database|lib\/db\/schema|lib\/eve\/worker-(?:root|dependencies))$)/u;
 const scan = new Bun.Glob("**/*.{ts,tsx,mts,js,mjs,cjs}");
-const product =
-  /^(?:apps\/(?:chat|board)(?:\/|$)|@chat-?js\/(?:chat|board)(?:\/|$))/u;
+const product = new RegExp(
+  `^(?:apps|@chat-?js)/(?:${webApplicationIds.join("|")})(?:/|$)`,
+  "u"
+);
 const sharedUiAlias = /^@\/(?:chatjs\/ui\/|components\/ui\/|lib\/utils$)/u;
 const ignored =
   /(?:^|\/)(?:node_modules|\.output|\.eve|\.next|dist|templates|coverage|test-results)(?:\/|$)/u;
 
 const directories = [
-  "apps/chat",
-  "apps/board",
+  ...webApplicationIds.map((id) => `apps/${id}`),
   "packages/web",
   "packages/ui",
   "packages/agent",
