@@ -25,7 +25,7 @@ const report = z.object({
   output: z.object({
     format: z.literal("report"),
     mediaType: z.literal("text/markdown"),
-    title: z.string().trim().min(1),
+    title: z.string(),
     callId: z.string().min(1),
     path: z.string(),
   }),

@@ -35,18 +35,27 @@ export function reportHook(producers: readonly string[]) {
           .get()
           .find((entry) => entry.callId === data.callId);
         if (!destination) return;
-        const answer = await boardReport({
-          destination,
-          session: ctx.session,
-          callId: data.callId,
-          outcome: data.outcome,
-          output: data.output,
-          getSandbox: () => ctx.getSandbox(),
-        });
-        if (answer) await start(publishBoardAnswer, [answer]);
-        pending.update((entries) =>
-          entries.filter((entry) => entry.callId !== data.callId)
-        );
+        try {
+          const answer = await boardReport({
+            destination,
+            session: ctx.session,
+            callId: data.callId,
+            outcome: data.outcome,
+            output: data.output,
+            getSandbox: () => ctx.getSandbox(),
+          });
+          if (answer) await start(publishBoardAnswer, [answer]);
+        } catch {
+          // A report is an optional additional reply. Failing this hook would
+          // fail the whole turn, including the agent's regular answer.
+          console.warn("[factory] Could not queue the Board report.", {
+            callId: data.callId,
+          });
+        } finally {
+          pending.update((entries) =>
+            entries.filter((entry) => entry.callId !== data.callId)
+          );
+        }
       },
     },
   });

@@ -9,6 +9,7 @@ import { TurnModelPicker as SingleModelPicker } from "../../registry/src/plugins
 
 import ChatLayout from "@/app/(chat)/layout";
 import HomePage from "@/app/(chat)/page";
+import { SessionContext } from "@/providers/session-context";
 import {
   readCreationFollowUp,
   saveCreationFollowUp,
@@ -17,6 +18,7 @@ import {
 import {
   history,
   now,
+  pendingSession,
   signedIn,
   signedInTrpc,
   creationFailure,
@@ -135,6 +137,34 @@ test("a recovered draft grows and shrinks without browser field sizing", async (
   await composer.fill(wrapped);
 });
 
+const headerSignIn = () => {
+  const header = document.querySelector('[data-slot="chat-header"]');
+  if (!header) {
+    throw new Error("Home header is missing");
+  }
+  return page
+    .elementLocator(header)
+    .getByRole("button", { name: "Sign in", exact: true });
+};
+
+test("home header waits for the session before offering sign in", async () => {
+  // Keep the header in the state before either the layout seed or client
+  // session has arrived. The normal layout seeds a known guest on mount.
+  await renderRoute(
+    <ChatLayout>
+      <SessionContext.Provider value={pendingSession}>
+        <HomePage />
+      </SessionContext.Provider>
+    </ChatLayout>,
+    { server: guestServer }
+  );
+  await expect
+    .element(page.getByText("How can I help you today?"))
+    .toBeVisible();
+  await expect.element(headerSignIn()).not.toBeInTheDocument();
+  await page.screenshot({ path: "__screenshots__/home-header-pending.png" });
+});
+
 test("home with Guest Chat installed has a fixed inexpensive model", async () => {
   await renderRoute(home, { server: guestServer });
   await expect
@@ -153,17 +183,7 @@ test("home with Guest Chat installed has a fixed inexpensive model", async () =>
   await page.viewport(390, 844);
   const layout = document.querySelector('[data-slot="chat-conversation"]');
   expect(layout?.getBoundingClientRect().height).toBe(844);
-  const header = document.querySelector("header");
-  if (!header) {
-    throw new Error("Home header is missing");
-  }
-  await expect
-    .element(
-      page
-        .elementLocator(header)
-        .getByRole("button", { name: "Sign in", exact: true })
-    )
-    .toBeVisible();
+  await expect.element(headerSignIn()).toBeVisible();
   // Return to the first capture viewport and wait for the async sidebar header.
   // Its skeleton has the same geometry as Search, so layout stability alone
   // can capture a blank icon before Suspense resolves on the desktop remount.

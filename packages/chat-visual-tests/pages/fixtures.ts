@@ -100,6 +100,8 @@ const avatar = await assetDataUri(
   "image/png"
 );
 
+export const pendingSession = { data: null, isPending: true };
+
 export const session: Session = {
   session: {
     createdAt: daysAgo(30),

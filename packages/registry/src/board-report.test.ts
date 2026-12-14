@@ -97,6 +97,14 @@ test("progress, questions, failures and changed destinations never open the sand
   ).toEqual(Array.from({ length: ignored.length }));
 });
 
+test("Board delivers valid Markdown regardless of the producer's display title", async () => {
+  const report = await boardReport({
+    ...fixture("# Findings"),
+    output: researchResult({ ...output, title: " " }),
+  });
+  expect(report?.text).toBe("# Findings");
+});
+
 test("rejects foreign paths, different calls, missing reports and over-limit reports", async () => {
   await rejects(
     boardReport({
