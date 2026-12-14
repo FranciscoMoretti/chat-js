@@ -38,18 +38,6 @@ export const lockEveWorkspace = async (
   return workspace;
 };
 
-/** Capture and mutation callers must check this while holding the shared workspace lock. */
-export const assertEveWorkspaceIdle = async (
-  tx: WorkspaceTransaction,
-  ownerId: string,
-  workspaceId: string
-): Promise<void> => {
-  const workspace = await lockEveWorkspace(tx, ownerId, workspaceId);
-  if (workspace.activeOperationId !== null) {
-    throw new EveWorkspaceBusyError();
-  }
-};
-
 /** Call under the workspace lock before releasing or transferring an active reservation. */
 export const hasUnresolvedWorkspaceSteer = async (
   tx: Pick<WorkspaceTransaction, "select">,

@@ -2,7 +2,6 @@ import { application } from "../../../app.config.ts";
 import { usesVercelGateway } from "./gateway.ts";
 import type { Board, ChannelsPage, MessageView } from "@vercel/board";
 import { byAgent } from "./board/identity.ts";
-import { FIRST_TASK_LABEL, FIRST_TASK_PATH, firstTask, type FirstTask } from "./first-task.ts";
 import { githubScope, ownRepo } from "./github.ts";
 import { projectOf, type Project } from "./project.ts";
 
@@ -13,10 +12,7 @@ import { projectOf, type Project } from "./project.ts";
 export type Link = { href: string; label: string };
 
 /** What helps do a task: one short line, a link that reads on after it, and the commands to run. */
-export type Help = { hint?: string; link?: Link; commands?: string[]; action?: Action; repository?: string };
-
-/** Something the page does when asked, with a POST to one of its own routes. */
-export type Action = { label: string; path: string };
+export type Help = { hint?: string; link?: Link; commands?: string[]; repository?: string };
 
 /**
  * One task of a step, named for what to do ("Create a GitHub connector") whether it's done or not. A
@@ -34,46 +30,15 @@ export type Step = { id: StepId; title: string; optional?: boolean; tasks: Task[
 
 export const isDone = (step: Step) => step.tasks.every((task) => task.done);
 
-/** What the launcher shows: its steps, or while strangers can open this deployment, only how to protect it. */
-export type Setup = { open: false; steps: Step[]; found: Found } | { open: true; task: Task };
+type Setup = { steps: Step[]; found: Found };
 
 /** This deployment on its board: who it writes as, and what it may do there, by channel pattern. */
 export type Me = { principal: string; can: Record<string, readonly string[]> };
 
-/**
- * What the checks came across on the way, for the page to show once the factory runs: this
- * deployment on its board (null when it can't use it), the latest messages in its channels, how
- * many repos its GitHub app is on that come into no channel (null when that couldn't be told) and
- * which, by name, for the page to suggest, where on GitHub that app is added to more repos (null
- * when its name couldn't be told), the pull requests the factory itself opened in its repos, by
- * where they stand (null when GitHub didn't say), and where its first task stands (null when
- * there's none to offer).
- */
-export type Found = { me: Me | null; recent: MessageView[]; waiting: number | null; unmapped: string[]; install: string | null; pulls: Pulls | null; first: FirstTask };
-
-/** Pull requests, counted by where they stand: a draft is open, and closed means closed without merging. */
-export type Pulls = { open: number; merged: number; closed: number };
+export type Found = { me: Me | null; waiting: number | null; unmapped: string[] };
 
 /** How many messages one read of the factory's channels asks for. */
 export const READ = 200;
-
-/** Where setup stands: how many of the steps that aren't optional are done, and whether that's all of them. */
-export function progress(steps: Step[]): { done: number; of: number; running: boolean } {
-  const required = steps.filter((step) => !step.optional);
-  const done = required.filter(isDone).length;
-  return { done, of: required.length, running: done === required.length };
-}
-
-/** What a factory is, in a line: under the page's title while it's being set up, and what a browser shows for the page. */
-export const ABOUT = "An agent that takes your team's issues to pull requests.";
-
-/** What the launcher says first, as a page and as markdown. */
-export function headline(setup: Setup): { title: string; lede: string } {
-  if (setup.open) return { title: "Protect this deployment first", lede: "The setup shows once only your team can open this page." };
-  return progress(setup.steps).running
-    ? { title: "Your software factory is running", lede: "Bring it issues, threads, and questions." }
-    : { title: "Set up your software factory", lede: ABOUT };
-}
 
 type Env = Record<string, string | undefined>;
 
@@ -93,7 +58,6 @@ export type Synced = {
 export type Deps = {
   env: Env;
   synced: Synced;
-  /** The host the checks were asked on: what strangers could reach. Production's when unknown. */
   fetch: typeof fetch;
   /** This deployment's OIDC token. */
   oidc(): Promise<string>;
@@ -105,8 +69,6 @@ export type Deps = {
   me(): Promise<Me>;
   /** The board's latest messages in a channel, or with a trailing `/` in it and every channel under it, newest last. */
   messages(query: { channel: string; limit: number }): Promise<MessageView[]>;
-  /** The roots of the latest threads in a channel that carry a label, one per thread however many replies it has, the last active last. */
-  threads(query: { channel: string; label: string[]; limit: number }): Promise<MessageView[]>;
   /** A file of this factory as it was deployed, by its path from the project's root, to link to its lines. Nothing when it can't be read. */
   source(file: string): string | undefined;
 };
@@ -174,9 +136,9 @@ function sourceLink(deps: Deps, file: string, label: string, find: (lines: strin
 }
 
 /** The command that opens the board in a browser, as whoever runs it: on `team`, when it's known, and by its name when it has one. */
-export const inspectCommand = (team: string | undefined, board: string | null, origin?: string) => {
+const inspectCommand = (team: string | undefined, board: string | null) => {
   if (application.boardBackend === "postgres") {
-    return origin ? `npx @vercel/board inspect --url ${new URL("/api/board", origin).href}` : "Open /board in the Factory app.";
+    return "Open /board in the Factory app.";
   }
   return `npx @vercel/board inspect${team ? ` --scope ${team}` : ""}${board ? ` --name ${board}` : ""}`;
 };
@@ -187,10 +149,10 @@ export async function setup(deps: Deps): Promise<Setup> {
   const token = await deps.oidc().catch(() => null);
   const project = token ? projectOf(token) : null;
   const vercel = await vercelStep(deps, local, project);
-  const found: Found = { me: vercel.me, recent: [], waiting: null, unmapped: [], install: null, pulls: null, first: null };
+  const found: Found = { me: vercel.me, waiting: null, unmapped: [] };
   const [connected, mirrored] = [githubStep(deps, project, found), slackStep(deps, project)];
-  const [github, slack, tryIt] = await Promise.all([connected, mirrored, tryStep(deps, project, found, connected, mirrored)]);
-  return { open: false, steps: [vercel.step, github, slack, tryIt], found };
+  const [github, slack, tryIt] = await Promise.all([connected, mirrored, tryStep(deps, project, found, mirrored)]);
+  return { steps: [vercel.step, github, slack, tryIt], found };
 }
 
 /** Protected, on the team's board, with AI Gateway. `me` is this project on the board, or null when it can't use it. */
@@ -238,29 +200,6 @@ async function vercelStep(deps: Deps, local: boolean, project: Project): Promise
 }
 
 type Repo = { full_name: string };
-
-/**
- * The pull requests an app opened in `repos`, counted by GitHub in one request. The factory's own
- * never come into the board (it would review itself), so the board can't count them. Only in
- * `repos`: a team may use the same app elsewhere.
- */
-async function pullsBy(api: (path: string, init?: RequestInit) => Promise<Response>, app: string, repos: string[]): Promise<Pulls | null> {
-  if (!repos.length) return null;
-  const theirs = `is:pr author:app/${app} ${repos.map((repo) => `repo:${repo}`).join(" ")}`;
-  const response = await api("/graphql", {
-    method: "POST",
-    body: JSON.stringify({
-      query:
-        "query($open: String!, $merged: String!, $closed: String!) { open: search(query: $open, type: ISSUE) { issueCount } merged: search(query: $merged, type: ISSUE) { issueCount } closed: search(query: $closed, type: ISSUE) { issueCount } }",
-      variables: { open: `${theirs} is:open`, merged: `${theirs} is:merged`, closed: `${theirs} is:closed is:unmerged` },
-    }),
-  });
-  const data = ((await response.json()) as { data?: Partial<Record<keyof Pulls, { issueCount?: unknown } | null>> }).data;
-  const [open, merged, closed] = (["open", "merged", "closed"] as const).map((state) => data?.[state]?.issueCount);
-  return typeof open === "number" && typeof merged === "number" && typeof closed === "number" ? { open, merged, closed } : null;
-}
-
-/** What GitHub answers for the repos an app is on: how many in all, and one page of them. */
 type Installed = { total_count: number; repositories: Repo[] };
 
 /** How many pages of an app's repos one check reads, 100 to a page. Past that, it knows the first thousand. */
@@ -329,22 +268,12 @@ async function githubStep(deps: Deps, project: Project, found: Found): Promise<S
   const [{ total_count, repositories }, viewer] = read;
   const app = viewer?.replace(/\[bot\]$/, "") ?? null;
   // Where GitHub asks which repos the app is on.
-  found.install = app ? `https://github.com/apps/${app}/installations/new` : null;
-  const install = found.install ? { link: { href: found.install, label: "Configure the app" } } : {};
+  const installUrl = app ? `https://github.com/apps/${app}/installations/new` : null;
+  const install = installUrl ? { link: { href: installUrl, label: "Configure the app" } } : {};
   if (total_count === 0) {
     found.waiting = 0;
     return step("github", [...tasks, todo(INSTALL, install)]);
   }
-  // What the factory itself opened, in the repos the board brings in: asked now, beside the rest of
-  // the step, and waited for with whatever the step returns.
-  const counting = app ? pullsBy(api, app, Object.keys(deps.synced.repoChannels)).catch(() => null) : Promise.resolve(null);
-  const counted = async (result: Step): Promise<Step> => {
-    found.pulls = await counting;
-    return result;
-  };
-  // Installed but in no channel: the board drops their PRs and issues (matched as GitHub writes them).
-  // The step says how many. Which ones is for the page to suggest when someone onboards one: it
-  // shows them to whoever can open the deployment, and the checks get here only once that's the team.
   const mapped = deps.synced.repoChannels;
   const unlisted = repositories.filter((repo) => !(repo.full_name in mapped));
   found.unmapped = unlisted.map((repo) => repo.full_name).sort((a, b) => a.localeCompare(b));
@@ -355,19 +284,19 @@ async function githubStep(deps: Deps, project: Project, found: Found): Promise<S
   // The link opens where the map of repos starts.
   const map = sourceLink(deps, CHANNELS_FILE, several ? "Add them" : "Add it", (lines) => lines.findIndex((line) => line.startsWith("export const repoChannels")));
   tasks.push(done(INSTALL, off.length ? { hint: unmapped, ...map } : {}));
-  if (!own) return counted(step("github", tasks));
+  if (!own) return step("github", tasks);
 
   const WHY = "So the agent can change its own code.";
   const repo = repositories.find((candidate) => candidate.full_name.toLowerCase() === own.toLowerCase());
   // GitHub listed a first page only, and this repo isn't on it.
-  if (!repo && total_count > repositories.length) return counted(step("github", [...tasks, todo(`Check that the app is on ${named(own)}`, { hint: WHY, ...install, repository: own })]));
-  if (!repo) return counted(step("github", [...tasks, todo(`Install the app on ${named(own)}`, { hint: WHY, ...install, repository: own })]));
+  if (!repo && total_count > repositories.length) return step("github", [...tasks, todo(`Check that the app is on ${named(own)}`, { hint: WHY, ...install, repository: own })]);
+  if (!repo) return step("github", [...tasks, todo(`Install the app on ${named(own)}`, { hint: WHY, ...install, repository: own })]);
   // GitHub lists an app's repos with every permission false, so ask for what the agent's turns ask
   // for (agent/lib/credentials.ts): a token for this repo alone, here one that can write to it, which
   // GitHub only issues when the app may.
   const writable = await deps.connect(connector, githubScope([repo.full_name], ["contents:write"])!).catch((error: unknown) => error);
-  if (typeof writable !== "string") return counted(step("github", [...tasks, todo(write(own), { hint: WHY, ...install, repository: own })]));
-  return counted(step("github", [...tasks, done(write(own), { repository: own })]));
+  if (typeof writable !== "string") return step("github", [...tasks, todo(write(own), { hint: WHY, ...install, repository: own })]);
+  return step("github", [...tasks, done(write(own), { repository: own })]);
 }
 
 async function slackStep(deps: Deps, project: Project): Promise<Step> {
@@ -467,7 +396,7 @@ export type Asked = ({ onboarded: true } & Listed) | { repo: string; onboarded: 
  * answers people who aren't on the team, from GitHub and Slack, and a thread about one repo has no
  * business with the others' names.
  */
-export function stepsView({ steps, found }: Extract<Setup, { open: false }>, synced: Pick<Synced, "repoChannels" | "slackChannels">, repo: string | null = null) {
+export function stepsView({ steps, found }: Setup, synced: Pick<Synced, "repoChannels" | "slackChannels">, repo: string | null = null) {
   const onboarded = reposOf(synced);
   const about = (name: string): Asked => {
     const listed = onboarded.find((entry) => entry.repo.toLowerCase() === name.toLowerCase());
@@ -491,11 +420,7 @@ export function stepsView({ steps, found }: Extract<Setup, { open: false }>, syn
   };
 }
 
-/**
- * `github` and `slack` are those steps: the first task needs the first one done, since it's a pull
- * request in the factory's own repo, and once the second is, the factory is asked things there.
- */
-async function tryStep(deps: Deps, project: Project, found: Found, github: Promise<Step>, slack: Promise<Step>): Promise<Step> {
+async function tryStep(deps: Deps, project: Project, found: Found, slack: Promise<Step>): Promise<Step> {
   const { me } = found;
   const FIRST = "Give it its first task";
   const REPLY = "Get a reply from the agent";
@@ -504,32 +429,18 @@ async function tryStep(deps: Deps, project: Project, found: Found, github: Promi
   // The factory's channels: its own and the ones under it.
   const recent: MessageView[] | Error = await deps.messages({ channel: `${deps.synced.home}/`, limit: READ }).catch((error: unknown) => (error instanceof Error ? error : new Error(String(error))));
   if (recent instanceof Error) return step("try", [todo("Couldn't read the board", { hint: message(recent) }), todo(REPLY)]);
-  found.recent = recent;
-  // Something was asked of it once anything is in its channels: a person's message, an issue, or its
-  // first task's thread, which it opens itself. Its reply is what it says in a thread, not that opening.
   const asked = recent.length > 0;
   const replied = recent.some((m) => m.re !== null && byAgent(m.by, me.principal));
-  // The first task is a pull request in the factory's own repo, so it's offered once the app can write there.
-  found.first = isDone(await github) ? firstTask(deps.source("README.md"), recent) : null;
-  // Where the factory changes itself: its first task starts there, and people ask it things there.
   const rsi = `${deps.synced.home}/rsi`;
-  // Its thread may be older than what one read brings: before offering it again, ask for it by its label.
-  if (found.first === "offer") {
-    const started = await deps.threads({ channel: rsi, label: [FIRST_TASK_LABEL], limit: 1 }).catch(() => []);
-    found.first = firstTask(deps.source("README.md"), started) ?? "offer";
-  }
   // In Slack once its channel is mirrored there.
   const mirror = mirrorOf(deps.synced.slackChannels, rsi);
   const where = mirror && isDone(await slack) ? mirror : rsi;
-  const start: Help =
-    found.first === "offer"
-      ? { hint: `It makes the README yours. Or ask it anything in ${where}.`, action: { label: "Start", path: FIRST_TASK_PATH } }
-      : { hint: `Ask it anything in ${where}.`, commands: [inspectCommand(project?.team, deps.synced.board)] };
+  const start: Help = { hint: `Ask it anything in ${where}.`, commands: [inspectCommand(project?.team, deps.synced.board)] };
   return step("try", [asked ? done(FIRST) : todo(FIRST, start), replied ? done(REPLY) : todo(REPLY)]);
 }
 
 /** What the checks ask the board, as this deployment. */
-export const boardDeps = (board: Board): Pick<Deps, "me" | "messages" | "threads"> => ({
+export const boardDeps = (board: Board): Pick<Deps, "me" | "messages"> => ({
   me: async () => {
     const { principal, can } = await board.me();
     return { principal, can };
@@ -543,7 +454,6 @@ export const boardDeps = (board: Board): Pick<Deps, "me" | "messages" | "threads
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .slice(-limit);
   },
-  threads: async (query) => (await board.threads(query)).threads.map((thread) => thread.message),
 });
 
 /** The channels of a tree, `project-factory/`: `project-factory` and every one under it, page by page. */
@@ -561,7 +471,7 @@ async function channelsIn(board: Board, tree: string): Promise<string[]> {
 }
 
 /** The checks' real dependencies, loaded only when the launcher runs. */
-export async function liveDeps(board: Pick<Deps, "me" | "messages" | "threads">, synced: Synced): Promise<Deps> {
+export async function liveDeps(board: Pick<Deps, "me" | "messages">, synced: Synced): Promise<Deps> {
   const [{ getVercelOidcToken }, { getToken }, { gateway }, { readFileSync }, { join }] = await Promise.all([
     import("@vercel/oidc"),
     import("@vercel/connect"),
@@ -578,8 +488,7 @@ export async function liveDeps(board: Pick<Deps, "me" | "messages" | "threads">,
     ...(usesVercelGateway ? { credits: async () => Number((await gateway.getCredits()).balance) } : {}),
     me: board.me,
     messages: board.messages,
-    threads: board.threads,
-    // next.config.ts keeps the files the launcher links to in every route's function.
+      // next.config.ts keeps the files the launcher links to in every route's function.
     source: (file) => {
       try {
         return readFileSync(join(process.cwd(), file), "utf8");
@@ -587,5 +496,19 @@ export async function liveDeps(board: Pick<Deps, "me" | "messages" | "threads">,
         return undefined;
       }
     },
+  };
+}
+
+export function selfHostedSteps(repoChannels: Synced["repoChannels"], repo: string | null, configured: boolean) {
+  const mapping = repo && Object.entries(repoChannels).find(([name]) => name.toLowerCase() === repo.toLowerCase());
+  return {
+    steps: [{
+      title: "GitHub App",
+      done: configured,
+      tasks: [{ label: "Configure the Factory GitHub App, install it on the mapped repository and point its webhook at /api/board/webhooks/github." }],
+    }],
+    ...(repo && { asked: mapping
+      ? { onboarded: true, repo: mapping[0], channel: mapping[1] }
+      : { onboarded: false, repo, app: null } }),
   };
 }
