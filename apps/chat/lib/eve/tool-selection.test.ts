@@ -16,7 +16,7 @@ import {
   readCreationRequest,
 } from "./pending-create";
 import { selectedEveTools } from "./selected-tools";
-import { eveTurnTool, filterEveTools } from "./turn-tools";
+import { allowRemoteTools, eveTurnTool, filterEveTools } from "./turn-tools";
 
 beforeEach(() => {
   vi.stubEnv("AI_GATEWAY_API_KEY", "test-only");
@@ -92,7 +92,9 @@ it("limits every toolbox and resets a later automatic turn instead of inheriting
       "attach_workspace_file",
     ]);
     expect(eveTurnTool.get()).toBe("generateImage");
+    expect(allowRemoteTools()).toBe(false);
     await startTurn();
+    expect(allowRemoteTools()).toBe(true);
     const automatic = filterEveTools(tools);
     expect(automatic).toEqual(tools);
     expect(automatic).not.toBe(tools);
@@ -176,6 +178,7 @@ it("guest automatic and explicit turns retain only configured anonymous tools", 
       generateImage: {},
     };
     await startTurn(undefined, "guest");
+    expect(allowRemoteTools()).toBe(false);
     expect(Object.keys(filterEveTools(tools))).toEqual([]);
     await startTurn("deepResearch", "guest");
     expect(filterEveTools(tools)).toEqual({});

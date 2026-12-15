@@ -41,12 +41,9 @@ vi.mock("../env", () => ({ env: {} }));
 vi.mock("../eve/reconcile-workspace-turn", () => ({
   reconcileEveWorkspaceTurn: async () => {},
 }));
-const {
-  dispatchEveOnce,
-  EveDispatchUnknownError,
-  getEveSendReceipt,
-  getEveMessageDisplayReceipts,
-} = await import("./eve-dispatch");
+const { dispatchEveOnce, EveDispatchUnknownError, getEveSendReceipt } =
+  await import("./eve-dispatch");
+const { getEveMessageDisplayReceipts } = await import("./message-display");
 const {
   EveWorkspaceBusyError,
   readActiveEveWorkspaceOperation,

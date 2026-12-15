@@ -12,7 +12,6 @@
     "chatjs/plugins/guest-chat/guest-body.ts",
     "chatjs/plugins/guest-chat/guest-cleanup.ts",
     "chatjs/plugins/guest-chat/guest-credential.ts",
-    "chatjs/plugins/guest-chat/guest-ip.ts",
     "chatjs/plugins/guest-chat/guest-model.ts",
     "chatjs/plugins/guest-chat/guest-policy.ts",
     "chatjs/plugins/guest-chat/guest-queries.ts",

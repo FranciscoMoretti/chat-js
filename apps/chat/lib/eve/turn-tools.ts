@@ -12,12 +12,12 @@ const eveTurnTool = defineState<UiToolName | null>(
 
 const eveTurnAccount = defineState<boolean>("chatjs.turn-account", () => false);
 
-const eveInstalledToolEnabled = (name: string): boolean => {
-  if (missingToolConfiguration(name).length > 0) {
-    return false;
-  }
-  return true;
-};
+const eveInstalledToolEnabled = (name: string): boolean =>
+  missingToolConfiguration(name).length === 0;
+
+/** Remote discovery only runs for signed-in, automatic turns. */
+export const allowRemoteTools = (): boolean =>
+  eveTurnAccount.get() && eveTurnTool.get() === null;
 
 const filterEveTools = <T extends object>(tools: T): Partial<T> => {
   const selected = selectedEveTools(eveTurnTool.get());

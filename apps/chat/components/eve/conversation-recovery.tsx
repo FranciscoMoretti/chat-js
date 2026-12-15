@@ -11,7 +11,7 @@ import React, { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createClientSnapshot } from "@/components/client-snapshot";
 
 import { Button } from "@/components/ui/button";
-import { CreationRejectedError } from "@/lib/eve/create-conversation";
+import { CreationRejectedError } from "@/lib/eve/creation-contract";
 import { eveMessageTitle } from "@/lib/eve/message-input";
 import {
   moveRejectedContextCreation,

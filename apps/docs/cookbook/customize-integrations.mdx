@@ -124,9 +124,9 @@ The CLI discovers files at sync time and generates ordinary TypeScript imports. 
 | `auth/server.ts`, `auth/form.ts`, `auth/sign-out.ts`, `auth/signed-out.ts` | Select authentication policy, form, sign-out handler and signed-out screen separately |
 | `navigation.ts`, `chat/model-visibility.ts`, `chat/uploads.ts` | Select navigation, model visibility and attachment hooks with explicit defaults |
 | `tools/execution.ts`, `tools/ui.ts` | Compose native tools, renderers and shared provider definitions |
-| `tools/definitions.ts`, `tools/selection.ts`, `tools/configuration.ts`, `tools/composer.ts` | Compose exposure predicates, client-safe schemas and display metadata |
+| `tools/definitions.ts`, `tools/configuration.ts`, `tools/composer.ts` | Compose client-safe schemas and display metadata |
 | `database.ts` | Add application tables to the installed Drizzle schema paths |
-| `tools/catalog.ts` | Client-safe installation names |
+| `tools/catalog.ts` | Track installed tools and the subset users can select |
 | `providers/gateway.ts`, `providers/storage.ts` | Wrap the installed gateway and storage factories |
 
 Add local UI to `components/chat-slots.tsx` or `components/board-slots.tsx`. Plugins use `app-ui.ts` to bind to those slots. The tRPC router, startup hooks and cleanup job import their generated lists directly. Gateway and storage import the selected implementations directly. To change the agent’s execution environment, edit `agent/sandbox.ts`. [Sandbox configuration](/sandboxes)

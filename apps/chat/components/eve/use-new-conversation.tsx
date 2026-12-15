@@ -25,7 +25,7 @@ import { useTurnModels } from "./use-turn-models";
 
 import { ThinkingMessage } from "@/components/thinking-message";
 import type { UiToolName } from "@/lib/ai/types";
-import { CreationRejectedError } from "@/lib/eve/create-conversation";
+import { CreationRejectedError } from "@/lib/eve/creation-contract";
 import { draftMessage, restoreDraft } from "@/lib/eve/draft";
 import {
   finishCreation,

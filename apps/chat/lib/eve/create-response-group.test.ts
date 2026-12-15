@@ -1,10 +1,11 @@
 import { eveResponseGroupInput } from "@/chatjs/plugins/parallel-responses/response-group-input";
 import { logicalResponseSlots } from "@/chatjs/plugins/parallel-responses/logical-response-slots";
-import { LogicalChat, sharedPromptMessageId } from "./logical-chat";
+import { LogicalChat } from "./logical-chat";
+import { sharedPromptMessageId } from "@/chatjs/core/chat/contracts";
 import { createCreationHandler } from "./single-creation";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { CreationRejectedError } from "./create-conversation";
+import { CreationRejectedError } from "./creation-contract";
 import {
   advanceWaitingResponseGroup,
   canAutomaticallyProgressResponseGroup,

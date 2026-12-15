@@ -53,3 +53,15 @@ export type TurnContribution = (
   modelIds: readonly string[],
   destinations: Pick<TurnDestinations, "forkFromHere">
 ) => Promise<{ status: "handled" | "declined" }>;
+
+/** Definitive rejection permits draft recovery without replaying the failed operation. */
+export class CreationRejectedError extends Error {
+  readonly code: string | undefined;
+  readonly status: number;
+  constructor(message: string, code?: string, status = 400) {
+    super(message);
+    this.code = code;
+    this.status = status;
+    this.name = "CreationRejectedError";
+  }
+}

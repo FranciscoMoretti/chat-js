@@ -10,13 +10,24 @@ import {
 } from "./db/file-storage-keys";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { createStorageAdapter } from "@/integrations/providers/storage";
-import { storageId, storageOptions } from "@/chatjs/providers/storage-options";
+import { getMissingRequirement } from "./config-requirements";
+import {
+  storageEnvRequirements,
+  storageId,
+  storageOptions,
+} from "@/chatjs/providers/storage-options";
 
 const PATH_SEPARATOR = /[\\/]/u;
 const ASCII_CONTROL_CHARACTERS = /[\p{ASCII}&&\p{Control}]/gv;
 const FILE_ID_LENGTH = 24;
 const INVENTORY_PAGE_SIZE = 100;
 const SIGNED_URL_LIFETIME_SECONDS = 300;
+
+/** Check the selected adapter's requirements without opening a storage connection. */
+export const isFileStorageConfigured = (): boolean =>
+  storageEnvRequirements.every(
+    (requirement) => getMissingRequirement(requirement, process.env) === null
+  );
 
 let files: Files | undefined;
 

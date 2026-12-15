@@ -1,3 +1,5 @@
+import type { UseEveAgentReturn } from "eve/react";
+import type { EveForkKind } from "@/lib/eve/contracts";
 import type { ReadonlyEveMessageInput } from "@/lib/eve/readonly-message-types";
 import type { SessionStreamEvent } from "eve/client";
 import type { SQL } from "drizzle-orm";
@@ -102,7 +104,46 @@ export interface ChatMessageProps {
   readonly messageId: string;
   readonly disabled: boolean;
 }
+/** Group identity shared by reconstruction, response selection and edit recovery. */
+export const sharedPromptMessageId = (groupId: string): string =>
+  `group:${groupId}:user`;
+
+/** Read only the lineage and display status needed to select an answer. */
+export interface ResponseSnapshot {
+  readonly promptGroups: readonly ChatBranchGroup[];
+  readonly branchId: string;
+  readonly branches: readonly {
+    readonly id: string;
+    readonly operationId: string;
+    readonly initialModelId: string | null;
+    readonly parentBranchId: string | null;
+    readonly forkKind?: EveForkKind | null;
+  }[];
+  readonly paths: ReadonlyMap<string, readonly string[]>;
+  readonly nodes: ReadonlyMap<
+    string,
+    {
+      readonly parentId: string | null;
+      readonly branchId: string;
+      readonly message: { readonly role: string };
+    }
+  >;
+}
 export interface ChatResponseProps extends ChatMessageProps {
+  readonly ownerId: string;
+  readonly logicalMessageId: string | undefined;
+  readonly snapshot: ResponseSnapshot & {
+    readonly agents: ReadonlyMap<
+      string,
+      { readonly status: UseEveAgentReturn["status"] }
+    >;
+  };
+  readonly controller: {
+    readonly subscribe: (listener: () => void) => () => void;
+    readonly getSnapshot: () => ResponseSnapshot;
+    readonly selectNode: (id: string) => void;
+    readonly selectBranch: (id: string, onSelected: () => void) => void;
+  };
   readonly onModelChange: (modelId: string) => void | Promise<void>;
 }
 export interface ChatSuggestionsProps {

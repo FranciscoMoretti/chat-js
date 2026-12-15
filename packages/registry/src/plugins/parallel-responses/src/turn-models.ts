@@ -1,4 +1,4 @@
-import type { LogicalChatSnapshot } from "@/lib/eve/logical-chat";
+import type { ResponseSnapshot } from "@/chatjs/core/chat/contracts";
 import type { SelectedCreation } from "@/lib/eve/creation-contract";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { modelCounts } from "./selected-model-ids";
@@ -13,7 +13,7 @@ export const operationModelSelection = (
   "modelIds" in operation ? modelCounts(operation.modelIds) : operation.modelId;
 
 export const editSelection = (
-  snapshot: LogicalChatSnapshot,
+  snapshot: ResponseSnapshot,
   logicalMessageId: string
 ) => {
   const group = logicalResponseSlots(snapshot, logicalMessageId);

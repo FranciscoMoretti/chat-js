@@ -1,7 +1,5 @@
-import {
-  getEveMessageDisplayReceipts,
-  getEveSendReceipt,
-} from "@/lib/db/eve-dispatch";
+import { getEveMessageDisplayReceipts } from "@/lib/db/message-display";
+import { getEveSendReceipt } from "@/lib/db/eve-dispatch";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 

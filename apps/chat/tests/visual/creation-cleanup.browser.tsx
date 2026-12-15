@@ -14,7 +14,7 @@ import {
   readCreationRequest,
   saveCreationFollowUp,
 } from "@/lib/eve/pending-create";
-import { CreationRejectedError } from "@/lib/eve/create-conversation";
+import { CreationRejectedError } from "@/lib/eve/creation-contract";
 import { mount, unmount } from "@/tests/visual/primitive-mount";
 
 import "@/tests/visual/sandbox.css";

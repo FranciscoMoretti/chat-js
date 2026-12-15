@@ -407,3 +407,57 @@ test("generated registration only accepts the conventional entry export", () => 
     "needs-review"
   );
 });
+
+test("tools can read image inputs without receiving mutable state or raw storage writes", () => {
+  const [tool] = inventoryFiles(
+    [],
+    [{ owner: "custom", source: "src", target: "chatjs/tools/custom/tool.ts" }]
+  );
+  const [state] = inventoryFiles(["lib/eve/tool-image-context.ts"], []);
+  const [storage] = inventoryFiles(["lib/file-storage.ts"], []);
+  const [adapter] = inventoryFiles(
+    [],
+    [
+      {
+        owner: "generated-files",
+        source: "src",
+        target: "chatjs/integrations/chat/generated-files.ts",
+      },
+    ]
+  );
+  expect(crossingStatus(tool, state, false, [], "readToolImages")).toBe(
+    "public-core-contract"
+  );
+  expect(crossingStatus(tool, state, false, [], "eveToolImageContext")).toBe(
+    "needs-review"
+  );
+  expect(
+    crossingStatus(
+      { ...tool, path: "chatjs/plugins/custom/tool.ts" },
+      state,
+      false,
+      [],
+      "readToolImages"
+    )
+  ).toBe("needs-review");
+  for (const name of [
+    "downloadFile",
+    "createFileId",
+    "uploadFileAtKey",
+    "getFileMetadata",
+  ]) {
+    expect(crossingStatus(tool, storage, false, [], name)).toBe("needs-review");
+    expect(crossingStatus(adapter, storage, false, [], name)).toBe(
+      "server-integration"
+    );
+    expect(
+      crossingStatus(
+        { ...adapter, owners: ["custom"] },
+        storage,
+        false,
+        [],
+        name
+      )
+    ).toBe("needs-review");
+  }
+});

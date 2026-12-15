@@ -1,5 +1,5 @@
 import { defineTool, toolOutput } from "eve/tools";
-import { resolveEveConversationScope } from "@/lib/eve/conversation-scope";
+import { withConversationFile } from "@/chatjs/integrations/chat/generated-files";
 import { attachConversationFile } from "./attach-conversation-file";
 import {
   attachWorkspaceFileInput,
@@ -8,8 +8,6 @@ import {
   importFileResult,
 } from "./schemas";
 import { importStoredFile } from "./import";
-import { withEveConversationFile } from "@/lib/db/eve-files";
-import { downloadFile, getFileMetadata } from "@/lib/file-storage";
 
 export const attach_workspace_file = defineTool({
   description:
@@ -30,29 +28,13 @@ export const import_file = defineTool({
   outputSchema: importFileResult,
   availableInSubagents: false,
   async execute(input, context) {
-    const { current, initiator } = context.session.auth;
-    if (
-      context.session.parent ||
-      current?.authenticator !== "chatjs-gateway" ||
-      current.principalId !== initiator?.principalId
-    ) {
-      throw new Error(
-        "File import requires the current ChatJS conversation owner's authority."
-      );
-    }
-    const { ownerId, branchId } = await resolveEveConversationScope(
-      current.principalId,
-      context.session.id,
-      context.abortSignal
-    );
-    return await withEveConversationFile(
-      ownerId,
-      branchId,
+    return await withConversationFile(
+      context,
       input.fileId,
-      async () =>
+      async ({ stat, read }) =>
         await importStoredFile(input, {
-          stat: async () => await getFileMetadata(input.fileId),
-          read: async () => await downloadFile(input.fileId),
+          stat,
+          read,
           getSandbox: async () => await context.getSandbox(),
           signal: context.abortSignal,
         })

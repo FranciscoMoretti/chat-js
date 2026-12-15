@@ -1,3 +1,4 @@
+import { sharedPromptMessageId } from "@/chatjs/core/chat/contracts";
 import type { ChatBranchGroup } from "@/chatjs/core/chat/contracts";
 import { LogicalCommands } from "./logical-commands";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
@@ -44,9 +45,6 @@ interface LogicalChatSnapshot {
   agents: ReadonlyMap<string, NativeChatAgent>;
   error?: string;
 }
-
-export const sharedPromptMessageId = (groupId: string): string =>
-  `group:${groupId}:user`;
 
 const logicalNativeId = (sessionId: string, message: EveMessage): string =>
   JSON.stringify([sessionId, message.id]);

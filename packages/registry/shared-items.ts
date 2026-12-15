@@ -23,6 +23,7 @@ export const sharedItems = [
   shared("scoped-sessions", [
     "integrations/chat/scoped-sessions.ts",
     "integrations/chat/session-credentials.ts",
+    "integrations/chat/session-address.ts",
   ]),
   shared("generated-files", ["integrations/chat/generated-files.ts"]),
   shared(

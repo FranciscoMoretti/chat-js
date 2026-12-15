@@ -1,6 +1,5 @@
 import type { WorkflowStepToolContext } from "eve/tools";
-import { storageEnvRequirements } from "@/chatjs/providers/storage-options";
-import { getMissingRequirement } from "@/lib/config-requirements";
+import { isFileStorageConfigured } from "@/lib/file-storage";
 import { eveGeneratedFileUploader } from "@/chatjs/integrations/chat/generated-files";
 import type { ResearchArtifact } from "./schemas";
 
@@ -19,9 +18,7 @@ export async function publishResearchReport(
     current.principalType !== "user" ||
     initiator.principalType !== "user" ||
     current.principalId !== initiator.principalId ||
-    storageEnvRequirements.some(
-      (requirement) => getMissingRequirement(requirement, process.env) !== null
-    )
+    !isFileStorageConfigured()
   ) {
     return null;
   }

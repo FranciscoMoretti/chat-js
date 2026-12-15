@@ -5,16 +5,17 @@ import type { JSX as ReactJSX } from "react";
 import React, { useMemo, useSyncExternalStore } from "react";
 
 import { logicalResponseSlots } from "./logical-response-slots";
-import type { LogicalChat } from "@/lib/eve/logical-chat";
 import { useChatModels } from "@/components/chat/model-catalog";
 
-import { useLogicalChat } from "@/components/eve/eve-logical-context";
 import { EveLogicalGroupRecovery } from "./eve-logical-group-recovery";
 import { EveResponseGroupCards } from "./eve-response-group-cards";
 
 const createResponseSelection = (
   controller: Readonly<
-    Pick<LogicalChat, "subscribe" | "getSnapshot" | "selectBranch">
+    Pick<
+      ChatResponseProps["controller"],
+      "subscribe" | "getSnapshot" | "selectBranch"
+    >
   >,
   userId: string | undefined
 ) => {
@@ -63,14 +64,14 @@ const createResponseSelection = (
 };
 
 export const ParallelResponses = ({
-  branchId,
-  messageId,
+  ownerId,
+  logicalMessageId: userId,
+  controller,
+  snapshot,
   disabled,
   onModelChange,
 }: ChatResponseProps): ReactJSX.Element | null => {
-  const { controller, snapshot, ownerId } = useLogicalChat();
   const { getModelById } = useChatModels();
-  const userId = controller.logicalId(branchId, messageId);
   const selection = useMemo(
     () => createResponseSelection(controller, userId),
     [controller, userId]

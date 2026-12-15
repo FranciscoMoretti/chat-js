@@ -32,9 +32,9 @@ EVE’s default `bash` tool handles general [code execution](/tools/code-executi
 | `chatjs/generated/tools.ts`, `ui.ts` | Generated registrations |
 | `integrations/tools/execution.ts`, `integrations/tools/ui.ts` | Your custom registrations |
 
-Keep manual registrations in the app-owned integration modules. Sync rejects duplicate installed descriptor keys and edited generated indexes. App composition permits explicit replacements; its workflow guard rejects dynamic tools that shadow native workflow names. Add app-owned tool names to the client-safe `integrations/tools/catalog.ts` when they should appear in tool selection. Sync also refuses to remove a previously registered tool just because its descriptor disappeared. Restore the descriptor before syncing.
+Keep manual registrations in the app-owned integration modules. Sync rejects duplicate installed descriptor keys and edited generated indexes. App composition permits explicit replacements; its workflow guard rejects dynamic tools that shadow native workflow names. Add your tool’s shared definition to `integrations/tools/definitions.ts`. Set `selectable: true` to let users select it. The browser-safe `integrations/tools/catalog.ts` tracks installed and selectable names separately. Sync also refuses to remove a previously registered tool just because its descriptor disappeared. Restore the descriptor before syncing.
 
-Registry items specify explicit file targets. This integration uses `chatjs/tools`. The former `paths.tools` configuration and marker-based injection are removed. Shared application support lives in `tools/platform/`. Native workflow tools are discovered under `agent/tools/`.
+Registry items declare explicit file targets under `chatjs/tools/`. EVE discovers native workflow tools under `agent/tools/`.
 
 ## External registries
 

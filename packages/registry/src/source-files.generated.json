@@ -73,7 +73,6 @@
       "src/guest-body.ts",
       "src/guest-cleanup.ts",
       "src/guest-credential.ts",
-      "src/guest-ip.ts",
       "src/guest-model.ts",
       "src/guest-policy.ts",
       "src/guest-queries.ts",

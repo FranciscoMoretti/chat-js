@@ -2,7 +2,8 @@ import {
   projectCreationInput,
   projectSelectionAvailable,
 } from "@/lib/eve/project-creation";
-import { CreationRejectedError } from "@/lib/creation-rejected-error";
+import { CreationConflictError } from "@/lib/db/creation-conflict-error";
+import { CreationRejectedError } from "@/lib/eve/creation-contract";
 import { chat } from "@/integrations/chat/server";
 import { reserveConversationWorkspace } from "./eve-workspaces";
 import { eveDeletionScope } from "./eve-deletion-scope";
@@ -23,7 +24,6 @@ import {
 
 import { db } from "@/lib/db/client";
 import { eveChat, eveConversation, eveDispatch } from "@/lib/db/schema";
-import { CreationConflictError } from "./creation-conflict-error";
 import type { EveForkInput } from "@/lib/eve/contracts";
 import type { EveHistoryInput } from "@/lib/eve/history-input";
 import { EveSessionMappingError } from "@/lib/eve/session-mapping-error";
@@ -1188,4 +1188,3 @@ export {
   recordEveConversationActivity,
   updateEveConversationMetadata,
 };
-export { CreationConflictError } from "./creation-conflict-error";

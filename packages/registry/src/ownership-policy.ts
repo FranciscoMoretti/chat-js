@@ -6,6 +6,11 @@ import type { OwnedFile } from "./file-ownership";
 const interfaces: Readonly<Record<string, readonly string[]>> = {
   "chatjs/generated/installed.ts": ["installedPlugins"],
   "chatjs/generated/installed-turn-models.ts": ["TurnModelPicker"],
+  "components/auth-form-view.tsx": ["AuthFormView"],
+  "components/auth-providers.tsx": ["SocialAuthProviders"],
+  "components/chat/chat-conversation.tsx": ["ChatConversation"],
+  "components/chat/chat-welcome-view.tsx": ["ChatWelcomeView"],
+  "components/upgrade-cta/login-prompt.tsx": ["LoginPrompt"],
   "components/chat-header-view.tsx": ["ChatHeaderView"],
   "components/chat/chat-navigation.tsx": ["useActiveChatId"],
   "components/composer/control.ts": ["ComposerControlProps"],
@@ -57,18 +62,18 @@ const interfaces: Readonly<Record<string, readonly string[]>> = {
   "lib/eve/start-conversation.ts": ["startConversation"],
   "lib/eve/local-deletion-available.ts": ["localCleanupAvailable"],
   "lib/chat-after-create.ts": ["scheduleRootCreation"],
-  "lib/file-storage.ts": [
-    "FileUploader",
-    "createFileId",
-    "downloadFile",
-    "getFileMetadata",
-    "uploadFileAtKey",
-  ],
+  "lib/file-storage.ts": ["FileUploader", "isFileStorageConfigured"],
   "lib/logger.ts": ["createModuleLogger"],
+  "lib/db/message-display.ts": ["getEveMessageDisplayReceipts"],
+  "lib/eve/shared-messages.ts": ["sharedEveMessages"],
+  "lib/eve/draft.ts": ["attachmentDigest", "draftAttachment"],
+  "lib/eve/upload-attachment.ts": ["uploadOwnedAttachment"],
+  "lib/eve/turn-tools.ts": ["allowRemoteTools"],
   "lib/db/update-owned-chat.ts": ["updateOwnedChat"],
   "lib/db/conversation-history.ts": ["listConversationHistory"],
   "lib/eve/project-creation.ts": ["projectCreationScope"],
   "lib/eve/creation-contract.ts": [
+    "CreationRejectedError",
     "CreationContribution",
     "TurnContribution",
     "StorageAccess",
@@ -110,6 +115,7 @@ const interfaces: Readonly<Record<string, readonly string[]>> = {
   "lib/ai/app-model-id.ts": ["AppModelId"],
   "lib/ai/model-data.ts": ["ModelData"],
   "lib/social-auth.ts": ["SocialAuthSignInOptions"],
+  "trpc/query-client.ts": ["makeQueryClient"],
   "trpc/react.tsx": ["useTRPC"],
   "trpc/routers/_app.ts": ["AppRouter"],
   "trpc/server.tsx": ["trpc", "getQueryClient", "HydrateClient"],
@@ -118,6 +124,8 @@ const interfaces: Readonly<Record<string, readonly string[]>> = {
 };
 
 const primitives: Readonly<Record<string, readonly string[]>> = {
+  "lib/url.ts": ["getBaseUrl"],
+  "components/auth-card-skeleton.tsx": ["AuthCardSkeleton"],
   "components/dialog-button.tsx": ["DialogButton"],
   "components/disclosure-button.tsx": ["DisclosureButton"],
   "components/hint.tsx": ["Hint"],
@@ -140,40 +148,66 @@ const primitives: Readonly<Record<string, readonly string[]>> = {
 
 const serverIntegrations: Readonly<
   Partial<
-    Record<string, { owner: string; uses: Readonly<Record<string, string>> }>
+    Record<
+      string,
+      {
+        owner: string;
+        uses: Readonly<Partial<Record<string, readonly string[]>>>;
+      }
+    >
   >
 > = {
+  "chatjs/integrations/chat/generated-files.ts": {
+    owner: "generated-files",
+    uses: {
+      "lib/db/eve-files.ts": [
+        "reserveEveGeneratedFile",
+        "withEveConversationFile",
+      ],
+      "lib/file-storage.ts": [
+        "createFileId",
+        "uploadFileAtKey",
+        "getFileMetadata",
+        "downloadFile",
+      ],
+    },
+  },
+  "chatjs/integrations/chat/session-address.ts": {
+    owner: "scoped-sessions",
+    uses: { "lib/env.ts": ["env"] },
+  },
   "chatjs/integrations/chat/session-credentials.ts": {
     owner: "scoped-sessions",
-    uses: { "lib/eve/connection-env.ts": "getEveEnv" },
+    uses: { "lib/eve/connection-env.ts": ["getEveEnv"] },
   },
   "chatjs/integrations/chat/scoped-sessions.ts": {
     owner: "scoped-sessions",
     uses: {
-      "lib/eve/connection-options.ts": "getEveConnectionOptions",
-      "lib/eve/worker-dispatch.ts": "workerDispatch",
-      "lib/eve/request-policy.ts": "sameOrigin",
-      "lib/env.ts": "env",
+      "lib/eve/connection-options.ts": ["getEveConnectionOptions"],
+      "lib/eve/worker-dispatch.ts": ["workerDispatch"],
+      "lib/eve/request-policy.ts": ["sameOrigin"],
+      "lib/env.ts": ["env"],
     },
   },
   "chatjs/integrations/media/tool-models.ts": {
     owner: "media-generation",
     uses: {
-      "lib/ai/active-gateway.ts": "getActiveGateway",
-      "lib/eve/resolve-model.ts": "createGatewayLanguageModel",
+      "lib/ai/active-gateway.ts": ["getActiveGateway"],
+      "lib/eve/resolve-model.ts": ["createGatewayLanguageModel"],
     },
   },
   "chatjs/integrations/media/tool-cost.ts": {
     owner: "media-generation",
     uses: {
-      "lib/ai/model-catalog.ts": "loadModelCatalog",
+      "lib/ai/model-catalog.ts": ["loadModelCatalog"],
+      "lib/eve/tool-usage.ts": ["createToolUsage", "ToolUsage"],
     },
   },
   "chatjs/integrations/media/media-generation.ts": {
     owner: "media-generation",
     uses: {
-      "lib/eve/tool-usage.ts": "executeWithToolUsage",
-      "lib/eve/tool-result.ts": "ToolOutput",
+      "lib/eve/tool-usage.ts": ["executeWithToolUsage"],
+      "lib/eve/tool-result.ts": ["ToolOutput"],
     },
   },
 };
@@ -269,6 +303,25 @@ export const canReadGatewaySecret = (file: Readonly<OwnedFile>) =>
   (file.path === "chatjs/integrations/chat/session-credentials.ts" &&
     file.owners.includes("scoped-sessions"));
 
+const toolAccess = (from: Readonly<OwnedFile>, path: string, symbol: string) =>
+  consumerRole(from) === "tool" &&
+  ((path === "lib/eve/tool-image-context.ts" && symbol === "readToolImages") ||
+    (path === "lib/eve/tool-model-output.ts" &&
+      symbol === "toolResultToModelOutput"));
+
+const serverIntegrationAccess = (
+  from: Readonly<OwnedFile>,
+  path: string,
+  symbol: string
+) => {
+  const integration = serverIntegrations[from.path];
+  return (
+    integration !== undefined &&
+    from.owners.includes(integration.owner) &&
+    (integration.uses[path]?.includes(symbol) ?? false)
+  );
+};
+
 const crossingStatus = (
   from: Readonly<OwnedFile>,
   to: Readonly<OwnedFile>,
@@ -296,12 +349,7 @@ const crossingStatus = (
     return "public-core-contract";
   }
   if (to.kind === "core") {
-    const integration = serverIntegrations[from.path];
-    if (
-      integration &&
-      from.owners.includes(integration.owner) &&
-      integration.uses[to.path] === symbol
-    ) {
+    if (serverIntegrationAccess(from, to.path, symbol)) {
       return "server-integration";
     }
     if (
@@ -311,6 +359,7 @@ const crossingStatus = (
       return "shared-primitive";
     }
     if (
+      toolAccess(from, to.path, symbol) ||
       interfaces[to.path]?.includes(symbol) ||
       publicCoreContracts.has(to.path) ||
       databaseAccess(from.path, to.path, symbol)
@@ -340,6 +389,11 @@ const serverOnly = new Set([
   "lib/agent-config.ts",
   "agent.config.ts",
   "lib/ai/active-gateway.ts",
+  "lib/eve/upload-attachment.ts",
+  "lib/eve/tool-image-context.ts",
+  "lib/eve/tool-model-output.ts",
+  "lib/eve/turn-tools.ts",
+  "lib/db/message-display.ts",
   ...Object.keys(serverIntegrations),
 ]);
 

@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { AuthCardSkeleton } from "@/components/auth-card-skeleton";
 import { AuthFormView } from "@/components/auth-form-view";
 import { SocialAuthProviders } from "@/components/auth-providers";
-import authClient from "@/lib/auth-client";
+import authClient from "./desktop-auth-client";
 import {
   buildSocialAuthRequest,
   isElectronTransferQuery,

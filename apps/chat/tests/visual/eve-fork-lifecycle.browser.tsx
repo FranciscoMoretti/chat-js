@@ -2,7 +2,7 @@ import React, { act } from "react";
 import { createDomHarness } from "@/components/test-dom-harness";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CreationRejectedError } from "@/lib/eve/create-conversation";
+import { CreationRejectedError } from "@/lib/eve/creation-contract";
 import { eveToolMetadata } from "@/lib/eve/message-tool-selection";
 import type {
   ReadonlyEveMessage as EveMessage,

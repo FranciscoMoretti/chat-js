@@ -57,8 +57,8 @@ vi.mock("@/chatjs/plugins/guest-chat/guest-queries", () => ({
   createGuestRuntimeSession: mocks.create,
   bindGuestRuntimeSession: mocks.bind,
 }));
-vi.mock("@/chatjs/plugins/guest-chat/guest-ip", () => ({
-  guestRequestIpHash: mocks.ip,
+vi.mock("@/chatjs/integrations/chat/session-address", () => ({
+  sessionRequestIpHash: mocks.ip,
 }));
 vi.mock("@/lib/auth", () => {
   throw new Error("Guest creation must not load account authentication");

@@ -62,15 +62,7 @@ it("continues ordinary chat when MCP discovery times out", async () => {
 });
 
 vi.mock("./turn-tools", () => ({
-  eveTurnAccount: { get: (): boolean => !mocks.guest },
-  eveTurnTool: {
-    get: () => {
-      if (mocks.selected) {
-        return "generateImage";
-      }
-      return null;
-    },
-  },
+  allowRemoteTools: (): boolean => !mocks.guest && !mocks.selected,
 }));
 
 it("does not discover remote tools for an explicitly selected local capability", async () => {

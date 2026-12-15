@@ -7,14 +7,7 @@ import { conversationBinding } from "./contracts";
 import type { createConversationInput } from "./contracts";
 import { EveUsageReconciliationBusyError } from "./usage-reconciliation-busy";
 
-class CreationRejectedError extends Error {
-  public readonly code: string | undefined;
-  public constructor(message: string, code?: string) {
-    super(message);
-    this.name = "CreationRejectedError";
-    this.code = code;
-  }
-}
+import { CreationRejectedError } from "./creation-contract";
 
 /** A timeout is ambiguous: callers must retain the operation until it is bound.
  * @param {z.infer<typeof createConversationInput>} operation Immutable creation intent reused for admission and recovery retries.
@@ -54,7 +47,11 @@ const requestConversation = async (
           (response.status === 400 || response.status === 404) &&
           failure.creationRejected === true
         ) {
-          throw new CreationRejectedError(failure.error, failure.code);
+          throw new CreationRejectedError(
+            failure.error,
+            failure.code,
+            response.status
+          );
         }
         throw new Error(failure.error);
       }
@@ -72,4 +69,4 @@ const requestConversation = async (
     clearTimeout(deadline);
   }
 };
-export { CreationRejectedError, requestConversation };
+export { requestConversation };

@@ -5,11 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
 import type { LogicalBranch, NativeChatAgent } from "./logical-chat";
-import {
-  LogicalChat,
-  logicalChatBusy,
-  sharedPromptMessageId,
-} from "./logical-chat";
+import { LogicalChat, logicalChatBusy } from "./logical-chat";
+import { sharedPromptMessageId } from "@/chatjs/core/chat/contracts";
 import type { ReadonlyEveMessagePart } from "./readonly-message-types";
 
 const message = (
