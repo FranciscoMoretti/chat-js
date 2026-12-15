@@ -1,3 +1,4 @@
+import { reviewPluginUpgrade } from "#cli/utils/plugin-upgrade";
 import { warnMissingChatMounts } from "#cli/utils/plugin-mounts";
 import {
   projectDirectory,
@@ -72,6 +73,7 @@ interface AddOperationOptions {
   readonly cwd: string;
   readonly yes: boolean;
   readonly overwrite: boolean;
+  readonly upgrade?: string;
   readonly filesOnly: boolean;
   readonly dryRun: boolean;
 }
@@ -317,7 +319,7 @@ const exportAddSelection = async (
 const reportAddError = (error: unknown, filesOnly: boolean): never => {
   if (!filesOnly) {
     log.info(
-      "For manual connection, retry the same selection with --files-only (omit --replace, --overwrite and --storage-config). This exports source and instructions without changing app code or generated registrations."
+      "For manual connection, retry the same selection with --files-only (omit --upgrade, --replace, --overwrite and --storage-config). This exports source and instructions without changing app code or generated registrations."
     );
   }
   handleError(error);
@@ -369,6 +371,48 @@ const logInstallationActivation = (
   );
 };
 
+const validateAddOptions = (
+  raw: AddOperationOptions,
+  input: readonly string[],
+  flags: AddSelectionFlags
+): void => {
+  if (raw.filesOnly && raw.dryRun) {
+    throw new Error("Choose --files-only or --dry-run.");
+  }
+  if (
+    raw.upgrade !== undefined &&
+    (raw.filesOnly ||
+      raw.overwrite ||
+      raw.replace === true ||
+      input.length !== 1 ||
+      Object.keys(flags).length)
+  ) {
+    throw new Error(
+      "Use add <source> --upgrade <installed-id> alone, optionally with --dry-run or --yes."
+    );
+  }
+};
+const applyUpgradeReview = async (
+  cwd: string,
+  setup: AddSetup,
+  options: AddCommandOptions
+): Promise<boolean> => {
+  if (options.upgrade !== undefined) {
+    setup.plan = await reviewPluginUpgrade(
+      cwd,
+      setup.plan,
+      options.upgrade,
+      (line) => {
+        process.stdout.write(`${line}\n`);
+      }
+    );
+    if ((setup.plan.items[0]?.files?.length ?? 0) === 0) {
+      log.info("Plugin source is already current.");
+      return false;
+    }
+  }
+  return true;
+};
 export const add = selectionCommand("add")
   .description(
     "install registry tools/plugins/providers and compose their ChatJS registrations"
@@ -378,6 +422,10 @@ export const add = selectionCommand("add")
     "tool/plugin names or native shadcn registry addresses"
   )
   .addOption(skipConfirmation())
+  .option(
+    "--upgrade <id>",
+    "preview and safely update the named installed plugin from one registry item"
+  )
   .option("--replace", "explicitly replace an exclusive provider", false)
   .option(
     "--files-only",
@@ -398,10 +446,8 @@ export const add = selectionCommand("add")
     ): Promise<void> => {
       try {
         const cwd = path.resolve(raw.cwd);
-        if (raw.filesOnly && raw.dryRun) {
-          throw new Error("Choose --files-only or --dry-run.");
-        }
         const flags = parseAddFlags(raw);
+        validateAddOptions(raw, input, flags);
         let options: AddCommandOptions = { ...raw, ...flags };
         let items = input;
         if (
@@ -426,6 +472,9 @@ export const add = selectionCommand("add")
           ...(await readInstalledTools(cwd)),
         ]);
         const setup = await prepareAdd(cwd, items, options);
+        if (!(await applyUpgradeReview(cwd, setup, options))) {
+          return;
+        }
         const {
           plan,
           selectedGateway,
@@ -452,6 +501,9 @@ export const add = selectionCommand("add")
           plan,
           {
             finalize: async (): Promise<void> => {
+              if (options.upgrade !== undefined) {
+                return;
+              }
               const manager = inferPackageManager(cwd);
               await runCommand(manager, ["install"], cwd);
               const formatter = {
@@ -482,6 +534,7 @@ export const add = selectionCommand("add")
                 : []),
             ],
             overwrite: options.overwrite,
+            upgrade: options.upgrade !== undefined,
             rollbackTargets: [
               ...(hasNonEmptyValue(configEdit) ? ["agent.config.ts"] : []),
               ...(selectedGateway || selectedStorage || selectedSandbox

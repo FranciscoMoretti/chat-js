@@ -69,7 +69,7 @@ const hasProviderKind = (
  * Validate protection before mutation; stage retired exclusive sources until registration succeeds.
  * @param {string} cwd Project whose installed source and receipts are protected.
  * @param {ReadonlyNative<Plan>} plan Resolved items and exclusive provider replacements to install.
- * @param {{ readonly overwrite?: boolean; readonly fresh?: boolean; readonly managedTargets?: readonly string[]; readonly rollbackTargets?: readonly string[]; readonly finalize?: () => Promise<void>; }} options Authorization and extra paths for protection and rollback.
+ * @param {{ readonly overwrite?: boolean; readonly fresh?: boolean; readonly upgrade?: boolean; readonly managedTargets?: readonly string[]; readonly rollbackTargets?: readonly string[]; readonly finalize?: () => Promise<void>; }} options Authorization and extra paths for protection and rollback.
  * @param {() => Promise<void>} register Registration operation awaited before retired source is removed.
  */
 const installPlan = async (
@@ -78,6 +78,7 @@ const installPlan = async (
   options: {
     readonly overwrite?: boolean;
     readonly fresh?: boolean;
+    readonly upgrade?: boolean;
     readonly managedTargets?: readonly string[];
     readonly rollbackTargets?: readonly string[];
     readonly finalize?: () => Promise<void>;
@@ -125,8 +126,11 @@ const installPlan = async (
       hasProviderKind(item.meta?.chatjs, "storage") ||
       hasProviderKind(item.meta?.chatjs, "sandbox")
   );
+  const protectedReplacement = replacingShared || options.upgrade === true;
   const overwrite =
-    options.overwrite === true || options.fresh === true || replacingShared;
+    options.overwrite === true ||
+    options.fresh === true ||
+    protectedReplacement;
   // Native prerequisites use inferred destinations. Fresh creation owns the
   // entire new project; existing applications still need explicit targets for
   // protection and registration rollback.
@@ -156,7 +160,7 @@ const installPlan = async (
     }
   }
   const protectedFiles =
-    plan.replacements.length > NO_REPLACEMENTS || replacingShared
+    plan.replacements.length > NO_REPLACEMENTS || protectedReplacement
       ? [...targets, ...retired.flat()]
       : [];
   if (!(options.fresh === true) && !(options.overwrite === true)) {
@@ -168,7 +172,10 @@ const installPlan = async (
       }
     });
   }
-  const updateDependencies = await prepareDependencyUpdate(cwd, plan);
+  const updateDependencies =
+    options.upgrade === true
+      ? undefined
+      : await prepareDependencyUpdate(cwd, plan);
   const staged: { readonly from: string; readonly to: string }[] = [];
   await mkdir(path.join(cwd, "chatjs"), { recursive: true });
   try {
@@ -190,7 +197,7 @@ const installPlan = async (
       "installed-capabilities",
       plan.environmentVariables
     );
-    await updateDependencies();
+    await updateDependencies?.();
     await options.finalize?.();
   } catch (error) {
     // Restore old source even when shadcn or registration failed; new source may need repair.
@@ -245,12 +252,7 @@ const installPlan = async (
         }
         return false;
       }
-      return (
-        !previous ||
-        options.overwrite === true ||
-        options.fresh === true ||
-        replacingShared
-      );
+      return !previous || overwrite;
     }),
     plan.replacements.map(({ previous }) => `chatjs/tools/${previous.id}`)
   );

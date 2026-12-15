@@ -53,6 +53,7 @@
   "dependencies": {
     "@clack/prompts": "^1.0.1",
     "commander": "^14.0.0",
+    "diff": "8.0.4",
     "files-sdk": "2.5.0",
     "kleur": "^4.1.5",
     "ora": "^8.2.0",

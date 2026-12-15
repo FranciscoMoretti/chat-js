@@ -1,0 +1,264 @@
+import { checkUpgradeDependencies } from "./installation-dependencies";
+import { planPluginRegistrations } from "./sync-plugins";
+import {
+  discoverPluginEntries,
+  pluginSourceFiles,
+  readInstalledPlugins,
+} from "./installed-plugins";
+import { readFile } from "node:fs/promises";
+import { createPatch } from "diff";
+import path from "node:path";
+import ts from "typescript";
+import { isDeepStrictEqual } from "node:util";
+import { resolveItemPayload } from "#cli/registry/resolved-items";
+import { pluginDefinitionSchema } from "../../../registry/metadata";
+import { optionalFile } from "./installation-files";
+import type { planInstallation } from "./installation-plan";
+import { preflight } from "./preflight";
+import { hash, readReceipt, readSourceBaselines } from "./source-receipt";
+import { assertUiCompatibility } from "./ui-compatibility";
+
+// Check the proposed source against the actual app, including customized types,
+// aliases and re-exports. No plugin code runs and no temporary app is written.
+const checkPluginTypes = (
+  cwd: string,
+  files: ReadonlyMap<string, string>
+): void => {
+  const config = ts.getParsedCommandLineOfConfigFile(
+    path.join(cwd, "tsconfig.json"),
+    { noEmit: true },
+    {
+      ...ts.sys,
+      onUnRecoverableConfigFileDiagnostic(diagnostic) {
+        throw new Error(
+          ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")
+        );
+      },
+    }
+  );
+  if (!config) {
+    throw new Error("Cannot check plugin compatibility without tsconfig.json.");
+  }
+  const host = ts.createCompilerHost(config.options);
+  const directories = new Set<string>();
+  for (const file of files.keys()) {
+    let parent = path.dirname(file);
+    while (parent !== cwd && parent !== path.dirname(parent)) {
+      directories.add(parent);
+      parent = path.dirname(parent);
+    }
+  }
+  host.directoryExists = (dir) =>
+    directories.has(dir) || ts.sys.directoryExists(dir);
+  host.fileExists = (file) => files.has(file) || ts.sys.fileExists(file);
+  host.readFile = (file) => files.get(file) ?? ts.sys.readFile(file);
+  const roots = [...files.keys()].filter((file) =>
+    /\.[cm]?[jt]sx?$/u.test(file)
+  );
+  const program = ts.createProgram(
+    [...new Set([...config.fileNames, ...roots])],
+    config.options,
+    host
+  );
+  const diagnostics = ts.getPreEmitDiagnostics(program);
+  if (diagnostics.length) {
+    throw new Error(
+      `The proposed app does not type-check. Resolve these errors in your app or choose a compatible plugin release before upgrading.\n${ts.formatDiagnostics(diagnostics, host)}`
+    );
+  }
+};
+
+type Plan = Awaited<ReturnType<typeof planInstallation>>;
+
+const diffPlugin = async (
+  cwd: string,
+  descriptor: string,
+  previousPaths: ReadonlySet<string>,
+  proposed: Map<string, string>,
+  report: (line: string) => void
+) => {
+  const receipt = await readReceipt(cwd);
+  const baselines = await readSourceBaselines(cwd);
+  const changes = new Set<string>();
+  const conflicts: string[] = [];
+  for (const [destination, content] of proposed) {
+    const target = path.relative(cwd, destination).split(path.sep).join("/");
+    // oxlint-disable-next-line no-await-in-loop -- Report one ordered diff at a time.
+    const local = await optionalFile(destination);
+    const before = baselines[target];
+    const original =
+      before === undefined ? undefined : Buffer.from(before, "base64");
+    const tracked =
+      original !== undefined &&
+      previousPaths.has(target) &&
+      receipt[target] === hash(original);
+    if (
+      tracked &&
+      original.equals(Buffer.from(content)) &&
+      local &&
+      target !== descriptor
+    ) {
+      proposed.set(destination, local.toString());
+      if (!local.equals(original)) {
+        report(`Keep local edits: ${target}`);
+      }
+      continue;
+    }
+    if (
+      tracked
+        ? local?.equals(original) !== true
+        : local !== null || previousPaths.has(target)
+    ) {
+      conflicts.push(target);
+    }
+
+    if (local?.toString() !== content) {
+      changes.add(target);
+      report(
+        createPatch(
+          target,
+          tracked ? original.toString() : "",
+          content,
+          "installed",
+          "registry"
+        )
+      );
+    }
+  }
+  if (conflicts.length) {
+    throw new Error(
+      `Cannot safely upgrade ${descriptor}. Modified, missing or untracked: ${conflicts.join(", ")}. Use add --files-only to merge manually. No files changed.`
+    );
+  }
+  return changes;
+};
+
+const validateTargets = (
+  cwd: string,
+  plugin: Plan["plugins"][number],
+  descriptor: string,
+  incoming: ReadonlySet<string>,
+  files: NonNullable<Plan["items"][number]["files"]>
+) => {
+  const proposed = new Map<string, string>();
+  for (const file of files) {
+    const target = file.target?.slice(2) ?? "";
+    const destination = path.join(cwd, target);
+    if (
+      file.type !== "registry:file" ||
+      file.target !== `~/${target}` ||
+      !incoming.has(target) ||
+      file.content === undefined ||
+      proposed.has(destination) ||
+      (!target.startsWith(`chatjs/plugins/${plugin.id}/`) &&
+        !target.startsWith("app/") &&
+        !target.startsWith("agent/"))
+    ) {
+      throw new Error(`Unexpected plugin upgrade destination: ${file.path}.`);
+    }
+    if (
+      target === descriptor &&
+      !isDeepStrictEqual(
+        pluginDefinitionSchema.parse(JSON.parse(file.content)),
+        plugin
+      )
+    ) {
+      throw new Error(`${descriptor} disagrees with registry metadata.`);
+    }
+    proposed.set(destination, file.content);
+  }
+  if (proposed.size !== incoming.size) {
+    throw new Error(`Incomplete registry source for ${plugin.id}.`);
+  }
+  return proposed;
+};
+
+// Upgrade one plugin. Shared primitives, other plugins and native dependencies
+// belong to their own lifecycle and must never inherit overwrite permission.
+export const reviewPluginUpgrade = async (
+  cwd: string,
+  plan: Plan,
+  id: string,
+  report: (line: string) => void
+) => {
+  const plugin = plan.plugins.at(0);
+  const root = plan.resolvedItems.at(0);
+  if (
+    !plugin ||
+    plugin.id !== id ||
+    !root ||
+    plan.plugins.length !== 1 ||
+    plan.expected.length ||
+    plan.providerChanges.length ||
+    !pluginDefinitionSchema.safeParse(root.item.meta?.chatjs).success
+  ) {
+    throw new Error(
+      "Use --upgrade with one installed plugin. Install provider, tool and plugin prerequisites separately."
+    );
+  }
+  const installed = await readInstalledPlugins(cwd);
+  const current = installed.find((entry) => entry.id === plugin.id);
+  if (!current) {
+    throw new Error(
+      `${plugin.id} is not installed. Use add without --upgrade first.`
+    );
+  }
+  await assertUiCompatibility(cwd, [plugin]);
+  const descriptor = `chatjs/plugins/${plugin.id}/plugin.json`;
+  const previous = pluginDefinitionSchema.parse(
+    JSON.parse(await readFile(path.join(cwd, descriptor), "utf-8"))
+  );
+  const previousPaths = new Set([descriptor, ...pluginSourceFiles(previous)]);
+  const incoming = new Set([descriptor, ...pluginSourceFiles(plugin)]);
+  const files = root.item.files ?? [];
+  await preflight(cwd, [...incoming]);
+  report(
+    `${plugin.id}: ${previous.version ?? "installed"} → ${plugin.version ?? root.sha256.slice(0, 12)} (${root.source})`
+  );
+  const retired = [
+    ...[...previousPaths].filter((file) => !incoming.has(file)),
+    ...(previous.databaseSchemas ?? []).filter(
+      (file) => plugin.databaseSchemas?.includes(file) !== true
+    ),
+  ];
+  if (retired.length) {
+    throw new Error(
+      `This release retires ${retired.join(", ")}. Review imports and schemas manually with add --files-only before removing source.`
+    );
+  }
+  const proposed = validateTargets(cwd, plugin, descriptor, incoming, files);
+  const changes = await diffPlugin(
+    cwd,
+    descriptor,
+    previousPaths,
+    proposed,
+    report
+  );
+  const packages = await checkUpgradeDependencies(cwd, plugin.id, plan.items);
+  if (packages.length) {
+    report(
+      `Keep installed packages. Check publisher requirements: ${packages.join(", ")}`
+    );
+  }
+  const updated = await discoverPluginEntries(cwd, plugin);
+  const registrations = await planPluginRegistrations(
+    cwd,
+    installed.map((entry) => (entry.id === id ? updated : entry))
+  );
+  for (const [file, content] of registrations) {
+    proposed.set(path.join(cwd, file), content);
+  }
+  checkPluginTypes(cwd, proposed);
+  const item = {
+    name: root.item.name,
+    type: "registry:item" as const,
+    meta: root.item.meta,
+    files: files.filter((file) => changes.has(file.target?.slice(2) ?? "")),
+  };
+  return {
+    ...plan,
+    items: [item],
+    resolvedItems: [resolveItemPayload(root.source, item)],
+    sources: [root.source],
+  };
+};
