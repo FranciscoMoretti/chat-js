@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 import { requireMcpCredentials } from "@/chatjs/plugins/mcp/setup";
-import { MissingCredentialsError } from "@/lib/required-credentials";
+import { MissingCredentialsError } from "@/chatjs/plugins/mcp/required-credentials";
 
 afterEach(() => {
   vi.unstubAllEnvs();

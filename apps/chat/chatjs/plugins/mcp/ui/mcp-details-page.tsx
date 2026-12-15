@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { InternalLink } from "@/components/internal-link";
 import { ConnectorHeader } from "@/chatjs/plugins/mcp/ui/connector-header";
 import { McpConnectDialog } from "@/chatjs/plugins/mcp/ui/mcp-connect-dialog";
-import { SettingsPageContent } from "@/components/settings/settings-page";
+import { SettingsPageContent } from "@/chatjs/integrations/chat/settings-page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";

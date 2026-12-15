@@ -34,7 +34,7 @@ vi.mock("@/chatjs/plugins/mcp/setup", () => ({
   requireMcpCredentials: mocks.requireCredentials,
 }));
 
-vi.mock("@/integrations/plugin-catalog", () => ({
+vi.mock("@/chatjs/generated/installed", () => ({
   installedPlugins: { has: (): boolean => mocks.enabled.enabled },
 }));
 

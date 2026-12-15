@@ -82,6 +82,12 @@ export default defineConfig({
   plugins: [uiverifyPlugin()],
   resolve: {
     alias: {
+      "@/components/board-slots": fileURLToPath(
+        new URL(
+          "../../../apps/board/components/board-slots.tsx",
+          import.meta.url
+        )
+      ),
       "@": fileURLToPath(new URL("../../../apps/chat", import.meta.url)),
       // Both capture workspaces render the app's opted-in query inspector.
       "@tanstack/react-query-devtools": path.dirname(

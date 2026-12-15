@@ -7,7 +7,7 @@ import {
   TraceTitle,
 } from "@/components/ui/trace";
 // Type-only imports
-import type { ResearchUpdate } from "@/tools/platform/research-updates-schema";
+import type { ResearchUpdate } from "@/chatjs/tools/deep-research/research-updates-schema";
 import React from "react";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { ResearchTask } from "./task";

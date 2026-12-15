@@ -62,7 +62,8 @@ export const writeAgentConfiguration = async (
   cwd: string,
   input: unknown,
   aiSource?: string,
-  postgres = false
+  postgres = false,
+  modelPicker = aiSource !== undefined
 ): Promise<void> => {
   const { source, modelIds, disabledDefaultTools } = renderAgentConfiguration(
     input,
@@ -71,8 +72,7 @@ export const writeAgentConfiguration = async (
   );
   await writeFile(path.join(cwd, "agent.config.ts"), source);
   await writeDisabledTools(cwd, disabledDefaultTools);
-  // Only Chat has a web model picker. A standalone agent uses its single model.
-  if (aiSource === undefined) {
+  if (!modelPicker) {
     return;
   }
   const picker =

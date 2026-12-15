@@ -5,7 +5,10 @@ import { takeSnapshot } from "@uiverify/vitest";
 import { EveInteraction } from "@/components/eve/eve-pending-input";
 import type { Interaction, Answer } from "eve/events";
 
-import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
+import {
+  Suggestion,
+  Suggestions,
+} from "@/chatjs/plugins/followup-suggestions/suggestion";
 import { SearchResultsView } from "@/chatjs/ui/search/search-results-view";
 import { mount, unmount } from "./primitive-mount";
 import "./sandbox.css";

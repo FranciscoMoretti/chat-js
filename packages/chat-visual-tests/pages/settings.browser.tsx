@@ -145,6 +145,9 @@ test("connectors in every connection state, with a built-in one", async () => {
   await expect
     .element(page.getByRole("button", { name: "More actions for Linear" }))
     .toBeVisible();
+  await expect
+    .element(page.getByText("https://mcp.linear.app/mcp"))
+    .toBeVisible();
   await expect.element(page.getByText("Built-in connectors")).toBeVisible();
 });
 

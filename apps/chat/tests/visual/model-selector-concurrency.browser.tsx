@@ -5,13 +5,12 @@ import { page } from "vitest/browser";
 
 import { ParallelResponseModelPicker } from "@/chatjs/plugins/parallel-responses/parallel-response-picker";
 import type { AppModelDefinition } from "@/lib/ai/app-models";
-import type { SelectedModelValue } from "@/lib/ai/types";
-import { config } from "@/lib/config";
+import type { SelectedModelValue } from "@/chatjs/core/chat/turn-model-picker";
 import { mount, unmount } from "@/tests/visual/primitive-mount";
 
 import "./sandbox.css";
 
-const primary = config.ai.workflows.title;
+const primary = "openai/gpt-5-nano";
 const secondary = "openai/gpt-5-mini";
 const createModel = (
   id: AppModelDefinition["id"],
@@ -36,7 +35,7 @@ const models = [
   createModel(primary, "Primary model"),
   createModel(secondary, "Secondary model"),
 ];
-vi.mock("@/providers/chat-models-provider", () => ({
+vi.mock("@/components/chat/model-catalog", () => ({
   useChatModels: (): object => ({
     allModels: models,
     getModelById: (id: string): AppModelDefinition | undefined =>
@@ -155,7 +154,7 @@ test.each(crossRowCases)(
   }
 );
 
-vi.mock("@/providers/default-model-provider", () => ({
+vi.mock("@/components/chat/model-preference", () => ({
   useDefaultModel: () => "openai/gpt-4.1",
   useModelChange: () => vi.fn(),
 }));

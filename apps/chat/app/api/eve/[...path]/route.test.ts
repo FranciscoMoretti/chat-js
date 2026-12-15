@@ -1,4 +1,3 @@
-/* oxlint-disable eslint/max-classes-per-file -- Independent native client and dispatch error doubles. */
 import { beforeEach, expect, test, vi } from "vitest";
 import type * as EveClient from "eve/client";
 
@@ -15,6 +14,10 @@ const HTTP_STATUS = {
   serviceUnavailable: 503,
 };
 
+vi.mock("@/integrations/tools/selection", () => ({
+  selectableToolNames: new Set(["fixtureTool"]),
+}));
+
 const mocks = vi.hoisted(() => ({
   admit: vi.fn(),
   dispatch: vi.fn(),
@@ -29,16 +32,9 @@ const mocks = vi.hoisted(() => ({
   snapshot: vi.fn(),
 }));
 
-vi.mock("eve/client", async (original) => ({
-  ...(await original<typeof EveClient>()),
-  Client: class {
-    sessions = { attach: () => ({ snapshot: mocks.snapshot }) };
-  },
+vi.mock("@/lib/eve/conversation-snapshot", () => ({
+  readConversationSnapshot: mocks.snapshot,
 }));
-vi.mock("@/lib/eve/connection-options", () => ({
-  getEveConnectionOptions: () => ({}),
-}));
-
 vi.mock("@/lib/db/eve-dispatch", () => ({
   dispatchEveOnce: async (
     input: unknown,
@@ -77,13 +73,14 @@ const operationId = "00000000-0000-4000-8000-000000000001";
 const request = (
   headers: Readonly<Record<string, string>> = {},
   turnPolicy?: string,
-  message: unknown = "original"
+  message: unknown = "original",
+  selectedTool?: string
 ): Request =>
   new Request("http://localhost:3790/api/eve/v1/session/native", {
     body: JSON.stringify({
       message,
       modelId: "model",
-      selectedTool: "generateImage",
+      selectedTool,
       turnPolicy,
     }),
     headers: {
@@ -168,7 +165,12 @@ test("rejects a new message on a retired session before dispatch", async () => {
 
 test("keeps app correlation out of the native message body", async () => {
   const response = await POST(
-    request({ [EVE_MESSAGE_OPERATION_HEADER]: operationId }),
+    request(
+      { [EVE_MESSAGE_OPERATION_HEADER]: operationId },
+      undefined,
+      "original",
+      "fixtureTool"
+    ),
     { params: Promise.resolve({ path: ["v1", "session", "native"] }) }
   );
 
@@ -183,7 +185,7 @@ test("keeps app correlation out of the native message body", async () => {
       method: "POST",
     }),
     "model",
-    "generateImage"
+    "fixtureTool"
   );
 });
 

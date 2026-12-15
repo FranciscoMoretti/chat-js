@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, createElement, useContext, useMemo } from "react";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, Context, ReactNode } from "react";
 
 import type { PluginConfig } from "streamdown";
 
@@ -26,16 +26,13 @@ const Bindings = createContext<{
 
 export const useMarkdownPlugins = () => useContext(Bindings).streamdown;
 
-const bindSlot = Symbol("bindSlot");
-
-/** Declare at module scope. The component reference is the typed slot identity. */
-export const defineSlot = <Props extends object = Record<string, never>>() => {
-  const identity = {};
+/** App-owned items render after installed contributions, even without a provider. */
+export const defineSlot = <Props extends object = Record<string, never>>(
+  local: Readonly<Record<string, ComponentType<Props>>> = {}
+) => {
+  const items = Object.entries(local);
   const SlotProps = createContext<Props | null>(null);
-  const useBindings = () => {
-    const installed = useContext(Bindings);
-    return installed.slots.get(identity) ?? [];
-  };
+  const useBindings = () => useContext(Bindings).slots.get(SlotProps) ?? [];
   const Slot = (props: Props) => {
     const entries = useBindings();
     return (
@@ -43,30 +40,30 @@ export const defineSlot = <Props extends object = Record<string, never>>() => {
         {entries.map(({ View, key }) => (
           <View key={key} />
         ))}
+        {items.map(([name, Item]) => (
+          <Item key={name} {...props} />
+        ))}
       </SlotProps>
     );
   };
-  const bind = (Component: ComponentType<Props>) => {
-    const View = () => {
-      const props = useContext(SlotProps);
-      if (props === null) {
-        throw new Error("A bound component must render inside its slot.");
-      }
-      return createElement(Component, props);
-    };
-    return { slot: identity, View } satisfies SlotBinding;
-  };
-  const useHasContent = () => useBindings().length > 0;
-  return Object.assign(Slot, { [bindSlot]: bind, useHasContent });
+  const useHasContent = () => useBindings().length > 0 || items.length > 0;
+  return Object.assign(Slot, { SlotProps, useHasContent });
 };
 
-/** Bind a component without changing the slot or rendering it. */
+/** Each slot's context identifies the mount and carries its typed props. */
 export const slot = <Props extends object>(
-  target: {
-    readonly [bindSlot]: (component: ComponentType<Props>) => SlotBinding;
-  },
-  component: ComponentType<NoInfer<Props>>
-): SlotBinding => target[bindSlot](component);
+  target: { readonly SlotProps: Context<Props | null> },
+  Component: ComponentType<NoInfer<Props>>
+): SlotBinding => {
+  const View = () => {
+    const props = useContext(target.SlotProps);
+    if (props === null) {
+      throw new Error("A bound component must render inside its slot.");
+    }
+    return createElement(Component, props);
+  };
+  return { slot: target.SlotProps, View };
+};
 
 export const definePlugin = <const Definition extends UiPlugin>(
   definition: Definition

@@ -22,7 +22,7 @@ import {
   agentPresets,
   applyAgentPreset,
 } from "../../../registry/agent-presets";
-import { applications } from "../../../registry/applications";
+import { applications, pluginHost } from "../../../registry/applications";
 import { projectChannelIds } from "../../../registry/project-channels";
 
 import {
@@ -321,22 +321,22 @@ const editAgentTools = async (
   cwd: string,
   getCatalog: () => ReturnType<typeof loadEveCatalog>
 ): Promise<void> => {
-  const board = selection.app?.kind === "board";
+  const host = pluginHost(applications[selection.app?.kind ?? "chat"]);
 
   for (;;) {
     /* eslint-disable no-await-in-loop -- Tools returns here after each edit. */
     const action = await choose("Tools", [
-      ...(board || selection.app?.kind === "none"
-        ? []
-        : [{ value: "app", label: createCatalog.tool.label }]),
+      ...(host.conversation
+        ? [{ value: "app", label: createCatalog.tool.label }]
+        : []),
       {
         value: "default",
         label: "Tools, skills and instructions",
       },
       { value: "eve", label: "More EVE tools" },
-      ...(board || selection.app?.kind === "none"
-        ? []
-        : [{ value: "media", label: "External media tool" }]),
+      ...(host.conversation
+        ? [{ value: "media", label: "External media tool" }]
+        : []),
       back,
     ]);
     if (action === back.value) {

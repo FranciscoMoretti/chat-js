@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 const root = path.resolve(import.meta.dir, "../../..");
 
 // A second installation/checkout: never edit the live preset or app during tests.
-test("fresh workers reload declarations, preserve transforms, fan out changes and reconcile removals", async () => {
+test("fresh workers reload declarations, preserve transforms, discover new files and reconcile removals", async () => {
   const fixture = await mkdtemp(path.join(tmpdir(), "demo-generation-test-"));
   const write = async (file: string, content: string): Promise<void> => {
     const target = path.join(fixture, file);
@@ -125,9 +125,12 @@ test("fresh workers reload declarations, preserve transforms, fan out changes an
     await write(
       "fixture-run.ts",
       `
-import { generateDemo } from "./packages/registry/scripts/demo-generator";
+import { syncSourceIndex } from "./packages/registry/scripts/source-index";
+const changed = await syncSourceIndex();
+const {generateDemo}=await import("./packages/registry/scripts/demo-generator");
 import { createRegistryMirror } from "./packages/registry/scripts/registry-mirror/mirror";
 const options = await Bun.file("request.json").json();
+if(changed) options.changes = ["packages/registry/src/source-files.generated.json"];
 let result;
 let ownedPaths;
 try {
@@ -206,34 +209,18 @@ process.exit(0);
     const manifest = "packages/registry/src/plugins/mcp/manifest.ts";
     const source = "packages/registry/src/plugins/mcp/src/sync-probe.ts";
     const original = await read(manifest);
-    // Two declared targets share one canonical source, derived by the installer.
-    const declaration = original
-      .replace(
-        '  "agent/tools/mcp.ts",',
-        '  "chatjs/plugins/mcp/sync-probe.ts",\n  "chatjs/plugins/mcp/sync-alias.ts",\n  "agent/tools/mcp.ts",'
-      )
-      .replace(
-        'file.slice("chatjs/plugins/mcp/".length)',
-        'file.slice("chatjs/plugins/mcp/".length).replace("sync-alias.ts", "sync-probe.ts")'
-      );
     await write(source, 'export const probe = "first";\n');
-    await write(manifest, declaration);
-    expect(await run([manifest, source])).toContain("Full generation");
+
+    expect(await run([source])).toContain("Full generation");
     await write(source, 'export const probe="second";\n');
     expect(await run([source])).toContain(
       supportsIncremental
-        ? "Incremental plugin generation (2 outputs)"
+        ? "Incremental plugin generation (1 outputs)"
         : "Full generation"
     );
-    const outputs = await Promise.all(
-      ["sync-probe.ts", "sync-alias.ts"].map(
-        async (file) => await read(`apps/chat/chatjs/plugins/mcp/${file}`)
-      )
+    expect(await read("apps/chat/chatjs/plugins/mcp/sync-probe.ts")).toBe(
+      'export const probe = "second";\n'
     );
-    expect(outputs).toEqual([
-      'export const probe = "second";\n',
-      'export const probe = "second";\n',
-    ]);
     const incremental = await read("result.json");
     await run();
     expect(JSON.parse(await read("result.json"))).toEqual(
@@ -243,22 +230,18 @@ process.exit(0);
     // An imported value invalidates the optimization even when it is a mapped source.
     await write(
       manifest,
-      `import { probe } from "./src/sync-probe";\n${declaration.replace('description: "MCP connectors, management pages, OAuth and composer control"', "description: probe")}`
+      `import { probe } from "./src/sync-probe";\n${original.replace('description: "MCP connectors, management pages, OAuth and composer control"', "description: probe")}`
     );
     await run([manifest]);
     await write(source, 'export const probe = "imported change";\n');
     expect(await run([source])).toContain("Full generation");
 
     await write(manifest, original);
+    await rm(path.join(fixture, source));
     expect(await run([manifest])).toContain("Full generation");
     expect(
       await Bun.file(
         path.join(fixture, "apps/chat/chatjs/plugins/mcp/sync-probe.ts")
-      ).exists()
-    ).toBe(false);
-    expect(
-      await Bun.file(
-        path.join(fixture, "apps/chat/chatjs/plugins/mcp/sync-alias.ts")
       ).exists()
     ).toBe(false);
     // Fresh preset imports remove an installed plugin and its ownership.

@@ -20,7 +20,7 @@ import { InternalLink } from "@/components/internal-link";
 import { ConnectorHeader } from "@/chatjs/plugins/mcp/ui/connector-header";
 import { McpConnectDialog } from "@/chatjs/plugins/mcp/ui/mcp-connect-dialog";
 import { McpCreateDialog } from "@/chatjs/plugins/mcp/ui/mcp-create-dialog";
-import { SettingsPageContent } from "@/components/settings/settings-page";
+import { SettingsPageContent } from "@/chatjs/integrations/chat/settings-page";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -34,7 +34,7 @@ import type { McpConnector } from "@/chatjs/plugins/mcp/db/mcp-schema";
 import type { McpConnectorsDialog } from "@/chatjs/plugins/mcp/search/mcp-search-params";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { Separator } from "@/components/ui/separator";
-import { installedPlugins } from "@/integrations/plugin-catalog";
+import { installedPlugins } from "@/chatjs/generated/installed";
 import { mcpConnectorsSettingsSearchParams } from "@/chatjs/plugins/mcp/search/mcp-search-params";
 import { useTRPC } from "@/trpc/react";
 

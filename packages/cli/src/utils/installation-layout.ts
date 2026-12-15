@@ -40,6 +40,7 @@ export const assertCurrentInstallationLayout = async (
     })
   );
   const markers = [
+    "chatjs/generated/installed-chat-ui.ts",
     "lib/ui-slots.tsx",
     "lib/compose-chat.ts",
     "lib/ai/gateway.ts",
@@ -65,6 +66,8 @@ export const assertCurrentInstallationLayout = async (
   // Older generated modules exported application behavior instead of installation inputs.
   // Detect this even when an app has deleted its old custom-tools/custom-ui files.
   const oldExports = [
+    ["installed-creation", /export\s*\{\s*creationHandler\s*\}\s*from/u],
+    ["installed-submit-turn", /export\s*\{\s*submitTurn\s*\}\s*from/u],
     [
       "installed-routers",
       /export const installedRouters = (?:mergePluginRouters\(|\{\};)/u,
@@ -102,6 +105,15 @@ export const assertCurrentInstallationLayout = async (
     })
   );
   legacy.push(...incompatible.filter((target) => target !== null));
+  if (
+    legacy.some((file) =>
+      /\/installed-(?:chat-ui|creation|submit-turn)\.ts$/u.test(file)
+    )
+  ) {
+    throw new Error(
+      `Legacy ChatJS installation layout detected: ${legacy.join(", ")}. Compare your app with a fresh starter. Adopt createCreationHandler in lib/eve/single-creation.ts and createTurnSubmitter in lib/eve/single-turn.ts. Update plugin lifecycle contributions, rename chat-ui.ts (chatUi) to app-ui.ts (appUi) and use installed-app-ui in the UI provider. Remove the obsolete generated files listed above and run chat-js sync. Existing files were not changed.`
+    );
+  }
   if (legacy.length > 0) {
     throw new Error(
       `Legacy ChatJS installation layout detected: ${legacy.join(", ")}. Before add, sync, or remove, move generated registrations to chatjs/generated and installation metadata/backups from .chatjs to chatjs without overwriting existing files. Move installed infrastructure to chatjs/core and selected provider implementations/configuration to chatjs/providers, updating imports and preserving source receipts. Adopt the current app-owned integrations/ modules and move custom tools/renderers there, plugin implementations/descriptors to chatjs/plugins/<id>, and installed tools/descriptors to chatjs/tools/<id>. Update app imports and plugin descriptors/entry points to the current template contract, then remove the old registration files. Existing files were not changed.`

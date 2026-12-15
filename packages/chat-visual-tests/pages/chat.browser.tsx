@@ -736,6 +736,19 @@ test("shared conversation, signed in", async () => {
     .element(page.getByText("invoices_account_status_due_idx"))
     .toBeVisible();
   await expect
+    .element(page.getByRole("textbox", { name: "Message", exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(
+      page.getByRole("button", {
+        name: /^(?:Edit message|Regenerate response|Upvote Response|Downvote Response)$/u,
+      })
+    )
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByText("google/gemini-2.5-flash-lite", { exact: true }))
+    .not.toBeInTheDocument();
+  await expect
     .element(page.getByRole("button", { name: "Save to your chats" }))
     .not.toBeInTheDocument();
   await expect

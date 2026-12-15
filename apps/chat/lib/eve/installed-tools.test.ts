@@ -164,6 +164,6 @@ test.each([
   }
 );
 
-vi.mock("@/integrations/chat/session-profiles", () => ({
-  sessionProfiles: [],
+vi.mock("@/chatjs/generated/installed-session-profiles", () => ({
+  installedSessionProfiles: [],
 }));

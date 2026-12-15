@@ -4,7 +4,7 @@ import React, { act } from "react";
 import { expect, vi } from "vitest";
 import { page } from "vitest/browser";
 
-import { ProjectChatItem } from "@/chatjs/plugins/projects/ui/project-chat-item";
+import { ConversationListItem } from "@/components/chat/conversation-list-item";
 import { SidebarChatItem } from "@/components/sidebar-chat-item";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SidebarMenu } from "@/components/ui/sidebar";
@@ -47,7 +47,7 @@ const checkChatItemSharing = async (
     <div className="grid w-96 gap-8 p-8">
       <section>
         <h2>Project conversation</h2>
-        <ProjectChatItem
+        <ConversationListItem
           chat={{
             id: "project-chat",
             title: "Project notes",

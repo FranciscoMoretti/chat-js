@@ -15,12 +15,12 @@ import { EveResponseGroupCards } from "../../../chat/chatjs/plugins/parallel-res
 import { ChatMessageEditor } from "../../../chat/components/chat/chat-message-editor";
 import { NavigationContext } from "../../../chat/components/navigation-context";
 import { EveChatError } from "../../../chat/components/eve/eve-chat-error";
-import type {
-  SelectedModelValue,
-  UiToolName,
-} from "../../../chat/lib/ai/types";
+import type { SelectedModelValue } from "../../../chat/chatjs/core/chat/turn-model-picker";
+import type { UiToolName } from "../../../chat/lib/ai/types";
 import type { DraftAttachment } from "../../../chat/lib/eve/draft";
 import { attachmentDigest, draftAttachment } from "../../../chat/lib/eve/draft";
+import { processFilesForUpload } from "../../../chat/chatjs/plugins/attachment-uploads/upload-prep";
+import { starterChatDefaults } from "../../../../packages/web/starter-config";
 import { GuestPreview } from "./guest-preview";
 import {
   modelCounts,
@@ -32,7 +32,7 @@ import {
   previewTurnSelection,
 } from "./preview-composer";
 import { useTurnModels } from "../../../chat/components/eve/use-turn-models";
-import { useDefaultModel } from "../../../chat/providers/default-model-provider";
+import { useDefaultModel } from "../../../chat/components/chat/model-preference";
 import { PreviewRuntime } from "./preview-runtime";
 import { previewTools } from "./preview-tools";
 
@@ -67,6 +67,8 @@ const previewDirections = {
   radix: RadixPreviewDirection,
   "ui-sdk": SdkDirection,
 };
+
+const uploadPolicy = starterChatDefaults({}).attachments;
 
 const readPreset = (code: string) =>
   decodePreset(code) ?? DEFAULT_PRESET_CONFIG;
@@ -569,8 +571,14 @@ export const ChatPreview = () => {
                           enabled: uploads,
                           busy: false,
                           errors: [],
-                          enqueue: async (files) => {
+                          enqueue: async (input) => {
                             const generation = attachmentGeneration.current;
+                            const { files, error: uploadError } =
+                              await processFilesForUpload(
+                                input,
+                                uploadPolicy,
+                                attachments.length
+                              );
                             const digests = await Promise.all(
                               files.map(
                                 async (file) =>
@@ -582,6 +590,7 @@ export const ChatPreview = () => {
                             if (generation !== attachmentGeneration.current) {
                               return;
                             }
+                            setError(uploadError);
                             const added = files.map((file, index) => {
                               const url = URL.createObjectURL(file);
                               objectUrls.current.push(url);

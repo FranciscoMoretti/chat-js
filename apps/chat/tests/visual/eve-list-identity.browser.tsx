@@ -152,12 +152,7 @@ test("EVE messages render streamed content and file parts", async () => {
     act(() => {
       root.render(
         <MessageScrollerProvider>
-          <ChatMessageList
-            disabled={false}
-            isReadonly
-            messages={messages}
-            respond={noop}
-          />
+          <ChatMessageList disabled={false} isReadonly messages={messages} />
         </MessageScrollerProvider>
       );
     });
@@ -193,7 +188,6 @@ test("EVE messages render streamed content and file parts", async () => {
           disabled={false}
           isReadonly
           messages={streamedMessages}
-          respond={noop}
         />
       </MessageScrollerProvider>
     );

@@ -1,6 +1,6 @@
 import React from "react";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-import type { ResearchUpdate } from "@/tools/platform/research-updates-schema";
+import type { ResearchUpdate } from "@/chatjs/tools/deep-research/research-updates-schema";
 
 export const ResearchTask = ({
   update,

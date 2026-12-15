@@ -1,6 +1,14 @@
-import { agentConfig } from "./agent-config";
+import { installedPlugins } from "@/chatjs/generated/installed";
 import { webConfigSchema } from "./web-config";
 import userConfig from "@/app.config";
 
-export const config = { ...webConfigSchema.parse(userConfig), ai: agentConfig };
+const settings = webConfigSchema.parse(userConfig);
+export const config = {
+  ...settings,
+  features: {
+    parallelResponses:
+      settings.features.parallelResponses &&
+      installedPlugins.has("parallel-responses"),
+  },
+};
 export type Config = typeof config;

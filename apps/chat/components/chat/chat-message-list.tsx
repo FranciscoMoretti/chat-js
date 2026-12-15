@@ -50,7 +50,7 @@ const messagePartIdentity = (part: ReadonlyEveMessagePart): string => {
   }
 };
 
-interface ChatMessageListProps {
+export interface ChatMessageListProps {
   readonly branchId?: string;
   readonly messageKey?: (message: ReadonlyEveMessage) => string;
   readonly messages: readonly ReadonlyEveMessage[];
@@ -83,10 +83,14 @@ interface ChatMessageListProps {
   readonly respond: (response: Answer) => void;
 }
 
-interface MessageRowProps extends Omit<
-  ChatMessageListProps,
-  "messages" | "messageKey"
-> {
+type ListProps =
+  | ChatMessageListProps
+  | (Omit<ChatMessageListProps, "respond"> & {
+      readonly isReadonly: true;
+      readonly respond?: never;
+    });
+
+interface MessageRowProps extends Omit<ListProps, "messages" | "messageKey"> {
   readonly message: ReadonlyEveMessage;
   readonly userMessage: ReadonlyEveMessage | undefined;
   readonly isLast: boolean;
@@ -102,7 +106,6 @@ const AssistantFeedback = ({
   actionsDisabled,
   editor,
   onRegenerate,
-  modelId,
 }: Pick<
   MessageRowProps,
   | "message"
@@ -112,7 +115,7 @@ const AssistantFeedback = ({
   | "actionsDisabled"
   | "editor"
   | "onRegenerate"
-> & { readonly modelId: string | undefined }): ReactJSX.Element => (
+>): ReactJSX.Element => (
   <>
     {hasText(branchId) && (
       <MessageActions
@@ -138,11 +141,6 @@ const AssistantFeedback = ({
           }
         }}
       />
-    )}
-    {hasText(modelId) && (
-      <div className="ml-2 flex items-center">
-        <Tag>{modelId}</Tag>
-      </div>
     )}
   </>
 );
@@ -214,17 +212,25 @@ const EveMessageActions = ({
         });
       }}
       feedback={
-        message.role === "assistant" && !isReadonly ? (
-          <AssistantFeedback
-            message={message}
-            userMessage={userMessage}
-            branchId={branchId}
-            disabled={disabled}
-            actionsDisabled={actionsDisabled}
-            editor={editor}
-            onRegenerate={onRegenerate}
-            modelId={modelId}
-          />
+        message.role === "assistant" ? (
+          <>
+            {!isReadonly && (
+              <AssistantFeedback
+                message={message}
+                userMessage={userMessage}
+                branchId={branchId}
+                disabled={disabled}
+                actionsDisabled={actionsDisabled}
+                editor={editor}
+                onRegenerate={onRegenerate}
+              />
+            )}
+            {hasText(modelId) && (
+              <div className="ml-2 flex items-center">
+                <Tag>{modelId}</Tag>
+              </div>
+            )}
+          </>
         ) : undefined
       }
     />
@@ -347,7 +353,7 @@ export const ChatMessageList = ({
   actionsDisabled = disabled,
   view,
   ...props
-}: ChatMessageListProps): ReactJSX.Element[] => {
+}: ListProps): ReactJSX.Element[] => {
   const interactionsByCall = useMemo(() => {
     const byCall = new Map<string, Interaction[]>();
     if (view !== undefined) {

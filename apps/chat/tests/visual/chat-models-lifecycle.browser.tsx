@@ -1,13 +1,10 @@
-import {
-  ChatModelsProvider,
-  useChatModels,
-} from "@/providers/chat-models-provider";
+import { ChatModelsProvider } from "@/providers/chat-models-provider";
+import { useChatModels } from "@/components/chat/model-catalog";
 import { createDomHarness } from "@/components/test-dom-harness";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppModelDefinition } from "@/lib/ai/app-models";
 import React, { act } from "react";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-import { config } from "@/lib/config";
 
 const preferenceState = vi.hoisted(() => {
   const state: {
@@ -51,13 +48,14 @@ vi.mock("@/trpc/react", () => ({
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+const primary = "google/gemini-2.5-flash-lite";
 const models: AppModelDefinition[] = [];
 const updatedModels: AppModelDefinition[] = [
   {
-    apiModelId: config.ai.workflows.chat,
+    apiModelId: primary,
     context_window: 128_000,
     description: "Test model",
-    id: config.ai.workflows.chat,
+    id: primary,
     input: {
       audio: false,
       image: false,
@@ -184,9 +182,7 @@ describe("ChatModelsProvider", () => {
       const updatedValue = values.at(-1);
       expect(updatedValue).not.toBe(values[0]);
       expect(updatedValue?.models).toEqual(updatedModels);
-      expect(updatedValue?.getModelById(config.ai.workflows.chat)).toBe(
-        updatedModels[0]
-      );
+      expect(updatedValue?.getModelById(primary)).toBe(updatedModels[0]);
     } finally {
       act(() => {
         rendered.unmount();
@@ -198,7 +194,7 @@ describe("ChatModelsProvider", () => {
 it("preferences filter visibility without changing the catalog, and cached preferences do not affect guests", () => {
   preferenceState.authenticated = true;
   preferenceState.preferences = [
-    { modelId: config.ai.workflows.chat, enabled: false },
+    { modelId: primary, enabled: false },
     { modelId: "unavailable-model", enabled: true },
   ];
   const values: ReadonlyNativeSurface<ReturnType<typeof useChatModels>>[] = [];
@@ -223,9 +219,7 @@ it("preferences filter visibility without changing the catalog, and cached prefe
     expect(preferenceState.queryEnabled).toBe(true);
     expect(values.at(-1)?.models).toEqual([]);
     expect(values.at(-1)?.allModels).toBe(updatedModels);
-    expect(values.at(-1)?.getModelById(config.ai.workflows.chat)).toBe(
-      updatedModels[0]
-    );
+    expect(values.at(-1)?.getModelById(primary)).toBe(updatedModels[0]);
     preferenceState.authenticated = false;
     act(() => {
       rendered.update(

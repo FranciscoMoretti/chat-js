@@ -13,7 +13,7 @@
     "setup": "bun run host:sync && tsx scripts/eve-setup.ts --validate && bun run db:migrate && tsx scripts/eve-setup.ts",
     "eve:build": "tsx scripts/build-eve.ts",
     "test:types": "bun run host:sync && next typegen . && tsc --noEmit",
-    "test:unit": "bun test ./tests"
+    "test:unit": "bun run host:sync && bun test ./tests"
   },
   "dependencies": {
     "@ai-sdk/gateway": "4.0.145",

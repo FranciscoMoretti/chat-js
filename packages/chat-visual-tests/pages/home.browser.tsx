@@ -4,7 +4,7 @@ import { page, userEvent } from "vitest/browser";
 
 import type { FunctionComponent } from "react";
 import type { TurnModelPickerProps } from "@/chatjs/core/chat/turn-model-picker";
-import { TurnModelPicker } from "@/integrations/chat/model-picker";
+import { TurnModelPicker } from "@/chatjs/generated/installed-turn-models";
 import { TurnModelPicker as SingleModelPicker } from "../../registry/src/plugins/model-picker/src/single-model-picker";
 
 import ChatLayout from "@/app/(chat)/layout";
@@ -30,7 +30,7 @@ import {
 } from "./fixtures";
 import { captureVariants, renderRoute } from "./render";
 
-vi.mock("@/integrations/chat/model-picker", { spy: true });
+vi.mock("@/chatjs/generated/installed-turn-models", { spy: true });
 
 const home = (
   <ChatLayout>
@@ -530,10 +530,15 @@ test("signed-in creation retry saves the follow-up even if the destination draft
 
 test("guest chat keeps a follow-up draft through session startup and streaming", async () => {
   const bootstrap = Promise.withResolvers<Response>();
+  const retire = vi.fn();
   const { fetch } = globalThis;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     if (input === "/api/eve-guest") {
       return await bootstrap.promise;
+    }
+    if (input === "/eve/v1/session/guest-session/end") {
+      retire(init);
+      return new Response(null, { status: 204 });
     }
     return await fetch(input, init);
   });
@@ -572,6 +577,16 @@ test("guest chat keeps a follow-up draft through session startup and streaming",
   await expect
     .element(page.getByRole("button", { name: /GPT-5 nano/u }))
     .toBeDisabled();
+  await expect
+    .element(page.getByText("Responding…", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      page.getByRole("button", {
+        name: /^(?:Edit message|Regenerate response)$/u,
+      })
+    )
+    .not.toBeInTheDocument();
   await expect.element(composer).toHaveProperty("readOnly", false);
   await expect.element(composer).toHaveValue("Could you give me an example?");
   const followUp = "Could you give me two examples?\nOne for each case.";
@@ -588,6 +603,16 @@ test("guest chat keeps a follow-up draft through session startup and streaming",
   await expect
     .element(page.getByRole("button", { name: "Stop", exact: true }))
     .toBeEnabled();
+  window.dispatchEvent(new PageTransitionEvent("pagehide"));
+  expect(retire).toHaveBeenCalledExactlyOnceWith({
+    body: "{}",
+    headers: {
+      authorization: "Bearer guest-fixture",
+      "content-type": "application/json",
+    },
+    keepalive: true,
+    method: "POST",
+  });
 });
 
 test("guest startup failure keeps the original message and newer draft", async () => {
@@ -634,10 +659,23 @@ test("expired guest chat shows the New chat action beside the notice", async () 
   await expect.element(notice).toBeVisible();
   await expect.element(newChat).toBeEnabled();
   await expect.element(send).toBeDisabled();
+  await expect
+    .element(page.getByText("openai/gpt-5-nano", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      page.getByRole("button", {
+        name: /^(?:Edit message|Regenerate response)$/u,
+      })
+    )
+    .not.toBeInTheDocument();
   await page.viewport(390, 844);
   const noticeBounds = notice.element().getBoundingClientRect();
   const buttonBounds = newChat.element().getBoundingClientRect();
   expect(buttonBounds.left).toBeGreaterThan(noticeBounds.right);
   expect(buttonBounds.top).toBeLessThan(noticeBounds.bottom);
+  // Capture the expired notice after focus has left the read-only composer.
+  await notice.click();
+  await expect.element(composer).not.toHaveFocus();
   await page.screenshot({ path: "__screenshots__/guest-expired.png" });
 });

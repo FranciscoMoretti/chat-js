@@ -35,7 +35,7 @@ vi.mock("@/trpc/react", () => ({
   }),
 }));
 
-vi.mock("@/providers/default-model-provider", () => ({
+vi.mock("@/components/chat/model-preference", () => ({
   useDefaultModel: (): string => "openai/gpt-4.1",
 }));
 vi.mock("@/providers/session-provider", () => ({

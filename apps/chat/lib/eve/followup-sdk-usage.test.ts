@@ -1,5 +1,3 @@
-import type { LanguageModelV4 } from "@ai-sdk/provider";
-import type { ModelCallScope } from "./model-ledger";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -35,22 +33,17 @@ vi.mock("@/chatjs/plugins/followup-suggestions/followup-queries", () => ({
 vi.mock("../logger", () => ({
   createModuleLogger: () => ({ error: mocks.logError }),
 }));
-vi.mock("./model-accounting", async () => {
-  const { wrapEveModel } = await import("./model-ledger");
-  return {
-    accountEveModel: (
-      resolved: { model: LanguageModelV4 },
-      scope: ModelCallScope
-    ) => ({
-      ...resolved,
-      model: wrapEveModel(resolved.model, scope, {
-        authorize: mocks.authorize,
-        begin: mocks.begin,
-        finish: mocks.finish,
-      }),
-    }),
-  };
-});
+vi.mock("../db/eve-model-ledger", () => ({
+  eveModelLedger: {
+    authorize: mocks.authorize,
+    begin: mocks.begin,
+    finish: mocks.finish,
+  },
+}));
+vi.mock("../db/eve-subagents", () => ({ registerEveSubagent: vi.fn() }));
+vi.mock("./conversation-scope", () => ({
+  resolveEveConversationScope: vi.fn(),
+}));
 vi.mock("./model-selection", () => ({
   resolveEveModel: mocks.resolveEveModel,
 }));
@@ -98,6 +91,29 @@ it("the real AI SDK delivers usage before rejecting invalid structured suggestio
     })
   );
   expect(model.doGenerateCalls).toHaveLength(1);
+});
+
+it("refuses an unauthorized follow-up without generating or recording an attempt", async () => {
+  const unauthorized = new MockLanguageModelV4();
+  mocks.resolveEveModel.mockResolvedValue({
+    model: unauthorized,
+    modelOptions: {},
+  });
+  mocks.authorize.mockRejectedValueOnce(new Error("owner mismatch"));
+  await generateEveFollowupSuggestions(
+    { assistant: "Because.", user: "Why?" },
+    {
+      ownerId: "other",
+      sessionId: "session",
+      turnId: "turn",
+      eventId: "completion",
+    }
+  );
+  expect(mocks.authorize).toHaveBeenCalledOnce();
+  expect(unauthorized.doGenerateCalls).toHaveLength(0);
+  expect(mocks.begin).not.toHaveBeenCalled();
+  expect(mocks.finish).not.toHaveBeenCalled();
+  expect(mocks.finishSuggestions).not.toHaveBeenCalled();
 });
 
 it("leaves a rejected provider attempt unpriced without retrying or inventing a receipt", async () => {

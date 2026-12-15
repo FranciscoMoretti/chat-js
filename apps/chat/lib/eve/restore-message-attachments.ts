@@ -1,4 +1,4 @@
-import { Client, conversationOf } from "eve/client";
+import { conversationOf } from "eve/client";
 import { attachmentDigest, draftAttachment } from "./draft";
 
 import type { ReadonlyEveMessagePart } from "./readonly-message-types";
@@ -15,8 +15,7 @@ import {
   getFileMetadata,
   uploadFileAtKey,
 } from "@/lib/file-storage";
-import { assertEveConfigured } from "./server";
-import { getEveConnectionOptions } from "./connection-options";
+import { readConversationSnapshot } from "./conversation-snapshot";
 import { getEveConversation } from "@/lib/db/eve-queries";
 import { keyFromFileUrl } from "@/lib/file-url";
 
@@ -153,11 +152,11 @@ export const restoreMessageAttachments = async (
   if (!isBoundHistoricalConversation(conversation)) {
     throw new Error("Conversation is unavailable for editing.");
   }
-  assertEveConfigured();
-  const client = new Client(getEveConnectionOptions(ownerId));
-  const snapshot = await client.sessions
-    .attach(conversation.sessionId)
-    .snapshot({ signal: AbortSignal.timeout(HISTORY_READ_TIMEOUT_MS) });
+  const snapshot = await readConversationSnapshot({
+    ownerId,
+    sessionId: conversation.sessionId,
+    timeoutMs: HISTORY_READ_TIMEOUT_MS,
+  });
   const message = replayHistoricalUserMessage(snapshot, input);
   // Capture trusted descriptors before ownership/HEAD waits can yield to history mutations.
   const files = message.parts.flatMap(

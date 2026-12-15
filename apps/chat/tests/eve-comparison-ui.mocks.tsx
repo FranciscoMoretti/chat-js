@@ -4,7 +4,7 @@ import type { ReadonlyReactNode } from "@/lib/readonly-react-node";
 
 import { ComposerMenu } from "../components/composer/composer-menu";
 import { useEveComposerDraft } from "../components/eve/use-eve-composer-draft";
-import { useDefaultModel } from "../providers/default-model-provider";
+import { useDefaultModel } from "../components/chat/model-preference";
 import { firstModel, secondModel } from "./eve-comparison-data.fixture";
 
 const fixtureModels = [firstModel, secondModel].map((id) => ({

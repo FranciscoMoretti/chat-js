@@ -3,8 +3,8 @@
 import { ExpandIcon } from "lucide-react";
 import { useState } from "react";
 import type { ArtifactReference } from "@/components/artifact-actions";
-import { ArtifactDownloadAction } from "@/components/artifact-download-action";
-import { VideoPlayer } from "@/components/video-player";
+import { ArtifactDownloadAction } from "@/chatjs/integrations/artifacts/artifact-download-action";
+import { VideoPlayer } from "@/chatjs/integrations/artifacts/video-player";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

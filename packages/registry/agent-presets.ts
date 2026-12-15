@@ -1,4 +1,5 @@
 import type { InstallationSelection } from "./installation";
+import { researchCapability } from "./report-capabilities";
 import { defaultAgentConfiguration } from "./agent-configuration";
 
 export const agentPresetIds = ["general", "coding", "research"] as const;
@@ -29,7 +30,7 @@ export const agentPresets = {
   research: {
     label: "Research",
     description: "Search sources and write cited reports.",
-    items: [...web, "@chatjs/deep-research"],
+    items: [...web, researchCapability.source],
   },
 } satisfies Record<
   AgentPresetId,
@@ -44,13 +45,6 @@ export const applyAgentPreset = (
   id: AgentPresetId
 ): InstallationSelection => ({
   ...project,
-  // Research has both a Chat tool and a portable EVE distribution. Install it once.
-  tools:
-    id === "research"
-      ? project.tools.filter(
-          (tool) => tool !== "deep-research" && tool !== "@chatjs/deep-research"
-        )
-      : project.tools,
   agent: {
     ...defaultAgentConfiguration,
     ...project.agent,
@@ -59,6 +53,13 @@ export const applyAgentPreset = (
   },
   eve: [
     ...(project.eve ?? []).filter((item) => !managed.has(item)),
-    ...agentPresets[id].items,
+    // A manually installed app tool already supplies the capability. Leave
+    // that choice intact when this preset is applied or replaced.
+    ...agentPresets[id].items.filter(
+      (item) =>
+        !project.tools.some(
+          (tool) => item === tool || item === `@chatjs/${tool}`
+        )
+    ),
   ],
 });

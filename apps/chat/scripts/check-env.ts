@@ -15,6 +15,7 @@ import {
   storageId,
 } from "@/chatjs/providers/storage-options";
 
+import { agentConfig } from "@/lib/agent-config";
 import { config } from "@/lib/config";
 import { databaseEnvOptions } from "@/lib/db/connection";
 import fs from "node:fs/promises";
@@ -61,7 +62,7 @@ const toolEnvironmentSchema = z.object({
 const validateGatewayKey = (
   env: Readonly<NodeJS.ProcessEnv>
 ): ValidationError | null => {
-  const gateway: string = config.ai.gateway;
+  const gateway: string = agentConfig.gateway;
   const missing = gatewayEnvRequirements
     .map((requirement: RequirementInput) =>
       getMissingRequirement(requirement, env)

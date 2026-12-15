@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 
 import { EveRuntimeRoute } from "@/components/eve/eve-runtime-provider";
-import { NewEveConversation } from "@/components/eve/new-eve-conversation";
+import { NewConversation } from "@/components/eve/new-conversation";
 import { mountNative } from "@/tests/visual/native-eve-fixture";
 import { unmount } from "@/tests/visual/primitive-mount";
 import { SidebarSections } from "@/components/chat-slots";
@@ -30,7 +30,7 @@ for (const scene of [
   test(`native new conversation ${scene.name}`, async () => {
     const state = await mountNative(
       <div className="mx-auto flex min-h-0 w-full flex-col p-2 md:max-w-3xl">
-        <NewEveConversation
+        <NewConversation
           ownerId="fixture-user"
           creationInput={
             scene.projectId ? { projectId: scene.projectId } : undefined

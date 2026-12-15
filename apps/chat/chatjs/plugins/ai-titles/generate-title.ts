@@ -1,7 +1,7 @@
 import { settleEveRootFallbackTitle } from "@/lib/db/eve-title";
 import { generateText } from "ai";
 
-import { getLanguageModel } from "@/lib/ai/providers";
+import { resolveAuxiliaryModel } from "@/lib/eve/model-selection";
 import { agentConfig } from "@/lib/agent-config";
 import {
   isEveRootTitlePending,
@@ -47,7 +47,7 @@ Rules (strictly follow all):
 - Use title case
 - Return ONLY the title, nothing else`,
       maxRetries: 0,
-      model: await getLanguageModel(agentConfig.workflows.title),
+      model: await resolveAuxiliaryModel(agentConfig.workflows.title),
       prompt: JSON.stringify(message),
     });
     const title = normalizeGeneratedTitle(text);

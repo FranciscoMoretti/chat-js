@@ -2,11 +2,11 @@
 
 import { hasText } from "@/components/text-value";
 import { useState } from "react";
-import type { SelectedModelValue } from "@/lib/ai/types";
+import type { SelectedModelValue } from "@/chatjs/core/chat/turn-model-picker";
 import {
   useDefaultModel,
   useModelChange,
-} from "@/providers/default-model-provider";
+} from "@/components/chat/model-preference";
 
 export const useTurnModels = (
   selectedModelIds: (selection: SelectedModelValue) => string[]

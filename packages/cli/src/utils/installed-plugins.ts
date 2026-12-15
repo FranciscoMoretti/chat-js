@@ -1,3 +1,4 @@
+import { pluginConventions } from "../../../registry/plugin-entry";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -17,6 +18,37 @@ const pluginSourceFiles = (definition: PluginDefinition): string[] => [
       : [`chatjs/plugins/${definition.id}/session-profile.ts`]),
   ]),
 ];
+
+// A descriptor establishes the plugin root. Local entry files affect wiring only:
+// never rewrite the descriptor or claim the file in an installation receipt.
+export const discoverPluginEntries = async (
+  cwd: string,
+  definition: PluginDefinition
+): Promise<PluginDefinition> => {
+  const root = `chatjs/plugins/${definition.id}`;
+  await preflight(cwd, [`${root}/plugin.json`]);
+  const names = new Set(
+    await readdir(path.join(cwd, root)).catch((error: unknown) => {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ) {
+        return [];
+      }
+      throw error;
+    })
+  );
+  const extra = pluginConventions(definition)
+    .filter(({ file }) => names.has(file) && file !== "session-profile.ts")
+    .map(({ file }) => `${root}/${file}`)
+    .filter((file) => !definition.files.includes(file));
+  if (extra.length === 0) {
+    return definition;
+  }
+  await preflight(cwd, extra);
+  return { ...definition, files: [...definition.files, ...extra] };
+};
 
 const readPluginDescriptors = async (
   cwd: string,
@@ -82,7 +114,7 @@ const readPluginDescriptors = async (
           }
         }
         await preflight(cwd, files);
-        return definition;
+        return await discoverPluginEntries(cwd, definition);
       })
   );
   return plugins.filter((plugin) => plugin !== null);

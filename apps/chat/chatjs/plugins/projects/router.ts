@@ -15,7 +15,7 @@ import {
   updateProject,
 } from "@/chatjs/plugins/projects/db/project-queries";
 
-import { generateUUID } from "@/lib/id";
+import { v7 as uuidv7 } from "uuid";
 import { createTRPCRouter, protectedProcedure } from "@/trpc/init";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
@@ -112,7 +112,7 @@ const projectProcedures = {
             | undefined;
         }>;
       }) => {
-        const id = generateUUID();
+        const id = uuidv7();
         await createProject({
           icon: input.icon,
           iconColor: input.iconColor,

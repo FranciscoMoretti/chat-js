@@ -1,6 +1,6 @@
 "use client";
 
-import { workerApi } from "@/lib/eve/worker-endpoint";
+import { endSessionOnUnload } from "@/lib/eve/session-requests";
 import { hasText, nonEmptyText } from "@/components/text-value";
 
 import { useEveAgent } from "eve/react";
@@ -8,24 +8,17 @@ import React, { useEffect, useRef, useState } from "react";
 import type { ComponentType, JSX as ReactJSX, ReactNode } from "react";
 import { z } from "zod";
 
-import {
-  MessageScroller,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-  MessageScrollerContent,
-  MessageScrollerButton,
-} from "@/components/ui/message-scroller";
+import { ChatTranscript } from "@/chatjs/integrations/chat/chat-transcript";
+import type { ChatTranscriptProps } from "@/chatjs/integrations/chat/chat-transcript";
 import { ChatHeaderView } from "@/components/chat-header-view";
 import { ChatConversation } from "@/components/chat/chat-conversation";
 import { ChatWelcomeView } from "@/components/chat/chat-welcome-view";
 import { Button } from "@/components/ui/button";
-import type { ReadonlyEveMessage } from "@/lib/eve/readonly-message-types";
 import { GUEST_POLICY } from "./guest-policy";
 
-import { TurnModelPicker } from "@/integrations/chat/model-picker";
+import { TurnModelPicker } from "@/chatjs/generated/installed-turn-models";
 import type { TurnModelPickerProps } from "@/chatjs/core/chat/turn-model-picker";
 import { EveComposer } from "@/components/eve/eve-composer";
-import { ChatMessageList } from "@/components/chat/chat-message-list";
 
 const keepGuestModel = (): void => {
   // Guest sessions always use the model in their binding.
@@ -39,24 +32,6 @@ const bindingSchema = z.object({
 type Binding = Readonly<z.infer<typeof bindingSchema>> & {
   readonly firstMessage: string;
   readonly modelId: string;
-};
-
-const retireGuest = async (
-  binding: Readonly<Pick<Binding, "sessionId" | "credential">>
-): Promise<void> => {
-  try {
-    await fetch(`${workerApi}/session/${binding.sessionId}/end`, {
-      body: "{}",
-      headers: {
-        authorization: `Bearer ${binding.credential}`,
-        "content-type": "application/json",
-      },
-      keepalive: true,
-      method: "POST",
-    });
-  } catch {
-    // Unload delivery is best effort. Scheduled cleanup handles abandoned sessions.
-  }
 };
 
 const createGuestSession = async (modelId: string) => {
@@ -89,7 +64,7 @@ const GuestConversationView = ({
   onSend,
   onStop,
 }: {
-  readonly messages: readonly ReadonlyEveMessage[];
+  readonly messages: ChatTranscriptProps["messages"];
   readonly modelId: string;
   readonly Picker?: ComponentType<TurnModelPickerProps>;
   readonly busy: boolean;
@@ -103,29 +78,15 @@ const GuestConversationView = ({
   readonly onStop: () => void;
 }): ReactJSX.Element => (
   <>
-    <MessageScrollerProvider autoScroll>
-      <MessageScroller className="min-h-0 flex-1">
-        <MessageScrollerViewport>
-          <MessageScrollerContent className="mx-auto w-full max-w-3xl p-4">
-            <ChatMessageList
-              messages={messages}
-              isReadonly={false}
-              disabled={busy}
-              respond={() => {
-                // Guest sessions do not expose tool input requests.
-              }}
-              modelForMessage={() => modelId}
-            />
-            {busy && (
-              <output className="text-muted-foreground text-sm">
-                Responding…
-              </output>
-            )}
-          </MessageScrollerContent>
-        </MessageScrollerViewport>
-        <MessageScrollerButton />
-      </MessageScroller>
-    </MessageScrollerProvider>
+    <ChatTranscript
+      messages={messages}
+      modelId={modelId}
+      showLastActions={!busy}
+    >
+      {busy && (
+        <output className="text-muted-foreground text-sm">Responding…</output>
+      )}
+    </ChatTranscript>
     <div className="mx-auto w-full max-w-3xl p-4">
       {hasText(failure) && (
         <p role="alert" className="text-destructive mb-3 text-sm">
@@ -254,7 +215,7 @@ const GuestConversation = ({
   }, [binding.expiresAt]);
   useEffect(() => {
     const retire = (): void => {
-      void retireGuest(binding);
+      void endSessionOnUnload(binding);
     };
     window.addEventListener("pagehide", retire);
     return (): void => {
@@ -378,7 +339,7 @@ const GuestChatScreen = (): ReactJSX.Element => {
         modelId,
       };
       if (generation.current !== currentGeneration) {
-        void retireGuest(created);
+        void endSessionOnUnload(created);
         return;
       }
       setBinding(created);
@@ -402,7 +363,7 @@ const GuestChatScreen = (): ReactJSX.Element => {
       pending.current = false;
       setBusy(false);
       if (binding) {
-        void retireGuest(binding);
+        void endSessionOnUnload(binding);
       }
       setBinding(undefined);
       setDraft("");

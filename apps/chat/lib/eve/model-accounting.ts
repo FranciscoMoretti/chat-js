@@ -11,13 +11,16 @@ import { resolveEveModel } from "./model-selection";
 
 const BINDING_TIMEOUT_MS = 10_000;
 
-const accountEveModel = (
-  resolved: Awaited<ReturnType<typeof resolveEveModel>>,
+const resolveMeteredModel = async (
+  modelId: string | undefined,
   scope: ModelCallScope
-): Awaited<ReturnType<typeof resolveEveModel>> => ({
-  ...resolved,
-  model: wrapEveModel(resolved.model, scope, eveModelLedger),
-});
+) => {
+  const resolved = await resolveEveModel(modelId);
+  return {
+    ...resolved,
+    model: wrapEveModel(resolved.model, scope, eveModelLedger),
+  };
+};
 const resolveAccountedEveModel = async (
   requestedId: string | undefined,
   context: Pick<DynamicModelContext, "session" | "turn" | "view">
@@ -42,7 +45,7 @@ const resolveAccountedEveModel = async (
         AbortSignal.timeout(BINDING_TIMEOUT_MS),
         context.session.auth.initiator?.attributes.chatjsReservationId
       ));
-  return accountEveModel(await resolveEveModel(requestedId), {
+  return await resolveMeteredModel(requestedId, {
     ownerId,
     sessionId: context.session.id,
     ...(context.turn?.status === "running" &&
@@ -52,4 +55,4 @@ const resolveAccountedEveModel = async (
   });
 };
 
-export { accountEveModel, resolveAccountedEveModel };
+export { resolveMeteredModel, resolveAccountedEveModel };

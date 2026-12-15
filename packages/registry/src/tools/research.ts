@@ -1,45 +1,26 @@
+import { toolFiles, singleTool } from "./conventions";
 import { researchCapability } from "../../report-capabilities";
 import type { RegistryItem } from "shadcn/schema";
 
 import { toolDefinitionSchema } from "../../metadata";
 
-const researchAgentFiles = [
-  "agent/tools/deepResearch.ts",
-  ...[
-    "configuration.ts",
-    "delivery.ts",
-    "prompts.ts",
-    "schemas.ts",
-    "steps.ts",
-    "workspace.ts",
-  ].map((file) => `agent/lib/research/${file}`),
-];
+const files = toolFiles("deep-research").map((file) => ({
+  ...file,
+  target: file.target.replace(
+    "agent/tools/deep-research.ts",
+    "agent/tools/deepResearch.ts"
+  ),
+}));
+const researchAgentFiles = files
+  .filter((file) => file.target.startsWith("~/agent/"))
+  .map((file) => file.target.slice("~/".length));
 const researchAgentDirectories = ["agent/lib/research"];
 
 const researchItem: RegistryItem = {
   dependencies: ["lucide-react"],
   description:
     "Research with installed EVE capabilities; produces a sandbox report. ChatJS adds optional progress UI.",
-  files: [
-    ...[
-      "renderer.tsx",
-      "progress-panel.tsx",
-      "tool.ts",
-      "progress.tsx",
-      "task.tsx",
-      "schemas.ts",
-      "tasks.tsx",
-    ].map((file) => ({
-      path: `src/tools/deep-research/${file}`,
-      target: `~/chatjs/tools/deep-research/${file}`,
-      type: "registry:file" as const,
-    })),
-    ...researchAgentFiles.map((file) => ({
-      path: `src/tools/deep-research/${file.replace("deepResearch.ts", "deep-research.ts")}`,
-      target: `~/${file}`,
-      type: "registry:file" as const,
-    })),
-  ],
+  files,
   meta: {
     chatjs: toolDefinitionSchema.parse({
       agentCategory: "extension",
@@ -59,12 +40,7 @@ const researchItem: RegistryItem = {
       },
       tools: [
         {
-          composer: {
-            icon: "Telescope",
-            name: "Deep Research",
-            shortName: "Research",
-          },
-          rendererExport: "DeepResearchRenderer",
+          ...singleTool("deep-research").tools[0],
           toolExport: researchCapability.tool,
           workflow: true,
           accounting: "none",
@@ -72,6 +48,10 @@ const researchItem: RegistryItem = {
       ],
     }),
   },
+  registryDependencies: [
+    "@chatjs/generated-files",
+    "@chatjs/file-artifact-card",
+  ],
   name: "deep-research",
   type: "registry:item",
 };

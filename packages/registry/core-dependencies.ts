@@ -1,3 +1,4 @@
+import type { Application } from "./define-application";
 // Names are a consumer contract; versions come from the normalized app manifest.
 // Includes shipped core source, styles, configuration and supported executable scripts.
 export const coreDependencyNames: readonly string[] = [
@@ -56,7 +57,6 @@ export const coreDependencyNames: readonly string[] = [
   "eve",
   "files-sdk",
   "lucide-react",
-  "motion",
   "nanoid",
   "next",
   "next-themes",
@@ -83,7 +83,6 @@ export const coreDependencyNames: readonly string[] = [
   "ultracite",
   "use-stick-to-bottom",
   "usehooks-ts",
-  "uuid",
   "vaul",
   "vite-tsconfig-paths",
   "vitest",
@@ -103,10 +102,13 @@ export const inheritedRegistryDependencies: readonly string[] = [
 ];
 
 export const selectCoreDependencies = (
-  dependencies: Readonly<Record<string, string>>
+  dependencies: Readonly<Record<string, string>>,
+  app?: Application
 ): Record<string, string> =>
   Object.fromEntries(
-    Object.entries(dependencies).filter(([name]) =>
-      coreDependencyNames.includes(name)
+    Object.entries(dependencies).filter(
+      ([name]) =>
+        coreDependencyNames.includes(name) ||
+        app?.packages?.includes(name) === true
     )
   );

@@ -454,3 +454,20 @@ it("replays an interactive live EVE item and sign-in selection through the same 
     load.mockRestore();
   }
 });
+
+it("rejects mismatched app plugins from flags before staging", async () => {
+  await rejects(
+    createSelectionFromFlags(project.targetDir, {
+      app: "board",
+      plugin: ["image-viewer"],
+    }),
+    /conversation host/u
+  );
+  await rejects(
+    createSelectionFromFlags(project.targetDir, {
+      app: "chat",
+      plugin: ["board-search"],
+    }),
+    /board host/u
+  );
+});

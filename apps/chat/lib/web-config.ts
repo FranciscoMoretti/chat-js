@@ -15,8 +15,11 @@ const attachmentsConfigObjectSchema = z.object({
   acceptedTypes: createAcceptedAttachmentTypesSchema().describe(
     "Accepted MIME types with their file extensions"
   ),
-  maxBytes: z.number().describe("Max file size in bytes after compression"),
-  maxDimension: z.number().describe("Max image dimension"),
+  maxBytes: z
+    .int()
+    .positive()
+    .describe("Max file size in bytes after compression"),
+  maxDimension: z.int().positive().describe("Max image dimension"),
 });
 
 const BYTES_PER_KIBIBYTE = 1024;
@@ -75,7 +78,7 @@ const authenticationConfigSchema = authenticationConfigObjectSchema.default(
 
 const webDescriptionSchema = z.object({
   appDescription: z.string().default("AI chat powered by ChatJS"),
-  appName: z.string().default("My AI Chat"),
+  appName: z.string().trim().min(1).default("My AI Chat"),
   appPrefix: z.string().default("chatjs"),
   appTitle: z
     .string()
@@ -87,15 +90,7 @@ const webDescriptionSchema = z.object({
   features: featuresConfigObjectSchema,
 });
 
-const webConfigSchema = z.object({
-  appDescription: z.string().default("AI chat powered by ChatJS"),
-  appName: z.string().default("My AI Chat"),
-  appPrefix: z.string().default("chatjs"),
-  appTitle: z
-    .string()
-    .optional()
-    .describe("Browser tab title (defaults to appName)"),
-  appUrl: z.url().default("https://your-domain.com"),
+const webConfigSchema = webDescriptionSchema.extend({
   attachments: attachmentsConfigSchema,
   authentication: authenticationConfigSchema,
   features: featuresConfigSchema,
@@ -104,15 +99,4 @@ const webConfigSchema = z.object({
 export type AuthenticationConfig = z.infer<typeof authenticationConfigSchema>;
 export type AppConfig = z.input<typeof webConfigSchema>;
 
-export {
-  webDescriptionSchema,
-  webConfigSchema,
-  ATTACHMENTS_DEFAULTS,
-  attachmentsConfigObjectSchema,
-  attachmentsConfigSchema,
-  AUTHENTICATION_DEFAULTS,
-  authenticationConfigObjectSchema,
-  authenticationConfigSchema,
-  featuresConfigObjectSchema,
-  featuresConfigSchema,
-};
+export { webDescriptionSchema, webConfigSchema, AUTHENTICATION_DEFAULTS };

@@ -80,11 +80,6 @@ export const uiImplementations: readonly UiImplementation[] = [
     radix: "apps/chat/components/disclosure-button.radix.tsx",
   },
   {
-    target: "components/drawer-close-button.tsx",
-    source: "apps/chat/components/drawer-close-button.tsx",
-    radix: "apps/chat/components/drawer-close-button.radix.tsx",
-  },
-  {
     target: "components/dialog-button.tsx",
     source: "apps/chat/components/dialog-button.tsx",
     radix: "apps/chat/components/dialog-button.radix.tsx",

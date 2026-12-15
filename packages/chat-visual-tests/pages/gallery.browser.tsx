@@ -10,7 +10,7 @@ const { listImages } = vi.hoisted(() => ({
   listImages: vi.fn<() => Promise<{ items: GalleryImage[] }>>(),
 }));
 vi.mock("@/chatjs/plugins/image-gallery/queries", () => ({ listImages }));
-vi.mock("@/chatjs/plugins/image-gallery/favorites", () => ({
+vi.mock("@/chatjs/plugins/image-gallery/favorite-actions", () => ({
   setImageFavorite: vi.fn(),
 }));
 

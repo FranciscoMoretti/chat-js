@@ -7,7 +7,7 @@ import { EveOptimisticResponseGroup } from "@/chatjs/plugins/parallel-responses/
 
 const operationId = "11111111-1111-4111-8111-111111111111";
 
-vi.mock("@/providers/chat-models-provider", () => ({
+vi.mock("@/components/chat/model-catalog", () => ({
   useChatModels: () => ({
     getModelById: (id: string) => ({
       id,

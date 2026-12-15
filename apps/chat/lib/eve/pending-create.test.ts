@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   hasPendingCreation,
   moveRejectedContextCreation,
@@ -7,6 +7,11 @@ import {
   readCreationFollowUp,
   saveCreationFollowUp,
 } from "./pending-create";
+
+// A rejected draft was created with Projects installed, regardless of the starter preset.
+vi.mock("@/chatjs/generated/installed", () => ({
+  installedPlugins: new Set(["projects"]),
+}));
 
 const storageFixture = (): Pick<
   Storage,

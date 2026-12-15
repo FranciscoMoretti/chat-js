@@ -6,7 +6,7 @@ test("keeps readable names stable when an unrelated plugin is added", () => {
     { id: "credits", preferred: "creditsClient" },
     { id: "projects", preferred: "projectsClient" },
   ];
-  const reserved = ["installedChatPlugins"];
+  const reserved = ["installedAppPlugins"];
   expect(pluginBindings(entries, reserved).map(({ name }) => name)).toEqual([
     "creditsClient",
     "projectsClient",
@@ -26,16 +26,16 @@ test("aliases shared exports, generated names, and keywords safely", () => {
         { id: "notes-a", preferred: "client" },
         { id: "notes-b", preferred: "client" },
         { id: "notes-c", preferred: "client_notes_a" },
-        { id: "layout", preferred: "installedChatPlugins" },
+        { id: "layout", preferred: "installedAppPlugins" },
         { id: "projects", preferred: "default" },
       ],
-      ["installedChatPlugins"]
+      ["installedAppPlugins"]
     ).map(({ name }) => name)
   ).toEqual([
     "client_notes_a_",
     "client_notes_b",
     "client_notes_a",
-    "installedChatPlugins_layout",
+    "installedAppPlugins_layout",
     "default_projects",
   ]);
 });

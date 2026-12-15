@@ -33,9 +33,6 @@ const messages: readonly ReadonlyEveMessage[] = Array.from(
     ],
   })
 );
-const noop = (): void => {
-  /* Read-only fixture. */
-};
 const MessageListFixture = ({
   items,
 }: {
@@ -53,7 +50,6 @@ const MessageListFixture = ({
                 disabled={false}
                 isReadonly
                 messages={items}
-                respond={noop}
                 messageKey={(message) => message.metadata?.turnId ?? message.id}
               />
             </MessageScrollerContent>

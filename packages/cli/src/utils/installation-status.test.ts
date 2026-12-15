@@ -383,3 +383,34 @@ test("file kinds separate application policy, installed source, generated wiring
   );
   expect(await snapshot(root)).toEqual(before);
 });
+
+test("status finds native Board entries without descending into the worker dependencies", async () => {
+  const root = await fixture();
+  const worker = "integrations/factory";
+  await put(
+    root,
+    "chatjs/plugins/alpha/plugin.json",
+    JSON.stringify({ id: "alpha", kind: "plugin", contractVersion: 3 })
+  );
+  await put(
+    root,
+    "chatjs/agent-recipe.json",
+    JSON.stringify({ selection: { app: { kind: "board" } } })
+  );
+  await put(root, `${worker}/agent/channels/eve.ts`, "export {};");
+  await put(root, `${worker}/agent/lib/helper.ts`, "export {};");
+  await put(root, "app/board/[[...path]]/page.tsx", "export {};");
+  const bin = path.join(root, worker, "node_modules/.bin");
+  await mkdir(bin, { recursive: true });
+  await symlink("../board/cli.js", path.join(bin, "board"));
+  const report = await installationStatus(root);
+  expect(report.nativeEntryPoints).toEqual([
+    { path: "app/board/[[...path]]/page.tsx", convention: "Next.js page" },
+    { path: `${worker}/agent/channels/eve.ts`, convention: "EVE channels" },
+  ]);
+  expect(report.files.some((file) => file.path.includes("node_modules"))).toBe(
+    false
+  );
+  await symlink("./helper.ts", path.join(root, worker, "agent/lib/link.ts"));
+  await rejects(installationStatus(root), /symlink/u);
+});

@@ -4,7 +4,7 @@ import type { ComponentType } from "react";
 import type { TurnModelPickerProps } from "../../../chat/chatjs/core/chat/turn-model-picker";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ChatModelsContext } from "../../../chat/providers/chat-models-provider";
+import { ChatModelsContext } from "../../../chat/components/chat/model-catalog";
 import { guestPreviewCatalog } from "./preview-runtime";
 import { SessionContext } from "../../../chat/providers/session-context";
 import { Plugins } from "../../../chat/chatjs/core/ui/slots";

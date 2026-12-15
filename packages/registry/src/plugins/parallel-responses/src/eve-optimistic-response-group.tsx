@@ -4,7 +4,7 @@ import React from "react";
 import type { JSX as ReactJSX } from "react";
 
 import { eveResponseGroupCandidates } from "./response-group-candidates";
-import { useChatModels } from "@/providers/chat-models-provider";
+import { useChatModels } from "@/components/chat/model-catalog";
 
 import type { EveResponseCardCandidate } from "./eve-response-group-cards";
 import { EveResponseGroupCards } from "./eve-response-group-cards";

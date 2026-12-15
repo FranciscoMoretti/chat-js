@@ -1,3 +1,4 @@
+import { warnMissingChatMounts } from "#cli/utils/plugin-mounts";
 import {
   projectDirectory,
   dryRun,
@@ -170,9 +171,9 @@ const prepareAdd = async (
       storage: storage
         ? { options: options.storageConfig ?? {}, source: storage.source }
         : undefined,
-      tools: items,
+      tools: [],
     },
-    { replace: options.replace }
+    { items, replace: options.replace }
   );
   // Provider registry URLs supplied positionally still receive normal ChatJS configuration.
   const gatewayItem = plan.items.find((item: RegistryItemInput): boolean =>
@@ -508,6 +509,7 @@ export const add = selectionCommand("add")
           }
         );
         await scaffoldDesktopCompanion(cwd, plan);
+        warnMissingChatMounts(cwd, plan.plugins, plan.selection.app);
         printSetupRequirements(setup);
         log.success(
           "Installed and registered. Review .env.local, then run setup."

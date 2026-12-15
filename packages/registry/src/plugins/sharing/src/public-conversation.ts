@@ -1,7 +1,5 @@
 import { getEveMessageDisplayReceipts } from "@/lib/db/eve-dispatch";
-import { Client } from "eve/client";
-import { assertEveConfigured } from "@/lib/eve/server";
-import { getEveConnectionOptions } from "@/lib/eve/connection-options";
+import { readConversationSnapshot } from "@/lib/eve/conversation-snapshot";
 import { getPublicEveConversation } from "./queries";
 import { sharedEveMessages } from "@/lib/eve/shared-messages";
 
@@ -21,10 +19,10 @@ export const getPublicEveTranscript = async (
   if (!row || row.sessionId === null || row.sessionId === "") {
     return null;
   }
-  assertEveConfigured();
-  const client = new Client(getEveConnectionOptions(row.ownerId));
-  const snapshot = await client.sessions.attach(row.sessionId).snapshot({
-    signal: AbortSignal.timeout(PUBLIC_TRANSCRIPT_SNAPSHOT_TIMEOUT_MS),
+  const snapshot = await readConversationSnapshot({
+    ownerId: row.ownerId,
+    sessionId: row.sessionId,
+    timeoutMs: PUBLIC_TRANSCRIPT_SNAPSHOT_TIMEOUT_MS,
   });
   const receipts = await getEveMessageDisplayReceipts(
     row.ownerId,

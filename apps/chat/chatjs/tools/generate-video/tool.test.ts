@@ -14,7 +14,7 @@ vi.mock(import("ai"), async (original) => ({
   ...(await original()),
   experimental_generateVideo: mocks.generate,
 }));
-vi.mock("@/lib/eve/tool-models", () => ({
+vi.mock("@/chatjs/integrations/media/tool-models", () => ({
   eveToolModelProvider: {
     createVideoModel: (id: string): MockVideoModelV4 => {
       mocks.model(id);
@@ -24,7 +24,7 @@ vi.mock("@/lib/eve/tool-models", () => ({
   },
 }));
 vi.mock(
-  "@/lib/eve/generated-files",
+  "@/chatjs/integrations/chat/generated-files",
   (): { eveGeneratedFileUploader: () => typeof mocks.upload } => ({
     eveGeneratedFileUploader: () => mocks.upload,
   })
@@ -68,6 +68,7 @@ it("uses the native selected model, provider options, authorized storage and cos
   expect(mocks.generate).toHaveBeenCalledWith(
     expect.objectContaining({
       abortSignal: context.abortSignal,
+      maxRetries: 0,
       aspectRatio: "9:16",
       duration: 3,
     })

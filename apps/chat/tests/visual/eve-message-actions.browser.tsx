@@ -7,6 +7,7 @@ import type { EveMessage } from "eve/client";
 
 import { MessageSiblingsView } from "@/components/message-siblings-view";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ChatTranscript } from "@/chatjs/integrations/chat/chat-transcript";
 import { ChatMessageList } from "@/components/chat/chat-message-list";
 import type { ReadonlyEveMessage } from "@/lib/eve/readonly-message-types";
 import type { ReadonlyReactNode } from "@/lib/readonly-react-node";
@@ -136,6 +137,66 @@ test("message actions retain their user boundary and readonly behavior", async (
       )
       .not.toBeInTheDocument();
     expect(fixture.container.textContent).toContain("Second answer");
+  } finally {
+    await unmount(fixture);
+  }
+});
+
+test("a read-only transcript displays the model without mounting session controls", async () => {
+  const transcript: EveMessage[] = [
+    messages[0],
+    {
+      id: "answer",
+      role: "assistant",
+      parts: [
+        { type: "text", text: "Here is the draft." },
+        {
+          type: "interaction",
+          interactionId: "pending",
+          turnId: "turn_0",
+          stepIndex: 0,
+          status: "open",
+          request: {
+            kind: "approval",
+            display: "confirmation",
+            prompt: "Publish this draft?",
+            options: [{ id: "approve", label: "Publish" }],
+          },
+        },
+      ],
+    },
+  ];
+  const fixture = await mount(
+    <TooltipProvider>
+      <div className="flex h-96 flex-col">
+        <ChatTranscript
+          messages={transcript}
+          modelId="fixture-model"
+          showLastActions
+        >
+          <p>End of transcript</p>
+        </ChatTranscript>
+      </div>
+    </TooltipProvider>
+  );
+  try {
+    await expect.element(page.getByText("Here is the draft.")).toBeVisible();
+    await expect.element(page.getByText("fixture-model")).toBeVisible();
+    await expect.element(page.getByText("End of transcript")).toBeVisible();
+    await expect
+      .element(page.getByText("Publish this draft?"))
+      .not.toBeInTheDocument();
+    await expect
+      .element(
+        page.getByRole("button", {
+          name: /^(?:Publish|Edit message|Regenerate response)$/u,
+        })
+      )
+      .not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("button", { name: "Copy", exact: true }).last())
+      .toBeEnabled();
+    await takeSnapshot("read-only-transcript");
   } finally {
     await unmount(fixture);
   }

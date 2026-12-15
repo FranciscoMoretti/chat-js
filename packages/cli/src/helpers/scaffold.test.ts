@@ -322,6 +322,8 @@ describe("scaffoldFromTemplate", (): void => {
       pathModule.join(destination, "AGENTS.md"),
       "utf-8"
     );
+    expect(instructions).not.toContain("packages/registry");
+    expect(instructions).not.toContain("demo:sync");
     expect(instructions).not.toContain("test:visual:chat");
     expect(instructions).not.toContain("tests/visual/pages");
     expect(instructions).not.toContain("packages/chat-visual-tests");

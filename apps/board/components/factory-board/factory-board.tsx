@@ -8,7 +8,7 @@ import {
 import { compileAccess } from "@vercel/board/access";
 import type { MessageView } from "@vercel/board";
 import { startTransition, useEffect, useState } from "react";
-import type { ComponentProps, ComponentType } from "react";
+import type { ComponentProps } from "react";
 import type { AccountMenu } from "@/components/account-menu";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { boardApi, makeBoardClient } from "./board-client";
@@ -16,7 +16,7 @@ import type { FactoryBoardClient } from "./board-client";
 import { BoardContent } from "./board-content";
 import { boardHref, boardLocation } from "./board-location";
 import type { BoardLocation } from "./board-location";
-import type { BoardSearchProps } from "./board-search-props";
+import { ThreadSearch } from "@/components/board-slots";
 import { BoardSidebar } from "./board-sidebar";
 import { BoardThread } from "./board-thread";
 import { NewChannel } from "./new-channel";
@@ -27,7 +27,6 @@ interface BoardProps {
   initialLocation: BoardLocation;
   channelPrefix: string;
   fixture?: FactoryBoardClient;
-  search?: ComponentType<BoardSearchProps>;
 }
 
 const BoardPanel = ({
@@ -36,15 +35,15 @@ const BoardPanel = ({
   initialLocation,
   channelPrefix,
   installed,
-  search: Search,
 }: Omit<BoardProps, "fixture"> & {
   board: FactoryBoardClient;
   installed: boolean;
 }) => {
+  const hasSearch = ThreadSearch.useHasContent();
   const cache = useQueryClient();
   const [location, setLocation] = useState(initialLocation);
   const [searchOpen, setSearchOpen] = useState(false);
-  if (Search === undefined && searchOpen) {
+  if (!hasSearch && searchOpen) {
     setSearchOpen(false);
   }
   const [newChannelOpen, setNewChannelOpen] = useState(false);
@@ -92,7 +91,7 @@ const BoardPanel = ({
     };
   }, [installed]);
   useEffect(() => {
-    if (!Search) {
+    if (!hasSearch) {
       return () => {
         /* A Board without Search owns no keyboard shortcut. */
       };
@@ -107,7 +106,7 @@ const BoardPanel = ({
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [Search]);
+  }, [hasSearch]);
   useEffect(() => {
     if (!installed) {
       return () => {
@@ -143,7 +142,7 @@ const BoardPanel = ({
         navigate={navigate}
         loading={data.channelLoading}
         onSearch={
-          Search
+          hasSearch
             ? () => {
                 setSearchOpen(true);
               }
@@ -184,8 +183,8 @@ const BoardPanel = ({
           )}
         </div>
       </SidebarInset>
-      {Search && searchOpen && (
-        <Search
+      {hasSearch && searchOpen && (
+        <ThreadSearch
           loadThreads={board.threads}
           channels={data.channels}
           selected={data.channel}

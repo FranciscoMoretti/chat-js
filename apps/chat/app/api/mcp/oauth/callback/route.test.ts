@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { GET } from "@/app/api/mcp/oauth/callback/route";
-import { MissingCredentialsError } from "@/lib/required-credentials";
+import { MissingCredentialsError } from "@/chatjs/plugins/mcp/required-credentials";
 
 const HTTP_STATUS = {
   temporaryRedirect: 307,

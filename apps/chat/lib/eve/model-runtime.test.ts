@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
-it("loads the agent and title provider through EVE without a Next.js runtime", () => {
+it("loads the agent, titles, follow-ups and media providers through EVE without a Next.js runtime", () => {
   // Use EVE's production loader in plain Node: tsx and Vitest module mocks
   // otherwise hide extensionless package imports and Next cache dependencies.
   const result = spawnSync(
@@ -25,11 +25,15 @@ globalThis.fetch = async (url) => {
   }]});
 };
 const load = (path) => loadAuthoredModuleNamespace(resolve(path), { appRoot: process.cwd() });
-const providers = await load("lib/ai/providers.ts");
-const model = await providers.getLanguageModel("openai/gpt-5-nano");
+const providers = await load("lib/eve/model-selection.ts");
+const model = await providers.resolveAuxiliaryModel("openai/gpt-5-nano");
 assert.equal(model.modelId, "openai/gpt-5-nano");
 const title = await load("chatjs/plugins/ai-titles/generate-title.ts");
 assert.equal(typeof title.generateEveConversationTitleResult, "function");
+const suggestions = await load("chatjs/plugins/followup-suggestions/generate-suggestions.ts");
+assert.equal(typeof suggestions.generateEveFollowupSuggestions, "function");
+const media = await load("chatjs/integrations/media/tool-models.ts");
+assert.equal(media.eveToolModelProvider.createLanguageModel("test/media").modelId, "test/media");
 const agent = await load("agent/agent.ts");
 assert.ok(agent.default);
 `,

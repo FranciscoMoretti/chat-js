@@ -5,6 +5,7 @@ import { validateRelativePath, validateTargets } from "./paths";
 
 const manifestSchema = z.strictObject({
   version: z.literal(1),
+  items: z.array(z.string()).optional(),
   files: z.array(z.string()),
 });
 const readOptional = async (file: string): Promise<Buffer | null> => {
@@ -17,8 +18,11 @@ const readOptional = async (file: string): Promise<Buffer | null> => {
     throw error;
   }
 };
-const manifestContent = (files: readonly string[]): string =>
-  `${JSON.stringify({ files: [...new Set(files)].toSorted(), version: 1 }, null, 2)}\n`;
+const manifestContent = (
+  files: readonly string[],
+  items?: readonly string[]
+): string =>
+  `${JSON.stringify({ files: [...new Set(files)].toSorted(), version: 1, items: items?.toSorted() }, null, 2)}\n`;
 const writeManifest = async (file: string, content: string): Promise<void> => {
   const temporary = await mkdtemp(
     path.join(path.dirname(file), ".registry-mirror-")
@@ -66,6 +70,7 @@ export const publishFiles = async (
     destinationRoot: string;
     manifestPath: string;
     ownedPaths: readonly string[];
+    items?: readonly string[];
     files: ReadonlyMap<string, Uint8Array>;
     check?: boolean;
   }>
@@ -100,7 +105,7 @@ export const publishFiles = async (
     })
   );
   const changes = compared.filter((change) => change !== null);
-  const next = manifestContent(desired);
+  const next = manifestContent(desired, options.items);
   if (check === true) {
     if (changes.length || previous?.toString() !== next) {
       throw new Error(
@@ -131,7 +136,7 @@ export const publishFiles = async (
     }
     // Record additions before publication so a partial I/O failure is repairable,
     // including when the next generation no longer includes an added output.
-    const pending = manifestContent(targets);
+    const pending = manifestContent(targets, options.items);
     if (previous?.toString() !== pending) {
       await writeManifest(manifestPath, pending);
     }

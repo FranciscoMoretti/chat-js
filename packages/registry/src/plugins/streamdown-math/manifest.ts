@@ -5,11 +5,4 @@ export const streamdownMathItem = definePluginItem({
   title: "Math equations",
   description: "Typeset LaTeX equations in Markdown responses with KaTeX.",
   dependencies: ["@streamdown/math", "katex"],
-  files: [
-    {
-      path: "src/plugins/streamdown-math/src/chat-ui.ts",
-      target: "~/chatjs/plugins/streamdown-math/chat-ui.ts",
-      type: "registry:file",
-    },
-  ],
 });

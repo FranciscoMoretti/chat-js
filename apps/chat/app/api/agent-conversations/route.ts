@@ -2,12 +2,9 @@ import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { after } from "next/server";
 import { chat } from "@/integrations/chat/server";
 import { env } from "@/lib/env";
-import {
-  conversationBinding,
-  createConversationInput,
-} from "@/lib/eve/contracts";
-import { runChatAfterCreate } from "@/lib/chat-after-create";
-import { createEveConversationOperation } from "@/lib/eve/create-conversation-operation";
+import { createConversationInput } from "@/lib/eve/contracts";
+import { scheduleRootCreation } from "@/lib/chat-after-create";
+import { startConversation } from "@/lib/eve/start-conversation";
 import { resolveEvePrincipal } from "@/lib/eve/principal";
 import { sameOrigin } from "@/lib/eve/request-policy";
 
@@ -30,32 +27,24 @@ export const POST = async (
       { status: 400 }
     );
   }
-  const response = await createEveConversationOperation(
+  const { response, outcome } = await startConversation(
     principal.ownerId,
     input.data
   );
-  if (response.ok) {
-    const binding = conversationBinding.safeParse(
-      await response
-        .clone()
-        .json()
-        .catch(() => null)
-    );
-    if (binding.success) {
+  if (outcome.state === "bound") {
+    if (input.data.fork) {
       after(async () => {
-        if (input.data.fork) {
-          await chat.afterBranch({
-            ownerId: principal.ownerId,
-            branchId: binding.data.id,
-            sessionId: binding.data.sessionId,
-          });
-          return;
-        }
-        await runChatAfterCreate({
-          branchId: binding.data.id,
-          message: input.data.message,
+        await chat.afterBranch({
           ownerId: principal.ownerId,
+          branchId: outcome.branchId,
+          sessionId: outcome.sessionId,
         });
+      });
+    } else {
+      scheduleRootCreation({
+        ownerId: principal.ownerId,
+        branchId: outcome.branchId,
+        message: input.data.message,
       });
     }
   }

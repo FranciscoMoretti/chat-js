@@ -3,12 +3,12 @@ import { build } from "bun";
 const imageImport = /^next\/image$/u;
 const navigationImport = /^next\/navigation$/u;
 const replacedModule =
-  /\/(?<module>chat-models-provider|session-provider|eve-artifact-layout|eve-conversation|chat-welcome-view|internal-link|plugins\/mcp\/composer)\.tsx$/u;
+  /\/(?<module>session-provider|eve-artifact-layout|eve-conversation|chat-welcome-view|internal-link|plugins\/mcp\/composer)\.tsx$|\/model-catalog\.ts$/u;
 
 const mocks = `${process.cwd()}/tests/eve-comparison-ui.mocks.tsx`;
 /** @type {Record<string, string>} */
 const replacements = {
-  "chat-models-provider.tsx": "useChatModels",
+  "model-catalog.ts": "useChatModels",
   "chat-welcome-view.tsx": "ChatWelcomeView",
   "composer.tsx": "ConnectorsControl",
   "eve-artifact-layout.tsx": "EveArtifactLayout",

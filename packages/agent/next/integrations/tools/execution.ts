@@ -1,5 +1,5 @@
 import { installedWorkflowToolNames } from "@/chatjs/generated/installed-tools";
-import { toolProviders } from "./providers";
+import { providers as toolProviders } from "@/chatjs/generated/providers";
 import { installedTools } from "@/chatjs/generated/tools";
 import { defineToolSet } from "@/lib/eve/tool-types";
 

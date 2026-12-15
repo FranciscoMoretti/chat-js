@@ -1,3 +1,5 @@
+import { applications, pluginIssue } from "./applications";
+import type { ApplicationId } from "./applications";
 import { isPickerPlugin } from "./installation";
 import { createCatalog } from "./create-catalog";
 import type { InstallationCatalogItem } from "./installation-catalog";
@@ -61,23 +63,17 @@ const groupChoices = (
 
 export const groupAppPlugins = (
   catalog: readonly InstallationCatalogItem[],
-  ui: "chat" | "board" | "none" = "chat"
-) => {
-  if (ui === "none") {
-    return [];
-  }
-  return groupChoices(
+  ui: ApplicationId = "chat"
+) =>
+  groupChoices(
     catalog.filter(
       (item) =>
         item.address === undefined &&
         item.definition?.kind === "plugin" &&
-        (ui === "board"
-          ? item.board?.slot === "thread-search"
-          : item.board?.slot !== "thread-search") &&
+        pluginIssue(applications[ui], item.definition) === undefined &&
         !isPickerPlugin(item.definition.id) &&
         item.definition.id !== createCatalog.electron.pluginId
     ),
     appPluginGroups,
     "Other plugins"
   );
-};

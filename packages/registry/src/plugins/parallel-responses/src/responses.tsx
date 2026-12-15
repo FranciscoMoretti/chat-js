@@ -6,7 +6,7 @@ import React, { useMemo, useSyncExternalStore } from "react";
 
 import { logicalResponseSlots } from "./logical-response-slots";
 import type { LogicalChat } from "@/lib/eve/logical-chat";
-import { useChatModels } from "@/providers/chat-models-provider";
+import { useChatModels } from "@/components/chat/model-catalog";
 
 import { useLogicalChat } from "@/components/eve/eve-logical-context";
 import { EveLogicalGroupRecovery } from "./eve-logical-group-recovery";

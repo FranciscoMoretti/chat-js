@@ -25,9 +25,9 @@ bun run db:migrate
 
 See [plugin migrations](/plugins/using-plugins#database-migrations).
 
-### Enable generation
+### Control generation
 
-Set `ai.tools.followupSuggestions.enabled` to `true` in `agent.config.ts`. Installation makes the implementation available. The option controls generation and display.
+Installing the plugin enables generation by default. To disable generation and display, set `ai.tools.followupSuggestions.enabled` to `false` in `agent.config.ts`. The server returns an empty list for a disabled feature, which stops client polling.
 
 ## Usage
 
@@ -41,7 +41,7 @@ Configure these fields under `ai.tools.followupSuggestions` in `agent.config.ts`
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `enabled` | `false` | Enable generation and display |
+| `enabled` | `true` | Enable generation and display |
 | `default` | The configured fast model role | Choose the model for suggestion generation |
 
 Choose a model available through your gateway. The plugin uses core model resolution and usage accounting.

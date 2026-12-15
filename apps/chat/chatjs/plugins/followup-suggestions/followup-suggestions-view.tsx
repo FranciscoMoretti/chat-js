@@ -1,6 +1,9 @@
 "use client";
 
-import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
+import {
+  Suggestion,
+  Suggestions,
+} from "@/chatjs/plugins/followup-suggestions/suggestion";
 import { PlusIcon } from "lucide-react";
 import React from "react";
 

@@ -1,5 +1,8 @@
+import { applications } from "../../../registry/applications";
+import { installedApp } from "./installed-app";
 import {
   installationActivation,
+  nativeEntries,
   formatActivation,
 } from "./installation-activation";
 import path from "node:path";
@@ -14,6 +17,7 @@ import {
 } from "./installation-file-kinds";
 import {
   directoryFiles,
+  ignoredSourceDirectories,
   optionalDirectoryFiles,
   optionalFile,
 } from "./installation-files";
@@ -201,7 +205,24 @@ export const installationStatus = async (
       }))
   );
   const generated = await optionalDirectoryFiles(cwd, "chatjs/generated");
-  const application = await optionalDirectoryFiles(cwd, "integrations");
+  const application = await optionalDirectoryFiles(
+    cwd,
+    "integrations",
+    ignoredSourceDirectories
+  );
+  const app = await installedApp(cwd);
+  const { workerRoot, web } = applications[app.kind];
+  const roots = [
+    path.posix.join(workerRoot, "agent"),
+    ...(web ? ["app", "src/app"] : []),
+  ];
+  const nativeFiles = await Promise.all(
+    roots.map(
+      async (directory) =>
+        await optionalDirectoryFiles(cwd, directory, ignoredSourceDirectories)
+    )
+  );
+  const { nativeEntryPoints } = nativeEntries(nativeFiles.flat(), workerRoot);
   const recordCandidates = await Promise.all(
     installationRecordPaths.map(async (file) => {
       await preflight(cwd, [file]);
@@ -229,6 +250,7 @@ export const installationStatus = async (
     project: path.resolve(cwd),
     files,
     plugins: items,
+    nativeEntryPoints,
     retainedPlugins,
     limitations: [
       "Source states compare against the last recorded installation, not the latest registry release.",
@@ -271,6 +293,12 @@ export const formatInstallationStatus = (
     "  record       Installation bookkeeping; maintained by the CLI.",
     "",
     ...formatOtherFiles(status, allFiles),
+    `Native entry points: ${status.nativeEntryPoints.length}. See --files for paths.`,
+    ...(allFiles
+      ? status.nativeEntryPoints.map(
+          ({ path: file, convention }) => `  ${convention}: ${file}`
+        )
+      : []),
     "",
   ];
   for (const plugin of status.plugins) {

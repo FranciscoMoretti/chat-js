@@ -1,3 +1,4 @@
+import { applications } from "../../../packages/registry/applications";
 import { normalizeStorageOptions } from "../../../packages/registry/storage-fields";
 import type { StorageField } from "../../../packages/registry/storage-fields";
 import {
@@ -18,7 +19,7 @@ import { createCatalog } from "../../../packages/registry/create-catalog";
 
 export const startingInstallation = installationSelectionSchema.parse({
   auth: defaultAuthProviders,
-  plugins: ["model-picker"],
+  plugins: [...applications.chat.plugins.defaults],
   sandbox: createCatalog.sandboxProvider.defaultValue,
   gateway: createCatalog.gateway.defaultValue,
   storage: { source: createCatalog.storageProvider.defaultValue },

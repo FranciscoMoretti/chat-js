@@ -1,4 +1,5 @@
-import { hasPluginEntry } from "../plugin-entry";
+import { applications, pluginIssue } from "../applications";
+import { pluginRoutes } from "../plugin-entry";
 import { registry } from "../registry";
 import { demoInstallation } from "../installation";
 import type { InstallationSelection } from "../installation";
@@ -25,19 +26,17 @@ export const pluginPrerequisites = (ids: readonly string[]): string[] => {
 
 // Group by actual contribution fields, not a second list of plugin names.
 const channels = new Map<string, string[]>();
-for (const plugin of plugins) {
+// Each combination is rendered against the Chat starter. Board has a separate
+// scaffold and must never contribute to Chat's app-ui.ts group.
+export const chatPlugins = plugins.filter(
+  (plugin) => pluginIssue(applications.chat, plugin) === undefined
+);
+for (const plugin of chatPlugins) {
   const points = [
     ...((plugin.databaseSchemas?.length ?? 0) > 0 ? ["databaseSchemas"] : []),
-    ...(
-      [
-        "chat",
-        "router",
-        "chat-ui",
-        "layout-ui",
-        "uploads",
-        "model-visibility",
-      ] as const
-    ).filter((entry) => hasPluginEntry(plugin, `${entry}.ts`)),
+    ...pluginRoutes(plugin)
+      .filter(({ exclusive }) => exclusive === undefined)
+      .map(({ file }) => file),
   ];
   for (const point of points) {
     channels.set(point, [...(channels.get(point) ?? []), plugin.id]);

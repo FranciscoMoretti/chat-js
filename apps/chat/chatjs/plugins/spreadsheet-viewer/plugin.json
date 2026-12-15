@@ -4,9 +4,9 @@
   "id": "spreadsheet-viewer",
   "kind": "plugin",
   "files": [
-    "chatjs/plugins/spreadsheet-viewer/chat-ui.ts",
-    "chatjs/plugins/spreadsheet-viewer/viewer-action.tsx",
+    "chatjs/plugins/spreadsheet-viewer/app-ui.ts",
     "chatjs/plugins/spreadsheet-viewer/load.ts",
-    "chatjs/plugins/spreadsheet-viewer/preview.tsx"
+    "chatjs/plugins/spreadsheet-viewer/preview.tsx",
+    "chatjs/plugins/spreadsheet-viewer/viewer-action.tsx"
   ]
 }

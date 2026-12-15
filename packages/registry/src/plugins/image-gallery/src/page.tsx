@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { auth } from "@/lib/auth";
-import { setImageFavorite } from "./favorites";
+import { setImageFavorite } from "./favorite-actions";
 import { Gallery } from "./gallery";
 import { listImages } from "./queries";
 

@@ -4,9 +4,10 @@
   "id": "followup-suggestions",
   "kind": "plugin",
   "files": [
-    "chatjs/plugins/followup-suggestions/configuration-schema.ts",
+    "agent/hooks/followup-suggestions.ts",
+    "chatjs/plugins/followup-suggestions/app-ui.ts",
     "chatjs/plugins/followup-suggestions/chat-server.ts",
-    "chatjs/plugins/followup-suggestions/chat-ui.ts",
+    "chatjs/plugins/followup-suggestions/configuration-schema.ts",
     "chatjs/plugins/followup-suggestions/followup-completion.ts",
     "chatjs/plugins/followup-suggestions/followup-context.ts",
     "chatjs/plugins/followup-suggestions/followup-hook.ts",
@@ -16,9 +17,9 @@
     "chatjs/plugins/followup-suggestions/generate-suggestions.ts",
     "chatjs/plugins/followup-suggestions/router.ts",
     "chatjs/plugins/followup-suggestions/suggestion-output.ts",
+    "chatjs/plugins/followup-suggestions/suggestion.tsx",
     "chatjs/plugins/followup-suggestions/suggestions.tsx",
-    "chatjs/plugins/followup-suggestions/use-followups.ts",
-    "agent/hooks/followup-suggestions.ts"
+    "chatjs/plugins/followup-suggestions/use-followups.ts"
   ],
   "databaseSchemas": ["chatjs/plugins/followup-suggestions/followup-schema.ts"]
 }

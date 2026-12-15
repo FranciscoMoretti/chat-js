@@ -10,6 +10,8 @@ const calls = vi.hoisted(() => ({
   pending: vi.fn(),
   end: vi.fn(),
   snapshot: vi.fn(),
+  connect: vi.fn(),
+  issue: vi.fn(),
 }));
 vi.mock("@/chatjs/plugins/guest-chat/guest-queries", () => ({
   claimExpiredGuestRuntimeSession: calls.claim,
@@ -21,16 +23,24 @@ vi.mock("@/chatjs/plugins/guest-chat/guest-queries", () => ({
 vi.mock("./deletion-lifecycle", () => {
   throw new Error("Guest cleanup must not load the account purge lifecycle");
 });
-vi.mock("@/chatjs/plugins/guest-chat/guest-cleanup-auth", () => ({
-  getGuestCleanupConnectionOptions: () => ({
+vi.mock("@/chatjs/plugins/guest-chat/guest-credential", () => ({
+  issueGuestCredential: calls.issue,
+}));
+vi.mock("@/lib/env", () => ({ env: {} }));
+vi.mock("./connection-options", () => ({
+  getEveConnectionOptions: () => ({
     baseUrl: "http://localhost",
-    auth: { bearer: "cleanup-only" },
+    auth: { bearer: "admin" },
+    redirect: "error",
     headers: {},
   }),
 }));
 vi.mock("eve/client", async (importOriginal) => ({
   ...(await importOriginal<typeof EveClient>()),
   Client: class {
+    constructor(options: unknown) {
+      calls.connect(options);
+    }
     sessions = {
       attach: () => ({ end: calls.end, snapshot: calls.snapshot }),
     };
@@ -43,6 +53,7 @@ const guest = { id: "policy", ownerId: "owner", sessionId: "guest-session" };
 beforeEach(() => {
   vi.resetAllMocks();
   vi.unstubAllGlobals();
+  calls.issue.mockReturnValue("cleanup-only");
   calls.claim.mockResolvedValue(null);
   calls.pending.mockResolvedValueOnce(1).mockResolvedValue(0);
   calls.complete.mockResolvedValue(true);
@@ -99,8 +110,30 @@ test("replays interrupted creation with original operation identity before retir
   const result = await cleanupGuestRuntimeSessions();
   expect(result.retiredCount).toBe(1);
   expect(fetch).toHaveBeenCalledWith(
-    "http://localhost/eve/v1/session",
-    expect.objectContaining({ body: JSON.stringify({ operationId: "policy" }) })
+    new URL("http://localhost/eve/v1/session"),
+    expect.objectContaining({
+      redirect: "error",
+      headers: {
+        authorization: "Bearer cleanup-only",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ operationId: "policy" }),
+    })
+  );
+  expect(calls.issue).toHaveBeenNthCalledWith(
+    1,
+    expect.objectContaining({
+      purpose: "cleanup",
+      policyId: "policy",
+      sessionId: undefined,
+    })
+  );
+  expect(calls.issue).toHaveBeenNthCalledWith(
+    2,
+    expect.objectContaining({ purpose: "cleanup", sessionId: "recovered" })
+  );
+  expect(calls.connect).toHaveBeenCalledWith(
+    expect.objectContaining({ auth: { bearer: "cleanup-only" } })
   );
   expect(calls.bind).toHaveBeenCalledWith("policy", "owner", "recovered");
   expect(calls.complete).toHaveBeenCalledWith("policy", "recovered");

@@ -1,4 +1,4 @@
-import type { ToolModelProvider } from "@/lib/ai/tool-context";
+import type { ToolModelProvider } from "@/chatjs/integrations/media/tool-context";
 import { agentConfig } from "@/lib/agent-config";
 
 type ImageModelSelection =

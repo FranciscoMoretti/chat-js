@@ -2,7 +2,7 @@ import React from "react";
 import { CircleCheck, Dot, Pencil, Sparkles } from "lucide-react";
 import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-import type { ResearchUpdate } from "@/tools/platform/research-updates-schema";
+import type { ResearchUpdate } from "@/chatjs/tools/deep-research/research-updates-schema";
 import { ResearchTask } from "./task";
 
 const icons = {

@@ -1,7 +1,7 @@
 import { aiConfigSchema, applyDefaults } from "./ai-config";
 import { defineConfig } from "./config-schema";
 
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   gatewayModelDefaults,
   gatewayType,
@@ -85,4 +85,50 @@ test("rejects empty workflow model IDs at the configuration boundary", () => {
       workflows: { ...config.ai.workflows, chat: "" },
     }).success
   ).toBe(false);
+});
+
+test("the browser config validates public settings without agent or credential fields", async () => {
+  const { webConfigSchema } = await import("./web-config");
+  const { config } = await import("./config");
+  expect(config).not.toHaveProperty("ai");
+  const defaults = webConfigSchema.parse({});
+  expect(defaults.appName).toBe("My AI Chat");
+  expect(defaults.features.parallelResponses).toBe(true);
+  const attachments = { ...defaults.attachments, maxBytes: 128 };
+  const publicValues = webConfigSchema.parse({
+    appName: "Studio",
+    attachments,
+    features: { parallelResponses: false },
+    ai: { gateway: "private" },
+    secret: "private",
+  });
+  expect(publicValues).toMatchObject({
+    appName: "Studio",
+    attachments,
+    features: { parallelResponses: false },
+  });
+  expect(JSON.stringify(publicValues)).not.toContain("private");
+  expect(
+    webConfigSchema.safeParse({ attachments: { ...attachments, maxBytes: -1 } })
+      .success
+  ).toBe(false);
+  expect(webConfigSchema.safeParse({ appName: "  " }).success).toBe(false);
+});
+
+test("a web preference cannot enable a missing plugin or load worker settings", async () => {
+  vi.resetModules();
+  vi.doMock("@/chatjs/generated/installed", () => ({
+    installedPlugins: new Set(),
+  }));
+  vi.doMock("@/agent.config", () => {
+    throw new Error("Worker settings reached the browser config");
+  });
+  try {
+    const { config } = await import("./config");
+    expect(config.features.parallelResponses).toBe(false);
+  } finally {
+    vi.doUnmock("@/chatjs/generated/installed");
+    vi.doUnmock("@/agent.config");
+    vi.resetModules();
+  }
 });

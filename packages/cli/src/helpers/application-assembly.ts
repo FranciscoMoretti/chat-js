@@ -4,11 +4,8 @@ import type {
   ApplicationId,
   WebApplicationId,
 } from "../../../registry/applications";
-import { applications } from "../../../registry/applications";
-import {
-  portableModules,
-  resolveAgentCapabilities,
-} from "../../../registry/agent-capabilities";
+import { resolveProject } from "../../../registry/project-plan";
+import { portableModules } from "../../../registry/agent-capabilities";
 import type { InstallationSelection } from "../../../registry/installation";
 import type { PackageManager } from "#cli/types";
 import { generateBaseline } from "#cli/utils/generate-baseline";
@@ -30,14 +27,9 @@ type WebConfiguration = Stage & {
   gateway: string;
   defaultModel: string;
 };
-type Registration = readonly [name: string, source: string];
-export interface WebAssembly<Id extends WebApplicationId = WebApplicationId> {
+export interface WebAssembly<Id extends string = WebApplicationId> {
   product: Id;
   configure: (input: WebConfiguration) => Promise<void>;
-  registrations?: (
-    shared: readonly Registration[],
-    plugins: readonly string[]
-  ) => readonly Registration[];
   migrations?: (artifacts: readonly RecipeFile[]) => readonly RecipeFile[];
 }
 export type Assembly<Id extends ApplicationId> = (Id extends WebApplicationId
@@ -50,7 +42,11 @@ export type Assembly<Id extends ApplicationId> = (Id extends WebApplicationId
     paths: (cwd: string) => Promise<string[]>;
     validate: (paths: ReadonlySet<string>) => void;
   };
-  prepareWorker?: (input: Stage, selected: readonly string[]) => Promise<void>;
+  prepareWorker?: (
+    input: Stage,
+    selected: readonly string[],
+    reportTools: readonly string[]
+  ) => Promise<void>;
 };
 
 export const assemblies: { [Id in ApplicationId]: Assembly<Id> } = installers;
@@ -59,14 +55,13 @@ export const planApplication = (
   selection: InstallationSelection,
   packageManager: PackageManager
 ) => {
-  const id = selection.app?.kind ?? "chat";
-  const descriptor = applications[id];
+  const project = resolveProject(selection);
+  const { id, descriptor, capabilities } = project;
   if (descriptor.requiresBun && packageManager !== "bun") {
     throw new Error(
       `Create a ${descriptor.label} with Bun so its worker lockfile is honored.`
     );
   }
-  const capabilities = resolveAgentCapabilities(id, selection);
   if (capabilities.excluded.length) {
     throw new Error(
       capabilities.excluded
@@ -75,11 +70,8 @@ export const planApplication = (
     );
   }
   return {
-    id,
-    descriptor,
-    capabilities,
+    ...project,
     assembly: assemblies[id],
-    selection,
     packageManager,
   };
 };
@@ -126,7 +118,7 @@ export const prepareWorker = async (
   const { id, assembly, capabilities, selection, packageManager } = plan;
   // Only explicit selections need files. EVE supplies implicit defaults itself.
   const modules = portableModules.filter(
-    (item) => selection.eve?.includes(item.id) === true
+    (item) => plan.distribution.eve?.includes(item.id) === true
   );
   await Promise.all(
     modules.map(async (item) => {
@@ -142,7 +134,8 @@ export const prepareWorker = async (
   );
   await assembly.prepareWorker?.(
     { cwd, selection, recipe },
-    capabilities.selected
+    capabilities.selected,
+    plan.reportTools
   );
   await installProjectChannels(
     cwd,

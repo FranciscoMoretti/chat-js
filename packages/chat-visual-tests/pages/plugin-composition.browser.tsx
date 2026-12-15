@@ -1,8 +1,8 @@
 import { assetDataUri } from "../../registry/src/tools/_shared/visual-fonts";
 import { definePlugin, slot } from "@/chatjs/core/ui/slots";
 import { MessageResponses } from "@/components/chat-slots";
-import { chatPlugins } from "@/integrations/chat/ui";
-import { expect, onTestFinished, test } from "vitest";
+import type { UiPlugin } from "@/chatjs/core/ui/slots";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import ChatPage from "@/app/(chat)/chat/[chatId]/page";
 import ChatLayout from "@/app/(chat)/layout";
@@ -21,6 +21,25 @@ import {
   signedIn,
 } from "./fixtures";
 import { renderRoute } from "./render";
+
+// Simulate each install at the generated module, including mounts outside route children.
+const selection = vi.hoisted((): UiPlugin[] => []);
+vi.mock(import("@/chatjs/generated/installed-app-ui"), async (original) => {
+  const { installedAppPlugins } = await original();
+  selection.push(...installedAppPlugins);
+  return { installedAppPlugins: selection };
+});
+
+const selectPlugins = (plugins: readonly UiPlugin[]) => {
+  const original = selection.splice(0, selection.length, ...plugins);
+  onTestFinished(() => {
+    selection.splice(0, selection.length, ...original);
+  });
+};
+
+const without = (...ids: string[]) => {
+  selectPlugins(selection.filter((plugin) => !ids.includes(plugin.id)));
+};
 
 const responseDetails = definePlugin({
   id: "fixture-responses",
@@ -44,19 +63,7 @@ const responseDetails = definePlugin({
 for (const installed of [true, false]) {
   test(`Markdown response with optional renderers ${installed ? "installed" : "absent"}`, async () => {
     if (!installed) {
-      const original = [...chatPlugins];
-      chatPlugins.splice(
-        0,
-        chatPlugins.length,
-        ...original.filter(
-          (plugin) =>
-            plugin.id !== "streamdown-math" &&
-            plugin.id !== "streamdown-mermaid"
-        )
-      );
-      onTestFinished(() => {
-        chatPlugins.splice(0, chatPlugins.length, ...original);
-      });
+      without("streamdown-math", "streamdown-mermaid");
     }
     await renderRoute(
       <ChatLayout>
@@ -97,15 +104,7 @@ for (const installed of [true, false]) {
 }
 
 test("published file is downloadable without a matching viewer", async () => {
-  const original = [...chatPlugins];
-  chatPlugins.splice(
-    0,
-    chatPlugins.length,
-    ...original.filter((plugin) => plugin.id !== "spreadsheet-viewer")
-  );
-  onTestFinished(() => {
-    chatPlugins.splice(0, chatPlugins.length, ...original);
-  });
+  without("spreadsheet-viewer");
   await renderRoute(
     <ChatLayout>
       <ChatPage params={Promise.resolve({ chatId: invoicesConversation.id })} />
@@ -132,12 +131,7 @@ test("published file is downloadable without a matching viewer", async () => {
 });
 
 test("plugin response content composes with core message actions", async () => {
-  // The runtime transcript mounts under the layout's provider, outside route children.
-  // Extend the app-owned list before mounting, then restore it for other captures.
-  chatPlugins.push(responseDetails);
-  onTestFinished(() => {
-    chatPlugins.splice(chatPlugins.indexOf(responseDetails), 1);
-  });
+  selectPlugins([...selection, responseDetails]);
   await renderRoute(
     <ChatLayout>
       <ChatPage params={Promise.resolve({ chatId: invoicesConversation.id })} />
@@ -171,17 +165,9 @@ test("plugin response content composes with core message actions", async () => {
 for (const media of ["image", "video"]) {
   for (const withViewer of [false, true]) {
     test(`${media} artifact actions with viewer=${withViewer}`, async () => {
-      const original = [...chatPlugins];
       if (!withViewer) {
-        chatPlugins.splice(
-          0,
-          chatPlugins.length,
-          ...original.filter((plugin) => plugin.id !== `${media}-viewer`)
-        );
+        without(`${media}-viewer`);
       }
-      onTestFinished(() => {
-        chatPlugins.splice(0, chatPlugins.length, ...original);
-      });
       await renderRoute(
         <ChatLayout>
           <ChatPage

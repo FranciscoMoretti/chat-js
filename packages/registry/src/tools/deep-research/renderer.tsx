@@ -3,10 +3,10 @@ import { researchInput, researchOutput } from "./schemas";
 import React from "react";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { ReasonSearchResearchProgress } from "./progress";
-import { ResearchUpdateSchema } from "@/tools/platform/research-updates-schema";
+import { ResearchUpdateSchema } from "@/chatjs/tools/deep-research/research-updates-schema";
 import type { ToolRendererProps } from "@/chatjs/core/tools/define-renderer";
 import { defineToolRenderer } from "@/chatjs/core/tools/define-renderer";
-import { FileArtifactCard } from "@/components/file-artifact-card";
+import { FileArtifactCard } from "@/chatjs/integrations/artifacts/file-artifact-card";
 
 export const DeepResearchRenderer = defineToolRenderer({
   inputSchema: researchInput,

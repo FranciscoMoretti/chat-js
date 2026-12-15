@@ -47,18 +47,10 @@ vi.mock("../file-storage", () => ({
   getFileMetadata: mocks.metadata,
   uploadFileAtKey: mocks.upload,
 }));
-vi.mock("./server", () => ({ assertEveConfigured: vi.fn() }));
-vi.mock("./connection-options", () => ({
-  getEveConnectionOptions: (): Record<string, never> => ({}),
+vi.mock("./conversation-snapshot", () => ({
+  readConversationSnapshot: mocks.snapshot,
 }));
 vi.mock("eve/client", () => ({
-  Client: class {
-    public sessions = {
-      attach: (): Pick<typeof mocks, "snapshot"> => ({
-        snapshot: mocks.snapshot,
-      }),
-    };
-  },
   conversationOf: (events: readonly unknown[]) => {
     mocks.replayOrder.push("replay");
     mocks.replay(events);

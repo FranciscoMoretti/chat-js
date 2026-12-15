@@ -20,7 +20,7 @@ vi.mock(import("ai"), async (original) => ({
   generateImage: mocks.image,
   generateText: mocks.text,
 }));
-vi.mock("@/lib/eve/tool-models", () => ({
+vi.mock("@/chatjs/integrations/media/tool-models", () => ({
   eveToolModelProvider: {
     createImageModel: (): MockImageModelV3 => new MockImageModelV3(),
     createLanguageModel: (id: string): MockLanguageModelV3 => {
@@ -31,7 +31,7 @@ vi.mock("@/lib/eve/tool-models", () => ({
   },
 }));
 vi.mock(
-  "@/lib/eve/generated-files",
+  "@/chatjs/integrations/chat/generated-files",
   (): { eveGeneratedFileUploader: () => typeof mocks.upload } => ({
     eveGeneratedFileUploader: () => mocks.upload,
   })
@@ -108,7 +108,7 @@ it("generates from a prompt without edit images", async () => {
   await execute();
   expect(mocks.image).toHaveBeenCalledOnce();
   expect(mocks.image).toHaveBeenCalledWith(
-    expect.objectContaining({ prompt: "Blue sky" })
+    expect.objectContaining({ maxRetries: 0, prompt: "Blue sky" })
   );
 });
 it("retains provider cost if authorized storage fails", async () => {
@@ -171,6 +171,9 @@ it("uses the selected native model and accounts nested model tokens", async () =
     session: { ...context.session, auth: { current, initiator: current } },
   });
   expect(mocks.languageModel).toHaveBeenCalledWith("google/image");
+  expect(mocks.text).toHaveBeenCalledWith(
+    expect.objectContaining({ maxRetries: 0 })
+  );
   expect(result.usage.costUsd).toBeCloseTo(expectedTokenCostUsd);
   expect(mocks.image).not.toHaveBeenCalled();
 });

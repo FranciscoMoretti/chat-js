@@ -1,4 +1,7 @@
-import { applications } from "../../../packages/registry/applications";
+import {
+  applications,
+  pluginHost,
+} from "../../../packages/registry/applications";
 import type { ApplicationId } from "../../../packages/registry/applications";
 import type { ProjectHosting } from "../../../packages/registry/infrastructure";
 import type { InstallationSelection } from "../../../packages/registry/installation";
@@ -17,12 +20,9 @@ import { nativeHosting } from "./create-setup-presets";
 export interface ProjectControls {
   boardBackend?: FactoryBoardBackend;
   boardItems?: string[] | null;
-  boardSearch?: boolean | null;
+  pluginDrafts?: Partial<Record<ApplicationId, string[]>> | null;
   workerWorkflows?: ProjectHosting["workflows"] | null;
 }
-
-const isBoardSearch = (id: string) =>
-  id === "board-search" || id === "@chatjs/board-search";
 
 export const readProjectDraft = (
   imported: InstallationSelection | null,
@@ -42,12 +42,11 @@ export const readProjectDraft = (
         ...imported,
         app: { kind: "chat" },
         eve,
-        plugins: imported.plugins.filter((id) => !isBoardSearch(id)),
+        plugins: controls.pluginDrafts?.chat ?? [],
       },
       retained: {
         boardBackend: imported.app.backend,
-        boardSearch:
-          controls.boardSearch ?? imported.plugins.some(isBoardSearch),
+        pluginDrafts: { ...controls.pluginDrafts, board: imported.plugins },
         boardItems,
       },
     };
@@ -89,8 +88,12 @@ export const resolveCreateProject = (
   const boardBackend = selfHosted
     ? "postgres"
     : (board?.backend ?? controls.boardBackend ?? defaultFactoryBoardBackend);
-  const boardSearch =
-    controls.boardSearch ?? (!board || draft.plugins.some(isBoardSearch));
+  const plugins =
+    (draft.app?.kind ?? "chat") === ui
+      ? draft.plugins
+      : (controls.pluginDrafts?.[ui] ?? [
+          ...pluginHost(applications[ui]).defaults,
+        ]);
   const boardAgent = boardAgentView(draft, controls.boardItems ?? []);
   const gatewayId = draft.gateway ?? defaultFactoryGateway;
   const storage = draft.storage ?? {
@@ -105,7 +108,10 @@ export const resolveCreateProject = (
     return {
       ...draft,
       app,
-      plugins: applications[id].modelPicker ? startingInstallation.plugins : [],
+      plugins,
+      sandbox: applications[id].infrastructure.sandbox
+        ? startingInstallation.sandbox
+        : undefined,
       tools: [],
     };
   };
@@ -129,7 +135,7 @@ export const resolveCreateProject = (
             hosting,
             agent: boardAgent,
             projectAgent: draft.agent,
-            search: boardSearch,
+            plugins,
           })
         : webDefaults(ui);
     return { ...web, channels: channels.length ? channels : undefined };
@@ -137,7 +143,7 @@ export const resolveCreateProject = (
   return {
     selection: select(),
     boardBackend,
-    boardSearch,
+    plugins,
     boardAgent,
     gatewayId,
     storage,

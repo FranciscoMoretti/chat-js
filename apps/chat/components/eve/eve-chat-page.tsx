@@ -11,9 +11,9 @@ import type { CreationScope } from "@/lib/eve/pending-create";
 import { resolveEvePrincipal } from "@/lib/eve/principal";
 
 import { SignedOutScreen } from "@/integrations/auth/signed-out";
-import { EveCreationRecovery } from "./eve-creation-recovery";
+import { ConversationRecovery } from "./conversation-recovery";
 import { EveRuntimeRoute } from "./eve-runtime-provider";
-import { NewEveConversation } from "./new-eve-conversation";
+import { NewConversation } from "./new-conversation";
 
 const creationRecoveryScope = (
   selected: Awaited<ReturnType<typeof getEveChatPageConversation>> | undefined
@@ -77,11 +77,11 @@ export const EveChatPage = async ({
   }
 
   let content = (
-    <NewEveConversation key={principal.ownerId} ownerId={principal.ownerId} />
+    <NewConversation key={principal.ownerId} ownerId={principal.ownerId} />
   );
   if (selected) {
     content = (
-      <EveCreationRecovery
+      <ConversationRecovery
         firstMessage={selected.firstMessage}
         key={selected.id}
         operationId={selected.operationId}

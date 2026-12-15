@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { installedPlugins } from "@/integrations/plugin-catalog";
+import { installedPlugins } from "@/chatjs/generated/installed";
 import type { ChatCreationScope } from "@/chatjs/core/chat/contracts";
 
 export const projectCreationInput = z.object({

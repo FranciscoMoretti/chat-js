@@ -1,5 +1,5 @@
 import type { RegistryItem } from "shadcn/schema";
-import registryPackage from "./package.json";
+import registryPackage from "./package.json" with { type: "json" };
 
 export const spreadsheetGridItem: RegistryItem = {
   name: "spreadsheet-grid",

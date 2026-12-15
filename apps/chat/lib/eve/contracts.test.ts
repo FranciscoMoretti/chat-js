@@ -1,11 +1,9 @@
+import { installedPlugins } from "@/chatjs/generated/installed";
+import { safeStreamQuery } from "@/lib/eve/session-requests";
 import { describe, expect, it, vi } from "vitest";
 import { createConversationInput } from "./contracts";
 import { prepareCreation } from "./pending-create";
-import {
-  parseSessionRequest,
-  safeStreamQuery,
-  sameOrigin,
-} from "./request-policy";
+import { parseSessionRequest, sameOrigin } from "./request-policy";
 import { sendCommand } from "./send-command";
 
 describe("Eve request policy", () => {
@@ -197,13 +195,15 @@ it("accepts current conversation copies and rejects native identities or histori
   ).toBe(true);
 });
 
-it("allows a project for new conversations while forks inherit their existing project", () => {
+it("requires Projects for a new project chat and rejects a project override on forks", () => {
   const input = {
     message: "Project conversation",
     operationId: crypto.randomUUID(),
     projectId: crypto.randomUUID(),
   };
-  expect(createConversationInput.safeParse(input).success).toBe(true);
+  expect(createConversationInput.safeParse(input).success).toBe(
+    installedPlugins.has("projects")
+  );
   expect(
     createConversationInput.safeParse({ ...input, projectId: "invalid" })
       .success

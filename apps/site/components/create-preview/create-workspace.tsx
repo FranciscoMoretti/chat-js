@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  applications,
+  hasAppPlugins,
+} from "../../../../packages/registry/applications";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowUpRight,
@@ -90,7 +94,7 @@ const sections = [
 const parser = parseAsStringLiteral(views)
   .withDefault("app")
   .withOptions({ history: "push", clearOnDefault: false });
-const appSections = [
+const allAppSections = [
   { id: "app", label: "Interface", Icon: LayoutGrid },
   { id: "appearance", label: "Appearance", Icon: Palette },
   { id: "plugins", label: "Plugins", Icon: Puzzle },
@@ -201,6 +205,13 @@ const SettingsWorkspace = ({ view, configure }: WorkspaceProps) => {
 };
 
 const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
+  const { ui } = useInstallation();
+  const appSections = allAppSections.filter(
+    ({ id }) =>
+      id === "app" ||
+      (applications[ui].web &&
+        (id !== "plugins" || hasAppPlugins(applications[ui])))
+  );
   const index = appSections.findIndex((item) => item.id === view);
   const step = (position: number) => {
     const item = appSections[position];
@@ -213,7 +224,6 @@ const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
         }
       : undefined;
   };
-  const { ui } = useInstallation();
   return (
     <Tabs
       value={view}
@@ -225,10 +235,7 @@ const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
       }}
       className="create-workspace gap-0"
     >
-      <WorkspaceTabList
-        label="App settings"
-        items={ui === "none" ? [appSections[0]] : appSections}
-      />
+      <WorkspaceTabList label="App settings" items={appSections} />
       <aside
         className="builder-inspector create-inspector"
         aria-label="App configuration"
@@ -244,7 +251,7 @@ const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
         <WorkspaceFooter
           previous={step(index - 1)}
           next={
-            (ui === "none" ? undefined : step(index + 1)) ?? {
+            step(index + 1) ?? {
               title: "Agent",
               handleClick: () => {
                 open("agent");
@@ -295,7 +302,10 @@ export const CreateWorkspace = () => {
     focusPanel?: boolean;
   }>();
   const view =
-    ui === "none" && (tab === "appearance" || tab === "plugins") ? "app" : tab;
+    (tab === "appearance" && !applications[ui].web) ||
+    (tab === "plugins" && !hasAppPlugins(applications[ui]))
+      ? "app"
+      : tab;
   const section = parentSection[view];
   const memory = useRef(new Map<string, string>());
   const remember = useCallback(

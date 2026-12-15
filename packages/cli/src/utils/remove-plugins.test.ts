@@ -69,6 +69,32 @@ const install = async (root: string, item: typeof projectsItem) => {
   await syncPlugins(root);
 };
 
+test("removal preserves a shared view used by app code or edited locally", async () => {
+  const root = await fixture();
+  await install(root, sharingItem);
+  const transcript = "chatjs/integrations/chat/chat-transcript.tsx";
+  const file = path.join(root, transcript);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, "export const ChatTranscript = () => null;");
+  await recordInstalledSource(root, [transcript]);
+  const preview = async () =>
+    await removePlugins(root, ["sharing"], { dryRun: true });
+  const unreferenced = await preview();
+  expect(unreferenced.files).toContain(transcript);
+
+  const page = path.join(root, "local.tsx");
+  await writeFile(
+    page,
+    'export { ChatTranscript } from "@/chatjs/integrations/chat/chat-transcript";'
+  );
+  const used = await preview();
+  expect(used.files).not.toContain(transcript);
+  await rm(page);
+  await writeFile(file, "export const ChatTranscript = () => 'My view';");
+  await removePlugins(root, ["sharing"]);
+  expect(await readFile(file, "utf-8")).toContain("My view");
+});
+
 test("removal checks generated files it will not regenerate and ignores inactive source backups", async () => {
   const root = await fixture();
   await install(root, projectsItem);
@@ -174,7 +200,7 @@ test("Projects and Sharing can be removed and reinstalled without editing app co
   const file = "chatjs/plugins/projects/ui/chat-contributions.tsx";
   await writeFile(path.join(root, file), customized);
   const before = await readFile(
-    path.join(root, "chatjs/generated/installed-chat-ui.ts"),
+    path.join(root, "chatjs/generated/installed-app-ui.ts"),
     "utf-8"
   );
   const plan = await removePlugins(root, ["projects"], { dryRun: true });
@@ -184,7 +210,7 @@ test("Projects and Sharing can be removed and reinstalled without editing app co
   ]);
   expect(
     await readFile(
-      path.join(root, "chatjs/generated/installed-chat-ui.ts"),
+      path.join(root, "chatjs/generated/installed-app-ui.ts"),
       "utf-8"
     )
   ).toBe(before);
@@ -212,7 +238,7 @@ test("Projects and Sharing can be removed and reinstalled without editing app co
   ).toContain("chatjs/plugins/projects/db/project-schema.ts");
   expect(
     await readFile(
-      path.join(root, "chatjs/generated/installed-chat-ui.ts"),
+      path.join(root, "chatjs/generated/installed-app-ui.ts"),
       "utf-8"
     )
   ).not.toContain("chatjs/plugins/projects");
@@ -237,7 +263,7 @@ test("MCP removal retains transitive schema helpers and disconnects composer/set
   expect(result.preserved).toContain("chatjs/plugins/mcp/validate-env.ts");
   await syncPlugins(root);
   expect(await readInstalledPlugins(root)).toEqual([]);
-  for (const name of ["chat-ui", "routers"]) {
+  for (const name of ["app-ui", "routers"]) {
     expect(
       // oxlint-disable-next-line no-await-in-loop -- Read each independently generated integration point.
       await readFile(
@@ -268,7 +294,7 @@ test("required plugins and app-owned imports block removal before mutation", asy
   await rm(path.join(root, "chatjs/plugins/dependent"), { recursive: true });
   await writeFile(
     path.join(root, "custom.ts"),
-    'export { projectsClient } from "@/chatjs/plugins/projects/chat-ui";'
+    'export { projectsClient } from "@/chatjs/plugins/projects/app-ui";'
   );
   await rejects(
     removePlugins(root, ["projects"], { backup: true }),
@@ -298,7 +324,7 @@ test("symlinked source and unsafe ownership never reach deletion", async () => {
 test("registration write failure restores moved source and previous registrations", async () => {
   const root = await fixture();
   await install(root, sharingItem);
-  const target = path.join(root, "chatjs/generated/installed-chat-ui.ts");
+  const target = path.join(root, "chatjs/generated/installed-app-ui.ts");
   const before = await readFile(target, "utf-8");
   await chmod(target, 0o444);
   try {
@@ -326,7 +352,7 @@ test("a failed workspace formatter restores the previous schema record, registra
   await writeFile(path.join(root, record), '{ "prior": [] }\n');
   const files = [
     record,
-    "chatjs/generated/installed-chat-ui.ts",
+    "chatjs/generated/installed-app-ui.ts",
     "chatjs/plugins/sharing/plugin.json",
     "app/(chat)/share/[id]/page.tsx",
   ];

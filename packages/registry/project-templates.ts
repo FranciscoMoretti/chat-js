@@ -6,7 +6,7 @@ import { agentPresets } from "./agent-presets";
 export const factoryProject = {
   app: applications.board.selection.parse({ kind: "board" }),
   gateway: "vercel",
-  plugins: ["board-search"],
+  plugins: [...applications.board.plugins.defaults],
   tools: [],
   agent: {
     ...defaultAgentConfiguration,

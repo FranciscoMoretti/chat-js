@@ -3,6 +3,7 @@ import {
   modelLogoItem,
   chatModelSelectorItem,
 } from "./model-selector-ui";
+import { sharedItems } from "./shared-items";
 import { spreadsheetGridItem } from "./spreadsheet-grid";
 import { builtInSandboxes } from "./src/sandboxes/catalog";
 import type { RegistryItem } from "shadcn/schema";
@@ -13,104 +14,73 @@ import { toolDefinitionSchema } from "./metadata";
 import { attachWorkspaceFileItem } from "./attach-workspace-file";
 import { searchUiItem } from "./src/ui/search/manifest";
 
+import { singleTool, toolFiles } from "./src/tools/conventions";
+
 const toolItems = (
   [
     {
-      dependencies: ["ai", "zod"],
-      description: "Generate videos using the selected gateway and storage",
       id: "generate-video",
-      agentCategory: "tool",
-      requiresChatJS: true,
-      config: { key: "video" },
-      requiresGateway: ["video"],
-      requiresStorage: true,
-      slot: "generateVideo",
-      tools: [
-        {
-          composer: {
-            icon: "Video",
-            name: "Create a video",
-            shortName: "Video",
-          },
-          rendererExport: "GenerateVideoRenderer",
-          toolExport: "generateVideoTool",
-        },
+      description: "Generate videos using the selected gateway and storage",
+      dependencies: ["ai", "zod"],
+      registryDependencies: [
+        "@chatjs/media-generation",
+        "@chatjs/video-player",
+        "@chatjs/artifact-download",
       ],
+      slot: "generateVideo",
+      capability: "video",
     },
     {
-      dependencies: ["ai", "zod", "lucide-react"],
+      id: "generate-image",
       description:
         "Generate and edit images using the selected gateway and storage",
-      id: "generate-image",
-      agentCategory: "tool",
-      requiresChatJS: true,
-      config: { key: "image" },
-      requiresGateway: ["image"],
-      requiresStorage: true,
-      slot: "generateImage",
-      tools: [
-        {
-          composer: {
-            icon: "Images",
-            name: "Create an image",
-            shortName: "Image",
-          },
-          rendererExport: "GenerateImageRenderer",
-          toolExport: "generateImageTool",
-        },
+      dependencies: ["ai", "zod", "lucide-react"],
+      registryDependencies: [
+        "@chatjs/media-generation",
+        "@chatjs/image-actions",
       ],
+      slot: "generateImage",
+      capability: "image",
     },
   ] as const
 ).map(
   ({
-    description,
+    id,
     dependencies,
-    ...definition
-  }: Readonly<{
-    dependencies: readonly string[];
-    description: string;
-    id: string;
-    config?: { readonly key: string };
-    slot?: string;
-    tools: readonly unknown[];
-  }>) =>
-    ({
+    registryDependencies,
+    description,
+    slot,
+    capability,
+  }) => {
+    const definition = singleTool(id, capability);
+    return {
+      name: id,
+      type: "registry:item",
       dependencies: [...dependencies],
+      registryDependencies: [...registryDependencies],
       description,
-      files: [
-        ...(definition.config ? ["configuration-schema.ts"] : []),
-        "tool.ts",
-        "renderer.tsx",
-        "schemas.ts",
-        ...(definition.id === "generate-image"
-          ? [
-              "image-model.ts",
-              "image-input.ts",
-              "image-errors.ts",
-              "image-generation.ts",
-              "image-request.ts",
-            ]
-          : []),
-      ].map((file) => ({
-        path: `src/tools/${definition.id}/${file}`,
-        target: `~/chatjs/tools/${definition.id}/${file}`,
-        type: "registry:file",
-      })),
+      files: toolFiles(id),
       meta: {
         chatjs: toolDefinitionSchema.parse({
-          contractVersion: 1,
           ...definition,
+          id,
+          slot,
+          contractVersion: 1,
           kind: "tool",
+          agentCategory: "tool",
+          requiresChatJS: true,
+          requiresGateway: [capability],
+          requiresStorage: true,
         }),
       },
-      name: definition.id,
-      type: "registry:item",
-    }) satisfies RegistryItem
+    } satisfies RegistryItem;
+  }
 );
 
 const registryItems: RegistryItem[] = (
   [
     ...pluginItems,
+    ...sharedItems,
     ...builtInGateways,
     ...builtInSandboxes,
     ...toolItems,

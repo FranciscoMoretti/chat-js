@@ -7,28 +7,10 @@ import { createTRPCClient } from "@trpc/client";
 import type { AppRouter } from "../../../chat/trpc/routers/_app";
 import { TRPCProvider } from "../../../chat/trpc/context";
 import { SessionContext } from "../../../chat/providers/session-context";
-import { chatUi as streamdownMathClient } from "../../../chat/chatjs/plugins/streamdown-math/chat-ui";
-import { chatUi as streamdownMermaidClient } from "../../../chat/chatjs/plugins/streamdown-mermaid/chat-ui";
-import { chatUi as spreadsheetViewerClient } from "../../../chat/chatjs/plugins/spreadsheet-viewer/chat-ui";
-import { chatUi as videoViewerClient } from "../../../chat/chatjs/plugins/video-viewer/chat-ui";
-import { chatUi as imageViewerClient } from "../../../chat/chatjs/plugins/image-viewer/chat-ui";
-import { chatUi as imageGalleryClient } from "../../../chat/chatjs/plugins/image-gallery/chat-ui";
 import { Plugins } from "../../../chat/chatjs/core/ui/slots";
-import { chatUi as feedbackClient } from "../../../chat/chatjs/plugins/feedback/chat-ui";
-import { chatUi as projectsClient } from "../../../chat/chatjs/plugins/projects/chat-ui";
-import { createFixtureTransport } from "./fixture-transport";
-import { chatUi as creditsClient } from "../../../chat/chatjs/plugins/credits/chat-ui";
-import { chatUi as parallelResponsesClient } from "../../../chat/chatjs/plugins/parallel-responses/chat-ui";
-import { chatUi as searchClient } from "../../../chat/chatjs/plugins/search/chat-ui";
-import { livePreviewPlugins } from "./preview-capabilities";
-import type { UiPlugin } from "../../../chat/chatjs/core/ui/slots";
-import { chatUi as mcpClient } from "../../../chat/chatjs/plugins/mcp/chat-ui";
-import { chatUi as sharingClient } from "../../../chat/chatjs/plugins/sharing/chat-ui";
-import { chatUi as followupSuggestionsClient } from "../../../chat/chatjs/plugins/followup-suggestions/chat-ui";
 import { SharingEnvironmentContext } from "../../../chat/chatjs/plugins/sharing/ui/share-button";
-
-import { chatUi as modelPreferencesClient } from "../../../chat/chatjs/plugins/model-preferences/chat-ui";
-import { chatUi as attachmentUploadsClient } from "../../../chat/chatjs/plugins/attachment-uploads/chat-ui";
+import { createFixtureTransport } from "./fixture-transport";
+import { previewClients } from "./preview-clients.generated";
 
 const FixtureContext = createContext<ReturnType<
   typeof createFixtureTransport
@@ -40,24 +22,22 @@ export const usePreviewFixtures = () => {
   }
   return fixture;
 };
-const clients = {
-  "parallel-responses": parallelResponsesClient,
-  "streamdown-math": streamdownMathClient,
-  "streamdown-mermaid": streamdownMermaidClient,
-  "image-viewer": imageViewerClient,
-  "image-gallery": imageGalleryClient,
-  "video-viewer": videoViewerClient,
-  "spreadsheet-viewer": spreadsheetViewerClient,
-  mcp: mcpClient,
-  sharing: sharingClient,
-  "followup-suggestions": followupSuggestionsClient,
-  "model-preferences": modelPreferencesClient,
-  "attachment-uploads": attachmentUploadsClient,
-  feedback: feedbackClient,
-  projects: projectsClient,
-  credits: creditsClient,
-  search: searchClient,
-} satisfies Record<(typeof livePreviewPlugins)[number], UiPlugin>;
+
+export const PreviewAppPlugins = ({
+  enabled,
+  children,
+}: {
+  readonly enabled: readonly string[];
+  readonly children: ReactNode;
+}) => (
+  <Plugins
+    plugins={previewClients.filter(
+      ({ id }) => enabled.includes(id) || enabled.includes(`@chatjs/${id}`)
+    )}
+  >
+    {children}
+  </Plugins>
+);
 
 // A copied preview link opens Create, never an unpublished production /share route.
 const previewSharingEnvironment = {
@@ -129,13 +109,9 @@ export const PreviewPlugins = ({
         <SessionContext value={previewSession}>
           <FixtureContext value={runtime.fixtures}>
             <SharingEnvironmentContext value={previewSharingEnvironment}>
-              <Plugins
-                plugins={livePreviewPlugins
-                  .filter((id) => enabled.includes(id))
-                  .map((id) => clients[id])}
-              >
+              <PreviewAppPlugins enabled={enabled}>
                 {children}
-              </Plugins>
+              </PreviewAppPlugins>
             </SharingEnvironmentContext>
           </FixtureContext>
         </SessionContext>

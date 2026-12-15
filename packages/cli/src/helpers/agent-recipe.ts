@@ -9,7 +9,7 @@ import {
   resolvedItemSchema,
   validateResolvedItems,
 } from "#cli/registry/resolved-items";
-import { resolveAgentCapabilities } from "../../../registry/agent-capabilities";
+import { resolveProject } from "../../../registry/project-plan";
 import { assemblies } from "./application-assembly";
 import { applications } from "../../../registry/applications";
 import { optionalDirectoryFiles } from "#cli/utils/installation-files";
@@ -72,10 +72,7 @@ const validateWorkerRecipe = (recipe: AgentRecipe) => {
       "Standalone agent recipes can only contain worker dependencies and native EVE sources."
     );
   }
-  const installedItems = resolveAgentCapabilities(
-    recipe.selection.app?.kind ?? "chat",
-    recipe.selection
-  ).native;
+  const installedItems = resolveProject(recipe.selection).capabilities.native;
   if (installedItems.length > 0 && (recipe.eve?.length ?? 0) === 0) {
     throw new Error("Recipe is missing its installed EVE source.");
   }

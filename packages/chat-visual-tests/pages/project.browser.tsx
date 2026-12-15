@@ -44,6 +44,12 @@ test("project with instructions and chats", async () => {
   await expect
     .element(page.getByText("Press release first draft"))
     .toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "Press release first draft" }))
+    .toHaveAttribute(
+      "href",
+      `/project/${launchProject.id}/chat/${launchChats.items[1].id}`
+    );
   await expect.element(page.getByText("✓")).toBeInTheDocument();
   await expect
     .element(
@@ -54,6 +60,9 @@ test("project with instructions and chats", async () => {
   await expect
     .element(page.getByRole("button", { name: "New project", exact: true }))
     .toBeVisible();
+  await expect
+    .element(page.getByText("No chats in this project"))
+    .not.toBeInTheDocument();
   const histories = [...route.queryClients].flatMap((client) =>
     client
       .getQueryCache()
@@ -64,7 +73,7 @@ test("project with instructions and chats", async () => {
       })
   );
   expect(histories).toHaveLength(1);
-  expect(histories[0]?.getObserversCount()).toBeGreaterThanOrEqual(2);
+  expect(histories[0]?.getObserversCount()).toBe(1);
 });
 
 test("project instructions being edited", async () => {
@@ -127,6 +136,9 @@ test("project before its first chat", async () => {
   await expect
     .element(page.getByRole("textbox", { name: "Message" }))
     .toBeVisible();
+  await expect
+    .element(page.getByText("Press release first draft"))
+    .not.toBeInTheDocument();
   await expect
     .element(page.getByText("No chats in this project"))
     .toBeVisible();

@@ -1,4 +1,4 @@
-import { routers } from "@/integrations/routers";
+import { installedRouters as routers } from "@/chatjs/generated/installed-routers";
 import {
   createCallerFactory,
   createTRPCRouter,

@@ -1,17 +1,13 @@
-import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import { HydrateQuery } from "@/chatjs/plugins/mcp/routes/hydrate-query";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { connection } from "next/server";
 import React, { Suspense } from "react";
 
 import { ConnectorsSettings } from "@/chatjs/plugins/mcp/ui/connectors-settings";
 import {
   SettingsPage,
   SettingsPageHeader,
-} from "@/components/settings/settings-page";
+} from "@/chatjs/integrations/chat/settings-page";
 import { Skeleton } from "@/components/ui/skeleton";
-import { makeQueryClient } from "@/trpc/query-client";
-import { preloadQuery } from "@/trpc/preload-query";
-import { trpc } from "@/trpc/server";
 
 const ConnectorsSettingsHeader = (): React.JSX.Element => (
   <SettingsPageHeader>
@@ -23,23 +19,20 @@ const ConnectorsSettingsHeader = (): React.JSX.Element => (
   </SettingsPageHeader>
 );
 
-const ConnectorsSettingsContent = async (): Promise<React.JSX.Element> => {
-  await connection();
-  // Keep this result out of the layout's earlier hydration boundary.
-  const queryClient = makeQueryClient();
-  await preloadQuery(queryClient.query(trpc.mcp.list.queryOptions()));
-
-  return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
-      <SettingsPage>
-        <ConnectorsSettingsHeader />
-        <NuqsAdapter>
-          <ConnectorsSettings />
-        </NuqsAdapter>
-      </SettingsPage>
-    </HydrationBoundary>
-  );
-};
+const ConnectorsSettingsContent = (): React.JSX.Element => (
+  <HydrateQuery
+    load={async (client, trpc) =>
+      await client.query(trpc.mcp.list.queryOptions())
+    }
+  >
+    <SettingsPage>
+      <ConnectorsSettingsHeader />
+      <NuqsAdapter>
+        <ConnectorsSettings />
+      </NuqsAdapter>
+    </SettingsPage>
+  </HydrateQuery>
+);
 
 const ConnectorsSettingsPage = (): React.JSX.Element => (
   <Suspense

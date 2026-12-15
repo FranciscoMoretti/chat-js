@@ -1,5 +1,7 @@
+import { generateInstallation } from "../scripts/installation-generator";
 import { parsePackageJson } from "../../cli/src/helpers/package-manifest";
 import {
+  chatPlugins,
   combinationCases,
   pluginPrerequisites,
 } from "../scripts/installation-cases";
@@ -17,10 +19,6 @@ import {
 import { typecheckProject } from "@chat-js/registry-validation";
 import { GATEWAYS } from "../../cli/src/types";
 
-const plugins = registry.items.flatMap((item) => {
-  const parsed = pluginDefinitionSchema.safeParse(item.meta?.chatjs);
-  return parsed.success ? [parsed.data] : [];
-});
 const prepared = { core: new Map<string, Uint8Array>() };
 beforeAll(async () => {
   prepared.core = await prepareValidationCore();
@@ -37,7 +35,13 @@ for (const gateway of GATEWAYS) {
     expect(
       [...files.keys()].filter((file) => file.startsWith("chatjs/plugins/"))
     ).toEqual([]);
-    expect(files.has("chatjs/ui/search/search-results-view.tsx")).toBe(false);
+    expect(
+      [...files.keys()].filter(
+        (file) =>
+          file.startsWith("chatjs/integrations/") ||
+          file.startsWith("chatjs/ui/")
+      )
+    ).toEqual([]);
     expect(
       typecheckProject(files, validationDependencyFixtures).diagnostics
     ).toEqual([]);
@@ -67,10 +71,10 @@ for (const selection of [
       expect(dependencies?.[`@streamdown/${adapter}`] !== undefined).toBe(
         selected
       );
-      expect(files.has(`chatjs/plugins/${id}/chat-ui.ts`)).toBe(selected);
+      expect(files.has(`chatjs/plugins/${id}/app-ui.ts`)).toBe(selected);
       expect(
-        decode("chatjs/generated/installed-chat-ui.ts").includes(
-          `/plugins/${id}/chat-ui`
+        decode("chatjs/generated/installed-app-ui.ts").includes(
+          `/plugins/${id}/app-ui`
         )
       ).toBe(selected);
     }
@@ -104,7 +108,9 @@ for (const viewers of [
       new TextDecoder().decode(output.files.get("chatjs/generated/tools.ts"))
     ).toContain("import_file");
     expect(output.files.has("chatjs/tools/text-documents/tool.ts")).toBe(false);
-    expect(output.files.has("components/file-artifact-card.tsx")).toBe(true);
+    expect(
+      output.files.has("chatjs/integrations/artifacts/file-artifact-card.tsx")
+    ).toBe(true);
   }, 60_000);
 }
 
@@ -138,7 +144,23 @@ test("deep-research installs native files without search adapters, provisioned s
   expect(descriptor.native?.dependencies).toEqual(["eve", "zod"]);
 }, 60_000);
 
-for (const plugin of plugins) {
+test("board-search installs only its Board slot and shared search UI", async () => {
+  const { files } = await generateInstallation({
+    app: { kind: "board", backend: "postgres" },
+    gateway: "openai",
+    storage: { source: "memory", options: {} },
+    plugins: ["board-search"],
+    tools: [],
+  });
+  expect(files.has("chatjs/ui/search/search-results-view.tsx")).toBe(true);
+  expect(files.has("agent/hooks/search.ts")).toBe(false);
+  expect(files.get("chatjs/generated/installed-app-ui.ts")).toContain(
+    "plugins/board-search/app-ui"
+  );
+  expect(files.has("chatjs/generated/installed-chat.ts")).toBe(false);
+}, 60_000);
+
+for (const plugin of chatPlugins) {
   test(`${plugin.id}: catalog-derived plugin selection typechecks without omitted plugins`, async () => {
     const selected = pluginPrerequisites([plugin.id]);
     const output = await renderValidationProject(prepared.core, {
@@ -148,7 +170,8 @@ for (const plugin of plugins) {
       storage: {
         source: selected.some(
           (id) =>
-            plugins.find((candidate) => candidate.id === id)?.requiresStorage
+            chatPlugins.find((candidate) => candidate.id === id)
+              ?.requiresStorage
         )
           ? "vercel-blob"
           : "memory",
@@ -174,12 +197,6 @@ for (const plugin of plugins) {
     expect(
       typecheckProject(output.files, validationDependencyFixtures).diagnostics
     ).toEqual([]);
-    if (plugin.id === "board-search") {
-      expect(output.files.has("chatjs/ui/search/search-results-view.tsx")).toBe(
-        true
-      );
-      expect(output.files.has("agent/hooks/search.ts")).toBe(false);
-    }
     if (plugin.id === "search") {
       output.files.delete("chatjs/plugins/search/router.ts");
       expect(
@@ -246,7 +263,7 @@ test("plugin removal and reinstall preserve a type-correct app with retained sch
   const output = await renderValidationProject(prepared.core, {
     gateway: "openai",
     storage: { source: "memory", options: {} },
-    plugins: ["projects", "sharing", "mcp"],
+    plugins: ["projects", "sharing", "mcp", "guest-chat"],
     tools: [],
   });
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-plugin-lifecycle-"));
@@ -261,8 +278,29 @@ test("plugin removal and reinstall preserve a type-correct app with retained sch
     };
     await writeSources(output.files);
     await recordInstalledSource(root, [...output.files.keys()]);
-    await removePlugins(root, ["projects", "sharing", "mcp"]);
+    const transcript = "chatjs/integrations/chat/chat-transcript.tsx";
+    const sessions = "chatjs/integrations/chat/scoped-sessions.ts";
+    const withoutGuest = await removePlugins(root, ["guest-chat"]);
+    expect(withoutGuest.files).toContain(sessions);
+    expect(withoutGuest.files).not.toContain(transcript);
+    const withSharing = await readProjectFiles(root);
+    expect(withSharing.has(transcript)).toBe(true);
+    expect(withSharing.has(sessions)).toBe(false);
+    expect(
+      typecheckProject(withSharing, validationDependencyFixtures).diagnostics
+    ).toEqual([]);
+    await writeSources(output.files);
+    await recordInstalledSource(root, [...output.files.keys()]);
+    await removePlugins(root, ["sharing"]);
+    const withGuest = await readProjectFiles(root);
+    expect(withGuest.has(transcript)).toBe(true);
+    expect(
+      typecheckProject(withGuest, validationDependencyFixtures).diagnostics
+    ).toEqual([]);
+    await removePlugins(root, ["projects", "guest-chat", "mcp"]);
     const removed = await readProjectFiles(root);
+    expect(removed.has(transcript)).toBe(false);
+    expect(removed.has(sessions)).toBe(false);
     expect(
       typecheckProject(removed, validationDependencyFixtures).diagnostics
     ).toEqual([]);
@@ -275,6 +313,8 @@ test("plugin removal and reinstall preserve a type-correct app with retained sch
       [...output.files].filter(
         ([file]) =>
           file.startsWith("chatjs/plugins/") ||
+          file.startsWith("chatjs/integrations/") ||
+          file.startsWith("chatjs/ui/") ||
           file.startsWith("agent/") ||
           file.startsWith("app/")
       )
@@ -329,7 +369,7 @@ for (const media of ["image", "video"]) {
         files.has(`chatjs/plugins/${media}-viewer/viewer-action.tsx`)
       ).toBe(withViewer);
       const registrations = new TextDecoder().decode(
-        files.get("chatjs/generated/installed-chat-ui.ts")
+        files.get("chatjs/generated/installed-app-ui.ts")
       );
       expect(registrations.includes(`${media}ViewerClient`)).toBe(withViewer);
       expect(

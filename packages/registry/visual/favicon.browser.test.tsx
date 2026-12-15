@@ -2,7 +2,7 @@ import { takeSnapshot } from "@uiverify/vitest";
 import React, { act } from "react";
 import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { Favicon } from "@/components/favicon";
+import { Favicon } from "@/chatjs/plugins/mcp/ui/favicon";
 import { McpConnectDialog } from "@/chatjs/plugins/mcp/ui/mcp-connect-dialog";
 import { ConnectorHeader } from "@/chatjs/plugins/mcp/ui/connector-header";
 import { mount, renderRoot, unmount } from "@/tests/visual/primitive-mount";
@@ -36,7 +36,7 @@ test("favicon sizes and connector fallback gallery", async () => {
         isCustom
         name="Example connector"
         type="http"
-        url="https://connector.example.test"
+        url="https://connector.example.test?private=sample-value"
       />
       <div className="flex items-center gap-2">
         <Favicon
@@ -67,6 +67,7 @@ test("favicon sizes and connector fallback gallery", async () => {
       'img[alt*="connector.example.test"]'
     );
     expect(connectorImage).not.toBeNull();
+    expect(fixture.container.innerHTML).not.toContain("sample-value");
     act(() => {
       unavailable?.dispatchEvent(new Event("error"));
       connectorImage?.dispatchEvent(new Event("error"));

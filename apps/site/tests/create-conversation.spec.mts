@@ -44,7 +44,7 @@ for (const base of ["base"] as const) {
         }
       );
       await expect(
-        page.getByText("project-notes.md", { exact: true })
+        page.getByRole("img", { name: "flowers.jpg", exact: true })
       ).toBeVisible();
       await expect(page.getByTestId("chat-preview")).toHaveAttribute(
         "data-style",
@@ -56,6 +56,20 @@ for (const base of ["base"] as const) {
           "nextjs-portal { display: none !important; } *, *::before, *::after { animation: none !important; transition: none !important; }",
       });
       await uiVerify.snapshot("conversation");
+      if (index === 0) {
+        await page.locator('input[type="file"]').setInputFiles({
+          name: "unsupported.md",
+          mimeType: "text/markdown",
+          buffer: Buffer.from("Preview"),
+        });
+        await expect(
+          page.getByText(/Some files could not be attached/u)
+        ).toBeVisible();
+        await expect(
+          page.getByRole("button", { name: "Remove attachment" })
+        ).toHaveCount(0);
+        await uiVerify.snapshot("unsupported attachment");
+      }
       await attachPreviewFile(page);
       await expect(
         page.getByRole("button", { name: "Remove attachment" })
@@ -110,7 +124,7 @@ test("a pending attachment stays out of a new preview chat", async ({
     };
   });
   await expect(
-    page.getByText("project-notes.md", { exact: true })
+    page.getByRole("img", { name: "flowers.jpg", exact: true })
   ).toBeVisible();
   await attachPreviewFile(page);
   await expect(page.locator("body")).toHaveAttribute(

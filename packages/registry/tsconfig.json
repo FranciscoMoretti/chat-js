@@ -4,6 +4,9 @@
     "types": ["node", "next", "bun"],
     "allowImportingTsExtensions": true,
     "paths": {
+      "@/components/board-slots": [
+        "../../apps/board/components/board-slots.tsx"
+      ],
       "@/*": ["../../apps/chat/*"],
       "drizzle-orm": ["../../apps/chat/node_modules/drizzle-orm"],
       "drizzle-orm/*": ["../../apps/chat/node_modules/drizzle-orm/*"]

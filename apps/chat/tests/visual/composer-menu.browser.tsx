@@ -1,7 +1,7 @@
 import { Plugins } from "@/chatjs/core/ui/slots";
-import { chatUi as attachmentUploadsClient } from "@/chatjs/plugins/attachment-uploads/chat-ui";
-import { chatUi as mcpClient } from "@/chatjs/plugins/mcp/chat-ui";
-import { chatUi as modelPreferencesClient } from "@/chatjs/plugins/model-preferences/chat-ui";
+import { appUi as attachmentUploadsClient } from "@/chatjs/plugins/attachment-uploads/app-ui";
+import { appUi as mcpClient } from "@/chatjs/plugins/mcp/app-ui";
+import { appUi as modelPreferencesClient } from "@/chatjs/plugins/model-preferences/app-ui";
 import { renderRoot, unmountRoot } from "./primitive-mount";
 import { disableAutoSnapshot, takeSnapshot } from "@uiverify/vitest";
 import React, { act, useState } from "react";
@@ -85,7 +85,7 @@ vi.mock("@/providers/session-provider", () => ({
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => state.mobile }));
 
-vi.mock("@/providers/chat-models-provider", () => ({
+vi.mock("@/components/chat/model-catalog", () => ({
   useChatModels: () => ({
     getModelById: () => ({
       input: { image: true, pdf: true, text: true },
@@ -107,7 +107,7 @@ vi.mock("@/lib/config", () => ({
   },
 }));
 
-vi.mock("@/integrations/plugin-catalog", () => ({
+vi.mock("@/chatjs/generated/installed", () => ({
   installedPlugins: {
     has: (id: string) =>
       state.featuresEnabled &&
@@ -191,7 +191,7 @@ vi.mock("@/integrations/tools/composer", async (importOriginal) => {
   };
 });
 
-vi.mock("@/providers/default-model-provider", () => ({
+vi.mock("@/components/chat/model-preference", () => ({
   useDefaultModel: () => "fixture",
 }));
 

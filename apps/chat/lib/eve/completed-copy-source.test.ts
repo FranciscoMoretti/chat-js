@@ -1,4 +1,3 @@
-import type * as EveClient from "eve/client";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { SessionStreamEvent } from "eve/client";
 import { readCompletedEveCopyTranscript } from "./completed-copy-source";
@@ -7,14 +6,8 @@ import { EveCopyNotReadyError } from "./copy-transcript";
 const snapshot = vi.hoisted(() =>
   vi.fn<() => Promise<{ events: SessionStreamEvent[] }>>()
 );
-vi.mock("eve/client", async (original) => ({
-  ...(await original<typeof EveClient>()),
-  Client: class {
-    sessions = { attach: () => ({ snapshot }) };
-  },
-}));
-vi.mock("./connection-options", () => ({
-  getEveConnectionOptions: () => ({}),
+vi.mock("./conversation-snapshot", () => ({
+  readConversationSnapshot: snapshot,
 }));
 const meta = {
   at: "2026-10-17T00:00:00Z",

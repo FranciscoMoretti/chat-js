@@ -253,7 +253,7 @@ test("validates plugin dependencies and exclusive storage slots before writing",
       (reason: unknown) => {
         expect(() => {
           throw reason;
-        }).toThrow("requires installed plugins: mcp");
+        }).toThrow("requires installed plugin: mcp");
         return true;
       }
     );
@@ -312,4 +312,56 @@ test("validates plugin dependencies and exclusive storage slots before writing",
   } finally {
     await server.stop(true);
   }
+});
+
+test("add checks plugins against the recipe even when the request omits the app", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "chatjs-add-board-"));
+  roots.push(root);
+  await mkdir(path.join(root, "chatjs"));
+  await writeFile(
+    path.join(root, "chatjs/agent-recipe.json"),
+    JSON.stringify({
+      selection: { app: { kind: "board", backend: "postgres" } },
+    })
+  );
+  await rejects(
+    planInstallation(root, { plugins: ["search"], tools: [] }),
+    /conversation host/u
+  );
+});
+
+const pickerDefinition = (id: string) => ({
+  id,
+  contractVersion: 3,
+  kind: "plugin",
+  files: [`chatjs/plugins/${id}/turn-models.ts`],
+});
+
+test("an installed picker blocks a second owner during planning, including with --replace", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "chatjs-picker-conflict-"));
+  roots.push(root);
+  const directory = path.join(root, "chatjs/plugins/model-picker");
+  await mkdir(directory, { recursive: true });
+  await writeFile(
+    path.join(directory, "plugin.json"),
+    JSON.stringify(pickerDefinition("model-picker"))
+  );
+  await writeFile(path.join(directory, "turn-models.ts"), "export {};");
+  const item = path.join(root, "parallel-responses.json");
+  await writeFile(
+    item,
+    JSON.stringify({
+      name: "parallel-responses",
+      type: "registry:item",
+      meta: { chatjs: pickerDefinition("parallel-responses") },
+    })
+  );
+  await Promise.all(
+    [true, false].map(async (replace) => {
+      await rejects(
+        planInstallation(root, { plugins: [item], tools: [] }, { replace }),
+        /Only one plugin may supply the turn model picker/u
+      );
+    })
+  );
 });

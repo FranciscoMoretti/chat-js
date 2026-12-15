@@ -7,11 +7,9 @@ import { directGitHubConfig } from "@/integrations/factory/hosting/direct-github
 import { selfHostedBoard, verifyBoardWorker } from "@/integrations/factory/lib/local-board";
 import { check } from "@/integrations/factory/lib/launcher";
 import { repoName } from "@/integrations/factory/lib/onboard";
-import { stepsView } from "@/integrations/factory/lib/setup";
+import { selfHostedSteps, stepsView } from "@/integrations/factory/lib/setup";
 
-// The setup page's steps, checked now, for the agent's setup_steps tool: the page's own tasks, so
-// the agent never guesses at them, and with `?repo=<owner>/<repo>`, whether the GitHub app is on
-// that repo, as this deployment sees it.
+// Live deployment checks for setup_steps, optionally scoped to one repository.
 
 export async function GET(request: Request): Promise<Response> {
   const credential = request.headers.get("authorization")?.match(/^Bearer (.+)$/iu)?.[1] ?? null;
@@ -28,19 +26,8 @@ export async function GET(request: Request): Promise<Response> {
   const repo = asked === null ? null : repoName(asked);
   if (asked !== null && !repo) return Response.json({ error: { code: "bad_repo", message: "name a repo as GitHub writes it: owner/repo" } }, { status: 400 });
   if (selfHostedBoard) {
-    const mapping = repo && Object.entries(repoChannels).find(([name]) => name.toLowerCase() === repo.toLowerCase());
-    return Response.json({
-      steps: [{
-        title: "GitHub App",
-        done: Boolean(directGitHubConfig()),
-        tasks: [{ label: "Configure the Factory GitHub App, install it on the mapped repository and point its webhook at /api/board/webhooks/github." }],
-      }],
-      ...(repo && { asked: mapping
-        ? { onboarded: true, repo: mapping[0], channel: mapping[1] }
-        : { onboarded: false, repo, app: null } }),
-    });
+    return Response.json(selfHostedSteps(repoChannels, repo, Boolean(directGitHubConfig())));
   }
-  const { result } = await check(new URL(request.url).host);
-  if (result.open) return Response.json({ steps: [result.task] });
+  const result = await check();
   return Response.json(stepsView(result, { repoChannels, slackChannels }, repo));
 }

@@ -18,7 +18,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("ai", () => ({ generateText: mocks.generate }));
-vi.mock("@/lib/ai/providers", () => ({ getLanguageModel: mocks.model }));
+vi.mock("@/lib/eve/model-selection", () => ({
+  resolveAuxiliaryModel: mocks.model,
+}));
 vi.mock("@/lib/agent-config", () => ({
   agentConfig: { workflows: { title: "openai/gpt-5-nano" } },
 }));

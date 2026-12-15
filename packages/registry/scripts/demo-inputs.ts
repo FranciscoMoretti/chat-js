@@ -4,7 +4,7 @@ export const demoInputs = [
   "packages/registry/*.{ts,json}",
   "packages/registry/scripts/**/*.ts",
   "packages/registry/src/**",
-  "apps/{chat,board}/application.mts",
+  "apps/*/application.mts",
   "packages/agent/application.mts",
   "packages/agent/scaffold/agent.config.ts",
   "packages/agent/presets/**",

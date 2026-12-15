@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { chat } from "@/integrations/chat/server";
 import { eveConversationTitleFallback } from "./eve/conversation-title";
 import { createModuleLogger } from "./logger";
@@ -29,4 +30,10 @@ export const runChatAfterCreate = async (
       "Chat fallback title settlement failed"
     );
   }
+};
+
+export const scheduleRootCreation = (context: ChatCreatedContext): void => {
+  after(async () => {
+    await runChatAfterCreate(context);
+  });
 };

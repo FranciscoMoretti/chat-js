@@ -1,7 +1,7 @@
 import React from "react";
 import { expect, test } from "vitest";
 
-import type { ResearchUpdate } from "@/tools/platform/research-updates-schema";
+import type { ResearchUpdate } from "@/chatjs/tools/deep-research/research-updates-schema";
 
 import { captureChatStory, flush } from "../_shared/visual";
 import { DeepResearchRenderer } from "./renderer";

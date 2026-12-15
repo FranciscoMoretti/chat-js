@@ -51,7 +51,7 @@ vi.mock("@/integrations/chat/uploads", () => ({
   },
 }));
 
-vi.mock("@/providers/default-model-provider", () => ({
+vi.mock("@/components/chat/model-preference", () => ({
   useDefaultModel: () => "openai/gpt-4.1",
 }));
 

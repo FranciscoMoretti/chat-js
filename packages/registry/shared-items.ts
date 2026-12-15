@@ -1,0 +1,61 @@
+import type { RegistryItem } from "shadcn/schema";
+
+// Install ordinary source once even when several features depend on it.
+const shared = (
+  name: string,
+  files: readonly string[],
+  registryDependencies: string[] = [],
+  dependencies: string[] = []
+): RegistryItem => ({
+  name,
+  type: "registry:item",
+  registryDependencies,
+  dependencies,
+  files: files.map((file) => ({
+    path: `src/${file}`,
+    target: `~/chatjs/${file}`,
+    type: "registry:file" as const,
+  })),
+});
+
+export const sharedItems = [
+  shared("chat-transcript", ["integrations/chat/chat-transcript.tsx"]),
+  shared("scoped-sessions", [
+    "integrations/chat/scoped-sessions.ts",
+    "integrations/chat/session-credentials.ts",
+  ]),
+  shared("generated-files", ["integrations/chat/generated-files.ts"]),
+  shared(
+    "media-generation",
+    [
+      "integrations/media/media-generation.ts",
+      "integrations/media/tool-context.ts",
+      "integrations/media/tool-cost.ts",
+      "integrations/media/tool-models.ts",
+    ],
+    ["@chatjs/generated-files"]
+  ),
+  shared("settings-page", [
+    "integrations/chat/settings-page.tsx",
+    "integrations/chat/preload-query.ts",
+  ]),
+  shared("model-features", ["ui/features-config.ts"], [], ["lucide-react"]),
+  shared(
+    "image-actions",
+    ["integrations/artifacts/image-actions.tsx"],
+    [],
+    ["sonner"]
+  ),
+  shared("video-player", ["integrations/artifacts/video-player.tsx"]),
+  shared(
+    "artifact-download",
+    ["integrations/artifacts/artifact-download-action.tsx"],
+    [],
+    ["sonner"]
+  ),
+  shared(
+    "file-artifact-card",
+    ["integrations/artifacts/file-artifact-card.tsx"],
+    ["@chatjs/artifact-download"]
+  ),
+];

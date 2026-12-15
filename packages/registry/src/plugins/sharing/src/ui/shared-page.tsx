@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/breadcrumb";
 
 import { EveSharedBadge } from "./shared-badge";
-import { EveSharedMessages } from "./transcript-messages";
+import { ChatTranscript } from "@/chatjs/integrations/chat/chat-transcript";
 
 export const EveSharedPage = async ({
   id,
@@ -42,12 +42,12 @@ export const EveSharedPage = async ({
           </Breadcrumb>
         }
       />
-      <EveSharedMessages messages={conversation.messages}>
+      <ChatTranscript messages={conversation.messages}>
         <p className="text-muted-foreground p-4 text-sm">
           Shared conversations are read-only. Workspace access is private to the
           owner.
         </p>
-      </EveSharedMessages>
+      </ChatTranscript>
     </section>
   );
 };

@@ -17,11 +17,6 @@ vi.mock("@/providers/session-provider", () => ({
 vi.mock("@/chatjs/plugins/attachment-uploads/upload", () => ({
   uploadAttachment: mocks.upload,
 }));
-vi.mock("@/chatjs/plugins/attachment-uploads/upload-prep", () => ({
-  processFilesForUpload: async (files: readonly File[]) =>
-    await Promise.resolve({ files, stillOversized: [], unsupportedFiles: [] }),
-}));
-
 const file = new File(["fixture"], "notes.pdf", { type: "application/pdf" });
 
 test.each([false, true])(

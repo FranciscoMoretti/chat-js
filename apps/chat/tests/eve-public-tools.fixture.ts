@@ -2,7 +2,7 @@ import type { EveMessage, EveMessagePart } from "eve/client";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { EveSharedMessages } from "../chatjs/plugins/sharing/ui/transcript-messages";
+import { ChatTranscript } from "@/chatjs/integrations/chat/chat-transcript";
 import { sharedEvePart } from "../lib/eve/shared-messages";
 
 const parts: EveMessagePart[] = [
@@ -91,7 +91,7 @@ const parts: EveMessagePart[] = [
 ];
 process.stdout.write(
   renderToStaticMarkup(
-    createElement(EveSharedMessages, {
+    createElement(ChatTranscript, {
       messages: parts.map((part: EveMessagePart, index): EveMessage => ({
         id: `public-${index}`,
         parts: sharedEvePart(part),

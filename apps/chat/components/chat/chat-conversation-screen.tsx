@@ -9,14 +9,8 @@ import {
   ChatConversationFooter,
 } from "./chat-conversation";
 import { EveThinkingMessage } from "../eve/eve-thinking-message";
-import {
-  MessageScroller,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-  MessageScrollerContent,
-  MessageScrollerButton,
-} from "@/components/ui/message-scroller";
-
+import { TranscriptViewport } from "./transcript-viewport";
+import type { ChatMessageListProps } from "./chat-message-list";
 import { ChatHeaderView } from "../chat-header-view";
 import { EveChatHeader } from "../eve/eve-chat-header";
 import { ChatSuggestions } from "../chat-slots";
@@ -24,10 +18,7 @@ import type { ChatSuggestionsProps } from "@/chatjs/core/chat/contracts";
 import type { ReadonlyEveMessage } from "@/lib/eve/readonly-message-types";
 
 export type ConversationHeader = ComponentProps<typeof EveChatHeader>;
-type Transcript = Omit<
-  ComponentProps<typeof ChatMessageList>,
-  "suggestions" | "onEdit"
-> & {
+type Transcript = Omit<ChatMessageListProps, "suggestions" | "onEdit"> & {
   readonly suggestions?: Omit<ChatSuggestionsProps, "disabled">;
   readonly onEdit?: (
     message: ReadonlyEveMessage,
@@ -106,22 +97,12 @@ export const ChatConversationScreen = ({
       </ChatWelcomeView>
     ) : (
       <ChatConversationBody>
-        <MessageScrollerProvider autoScroll key={branchId}>
-          <MessageScroller className="flex-1">
-            <MessageScrollerViewport preserveScrollOnPrepend>
-              <MessageScrollerContent className="mx-auto w-full max-w-3xl p-4">
-                {leading}
-                <TranscriptView {...messageList} />
-                <EveThinkingMessage
-                  messages={messageList.messages}
-                  status={status}
-                />
-                {trailing}
-              </MessageScrollerContent>
-            </MessageScrollerViewport>
-            <MessageScrollerButton />
-          </MessageScroller>
-        </MessageScrollerProvider>
+        <TranscriptViewport key={branchId} preserveScrollOnPrepend>
+          {leading}
+          <TranscriptView {...messageList} />
+          <EveThinkingMessage messages={messageList.messages} status={status} />
+          {trailing}
+        </TranscriptViewport>
         <ChatConversationFooter>
           {notices}
           {composer}

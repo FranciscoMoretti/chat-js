@@ -9,13 +9,12 @@ import type { ToolContext } from "eve/tools";
 import { requireMcpCredentials } from "@/chatjs/plugins/mcp/setup";
 import { MCPClient } from "@/chatjs/plugins/mcp/oauth/mcp-client";
 import { createModuleLogger } from "@/lib/logger";
-import { createToolId } from "@/lib/ai/mcp-name-id";
-import { installedPlugins } from "@/integrations/plugin-catalog";
+import { installedPlugins } from "@/chatjs/generated/installed";
 import {
   getMcpConnectorById,
   getMcpConnectorsByUserId,
 } from "@/chatjs/plugins/mcp/db/mcp-queries";
-import { eveMcpResult } from "@/lib/eve/mcp-result";
+import { createToolId, eveMcpResult } from "@/lib/eve/mcp-result";
 
 // Read-only native session/approval metadata and cancellation used by MCP adapters.
 type McpToolContext = Readonly<{

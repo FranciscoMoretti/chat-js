@@ -3,25 +3,22 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactNode, ComponentProps } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChatModelsContext } from "../../../chat/providers/chat-models-provider";
-import { DefaultModelContext } from "../../../chat/providers/default-model-provider";
+import {
+  ChatModelsContext,
+  createModelCatalog,
+} from "../../../chat/components/chat/model-catalog";
+import { DefaultModelContext } from "../../../chat/components/chat/model-preference";
 import { DeletionContext } from "../../../chat/components/eve/eve-deletion-provider";
 import { EveDeleteDialogView } from "../../../chat/components/eve/eve-delete-dialog";
 import { ToolAvailabilityContext } from "../../../chat/components/composer/tool-availability";
 import { previewModels } from "./preview-data";
 import { usePreviewFixtures } from "./preview-plugins";
 import { useTRPC } from "../../../chat/trpc/context";
-import type { AppModelDefinition } from "../../../chat/lib/ai/app-models";
 
-const modelCatalog = (entries: AppModelDefinition[]) => ({
-  allModels: entries,
-  models: entries,
-  getModelById: (id: string) => entries.find((model) => model.id === id),
-});
-const catalog = modelCatalog(previewModels);
+const catalog = createModelCatalog(previewModels);
 
 export const guestPreviewCatalog = (id: string) =>
-  modelCatalog([{ ...previewModels[0], id, apiModelId: id }]);
+  createModelCatalog([{ ...previewModels[0], id, apiModelId: id }]);
 
 export const PreviewModelPreference = ({
   children,

@@ -4,7 +4,6 @@ import { generateEveFollowupSuggestions } from "@/chatjs/plugins/followup-sugges
 const mocks = vi.hoisted(() => ({
   feature: { default: "mock", enabled: true },
   generate: vi.fn(),
-  model: vi.fn(),
   account: vi.fn(),
   logError: vi.fn(),
   claim: vi.fn(),
@@ -18,8 +17,7 @@ vi.mock("ai", () => ({
   Output: { object: vi.fn() },
   generateText: mocks.generate,
 }));
-vi.mock("./model-selection", () => ({ resolveEveModel: mocks.model }));
-vi.mock("./model-accounting", () => ({ accountEveModel: mocks.account }));
+vi.mock("./model-accounting", () => ({ resolveMeteredModel: mocks.account }));
 vi.mock("../logger", () => ({
   createModuleLogger: () => ({ error: mocks.logError }),
 }));
@@ -46,8 +44,7 @@ beforeEach(() => {
   mocks.claim.mockResolvedValue("chat");
   mocks.finishSuggestions.mockResolvedValue(null);
   mocks.feature.enabled = true;
-  mocks.model.mockResolvedValue({ model: "unwrapped" });
-  mocks.account.mockReturnValue({ model: "accounted", modelOptions: {} });
+  mocks.account.mockResolvedValue({ model: "accounted", modelOptions: {} });
 });
 it("persists suggestions under the exact completion and uses owned accounting", async () => {
   mocks.generate.mockResolvedValue({ output: { suggestions } });
@@ -58,7 +55,7 @@ it("persists suggestions under the exact completion and uses owned accounting", 
     "completion",
     suggestions
   );
-  expect(mocks.account).toHaveBeenCalledWith({ model: "unwrapped" }, scope);
+  expect(mocks.account).toHaveBeenCalledWith("mock", scope);
   expect(mocks.generate).toHaveBeenCalledWith(
     expect.objectContaining({ model: "accounted", maxRetries: 0 })
   );
@@ -91,13 +88,14 @@ it("does not call a provider when disabled, empty, or accounting binding fails",
 it("does not generate again after a durable claim, including an interrupted attempt", async () => {
   mocks.claim.mockResolvedValueOnce(null);
   await generateEveFollowupSuggestions(exchange, scope);
+  expect(mocks.account).not.toHaveBeenCalled();
   expect(mocks.generate).not.toHaveBeenCalled();
-  expect(mocks.model).not.toHaveBeenCalled();
 });
 
 it("does not make a paid call when the durable claim cannot be written", async () => {
   mocks.claim.mockRejectedValueOnce(new Error("database unavailable"));
   await generateEveFollowupSuggestions(exchange, scope);
+  expect(mocks.account).not.toHaveBeenCalled();
   expect(mocks.generate).not.toHaveBeenCalled();
   expect(mocks.logError).toHaveBeenCalledOnce();
 });

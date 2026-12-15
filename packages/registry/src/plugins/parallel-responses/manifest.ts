@@ -1,30 +1,5 @@
 import { definePluginItem } from "../define-item";
 
-const sourceFiles = [
-  "chat-server.ts",
-  "chat-ui.ts",
-  "create-response-group.ts",
-  "eve-logical-group-recovery.tsx",
-  "eve-optimistic-response-group.tsx",
-  "eve-response-group-cards.tsx",
-  "logical-response-slots.ts",
-  "parallel-response-picker.tsx",
-  "model-selection-indicator.tsx",
-  "selected-model-ids.ts",
-  "turn-models.ts",
-  "submit-turn.ts",
-  "creation-handler.ts",
-  "response-group-input.ts",
-  "response-choice-cards.tsx",
-  "response-group-candidates.ts",
-  "response-group-contracts.ts",
-  "response-group-lineage.ts",
-  "response-group-queries.ts",
-  "response-group-schema.ts",
-  "response-group.ts",
-  "responses.tsx",
-  "router.ts",
-];
 export const parallelResponsesItem = definePluginItem(
   {
     name: "parallel-responses",
@@ -40,12 +15,11 @@ export const parallelResponsesItem = definePluginItem(
       "lucide-react",
       "uuid",
     ],
-    registryDependencies: ["button", "@chatjs/chat-model-selector"],
-    files: sourceFiles.map((file) => ({
-      path: `src/plugins/parallel-responses/src/${file}`,
-      target: `~/chatjs/plugins/parallel-responses/${file}`,
-      type: "registry:file",
-    })),
+    registryDependencies: [
+      "button",
+      "@chatjs/chat-model-selector",
+      "@chatjs/model-selector-ui",
+    ],
   },
   {
     uiBase: "base",

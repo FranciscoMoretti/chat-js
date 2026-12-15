@@ -1,4 +1,4 @@
-import { sessionProfiles } from "@/integrations/chat/session-profiles";
+import { installedSessionProfiles as sessionProfiles } from "@/chatjs/generated/installed-session-profiles";
 import type { SessionProfile } from "@/chatjs/core/session/contracts";
 
 /** Optional application policy for a persisted initiator. Native EVE callers need no registration. */

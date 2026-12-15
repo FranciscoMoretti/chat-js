@@ -389,19 +389,19 @@ test.each([false, true])(
     const applicationProvider = selected
       ? { generateImage: { appOwned: true } }
       : {};
-    const source = `export const toolProviders = ${JSON.stringify(applicationProvider)};\n`;
-    const integration = path.join(root, "integrations/tools/providers.ts");
-    await writeFile(integration, source);
-    await writeFile(
-      path.join(root, "integrations/tools/execution.ts"),
-      await readFile(
-        path.resolve(
-          import.meta.dir,
-          "../../../../apps/chat/integrations/tools/execution.ts"
-        ),
-        "utf-8"
-      )
+    const integration = path.join(root, "integrations/tools/execution.ts");
+    const template = await readFile(
+      path.resolve(
+        import.meta.dir,
+        "../../../../apps/chat/integrations/tools/execution.ts"
+      ),
+      "utf-8"
     );
+    const source = template.replace(
+      'import { providers as toolProviders } from "@/chatjs/generated/providers";',
+      `const toolProviders = ${JSON.stringify(applicationProvider)};`
+    );
+    await writeFile(integration, source);
     await syncTools(root);
     const composition = requireJsonObject(
       await import(path.join(root, "integrations/tools/execution.ts")),
@@ -618,16 +618,6 @@ test("workflow installs stay static and reserve their names for app composition"
     "installed names"
   );
   expect(names.installedWorkflowToolNames).toEqual(new Set(["research"]));
-  await writeFile(
-    path.join(root, "integrations/tools/providers.ts"),
-    await readFile(
-      path.resolve(
-        import.meta.dir,
-        "../../../../apps/chat/integrations/tools/providers.ts"
-      ),
-      "utf-8"
-    )
-  );
   const appTools = await readFile(
     path.resolve(
       import.meta.dir,
@@ -801,4 +791,66 @@ test("grouped tool and composer imports keep bindings attached beyond nine alias
   await syncTools(root, { checkOnly: true });
   await syncTools(root);
   expect(await readFile(file, "utf-8")).toBe(generated);
+});
+
+test("sync discovers single-tool files and removes local bindings without rewriting metadata", async () => {
+  const root = await project();
+  const dir = path.join(root, "chatjs/tools/paint");
+  await mkdir(dir, { recursive: true });
+  const metadata = JSON.stringify({
+    kind: "tool",
+    id: "paint",
+    contractVersion: 1,
+    tools: [{ toolExport: "paintTool" }],
+  });
+  await writeFile(path.join(dir, "chatjs.json"), metadata);
+  await writeFile(path.join(dir, "tool.ts"), "export const paintTool = {};");
+  const entries = [
+    "renderer.tsx",
+    "availability.ts",
+    "configuration-schema.ts",
+    "composer.json",
+  ];
+  await Promise.all(
+    entries.map(async (file) => {
+      await writeFile(
+        path.join(dir, file),
+        file === "composer.json"
+          ? JSON.stringify({
+              name: "Paint",
+              shortName: "Paint",
+              icon: "ImagePlus",
+            })
+          : 'throw new Error("must not execute")'
+      );
+    })
+  );
+  const generated = async () => {
+    const files = await Promise.all(
+      ["ui", "tool-availability", "installed-config", "composer-tools"].map(
+        async (name) =>
+          await readFile(
+            path.join(root, "chatjs/generated", `${name}.ts`),
+            "utf-8"
+          )
+      )
+    );
+    return files.join("\n");
+  };
+  await syncTools(root);
+  const wired = await generated();
+  expect(wired).toContain("PaintRenderer");
+  expect(wired).toContain("paintAvailability");
+  expect(wired).toContain("paint/configuration-schema");
+  expect(wired).toContain("ImagePlus");
+  await Promise.all(
+    entries.map(async (file) => {
+      await rm(path.join(dir, file));
+    })
+  );
+  await syncTools(root);
+  expect(await generated()).not.toMatch(
+    /PaintRenderer|paintAvailability|paint\/configuration-schema|ImagePlus/u
+  );
+  expect(await readFile(path.join(dir, "chatjs.json"), "utf-8")).toBe(metadata);
 });

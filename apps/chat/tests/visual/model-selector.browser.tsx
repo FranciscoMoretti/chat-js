@@ -11,7 +11,7 @@ import { page } from "vitest/browser";
 
 import { ParallelResponseModelPicker } from "@/chatjs/plugins/parallel-responses/parallel-response-picker";
 import type { AppModelDefinition } from "@/lib/ai/app-models";
-import type { SelectedModelValue } from "@/lib/ai/types";
+import type { SelectedModelValue } from "@/chatjs/core/chat/turn-model-picker";
 import type { Session } from "@/lib/auth";
 import { ChatModelsProvider } from "@/providers/chat-models-provider";
 import { SessionProvider } from "@/providers/session-provider";
@@ -257,7 +257,7 @@ test("model selection defaults to a single model", async () => {
   }
 });
 
-vi.mock("@/providers/default-model-provider", () => ({
+vi.mock("@/components/chat/model-preference", () => ({
   useDefaultModel: () => "openai/gpt-4.1",
   useModelChange: () => vi.fn(),
 }));

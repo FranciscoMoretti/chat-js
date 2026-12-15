@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import components from "@/components.json";
 import { resolveEvePrincipal } from "@/lib/eve/principal";
-import { listEveConversations } from "@/lib/db/eve-queries";
+import { listConversationHistory } from "@/lib/db/conversation-history";
 
 const sidebarOwner = async () => {
   const principal = await resolveEvePrincipal(await headers());
@@ -14,10 +14,7 @@ const sidebarHistory = async (owner: Promise<string | undefined>) => {
     history:
       ownerId === undefined
         ? undefined
-        : await listEveConversations(ownerId, {
-            surface: "sidebar",
-            search: "",
-          }),
+        : await listConversationHistory(ownerId),
   };
 };
 

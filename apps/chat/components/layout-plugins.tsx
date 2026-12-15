@@ -1,10 +1,10 @@
 "use client";
 import { Plugins } from "@/chatjs/core/ui/slots";
 import { LayoutEffects } from "@/components/layout-slots";
-import { layoutPlugins } from "@/integrations/layout";
+import { installedLayoutPlugins } from "@/chatjs/generated/installed-layout";
 
 export const LayoutPlugins = () => (
-  <Plugins plugins={layoutPlugins}>
+  <Plugins plugins={installedLayoutPlugins}>
     <LayoutEffects />
   </Plugins>
 );

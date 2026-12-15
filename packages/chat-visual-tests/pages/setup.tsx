@@ -15,7 +15,6 @@ import type * as QueryClientModule from "@/trpc/query-client";
 // app tree, the Geist faces next/font would load, and the motion freeze.
 import { FREEZE_MOTION_CSS } from "../../registry/src/tools/_shared/visual";
 import { catalogModels, chatsIn } from "./fixtures";
-import { captureVariants } from "./render";
 import { TrpcFixtureError, route } from "./route";
 
 const freeze = document.createElement("style");
@@ -291,7 +290,7 @@ vi.mock("@/lib/ai/models", () => ({
 // A page that preloads a query awaits it once on the server. React re-runs that page here, and a
 // failed query refetches on every run, so it would never settle; the client components fetch the
 // same data on mount, so the preload only has to start.
-vi.mock("@/trpc/preload-query", () => ({
+vi.mock("@/chatjs/integrations/chat/preload-query", () => ({
   preloadQuery: (pending: Promise<unknown>) => {
     void (async (): Promise<void> => {
       try {
@@ -422,6 +421,8 @@ beforeEach(() => {
 // fixed, and captures every variant here instead, after the test body.
 afterEach(async ({ task }) => {
   if (task.result?.state !== "fail") {
+    // Load the app providers after each suite has registered its module fixtures.
+    const { captureVariants } = await import("./render");
     await captureVariants();
   }
   // Checked after the captures, which re-render the page and can call more procedures.

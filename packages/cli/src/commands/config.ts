@@ -12,9 +12,10 @@ const EXIT_SUCCESS = 0;
 
 const EVAL_SCRIPT = `
 import { config } from "./lib/config";
+import { agentConfig } from "./lib/agent-config";
 import { agentOptions } from "./agent.config.ts";
 import { application } from "./app.config.ts";
-console.log(JSON.stringify({ ...config, application, agentOptions }, null, 2));
+console.log(JSON.stringify({ ...config, ai: agentConfig, application, agentOptions }, null, 2));
 `;
 
 const AGENT_EVAL_SCRIPT = `

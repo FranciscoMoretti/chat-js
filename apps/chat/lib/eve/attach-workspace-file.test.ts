@@ -28,7 +28,7 @@ vi.mock("@/chatjs/tools/attach-workspace-file/import", () => ({
 vi.mock("./conversation-scope", () => ({
   resolveEveConversationScope: mocks.resolve,
 }));
-vi.mock("./generated-files", () => ({
+vi.mock("@/chatjs/integrations/chat/generated-files", () => ({
   eveGeneratedFileUploader: mocks.uploader,
 }));
 vi.mock("@/chatjs/tools/attach-workspace-file/attach", () => ({

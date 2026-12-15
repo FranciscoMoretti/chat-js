@@ -2,7 +2,7 @@
 import { Table2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ArtifactReference } from "@/components/artifact-actions";
-import { ArtifactDownloadAction } from "@/components/artifact-download-action";
+import { ArtifactDownloadAction } from "@/chatjs/integrations/artifacts/artifact-download-action";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

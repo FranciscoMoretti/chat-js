@@ -17,7 +17,7 @@ import { ModelsTable } from "./models-table";
 import {
   SettingsPageContent,
   SettingsPageScrollArea,
-} from "@/components/settings/settings-page";
+} from "@/chatjs/integrations/chat/settings-page";
 
 export const ModelsSettings = (): ReactJSX.Element => {
   const trpc = useTRPC();

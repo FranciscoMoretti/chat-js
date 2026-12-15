@@ -41,8 +41,14 @@ export const chatModelSelectorItem: RegistryItem = {
   name: "chat-model-selector",
   type: "registry:item",
   description: "Connect the model picker to Chat's session and model catalog.",
-  registryDependencies: ["@chatjs/model-selector-ui"],
+  registryDependencies: ["@chatjs/model-selector-ui", "@chatjs/model-features"],
+  dependencies: ["motion"],
   files: [
+    {
+      path: "src/integrations/chat/login-cta-banner.tsx",
+      target: "~/chatjs/integrations/chat/login-cta-banner.tsx",
+      type: "registry:file",
+    },
     {
       path: "src/integrations/chat/model-selector.tsx",
       target: "~/chatjs/integrations/chat/model-selector.tsx",

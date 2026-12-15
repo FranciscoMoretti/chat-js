@@ -1,7 +1,7 @@
 import { eveResponseGroupInput } from "@/chatjs/plugins/parallel-responses/response-group-input";
 import { logicalResponseSlots } from "@/chatjs/plugins/parallel-responses/logical-response-slots";
 import { LogicalChat, sharedPromptMessageId } from "./logical-chat";
-import { creationHandler as single } from "./single-creation";
+import { createCreationHandler } from "./single-creation";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { CreationRejectedError } from "./create-conversation";
@@ -21,6 +21,7 @@ import {
 import { resolveCreationRequest } from "./resolve-creation-request";
 import type { EveResponseGroupResult } from "@/chatjs/plugins/parallel-responses/response-group-contracts";
 
+const single = createCreationHandler();
 const rpcResponse = (value: EveResponseGroupResult) =>
   Response.json({ result: { data: { json: value } } });
 
@@ -113,7 +114,9 @@ test("partial binding moves recovery before releasing the composer and preserves
   expect(readCreationRequest(storage, "owner")).toEqual(next);
 });
 
-test("storage failure cannot release an unresolved request", () => {
+test("storage failure cannot release an unresolved request", async () => {
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
   const { storage, operation, result } = fixture();
   const failing = {
     ...storage,
@@ -121,9 +124,10 @@ test("storage failure cannot release an unresolved request", () => {
       throw new Error("Storage full");
     },
   };
-  expect(() => {
-    retainResponseGroupDraft(failing, "owner", operation, result);
-  }).toThrow("Storage full");
+  fetcher.mockResolvedValue(rpcResponse(result));
+  await expect(
+    resolveCreationRequest(failing, "owner", operation)
+  ).rejects.toThrow("Storage full");
   expect(readCreationRequest(storage, "owner")).toEqual(operation);
 });
 
@@ -321,7 +325,7 @@ test("preserves persisted comparison hashes for current-conversation copies", ()
 
 test("comparisons reject an unavailable project installation", async () => {
   vi.resetModules();
-  vi.doMock("@/integrations/plugin-catalog", () => ({
+  vi.doMock("@/chatjs/generated/installed", () => ({
     installedPlugins: new Set(),
   }));
   try {
@@ -335,7 +339,7 @@ test("comparisons reject an unavailable project installation", async () => {
       })
     ).toThrow("Projects plugin is not installed");
   } finally {
-    vi.doUnmock("@/integrations/plugin-catalog");
+    vi.doUnmock("@/chatjs/generated/installed");
     vi.resetModules();
   }
 });
@@ -362,4 +366,49 @@ test("only comparison groups produce model slots, and older branches can have an
   expect(
     logicalResponseSlots(chat.getSnapshot(), promptId)?.slots
   ).toMatchObject([{ operationId: branch.operationId, modelId: null }]);
+});
+
+test("submission only falls back on decline and never retries a failed fork", async () => {
+  const { createTurnSubmitter } = await import("./single-turn");
+  const { submitTurn } =
+    await import("@/chatjs/generated/installed-submit-turn");
+  const destinations = { sendToSession: vi.fn(), forkFromHere: vi.fn() };
+  await createTurnSubmitter()(["a"], destinations);
+  await submitTurn(["b"], destinations);
+  await submitTurn(["a", "a"], destinations);
+  destinations.forkFromHere.mockRejectedValueOnce(new Error("lost response"));
+  await expect(submitTurn(["b", "a"], destinations)).rejects.toThrow(
+    "lost response"
+  );
+  expect(destinations.sendToSession.mock.calls).toEqual([["a"], ["b"]]);
+  expect(destinations.forkFromHere.mock.calls).toEqual([
+    [["a", "a"]],
+    [["b", "a"]],
+  ]);
+});
+
+test("a claimed saved request cannot fall through to a second creation", async () => {
+  const { storage } = fixture();
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  const input = { operationId: crypto.randomUUID(), message: "First" };
+  const resolve = vi
+    .fn()
+    .mockResolvedValueOnce({ status: "handled", value: { id: "claimed" } })
+    .mockRejectedValueOnce(new Error("uncertain"));
+  const handler = createCreationHandler({
+    parse: () => ({ status: "declined" }),
+    prepare: () => ({ status: "declined" }),
+    resolve,
+  });
+  const saved = handler.parse(input);
+  const operation = handler.prepare(input, ["b"], saved);
+  expect(operation).toEqual(saved);
+  await expect(handler.resolve(storage, "owner", operation)).resolves.toEqual({
+    id: "claimed",
+  });
+  await expect(handler.resolve(storage, "owner", operation)).rejects.toThrow(
+    "uncertain"
+  );
+  expect(fetcher).not.toHaveBeenCalled();
 });

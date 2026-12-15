@@ -6,8 +6,7 @@ import type { z } from "zod";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
 import { CreationRejectedError } from "@/lib/eve/create-conversation";
-import { finishCurrentCreation } from "@/lib/eve/creation-storage";
-import type { CreationScope } from "@/lib/eve/pending-create";
+import type { StorageAccess } from "@/lib/eve/creation-contract";
 import { eveResponseGroupResult } from "./response-group-contracts";
 import { eveResponseGroupInput } from "@/chatjs/plugins/parallel-responses/response-group-input";
 
@@ -24,8 +23,6 @@ const recoveryKey = (ownerId: string, groupId: string): string =>
 
 const progressKey = (ownerId: string, groupId: string): string =>
   `${recoveryKey(ownerId, groupId)}:progress`;
-
-type StorageAccess = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const readResponseGroupDraft = (
   storage: StorageAccess,
@@ -83,14 +80,12 @@ const stopAutomaticResponseGroupProgress = (
  * @param {string} ownerId Owner whose request/recovery namespaces are checked and updated.
  * @param {ReadonlyNativeSurface<z.infer<typeof eveResponseGroupInput>>} operation Original comparison request retained when any candidate remains unresolved.
  * @param {ReadonlyNativeSurface<z.infer<typeof eveResponseGroupResult>>} result Current group candidate states deciding whether recovery remains necessary.
- * @param {Readonly<CreationScope> | undefined} scope Composer scope cleared only when it still holds this same operation.
  */
 const retainResponseGroupDraft = (
   storage: StorageAccess,
   ownerId: string,
   operation: ReadonlyNativeSurface<z.infer<typeof eveResponseGroupInput>>,
-  result: ReadonlyNativeSurface<z.infer<typeof eveResponseGroupResult>>,
-  scope?: Readonly<CreationScope>
+  result: ReadonlyNativeSurface<z.infer<typeof eveResponseGroupResult>>
 ): void => {
   const unresolved = result.candidates.some(
     (candidate) => candidate.state !== "bound"
@@ -102,7 +97,6 @@ const retainResponseGroupDraft = (
     storage.removeItem(recoveryKey(ownerId, result.id));
     stopAutomaticResponseGroupProgress(storage, ownerId, result.id);
   }
-  finishCurrentCreation(storage, ownerId, operation.operationId, scope);
 };
 
 const requestResponseGroup = async (
@@ -172,8 +166,7 @@ export {
 export const resolveModelGroup = async (
   storage: StorageAccess,
   ownerId: string,
-  operation: ReadonlyNativeSurface<z.infer<typeof eveResponseGroupInput>>,
-  scope?: Readonly<CreationScope>
+  operation: ReadonlyNativeSurface<z.infer<typeof eveResponseGroupInput>>
 ) => {
   const result = await requestResponseGroup(operation);
   const bound = result.candidates.find(
@@ -184,6 +177,6 @@ export const resolveModelGroup = async (
       "Comparison creation is unconfirmed. Retry this saved request."
     );
   }
-  retainResponseGroupDraft(storage, ownerId, operation, result, scope);
+  retainResponseGroupDraft(storage, ownerId, operation, result);
   return { id: bound.branchId, sessionId: bound.sessionId };
 };

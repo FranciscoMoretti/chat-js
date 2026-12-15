@@ -63,7 +63,7 @@ export const boardInstallation = ({
   hosting,
   agent,
   projectAgent,
-  search = true,
+  plugins = applications.board.plugins.defaults,
 }: Readonly<{
   gateway: string;
   auth?: NonNullable<InstallationSelection["auth"]>;
@@ -72,7 +72,7 @@ export const boardInstallation = ({
   hosting?: ProjectHosting;
   agent?: BoardAgentDraft;
   projectAgent?: InstallationSelection["agent"];
-  search?: boolean;
+  plugins?: readonly string[];
 }>): InstallationSelection => ({
   app: {
     kind: "board",
@@ -93,6 +93,6 @@ export const boardInstallation = ({
   gateway,
   auth,
   storage,
-  plugins: search ? ["board-search"] : [],
+  plugins: [...plugins],
   tools: [],
 });
