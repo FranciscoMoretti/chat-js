@@ -61,17 +61,29 @@ const loadEveModelDefinition = async (
   );
 };
 
+/** Session receipts use the logical selection. Direct generation uses the provider ID. */
+export const createGatewayLanguageModel = (
+  apiModelId: string,
+  selectedModelId?: string
+) => {
+  const model = getActiveGateway().createLanguageModel(apiModelId);
+  if (selectedModelId === undefined) {
+    return model;
+  }
+  return wrapLanguageModel({
+    middleware: { specificationVersion: "v4" },
+    model,
+    modelId: selectedModelId,
+  });
+};
+
 const resolveEveModel = async (
   requestedId: ModelSelection,
   disabledModels: readonly string[]
 ): Promise<SessionModel> => {
   const model = await loadEveModelDefinition(requestedId, disabledModels);
   return {
-    model: wrapLanguageModel({
-      middleware: { specificationVersion: "v4" },
-      model: getActiveGateway().createLanguageModel(model.apiModelId),
-      modelId: model.selectedModelId,
-    }),
+    model: createGatewayLanguageModel(model.apiModelId, model.selectedModelId),
     modelContextWindowTokens:
       model.context_window > 0 ? model.context_window : undefined,
     modelOptions: {

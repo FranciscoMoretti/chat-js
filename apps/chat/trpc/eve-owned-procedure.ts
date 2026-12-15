@@ -1,3 +1,5 @@
+import { env } from "@/lib/env";
+import { sameOrigin } from "@/lib/eve/request-policy";
 import { TRPCError } from "@trpc/server";
 import { headers } from "next/headers";
 import { resolveEvePrincipal } from "@/lib/eve/principal";
@@ -22,5 +24,18 @@ export const eveOwnedProcedure = publicProcedure.use(
       throw new TRPCError({ code: "UNAUTHORIZED" });
     }
     return await next({ ctx: { eveOwnerId: ownerId } });
+  }
+);
+
+export const eveMutationProcedure = eveOwnedProcedure.use(
+  async ({ ctx, next }) => {
+    const { request } = ctx;
+    if (
+      !request ||
+      !sameOrigin(request, new URL(env.APP_URL ?? request.url).origin)
+    ) {
+      throw new TRPCError({ code: "FORBIDDEN" });
+    }
+    return await next();
   }
 );

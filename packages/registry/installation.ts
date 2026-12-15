@@ -49,17 +49,21 @@ export const pickerOptions = [
   { value: "none", label: "No picker", description: "Use the default model." },
   {
     value: "single",
+    plugin: "model-picker",
     label: "Single model",
     description: "Choose one model per turn.",
   },
   {
     value: "parallel",
+    plugin: "parallel-responses",
     label: "Parallel Responses",
     description: "Compare replies and pick a branch.",
   },
 ] as const;
 
-const pickerPluginIds = new Set(["model-picker", "parallel-responses"]);
+const pickerPluginIds = new Set<string>(
+  pickerOptions.flatMap((option) => ("plugin" in option ? [option.plugin] : []))
+);
 const localPluginId = (id: string) => id.replace(/^@chatjs\//u, "");
 export const isPickerPlugin = (id: string) =>
   pickerPluginIds.has(localPluginId(id));
@@ -252,10 +256,10 @@ export const composerPickerChoice = (
   selection: Readonly<InstallationSelection>
 ) => {
   const ids = new Set(selection.plugins.map(localPluginId));
-  if (ids.has("parallel-responses")) {
-    return "parallel";
-  }
-  return ids.has("model-picker") ? "single" : "none";
+  return (
+    pickerOptions.find((option) => "plugin" in option && ids.has(option.plugin))
+      ?.value ?? "none"
+  );
 };
 
 export const withComposerPickerChoice = (
@@ -263,11 +267,9 @@ export const withComposerPickerChoice = (
   choice: ReturnType<typeof composerPickerChoice>
 ): InstallationSelection => {
   const plugins = selection.plugins.filter((id) => !isPickerPlugin(id));
-  if (choice === "single") {
-    plugins.push("model-picker");
-  }
-  if (choice === "parallel") {
-    plugins.push("parallel-responses");
+  const selected = pickerOptions.find((option) => option.value === choice);
+  if (selected && "plugin" in selected) {
+    plugins.push(selected.plugin);
   }
   return { ...selection, plugins };
 };

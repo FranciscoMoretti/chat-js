@@ -5,9 +5,9 @@ import { afterEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 
 import { Plugins } from "@/chatjs/core/ui/slots";
-import { chatUi as parallelResponses } from "@/chatjs/plugins/parallel-responses/chat-ui";
+import { appUi as parallelResponses } from "@/chatjs/plugins/parallel-responses/app-ui";
 import type { EveComposer } from "@/components/eve/eve-composer";
-import { NewEveConversation } from "@/components/eve/new-eve-conversation";
+import { NewConversation } from "@/components/eve/new-conversation";
 import {
   prepareSelectedCreation,
   readCreationFollowUp,
@@ -32,7 +32,7 @@ vi.mock(import("@/components/eve/eve-logical-context"), async (original) => ({
   ...(await original()),
   useEveRuntime: (): typeof runtime.open => runtime.open,
 }));
-vi.mock("@/providers/default-model-provider", () => ({
+vi.mock("@/components/chat/model-preference", () => ({
   useDefaultModel: (): string => "openai/gpt-4.1",
   useModelChange: (): ReturnType<typeof vi.fn> => vi.fn(),
 }));
@@ -90,7 +90,7 @@ test("creation shows progress before a deferred request completes", async () => 
   saveCreationFollowUp(sessionStorage, "test-owner", "Keep this draft");
   const pending = Promise.withResolvers<never>();
   runtime.resolve.mockReturnValue(pending.promise);
-  const fixture = await mount(<NewEveConversation ownerId="test-owner" />);
+  const fixture = await mount(<NewConversation ownerId="test-owner" />);
   try {
     await act(async () => {
       await page
@@ -157,7 +157,7 @@ test("creation cleanup warning survives the recovery handoff without resending a
       throw new Error("Storage unavailable");
     });
   const fixture = await mount(
-    <NewEveConversation
+    <NewConversation
       ownerId="test-owner"
       creationInput={{ projectId: "11111111-1111-4111-8111-111111111111" }}
     />
@@ -218,7 +218,7 @@ test("restored parallel creation retries the original request without rebuilding
   runtime.resolve.mockRejectedValue(new Error("Still unconfirmed"));
   const fixture = await mount(
     <Plugins plugins={[parallelResponses]}>
-      <NewEveConversation ownerId="test-owner" />
+      <NewConversation ownerId="test-owner" />
     </Plugins>
   );
   try {

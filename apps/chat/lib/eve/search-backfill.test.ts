@@ -10,15 +10,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/chatjs/plugins/search/search-queries", () => ({
   indexEveSearchText: mocks.index,
 }));
-vi.mock("./connection-options", () => ({
-  getEveConnectionOptions: () => ({}),
+vi.mock("./conversation-snapshot", () => ({
+  readConversationSnapshot: mocks.snapshot,
 }));
-vi.mock("eve/client", () => ({
-  Client: class {
-    public sessions = { attach: () => ({ snapshot: mocks.snapshot }) };
-  },
-}));
-
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.snapshot.mockResolvedValue({
@@ -80,4 +74,18 @@ it("recovers every restored entry and the latest message, and can retry after a 
   expect(mocks.index).toHaveBeenLastCalledWith("owner", "branch", [
     { key: "delivery:latest", text: "Newest message" },
   ]);
+});
+
+it("keeps a failed history read retryable without indexing an empty result", async () => {
+  const error = new Error("Worker unavailable");
+  mocks.snapshot.mockRejectedValueOnce(error);
+  await expect(
+    backfillEveSearchConversation("owner", "branch", "session")
+  ).rejects.toBe(error);
+  expect(mocks.snapshot).toHaveBeenCalledExactlyOnceWith({
+    ownerId: "owner",
+    sessionId: "session",
+    timeoutMs: 30_000,
+  });
+  expect(mocks.index).not.toHaveBeenCalled();
 });

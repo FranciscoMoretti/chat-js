@@ -35,8 +35,8 @@ for (const fail of [false, true]) {
     runInNewContext(compiled, {
       exports,
       require: (name: string) => {
-        if (name === "@/integrations/instrumentation") {
-          return { instrumentation: registrations };
+        if (name === "@/chatjs/generated/installed-instrumentation") {
+          return { installedInstrumentation: registrations };
         }
         throw new Error(`Unexpected import: ${name}`);
       },

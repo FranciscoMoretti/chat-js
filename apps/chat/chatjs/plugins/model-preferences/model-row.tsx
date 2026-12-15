@@ -1,7 +1,7 @@
 import React, { memo } from "react";
 
 import { TableCell, TableRow } from "@/components/ui/table";
-import { AVAILABLE_FEATURES } from "@/lib/features-config";
+import { AVAILABLE_FEATURES } from "@/chatjs/ui/features-config";
 import { ModelLogo } from "@/chatjs/ui/model-logo";
 
 import { Switch } from "@/components/ui/switch";

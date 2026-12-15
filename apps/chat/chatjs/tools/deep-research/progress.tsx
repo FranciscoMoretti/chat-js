@@ -1,7 +1,7 @@
 import React from "react";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { ResearchProgress } from "./progress-panel";
-import type { ResearchUpdate } from "@/tools/platform/research-updates-schema";
+import type { ResearchUpdate } from "@/chatjs/tools/deep-research/research-updates-schema";
 
 export const ReasonSearchResearchProgress = ({
   updates,

@@ -1,24 +1,15 @@
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-import postgres from "postgres";
+import type postgres from "postgres";
+import { createPostgresPool } from "@/lib/db/runtime-client";
 
-import { databaseConnection } from "@/lib/db/connection";
-import { databaseEnvSchema } from "@/lib/db/env-schema";
-
-const OAUTH_LOCK_POOL_IDLE_TIMEOUT_SECONDS = 20;
-const MAXIMUM_OAUTH_LOCK_CONNECTIONS = 2;
 const OAUTH_REFRESH_LOCK_TIMEOUT = "40s";
-const connectionConfig = databaseConnection(
-  databaseEnvSchema.parse(process.env)
-);
-const lockPool = postgres(connectionConfig.url, {
-  ...connectionConfig.options,
-  idle_timeout: OAUTH_LOCK_POOL_IDLE_TIMEOUT_SECONDS,
-  max: Math.min(
-    connectionConfig.options.max ?? MAXIMUM_OAUTH_LOCK_CONNECTIONS,
-    MAXIMUM_OAUTH_LOCK_CONNECTIONS
-  ),
-  prepare: false,
-});
+let lockPool: ReturnType<typeof createPostgresPool> | undefined;
+const getLockPool = () =>
+  (lockPool ??= createPostgresPool({
+    max: 2,
+    idle_timeout: 20,
+    prepare: false,
+  }));
 
 const cancelInactiveQuery = (): void => {
   // No advisory-lock query is waiting to be cancelled.
@@ -108,7 +99,7 @@ export const withMcpOAuthRefreshLock = async <Result>(
   signal?.throwIfAborted();
   const cancellation = createRefreshCancellation(signal);
   try {
-    const operation = lockPool.begin(
+    const operation = getLockPool().begin(
       createLockedRefresh({ cancellation, connectorId, run, signal })
     );
     const result = await Promise.race([operation, cancellation.aborted]);

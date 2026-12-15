@@ -53,7 +53,7 @@ vi.mock("@/components/eve/eve-logical-context", () => ({
 vi.mock("@/chatjs/plugins/parallel-responses/logical-response-slots", () => ({
   logicalResponseSlots: () => fixture.group,
 }));
-vi.mock("@/providers/chat-models-provider", () => ({
+vi.mock("@/components/chat/model-catalog", () => ({
   useChatModels: () => ({
     getModelById: () => ({ id: "model", name: "Model" }),
   }),

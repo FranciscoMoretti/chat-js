@@ -1,4 +1,4 @@
-import { disableAutoSnapshot } from "@uiverify/vitest";
+import { disableAutoSnapshot, takeSnapshot } from "@uiverify/vitest";
 import { act, lazy, Suspense, useState } from "react";
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
@@ -25,6 +25,57 @@ const Counter = ({ label }: { readonly label: string }) => {
     </button>
   );
 };
+const SidebarItems = defineSlot<{ readonly label: string }>({ Counter });
+const Sidebar = ({ label }: { readonly label: string }) => {
+  const visible = SidebarItems.useHasContent();
+  return visible ? (
+    <nav aria-label="Workspace">
+      <SidebarItems label={label} />
+    </nav>
+  ) : null;
+};
+const search = definePlugin({
+  id: "search",
+  slots: [
+    slot(SidebarItems, ({ label }) => (
+      <button type="button">Search {label}</button>
+    )),
+  ],
+});
+
+test("local slot items keep their state and props across plugin installs and removal", async () => {
+  const fixture = await mount(<Sidebar label="Workspace" />);
+  try {
+    await expect
+      .element(page.getByRole("button", { name: "Workspace: 0" }))
+      .toBeVisible();
+    const sidebar = (installed: boolean, label: string) => (
+      <Plugins plugins={installed ? [search] : []}>
+        <Sidebar label={label} />
+      </Plugins>
+    );
+    await renderRoot(fixture.root, sidebar(false, "Docs"));
+    await act(async () => {
+      await page.getByRole("button", { name: "Docs: 0" }).click();
+    });
+    await renderRoot(fixture.root, sidebar(true, "Board"));
+    expect(
+      [...fixture.container.querySelectorAll("button")].map(
+        (item) => item.textContent
+      )
+    ).toEqual(["Search Board", "Board: 1"]);
+    await takeSnapshot("sidebar-installed-and-local-items");
+    await renderRoot(fixture.root, sidebar(false, "Docs"));
+    await expect
+      .element(page.getByRole("button", { name: "Docs: 1" }))
+      .toBeVisible();
+    expect(fixture.container.querySelectorAll("button")).toHaveLength(1);
+    await takeSnapshot("sidebar-local-items-only");
+  } finally {
+    await unmount(fixture);
+  }
+});
+
 const counter = definePlugin({
   id: "counter",
   slots: [slot(Actions, Counter)],

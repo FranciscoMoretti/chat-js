@@ -1,8 +1,10 @@
-import type { TurnModelPickerProps } from "@/chatjs/core/chat/turn-model-picker";
+import type {
+  TurnModelPickerProps,
+  SelectedModelValue,
+} from "@/chatjs/core/chat/turn-model-picker";
 import type { SelectedCreation } from "@/lib/eve/creation-contract";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import type { LogicalChatSnapshot } from "@/lib/eve/logical-chat";
-import type { SelectedModelValue } from "@/lib/ai/types";
 
 export const selectedModelIds = (selection: SelectedModelValue): string[] =>
   typeof selection === "string" ? [selection] : [];

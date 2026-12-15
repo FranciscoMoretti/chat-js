@@ -1,4 +1,4 @@
-import { z } from "zod";
+import type { z } from "zod";
 
 import {
   recordEveResponseGroupRejection,
@@ -6,10 +6,9 @@ import {
 } from "./response-group-queries";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
-import { conversationBinding } from "@/lib/eve/contracts";
-import { createEveConversationOperation } from "@/lib/eve/create-conversation-operation";
+import { startConversation } from "@/lib/eve/start-conversation";
 import type { EveResponseGroupResult } from "./response-group-contracts";
-import { eveResponseGroupInput } from "@/chatjs/plugins/parallel-responses/response-group-input";
+import { eveResponseGroupInput } from "./response-group-input";
 
 type CandidateResult = EveResponseGroupResult["candidates"][number];
 
@@ -27,9 +26,9 @@ export const createEveResponseGroup = async (
   const input = eveResponseGroupInput.parse(value);
   const group = await reserveEveResponseGroup(ownerId, input);
   const dispatch = async (
-    candidate: ReadonlyNativeSurface<(typeof group.candidates)[number]>,
-    fork = input.fork
+    candidate: ReadonlyNativeSurface<(typeof group.candidates)[number]>
   ): Promise<CandidateResult> => {
+    const { fork } = input;
     const forkKind = input.forkKind ?? "comparison";
     try {
       await recordEveResponseGroupRejection(
@@ -37,67 +36,25 @@ export const createEveResponseGroup = async (
         group.id,
         candidate.operationId
       );
-      const response = await createEveConversationOperation(ownerId, {
+      const { outcome } = await startConversation(ownerId, {
         message: input.message,
         modelId: candidate.modelId,
         operationId: candidate.operationId,
         selectedTool: input.selectedTool,
         ...(fork ? { fork, forkKind } : { projectId: input.projectId }),
       });
-      if (!response.ok) {
-        const failureBody: unknown = await response.json().catch(() => null);
-        const code = z.object({ code: z.string() }).safeParse(failureBody);
-        // These admission gates report backpressure before candidate dispatch.
-        if (
-          code.success &&
-          ((response.status === 409 && code.data.code === "workspace_busy") ||
-            (response.status === 503 &&
-              code.data.code === "creation_recovery_unavailable"))
-        ) {
-          return { ...candidate, state: "waiting" };
-        }
-        const failure = z
-          .object({
-            code: z.string().optional(),
-            creationRejected: z.literal(true),
-            error: z.string(),
-          })
-          .safeParse(failureBody);
-        if (
-          (response.status === 400 || response.status === 404) &&
-          failure.success
-        ) {
-          const rejection: {
-            error: string;
-            code?: string;
-          } = {
-            error: failure.data.error,
-            ...(failure.data.code === undefined
-              ? {}
-              : { code: failure.data.code }),
-          };
-          await recordEveResponseGroupRejection(
-            ownerId,
-            group.id,
-            candidate.operationId,
-            rejection
-          );
-          return {
-            modelId: candidate.modelId,
-            operationId: candidate.operationId,
-            state: "rejected",
-            ...rejection,
-          };
-        }
-        return { ...candidate, state: "unresolved" };
+      if (outcome.state === "rejected") {
+        await recordEveResponseGroupRejection(
+          ownerId,
+          group.id,
+          candidate.operationId,
+          {
+            error: outcome.error,
+            ...(outcome.code !== undefined && { code: outcome.code }),
+          }
+        );
       }
-      const binding = conversationBinding.parse(await response.json());
-      return {
-        ...candidate,
-        branchId: binding.id,
-        sessionId: binding.sessionId,
-        state: "bound",
-      };
+      return { ...candidate, ...outcome };
     } catch {
       // Network loss and native uncertainty are retried with this exact identity.
       return { ...candidate, state: "unresolved" };

@@ -1,7 +1,7 @@
 import type { WorkflowStepToolContext } from "eve/tools";
 import { storageEnvRequirements } from "@/chatjs/providers/storage-options";
 import { getMissingRequirement } from "@/lib/config-requirements";
-import { eveGeneratedFileUploader } from "@/lib/eve/generated-files";
+import { eveGeneratedFileUploader } from "@/chatjs/integrations/chat/generated-files";
 import type { ResearchArtifact } from "./schemas";
 
 // oxlint-disable-next-line eslint/func-style -- EVE durable steps require declarations.

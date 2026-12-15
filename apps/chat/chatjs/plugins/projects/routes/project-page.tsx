@@ -5,10 +5,18 @@ import { z } from "zod";
 
 import { InternalLink } from "@/components/internal-link";
 import { buttonVariants } from "@/components/ui/button";
-import { EveCreationRecovery } from "@/components/eve/eve-creation-recovery";
-import { EveProjectHome } from "@/chatjs/plugins/projects/ui/eve-project-home";
+import {
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
+  EmptyDescription,
+} from "@/components/ui/empty";
+import {
+  ConversationHome,
+  ProjectRecovery,
+} from "@/chatjs/plugins/projects/routes/conversation-home";
+import { ProjectControls } from "../ui/project-controls";
 import { auth } from "@/lib/auth";
-import { listEveConversations } from "@/lib/db/eve-queries";
 import { getProjectById } from "@/chatjs/plugins/projects/db/project-queries";
 
 const ProjectContent = async ({
@@ -33,16 +41,10 @@ const ProjectContent = async ({
     return (
       <div className="space-y-4 p-4">
         <h1 className="text-xl font-semibold">Project unavailable</h1>
-        <EveCreationRecovery
+        <ProjectRecovery
           missingRequestMessage="This project may have been deleted, or your account may not have access."
-          firstMessage=""
           ownerId={session.user.id}
-          scope={{
-            context: {
-              key: `project:${projectId}`,
-              label: "project",
-            },
-          }}
+          input={{ projectId }}
         />
         <InternalLink
           className={buttonVariants({ variant: "outline" })}
@@ -53,16 +55,24 @@ const ProjectContent = async ({
       </div>
     );
   }
-  const initialPage = await listEveConversations(session.user.id, {
-    projectId,
-    search: "",
-  });
   return (
-    <EveProjectHome
-      initialPage={initialPage}
-      initialProject={project}
+    <ConversationHome
       ownerId={session.user.id}
-    />
+      input={{ projectId }}
+      empty={
+        <Empty className="border p-6">
+          <EmptyHeader>
+            <EmptyTitle>No chats in this project</EmptyTitle>
+            <EmptyDescription>
+              Start a chat to keep conversations organized and re-use project
+              knowledge.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      }
+    >
+      <ProjectControls initialProject={project} />
+    </ConversationHome>
   );
 };
 

@@ -1,3 +1,5 @@
+import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
+import { hasPluginEntry } from "../../../../packages/registry/plugin-entry";
 import { webApplicationIds } from "../../../../packages/registry/applications";
 
 // Host capabilities, separate from what can be installed. Keep this serializable
@@ -22,26 +24,20 @@ export const previewApplication = (item: string) =>
     previewScenes[id].some(({ name }) => name === item)
   ) ?? "chat";
 
-export const livePreviewPlugins = [
-  "streamdown-math",
-  "streamdown-mermaid",
-  "image-viewer",
-  "image-gallery",
-  "video-viewer",
-  "spreadsheet-viewer",
-  "mcp",
-  "sharing",
-  "followup-suggestions",
-  "parallel-responses",
-  "feedback",
-  "projects",
-  "credits",
-  "search",
-  "model-preferences",
-  "attachment-uploads",
-] as const;
-
-export const pluginPreviewLabel = (id: string, hasClient: boolean) => {
+export const pluginPreviewLabel = ({
+  definition,
+  address,
+}: InstallationCatalogItem) => {
+  if (definition?.kind !== "plugin") {
+    return "Tool examples";
+  }
+  const { id } = definition;
+  const live = hasPluginEntry(definition, "app-ui.ts");
+  if (address !== undefined) {
+    return live || hasPluginEntry(definition, "layout-ui.ts")
+      ? "Not previewed"
+      : "Server only";
+  }
   if (
     id === "attachment-uploads" ||
     id === "image-gallery" ||
@@ -52,7 +48,7 @@ export const pluginPreviewLabel = (id: string, hasClient: boolean) => {
   ) {
     return "Sample preview";
   }
-  if (livePreviewPlugins.some((plugin) => plugin === id)) {
+  if (live) {
     return "Live preview";
   }
   if (id === "guest-chat") {
@@ -61,5 +57,7 @@ export const pluginPreviewLabel = (id: string, hasClient: boolean) => {
   if (id === "desktop") {
     return "Desktop app only";
   }
-  return hasClient ? "Not previewed" : "Server only";
+  return hasPluginEntry(definition, "layout-ui.ts")
+    ? "Not previewed"
+    : "Server only";
 };

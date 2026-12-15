@@ -1,3 +1,4 @@
+import { warnMissingChatMounts } from "#cli/utils/plugin-mounts";
 import { projectDirectory } from "#cli/helpers/project-options";
 import { assertUiCompatibility } from "#cli/utils/ui-compatibility";
 import { readInstalledPlugins } from "#cli/utils/installed-plugins";
@@ -5,7 +6,8 @@ import { Command } from "commander";
 import { handleError } from "#cli/utils/handle-error";
 import path from "node:path";
 import { installedWebApp } from "#cli/utils/installed-app";
-import { syncPlugins } from "#cli/utils/sync-plugins";
+import { planPluginRegistrations } from "#cli/utils/sync-plugins";
+import { writeGeneratedFiles } from "#cli/utils/write-generated-files";
 import { readInstalledTools, syncTools } from "#cli/utils/sync-tools";
 
 export const sync = new Command("sync")
@@ -18,12 +20,20 @@ export const sync = new Command("sync")
       if (app === undefined) {
         return;
       }
+      const plugins = await readInstalledPlugins(cwd);
       await assertUiCompatibility(cwd, [
-        ...(await readInstalledPlugins(cwd)),
+        ...plugins,
         ...(await readInstalledTools(cwd)),
       ]);
+      const registrations = await planPluginRegistrations(
+        cwd,
+        plugins,
+        undefined,
+        app
+      );
       await syncTools(cwd);
-      await syncPlugins(cwd, { app });
+      await writeGeneratedFiles(cwd, registrations);
+      warnMissingChatMounts(cwd, plugins, { kind: app });
     } catch (error) {
       handleError(error);
     }

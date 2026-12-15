@@ -3,9 +3,9 @@
 import React, { memo } from "react";
 import type { ComponentProps } from "react";
 import { ModelSettingsLink } from "@/components/chat-slots";
-import { LoginCtaBanner } from "@/components/upgrade-cta/login-cta-banner";
-import { getEnabledFeatures } from "@/lib/features-config";
-import { useChatModels } from "@/providers/chat-models-provider";
+import { LoginCtaBanner } from "@/chatjs/integrations/chat/login-cta-banner";
+import { getEnabledFeatures } from "@/chatjs/ui/features-config";
+import { useChatModels } from "@/components/chat/model-catalog";
 import { useSession } from "@/providers/session-provider";
 import { PopoverButton } from "@/components/popover-button";
 import { ModelSelectorView } from "@/chatjs/ui/model-selector/model-selector-view";

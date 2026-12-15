@@ -2,7 +2,7 @@ import { missingToolConfiguration } from "./tool-configuration";
 import type { LanguageModelMiddleware } from "ai";
 import type { ToolContext } from "eve/tools";
 
-import { availability } from "@/integrations/tools/availability";
+import { toolAvailability as availability } from "@/chatjs/generated/tool-availability";
 
 export type ToolAvailability = (
   session: Pick<ToolContext["session"], "auth" | "parent">

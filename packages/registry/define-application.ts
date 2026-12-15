@@ -16,15 +16,8 @@ export interface ApplicationPolicy {
 }
 
 export interface PluginHost {
-  conversation?: boolean;
+  host: string;
   defaults?: readonly string[];
-  mounts?: readonly {
-    id: string;
-    host: string;
-    entry: string;
-    component: string;
-    binding: string;
-  }[];
 }
 
 export interface Application extends ApplicationPolicy {

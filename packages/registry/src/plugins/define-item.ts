@@ -2,13 +2,11 @@ import type { CreateIcon } from "../../create-icons";
 import type { RegistryItem } from "shadcn/schema";
 import { pluginDefinitionSchema } from "../../metadata";
 import type { PluginDefinition } from "../../metadata";
+import sources from "../source-files.generated.json" with { type: "json" };
 
-type OwnedFile = NonNullable<RegistryItem["files"]>[number] & {
-  target: string;
-};
-type PluginItem = Omit<RegistryItem, "type" | "meta" | "files"> & {
+type PluginItem = Omit<RegistryItem, "type" | "meta" | "files" | "name"> & {
   icon?: CreateIcon;
-  files: OwnedFile[];
+  name: keyof typeof sources.plugins;
 };
 
 export const definePluginItem = (
@@ -17,22 +15,27 @@ export const definePluginItem = (
     PluginDefinition,
     "id" | "kind" | "contractVersion" | "files"
   > = {}
-) => ({
-  ...item,
-  type: "registry:item" as const,
-  meta: {
-    ...(icon && { icon }),
-    chatjs: pluginDefinitionSchema.parse({
-      ...options,
-      contractVersion: 3,
-      kind: "plugin",
-      id: item.name,
-      files: item.files.map(({ target }) => {
-        if (!target.startsWith("~/")) {
-          throw new Error(`Expected an app-relative plugin target: ${target}`);
-        }
-        return target.slice("~/".length);
+) => {
+  const files = sources.plugins[item.name].map((file) => ({
+    path: `src/plugins/${item.name}/${file}`,
+    target: file.startsWith("src/")
+      ? `~/chatjs/plugins/${item.name}/${file.slice("src/".length)}`
+      : `~/${file.slice("adapters/".length)}`,
+    type: "registry:file" as const,
+  }));
+  return {
+    ...item,
+    files,
+    type: "registry:item" as const,
+    meta: {
+      ...(icon && { icon }),
+      chatjs: pluginDefinitionSchema.parse({
+        ...options,
+        contractVersion: 3,
+        kind: "plugin",
+        id: item.name,
+        files: files.map(({ target }) => target.slice("~/".length)),
       }),
-    }),
-  },
-});
+    },
+  };
+};

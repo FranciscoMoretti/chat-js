@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@/trpc/react";
 import type { ChatSuggestionsProps } from "@/chatjs/core/chat/contracts";
 import { followupCompletion } from "./followup-completion";
-import { config } from "@/lib/config";
 
 const EMPTY_SUGGESTIONS: readonly string[] = [];
 const POLL_INTERVAL_MS = 1000;
@@ -26,8 +25,7 @@ export const useEveFollowups = (
       branchId,
       eventId: eventId ?? "",
     }),
-    enabled:
-      config.ai.tools.followupSuggestions.enabled && eventId !== undefined,
+    enabled: eventId !== undefined,
     retry: false,
     refetchInterval: (current) =>
       current.state.status !== "error" &&
@@ -36,7 +34,7 @@ export const useEveFollowups = (
         ? POLL_INTERVAL_MS
         : false,
   });
-  return !config.ai.tools.followupSuggestions.enabled || eventId === undefined
+  return eventId === undefined
     ? EMPTY_SUGGESTIONS
     : (query.data ?? EMPTY_SUGGESTIONS);
 };

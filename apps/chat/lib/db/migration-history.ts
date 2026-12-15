@@ -5,7 +5,7 @@ interface MigrationIdentity {
   readonly hash: string;
 }
 
-/** Tables from the EVE-only baseline plus every retired ChatJS table. */
+/** Tables from fresh app baselines and retired ChatJS tables. */
 const KNOWN_CHATJS_TABLE_NAMES = [
   "account",
   "FactoryBoardAccount",
@@ -17,11 +17,13 @@ const KNOWN_CHATJS_TABLE_NAMES = [
   "EveConversation",
   "EveConversationCopy",
   "EveConversationCopyFile",
+  "EveDispatch",
   "EveDocumentCheckpoint",
   "EveDocumentCheckpointEntry",
   "EveDocumentHead",
   "EveDocumentRevision",
   "EveFileReference",
+  "EveFollowup",
   "EveGuest",
   "EveGuestMessage",
   "EveGuestRate",
@@ -30,12 +32,17 @@ const KNOWN_CHATJS_TABLE_NAMES = [
   "EveNamedDocumentCheckpoint",
   "EveNamedDocumentCheckpointEntry",
   "EveResponseGroup",
+  "EveSearchText",
   "EveStoredFile",
   "EveSubagentSession",
   "EveUsage",
   "EveUsageReconciliation",
   "EveWorkflowBackend",
   "EveVote",
+  "EveWorkspace",
+  "GuestRuntimeRate",
+  "GuestRuntimeSession",
+  "ImageGalleryEntry",
   "McpConnector",
   "McpOAuthSession",
   "Project",

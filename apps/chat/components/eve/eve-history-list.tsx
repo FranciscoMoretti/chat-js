@@ -12,6 +12,8 @@ import { useActiveChatId } from "../chat/chat-navigation";
 import type { JSX as ReactJSX } from "react";
 import React, { useEffect, useRef } from "react";
 
+import { ConversationListItem } from "../chat/conversation-list-item";
+import { Separator } from "@/components/ui/separator";
 import { SidebarChatItem } from "@/components/sidebar-chat-item";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,45 +60,47 @@ const groupLabel = (
   return "Older";
 };
 
-export const EveHistoryList = ({
-  initialPage,
-  ownerId,
-  input,
-  renderItem,
-  empty,
-}: {
+export type ConversationPage = Awaited<ReturnType<typeof listEveConversations>>;
+
+interface HistoryOptions {
   readonly ownerId: string;
-  readonly input?: EveHistoryInput;
-  readonly empty?: React.ReactNode;
-  readonly renderItem?: (
-    item: ReadonlyNativeSurface<
-      Awaited<ReturnType<typeof listEveConversations>>["items"][number]
-    >,
-    index: number
-  ) => Exclude<React.ReactNode, Promise<unknown>>;
-  readonly initialPage?: Awaited<ReturnType<typeof listEveConversations>>;
-}): ReactJSX.Element => {
+  readonly input?: Pick<EveHistoryInput, "projectId">;
+  readonly initialPage?: ConversationPage;
+}
+
+export const useConversationHistory = ({
+  ownerId,
+  initialPage,
+  input,
+}: HistoryOptions) => {
   const trpc = useTRPC();
-  const openDeletion = useEveDeletion();
-  const queryClient = useQueryClient();
-  const search = "";
-  const history = useInfiniteQuery(
+  return useInfiniteQuery(
     trpc.eve.list.infiniteQueryOptions(
-      { ownerScope: ownerId, surface: "sidebar", search, ...input },
+      { ownerScope: ownerId, surface: "sidebar", search: "", ...input },
       {
-        getNextPageParam: (page: {
-          readonly nextCursor: {
-            readonly id: string;
-            readonly isPinned: boolean;
-            readonly updatedAt: string;
-          } | null;
-        }) => page.nextCursor,
+        getNextPageParam: (page: ReadonlyNativeSurface<ConversationPage>) =>
+          page.nextCursor,
         initialData: initialPage
           ? { pageParams: [null], pages: [initialPage] }
           : undefined,
       }
     )
   );
+};
+
+export const ConversationList = ({
+  history,
+  variant,
+  empty,
+}: {
+  readonly history: ReturnType<typeof useConversationHistory>;
+  readonly variant: "sidebar" | "list";
+  readonly empty?: React.ReactNode;
+}): ReactJSX.Element => {
+  const trpc = useTRPC();
+  const openDeletion = useEveDeletion();
+  const queryClient = useQueryClient();
+  const flat = variant === "list";
   const conversations =
     history.data?.pages.flatMap(
       (
@@ -169,7 +173,7 @@ export const EveHistoryList = ({
     return true;
   });
   const { rename, pin } = useEveMetadataMutations();
-  const grouped = renderItem
+  const grouped = flat
     ? [{ items: filtered, label: "" }]
     : [
         "Pinned",
@@ -188,9 +192,9 @@ export const EveHistoryList = ({
   const { setOpenMobile } = useSidebar();
   return (
     <SidebarGroup
-      className={renderItem ? "p-0" : "group-data-[collapsible=icon]:hidden"}
+      className={flat ? "p-0" : "group-data-[collapsible=icon]:hidden"}
     >
-      {!renderItem && <SidebarGroupLabel>Chats</SidebarGroupLabel>}
+      {!flat && <SidebarGroupLabel>Chats</SidebarGroupLabel>}
       {grouped
         .filter(
           (group: Readonly<{ items: readonly unknown[] }>) => group.items.length
@@ -227,23 +231,31 @@ export const EveHistoryList = ({
                         </li>
                       );
                     }
-                    if (renderItem) {
-                      return renderItem(item, index);
+                    const actions = {
+                      chat: item,
+                      onDelete: () => {
+                        openDeletion(item);
+                      },
+                      pluginActions: <ChatActions chat={item} />,
+                      onRename: async (id: string, title: string) => {
+                        await rename.mutateAsync({ id, title });
+                      },
+                    };
+                    if (flat) {
+                      return (
+                        <li key={item.id}>
+                          {index > 0 && <Separator />}
+                          <ConversationListItem {...actions} />
+                        </li>
+                      );
                     }
                     return (
                       <SidebarChatItem
-                        chat={item}
+                        {...actions}
                         isActive={selectedIdentity.data?.chatId === item.id}
                         key={item.id}
-                        onDelete={() => {
-                          openDeletion(item);
-                        }}
-                        pluginActions={<ChatActions chat={item} />}
                         onPin={(id, isPinned) => {
                           pin.mutate({ id, isPinned });
-                        }}
-                        onRename={async (id, title) => {
-                          await rename.mutateAsync({ id, title });
                         }}
                         setOpenMobile={setOpenMobile}
                       />
@@ -299,4 +311,9 @@ export const EveHistoryList = ({
         ))}
     </SidebarGroup>
   );
+};
+
+export const EveHistoryList = (props: HistoryOptions): ReactJSX.Element => {
+  const history = useConversationHistory(props);
+  return <ConversationList history={history} variant="sidebar" />;
 };

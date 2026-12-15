@@ -18,8 +18,8 @@ import type { TurnModelPickerProps } from "@/chatjs/core/chat/turn-model-picker"
 import { ModelSelector } from "@/chatjs/integrations/chat/model-selector";
 import { config } from "@/lib/config";
 import { selectedModelIds } from "./selected-model-ids";
-import { useChatModels } from "@/providers/chat-models-provider";
-import { useDefaultModel } from "@/providers/default-model-provider";
+import { useChatModels } from "@/components/chat/model-catalog";
+import { useDefaultModel } from "@/components/chat/model-preference";
 
 const stopEventPropagation = (event: {
   readonly stopPropagation: () => void;

@@ -25,7 +25,6 @@ test("separates declared composition, native entry points and ordinary framework
   expect(result.integrations).toEqual([
     "integrations/chat/server.ts",
     "integrations/database.ts",
-    "integrations/routers.ts",
   ]);
   expect(result.nativeEntryPoints).toEqual([
     { path: "agent/hooks/projects.ts", convention: "EVE hooks" },
@@ -48,7 +47,9 @@ test("reports plugin startup wiring from its owned instrumentation entry", () =>
     },
     []
   );
-  expect(result.integrations).toEqual(["integrations/instrumentation.ts"]);
+  expect(result.registrations).toEqual([
+    "chatjs/generated/installed-instrumentation.ts",
+  ]);
 });
 test("describes custom tool definitions without evaluating them", () => {
   const result = installationActivation(
@@ -81,4 +82,53 @@ test("reports native root configuration, markdown instructions and nested EVE to
     "agent/tools/notes/create.ts",
   ]);
   expect(result.frameworkFiles).toEqual(["agent/lib/helper.ts"]);
+});
+
+test("plugin filenames report real generated targets and only existing customization modules", () => {
+  const result = installationActivation(
+    {
+      id: "example",
+      kind: "plugin",
+      contractVersion: 3,
+      files: [
+        "app-ui.ts",
+        "layout-ui.ts",
+        "turn-models.ts",
+        "submit-turn.ts",
+        "creation-handler.ts",
+        "lib/router.ts",
+      ].map((file) => `chatjs/plugins/example/${file}`),
+    },
+    []
+  );
+  expect(result.integrations).toEqual([]);
+  expect(result.registrations).toEqual(
+    [
+      "installed-app-ui",
+      "installed-creation",
+      "installed-layout",
+      "installed-submit-turn",
+      "installed-turn-models",
+    ].map((name) => `chatjs/generated/${name}.ts`)
+  );
+});
+
+test("Board search only reports registrations supported by its host", () => {
+  const result = installationActivation(
+    {
+      id: "board-search",
+      kind: "plugin",
+      contractVersion: 3,
+      requiresHost: "board",
+      files: [
+        "chatjs/plugins/board-search/board-search.tsx",
+        "chatjs/plugins/board-search/app-ui.ts",
+        "chatjs/plugins/board-search/chat-server.ts",
+      ],
+    },
+    []
+  );
+  expect(result.registrations).toEqual([
+    "chatjs/generated/installed-app-ui.ts",
+  ]);
 });

@@ -468,6 +468,6 @@ it("rejects mismatched app plugins from flags before staging", async () => {
       app: "chat",
       plugin: ["board-search"],
     }),
-    /thread-search host/u
+    /board host/u
   );
 });

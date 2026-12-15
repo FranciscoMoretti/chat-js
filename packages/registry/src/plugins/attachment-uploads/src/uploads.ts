@@ -17,18 +17,18 @@ import { processFilesForUpload } from "./upload-prep";
 
 const deliverFiles = async (
   files: readonly File[],
+  attachmentCount: number,
   onUploaded: AttachmentUploadInput["onUploaded"],
   reportError: (message: string) => void
 ): Promise<void> => {
   try {
-    const result = await processFilesForUpload([...files], config.attachments);
-    if (
-      result.stillOversized.length > 0 ||
-      result.unsupportedFiles.length > 0
-    ) {
-      reportError(
-        "Some files could not be attached. Use images or PDFs within the upload size limit."
-      );
+    const result = await processFilesForUpload(
+      files,
+      config.attachments,
+      attachmentCount
+    );
+    if (result.error !== undefined) {
+      reportError(result.error);
     }
     for (const file of result.files) {
       try {
@@ -70,16 +70,13 @@ export const useAttachmentUploads = ({
       reportError("Sign in to attach files.");
       return;
     }
-    if (files.length + currentCount.current > 16) {
-      reportError("Attach at most 16 files per message.");
-      return;
-    }
     lock.current = true;
     setUploadQueue(
       files.map((file: ReadonlyNativeSurface<File>): string => file.name)
     );
     await deliverFiles(
       files,
+      currentCount.current,
       (attachment) => {
         currentCount.current += 1;
         onUploaded(attachment);

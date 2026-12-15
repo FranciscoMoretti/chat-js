@@ -21,7 +21,7 @@ Export a namespaced tRPC `router` from `router.ts`. For example, the MCP router 
 
 For startup instrumentation, add `instrumentation.ts` to the descriptor's `files` list and default-export an `InstrumentationRegistration` function. The app loads that entry when it runs startup hooks.
 
-Export `chatUi` from `chat-ui.ts` and bind its components to typed slots. Use `layout-ui.ts` with a `layoutUi` export for global layout components.
+Export `appUi` from `app-ui.ts` and bind its components to typed slots. Use `layout-ui.ts` with a `layoutUi` export for global layout components.
 
 ```tsx
 "use client";
@@ -31,7 +31,7 @@ import { definePlugin, slot } from "@/chatjs/core/ui/slots";
 import { ConnectorsControl } from "./composer";
 import { ConnectorsSettingsLink } from "./settings";
 
-export const chatUi = definePlugin({
+export const appUi = definePlugin({
   id: "mcp",
   slots: [
     slot(ComposerExtensions, ConnectorsControl),
@@ -54,7 +54,7 @@ For example, this excerpt from the MCP descriptor shows how the file list regist
   "uiBase": "base",
   "id": "mcp",
   "kind": "plugin",
-  "files": ["chatjs/plugins/mcp/router.ts", "chatjs/plugins/mcp/chat-ui.ts"]
+  "files": ["chatjs/plugins/mcp/router.ts", "chatjs/plugins/mcp/app-ui.ts"]
 }
 ```
 
@@ -69,7 +69,7 @@ Database schema paths must belong to `chatjs/plugins/<id>/`. Sync composes them 
 Use the [registry index](/registry/create#define-the-index) as a template. Replace the entire `text-stats` item with your plugin. For a plugin named `my-plugin`, make these changes in `registry.json`.
 
 1. Set `name` to `my-plugin`, keep `type` as `registry:item`, and list your plugin's dependencies.
-2. Replace the tool files with your plugin files. Map `my-plugin/plugin.json` to `~/chatjs/plugins/my-plugin/plugin.json` and `my-plugin/chat-ui.ts` to `~/chatjs/plugins/my-plugin/chat-ui.ts`. Include every component imported by the UI entry point.
+2. Replace the tool files with your plugin files. Map `my-plugin/plugin.json` to `~/chatjs/plugins/my-plugin/plugin.json` and `my-plugin/app-ui.ts` to `~/chatjs/plugins/my-plugin/app-ui.ts`. Include every component imported by the UI entry point.
 3. Copy the contents of `plugin.json` into `meta.chatjs`. Use `kind: "plugin"`, set `id` to `my-plugin`, and list the installed implementation paths in `files` without the `~/` prefix.
 
 Run `bunx shadcn@latest build` in `my-registry`. The item name determines the output filename, `public/r/my-plugin.json`.

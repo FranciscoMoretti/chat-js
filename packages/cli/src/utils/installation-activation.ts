@@ -1,18 +1,15 @@
-import { hasPluginEntry } from "../../../registry/plugin-entry";
+import { pluginRoutes } from "../../../registry/plugin-entry";
 import {
   pluginDefinitionSchema,
   toolDefinitionSchema,
 } from "../../../registry/metadata";
-import type {
-  PluginDefinition,
-  ToolDefinition,
-} from "../../../registry/metadata";
+import type { ToolDefinition } from "../../../registry/metadata";
 
 const nextEntry =
   /^(?:src\/)?app\/(?:.*\/)?(?<entry>page|layout|route|loading|error|not-found|template|default|global-error)\.[jt]sx?$/u;
-// Native authored paths used by EVE 0.80.1. Helpers outside these conventions stay unclassified.
+// EVE discovers entry points relative to the starter’s worker directory.
 const eveEntries = [
-  /^agent\/(?:subagents\/[^/]+\/)*(?<entry>hooks|tools|channels)\/.+\.[cm]?[jt]s$/u,
+  /^agent\/(?:subagents\/[^/]+\/)*(?<entry>hooks|tools|channels|instrumentation|connections|extensions)\/.+\.[cm]?[jt]s$/u,
   /^agent\/(?:subagents\/[^/]+\/)*(?<entry>agent|sandbox)\.[cm]?[jt]s$/u,
   /^agent\/(?:subagents\/[^/]+\/)*(?<entry>instructions|system)(?:\/[^/]+)?\.(?:md|[cm]?[jt]s)$/u,
 ];
@@ -22,26 +19,6 @@ const enabledNames = (
   entries: readonly (readonly [string, unknown])[]
 ): string[] =>
   entries.filter(([, enabled]) => Boolean(enabled)).map(([name]) => name);
-
-const pluginIntegrations = (value: PluginDefinition): string[] =>
-  enabledNames([
-    ["chat/server", hasPluginEntry(value, "chat-server.ts")],
-    ["billing", hasPluginEntry(value, "billing.ts")],
-    ["auth/signed-out", hasPluginEntry(value, "signed-out.tsx")],
-    ["chat/session-profiles", value.sessionAuthenticator],
-    ["cleanup", hasPluginEntry(value, "cleanup.ts")],
-    ["auth/server", hasPluginEntry(value, "auth-server.ts")],
-    ["auth/form", hasPluginEntry(value, "auth-form.tsx")],
-    ["auth/sign-out", hasPluginEntry(value, "sign-out.ts")],
-    ["navigation", hasPluginEntry(value, "navigation.ts")],
-    ["database", value.databaseSchemas?.length],
-    ["routers", hasPluginEntry(value, "router.ts")],
-    ["instrumentation", hasPluginEntry(value, "instrumentation.ts")],
-    ["layout", hasPluginEntry(value, "layout-ui.ts")],
-    ["chat/ui", hasPluginEntry(value, "chat-ui.ts")],
-    ["chat/uploads", hasPluginEntry(value, "uploads.ts")],
-    ["chat/model-visibility", hasPluginEntry(value, "model-visibility.ts")],
-  ]);
 
 const toolIntegrations = (value: ToolDefinition): string[] =>
   enabledNames([
@@ -61,21 +38,10 @@ const toolIntegrations = (value: ToolDefinition): string[] =>
       ),
     ],
     ["tools/configuration", value.config],
-    ["tools/availability", value.availabilityExport],
-    ["tools/providers", value.slot],
   ]);
 
-/** Inventory descriptor wiring and known native path conventions; never execute source. */
-export const installationActivation = (
-  metadata: unknown,
-  paths: readonly string[]
-) => {
-  const plugin = pluginDefinitionSchema.safeParse(metadata);
-  const tool = toolDefinitionSchema.safeParse(metadata);
-  const integrations = new Set([
-    ...(plugin.success ? pluginIntegrations(plugin.data) : []),
-    ...(tool.success ? toolIntegrations(tool.data) : []),
-  ]);
+export const nativeEntries = (paths: readonly string[], workerRoot = ".") => {
+  const prefix = workerRoot === "." ? "" : `${workerRoot}/`;
   const nativeEntryPoints: { path: string; convention: string }[] = [];
   const frameworkFiles: string[] = [];
   for (const file of [...new Set(paths)].toSorted()) {
@@ -83,8 +49,9 @@ export const installationActivation = (
       continue;
     }
     const next = nextEntry.exec(file);
+    const workerFile = file.startsWith(prefix) ? file.slice(prefix.length) : "";
     const eve = eveEntries
-      .map((pattern) => pattern.exec(file))
+      .map((pattern) => pattern.exec(workerFile))
       .find((match) => match !== null);
     if (next) {
       nativeEntryPoints.push({
@@ -98,18 +65,45 @@ export const installationActivation = (
       });
     } else if (
       file.startsWith("app/") ||
-      file.startsWith("agent/") ||
+      workerFile.startsWith("agent/") ||
       file.startsWith("src/app/")
     ) {
       frameworkFiles.push(file);
+    }
+  }
+  return { nativeEntryPoints, frameworkFiles };
+};
+
+/** Inventory descriptor wiring and known native path conventions; never execute source. */
+export const installationActivation = (
+  metadata: unknown,
+  paths: readonly string[]
+) => {
+  const plugin = pluginDefinitionSchema.safeParse(metadata);
+  const tool = toolDefinitionSchema.safeParse(metadata);
+  const integrations = new Set(tool.success ? toolIntegrations(tool.data) : []);
+  const registrations = new Set<string>();
+  if (plugin.success) {
+    const definition = plugin.data;
+    for (const { registration, integration } of pluginRoutes(definition)) {
+      registrations.add(registration);
+      if (integration !== undefined) {
+        integrations.add(integration);
+      }
+    }
+    if ((definition.databaseSchemas?.length ?? 0) > 0) {
+      integrations.add("database");
+      registrations.add("installed-database");
     }
   }
   return {
     integrations: [...integrations]
       .toSorted()
       .map((name) => `integrations/${name}.ts`),
-    nativeEntryPoints,
-    frameworkFiles,
+    registrations: [...registrations]
+      .toSorted()
+      .map((name) => `chatjs/generated/${name}.ts`),
+    ...nativeEntries(paths),
     note: "Native entries match framework path conventions; exports and framework configuration determine activation. Other framework files are source, not confirmed entry points. Database schemas do not apply migrations.",
   };
 };
@@ -120,6 +114,9 @@ export const formatActivation = (
   [
     ...inventory.integrations.map(
       (file) => `  App-owned composition (preserved): ${file}`
+    ),
+    ...inventory.registrations.map(
+      (file) => `  Generated registration: ${file}`
     ),
     ...inventory.nativeEntryPoints.map(
       (entry) => `  Native convention (${entry.convention}): ${entry.path}`

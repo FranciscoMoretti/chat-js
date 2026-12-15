@@ -1,3 +1,4 @@
+import { safeStreamQuery } from "@/lib/eve/session-requests";
 import { EveWorkspaceBusyError } from "@/lib/db/eve-workspace-turns";
 import {
   dispatchEveOnce,
@@ -21,22 +22,18 @@ import { getBoundEveConversationForSession } from "@/lib/db/eve-queries";
 import { rejectEveCommand } from "@/lib/eve/command-rejection";
 import { EVE_MESSAGE_OPERATION_HEADER } from "@/lib/eve/message-delivery";
 import { loadEveModelDefinition } from "@/lib/eve/model-selection";
-import { getEveConnectionOptions } from "@/lib/eve/connection-options";
+import { readConversationSnapshot } from "@/lib/eve/conversation-snapshot";
 import { prepareEveMessage } from "@/lib/eve/prepare-message";
 import { resolveEvePrincipal } from "@/lib/eve/principal";
 import {
   activeResponseModel,
   responseModelReferences,
 } from "@/lib/eve/response-model";
-import {
-  parseSessionRequest,
-  safeStreamQuery,
-  sameOrigin,
-} from "@/lib/eve/request-policy";
+import { parseSessionRequest, sameOrigin } from "@/lib/eve/request-policy";
 import { eveRequest } from "@/lib/eve/server";
 import { EveSteerRejectedError } from "@/lib/eve/steer-rejected";
 import { relayResponse } from "./relay-response";
-import { Client, conversationOf } from "eve/client";
+import { conversationOf } from "eve/client";
 import { z } from "zod";
 
 const HTTP_BAD_REQUEST = 400;
@@ -103,10 +100,11 @@ const steeringAttachmentModel = async (
   if (fileKeys.length === 0) {
     return undefined;
   }
-  const client = new Client(getEveConnectionOptions(ownerId));
-  const { events } = await client.sessions
-    .attach(sessionId)
-    .snapshot({ signal: AbortSignal.timeout(ATTACHMENT_MODEL_TIMEOUT_MS) });
+  const { events } = await readConversationSnapshot({
+    ownerId,
+    sessionId,
+    timeoutMs: ATTACHMENT_MODEL_TIMEOUT_MS,
+  });
   const modelId = activeResponseModel(
     conversationOf(events).view,
     responseModelReferences(events)

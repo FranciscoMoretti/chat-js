@@ -387,8 +387,8 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   expect(await installedFile("app.config.ts").text()).toContain(
     'slackDelivery: "eve"'
   );
-  const search = "chatjs/generated/installed-board-search.ts";
-  const chatSearch = "chatjs/plugins/search/db/search-schema.ts";
+  const search = "chatjs/generated/installed-app-ui.ts";
+  const chatSearch = "chatjs/plugins/search/search-schema.ts";
   expect(await Bun.file(nodePath.join(cwd, "app.config.ts")).text()).toContain(
     'boardBackend: "postgres"'
   );
@@ -398,9 +398,14 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   const deployment = await Bun.file(nodePath.join(cwd, "vercel.json")).text();
   expect(deployment).not.toContain("experimentalTriggers");
   expect(await Bun.file(nodePath.join(cwd, search)).text()).toContain(
-    "plugins/board-search"
+    "plugins/board-search/app-ui"
   );
   expect(await Bun.file(nodePath.join(cwd, chatSearch)).exists()).toBe(false);
+  expect(await installedFile("components/board-slots.tsx").exists()).toBe(true);
+  expect(
+    await installedFile("chatjs/ui/search/search-results-view.tsx").exists()
+  ).toBe(true);
+  expect(await installedFile("agent/hooks/search.ts").exists()).toBe(false);
   expect(
     recipe.artifacts?.some((file) =>
       file.content.includes("FactoryBoardAccount")
@@ -497,9 +502,9 @@ it("creates a Board with its selected Search plugin and replays the worker and m
       nodePath.join(minimal, "integrations/factory/agent/channels/slack.ts")
     ).exists()
   ).toBe(false);
-  expect(await Bun.file(nodePath.join(minimal, search)).text()).toContain(
-    "undefined"
-  );
+  const emptyUi = await Bun.file(nodePath.join(minimal, search)).text();
+  expect(emptyUi).toContain("installedAppPlugins: readonly UiPlugin[] = []");
+  expect(emptyUi).not.toContain("plugins/board-search");
   expect(
     await Bun.file(
       nodePath.join(minimal, "chatjs/plugins/board-search/board-search.tsx")
@@ -1010,10 +1015,13 @@ assert.equal(result.text, "External gateway works.");
       nodePath.join(cwd, "probe-config.ts"),
       `import { getProvider } from "files-sdk/providers";
 import config from "./agent.config";
+import { config as web } from "./lib/config";
 import { applyDefaults } from "./lib/ai-config";
 import { aiConfigSchema } from "./lib/ai-config";
 import assert from "node:assert/strict";
 assert.ok(getProvider("vercel-blob"));
+assert.equal("ai" in web, false);
+assert.equal("agentOptions" in web, false);
 assert.equal(applyDefaults(config).ai.gateway, "${gateway}");
 assert.equal(aiConfigSchema.safeParse({ ...applyDefaults(config).ai, tools: { ...applyDefaults(config).ai.tools, image: {} } }).success, ${gateway === "vercel"});
 assert.equal(aiConfigSchema.safeParse({ ...applyDefaults(config).ai, gateway: "${other}" }).success, false);
@@ -1021,7 +1029,12 @@ assert.equal(aiConfigSchema.safeParse({ ...applyDefaults(config).ai, workflows: 
 assert.equal(aiConfigSchema.safeParse({ ...applyDefaults(config).ai, tools: { ...applyDefaults(config).ai.tools, image: { default: "" } } }).success, false);
 ${
   gateway === "vercel"
-    ? ""
+    ? `const { processFilesForUpload } = await import("./chatjs/plugins/attachment-uploads/upload-prep");
+const photo = new File(["sample"], "flowers.jpg", { type: "image/jpeg" });
+const markdown = new File(["note"], "notes.md", { type: "text/markdown" });
+const prepared = await processFilesForUpload([photo, markdown], web.attachments);
+assert.deepEqual(prepared.files, [photo]);
+assert.ok(prepared.error);`
     : `const ai = applyDefaults(config).ai;
 assert.equal(aiConfigSchema.safeParse({ ...ai, tools: { ...ai.tools, video: {} } }).success, false);
 assert.equal(aiConfigSchema.safeParse({ ...ai, tools: { ...ai.tools, video: { default: "unsupported" } } }).success, false);`
@@ -1314,7 +1327,7 @@ for (const installAtCreation of [false, true]) {
       nodePath.join(cwd, "mcp-setup-probe.ts"),
       `import assert from "node:assert/strict";
 import descriptor from "./chatjs/plugins/mcp/plugin.json";
-import { requireCredentials } from "./lib/required-credentials";
+import { requireCredentials } from "./chatjs/plugins/mcp/required-credentials";
 assert.throws(() => requireCredentials("mcp", descriptor.envRequirements, {NODE_ENV: "test"}), /Missing credentials for mcp: MCP_ENCRYPTION_KEY/);
 requireCredentials("mcp", descriptor.envRequirements, {NODE_ENV: "test", MCP_ENCRYPTION_KEY: "test"});
 `

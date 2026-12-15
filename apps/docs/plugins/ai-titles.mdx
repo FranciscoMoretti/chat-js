@@ -59,9 +59,9 @@ Make these temporary edits in your installed `chatjs/plugins/ai-titles/generate-
 +import { devToolsMiddleware } from "@ai-sdk/devtools";
 +import { generateText, wrapLanguageModel } from "ai";
 
--      model: await getLanguageModel(config.ai.workflows.title),
+-      model: await resolveAuxiliaryModel(agentConfig.workflows.title),
 +      model: wrapLanguageModel({
-+        model: await getLanguageModel(config.ai.workflows.title),
++        model: await resolveAuxiliaryModel(agentConfig.workflows.title),
 +        middleware: devToolsMiddleware(),
 +      }),
 ```

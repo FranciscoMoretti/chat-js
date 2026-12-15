@@ -9,7 +9,6 @@ const MAX_TURN_IDENTIFIER_LENGTH = 200;
 const MIN_INPUT_RESPONSES = 1;
 const MAX_INPUT_RESPONSES = 16;
 
-const streamIndex = /^\d{1,12}$/u;
 const sessionPath =
   /^\/eve\/v1\/session\/(?<sessionId>[A-Za-z0-9_-]+)(?:\/(?<operation>stream|cancel))?$/u;
 const message = z
@@ -79,31 +78,6 @@ const parseSessionRequest = (
     schema: action === "cancel" ? cancel : z.union([message, respond]),
   };
 };
-const safeStreamQuery = (
-  params: ReadonlyNativeSurface<URLSearchParams>
-): URLSearchParams | null => {
-  const result = new URLSearchParams();
-  for (const [key, value] of params) {
-    if (result.has(key)) {
-      return null;
-    }
-    if (key === "startIndex") {
-      if (!streamIndex.test(value)) {
-        return null;
-      }
-    } else if (
-      !(
-        ((key === "includeTailIndex" || key === "streamControlVersion") &&
-          value === "1") ||
-        (key === "follow" && value === "false")
-      )
-    ) {
-      return null;
-    }
-    result.set(key, value);
-  }
-  return result;
-};
 const sameOrigin = (
   request: ReadonlyNativeSurface<Request>,
   origin: string
@@ -118,4 +92,4 @@ const sameOrigin = (
   );
 };
 
-export { parseSessionRequest, safeStreamQuery, sameOrigin };
+export { parseSessionRequest, sameOrigin };

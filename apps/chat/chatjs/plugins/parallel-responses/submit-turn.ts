@@ -1,13 +1,9 @@
-import { submitTurn as submitSingleTurn } from "@/lib/eve/single-turn";
-import type { TurnDestinations } from "@/lib/eve/single-turn";
+import type { TurnContribution } from "@/lib/eve/creation-contract";
 
-export const submitTurn = async (
-  modelIds: readonly string[],
-  destinations: TurnDestinations
-): Promise<void> => {
-  if (modelIds.length > 1) {
-    await destinations.forkFromHere(modelIds);
-    return;
+export const submitTurn: TurnContribution = async (modelIds, destinations) => {
+  if (modelIds.length <= 1) {
+    return { status: "declined" };
   }
-  await submitSingleTurn(modelIds, destinations);
+  await destinations.forkFromHere(modelIds);
+  return { status: "handled" };
 };

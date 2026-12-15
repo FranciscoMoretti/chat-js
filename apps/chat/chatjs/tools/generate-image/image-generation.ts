@@ -4,8 +4,8 @@ import { generateImage, generateText } from "ai";
 import type { FileUIPart } from "ai";
 import type { FileUploader } from "@/lib/file-storage";
 import type { ImageModelSelection } from "./image-model";
-import type { ToolModelProvider } from "@/lib/ai/tool-context";
-import type { createEveToolCost } from "@/lib/eve/tool-cost";
+import type { ToolModelProvider } from "@/chatjs/integrations/media/tool-context";
+import type { MediaGeneration } from "@/chatjs/integrations/media/media-generation";
 import { createModuleLogger } from "@/lib/logger";
 import { collectEditImages } from "./image-input";
 import type { generateImageResult } from "./schemas";
@@ -50,7 +50,7 @@ interface ImageGenerationOptions {
     name: string;
   }> | null;
   readonly startMs: number;
-  readonly costAccumulator?: Readonly<ReturnType<typeof createEveToolCost>>;
+  readonly costAccumulator?: Readonly<MediaGeneration["costAccumulator"]>;
   readonly abortSignal?: Readonly<AbortSignal>;
   readonly storeFile: ImageStoreFile;
   readonly modelProvider: Readonly<ToolModelProvider>;
@@ -127,6 +127,7 @@ const runGenerateImageTraditional = async (
   const prompt = await traditionalPrompt(options);
   const res = await generateImage({
     abortSignal: options.abortSignal,
+    maxRetries: 0,
     model: options.modelProvider.createImageModel(modelId),
     prompt,
   });
@@ -247,6 +248,7 @@ const runGenerateImageMultimodal = async (
   );
   const res = await generateText({
     abortSignal: options.abortSignal,
+    maxRetries: 0,
     messages: [{ content: userContent, role: "user" }],
     model: options.modelProvider.createLanguageModel(selection.modelId),
     providerOptions: multimodalProviderOptions(selection.modelId),
@@ -269,4 +271,4 @@ const runGenerateImageMultimodal = async (
   return await storeMultimodalImage(options, selection, imageFile);
 };
 export { runGenerateImageTraditional, runGenerateImageMultimodal };
-export type { ImageGenerationOptions, GeneratedImageResult, ImageStoreFile };
+export type { ImageGenerationOptions, GeneratedImageResult };

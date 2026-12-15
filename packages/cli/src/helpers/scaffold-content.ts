@@ -21,6 +21,14 @@ const unitTest = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
 const REPOSITORY_ONLY_FILES = new Set([
   "agent/channels/slack.ts",
   "agent/connections/notion.ts",
+  "docs/single-agent-verification.md",
+  "docs/cleanup.md",
+  "scripts/worktree-setup.sh",
+  "components/test-dom-harness.ts",
+  "hooks/use-media-query.tsx",
+  "tests/fixtures/eve-subagent-tool.ts",
+  "tests/visual-capture.css",
+  "CHANGELOG.md",
 
   ...researchAgentFiles,
   "tests/native-research-runtime.ts",
@@ -31,6 +39,10 @@ const REPOSITORY_ONLY_FILES = new Set([
   "components/model-toolbar-visual-fixture.tsx",
   "components/ui/layout-primitives-visual-fixture.tsx",
   "components/ui/ui-primitives-visual-fixture.tsx",
+  // Only the visual fixture imports these. Native setup installs each copied primitive.
+  "components/ui/button-group.tsx",
+  "components/ui/progress.tsx",
+  "components/ui/toggle.tsx",
   "evalite.config.ts",
   "playwright.visual.config.ts",
   "playwright.guest.config.ts",

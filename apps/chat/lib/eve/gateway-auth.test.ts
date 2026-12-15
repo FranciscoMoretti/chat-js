@@ -2,6 +2,10 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { authenticateEveGateway } from "./gateway-auth";
 
+vi.mock("@/integrations/tools/selection", () => ({
+  selectableToolNames: new Set(["fixtureTool"]),
+}));
+
 const mocks = vi.hoisted(() => ({
   child: vi.fn(),
   deleting: vi.fn(),
@@ -143,9 +147,9 @@ it("ordinary owner access cannot manage internal sandbox resources", async () =>
 it("accepts only a known tool selection as a gateway attribute", async () => {
   const command = request("/eve/v1/session", "POST");
   command.headers.delete("x-chatjs-deletion");
-  command.headers.set("x-chatjs-tool", "generateImage");
+  command.headers.set("x-chatjs-tool", "fixtureTool");
   expect(await authenticateEveGateway(command)).toMatchObject({
-    attributes: { selectedTool: "generateImage" },
+    attributes: { selectedTool: "fixtureTool" },
   });
   command.headers.set("x-chatjs-tool", "server__arbitrary");
   expect(await authenticateEveGateway(command)).toBeNull();

@@ -31,7 +31,7 @@
     "tag": "beta"
   },
   "scripts": {
-    "build": "bun scripts/generate-composer-icons.ts && bun build.ts",
+    "build": "bun scripts/source-index.ts && bun scripts/generate-composer-icons.ts && bun build.ts",
     "prepublishOnly": "bun run build",
     "test:types": "tsc --noEmit && tsc --noEmit -p scripts/tsconfig.json",
     "test:unit": "bun test src",
@@ -42,7 +42,7 @@
     "check": "bun run test:types && bun run test:unit && bun run test:visual",
     "lint": "oxlint . && oxfmt --check .",
     "format": "oxfmt --write .",
-    "demo:check": "bun test test/demo-check.test.ts",
+    "demo:check": "bun scripts/source-index.ts --check && bun test test/demo-check.test.ts",
     "demo:sync": "bun scripts/demo-sync.ts"
   },
   "devDependencies": {

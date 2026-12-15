@@ -3,7 +3,7 @@ import { publishResearchReport } from "@/agent/lib/research/delivery";
 import { testToolContext } from "../../tests/helpers/eve-tool-context";
 
 const upload = vi.hoisted(() => vi.fn());
-vi.mock("./generated-files", () => ({
+vi.mock("@/chatjs/integrations/chat/generated-files", () => ({
   eveGeneratedFileUploader: () => upload,
 }));
 vi.mock("@/chatjs/providers/storage-options", () => ({

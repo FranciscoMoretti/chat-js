@@ -20,8 +20,8 @@ vi.mock("@/integrations/chat/models", () => ({
   webModels: mocks.modelSettings,
 }));
 vi.mock("@/integrations/billing", () => ({ billing: mocks.billing }));
-vi.mock("@/integrations/chat/session-profiles", () => ({
-  sessionProfiles: [],
+vi.mock("@/chatjs/generated/installed-session-profiles", () => ({
+  installedSessionProfiles: [],
 }));
 vi.mock("./model-selection", () => ({
   loadDefaultEveWebModelId: mocks.defaultModel,

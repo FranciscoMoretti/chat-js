@@ -1,3 +1,4 @@
+import { verifyCustomizedChat } from "./customized-chat";
 import { verifyInstallationParity } from "./installation-parity";
 import { generateInstallation } from "../../registry/scripts/installation-generator";
 import { encodeAppPreset } from "../../registry/app-preset";
@@ -60,7 +61,21 @@ const expectedTables: Record<(typeof selections)[number], readonly string[]> = {
   "guest-chat": ["GuestRuntimeSession", "GuestRuntimeRate"],
 };
 
-const verifyPickerFiles = async (cwd: string, selection: string) => {
+const verifyFeatureFiles = async (cwd: string, selection: string) => {
+  const expectedFiles = [
+    ["chatjs/integrations/chat/chat-transcript.tsx", ["guest-chat", "sharing"]],
+    ["chatjs/integrations/chat/scoped-sessions.ts", ["guest-chat"]],
+    ["chatjs/plugins/guest-chat/README.md", ["guest-chat"]],
+    ["chatjs/plugins/projects/routes/conversation-workspace.tsx", ["projects"]],
+    ["chatjs/integrations/media/media-generation.ts", []],
+    ["components/ui/drawer.tsx", []],
+    ["components/test-dom-harness.ts", []],
+  ] as const;
+  for (const [file, owners] of expectedFiles) {
+    expect(existsSync(path.join(cwd, file))).toBe(
+      owners.some((id) => id === selection)
+    );
+  }
   for (const route of [
     "chatjs/plugins/parallel-responses/parallel-response-picker.tsx",
     "chatjs/plugins/parallel-responses/submit-turn.ts",
@@ -107,7 +122,10 @@ const verifyPickerFiles = async (cwd: string, selection: string) => {
       : "@/lib/eve/default-turn-models"
   );
   expect(
-    await readFile(path.join(cwd, "integrations/chat/model-picker.ts"), "utf-8")
+    await readFile(
+      path.join(cwd, "components/eve/eve-conversation.tsx"),
+      "utf-8"
+    )
   ).toContain("@/chatjs/generated/installed-turn-models");
 };
 
@@ -129,6 +147,18 @@ export const testChatPluginSelections = (
   root: string,
   cliEntry: string
 ): void => {
+  it("customized Chat retains application mounts through plugin installation and removal", async () => {
+    const name = "customized-chat";
+    await run(root, [
+      "node",
+      cliEntry,
+      "create",
+      name,
+      "--yes",
+      ...createPluginArgs("none", baseSelection),
+    ]);
+    await verifyCustomizedChat(path.join(root, name), cliEntry);
+  }, 300_000);
   it.each([...selections])(
     "chat plugins: %s installs and compiles independently",
     async (selection) => {
@@ -164,7 +194,7 @@ export const testChatPluginSelections = (
       expect(existsSync(path.join(cwd, "electron/package.json"))).toBe(
         selection === "desktop"
       );
-      await verifyPickerFiles(cwd, selection);
+      await verifyFeatureFiles(cwd, selection);
       expect(
         [
           "app/api/agent-response-groups/route.ts",
@@ -232,6 +262,10 @@ export const testChatPluginSelections = (
       }
       await verifyInstallationParity(cwd, installed, name);
       await run(cwd, ["bun", "run", "test:types"]);
+      if (["none", "projects"].includes(selection)) {
+        await run(cwd, ["bun", "run", "lint"]);
+        await run(cwd, ["bun", "run", "test:unit"]);
+      }
       if (selection === "desktop") {
         const companion = path.join(cwd, "electron");
         await run(companion, ["bun", "install"]);

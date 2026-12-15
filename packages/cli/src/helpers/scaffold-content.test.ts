@@ -55,6 +55,9 @@ test.each([
       "lib/eve/research-delivery.test.ts",
       "lib/eve/tool-usage.test.ts",
       "lib/eve/model-runtime.test.ts",
+      "docs/single-agent-verification.md",
+      "scripts/worktree-setup.sh",
+      "components/test-dom-harness.ts",
       "tests/native-research-runtime.ts",
       "tests/fixtures/eve-oauth-mcp-server.ts",
       "tests/fixtures/eve-oauth-mcp-server.test.ts",
@@ -105,7 +108,7 @@ test.each([
       "lib/eve/message-delivery.test.ts",
       "chatjs/generated/tools.ts",
       "chatjs/core/ui/slots.tsx",
-      "chatjs/plugins/example/chat-ui.ts",
+      "chatjs/plugins/example/app-ui.ts",
       "chatjs/tools/example/tool.ts",
       "chatjs/providers/gateway.ts",
     ];

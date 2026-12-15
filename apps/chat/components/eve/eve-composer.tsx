@@ -17,8 +17,8 @@ import { ContextBar } from "@/components/context-bar";
 import { Composer } from "@/components/composer/composer";
 import type { UiToolName } from "@/lib/ai/types";
 import type { DraftAttachment } from "@/lib/eve/draft";
-import { useChatModels } from "@/providers/chat-models-provider";
-import { useDefaultModel } from "@/providers/default-model-provider";
+import { useChatModels } from "@/components/chat/model-catalog";
+import { useDefaultModel } from "@/components/chat/model-preference";
 import { useAvailableTools } from "../composer/tool-availability";
 
 import type { useEveAttachments } from "./use-eve-attachments";

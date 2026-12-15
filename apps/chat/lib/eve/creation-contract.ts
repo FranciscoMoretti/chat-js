@@ -2,7 +2,6 @@ import type { z } from "zod";
 import type { createConversationInput, conversationBinding } from "./contracts";
 import type { ReadonlyEveMessageInput } from "./readonly-message-types";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-import type { CreationScope } from "./creation-storage";
 
 export type SingleCreation = z.output<typeof createConversationInput>;
 export type SelectedCreation =
@@ -25,7 +24,32 @@ export interface CreationHandler {
   resolve: (
     storage: StorageAccess,
     ownerId: string,
-    operation: ReadonlyNativeSurface<SelectedCreation>,
-    scope?: ReadonlyNativeSurface<CreationScope>
+    operation: ReadonlyNativeSurface<SelectedCreation>
   ) => Promise<z.output<typeof conversationBinding>>;
 }
+
+/** Only an explicit decline permits the host to start its own operation. */
+export type Contribution<T> =
+  | { status: "declined" }
+  | { status: "handled"; value: T };
+export interface CreationContribution {
+  parse: (
+    ...args: Parameters<CreationHandler["parse"]>
+  ) => Contribution<SelectedCreation>;
+  prepare: (
+    ...args: Parameters<CreationHandler["prepare"]>
+  ) => Contribution<SelectedCreation>;
+  resolve: (
+    ...args: Parameters<CreationHandler["resolve"]>
+  ) => Promise<Contribution<Awaited<ReturnType<CreationHandler["resolve"]>>>>;
+}
+
+export interface TurnDestinations {
+  sendToSession: (modelId: string) => Promise<void>;
+  forkFromHere: (modelIds: readonly string[]) => Promise<void>;
+}
+
+export type TurnContribution = (
+  modelIds: readonly string[],
+  destinations: Pick<TurnDestinations, "forkFromHere">
+) => Promise<{ status: "handled" | "declined" }>;

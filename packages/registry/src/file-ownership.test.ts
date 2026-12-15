@@ -6,14 +6,18 @@ import { expect, test } from "bun:test";
 import { classifyImport, inventoryFiles, targetPath } from "./file-ownership";
 import { installationItems, itemClaims } from "./installation-ownership";
 import {
-  localImports,
+  importBindings,
   localImportTarget,
   resolveImports,
 } from "./ownership-imports";
 import { demoInstallation } from "../installation";
 import { registry } from "../registry";
 import { shouldCopyChatAppFile } from "../../cli/src/helpers/scaffold-content";
-import { crossingStatus } from "./ownership-policy";
+import {
+  browserViolations,
+  canReadGatewaySecret,
+  crossingStatus,
+} from "./ownership-policy";
 
 test("ownership follows explicit targets even outside plugin directories", () => {
   const inventory = inventoryFiles(
@@ -169,7 +173,8 @@ test("crossings preserve direction and distinguish another installable", () => {
       plugin,
       { ...core, path: "lib/eve/session-identity.ts" },
       false,
-      []
+      [],
+      "isAccountSession"
     )
   ).toBe("public-core-contract");
 });
@@ -184,7 +189,7 @@ test("static, type-only, re-export and lazy dependencies are inspected without p
     const module = require('./required');
     import external from 'react';
   `;
-  expect(localImports(source, "fixture.ts")).toEqual([
+  expect([...importBindings(source, "fixture.ts").imports.keys()]).toEqual([
     "@/contracts",
     "./internal",
     "./lazy",
@@ -233,8 +238,18 @@ test("resolver emits inventory-compatible edges and excludes outside modules", a
     );
     expect(result).toEqual({
       edges: [
-        { from: "lib/entry.ts", to: "lib/core.ts" },
-        { from: "lib/entry.ts", to: "lib/theme.css" },
+        {
+          from: "lib/entry.ts",
+          to: "lib/core.ts",
+          names: ["value"],
+          runtime: true,
+        },
+        {
+          from: "lib/entry.ts",
+          to: "lib/theme.css",
+          names: ["*"],
+          runtime: true,
+        },
       ],
       unresolved: [],
     });
@@ -255,8 +270,140 @@ test("a public primitive does not grant access to application tables or services
     ]
   );
   const status = (file: string) =>
-    crossingStatus(feature, inventoryFiles([file], [])[0], false, []);
-  expect(status("components/ui/button.tsx")).toBe("public-core-contract");
+    crossingStatus(
+      feature,
+      inventoryFiles([file], [])[0],
+      false,
+      [],
+      "MessageActions"
+    );
+  expect(status("components/ui/button.tsx")).toBe("shared-primitive");
+  expect(status("components/chat-slots.tsx")).toBe("public-core-contract");
+  expect(status("components/chat/chat-sidebar.tsx")).toBe("needs-review");
   expect(status("lib/db/schema.ts")).toBe("needs-review");
+  expect(status("lib/db/client.ts")).toBe("needs-review");
+  const [schema] = inventoryFiles(["lib/db/schema.ts"], []);
+  expect(
+    crossingStatus(
+      { ...feature, path: "chatjs/plugins/sample/sample-queries.ts" },
+      schema,
+      false,
+      [],
+      "eveChat"
+    )
+  ).toBe("public-core-contract");
   expect(status("lib/private.ts")).toBe("needs-review");
+});
+
+test("an interface never exposes sibling exports, including renamed or indirect imports", () => {
+  const [feature] = inventoryFiles(
+    [],
+    [{ owner: "sample", source: "src", target: "chatjs/plugins/sample/ui.ts" }]
+  );
+  const [history] = inventoryFiles(["components/eve/eve-history-list.tsx"], []);
+  const source = `
+    import { ConversationList as List, type ConversationPage as Page } from "./history";
+    export { EveHistoryList as Sibling } from "./history";
+    type Private = import("./history").Hidden;
+    export * from "./history";
+    import * as namespace from "./other";
+    import("./lazy");
+    require(variable);
+  `;
+  const { imports } = importBindings(source, "ui.ts");
+  const status = (name: string) =>
+    crossingStatus(feature, history, false, [], name);
+  expect([...(imports.get("./history") ?? [])].map(status)).toEqual([
+    "public-core-contract",
+    "public-core-contract",
+    "needs-review",
+    "needs-review",
+    "needs-review",
+  ]);
+  expect(imports.get("./other")).toEqual(new Set(["*"]));
+  expect(imports.get("./lazy")).toEqual(new Set(["*"]));
+  expect(imports.has("./<computed-module>")).toBe(true);
+});
+
+test("only the designated scoped session integration may import gateway signing material", () => {
+  const [signer] = inventoryFiles(
+    [],
+    [
+      {
+        owner: "scoped-sessions",
+        source: "src",
+        target: "chatjs/integrations/chat/session-credentials.ts",
+      },
+    ]
+  );
+  expect(canReadGatewaySecret(signer)).toBe(true);
+  expect(canReadGatewaySecret({ ...signer, owners: ["guest-chat"] })).toBe(
+    false
+  );
+  expect(
+    importBindings('process.env["EVE_GATEWAY_SECRET"]', "plugin.ts")
+      .referencesGatewaySecret
+  ).toBe(true);
+  const [env] = inventoryFiles(["lib/eve/connection-env.ts"], []);
+  expect(crossingStatus(signer, env, false, [], "getEveEnv")).toBe(
+    "server-integration"
+  );
+  expect(
+    crossingStatus(
+      { ...signer, owners: ["guest-chat"] },
+      env,
+      false,
+      [],
+      "getEveEnv"
+    )
+  ).toBe("needs-review");
+  expect(
+    crossingStatus(
+      { ...signer, path: "chatjs/plugins/guest-chat/auth.ts" },
+      env,
+      false,
+      [],
+      "getEveEnv"
+    )
+  ).toBe("needs-review");
+  expect(crossingStatus(signer, env, false, [], "*")).toBe("needs-review");
+});
+
+test("type-only dependencies do not put server settings in the browser", () => {
+  const client = importBindings(
+    '// header\n"use client"; import type { Config } from "./agent"; import { render } from "./view";',
+    "app.tsx"
+  );
+  expect(client.directive).toBe("use client");
+  expect([...client.runtime]).toEqual(["./view"]);
+  const graph = new Map([
+    ["page", ["./view"]],
+    ["./view", ["page", "lib/agent-config.ts"]],
+  ]);
+  expect(browserViolations(["page"], graph)).toEqual([
+    "Server dependency reached from client: page -> ./view -> lib/agent-config.ts",
+  ]);
+});
+
+test("generated registration only accepts the conventional entry export", () => {
+  const [registration] = inventoryFiles(
+    ["chatjs/generated/installed-app-ui.ts"],
+    []
+  );
+  const [entry] = inventoryFiles(
+    [],
+    [
+      {
+        owner: "search",
+        source: "src",
+        target: "chatjs/plugins/search/app-ui.ts",
+      },
+    ]
+  );
+  expect(crossingStatus(registration, entry, true, [], "appUi")).toBe(
+    "framework-convention"
+  );
+  expect(crossingStatus(registration, entry, true, [], "helper")).toBe(
+    "needs-review"
+  );
 });

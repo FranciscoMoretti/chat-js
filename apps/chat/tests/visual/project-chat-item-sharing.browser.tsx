@@ -6,7 +6,7 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { checkChatItemSharing } from "./chat-item-sharing.fixture";
-import { ProjectChatItem } from "@/chatjs/plugins/projects/ui/project-chat-item";
+import { ConversationListItem } from "@/components/chat/conversation-list-item";
 import { mountNative } from "@/tests/visual/native-eve-fixture";
 import { unmount } from "@/tests/visual/primitive-mount";
 
@@ -34,7 +34,7 @@ const UpdatingProject = (): React.JSX.Element => {
   const [updatedAt, setUpdatedAt] = useState("2026-09-25T09:55:00Z");
   return (
     <>
-      <ProjectChatItem
+      <ConversationListItem
         chat={{
           id: "clock-chat",
           title: "Clock conversation",

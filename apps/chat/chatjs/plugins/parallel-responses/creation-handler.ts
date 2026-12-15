@@ -1,13 +1,12 @@
-import { creationHandler as single } from "@/lib/eve/single-creation";
-import type { CreationHandler } from "@/lib/eve/creation-contract";
+import type { CreationContribution } from "@/lib/eve/creation-contract";
 import { eveResponseGroupInput } from "./response-group-input";
 import { resolveModelGroup } from "./create-response-group";
 
-export const creationHandler: CreationHandler = {
+export const creationHandler: CreationContribution = {
   parse(input) {
     return input !== null && typeof input === "object" && "modelIds" in input
-      ? eveResponseGroupInput.parse(input)
-      : single.parse(input);
+      ? { status: "handled", value: eveResponseGroupInput.parse(input) }
+      : { status: "declined" };
   },
   prepare(input, modelIds, saved) {
     if (saved) {
@@ -19,15 +18,23 @@ export const creationHandler: CreationHandler = {
             : "Recover the saved conversation before starting a comparison."
         );
       }
-      return saved;
+      return comparison
+        ? { status: "handled", value: saved }
+        : { status: "declined" };
     }
     return modelIds.length > 1
-      ? eveResponseGroupInput.parse({ ...input, modelIds })
-      : single.prepare(input, modelIds);
+      ? {
+          status: "handled",
+          value: eveResponseGroupInput.parse({ ...input, modelIds }),
+        }
+      : { status: "declined" };
   },
-  async resolve(storage, ownerId, operation, scope) {
+  async resolve(storage, ownerId, operation) {
     return "modelIds" in operation
-      ? await resolveModelGroup(storage, ownerId, operation, scope)
-      : await single.resolve(storage, ownerId, operation, scope);
+      ? {
+          status: "handled",
+          value: await resolveModelGroup(storage, ownerId, operation),
+        }
+      : { status: "declined" };
   },
 };

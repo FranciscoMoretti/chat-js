@@ -4,8 +4,8 @@ import { findSessionProfile } from "./session-profile";
 const mocks = vi.hoisted(() => ({
   profiles: new Array<{ authenticator: string; instructions: string }>(),
 }));
-vi.mock("@/integrations/chat/session-profiles", () => ({
-  sessionProfiles: mocks.profiles,
+vi.mock("@/chatjs/generated/installed-session-profiles", () => ({
+  installedSessionProfiles: mocks.profiles,
 }));
 
 test("removed application policies reject their persisted sessions without native fallback", () => {

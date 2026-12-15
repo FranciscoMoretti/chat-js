@@ -9,7 +9,7 @@ import { page } from "vitest/browser";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { ReasonSearchResearchProgress } from "@/chatjs/tools/deep-research/progress";
 import { ResearchTasks } from "@/chatjs/tools/deep-research/tasks";
-import type { ResearchUpdate } from "@/tools/platform/research-updates-schema";
+import type { ResearchUpdate } from "@/chatjs/tools/deep-research/research-updates-schema";
 
 const updates: ResearchUpdate[] = [
   {

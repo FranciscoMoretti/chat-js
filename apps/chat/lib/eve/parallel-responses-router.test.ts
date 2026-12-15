@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/server", () => ({ after: mocks.after }));
 vi.mock("next/headers", () => ({ headers: () => new Headers() }));
+vi.mock("@/integrations/chat/server", () => ({
+  chat: { afterCreate: mocks.afterCreate },
+}));
 vi.mock("@/lib/auth", () => ({ auth: {} }));
 vi.mock("@/lib/eve/principal", () => ({
   resolveEvePrincipal: mocks.principal,
@@ -17,9 +20,7 @@ vi.mock("@/lib/env", () => ({ env: { APP_URL: "http://localhost:3790" } }));
 vi.mock("@/chatjs/plugins/parallel-responses/response-group", () => ({
   createEveResponseGroup: mocks.create,
 }));
-vi.mock("@/lib/chat-after-create", () => ({
-  runChatAfterCreate: mocks.afterCreate,
-}));
+vi.mock("@/lib/db/eve-title", () => ({ settleEveRootFallbackTitle: vi.fn() }));
 
 const input = {
   message: "Compare",

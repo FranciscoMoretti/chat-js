@@ -1,3 +1,10 @@
+import {
+  applications,
+  pluginIssue,
+  requestedPluginIssue,
+  hasAppPlugins,
+} from "../applications";
+import { defineApplication } from "../define-application";
 import { expect, test } from "bun:test";
 import {
   encodeAppPreset,
@@ -91,8 +98,32 @@ test("presets cannot smuggle a plugin into an incompatible host", () => {
     ).toThrow("conversation host");
   }
   expect(() => readInstallationInput('{"plugins":["board-search"]}')).toThrow(
-    "thread-search host"
+    "board host"
   );
   const valid = { app, plugins: ["@chatjs/board-search"], tools: [] };
   expect(decodeAppPreset(encodeAppPreset(valid))).toEqual(valid);
+});
+
+test("a new web starter opts into its own slot contract without an installer allowlist", () => {
+  const starter = defineApplication((z) => ({
+    ...applications.chat,
+    selection: z.strictObject({ kind: z.literal("notebook") }),
+    label: "Notebook",
+    template: "notebook-app",
+    plugins: { host: "notebook" },
+  }));
+  expect(requestedPluginIssue(starter, "@custom/index")).toBeUndefined();
+  expect(
+    pluginIssue(starter, { id: "index", requiresHost: "notebook" })
+  ).toBeUndefined();
+  expect(
+    pluginIssue(starter, { id: "history", requiresHost: "notebook" })
+  ).toBeUndefined();
+  expect(requestedPluginIssue(starter, "board-search")).toContain("board host");
+  expect(requestedPluginIssue(starter, "search")).toContain(
+    "conversation host"
+  );
+  const plain = { ...starter, plugins: undefined };
+  expect(hasAppPlugins(plain)).toBe(false);
+  expect(requestedPluginIssue(plain, "@custom/index")).toBeDefined();
 });

@@ -4,7 +4,7 @@
   "id": "video-viewer",
   "kind": "plugin",
   "files": [
-    "chatjs/plugins/video-viewer/chat-ui.ts",
+    "chatjs/plugins/video-viewer/app-ui.ts",
     "chatjs/plugins/video-viewer/viewer-action.tsx"
   ]
 }

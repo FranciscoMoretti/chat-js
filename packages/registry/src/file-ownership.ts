@@ -55,6 +55,8 @@ const inventoryFiles = (
 interface ImportEdge {
   readonly from: string;
   readonly to: string;
+  readonly names: readonly string[];
+  readonly runtime: boolean;
 }
 
 /** Report crossings without silently declaring existing imports public contracts. */

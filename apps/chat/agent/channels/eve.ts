@@ -9,8 +9,8 @@ export default eveChannel({
       return await authenticateEveGateway(request);
     },
     async (request) => {
-      const { sessionProfiles } =
-        await import("../../integrations/chat/session-profiles");
+      const { installedSessionProfiles: sessionProfiles } =
+        await import("../../chatjs/generated/installed-session-profiles");
       for (const profile of sessionProfiles) {
         // oxlint-disable-next-line eslint/no-await-in-loop -- Authenticators run in order and stop at the first match, as in the native channel auth chain.
         const identity = await profile.authenticate?.(request);

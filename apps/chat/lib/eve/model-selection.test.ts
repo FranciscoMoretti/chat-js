@@ -1,7 +1,11 @@
-import { MockLanguageModelV3 } from "ai/test";
+import { MockLanguageModelV4 } from "ai/test";
 import { expect, test, vi } from "vitest";
 
-import { loadEveModelDefinition, resolveEveModel } from "./model-selection";
+import {
+  loadEveModelDefinition,
+  resolveAuxiliaryModel,
+  resolveEveModel,
+} from "./model-selection";
 
 const { discoverModels } = vi.hoisted(() => ({
   discoverModels: vi.fn().mockResolvedValue([
@@ -34,7 +38,7 @@ const { discoverModels } = vi.hoisted(() => ({
       id: "xai-model",
       owned_by: "xai",
       pricing: {},
-      tags: [],
+      tags: ["reasoning"],
       type: "language",
     },
     { id: "disabled", pricing: {}, tags: [], type: "language" },
@@ -45,10 +49,21 @@ const { discoverModels } = vi.hoisted(() => ({
 vi.mock("../ai/active-gateway", () => ({
   getActiveGateway: () => ({
     createLanguageModel: (id: string) =>
-      new MockLanguageModelV3({
-        doGenerate: vi
-          .fn()
-          .mockRejectedValue(new Error(`provider model: ${id}`)),
+      new MockLanguageModelV4({
+        doGenerate:
+          id === "xai-model"
+            ? vi.fn().mockResolvedValue({
+                content: [
+                  { type: "text", text: "<think>hidden</think>Visible title" },
+                ],
+                finishReason: { unified: "stop", raw: "stop" },
+                usage: {
+                  inputTokens: { total: 1 },
+                  outputTokens: { total: 4 },
+                },
+                warnings: [],
+              })
+            : vi.fn().mockRejectedValue(new Error(`provider model: ${id}`)),
         modelId: id,
         provider: "test",
       }),
@@ -109,6 +124,24 @@ test.each(providerOptionCases)(
     expect(resolved.modelOptions.providerOptions).toEqual(expected);
   }
 );
+
+test("only auxiliary xAI reasoning selections remove thinking tags from generated text", async () => {
+  const reasoning = await resolveAuxiliaryModel("xai-model-reasoning");
+  expect(reasoning.modelId).toBe("xai-model");
+  const extracted = await reasoning.doGenerate({ prompt: [] });
+  expect(extracted.content).toMatchObject([
+    { type: "reasoning", text: "hidden" },
+    { type: "text", text: "Visible title" },
+  ]);
+  const plain = await resolveAuxiliaryModel("xai-model");
+  const unmodified = await plain.doGenerate({ prompt: [] });
+  expect(unmodified.content).toEqual([
+    { type: "text", text: "<think>hidden</think>Visible title" },
+  ]);
+  await expect(resolveAuxiliaryModel("disabled")).rejects.toThrow(
+    "not available"
+  );
+});
 
 test("the logical reasoning identity still dispatches to the original provider model", async () => {
   const resolved = await resolveEveModel("thinking-reasoning");

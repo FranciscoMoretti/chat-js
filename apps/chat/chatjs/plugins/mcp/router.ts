@@ -2,8 +2,8 @@ import type {
   ConnectionStatusResult,
   DiscoveryResult,
 } from "@/chatjs/plugins/mcp/oauth/cache";
-import { MCP_NAME_MAX_LENGTH, generateMcpNameId } from "@/lib/ai/mcp-name-id";
-import { MissingCredentialsError } from "@/lib/required-credentials";
+import { MCP_NAME_MAX_LENGTH, generateMcpNameId } from "./connector-name";
+import { MissingCredentialsError } from "@/chatjs/plugins/mcp/required-credentials";
 import { TRPCError } from "@trpc/server";
 import { assertUrlIsSafeToFetch } from "guarded-fetch";
 import { z } from "zod";
@@ -18,7 +18,7 @@ import {
   removeMcpClient,
 } from "@/chatjs/plugins/mcp/oauth/mcp-client-manager";
 import { createModuleLogger } from "@/lib/logger";
-import { installedPlugins } from "@/integrations/plugin-catalog";
+import { installedPlugins } from "@/chatjs/generated/installed";
 import {
   createMcpConnector,
   deleteMcpConnector,

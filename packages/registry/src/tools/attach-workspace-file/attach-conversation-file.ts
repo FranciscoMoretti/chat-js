@@ -1,6 +1,6 @@
 import type { WorkflowStepToolContext } from "eve/tools";
 import type { z } from "zod";
-import { eveGeneratedFileUploader } from "@/lib/eve/generated-files";
+import { eveGeneratedFileUploader } from "@/chatjs/integrations/chat/generated-files";
 import { resolveEveConversationScope } from "@/lib/eve/conversation-scope";
 import { attachSandboxFile } from "./attach";
 import type { attachWorkspaceFileInput } from "./schemas";

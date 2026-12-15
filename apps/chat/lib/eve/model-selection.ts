@@ -1,3 +1,7 @@
+import type { LanguageModelV4 } from "@ai-sdk/provider";
+import { extractReasoningMiddleware, wrapLanguageModel } from "ai";
+import type { AppModelId } from "@/lib/ai/app-model-id";
+
 import { agentConfig } from "@/lib/agent-config";
 import type { ModelData } from "@/lib/ai/model-data";
 import { loadModelCatalog } from "@/lib/ai/model-catalog";
@@ -6,6 +10,7 @@ import {
   getDefaultWebChatModelId,
 } from "@/lib/ai/web-chat-models";
 import {
+  createGatewayLanguageModel,
   EveModelUnavailableError,
   loadEveModelDefinition as loadModel,
   resolveConfiguredModel,
@@ -37,5 +42,28 @@ const loadEveModelDefinition = async (requestedId?: string) =>
   );
 const resolveEveModel = async (requestedId?: string) =>
   await resolveConfiguredModel(requestedId ?? defaultEveWebModelId);
+
+/** Direct text generation keeps provider IDs and separates inline xAI reasoning from text. */
+const resolveAuxiliaryModel = async (
+  modelId: AppModelId
+): Promise<LanguageModelV4> => {
+  const model = await loadEveModelDefinition(modelId);
+  const languageProvider = createGatewayLanguageModel(model.apiModelId);
+
+  if (!model.reasoning || model.owned_by !== "xai") {
+    return languageProvider;
+  }
+
+  return wrapLanguageModel({
+    middleware: extractReasoningMiddleware({ tagName: "think" }),
+    model: languageProvider,
+  });
+};
+
 export { EveModelUnavailableError } from "./resolve-model";
-export { loadDefaultEveWebModelId, loadEveModelDefinition, resolveEveModel };
+export {
+  loadDefaultEveWebModelId,
+  loadEveModelDefinition,
+  resolveAuxiliaryModel,
+  resolveEveModel,
+};

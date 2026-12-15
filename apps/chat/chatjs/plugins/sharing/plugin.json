@@ -4,8 +4,9 @@
   "id": "sharing",
   "kind": "plugin",
   "files": [
+    "app/(chat)/share/[id]/page.tsx",
+    "chatjs/plugins/sharing/app-ui.ts",
     "chatjs/plugins/sharing/chat-server.ts",
-    "chatjs/plugins/sharing/chat-ui.ts",
     "chatjs/plugins/sharing/public-conversation.ts",
     "chatjs/plugins/sharing/queries.ts",
     "chatjs/plugins/sharing/router.ts",
@@ -15,8 +16,6 @@
     "chatjs/plugins/sharing/ui/share-menu-item.tsx",
     "chatjs/plugins/sharing/ui/share-menu-surface.tsx",
     "chatjs/plugins/sharing/ui/shared-badge.tsx",
-    "chatjs/plugins/sharing/ui/transcript-messages.tsx",
-    "chatjs/plugins/sharing/ui/shared-page.tsx",
-    "app/(chat)/share/[id]/page.tsx"
+    "chatjs/plugins/sharing/ui/shared-page.tsx"
   ]
 }

@@ -139,6 +139,14 @@ test("failed native creation never issues a browser credential", async () => {
   expect(await response.json()).not.toHaveProperty("credential");
 });
 
+test("rejects an unsafe session identifier before binding or issuing browser access", async () => {
+  mocks.fetch.mockResolvedValue(Response.json({ sessionId: "session/other" }));
+  const response = await POST(request({ modelId: "openai/gpt-5-nano" }));
+  expect(response.status).toBe(HTTP_STATUS.badGateway);
+  expect(mocks.bind).not.toHaveBeenCalled();
+  expect(await response.json()).not.toHaveProperty("credential");
+});
+
 test("protected custom-domain bootstrap uses this deployment rather than a separate registered worker", async () => {
   settings.VERCEL = "1";
   settings.VERCEL_URL = "deployment.vercel.app";
@@ -168,5 +176,6 @@ test("never sends a creation credential to a request-derived host", async () => 
     })
   );
   expect(response.status).toBe(HTTP_STATUS.serviceUnavailable);
+  expect(mocks.create).not.toHaveBeenCalled();
   expect(mocks.fetch).not.toHaveBeenCalled();
 });

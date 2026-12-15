@@ -3,9 +3,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { startLocalEveGuestCleanup } from "@/chatjs/plugins/guest-chat/guest-scheduler";
 
 const mocks = vi.hoisted(() => ({
-  available: vi.fn(),
   runtimeCleanup: vi.fn(),
   env: {
+    WORKFLOW_POSTGRES_URL: "postgres://localhost/workflow",
+    EVE_INTERNAL_ORIGIN: "http://localhost:3000",
     DATABASE_URL: "postgresql://localhost/fixture",
 
     EVE_GATEWAY_SECRET: "local-fixture-secret",
@@ -13,9 +14,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 vi.mock("../env", () => ({ env: mocks.env }));
-vi.mock("./local-deletion-available", () => ({
-  localDeletionAvailable: mocks.available,
-}));
+
 vi.mock("@/chatjs/plugins/guest-chat/guest-cleanup", () => ({
   cleanupGuestRuntimeSessions: mocks.runtimeCleanup,
 }));
@@ -27,7 +26,7 @@ beforeEach(() => {
 
   mocks.env.EVE_GATEWAY_SECRET = "local-fixture-secret";
   mocks.env.DATABASE_URL = "postgresql://localhost/fixture";
-  mocks.available.mockReturnValue(true);
+  mocks.env.EVE_INTERNAL_ORIGIN = "http://localhost:3000";
   mocks.runtimeCleanup.mockResolvedValue({
     deletedCount: 0,
     pendingCount: 0,
@@ -109,9 +108,9 @@ test.each([
 );
 
 test("remote worker or World and a config disabled after startup cannot sweep", async () => {
-  mocks.available.mockReturnValue(false);
+  mocks.env.EVE_INTERNAL_ORIGIN = "https://remote.example";
   expect(startLocalEveGuestCleanup()).toBeUndefined();
-  mocks.available.mockReturnValue(true);
+  mocks.env.EVE_INTERNAL_ORIGIN = "http://localhost:3000";
   mocks.runtimeCleanup.mockResolvedValue({
     deletedCount: 0,
     pendingCount: 0,

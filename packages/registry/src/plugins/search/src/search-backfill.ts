@@ -1,8 +1,6 @@
-import { Client } from "eve/client";
-
 import { indexEveSearchText } from "@/chatjs/plugins/search/search-queries";
 
-import { getEveConnectionOptions } from "@/lib/eve/connection-options";
+import { readConversationSnapshot } from "@/lib/eve/conversation-snapshot";
 import type { EveSearchText } from "./search-text";
 import { eveEventSearchText } from "./search-text";
 
@@ -21,10 +19,11 @@ export const backfillEveSearchConversation = async (
   branchId: string,
   sessionId: string
 ): Promise<void> => {
-  const client = new Client(getEveConnectionOptions(ownerId));
-  const snapshot = await client.sessions
-    .attach(sessionId)
-    .snapshot({ signal: AbortSignal.timeout(SEARCH_SNAPSHOT_TIMEOUT_MS) });
+  const snapshot = await readConversationSnapshot({
+    ownerId,
+    sessionId,
+    timeoutMs: SEARCH_SNAPSHOT_TIMEOUT_MS,
+  });
   let batch: EveSearchText[] = [];
   for (const event of snapshot.events) {
     for (const entry of eveEventSearchText(event)) {

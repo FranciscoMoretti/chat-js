@@ -1,7 +1,6 @@
 import { definePluginItem } from "../define-item";
-import registryPackage from "../../../package.json";
+import registryPackage from "../../../package.json" with { type: "json" };
 
-const files = ["chat-ui.ts", "viewer-action.tsx", "load.ts", "preview.tsx"];
 export const spreadsheetViewerItem = definePluginItem(
   {
     name: "spreadsheet-viewer",
@@ -14,12 +13,10 @@ export const spreadsheetViewerItem = definePluginItem(
       "papaparse",
       "@types/papaparse",
     ],
-    registryDependencies: ["@chatjs/spreadsheet-grid"],
-    files: files.map((file) => ({
-      path: `src/plugins/spreadsheet-viewer/src/${file}`,
-      target: `~/chatjs/plugins/spreadsheet-viewer/${file}`,
-      type: "registry:file" as const,
-    })),
+    registryDependencies: [
+      "@chatjs/artifact-download",
+      "@chatjs/spreadsheet-grid",
+    ],
   },
   {
     uiBase: "base",

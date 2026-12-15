@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { MissingCredentialsError } from "@/lib/required-credentials";
+import { MissingCredentialsError } from "@/chatjs/plugins/mcp/required-credentials";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";

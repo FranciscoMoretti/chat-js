@@ -14,8 +14,8 @@ import { useEveDeliveryReceipt } from "./use-eve-delivery-receipt";
 
 import { MessageResponses } from "@/components/chat-slots";
 import { submitTurn } from "@/chatjs/generated/installed-submit-turn";
-import { TurnModelPicker } from "@/integrations/chat/model-picker";
 import {
+  TurnModelPicker,
   selectedModelIds,
   PendingResponseCards,
   editSelection,

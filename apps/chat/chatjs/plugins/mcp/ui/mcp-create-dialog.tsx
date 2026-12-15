@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { MCP_NAME_MAX_LENGTH } from "@/lib/ai/mcp-name-id";
+import { MCP_NAME_MAX_LENGTH } from "../connector-name";
 import { config } from "@/lib/config";
 import { useTRPC } from "@/trpc/react";
 

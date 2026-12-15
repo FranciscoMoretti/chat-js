@@ -5,6 +5,7 @@ import {
   readGuestCredential,
 } from "@/chatjs/plugins/guest-chat/guest-credential";
 import { authenticateDisposableGuest } from "@/chatjs/plugins/guest-chat/guest-auth";
+import { signSessionClaims } from "@/chatjs/integrations/chat/session-credentials";
 import { randomUUID } from "node:crypto";
 
 vi.mock("./connection-env", () => ({
@@ -53,6 +54,9 @@ test("credentials are signed, expire, and cannot be edited to name another sessi
   const original = claims();
   const token = issueGuestCredential(original);
   expect(readGuestCredential(token)).toEqual(original);
+  expect(
+    readGuestCredential(signSessionClaims("another-purpose", original))
+  ).toBeNull();
   const forged = `${Buffer.from(JSON.stringify({ ...original, sessionId: "victim" })).toString("base64url")}.${token.split(".")[1]}`;
   expect(readGuestCredential(forged)).toBeNull();
   expect(readGuestCredential(`${token}.extra`)).toBeNull();

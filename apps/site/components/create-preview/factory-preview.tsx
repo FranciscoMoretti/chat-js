@@ -5,12 +5,13 @@ import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { makeBoardClient } from "@/components/factory-board/board-client";
 import { FactoryBoard } from "@/components/factory-board/factory-board";
-import { BoardSearch } from "../../../../packages/registry/src/plugins/board-search/src/board-search";
+import { applications } from "../../../../packages/registry/applications";
+import { installationSelectionSchema } from "../../../../packages/registry/installation";
 import { usePreviewDesignSystem } from "./design-system-context";
 import { createFactoryFixtureTransport } from "./factory-fixture-transport";
 import fixtures from "./factory-preview-fixtures.mts";
 import { factoryPreviewScenes } from "./factory-preview-paths.mts";
-import { previewSession } from "./preview-plugins";
+import { PreviewAppPlugins, previewSession } from "./preview-plugins";
 
 const PreviewBoardContent = ({
   scenario,
@@ -20,7 +21,9 @@ const PreviewBoardContent = ({
   scene: string;
 }) => {
   const { resolvedTheme, setTheme } = useTheme();
-  const [searchEnabled, setSearchEnabled] = useState(true);
+  const [plugins, setPlugins] = useState<readonly string[]>(
+    applications.board.plugins.defaults
+  );
   // One in-memory Board per preview, including writes between scene changes.
   // oxlint-disable-next-line react/hook-use-state
   const [{ fixture, board }] = useState(() => {
@@ -39,7 +42,7 @@ const PreviewBoardContent = ({
       );
     };
     const receive = (
-      event: MessageEvent<{ type?: string; boardSearch?: boolean }>
+      event: MessageEvent<{ type?: string; installation?: unknown }>
     ) => {
       if (
         event.origin !== window.location.origin ||
@@ -50,11 +53,13 @@ const PreviewBoardContent = ({
       if (event.data?.type === "chatjs:create-request-preview-ready") {
         ready();
       }
-      if (
-        event.data?.type === "chatjs:create-installation" &&
-        typeof event.data.boardSearch === "boolean"
-      ) {
-        setSearchEnabled(event.data.boardSearch);
+      if (event.data?.type === "chatjs:create-installation") {
+        const selection = installationSelectionSchema.safeParse(
+          event.data.installation
+        );
+        if (selection.success && selection.data.app?.kind === "board") {
+          setPlugins(selection.data.plugins);
+        }
       }
     };
     window.addEventListener("message", receive);
@@ -65,30 +70,29 @@ const PreviewBoardContent = ({
     };
   }, [fixture]);
   return (
-    <FactoryBoard
-      key={scene}
-      fixture={board}
-      search={
-        searchEnabled && scenario !== "without-search" ? BoardSearch : undefined
-      }
-      channelPrefix="project-factory/"
-      initialLocation={
-        factoryPreviewScenes[scene] ??
-        factoryPreviewScenes["preview-board-channel"]
-      }
-      account={{
-        user: { ...previewSession.data.user, name: fixtures.identity.name },
-        isPending: false,
-        theme: resolvedTheme,
-        onThemeChange: setTheme,
-        onSignIn: () => {
-          /* Preview uses the fixture account. */
-        },
-        onSignOut: () => {
-          /* Preview uses the fixture account. */
-        },
-      }}
-    />
+    <PreviewAppPlugins enabled={scenario === "without-search" ? [] : plugins}>
+      <FactoryBoard
+        key={scene}
+        fixture={board}
+        channelPrefix="project-factory/"
+        initialLocation={
+          factoryPreviewScenes[scene] ??
+          factoryPreviewScenes["preview-board-channel"]
+        }
+        account={{
+          user: { ...previewSession.data.user, name: fixtures.identity.name },
+          isPending: false,
+          theme: resolvedTheme,
+          onThemeChange: setTheme,
+          onSignIn: () => {
+            /* Preview uses the fixture account. */
+          },
+          onSignOut: () => {
+            /* Preview uses the fixture account. */
+          },
+        }}
+      />
+    </PreviewAppPlugins>
   );
 };
 

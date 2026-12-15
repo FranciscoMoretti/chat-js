@@ -12,13 +12,13 @@ import { db } from "../lib/db/client";
 import { listEveSubagents } from "../lib/db/eve-subagents";
 import { eveConversation, eveUsage } from "../lib/db/schema";
 import { env } from "../lib/env";
-import { config } from "../lib/config";
+import { agentConfig } from "../lib/agent-config";
 import { getEveConnectionOptions } from "../lib/eve/connection-options";
 // Preload the server's lazy Postgres adapter in Playwright's TypeScript loader.
 import "../lib/eve/lifecycle/postgres/eve-stream-positions";
 import { reconcileEveUsage } from "../lib/eve/reconcile-usage";
 import { hasEveToolReceipt, toolResultSchema } from "../lib/eve/tool-result";
-import { ResearchUpdateSchema } from "../tools/platform/research-updates-schema";
+import { ResearchUpdateSchema } from "@/chatjs/tools/deep-research/research-updates-schema";
 import { readLogicalChatId } from "./eve-test-chat-identity";
 import { assertEveTestDatabase } from "./eve-test-database";
 
@@ -109,7 +109,7 @@ test("native deep research saves a reloadable report in ChatJS with a usage rece
     {
       message:
         "Call deepResearch exactly once. Research the purpose of the HTML dialog element and its accessibility behavior, using the current MDN documentation as the primary source. Audience: web developers. Scope: a short report under 300 words with citations, no historical comparison. All requirements are specified; no clarification is needed. Pass this full task as the request. After research completes, stop without calling another tool.",
-      modelId: config.ai.workflows.chat,
+      modelId: agentConfig.workflows.chat,
       operationId: crypto.randomUUID(),
       selectedTool: "deepResearch",
     }

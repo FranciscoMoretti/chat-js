@@ -8,7 +8,7 @@ import { z } from "zod";
 import { db } from "../lib/db/client";
 import { eveConversation, eveUsage } from "../lib/db/schema";
 import { env } from "../lib/env";
-import { config } from "../lib/config";
+import { agentConfig } from "../lib/agent-config";
 import { getEveConnectionOptions } from "../lib/eve/connection-options";
 import { reconcileEveUsage } from "../lib/eve/reconcile-usage";
 import { bashResultSchema } from "../lib/eve/bash-result";
@@ -48,7 +48,7 @@ test("native code execution uses bash without approval or a custom execution rec
       });
       return { ok: response.ok, body: (await response.json()) as unknown };
     },
-    { operationId: crypto.randomUUID(), modelId: config.ai.workflows.chat }
+    { operationId: crypto.randomUUID(), modelId: agentConfig.workflows.chat }
   );
   expect(created.ok).toBe(true);
   const binding = z
@@ -106,7 +106,7 @@ test("Native tools publish a spreadsheet, then chat revises it without changing 
       });
       return { ok: response.ok, body: (await response.json()) as unknown };
     },
-    { operationId: crypto.randomUUID(), modelId: config.ai.workflows.chat }
+    { operationId: crypto.randomUUID(), modelId: agentConfig.workflows.chat }
   );
   expect(created.ok).toBe(true);
   const { id } = z.object({ id: z.uuid() }).parse(created.body);

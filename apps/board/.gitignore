@@ -17,6 +17,7 @@
 /chatjs/
 /components.json
 /components/*.tsx
+!/components/board-slots.tsx
 /components/ai-elements/
 /components/composer/
 /components/ui/
@@ -49,3 +50,4 @@
 /scripts/installed-environment-validation.ts
 /scripts/check-db.ts
 /scripts/check-env.ts
+/components/part/

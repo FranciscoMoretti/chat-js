@@ -12,15 +12,7 @@ export const boardApplication = defineApplication((z) => ({
   reports: "thread",
   plugins: {
     defaults: ["board-search"],
-    mounts: [
-      {
-        id: "board-search",
-        host: "thread-search",
-        entry: "board-search",
-        component: "BoardSearch",
-        binding: "installedBoardSearch",
-      },
-    ],
+    host: "board",
   },
   dependencies: ["database", "board"],
   infrastructure: {

@@ -9,6 +9,7 @@ import { directoryFiles, optionalFile } from "./installation-files";
 import { readInstalledPlugins } from "./installed-plugins";
 import {
   assertNoRemovedImports,
+  findSourceReferences,
   schemaSourceClosure,
 } from "./plugin-source-references";
 import { preflight } from "./preflight";
@@ -22,6 +23,7 @@ import {
   receiptFile,
   readSourceBaselines,
   sourceBaselineFile,
+  sourceHashes,
 } from "./source-receipt";
 import { planPluginRegistrations } from "./sync-plugins";
 import { writeGeneratedFiles } from "./write-generated-files";
@@ -43,6 +45,46 @@ const formatRetainedSchemas = async (cwd: string): Promise<void> => {
     [path.join(directory, binary), "--write", retainedSchemasFile],
     cwd
   );
+};
+
+const sharedSource = /^chatjs\/(?:ui|integrations)\/.+\.tsx?$/u;
+
+// Only retire unchanged registry files whose last importer is being removed.
+// A local use, a retained schema or another feature keeps its whole dependency chain.
+const unusedSharedSources = async (
+  cwd: string,
+  receipt: Readonly<Record<string, string>>,
+  retiring: readonly string[]
+): Promise<string[]> => {
+  const tracked = Object.keys(receipt).filter((file) =>
+    sharedSource.test(file)
+  );
+  if (tracked.length === 0) {
+    return [];
+  }
+  await preflight(cwd, tracked);
+  const hashes = await sourceHashes(cwd, tracked);
+  const unchanged = new Set(
+    hashes.flatMap(([file, digest]) => (digest === receipt[file] ? [file] : []))
+  );
+  const importers = new Map<string, Set<string>>();
+  for (const { file, target } of await findSourceReferences(cwd, unchanged)) {
+    const consumers = importers.get(target) ?? new Set<string>();
+    consumers.add(file);
+    importers.set(target, consumers);
+  }
+  const removed = new Set(retiring);
+  const unused: string[] = [];
+  // Files with no known importers, including separately installed items, stay put.
+  for (const file of removed) {
+    for (const [target, consumers] of importers) {
+      if (consumers.delete(file) && consumers.size === 0) {
+        removed.add(target);
+        unused.push(target);
+      }
+    }
+  }
+  return unused;
 };
 
 export const planPluginRemoval = async (
@@ -93,9 +135,13 @@ export const planPluginRemoval = async (
       }
     }
   }
-  const files = [...candidates]
-    .filter((file) => !preserved.has(file))
-    .toSorted();
+  const receipt = await readReceipt(cwd);
+  const retiringFiles = [...candidates].filter((file) => !preserved.has(file));
+  const shared = await unusedSharedSources(cwd, receipt, retiringFiles);
+  for (const file of shared) {
+    candidates.add(file);
+  }
+  const files = [...retiringFiles, ...shared].toSorted();
   await preflight(cwd, files);
   const registrations = await planPluginRegistrations(cwd, remaining, retained);
   await assertNoRemovedImports(
@@ -103,7 +149,6 @@ export const planPluginRemoval = async (
     new Set(files),
     new Set(registrations.keys())
   );
-  const receipt = await readReceipt(cwd);
   const baselines = await readSourceBaselines(cwd);
   const modified: string[] = [];
   const originals = new Map<string, Buffer>();

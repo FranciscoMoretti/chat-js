@@ -1,7 +1,7 @@
-import { workerApi } from "@/lib/eve/worker-endpoint";
-import { z } from "zod";
-import { Client, ClientError } from "eve/client";
-
+import {
+  openScopedSession,
+  retireScopedSession,
+} from "@/chatjs/integrations/chat/scoped-sessions";
 import {
   bindGuestRuntimeCleanupSession,
   claimExpiredGuestRuntimeSession,
@@ -9,7 +9,24 @@ import {
   countPendingGuestRuntimeDeletions,
   pruneGuestRuntimeRates,
 } from "@/chatjs/plugins/guest-chat/guest-queries";
-import { getGuestCleanupConnectionOptions } from "@/chatjs/plugins/guest-chat/guest-cleanup-auth";
+import { issueGuestCredential } from "./guest-credential";
+
+const cleanupCredential = (
+  guest: {
+    readonly id: string;
+    readonly modelId: string;
+    readonly ownerId: string;
+  },
+  sessionId?: string
+) =>
+  issueGuestCredential({
+    ownerId: guest.ownerId,
+    modelId: guest.modelId,
+    policyId: guest.id,
+    sessionId,
+    expiresAt: Date.now() + 300_000,
+    purpose: "cleanup",
+  });
 
 const MAX_CLEANUP_BATCH = 5;
 const RETIRE_TIMEOUT_MS = 30_000;
@@ -28,31 +45,15 @@ const resolveCleanupSession = async (
   }
   // Replay the original operation before deletion. EVE returns its existing
   // session or creates one empty session, which this sweep immediately retires.
-  const connection = getGuestCleanupConnectionOptions({
+  const sessionId = await openScopedSession({
     ownerId: guest.ownerId,
-    modelId: guest.modelId,
-    policyId: guest.id,
+    operationId: guest.id,
+    credential: cleanupCredential(guest),
+    signal,
   });
-  const response = await fetch(
-    new URL(`${workerApi}/session`, connection.baseUrl).href,
-    {
-      method: "POST",
-      redirect: "error",
-      headers: {
-        ...connection.headers,
-        authorization: `Bearer ${connection.auth.bearer}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ operationId: guest.id }),
-      signal,
-    }
-  );
-  if (!response.ok) {
+  if (sessionId === null) {
     throw new Error("Guest creation reconciliation remains unresolved.");
   }
-  const { sessionId } = z
-    .object({ sessionId: z.string().min(1) })
-    .parse(await response.json());
   if (
     !(await bindGuestRuntimeCleanupSession(guest.id, guest.ownerId, sessionId))
   ) {
@@ -99,54 +100,14 @@ export const cleanupGuestRuntimeSessions = async ({
       // oxlint-disable-next-line eslint/no-await-in-loop -- Reconcile only the current claimed guest before retirement.
       const sessionId = await resolveCleanupSession(guest, signal);
       phase = "retire";
-      const retire = async (): Promise<void> => {
-        const client = new Client(
-          getGuestCleanupConnectionOptions({
-            ownerId: guest.ownerId,
-            modelId: guest.modelId,
-            policyId: guest.id,
-            sessionId,
-          })
-        );
-        const session = client.sessions.attach(sessionId);
-        const current = await session.snapshot({
-          signal,
-        });
-        if (current.events.some((event) => event.type === "session.ended")) {
-          return;
-        }
-        const retirement = await session.end({
-          reason: "Guest retention expired",
-          signal,
-        });
-        for await (const event of retirement.stream({
-          signal,
-        })) {
-          if (event.type === "session.ended") {
-            return;
-          }
-        }
-        const snapshot = await session.snapshot({
-          signal,
-        });
-        if (!snapshot.events.some((event) => event.type === "session.ended")) {
-          throw new Error("Guest retirement is not terminal. Retry cleanup.");
-        }
-      };
-      try {
-        // oxlint-disable-next-line eslint/no-await-in-loop -- Finish this session before completing its policy; payloads follow native World retention.
-        await retire();
-      } catch (error) {
-        // EVE can expire history as soon as end completes. Only its explicit
-        // expiry response is terminal evidence; 404, auth and transport failures retry.
-        if (
-          !ClientError.is(error) ||
-          error.status !== 410 ||
-          error.code !== "session_expired"
-        ) {
-          throw error;
-        }
-      }
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Only complete the policy after verified retirement.
+      await retireScopedSession({
+        ownerId: guest.ownerId,
+        credential: cleanupCredential(guest, sessionId),
+        sessionId,
+        reason: "Guest retention expired",
+        signal,
+      });
       phase = "complete-policy";
       // oxlint-disable-next-line eslint/no-await-in-loop -- Complete local policy after verified ending or expiry.
       if (!(await completeGuestRuntimeDeletion(guest.id, sessionId))) {

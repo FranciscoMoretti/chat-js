@@ -1,5 +1,4 @@
 import { projectSelectionAvailable } from "./project-creation";
-import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { eveMessageInput } from "./message-input";
 import { frontendToolsSchema } from "@/lib/ai/types";
 import { z } from "zod";
@@ -18,45 +17,57 @@ const eveForkKind = z.enum(["edit", "regenerate", "comparison"]);
 
 type EveForkKind = z.infer<typeof eveForkKind>;
 
-const createConversationBase = z
-  .object({
-    operationId: z.uuid(),
-    modelId: z
-      .string()
-      .min(MIN_IDENTIFIER_LENGTH)
-      .max(MAX_MODEL_IDENTIFIER_LENGTH)
-      .optional(),
-    message: eveMessageInput,
-    selectedTool: frontendToolsSchema.optional(),
-    fork: eveForkInput.optional(),
-    forkKind: eveForkKind.optional(),
-    projectId: z.uuid().optional(),
-  })
-  .strict();
+const modelIdentifier = z
+  .string()
+  .min(MIN_IDENTIFIER_LENGTH)
+  .max(MAX_MODEL_IDENTIFIER_LENGTH);
 
-type CreateConversationInput = z.output<typeof createConversationBase>;
+// Field order is part of the persisted admission hash. Keep model selection
+// between the operation identity and the message for both request shapes.
+export const conversationFields = {
+  message: eveMessageInput,
+  selectedTool: frontendToolsSchema.optional(),
+  fork: eveForkInput.optional(),
+  forkKind: eveForkKind.optional(),
+  projectId: z.uuid().optional(),
+};
 
-const createConversationInput = createConversationBase
-  .refine(
-    (input) => projectSelectionAvailable(input.projectId),
-    "Projects plugin is not installed."
-  )
-  .refine(
-    (input: ReadonlyNativeSurface<CreateConversationInput>) =>
-      !(input.fork !== undefined && input.projectId !== undefined),
-    { message: "Forks inherit their source project." }
-  )
-  .refine(
-    (input: ReadonlyNativeSurface<CreateConversationInput>) =>
-      !(
-        typeof input.forkKind === "string" &&
-        input.forkKind.length >= MIN_IDENTIFIER_LENGTH &&
-        typeof input.fork !== "object"
-      ),
-    {
+export const validateConversation = (
+  input: Readonly<{
+    projectId?: string;
+    fork?: Readonly<EveForkInput>;
+    forkKind?: EveForkKind;
+  }>,
+  context: z.RefinementCtx
+): void => {
+  if (!projectSelectionAvailable(input.projectId)) {
+    context.addIssue({
+      code: "custom",
+      message: "Projects plugin is not installed.",
+    });
+  }
+  if (input.fork && input.projectId !== undefined) {
+    context.addIssue({
+      code: "custom",
+      message: "Forks inherit their source project.",
+    });
+  }
+  if (input.forkKind && !input.fork) {
+    context.addIssue({
+      code: "custom",
       message: "Fork intent requires a source conversation.",
-    }
-  );
+    });
+  }
+};
+
+const createConversationInput = z
+  .strictObject({
+    operationId: z.uuid(),
+    modelId: modelIdentifier.optional(),
+    ...conversationFields,
+  })
+  .superRefine(validateConversation);
+export { modelIdentifier };
 const conversationBinding = z.object({
   id: z.uuid(),
   sessionId: z.string().min(MIN_IDENTIFIER_LENGTH),

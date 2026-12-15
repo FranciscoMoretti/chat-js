@@ -1,6 +1,5 @@
-import { Client, conversationOf } from "eve/client";
-import { assertEveConfigured } from "@/lib/eve/server";
-import { getEveConnectionOptions } from "@/lib/eve/connection-options";
+import { conversationOf } from "eve/client";
+import { readConversationSnapshot } from "@/lib/eve/conversation-snapshot";
 import {
   getFeedbackConversation,
   saveEveMessageVote,
@@ -26,11 +25,11 @@ export const voteEveMessage = async (
   ) {
     return null;
   }
-  assertEveConfigured();
-  const client = new Client(getEveConnectionOptions(ownerId));
-  const snapshot = await client.sessions
-    .attach(conversation.sessionId)
-    .snapshot({ signal: AbortSignal.timeout(VOTE_SNAPSHOT_TIMEOUT_MS) });
+  const snapshot = await readConversationSnapshot({
+    ownerId,
+    sessionId: conversation.sessionId,
+    timeoutMs: VOTE_SNAPSHOT_TIMEOUT_MS,
+  });
   const { messages } = conversationOf(snapshot.events);
   if (
     !messages.some(

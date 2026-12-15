@@ -1,19 +1,24 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { cleanupTasks } from "@/integrations/cleanup";
+
 import { runCleanupJob } from "./job";
 
 const tasks = vi.hoisted(() => ({
+  list: new Array<{ id: string; run: ReturnType<typeof vi.fn> }>(),
   attachments: vi.fn(),
   runtime: vi.fn(),
 }));
 vi.mock("@/lib/eve/cleanup-orphaned-files", () => ({
   cleanupEveOrphanedFiles: tasks.attachments,
 }));
-vi.mock("@/integrations/cleanup", () => ({
-  cleanupTasks: [{ id: "example", run: tasks.runtime }],
+vi.mock("@/chatjs/generated/installed-cleanup", () => ({
+  installedCleanupTasks: tasks.list,
 }));
 beforeEach(() => {
   vi.resetAllMocks();
+  tasks.list.splice(0, tasks.list.length, {
+    id: "example",
+    run: tasks.runtime,
+  });
   tasks.attachments.mockResolvedValue({ deletedCount: 2, skipped: false });
   tasks.runtime.mockResolvedValue({
     deletedCount: 3,
@@ -76,12 +81,12 @@ test.each([
 });
 
 test("duplicate app-owned cleanup ids fail before any side effects", async () => {
-  cleanupTasks.push({ id: "orphanedAttachments", run: tasks.runtime });
+  tasks.list.push({ id: "orphanedAttachments", run: tasks.runtime });
   try {
     await expect(runCleanupJob()).rejects.toThrow("unique ids");
     expect(tasks.attachments).not.toHaveBeenCalled();
     expect(tasks.runtime).not.toHaveBeenCalled();
   } finally {
-    cleanupTasks.pop();
+    tasks.list.pop();
   }
 });

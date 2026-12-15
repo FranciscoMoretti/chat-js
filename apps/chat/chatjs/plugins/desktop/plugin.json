@@ -4,19 +4,19 @@
   "id": "desktop",
   "kind": "plugin",
   "files": [
-    "chatjs/plugins/desktop/desktop-auth-client.ts",
+    "app/(auth)/device-login/page.tsx",
     "chatjs/plugins/desktop/auth-form.tsx",
     "chatjs/plugins/desktop/auth-handler.tsx",
     "chatjs/plugins/desktop/auth-server.ts",
     "chatjs/plugins/desktop/auth-ui.tsx",
     "chatjs/plugins/desktop/bridge.ts",
-    "chatjs/plugins/desktop/layout-ui.ts",
-    "chatjs/plugins/desktop/navigation.ts",
-    "chatjs/plugins/desktop/protocol.ts",
+    "chatjs/plugins/desktop/desktop-auth-client.ts",
     "chatjs/plugins/desktop/device-login-page.tsx",
     "chatjs/plugins/desktop/device-login-route.tsx",
     "chatjs/plugins/desktop/electron-auth.ts",
-    "chatjs/plugins/desktop/sign-out.ts",
-    "app/(auth)/device-login/page.tsx"
+    "chatjs/plugins/desktop/layout-ui.ts",
+    "chatjs/plugins/desktop/navigation.ts",
+    "chatjs/plugins/desktop/protocol.ts",
+    "chatjs/plugins/desktop/sign-out.ts"
   ]
 }

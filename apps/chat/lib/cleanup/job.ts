@@ -1,4 +1,4 @@
-import { cleanupTasks } from "@/integrations/cleanup";
+import { installedCleanupTasks as cleanupTasks } from "@/chatjs/generated/installed-cleanup";
 import { cleanupEveOrphanedFiles } from "@/lib/eve/cleanup-orphaned-files";
 import type { CleanupResult, CleanupTask } from "./contracts";
 

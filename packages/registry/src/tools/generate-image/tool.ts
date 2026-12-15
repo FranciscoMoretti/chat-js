@@ -1,4 +1,4 @@
-import type { ImageRequestContext } from "./image-request";
+import type { MediaContext } from "@/chatjs/integrations/media/media-generation";
 import { defineTool } from "eve/tools";
 import { generateImageInput } from "./schemas";
 import { runImageRequest } from "./image-request";
@@ -14,7 +14,7 @@ The assistant must not add new subjects, claims, branding, or alter the tone or 
 `,
   execute: async (
     { prompt }: Readonly<z.infer<typeof generateImageInput>>,
-    context: Readonly<ImageRequestContext>
+    context: Readonly<MediaContext>
   ) => await runImageRequest(prompt, context),
   inputSchema: generateImageInput,
   toModelOutput: toolResultToModelOutput,

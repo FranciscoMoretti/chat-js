@@ -15,23 +15,23 @@ vi.mock("@/trpc/init", () => ({
 vi.mock("./eve.router", () => ({ eveRouter: core }));
 
 afterEach(() => {
-  vi.doUnmock("@/integrations/routers");
+  vi.doUnmock("@/chatjs/generated/installed-routers");
   vi.resetModules();
 });
 
 test.each(["eve", "__proto__"])(
   "rejects the plugin namespace %s at the app root",
   async (key) => {
-    vi.doMock("@/integrations/routers", () => ({
-      routers: [trpc.router({ [key]: { echo } })],
+    vi.doMock("@/chatjs/generated/installed-routers", () => ({
+      installedRouters: [trpc.router({ [key]: { echo } })],
     }));
     await expect(import("./_app")).rejects.toThrow(key);
   }
 );
 
 test("app-owned and plugin router namespaces cannot shadow each other", async () => {
-  vi.doMock("@/integrations/routers", () => ({
-    routers: [
+  vi.doMock("@/chatjs/generated/installed-routers", () => ({
+    installedRouters: [
       trpc.router({ health: { check: echo } }),
       trpc.router({ health: { status: echo } }),
     ],
@@ -50,7 +50,9 @@ test("native composition preserves procedure types and handles an empty selectio
   expectTypeOf<
     inferRouterOutputs<typeof app>["notes"]["echo"]
   >().toEqualTypeOf<{ input: string }>();
-  vi.doMock("@/integrations/routers", () => ({ routers: [] }));
+  vi.doMock("@/chatjs/generated/installed-routers", () => ({
+    installedRouters: [],
+  }));
   const { appRouter } = await import("./_app");
   expect(Object.keys(appRouter._def.record)).toEqual(["eve"]);
 });

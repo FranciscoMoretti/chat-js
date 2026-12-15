@@ -1,14 +1,14 @@
+import { withMediaGeneration } from "@/chatjs/integrations/media/media-generation";
+import type {
+  MediaContext,
+  MediaGeneration,
+} from "@/chatjs/integrations/media/media-generation";
 import { validateToolOutput } from "@/chatjs/core/tools/validate-output";
-import type { ToolContext } from "eve/tools";
 import { defineTool } from "eve/tools";
 import { experimental_generateVideo as generateVideo } from "ai";
 
 import { agentConfig } from "@/lib/agent-config";
-import { eveGeneratedFileUploader } from "@/lib/eve/generated-files";
-import { createEveToolCost } from "@/lib/eve/tool-cost";
 import { createModuleLogger } from "@/lib/logger";
-import { eveToolModelProvider } from "@/lib/eve/tool-models";
-import { executeWithToolUsage } from "@/lib/eve/tool-usage";
 
 import { generateVideoInput, generateVideoResult } from "./schemas";
 import { toolResultToModelOutput } from "@/lib/eve/tool-model-output";
@@ -49,7 +49,7 @@ const resolveVideoExtension = (mediaType?: string): string => {
 };
 
 const resolveVideoModel = async (
-  modelProvider: Readonly<typeof eveToolModelProvider>,
+  modelProvider: MediaGeneration["modelProvider"],
   selectedModel?: string
 ): Promise<string> => {
   if (typeof selectedModel === "string" && selectedModel !== "") {
@@ -70,14 +70,6 @@ const resolveVideoModel = async (
   }
   return modelId;
 };
-type Context = Readonly<
-  Pick<ToolContext, "session"> & { abortSignal: Readonly<AbortSignal> }
->;
-type Usage = Readonly<
-  NonNullable<
-    Parameters<typeof createEveToolCost>[typeof FIRST_PARAMETER_INDEX]
-  >
->;
 type GenerationOptions = Readonly<{
   abortSignal: Readonly<AbortSignal>;
   aspectRatio: "16:9" | "9:16" | "1:1";
@@ -90,26 +82,17 @@ type Input = Readonly<{
   aspectRatio?: "16:9" | "9:16" | "1:1";
   durationSeconds?: number;
 }>;
-type Integration = Readonly<{
-  costAccumulator: Readonly<ReturnType<typeof createEveToolCost>>;
-  uploadFile: ReturnType<typeof eveGeneratedFileUploader>;
-  usage: Usage;
-}>;
-type PreparedGeneration = Readonly<{
-  integration: Integration;
-  modelProvider: Readonly<typeof eveToolModelProvider>;
-  options: GenerationOptions;
-  selectedModel?: string;
-}>;
 const videoRequest = (
   modelId: string,
   options: GenerationOptions,
+  modelProvider: MediaGeneration["modelProvider"],
   isGoogleModel: boolean
 ): Parameters<typeof generateVideo>[typeof FIRST_PARAMETER_INDEX] => ({
   abortSignal: options.abortSignal,
+  maxRetries: 0,
   aspectRatio: options.aspectRatio,
   duration: options.durationSeconds,
-  model: eveToolModelProvider.createVideoModel(modelId),
+  model: modelProvider.createVideoModel(modelId),
   prompt: options.prompt,
   providerOptions: {
     ...(isGoogleModel && {
@@ -117,93 +100,40 @@ const videoRequest = (
     }),
   },
 });
-// A completed generation followed by a storage failure is an explicit domain result.
-const storeWithDomainFailure = async (
-  upload: () => ReturnType<ReturnType<typeof eveGeneratedFileUploader>>,
-  usage: Usage
-): ReturnType<ReturnType<typeof eveGeneratedFileUploader>> => {
-  try {
-    return await upload();
-  } catch {
-    return usage.fail();
-  }
-};
-const storeGeneratedResult = async (
-  upload: () => ReturnType<ReturnType<typeof eveGeneratedFileUploader>>,
-  summary: Readonly<{ modelId: string; prompt: string; startMs: number }>,
-  usage: Usage
-): Promise<{ fileId: string; prompt: string; videoUrl: string }> => {
-  const uploaded = await storeWithDomainFailure(upload, usage);
-  log.info(
-    {
-      modelId: summary.modelId,
-      ms: Date.now() - summary.startMs,
-      videoUrl: uploaded.url,
-    },
-    "generateVideo: success"
-  );
-  return {
-    fileId: uploaded.fileId,
-    prompt: summary.prompt,
-    videoUrl: uploaded.url,
-  };
-};
 const generateAndStoreVideo = async (
   modelId: string,
   options: GenerationOptions,
-  integration: Integration
+  media: MediaGeneration
 ): Promise<{ fileId: string; prompt: string; videoUrl: string }> => {
   const isGoogleModel =
     modelId.startsWith("google/") || modelId.includes("gemini");
   log.debug({ modelId }, "generateVideo: resolved model");
   const { video } = await generateVideo(
-    videoRequest(modelId, options, isGoogleModel)
+    videoRequest(modelId, options, media.modelProvider, isGoogleModel)
   );
   const hasVideo = Boolean(video);
   if (!hasVideo) {
     throw new Error("No video generated");
   }
   // Provider usage is billable even if the subsequent storage upload fails.
-  integration.costAccumulator.addAPICost("generateVideo", COST_CENTS);
+  media.costAccumulator.addAPICost("generateVideo", COST_CENTS);
   const buffer = Buffer.from(video.uint8Array);
   const uploadArguments = [
     `generated-video-${Date.now()}.${resolveVideoExtension(video.mediaType)}`,
     buffer,
     video.mediaType,
   ] as const;
-  return await storeGeneratedResult(
-    async () => await integration.uploadFile(...uploadArguments),
-    { modelId, prompt: options.prompt, startMs: options.startMs },
-    integration.usage
+  const uploaded = await media.storeFile(...uploadArguments);
+  log.info(
+    { modelId, ms: Date.now() - options.startMs, videoUrl: uploaded.url },
+    "generateVideo: success"
   );
-};
-const prepareGeneration = (
-  input: Input,
-  context: Context,
-  usage: Usage
-): PreparedGeneration => {
-  const { abortSignal } = context;
-  const costAccumulator = createEveToolCost(usage);
-  const modelProvider = eveToolModelProvider;
-  const uploadFile = eveGeneratedFileUploader(context);
-  const { current } = context.session.auth;
-  const selected = current && current.attributes.modelId;
-  const selectedModel = typeof selected === "string" ? selected : undefined;
-  const startMs = Date.now();
   return {
-    integration: { costAccumulator, uploadFile, usage },
-    modelProvider,
-    options: {
-      abortSignal,
-      aspectRatio: input.aspectRatio ?? DEFAULT_ASPECT_RATIO,
-      durationSeconds: input.durationSeconds ?? DEFAULT_DURATION_SECONDS,
-      prompt: input.prompt,
-      startMs,
-    },
-    selectedModel,
+    fileId: uploaded.fileId,
+    prompt: options.prompt,
+    videoUrl: uploaded.url,
   };
 };
-
 const throwVideoFailure = (
   error: unknown,
   startMs: number,
@@ -241,46 +171,40 @@ export const generateVideoTool = defineTool({
     "Generate a short video clip from a text prompt. Use this when the user asks to create, make, or generate a video.",
   execute: async (
     { prompt, aspectRatio, durationSeconds }: Input,
-    context: Context
+    context: MediaContext
   ) =>
-    await executeWithToolUsage(context, async (usage: Usage) => {
-      const prepared = prepareGeneration(
-        { aspectRatio, durationSeconds, prompt },
-        context,
-        usage
-      );
+    await withMediaGeneration(context, async (media) => {
+      const options = {
+        abortSignal: context.abortSignal,
+        aspectRatio: aspectRatio ?? DEFAULT_ASPECT_RATIO,
+        durationSeconds: durationSeconds ?? DEFAULT_DURATION_SECONDS,
+        prompt,
+        startMs: Date.now(),
+      };
       log.info(
         {
-          aspectRatio: prepared.options.aspectRatio,
-          durationSeconds: prepared.options.durationSeconds,
+          aspectRatio: options.aspectRatio,
+          durationSeconds: options.durationSeconds,
           promptLength: prompt.length,
-          selectedModel: prepared.selectedModel,
+          selectedModel: media.selectedModel,
         },
         "generateVideo: start"
       );
       try {
-        const hasModelProvider = Boolean(prepared.modelProvider);
+        const hasModelProvider = Boolean(media.modelProvider);
         if (!hasModelProvider) {
           throw new Error("Video generation requires model provider context.");
         }
         const modelId = await resolveVideoModel(
-          prepared.modelProvider,
-          prepared.selectedModel
+          media.modelProvider,
+          media.selectedModel
         );
         return validateToolOutput(
           generateVideoResult,
-          await generateAndStoreVideo(
-            modelId,
-            prepared.options,
-            prepared.integration
-          )
+          await generateAndStoreVideo(modelId, options, media)
         );
       } catch (error) {
-        return throwVideoFailure(
-          error,
-          prepared.options.startMs,
-          prepared.selectedModel
-        );
+        return throwVideoFailure(error, options.startMs, media.selectedModel);
       }
     }),
   inputSchema: generateVideoInput,

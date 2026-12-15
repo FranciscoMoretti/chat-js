@@ -231,22 +231,23 @@ export const EveMessageContent = ({
   readonly messageId: string;
   readonly isReadonly: boolean;
   readonly inputDisabled: boolean;
-  readonly respond: (response: Answer) => void;
+  readonly respond?: (response: Answer) => void;
   readonly view?: SessionView;
   readonly interactionsByCall: ReadonlyMap<string, readonly Interaction[]>;
 }) => {
-  const renderInteraction = (interaction: Interaction, key: string) => (
-    <EveInteraction
-      key={key}
-      interaction={interaction}
-      disabled={
-        inputDisabled ||
-        (view !== undefined &&
-          turn(view, interaction.turnId)?.outcome === "cancelled")
-      }
-      respond={respond}
-    />
-  );
+  const renderInteraction = (interaction: Interaction, key: string) =>
+    respond === undefined ? null : (
+      <EveInteraction
+        key={key}
+        interaction={interaction}
+        disabled={
+          inputDisabled ||
+          (view !== undefined &&
+            turn(view, interaction.turnId)?.outcome === "cancelled")
+        }
+        respond={respond}
+      />
+    );
   return messageBlocks(parts).map((block) => {
     if (block.kind === "part") {
       const { key, part } = block.entry;

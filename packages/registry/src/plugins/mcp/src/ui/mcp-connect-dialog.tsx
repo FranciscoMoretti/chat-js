@@ -4,23 +4,14 @@ import { useMutation } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ExternalLink,
-  Globe,
   Loader2,
   Lock,
   Shield,
 } from "lucide-react";
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { Favicon } from "@/components/favicon";
-import { getGoogleFaviconUrl } from "@/components/get-google-favicon-url";
-import { getUrlWithoutParams } from "@/components/get-url-without-params";
+import { ConnectorIcon, getUrlWithoutParams } from "./connector-identity";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -61,16 +52,6 @@ export const McpConnectDialog = ({
     setIsRedirecting(false);
     onClose();
   }, [onClose]);
-
-  const faviconUrl = useMemo((): string => {
-    if (!connector) {
-      return "";
-    }
-    if (connector.type === "http") {
-      return getGoogleFaviconUrl(connector.url);
-    }
-    return "";
-  }, [connector]);
 
   const { mutate: authorize, isPending } = useMutation(
     trpc.mcp.authorize.mutationOptions()
@@ -127,15 +108,7 @@ export const McpConnectDialog = ({
         <DialogHeader className="overflow-hidden">
           <div className="flex items-center gap-3 overflow-hidden">
             <div className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-md">
-              {faviconUrl ? (
-                <Favicon
-                  className="size-5 rounded-sm"
-                  fallback={<Globe className="text-muted-foreground size-5" />}
-                  url={faviconUrl}
-                />
-              ) : (
-                <Globe className="text-muted-foreground size-5" />
-              )}
+              <ConnectorIcon type={connector?.type} url={connector?.url} />
             </div>
             <div className="min-w-0 flex-1 overflow-hidden">
               <DialogTitle className="truncate">

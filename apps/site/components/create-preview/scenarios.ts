@@ -7,16 +7,11 @@ import { toolExamples } from "./tool-examples";
 import type { DraftAttachment } from "../../../chat/lib/eve/draft";
 import { sampleMessageId } from "./fixture-transport";
 
-export const sampleAttachment = {
-  name: "project-notes.md",
-  contentType: "text/markdown",
-  url: "data:text/markdown,Keep%20the%20scope%20small.",
-};
 const attachment: ReadonlyEveMessagePart = {
   type: "file",
-  filename: sampleAttachment.name,
-  mediaType: sampleAttachment.contentType,
-  url: sampleAttachment.url,
+  filename: "flowers.jpg",
+  mediaType: "image/jpeg",
+  url: "/create/samples/flowers.jpg",
 };
 
 const sampleUserId = "sample-user";

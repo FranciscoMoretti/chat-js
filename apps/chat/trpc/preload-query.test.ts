@@ -1,6 +1,6 @@
 import { dehydrate } from "@tanstack/react-query";
 import { expect, test, vi } from "vitest";
-import { preloadQuery } from "./preload-query";
+import { preloadQuery } from "@/chatjs/integrations/chat/preload-query";
 import { makeQueryClient } from "./query-client";
 
 test("preloading keeps pending queries hydratable and reuses cached results", async () => {

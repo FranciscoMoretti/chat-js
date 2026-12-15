@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { EveComposer } from "../../../chat/components/eve/eve-composer";
 import { TurnModelPicker } from "../../../../packages/registry/src/plugins/model-picker/src/single-model-picker";
 import { ParallelResponseModelPicker } from "../../../chat/chatjs/plugins/parallel-responses/parallel-response-picker";
-import { useDefaultModel } from "../../../chat/providers/default-model-provider";
+import { useDefaultModel } from "../../../chat/components/chat/model-preference";
 import { selectedModelIds } from "../../../chat/chatjs/plugins/parallel-responses/selected-model-ids";
 import type { TurnModelPickerProps } from "../../../chat/chatjs/core/chat/turn-model-picker";
 import type { composerPickerChoice } from "../../../../packages/registry/installation";

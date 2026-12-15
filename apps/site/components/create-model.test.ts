@@ -113,7 +113,7 @@ void test("Board exports the backend and optional Search as one app preset", () 
       boardInstallation({
         backend: "postgres",
         gateway: "openai-compatible",
-        search: false,
+        plugins: [],
       })
     )
   );

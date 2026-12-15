@@ -7,7 +7,7 @@ import {
 } from "@/chatjs/plugins/guest-chat/guest-queries";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { readGuestCredential } from "@/chatjs/plugins/guest-chat/guest-credential";
-import { safeStreamQuery } from "@/lib/eve/request-policy";
+import { safeStreamQuery, sessionEndpoint } from "@/lib/eve/session-requests";
 import { z } from "zod";
 
 const MIN_FIELD_LENGTH = 1;
@@ -36,11 +36,11 @@ const guestOperation = (
   method: string
 ): { body?: z.ZodType; send?: boolean } | null => {
   if (claims.sessionId === undefined) {
-    return method === "POST" && url.pathname === "/eve/v1/session"
+    return method === "POST" && url.pathname === sessionEndpoint
       ? { body: z.object({ operationId: z.literal(claims.policyId) }).strict() }
       : null;
   }
-  const path = `/eve/v1/session/${claims.sessionId}`;
+  const path = `${sessionEndpoint}/${claims.sessionId}`;
   if (
     method === "GET" &&
     url.pathname === `${path}/stream` &&

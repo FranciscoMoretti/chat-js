@@ -13,17 +13,11 @@ vi.mock("@/chatjs/plugins/sharing/queries", () => ({
 vi.mock("@/lib/db/eve-dispatch", () => ({
   getEveMessageDisplayReceipts: mocks.receipts,
 }));
-vi.mock("@/lib/eve/server", () => ({ assertEveConfigured: vi.fn() }));
-vi.mock("@/lib/eve/connection-options", () => ({
-  getEveConnectionOptions: vi.fn(),
+vi.mock("./conversation-snapshot", () => ({
+  readConversationSnapshot: mocks.snapshot,
 }));
 vi.mock("@/lib/eve/shared-messages", () => ({
   sharedEveMessages: mocks.project,
-}));
-vi.mock("eve/client", () => ({
-  Client: class {
-    sessions = { attach: () => ({ snapshot: mocks.snapshot }) };
-  },
 }));
 const row = {
   id: "conversation",
@@ -40,7 +34,11 @@ beforeEach(() => {
 test("revocation during snapshot retrieval prevents disclosure", async () => {
   mocks.lookup.mockResolvedValueOnce(row).mockResolvedValueOnce(null);
   expect(await getPublicEveTranscript(row.id)).toBeNull();
-  expect(mocks.snapshot).toHaveBeenCalledOnce();
+  expect(mocks.snapshot).toHaveBeenCalledExactlyOnceWith({
+    ownerId: row.ownerId,
+    sessionId: row.sessionId,
+    timeoutMs: 15_000,
+  });
   expect(mocks.project).not.toHaveBeenCalled();
 });
 test("private or missing shares never open a runtime session", async () => {

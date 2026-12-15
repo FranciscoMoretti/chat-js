@@ -15,7 +15,8 @@ import {
 import type { SetStateAction } from "react";
 import { createClientSnapshot } from "@/components/client-snapshot";
 
-import type { SelectedModelValue, UiToolName } from "@/lib/ai/types";
+import type { SelectedModelValue } from "@/chatjs/core/chat/turn-model-picker";
+import type { UiToolName } from "@/lib/ai/types";
 import type { EveForkInput } from "@/lib/eve/contracts";
 import { CreationRejectedError } from "@/lib/eve/create-conversation";
 import type { DraftAttachment } from "@/lib/eve/draft";
@@ -36,7 +37,7 @@ import type {
 } from "@/lib/eve/readonly-message-types";
 import { resolveCreationRequest } from "@/lib/eve/resolve-creation-request";
 import { responseModel } from "@/lib/eve/response-model";
-import { useDefaultModel } from "@/providers/default-model-provider";
+import { useDefaultModel } from "@/components/chat/model-preference";
 import {
   operationModelSelection,
   selectedModelIds,

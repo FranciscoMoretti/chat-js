@@ -54,9 +54,11 @@ export default {
 } satisfies AppConfig;
 ```
 
-Use `agentConfig` from `@/lib/agent-config` in worker code. Web code can read the combined settings from `config` in `@/lib/config`.
+Read validated public settings from `config` in `@/lib/config`. Its values come from `app.config.ts`. For example, UI code can read `config.appName`, `config.attachments` and `config.features`. Check `installedPlugins.has("parallel-responses")` from `@/chatjs/generated/installed` for plugin presence. A feature toggle only controls an installed feature.
 
-Each installed tool supplies its schema and defaults through the generated `chatjs/generated/installed-config.ts`. Its options appear in the inferred input type only while it is installed. Remove its overrides when removing a tool.
+In Chat and Board, server and worker code read model policy from `agentConfig` in `@/lib/agent-config`. Keep provider credentials in server environment readers. Never import `agent.config.ts` into client code. Standalone EVE reads its native agent options directly.
+
+Tools contribute schemas through `chatjs/generated/installed-config.ts`. Plugins export `configSchema` from `configuration-schema.ts`, registered in `chatjs/generated/installed-plugin-config.ts`. The authored `integrations/tools/configuration.ts` combines them under `ai.tools` and rejects duplicate keys. Each extension’s options appear in the inferred input type only while it is installed. Remove its overrides when removing a tool.
 
 Model settings do not install their tools. Follow-up suggestions retain an `enabled` runtime setting. Search, retrieval, code execution, image/video generation and deep research do not have `enabled` configuration fields.
 

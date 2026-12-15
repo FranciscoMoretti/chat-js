@@ -18,6 +18,7 @@ import {
   useOptimistic,
   useState,
 } from "react";
+import { z } from "zod";
 import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
 import useSWR, { mutate as refreshRegistryCache } from "swr";
@@ -26,7 +27,7 @@ import {
   parseAsArrayOf,
   parseAsString,
   parseAsStringLiteral,
-  parseAsBoolean,
+  parseAsJson,
   useQueryStates,
 } from "nuqs";
 import {
@@ -98,8 +99,8 @@ type InstallationContextValue = Readonly<{
   boardBackend: FactoryBoardBackend;
   hostingTarget: HostingTarget;
   setHostingTarget: (hosting: HostingTarget) => void;
-  boardSearch: boolean;
-  setBoardSearch: (enabled: boolean) => void;
+  requestedPlugins: readonly string[];
+  setPlugins: (plugins: string[]) => void;
   factoryStorage: Readonly<{
     selection: NonNullable<InstallationSelection["storage"]>;
     title: string;
@@ -173,7 +174,9 @@ export const InstallationProvider = ({
     tab: parseAsString,
     ui: parseAsStringLiteral(applicationIds),
     boardItems: parseAsArrayOf(parseAsString),
-    boardSearch: parseAsBoolean,
+    pluginDrafts: parseAsJson(
+      z.partialRecord(z.enum(applicationIds), z.array(z.string()))
+    ),
     workerWorkflows: parseAsStringLiteral(["local", "postgres"] as const),
     boardBackend: parseAsStringLiteral(factoryBoardBackends).withDefault(
       defaultFactoryBoardBackend
@@ -203,13 +206,13 @@ export const InstallationProvider = ({
     () => ({
       boardBackend: params.boardBackend,
       boardItems: params.boardItems,
-      boardSearch: params.boardSearch,
+      pluginDrafts: params.pluginDrafts,
       workerWorkflows: params.workerWorkflows,
     }),
     [
       params.boardBackend,
       params.boardItems,
-      params.boardSearch,
+      params.pluginDrafts,
       params.workerWorkflows,
     ]
   );
@@ -404,6 +407,51 @@ export const InstallationProvider = ({
     factoryGatewayDefinition?.defaults.workflows.chat ??
     "";
   const projectChannels = activeSelection?.channels ?? noChannels;
+  const update = useCallback(
+    (selection: InstallationSelection) => {
+      const addresses = new Set([
+        ...selection.tools,
+        ...selection.plugins,
+        ...(selection.eve ?? []),
+      ]);
+      const previous = new Set([
+        ...(installation?.tools ?? []),
+        ...(installation?.plugins ?? []),
+        ...(installation?.eve ?? []),
+      ]);
+      const eveRegistries = { ...selection.eveRegistries };
+      const registrySources = selection.registrySources?.map((source) => {
+        const owned = (source.selected ?? []).filter((id) => addresses.has(id));
+        const loaded = catalogs.find(
+          (entry) => entry.source.url === source.url
+        );
+        const selectable = [
+          ...(loaded?.listed ?? []),
+          ...(loaded?.eve.map((item) => item.id) ?? []),
+        ];
+        for (const id of selectable) {
+          if (addresses.has(id) && !previous.has(id) && !owned.includes(id)) {
+            owned.push(id);
+          }
+        }
+        if (
+          source.namespace !== undefined &&
+          owned.some((id) => id.startsWith(`${source.namespace}/`))
+        ) {
+          eveRegistries[source.namespace] = registryItemTemplate(source);
+        }
+        return { ...source, selected: owned.length ? owned : undefined };
+      });
+      return saveInstallation({
+        ...selection,
+        registrySources,
+        eveRegistries: Object.keys(eveRegistries).length
+          ? eveRegistries
+          : selection.eveRegistries,
+      });
+    },
+    [installation, catalogs, saveInstallation]
+  );
   const value = useMemo<InstallationContextValue>(
     () => ({
       ui: activeUi,
@@ -460,10 +508,22 @@ export const InstallationProvider = ({
         }
       },
       boardBackend: current.boardBackend,
-      boardSearch: current.boardSearch,
-      setBoardSearch: (boardSearch) => {
+      requestedPlugins: current.plugins,
+      setPlugins: (plugins) => {
+        if (!installation) {
+          return;
+        }
+        if ((installation.app?.kind ?? "chat") === activeUi) {
+          update({ ...installation, plugins });
+          return;
+        }
         setPresetUndo(undefined);
-        void setParams({ boardSearch });
+        void setParams({
+          pluginDrafts: {
+            ...projectControls.pluginDrafts,
+            [activeUi]: plugins,
+          },
+        });
       },
       factoryStorage,
       projectAuth: installation?.auth ?? defaultAuthProviders,
@@ -520,10 +580,15 @@ export const InstallationProvider = ({
         }
         if (
           saveInstallation(
-            project,
+            project.app?.kind === "board"
+              ? { ...project, plugins: factoryProject.plugins }
+              : project,
             {
               boardItems: boardItemsFor(factoryProject.eve),
-              boardSearch: true,
+              pluginDrafts: {
+                ...projectControls.pluginDrafts,
+                board: factoryProject.plugins,
+              },
             },
             { scope: "agent", label: "Factory template" }
           )
@@ -617,50 +682,7 @@ export const InstallationProvider = ({
       activeSelection,
       projectControls,
       scenario: params.__previewScenario,
-      update: (selection) => {
-        const addresses = new Set([
-          ...selection.tools,
-          ...selection.plugins,
-          ...(selection.eve ?? []),
-        ]);
-        const previous = new Set([
-          ...(installation?.tools ?? []),
-          ...(installation?.plugins ?? []),
-          ...(installation?.eve ?? []),
-        ]);
-        const eveRegistries = { ...selection.eveRegistries };
-        const registrySources = selection.registrySources?.map((source) => {
-          const owned = (source.selected ?? []).filter((id) =>
-            addresses.has(id)
-          );
-          const loaded = catalogs.find(
-            (entry) => entry.source.url === source.url
-          );
-          const selectable = [
-            ...(loaded?.listed ?? []),
-            ...(loaded?.eve.map((item) => item.id) ?? []),
-          ];
-          for (const id of selectable) {
-            if (addresses.has(id) && !previous.has(id) && !owned.includes(id)) {
-              owned.push(id);
-            }
-          }
-          if (
-            source.namespace !== undefined &&
-            owned.some((id) => id.startsWith(`${source.namespace}/`))
-          ) {
-            eveRegistries[source.namespace] = registryItemTemplate(source);
-          }
-          return { ...source, selected: owned.length ? owned : undefined };
-        });
-        return saveInstallation({
-          ...selection,
-          registrySources,
-          eveRegistries: Object.keys(eveRegistries).length
-            ? eveRegistries
-            : selection.eveRegistries,
-        });
-      },
+      update,
     }),
     [
       activeUi,
@@ -678,10 +700,11 @@ export const InstallationProvider = ({
       storageProviders,
       installation,
       saveInstallation,
+      update,
       activeSelection,
       projectControls,
       current.boardBackend,
-      current.boardSearch,
+      current.plugins,
       params.__previewScenario,
       projectChannels,
       hostingTarget,
@@ -693,7 +716,6 @@ export const InstallationProvider = ({
       factoryStorage,
       sources,
       setParams,
-      catalogs,
     ]
   );
   return <InstallationContext value={value}>{children}</InstallationContext>;

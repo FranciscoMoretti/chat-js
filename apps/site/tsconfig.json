@@ -19,6 +19,7 @@
     ],
     "paths": {
       "@/*": ["./*", "../chat/*"],
+      "@/components/board-slots": ["../board/components/board-slots.tsx"],
       "@/components/factory-board/*": ["../board/components/factory-board/*"],
       "@/components/app-icons": [
         "./components/create-preview/application-icons.generated.tsx"

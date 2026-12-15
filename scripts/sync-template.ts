@@ -169,6 +169,9 @@ const applyTemplateTransforms = async (
   await normalizeScaffoldContent(destination);
   if (product === "chat") {
     await removeTemplateReferences(destination);
+    await cp(join(rootDir, "packages/cli/starter"), destination, {
+      recursive: true,
+    });
   }
   await vendorPatchedPackage({
     destination,

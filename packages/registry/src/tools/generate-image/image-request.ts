@@ -1,9 +1,11 @@
-import type { z } from "zod";
-import type { ToolResult } from "@/lib/eve/tool-result";
+import { withMediaGeneration } from "@/chatjs/integrations/media/media-generation";
+import type {
+  MediaContext,
+  MediaGeneration,
+} from "@/chatjs/integrations/media/media-generation";
 import { validateToolOutput } from "@/chatjs/core/tools/validate-output";
 import { generateImageResult } from "./schemas";
 import {
-  ABSENT_DIAGNOSTIC_VALUE,
   getErrorDebugInfo,
   resolveError,
   serializeError,
@@ -11,58 +13,26 @@ import {
 import type {
   GeneratedImageResult,
   ImageGenerationOptions,
-  ImageStoreFile,
 } from "./image-generation";
-import type { ToolUsage } from "@/lib/eve/tool-usage";
-import { eveGeneratedFileUploader } from "@/lib/eve/generated-files";
-import { createEveToolCost } from "@/lib/eve/tool-cost";
 import { createModuleLogger } from "@/lib/logger";
 import { eveToolImageContext } from "@/lib/eve/tool-image-context";
-import { eveToolModelProvider } from "@/lib/eve/tool-models";
 import {
   runGenerateImageMultimodal,
   runGenerateImageTraditional,
 } from "./image-generation";
-import { executeWithToolUsage } from "@/lib/eve/tool-usage";
 import { resolveImageModel } from "./image-model";
 
 const log = createModuleLogger("ai.tools.generate-image");
 const NO_IMAGE_ATTACHMENTS = 0;
-interface ImageRequestContext {
-  readonly abortSignal: Readonly<AbortSignal>;
-  readonly session: Readonly<{
-    id: string;
-    auth: Readonly<{
-      current: Readonly<{
-        attributes: Readonly<Record<string, unknown>>;
-      }> | null;
-      initiator: Readonly<{ principalId: string }> | null;
-    }>;
-  }>;
-}
 interface ImageRequest {
   readonly options: Readonly<ImageGenerationOptions>;
   readonly selectedModel: string | undefined;
 }
 const createImageRequest = (
   prompt: string,
-  context: Readonly<ImageRequestContext>,
-  usage: Readonly<ToolUsage>
+  context: Readonly<MediaContext>,
+  { costAccumulator, modelProvider, selectedModel, storeFile }: MediaGeneration
 ): ImageRequest => {
-  const costAccumulator = createEveToolCost(usage);
-  const uploadFile = eveGeneratedFileUploader(context);
-  // A provider generation followed by storage failure is an explicit domain result.
-  const storeFile: ImageStoreFile = async (filename, body, mediaType) => {
-    try {
-      return await uploadFile(filename, body, mediaType);
-    } catch {
-      return usage.fail();
-    }
-  };
-  const { current } = context.session.auth;
-  const selected = current && current.attributes.modelId;
-  const selectedModel =
-    typeof selected === "string" ? selected : ABSENT_DIAGNOSTIC_VALUE;
   const { attachments, lastGeneratedImage } = eveToolImageContext.get();
   const startMs = Date.now();
   const imageParts = attachments.filter(
@@ -79,7 +49,7 @@ const createImageRequest = (
         imageParts.length > NO_IMAGE_ATTACHMENTS || lastGeneratedImage !== null
           ? "edit"
           : "generate",
-      modelProvider: eveToolModelProvider,
+      modelProvider,
       prompt,
       startMs,
       storeFile,
@@ -128,13 +98,12 @@ const executeImageRequest = async (
 };
 const runImageRequest = async (
   prompt: string,
-  context: Readonly<ImageRequestContext>
-): Promise<ToolResult<z.output<typeof generateImageResult>>> =>
-  await executeWithToolUsage(context, async (usage: Readonly<ToolUsage>) =>
+  context: Readonly<MediaContext>
+) =>
+  await withMediaGeneration(context, async (media) =>
     validateToolOutput(
       generateImageResult,
-      await executeImageRequest(createImageRequest(prompt, context, usage))
+      await executeImageRequest(createImageRequest(prompt, context, media))
     )
   );
 export { runImageRequest };
-export type { ImageRequestContext };

@@ -8,7 +8,7 @@ import React from "react";
 
 import type { ReadonlyReactNode } from "@/lib/readonly-react-node";
 
-import { parseToolId } from "@/lib/ai/mcp-name-id";
+import { parseToolId } from "@/lib/eve/mcp-result";
 
 export const McpToolResult = ({
   part,

@@ -3,9 +3,10 @@ title: Config Reference
 description: "Look up the inputs accepted by agent.config.ts and app.config.ts, including model defaults, authentication, branding, and settings contributed by installed tools."
 ---
 
-In Chat and Board, use `ConfigInput` for the default export in `agent.config.ts` and `AppConfig` for the default export in `app.config.ts`. The web app reads both. The worker reads its model defaults and installed tool schemas through `lib/agent-config.ts`. The named `agentOptions` export supplies EVE settings such as reasoning and tool policy.
+In Chat and Board, use `ConfigInput` for the default export in `agent.config.ts` and `AppConfig` for the default export in `app.config.ts`. The browser reads only validated public app settings. The worker reads its model defaults and installed tool schemas through `lib/agent-config.ts`. The named `agentOptions` export supplies EVE settings such as reasoning and tool policy.
 
 ```typescript title="config-types.ts"
+import type { agentConfig } from "@/lib/agent-config";
 import type { Config } from "@/lib/config";
 import type { ConfigInput } from "@/lib/config-schema";
 import type { AppConfig } from "@/lib/web-config";
@@ -13,10 +14,10 @@ import type { AppConfig } from "@/lib/web-config";
 export type AppConfiguration = Config;
 export type AppConfigurationInput = AppConfig;
 export type AgentConfigurationInput = ConfigInput;
-export type AiConfiguration = Config["ai"];
+export type AiConfiguration = typeof agentConfig;
 ```
 
-Use `config` from `@/lib/config` for runtime access. See [Configuration](/core/configuration) for a complete input example.
+Use `config` from `@/lib/config` for public settings and `agentConfig` from `@/lib/agent-config` on the server or worker. See [Configuration](/core/configuration) for a complete input example.
 
 ## Installation contract
 
@@ -27,6 +28,8 @@ Use `config` from `@/lib/config` for runtime access. See [Configuration](/core/c
 | `chatjs/providers/storage.ts`, `chatjs/providers/storage-options.ts` | Installed Files SDK adapter, non-secret options and credential requirements |
 | `chatjs/tools/*/chatjs.json` | Installed tool requirements, registration names, exclusive provider slots |
 | `chatjs/tools/*/configuration-schema.ts` | Tool-owned validation and defaults |
+| `chatjs/plugins/*/configuration-schema.ts` | Named `configSchema` export with plugin defaults and validation |
+| `chatjs/generated/installed-plugin-config.ts` | Installed plugin schemas. Unknown keys in `ai.tools` fail validation. |
 | `chatjs/generated/installed-config.ts` | Generated composition of installed tool schemas |
 | `chatjs/generated/tool-definitions.ts` | Browser-safe tool schemas and display metadata |
 | `chatjs/generated/providers.ts` | Installed provider-tool registrations, such as image and video generation |
@@ -47,7 +50,7 @@ Tools can declare `requiresTools`, `requiresGateway` (`image` or `video`) and `r
 | `ai.tools.followupSuggestions.enabled`, `.default` | Follow-up generation policy and model |
 | `ai.tools.image.default`, `video.default` | Optional media model defaults for a capable gateway |
 
-Tool-specific entries in this table exist only when their owning tool is installed. `followupSuggestions` remains core. Unknown or uninstalled tool options are rejected instead of silently ignored. Gateway roles (`smart`, `balanced`, `fast`, `image`, `video`) supply defaults. You still override a tool through `ai.tools` in `agent.config.ts`.
+Each `ai.tools` entry requires its owning tool or plugin. Follow-up Suggestions contributes `followupSuggestions` with generation enabled by default. Remove its override when uninstalling the plugin. The schema rejects unknown keys. Gateway roles (`smart`, `balanced`, `fast`, `image`, `video`) supply defaults. You still override a tool through `ai.tools` in `agent.config.ts`.
 
 Search, retrieval, execution, media and research availability come from installed source. They have no `enabled` input. Built-in gateway choices are Vercel, OpenRouter, OpenAI, OpenAI Compatible and LiteLLM. External gateway registry items supply their own discriminator and defaults. Model IDs and upstream availability must be checked with the selected provider.
 
@@ -55,10 +58,10 @@ Search, retrieval, execution, media and research availability come from installe
 
 | Input | Meaning |
 | --- | --- |
-| `features.parallelResponses` | Show multi-response selection when [Parallel Responses](/plugins/parallel-responses) is installed. Defaults to `true`. |
-| `authentication.github`, `.google`, `.vercel` | OAuth provider toggles with matching credentials |
-| `attachments.maxBytes`, `.maxDimension`, `.acceptedTypes` | Core limits for uploads, message validation and attachment restoration |
-| `appName`, `appTitle`, `appPrefix`, `appDescription`, `appUrl` | Product identity and URLs |
+| `features.parallelResponses` | Show multi-response selection when [Parallel Responses](/plugins/parallel-responses) is installed. The preference defaults to `true`. The resolved flag is `false` without the plugin. |
+| `authentication.github`, `.google`, `.vercel` | OAuth provider toggles. The schema enables GitHub by default. The starter can override this selection. |
+| `attachments.maxBytes`, `.maxDimension`, `.acceptedTypes` | Positive integer limits default to 1 MiB and 2048 pixels. Accepted types default to PDF, JPEG and PNG. |
+| `appName`, `appTitle`, `appPrefix`, `appDescription`, `appUrl` | Product identity and URLs. The schema defaults to `My AI Chat`, prefix `chatjs` and `https://your-domain.com`. The name must be nonempty and the URL must be valid. |
 
 ## Environment validation
 

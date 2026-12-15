@@ -425,7 +425,8 @@ test("plugin history filtering preserves ownership and supplies project navigati
     throw new Error("Expected a reserved conversation");
   }
   const { chatId } = reservation;
-  const scoped = await listEveConversations("owner", { projectId, search: "" });
+  const { listConversationHistory } = await import("./conversation-history");
+  const scoped = await listConversationHistory("owner", projectId);
   expect(scoped.items).toEqual([
     expect.objectContaining({
       id: chatId,
@@ -435,20 +436,14 @@ test("plugin history filtering preserves ownership and supplies project navigati
       parentHref: `/project/${projectId}`,
     }),
   ]);
-  const sidebar = await listEveConversations("owner", {
-    surface: "sidebar",
-    search: "",
-  });
+  const sidebar = await listConversationHistory("owner");
   expect(sidebar.items.some((item) => item.id === chatId)).toBe(false);
   const all = await listEveConversations("owner", {
     surface: "all",
     search: "",
   });
   expect(all.items.some((item) => item.id === chatId)).toBe(true);
-  const forbidden = await listEveConversations("other", {
-    projectId,
-    search: "",
-  });
+  const forbidden = await listConversationHistory("other", projectId);
   expect(forbidden.items).toEqual([]);
 });
 

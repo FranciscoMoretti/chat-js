@@ -78,15 +78,25 @@ export const processFilesForUpload = async (
     maxBytes: number;
     maxDimension: number;
     acceptedTypes: Readonly<Record<string, readonly string[]>>;
-  }>
+  }>,
+  attachmentCount = 0
 ): Promise<{
   files: File[];
+  error?: string;
   stillOversized: File[];
   unsupportedFiles: File[];
 }> => {
   const prepared: File[] = [];
   const stillOversized: File[] = [];
   const unsupportedFiles: File[] = [];
+  if (files.length + attachmentCount > 16) {
+    return {
+      files: [],
+      stillOversized,
+      unsupportedFiles,
+      error: "Attach at most 16 files per message.",
+    };
+  }
   const { maxBytes } = options;
 
   for (const file of files) {
@@ -111,5 +121,13 @@ export const processFilesForUpload = async (
     }
   }
 
-  return { files: prepared, stillOversized, unsupportedFiles };
+  return {
+    files: prepared,
+    stillOversized,
+    unsupportedFiles,
+    error:
+      stillOversized.length > 0 || unsupportedFiles.length > 0
+        ? "Some files could not be attached. Use images or PDFs within the upload size limit."
+        : undefined,
+  };
 };

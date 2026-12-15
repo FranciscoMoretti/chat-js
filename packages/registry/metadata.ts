@@ -23,7 +23,7 @@ const envRequirementSchema = z.object({
   runtimeAuth: z.literal("vercel-oidc").optional(),
 });
 
-const composerSchema = z.object({
+export const composerSchema = z.object({
   icon: identifier.refine(
     (name) => composerIconNames.has(name),
     "Unknown Lucide icon export"

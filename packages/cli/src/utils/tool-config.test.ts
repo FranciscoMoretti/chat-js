@@ -53,7 +53,8 @@ import assert from "node:assert/strict";
 const input = defineConfig({ ai: { gateway: gatewayType, tools: {} } });
 assert.deepEqual(Object.keys(applyDefaults(input).ai.tools), []);
 // @ts-expect-error A plugin option is only available when installed.
-defineConfig({ ai: { gateway: gatewayType, tools: { followupSuggestions: {} } } });
+const invalid = defineConfig({ ai: { gateway: gatewayType, tools: { followupSuggestions: {} } } });
+assert.throws(() => applyDefaults(invalid));
 `
   );
   await writeFile(

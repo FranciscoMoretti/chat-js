@@ -1,6 +1,4 @@
-import { env } from "@/lib/env";
-
-import { localDeletionAvailable } from "@/lib/eve/local-deletion-available";
+import { localCleanupAvailable } from "@/lib/eve/local-deletion-available";
 
 const CLEANUP_INTERVAL_MS = 60_000;
 
@@ -14,22 +12,24 @@ const schedulerGlobal: typeof globalThis & {
   chatjsEveGuestCleanup?: CleanupScheduler;
 } = globalThis;
 
-const enabled = (): boolean => {
-  if (
-    env.NODE_ENV !== "development" ||
-    !env.EVE_GATEWAY_SECRET ||
-    !localDeletionAvailable()
-  ) {
-    return false;
+const run = async (): Promise<void> => {
+  if (!localCleanupAvailable()) {
+    return;
   }
-  try {
-    const database = new URL(env.DATABASE_URL);
-    return (
-      ["postgres:", "postgresql:"].includes(database.protocol) &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(database.hostname)
-    );
-  } catch {
-    return false;
+  const { cleanupGuestRuntimeSessions } = await import("./guest-cleanup");
+  const results = await Promise.allSettled([cleanupGuestRuntimeSessions()]);
+  for (const result of results) {
+    if (
+      result.status === "fulfilled" &&
+      (result.value.skipped ||
+        result.value.retiredCount ||
+        Boolean(result.value.pendingCount))
+    ) {
+      console.info("Local EVE guest cleanup", result.value);
+    }
+  }
+  if (results.some((result) => result.status === "rejected")) {
+    throw new Error("Guest cleanup incomplete; the next sweep will retry.");
   }
 };
 
@@ -39,30 +39,10 @@ const enabled = (): boolean => {
  * @returns {(() => void) | undefined} The scheduler stop callback, or undefined when local cleanup is disabled.
  */
 export const startLocalEveGuestCleanup = (): (() => void) | undefined => {
-  if (!enabled()) {
+  if (!localCleanupAvailable()) {
     schedulerGlobal.chatjsEveGuestCleanup?.stop();
     return undefined;
   }
-  const run = async (): Promise<void> => {
-    if (!enabled()) {
-      return;
-    }
-    const { cleanupGuestRuntimeSessions } = await import("./guest-cleanup");
-    const results = await Promise.allSettled([cleanupGuestRuntimeSessions()]);
-    for (const result of results) {
-      if (
-        result.status === "fulfilled" &&
-        (result.value.skipped ||
-          result.value.retiredCount ||
-          Boolean(result.value.pendingCount))
-      ) {
-        console.info("Local EVE guest cleanup", result.value);
-      }
-    }
-    if (results.some((result) => result.status === "rejected")) {
-      throw new Error("Guest cleanup incomplete; the next sweep will retry.");
-    }
-  };
   if (schedulerGlobal.chatjsEveGuestCleanup) {
     // Instrumentation can be reloaded during development. Refresh the callback
     // without adding another timer or overlapping an in-flight sweep.

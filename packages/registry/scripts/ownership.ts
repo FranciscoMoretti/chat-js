@@ -8,7 +8,12 @@ import { classifyImport, inventoryFiles } from "../src/file-ownership";
 import { installationItems, itemClaims } from "../src/installation-ownership";
 import { resolveImports } from "../src/ownership-imports";
 import { shouldCopyChatAppFile } from "../../cli/src/helpers/scaffold-content";
-import { crossingStatus } from "../src/ownership-policy";
+import {
+  canReadGatewaySecret,
+  consumerRole,
+  crossingStatus,
+  browserViolations,
+} from "../src/ownership-policy";
 import mirrorManifest from "../mirror-manifest.json";
 
 import { webApplicationIds } from "../applications";
@@ -101,6 +106,9 @@ const inspect = async (app: WebApplicationId) => {
       ? "generated"
       : "source";
   };
+  const graph = new Map<string, readonly string[]>();
+  const clientRoots: string[] = [];
+  const secretViolations: string[] = [];
   const files = await Promise.all(
     inventory.map(async (file) => {
       const present = await Bun.file(path.join(root, file.path)).exists();
@@ -113,30 +121,51 @@ const inspect = async (app: WebApplicationId) => {
         (app !== "chat" ||
           shouldCopyChatAppFile(file.path.split("/").join(path.sep))) &&
         !file.path.startsWith("lib/db/migrations/");
-      const imports =
-        present && role !== "test" && included && source !== ""
+      const imports: ReturnType<typeof resolveImports> =
+        present &&
+        role !== "test" &&
+        (included || file.kind === "installable") &&
+        source !== ""
           ? resolveImports(file.path, source, root, options)
           : { edges: [], unresolved: [] };
+      if (
+        imports.referencesGatewaySecret === true &&
+        !canReadGatewaySecret(file)
+      ) {
+        secretViolations.push(
+          `${file.path} must use scoped sessions instead of accessing EVE_GATEWAY_SECRET`
+        );
+      }
+      if (imports.directive === "use client") {
+        clientRoots.push(file.path);
+      }
+      if (imports.directive !== "use server") {
+        graph.set(
+          file.path,
+          imports.edges.filter((edge) => edge.runtime).map((edge) => edge.to)
+        );
+      }
       const crossings = imports.edges.flatMap((edge) => {
         const target = byPath.get(edge.to);
         const rule = target ? classifyImport(file, target) : null;
-        return rule && target
-          ? [
-              {
-                ...edge,
-                rule,
-                status: crossingStatus(
-                  file,
-                  target,
-                  role === "generated",
-                  items
-                ),
-              },
-            ]
-          : [];
+        if (!(rule && target)) {
+          return [];
+        }
+        const bindings = edge.names.map((name) => ({
+          name,
+          status: crossingStatus(
+            file,
+            target,
+            role === "generated",
+            items,
+            name
+          ),
+        }));
+        return [{ from: edge.from, to: edge.to, rule, bindings }];
       });
       return {
         ...file,
+        consumer: consumerRole(file),
         present,
         role,
         templateCopyEligible: included,
@@ -148,19 +177,30 @@ const inspect = async (app: WebApplicationId) => {
       };
     })
   );
-  const debt: string[] = [];
-  const violations: string[] = [];
+  const privatePairs = new Set<string>();
+  const privateByRole = new Map<string, Set<string>>();
+  const violations = [
+    ...secretViolations.toSorted(),
+    ...browserViolations(clientRoots, graph),
+  ];
+  const findings = new Set<string>();
   for (const file of files) {
     for (const edge of file.crossings) {
-      if (edge.status !== "needs-review") {
-        continue;
-      }
-      const key = `${app}/${edge.from} -> ${edge.to}`;
-      if (previous.has(key)) {
+      for (const binding of edge.bindings) {
+        if (binding.status !== "needs-review") {
+          continue;
+        }
+        const pair = `${app}/${edge.from} -> ${edge.to}`;
+        const key = `${pair} # ${binding.name}`;
+        privatePairs.add(pair);
+        const pairs = privateByRole.get(file.consumer) ?? new Set<string>();
+        pairs.add(pair);
+        privateByRole.set(file.consumer, pairs);
+        findings.add(key);
+        if (!previous.has(key)) {
+          violations.push(key);
+        }
         remaining.delete(key);
-        debt.push(key);
-      } else {
-        violations.push(key);
       }
     }
   }
@@ -172,7 +212,14 @@ const inspect = async (app: WebApplicationId) => {
   const summary = {
     app,
     files: files.length,
-    privateImports: debt.length,
+    privateImports: privatePairs.size,
+    privateSymbols: findings.size,
+    privateByRole: Object.fromEntries(
+      [...privateByRole].map(([role, pairs]) => [role, pairs.size])
+    ),
+    findings: process.argv.includes("--json")
+      ? [...findings].toSorted()
+      : undefined,
     violations,
     installable: files.filter((file) => file.kind === "installable").length,
     core: files.filter((file) => file.kind === "core").length,
@@ -186,8 +233,7 @@ const inspect = async (app: WebApplicationId) => {
         (rule) => [rule, crossings.filter((edge) => edge.rule === rule).length]
       )
     ),
-    needsReview: crossings.filter((edge) => edge.status === "needs-review")
-      .length,
+
     unresolvedFiles: unresolved.map((file) => file.path),
     unclassifiedImports: unclassified,
   };

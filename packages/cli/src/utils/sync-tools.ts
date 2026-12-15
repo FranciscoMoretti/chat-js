@@ -1,3 +1,4 @@
+import { toolNames } from "../../../registry/src/tools/conventions";
 import { assertUiCompatibility } from "./ui-compatibility";
 import { writeGeneratedFiles } from "./write-generated-files";
 import { assertCurrentInstallationLayout } from "./installation-layout";
@@ -10,7 +11,10 @@ import type { ToolDefinition } from "../../../registry/metadata";
 import { createHash } from "node:crypto";
 
 import pathModule from "node:path";
-import { toolDefinitionSchema } from "../../../registry/metadata";
+import {
+  composerSchema,
+  toolDefinitionSchema,
+} from "../../../registry/metadata";
 
 import { generatedRegistrationSource } from "./generated-registration-source";
 
@@ -88,49 +92,49 @@ const readToolDefinition = async (
       `Tool descriptor id must match its directory: ${entryName}`
     );
   }
-  await preflight(cwd, [
-    `${directory}/${entryName}/tool.ts`,
-    ...(typeof definition.availabilityExport === "string" &&
-    definition.availabilityExport !== ""
-      ? [`${directory}/${entryName}/availability.ts`]
-      : []),
+  const root = `${directory}/${entryName}`;
+  const local = new Set(await readdir(pathModule.join(cwd, root)));
+  const names = toolNames(entryName);
+  const [tool] = definition.tools;
+  const single = definition.tools.length === 1;
+  const composer = `${root}/composer.json`;
+  if (single && local.has("renderer.tsx")) {
+    tool.rendererExport ??= names.rendererExport;
+  }
+  if (local.has("availability.ts")) {
+    definition.availabilityExport ??= names.availabilityExport;
+  }
+  if (local.has("configuration-schema.ts")) {
+    definition.config ??= { key: names.key };
+  }
+  if (single && local.has("composer.json")) {
+    await preflight(cwd, [composer]);
+    tool.composer = composerSchema.parse(
+      JSON.parse(await fs.readFile(pathModule.join(cwd, composer), "utf-8"))
+    );
+  }
+  const required = [
+    `${root}/tool.ts`,
+    ...(definition.availabilityExport === undefined
+      ? []
+      : [`${root}/availability.ts`]),
     ...definition.tools
-      .filter((tool) => tool.workflow)
-      .map((tool): string => `agent/tools/${tool.toolExport}.ts`),
-    ...(definition.tools.some(
-      ({ rendererExport }): boolean =>
-        typeof rendererExport === "string" && rendererExport !== ""
-    )
-      ? [`${directory}/${entryName}/renderer.tsx`]
+      .filter((item) => item.workflow)
+      .map((item) => `agent/tools/${item.toolExport}.ts`),
+    ...(definition.tools.some((item) => item.rendererExport !== undefined)
+      ? [`${root}/renderer.tsx`]
       : []),
-  ]);
-  const sources = await Promise.allSettled([
-    fs.readFile(pathModule.join(cwd, directory, entryName, "tool.ts")),
-    ...definition.tools
-      .filter((tool) => tool.workflow)
-      .map(
-        async (tool) =>
-          await fs.readFile(
-            pathModule.join(cwd, "agent/tools", `${tool.toolExport}.ts`)
-          )
-      ),
-    ...(definition.tools.some(
-      ({ rendererExport }): boolean =>
-        typeof rendererExport === "string" && rendererExport !== ""
-    )
-      ? [
-          fs.readFile(
-            pathModule.join(cwd, directory, entryName, "renderer.tsx")
-          ),
-        ]
-      : []),
-  ]);
+  ];
+  await preflight(cwd, required);
+  const sources = await Promise.allSettled(
+    required.map(async (file) => await fs.readFile(pathModule.join(cwd, file)))
+  );
   for (const source of sources) {
     if (source.status === "rejected") {
       throw source.reason;
     }
   }
-  return definition;
+  return toolDefinitionSchema.parse(definition);
 };
 
 const collectDefinitions = async (

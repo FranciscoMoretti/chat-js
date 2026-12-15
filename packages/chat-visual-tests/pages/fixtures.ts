@@ -158,7 +158,7 @@ const chat = (
   createdAt: updatedAt,
   id,
   isPinned: false,
-  href: `/chat/${id}`,
+  href: `${extra.parentHref ?? ""}/chat/${id}`,
   parentHref: "/",
   state: "bound",
   title,

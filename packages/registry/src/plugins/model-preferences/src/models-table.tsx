@@ -9,10 +9,9 @@ import { toast } from "sonner";
 
 import { Table, TableBody } from "@/components/ui/table";
 
-import type { AppModelId } from "@/lib/ai/app-model-id";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
-import { useChatModels } from "@/providers/chat-models-provider";
+import { useChatModels } from "@/components/chat/model-catalog";
 import { ModelRow } from "./model-row";
 
 import { useTRPC } from "@/trpc/react";
@@ -85,17 +84,15 @@ export const ModelsTable = ({
   );
 
   // Keep existing rows in place when preferences change, including during saves.
-  const [modelOrder, setModelOrder] = useState<readonly AppModelId[]>(() => {
+  const [modelOrder, setModelOrder] = useState<readonly string[]>(() => {
     const enabledSet = new Set(
-      enabledModels.map((model: { readonly id: AppModelId }) => model.id)
+      enabledModels.map((model: { readonly id: string }) => model.id)
     );
     return [
-      ...enabledModels.map((model: { readonly id: AppModelId }) => model.id),
+      ...enabledModels.map((model: { readonly id: string }) => model.id),
       ...allModels
-        .filter(
-          (model: { readonly id: AppModelId }) => !enabledSet.has(model.id)
-        )
-        .map((model: { readonly id: AppModelId }) => model.id),
+        .filter((model: { readonly id: string }) => !enabledSet.has(model.id))
+        .map((model: { readonly id: string }) => model.id),
     ];
   });
   const modelMap = useMemo(

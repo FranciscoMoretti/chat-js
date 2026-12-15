@@ -1,7 +1,6 @@
 "use client";
 
 import { Info, Puzzle } from "lucide-react";
-import { hasPluginEntry } from "../../../../packages/registry/plugin-entry";
 import { pluginIcons } from "./plugin-icons";
 import {
   catalogItemAddress,
@@ -23,7 +22,6 @@ import {
 import { SetupTile, setupTileGrid, setupTileControl } from "./setup-tile";
 import { SetupProviderMark } from "./setup-provider-mark";
 import { CapabilityRow } from "./capability-row";
-import type { InstallationSelection } from "../../../../packages/registry/installation";
 import { useInstallation } from "./installation-provider";
 import { setupActions } from "./setup-guidance";
 import type { ConfigureSetup } from "./setup-guidance";
@@ -107,43 +105,25 @@ const setupCaptions: Readonly<Record<string, string>> = {
   desktop: "Desktop app",
 };
 
-const useFeatureSelection = (
-  onSelectionChange?: (selection: InstallationSelection) => void
-) => {
-  const { installation, resolution, update, ui, boardSearch, setBoardSearch } =
+const useFeatureSelection = () => {
+  const { installation, resolution, update, requestedPlugins, setPlugins } =
     useInstallation();
-  const applySelection = onSelectionChange ?? update;
   return function readSelection(
     item: InstallationCatalogItem,
     key: "plugins" | "tools",
     id: string
   ) {
-    if (
-      ui === "board" &&
-      item.definition?.kind === "plugin" &&
-      item.definition.requiresHost === "thread-search"
-    ) {
-      return {
-        checked: boardSearch,
-        disabled: false,
-        actions: [],
-        description: item.description,
-        previewLabel: null,
-        dependency: null,
-        onCheckedChange: setBoardSearch,
-      };
-    }
     if (!installation || !resolution) {
       return null;
     }
     const address = catalogItemAddress(item);
+    const requested = key === "plugins" ? requestedPlugins : installation.tools;
     const checked = resolution.selection[key].includes(address);
     const requiredBy = resolution.reasons[item.address ?? item.name] ?? [];
     const isThisItem = (source: string) => matchesCatalogItem(item, source);
-    const { definition } = item;
     return {
       checked,
-      disabled: !installation[key].some(isThisItem) && requiredBy.length > 0,
+      disabled: !requested.some(isThisItem) && requiredBy.length > 0,
       actions: checked
         ? setupActions(
             resolution.issues.filter((issue) =>
@@ -152,24 +132,19 @@ const useFeatureSelection = (
           )
         : [],
       description: item.description,
-      previewLabel:
-        definition?.kind === "plugin"
-          ? pluginPreviewLabel(
-              id,
-              hasPluginEntry(definition, "chat-ui.ts") ||
-                hasPluginEntry(definition, "layout-ui.ts")
-            )
-          : "Tool examples",
+      previewLabel: pluginPreviewLabel(item),
       dependency: requiredBy.length
         ? `Required by ${requiredBy.join(", ")}`
         : null,
       onCheckedChange: (selected: boolean) => {
-        applySelection({
-          ...installation,
-          [key]: selected
-            ? [...installation[key], address]
-            : installation[key].filter((value) => !isThisItem(value)),
-        });
+        const choices = selected
+          ? [...requested, address]
+          : requested.filter((value) => !isThisItem(value));
+        if (key === "plugins") {
+          setPlugins(choices);
+        } else {
+          update({ ...installation, tools: choices });
+        }
       },
     };
   };
@@ -182,7 +157,6 @@ export const FeatureChoices = ({
   compact = false,
   idPrefix = "",
   descriptions = false,
-  onSelectionChange,
   onConfigureSetup,
 }: {
   readonly items: readonly InstallationCatalogItem[];
@@ -191,10 +165,9 @@ export const FeatureChoices = ({
   readonly compact?: boolean;
   readonly idPrefix?: string;
   readonly descriptions?: boolean;
-  readonly onSelectionChange?: (selection: InstallationSelection) => void;
   readonly onConfigureSetup?: ConfigureSetup;
 }) => {
-  const readSelection = useFeatureSelection(onSelectionChange);
+  const readSelection = useFeatureSelection();
   const gridClass = compact ? "grid gap-3 md:grid-cols-2" : setupTileGrid;
   return (
     <div className={className ?? (cards || compact ? gridClass : "divide-y")}>

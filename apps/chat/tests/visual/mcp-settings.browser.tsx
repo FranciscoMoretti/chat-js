@@ -13,7 +13,7 @@ import { McpDetailsPage } from "@/chatjs/plugins/mcp/ui/mcp-details-page";
 import {
   SettingsPage,
   SettingsPageHeader,
-} from "@/components/settings/settings-page";
+} from "@/chatjs/integrations/chat/settings-page";
 
 import "./sandbox.css";
 
@@ -95,7 +95,7 @@ const connector = {
   url: "https://docs.example.test/mcp",
   userId: "fixture-owner",
 };
-vi.mock("@/integrations/plugin-catalog", () => ({
+vi.mock("@/chatjs/generated/installed", () => ({
   installedPlugins: new Set(["mcp"]),
 }));
 

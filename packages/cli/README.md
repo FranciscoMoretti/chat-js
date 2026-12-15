@@ -147,9 +147,26 @@ Plugins export module-scope `definePlugin` declarations with typed slot contribu
 
 Edit installed components directly or contribute normal React wrappers. Keep declarations at module scope, and use ordinary dynamic imports and Suspense for expensive UI. Plugin removal updates the generated list, so slots without contributions render nothing. UI placement does not change authorization.
 
-Older apps need to adopt the current provider and slot composition explicitly. The CLI preserves existing customization and does not migrate arbitrary source expressions.
+## File conventions
 
-`chatjs/generated/installed-routers.ts` and `chatjs/generated/installed.ts` are generated from installed plugin descriptors. Compose application-specific routers in `integrations/routers.ts`; native tRPC consumes the result. Bundle and dependency optimization are separate from this source-installation boundary.
+Start with an installed plugin under `chatjs/plugins/<id>/`. Its `plugin.json` records the files delivered by the registry. Add a local entry file directly beside that descriptor and run `chat-js sync`. The CLI generates ordinary imports. It never executes the module to discover exports.
+
+| File at the plugin root | Contribution |
+| --- | --- |
+| `app-ui.ts`, `layout-ui.ts` | Named `appUi` or `layoutUi` exports targeting app-owned slots |
+| `router.ts` | Named tRPC `router` export |
+| `chat-server.ts` | Default export with conversation lifecycle handlers |
+| `cleanup.ts`, `instrumentation.ts` | Default cleanup task or startup function |
+| `configuration-schema.ts` | Named `configSchema` export |
+| `turn-models.ts`, `submit-turn.ts`, `creation-handler.ts` | Exclusive chat model picker, submission or creation behavior |
+| `auth-server.ts`, `auth-form.tsx`, `sign-out.ts`, `signed-out.tsx` | Authentication and signed-out behavior |
+| `navigation.ts`, `billing.ts`, `uploads.ts`, `model-visibility.ts` | Exclusive behavior for each integration |
+
+For example, adding `chatjs/plugins/notes/router.ts` registers the router in Chat. A nested `lib/router.ts` is a helper. Removing the local entry and syncing removes its binding. Removing a file listed by the registry makes the installation incomplete. Local additions stay untracked and protected during removal. Keep permanent app customization outside the plugin directory.
+
+Each starter selects its supported entry points. Board exposes a typed `ThreadSearch` slot through `components/board-slots.tsx`. Database retention still requires `databaseSchemas`, and `session-profile.ts` requires an explicit `sessionAuthenticator`. Next.js routes and native EVE files follow their own conventions. Run `chat-js status --files` to see paths for the selected starter.
+
+For an installed single tool named `paint`, add `renderer.tsx` exporting `PaintRenderer`, `availability.ts` exporting `paintAvailability`, or `configuration-schema.ts` exporting `configSchema`. A local `composer.json` supplies `name`, `shortName` and a Lucide `icon`. Run `chat-js sync` after changes. Existing descriptor export names take precedence. Bundles with multiple tools require explicit renderer and composer mappings.
 
 ## Removing plugins
 

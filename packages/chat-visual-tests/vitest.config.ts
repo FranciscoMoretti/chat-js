@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import type { Page } from "playwright";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -5,9 +6,49 @@ import { defineConfig } from "vitest/config";
 import registry from "../registry/visual/vitest.config";
 import { uiverifyPlugin } from "@uiverify/vitest/plugin";
 
-const appIcon = fileURLToPath(
-  new URL("../../apps/chat/app/icon.svg", import.meta.url)
-);
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const packedApp =
+  process.env.CHATJS_PACKED_CHAT === undefined
+    ? undefined
+    : realpathSync(process.env.CHATJS_PACKED_CHAT);
+const appIcon = `${packedApp ?? `${root}apps/chat`}/app/icon.svg`;
+
+// Resolve every application import from the temporary installation. Only the
+// test harness itself (including primitive-mount) lives in this workspace.
+const packedOptions = (app: string) => ({
+  server: { fs: { allow: [root, app] } },
+  optimizeDeps: {
+    ...registry.optimizeDeps,
+    // The fixture mocks Next's CJS Link, and uploads aren't installed here.
+    exclude: ["next/link"],
+    include: [
+      ...(registry.optimizeDeps?.include ?? []).filter(
+        (id) => !["react-dropzone", "next/link"].includes(id)
+      ),
+      "next/server",
+    ],
+  },
+  resolve: {
+    ...registry.resolve,
+    alias: {
+      "@/tests/visual/primitive-mount": `${root}apps/chat/tests/visual/primitive-mount.ts`,
+      ...Object.fromEntries(Object.entries(registry.resolve?.alias ?? {})),
+      "@": app,
+    },
+    dedupe: [
+      ...(registry.resolve?.dedupe ?? []),
+      "nuqs",
+      "next",
+      "eve",
+      "@tanstack/react-query",
+      "@trpc/client",
+      "@trpc/server",
+      "@trpc/tanstack-react-query",
+      "motion",
+      "sonner",
+    ],
+  },
+});
 
 // The chat app's pages, on the registry's browser setup (aliases, fonts, CSS),
 // captured into this repository-only package's archive and UI Verify project.
@@ -20,9 +61,13 @@ export default defineConfig({
     // The app and this workspace must share the testing adapter's context.
     dedupe: [...(registry.resolve?.dedupe ?? []), "nuqs"],
   },
+  ...(packedApp === undefined ? {} : packedOptions(packedApp)),
   plugins: [
     uiverifyPlugin({
-      outDir: fileURLToPath(new URL("uiverify-archive", import.meta.url)),
+      outDir:
+        packedApp === undefined
+          ? fileURLToPath(new URL("uiverify-archive", import.meta.url))
+          : `${packedApp}/.next/uiverify-archive`,
     }),
   ],
   test: {
@@ -55,7 +100,10 @@ export default defineConfig({
         },
       },
     },
-    include: ["pages/*.browser.tsx"],
+    include:
+      packedApp === undefined
+        ? ["pages/*.browser.tsx"]
+        : ["packed.browser.tsx"],
     restoreMocks: true,
     setupFiles: ["pages/setup.tsx"],
     unstubGlobals: true,

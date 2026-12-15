@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/server", () => ({ after: mocks.after }));
 vi.mock("@/integrations/chat/server", () => ({
-  chat: { afterBranch: mocks.afterBranch },
+  chat: { afterCreate: mocks.afterCreate, afterBranch: mocks.afterBranch },
 }));
 vi.mock("@/lib/env", () => ({
   env: { APP_URL: "http://localhost:3790" },
@@ -29,9 +29,7 @@ vi.mock("@/lib/eve/principal", () => ({
 vi.mock("@/lib/eve/create-conversation-operation", () => ({
   createEveConversationOperation: mocks.create,
 }));
-vi.mock("@/lib/chat-after-create", () => ({
-  runChatAfterCreate: mocks.afterCreate,
-}));
+vi.mock("@/lib/db/eve-title", () => ({ settleEveRootFallbackTitle: vi.fn() }));
 
 const input = {
   message: "hello",

@@ -1,10 +1,14 @@
+import { validatePluginContributions } from "./plugin-contributions";
 import { resolveProject } from "../../../registry/project-plan";
 import { pluginIssue, pluginHost } from "../../../registry/applications";
 import { installedApp } from "./installed-app";
 import { hasPluginEntry } from "../../../registry/plugin-entry";
 import { resolveItemPayload } from "#cli/registry/resolved-items";
 import { assertCurrentInstallationLayout } from "./installation-layout";
-import { readInstalledPlugins } from "./installed-plugins";
+import {
+  discoverPluginEntries,
+  readInstalledPlugins,
+} from "./installed-plugins";
 import { sandboxDefinitionSchema } from "../../../registry/sandbox-definition";
 import type {
   PluginDefinition,
@@ -44,8 +48,6 @@ type ReadonlyNative<Value> = Value extends (
   : Value extends object
     ? { readonly [Key in keyof Value]: ReadonlyNative<Value[Key]> }
     : Value;
-
-const EMPTY_DEPENDENCY_COUNT = 0;
 
 interface PlanOptions {
   readonly fresh?: boolean;
@@ -263,27 +265,20 @@ export const planInstallation = async (
     options.fresh === true
       ? []
       : await readInstalledPlugins(cwd, new Set(plugins.keys()));
-  const targetPlugins = new Map([
-    ...installedPlugins
-      .flat()
-      .map(
-        (plugin: ReadonlyNative<PluginDefinition>) =>
-          [plugin.id, plugin] as const
-      ),
-    ...plugins.entries(),
-  ]);
-  const pluginIds = new Set(targetPlugins.keys());
-  for (const plugin of targetPlugins.values()) {
-    const missing =
-      plugin.requiresPlugins?.filter((id): boolean => !pluginIds.has(id)) ?? [];
-    if (missing.length > EMPTY_DEPENDENCY_COUNT) {
-      throw new Error(
-        `${plugin.id} requires installed plugins: ${missing.join(", ")}`
-      );
-    }
-  }
+  const requested = [...plugins.values()];
+  const targetPlugins = [
+    ...installedPlugins,
+    ...(options.fresh === true
+      ? requested
+      : await Promise.all(
+          requested.map(
+            async (plugin) => await discoverPluginEntries(cwd, plugin)
+          )
+        )),
+  ];
+  validatePluginContributions(targetPlugins);
   await validateProviderRequirements(cwd, {
-    plugins: [...targetPlugins.values()],
+    plugins: targetPlugins,
     gateway,
     storage: providers.get("storage"),
     sandboxRuntimes: sandbox?.capabilities.runtimes,
@@ -294,7 +289,7 @@ export const planInstallation = async (
       ...target().flatMap(
         (tool: ReadonlyNative<ToolDefinition>) => tool.envRequirements
       ),
-      ...[...targetPlugins.values()].flatMap(
+      ...targetPlugins.flatMap(
         (plugin: ReadonlyNative<PluginDefinition>) =>
           plugin.envRequirements ?? []
       ),

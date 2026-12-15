@@ -1,6 +1,5 @@
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
-import { Client } from "eve/client";
-import { getEveConnectionOptions } from "./connection-options";
+import { readConversationSnapshot } from "./conversation-snapshot";
 import {
   prepareEveCopyTranscript,
   EveCopyNotReadyError,
@@ -29,10 +28,11 @@ export const readCompletedEveCopyTranscript = async (
   ) {
     throw new EveCopyNotReadyError();
   }
-  const client = new Client(getEveConnectionOptions(ownerId));
-  const snapshot = await client.sessions
-    .attach(sessionId)
-    .snapshot({ signal: AbortSignal.timeout(15_000) });
+  const snapshot = await readConversationSnapshot({
+    ownerId,
+    sessionId,
+    timeoutMs: 15_000,
+  });
   const observed = new Set(
     snapshot.events.map((event) =>
       event.type === "delivery.consumed"

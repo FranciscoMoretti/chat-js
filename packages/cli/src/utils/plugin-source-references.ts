@@ -1,19 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
-import { optionalFile } from "./installation-files";
+import { ignoredSourceDirectories, optionalFile } from "./installation-files";
 import { preflight } from "./preflight";
 
-const ignored = new Set([
-  "node_modules",
-  ".git",
-  ".chatjs",
-  ".next",
-  ".eve",
-  ".output",
-  ".turbo",
-  "dist",
-]);
 const installationBackup =
   /^chatjs\/(?:removed-plugins|replaced-[^/]+)(?:\/|$)/u;
 const sourceExtension = /\.[cm]?[jt]sx?$/u;
@@ -103,7 +93,7 @@ export const findSourceReferences = async (
     for (const entry of await readdir(path.join(cwd, directory), {
       withFileTypes: true,
     })) {
-      if (ignored.has(entry.name)) {
+      if (ignoredSourceDirectories.has(entry.name)) {
         continue;
       }
       const file = path.posix.join(directory, entry.name);

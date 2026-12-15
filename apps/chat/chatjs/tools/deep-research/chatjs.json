@@ -9,13 +9,13 @@
   "native": {
     "layout": "agent",
     "files": [
-      "tools/deepResearch.ts",
       "lib/research/configuration.ts",
       "lib/research/delivery.ts",
       "lib/research/prompts.ts",
       "lib/research/schemas.ts",
       "lib/research/steps.ts",
-      "lib/research/workspace.ts"
+      "lib/research/workspace.ts",
+      "tools/deepResearch.ts"
     ],
     "dependencies": ["eve", "zod"],
     "fileSources": {

@@ -106,7 +106,7 @@ To supply an entirely app-owned billing adapter, pass it to `composeBilling` ins
 
 ## Installation and removal
 
-Sync writes static installation lists and maps under `chatjs/generated/`. It does not rewrite `integrations/` or the composition helpers. Runtime callers keep importing the same app-owned modules as the installed selection changes.
+Sync writes static installation lists and maps under `chatjs/generated/`. It does not rewrite `integrations/` or the composition helpers. Consumers can import generated registrations directly when no application policy is needed.
 
 Prefer importing the generated lists when your composition should follow installation automatically. If you directly import a plugin implementation to wrap it, your app now depends on that plugin. Removal detects supported static imports and requires you to resolve that dependency first. See [Build a plugin](/plugins/build) for packaging and installation metadata.
 
@@ -116,22 +116,20 @@ Keep chat lifecycle and billing modules safe for Next.js server code and native 
 
 Related modules are grouped under `auth/`, `chat/`, `tools/`, and `providers/`. Single-file domains such as billing and database remain at the top level. Import each module directly. There are no directory barrel exports, and browser-safe definitions and UI remain separate from server execution.
 
-All runtime consumers go through app-owned composition. There is no shared plugin runtime or discovery system: these are ordinary TypeScript modules, React slots, and native framework entry points.
+The CLI discovers files at sync time and generates ordinary TypeScript imports. Your app controls placement through typed React slots.
 
 | App-owned modules in `integrations/` | Responsibility |
 | --- | --- |
 | `chat/server.ts`, `billing.ts` | Compose lifecycle adapters and select billing policy |
-| `chat/ui.ts`, `layout.ts` | Order or extend typed UI plugin lists; JSX slots still control placement |
 | `auth/server.ts`, `auth/form.ts`, `auth/sign-out.ts`, `auth/signed-out.ts` | Select authentication policy, form, sign-out handler and signed-out screen separately |
 | `navigation.ts`, `chat/model-visibility.ts`, `chat/uploads.ts` | Select navigation, model visibility and attachment hooks with explicit defaults |
-| `tools/execution.ts`, `tools/ui.ts`, `tools/providers.ts` | Compose native tools, renderers and shared provider definitions |
-| `tools/definitions.ts`, `tools/selection.ts`, `tools/availability.ts`, `tools/configuration.ts`, `tools/composer.ts` | Compose exposure predicates, client-safe schemas and display metadata |
-| `routers.ts`, `instrumentation.ts`, `database.ts` | Compose native tRPC routers, startup handlers and Drizzle schema paths |
-| `chat/session-profiles.ts`, `cleanup.ts` | Select persisted-session profiles and scheduled cleanup tasks |
-| `plugin-catalog.ts`, `tools/catalog.ts` | Client-safe installation names |
+| `tools/execution.ts`, `tools/ui.ts` | Compose native tools, renderers and shared provider definitions |
+| `tools/definitions.ts`, `tools/selection.ts`, `tools/configuration.ts`, `tools/composer.ts` | Compose exposure predicates, client-safe schemas and display metadata |
+| `database.ts` | Add application tables to the installed Drizzle schema paths |
+| `tools/catalog.ts` | Client-safe installation names |
 | `providers/gateway.ts`, `providers/storage.ts` | Wrap the installed gateway and storage factories |
 
-Most composition modules import generated registrations. Gateway and storage import the selected implementations directly. To change the agent’s execution environment, edit `agent/sandbox.ts`. [Sandbox configuration](/sandboxes)
+Add local UI to `components/chat-slots.tsx` or `components/board-slots.tsx`. Plugins use `app-ui.ts` to bind to those slots. The tRPC router, startup hooks and cleanup job import their generated lists directly. Gateway and storage import the selected implementations directly. To change the agent’s execution environment, edit `agent/sandbox.ts`. [Sandbox configuration](/sandboxes)
 
 ### Add or wrap tools
 

@@ -1,16 +1,12 @@
-import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
-import { connection } from "next/server";
+import { HydrateQuery } from "@/chatjs/plugins/mcp/routes/hydrate-query";
 import React, { Suspense } from "react";
 
 import { McpDetailsPage } from "@/chatjs/plugins/mcp/ui/mcp-details-page";
 import {
   SettingsPage,
   SettingsPageHeader,
-} from "@/components/settings/settings-page";
+} from "@/chatjs/integrations/chat/settings-page";
 import { Skeleton } from "@/components/ui/skeleton";
-import { makeQueryClient } from "@/trpc/query-client";
-import { preloadQuery } from "@/trpc/preload-query";
-import { trpc } from "@/trpc/server";
 
 const ConnectorDetailsHeader = (): React.JSX.Element => (
   <SettingsPageHeader>
@@ -36,19 +32,19 @@ const ConnectorDetailsContent = async ({
   readonly params: Readonly<Promise<{ readonly connectorId: string }>>;
 }): Promise<React.JSX.Element> => {
   const { connectorId } = await params;
-  await connection();
-  // Keep this result out of the layout's earlier hydration boundary.
-  const queryClient = makeQueryClient();
-  await preloadQuery(queryClient.query(trpc.mcp.list.queryOptions()));
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
+    <HydrateQuery
+      load={async (client, trpc) =>
+        await client.query(trpc.mcp.list.queryOptions())
+      }
+    >
       <SettingsPage>
         <ConnectorDetailsHeader />
         <Suspense fallback={<ConnectorDetailsBodyFallback />}>
           <McpDetailsPage connectorId={connectorId} />
         </Suspense>
       </SettingsPage>
-    </HydrationBoundary>
+    </HydrateQuery>
   );
 };
 

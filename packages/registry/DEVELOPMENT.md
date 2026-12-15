@@ -7,7 +7,7 @@ Installed registry files in **our reference app** are disposable generated outpu
 ## Sources and ownership
 
 - Plugin implementation: `packages/registry/src/plugins/<id>/src/`; framework adapters: the adjacent `adapters/` directory.
-- Registry declarations and manifests: declare new files, renamed targets, removals and contributions there.
+- Registry manifests declare dependencies, capabilities and retained schemas. The registry discovers implementation files under `src/` and maps `adapters/` relative to the app root.
 - Tools and providers: their canonical files under `packages/registry/src`.
 - Chat selection lives in `demoInstallation` in `packages/registry/installation.ts`. The [Board reference app](../../apps/board/README.md) has its own selection in `scripts/sync-board.ts`.
 - The shared Next host is assembled by [nextHost](../web/next-host.ts) from `packages/{ui,web,agent,hosting}/next/` and `packages/hosting/runtime/`. Runtime files mount under `lib/` and use relative imports. The web adapter owns the health route. Other sources use install-relative paths. Each path must have one owner. The web apps supply their own database schema and worker adapters. The Chat mirror tracks their installed copies. Board generates its own ignored copies on startup.
@@ -21,9 +21,35 @@ The ChatJS adapter derives current output ownership from the resolved installati
 
 ## Starter contracts
 
-A starter without a `plugins` declaration has no app plugins. A plugin requires the conversation host by default. A dedicated mount needs a matching `requiresHost` in the plugin descriptor and a matching ID, host, module and binding in the app’s `plugins.mounts`. The Create picker, CLI and sync use this contract. For a web UI, register the interface details, scenes and renderer in `apps/site/components/create-preview`. Preview code stays out of the installer.
+A starter without a `plugins` declaration has no app plugins. A plugin requires the conversation host by default. Set `plugins.host` to the name of the interface your app supplies. A plugin targeting Board declares `requiresHost: "board"` and binds `ThreadSearch` in `app-ui.ts`. A new slot needs no CLI wiring. The Create picker, CLI and sync use this contract. For a web UI, register the interface details, scenes and renderer in `apps/site/components/create-preview`. Preview code stays out of the installer.
 
-Run `bun architecture:inventory --check` after syncing the reference apps. Use `--json` for file-level evidence. Chat uses its demo installation. Other web starters record the resolved item names and files in `.host-manifest.json` when publishing the local mirror. [The import policy](src/ownership-policy.ts) recognizes shared UI primitives, named contracts, provider bindings and direct registry dependencies. [Existing private imports](src/private-imports.json) remain review debt. New edges and stale entries fail the check. Remove a matching entry when cutting an import. Keep app tables and services private and expose a narrow adapter when a new feature needs them.
+Run `bun architecture:inventory --check` after syncing the reference apps. Use `--json` for file-level evidence. Chat uses its demo installation. Other web starters record the resolved item names and files in `.host-manifest.json` when publishing the local mirror. [The import policy](src/ownership-policy.ts) recognizes shared UI primitives, named contracts, provider bindings and direct registry dependencies. [Existing private imports](src/private-imports.json) remain review debt. New edges and stale entries fail the check. Remove a matching entry when cutting an import. Use the Drizzle client and tables directly from query, schema, backfill and chat lifecycle files. Keep database access out of UI modules. Use the app’s tRPC client, session provider and owner-scoped procedures for authenticated calls. Image and video generation share `chatjs/integrations/media/media-generation.ts` for model selection, usage settlement and file storage.
+
+### Shared source
+
+Keep feature-specific code under the plugin or tool that uses it. Declare shared implementations in `shared-items.ts` and depend on them through `registryDependencies`. For example, Guest Chat and Sharing both install `@chatjs/chat-transcript`. Standalone Chat keeps its viewport and sidebar slots even when neither plugin is present. A plugin may ship its own `src/README.md`.
+
+The CLI checks static imports when removing a plugin. It retires an unchanged file in `chatjs/integrations/` or `chatjs/ui/` when the removed source was its last importer. Use direct imports so the CLI can see local consumers. Locally edited shared files stay in the app.
+
+### Conversation creation
+
+Use the shared fields and validation in `lib/eve/contracts.ts` for new conversation inputs. Keep the serialized field order stable. Use `eveMutationProcedure` for owner-scoped mutations that require the same origin. On the server, `startConversation` returns the original HTTP response and an admission outcome. Only a waiting outcome allows automatic progress. An unresolved attempt must keep its operation ID. Schedule root enrichment once for the first bound branch with `scheduleRootCreation`. Forks inherit the source title.
+
+An installed `creation-handler.ts` resolves the saved request. Save any remaining plugin recovery work before returning the binding. Chat clears the matching pending operation after the handler succeeds. Plugins must leave the composer's storage key alone.
+
+### Settings and connectors
+
+Render settings inside the app's `SettingsPage` components. Use `HydrateQuery` for a page that streams after the layout and needs a separate query cache. MCP validates its credentials in `chatjs/plugins/mcp/required-credentials.ts`. The PostgreSQL adapter's `createPostgresPool` supports an independent connection limit for waiters whose callback uses the main pool. MCP owns its advisory key, timeout, cancellation and refresh policy. Tool identifiers and result envelopes live in `lib/eve/mcp-result.ts` so Chat can still read saved transcripts after removing MCP.
+
+### Create previews
+
+Run `bun run --cwd apps/site sync:create` after `bun demo:sync` when adding UI entries. Create reuses Chat's installed modules and generates static imports for other built-in `app-ui.ts` entries. The iframe mounts only the plugins in the resolved selection. Provide fixture data and scenes in the site for new app behavior. External registry modules are never loaded into the preview.
+
+## File discovery
+
+Add a plugin under `src/plugins/<id>/`, declare its manifest and register it in the catalog. Put ordinary TypeScript, JavaScript and CSS under `src/`. Keep routes and EVE files under `adapters/`. Test files, fixtures, private directories, platform variants and visuals stay out of the default payload. The CLI discovers only exact entry filenames at each installed plugin root. Sync with `bun demo:sync` and commit `src/source-files.generated.json` alongside the reference mirror. The registry build and dev watcher refresh the same index. The browser reads static data.
+
+For a single tool such as `generate-image`, `tool.ts` exports `generateImageTool`, `renderer.tsx` exports `GenerateImageRenderer`, and an optional `availability.ts` exports `generateImageAvailability`. Use `configuration-schema.ts` for `configSchema` and `composer.json` for the menu label and icon. Multi-tool bundles specify export mappings explicitly. Native EVE workflow files stay under `agent/`.
 
 Unit tests are repository-only by default. Chat opts individual unit tests into the scaffold in [chat-starter-tests.json](../cli/src/helpers/chat-starter-tests.json). Only include tests that work with a minimal installation.
 
@@ -36,6 +62,23 @@ The Next host mounts these additional sources when it assembles Chat and Board.
 - `packages/web/next/lib/eve/` owns EVE client requests, the worker health probe and web worker configuration. The standalone scaffold calls `defineAgent` directly.
 
 The web health route passes the EVE probe and application dependencies to the shared readiness check. The runtime in `packages/hosting/runtime/` runs independently of the host and database.
+
+## Extending an app-owned slot
+
+The app decides where a slot renders and what props it receives. In Chat, keep `<SidebarHeaderItems />` in the sidebar when rearranging the menu. Search and Gallery can then be added or removed without rewriting the sidebar.
+
+To include a local component, edit the slot declaration in `components/chat-slots.tsx` and import the component from your app.
+
+```tsx
+export const SidebarHeaderItems = defineSlot<{
+  readonly ownerId?: string;
+  readonly onChatSelect?: (id: string) => void;
+}>({ CompanySearch });
+```
+
+Local items render in declaration order after installed items, including when the installed list is empty. Their names are stable React keys. The slot's `useHasContent()` reports whether it has registered items. Each item still decides whether to render for the current session. Keep optional plugin imports out of local declarations so removal can leave app code intact.
+
+Plugins bind to the same slot in their own `app-ui.ts` with `slot(SidebarHeaderItems, SearchSidebarItem)`. Sync updates the installed list under `chatjs/generated/`. The closest `Plugins` provider supplies the installed items for its subtree. Local items belong to the slot in every subtree.
 
 ## Native UI variants
 

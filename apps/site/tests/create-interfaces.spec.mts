@@ -292,7 +292,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await expect(searchButton).toHaveCount(0);
   await expect(thread).toContainText("Publishing guide");
   await uiVerify.snapshot("Board Plugins with Search disabled");
-  const sharedWithoutSearch = await configurationUrl(page, "boardSearch=false");
+  const sharedWithoutSearch = await configurationUrl(page, "pluginDrafts=");
   await page.goto(sharedWithoutSearch);
   await expect(search).not.toBeChecked();
   await expect(searchButton).toHaveCount(0);

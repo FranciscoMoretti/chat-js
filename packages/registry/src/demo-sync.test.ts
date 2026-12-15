@@ -15,8 +15,8 @@ test(
           target: "chatjs/plugins/mcp/runtime/mcp-tools.ts",
         },
         {
-          source: "./plugins/feedback/src/chat-ui.ts",
-          target: "chatjs/plugins/feedback/chat-ui.ts",
+          source: "./plugins/feedback/src/app-ui.ts",
+          target: "chatjs/plugins/feedback/app-ui.ts",
         },
       ].map(
         async ({

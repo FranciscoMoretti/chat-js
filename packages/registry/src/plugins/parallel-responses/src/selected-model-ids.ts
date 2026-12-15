@@ -1,13 +1,12 @@
-import type { SelectedModelValue } from "@/lib/ai/types";
-import type { AppModelId } from "@/lib/ai/app-models";
+import type { SelectedModelValue } from "@/chatjs/core/chat/turn-model-picker";
 
 export const selectedModelIds = (
   selectedModel: SelectedModelValue
-): AppModelId[] => {
+): string[] => {
   if (typeof selectedModel === "string") {
     return [selectedModel];
   }
-  const expanded: AppModelId[] = [];
+  const expanded: string[] = [];
   for (const [modelId, count] of Object.entries(selectedModel)) {
     if (typeof count === "number" && Number.isInteger(count) && count > 0) {
       for (let index = 0; index < count; index += 1) {
