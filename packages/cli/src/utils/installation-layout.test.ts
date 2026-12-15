@@ -26,6 +26,7 @@ test("fresh installation planning does not require the destination to exist", as
 });
 
 for (const marker of [
+  "chatjs/generated/installed-chat-ui.ts",
   "plugins/mcp/chatjs.json",
   "tools/chatjs/attach-workspace-file/chatjs.json",
   "lib/ui-slots.tsx",
@@ -66,6 +67,14 @@ for (const marker of [
 }
 
 test.each([
+  [
+    "installed-creation",
+    'export { creationHandler } from "@/lib/eve/single-creation";',
+  ],
+  [
+    "installed-submit-turn",
+    'export { submitTurn } from "@/chatjs/plugins/parallel-responses/submit-turn";',
+  ],
   ["installed-model-visibility", "export const useModelVisibility = () => [];"],
   ["installed-routers", "export const installedRouters = {};"],
   [
