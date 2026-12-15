@@ -56,7 +56,7 @@ import { Worker, WorkerAgent } from "./worker-workspace";
 import { SelectedChannels } from "./channels";
 import { Customizer } from "@/vendor/shadcn-create/components/customizer";
 import { uiBases } from "../../../../packages/registry/ui-bases";
-import { previewScenes } from "./preview-capabilities";
+import { hasVisualPreview, previewScenes } from "./preview-capabilities";
 import { InstallationPanel, InvalidInstallation } from "./installation-panel";
 import {
   Tabs,
@@ -123,10 +123,12 @@ const AppOverview = ({ open, configure, view }: WorkspaceProps) => {
     open("channels");
   };
   if (view === "appearance" && ui !== "none") {
-    const scenes = previewScenes[ui].map((scene) => ({
-      ...scene,
-      type: "registry:block" as const,
-    }));
+    const scenes = (hasVisualPreview(ui) ? previewScenes[ui] : []).map(
+      (scene) => ({
+        ...scene,
+        type: "registry:block" as const,
+      })
+    );
     return (
       <Customizer
         itemsByBase={Object.fromEntries(uiBases.map((base) => [base, scenes]))}

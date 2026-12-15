@@ -27,7 +27,7 @@ To verify the production bundles locally after setup, export the same variables 
 - `lib/db/` owns Board’s schema, migration runner and baseline. The app composes shared account and workflow tables with the Factory tables.
 - `packages/ui/next` owns shared UI, `packages/web/next` owns accounts and the web shell, `packages/agent/next` owns model and tool integration, and `packages/hosting/runtime` owns readiness orchestration. The Next.js adapter mounts this runtime under `lib/` and installs deployment and database adapters from `packages/hosting/adapters`. The EVE client lives in `packages/web/next/lib/eve`. Logging comes from `packages/observability/pino`. Board backend adapters live in `packages/hosting/board`. Board does not copy files from Chat.
 - `lib/db/migrations/` holds the reference database history. After a schema change, run `bun run --cwd apps/board db:generate` and review the migration. The CLI generates a fresh baseline for each starter selection.
-- `scripts/sync-board.ts` prepares the shared files and the local Search installation. It runs before setup, dev, build and type checking. Run `bun run --cwd apps/board host:sync` after changing shared sources. The files in `apps/board/.host-manifest.json` are disposable. Edit their sources instead.
+- `scripts/sync-web-app.ts` prepares the shared files and the local Search installation. It runs before setup, dev, build and type checking. Run `bun run --cwd apps/board host:sync` after changing shared sources. The files in `apps/board/.host-manifest.json` are disposable. Edit their sources instead.
 
 ## Distribution
 

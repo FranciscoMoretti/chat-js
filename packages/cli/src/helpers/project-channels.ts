@@ -6,18 +6,10 @@ import { projectChannelCredentials } from "../../../registry/project-channels";
 import type { ProjectChannelId } from "../../../registry/project-channels";
 import type { PackageManager } from "#cli/types";
 import { optionalFile } from "#cli/utils/installation-files";
-import { findTemplateDir } from "./template-directory";
+import { requireTemplateDir } from "./template-directory";
 import { parseJsonObject, requireJsonObject } from "./json-object";
 
-const agentTemplate = () => {
-  const root = findTemplateDir(applications.none.template);
-  if (root === null) {
-    throw new Error(
-      "The agent template is missing. Run the CLI template sync."
-    );
-  }
-  return root;
-};
+const agentTemplate = () => requireTemplateDir(applications.none.template);
 
 export const scaffoldAgentProject = async (cwd: string, name: string) => {
   await cp(path.join(agentTemplate(), "scaffold"), cwd, { recursive: true });

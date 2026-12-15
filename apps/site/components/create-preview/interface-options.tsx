@@ -16,11 +16,13 @@ import { applicationIds } from "../../../../packages/registry/applications";
 import type { ApplicationId } from "../../../../packages/registry/applications";
 import { interfaceLabel } from "../create-interfaces";
 
-const interfaceDetails = {
+const interfaceDetails: Partial<
+  Record<ApplicationId, { icon: typeof MessagesSquare; caption: string }>
+> = {
   chat: { icon: MessagesSquare, caption: "Agent chats and history" },
   none: { icon: Bot, caption: "Run an EVE worker without a web app" },
   board: { icon: Columns3, caption: "Channels, tasks, and threads" },
-} as const;
+};
 
 type InterfacePickerProps = Readonly<{
   ui: ApplicationId;
@@ -45,7 +47,10 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
       }}
     >
       {applicationIds.map((value) => {
-        const { icon: Icon, caption } = interfaceDetails[value];
+        const { icon: Icon, caption } = interfaceDetails[value] ?? {
+          icon: Bot,
+          caption: "Web app with an EVE worker",
+        };
         const id = `app-ui-${value}`;
         return (
           <FieldLabel

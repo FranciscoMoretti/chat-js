@@ -12,7 +12,11 @@ import { useInstallation } from "./installation-provider";
 
 import { interfaceLabel } from "@/components/create-interfaces";
 import { WorkerPreview } from "./worker-workspace";
-import { galleryPreviewScene, previewScenes } from "./preview-capabilities";
+import {
+  galleryPreviewScene,
+  hasVisualPreview,
+  previewScenes,
+} from "./preview-capabilities";
 import {
   Tabs,
   TabsContent,
@@ -113,12 +117,14 @@ const PreviewToolbar = ({
       ) : (
         <div className="builder-stage-label">
           <Monitor size={16} />
-          {ui === "none" ? "Worker preview" : `${interfaceLabel(ui)} preview`}
+          {hasVisualPreview(ui)
+            ? `${interfaceLabel(ui)} preview`
+            : "Worker preview"}
         </div>
       )}
       {children}
       <div className="preview-actions">
-        {ui !== "none" && <PreviewTools />}
+        {hasVisualPreview(ui) && <PreviewTools />}
         <Button
           size="icon"
           variant="ghost"
@@ -161,14 +167,12 @@ export const CreateSurface = () => {
     "data-folded": folded,
     "aria-label": "Application preview",
   };
-  if (ui === "none" || !supported) {
+  if (!hasVisualPreview(ui) || !supported) {
     return (
       <main {...stage}>
         <PreviewToolbar folded={folded} setFolded={setFolded} />
         <div className="builder-surface">
-          {ui === "none" ? (
-            <LiveWorker />
-          ) : (
+          {hasVisualPreview(ui) ? (
             <div
               role="alert"
               className="flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-2 overflow-y-auto rounded-2xl border p-2 text-center sm:gap-4 sm:p-6"
@@ -188,6 +192,8 @@ export const CreateSurface = () => {
                 Use Base UI and Next.js
               </Button>
             </div>
+          ) : (
+            <LiveWorker />
           )}
         </div>
       </main>

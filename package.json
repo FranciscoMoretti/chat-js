@@ -57,7 +57,7 @@
     "test:visual:create": "dotenv -e .env.worktree.local -e .env.local -- bun run worktree-env site -- bun apps/site/tests/create.visual.ts && dotenv -e .env.worktree.local -e .env.local -- bun run worktree-env site -- bun apps/site/tests/create-preview-actions.visual.ts && dotenv -e .env.worktree.local -e .env.local -- bun run worktree-env site -- bun apps/site/tests/create-lifecycle.visual.ts && dotenv -e .env.worktree.local -e .env.local -- bun run worktree-env site -- bun apps/site/tests/create-inflight.visual.ts",
     "test:visual:site": "bun run test:visual:site:install && dotenv -e .env.worktree.local -e .env.local -- bun run worktree-env site -- bun apps/site/tests/thread-playground.visual.ts",
     "lint:fix": "bun lint:prepare && ultracite fix .",
-    "lint:prepare": "turbo run build --filter=@chat-js/thread && bun run --cwd apps/chat next typegen . && bun run --cwd apps/board host:sync && bun run --cwd apps/board next typegen . && bun run --cwd apps/site next typegen . && bun --cwd apps/electron scripts/write-branding.ts",
+    "lint:prepare": "turbo run build --filter=@chat-js/thread && bun run --cwd apps/chat next typegen . && bun run --filter './apps/*' --if-present host:sync && bun run --cwd apps/board next typegen . && bun run --cwd apps/site next typegen . && bun --cwd apps/electron scripts/write-branding.ts",
     "dev:eve:live": "PLAYWRIGHT=0 CI_PLAYWRIGHT=0 PLAYWRIGHT_TEST_BASE_URL= bun run dev",
     "dev:eve": "dotenv -e .env.worktree.local -e .env.local -- bun run worktree-env eve -- bun --filter @chatjs/chat eve:start",
     "build:eve": "dotenv -e .env.worktree.local -e .env.local -- bun --filter @chatjs/chat eve:build",

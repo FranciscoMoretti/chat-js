@@ -4,7 +4,7 @@ import {
   encodeAppPreset,
 } from "../../../packages/registry/app-preset";
 import { installationSelectionSchema } from "../../../packages/registry/installation";
-import { boardApplication } from "../application.mts";
+import { application } from "../application.mts";
 import { boardMembership } from "../integrations/factory/lib/board-membership";
 
 const verified = (email: string) => ({ email, emailVerified: true });
@@ -62,7 +62,7 @@ test("a portable Board preset keeps its hosting choice and requires Postgres", (
       app: { ...app, backend: "managed" },
     }).success
   ).toBe(false);
-  expect(boardApplication.selection.parse({ kind: "board" })).toEqual({
+  expect(application.selection.parse({ kind: "board" })).toEqual({
     kind: "board",
     backend: "managed",
   });

@@ -1,27 +1,53 @@
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
-import { applications } from "../packages/registry/applications";
-import { application } from "../apps/board/app.config";
+import {
+  applications,
+  webApplicationIds,
+  pluginHost,
+  appSelectionSchema,
+} from "../packages/registry/applications";
 import { resolveInfrastructure } from "../packages/registry/infrastructure";
 import { nextHost } from "../packages/web/next-host";
 import { generateInstallation } from "../packages/registry/scripts/installation-generator";
 import { publishFiles } from "../packages/registry/scripts/registry-mirror/publish";
 import { withMirrorLock } from "../packages/registry/scripts/registry-mirror/lock";
-import { boardSources } from "./board-sources";
+
+const boardSettings = async () => {
+  const { application } = await import("../apps/board/app.config");
+  const { boardSources } = await import("./board-sources");
+  return {
+    app: { kind: "board", backend: application.boardBackend } as const,
+    hosting: { target: application.boardHosting },
+    adapters: boardSources,
+  };
+};
 
 const root = path.resolve(import.meta.dir, "..");
-const board = path.join(root, "apps/board");
-const manifestPath = path.join(board, ".host-manifest.json");
+const destinationRoot = await realpath(process.cwd());
+const directory = path.basename(destinationRoot);
+const id = webApplicationIds.find((candidate) => candidate === directory);
+if (!id || id === "chat" || path.join(root, "apps", id) !== destinationRoot) {
+  throw new Error(
+    "Run host:sync in a registered web starter. Chat uses bun demo:sync."
+  );
+}
+const manifestPath = path.join(destinationRoot, ".host-manifest.json");
 await withMirrorLock(`${manifestPath}.lock`, async () => {
-  const app = { kind: "board", backend: application.boardBackend } as const;
-  const hosting = { target: application.boardHosting };
+  const { app, hosting, adapters } =
+    id === "board"
+      ? await boardSettings()
+      : {
+          app: appSelectionSchema.parse({ kind: id }),
+          hosting: undefined,
+          adapters: new Map<string, URL>(),
+        };
   const plan = resolveInfrastructure({ app, hosting });
   const installation = await generateInstallation({
     app,
     hosting,
     gateway: "vercel",
     storage: { source: plan.storage ?? "memory" },
-    plugins: [...applications.board.plugins.defaults],
+    plugins: [...pluginHost(applications[id]).defaults],
     tools: [],
   });
   const host = await nextHost();
@@ -55,16 +81,16 @@ await withMirrorLock(`${manifestPath}.lock`, async () => {
 `)
   );
   await Promise.all(
-    [...boardSources].map(async ([file, source]) => {
+    [...adapters].map(async ([file, source]) => {
       if (files.has(file)) {
-        throw new Error(`Shared host overlaps Board source: ${file}`);
+        throw new Error(`Shared host overlaps ${id} source: ${file}`);
       }
       ownedPaths.push(file);
       files.set(file, await readFile(source));
     })
   );
   await publishFiles({
-    destinationRoot: board,
+    destinationRoot,
     manifestPath,
     ownedPaths,
     items: installation.items.map(({ name }) => name),

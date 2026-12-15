@@ -4,20 +4,13 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { once } from "node:events";
 import { ChildProcess, execFileSync } from "node:child_process";
-import {
-  mkdir,
-  cp,
-  readFile,
-  rename,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, cp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import {
   scaffoldElectron,
   scaffoldFromGit,
   scaffoldFromTemplate,
 } from "./scaffold";
+import { requireTemplateDir } from "./template-directory";
 import { buildConfigTs } from "./config-builder";
 import { initializeShadcn } from "./initialize-shadcn";
 import { createRequire } from "node:module";
@@ -291,12 +284,17 @@ describe("scaffoldFromTemplate", (): void => {
       "playwright.guest.config.ts",
       "vitest.eve.config.ts",
       "vitest.eve-provider.config.ts",
+      "vitest.eve-runtime.config.ts",
+      "tests/presentation-fonts.ts",
+      "tests/fixtures/models/openai.svg",
+      "playwright.chat.config.ts",
     ]) {
       expect(existsSync(pathModule.join(destination, file))).toBe(false);
     }
     for (const file of [
       "tests/chat.e2e.ts",
-      "tests/reasoning.e2e.ts",
+      "tests/helpers/eve-dynamic-context.ts",
+      "tests/helpers/eve-tool-context.ts",
       "components/eve/eve-conversation.tsx",
       "lib/eve/message-delivery.test.ts",
 
@@ -316,8 +314,8 @@ describe("scaffoldFromTemplate", (): void => {
     );
     expect(playwright).not.toContain('name: "visual"');
     expect(playwright).toContain('name: "chat"');
-    expect(playwright).toContain('name: "reasoning"');
-    expect(playwright).toContain('name: "artifacts"');
+    expect(playwright).toContain('testMatch: "chat.e2e.ts"');
+    expect(playwright).not.toContain('name: "artifacts"');
     const instructions = await readFile(
       pathModule.join(destination, "AGENTS.md"),
       "utf-8"
@@ -607,105 +605,11 @@ describe("scaffoldFromTemplate", (): void => {
       )
     ).not.toContain("AttachWorkspaceFileRenderer");
   });
-  it(
-    "falls back to repo source apps when synced templates are missing",
-    async (): Promise<void> => {
-      const projectDir = makeTempDir("chat-app-fallback");
-      const templatesDir = pathModule.join(getCliPackageRoot(), "templates");
-      const backupDir = pathModule.join(
-        tmpdir(),
-        `chat-js-cli-templates-${crypto.randomUUID()}`
-      );
-
-      if (existsSync(templatesDir)) {
-        await rename(templatesDir, backupDir);
-      }
-
-      try {
-        await scaffoldFromTemplate(projectDir, { packageManager: "npm" });
-        await scaffoldElectron(projectDir, {
-          packageManager: "npm",
-          projectName: "my-chat-app",
-        });
-        const electronTsconfig = await readFile(
-          pathModule.join(projectDir, "electron", "tsconfig.json"),
-          "utf-8"
-        );
-        expect(electronTsconfig).not.toContain('"../next-env.d.ts"');
-        expect(electronTsconfig).not.toContain('"../electron.d.ts"');
-        expect(electronTsconfig).not.toContain("../chat/");
-        expect(electronTsconfig).toContain('"../*"');
-        expect(existsSync(pathModule.join(projectDir, "electron.d.ts"))).toBe(
-          false
-        );
-        const lintConfig = await readFile(
-          pathModule.join(projectDir, "oxlint.config.ts"),
-          "utf-8"
-        );
-        expect(
-          lintConfig.match(/options: \{ typeAware: true \}/gu)
-        ).toHaveLength(EXPECTED_SINGLE_ITEM_COUNT);
-        const lintManifest: unknown = JSON.parse(
-          await readFile(pathModule.join(projectDir, "package.json"), "utf-8")
-        );
-        expect(lintManifest).toMatchObject({
-          devDependencies: { "oxlint-tsgolint": "7.0.2004" },
-          scripts: {
-            lint: "next typegen . && ultracite check . --type-aware --report-unused-disable-directives-severity error",
-          },
-        });
-
-        const packageJsonSource = await readFile(
-          pathModule.join(projectDir, "package.json"),
-          "utf-8"
-        );
-        const packageJsonValue: unknown = JSON.parse(packageJsonSource);
-        const packageJson = z
-          .object({ dependencies: z.record(z.string(), z.string()) })
-          .parse(packageJsonValue);
-        const electronPackageJsonSource = await readFile(
-          pathModule.join(projectDir, "electron", "package.json"),
-          "utf-8"
-        );
-        const electronPackageJsonValue: unknown = JSON.parse(
-          electronPackageJsonSource
-        );
-        const electronPackageJson = z
-          .object({ devDependencies: z.record(z.string(), z.string()) })
-          .parse(electronPackageJsonValue);
-
-        expect(
-          existsSync(pathModule.join(projectDir, "tests/eve-browser.e2e.ts"))
-        ).toBe(false);
-        expect(
-          existsSync(
-            pathModule.join(
-              projectDir,
-              "lib/db/migrations/eve-runtime-migration.test.ts"
-            )
-          )
-        ).toBe(false);
-        expect(packageJson.dependencies["@better-auth/core"]).toBe("1.6.2");
-        expect(packageJson.dependencies.eve).toBe("1.10.0");
-        expect(packageJson.dependencies["@ai-sdk/mcp"]).toBeUndefined();
-        expect(
-          packageJson.dependencies["@modelcontextprotocol/sdk"]
-        ).toBeUndefined();
-        expect(packageJson.dependencies["@vercel/analytics"]).toBeUndefined();
-        expect(packageJson.dependencies["@workflow/world-postgres"]).toBe(
-          "file:vendor/workflow-world-postgres-5.1.1.tgz"
-        );
-        expect(
-          electronPackageJson.devDependencies["@better-auth/electron"]
-        ).toBe("1.6.2");
-      } finally {
-        if (existsSync(backupDir)) {
-          await rename(backupDir, templatesDir);
-        }
-      }
-    },
-    SCAFFOLD_INTEGRATION_TIMEOUT_MS
-  );
+  it("explains how to repair an incomplete CLI installation", () => {
+    expect(() => requireTemplateDir("missing-starter")).toThrow(
+      /missing-starter.*Reinstall the CLI.*bun template:sync/u
+    );
+  });
 });
 
 describe("scaffoldFromGit", (): void => {

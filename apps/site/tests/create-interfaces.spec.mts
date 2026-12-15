@@ -1,3 +1,8 @@
+import {
+  applicationIds,
+  webApplicationIds,
+  applications,
+} from "../../../packages/registry/applications";
 import cliPackage from "../../../packages/cli/package.json" with { type: "json" };
 import { expect, test } from "@uiverify/playwright";
 import type { Page } from "playwright/test";
@@ -30,6 +35,29 @@ const configurationUrl = async (page: Page, expectedState: string) => {
   await expect.poll(() => page.url()).toContain(expectedState);
   return page.url();
 };
+
+for (const id of webApplicationIds) {
+  test(`${id} exports its own app selection`, async ({
+    page,
+    uiVerify,
+  }, testInfo) => {
+    uiVerify.disableAutoSnapshot();
+    await page.setViewportSize({ width: 1440, height: 920 });
+    await page.goto(`/create?ui=${id}`);
+    await expect(
+      page.getByRole("radio", { name: applications[id].label, exact: true })
+    ).toBeChecked();
+    if (!["chat", "board"].includes(id)) {
+      await uiVerify.snapshot(`${id} configuration`);
+      await page.screenshot({ path: testInfo.outputPath("starter.png") });
+    }
+    await page.getByRole("button", { name: "Get Code", exact: true }).click();
+    const command = page.getByTestId("create-command");
+    await expect(command).toContainText("--app-preset");
+    const selection = commandSelection(await command.textContent());
+    expect(selection.app?.kind ?? "chat").toBe(id);
+  });
+}
 
 test("Chat app controls use the selected icon library", async ({
   page,
@@ -198,7 +226,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   const picker = page.getByRole("radiogroup", { name: "Web interface" });
   const chat = picker.getByRole("radio", { name: "Chat", exact: true });
   const board = picker.getByRole("radio", { name: "Board", exact: true });
-  await expect(picker.getByRole("radio")).toHaveCount(3);
+  await expect(picker.getByRole("radio")).toHaveCount(applicationIds.length);
   await expect(chat).toBeChecked();
   await picker.getByText("Board", { exact: true }).click();
   await expect(board).toBeChecked();

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import pathModule from "node:path";
 
-export const getCliPackageRoot = (): string => {
+const getCliPackageRoot = (): string => {
   const directory = import.meta.dirname;
 
   for (const relativePath of ["..", "../.."]) {
@@ -14,11 +14,13 @@ export const getCliPackageRoot = (): string => {
   throw new Error("Could not locate the chat-js package root.");
 };
 
-export const findTemplateDir = (name: string): string | null => {
+export const requireTemplateDir = (name: string): string => {
   const cliRoot = getCliPackageRoot();
   const candidate = pathModule.join(cliRoot, "templates", name);
   if (existsSync(candidate)) {
     return candidate;
   }
-  return null;
+  throw new Error(
+    `Missing ChatJS template "${name}". Reinstall the CLI or run bun template:sync in a source checkout.`
+  );
 };
