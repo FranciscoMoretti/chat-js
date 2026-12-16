@@ -152,7 +152,7 @@ const validateAddSelection = (
 const prepareAdd = async (
   cwd: string,
   items: readonly string[],
-  options: AddOptions
+  options: AddCommandOptions
 ): Promise<AddSetup> => {
   validateAddSelection(items, options);
   const sandbox = hasNonEmptyValue(options.sandboxProvider)
@@ -175,7 +175,7 @@ const prepareAdd = async (
         : undefined,
       tools: [],
     },
-    { items, replace: options.replace }
+    { items, replace: options.replace, upgrade: options.upgrade }
   );
   // Provider registry URLs supplied positionally still receive normal ChatJS configuration.
   const gatewayItem = plan.items.find((item: RegistryItemInput): boolean =>

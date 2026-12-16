@@ -25,12 +25,9 @@ export const sync = new Command("sync")
         ...plugins,
         ...(await readInstalledTools(cwd)),
       ]);
-      const registrations = await planPluginRegistrations(
-        cwd,
-        plugins,
-        undefined,
-        app
-      );
+      const registrations = await planPluginRegistrations(cwd, plugins, {
+        app,
+      });
       await syncTools(cwd);
       await writeGeneratedFiles(cwd, registrations);
       warnMissingChatMounts(cwd, plugins, { kind: app });

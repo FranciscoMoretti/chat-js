@@ -54,6 +54,7 @@ interface PlanOptions {
   /** Positional add arguments can resolve to providers, plugins or tools. */
   readonly items?: readonly string[];
   readonly replace?: boolean;
+  readonly upgrade?: string;
   readonly requireToolKind?: boolean;
   readonly useDefaultModelPicker?: boolean;
 }
@@ -74,6 +75,7 @@ export const planInstallation = async (
   const sources = new Set<string>();
   const items = new Map<string, ReturnType<typeof readItem>>();
   const plugins = new Map<string, PluginDefinition>();
+  const prerequisites = new Map<string, string>();
   const providers = new Map<string, string>();
   let gateway: GatewayDefinition | undefined;
   let sandbox: ReturnType<typeof sandboxDefinitionSchema.parse> | undefined;
@@ -106,6 +108,15 @@ export const planInstallation = async (
     switch (registryMetadataKind(metadata)) {
       case "plugin": {
         const definition = pluginDefinitionSchema.parse(metadata);
+        // An upgrade changes only the chosen plugin. Use the installed
+        // prerequisite and its own dependencies, not a newer release's graph.
+        if (
+          options.upgrade !== undefined &&
+          definition.id !== options.upgrade
+        ) {
+          prerequisites.set(source, definition.id);
+          return;
+        }
         const issue = pluginIssue(host, definition);
         if (issue !== undefined) {
           throw new Error(issue);
@@ -265,6 +276,14 @@ export const planInstallation = async (
     options.fresh === true
       ? []
       : await readInstalledPlugins(cwd, new Set(plugins.keys()));
+  for (const [source, id] of prerequisites) {
+    if (!installedPlugins.some((plugin) => plugin.id === id)) {
+      throw new Error(
+        `Install plugin ${id} before upgrading ${options.upgrade}.`
+      );
+    }
+    items.delete(source);
+  }
   const requested = [...plugins.values()];
   const targetPlugins = [
     ...installedPlugins,

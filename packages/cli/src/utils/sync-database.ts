@@ -1,25 +1,18 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { pluginDefinitionSchema } from "../../../registry/metadata";
+import type { PluginDefinition } from "../../../registry/metadata";
 import { readRetainedSchemas } from "./retained-plugin-schemas";
 import { preflight } from "./preflight";
 
 const planDatabaseSchemas = async (
   cwd: string,
-  installed: readonly string[],
-  retainedOverride?: Readonly<Record<string, readonly string[]>>
+  installed: readonly PluginDefinition[],
+  retainedOverride?: Readonly<Record<string, readonly string[]>>,
+  proposedFiles?: ReadonlyMap<string, string>
 ): Promise<string> => {
   const contributions = await Promise.all(
-    installed.map(async (id): Promise<string[]> => {
-      const descriptor = `chatjs/plugins/${id}/plugin.json`;
-      await preflight(cwd, [descriptor]);
-      const definition = pluginDefinitionSchema.parse(
-        JSON.parse(await readFile(path.join(cwd, descriptor), "utf-8"))
-      );
-      if (definition.id !== id) {
-        throw new Error(`Plugin descriptor ID does not match ${id}.`);
-      }
-      const schemas = definition.databaseSchemas ?? [];
+    installed.map(async ({ id, databaseSchemas }) => {
+      const schemas = databaseSchemas ?? [];
       for (const schema of schemas) {
         if (!schema.startsWith(`chatjs/plugins/${id}/`)) {
           throw new Error(
@@ -30,7 +23,10 @@ const planDatabaseSchemas = async (
       await preflight(cwd, schemas);
       await Promise.all(
         schemas.map(async (schema): Promise<void> => {
-          await readFile(path.join(cwd, schema), "utf-8");
+          const file = path.join(cwd, schema);
+          if (proposedFiles?.has(file) !== true) {
+            await readFile(file, "utf-8");
+          }
         })
       );
       return schemas;
@@ -39,7 +35,7 @@ const planDatabaseSchemas = async (
   await preflight(cwd, ["chatjs/generated/installed-database.ts"]);
   const retained = retainedOverride ?? (await readRetainedSchemas(cwd));
   const preserved = Object.entries(retained)
-    .filter(([id]) => !installed.includes(id))
+    .filter(([id]) => !installed.some((plugin) => plugin.id === id))
     .flatMap(([, files]) => files);
   await preflight(cwd, preserved);
   await Promise.all(

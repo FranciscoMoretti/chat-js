@@ -24,10 +24,14 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
       readonly style?: string;
       readonly dropSchema?: boolean;
       readonly dependencies?: readonly string[];
+      readonly prerequisite?: string;
+      readonly extraSchema?: string;
       readonly badUi?: boolean;
     } = {}
   ) => {
     const { style = "blue", dropSchema, dependencies = [], badUi } = options;
+    const extra = `${root}/extra.ts`;
+    const nextSchema = options.extraSchema === extra;
     const plugin = {
       contractVersion: 3,
       kind: "plugin",
@@ -35,15 +39,27 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
       id: "studio-notes",
       files: [
         view,
+        ...(nextSchema ? [extra] : []),
         local,
         `${root}/schema.ts`,
         ...(badUi === true ? [`${root}/app-ui.ts`] : []),
       ],
-      databaseSchemas: dropSchema === true ? [] : [`${root}/schema.ts`],
+      databaseSchemas:
+        dropSchema === true
+          ? []
+          : [
+              `${root}/schema.ts`,
+              ...(options.extraSchema === undefined
+                ? []
+                : [options.extraSchema]),
+            ],
+      requiresPlugins:
+        options.prerequisite === undefined ? [] : [options.prerequisite],
     };
     const files = [
       [descriptor, JSON.stringify(plugin)],
       [view, content],
+      ...(nextSchema ? [[extra, "export {};\n"]] : []),
       ...(badUi === true
         ? [[`${root}/app-ui.ts`, "export const wrongName = {};\n"]]
         : []),
@@ -62,6 +78,9 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
         type: "registry:item",
         meta: { chatjs: plugin },
         dependencies,
+        registryDependencies: plugin.requiresPlugins.map(
+          (name) => `@chatjs/${name}`
+        ),
         files,
       })
     );
@@ -94,18 +113,41 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
     /Modified, missing or untracked: .*style.ts/u
   );
   expect(await read(descriptor)).toBe(original);
-  await release("2.0.2", compatible);
-  const review = Bun.spawnSync(["node", cliEntry, ...upgrade, "--dry-run"], {
-    cwd,
+  await release("2.0.2-rc.1", compatible, { prerequisite: "image-viewer" });
+  await rejects(cli(...upgrade, "--dry-run"), /Install plugin image-viewer/u);
+  await release("2.0.2-rc.2", compatible, {
+    extraSchema: `${root}/missing.ts`,
   });
-  expect(review.exitCode).toBe(0);
-  expect(review.stdout.toString()).toContain("1.0.0 → 2.0.2");
-  expect(review.stdout.toString()).toContain("+export { config as settings }");
+  await rejects(cli(...upgrade, "--dry-run"), /missing\.ts/u);
+  await release("2.0.2-rc.3", compatible, {
+    extraSchema: "chatjs/plugins/projects/schema.ts",
+  });
+  await rejects(cli(...upgrade, "--dry-run"), /must belong to plugin/u);
+  const prerequisite = "chatjs/plugins/feedback/feedback-actions.tsx";
+  const edited = `${await read(prerequisite)}\n// Keep our voting policy.\n`;
+  await writeFile(path.join(cwd, prerequisite), edited);
+  const extraSchema = `${root}/extra.ts`;
+  await release("2.0.2", compatible, { prerequisite: "feedback", extraSchema });
+  const review = Bun.spawn(["node", cliEntry, ...upgrade, "--dry-run"], {
+    cwd,
+    stdout: "pipe",
+  });
+  const output = await new Response(review.stdout).text();
+  expect(await review.exited).toBe(0);
+  expect(output).toContain("1.0.0 → 2.0.2");
+  expect(output).toContain("+export { config as settings }");
+  expect(await read("chatjs/generated/installed-database.ts")).not.toContain(
+    extraSchema
+  );
   expect(await read(descriptor)).toBe(original);
   await cli(...upgrade, "--yes");
   expect(await read(view)).toContain("config as settings");
   expect(await read(descriptor)).toContain("2.0.2");
   expect(await read(local)).toBe(custom);
+  expect(await read("chatjs/generated/installed-database.ts")).toContain(
+    extraSchema
+  );
+  expect(await read(prerequisite)).toBe(edited);
   await writeFile(path.join(cwd, "components/studio-title.ts"), "export {};\n");
   await rejects(
     cli("remove", "studio-notes", "--yes"),

@@ -243,7 +243,8 @@ export const reviewPluginUpgrade = async (
   const updated = await discoverPluginEntries(cwd, plugin);
   const registrations = await planPluginRegistrations(
     cwd,
-    installed.map((entry) => (entry.id === id ? updated : entry))
+    installed.map((entry) => (entry.id === id ? updated : entry)),
+    { proposedFiles: proposed }
   );
   for (const [file, content] of registrations) {
     proposed.set(path.join(cwd, file), content);

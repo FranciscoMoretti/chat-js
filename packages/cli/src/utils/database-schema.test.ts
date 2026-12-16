@@ -108,12 +108,8 @@ test("offline baseline omits uninstalled schemas and adding MCP extends the same
     path.join(root, "chatjs/plugins/mcp/validate-env.ts")
   );
   await writeFile(
-    path.join(root, "chatjs/plugins/mcp/plugin.json"),
-    JSON.stringify(mcpDefinition)
-  );
-  await writeFile(
     path.join(root, "chatjs/generated/installed-database.ts"),
-    await planDatabaseSchemas(root, ["mcp"])
+    await planDatabaseSchemas(root, [mcpDefinition])
   );
   await runCommand("bun", ["run", "db:generate", "--name=add_mcp"], root);
   expect(await readFile(path.join(history, baselineFile), "utf-8")).toBe(
@@ -138,12 +134,8 @@ test("offline baseline omits uninstalled schemas and adding MCP extends the same
     { recursive: true }
   );
   await writeFile(
-    path.join(root, "chatjs/plugins/projects/plugin.json"),
-    JSON.stringify(projectsDefinition)
-  );
-  await writeFile(
     path.join(root, "chatjs/generated/installed-database.ts"),
-    await planDatabaseSchemas(root, ["mcp", "projects"])
+    await planDatabaseSchemas(root, [mcpDefinition, projectsDefinition])
   );
   await runCommand("bun", ["run", "db:generate", "--name=add_projects"], root);
   const migrationFiles = await readdir(history);
@@ -190,19 +182,15 @@ test.each([
   "plugin schema must remain within its owner: %s",
   async (schema): Promise<void> => {
     const root = await fixture();
-    await writeFile(
-      path.join(root, "chatjs/plugins/mcp/plugin.json"),
-      JSON.stringify({ ...mcpDefinition, databaseSchemas: [schema] })
+    await rejects(
+      planDatabaseSchemas(root, [
+        { ...mcpDefinition, databaseSchemas: [schema] },
+      ])
     );
-    await rejects(planDatabaseSchemas(root, ["mcp"]));
   }
 );
 
 test("a selected schema must exist before registration", async (): Promise<void> => {
   const root = await fixture();
-  await writeFile(
-    path.join(root, "chatjs/plugins/mcp/plugin.json"),
-    JSON.stringify(mcpDefinition)
-  );
-  await rejects(planDatabaseSchemas(root, ["mcp"]), /ENOENT/u);
+  await rejects(planDatabaseSchemas(root, [mcpDefinition]), /ENOENT/u);
 });

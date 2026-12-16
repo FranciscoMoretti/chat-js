@@ -143,7 +143,9 @@ export const planPluginRemoval = async (
   }
   const files = [...retiringFiles, ...shared].toSorted();
   await preflight(cwd, files);
-  const registrations = await planPluginRegistrations(cwd, remaining, retained);
+  const registrations = await planPluginRegistrations(cwd, remaining, {
+    retainedSchemas: retained,
+  });
   await assertNoRemovedImports(
     cwd,
     new Set(files),
