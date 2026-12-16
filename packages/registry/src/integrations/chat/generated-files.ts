@@ -11,7 +11,7 @@ import {
 } from "@/lib/file-storage";
 import type { FileUploader } from "@/lib/file-storage";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-import type { ToolContext, WorkflowStepToolContext } from "eve/tools";
+import type { ToolContext } from "eve/tools";
 import { resolveEveConversationScope } from "@/lib/eve/conversation-scope";
 
 export const eveGeneratedFileUploader =
@@ -63,7 +63,7 @@ export const eveGeneratedFileUploader =
 
 /** Resolve the session owner and keep the deletion fence for the entire read. */
 export const withConversationFile = async <Result>(
-  context: Readonly<WorkflowStepToolContext>,
+  context: Readonly<Pick<ToolContext, "abortSignal" | "session">>,
   fileId: string,
   consume: (file: {
     readonly stat: () => ReturnType<typeof getFileMetadata>;
