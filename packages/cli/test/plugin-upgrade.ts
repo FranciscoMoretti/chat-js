@@ -182,15 +182,10 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
   await writeFile(lock, "another writer");
   await rejects(cli("sync"), /Another ChatJS command/u);
   await unlink(lock);
-  const otherFile = path.join(
-    cwd,
-    "chatjs/plugins/feedback/feedback-actions.tsx"
-  );
-  await unlink(otherFile);
+  const otherFile = path.join(cwd, root, "linked-view.ts");
   await link(path.join(cwd, view), otherFile);
-  await rejects(cli(...upgrade, "--dry-run"), /shared source.*feedback/u);
+  await rejects(cli(...upgrade, "--dry-run"), /shared source.*hard links/u);
   await unlink(otherFile);
-  await writeFile(otherFile, edited);
   await cli(...upgrade, "--yes");
   expect(await read(view)).toContain("config as settings");
   expect(await read(`${root}/helper.ts`)).toContain("enabled = true");

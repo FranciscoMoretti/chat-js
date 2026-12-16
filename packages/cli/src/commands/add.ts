@@ -87,6 +87,7 @@ type AddCommandOptions = AddOptions & AddOperationOptions;
 
 interface AddSetup {
   reviewedReceipt?: Readonly<Record<string, string>>;
+  verifyOwnership?: () => Promise<void>;
   configEdit: string | undefined;
   gatewayChange: boolean;
   keepStorageOptions: boolean;
@@ -421,6 +422,7 @@ const reviewAdd = async (
   );
   setup.plan = reviewed;
   setup.reviewedReceipt = reviewed.reviewedReceipt;
+  setup.verifyOwnership = reviewed.verifyOwnership;
   if ((setup.plan.items[0]?.files?.length ?? 0) === 0) {
     log.info("Plugin source is already current.");
     return false;
@@ -511,6 +513,7 @@ export const add = selectionCommand("add")
           }
         }
         await using _lock = await lockInstallation(cwd);
+        await setup.verifyOwnership?.();
         await installPlan(
           cwd,
           plan,

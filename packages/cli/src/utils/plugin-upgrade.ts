@@ -5,7 +5,7 @@ import {
   pluginSourceFiles,
   readInstalledPlugins,
 } from "./installed-plugins";
-import { readFile, stat } from "node:fs/promises";
+import { lstat, readFile, stat } from "node:fs/promises";
 import { createPatch } from "diff";
 import path from "node:path";
 import ts from "typescript";
@@ -189,9 +189,45 @@ export const checkHostImports = async (
   }
 };
 
-const fileIdentity = async (file: string) => {
-  const { dev, ino } = await stat(file, { bigint: true });
-  return `${dev}:${ino}`;
+// Ownership includes the physical file. Even two names in the same plugin
+// must never share an inode when the writer replaces just one of them.
+const assertUpgradeOwnership = async (
+  cwd: string,
+  id: string,
+  installed: readonly Plan["plugins"][number][],
+  replacements: ReadonlySet<string>
+) => {
+  const identities = new Set(
+    await Promise.all(
+      [...replacements].map(async (file) => {
+        const { dev, ino, nlink } = await lstat(path.join(cwd, file), {
+          bigint: true,
+        });
+        if (nlink > 1n) {
+          throw new Error(
+            `Cannot upgrade shared source ${file}. Remove its hard links or integrate manually.`
+          );
+        }
+        return `${dev}:${ino}`;
+      })
+    )
+  );
+  await Promise.all(
+    installed
+      .filter((other) => other.id !== id)
+      .flatMap((other) =>
+        pluginSourceFiles(other).map(async (file) => {
+          const { dev, ino } = await stat(path.join(cwd, file), {
+            bigint: true,
+          });
+          if (identities.has(`${dev}:${ino}`)) {
+            throw new Error(
+              `Cannot upgrade shared source ${file} also owned by ${other.id}. Use add --files-only to integrate manually.`
+            );
+          }
+        })
+      )
+  );
 };
 
 const diffPlugin = async (
@@ -242,8 +278,7 @@ const diffPlugin = async (
     if (local?.toString() !== content) {
       changes.add(pathKey(target));
       if (local) {
-        // oxlint-disable-next-line no-await-in-loop -- Record identity alongside each reviewed replacement.
-        replaced.add(await fileIdentity(destination));
+        replaced.add(target);
       }
       report(
         createPatch(
@@ -367,21 +402,7 @@ export const reviewPluginUpgrade = async (
     sources,
     report
   );
-  // Compare actual filesystem identity, including differently cased names
-  // on case-insensitive volumes and hard-linked shared adapters.
-  await Promise.all(
-    installed
-      .filter((other) => other.id !== id)
-      .flatMap((other) =>
-        pluginSourceFiles(other).map(async (file) => {
-          if (replaced.has(await fileIdentity(path.join(cwd, file)))) {
-            throw new Error(
-              `Cannot upgrade shared source ${file} also owned by ${other.id}. Use add --files-only to integrate manually.`
-            );
-          }
-        })
-      )
-  );
+  await assertUpgradeOwnership(cwd, id, installed, replaced);
   const packages = await checkUpgradeDependencies(cwd, plugin.id, plan.items);
   if (packages.length) {
     report(
@@ -409,6 +430,31 @@ export const reviewPluginUpgrade = async (
   return {
     ...plan,
     reviewedReceipt: receipt,
+    // Source receipts do not track edits to other descriptors or hard links.
+    // Recheck both under the installation lock after interactive confirmation.
+    verifyOwnership: async () => {
+      await preflight(cwd, [...incoming]);
+      const currentPlugins = await readInstalledPlugins(cwd);
+      if (!isDeepStrictEqual(installed, currentPlugins)) {
+        throw new Error(
+          "Plugin ownership changed since the upgrade preview. Review the release again."
+        );
+      }
+      await Promise.all(
+        [...sources.keys()].map(async (file) => {
+          if (
+            changes.has(pathKey(file)) &&
+            !replaced.has(file) &&
+            (await optionalFile(path.join(cwd, file))) !== null
+          ) {
+            throw new Error(
+              `${file} appeared since the upgrade preview. Review the release again.`
+            );
+          }
+        })
+      );
+      await assertUpgradeOwnership(cwd, id, currentPlugins, replaced);
+    },
     items: [item],
     resolvedItems: [resolveItemPayload(root.source, item)],
     sources: [root.source],

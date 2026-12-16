@@ -79,7 +79,7 @@ export const lockInstallation = async (cwd: string) => {
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "EEXIST") {
       throw new Error(
-        `Another ChatJS command is writing this project. Retry when it finishes. If it was interrupted, confirm no other command is active before deleting ${file}.`,
+        `Another ChatJS command is writing this project. Retry when it finishes. If it was interrupted, confirm no other command is active before deleting ${file}. Inspect your working tree and run chat-js status --files before retrying.`,
         { cause: error }
       );
     }
