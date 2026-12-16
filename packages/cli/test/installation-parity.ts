@@ -143,13 +143,17 @@ export const verifyInstallationParity = async (
   name: string
 ): Promise<void> => {
   const core = await prepareNativeCore(selection);
-  const predicted = await renderValidationProject(core, selection, {
-    name,
-    title: name
-      .split("-")
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(" "),
-  });
+  const predicted = await renderValidationProject(
+    { files: core, primitives: "installed" },
+    selection,
+    {
+      name,
+      title: name
+        .split("-")
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" "),
+    }
+  );
   predicted.files.set(
     "HOSTING.md",
     new TextEncoder().encode(renderHostingGuide(selection))

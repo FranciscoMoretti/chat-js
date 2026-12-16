@@ -48,7 +48,6 @@ export const coreDependencyNames: readonly string[] = [
   "better-auth",
   "class-variance-authority",
   "clsx",
-  "cmdk",
   "cn",
   "date-fns",
   "dotenv",

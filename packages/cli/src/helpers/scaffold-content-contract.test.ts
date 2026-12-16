@@ -12,10 +12,7 @@ const createFixture = async (
     path.join(tmpdir(), "scaffold-json-contract-")
   );
   const files = {
-    "oxlint.config.ts":
-      "export default { options: { typeAware: true }, overrides: [] };",
     "package.json": manifest,
-    "playwright.config.ts": "export default {};",
     "tsconfig.json": tsconfig,
   };
   await Promise.all(

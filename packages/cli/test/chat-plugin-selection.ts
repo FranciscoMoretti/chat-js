@@ -238,9 +238,13 @@ export const testChatPluginSelections = (
       const installedPackage = parsePackageJson(
         await readFile(path.join(cwd, "package.json"), "utf-8")
       );
-      expect(
-        "@better-auth/electron" in (installedPackage.dependencies ?? {})
-      ).toBe(selection === "desktop");
+      const dependencies = installedPackage.dependencies ?? {};
+      expect("@better-auth/electron" in dependencies).toBe(
+        selection === "desktop"
+      );
+      expect("cmdk" in dependencies).toBe(
+        ["search", "model-picker", "parallel-responses"].includes(selection)
+      );
       const pluginDirectory = path.join(cwd, "chatjs/plugins");
       const installedPlugins = existsSync(pluginDirectory)
         ? await readdir(pluginDirectory)

@@ -22,7 +22,7 @@ import { configureAppIcons } from "../../../ui/next/scripts/configure-app-icons.
 
 // Only plugins use these in Chat. Their registry dependencies let shadcn
 // add the selected native implementation on create or a later install.
-const pluginPrimitives = new Set([
+export const pluginPrimitives: ReadonlySet<string> = new Set([
   "alert-dialog",
   "checkbox",
   "command",

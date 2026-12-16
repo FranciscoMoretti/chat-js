@@ -2,6 +2,8 @@ import { AUTHENTICATION_DEFAULTS } from "../../web/next/lib/web-config";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pluginPrimitives } from "../../cli/src/helpers/native-scaffold";
+import registryPackage from "../package.json";
 import { scaffoldFromTemplate } from "../../cli/src/helpers/scaffold";
 import { prepareScaffoldUi } from "../../cli/src/helpers/scaffold-ui";
 import { renderAgentConfiguration } from "../../cli/src/helpers/agent-configuration";
@@ -19,17 +21,23 @@ export const validationDependencyFixtures = [
   path.resolve(import.meta.dir, ".."),
 ];
 
+interface ValidationCore {
+  readonly files: ReadonlyMap<string, Uint8Array>;
+  readonly primitives: "reference" | "installed";
+}
+
 /** Prepare the real CLI core once, independently of the combination matrix. */
-export const prepareValidationCore = async (): Promise<
-  Map<string, Uint8Array>
-> => {
+export const prepareValidationCore = async (): Promise<ValidationCore> => {
   const temporary = await mkdtemp(
     path.join(tmpdir(), "chatjs-validation-core-")
   );
   try {
     await scaffoldFromTemplate(temporary);
     await prepareScaffoldUi(temporary);
-    return await readProjectFiles(temporary);
+    return {
+      files: await readProjectFiles(temporary),
+      primitives: "reference",
+    };
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }
@@ -39,14 +47,14 @@ const defaultIdentity = { name: "validation-app", title: "Validation App" };
 
 /** No validation-specific plugin file or registration inventory. */
 export const renderValidationProject = async (
-  core: ReadonlyMap<string, Uint8Array>,
+  core: ValidationCore,
   selection: InstallationSelection,
   identity = defaultIdentity
 ) => {
   const installation = await generateInstallation(selection, {
-    projectFiles: core,
+    projectFiles: core.files,
   });
-  const files = new Map(core);
+  const files = new Map(core.files);
   const put = (file: string, source: string): void => {
     files.set(file, new TextEncoder().encode(source));
   };
@@ -78,6 +86,21 @@ export const renderValidationProject = async (
     new TextDecoder().decode(files.get("package.json"))
   );
   const dependencies = { ...manifest.dependencies };
+  // The offline matrix starts from the complete Base UI reference set.
+  // Packed parity already ran shadcn and must keep its exact files and versions.
+  if (core.primitives === "reference") {
+    const selected = new Set(
+      installation.items.flatMap((item) => item.registryDependencies ?? [])
+    );
+    for (const name of pluginPrimitives) {
+      if (!selected.has(name)) {
+        files.delete(`components/ui/${name}.tsx`);
+      }
+    }
+    if (selected.has("command")) {
+      dependencies.cmdk = registryPackage.devDependencies.cmdk;
+    }
+  }
   const devDependencies = { ...manifest.devDependencies };
   const declared = new Map<string, string>();
   for (const item of installation.items) {

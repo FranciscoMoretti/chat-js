@@ -16,14 +16,17 @@ const appIcon = `${packedApp ?? `${root}apps/chat`}/app/icon.svg`;
 // Resolve every application import from the temporary installation. Only the
 // test harness itself (including primitive-mount) lives in this workspace.
 const packedOptions = (app: string) => ({
+  // Its aliases resolve to a different installation. Re-optimizing this graph
+  // must not invalidate lazy imports served to the reference app's browser.
+  cacheDir: `${app}/.next/vite`,
   server: { fs: { allow: [root, app] } },
   optimizeDeps: {
     ...registry.optimizeDeps,
-    // The fixture mocks Next's CJS Link, and uploads aren't installed here.
+    // The fixture mocks Next's CJS Link.
     exclude: ["next/link"],
     include: [
       ...(registry.optimizeDeps?.include ?? []).filter(
-        (id) => !["react-dropzone", "next/link"].includes(id)
+        (id) => id !== "next/link"
       ),
       "next/server",
     ],

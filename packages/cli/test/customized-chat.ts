@@ -96,7 +96,14 @@ export const StudioActions = (props: ComponentProps<typeof Reactions>) =>
     ]);
   };
   const ids = ["search", "feedback", "projects"];
+  const command = "components/ui/command.tsx";
+  await rejects(read(command), { code: "ENOENT" });
   await cli("add", ...ids, "--yes");
+  // Native shadcn source belongs to the app, including after the last consumer leaves.
+  const commandSource = await read(command);
+  const branded = `${commandSource}\n// Studio command styling\n`;
+  await writeFile(path.join(cwd, command), branded);
+  custom.set(command, branded);
   await verify(ids);
   await browser();
   await writeFile(
