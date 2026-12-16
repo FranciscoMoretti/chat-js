@@ -43,7 +43,7 @@ import { configureGatewayProvider } from "#cli/helpers/gateway-provider";
 import { gatewayConfigEdit } from "#cli/utils/provider-config";
 import { handleError } from "#cli/utils/handle-error";
 import { inferPackageManager } from "#cli/utils/get-package-manager";
-import { installPlan } from "#cli/utils/install-plan";
+import { installPlan, replacesSharedSource } from "#cli/utils/install-plan";
 import path from "node:path";
 import { planInstallation } from "#cli/utils/installation-plan";
 import { resolveGateway } from "#cli/registry/gateways";
@@ -402,7 +402,11 @@ const reviewAdd = async (
   options: AddCommandOptions
 ): Promise<boolean> => {
   if (options.upgrade === undefined) {
-    checkHostImports(cwd, setup.plan);
+    await checkHostImports(
+      cwd,
+      setup.plan,
+      options.overwrite || replacesSharedSource(setup.plan)
+    );
     return true;
   }
   const reviewed = await reviewPluginUpgrade(

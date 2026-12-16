@@ -97,6 +97,13 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
   await writeFile(path.join(cwd, local), custom);
   const upgrade = ["add", source, "--upgrade", "studio-notes"];
   await release("2.0.0", 'export { removedHostName } from "@/lib/config";\n');
+  // Ordinary add keeps local source. Only replacement would introduce the
+  // publisher's missing host import.
+  await cli("add", source, "--dry-run");
+  await rejects(
+    cli("add", source, "--dry-run", "--overwrite"),
+    /requires removedHostName/u
+  );
   await rejects(cli(...upgrade, "--yes"), /removedHostName/u);
   await writeFile(
     path.join(cwd, "components/studio-title.ts"),

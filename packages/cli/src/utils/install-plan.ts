@@ -68,6 +68,14 @@ const hasProviderKind = (
   "kind" in metadata &&
   metadata.kind === kind;
 
+export const replacesSharedSource = (plan: ReadonlyNative<Plan>): boolean =>
+  plan.items.some(
+    (item: ReadonlyNative<Plan["items"][number]>): boolean =>
+      hasProviderKind(item.meta?.chatjs, "gateway") ||
+      hasProviderKind(item.meta?.chatjs, "storage") ||
+      hasProviderKind(item.meta?.chatjs, "sandbox")
+  );
+
 const currentReceipt = async (
   cwd: string,
   reviewedReceipt?: Readonly<Record<string, string>>
@@ -138,14 +146,8 @@ const installPlan = async (
     )
   );
   // A replacement writes shared source. Unknown/native source requires explicit authorization.
-  const replacingShared = plan.items.some(
-    (item: ReadonlyNative<Plan["items"][number]>): boolean =>
-      hasProviderKind(item.meta?.chatjs, "gateway") ||
-      hasProviderKind(item.meta?.chatjs, "storage") ||
-      hasProviderKind(item.meta?.chatjs, "sandbox")
-  );
   const protectedReplacement =
-    replacingShared || options.reviewedReceipt !== undefined;
+    replacesSharedSource(plan) || options.reviewedReceipt !== undefined;
   const overwrite =
     options.overwrite === true ||
     options.fresh === true ||

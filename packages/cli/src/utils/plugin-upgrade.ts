@@ -116,20 +116,37 @@ const checkHostBinding = (
 
 // New installations can still lack package dependencies until shadcn runs.
 // Check only app-owned library imports in the proposed plugin source here.
-export const checkHostImports = (cwd: string, plan: Plan): void => {
+export const checkHostImports = async (
+  cwd: string,
+  plan: Plan,
+  overwrite: boolean
+): Promise<void> => {
   if (plan.plugins.length === 0) {
     return;
   }
   const owned = new Set(plan.plugins.flatMap(pluginSourceFiles));
-  const incoming = new Map<string, string>();
+  const candidates = new Map<string, string>();
   for (const item of plan.items) {
     for (const file of item.files ?? []) {
       const target = file.target?.slice(2) ?? "";
-      if (owned.has(target) && file.content?.includes("@/lib/") === true) {
-        incoming.set(path.join(cwd, target), file.content);
+      if (owned.has(target) && file.content !== undefined) {
+        candidates.set(target, file.content);
       }
     }
   }
+  await preflight(cwd, [...candidates.keys()]);
+  // Without overwrite shadcn keeps existing source, including customized
+  // prerequisites. Only check imports the application will actually retain.
+  const sources = await Promise.all(
+    [...candidates].map(async ([target, published]) => {
+      const destination = path.join(cwd, target);
+      const local = overwrite ? null : await optionalFile(destination);
+      return [destination, local?.toString() ?? published] as const;
+    })
+  );
+  const incoming = new Map(
+    sources.filter(([, content]) => content.includes("@/lib/"))
+  );
   if (incoming.size === 0) {
     return;
   }
