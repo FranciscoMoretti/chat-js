@@ -185,6 +185,7 @@ const BoardPanel = ({
       </SidebarInset>
       {hasSearch && searchOpen && (
         <ThreadSearch
+          queryRoot={queryRoot}
           loadThreads={board.threads}
           channels={data.channels}
           selected={data.channel}

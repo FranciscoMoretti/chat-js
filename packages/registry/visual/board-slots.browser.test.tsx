@@ -6,16 +6,18 @@ import { takeSnapshot } from "@uiverify/vitest";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { page } from "vitest/browser";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { appUi } from "../src/plugins/search/integrations/board/app-ui";
 import "../../../apps/chat/tests/visual/sandbox.css";
 
 const dialog = () => document.querySelector('[role="dialog"]');
-const Search = () =>
+const Search = ({ onLoad }: { readonly onLoad: () => void }) =>
   ThreadSearch.useHasContent() ? (
     <ThreadSearch
+      queryRoot={["board"]}
       channels={[{ path: "docs" }, { path: "web" }]}
       loadThreads={async ({ channel, text }) => {
+        onLoad();
         if (text === undefined || text === "") {
           throw new Error("Empty queries must stay local");
         }
@@ -35,12 +37,13 @@ test("Board mounts the registered search dialog and clears it on removal", async
   document.body.append(container);
   const root = createRoot(container);
   const client = new QueryClient();
+  const onLoad = vi.fn<() => void>();
   const render = async (enabled: boolean) => {
     await renderRoot(
       root,
       <QueryClientProvider client={client}>
         <Plugins plugins={enabled ? [appUi] : []}>
-          <Search />
+          <Search onLoad={onLoad} />
         </Plugins>
       </QueryClientProvider>
     );
@@ -59,6 +62,11 @@ test("Board mounts the registered search dialog and clears it on removal", async
     });
     const more = page.getByRole("button", { name: "Search older threads" });
     await expect.element(more).toBeVisible();
+    onLoad.mockClear();
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["board"] });
+    });
+    expect(onLoad).toHaveBeenCalledOnce();
     await act(async () => {
       await page.getByLabelText("Channel").selectOptions("web");
     });

@@ -11,6 +11,7 @@ const icons = { spinner: LoaderCircle, result: MessageSquare, close: X };
 export const BoardSearch = ({
   channels,
   selected,
+  queryRoot,
   loadThreads,
   onClose,
   onSelect,
@@ -20,7 +21,7 @@ export const BoardSearch = ({
   return (
     <Search
       title="Search Board"
-      scope={["threads", channel]}
+      scope={[...queryRoot, "threads", channel]}
       enabled={Boolean(channel)}
       filters={
         <label className="flex items-center gap-2 text-sm">

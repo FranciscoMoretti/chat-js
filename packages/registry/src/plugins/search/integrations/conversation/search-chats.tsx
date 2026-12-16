@@ -4,7 +4,7 @@ import { hasText } from "@/components/text-value";
 
 import type { SearchRequest } from "@/chatjs/ui/search/use-search";
 import { SearchPanel } from "@/chatjs/ui/search/search";
-import { useTRPCClient } from "@/trpc/react";
+import { useTRPC, useTRPCClient } from "@/trpc/react";
 import { SearchIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState, useSyncExternalStore } from "react";
@@ -28,6 +28,7 @@ const SearchResults = ({
   readonly onClose: () => void;
   readonly ownerId: string;
 }): ReactJSX.Element => {
+  const trpc = useTRPC();
   const client = useTRPCClient();
   type MatchCursor = NonNullable<
     Parameters<typeof client.search.query.query>[0]["cursor"]
@@ -37,7 +38,7 @@ const SearchResults = ({
   >;
   return (
     <SearchPanel
-      scope={["conversations", ownerId]}
+      scope={[...trpc.eve.list.pathKey(), ownerId]}
       search={async ({ query, cursor, signal }: SearchRequest<MatchCursor>) =>
         await client.search.query.query(
           { ownerScope: ownerId, search: query, cursor },

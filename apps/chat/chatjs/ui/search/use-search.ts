@@ -1,5 +1,6 @@
 "use client";
 
+import type { QueryKey } from "@tanstack/react-query";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useDebouncedSearch } from "./use-debounced-search";
@@ -26,8 +27,8 @@ export type SearchFn<Item, Cursor> = (
 ) => Promise<SearchPage<Item, Cursor>>;
 
 export interface SearchSource<Item, Cursor, RecentCursor = never> {
-  /** Include every dimension that can change the visible data, including the owner. */
-  readonly scope: readonly string[];
+  /** Start with the app’s invalidation key, then include boundaries such as the owner. */
+  readonly scope: QueryKey;
   readonly search: SearchFn<Item, Cursor>;
   readonly recent?: SearchFn<Item, RecentCursor>;
   readonly enabled?: boolean;
@@ -69,7 +70,7 @@ export const useSearch = <
   // signal lets TanStack cancel a request when its last observer leaves.
   const initialPageParam: { search?: Cursor; recent?: RecentCursor } = {};
   const active = useInfiniteQuery({
-    queryKey: ["search", scope, text],
+    queryKey: [...scope, "search", text],
     enabled: !idle && !changing,
     initialPageParam,
     queryFn: async ({ pageParam, signal }) => {

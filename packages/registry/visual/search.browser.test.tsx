@@ -17,6 +17,7 @@ test("a custom search source can retry, page, and select without stale results",
   const first = { id: "1", title: "First", product: "a" };
   const second = { id: "2", title: "Second", product: "b" };
   let fail = true;
+  let recentTitle = "Draft";
   const search = async ({ query, cursor, signal }: SearchRequest<number>) => {
     if (query === "old") {
       started();
@@ -43,7 +44,12 @@ test("a custom search source can retry, page, and select without stale results",
   const fixture = await mount(
     <QueryClientProvider client={client}>
       <SearchPanel
-        scope={["products"]}
+        scope={[["catalog", "list"], "shop"]}
+        recent={async () =>
+          await Promise.resolve({
+            items: [{ ...first, title: recentTitle }],
+          })
+        }
         surface="products"
         placeholder="Find products…"
         search={search}
@@ -53,6 +59,16 @@ test("a custom search source can retry, page, and select without stale results",
     </QueryClientProvider>
   );
   try {
+    await expect
+      .element(page.getByRole("option", { name: "Draft" }))
+      .toBeVisible();
+    recentTitle = "Published";
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: [["catalog", "list"]] });
+    });
+    await expect
+      .element(page.getByRole("option", { name: "Published" }))
+      .toBeVisible();
     const input = page.getByRole("combobox", { name: "Search products" });
     await expect
       .element(input)

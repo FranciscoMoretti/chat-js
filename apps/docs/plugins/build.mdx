@@ -61,6 +61,7 @@ import type { SearchRequest } from "@/chatjs/ui/search/use-search";
 export function BoardSearch({
   selected,
   channels,
+  queryRoot,
   loadThreads,
   onSelect,
   onClose,
@@ -70,7 +71,7 @@ export function BoardSearch({
     <Search
       title="Find a thread"
       surface="threads"
-      scope={["threads", channel]}
+      scope={[...queryRoot, "threads", channel]}
       enabled={Boolean(channel)}
       idleMessage="Enter a phrase to search this channel."
       search={async ({ query, cursor, signal }: SearchRequest<string>) => {
@@ -94,7 +95,7 @@ export function BoardSearch({
 }
 ```
 
-The result needs a stable `id` and a `title`. An `excerpt` is optional. The selected item keeps extra fields such as `channel`. Pass the abort signal to the transport, preserve the backend's cursor type, and return a null or absent `nextCursor` when there are no more pages. Include every data boundary in `scope` that can change within the same query client. The server still checks access.
+The result needs a stable `id` and a `title`. An `excerpt` is optional. The selected item keeps extra fields such as `channel`. Pass the abort signal to the transport, preserve the backend's cursor type, and return a null or absent `nextCursor` when there are no more pages. Start `scope` with the query key your app invalidates when data changes. This refreshes open results. Include every data boundary that can change within the same query client, such as the channel or owner. The server still checks access.
 
 Use `SearchPanel` inside an existing dialog or `useSearch` for a custom layout. Both accept the same data source. Chat supplies a separate `recent` function for the empty query and opens the matching branch. Board supplies a channel picker through `filters`. Without `recent`, clearing the field makes no request. These exports use the app's TanStack Query provider.
 
