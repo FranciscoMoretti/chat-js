@@ -88,7 +88,7 @@ test("Research exports portable intent while Chat installs a single account tool
 test("presets cannot smuggle a plugin into an incompatible host", () => {
   const app = { kind: "board", backend: "postgres" } as const;
   for (const id of [
-    "search",
+    "feedback",
     "image-viewer",
     "spreadsheet-viewer",
     "video-viewer",
@@ -97,10 +97,10 @@ test("presets cannot smuggle a plugin into an incompatible host", () => {
       readInstallationInput(JSON.stringify({ app, plugins: [`@chatjs/${id}`] }))
     ).toThrow("conversation host");
   }
-  expect(() => readInstallationInput('{"plugins":["board-search"]}')).toThrow(
+  expect(() => readInstallationInput('{"plugins":["search-board"]}')).toThrow(
     "board host"
   );
-  const valid = { app, plugins: ["@chatjs/board-search"], tools: [] };
+  const valid = { app, plugins: ["@chatjs/search"], tools: [] };
   expect(decodeAppPreset(encodeAppPreset(valid))).toEqual(valid);
 });
 
@@ -119,7 +119,7 @@ test("a new web starter opts into its own slot contract without an installer all
   expect(
     pluginIssue(starter, { id: "history", requiresHost: "notebook" })
   ).toBeUndefined();
-  expect(requestedPluginIssue(starter, "board-search")).toContain("board host");
+  expect(requestedPluginIssue(starter, "search-board")).toContain("board host");
   expect(requestedPluginIssue(starter, "search")).toContain(
     "conversation host"
   );

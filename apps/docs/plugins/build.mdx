@@ -1,6 +1,6 @@
 ---
 title: Build a plugin
-description: "Package a ChatJS plugin for a shadcn registry, declare its installed files, and connect server, UI, database, and native EVE entry points."
+description: "Build a reusable feature, connect it to app slots, and package its UI, server and EVE files in a shadcn registry."
 ---
 
 Publish a standard shadcn registry item with `meta.chatjs.kind: "plugin"`. Plugin IDs use lowercase letters, digits, and hyphens, beginning with a letter. External plugins use the same metadata and sync path as the built-ins.
@@ -9,13 +9,100 @@ Publish a standard shadcn registry item with `meta.chatjs.kind: "plugin"`. Plugi
 
 Use a working ChatJS app and [a shadcn registry](/registry/create). Read [Using plugins](/plugins/using-plugins) before packaging a new capability.
 
-## 1. Organize the source
+## 1. Design the feature interface
+
+Start with one real user action. Decide what the application knows, what the plugin can do on its own and which data has to cross between them.
+
+[Search](/plugins/search) uses this division.
+
+| Owner | Responsibility |
+| --- | --- |
+| App | Renders a typed slot and supplies the current context and navigation callbacks |
+| Shared feature | Handles typing, cancellation, result display, retry, deduplication and pagination |
+| Plugin integration | Binds to the slot, loads a page of data and translates a selection into an app action |
+
+Use a function when the app already provides a data operation. Add server or worker entries only when the feature needs them. A plugin for a single app can start with one implementation.
+
+### Example with Board
+
+In a generated Board with Search installed, you can replace the contents of `chatjs/plugins/search/board-search.tsx` with this smaller integration if you only need the current channel. It uses the existing `ThreadSearch` slot's props and the shared `Search` dialog.
+
+```tsx
+"use client";
+
+import type { ComponentProps } from "react";
+import type { ThreadSearch } from "@/components/board-slots";
+import { Search } from "@/chatjs/ui/search/search";
+import type { SearchRequest } from "@/chatjs/ui/search/use-search";
+
+export function BoardSearch({
+  selected,
+  channels,
+  loadThreads,
+  onSelect,
+  onClose,
+}: ComponentProps<typeof ThreadSearch>) {
+  const channel = selected ?? channels[0]?.path ?? "";
+  return (
+    <Search
+      title="Find a thread"
+      surface="threads"
+      scope={["threads", channel]}
+      enabled={Boolean(channel)}
+      idleMessage="Enter a phrase to search this channel."
+      search={async ({ query, cursor, signal }: SearchRequest<string>) => {
+        const page = await loadThreads(
+          { channel, text: query, before: cursor },
+          signal
+        );
+        return {
+          items: page.threads.map(({ message }) => ({
+            id: message.id,
+            title: message.text,
+            channel: message.channel,
+          })),
+          nextCursor: page.older,
+        };
+      }}
+      onSelect={onSelect}
+      onClose={onClose}
+    />
+  );
+}
+```
+
+The result needs a stable `id` and a `title`. An `excerpt` is optional. The selected item keeps extra fields such as `channel`. Pass the abort signal to the transport, preserve the backend's cursor type, and return a null or absent `nextCursor` when there are no more pages. Include every data boundary in `scope` that can change within the same query client. The server still checks access.
+
+Use `SearchPanel` inside an existing dialog or `useSearch` for a custom layout. Both accept the same data source. Chat supplies a separate `recent` function for the empty query and opens the matching branch. Board supplies a channel picker through `filters`. Without `recent`, clearing the field makes no request. These exports use the app's TanStack Query provider.
+
+## 2. Organize the source
 
 Map implementation files into `~/chatjs/plugins/<id>/`. Map thin Next and EVE entrypoints into their required `app/` and `agent/` locations. List every distributed file explicitly. Tests and authoring metadata stay in the repository.
 
 Sync generates imports for the conventional entry files listed in each plugin’s descriptor.
 
-## 2. Define the integrations
+For a plugin that supports several app interfaces, keep the shared implementation in one registry item. Each integration declares that item in `registryDependencies`. The built-in Search integrations both depend on `@chatjs/search-ui`, which installs into `chatjs/ui/search/`. An empty starter needs only its app-owned slot.
+
+## 3. Bind to the app
+
+Board's `chatjs/plugins/search/app-ui.ts` registers the component from the example.
+
+```ts
+"use client";
+
+import { ThreadSearch } from "@/components/board-slots";
+import { definePlugin, slot } from "@/chatjs/core/ui/slots";
+import { BoardSearch } from "./board-search";
+
+export const appUi = definePlugin({
+  id: "search",
+  slots: [slot(ThreadSearch, BoardSearch)],
+});
+```
+
+The app must render the slot. Check the mount after customizing a layout. For example, Chat renders `SidebarHeaderItems` with the current owner and selection handler. Moving it into your own navigation component preserves that integration.
+
+### Chat server and UI entries
 
 Export a namespaced tRPC `router` from `router.ts`. For example, the MCP router groups its procedures under `mcp`. Your app merges installed routers with its own in `trpc/routers/_app.ts`.
 
@@ -44,7 +131,16 @@ Keep credentials and database imports in server modules. Edit the bound componen
 
 Core keeps explicit optional fields such as `projectId`. Plugins validate them against their own storage and lifecycle behavior. A separate runtime-safe `chat-server.ts` entrypoint participates in transactional creation, history, navigation, and deletion. See [Plugin integration points](/reference/plugin-api) for signatures and lifecycle guarantees.
 
-## 3. Declare the installation
+## 4. Declare the installation
+
+Set `requiresHost` to the interface your integration uses. Chat supplies `conversation` by default. Board supplies `board`. Use the same plugin ID for equivalent integrations. Each distributed item must contain only the files and dependencies for its intended app.
+
+| Search integration | Installed entries |
+| --- | --- |
+| Chat | Sidebar UI, router, schema, indexing hook, backfill and cleanup |
+| Board | Thread search UI that calls the existing Board client |
+
+The built-in catalog resolves `chat-js add search` using the app recorded in the project. For an external registry, publish distinct item addresses and give users the address for their app. The CLI validates the selected descriptor. It does not infer alternate URLs for third-party items.
 
 For example, this excerpt from the MCP descriptor shows how the file list registers the server entry point:
 
@@ -64,7 +160,7 @@ Use `registryDependencies` to install another item and `requiresPlugins` to requ
 
 Database schema paths must belong to `chatjs/plugins/<id>/`. Sync composes them for Drizzle through `chatjs/generated/installed-database.ts`. Adding or syncing a plugin preserves migration history and does not apply SQL. Environment readers belong to the plugin and remain separate from client-visible configuration.
 
-## 4. Package the plugin
+## 5. Package the plugin
 
 Use the [registry index](/registry/create#define-the-index) as a template. Replace the entire `text-stats` item with your plugin. For a plugin named `my-plugin`, make these changes in `registry.json`.
 
@@ -74,7 +170,7 @@ Use the [registry index](/registry/create#define-the-index) as a template. Repla
 
 Run `bunx shadcn@latest build` in `my-registry`. The item name determines the output filename, `public/r/my-plugin.json`.
 
-## 5. Install and verify
+## 6. Install and verify
 
 From a test app alongside `my-registry`, run the following command. Substitute your item name if you changed it.
 
@@ -86,4 +182,12 @@ Run `chat-js sync` after a direct shadcn installation. Sync validates descriptor
 
 `chat-js add` and `sync` update generated installed-plugin lists. They preserve plugin component edits and application JSX. Move slots or add local components in the layout to change placement. Within a slot, contributions follow the installed list and declaration order.
 
-Verify both an app without the plugin and an app with it installed. Exercise the plugin's routes and UI, and check that client entrypoints cannot reach server-only code. Then [publish the registry](/registry/publish).
+### Verification checklist
+
+1. Generate an empty project outside the monorepo. Confirm it runs without the optional source or dependencies.
+2. Install the plugin and run `bun run test:types`. Verify the entry appears once in the generated registration. Exercise a real user action and an error path.
+3. Change the layout while preserving the typed mount. Run `chat-js sync` and exercise the action again.
+4. Remove and reinstall the plugin. Check that application edits survive, other consumers retain shared files and database migrations remain intact.
+5. Repeat for each supported app. Check that browser imports cannot reach credentials and that each installation excludes unrelated server and worker entries.
+
+Then [publish the registry](/registry/publish).

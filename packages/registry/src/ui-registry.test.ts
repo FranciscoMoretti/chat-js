@@ -1,3 +1,4 @@
+import { descriptorTarget } from "../descriptor-target";
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -86,7 +87,8 @@ test.each(["radix", "ui-sdk"] as const)(
       const file = {
         path: `dist/source/${item.name}.json`,
         type: "registry:file" as const,
-        target: `~/chatjs/plugins/${item.name}/plugin.json`,
+        target:
+          descriptorTarget(item) ?? `~/chatjs/plugins/${item.name}/plugin.json`,
         content: `${JSON.stringify(metadata, null, 2)}\n`,
       };
       const withDescriptor = { ...item, files: [...(item.files ?? []), file] };

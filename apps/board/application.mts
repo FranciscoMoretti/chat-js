@@ -11,7 +11,7 @@ export const application = defineApplication((z) => ({
   installer: "custom",
   reports: "thread",
   plugins: {
-    defaults: ["board-search"],
+    defaults: ["search"],
     host: "board",
   },
   dependencies: ["database", "board"],

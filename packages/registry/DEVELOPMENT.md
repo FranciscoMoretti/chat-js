@@ -49,6 +49,15 @@ Keep feature-specific code under the plugin or tool that uses it. Declare shared
 
 The CLI checks static imports when removing a plugin. It retires an unchanged file in `chatjs/integrations/` or `chatjs/ui/` when the removed source was its last importer. Use direct imports so the CLI can see local consumers. Locally edited shared files stay in the app.
 
+### Support multiple apps in one plugin
+
+Follow [Build a plugin](../../apps/docs/plugins/build.mdx) for the public contract. In this repository, start with the usual `src/` and `adapters/` directories. Split out an integration when a second app needs different slots, queries or navigation.
+
+- Keep one plugin directory and one public ID. Put differences under `integrations/<interface>/`, using the app's `plugins.host` value. The source index includes common files and the selected integration. Both install under `chatjs/plugins/<id>/`. An `adapters/` directory at either level maps to the app root. Duplicate destinations fail during catalog generation.
+- Declare one `definePluginItem` per interface in the same [manifest](src/plugins/search/manifest.ts). Pass the same `name` and a different `integration` to each. List only the dependencies and schemas each consumes. Register the items in [the catalog](src/plugins/catalog.ts). The CLI resolves the public ID at installation. Use exact published item addresses in `registryDependencies`.
+- Use ordinary props and callbacks for app data. Search shares [one hook](src/ui/search/use-search.ts) through `@chatjs/search-ui`. Board maps its existing thread API to pages. Chat contributes an index and a router. Neither starter needs Search code to render an empty slot.
+- Run `bun demo:sync`, the other starter's `host:sync`, and `bun run --cwd apps/site sync:create`. Check empty and isolated installs, data access, selection, and removal with the packed CLI. Run `bun architecture:inventory --check` to catch private imports.
+
 ### Conversation creation
 
 Use the shared fields and validation in `lib/eve/contracts.ts` for new conversation inputs. Keep the serialized field order stable. Use `eveMutationProcedure` for owner-scoped mutations that require the same origin. On the server, `startConversation` returns the original HTTP response and an admission outcome. Only a waiting outcome allows automatic progress. An unresolved attempt must keep its operation ID. Schedule root enrichment once for the first bound branch with `scheduleRootCreation`. Forks inherit the source title.

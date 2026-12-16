@@ -24,10 +24,12 @@ export const uiImplementations: readonly UiImplementation[] = [
   },
   {
     target: "chatjs/plugins/search/search-surface.tsx",
-    source: "packages/registry/src/plugins/search/src/search-surface.tsx",
-    radix: "packages/registry/src/plugins/search/src/search-surface.radix.tsx",
+    source:
+      "packages/registry/src/plugins/search/integrations/conversation/search-surface.tsx",
+    radix:
+      "packages/registry/src/plugins/search/integrations/conversation/search-surface.radix.tsx",
     "ui-sdk":
-      "packages/registry/src/plugins/search/src/search-surface.ui-sdk.tsx",
+      "packages/registry/src/plugins/search/integrations/conversation/search-surface.ui-sdk.tsx",
   },
   {
     target: "chatjs/ui/search/search-command.tsx",

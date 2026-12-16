@@ -142,18 +142,22 @@ test("deep-research installs native files without search adapters, provisioned s
   expect(descriptor.native?.dependencies).toEqual(["eve", "zod"]);
 }, 60_000);
 
-test("board-search installs only its Board slot and shared search UI", async () => {
+test("Search installs only its Board slot and shared search UI", async () => {
   const { files } = await generateInstallation({
     app: { kind: "board", backend: "postgres" },
     gateway: "openai",
     storage: { source: "memory", options: {} },
-    plugins: ["board-search"],
+    plugins: ["search"],
     tools: [],
   });
   expect(files.has("chatjs/ui/search/search-results-view.tsx")).toBe(true);
+  expect(files.has("chatjs/ui/search/use-search.ts")).toBe(true);
+  expect(files.has("chatjs/plugins/search/router.ts")).toBe(false);
+  expect(files.has("chatjs/plugins/search/search-schema.ts")).toBe(false);
+  expect(files.has("chatjs/plugins/search/board-search.tsx")).toBe(true);
   expect(files.has("agent/hooks/search.ts")).toBe(false);
   expect(files.get("chatjs/generated/installed-app-ui.ts")).toContain(
-    "plugins/board-search/app-ui"
+    "plugins/search/app-ui"
   );
   expect(files.has("chatjs/generated/installed-chat.ts")).toBe(false);
 }, 60_000);
@@ -196,6 +200,10 @@ for (const plugin of chatPlugins) {
       typecheckProject(output.files, validationDependencyFixtures).diagnostics
     ).toEqual([]);
     if (plugin.id === "search") {
+      expect(output.files.has("chatjs/plugins/search/board-search.tsx")).toBe(
+        false
+      );
+      expect(output.files.has("chatjs/ui/search/use-search.ts")).toBe(true);
       output.files.delete("chatjs/plugins/search/router.ts");
       expect(
         typecheckProject(

@@ -26,6 +26,7 @@ import {
   guestTranscript,
   invoicesConversation,
   invoicesTrpc,
+  invoicesSearchTrpc,
   session,
 } from "./fixtures";
 import { captureVariants, renderRoute } from "./render";
@@ -38,6 +39,23 @@ const home = (
   </ChatLayout>
 );
 const guestServer = { modelIds: ["google/gemini-2.5-flash-lite"] };
+
+test("Search opens recent chats and highlights the matching branch", async () => {
+  await renderRoute(home, { ...signedIn, trpc: invoicesSearchTrpc });
+  await page.getByRole("button", { name: /Search chats/u }).click();
+  const input = page.getByRole("combobox", { name: "Search conversations" });
+  await expect
+    .element(page.getByText("Recent chats", { exact: true }))
+    .toBeVisible();
+  await input.fill("invoice");
+  await expect
+    .element(page.getByRole("option", { name: /Add an index/u }))
+    .toBeVisible();
+  expect(document.querySelector('[role="dialog"] mark')?.textContent).toBe(
+    "invoice"
+  );
+  await page.screenshot({ path: "__screenshots__/search-match.png" });
+});
 
 test("the default-model composer accepts a draft with its picker slot empty", async () => {
   const picker = vi

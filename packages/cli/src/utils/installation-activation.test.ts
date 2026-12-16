@@ -116,14 +116,14 @@ test("plugin filenames report real generated targets and only existing customiza
 test("Board search only reports registrations supported by its host", () => {
   const result = installationActivation(
     {
-      id: "board-search",
+      id: "search",
       kind: "plugin",
       contractVersion: 3,
       requiresHost: "board",
       files: [
-        "chatjs/plugins/board-search/board-search.tsx",
-        "chatjs/plugins/board-search/app-ui.ts",
-        "chatjs/plugins/board-search/chat-server.ts",
+        "chatjs/plugins/search/board-search.tsx",
+        "chatjs/plugins/search/app-ui.ts",
+        "chatjs/plugins/search/chat-server.ts",
       ],
     },
     []

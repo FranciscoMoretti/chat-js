@@ -118,7 +118,9 @@ export const matchesCatalogItem = (
   item.address === undefined
     ? item.definition?.id === source ||
       item.name === source ||
-      `@chatjs/${item.name}` === source
+      `@chatjs/${item.name}` === source ||
+      (item.definition?.kind === "plugin" &&
+        `@chatjs/${item.definition.id}` === source)
     : item.address === source;
 
 const mediaIssues = (
@@ -280,7 +282,13 @@ export const resolveInstallationSelection = (
   const find = (source: string, kind: Definition["kind"]) =>
     catalog.find(
       (item) =>
-        item.definition?.kind === kind && matchesCatalogItem(item, source)
+        item.definition?.kind === kind &&
+        (item.definition.kind !== "plugin" ||
+          pluginIssue(
+            applications[requested.app?.kind ?? "chat"],
+            item.definition
+          ) === undefined) &&
+        matchesCatalogItem(item, source)
     );
   const visit = (item: InstallationCatalogItem, reason?: string): void => {
     const key = catalogItemKey(item);

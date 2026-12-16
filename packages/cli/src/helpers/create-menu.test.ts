@@ -89,7 +89,7 @@ it("configures the Factory worker through Board flags and the interactive tool p
     eveItem: ["@chatjs/deep-research"],
   });
   expect(initial.agent?.disabledDefaultTools).toEqual(["tool/web_fetch"]);
-  expect(initial.plugins).toEqual(["board-search"]);
+  expect(initial.plugins).toEqual(["search"]);
   expect(initial.app).toMatchObject({
     kind: "board",
     backend: "managed",
@@ -466,7 +466,7 @@ it("rejects mismatched app plugins from flags before staging", async () => {
   await rejects(
     createSelectionFromFlags(project.targetDir, {
       app: "chat",
-      plugin: ["board-search"],
+      plugin: ["search-board"],
     }),
     /board host/u
   );

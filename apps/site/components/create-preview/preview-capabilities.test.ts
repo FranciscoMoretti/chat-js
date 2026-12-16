@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { installationCatalogItem } from "../../../../packages/registry/installation-catalog";
-import { boardSearchItem } from "../../../../packages/registry/src/plugins/board-search/manifest";
-import { searchItem } from "../../../../packages/registry/src/plugins/search/manifest";
+import {
+  boardSearchItem,
+  searchItem,
+} from "../../../../packages/registry/src/plugins/search/manifest";
 import { pluginPreviewLabel } from "./preview-capabilities";
 
 void test("Create previews built-in app UI entries and excludes external lookalikes", () => {

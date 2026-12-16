@@ -102,7 +102,8 @@
         "$TURBO_ROOT$/apps/chat/components/composer/{prompt-form.tsx,tool-display.ts}",
         "$TURBO_ROOT$/apps/chat/components/sidebar-top-row.tsx",
         "$TURBO_ROOT$/apps/chat/scripts/apply-appearance.mts",
-        "$TURBO_ROOT$/packages/registry/src/plugins/search/src/{search-command,search-results-view}.tsx",
+        "$TURBO_ROOT$/packages/registry/src/plugins/search/**",
+        "$TURBO_ROOT$/packages/registry/src/ui/search/**",
         "$TURBO_ROOT$/packages/registry/src/plugins/image-viewer/src/image-modal.tsx"
       ],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]

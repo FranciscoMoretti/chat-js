@@ -285,7 +285,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   );
   expect(commandSelection(await command.textContent())).toMatchObject({
     app: { kind: "board", backend: "managed" },
-    plugins: ["board-search"],
+    plugins: ["search"],
   });
   await uiVerify.snapshot("Board-only install command");
   await page.keyboard.press("Escape");
@@ -593,7 +593,7 @@ test("Imported Board backend edits persist with compatible storage", async ({
   });
   await expect(provider("Vercel Blob")).toBeChecked();
   expect(saved().eve).toEqual(portable);
-  expect(saved().plugins).not.toContain("board-search");
+  expect(saved().plugins).not.toContain("search");
   await uiVerify.snapshot(
     "Chat storage after switching from an imported Board"
   );
@@ -611,7 +611,7 @@ test("Imported Board backend edits persist with compatible storage", async ({
       "instructions/board-workflow",
     ])
   );
-  expect(board.plugins).not.toContain("board-search");
+  expect(board.plugins).not.toContain("search");
 
   await page.goto(`/create?ui=none&app=${app}`);
   await page.getByRole("button", { name: "Get Code", exact: true }).click();

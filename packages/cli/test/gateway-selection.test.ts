@@ -291,7 +291,7 @@ it("creates a Board with its selected Search plugin and replays the worker and m
     channels: ["slack"],
     gateway: "openai-compatible",
     storage: { source: "fs" },
-    plugins: ["board-search"],
+    plugins: ["search"],
   };
   const name = "board-installed";
   const replayName = "board-replayed";
@@ -398,7 +398,7 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   const deployment = await Bun.file(nodePath.join(cwd, "vercel.json")).text();
   expect(deployment).not.toContain("experimentalTriggers");
   expect(await Bun.file(nodePath.join(cwd, search)).text()).toContain(
-    "plugins/board-search/app-ui"
+    "plugins/search/app-ui"
   );
   expect(await Bun.file(nodePath.join(cwd, chatSearch)).exists()).toBe(false);
   expect(await installedFile("components/board-slots.tsx").exists()).toBe(true);
@@ -504,15 +504,28 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   ).toBe(false);
   const emptyUi = await Bun.file(nodePath.join(minimal, search)).text();
   expect(emptyUi).toContain("installedAppPlugins: readonly UiPlugin[] = []");
-  expect(emptyUi).not.toContain("plugins/board-search");
-  expect(
-    await Bun.file(
-      nodePath.join(minimal, "chatjs/plugins/board-search/board-search.tsx")
-    ).exists()
-  ).toBe(false);
-  expect(await Bun.file(nodePath.join(minimal, chatSearch)).exists()).toBe(
-    false
+  expect(emptyUi).not.toContain("plugins/search");
+  const boardSearch = "chatjs/plugins/search/board-search.tsx";
+  const sharedSearch = "chatjs/ui/search/use-search.ts";
+  const exists = async (file: string) =>
+    await Bun.file(nodePath.join(minimal, file)).exists();
+  expect(await exists(boardSearch)).toBe(false);
+  expect(await exists(chatSearch)).toBe(false);
+  expect(await exists(sharedSearch)).toBe(false);
+  await run(minimal, ["node", cliEntry, "add", "search", "--yes"]);
+  expect(await exists(boardSearch)).toBe(true);
+  expect(await exists(sharedSearch)).toBe(true);
+  expect(await exists(chatSearch)).toBe(false);
+  await run(minimal, ["node", cliEntry, "remove", "search", "--yes"]);
+  expect(await exists(boardSearch)).toBe(false);
+  expect(await exists(sharedSearch)).toBe(false);
+  await run(minimal, ["node", cliEntry, "add", "@chatjs/search", "--yes"]);
+  await run(minimal, ["node", cliEntry, "sync"]);
+  expect(await Bun.file(nodePath.join(minimal, search)).text()).toContain(
+    "plugins/search/app-ui"
   );
+  expect(await exists(chatSearch)).toBe(false);
+  await run(minimal, ["bun", "run", "test:types"]);
 });
 
 const gatewaySource = (gateway: string): string => {

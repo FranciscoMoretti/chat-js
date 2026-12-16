@@ -58,7 +58,7 @@ test("empty choices stay empty; backend plugins do not require preview implement
       {
         ...minimal,
         app,
-        plugins: [item.name],
+        plugins: [definition.id],
         ...(applications[id].infrastructure.sandbox && { sandbox: "vercel" }),
         storage:
           applications[id].infrastructure.files && !("backend" in app)
@@ -68,7 +68,7 @@ test("empty choices stay empty; backend plugins do not require preview implement
       catalog
     );
     expect(result.issues).toEqual([]);
-    expect(result.selection.plugins).toContain(item.name);
+    expect(result.selection.plugins).toContain(definition.id);
   }
 });
 

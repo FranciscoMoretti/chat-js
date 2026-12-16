@@ -70,7 +70,10 @@ const PreviewBoardContent = ({
     };
   }, [fixture]);
   return (
-    <PreviewAppPlugins enabled={scenario === "without-search" ? [] : plugins}>
+    <PreviewAppPlugins
+      host="board"
+      enabled={scenario === "without-search" ? [] : plugins}
+    >
       <FactoryBoard
         key={scene}
         fixture={board}

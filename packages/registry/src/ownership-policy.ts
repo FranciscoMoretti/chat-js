@@ -117,7 +117,7 @@ const interfaces: Readonly<Record<string, readonly string[]>> = {
   "lib/ai/model-data.ts": ["ModelData"],
   "lib/social-auth.ts": ["SocialAuthSignInOptions"],
   "trpc/query-client.ts": ["makeQueryClient"],
-  "trpc/react.tsx": ["useTRPC"],
+  "trpc/react.tsx": ["useTRPC", "useTRPCClient"],
   "trpc/routers/_app.ts": ["AppRouter"],
   "trpc/server.tsx": ["trpc", "getQueryClient", "HydrateClient"],
   "trpc/init.ts": ["createTRPCRouter", "protectedProcedure"],
@@ -268,6 +268,7 @@ const providerBindings = new Map([
 const dataModule =
   /\/(?:[^/]+-)?(?:queries|schema|actions|backfill|chat-server)\.ts$/u;
 const generatedBinding = (
+  items: readonly RegistryItem[],
   from: Readonly<OwnedFile>,
   to: Readonly<OwnedFile>,
   symbol: string
@@ -276,9 +277,18 @@ const generatedBinding = (
     ({ registration }) => from.path === `chatjs/generated/${registration}.ts`
   );
   if (route && to.path.startsWith("chatjs/plugins/")) {
-    const entry = to.owners.some(
-      (owner) => to.path === `chatjs/plugins/${owner}/${route.file}`
-    );
+    const entry = to.owners.some((owner) => {
+      const definition: unknown = items.find((item) => item.name === owner)
+        ?.meta?.chatjs;
+      const id =
+        typeof definition === "object" &&
+        definition !== null &&
+        "id" in definition &&
+        typeof definition.id === "string"
+          ? definition.id
+          : owner;
+      return to.path === `chatjs/plugins/${id}/${route.file}`;
+    });
     const lazyStartup = route.file === "instrumentation.ts" && symbol === "*";
     return entry && (route.exports.includes(symbol) || lazyStartup)
       ? "framework-convention"
@@ -347,7 +357,7 @@ const crossingStatus = (
   | "server-integration"
   | "needs-review" => {
   if (generated && from.kind === "core") {
-    return generatedBinding(from, to, symbol);
+    return generatedBinding(items, from, to, symbol);
   }
   if (providerBindings.get(from.path) === to.path) {
     return "generated-composition";

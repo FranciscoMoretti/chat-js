@@ -49,10 +49,26 @@ export const pluginIssue = (
     ? undefined
     : `Plugin ${id} requires the ${requiresHost} host, unavailable in ${app.label}.`;
 
+// Public plugin IDs remain stable across integrations. Resolve only built-in
+// addresses, leaving explicit third-party registry sources intact.
+export const pluginItemFor = (app: Application, id: string) =>
+  pluginItems.find(
+    ({ meta }) =>
+      meta.chatjs.id === id && pluginIssue(app, meta.chatjs) === undefined
+  );
+
+export const resolvePluginSource = (app: Application, source: string) => {
+  const id = source.replace(/^@chatjs\//u, "");
+  const item = pluginItemFor(app, id);
+  return item ? `@chatjs/${item.name}` : source;
+};
+
 // Third-party descriptors become available only after resolution.
 export const requestedPluginIssue = (app: Application, source: string) => {
   const id = source.replace(/^@chatjs\//u, "");
-  const plugin = pluginItems.find((item) => item.name === id);
+  const plugin =
+    pluginItemFor(app, id) ??
+    pluginItems.find((item) => item.name === id || item.meta.chatjs.id === id);
   return !plugin && app.plugins && !source.startsWith("@chatjs/")
     ? undefined
     : pluginIssue(app, { id, requiresHost: plugin?.meta.chatjs.requiresHost });
