@@ -13,6 +13,29 @@ Use a working ChatJS app and [a shadcn registry](/registry/create). Read [Using 
 
 Start with one real user action. Decide what the application knows, what the plugin can do on its own and which data has to cross between them.
 
+### Use one shared slot when apps have the same data
+
+Start with one implementation if every app can supply the same props. For example, Chat passes a generated file and Board passes an attachment. Both render `FileViewerActions` from `components/file-viewer-actions.tsx`. Each file has a name, a media type and an authorized URL. The app controls access and keeps its download link when a viewer is removed.
+
+The Image Viewer plugin registers the same component in both apps. This is its complete `app-ui.ts`.
+
+```ts
+"use client";
+
+import { definePlugin, slot } from "@/chatjs/core/ui/slots";
+import { FileViewerActions } from "@/components/file-viewer-actions";
+import { ImageViewerAction } from "./viewer-action";
+
+export const appUi = definePlugin({
+  id: "image-viewer",
+  slots: [slot(FileViewerActions, ImageViewerAction)],
+});
+```
+
+In `viewer-action.tsx`, accept `FileViewerProps` and return `null` for unsupported files. The built-in viewers depend on `@chatjs/viewer-action`, which supplies an accessible button and tracks when the dialog is open. Pass through `renderTrigger` so Board can make the thumbnail clickable. Pass through `onOpen` so Chat can pause inline video before opening the larger player.
+
+### Use an integration when apps have different data
+
 [Search](/plugins/search) uses this division.
 
 | Owner | Responsibility |
@@ -133,14 +156,26 @@ Core keeps explicit optional fields such as `projectId`. Plugins validate them a
 
 ## 4. Declare the installation
 
-Set `requiresHost` to the interface your integration uses. Chat supplies `conversation` by default. Board supplies `board`. Use the same plugin ID for equivalent integrations. Each distributed item must contain only the files and dependencies for its intended app.
+For a shared slot, declare the capabilities your plugin needs in both `plugin.json` and `meta.chatjs`. The viewer plugins use this field.
+
+```json
+{
+  "requiresCapabilities": ["file-viewer-actions"]
+}
+```
+
+The app must provide every listed capability. You can publish one item at one address for all compatible apps. A new starter can opt in by listing `file-viewer-actions` in `plugins.capabilities` in its `application.mts` and mounting the typed slot inside its plugin provider. The declaration alone cannot make a button appear. Test the mount with a supported file.
+
+Use `requiresHost` for entries tied to a particular app interface. Chat provides `conversation` and Board provides `board`. If you specify both fields, both checks apply. Omitting both fields selects the conversation interface. Keep conversation-specific entries such as a Chat router in an integration that requires `conversation`.
+
+Use the same plugin ID for equivalent integrations. Each distributed item contains only the files and dependencies for its intended app.
 
 | Search integration | Installed entries |
 | --- | --- |
 | Chat | Sidebar UI, router, schema, indexing hook, backfill and cleanup |
 | Board | Thread search UI that calls the existing Board client |
 
-The built-in catalog resolves `chat-js add search` using the app recorded in the project. For an external registry, publish distinct item addresses and give users the address for their app. The CLI validates the selected descriptor. It does not infer alternate URLs for third-party items.
+The built-in catalog resolves `chat-js add search` using the app recorded in the project. For an external registry with distinct integrations, publish separate item addresses and give users the address for their app. The CLI validates the selected descriptor. It does not infer alternate URLs for third-party items.
 
 For example, this excerpt from the MCP descriptor shows how the file list registers the server entry point:
 

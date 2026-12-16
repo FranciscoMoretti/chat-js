@@ -1,9 +1,12 @@
 "use client";
 import { Table2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { ArtifactReference } from "@/components/artifact-actions";
+import type {
+  FileReference,
+  FileViewerProps,
+} from "@/components/file-viewer-actions";
 import { ArtifactDownloadAction } from "@/chatjs/integrations/artifacts/artifact-download-action";
-import { Button } from "@/components/ui/button";
+import { ViewerAction } from "@/chatjs/ui/viewer-action";
 import {
   Dialog,
   DialogContent,
@@ -17,7 +20,7 @@ import type { SpreadsheetState } from "./preview";
 const LoadedSpreadsheet = ({
   artifact,
 }: {
-  readonly artifact: ArtifactReference;
+  readonly artifact: FileReference;
 }) => {
   const { url, name, mediaType } = artifact;
   const [state, setState] = useState<SpreadsheetState>({ status: "loading" });
@@ -52,46 +55,34 @@ const LoadedSpreadsheet = ({
   return <SpreadsheetPreview state={state} />;
 };
 export const SpreadsheetViewerAction = ({
-  artifact,
-  onOpen,
-}: {
-  readonly artifact: ArtifactReference;
-  readonly onOpen?: () => void;
-}) => {
-  const [open, setOpen] = useState(false);
-  if (!spreadsheetFormat(artifact)) {
+  file,
+  ...trigger
+}: FileViewerProps) => {
+  if (!spreadsheetFormat(file)) {
     return null;
   }
   return (
-    <>
-      <Button
-        aria-label="Open spreadsheet"
-        title="Open spreadsheet"
-        size="icon-sm"
-        variant="ghost"
-        onClick={() => {
-          onOpen?.();
-          setOpen(true);
-        }}
-      >
-        <Table2Icon size={16} />
-      </Button>
-      {open && (
-        <Dialog open onOpenChange={setOpen}>
+    <ViewerAction
+      {...trigger}
+      label="Open spreadsheet"
+      icon={<Table2Icon size={16} />}
+    >
+      {(close) => (
+        <Dialog open onOpenChange={close}>
           <DialogContent className="w-[calc(100%-2rem)] max-w-5xl sm:max-w-5xl">
-            <DialogTitle className="truncate pe-8">{artifact.name}</DialogTitle>
+            <DialogTitle className="truncate pe-8">{file.name}</DialogTitle>
             <DialogDescription>Spreadsheet preview</DialogDescription>
-            <LoadedSpreadsheet key={artifact.url} artifact={artifact} />
+            <LoadedSpreadsheet key={file.url} artifact={file} />
             <div className="flex justify-end">
               <ArtifactDownloadAction
-                artifact={artifact}
-                filename={artifact.name}
+                artifact={file}
+                filename={file.name}
                 label="Download spreadsheet"
               />
             </div>
           </DialogContent>
         </Dialog>
       )}
-    </>
+    </ViewerAction>
   );
 };

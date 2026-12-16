@@ -3,6 +3,7 @@
   "uiBase": "base",
   "id": "spreadsheet-viewer",
   "kind": "plugin",
+  "requiresCapabilities": ["file-viewer-actions"],
   "files": [
     "chatjs/plugins/spreadsheet-viewer/app-ui.ts",
     "chatjs/plugins/spreadsheet-viewer/load.ts",

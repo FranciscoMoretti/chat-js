@@ -2,14 +2,14 @@ import { definePluginItem } from "../define-item";
 
 export const imageViewerItem = definePluginItem(
   {
-    registryDependencies: ["@chatjs/image-actions"],
+    registryDependencies: ["@chatjs/viewer-action", "@chatjs/image-actions"],
     name: "image-viewer",
     title: "Image viewer",
-    description:
-      "Open image artifacts in a full-screen viewer. Optional for image generation.",
+    description: "Open attached and generated images in a full-screen viewer.",
     dependencies: ["lucide-react"],
   },
   {
     uiBase: "base",
+    requiresCapabilities: ["file-viewer-actions"],
   }
 );

@@ -1,3 +1,4 @@
+import { verifyFileViewers } from "./file-viewers";
 import { verifyCustomizedChat } from "./customized-chat";
 import { verifyInstallationParity } from "./installation-parity";
 import { generateInstallation } from "../../registry/scripts/installation-generator";
@@ -62,6 +63,13 @@ const expectedTables: Record<(typeof selections)[number], readonly string[]> = {
 };
 
 const verifyFeatureFiles = async (cwd: string, selection: string) => {
+  const pluginDirectory = path.join(cwd, "chatjs/plugins");
+  const installedPlugins = existsSync(pluginDirectory)
+    ? await readdir(pluginDirectory)
+    : [];
+  expect(installedPlugins.toSorted()).toEqual(
+    selection === "none" ? [] : [selection]
+  );
   const expectedFiles = [
     ["chatjs/integrations/chat/chat-transcript.tsx", ["guest-chat", "sharing"]],
     ["chatjs/integrations/chat/scoped-sessions.ts", ["guest-chat"]],
@@ -245,13 +253,6 @@ export const testChatPluginSelections = (
       expect("cmdk" in dependencies).toBe(
         ["search", "model-picker", "parallel-responses"].includes(selection)
       );
-      const pluginDirectory = path.join(cwd, "chatjs/plugins");
-      const installedPlugins = existsSync(pluginDirectory)
-        ? await readdir(pluginDirectory)
-        : [];
-      expect(installedPlugins.toSorted()).toEqual(
-        selection === "none" ? [] : [selection]
-      );
       const predicted = await generateInstallation(installed);
       // Compare the shared renderer with independently packaged registry installation.
       // Targets come from manifests and the real registration generator, not a test inventory.
@@ -395,6 +396,7 @@ assert.throws(() => findSessionProfile({ auth: { initiator: { authenticator: "ch
 assert.throws(() => requireAccountSession({ auth: { initiator: { authenticator: "chatjs-disposable-guest" } } }));
 for (const profile of installedSessionProfiles) {
   assert.equal(findSessionProfile({ auth: { initiator: { authenticator: profile.authenticator } } }), profile);
+  assert.ok(profile.authenticate);
   assert.equal(await profile.authenticate(new Request("http://localhost/eve/v1/session")), null);
 }
 import { billing } from "./integrations/billing";
@@ -436,6 +438,13 @@ for (const plugin of installedChat) {
       for (const plugin of ["projects", "followup-suggestions", "search"]) {
         expect(compiledManifest.includes(`"hooks/${plugin}.ts"`)).toBe(
           selection === plugin
+        );
+      }
+      if (selection === "none") {
+        await verifyFileViewers(
+          cwd,
+          cliEntry,
+          "components/attachment-card.tsx"
         );
       }
     },

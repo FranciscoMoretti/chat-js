@@ -1,3 +1,4 @@
+import { verifyFileViewers } from "./file-viewers";
 import { testFullInstallation } from "./full-installation";
 import { rejects } from "node:assert/strict";
 import { parsePackageJson } from "../src/helpers/package-manifest";
@@ -279,7 +280,7 @@ afterAll(async () => {
 const workerFile = (directory: string, file: string) =>
   Bun.file(nodePath.join(directory, "integrations/factory/agent", file));
 
-it("creates a Board with its selected Search plugin and replays the worker and migration", async () => {
+it("creates a Board with Search and viewers and replays the worker and migration", async () => {
   const selection = {
     app: {
       kind: "board",
@@ -291,7 +292,7 @@ it("creates a Board with its selected Search plugin and replays the worker and m
     channels: ["slack"],
     gateway: "openai-compatible",
     storage: { source: "fs" },
-    plugins: ["search"],
+    plugins: ["search", "image-viewer", "video-viewer"],
   };
   const name = "board-installed";
   const replayName = "board-replayed";
@@ -509,6 +510,19 @@ it("creates a Board with its selected Search plugin and replays the worker and m
   const sharedSearch = "chatjs/ui/search/use-search.ts";
   const exists = async (file: string) =>
     await Bun.file(nodePath.join(minimal, file)).exists();
+  expect(
+    await installedFile("chatjs/plugins/image-viewer/image-modal.tsx").exists()
+  ).toBe(true);
+  expect(
+    await installedFile(
+      "chatjs/plugins/video-viewer/viewer-action.tsx"
+    ).exists()
+  ).toBe(true);
+  await verifyFileViewers(
+    minimal,
+    cliEntry,
+    "components/factory-board/board-attachments.tsx"
+  );
   expect(await exists(boardSearch)).toBe(false);
   expect(await exists(chatSearch)).toBe(false);
   expect(await exists(sharedSearch)).toBe(false);

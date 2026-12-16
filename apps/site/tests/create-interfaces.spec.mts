@@ -285,7 +285,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   );
   expect(commandSelection(await command.textContent())).toMatchObject({
     app: { kind: "board", backend: "managed" },
-    plugins: ["search"],
+    plugins: ["search", "image-viewer", "video-viewer"],
   });
   await uiVerify.snapshot("Board-only install command");
   await page.keyboard.press("Escape");
@@ -305,11 +305,66 @@ test("Create selects one primary UI and exports the matching setup", async ({
     preview.getByRole("button", { name: "Search Board", exact: true })
   ).toBeVisible();
   await pluginsTab.click();
+  const imageViewer = page.getByRole("checkbox", {
+    name: "Image viewer",
+    exact: true,
+  });
+  const videoViewer = page.getByRole("checkbox", {
+    name: "Video viewer",
+    exact: true,
+  });
+  const spreadsheet = page.getByRole("checkbox", {
+    name: "Spreadsheet viewer",
+    exact: true,
+  });
+  await expect(imageViewer).toBeChecked();
+  await expect(videoViewer).toBeChecked();
+  await expect(spreadsheet).not.toBeChecked();
+  const image = thread.getByRole("button", { name: "Preview Social card.jpg" });
+  const video = thread.getByRole("button", {
+    name: "Preview Example video.mp4",
+  });
+  await image.click();
+  const imageDialog = preview.getByRole("dialog", { name: "Social card.jpg" });
+  await expect(imageDialog.getByRole("img")).toBeVisible();
+  await expect(imageDialog.getByRole("img")).toHaveJSProperty("complete", true);
+  await uiVerify.snapshot("Board image viewer");
+  await page.screenshot({
+    path: testInfo.outputPath("board-image-viewer.png"),
+  });
+  await page.keyboard.press("Escape");
+  await expect(imageDialog).toBeHidden();
+  await imageViewer.uncheck();
+  await expect(image).toHaveCount(0);
   await expect(
-    page.getByRole("checkbox", {
-      name: /image viewer|spreadsheet viewer|video viewer/iu,
-    })
-  ).toHaveCount(0);
+    thread.getByRole("img", { name: "Social card.jpg" })
+  ).toBeVisible();
+  await expect(
+    thread.getByRole("link", { name: "Download Social card.jpg" })
+  ).toBeVisible();
+  await video.click();
+  const videoDialog = preview.getByRole("dialog", { name: "Video preview" });
+  await expect(videoDialog.getByText("Example video.mp4")).toBeVisible();
+  await expect(videoDialog.locator("video")).toBeVisible();
+  await uiVerify.snapshot("Board video viewer");
+  await page.screenshot({
+    path: testInfo.outputPath("board-video-viewer.png"),
+  });
+  await page.keyboard.press("Escape");
+  await expect(videoDialog).toBeHidden();
+  await videoViewer.uncheck();
+  await expect(video).toHaveCount(0);
+  await expect(
+    thread.getByRole("link", { name: "Download Example video.mp4" })
+  ).toBeVisible();
+  await spreadsheet.check();
+  await thread
+    .getByRole("button", { name: "Preview Launch budget.csv" })
+    .click();
+  const grid = preview.getByRole("dialog", { name: "Launch budget.csv" });
+  await expect(grid.getByRole("grid")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await spreadsheet.uncheck();
   const search = page.getByRole("checkbox", { name: "Search", exact: true });
   await expect(search).toBeChecked();
   await search.click();

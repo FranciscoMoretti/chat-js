@@ -1,7 +1,7 @@
 "use client";
 import { generateVideoInput, generateVideoResult } from "./schemas";
 import React, { useRef } from "react";
-import { ArtifactViewerActions } from "@/components/artifact-actions";
+import { FileViewerActions } from "@/components/file-viewer-actions";
 import { ArtifactDownloadAction } from "@/chatjs/integrations/artifacts/artifact-download-action";
 import { VideoPlayer } from "@/chatjs/integrations/artifacts/video-player";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
@@ -46,8 +46,8 @@ const GenerateVideoView = ({
           Generated from: &quot;{output.prompt}&quot;
         </p>
         <div className="flex shrink-0 items-center gap-1">
-          <ArtifactViewerActions
-            artifact={artifact}
+          <FileViewerActions
+            file={artifact}
             onOpen={() => {
               player.current?.pause();
             }}

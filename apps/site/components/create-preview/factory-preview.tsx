@@ -71,8 +71,12 @@ const PreviewBoardContent = ({
   }, [fixture]);
   return (
     <PreviewAppPlugins
-      host="board"
-      enabled={scenario === "without-search" ? [] : plugins}
+      app="board"
+      enabled={
+        scenario === "without-search"
+          ? plugins.filter((id) => id !== "search" && id !== "@chatjs/search")
+          : plugins
+      }
     >
       <FactoryBoard
         key={scene}

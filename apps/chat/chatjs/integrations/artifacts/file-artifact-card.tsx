@@ -1,15 +1,15 @@
 "use client";
 
 import { FileIcon } from "@/components/app-icons";
-import type { ArtifactReference } from "@/components/artifact-actions";
-import { ArtifactViewerActions } from "@/components/artifact-actions";
+import type { FileReference } from "@/components/file-viewer-actions";
+import { FileViewerActions } from "@/components/file-viewer-actions";
 import { ArtifactDownloadAction } from "./artifact-download-action";
 
 /** Published and uploaded files can share this presentation; access stays server-side. */
 export const FileArtifactCard = ({
   artifact,
 }: {
-  readonly artifact: ArtifactReference & { readonly size: number };
+  readonly artifact: FileReference & { readonly size: number };
 }) => (
   <div className="bg-card flex min-w-0 items-center gap-3 rounded-lg border p-4">
     <div className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-md">
@@ -26,7 +26,7 @@ export const FileArtifactCard = ({
       </p>
     </div>
     <div className="flex shrink-0 items-center gap-1">
-      <ArtifactViewerActions artifact={artifact} />
+      <FileViewerActions file={artifact} />
       <ArtifactDownloadAction
         artifact={artifact}
         filename={artifact.name}

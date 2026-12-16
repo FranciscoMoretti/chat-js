@@ -14,11 +14,13 @@ export const spreadsheetViewerItem = definePluginItem(
       "@types/papaparse",
     ],
     registryDependencies: [
+      "@chatjs/viewer-action",
       "@chatjs/artifact-download",
       "@chatjs/spreadsheet-grid",
     ],
   },
   {
     uiBase: "base",
+    requiresCapabilities: ["file-viewer-actions"],
   }
 );

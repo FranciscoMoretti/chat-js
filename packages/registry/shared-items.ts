@@ -49,6 +49,7 @@ export const sharedItems = [
     [],
     ["sonner"]
   ),
+  shared("viewer-action", ["ui/viewer-action.tsx"], ["button", "dialog"]),
   shared("video-player", ["integrations/artifacts/video-player.tsx"]),
   shared(
     "artifact-download",

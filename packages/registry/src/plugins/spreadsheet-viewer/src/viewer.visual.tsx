@@ -84,6 +84,7 @@ test("CSV and TSV parse literally, reject corrupt workbooks, and fetch only on o
       mediaType: "application/vnd.ms-excel",
     })
   ).toBeNull();
+  expect(spreadsheetFormat({ ...artifact, mediaType: "image/*" })).toBeNull();
   const csv = await loadSpreadsheet(artifact, new AbortController().signal);
   const tsv = await parseSpreadsheet(
     new Blob(["Item\tCost\nHosting\t120"]),
@@ -102,7 +103,7 @@ test("CSV and TSV parse literally, reject corrupt workbooks, and fetch only on o
   await captureChatStory("spreadsheet-file-action", [
     {
       label: "Optional file action",
-      ui: <SpreadsheetViewerAction artifact={artifact} />,
+      ui: <SpreadsheetViewerAction file={artifact} />,
     },
   ]);
 });

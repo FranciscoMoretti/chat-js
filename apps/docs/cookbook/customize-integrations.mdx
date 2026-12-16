@@ -159,7 +159,7 @@ This list declares metadata, not execution. Register the native tool in `integra
 
 Native EVE tools create and edit files in the session sandbox. Install `attach-workspace-file` to publish an immutable download through ChatJS storage, or import an authorized conversation file back into the sandbox with `import_file`.
 
-Optional viewer plugins register actions in the `ArtifactViewerActions` slot from `components/artifact-actions.tsx`. A viewer opens a supported MIME type from the same authorized file URL used for downloading; it does not own agent execution or edit a revisioned document. When no viewer matches, the file remains downloadable. See [Documents & Files](/tools/canvas).
+Chat and Board mount `FileViewerActions` from `components/file-viewer-actions.tsx`. Pass a `file` with `name`, `mediaType` and `url`. Keep authorization on the file endpoint and the download link outside the slot. You can supply `renderTrigger` to place the viewer button over a thumbnail and `onOpen` to pause a playing video. See [Build a plugin](/plugins/build#use-one-shared-slot-when-apps-have-the-same-data) for a complete registration.
 
 ### Uploads outside the composer
 

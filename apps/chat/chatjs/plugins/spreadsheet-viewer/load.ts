@@ -1,5 +1,5 @@
 import { parse, unparse } from "papaparse";
-import type { ArtifactReference } from "@/components/artifact-actions";
+import type { FileReference } from "@/components/file-viewer-actions";
 
 const MAX_BYTES = 32 * 1024 * 1024;
 const MAX_ROWS = 5000;
@@ -7,8 +7,15 @@ const MAX_COLUMNS = 200;
 const XLSX =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 export const spreadsheetFormat = (
-  artifact: ArtifactReference
+  artifact: FileReference
 ): "csv" | "tsv" | "xlsx" | null => {
+  // Media filenames can be prompt text. Leave those triggers to media viewers.
+  if (
+    artifact.mediaType.startsWith("image/") ||
+    artifact.mediaType.startsWith("video/")
+  ) {
+    return null;
+  }
   const extension = artifact.name.split(".").at(-1)?.toLowerCase();
   if (extension === "xlsx" || artifact.mediaType === XLSX) {
     return "xlsx";
@@ -80,7 +87,7 @@ export const parseSpreadsheet = async (
   return [asSheet("Sheet 1", parsed.data)];
 };
 export const loadSpreadsheet = async (
-  artifact: ArtifactReference,
+  artifact: FileReference,
   signal: AbortSignal
 ): Promise<SpreadsheetSheet[]> => {
   const format = spreadsheetFormat(artifact);

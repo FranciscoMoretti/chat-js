@@ -32,6 +32,11 @@ const interfaces: Readonly<Record<string, readonly string[]>> = {
   "components/sidebar-menus.tsx": ["SidebarActionMenu"],
   "components/internal-link.tsx": ["InternalLink"],
   "components/chat-loading-shell.tsx": ["ChatLoadingShell"],
+  "components/file-viewer-actions.tsx": [
+    "FileReference",
+    "FileViewerProps",
+    "FileViewerActions",
+  ],
   "components/chat-slots.tsx": [
     "SidebarHeaderItems",
     "SidebarSections",
@@ -236,7 +241,6 @@ const publicCoreContracts: ReadonlySet<string> = new Set([
   "components/app-icons.tsx",
   // App-owned UI extension points. Plugin bindings depend on their typed props.
   "components/account-slots.tsx",
-  "components/artifact-actions.tsx",
   "components/board-slots.tsx",
   "components/layout-slots.tsx",
   "chatjs/core/authentication/contracts.ts",
