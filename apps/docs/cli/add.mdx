@@ -74,6 +74,8 @@ If source installation or registration fails, the command exits unsuccessfully. 
 
 ## Upgrade a plugin
 
+Before installing a versioned plugin, make sure everyone who runs ChatJS commands in your project uses a CLI that lists `--upgrade` in `chat-js add --help`. Older CLIs reject descriptors with a `version` field, which also prevents sync and removal.
+
 Use the installed ID to check the identity of a release from a registry address, URL or local JSON file. Pin the source or save the reviewed item locally to repeat the same comparison.
 
 ```bash

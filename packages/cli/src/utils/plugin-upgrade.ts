@@ -20,10 +20,7 @@ import { assertUiCompatibility } from "./ui-compatibility";
 
 // Check the proposed source against the actual app, including customized types,
 // aliases and re-exports. No plugin code runs and no temporary app is written.
-const checkPluginTypes = (
-  cwd: string,
-  files: ReadonlyMap<string, string>
-): void => {
+const pluginProgram = (cwd: string, proposed: ReadonlyMap<string, string>) => {
   const config = ts.getParsedCommandLineOfConfigFile(
     path.join(cwd, "tsconfig.json"),
     { noEmit: true },
@@ -40,19 +37,23 @@ const checkPluginTypes = (
     throw new Error("Cannot check plugin compatibility without tsconfig.json.");
   }
   const host = ts.createCompilerHost(config.options);
+  // TypeScript uses slash-separated paths on Windows too. Resolve lookup
+  // keys with the same separator and case rules as this compiler host.
+  const key = (file: string) => host.getCanonicalFileName(path.normalize(file));
+  const files = new Map([...proposed].map(([file, text]) => [key(file), text]));
   const directories = new Set<string>();
   for (const file of files.keys()) {
     let parent = path.dirname(file);
-    while (parent !== cwd && parent !== path.dirname(parent)) {
+    while (parent !== key(cwd) && parent !== path.dirname(parent)) {
       directories.add(parent);
       parent = path.dirname(parent);
     }
   }
   host.directoryExists = (dir) =>
-    directories.has(dir) || ts.sys.directoryExists(dir);
-  host.fileExists = (file) => files.has(file) || ts.sys.fileExists(file);
-  host.readFile = (file) => files.get(file) ?? ts.sys.readFile(file);
-  const roots = [...files.keys()].filter((file) =>
+    directories.has(key(dir)) || ts.sys.directoryExists(dir);
+  host.fileExists = (file) => files.has(key(file)) || ts.sys.fileExists(file);
+  host.readFile = (file) => files.get(key(file)) ?? ts.sys.readFile(file);
+  const roots = [...proposed.keys()].filter((file) =>
     /\.[cm]?[jt]sx?$/u.test(file)
   );
   const program = ts.createProgram(
@@ -60,6 +61,14 @@ const checkPluginTypes = (
     config.options,
     host
   );
+  return { program, host, roots };
+};
+
+const checkPluginTypes = (
+  cwd: string,
+  files: ReadonlyMap<string, string>
+): void => {
+  const { program, host } = pluginProgram(cwd, files);
   const diagnostics = ts.getPreEmitDiagnostics(program);
   if (diagnostics.length) {
     throw new Error(
@@ -69,6 +78,75 @@ const checkPluginTypes = (
 };
 
 type Plan = Awaited<ReturnType<typeof planInstallation>>;
+
+const checkHostBinding = (
+  checker: ts.TypeChecker,
+  statement: ts.ImportDeclaration | ts.ExportDeclaration,
+  file: string
+) => {
+  const specifier = statement.moduleSpecifier;
+  if (
+    !specifier ||
+    !ts.isStringLiteral(specifier) ||
+    !specifier.text.startsWith("@/lib/")
+  ) {
+    return;
+  }
+  const library = checker.getSymbolAtLocation(specifier);
+  const names = new Set(
+    library
+      ? checker.getExportsOfModule(library).map((symbol) => symbol.name)
+      : []
+  );
+  const bindings = ts.isImportDeclaration(statement)
+    ? statement.importClause?.namedBindings
+    : statement.exportClause;
+  const missing =
+    bindings && (ts.isNamedImports(bindings) || ts.isNamedExports(bindings))
+      ? bindings.elements.find(
+          (item) => !names.has((item.propertyName ?? item.name).text)
+        )
+      : undefined;
+  if (!library || missing) {
+    throw new Error(
+      `${file} requires ${missing ? (missing.propertyName ?? missing.name).text : "a module"} from ${specifier.text}. Restore this host interface or install a compatible plugin release. No source was installed.`
+    );
+  }
+};
+
+// New installations can still lack package dependencies until shadcn runs.
+// Check only app-owned library imports in the proposed plugin source here.
+export const checkHostImports = (cwd: string, plan: Plan): void => {
+  if (plan.plugins.length === 0) {
+    return;
+  }
+  const owned = new Set(plan.plugins.flatMap(pluginSourceFiles));
+  const incoming = new Map<string, string>();
+  for (const item of plan.items) {
+    for (const file of item.files ?? []) {
+      const target = file.target?.slice(2) ?? "";
+      if (owned.has(target) && file.content?.includes("@/lib/") === true) {
+        incoming.set(path.join(cwd, target), file.content);
+      }
+    }
+  }
+  if (incoming.size === 0) {
+    return;
+  }
+  const { program, roots } = pluginProgram(cwd, incoming);
+  const checker = program.getTypeChecker();
+  for (const file of roots) {
+    const source = program.getSourceFile(file);
+    for (const statement of source?.statements ?? []) {
+      if (
+        ts.isImportDeclaration(statement) ||
+        ts.isExportDeclaration(statement)
+      ) {
+        checkHostBinding(checker, statement, path.relative(cwd, file));
+      }
+    }
+  }
+};
 
 const diffPlugin = async (
   cwd: string,
@@ -130,7 +208,7 @@ const diffPlugin = async (
       `Cannot safely upgrade ${descriptor}. Modified, missing or untracked: ${conflicts.join(", ")}. Use add --files-only to merge manually. No files changed.`
     );
   }
-  return changes;
+  return { changes, receipt };
 };
 
 const validateTargets = (
@@ -227,13 +305,24 @@ export const reviewPluginUpgrade = async (
     );
   }
   const proposed = validateTargets(cwd, plugin, descriptor, incoming, files);
-  const changes = await diffPlugin(
+  const { changes, receipt } = await diffPlugin(
     cwd,
     descriptor,
     previousPaths,
     proposed,
     report
   );
+  for (const other of installed) {
+    if (other.id === id) {
+      continue;
+    }
+    const shared = pluginSourceFiles(other).find((file) => changes.has(file));
+    if (shared !== undefined) {
+      throw new Error(
+        `Cannot upgrade shared source ${shared} also owned by ${other.id}. Use add --files-only to integrate manually.`
+      );
+    }
+  }
   const packages = await checkUpgradeDependencies(cwd, plugin.id, plan.items);
   if (packages.length) {
     report(
@@ -258,6 +347,7 @@ export const reviewPluginUpgrade = async (
   };
   return {
     ...plan,
+    reviewedReceipt: receipt,
     items: [item],
     resolvedItems: [resolveItemPayload(root.source, item)],
     sources: [root.source],

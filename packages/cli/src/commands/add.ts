@@ -1,4 +1,7 @@
-import { reviewPluginUpgrade } from "#cli/utils/plugin-upgrade";
+import {
+  checkHostImports,
+  reviewPluginUpgrade,
+} from "#cli/utils/plugin-upgrade";
 import { warnMissingChatMounts } from "#cli/utils/plugin-mounts";
 import {
   projectDirectory,
@@ -81,6 +84,7 @@ interface AddOperationOptions {
 type AddCommandOptions = AddOptions & AddOperationOptions;
 
 interface AddSetup {
+  reviewedReceipt?: Readonly<Record<string, string>>;
   configEdit: string | undefined;
   gatewayChange: boolean;
   keepStorageOptions: boolean;
@@ -392,24 +396,28 @@ const validateAddOptions = (
     );
   }
 };
-const applyUpgradeReview = async (
+const reviewAdd = async (
   cwd: string,
   setup: AddSetup,
   options: AddCommandOptions
 ): Promise<boolean> => {
-  if (options.upgrade !== undefined) {
-    setup.plan = await reviewPluginUpgrade(
-      cwd,
-      setup.plan,
-      options.upgrade,
-      (line) => {
-        process.stdout.write(`${line}\n`);
-      }
-    );
-    if ((setup.plan.items[0]?.files?.length ?? 0) === 0) {
-      log.info("Plugin source is already current.");
-      return false;
+  if (options.upgrade === undefined) {
+    checkHostImports(cwd, setup.plan);
+    return true;
+  }
+  const reviewed = await reviewPluginUpgrade(
+    cwd,
+    setup.plan,
+    options.upgrade,
+    (line) => {
+      process.stdout.write(`${line}\n`);
     }
+  );
+  setup.plan = reviewed;
+  setup.reviewedReceipt = reviewed.reviewedReceipt;
+  if ((setup.plan.items[0]?.files?.length ?? 0) === 0) {
+    log.info("Plugin source is already current.");
+    return false;
   }
   return true;
 };
@@ -472,7 +480,7 @@ export const add = selectionCommand("add")
           ...(await readInstalledTools(cwd)),
         ]);
         const setup = await prepareAdd(cwd, items, options);
-        if (!(await applyUpgradeReview(cwd, setup, options))) {
+        if (!(await reviewAdd(cwd, setup, options))) {
           return;
         }
         const {
@@ -534,7 +542,7 @@ export const add = selectionCommand("add")
                 : []),
             ],
             overwrite: options.overwrite,
-            upgrade: options.upgrade !== undefined,
+            reviewedReceipt: setup.reviewedReceipt,
             rollbackTargets: [
               ...(hasNonEmptyValue(configEdit) ? ["agent.config.ts"] : []),
               ...(selectedGateway || selectedStorage || selectedSandbox

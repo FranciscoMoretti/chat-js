@@ -6,7 +6,7 @@ import path from "node:path";
 import { syncApplicationIndex } from "../../../registry/scripts/application-index";
 import { defineWebApplication } from "../../../registry/define-application";
 import { hasAppPlugins, pluginIssue } from "../../../registry/applications";
-import { webAssembly } from "./web-application";
+import { webAssembly } from "./web-assembly";
 
 test("a standard web starter can run a native worker without any conversation files", async () => {
   const starter = defineWebApplication("fixture", { label: "Fixture" });

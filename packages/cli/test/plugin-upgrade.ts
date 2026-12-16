@@ -85,6 +85,11 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
       })
     );
   };
+  await release("0.9.0", 'export { removedHostName } from "@/lib/config";\n');
+  await rejects(cli("add", source, "--yes"), /requires removedHostName/u);
+  await release("0.9.1", 'import { receipt } from "@/lib/db/unavailable";\n');
+  await rejects(cli("add", source, "--dry-run"), /requires receipt/u);
+  expect(await Bun.file(path.join(cwd, descriptor)).exists()).toBe(false);
   await release("1.0.0", "export const title = 'Notes';\n");
   await cli("add", source, "--yes");
   const original = await read(descriptor);
