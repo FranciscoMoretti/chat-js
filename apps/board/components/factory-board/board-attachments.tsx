@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Download, FileText, Video, X } from "@/components/app-icons";
+import { FileViewerActions } from "@/components/file-viewer-actions";
+import { useImageLoadError } from "@/hooks/use-image-load-error";
 import { AttachmentCardView } from "@/components/attachment-card-view";
 import {
   Attachment,
@@ -21,43 +23,36 @@ const primitives = {
 const imageTypes = /^image\/(?:avif|gif|jpeg|png|webp)$/u;
 const videoTypes = /^video\/(?:mp4|webm)$/u;
 
-export const isBoardImage = (type: string) => imageTypes.test(type);
-export const isBoardVideo = (type: string) => videoTypes.test(type);
+const isBoardImage = (type: string) => imageTypes.test(type);
+const isBoardVideo = (type: string) => videoTypes.test(type);
 
 export const BoardAttachment = ({
   title,
   type,
   url,
   onRemove,
-  onOpen,
 }: {
   title: string;
   type: string;
   url?: string;
   onRemove?: () => void;
-  onOpen?: () => void;
 }) => {
-  const image = url !== undefined && isBoardImage(type);
-  const video = url !== undefined && isBoardVideo(type);
+  const { handleImageError, imageUnavailable } = useImageLoadError(url);
+  const image = url !== undefined && isBoardImage(type) && !imageUnavailable;
   let media = <FileText className="size-4" />;
   if (image) {
     media = (
-      <button
-        type="button"
-        className="grid size-full place-items-center"
-        aria-label={`Preview ${title}`}
-        onClick={onOpen}
-        disabled={!onOpen}
-      >
-        <Image src={url} alt={title} width={256} height={256} unoptimized />
-      </button>
+      <Image
+        src={url}
+        alt={title}
+        width={256}
+        height={256}
+        onError={handleImageError}
+        unoptimized
+      />
     );
-  } else if (video && onOpen) {
-    media = (
-      <button type="button" aria-label={`Preview ${title}`} onClick={onOpen}>
-        <Video className="size-4" />
-      </button>
-    );
+  } else if (isBoardVideo(type)) {
+    media = <Video className="size-4" />;
   }
   return (
     <div className="w-fit max-w-full">
@@ -66,7 +61,24 @@ export const BoardAttachment = ({
         mediaVariant={image ? "image" : "icon"}
         variant={image && !onRemove ? "card" : "pill"}
         primitives={primitives}
-        media={media}
+        media={
+          <>
+            {media}
+            {url !== undefined && url !== "" && !onRemove && (
+              <FileViewerActions
+                file={{ name: title, url, mediaType: type }}
+                renderTrigger={(open) => (
+                  <button
+                    type="button"
+                    className="focus-visible:ring-ring absolute inset-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-inset"
+                    aria-label={`Preview ${title}`}
+                    onClick={open}
+                  />
+                )}
+              />
+            )}
+          </>
+        }
         actions={
           onRemove ? (
             <Button

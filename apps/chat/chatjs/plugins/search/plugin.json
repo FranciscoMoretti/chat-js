@@ -3,6 +3,7 @@
   "uiBase": "base",
   "id": "search",
   "kind": "plugin",
+  "requiresHost": "conversation",
   "files": [
     "agent/hooks/search.ts",
     "chatjs/plugins/search/app-ui.ts",

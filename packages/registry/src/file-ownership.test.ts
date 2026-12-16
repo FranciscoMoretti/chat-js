@@ -461,3 +461,37 @@ test("tools can read image inputs without receiving mutable state or raw storage
     ).toBe("needs-review");
   }
 });
+
+test("only the transcript adapter can compose the chat message list and viewport", () => {
+  const [transcript] = inventoryFiles(
+    [],
+    [
+      {
+        owner: "chat-transcript",
+        source: "src",
+        target: "chatjs/integrations/chat/chat-transcript.tsx",
+      },
+    ]
+  );
+  for (const [file, symbol] of [
+    ["components/chat/chat-message-list.tsx", "ChatMessageList"],
+    ["components/chat/transcript-viewport.tsx", "TranscriptViewport"],
+  ]) {
+    const [component] = inventoryFiles([file], []);
+    expect(crossingStatus(transcript, component, false, [], symbol)).toBe(
+      "public-core-contract"
+    );
+    expect(crossingStatus(transcript, component, false, [], "other")).toBe(
+      "needs-review"
+    );
+    expect(
+      crossingStatus(
+        { ...transcript, owners: ["unrelated"] },
+        component,
+        false,
+        [],
+        symbol
+      )
+    ).toBe("needs-review");
+  }
+});

@@ -1,27 +1,23 @@
-import { eveGeneratedFileUploader } from "@/chatjs/integrations/chat/generated-files";
+import type { ToolContext } from "eve/tools";
+import {
+  eveGeneratedFileUploader,
+  withConversationFile,
+} from "@/chatjs/integrations/chat/generated-files";
 import { createEveToolCost } from "./tool-cost";
 import { eveToolModelProvider } from "./tool-models";
 import { executeWithToolUsage } from "@/lib/eve/tool-usage";
 import type { ToolOutput } from "@/lib/eve/tool-result";
 import type { FileUploader } from "@/lib/file-storage";
 
-export interface MediaContext {
-  readonly abortSignal: Readonly<AbortSignal>;
-  readonly session: {
-    readonly id: string;
-    readonly auth: {
-      readonly current: {
-        readonly attributes: Readonly<Record<string, unknown>>;
-      } | null;
-      readonly initiator: { readonly principalId: string } | null;
-    };
-  };
-}
+export type MediaContext = Readonly<
+  Pick<ToolContext, "abortSignal" | "session">
+>;
 
 export interface MediaGeneration {
   readonly costAccumulator: ReturnType<typeof createEveToolCost>;
   readonly modelProvider: typeof eveToolModelProvider;
   readonly selectedModel?: string;
+  readonly readFile: (key: string) => Promise<Buffer>;
   readonly storeFile: FileUploader;
 }
 
@@ -37,6 +33,12 @@ export const withMediaGeneration = async <Output extends ToolOutput>(
       costAccumulator: createEveToolCost(usage),
       modelProvider: eveToolModelProvider,
       selectedModel: typeof selected === "string" ? selected : undefined,
+      readFile: async (key) =>
+        await withConversationFile(context, key, async ({ read }) => {
+          context.abortSignal.throwIfAborted();
+          const file = await read();
+          return Buffer.from(await file.arrayBuffer());
+        }),
       storeFile: async (filename, body, contentType) => {
         try {
           return await upload(filename, body, contentType);

@@ -1,7 +1,7 @@
 "use client";
 import { TransportSelect } from "./transport-select";
 
-import { DisclosureButton } from "@/components/disclosure-button";
+import { DisclosureButton } from "./disclosure-button";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";

@@ -13,6 +13,7 @@ import {
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { SearchResult } from "./use-search";
 import { SearchCommand } from "@/chatjs/ui/search/search-command";
 
 const highlightedExcerpt = (
@@ -44,15 +45,10 @@ const highlightedExcerpt = (
   return parts;
 };
 
-interface SearchResult {
-  readonly id: string;
-  readonly title: string;
-  readonly excerpt: string;
-}
-
 export const SearchResultsView = <Result extends SearchResult>({
   query,
   inputLabel,
+  placeholder,
   autoFocus = false,
   onQueryChange,
   onClose,
@@ -69,7 +65,7 @@ export const SearchResultsView = <Result extends SearchResult>({
   surface = "chats",
   icons,
 }: {
-  readonly surface?: "chats" | "threads";
+  readonly surface?: string;
   readonly icons?: Partial<
     Record<
       "spinner" | "result" | "close",
@@ -78,6 +74,7 @@ export const SearchResultsView = <Result extends SearchResult>({
   >;
   readonly query: string;
   readonly inputLabel?: string;
+  readonly placeholder?: string;
   readonly autoFocus?: boolean;
   readonly onQueryChange: (query: string) => void;
   readonly onClose: () => void;
@@ -219,7 +216,7 @@ export const SearchResultsView = <Result extends SearchResult>({
                 <ResultIcon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="truncate font-medium">{item.title}</span>
-                  {item.excerpt && (
+                  {item.excerpt !== undefined && item.excerpt !== "" && (
                     <span className="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
                       {highlightedExcerpt(item.excerpt)}
                     </span>
@@ -248,9 +245,10 @@ export const SearchResultsView = <Result extends SearchResult>({
   return (
     <SearchCommand
       inputRef={autoFocus ? attachInput : inputRef}
+      placeholder={placeholder}
       inputLabel={
         inputLabel ??
-        (surface === "chats" ? "Search conversations" : "Search threads")
+        (surface === "chats" ? "Search conversations" : `Search ${surface}`)
       }
       query={query}
       onQueryChange={onQueryChange}

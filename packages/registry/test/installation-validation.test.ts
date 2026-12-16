@@ -6,7 +6,7 @@ import {
   pluginPrerequisites,
 } from "../scripts/installation-cases";
 import { dependencyName } from "@chat-js/registry-validation/ownership";
-import { beforeAll, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { registry } from "../registry";
 import { pluginDefinitionSchema, toolDefinitionSchema } from "../metadata";
 import { itemClaims } from "../src/installation-ownership";
@@ -19,19 +19,17 @@ import {
 import { typecheckProject } from "@chat-js/registry-validation";
 import { GATEWAYS } from "../../cli/src/types";
 
-const prepared = { core: new Map<string, Uint8Array>() };
-beforeAll(async () => {
-  prepared.core = await prepareValidationCore();
-});
+const core = await prepareValidationCore();
 
 for (const gateway of GATEWAYS) {
   test(`${gateway}: the manifest-derived empty installation typechecks`, async () => {
-    const { files } = await renderValidationProject(prepared.core, {
+    const { files } = await renderValidationProject(core, {
       gateway,
       storage: { source: "memory", options: {} },
       plugins: [],
       tools: [],
     });
+    expect(files.has("components/ui/command.tsx")).toBe(false);
     expect(
       [...files.keys()].filter((file) => file.startsWith("chatjs/plugins/"))
     ).toEqual([]);
@@ -55,7 +53,7 @@ for (const selection of [
   ["streamdown-math", "streamdown-mermaid"],
 ]) {
   test(`Markdown installation includes only selected adapters: ${selection.join(", ") || "bare"}`, async () => {
-    const { files } = await renderValidationProject(prepared.core, {
+    const { files } = await renderValidationProject(core, {
       gateway: "openai",
       storage: { source: "memory", options: {} },
       tools: [],
@@ -89,7 +87,7 @@ for (const viewers of [
   ["image-viewer", "video-viewer", "spreadsheet-viewer"],
 ]) {
   test(`attach-workspace-file installs with viewers=${viewers.length > 0}`, async () => {
-    const output = await renderValidationProject(prepared.core, {
+    const output = await renderValidationProject(core, {
       gateway: "openai",
       storage: { source: "vercel-blob", options: {} },
       tools: ["attach-workspace-file"],
@@ -115,7 +113,7 @@ for (const viewers of [
 }
 
 test("deep-research installs native files without search adapters, provisioned storage, or viewers", async () => {
-  const { files } = await renderValidationProject(prepared.core, {
+  const { files } = await renderValidationProject(core, {
     gateway: "vercel",
     storage: { source: "memory", options: {} },
     plugins: [],
@@ -144,18 +142,22 @@ test("deep-research installs native files without search adapters, provisioned s
   expect(descriptor.native?.dependencies).toEqual(["eve", "zod"]);
 }, 60_000);
 
-test("board-search installs only its Board slot and shared search UI", async () => {
+test("Search installs only its Board slot and shared search UI", async () => {
   const { files } = await generateInstallation({
     app: { kind: "board", backend: "postgres" },
     gateway: "openai",
     storage: { source: "memory", options: {} },
-    plugins: ["board-search"],
+    plugins: ["search"],
     tools: [],
   });
   expect(files.has("chatjs/ui/search/search-results-view.tsx")).toBe(true);
+  expect(files.has("chatjs/ui/search/use-search.ts")).toBe(true);
+  expect(files.has("chatjs/plugins/search/router.ts")).toBe(false);
+  expect(files.has("chatjs/plugins/search/search-schema.ts")).toBe(false);
+  expect(files.has("chatjs/plugins/search/board-search.tsx")).toBe(true);
   expect(files.has("agent/hooks/search.ts")).toBe(false);
   expect(files.get("chatjs/generated/installed-app-ui.ts")).toContain(
-    "plugins/board-search/app-ui"
+    "plugins/search/app-ui"
   );
   expect(files.has("chatjs/generated/installed-chat.ts")).toBe(false);
 }, 60_000);
@@ -163,7 +165,7 @@ test("board-search installs only its Board slot and shared search UI", async () 
 for (const plugin of chatPlugins) {
   test(`${plugin.id}: catalog-derived plugin selection typechecks without omitted plugins`, async () => {
     const selected = pluginPrerequisites([plugin.id]);
-    const output = await renderValidationProject(prepared.core, {
+    const output = await renderValidationProject(core, {
       gateway: "openai",
       tools: [],
       plugins: selected,
@@ -198,6 +200,10 @@ for (const plugin of chatPlugins) {
       typecheckProject(output.files, validationDependencyFixtures).diagnostics
     ).toEqual([]);
     if (plugin.id === "search") {
+      expect(output.files.has("chatjs/plugins/search/board-search.tsx")).toBe(
+        false
+      );
+      expect(output.files.has("chatjs/ui/search/use-search.ts")).toBe(true);
       output.files.delete("chatjs/plugins/search/router.ts");
       expect(
         typecheckProject(
@@ -210,7 +216,7 @@ for (const plugin of chatPlugins) {
 }
 
 test("tool composition retains registry dependencies and cannot borrow undeclared packages", async () => {
-  const output = await renderValidationProject(prepared.core, {
+  const output = await renderValidationProject(core, {
     gateway: "openai",
     storage: { source: "memory", options: {} },
     plugins: ["feedback"],
@@ -241,10 +247,7 @@ test("tool composition retains registry dependencies and cannot borrow undeclare
 
 for (const scenario of combinationCases) {
   test(`${scenario.name}: metadata-derived composition typechecks`, async () => {
-    const output = await renderValidationProject(
-      prepared.core,
-      scenario.selection
-    );
+    const output = await renderValidationProject(core, scenario.selection);
     expect(
       typecheckProject(output.files, validationDependencyFixtures).diagnostics
     ).toEqual([]);
@@ -260,7 +263,7 @@ test("plugin removal and reinstall preserve a type-correct app with retained sch
   const { recordInstalledSource } =
     await import("../../cli/src/utils/source-receipt");
   const { syncPlugins } = await import("../../cli/src/utils/sync-plugins");
-  const output = await renderValidationProject(prepared.core, {
+  const output = await renderValidationProject(core, {
     gateway: "openai",
     storage: { source: "memory", options: {} },
     plugins: ["projects", "sharing", "mcp", "guest-chat"],
@@ -334,7 +337,7 @@ test("plugin removal and reinstall preserve a type-correct app with retained sch
 
 for (const sandbox of ["default", "vercel", "docker", "just-bash"]) {
   test(`native ${sandbox} environment generates a type-correct agent`, async () => {
-    const output = await renderValidationProject(prepared.core, {
+    const output = await renderValidationProject(core, {
       gateway: "openai",
       storage: { source: "memory", options: {} },
       plugins: [],
@@ -356,7 +359,7 @@ for (const sandbox of ["default", "vercel", "docker", "just-bash"]) {
 for (const media of ["image", "video"]) {
   for (const withViewer of [false, true]) {
     test(`${media} generation installs and typechecks with viewer=${withViewer}`, async () => {
-      const { files } = await renderValidationProject(prepared.core, {
+      const { files } = await renderValidationProject(core, {
         gateway: "vercel",
         storage: { source: "vercel-blob", options: {} },
         tools: [`generate-${media}`],

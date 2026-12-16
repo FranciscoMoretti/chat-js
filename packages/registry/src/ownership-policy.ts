@@ -32,6 +32,11 @@ const interfaces: Readonly<Record<string, readonly string[]>> = {
   "components/sidebar-menus.tsx": ["SidebarActionMenu"],
   "components/internal-link.tsx": ["InternalLink"],
   "components/chat-loading-shell.tsx": ["ChatLoadingShell"],
+  "components/file-viewer-actions.tsx": [
+    "FileReference",
+    "FileViewerProps",
+    "FileViewerActions",
+  ],
   "components/chat-slots.tsx": [
     "SidebarHeaderItems",
     "SidebarSections",
@@ -58,6 +63,7 @@ const interfaces: Readonly<Record<string, readonly string[]>> = {
     "sessionEndpoint",
   ],
   "lib/eve/conversation-scope.ts": ["resolveEveConversationScope"],
+  "lib/eve/readiness.ts": ["assertAgentConfigured"],
   "lib/eve/conversation-snapshot.ts": ["readConversationSnapshot"],
   "lib/eve/start-conversation.ts": ["startConversation"],
   "lib/eve/local-deletion-available.ts": ["localCleanupAvailable"],
@@ -116,7 +122,7 @@ const interfaces: Readonly<Record<string, readonly string[]>> = {
   "lib/ai/model-data.ts": ["ModelData"],
   "lib/social-auth.ts": ["SocialAuthSignInOptions"],
   "trpc/query-client.ts": ["makeQueryClient"],
-  "trpc/react.tsx": ["useTRPC"],
+  "trpc/react.tsx": ["useTRPC", "useTRPCClient"],
   "trpc/routers/_app.ts": ["AppRouter"],
   "trpc/server.tsx": ["trpc", "getQueryClient", "HydrateClient"],
   "trpc/init.ts": ["createTRPCRouter", "protectedProcedure"],
@@ -126,11 +132,8 @@ const interfaces: Readonly<Record<string, readonly string[]>> = {
 const primitives: Readonly<Record<string, readonly string[]>> = {
   "lib/url.ts": ["getBaseUrl"],
   "components/auth-card-skeleton.tsx": ["AuthCardSkeleton"],
-  "components/dialog-button.tsx": ["DialogButton"],
-  "components/disclosure-button.tsx": ["DisclosureButton"],
   "components/hint.tsx": ["Hint"],
   "components/menu-button.tsx": ["MenuButton"],
-  "components/popover-button.tsx": ["PopoverButton"],
   "components/text-value.ts": ["hasText", "nonEmptyText"],
   "components/task-cleanup.ts": ["withTaskCleanup"],
   "hooks/use-image-load-error.ts": ["useImageLoadError"],
@@ -238,12 +241,10 @@ const publicCoreContracts: ReadonlySet<string> = new Set([
   "components/app-icons.tsx",
   // App-owned UI extension points. Plugin bindings depend on their typed props.
   "components/account-slots.tsx",
-  "components/artifact-actions.tsx",
   "components/board-slots.tsx",
   "components/layout-slots.tsx",
   "chatjs/core/authentication/contracts.ts",
   "chatjs/core/ui/slots.tsx",
-  "chatjs/core/artifacts/images.ts",
   "chatjs/core/billing/contracts.ts",
   "chatjs/core/chat/turn-model-picker.ts",
   "chatjs/core/tools/define-renderer.tsx",
@@ -271,6 +272,7 @@ const providerBindings = new Map([
 const dataModule =
   /\/(?:[^/]+-)?(?:queries|schema|actions|backfill|chat-server)\.ts$/u;
 const generatedBinding = (
+  items: readonly RegistryItem[],
   from: Readonly<OwnedFile>,
   to: Readonly<OwnedFile>,
   symbol: string
@@ -279,9 +281,18 @@ const generatedBinding = (
     ({ registration }) => from.path === `chatjs/generated/${registration}.ts`
   );
   if (route && to.path.startsWith("chatjs/plugins/")) {
-    const entry = to.owners.some(
-      (owner) => to.path === `chatjs/plugins/${owner}/${route.file}`
-    );
+    const entry = to.owners.some((owner) => {
+      const definition: unknown = items.find((item) => item.name === owner)
+        ?.meta?.chatjs;
+      const id =
+        typeof definition === "object" &&
+        definition !== null &&
+        "id" in definition &&
+        typeof definition.id === "string"
+          ? definition.id
+          : owner;
+      return to.path === `chatjs/plugins/${id}/${route.file}`;
+    });
     const lazyStartup = route.file === "instrumentation.ts" && symbol === "*";
     return entry && (route.exports.includes(symbol) || lazyStartup)
       ? "framework-convention"
@@ -308,6 +319,19 @@ const toolAccess = (from: Readonly<OwnedFile>, path: string, symbol: string) =>
   ((path === "lib/eve/tool-image-context.ts" && symbol === "readToolImages") ||
     (path === "lib/eve/tool-model-output.ts" &&
       symbol === "toolResultToModelOutput"));
+
+// Only the read-only transcript adapter composes Chat's list and scroll surface.
+const transcriptAccess = (
+  from: Readonly<OwnedFile>,
+  path: string,
+  symbol: string
+) =>
+  from.path === "chatjs/integrations/chat/chat-transcript.tsx" &&
+  from.owners.includes("chat-transcript") &&
+  ((path === "components/chat/chat-message-list.tsx" &&
+    symbol === "ChatMessageList") ||
+    (path === "components/chat/transcript-viewport.tsx" &&
+      symbol === "TranscriptViewport"));
 
 const serverIntegrationAccess = (
   from: Readonly<OwnedFile>,
@@ -337,7 +361,7 @@ const crossingStatus = (
   | "server-integration"
   | "needs-review" => {
   if (generated && from.kind === "core") {
-    return generatedBinding(from, to, symbol);
+    return generatedBinding(items, from, to, symbol);
   }
   if (providerBindings.get(from.path) === to.path) {
     return "generated-composition";
@@ -349,6 +373,9 @@ const crossingStatus = (
     return "public-core-contract";
   }
   if (to.kind === "core") {
+    if (transcriptAccess(from, to.path, symbol)) {
+      return "public-core-contract";
+    }
     if (serverIntegrationAccess(from, to.path, symbol)) {
       return "server-integration";
     }
@@ -384,6 +411,7 @@ const crossingStatus = (
 export { crossingStatus };
 
 const serverOnly = new Set([
+  "lib/eve/readiness.ts",
   "lib/eve/connection-env.ts",
   "lib/eve/connection-options.ts",
   "lib/agent-config.ts",

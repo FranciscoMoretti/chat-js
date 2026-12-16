@@ -24,16 +24,22 @@ export const usePreviewFixtures = () => {
 };
 
 export const PreviewAppPlugins = ({
+  app,
   enabled,
   children,
 }: {
+  readonly app: string;
   readonly enabled: readonly string[];
   readonly children: ReactNode;
 }) => (
   <Plugins
-    plugins={previewClients.filter(
-      ({ id }) => enabled.includes(id) || enabled.includes(`@chatjs/${id}`)
-    )}
+    plugins={previewClients
+      .filter(
+        ({ apps, plugin: { id } }) =>
+          apps.includes(app) &&
+          (enabled.includes(id) || enabled.includes(`@chatjs/${id}`))
+      )
+      .map(({ plugin }) => plugin)}
   >
     {children}
   </Plugins>
@@ -109,7 +115,7 @@ export const PreviewPlugins = ({
         <SessionContext value={previewSession}>
           <FixtureContext value={runtime.fixtures}>
             <SharingEnvironmentContext value={previewSharingEnvironment}>
-              <PreviewAppPlugins enabled={enabled}>
+              <PreviewAppPlugins app="chat" enabled={enabled}>
                 {children}
               </PreviewAppPlugins>
             </SharingEnvironmentContext>

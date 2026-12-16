@@ -7,7 +7,7 @@ import type { InstallationCatalogItem } from "./installation-catalog";
 export const appPluginGroups = [
   {
     title: "Conversations",
-    ids: ["projects", "search", "board-search", "ai-titles", "sharing"],
+    ids: ["projects", "search", "ai-titles", "sharing"],
   },
   {
     title: "Responses",

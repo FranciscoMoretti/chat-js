@@ -132,10 +132,16 @@ export const hasPluginEntry = (
 export const pluginEntriesForHost = (conversation: boolean) =>
   pluginEntries.filter(({ web }) => conversation || web === true);
 
+// A capability-only plugin uses the common web entries. Existing unqualified
+// plugins rely on the conversation interface, including its server entries.
+export const requiredPluginHost = (
+  plugin: Pick<PluginDefinition, "requiresHost" | "requiresCapabilities">
+) =>
+  plugin.requiresHost ??
+  ((plugin.requiresCapabilities?.length ?? 0) > 0 ? undefined : "conversation");
+
 export const pluginConventions = (plugin: PluginDefinition) =>
-  pluginEntriesForHost(
-    (plugin.requiresHost ?? "conversation") === "conversation"
-  );
+  pluginEntriesForHost(requiredPluginHost(plugin) === "conversation");
 
 export const pluginRoutes = (plugin: PluginDefinition) =>
   pluginConventions(plugin).filter(({ file }) => hasPluginEntry(plugin, file));

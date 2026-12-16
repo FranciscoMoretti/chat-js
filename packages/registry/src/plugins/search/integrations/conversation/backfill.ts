@@ -1,6 +1,6 @@
 import { and, asc, eq, gt } from "drizzle-orm";
 
-import { assertEveConfigured } from "@/lib/eve/server";
+import { assertAgentConfigured } from "@/lib/eve/readiness";
 import { backfillEveSearchConversation } from "@/chatjs/plugins/search/search-backfill";
 import { db } from "@/lib/db/client";
 import { eveConversation } from "@/lib/db/schema";
@@ -78,7 +78,7 @@ const selectNextBatch = async (
 };
 
 const main = async (): Promise<number> => {
-  assertEveConfigured();
+  assertAgentConfigured();
   let cursor = INITIAL_BACKFILL_CURSOR;
   let indexed = INITIAL_PROGRESS_COUNT;
   let failed = INITIAL_PROGRESS_COUNT;

@@ -1,17 +1,25 @@
 ---
 title: Search
-description: "Add sidebar search for chat titles and conversation text, migrate the search schema, and index older messages so users can find them."
+description: "Install Search in Chat or Board, configure conversation indexing, and adapt the shared dialog, panel or React hook to your own data source."
 ---
 
-Use Search to find conversations from the sidebar or with `Cmd+K` on macOS and `Ctrl+K` on other platforms. Your results include matching text from conversation branches and open the branch containing the match.
-
-## Installation
-
-### Add the plugin
+Use the same command in either project.
 
 ```bash
 bunx chat-js@beta add search
 ```
+
+The CLI reads the project selection and installs one integration. Board includes Search by default. Run the command there if you previously omitted or removed it.
+
+## Board
+
+Open **Search Board**, choose a channel and enter a query. Select a result to open the thread. Use **Search older threads** to request another page, including when the current page has no matches.
+
+Board uses its existing thread API and channel permissions. You can skip the Chat migration and backfill. Customize the channel picker and result mapping in `chatjs/plugins/search/board-search.tsx`.
+
+## Chat
+
+Use **Search chats** in the sidebar or press `Cmd+K` on macOS and `Ctrl+K` on other platforms. Results open the branch containing the match.
 
 The CLI installs your search router, sidebar header control, EVE indexing hook, schema, and conversation cleanup callback.
 
@@ -27,7 +35,7 @@ Deploy the updated app after applying the migration so its integrated EVE runtim
 
 ### Index existing conversations
 
-New messages are indexed as you chat. To make older conversation text searchable, run the backfill from your app directory with your database and EVE environment configured:
+New messages are indexed as you chat. To make older conversation text searchable, run the backfill from your app directory with your database and EVE environment configured.
 
 ```bash
 npx tsx --env-file=.env.local chatjs/plugins/search/backfill.ts
@@ -35,13 +43,13 @@ npx tsx --env-file=.env.local chatjs/plugins/search/backfill.ts
 
 You can rerun the command safely. It reads durable EVE snapshots in batches, updates existing entries, and reports failures for you to retry. Chat titles are searchable without a backfill.
 
-## Usage
+### Usage
 
 Open **Search chats** to see recent conversations. Enter a query to search titles and message text. You can use quoted phrases, `OR`, and excluded terms such as `-draft`. Your final unquoted word supports prefix matching.
 
 You see one result per logical chat, with a highlighted excerpt when message text matches. Results are ranked and paginated. Your requests are scoped to your current owner identity. When you delete a conversation, it disappears from results immediately.
 
-## Schema
+### Schema
 
 Your `EveSearchText` table stores rebuildable text chunks keyed by conversation and event identity. The plugin indexes visible user and assistant text, including restored history. EVE remains your transcript source of truth.
 
@@ -51,6 +59,8 @@ Indexing failures do not fail your chat turn. The hook retains a bounded retry b
 
 ## Customization
 
-Edit `chatjs/plugins/search/` to customize your dialog, query behavior, indexing, or backfill. The installed `agent/hooks/search.ts` is a thin native EVE adapter.
+Both integrations use `chatjs/ui/search/` for the dialog controls, query state and result list. The [plugin authoring guide](/plugins/build) shows how to connect your own data source.
 
-The `SidebarHeader` placement receives the server-resolved `ownerId`. The `search.query` procedure checks it against your authenticated principal. Your ordinary chat history stays in core and remains available without this plugin. See the [Plugin API](/reference/plugin-api).
+In Chat, edit `chatjs/plugins/search/` to customize your dialog, query behavior, indexing or backfill. The installed `agent/hooks/search.ts` is a thin native EVE adapter.
+
+The `SidebarHeaderItems` slot receives the server-resolved `ownerId`. The `search.query` procedure checks it against your authenticated principal. Your ordinary chat history stays in core and remains available without this plugin. See the [Plugin API](/reference/plugin-api).

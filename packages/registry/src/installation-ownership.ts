@@ -1,3 +1,4 @@
+import { applications, pluginItemFor } from "../applications";
 import { descriptorTarget } from "../descriptor-target";
 import type { RegistryItem } from "shadcn/schema";
 import { targetPath } from "./file-ownership";
@@ -9,7 +10,11 @@ const installationItems = (
   selection: Readonly<InstallationSelection>
 ): RegistryItem[] => {
   const pending = [
-    ...selection.plugins,
+    ...selection.plugins.map(
+      (id) =>
+        pluginItemFor(applications[selection.app?.kind ?? "chat"], id)?.name ??
+        id
+    ),
     ...selection.tools,
     ...(typeof selection.gateway === "string" && selection.gateway !== ""
       ? [`${selection.gateway}-gateway`]

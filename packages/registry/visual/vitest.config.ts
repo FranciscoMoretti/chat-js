@@ -55,7 +55,6 @@ export default defineConfig({
       "react/jsx-runtime",
       "react/jsx-dev-runtime",
       "react-dom/client",
-      "react-dropzone",
       "shiki",
       "shiki/core",
       "shiki/engine/javascript",

@@ -2,7 +2,7 @@ import {
   projectCreationInput,
   projectSelectionAvailable,
 } from "@/lib/eve/project-creation";
-import { CreationConflictError } from "@/lib/db/creation-conflict-error";
+import { CreationConflictError } from "@/chatjs/core/chat/contracts";
 import { CreationRejectedError } from "@/lib/eve/creation-contract";
 import { chat } from "@/integrations/chat/server";
 import { reserveConversationWorkspace } from "./eve-workspaces";

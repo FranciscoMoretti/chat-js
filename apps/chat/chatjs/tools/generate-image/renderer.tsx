@@ -1,6 +1,6 @@
 "use client";
 import { ImageActions } from "@/chatjs/integrations/artifacts/image-actions";
-import { ArtifactViewerActions } from "@/components/artifact-actions";
+import { FileViewerActions } from "@/components/file-viewer-actions";
 import React from "react";
 import { generateImageInput, generateImageResult } from "./schemas";
 import Image from "next/image";
@@ -61,8 +61,8 @@ const GenerateImageView = ({
               width={512}
             />
             <div className="absolute top-2 right-2 flex items-center gap-1">
-              <ArtifactViewerActions
-                artifact={{
+              <FileViewerActions
+                file={{
                   fileId: output.fileId,
                   url: output.imageUrl,
                   name: output.prompt,

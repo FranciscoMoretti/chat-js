@@ -7,11 +7,13 @@ export const SearchCommand = ({
   children,
   inputRef,
   inputLabel = "Search conversations",
+  placeholder = "Search titles and messages…",
   query,
   onQueryChange,
 }: {
   readonly children: (input: ReactElement) => ReactElement;
   readonly inputLabel?: string;
+  readonly placeholder?: string;
   readonly inputRef: Ref<HTMLInputElement>;
   readonly query: string;
   readonly onClose: () => void;
@@ -26,7 +28,7 @@ export const SearchCommand = ({
         ref={inputRef}
         aria-label={inputLabel}
         className="min-w-0"
-        placeholder="Search titles and messages…"
+        placeholder={placeholder}
         value={query}
         onValueChange={onQueryChange}
         maxLength={255}

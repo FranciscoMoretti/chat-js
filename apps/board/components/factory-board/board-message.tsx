@@ -2,7 +2,6 @@
 
 import type { Me, MessageView } from "@vercel/board";
 import { useMutation } from "@tanstack/react-query";
-import Image from "next/image";
 import { useState } from "react";
 import {
   MessageSquare,
@@ -16,7 +15,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { BoardAttachment, isBoardVideo } from "./board-attachments";
+import { BoardAttachment } from "./board-attachments";
 import type { FactoryBoardClient } from "./board-client";
 
 const messageTime = new Intl.DateTimeFormat("en-GB", {
@@ -138,7 +137,6 @@ const MessageAttachments = ({
   board: FactoryBoardClient;
   attachments: MessageView["attachments"];
 }) => {
-  const [preview, setPreview] = useState<MessageView["attachments"][number]>();
   if (attachments.length === 0) {
     return null;
   }
@@ -150,45 +148,8 @@ const MessageAttachments = ({
           title={file.name}
           type={file.type}
           url={board.attachmentUrl(file.id)}
-          onOpen={() => {
-            setPreview(file);
-          }}
         />
       ))}
-      {preview && (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open) {
-              setPreview(undefined);
-            }
-          }}
-        >
-          <DialogContent className="max-h-[90dvh] w-[min(54rem,94vw)] max-w-none overflow-auto">
-            <DialogTitle>{preview.name}</DialogTitle>
-            {isBoardVideo(preview.type) ? (
-              // Board attachments are uploaded independently of caption tracks.
-              // oxlint-disable-next-line jsx-a11y/media-has-caption
-              <video
-                controls
-                preload="metadata"
-                src={board.attachmentUrl(preview.id)}
-                aria-label={preview.name}
-                className="max-h-[75dvh] w-full rounded-lg"
-              />
-            ) : (
-              <Image
-                src={board.attachmentUrl(preview.id)}
-                alt={preview.name}
-                width={960}
-                height={720}
-                className="max-h-[75dvh] w-full object-contain"
-                unoptimized
-              />
-            )}
-          </DialogContent>
-        </Dialog>
-      )}
     </div>
   );
 };

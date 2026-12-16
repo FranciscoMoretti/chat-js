@@ -24,10 +24,12 @@ export const uiImplementations: readonly UiImplementation[] = [
   },
   {
     target: "chatjs/plugins/search/search-surface.tsx",
-    source: "packages/registry/src/plugins/search/src/search-surface.tsx",
-    radix: "packages/registry/src/plugins/search/src/search-surface.radix.tsx",
+    source:
+      "packages/registry/src/plugins/search/integrations/conversation/search-surface.tsx",
+    radix:
+      "packages/registry/src/plugins/search/integrations/conversation/search-surface.radix.tsx",
     "ui-sdk":
-      "packages/registry/src/plugins/search/src/search-surface.ui-sdk.tsx",
+      "packages/registry/src/plugins/search/integrations/conversation/search-surface.ui-sdk.tsx",
   },
   {
     target: "chatjs/ui/search/search-command.tsx",
@@ -70,19 +72,21 @@ export const uiImplementations: readonly UiImplementation[] = [
     radix: "apps/chat/components/menu-button.radix.tsx",
   },
   {
-    target: "components/popover-button.tsx",
-    source: "apps/chat/components/popover-button.tsx",
-    radix: "apps/chat/components/popover-button.radix.tsx",
+    target: "chatjs/ui/popover-button.tsx",
+    source: "packages/registry/src/ui/popover-button.tsx",
+    radix: "packages/registry/src/ui/popover-button.radix.tsx",
   },
   {
-    target: "components/disclosure-button.tsx",
-    source: "apps/chat/components/disclosure-button.tsx",
-    radix: "apps/chat/components/disclosure-button.radix.tsx",
+    target: "chatjs/plugins/mcp/ui/disclosure-button.tsx",
+    source: "packages/registry/src/plugins/mcp/src/ui/disclosure-button.tsx",
+    radix:
+      "packages/registry/src/plugins/mcp/src/ui/disclosure-button.radix.tsx",
   },
   {
-    target: "components/dialog-button.tsx",
-    source: "apps/chat/components/dialog-button.tsx",
-    radix: "apps/chat/components/dialog-button.radix.tsx",
+    target: "chatjs/plugins/sharing/ui/dialog-button.tsx",
+    source: "packages/registry/src/plugins/sharing/src/ui/dialog-button.tsx",
+    radix:
+      "packages/registry/src/plugins/sharing/src/ui/dialog-button.radix.tsx",
   },
   {
     target: "components/navigation-links.tsx",

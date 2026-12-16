@@ -26,6 +26,7 @@ import {
   guestTranscript,
   invoicesConversation,
   invoicesTrpc,
+  invoicesSearchTrpc,
   session,
 } from "./fixtures";
 import { captureVariants, renderRoute } from "./render";
@@ -38,6 +39,23 @@ const home = (
   </ChatLayout>
 );
 const guestServer = { modelIds: ["google/gemini-2.5-flash-lite"] };
+
+test("Search opens recent chats and highlights the matching branch", async () => {
+  await renderRoute(home, { ...signedIn, trpc: invoicesSearchTrpc });
+  await page.getByRole("button", { name: /Search chats/u }).click();
+  const input = page.getByRole("combobox", { name: "Search conversations" });
+  await expect
+    .element(page.getByText("Recent chats", { exact: true }))
+    .toBeVisible();
+  await input.fill("invoice");
+  await expect
+    .element(page.getByRole("option", { name: /Add an index/u }))
+    .toBeVisible();
+  expect(document.querySelector('[role="dialog"] mark')?.textContent).toBe(
+    "invoice"
+  );
+  await page.screenshot({ path: "__screenshots__/search-match.png" });
+});
 
 test("the default-model composer accepts a draft with its picker slot empty", async () => {
   const picker = vi
@@ -184,6 +202,12 @@ test("home with Guest Chat installed has a fixed inexpensive model", async () =>
   const layout = document.querySelector('[data-slot="chat-conversation"]');
   expect(layout?.getBoundingClientRect().height).toBe(844);
   await expect.element(headerSignIn()).toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "Open documentation" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "Open GitHub repository" }))
+    .toBeVisible();
   // Return to the first capture viewport and wait for the async sidebar header.
   // Its skeleton has the same geometry as Search, so layout stability alone
   // can capture a blank icon before Suspense resolves on the desktop remount.

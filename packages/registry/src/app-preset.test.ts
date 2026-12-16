@@ -87,20 +87,24 @@ test("Research exports portable intent while Chat installs a single account tool
 
 test("presets cannot smuggle a plugin into an incompatible host", () => {
   const app = { kind: "board", backend: "postgres" } as const;
-  for (const id of [
-    "search",
-    "image-viewer",
-    "spreadsheet-viewer",
-    "video-viewer",
-  ]) {
+  for (const id of ["feedback", "image-gallery"]) {
     expect(() =>
       readInstallationInput(JSON.stringify({ app, plugins: [`@chatjs/${id}`] }))
     ).toThrow("conversation host");
   }
-  expect(() => readInstallationInput('{"plugins":["board-search"]}')).toThrow(
+  expect(() => readInstallationInput('{"plugins":["search-board"]}')).toThrow(
     "board host"
   );
-  const valid = { app, plugins: ["@chatjs/board-search"], tools: [] };
+  const valid = {
+    app,
+    plugins: [
+      "@chatjs/search",
+      "image-viewer",
+      "@chatjs/video-viewer",
+      "spreadsheet-viewer",
+    ],
+    tools: [],
+  };
   expect(decodeAppPreset(encodeAppPreset(valid))).toEqual(valid);
 });
 
@@ -119,10 +123,40 @@ test("a new web starter opts into its own slot contract without an installer all
   expect(
     pluginIssue(starter, { id: "history", requiresHost: "notebook" })
   ).toBeUndefined();
-  expect(requestedPluginIssue(starter, "board-search")).toContain("board host");
+  expect(requestedPluginIssue(starter, "search-board")).toContain("board host");
   expect(requestedPluginIssue(starter, "search")).toContain(
     "conversation host"
   );
+  expect(requestedPluginIssue(starter, "image-viewer")).toContain(
+    "file-viewer-actions"
+  );
+  const files = {
+    ...starter,
+    plugins: { host: "notebook", capabilities: ["file-viewer-actions"] },
+  };
+  for (const id of [
+    "image-viewer",
+    "@chatjs/video-viewer",
+    "spreadsheet-viewer",
+  ]) {
+    expect(requestedPluginIssue(files, id)).toBeUndefined();
+    expect(requestedPluginIssue(applications.none, id)).toContain(
+      "file-viewer-actions"
+    );
+  }
+  expect(
+    pluginIssue(files, {
+      id: "editor",
+      requiresCapabilities: ["file-viewer-actions", "editing"],
+    })
+  ).toContain("editing");
+  expect(
+    pluginIssue(files, {
+      id: "gallery",
+      requiresHost: "conversation",
+      requiresCapabilities: ["file-viewer-actions"],
+    })
+  ).toContain("conversation host");
   const plain = { ...starter, plugins: undefined };
   expect(hasAppPlugins(plain)).toBe(false);
   expect(requestedPluginIssue(plain, "@custom/index")).toBeDefined();

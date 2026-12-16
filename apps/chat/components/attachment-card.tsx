@@ -17,7 +17,7 @@ import {
   AttachmentAction,
   AttachmentActions,
 } from "@/components/ui/attachment";
-import { ArtifactViewerActions } from "@/components/artifact-actions";
+import { FileViewerActions } from "@/components/file-viewer-actions";
 import { AttachmentCardView } from "./attachment-card-view";
 import { Spinner } from "@/components/ui/spinner";
 import { getFileImageProps } from "@/lib/file-url";
@@ -81,9 +81,7 @@ export const AttachmentCard = ({
         !isUploading &&
         url !== "" && (
           <AttachmentActions>
-            <ArtifactViewerActions
-              artifact={{ name, url, mediaType: contentType }}
-            />
+            <FileViewerActions file={{ name, url, mediaType: contentType }} />
             {onRemove && (
               <AttachmentAction
                 aria-label="Remove attachment"

@@ -27,6 +27,7 @@ const REPOSITORY_ONLY_FILES = new Set([
   "components/test-dom-harness.ts",
   "hooks/use-media-query.tsx",
   "CHANGELOG.md",
+  "components/header-actions.tsx",
   "components/github-link.tsx",
   "components/docs-link.tsx",
 
@@ -272,25 +273,9 @@ const normalizeTsConfig = async (tsconfigPath: string): Promise<void> => {
   delete tsconfig.compilerOptions.paths["@world-postgres-test/*"];
   await writeFile(tsconfigPath, formattedScaffoldJson(tsconfig));
 };
-const normalizeStandaloneLintConfig = async (
-  destination: string
-): Promise<void> => {
-  const lintPath = path.join(destination, "oxlint.config.ts");
-  const lint = await readFile(lintPath, "utf-8");
-  // The copied app config becomes the project root, where Oxlint permits typeAware.
-  let standaloneLint = lint;
-  if (!lint.includes("options: { typeAware: true }")) {
-    standaloneLint = lint.replace(
-      "  overrides: [",
-      "  options: { typeAware: true },\n  overrides: ["
-    );
-  }
-  await writeFile(lintPath, standaloneLint);
-};
 const normalizeScaffoldContent = async (destination: string): Promise<void> => {
   await normalizePackageManifest(path.join(destination, "package.json"));
   await normalizeTsConfig(path.join(destination, "tsconfig.json"));
-  await normalizeStandaloneLintConfig(destination);
 };
 export {
   normalizeScaffoldContent,

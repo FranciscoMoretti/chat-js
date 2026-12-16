@@ -171,9 +171,6 @@ const generateInstallation = async (
       })
     );
   };
-  if (app === "chat") {
-    await checkPrerequisites(nativeDependencies);
-  }
   timings.captureMs = performance.now() - beforeCapture;
   const encoder = new TextEncoder();
   const projectFiles = new Map([
@@ -206,15 +203,16 @@ const generateInstallation = async (
       const plan = await planInstallation(directory, selection, {
         fresh: true,
       });
-      if (app !== "chat") {
-        await checkPrerequisites(
-          plan.items.flatMap((item) =>
+      const selected = new Set(plan.items.map((item) => item.name));
+      await checkPrerequisites(
+        items
+          .filter((item) => selected.has(item.name))
+          .flatMap((item) =>
             (item.registryDependencies ?? []).filter((dep) =>
               nativeDependencies.includes(dep)
             )
           )
-        );
-      }
+      );
       const incrementalFiles = await incrementalPluginFiles({
         changes: options.changes,
         previous: options.previous,

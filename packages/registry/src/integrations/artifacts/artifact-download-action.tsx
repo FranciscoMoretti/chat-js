@@ -2,7 +2,7 @@
 
 import { DownloadIcon } from "@/components/app-icons";
 import { toast } from "sonner";
-import type { ArtifactReference } from "@/components/artifact-actions";
+import type { FileReference } from "@/components/file-viewer-actions";
 import { Button } from "@/components/ui/button";
 
 const extensions: Readonly<Record<string, string>> = {
@@ -12,10 +12,7 @@ const extensions: Readonly<Record<string, string>> = {
   "video/ogg": "ogv",
 };
 
-const downloadArtifact = async (
-  artifact: ArtifactReference,
-  filename?: string
-) => {
+const downloadArtifact = async (artifact: FileReference, filename?: string) => {
   try {
     const response = await fetch(artifact.url);
     if (!response.ok) {
@@ -41,7 +38,7 @@ export const ArtifactDownloadAction = ({
   label = "Download file",
   filename,
 }: {
-  readonly artifact: ArtifactReference;
+  readonly artifact: FileReference;
   readonly label?: string;
   readonly filename?: string;
 }) => (

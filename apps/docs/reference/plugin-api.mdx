@@ -28,10 +28,15 @@ Run `chat-js sync` after editing plugin entries. It regenerates registrations in
 | --- | --- |
 | Upload an attachment | Validate the request and authenticate its owner first. `uploadOwnedAttachment` from `@/lib/eve/upload-attachment` reserves a fresh key and serializes the write with cleanup. Construct the draft using `draftAttachment` and `attachmentDigest` from `@/lib/eve/draft`. |
 | Publish or import a file | Declare `@chatjs/generated-files`. Use `eveGeneratedFileUploader` or `withConversationFile` from `@/chatjs/integrations/chat/generated-files`. Finish reading inside the callback to retain the deletion lock. `isFileStorageConfigured` from `@/lib/file-storage` checks adapter requirements without exposing provider settings. |
+| Check agent configuration | Call `assertAgentConfigured()` from `@/lib/eve/readiness` before a server batch. It checks configuration locally. Snapshot requests can still fail, so handle individual errors. |
 | Display a shared transcript | Verify access first. Use the authorized owner and session when calling `getEveMessageDisplayReceipts` from `@/lib/db/message-display`. Recheck sharing after asynchronous reads and project events and receipts through `sharedEveMessages` from `@/lib/eve/shared-messages`. |
 | Stream page data | `makeQueryClient` from `@/trpc/query-client` creates an isolated cache with the host’s serialization settings. Dehydrate only the queries intended for that page. |
 | Discover remote tools | Verify the session and call `allowRemoteTools()` from `@/lib/eve/turn-tools`. Discovery requires a signed-in turn with automatic tool selection. |
 | Implement an EVE tool | `readToolImages` from `@/lib/eve/tool-image-context` reads turn image references. `toolResultToModelOutput` from `@/lib/eve/tool-model-output` projects metered results without billing metadata. Both imports are reserved for tools. |
+
+Guest Chat and Sharing declare `@chatjs/chat-transcript` and render `ChatTranscript` with messages authorized for the viewer. Its adapter alone composes `ChatMessageList` from `@/components/chat/chat-message-list` in read-only mode and `TranscriptViewport` from `@/components/chat/transcript-viewport`. When customizing those components, preserve the scrolling container, message order, model labels, action visibility and trailing content such as the guest response indicator.
+
+Media integrations expose `readFile(key)` for editing uploaded or generated images. The server checks the current principal, session owner and active conversation reference before reading bytes. The tool must still validate the source URL.
 
 Reserve database operations, credentials and worker state for server code. Use `getBaseUrl` from `@/lib/url` for the configured public origin. A public interface only covers the named exports listed for its purpose.
 
@@ -92,7 +97,7 @@ These are explicit core contracts. There is no registry of arbitrary creation fi
 
 Use `chat.afterCreate({ ownerId, branchId, message })` for optional work after a successful root creation response. It runs outside the creation transaction through Next.js `after`, using a bound conversation from the initial chat or response group. Forks do not invoke it.
 
-Recovery requests may invoke the callback again. Make your contribution idempotent and recheck ownership and state before writing. Core catches each contribution's failure so later contributions still run. This callback does not guarantee durable execution. [AI Titles](/plugins/ai-titles) uses it for guarded title enrichment.
+Recovery requests may invoke the callback again. Make your contribution idempotent and recheck ownership and state before writing. Core catches each contribution's failure so later contributions still run. This callback does not guarantee durable execution. [AI Titles](/plugins/ai-titles) uses it for guarded title enrichment. Chat settles any pending fallback after all contributions finish. A plugin that cannot generate a title can return without writing a fallback.
 
 ## Explicit chat mutations
 
@@ -248,6 +253,8 @@ Create selects the Model Picker plugin by default. Guest Chat displays the insta
 The generator selects at most one contribution per entry. The composer renders `<TurnModelPicker value={selection} onChange={setSelection} />` through its `modelPicker` prop. The turn module also supplies pending cards and restores the model selection when editing. Chat composes creation and submission contributions with its normal single-model behavior. Completed cards use the `MessageResponses` slot. The conversation renders the prompt and attachments in both states.
 
 Signed-in composers import `TurnModelPicker` from `chatjs/generated/installed-turn-models.ts`. Edit the selected plugin’s `turn-models.ts` to customize it. Create offers **No picker**, **Single model**, and **Parallel Responses**. No picker submits with the app’s effective default model. The other choices use a static re-export of the installed picker.
+
+Throw `CreationConflictError` from `@/chatjs/core/chat/contracts` if creation is unresolved. Keep the same operation ID for reconciliation. A definitive `CreationRejectedError` permits draft recovery.
 
 Import `TurnContribution` and `CreationContribution` from `@/lib/eve/creation-contract`. Return `{ status: "declined" }` before doing any work to let Chat handle the operation. A turn contribution receives only the fork destination for the selected branch. After a successful fork return `{ status: "handled" }`. Steering continues directly to the running session.
 

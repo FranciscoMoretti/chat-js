@@ -1,3 +1,5 @@
+import { requiredPluginHost } from "./plugin-entry";
+import type { PluginDefinition } from "./metadata";
 import { pluginItems } from "./src/plugins/catalog";
 import type { Application } from "./define-application";
 import type { AgentConfiguration } from "./agent-configuration";
@@ -43,17 +45,41 @@ export const hasAppPlugins = (app: Application) => app.plugins !== undefined;
 
 export const pluginIssue = (
   app: Application,
-  { id, requiresHost = "conversation" }: { id: string; requiresHost?: string }
-) =>
-  app.plugins?.host === requiresHost
+  plugin: Pick<PluginDefinition, "id" | "requiresHost" | "requiresCapabilities">
+) => {
+  const host = requiredPluginHost(plugin);
+  if (host !== undefined && app.plugins?.host !== host) {
+    return `Plugin ${plugin.id} requires the ${host} host, unavailable in ${app.label}.`;
+  }
+  const missing = plugin.requiresCapabilities?.find(
+    (name) => app.plugins?.capabilities?.includes(name) !== true
+  );
+  return missing === undefined
     ? undefined
-    : `Plugin ${id} requires the ${requiresHost} host, unavailable in ${app.label}.`;
+    : `Plugin ${plugin.id} requires the ${missing} capability, unavailable in ${app.label}.`;
+};
+
+// Public plugin IDs remain stable across integrations. Resolve only built-in
+// addresses, leaving explicit third-party registry sources intact.
+export const pluginItemFor = (app: Application, id: string) =>
+  pluginItems.find(
+    ({ meta }) =>
+      meta.chatjs.id === id && pluginIssue(app, meta.chatjs) === undefined
+  );
+
+export const resolvePluginSource = (app: Application, source: string) => {
+  const id = source.replace(/^@chatjs\//u, "");
+  const item = pluginItemFor(app, id);
+  return item ? `@chatjs/${item.name}` : source;
+};
 
 // Third-party descriptors become available only after resolution.
 export const requestedPluginIssue = (app: Application, source: string) => {
   const id = source.replace(/^@chatjs\//u, "");
-  const plugin = pluginItems.find((item) => item.name === id);
+  const plugin =
+    pluginItemFor(app, id) ??
+    pluginItems.find((item) => item.name === id || item.meta.chatjs.id === id);
   return !plugin && app.plugins && !source.startsWith("@chatjs/")
     ? undefined
-    : pluginIssue(app, { id, requiresHost: plugin?.meta.chatjs.requiresHost });
+    : pluginIssue(app, plugin?.meta.chatjs ?? { id });
 };

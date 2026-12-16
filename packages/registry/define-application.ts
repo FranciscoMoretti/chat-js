@@ -17,6 +17,7 @@ export interface ApplicationPolicy {
 
 export interface PluginHost {
   host: string;
+  capabilities?: readonly string[];
   defaults?: readonly string[];
 }
 

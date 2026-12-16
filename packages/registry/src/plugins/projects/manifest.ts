@@ -14,6 +14,7 @@ export const projectsItem = definePluginItem(
     ],
     name: "projects",
     registryDependencies: [
+      "@chatjs/popover-button",
       "alert-dialog",
       "breadcrumb",
       "button",

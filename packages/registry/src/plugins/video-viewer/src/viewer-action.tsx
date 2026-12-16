@@ -1,11 +1,10 @@
 "use client";
 
 import { ExpandIcon } from "lucide-react";
-import { useState } from "react";
-import type { ArtifactReference } from "@/components/artifact-actions";
+import type { FileViewerProps } from "@/components/file-viewer-actions";
 import { ArtifactDownloadAction } from "@/chatjs/integrations/artifacts/artifact-download-action";
 import { VideoPlayer } from "@/chatjs/integrations/artifacts/video-player";
-import { Button } from "@/components/ui/button";
+import { ViewerAction } from "@/chatjs/ui/viewer-action";
 import {
   Dialog,
   DialogContent,
@@ -13,52 +12,34 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-export const VideoViewerAction = ({
-  artifact,
-  onOpen,
-}: {
-  readonly artifact: ArtifactReference;
-  readonly onOpen?: () => void;
-}) => {
-  const [open, setOpen] = useState(false);
-  if (!artifact.mediaType.startsWith("video/")) {
+export const VideoViewerAction = ({ file, ...trigger }: FileViewerProps) => {
+  if (!file.mediaType.startsWith("video/")) {
     return null;
   }
   return (
-    <>
-      <Button
-        aria-label="Open video"
-        title="Open video"
-        size="icon-sm"
-        variant="ghost"
-        onClick={() => {
-          onOpen?.();
-          setOpen(true);
-        }}
-      >
-        <ExpandIcon size={16} />
-      </Button>
-      {open && (
-        <Dialog open onOpenChange={setOpen}>
+    <ViewerAction
+      {...trigger}
+      label="Open video"
+      icon={<ExpandIcon size={16} />}
+    >
+      {(close) => (
+        <Dialog open onOpenChange={close}>
           <DialogContent className="w-[calc(100%-2rem)] max-w-5xl sm:max-w-5xl">
             <DialogTitle className="pe-8">Video preview</DialogTitle>
             <DialogDescription className="line-clamp-2">
-              {artifact.name}
+              {file.name}
             </DialogDescription>
             <VideoPlayer
-              src={artifact.url}
-              name={artifact.name}
+              src={file.url}
+              name={file.name}
               className="rounded-md"
             />
             <div className="flex justify-end">
-              <ArtifactDownloadAction
-                artifact={artifact}
-                label="Download video"
-              />
+              <ArtifactDownloadAction artifact={file} label="Download video" />
             </div>
           </DialogContent>
         </Dialog>
       )}
-    </>
+    </ViewerAction>
   );
 };

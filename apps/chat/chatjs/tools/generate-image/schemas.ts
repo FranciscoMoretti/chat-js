@@ -1,4 +1,4 @@
-import { imageArtifactsSchema } from "@/chatjs/core/artifacts/images";
+import { imageArtifactsSchema } from "@/chatjs/integrations/artifacts/images";
 import { z } from "zod";
 
 const generateImageInput = z.object({

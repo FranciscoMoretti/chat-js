@@ -1,3 +1,4 @@
+import { descriptorTarget } from "../descriptor-target";
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -7,7 +8,14 @@ import { registry } from "../registry";
 import { pluginDefinitionSchema, toolDefinitionSchema } from "../metadata";
 import { registryItemForUi } from "../ui-registry";
 
-test.each(["search", "sharing", "projects", "mcp"])(
+test.each([
+  "search",
+  "sharing",
+  "projects",
+  "mcp",
+  "model-preferences",
+  "parallel-responses",
+])(
   "%s declares the native primitives its installed source imports",
   async (name) => {
     const item = registry.items.find((entry) => entry.name === name);
@@ -79,7 +87,8 @@ test.each(["radix", "ui-sdk"] as const)(
       const file = {
         path: `dist/source/${item.name}.json`,
         type: "registry:file" as const,
-        target: `~/chatjs/plugins/${item.name}/plugin.json`,
+        target:
+          descriptorTarget(item) ?? `~/chatjs/plugins/${item.name}/plugin.json`,
         content: `${JSON.stringify(metadata, null, 2)}\n`,
       };
       const withDescriptor = { ...item, files: [...(item.files ?? []), file] };

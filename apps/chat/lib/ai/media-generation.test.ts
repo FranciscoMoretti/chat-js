@@ -18,8 +18,14 @@ test("a failed media upload preserves provider cost without exposing storage err
       abortSignal: new AbortController().signal,
       session: {
         id: "session",
+        turn: { id: "turn", sequence: 1 },
         auth: {
-          current: { attributes: { modelId: "test-model" } },
+          current: {
+            authenticator: "chatjs-gateway",
+            principalId: "owner",
+            principalType: "user",
+            attributes: { modelId: "test-model" },
+          },
           initiator: null,
         },
       },

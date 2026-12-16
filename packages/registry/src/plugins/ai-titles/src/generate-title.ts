@@ -1,4 +1,3 @@
-import { settleEveRootFallbackTitle } from "@/lib/db/eve-title";
 import { generateText } from "ai";
 
 import { resolveAuxiliaryModel } from "@/lib/eve/model-selection";
@@ -85,15 +84,17 @@ const persistGeneratedEveConversationTitle = async ({
     return undefined;
   }
   const generated = await generateEveConversationTitleResult(message);
+  // Chat settles a pending fallback once all afterCreate contributions finish.
+  if (generated.source === "fallback") {
+    return generated;
+  }
   try {
-    await (generated.source === "generated"
-      ? replaceEveRootFallbackTitle(
-          ownerId,
-          branchId,
-          fallbackTitle,
-          generated.title
-        )
-      : settleEveRootFallbackTitle(ownerId, branchId, fallbackTitle));
+    await replaceEveRootFallbackTitle(
+      ownerId,
+      branchId,
+      fallbackTitle,
+      generated.title
+    );
   } catch (error) {
     log.warn(
       {

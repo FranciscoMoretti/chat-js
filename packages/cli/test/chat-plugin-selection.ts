@@ -1,3 +1,4 @@
+import { verifyFileViewers } from "./file-viewers";
 import { verifyCustomizedChat } from "./customized-chat";
 import { verifyInstallationParity } from "./installation-parity";
 import { generateInstallation } from "../../registry/scripts/installation-generator";
@@ -62,12 +63,29 @@ const expectedTables: Record<(typeof selections)[number], readonly string[]> = {
 };
 
 const verifyFeatureFiles = async (cwd: string, selection: string) => {
+  const pluginDirectory = path.join(cwd, "chatjs/plugins");
+  const installedPlugins = existsSync(pluginDirectory)
+    ? await readdir(pluginDirectory)
+    : [];
+  expect(installedPlugins.toSorted()).toEqual(
+    selection === "none" ? [] : [selection]
+  );
   const expectedFiles = [
     ["chatjs/integrations/chat/chat-transcript.tsx", ["guest-chat", "sharing"]],
     ["chatjs/integrations/chat/scoped-sessions.ts", ["guest-chat"]],
     ["chatjs/plugins/guest-chat/README.md", ["guest-chat"]],
     ["chatjs/plugins/projects/routes/conversation-workspace.tsx", ["projects"]],
     ["chatjs/integrations/media/media-generation.ts", []],
+    ["components/ui/command.tsx", ["search"]],
+    ["components/ui/alert-dialog.tsx", ["projects"]],
+    ["components/ui/table.tsx", ["model-preferences"]],
+    ["components/ui/switch.tsx", ["model-preferences", "parallel-responses"]],
+    [
+      "chatjs/ui/popover-button.tsx",
+      ["sharing", "projects", "model-picker", "parallel-responses"],
+    ],
+    ["chatjs/plugins/sharing/ui/dialog-button.tsx", ["sharing"]],
+    ["chatjs/integrations/artifacts/images.ts", []],
     ["components/ui/drawer.tsx", []],
     ["components/test-dom-harness.ts", []],
   ] as const;
@@ -228,15 +246,12 @@ export const testChatPluginSelections = (
       const installedPackage = parsePackageJson(
         await readFile(path.join(cwd, "package.json"), "utf-8")
       );
-      expect(
-        "@better-auth/electron" in (installedPackage.dependencies ?? {})
-      ).toBe(selection === "desktop");
-      const pluginDirectory = path.join(cwd, "chatjs/plugins");
-      const installedPlugins = existsSync(pluginDirectory)
-        ? await readdir(pluginDirectory)
-        : [];
-      expect(installedPlugins.toSorted()).toEqual(
-        selection === "none" ? [] : [selection]
+      const dependencies = installedPackage.dependencies ?? {};
+      expect("@better-auth/electron" in dependencies).toBe(
+        selection === "desktop"
+      );
+      expect("cmdk" in dependencies).toBe(
+        ["search", "model-picker", "parallel-responses"].includes(selection)
       );
       const predicted = await generateInstallation(installed);
       // Compare the shared renderer with independently packaged registry installation.
@@ -381,6 +396,7 @@ assert.throws(() => findSessionProfile({ auth: { initiator: { authenticator: "ch
 assert.throws(() => requireAccountSession({ auth: { initiator: { authenticator: "chatjs-disposable-guest" } } }));
 for (const profile of installedSessionProfiles) {
   assert.equal(findSessionProfile({ auth: { initiator: { authenticator: profile.authenticator } } }), profile);
+  assert.ok(profile.authenticate);
   assert.equal(await profile.authenticate(new Request("http://localhost/eve/v1/session")), null);
 }
 import { billing } from "./integrations/billing";
@@ -422,6 +438,13 @@ for (const plugin of installedChat) {
       for (const plugin of ["projects", "followup-suggestions", "search"]) {
         expect(compiledManifest.includes(`"hooks/${plugin}.ts"`)).toBe(
           selection === plugin
+        );
+      }
+      if (selection === "none") {
+        await verifyFileViewers(
+          cwd,
+          cliEntry,
+          "components/attachment-card.tsx"
         );
       }
     },

@@ -1,3 +1,4 @@
+import { pluginIdSchema } from "./metadata";
 import type { RegistryItem } from "shadcn/schema";
 
 export const descriptorTarget = (
@@ -12,7 +13,8 @@ export const descriptorTarget = (
     return undefined;
   }
   if (metadata.kind === "plugin") {
-    return `~/chatjs/plugins/${item.name}/plugin.json`;
+    const id = pluginIdSchema.parse("id" in metadata ? metadata.id : item.name);
+    return `~/chatjs/plugins/${id}/plugin.json`;
   }
   if (metadata.kind === "tool") {
     return `~/chatjs/tools/${item.name}/chatjs.json`;

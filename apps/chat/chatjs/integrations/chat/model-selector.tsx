@@ -7,7 +7,7 @@ import { LoginCtaBanner } from "@/chatjs/integrations/chat/login-cta-banner";
 import { getEnabledFeatures } from "@/chatjs/ui/features-config";
 import { useChatModels } from "@/components/chat/model-catalog";
 import { useSession } from "@/providers/session-provider";
-import { PopoverButton } from "@/components/popover-button";
+import { PopoverButton } from "@/chatjs/ui/popover-button";
 import { ModelSelectorView } from "@/chatjs/ui/model-selector/model-selector-view";
 
 const enabledFeatures = getEnabledFeatures();

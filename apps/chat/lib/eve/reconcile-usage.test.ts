@@ -52,7 +52,7 @@ vi.mock("../env", () => ({
 vi.mock("./stream-positions", () => ({
   getEveStreamPositions: mocks.positions,
 }));
-vi.mock("./server", () => ({ assertEveConfigured: vi.fn() }));
+vi.mock("./readiness", () => ({ assertAgentConfigured: vi.fn() }));
 vi.mock("./activity", () => ({ ingestEveActivity: vi.fn() }));
 vi.mock("./usage", () => ({ ingestEveUsage: mocks.ingest }));
 vi.mock("eve/client", () => ({

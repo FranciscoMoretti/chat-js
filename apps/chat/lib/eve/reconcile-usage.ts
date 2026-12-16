@@ -9,7 +9,7 @@ import {
   withManagedUsageReconciliation,
 } from "@/lib/db/eve-billing";
 import type { SessionStreamEvent } from "eve/client";
-import { assertEveConfigured } from "./server";
+import { assertAgentConfigured } from "./readiness";
 import { env } from "@/lib/env";
 import { getEveConnectionOptions } from "./connection-options";
 import { getEveStreamPositions } from "./stream-positions";
@@ -34,7 +34,7 @@ const reconcileEveUsage = async (
   sessionId: string,
   replayUnpriced = false
 ): Promise<void> => {
-  assertEveConfigured();
+  assertAgentConfigured();
   const startIndex = replayUnpriced
     ? INITIAL_STREAM_INDEX
     : await getEveUsageCursor(ownerId, sessionId);
@@ -96,7 +96,7 @@ const reconcileAllOwnerUsage = async (
       "Resolve uncertain session creation before starting more work."
     );
   }
-  assertEveConfigured();
+  assertAgentConfigured();
   const deletingSessions = new Set(
     ownerBindings.flatMap((row) =>
       row.state === "deleting" && typeof row.sessionId === "string"

@@ -39,7 +39,7 @@ export const application = defineWebApplication("help-desk", {
 3. Add `"host:sync": "bun ../../scripts/sync-web-app.ts"` to the app scripts. Ignore its disposable files and `.host-manifest.json*` in Git. Run `bun template:sync` at the root, then `bun run --cwd apps/help-desk host:sync`. Commit both generated indexes with the starter. Run `bun template:check` and test `bun packages/cli/src/index.ts create sample --app help-desk --yes` from the checkout. A published CLI only offers the apps bundled into that release.
 4. Create shows the worker until you supply preview scenes and a renderer in `apps/site/components/create-preview`. A custom worker tree or custom migrations like Board’s still require a dedicated installer. Use [defineApplication](define-application.ts) for those cases.
 
-A starter without a `plugins` declaration has no app plugins. A plugin requires the conversation host by default. Set `plugins.host` to the name of the interface your app supplies. A plugin targeting Board declares `requiresHost: "board"` and binds `ThreadSearch` in `app-ui.ts`. A new slot needs no CLI wiring. The Create picker, CLI and sync use this contract. Preview code stays out of the installer.
+A starter without a `plugins` declaration has no app plugins. A plugin without an explicit host or capabilities requires the conversation host. Set `plugins.host` to the name of the interface your app supplies. A plugin targeting Board declares `requiresHost: "board"` and binds `ThreadSearch` in `app-ui.ts`. A new slot needs no CLI wiring. The Create picker, CLI and sync use this contract. Preview code stays out of the installer.
 
 Run `bun architecture:inventory --check` after syncing the reference apps. Use `--json` for file-level evidence. Chat uses its demo installation. Other web starters record the resolved item names and files in `.host-manifest.json` when publishing the local mirror. [The import policy](src/ownership-policy.ts) recognizes shared UI primitives, named contracts, provider bindings and direct registry dependencies. [Existing private imports](src/private-imports.json) remain review debt. New edges and stale entries fail the check. Remove a matching entry when cutting an import. Use the Drizzle client and tables directly from query, schema, backfill and chat lifecycle files. Keep database access out of UI modules. Use the app’s tRPC client, session provider and owner-scoped procedures for authenticated calls. Image and video generation share `chatjs/integrations/media/media-generation.ts` for model selection, usage settlement and file storage.
 
@@ -48,6 +48,19 @@ Run `bun architecture:inventory --check` after syncing the reference apps. Use `
 Keep feature-specific code under the plugin or tool that uses it. Declare shared implementations in `shared-items.ts` and depend on them through `registryDependencies`. For example, Guest Chat and Sharing both install `@chatjs/chat-transcript`. Standalone Chat keeps its viewport and sidebar slots even when neither plugin is present. A plugin may ship its own `src/README.md`.
 
 The CLI checks static imports when removing a plugin. It retires an unchanged file in `chatjs/integrations/` or `chatjs/ui/` when the removed source was its last importer. Use direct imports so the CLI can see local consumers. Locally edited shared files stay in the app.
+
+### Support multiple apps in one plugin
+
+Follow [Build a plugin](../../apps/docs/plugins/build.mdx) for the public contract. Start with the usual `src/` and `adapters/` directories.
+
+When the same entry can run across apps, use a shared capability. For example, [Image Viewer](src/plugins/image-viewer/manifest.ts) declares `requiresCapabilities: ["file-viewer-actions"]`. Each supporting starter lists that capability under `plugins.capabilities` in `application.mts` and renders [FileViewerActions](../ui/next/components/file-viewer-actions.tsx) with its authorized URL. One manifest and one binding work across apps. Keep optional controls in registry dependencies such as `@chatjs/viewer-action`. Test adding and removing the plugin in each starter. A descriptor can require both a host and capabilities. Both constraints must match.
+
+Split out an integration when a second app needs different slots, queries or navigation.
+
+- Keep one plugin directory and one public ID. Put differences under `integrations/<interface>/`, using the app's `plugins.host` value. The source index includes common files and the selected integration. Both install under `chatjs/plugins/<id>/`. An `adapters/` directory at either level maps to the app root. Duplicate destinations fail during catalog generation.
+- Declare one `definePluginItem` per interface in the same [manifest](src/plugins/search/manifest.ts). Pass the same `name` and a different `integration` to each. List only the dependencies and schemas each consumes. Register the items in [the catalog](src/plugins/catalog.ts). The CLI resolves the public ID at installation. Use exact published item addresses in `registryDependencies`.
+- Use ordinary props and callbacks for app data. Search shares [one hook](src/ui/search/use-search.ts) through `@chatjs/search-ui`. Board maps its existing thread API to pages. Chat contributes an index and a router. Neither starter needs Search code to render an empty slot.
+- Run `bun demo:sync`, the other starter's `host:sync`, and `bun run --cwd apps/site sync:create`. Check empty and isolated installs, data access, selection, and removal with the packed CLI. Run `bun architecture:inventory --check` to catch private imports.
 
 ### Conversation creation
 

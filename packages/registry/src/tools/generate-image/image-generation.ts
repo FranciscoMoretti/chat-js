@@ -1,4 +1,4 @@
-import { imageArtifactsSchema } from "@/chatjs/core/artifacts/images";
+import { imageArtifactsSchema } from "@/chatjs/integrations/artifacts/images";
 import { keyFromFileUrl } from "@/lib/file-url";
 import { generateImage, generateText } from "ai";
 import type { FileUIPart } from "ai";
@@ -52,6 +52,7 @@ interface ImageGenerationOptions {
   readonly startMs: number;
   readonly costAccumulator?: Readonly<MediaGeneration["costAccumulator"]>;
   readonly abortSignal?: Readonly<AbortSignal>;
+  readonly readFile: MediaGeneration["readFile"];
   readonly storeFile: ImageStoreFile;
   readonly modelProvider: Readonly<ToolModelProvider>;
 }

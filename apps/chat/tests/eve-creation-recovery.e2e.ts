@@ -21,8 +21,8 @@ const native = vi.hoisted(() => ({
   request: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
+vi.mock("../lib/eve/readiness", () => ({ assertAgentConfigured: vi.fn() }));
 vi.mock("../lib/eve/server", () => ({
-  assertEveConfigured: vi.fn(),
   eveRequest: native.request,
 }));
 vi.mock("../lib/eve/model-selection", () => ({

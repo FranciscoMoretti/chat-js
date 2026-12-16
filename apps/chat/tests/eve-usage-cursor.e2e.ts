@@ -19,7 +19,7 @@ import { reconcileEveUsage } from "../lib/eve/reconcile-usage";
 import { assertEveTestDatabase } from "./eve-test-database";
 
 vi.mock("server-only", () => ({}));
-vi.mock("../lib/eve/server", () => ({ assertEveConfigured: vi.fn() }));
+vi.mock("../lib/eve/readiness", () => ({ assertAgentConfigured: vi.fn() }));
 
 const transport = vi.hoisted(() => ({
   stream:

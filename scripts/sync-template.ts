@@ -118,22 +118,6 @@ const electronTemplateDir = join(
   "electron"
 );
 
-const removeTemplateReferences = async (destination: string): Promise<void> => {
-  await rename(
-    join(destination, "playwright.chat.config.ts"),
-    join(destination, "playwright.config.ts")
-  );
-  const headerPath = join(destination, "components", "header-actions.tsx");
-  const header = await readFile(headerPath, "utf-8");
-  await writeFile(
-    headerPath,
-    header
-      .replace('import { DocsLink } from "@/components/docs-link";\n', "")
-      .replace('import { GitHubLink } from "@/components/github-link";\n', "")
-      .replaceAll(/\s*<(?:DocsLink|GitHubLink) \/>/gu, "")
-  );
-};
-
 const rewriteTemplateStyles = async (destination: string): Promise<void> => {
   // Replace monorepo-aware @source paths with single-app path in chatjs.css
   const globalsCssPath = join(destination, "app", "chatjs.css");
@@ -168,7 +152,10 @@ const applyTemplateTransforms = async (
   await copyDevelopmentSupervisor(rootDir, destination);
   await normalizeScaffoldContent(destination);
   if (product === "chat") {
-    await removeTemplateReferences(destination);
+    await rename(
+      join(destination, "playwright.chat.config.ts"),
+      join(destination, "playwright.config.ts")
+    );
     await cp(join(rootDir, "packages/cli/starter"), destination, {
       recursive: true,
     });
@@ -268,11 +255,14 @@ const copyProduct =
         return isBoardChannelPath(name.slice(boardAgentRoot.length + 1));
       },
     });
-    if (product !== "chat") {
-      await cp(join(rootDir, "packages/web/starter"), destination, {
-        recursive: true,
-      });
-    }
+    await cp(join(rootDir, "packages/web/starter"), destination, {
+      recursive: true,
+    });
+    // Oxlint only permits typeAware in the project root config.
+    await rename(
+      join(destination, "oxlint.standalone.ts"),
+      join(destination, "oxlint.config.ts")
+    );
     if (product === "board") {
       await Promise.all(
         [...boardSources].map(async ([file, source]) => {

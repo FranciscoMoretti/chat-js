@@ -137,11 +137,11 @@
     },
     "base/search-command.tsx": {
       "source": "packages/registry/src/ui/search/search-command.tsx",
-      "sha256": "d11cfc370df75547e70bfb638ee4070fdd4ad71f6455b4b5ae047e5c0725f756",
-      "adaptedSha256": "edea32bd8e260b8821c7ba4a8ce26b47b255e2e19fa09774bf7a1278360323a8"
+      "sha256": "4f80dd52bd29be623d2d1cf86448713465f4acaa089c14233744f58ef89e54dc",
+      "adaptedSha256": "2c07a7bd9243058fe82065202dca936fe587968ec5a1795811437b4efb57c200"
     },
     "base/search-surface.tsx": {
-      "source": "packages/registry/src/plugins/search/src/search-surface.tsx",
+      "source": "packages/registry/src/plugins/search/integrations/conversation/search-surface.tsx",
       "sha256": "ae0dc9541500c74e639616752dc44788f28cf2d30a24219e6c712bbe94e64daa",
       "adaptedSha256": "1c62c6cb02475a779826dcbd4622378f651dc8f0d833d4655dde38c37f3c4996"
     },
@@ -291,7 +291,7 @@
       "adaptedSha256": "088a0379c48cf5c856b7e182ebabd7ecc41b0dd298fc9cf794b34f718c765f74"
     },
     "radix/search-surface.tsx": {
-      "source": "packages/registry/src/plugins/search/src/search-surface.radix.tsx",
+      "source": "packages/registry/src/plugins/search/integrations/conversation/search-surface.radix.tsx",
       "sha256": "f1575cdf9b620972e62d3c95acab17d8f7713d812e941947b8f86756f86d8ef8",
       "adaptedSha256": "41d228fa8f9db00fbfacab7fe634950400e0fb0fef50df21a2145949c9fd770d"
     },
@@ -440,11 +440,11 @@
     },
     "ui-sdk/search-command.tsx": {
       "source": "packages/registry/src/ui/search/search-command.ui-sdk.tsx",
-      "sha256": "3ab3176d3ed405ed0863f3bd1794fea14fbaf129bf2c62820e13d4df1061b4bb",
-      "adaptedSha256": "f018de44cfb24054edbb69c7f1eec2dfb77fc6a35495b533219ffb56e862bc50"
+      "sha256": "027818104acee5bdfa638e711a9ab336af25989122cc4a237697543c34c5fa3e",
+      "adaptedSha256": "14e8c66981e632b2ec3f59a8682ee65a5eeeb538be5bf28474a0368c58869a7b"
     },
     "ui-sdk/search-surface.tsx": {
-      "source": "packages/registry/src/plugins/search/src/search-surface.ui-sdk.tsx",
+      "source": "packages/registry/src/plugins/search/integrations/conversation/search-surface.ui-sdk.tsx",
       "sha256": "76c5a3bd2cb2ce35ed9b96aa6458cc47e10973d895da7dcec530877502a4ad2b",
       "adaptedSha256": "451f8f7eaffa53860a570cc5ce6adf356c4a5cd0bad5d15cd81447a3fa963a9f"
     },

@@ -9,7 +9,8 @@ export default defineConfig({
   // Oxlint does not inherit ignorePatterns from extended configs.
   ignorePatterns: [
     ...(core.ignorePatterns ?? []),
-    // shadcn-installed Code Block dependencies; keep upstream source unchanged.
+    // Keep native shadcn files unchanged.
+    "hooks/use-mobile.ts",
     "hooks/use-highlighted-code.ts",
     "lib/highlighter.tsx",
     // Library-installed components and generator-owned registrations.
@@ -23,6 +24,7 @@ export default defineConfig({
     ".eve/**",
     "tests/eve-results/**",
   ],
+  options: { typeAware: true },
   overrides: [
     // EVE uses discovered tool filenames verbatim as public tool IDs.
     {

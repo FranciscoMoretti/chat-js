@@ -1,0 +1,38 @@
+# Chat
+
+This project runs a Next.js app and one EVE agent. Start with the application source below. The CLI only regenerates registrations when you change the installed features.
+
+## Run locally
+
+Read [HOSTING.md](./HOSTING.md) for the services selected for this project. Copy `.env.example` to `.env.local` if you haven't already, and fill in the required values. Use separate secrets for sign-in and the worker.
+
+With Bun, run the following commands from the project root. The setup command applies database migrations, so check the database URL first.
+
+```sh
+bun install
+bun run check-env
+bun run setup
+bun run dev
+```
+
+## Where to make changes
+
+| To change | Start here |
+| --- | --- |
+| App name, sign-in providers and upload limits | `app.config.ts` |
+| Models and agent defaults | `agent.config.ts` |
+| Agent instructions, hooks and tools | `agent/` |
+| Routes and page layout | `app/` |
+| Sidebar, messages and header | `components/chat/chat-sidebar.tsx`, `components/chat/chat-message-list.tsx`, `components/header-actions.tsx` |
+| Composer button order | `composer-controls.ts` |
+| Shared UI and theme | `components/ui/`, `app/globals.css` |
+| Application policies and registrations | `integrations/` |
+| Database tables | `lib/db/schema.ts` and each installed plugin's schema |
+
+## Keep features installable
+
+Move and restyle the UI freely. Keep the typed mounts from `components/chat-slots.tsx` where you want features to appear. For example, Search needs `SidebarHeaderItems` connected to the current owner and chat selection. You can place it inside your own navigation component.
+
+Installed source lives in `chatjs/plugins/` and `chatjs/tools/`. Shared source arrives with the features that use it. Review your local changes with `chat-js status`. Run `chat-js sync` after changing plugin entry files. Edit the source or mounts directly and leave `chatjs/generated/` to the CLI.
+
+Run `bun run test:types`, `bun run test:unit` and `bun run lint` before deploying. See [scheduled cleanup](./docs/cleanup.md) for maintenance.
