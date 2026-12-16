@@ -1,4 +1,4 @@
-import { CreationConflictError } from "@/lib/db/creation-conflict-error";
+import { CreationConflictError } from "@/chatjs/core/chat/contracts";
 import { CreationRejectedError } from "@/lib/eve/creation-contract";
 import { EveWorkspaceBusyError } from "../db/eve-workspace-turns";
 import { EveForkBoundaryError } from "./fork-boundary-error";

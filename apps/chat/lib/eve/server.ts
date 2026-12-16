@@ -1,26 +1,6 @@
 import type { UiToolName } from "@/lib/ai/types";
-import { getEveEnv } from "@/lib/eve/connection-env";
 import { getEveConnectionOptions } from "./connection-options";
-import { resolveWorkflowWorld } from "./world-config";
-
-const assertEveConfigured = (): void => {
-  const env = getEveEnv();
-  if (
-    !(
-      typeof env.EVE_INTERNAL_ORIGIN === "string" &&
-      env.EVE_INTERNAL_ORIGIN !== "" &&
-      typeof env.EVE_GATEWAY_SECRET === "string" &&
-      env.EVE_GATEWAY_SECRET !== "" &&
-      (resolveWorkflowWorld(env) === "vercel" ||
-        (typeof env.WORKFLOW_POSTGRES_URL === "string" &&
-          env.WORKFLOW_POSTGRES_URL !== ""))
-    )
-  ) {
-    throw new Error(
-      "Configure the Eve origin, gateway secret and local workflow database (outside Vercel) before starting a conversation."
-    );
-  }
-};
+import { assertAgentConfigured } from "./readiness";
 
 const eveRequest = async (
   owner: string,
@@ -30,7 +10,7 @@ const eveRequest = async (
   modelId?: string,
   selectedTool?: UiToolName
 ): Promise<Response> => {
-  assertEveConfigured();
+  assertAgentConfigured();
   const connection = getEveConnectionOptions(owner);
   const headers = new Headers({
     ...connection.headers,
@@ -58,4 +38,4 @@ const eveRequest = async (
     redirect: "error",
   });
 };
-export { assertEveConfigured, eveRequest };
+export { eveRequest };

@@ -9,7 +9,7 @@ import {
   getDeletingEveConversationForSession,
 } from "@/lib/db/eve-queries";
 
-import { assertEveConfigured } from "./server";
+import { assertAgentConfigured } from "./readiness";
 import { getEveConnectionOptions } from "./connection-options";
 import { ingestEveUsage } from "./usage";
 import { reconcileEveSubagentUsage } from "./reconcile-subagent-usage";
@@ -91,7 +91,7 @@ const retireEveSessionForDeletion = async (
   ownerId: string,
   sessionId: string
 ): Promise<SessionSnapshot> => {
-  assertEveConfigured();
+  assertAgentConfigured();
 
   const conversation = await getDeletingEveConversationForSession(
     ownerId,
@@ -125,7 +125,7 @@ const retireEveFamilyForDeletion = async (
   | NonNullable<Awaited<ReturnType<typeof beginEveConversationDeletion>>>
   | undefined
 > => {
-  assertEveConfigured();
+  assertAgentConfigured();
   const lifecycle = requireEveDeletionLifecycle();
   await lifecycle.check();
   const family = await beginEveConversationDeletion(ownerId, branchId);

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { assertEveConfigured, eveRequest } from "./server";
+import { eveRequest } from "./server";
+import { assertAgentConfigured } from "./readiness";
 
 const FIRST_CALL = 0;
 const URL_ARGUMENT = 0;
@@ -107,8 +108,8 @@ it("routes the real SDK directly to the starter's worker", async () => {
 });
 it("requires a workflow database locally but not on managed Vercel", () => {
   mocks.env.WORKFLOW_POSTGRES_URL = "";
-  expect(assertEveConfigured).toThrow("local workflow database");
+  expect(assertAgentConfigured).toThrow("local workflow database");
   mocks.env.VERCEL = "1";
   mocks.env.VERCEL_ENV = "preview";
-  expect(assertEveConfigured).not.toThrow();
+  expect(assertAgentConfigured).not.toThrow();
 });

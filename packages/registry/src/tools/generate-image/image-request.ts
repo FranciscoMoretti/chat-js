@@ -31,7 +31,13 @@ interface ImageRequest {
 const createImageRequest = (
   prompt: string,
   context: Readonly<MediaContext>,
-  { costAccumulator, modelProvider, selectedModel, storeFile }: MediaGeneration
+  {
+    costAccumulator,
+    modelProvider,
+    readFile,
+    selectedModel,
+    storeFile,
+  }: MediaGeneration
 ): ImageRequest => {
   const { attachments, lastGeneratedImage } = readToolImages();
   const startMs = Date.now();
@@ -51,6 +57,7 @@ const createImageRequest = (
           : "generate",
       modelProvider,
       prompt,
+      readFile,
       startMs,
       storeFile,
     },

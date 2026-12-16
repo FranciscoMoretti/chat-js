@@ -1,7 +1,7 @@
 import { Client } from "eve/client";
 import type { SessionSnapshot } from "eve/client";
 import { getEveConnectionOptions } from "./connection-options";
-import { assertEveConfigured } from "./server";
+import { assertAgentConfigured } from "./readiness";
 
 /** Read an existing session using the owner and session ID from an authorized binding.
  * Callers decide access and how to project the events. An unavailable history must
@@ -16,7 +16,7 @@ export const readConversationSnapshot = async ({
   readonly sessionId: string;
   readonly timeoutMs: number;
 }): Promise<SessionSnapshot> => {
-  assertEveConfigured();
+  assertAgentConfigured();
   const client = new Client(getEveConnectionOptions(ownerId));
   return await client.sessions
     .attach(sessionId)

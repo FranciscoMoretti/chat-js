@@ -1,3 +1,4 @@
+import type * as GeneratedFiles from "@/chatjs/integrations/chat/generated-files";
 import { MockImageModelV3, MockLanguageModelV3 } from "ai/test";
 import { beforeEach, expect, it, vi } from "vitest";
 import { generateImageResult } from "./schemas";
@@ -9,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   catalog: vi.fn(),
   definition: vi.fn(),
   download: vi.fn(),
+  access: vi.fn(),
+  resolve: vi.fn(),
   image: vi.fn(),
   images: vi.fn(),
   languageModel: vi.fn(),
@@ -30,12 +33,16 @@ vi.mock("@/chatjs/integrations/media/tool-models", () => ({
     getModelDefinition: mocks.definition,
   },
 }));
-vi.mock(
-  "@/chatjs/integrations/chat/generated-files",
-  (): { eveGeneratedFileUploader: () => typeof mocks.upload } => ({
-    eveGeneratedFileUploader: () => mocks.upload,
-  })
-);
+vi.mock("@/lib/db/eve-files", () => ({
+  withEveConversationFile: mocks.access,
+}));
+vi.mock("@/lib/eve/conversation-scope", () => ({
+  resolveEveConversationScope: mocks.resolve,
+}));
+vi.mock("@/chatjs/integrations/chat/generated-files", async (original) => ({
+  ...(await original<typeof GeneratedFiles>()),
+  eveGeneratedFileUploader: () => mocks.upload,
+}));
 vi.mock("@/lib/eve/tool-image-context", () => ({
   readToolImages: mocks.images,
 }));
@@ -193,17 +200,64 @@ it.each([
     expect(mocks.image).not.toHaveBeenCalled();
   }
 );
-it("reads approved uploads directly from storage", async () => {
+const storedImage = "/api/files/abcdefghijklmnopqrstuvwx.png";
+const imageOwner = {
+  authenticator: "chatjs-gateway",
+  attributes: {},
+  principalId: "owner",
+  principalType: "user" as const,
+};
+const editStoredImage = async (principalId = "owner") => {
   mocks.images.mockReturnValue({
     attachments: [],
-    lastGeneratedImage: {
-      imageUrl: "/api/files/abcdefghijklmnopqrstuvwx.png",
-      name: "image",
-    },
+    lastGeneratedImage: { imageUrl: storedImage, name: "image" },
   });
+  mocks.resolve.mockResolvedValue({ ownerId: "owner", branchId: "branch" });
+  return await execute(
+    testToolContext({
+      session: {
+        id: "session",
+        turn: { id: "turn", sequence: 1 },
+        auth: {
+          current: { ...imageOwner, principalId },
+          initiator: imageOwner,
+        },
+      },
+    })
+  );
+};
+it("reads an edit image inside the owner's active conversation", async () => {
+  mocks.access.mockImplementation(
+    async (_owner, _branch, _key, read: () => Promise<Buffer>) => await read()
+  );
   mocks.download.mockResolvedValue(new Blob(["stored"]));
-  await execute();
+  await editStoredImage();
+  expect(mocks.resolve).toHaveBeenCalledWith(
+    "owner",
+    "session",
+    expect.any(AbortSignal)
+  );
+  expect(mocks.access).toHaveBeenCalledWith(
+    "owner",
+    "branch",
+    "abcdefghijklmnopqrstuvwx.png",
+    expect.any(Function)
+  );
   expect(mocks.download).toHaveBeenCalledWith("abcdefghijklmnopqrstuvwx.png");
+});
+it("rejects a changed principal before reading an edit image", async () => {
+  await expect(editStoredImage("other")).rejects.toThrow("authority");
+  expect(mocks.resolve).not.toHaveBeenCalled();
+  expect(mocks.download).not.toHaveBeenCalled();
+  expect(mocks.image).not.toHaveBeenCalled();
+});
+it("never downloads an edit image outside the conversation", async () => {
+  mocks.access.mockRejectedValue(
+    new Error("File is unavailable in this conversation.")
+  );
+  await expect(editStoredImage()).rejects.toThrow("unavailable");
+  expect(mocks.download).not.toHaveBeenCalled();
+  expect(mocks.image).not.toHaveBeenCalled();
 });
 it("missing provider pricing stays unknown", async () => {
   mocks.catalog.mockRejectedValue(new Error("Catalog unavailable"));

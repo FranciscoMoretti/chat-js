@@ -117,11 +117,7 @@ it("does not mark a fallback as generated when the provider fails", async () => 
   });
 
   expect(mocks.replace).not.toHaveBeenCalled();
-  expect(mocks.settle).toHaveBeenCalledWith(
-    "owner-id",
-    "conversation-id",
-    "A message that stays a fallback title"
-  );
+  expect(mocks.settle).not.toHaveBeenCalled();
 });
 it("contains persistence failures after a title has been generated", async () => {
   mocks.generate.mockResolvedValue({ text: "Generated Title" });

@@ -58,6 +58,7 @@ const interfaces: Readonly<Record<string, readonly string[]>> = {
     "sessionEndpoint",
   ],
   "lib/eve/conversation-scope.ts": ["resolveEveConversationScope"],
+  "lib/eve/readiness.ts": ["assertAgentConfigured"],
   "lib/eve/conversation-snapshot.ts": ["readConversationSnapshot"],
   "lib/eve/start-conversation.ts": ["startConversation"],
   "lib/eve/local-deletion-available.ts": ["localCleanupAvailable"],
@@ -309,6 +310,19 @@ const toolAccess = (from: Readonly<OwnedFile>, path: string, symbol: string) =>
     (path === "lib/eve/tool-model-output.ts" &&
       symbol === "toolResultToModelOutput"));
 
+// Only the read-only transcript adapter composes Chat's list and scroll surface.
+const transcriptAccess = (
+  from: Readonly<OwnedFile>,
+  path: string,
+  symbol: string
+) =>
+  from.path === "chatjs/integrations/chat/chat-transcript.tsx" &&
+  from.owners.includes("chat-transcript") &&
+  ((path === "components/chat/chat-message-list.tsx" &&
+    symbol === "ChatMessageList") ||
+    (path === "components/chat/transcript-viewport.tsx" &&
+      symbol === "TranscriptViewport"));
+
 const serverIntegrationAccess = (
   from: Readonly<OwnedFile>,
   path: string,
@@ -349,6 +363,9 @@ const crossingStatus = (
     return "public-core-contract";
   }
   if (to.kind === "core") {
+    if (transcriptAccess(from, to.path, symbol)) {
+      return "public-core-contract";
+    }
     if (serverIntegrationAccess(from, to.path, symbol)) {
       return "server-integration";
     }
@@ -384,6 +401,7 @@ const crossingStatus = (
 export { crossingStatus };
 
 const serverOnly = new Set([
+  "lib/eve/readiness.ts",
   "lib/eve/connection-env.ts",
   "lib/eve/connection-options.ts",
   "lib/agent-config.ts",

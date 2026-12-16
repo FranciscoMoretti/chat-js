@@ -1,8 +1,1 @@
-[
-  "chat/chatjs/integrations/chat/chat-transcript.tsx -> components/chat/chat-message-list.tsx # ChatMessageList",
-  "chat/chatjs/integrations/chat/chat-transcript.tsx -> components/chat/transcript-viewport.tsx # TranscriptViewport",
-  "chat/chatjs/plugins/ai-titles/generate-title.ts -> lib/db/eve-title.ts # settleEveRootFallbackTitle",
-  "chat/chatjs/plugins/parallel-responses/chat-server.ts -> lib/db/creation-conflict-error.ts # CreationConflictError",
-  "chat/chatjs/plugins/search/backfill.ts -> lib/eve/server.ts # assertEveConfigured",
-  "chat/chatjs/tools/generate-image/image-input.ts -> lib/file-storage.ts # downloadFile"
-]
+[]

@@ -12,7 +12,7 @@ import { executeEveConversationCreation } from "./execute-conversation-creation"
 import { eveMessageFileKeys } from "./file-references";
 import { loadEveModelDefinition } from "./model-selection";
 import { prepareEveMessage } from "./prepare-message";
-import { assertEveConfigured } from "./server";
+import { assertAgentConfigured } from "./readiness";
 import {
   EveUsageReconciliationBusyError,
   eveUsageBusyResponse,
@@ -25,7 +25,7 @@ export const createEveConversationOperation = async (
   input: ReadonlyNativeSurface<z.infer<typeof createConversationInput>>
 ): Promise<Response> => {
   try {
-    assertEveConfigured();
+    assertAgentConfigured();
   } catch {
     return Response.json(
       { error: "The agent worker is not configured." },

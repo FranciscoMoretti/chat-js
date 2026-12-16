@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { eveRequest } from "./server";
 import type { createEveConversation } from "../db/eve-queries";
 
-import { CreationConflictError } from "@/lib/db/creation-conflict-error";
+import { CreationConflictError } from "@/chatjs/core/chat/contracts";
 import { CreationRejectedError } from "@/lib/eve/creation-contract";
 
 import { createEveConversationOperation } from "./create-conversation-operation";
@@ -25,8 +25,8 @@ const mocks = vi.hoisted(() => ({
     >(),
   source: vi.fn(),
 }));
+vi.mock("./readiness", () => ({ assertAgentConfigured: vi.fn() }));
 vi.mock("./server", () => ({
-  assertEveConfigured: vi.fn(),
   eveRequest: mocks.request,
 }));
 vi.mock("@/lib/db/eve-dispatch", async (original) => ({

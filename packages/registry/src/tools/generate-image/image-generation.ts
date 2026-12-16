@@ -52,6 +52,7 @@ interface ImageGenerationOptions {
   readonly startMs: number;
   readonly costAccumulator?: Readonly<MediaGeneration["costAccumulator"]>;
   readonly abortSignal?: Readonly<AbortSignal>;
+  readonly readFile: MediaGeneration["readFile"];
   readonly storeFile: ImageStoreFile;
   readonly modelProvider: Readonly<ToolModelProvider>;
 }

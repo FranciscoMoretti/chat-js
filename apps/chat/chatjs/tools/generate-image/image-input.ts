@@ -1,12 +1,15 @@
 import type { FileUIPart } from "ai";
-import { downloadFile } from "@/lib/file-storage";
+import type { MediaGeneration } from "@/chatjs/integrations/media/media-generation";
 import { getBaseUrl } from "@/lib/url";
 import { keyFromFileUrl } from "@/lib/file-url";
 
 const INLINE_IMAGE =
   /^data:image\/(?:png|jpeg|webp|gif);base64,(?<base64>[A-Za-z0-9+/=]+)$/u;
 
-const fetchImageBuffer = async (value: string): Promise<Buffer> => {
+const fetchImageBuffer = async (
+  value: string,
+  readFile: MediaGeneration["readFile"]
+): Promise<Buffer> => {
   // Inline images do not initiate a network request.
   const { groups } = INLINE_IMAGE.exec(value) ?? {};
   if (groups && typeof groups.base64 === "string" && groups.base64 !== "") {
@@ -25,23 +28,23 @@ const fetchImageBuffer = async (value: string): Promise<Buffer> => {
       "Image editing only accepts uploaded ChatJS files or inline images."
     );
   }
-  // Read the configured storage directly. Never follow user-supplied URLs or redirects.
-  const file = await downloadFile(key);
-  return Buffer.from(await file.arrayBuffer());
+  return await readFile(key);
 };
 const collectEditImages = async ({
   imageParts,
+  readFile,
   lastGeneratedImage,
 }: Readonly<{
+  readFile: MediaGeneration["readFile"];
   imageParts: readonly Readonly<Pick<FileUIPart, "url">>[];
   lastGeneratedImage: Readonly<{ imageUrl: string }> | null;
 }>): Promise<Buffer[]> =>
   await Promise.all([
     ...(lastGeneratedImage
-      ? [fetchImageBuffer(lastGeneratedImage.imageUrl)]
+      ? [fetchImageBuffer(lastGeneratedImage.imageUrl, readFile)]
       : []),
     ...imageParts.map(
-      async (imagePart) => await fetchImageBuffer(imagePart.url)
+      async (imagePart) => await fetchImageBuffer(imagePart.url, readFile)
     ),
   ]);
 export { collectEditImages };

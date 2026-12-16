@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
-import { CreationConflictError } from "@/lib/db/creation-conflict-error";
+import { CreationConflictError } from "@/chatjs/core/chat/contracts";
 import { db } from "@/lib/db/client";
 import {
   hasRetiredGroupMember,
