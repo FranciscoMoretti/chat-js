@@ -18,6 +18,15 @@ import { preflight } from "./preflight";
 import { hash, readReceipt, readSourceBaselines } from "./source-receipt";
 import { assertUiCompatibility } from "./ui-compatibility";
 
+// Receipts retain the publisher's path, while ownership and compiler lookups
+// must agree on when two paths refer to the same destination.
+const pathKey = (file: string) => {
+  const normalized = path.normalize(file);
+  return ts.sys.useCaseSensitiveFileNames
+    ? normalized
+    : normalized.toLowerCase();
+};
+
 // Check the proposed source against the actual app, including customized types,
 // aliases and re-exports. No plugin code runs and no temporary app is written.
 const pluginProgram = (cwd: string, proposed: ReadonlyMap<string, string>) => {
@@ -37,22 +46,22 @@ const pluginProgram = (cwd: string, proposed: ReadonlyMap<string, string>) => {
     throw new Error("Cannot check plugin compatibility without tsconfig.json.");
   }
   const host = ts.createCompilerHost(config.options);
-  // TypeScript uses slash-separated paths on Windows too. Resolve lookup
-  // keys with the same separator and case rules as this compiler host.
-  const key = (file: string) => host.getCanonicalFileName(path.normalize(file));
-  const files = new Map([...proposed].map(([file, text]) => [key(file), text]));
+  const files = new Map(
+    [...proposed].map(([file, text]) => [pathKey(file), text])
+  );
   const directories = new Set<string>();
   for (const file of files.keys()) {
     let parent = path.dirname(file);
-    while (parent !== key(cwd) && parent !== path.dirname(parent)) {
+    while (parent !== pathKey(cwd) && parent !== path.dirname(parent)) {
       directories.add(parent);
       parent = path.dirname(parent);
     }
   }
   host.directoryExists = (dir) =>
-    directories.has(key(dir)) || ts.sys.directoryExists(dir);
-  host.fileExists = (file) => files.has(key(file)) || ts.sys.fileExists(file);
-  host.readFile = (file) => files.get(key(file)) ?? ts.sys.readFile(file);
+    directories.has(pathKey(dir)) || ts.sys.directoryExists(dir);
+  host.fileExists = (file) =>
+    files.has(pathKey(file)) || ts.sys.fileExists(file);
+  host.readFile = (file) => files.get(pathKey(file)) ?? ts.sys.readFile(file);
   const roots = [...proposed.keys()].filter((file) =>
     /\.[cm]?[jt]sx?$/u.test(file)
   );
@@ -61,7 +70,7 @@ const pluginProgram = (cwd: string, proposed: ReadonlyMap<string, string>) => {
     config.options,
     host
   );
-  return { program, host, roots };
+  return { program, host };
 };
 
 const checkPluginTypes = (
@@ -124,13 +133,20 @@ export const checkHostImports = async (
   if (plan.plugins.length === 0) {
     return;
   }
-  const owned = new Set(plan.plugins.flatMap(pluginSourceFiles));
+  const owned = new Set(
+    plan.plugins
+      .flatMap(pluginSourceFiles)
+      .map((file) => pathKey(path.join(cwd, file)))
+  );
   const candidates = new Map<string, string>();
   for (const item of plan.items) {
     for (const file of item.files ?? []) {
-      const target = file.target?.slice(2) ?? "";
-      if (owned.has(target) && file.content !== undefined) {
-        candidates.set(target, file.content);
+      if (
+        file.target?.startsWith("~/") === true &&
+        file.content !== undefined &&
+        file.content !== ""
+      ) {
+        candidates.set(file.target.slice(2), file.content);
       }
     }
   }
@@ -144,15 +160,17 @@ export const checkHostImports = async (
       return [destination, local?.toString() ?? published] as const;
     })
   );
-  const incoming = new Map(
-    sources.filter(([, content]) => content.includes("@/lib/"))
+  // A shared item may supply a library that the plugin imports. Resolve
+  // against the entire install, but inspect only the plugin's bindings.
+  const inspected = sources.filter(
+    ([file, content]) => owned.has(pathKey(file)) && content.includes("@/lib/")
   );
-  if (incoming.size === 0) {
+  if (inspected.length === 0) {
     return;
   }
-  const { program, roots } = pluginProgram(cwd, incoming);
+  const { program } = pluginProgram(cwd, new Map(sources));
   const checker = program.getTypeChecker();
-  for (const file of roots) {
+  for (const [file] of inspected) {
     const source = program.getSourceFile(file);
     for (const statement of source?.statements ?? []) {
       if (
@@ -169,15 +187,17 @@ const diffPlugin = async (
   cwd: string,
   descriptor: string,
   previousPaths: ReadonlySet<string>,
-  proposed: Map<string, string>,
+  sources: ReadonlyMap<string, string>,
   report: (line: string) => void
 ) => {
   const receipt = await readReceipt(cwd);
   const baselines = await readSourceBaselines(cwd);
   const changes = new Set<string>();
   const conflicts: string[] = [];
-  for (const [destination, content] of proposed) {
-    const target = path.relative(cwd, destination).split(path.sep).join("/");
+  const proposed = new Map<string, string>();
+  for (const [target, content] of sources) {
+    const destination = path.join(cwd, target);
+    proposed.set(destination, content);
     // oxlint-disable-next-line no-await-in-loop -- Report one ordered diff at a time.
     const local = await optionalFile(destination);
     const before = baselines[target];
@@ -208,7 +228,7 @@ const diffPlugin = async (
     }
 
     if (local?.toString() !== content) {
-      changes.add(target);
+      changes.add(pathKey(target));
       report(
         createPatch(
           target,
@@ -225,26 +245,27 @@ const diffPlugin = async (
       `Cannot safely upgrade ${descriptor}. Modified, missing or untracked: ${conflicts.join(", ")}. Use add --files-only to merge manually. No files changed.`
     );
   }
-  return { changes, receipt };
+  return { changes, receipt, proposed };
 };
 
 const validateTargets = (
-  cwd: string,
   plugin: Plan["plugins"][number],
   descriptor: string,
   incoming: ReadonlySet<string>,
   files: NonNullable<Plan["items"][number]["files"]>
 ) => {
-  const proposed = new Map<string, string>();
+  const sources = new Map<string, string>();
+  const destinations = new Set<string>();
   for (const file of files) {
     const target = file.target?.slice(2) ?? "";
-    const destination = path.join(cwd, target);
+    if (file.content === undefined || file.content.trim() === "") {
+      throw new Error(`Cannot upgrade empty plugin source: ${file.path}.`);
+    }
     if (
       file.type !== "registry:file" ||
       file.target !== `~/${target}` ||
       !incoming.has(target) ||
-      file.content === undefined ||
-      proposed.has(destination) ||
+      destinations.has(pathKey(target)) ||
       (!target.startsWith(`chatjs/plugins/${plugin.id}/`) &&
         !target.startsWith("app/") &&
         !target.startsWith("agent/"))
@@ -260,12 +281,13 @@ const validateTargets = (
     ) {
       throw new Error(`${descriptor} disagrees with registry metadata.`);
     }
-    proposed.set(destination, file.content);
+    destinations.add(pathKey(target));
+    sources.set(target, file.content);
   }
-  if (proposed.size !== incoming.size) {
+  if (sources.size !== incoming.size) {
     throw new Error(`Incomplete registry source for ${plugin.id}.`);
   }
-  return proposed;
+  return sources;
 };
 
 // Upgrade one plugin. Shared primitives, other plugins and native dependencies
@@ -321,19 +343,21 @@ export const reviewPluginUpgrade = async (
       `This release retires ${retired.join(", ")}. Review imports and schemas manually with add --files-only before removing source.`
     );
   }
-  const proposed = validateTargets(cwd, plugin, descriptor, incoming, files);
-  const { changes, receipt } = await diffPlugin(
+  const sources = validateTargets(plugin, descriptor, incoming, files);
+  const { changes, receipt, proposed } = await diffPlugin(
     cwd,
     descriptor,
     previousPaths,
-    proposed,
+    sources,
     report
   );
   for (const other of installed) {
     if (other.id === id) {
       continue;
     }
-    const shared = pluginSourceFiles(other).find((file) => changes.has(file));
+    const shared = pluginSourceFiles(other).find((file) =>
+      changes.has(pathKey(file))
+    );
     if (shared !== undefined) {
       throw new Error(
         `Cannot upgrade shared source ${shared} also owned by ${other.id}. Use add --files-only to integrate manually.`
@@ -360,7 +384,9 @@ export const reviewPluginUpgrade = async (
     name: root.item.name,
     type: "registry:item" as const,
     meta: root.item.meta,
-    files: files.filter((file) => changes.has(file.target?.slice(2) ?? "")),
+    files: files.filter((file) =>
+      changes.has(pathKey(file.target?.slice(2) ?? ""))
+    ),
   };
   return {
     ...plan,

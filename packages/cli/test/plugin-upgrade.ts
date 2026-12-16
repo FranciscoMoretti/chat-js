@@ -32,6 +32,7 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
     const { style = "blue", dropSchema, dependencies = [], badUi } = options;
     const extra = `${root}/extra.ts`;
     const nextSchema = options.extraSchema === extra;
+    const helper = nextSchema ? [`${root}/./helper.ts`] : [];
     const plugin = {
       contractVersion: 3,
       kind: "plugin",
@@ -39,6 +40,7 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
       id: "studio-notes",
       files: [
         view,
+        ...helper,
         ...(nextSchema ? [extra] : []),
         local,
         `${root}/schema.ts`,
@@ -59,6 +61,7 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
     const files = [
       [descriptor, JSON.stringify(plugin)],
       [view, content],
+      ...helper.map((target) => [target, "export const enabled = true;\n"]),
       ...(nextSchema ? [[extra, "export {};\n"]] : []),
       ...(badUi === true
         ? [[`${root}/app-ui.ts`, "export const wrongName = {};\n"]]
@@ -89,6 +92,24 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
   await rejects(cli("add", source, "--yes"), /requires removedHostName/u);
   await release("0.9.1", 'import { receipt } from "@/lib/db/unavailable";\n');
   await rejects(cli("add", source, "--dry-run"), /requires receipt/u);
+  // A shared registry item can supply the very library a plugin needs.
+  const library = path.join(path.dirname(cwd), "studio-library.json");
+  await writeFile(
+    library,
+    JSON.stringify({
+      name: "studio-library",
+      type: "registry:item",
+      files: [
+        {
+          path: "lib/db/unavailable.ts",
+          target: "~/lib/db/unavailable.ts",
+          type: "registry:file",
+          content: "export const receipt = true;\n",
+        },
+      ],
+    })
+  );
+  await cli("add", source, library, "--dry-run");
   expect(await Bun.file(path.join(cwd, descriptor)).exists()).toBe(false);
   await release("1.0.0", "export const title = 'Notes';\n");
   await cli("add", source, "--yes");
@@ -96,6 +117,8 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
   const custom = 'export const style = "my-brand";\n';
   await writeFile(path.join(cwd, local), custom);
   const upgrade = ["add", source, "--upgrade", "studio-notes"];
+  await release("2.0.0-empty", "");
+  await rejects(cli(...upgrade, "--yes"), /empty plugin source/u);
   await release("2.0.0", 'export { removedHostName } from "@/lib/config";\n');
   // Ordinary add keeps local source. Only replacement would introduce the
   // publisher's missing host import.
@@ -154,6 +177,7 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
   expect(await read(descriptor)).toBe(original);
   await cli(...upgrade, "--yes");
   expect(await read(view)).toContain("config as settings");
+  expect(await read(`${root}/helper.ts`)).toContain("enabled = true");
   expect(await read(descriptor)).toContain("2.0.2");
   expect(await read(local)).toBe(custom);
   expect(await read("chatjs/generated/installed-database.ts")).toContain(
