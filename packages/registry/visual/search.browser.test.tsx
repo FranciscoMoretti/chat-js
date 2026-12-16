@@ -1,5 +1,6 @@
 import { mount, unmount } from "@/tests/visual/primitive-mount";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { takeSnapshot } from "@uiverify/vitest";
 import { act } from "react";
 import { page } from "vitest/browser";
 import { expect, test, vi } from "vitest";
@@ -94,6 +95,7 @@ test("a custom search source can retry, page, and select without stale results",
     const next = page.getByRole("option", { name: "Second" });
     await expect.element(next).toBeVisible();
     expect(page.getByRole("option").elements()).toHaveLength(2);
+    await takeSnapshot("search-paginated-results");
     await act(async () => {
       await next.click();
     });
