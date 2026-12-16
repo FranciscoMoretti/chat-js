@@ -7,7 +7,11 @@ export const imageGalleryItem = definePluginItem(
     description:
       "Browse, favorite, and download generated images from your chats.",
     dependencies: ["drizzle-orm", "lucide-react", "sonner", "zod"],
-    registryDependencies: ["@chatjs/image-actions", "@chatjs/image-viewer"],
+    registryDependencies: [
+      "@chatjs/image-artifacts",
+      "@chatjs/image-actions",
+      "@chatjs/image-viewer",
+    ],
   },
   {
     uiBase: "base",

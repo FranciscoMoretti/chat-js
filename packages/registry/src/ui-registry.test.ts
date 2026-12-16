@@ -7,7 +7,14 @@ import { registry } from "../registry";
 import { pluginDefinitionSchema, toolDefinitionSchema } from "../metadata";
 import { registryItemForUi } from "../ui-registry";
 
-test.each(["search", "sharing", "projects", "mcp"])(
+test.each([
+  "search",
+  "sharing",
+  "projects",
+  "mcp",
+  "model-preferences",
+  "parallel-responses",
+])(
   "%s declares the native primitives its installed source imports",
   async (name) => {
     const item = registry.items.find((entry) => entry.name === name);

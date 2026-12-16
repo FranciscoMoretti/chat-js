@@ -1,4 +1,4 @@
-import type { ImageArtifact } from "@/chatjs/core/artifacts/images";
+import type { ImageArtifact } from "@/chatjs/integrations/artifacts/images";
 import { createFileUrl } from "@/lib/file-url";
 
 export interface GalleryImage {

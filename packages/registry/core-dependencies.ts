@@ -82,7 +82,6 @@ export const coreDependencyNames: readonly string[] = [
   "typescript",
   "ultracite",
   "use-stick-to-bottom",
-  "usehooks-ts",
   "vaul",
   "vite-tsconfig-paths",
   "vitest",

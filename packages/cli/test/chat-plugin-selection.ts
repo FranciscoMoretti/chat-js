@@ -68,6 +68,16 @@ const verifyFeatureFiles = async (cwd: string, selection: string) => {
     ["chatjs/plugins/guest-chat/README.md", ["guest-chat"]],
     ["chatjs/plugins/projects/routes/conversation-workspace.tsx", ["projects"]],
     ["chatjs/integrations/media/media-generation.ts", []],
+    ["components/ui/command.tsx", ["search"]],
+    ["components/ui/alert-dialog.tsx", ["projects"]],
+    ["components/ui/table.tsx", ["model-preferences"]],
+    ["components/ui/switch.tsx", ["model-preferences", "parallel-responses"]],
+    [
+      "chatjs/ui/popover-button.tsx",
+      ["sharing", "projects", "model-picker", "parallel-responses"],
+    ],
+    ["chatjs/plugins/sharing/ui/dialog-button.tsx", ["sharing"]],
+    ["chatjs/integrations/artifacts/images.ts", []],
     ["components/ui/drawer.tsx", []],
     ["components/test-dom-harness.ts", []],
   ] as const;

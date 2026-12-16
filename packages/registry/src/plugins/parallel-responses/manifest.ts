@@ -16,6 +16,9 @@ export const parallelResponsesItem = definePluginItem(
       "uuid",
     ],
     registryDependencies: [
+      "dropdown-menu",
+      "label",
+      "switch",
       "button",
       "@chatjs/chat-model-selector",
       "@chatjs/model-selector-ui",

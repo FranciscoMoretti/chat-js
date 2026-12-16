@@ -11,6 +11,9 @@ import {
 } from "@chat-js/registry-validation";
 import type { ProjectFiles } from "@chat-js/registry-validation";
 import { renderValidationProject } from "../../registry/scripts/validation-project";
+import { generateInstallation } from "../../registry/scripts/installation-generator";
+import { runNativeShadcn } from "../src/helpers/initialize-shadcn";
+import { existsSync } from "node:fs";
 import { scaffoldNativeProject } from "../src/helpers/native-scaffold";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -21,7 +24,7 @@ import { writeAgentConfiguration } from "../src/helpers/agent-configuration";
 import { parsePackageJson } from "../src/helpers/package-manifest";
 import formatConfig from "../../../apps/chat/oxfmt.config";
 
-const fixture: { core?: Map<string, Uint8Array> } = {};
+const fixtures = new Map<string, Map<string, Uint8Array>>();
 // Installation bookkeeping, package-manager products and timestamped migration history
 // are independently exercised by their existing integration checks.
 const comparable = (file: string): boolean =>
@@ -50,12 +53,38 @@ export const readInstallationProject = async (
 // Predict compositions on an independently initialized native shell, just as
 // create does. Keep whole-tree comparison: copying the actual app's native files
 // or excluding all UI files would hide accidental overwrites during add/sync.
-const prepareNativeCore = async (): Promise<Map<string, Uint8Array>> => {
+const prepareNativeCore = async (
+  selection: InstallationSelection
+): Promise<Map<string, Uint8Array>> => {
+  const { items } = await generateInstallation(selection);
+  const native = [
+    ...new Set(
+      items.flatMap((item) =>
+        (item.registryDependencies ?? []).filter((id) =>
+          /^[a-z][a-z0-9-]*$/u.test(id)
+        )
+      )
+    ),
+  ].toSorted();
+  const key = native.join(",");
+  const existing = fixtures.get(key);
+  if (existing) {
+    return existing;
+  }
   const directory = await mkdtemp(path.join(tmpdir(), "chatjs-native-parity-"));
   try {
     await scaffoldNativeProject(directory, "bun", []);
+    const missing = native.filter(
+      (name) =>
+        !existsSync(path.join(directory, "components/ui", `${name}.tsx`))
+    );
+    if (missing.length > 0) {
+      await runNativeShadcn(directory, ["add", "--yes", ...missing]);
+    }
     await writeAgentConfiguration(directory, {}, "export default {};");
-    return await readInstallationProject(directory);
+    const core = await readInstallationProject(directory);
+    fixtures.set(key, core);
+    return core;
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -113,8 +142,8 @@ export const verifyInstallationParity = async (
   selection: InstallationSelection,
   name: string
 ): Promise<void> => {
-  fixture.core ??= await prepareNativeCore();
-  const predicted = await renderValidationProject(fixture.core, selection, {
+  const core = await prepareNativeCore(selection);
+  const predicted = await renderValidationProject(core, selection, {
     name,
     title: name
       .split("-")

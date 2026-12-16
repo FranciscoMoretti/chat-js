@@ -4,6 +4,7 @@ export const sharingItem = definePluginItem(
   {
     name: "sharing",
     registryDependencies: [
+      "@chatjs/popover-button",
       "@chatjs/chat-transcript",
       "breadcrumb",
       "button",

@@ -40,6 +40,7 @@
     "chatjs/plugins/mcp/ui/connector-header.tsx",
     "chatjs/plugins/mcp/ui/connector-identity.tsx",
     "chatjs/plugins/mcp/ui/connectors-settings.tsx",
+    "chatjs/plugins/mcp/ui/disclosure-button.tsx",
     "chatjs/plugins/mcp/ui/favicon.tsx",
     "chatjs/plugins/mcp/ui/mcp-connect-dialog.tsx",
     "chatjs/plugins/mcp/ui/mcp-create-dialog.tsx",

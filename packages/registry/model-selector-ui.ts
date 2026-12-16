@@ -41,7 +41,11 @@ export const chatModelSelectorItem: RegistryItem = {
   name: "chat-model-selector",
   type: "registry:item",
   description: "Connect the model picker to Chat's session and model catalog.",
-  registryDependencies: ["@chatjs/model-selector-ui", "@chatjs/model-features"],
+  registryDependencies: [
+    "@chatjs/model-selector-ui",
+    "@chatjs/model-features",
+    "@chatjs/popover-button",
+  ],
   dependencies: ["motion"],
   files: [
     {

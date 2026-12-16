@@ -37,6 +37,7 @@ const toolItems = (
       dependencies: ["ai", "zod", "lucide-react"],
       registryDependencies: [
         "@chatjs/media-generation",
+        "@chatjs/image-artifacts",
         "@chatjs/image-actions",
       ],
       slot: "generateImage",

@@ -1,6 +1,6 @@
 "use client";
 
-import { PopoverButton } from "@/components/popover-button";
+import { PopoverButton } from "@/chatjs/ui/popover-button";
 import { ProjectIcon } from "@/chatjs/plugins/projects/ui/project-icon";
 
 import {

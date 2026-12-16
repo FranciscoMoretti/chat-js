@@ -26,9 +26,10 @@ import { MessageActions as Reactions } from "@/components/chat-slots";
 export const StudioActions = (props: ComponentProps<typeof Reactions>) =>
   <div role="group" aria-label="Studio actions" className="flex gap-3 rounded-xl border px-2"><Reactions {...props} /></div>;
 `;
-  const [sidebarSource, listSource] = await Promise.all([
+  const [sidebarSource, listSource, headerSource] = await Promise.all([
     read(sidebar),
     read(list),
+    read("components/header-actions.tsx"),
   ]);
   const custom = new Map([
     [
@@ -57,6 +58,13 @@ export const StudioActions = (props: ComponentProps<typeof Reactions>) =>
         .replace("<MessageActions", "<StudioActions"),
     ],
     [wrapper, studioActions],
+    [
+      "components/header-actions.tsx",
+      headerSource.replace(
+        "<ChatHeaderActions>",
+        '<ChatHeaderActions data-studio="header">'
+      ),
+    ],
   ]);
   await Promise.all(
     [...custom].map(async ([name, source]) => {

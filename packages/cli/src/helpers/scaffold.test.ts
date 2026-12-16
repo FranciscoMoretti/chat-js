@@ -316,6 +316,21 @@ describe("scaffoldFromTemplate", (): void => {
     expect(playwright).toContain('name: "chat"');
     expect(playwright).toContain('testMatch: "chat.e2e.ts"');
     expect(playwright).not.toContain('name: "artifacts"');
+    const header = await readFile(
+      pathModule.join(destination, "components/header-actions.tsx"),
+      "utf-8"
+    );
+    expect(header).toContain("SignInButton");
+    expect(header).not.toMatch(/GitHubLink|DocsLink/u);
+    const guide = await readFile(
+      pathModule.join(destination, "README.md"),
+      "utf-8"
+    );
+    for (const [, file] of guide.matchAll(
+      /`(?<file>(?:agent|components|lib)\/[a-zA-Z0-9./-]+\.tsx?)`/gu
+    )) {
+      expect(existsSync(pathModule.join(destination, file))).toBe(true);
+    }
     const instructions = await readFile(
       pathModule.join(destination, "AGENTS.md"),
       "utf-8"

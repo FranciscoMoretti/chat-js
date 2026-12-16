@@ -184,6 +184,12 @@ test("home with Guest Chat installed has a fixed inexpensive model", async () =>
   const layout = document.querySelector('[data-slot="chat-conversation"]');
   expect(layout?.getBoundingClientRect().height).toBe(844);
   await expect.element(headerSignIn()).toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "Open documentation" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "Open GitHub repository" }))
+    .toBeVisible();
   // Return to the first capture viewport and wait for the async sidebar header.
   // Its skeleton has the same geometry as Search, so layout stability alone
   // can capture a blank icon before Suspense resolves on the desktop remount.

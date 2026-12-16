@@ -4,7 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { takeSnapshot } from "@uiverify/vitest";
 import { Hint } from "@/components/hint";
 import { MenuButton } from "@/components/menu-button";
-import { PopoverButton } from "@/components/popover-button";
+import { PopoverButton } from "@/chatjs/ui/popover-button";
 import { ModelSelectionIndicator } from "@/chatjs/plugins/parallel-responses/model-selection-indicator";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";

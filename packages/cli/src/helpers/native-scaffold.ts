@@ -20,6 +20,21 @@ import { prepareScaffoldUi } from "./scaffold-ui";
 import { cleanNativeLayoutImports } from "./native-layout";
 import { configureAppIcons } from "../../../ui/next/scripts/configure-app-icons.mts";
 
+// Only plugins use these in Chat. Their registry dependencies let shadcn
+// add the selected native implementation on create or a later install.
+const pluginPrimitives = new Set([
+  "alert-dialog",
+  "checkbox",
+  "command",
+  "empty",
+  "field",
+  "label",
+  "popover",
+  "select",
+  "switch",
+  "table",
+]);
+
 const shellFiles = [
   "package.json",
   "tsconfig.json",
@@ -92,6 +107,7 @@ export const scaffoldNativeProject = async (
       const primitives = primitiveFiles
         .filter((file) => file.isFile() && file.name.endsWith(".tsx"))
         .map((file) => file.name.slice(0, -4))
+        .filter((name) => app !== "chat" || !pluginPrimitives.has(name))
         .filter((name) => base !== "ui-sdk" || name !== "direction");
       await runNativeShadcn(cwd, [
         "add",
@@ -116,15 +132,6 @@ export const scaffoldNativeProject = async (
     await writeFile(
       layoutPath,
       cleanNativeLayoutImports(await readFile(layoutPath, "utf-8"))
-    );
-    const lintPath = path.join(cwd, "oxlint.config.ts");
-    const lint = await readFile(lintPath, "utf-8");
-    await writeFile(
-      lintPath,
-      lint.replace(
-        "  ignorePatterns: [",
-        '  ignorePatterns: [\n    // Preserve the native shadcn hook, like its UI primitives.\n    "hooks/use-mobile.ts",'
-      )
     );
     const configPath = path.join(cwd, "components.json");
     const native = parseJsonObject(

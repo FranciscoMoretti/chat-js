@@ -19,6 +19,8 @@ const shared = (
 });
 
 export const sharedItems = [
+  shared("popover-button", ["ui/popover-button.tsx"], ["button", "popover"]),
+  shared("image-artifacts", ["integrations/artifacts/images.ts"], [], ["zod"]),
   shared("chat-transcript", ["integrations/chat/chat-transcript.tsx"]),
   shared("scoped-sessions", [
     "integrations/chat/scoped-sessions.ts",

@@ -4,6 +4,12 @@ export const modelPreferencesItem = definePluginItem(
   {
     name: "model-preferences",
     registryDependencies: [
+      "button",
+      "input",
+      "sidebar",
+      "skeleton",
+      "switch",
+      "table",
       "@chatjs/settings-page",
       "@chatjs/model-features",
       "@chatjs/model-logo",

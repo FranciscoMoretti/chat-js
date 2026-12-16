@@ -1,6 +1,6 @@
 "use client";
-import { DialogButton } from "@/components/dialog-button";
-import { PopoverButton } from "@/components/popover-button";
+import { DialogButton } from "./dialog-button";
+import { PopoverButton } from "@/chatjs/ui/popover-button";
 
 import { Copy, GlobeIcon, Loader2, LockIcon, Share } from "lucide-react";
 import React, { createContext, useContext, useState } from "react";
