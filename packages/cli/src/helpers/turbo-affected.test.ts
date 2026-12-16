@@ -83,6 +83,8 @@ test.each([
   ["apps/chat/chatjs/core/gateway/runtime.ts", true],
   ["packages/cli/scripts/test-scaffold.sh", true],
   ["apps/chat/package.json", true],
+  ["apps/help-desk/app/page.tsx", true],
+  ["apps/help-desk/.next/server/chunk.js", false],
   ["apps/electron/forge.config.ts", true],
   ["packages/thread/src/index.ts", false],
   ["packages/agent/channels/slack.ts", true],

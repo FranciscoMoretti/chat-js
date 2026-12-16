@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { guestRequestIpHash } from "@/chatjs/plugins/guest-chat/guest-ip";
+import { sessionRequestIpHash } from "@/chatjs/integrations/chat/session-address";
 
 const mocks = vi.hoisted(() => ({
   env: {
@@ -20,12 +20,12 @@ it("does not trust arbitrary forwarded headers or alternate IP spellings for quo
   const forged = new Request(request, {
     headers: { "x-vercel-forwarded-for": "192.0.2.1" },
   });
-  expect(guestRequestIpHash(forged)).toBe(guestRequestIpHash(request));
+  expect(sessionRequestIpHash(forged)).toBe(sessionRequestIpHash(request));
   mocks.env.NODE_ENV = "production";
-  expect(() => guestRequestIpHash(forged)).toThrow("Trusted client address");
+  expect(() => sessionRequestIpHash(forged)).toThrow("Trusted client address");
   mocks.env.VERCEL_URL = "app.vercel.app";
   const digest = (address: string): string =>
-    guestRequestIpHash(
+    sessionRequestIpHash(
       new Request(request, { headers: { "x-vercel-forwarded-for": address } })
     );
   expect(digest("2001:0DB8:0:0:0:0:0:1")).toBe(digest("2001:db8::1"));
@@ -41,23 +41,23 @@ it("self-hosted guest quotas use only the configured proxy header", () => {
     "x-forwarded-for": "198.51.100.2",
     "x-real-ip": "192.0.2.1",
   };
-  const hash = guestRequestIpHash(new Request(request, { headers }));
+  const hash = sessionRequestIpHash(new Request(request, { headers }));
   expect(
-    guestRequestIpHash(
+    sessionRequestIpHash(
       new Request(request, {
         headers: { ...headers, "x-forwarded-for": "203.0.113.3" },
       })
     )
   ).toBe(hash);
   expect(() =>
-    guestRequestIpHash(
+    sessionRequestIpHash(
       new Request(request, {
         headers: { "x-forwarded-for": "192.0.2.1" },
       })
     )
   ).toThrow("Trusted client address");
   expect(() =>
-    guestRequestIpHash(
+    sessionRequestIpHash(
       new Request(request, {
         headers: { "x-real-ip": "192.0.2.1, 198.51.100.2" },
       })

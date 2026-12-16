@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import baseConfig from "./playwright.config";
+import baseConfig from "./playwright.chat.config";
 
 export default defineConfig({
   ...baseConfig,

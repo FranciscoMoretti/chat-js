@@ -3,7 +3,7 @@
 import { ChatPreview } from "./chat-preview";
 import { usePreviewDesignSystem } from "./design-system-context";
 import { FactoryPreview } from "./factory-preview";
-import type { WebApplicationId } from "../../../../packages/registry/applications";
+import type { PreviewApplication } from "./preview-capabilities";
 import type { ComponentType } from "react";
 import { previewApplication } from "./preview-capabilities";
 import { PreviewModelPreference } from "./preview-runtime";
@@ -17,7 +17,7 @@ const previews = {
     </PreviewModelPreference>
   ),
   board: FactoryPreview,
-} satisfies Record<WebApplicationId, ComponentType>;
+} satisfies Record<PreviewApplication, ComponentType>;
 
 export const PreviewApp = () => {
   const [{ item, base }] = usePreviewDesignSystem();

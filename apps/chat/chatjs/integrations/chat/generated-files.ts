@@ -3,7 +3,12 @@ import {
   withEveConversationFile,
 } from "@/lib/db/eve-files";
 import { createHash } from "node:crypto";
-import { createFileId, uploadFileAtKey } from "@/lib/file-storage";
+import {
+  createFileId,
+  uploadFileAtKey,
+  getFileMetadata,
+  downloadFile,
+} from "@/lib/file-storage";
 import type { FileUploader } from "@/lib/file-storage";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import type { ToolContext } from "eve/tools";
@@ -55,3 +60,39 @@ export const eveGeneratedFileUploader =
       }
     );
   };
+
+/** Resolve the session owner and keep the deletion fence for the entire read. */
+export const withConversationFile = async <Result>(
+  context: Readonly<Pick<ToolContext, "abortSignal" | "session">>,
+  fileId: string,
+  consume: (file: {
+    readonly stat: () => ReturnType<typeof getFileMetadata>;
+    readonly read: () => ReturnType<typeof downloadFile>;
+  }) => Promise<Result>
+): Promise<Result> => {
+  const { current, initiator } = context.session.auth;
+  if (
+    context.session.parent ||
+    current?.authenticator !== "chatjs-gateway" ||
+    current.principalId !== initiator?.principalId
+  ) {
+    throw new Error(
+      "File import requires the current ChatJS conversation owner's authority."
+    );
+  }
+  const { ownerId, branchId } = await resolveEveConversationScope(
+    current.principalId,
+    context.session.id,
+    context.abortSignal
+  );
+  return await withEveConversationFile(
+    ownerId,
+    branchId,
+    fileId,
+    async () =>
+      await consume({
+        stat: async () => await getFileMetadata(fileId),
+        read: async () => await downloadFile(fileId),
+      })
+  );
+};

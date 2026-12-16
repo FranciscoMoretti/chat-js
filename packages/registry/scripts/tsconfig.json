@@ -4,6 +4,7 @@
     "types": ["node", "next", "bun"]
   },
   "include": [
+    "application-index.ts",
     "demo-*.ts",
     "installation-*.ts",
     "validation-*.ts",

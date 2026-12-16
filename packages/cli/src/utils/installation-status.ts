@@ -162,6 +162,7 @@ export const installationStatus = async (
   );
   const items = owners.map(({ plugin, files, preserved, removalIssue }) => ({
     id: plugin.id,
+    version: plugin.version,
     descriptor: `chatjs/plugins/${plugin.id}/plugin.json`,
     activation: installationActivation(plugin, files),
     removalIssue,
@@ -313,7 +314,7 @@ export const formatInstallationStatus = (
         `${plugin.files.filter((file) => file.state === state).length} ${state}`
     );
     lines.push(
-      `${plugin.id}: ${counts.join(", ")}`,
+      `${plugin.id}${plugin.version === undefined ? "" : `@${plugin.version}`}: ${counts.join(", ")}`,
       `  Descriptor: ${plugin.descriptor}`,
       formatActivation(plugin.activation)
     );

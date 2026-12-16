@@ -22,6 +22,19 @@ Applications own their UI and server operations. A plugin declares what it contr
 
 Run `chat-js sync` after editing plugin entries. It regenerates registrations in `chatjs/generated`. Keep customizations in authored files. To rename a documented module, update every consumer, including the import used by any future installation.
 
+## Host services
+
+| Need | Contract |
+| --- | --- |
+| Upload an attachment | Validate the request and authenticate its owner first. `uploadOwnedAttachment` from `@/lib/eve/upload-attachment` reserves a fresh key and serializes the write with cleanup. Construct the draft using `draftAttachment` and `attachmentDigest` from `@/lib/eve/draft`. |
+| Publish or import a file | Declare `@chatjs/generated-files`. Use `eveGeneratedFileUploader` or `withConversationFile` from `@/chatjs/integrations/chat/generated-files`. Finish reading inside the callback to retain the deletion lock. `isFileStorageConfigured` from `@/lib/file-storage` checks adapter requirements without exposing provider settings. |
+| Display a shared transcript | Verify access first. Use the authorized owner and session when calling `getEveMessageDisplayReceipts` from `@/lib/db/message-display`. Recheck sharing after asynchronous reads and project events and receipts through `sharedEveMessages` from `@/lib/eve/shared-messages`. |
+| Stream page data | `makeQueryClient` from `@/trpc/query-client` creates an isolated cache with the host’s serialization settings. Dehydrate only the queries intended for that page. |
+| Discover remote tools | Verify the session and call `allowRemoteTools()` from `@/lib/eve/turn-tools`. Discovery requires a signed-in turn with automatic tool selection. |
+| Implement an EVE tool | `readToolImages` from `@/lib/eve/tool-image-context` reads turn image references. `toolResultToModelOutput` from `@/lib/eve/tool-model-output` projects metered results without billing metadata. Both imports are reserved for tools. |
+
+Reserve database operations, credentials and worker state for server code. Use `getBaseUrl` from `@/lib/url` for the configured public origin. A public interface only covers the named exports listed for its purpose.
+
 ## Entry points
 
 Use these file names directly inside `chatjs/plugins/<id>/`. Entries use a default export unless the table specifies a named export. Keep server and browser imports separate.
@@ -157,6 +170,8 @@ Chat provides the following editable components and hooks.
 | Surface | Supported import and behavior |
 | --- | --- |
 | Header | `ChatHeaderView` from `@/components/chat-header-view` renders the header with the current navigation and actions. |
+| Signed-out chat | `ChatConversation` from `@/components/chat/chat-conversation` provides the outer layout. `ChatWelcomeView` from `@/components/chat/chat-welcome-view` positions the initial composer. |
+| Account access | `AuthFormView` from `@/components/auth-form-view` wraps sign-in controls. `SocialAuthProviders` from `@/components/auth-providers` renders the configured providers. Use `AuthCardSkeleton` from `@/components/auth-card-skeleton` while loading and `LoginPrompt` from `@/components/upgrade-cta/login-prompt` for account-only controls. |
 | Navigation | `useActiveChatId` from `@/components/chat/chat-navigation` reads the active chat. Use `SidebarLink`, `MenuLink` and `BreadcrumbNavigationLink` from `@/components/navigation-links` to preserve navigation behavior. |
 | Creation | Use `NewConversation` from `@/components/eve/new-conversation` and `ConversationRecovery` from `@/components/eve/conversation-recovery` with the same owner and creation scope. |
 | Composer | `EveComposer` from `@/components/eve/eve-composer` owns draft controls. Bind contributions using `ComposerControlProps` from `@/components/composer/control`. |
@@ -218,9 +233,11 @@ The `MessageActions` slot receives `{ branchId, messageId, disabled }`. Core ren
 
 ### Response content
 
-In `app-ui.ts`, bind your component with `slot(MessageResponses, YourResponses)` in a `definePlugin` client declaration. Import `MessageResponses` from `@/components/chat-slots`. The component receives `{ branchId, messageId, disabled, onModelChange }`, typed as `ChatResponseProps`. Selecting a reply can call `onModelChange(modelId)` to use its model for the next turn in the open chat. The composer picker owns updates to the browser’s default model. Return `null` when your contribution does not apply to that user message. Respect `disabled` for interactions and own your fetching and recovery state.
+In `app-ui.ts`, bind your component with `slot(MessageResponses, YourResponses)` in a `definePlugin` client declaration. Import `MessageResponses` from `@/components/chat-slots`. Use `ChatResponseProps` from `@/chatjs/core/chat/contracts`. The slot supplies `ownerId`, `branchId`, `messageId`, `logicalMessageId`, `snapshot`, `controller`, `disabled` and `onModelChange`.
 
-`providers/chat-plugins.tsx` composes installed plugin declarations in display order using the shared `Plugins` provider. Each is additive. Ordinary version navigation and assistant action buttons remain separate placements. Response content runs inside the account transcript's logical-chat context. Public sharing and guest transcripts do not mount this placement.
+Match the logical message ID against `sharedPromptMessageId(group.id)` from the same module. Read branch ancestry and paths from `ResponseSnapshot`. The slot also includes each agent’s display status. Subscribe through `controller.subscribe` and `controller.getSnapshot` while a candidate is pending. Select a known answer with `selectNode`, or use `selectBranch` with a callback to wait for the branch to become ready. Selecting a reply can call `onModelChange(modelId)` to use its model for the next turn in the open chat. The composer picker owns updates to the browser’s default model. Return `null` when your contribution does not apply to that user message. Respect `disabled` for interactions and own your fetching and recovery state.
+
+`providers/chat-plugins.tsx` composes installed plugin declarations in display order using the shared `Plugins` provider. Each is additive. Ordinary version navigation and assistant action buttons remain separate placements. Use the slot props for account transcript state so the host can change its internal context. Public sharing and guest transcripts do not mount this placement.
 
 ### Composer and submission composition
 
@@ -230,11 +247,13 @@ Create selects the Model Picker plugin by default. Guest Chat displays the insta
 
 The generator selects at most one contribution per entry. The composer renders `<TurnModelPicker value={selection} onChange={setSelection} />` through its `modelPicker` prop. The turn module also supplies pending cards and restores the model selection when editing. Chat composes creation and submission contributions with its normal single-model behavior. Completed cards use the `MessageResponses` slot. The conversation renders the prompt and attachments in both states.
 
-Signed-in composers import `TurnModelPicker` from `chatjs/generated/installed-turn-models.ts`. Edit the selected plugin’s `turn-models.ts` to customize it. Create offers **No picker**, **Single model**, and **Parallel Responses**. No picker submits with the app’s effective default model. The other choices use a static re-export of the installed picker. To enable the installed picker in a customized app, re-export `TurnModelPicker` from `@/chatjs/generated/installed-turn-models` in that integration.
+Signed-in composers import `TurnModelPicker` from `chatjs/generated/installed-turn-models.ts`. Edit the selected plugin’s `turn-models.ts` to customize it. Create offers **No picker**, **Single model**, and **Parallel Responses**. No picker submits with the app’s effective default model. The other choices use a static re-export of the installed picker.
 
 Import `TurnContribution` and `CreationContribution` from `@/lib/eve/creation-contract`. Return `{ status: "declined" }` before doing any work to let Chat handle the operation. A turn contribution receives only the fork destination for the selected branch. After a successful fork return `{ status: "handled" }`. Steering continues directly to the running session.
 
 Creation contributions implement `parse`, `prepare` and `resolve`. Return `{ status: "handled", value }` for a claimed result. Parallel Responses claims comparisons and leaves single requests to Chat. Preserve the saved operation ID, model order and draft when recovering a request. Throw on invalid input or uncertain delivery. A handled result or error ends that attempt. Chat never starts a second default request in either case. If the plugin is missing, restore it before retrying a saved comparison.
+
+Throw `CreationRejectedError` from `@/lib/eve/creation-contract` only for a definitive rejection, such as a project the owner cannot access. Chat can recover the draft after rejection. A conflict or timeout requires retaining the operation for reconciliation.
 
 `ComposerSubmission` exposes `submit()`, `pending`, `error`, and an optional `preview` React node and `recovery` React element. `NewConversationView` places those nodes without reading saved requests. The submission controller owns operation identity, persistence, dispatch, and recovery. Retry stays inside the recovery implementation because an unconfirmed creation and an unconfirmed message delivery have different retry rules.
 

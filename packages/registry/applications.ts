@@ -2,13 +2,11 @@ import { pluginItems } from "./src/plugins/catalog";
 import type { Application } from "./define-application";
 import type { AgentConfiguration } from "./agent-configuration";
 import { z } from "zod";
-import { boardApplication } from "../../apps/board/application.mts";
-import { chatApplication } from "../../apps/chat/application.mts";
+import { webApplications } from "./applications.generated";
 import { noneApplication } from "../agent/application.mts";
 
 export const applications = {
-  chat: chatApplication,
-  board: boardApplication,
+  ...webApplications,
   none: noneApplication,
 } as const;
 
@@ -18,11 +16,7 @@ export const appSelectionSchema = z.discriminatedUnion("kind", [
   ...rest.map(({ selection }) => selection),
 ]);
 export type ApplicationId = keyof typeof applications;
-export type WebApplicationId = {
-  [K in ApplicationId]: (typeof applications)[K]["web"] extends true
-    ? K
-    : never;
-}[ApplicationId];
+export type WebApplicationId = keyof typeof webApplications;
 
 export const applicationIds = appSelectionSchema.options.map(
   (option) => option.shape.kind.value

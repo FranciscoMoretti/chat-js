@@ -1,3 +1,4 @@
+import type * as GeneratedFiles from "@/chatjs/integrations/chat/generated-files";
 import { beforeEach, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { testToolContext } from "../../tests/helpers/eve-tool-context";
@@ -28,7 +29,8 @@ vi.mock("@/chatjs/tools/attach-workspace-file/import", () => ({
 vi.mock("./conversation-scope", () => ({
   resolveEveConversationScope: mocks.resolve,
 }));
-vi.mock("@/chatjs/integrations/chat/generated-files", () => ({
+vi.mock("@/chatjs/integrations/chat/generated-files", async (original) => ({
+  ...(await original<typeof GeneratedFiles>()),
   eveGeneratedFileUploader: mocks.uploader,
 }));
 vi.mock("@/chatjs/tools/attach-workspace-file/attach", () => ({

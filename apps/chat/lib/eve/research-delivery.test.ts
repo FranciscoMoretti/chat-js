@@ -2,11 +2,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { publishResearchReport } from "@/agent/lib/research/delivery";
 import { testToolContext } from "../../tests/helpers/eve-tool-context";
 
+vi.mock("@/lib/db/file-storage-keys", () => ({}));
 const upload = vi.hoisted(() => vi.fn());
 vi.mock("@/chatjs/integrations/chat/generated-files", () => ({
   eveGeneratedFileUploader: () => upload,
 }));
 vi.mock("@/chatjs/providers/storage-options", () => ({
+  storageId: "vercel-blob",
+  storageOptions: {},
   storageEnvRequirements: [{ options: [["BLOB_READ_WRITE_TOKEN"]] }],
 }));
 

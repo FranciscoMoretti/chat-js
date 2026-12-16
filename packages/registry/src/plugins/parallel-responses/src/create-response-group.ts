@@ -5,7 +5,7 @@ import type { z } from "zod";
 
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
-import { CreationRejectedError } from "@/lib/eve/create-conversation";
+import { CreationRejectedError } from "@/lib/eve/creation-contract";
 import type { StorageAccess } from "@/lib/eve/creation-contract";
 import { eveResponseGroupResult } from "./response-group-contracts";
 import { eveResponseGroupInput } from "@/chatjs/plugins/parallel-responses/response-group-input";

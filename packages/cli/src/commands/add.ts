@@ -1,3 +1,9 @@
+import { lockInstallation } from "#cli/utils/installation-files";
+import {
+  checkHostImports,
+  checkInstalledUpgrade,
+  reviewPluginUpgrade,
+} from "#cli/utils/plugin-upgrade";
 import { warnMissingChatMounts } from "#cli/utils/plugin-mounts";
 import {
   projectDirectory,
@@ -39,7 +45,7 @@ import { configureGatewayProvider } from "#cli/helpers/gateway-provider";
 import { gatewayConfigEdit } from "#cli/utils/provider-config";
 import { handleError } from "#cli/utils/handle-error";
 import { inferPackageManager } from "#cli/utils/get-package-manager";
-import { installPlan } from "#cli/utils/install-plan";
+import { installPlan, replacesSharedSource } from "#cli/utils/install-plan";
 import path from "node:path";
 import { planInstallation } from "#cli/utils/installation-plan";
 import { resolveGateway } from "#cli/registry/gateways";
@@ -72,6 +78,7 @@ interface AddOperationOptions {
   readonly cwd: string;
   readonly yes: boolean;
   readonly overwrite: boolean;
+  readonly upgrade?: string;
   readonly filesOnly: boolean;
   readonly dryRun: boolean;
 }
@@ -79,6 +86,8 @@ interface AddOperationOptions {
 type AddCommandOptions = AddOptions & AddOperationOptions;
 
 interface AddSetup {
+  reviewedReceipt?: Readonly<Record<string, string>>;
+  verifyOwnership?: () => Promise<void>;
   configEdit: string | undefined;
   gatewayChange: boolean;
   keepStorageOptions: boolean;
@@ -150,7 +159,7 @@ const validateAddSelection = (
 const prepareAdd = async (
   cwd: string,
   items: readonly string[],
-  options: AddOptions
+  options: AddCommandOptions
 ): Promise<AddSetup> => {
   validateAddSelection(items, options);
   const sandbox = hasNonEmptyValue(options.sandboxProvider)
@@ -173,7 +182,7 @@ const prepareAdd = async (
         : undefined,
       tools: [],
     },
-    { items, replace: options.replace }
+    { items, replace: options.replace, upgrade: options.upgrade }
   );
   // Provider registry URLs supplied positionally still receive normal ChatJS configuration.
   const gatewayItem = plan.items.find((item: RegistryItemInput): boolean =>
@@ -317,7 +326,7 @@ const exportAddSelection = async (
 const reportAddError = (error: unknown, filesOnly: boolean): never => {
   if (!filesOnly) {
     log.info(
-      "For manual connection, retry the same selection with --files-only (omit --replace, --overwrite and --storage-config). This exports source and instructions without changing app code or generated registrations."
+      "For manual connection, retry the same selection with --files-only (omit --upgrade, --replace, --overwrite and --storage-config). This exports source and instructions without changing app code or generated registrations."
     );
   }
   handleError(error);
@@ -369,6 +378,57 @@ const logInstallationActivation = (
   );
 };
 
+const validateAddOptions = (
+  raw: AddOperationOptions,
+  input: readonly string[],
+  flags: AddSelectionFlags
+): void => {
+  if (raw.filesOnly && raw.dryRun) {
+    throw new Error("Choose --files-only or --dry-run.");
+  }
+  if (
+    raw.upgrade !== undefined &&
+    (raw.filesOnly ||
+      raw.overwrite ||
+      raw.replace === true ||
+      input.length !== 1 ||
+      Object.keys(flags).length)
+  ) {
+    throw new Error(
+      "Use add <source> --upgrade <installed-id> alone, optionally with --dry-run or --yes."
+    );
+  }
+};
+const reviewAdd = async (
+  cwd: string,
+  setup: AddSetup,
+  options: AddCommandOptions
+): Promise<boolean> => {
+  if (options.upgrade === undefined) {
+    await checkHostImports(
+      cwd,
+      setup.plan,
+      options.overwrite || replacesSharedSource(setup.plan)
+    );
+    return true;
+  }
+  const reviewed = await reviewPluginUpgrade(
+    cwd,
+    setup.plan,
+    options.upgrade,
+    (line) => {
+      process.stdout.write(`${line}\n`);
+    }
+  );
+  setup.plan = reviewed;
+  setup.reviewedReceipt = reviewed.reviewedReceipt;
+  setup.verifyOwnership = reviewed.verifyOwnership;
+  if ((setup.plan.items[0]?.files?.length ?? 0) === 0) {
+    log.info("Plugin source is already current.");
+    return false;
+  }
+  return true;
+};
 export const add = selectionCommand("add")
   .description(
     "install registry tools/plugins/providers and compose their ChatJS registrations"
@@ -378,6 +438,10 @@ export const add = selectionCommand("add")
     "tool/plugin names or native shadcn registry addresses"
   )
   .addOption(skipConfirmation())
+  .option(
+    "--upgrade <id>",
+    "preview and safely update the named installed plugin from one registry item"
+  )
   .option("--replace", "explicitly replace an exclusive provider", false)
   .option(
     "--files-only",
@@ -398,10 +462,8 @@ export const add = selectionCommand("add")
     ): Promise<void> => {
       try {
         const cwd = path.resolve(raw.cwd);
-        if (raw.filesOnly && raw.dryRun) {
-          throw new Error("Choose --files-only or --dry-run.");
-        }
         const flags = parseAddFlags(raw);
+        validateAddOptions(raw, input, flags);
         let options: AddCommandOptions = { ...raw, ...flags };
         let items = input;
         if (
@@ -426,6 +488,9 @@ export const add = selectionCommand("add")
           ...(await readInstalledTools(cwd)),
         ]);
         const setup = await prepareAdd(cwd, items, options);
+        if (!(await reviewAdd(cwd, setup, options))) {
+          return;
+        }
         const {
           plan,
           selectedGateway,
@@ -447,11 +512,17 @@ export const add = selectionCommand("add")
             return;
           }
         }
+        await using _lock = await lockInstallation(cwd);
+        await setup.verifyOwnership?.();
         await installPlan(
           cwd,
           plan,
           {
             finalize: async (): Promise<void> => {
+              if (options.upgrade !== undefined) {
+                checkInstalledUpgrade(cwd);
+                return;
+              }
               const manager = inferPackageManager(cwd);
               await runCommand(manager, ["install"], cwd);
               const formatter = {
@@ -482,6 +553,7 @@ export const add = selectionCommand("add")
                 : []),
             ],
             overwrite: options.overwrite,
+            reviewedReceipt: setup.reviewedReceipt,
             rollbackTargets: [
               ...(hasNonEmptyValue(configEdit) ? ["agent.config.ts"] : []),
               ...(selectedGateway || selectedStorage || selectedSandbox

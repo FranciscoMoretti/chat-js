@@ -37,7 +37,7 @@ vi.mock(
   })
 );
 vi.mock("@/lib/eve/tool-image-context", () => ({
-  eveToolImageContext: { get: mocks.images },
+  readToolImages: mocks.images,
 }));
 vi.mock("@/lib/ai/model-catalog", () => ({
   loadModelCatalog: mocks.catalog,

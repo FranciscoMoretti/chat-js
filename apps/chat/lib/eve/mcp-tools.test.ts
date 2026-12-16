@@ -476,8 +476,7 @@ it("registers native per-call approval restricted to the session owner", async (
 });
 
 vi.mock("./turn-tools", () => ({
-  eveTurnAccount: { get: (): boolean => true },
-  eveTurnTool: { get: () => null },
+  allowRemoteTools: (): boolean => true,
 }));
 
 it("isolates a remote billing-shaped payload inside the MCP result namespace", async () => {

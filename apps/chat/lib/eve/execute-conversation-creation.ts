@@ -1,12 +1,9 @@
-import { CreationRejectedError } from "@/lib/creation-rejected-error";
+import { CreationConflictError } from "@/lib/db/creation-conflict-error";
+import { CreationRejectedError } from "@/lib/eve/creation-contract";
 import { EveWorkspaceBusyError } from "../db/eve-workspace-turns";
 import { EveForkBoundaryError } from "./fork-boundary-error";
 
-import {
-  CreationConflictError,
-  createEveConversation,
-  getEveCreation,
-} from "@/lib/db/eve-queries";
+import { createEveConversation, getEveCreation } from "@/lib/db/eve-queries";
 import {
   EveCreationTransportError,
   requestEveCreation,

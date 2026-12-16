@@ -1,5 +1,6 @@
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
 import { hasPluginEntry } from "../../../../packages/registry/plugin-entry";
+import type { WebApplicationId } from "../../../../packages/registry/applications";
 import { webApplicationIds } from "../../../../packages/registry/applications";
 
 // Host capabilities, separate from what can be installed. Keep this serializable
@@ -17,12 +18,19 @@ export const previewScenes = {
     { name: "preview-board-channel", title: "Channel" },
     { name: "preview-board-tasks", title: "Tasks" },
   ],
-} as const;
+} as const satisfies Partial<
+  Record<WebApplicationId, readonly { name: string; title: string }[]>
+>;
+
+export type PreviewApplication = keyof typeof previewScenes;
+export const hasVisualPreview = (id: string): id is PreviewApplication =>
+  Object.hasOwn(previewScenes, id);
 
 export const previewApplication = (item: string) =>
-  webApplicationIds.find((id) =>
-    previewScenes[id].some(({ name }) => name === item)
-  ) ?? "chat";
+  webApplicationIds
+    .filter(hasVisualPreview)
+    .find((id) => previewScenes[id].some(({ name }) => name === item)) ??
+  "chat";
 
 export const pluginPreviewLabel = ({
   definition,

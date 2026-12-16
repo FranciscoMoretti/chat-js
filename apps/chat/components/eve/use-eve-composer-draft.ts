@@ -4,7 +4,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
 
-import { toolNameSchema } from "@/lib/ai/types";
+import { toolNameSchema } from "@/chatjs/core/tools/tool-definition";
 import type { UiToolName } from "@/lib/ai/types";
 import { draftAttachment } from "@/lib/eve/draft";
 import type { DraftAttachment } from "@/lib/eve/draft";

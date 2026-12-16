@@ -11,7 +11,7 @@ import type { PackageManager } from "#cli/types";
 import { generateBaseline } from "#cli/utils/generate-baseline";
 import { runCommand } from "#cli/utils/run-command";
 import type { AgentRecipe, RecipeFile } from "./agent-recipe";
-import * as installers from "./installers.generated";
+import { installers } from "./installers.generated";
 import { installEveIntegrations } from "./eve-integrations";
 import { installProjectChannels } from "./project-channels";
 import { parseJsonObject, requireJsonObject } from "./json-object";

@@ -3,10 +3,8 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
-import {
-  CreationRejectedError,
-  requestConversation,
-} from "./create-conversation";
+import { CreationRejectedError } from "./creation-contract";
+import { requestConversation } from "./create-conversation";
 
 const operation = {
   message: "yo",

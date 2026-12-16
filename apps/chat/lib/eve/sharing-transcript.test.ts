@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/chatjs/plugins/sharing/queries", () => ({
   getPublicEveConversation: mocks.lookup,
 }));
-vi.mock("@/lib/db/eve-dispatch", () => ({
+vi.mock("@/lib/db/message-display", () => ({
   getEveMessageDisplayReceipts: mocks.receipts,
 }));
 vi.mock("./conversation-snapshot", () => ({

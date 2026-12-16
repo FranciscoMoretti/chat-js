@@ -5,8 +5,7 @@ import { z } from "zod";
 
 import { auth } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { reserveEveUpload, writeEveUpload } from "@/lib/db/eve-files";
-import { createFileId, uploadFileAtKey } from "@/lib/file-storage";
+import { uploadOwnedAttachment } from "@/lib/eve/upload-attachment";
 import { createModuleLogger } from "@/lib/logger";
 
 // Allow multipart headers and fields without buffering an unbounded request.
@@ -114,7 +113,7 @@ export const POST = async (
   request: ReadonlyNativeSurface<Request>
 ): Promise<
   | ReturnType<typeof requestTooLarge>
-  | NextResponse<Awaited<ReturnType<typeof uploadFileAtKey>>>
+  | NextResponse<Awaited<ReturnType<typeof uploadOwnedAttachment>>>
 > => {
   const session = await auth.api.getSession({ headers: await headers() });
 
@@ -153,12 +152,12 @@ export const POST = async (
     const fileBuffer = await file.arrayBuffer();
 
     try {
-      const key = createFileId();
-      await reserveEveUpload(session.user.id, key);
-      // Keep the reservation if storage fails: an uncertain write can still finish.
-      const write = async (): ReturnType<typeof uploadFileAtKey> =>
-        await uploadFileAtKey(key, filename, fileBuffer, file.type);
-      const data = await writeEveUpload(session.user.id, key, write);
+      const data = await uploadOwnedAttachment(
+        session.user.id,
+        filename,
+        fileBuffer,
+        file.type
+      );
       return NextResponse.json(data);
     } catch (error) {
       logger.error(

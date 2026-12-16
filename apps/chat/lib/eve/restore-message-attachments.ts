@@ -4,17 +4,9 @@ import { attachmentDigest, draftAttachment } from "./draft";
 import type { ReadonlyEveMessagePart } from "./readonly-message-types";
 import type { SessionSnapshot } from "eve/client";
 import { config } from "@/lib/config";
-import {
-  canReadEveFile,
-  reserveEveUpload,
-  writeEveUpload,
-} from "@/lib/db/eve-files";
-import {
-  createFileId,
-  downloadFile,
-  getFileMetadata,
-  uploadFileAtKey,
-} from "@/lib/file-storage";
+import { canReadEveFile } from "@/lib/db/eve-files";
+import { downloadFile, getFileMetadata } from "@/lib/file-storage";
+import { uploadOwnedAttachment } from "./upload-attachment";
 import { readConversationSnapshot } from "./conversation-snapshot";
 import { getEveConversation } from "@/lib/db/eve-queries";
 import { keyFromFileUrl } from "@/lib/file-url";
@@ -217,14 +209,12 @@ export const restoreMessageAttachments = async (
     validateAttachment(blob, contentType);
     // oxlint-disable-next-line eslint/no-await-in-loop -- Validate original-part ownership before admitting descriptors, then reserve, copy, and digest one file's bytes before starting the next; restore tests cover validation before writes.
     const bytes = await blob.arrayBuffer();
-    const key = createFileId();
-    // oxlint-disable-next-line eslint/no-await-in-loop -- Validate original-part ownership before admitting descriptors, then reserve, copy, and digest one file's bytes before starting the next; restore tests cover validation before writes.
-    await reserveEveUpload(ownerId, key);
-    // oxlint-disable-next-line eslint/no-await-in-loop -- Validate original-part ownership before admitting descriptors, then reserve, copy, and digest one file's bytes before starting the next; restore tests cover validation before writes.
-    const copied = await writeEveUpload(
+    // oxlint-disable-next-line eslint/no-await-in-loop -- Copy one authorized file at a time before digesting its bytes.
+    const copied = await uploadOwnedAttachment(
       ownerId,
-      key,
-      async () => await uploadFileAtKey(key, name, bytes, contentType)
+      name,
+      bytes,
+      contentType
     );
     attachments.push(
       draftAttachment.parse({

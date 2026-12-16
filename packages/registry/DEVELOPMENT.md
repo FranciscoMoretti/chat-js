@@ -9,9 +9,9 @@ Installed registry files in **our reference app** are disposable generated outpu
 - Plugin implementation: `packages/registry/src/plugins/<id>/src/`; framework adapters: the adjacent `adapters/` directory.
 - Registry manifests declare dependencies, capabilities and retained schemas. The registry discovers implementation files under `src/` and maps `adapters/` relative to the app root.
 - Tools and providers: their canonical files under `packages/registry/src`.
-- Chat selection lives in `demoInstallation` in `packages/registry/installation.ts`. The [Board reference app](../../apps/board/README.md) has its own selection in `scripts/sync-board.ts`.
+- Chat selection lives in `demoInstallation` in `packages/registry/installation.ts`. The [Board reference app](../../apps/board/README.md) has its own selection in `scripts/sync-web-app.ts`.
 - The shared Next host is assembled by [nextHost](../web/next-host.ts) from `packages/{ui,web,agent,hosting}/next/` and `packages/hosting/runtime/`. Runtime files mount under `lib/` and use relative imports. The web adapter owns the health route. Other sources use install-relative paths. Each path must have one owner. The web apps supply their own database schema and worker adapters. The Chat mirror tracks their installed copies. Board generates its own ignored copies on startup.
-- Each starter’s `application.mts` declares its selection, capabilities, infrastructure and worker root. Register the browser-safe descriptor in [applications.ts](applications.ts). A standard web starter gets a native worker at the web root and the default [web installer](../cli/src/helpers/web-application.ts). Declare any additional package dependencies in `packages`. Set `installer: "custom"` only when the starter needs its own assembly, such as Board’s worker files and migrations. Run `bun template:sync` and commit the generated installer index.
+- Each web starter declares its capabilities in `apps/<id>/application.mts`. Template sync discovers these declarations before loading the browser registry. The CLI bundles the corresponding installers separately.
 - [Agent presets](agent-presets.ts) expand to editable choices. [resolveProject](project-plan.ts) separates these choices from what the destination installs. Save `selection` in a preset or recipe. Use `distribution` for files and `capabilities.native` for the EVE installer. Account and thread permissions stay in their respective publication handlers.
 - Application-owned files: credentials, dependency manifests, `app.config.ts`, `agent.config.ts`, UI ordering and custom extensions stay in the application.
 
@@ -21,7 +21,25 @@ The ChatJS adapter derives current output ownership from the resolved installati
 
 ## Starter contracts
 
-A starter without a `plugins` declaration has no app plugins. A plugin requires the conversation host by default. Set `plugins.host` to the name of the interface your app supplies. A plugin targeting Board declares `requiresHost: "board"` and binds `ThreadSearch` in `app-ui.ts`. A new slot needs no CLI wiring. The Create picker, CLI and sync use this contract. For a web UI, register the interface details, scenes and renderer in `apps/site/components/create-preview`. Preview code stays out of the installer.
+### Add a web starter
+
+Use a lowercase directory name such as `apps/help-desk`. Export a browser-safe descriptor from `application.mts`. The directory, selection kind and command-line ID must agree. The ID `none` is reserved for standalone EVE.
+
+```ts
+import { defineWebApplication } from "../../packages/registry/define-application";
+
+export const application = defineWebApplication("help-desk", {
+  label: "Help Desk",
+  packages: ["your-app-dependency"],
+});
+```
+
+1. Supply your own Next routes, app and agent configs, `agent/agent.ts`, `package.json`, `tsconfig.json` and `next.config.ts`. Declare the versions of extra packages in your manifest. List their names in `packages` so they survive dependency selection. The standard installer configures auth, PostgreSQL, file storage and a root EVE worker. The worker can import `agentOptions` from `agent.config.ts` and `agentModel` from `lib/agent-config.ts`.
+2. Implement `lib/db/schema.ts`, `integrations/database.ts`, `lib/db/migrate.ts` and the `db:generate` script for your schema. Provide `lib/eve/worker-root.ts` and `lib/eve/worker-dependencies.ts` for the root worker and its database readiness check. Keep your routes and business logic outside the shared [host files](../web/next-host.ts).
+3. Add `"host:sync": "bun ../../scripts/sync-web-app.ts"` to the app scripts. Ignore its disposable files and `.host-manifest.json*` in Git. Run `bun template:sync` at the root, then `bun run --cwd apps/help-desk host:sync`. Commit both generated indexes with the starter. Run `bun template:check` and test `bun packages/cli/src/index.ts create sample --app help-desk --yes` from the checkout. A published CLI only offers the apps bundled into that release.
+4. Create shows the worker until you supply preview scenes and a renderer in `apps/site/components/create-preview`. A custom worker tree or custom migrations like Board’s still require a dedicated installer. Use [defineApplication](define-application.ts) for those cases.
+
+A starter without a `plugins` declaration has no app plugins. A plugin requires the conversation host by default. Set `plugins.host` to the name of the interface your app supplies. A plugin targeting Board declares `requiresHost: "board"` and binds `ThreadSearch` in `app-ui.ts`. A new slot needs no CLI wiring. The Create picker, CLI and sync use this contract. Preview code stays out of the installer.
 
 Run `bun architecture:inventory --check` after syncing the reference apps. Use `--json` for file-level evidence. Chat uses its demo installation. Other web starters record the resolved item names and files in `.host-manifest.json` when publishing the local mirror. [The import policy](src/ownership-policy.ts) recognizes shared UI primitives, named contracts, provider bindings and direct registry dependencies. [Existing private imports](src/private-imports.json) remain review debt. New edges and stale entries fail the check. Remove a matching entry when cutting an import. Use the Drizzle client and tables directly from query, schema, backfill and chat lifecycle files. Keep database access out of UI modules. Use the app’s tRPC client, session provider and owner-scoped procedures for authenticated calls. Image and video generation share `chatjs/integrations/media/media-generation.ts` for model selection, usage settlement and file storage.
 

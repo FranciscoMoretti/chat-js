@@ -8,7 +8,7 @@ import {
   executeEveMcpTool,
   requestEveMcpApproval,
 } from "@/chatjs/plugins/mcp/runtime/mcp-tools";
-import { eveTurnAccount, eveTurnTool } from "@/lib/eve/turn-tools";
+import { allowRemoteTools } from "@/lib/eve/turn-tools";
 import type { McpToolContext } from "@/chatjs/plugins/mcp/runtime/mcp-tools";
 import { createModuleLogger } from "@/lib/logger";
 
@@ -22,11 +22,7 @@ const mcpTools = defineDynamic(
       messages: () => Promise<readonly unknown[]>;
     }>
   ) => {
-    if (
-      !isAccountSession(context.session) ||
-      !eveTurnAccount.get() ||
-      eveTurnTool.get() !== null
-    ) {
+    if (!isAccountSession(context.session) || !allowRemoteTools()) {
       return {};
     }
     const ownerId = context.session.auth.initiator?.principalId;

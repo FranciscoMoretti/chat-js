@@ -18,6 +18,7 @@ Run `chat-js add --dry-run` in a terminal to browse tools, plugins, and provider
 | `--plugin <item>` | None | Install a plugin by name or registry address. Repeat for multiple plugins |
 | `-y, --yes` | `false` | Skip ChatJS confirmation |
 | `-o, --overwrite` | `false` | Authorize overwriting modified or untracked source |
+| `--upgrade <id>` | None | Compare one release with its installed plugin and apply compatible changes |
 | `--dry-run` | `false` | Resolve and report declared integrations and native entry paths without installing or writing app files |
 | `--files-only` | `false` | Export source and connection metadata to a temporary review directory |
 | `--replace` | `false` | Explicitly authorize exclusive provider replacement |
@@ -70,6 +71,24 @@ If source installation or registration fails, the command exits unsuccessfully. 
 
 - [Tool Registry](/tools/overview) explains customizations.
 - [Build a tool](/tools/build) covers execution and rendering.
+
+## Upgrade a plugin
+
+Before installing a versioned plugin, make sure everyone who runs ChatJS commands in your project uses a CLI that lists `--upgrade` in `chat-js add --help`. Older CLIs reject descriptors with a `version` field, which also prevents sync and removal.
+
+Use the installed ID to check the identity of a release from a registry address, URL or local JSON file. Pin the source or save the reviewed item locally to repeat the same comparison.
+
+```bash
+npx chat-js@beta add ./studio-notes.json --upgrade studio-notes --dry-run
+npx chat-js@beta add ./studio-notes.json --upgrade studio-notes
+npx chat-js@beta status
+```
+
+The preview shows changes from the recorded installation to the proposed source and type-checks the proposed plugin, generated registrations and application together using the installed dependencies. Fix any existing type errors before upgrading. The command keeps local edits when the publisher left that file unchanged. If both parties edited a file, an existing target lacks a trusted baseline, or the release removes files, it stops before writing. Export the item with `add ./studio-notes.json --files-only`, review the files and merge manually. Run `sync` after a manual merge.
+
+Upgrade one plugin at a time. Install any new shared registry prerequisites first. Package versions stay pinned to the project’s choices. Review the publisher’s version requirements. Changes to the list of required packages, removed schema registrations and file deletions require manual integration. Shared components and other plugins keep their existing source. Check the whole app with `bun run test:types` afterwards and review schema changes before migrating. Type checks cannot verify runtime behavior or whether a custom layout still renders each mount.
+
+Publishers can put an optional release label such as `"version": "2.0.2"` in both `meta.chatjs` and the matching `plugin.json`. The plugin's `contractVersion` describes the manifest format. The CLI compares actual source and displays the selected release. It does not choose a version or enforce version ordering.
 
 ## Inspect activation first
 

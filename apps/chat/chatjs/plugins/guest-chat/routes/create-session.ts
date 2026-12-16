@@ -3,7 +3,7 @@ import {
   createGuestRuntimeSession,
   bindGuestRuntimeSession,
 } from "@/chatjs/plugins/guest-chat/guest-queries";
-import { guestRequestIpHash } from "@/chatjs/plugins/guest-chat/guest-ip";
+import { sessionRequestIpHash } from "@/chatjs/integrations/chat/session-address";
 import { GUEST_POLICY } from "@/chatjs/plugins/guest-chat/guest-policy";
 import {
   issueGuestCredential,
@@ -51,7 +51,7 @@ export const POST = async (
   await loadEveModelDefinition(value.data.modelId);
   let ipHash: string;
   try {
-    ipHash = guestRequestIpHash(request);
+    ipHash = sessionRequestIpHash(request);
   } catch {
     return Response.json(
       { error: "Guest admission is unavailable." },

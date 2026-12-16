@@ -1,3 +1,4 @@
+import { lockInstallation } from "#cli/utils/installation-files";
 import { warnMissingChatMounts } from "#cli/utils/plugin-mounts";
 import { projectDirectory } from "#cli/helpers/project-options";
 import { assertUiCompatibility } from "#cli/utils/ui-compatibility";
@@ -20,17 +21,15 @@ export const sync = new Command("sync")
       if (app === undefined) {
         return;
       }
+      await using _lock = await lockInstallation(cwd);
       const plugins = await readInstalledPlugins(cwd);
       await assertUiCompatibility(cwd, [
         ...plugins,
         ...(await readInstalledTools(cwd)),
       ]);
-      const registrations = await planPluginRegistrations(
-        cwd,
-        plugins,
-        undefined,
-        app
-      );
+      const registrations = await planPluginRegistrations(cwd, plugins, {
+        app,
+      });
       await syncTools(cwd);
       await writeGeneratedFiles(cwd, registrations);
       warnMissingChatMounts(cwd, plugins, { kind: app });

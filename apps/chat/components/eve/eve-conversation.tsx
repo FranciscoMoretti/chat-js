@@ -910,6 +910,10 @@ const EveConversation = ({
         ),
         renderResponses: (message): React.JSX.Element => (
           <MessageResponses
+            controller={controller}
+            snapshot={snapshot}
+            ownerId={ownerId}
+            logicalMessageId={controller.logicalId(branchId, message.id)}
             onModelChange={handleContinuationModelChange}
             branchId={branchId}
             messageId={message.id}

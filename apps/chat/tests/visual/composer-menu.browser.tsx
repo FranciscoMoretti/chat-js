@@ -115,7 +115,8 @@ vi.mock("@/chatjs/generated/installed", () => ({
   },
 }));
 
-vi.mock("@/integrations/tools/catalog", () => ({
+vi.mock("@/integrations/tools/catalog", async () => ({
+  ...(await vi.importActual("@/integrations/tools/catalog")),
   installedToolNames: {
     has: (name: string) =>
       state.featuresEnabled &&

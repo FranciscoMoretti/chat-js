@@ -1,4 +1,4 @@
-import { getEveMessageDisplayReceipts } from "@/lib/db/eve-dispatch";
+import { getEveMessageDisplayReceipts } from "@/lib/db/message-display";
 import { readConversationSnapshot } from "@/lib/eve/conversation-snapshot";
 import { getPublicEveConversation } from "./queries";
 import { sharedEveMessages } from "@/lib/eve/shared-messages";

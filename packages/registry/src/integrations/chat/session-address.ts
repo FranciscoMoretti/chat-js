@@ -27,7 +27,7 @@ const MAPPED_IP = /^::ffff:(?<high>[0-9a-f]{1,4}):(?<low>[0-9a-f]{1,4})$/u;
  * @param {ReadonlyNativeSurface<Request>} request Request whose configured proxy header supplies the client address outside development.
  * @returns {string} The keyed guest IP hash after mapped IPv6 normalization; unavailable or invalid addresses throw.
  */
-const guestRequestIpHash = (
+const sessionRequestIpHash = (
   request: ReadonlyNativeSurface<Request>
 ): string => {
   if (env.NODE_ENV === "development") {
@@ -76,4 +76,4 @@ const guestRequestIpHash = (
   return eveGuestIpHash(normalized, env.AUTH_SECRET);
 };
 
-export { guestRequestIpHash };
+export { sessionRequestIpHash };

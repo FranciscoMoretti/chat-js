@@ -123,6 +123,7 @@ vi.mock("@/chatjs/plugins/desktop/desktop-auth-client", () => ({
   default: {
     electron: { transferUser: () => Promise.withResolvers().promise },
     ensureElectronRedirect: () => null,
+    useSession: () => ({ data: route.session, error: null, isPending: false }),
     getSession: () => Promise.resolve({ data: route.session }),
   },
 }));

@@ -5,7 +5,7 @@ import { page } from "vitest/browser";
 
 import { EveForkRecovery } from "@/components/eve/eve-fork-recovery";
 import { useEveFork } from "@/components/eve/use-eve-fork";
-import { CreationRejectedError } from "@/lib/eve/create-conversation";
+import { CreationRejectedError } from "@/lib/eve/creation-contract";
 import { mount, unmount } from "@/tests/visual/primitive-mount";
 
 import "@/tests/visual/sandbox.css";

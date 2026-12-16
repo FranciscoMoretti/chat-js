@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { installationActivation } from "./installation-activation";
 import { existsSync } from "node:fs";
 import { runCommand } from "./run-command";
@@ -112,7 +113,9 @@ export const planPluginRemoval = async (
     // oxlint-disable-next-line no-await-in-loop -- Collect complete ownership including local files before preparing the transaction.
     const files = await directoryFiles(cwd, `chatjs/plugins/${plugin.id}`);
     for (const file of [...files, ...plugin.files]) {
-      candidates.add(file);
+      // A publisher may spell a declared path differently from readdir
+      // (e.g. ./helper.ts). Retire each physical path only once.
+      candidates.add(path.posix.normalize(file));
     }
     if (plugin.databaseSchemas && plugin.databaseSchemas.length > 0) {
       retained[plugin.id] = plugin.databaseSchemas;
@@ -128,7 +131,7 @@ export const planPluginRemoval = async (
   }
   for (const plugin of remaining) {
     for (const file of plugin.files) {
-      if (candidates.has(file)) {
+      if (candidates.has(path.posix.normalize(file))) {
         throw new Error(
           `Cannot remove shared source ${file}; also owned by ${plugin.id}.`
         );
@@ -143,13 +146,25 @@ export const planPluginRemoval = async (
   }
   const files = [...retiringFiles, ...shared].toSorted();
   await preflight(cwd, files);
-  const registrations = await planPluginRegistrations(cwd, remaining, retained);
+  const registrations = await planPluginRegistrations(cwd, remaining, {
+    retainedSchemas: retained,
+  });
   await assertNoRemovedImports(
     cwd,
     new Set(files),
     new Set(registrations.keys())
   );
   const baselines = await readSourceBaselines(cwd);
+  const normalizedReceipt = new Map(
+    Object.entries(receipt).map(([file, digest]) => [
+      path.posix.normalize(file),
+      digest,
+    ])
+  );
+  const keepSource = ([file]: readonly [string, string]): boolean => {
+    const target = path.posix.normalize(file);
+    return !candidates.has(target) || preserved.has(target);
+  };
   const modified: string[] = [];
   const originals = new Map<string, Buffer>();
   await Promise.all(
@@ -157,7 +172,7 @@ export const planPluginRemoval = async (
       const source = await optionalFile(path.join(cwd, file));
       if (source) {
         originals.set(file, source);
-        if (receipt[file] !== hash(source)) {
+        if (normalizedReceipt.get(file) !== hash(source)) {
           modified.push(file);
         }
       }
@@ -169,12 +184,12 @@ export const planPluginRemoval = async (
   );
   registrations.set(
     receiptFile,
-    `${JSON.stringify(Object.fromEntries(Object.entries(receipt).filter(([file]) => !candidates.has(file) || preserved.has(file))), null, 2)}\n`
+    `${JSON.stringify(Object.fromEntries(Object.entries(receipt).filter(keepSource)), null, 2)}\n`
   );
   if (Object.keys(baselines).length > 0) {
     registrations.set(
       sourceBaselineFile,
-      `${JSON.stringify(Object.fromEntries(Object.entries(baselines).filter(([file]) => !candidates.has(file) || preserved.has(file))), null, 2)}\n`
+      `${JSON.stringify(Object.fromEntries(Object.entries(baselines).filter(keepSource)), null, 2)}\n`
     );
   }
   return {
@@ -195,11 +210,20 @@ export const planPluginRemoval = async (
 export const removePlugins = async (
   cwd: string,
   ids: readonly string[],
-  options: Readonly<{ backup?: boolean; dryRun?: boolean }> = {}
+  options: Readonly<{
+    backup?: boolean;
+    dryRun?: boolean;
+    reviewed?: Awaited<ReturnType<typeof planPluginRemoval>>;
+  }> = {}
 ) => {
   const plan = await planPluginRemoval(cwd, ids);
   if (options.dryRun === true) {
     return { ...plan, backup: undefined };
+  }
+  if (options.reviewed && !isDeepStrictEqual(plan, options.reviewed)) {
+    throw new Error(
+      "Installation changed since the removal preview. Review the new plan before removing plugins. Nothing was removed."
+    );
   }
   if (plan.modified.length > 0 && options.backup !== true) {
     throw new Error(

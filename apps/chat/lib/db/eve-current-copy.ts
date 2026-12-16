@@ -4,7 +4,7 @@ import { isNonEmptyString } from "@/lib/is-non-empty-string";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./client";
 import { eveConversation, eveDispatch, eveFileReference } from "./schema";
-import { getEveMessageDisplayReceipts } from "./eve-dispatch";
+import { getEveMessageDisplayReceipts } from "./message-display";
 import { readCompletedEveCopyTranscript } from "@/lib/eve/completed-copy-source";
 import { parseEveCopySeed } from "@/lib/eve/copy-seed";
 

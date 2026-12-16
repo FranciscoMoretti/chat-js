@@ -1,5 +1,6 @@
 import { assertUiCompatibility } from "./ui-compatibility";
 import { allPluginRegistrationTargets } from "./sync-plugins";
+import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "node:crypto";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -7,6 +8,8 @@ import path from "node:path";
 import {
   hash,
   readReceipt,
+  receiptFile,
+  sourceBaselineFile,
   sourceHashes,
   recordInstalledSource,
 } from "./source-receipt";
@@ -65,11 +68,32 @@ const hasProviderKind = (
   "kind" in metadata &&
   metadata.kind === kind;
 
+export const replacesSharedSource = (plan: ReadonlyNative<Plan>): boolean =>
+  plan.items.some(
+    (item: ReadonlyNative<Plan["items"][number]>): boolean =>
+      hasProviderKind(item.meta?.chatjs, "gateway") ||
+      hasProviderKind(item.meta?.chatjs, "storage") ||
+      hasProviderKind(item.meta?.chatjs, "sandbox")
+  );
+
+const currentReceipt = async (
+  cwd: string,
+  reviewedReceipt?: Readonly<Record<string, string>>
+) => {
+  const receipt = await readReceipt(cwd);
+  if (reviewedReceipt && !isDeepStrictEqual(receipt, reviewedReceipt)) {
+    throw new Error(
+      "Installed source changed since the upgrade preview. Review the release again."
+    );
+  }
+  return receipt;
+};
+
 /**
  * Validate protection before mutation; stage retired exclusive sources until registration succeeds.
  * @param {string} cwd Project whose installed source and receipts are protected.
  * @param {ReadonlyNative<Plan>} plan Resolved items and exclusive provider replacements to install.
- * @param {{ readonly overwrite?: boolean; readonly fresh?: boolean; readonly managedTargets?: readonly string[]; readonly rollbackTargets?: readonly string[]; readonly finalize?: () => Promise<void>; }} options Authorization and extra paths for protection and rollback.
+ * @param {{ readonly overwrite?: boolean; readonly fresh?: boolean; readonly reviewedReceipt?: Readonly<Record<string, string>>; readonly managedTargets?: readonly string[]; readonly rollbackTargets?: readonly string[]; readonly finalize?: () => Promise<void>; }} options Authorization and extra paths for protection and rollback.
  * @param {() => Promise<void>} register Registration operation awaited before retired source is removed.
  */
 const installPlan = async (
@@ -78,6 +102,7 @@ const installPlan = async (
   options: {
     readonly overwrite?: boolean;
     readonly fresh?: boolean;
+    readonly reviewedReceipt?: Readonly<Record<string, string>>;
     readonly managedTargets?: readonly string[];
     readonly rollbackTargets?: readonly string[];
     readonly finalize?: () => Promise<void>;
@@ -96,6 +121,8 @@ const installPlan = async (
     "package.json",
     ".env.example",
     "chatjs/installed-dependencies.json",
+    receiptFile,
+    sourceBaselineFile,
     "bun.lock",
     "bun.lockb",
     "package-lock.json",
@@ -109,7 +136,7 @@ const installPlan = async (
   const snapshotTargets = [...new Set([...targets, ...rollbackTargets])];
   const protectedTargets = [...snapshotTargets, ...retired.flat()];
   await preflight(cwd, protectedTargets);
-  const receipt = await readReceipt(cwd);
+  const receipt = await currentReceipt(cwd, options.reviewedReceipt);
   const existing = new Map(
     await Promise.all(
       snapshotTargets.map(
@@ -119,14 +146,12 @@ const installPlan = async (
     )
   );
   // A replacement writes shared source. Unknown/native source requires explicit authorization.
-  const replacingShared = plan.items.some(
-    (item: ReadonlyNative<Plan["items"][number]>): boolean =>
-      hasProviderKind(item.meta?.chatjs, "gateway") ||
-      hasProviderKind(item.meta?.chatjs, "storage") ||
-      hasProviderKind(item.meta?.chatjs, "sandbox")
-  );
+  const protectedReplacement =
+    replacesSharedSource(plan) || options.reviewedReceipt !== undefined;
   const overwrite =
-    options.overwrite === true || options.fresh === true || replacingShared;
+    options.overwrite === true ||
+    options.fresh === true ||
+    protectedReplacement;
   // Native prerequisites use inferred destinations. Fresh creation owns the
   // entire new project; existing applications still need explicit targets for
   // protection and registration rollback.
@@ -156,7 +181,7 @@ const installPlan = async (
     }
   }
   const protectedFiles =
-    plan.replacements.length > NO_REPLACEMENTS || replacingShared
+    plan.replacements.length > NO_REPLACEMENTS || protectedReplacement
       ? [...targets, ...retired.flat()]
       : [];
   if (!(options.fresh === true) && !(options.overwrite === true)) {
@@ -168,7 +193,10 @@ const installPlan = async (
       }
     });
   }
-  const updateDependencies = await prepareDependencyUpdate(cwd, plan);
+  const updateDependencies =
+    options.reviewedReceipt === undefined
+      ? await prepareDependencyUpdate(cwd, plan)
+      : undefined;
   const staged: { readonly from: string; readonly to: string }[] = [];
   await mkdir(path.join(cwd, "chatjs"), { recursive: true });
   try {
@@ -190,8 +218,24 @@ const installPlan = async (
       "installed-capabilities",
       plan.environmentVariables
     );
-    await updateDependencies();
+    await updateDependencies?.();
     await options.finalize?.();
+    await recordInstalledSource(
+      cwd,
+      snapshotTargets.filter((target): boolean => {
+        const previous = existing.get(target);
+        // Registration can update rollback-only files. Refresh an existing baseline
+        // only when the file was untouched beforehand; never bless user edits.
+        if (!targets.includes(target)) {
+          if (previous) {
+            return receipt[target] === hash(previous);
+          }
+          return false;
+        }
+        return !previous || overwrite;
+      }),
+      plan.replacements.map(({ previous }) => `chatjs/tools/${previous.id}`)
+    );
   } catch (error) {
     // Restore old source even when shadcn or registration failed; new source may need repair.
     const restored = await Promise.allSettled([
@@ -232,27 +276,6 @@ const installPlan = async (
         await rm(to, { force: true, recursive: true });
       }
     )
-  );
-  await recordInstalledSource(
-    cwd,
-    snapshotTargets.filter((target): boolean => {
-      const previous = existing.get(target);
-      // Registration can update rollback-only files. Refresh an existing baseline
-      // only when the file was untouched beforehand; never bless user edits.
-      if (!targets.includes(target)) {
-        if (previous) {
-          return receipt[target] === hash(previous);
-        }
-        return false;
-      }
-      return (
-        !previous ||
-        options.overwrite === true ||
-        options.fresh === true ||
-        replacingShared
-      );
-    }),
-    plan.replacements.map(({ previous }) => `chatjs/tools/${previous.id}`)
   );
 };
 export { installPlan, plannedSourceTargets };

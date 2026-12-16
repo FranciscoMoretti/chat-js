@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { UiToolName } from "@/lib/ai/types";
-import { toolNameSchema } from "@/lib/ai/types";
+import { toolNameSchema } from "@/chatjs/core/tools/tool-definition";
 
 import type { ReadonlyEveMessageMetadata } from "./readonly-message-types";
 

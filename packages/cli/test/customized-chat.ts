@@ -1,3 +1,4 @@
+import { verifyPluginUpgrade } from "./plugin-upgrade";
 import { rejects } from "node:assert/strict";
 import { expect } from "bun:test";
 import { readFile, writeFile } from "node:fs/promises";
@@ -116,4 +117,6 @@ export const StudioActions = (props: ComponentProps<typeof Reactions>) =>
   await cli("add", ...ids, "--yes");
   await verify(ids);
   await browser();
+  await verifyPluginUpgrade(cwd, cliEntry);
+  await verify(ids);
 };

@@ -15,7 +15,7 @@ import type {
   ImageGenerationOptions,
 } from "./image-generation";
 import { createModuleLogger } from "@/lib/logger";
-import { eveToolImageContext } from "@/lib/eve/tool-image-context";
+import { readToolImages } from "@/lib/eve/tool-image-context";
 import {
   runGenerateImageMultimodal,
   runGenerateImageTraditional,
@@ -33,7 +33,7 @@ const createImageRequest = (
   context: Readonly<MediaContext>,
   { costAccumulator, modelProvider, selectedModel, storeFile }: MediaGeneration
 ): ImageRequest => {
-  const { attachments, lastGeneratedImage } = eveToolImageContext.get();
+  const { attachments, lastGeneratedImage } = readToolImages();
   const startMs = Date.now();
   const imageParts = attachments.filter(
     (part: Readonly<{ type: string; mediaType?: string }>): boolean =>

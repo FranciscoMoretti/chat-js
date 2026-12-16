@@ -12,10 +12,6 @@
   "chatjs/core/gateway/runtime.test.ts",
   "chatjs/core/tools/tool-contract.test.tsx",
   "chatjs/core/tools/tool-definition.test.ts",
-  "chatjs/providers/storage.test.ts",
-  "chatjs/tools/_shared/lib/define-tool-renderer.test.ts",
-  "chatjs/tools/generate-image/tool.test.ts",
-  "chatjs/tools/generate-video/tool.test.ts",
   "components/optional-content.test.ts",
   "components/task-cleanup.test.ts",
   "lib/ai/app-models.test.ts",
@@ -87,11 +83,16 @@
   "lib/tool-readiness.test.ts",
   "lib/url.test.ts",
   "next.config.test.ts",
+  "playwright.chat.config.ts",
   "proxy.test.ts",
   "scripts/build-eve.test.ts",
   "scripts/check-db.test.ts",
   "scripts/eve-setup-config.test.ts",
   "scripts/worker-bundle-source.test.ts",
+  "tests/chat.e2e.ts",
+  "tests/helpers/eve-dynamic-context.ts",
+  "tests/helpers/eve-tool-context.ts",
   "trpc/is-aborted-request.test.ts",
-  "trpc/routers/_app.test.ts"
+  "trpc/routers/_app.test.ts",
+  "vitest.config.ts"
 ]

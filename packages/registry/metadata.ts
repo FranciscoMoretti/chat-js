@@ -146,6 +146,10 @@ type StorageDefinition = z.infer<typeof storageDefinitionSchema>;
 // Plugin IDs are open to external registries; contributions use the same contract.
 const pluginIdSchema = z.string().regex(/^[a-z][a-z0-9-]*$/u);
 const pluginDefinitionSchema = z.strictObject({
+  version: z
+    .string()
+    .regex(/^[a-zA-Z0-9][a-zA-Z0-9.+_-]*$/u)
+    .optional(),
   contractVersion: z.literal(3, {
     error:
       "Use plugin contractVersion 3 with file-based router and UI entries. Reinstall the plugin from a matching registry or update its descriptor and source.",

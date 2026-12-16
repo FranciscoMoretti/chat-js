@@ -75,6 +75,19 @@ const fixture = async (): Promise<string> => {
   return root;
 };
 
+test("a reviewed upgrade cannot replace a newer installed revision", async () => {
+  const root = await fixture();
+  const plan = await planInstallation(root, { plugins: [], tools: [] });
+  const reviewedReceipt = await readReceipt(root);
+  await recordInstalledSource(root, ["package.json"]);
+  const register = mock(async () => {});
+  await rejects(
+    installPlan(root, plan, { reviewedReceipt }, register),
+    /changed since the upgrade preview/u
+  );
+  expect(register).not.toHaveBeenCalled();
+});
+
 test("receipt hashing bounds live buffers, drains failures and never writes a partial receipt", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-hash-batch-"));
   roots.push(root);

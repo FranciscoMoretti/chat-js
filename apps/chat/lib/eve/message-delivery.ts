@@ -2,7 +2,7 @@ import { isNonEmptyString } from "@/lib/is-non-empty-string";
 
 import { z } from "zod";
 
-import { toolNameSchema } from "@/lib/ai/types";
+import { toolNameSchema } from "@/chatjs/core/tools/tool-definition";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
 import { draftAttachment } from "./draft";

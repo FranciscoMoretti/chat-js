@@ -136,16 +136,8 @@ const preserveDependencyPins = (
   }
 };
 
-export const prepareDependencyUpdate = async (
-  cwd: string,
-  plan: ReadonlyInput<
-    Pick<
-      Awaited<ReturnType<typeof planInstallation>>,
-      "items" | "replacements" | "providerChanges"
-    >
-  >
-): Promise<() => Promise<void>> => {
-  await preflight(cwd, [dependencyReceipt, "package.json"]);
+const readDependencyReceipt = async (cwd: string) => {
+  await preflight(cwd, [dependencyReceipt]);
   const source = await readFile(
     path.join(cwd, dependencyReceipt),
     "utf-8"
@@ -155,7 +147,54 @@ export const prepareDependencyUpdate = async (
     }
     throw error;
   });
-  const receipt = receiptSchema.parse(JSON.parse(source));
+  return receiptSchema.parse(JSON.parse(source));
+};
+
+// Upgrades leave dependency ownership and package versions intact. The app
+// must already have the requested packages and shared registry prerequisites.
+export const checkUpgradeDependencies = async (
+  cwd: string,
+  id: string,
+  items: ReadonlyInput<Awaited<ReturnType<typeof planInstallation>>["items"]>
+) => {
+  const receipt = await readDependencyReceipt(cwd);
+  const [plugin, ...shared] = items;
+  const missing = shared.filter(
+    (item) => !Object.hasOwn(receipt.items, `item:${item.name}`)
+  );
+  if (missing.length) {
+    throw new Error(
+      `Install the required shared items before upgrading: ${missing.map((item) => item.name).join(", ")}.`
+    );
+  }
+  const packages = [
+    ...(plugin.dependencies ?? []),
+    ...(plugin.devDependencies ?? []),
+  ];
+  const previous = receipt.items[`plugin:${id}`] ?? [];
+  const next = packages.map(dependencyName);
+  if (
+    previous.some((name) => !next.includes(name)) ||
+    next.some((name) => !previous.includes(name))
+  ) {
+    throw new Error(
+      `Package requirements changed for ${id} from [${previous.join(", ")}] to [${packages.join(", ")}]. Use add --files-only to review the package changes and integrate manually.`
+    );
+  }
+  return packages;
+};
+
+export const prepareDependencyUpdate = async (
+  cwd: string,
+  plan: ReadonlyInput<
+    Pick<
+      Awaited<ReturnType<typeof planInstallation>>,
+      "items" | "replacements" | "providerChanges"
+    >
+  >
+): Promise<() => Promise<void>> => {
+  await preflight(cwd, ["package.json"]);
+  const receipt = await readDependencyReceipt(cwd);
   const before = await readManifest(cwd);
   for (const { previous } of plan.replacements) {
     delete receipt.items[`tool:${previous.id}`];

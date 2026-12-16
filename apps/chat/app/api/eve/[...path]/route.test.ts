@@ -14,7 +14,7 @@ const HTTP_STATUS = {
   serviceUnavailable: 503,
 };
 
-vi.mock("@/integrations/tools/selection", () => ({
+vi.mock("@/integrations/tools/catalog", () => ({
   selectableToolNames: new Set(["fixtureTool"]),
 }));
 

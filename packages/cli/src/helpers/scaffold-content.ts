@@ -1,7 +1,6 @@
 import chatTests from "./chat-starter-tests.json";
 import type { WebApplicationId } from "../../../registry/applications";
 import { applications } from "../../../registry/applications";
-import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -11,9 +10,10 @@ import {
 } from "../../../registry/src/tools/research";
 import { isJsonObject } from "./json-object";
 
-// Unit tests ship only when the app explicitly includes them. Feature tests
-// stay in the repository even when a new plugin directory is added.
+// Keep tests, their fixtures and runner configs together in the app's selection.
+// The recursive copy also visits parent directories before descending into them.
 const starterTests = new Set(chatTests);
+const testConfig = /^(?:playwright|vitest)(?:[.][\w-]+)*[.]config[.]ts$/u;
 const unitTest = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
 
 // Runtime regressions, historical migration tools and sample evaluations stay
@@ -26,57 +26,44 @@ const REPOSITORY_ONLY_FILES = new Set([
   "scripts/worktree-setup.sh",
   "components/test-dom-harness.ts",
   "hooks/use-media-query.tsx",
-  "tests/fixtures/eve-subagent-tool.ts",
-  "tests/visual-capture.css",
   "CHANGELOG.md",
+  "components/github-link.tsx",
+  "components/docs-link.tsx",
 
   ...researchAgentFiles,
-  "tests/native-research-runtime.ts",
   "scripts/db-branch-create.sh",
   "scripts/db-branch-delete.sh",
   "scripts/db-branch-use.sh",
   "scripts/with-db.sh",
-  "components/model-toolbar-visual-fixture.tsx",
-  "components/ui/layout-primitives-visual-fixture.tsx",
-  "components/ui/ui-primitives-visual-fixture.tsx",
   // Only the visual fixture imports these. Native setup installs each copied primitive.
   "components/ui/button-group.tsx",
   "components/ui/progress.tsx",
   "components/ui/toggle.tsx",
   "evalite.config.ts",
-  "playwright.visual.config.ts",
-  "playwright.guest.config.ts",
   "lib/ai/eval-agent.ts",
   "scripts/repair-search-preview.sql",
-  "tests/fixtures/eve-oauth-mcp-server.ts",
-  "vitest.eve.config.ts",
-  "vitest.eve-provider.config.ts",
 ]);
 
 const isRepositoryOnlyFile = (relativePath: string): boolean => {
   const file = relativePath.split(path.sep).join("/");
+  if (file.startsWith("tests/")) {
+    return (
+      !starterTests.has(file) &&
+      !chatTests.some((entry) => entry.startsWith(`${file}/`))
+    );
+  }
   return (
     REPOSITORY_ONLY_FILES.has(file) ||
-    (unitTest.test(file) && !starterTests.has(file)) ||
+    ((unitTest.test(file) || testConfig.test(file)) &&
+      !starterTests.has(file)) ||
     researchAgentDirectories.some(
       (directory): boolean =>
         file === directory || file.startsWith(`${directory}/`)
     ) ||
     file === "evals" ||
     file.startsWith("evals/") ||
-    file.startsWith("tests/eve-") ||
-    file === "tests/visual" ||
-    file.startsWith("tests/visual/") ||
     file === "app/(chat)/visual-fixtures" ||
-    file.startsWith("app/(chat)/visual-fixtures/") ||
-    (file.startsWith("tests/") &&
-      (file.endsWith(".visual.e2e.ts") ||
-        file
-          .split("/")
-          .some((segment): boolean =>
-            segment.endsWith(".visual.e2e.ts-snapshots")
-          ))) ||
-    (file.startsWith("playwright.eve") && file.endsWith(".config.ts"))
+    file.startsWith("app/(chat)/visual-fixtures/")
   );
 };
 
@@ -170,10 +157,6 @@ const shouldCopyElectronFile = (relativePath: string): boolean =>
         segment === "out" ||
         segment === "branding.json"
     );
-
-// Remove the reference-app project while retaining the starter behavior suites.
-const REFERENCE_VISUAL_PROJECT =
-  /^ {4}\{\n {6}name: "visual",[\s\S]*?^ {4}\},\n/gmu;
 
 interface ScaffoldPackageManifest {
   imports?: Record<string, unknown> | null;
@@ -289,16 +272,6 @@ const normalizeTsConfig = async (tsconfigPath: string): Promise<void> => {
   delete tsconfig.compilerOptions.paths["@world-postgres-test/*"];
   await writeFile(tsconfigPath, formattedScaffoldJson(tsconfig));
 };
-const removeReferenceVisualProject = async (
-  destination: string
-): Promise<void> => {
-  const playwrightPath = path.join(destination, "playwright.config.ts");
-  const playwright = await readFile(playwrightPath, "utf-8");
-  await writeFile(
-    playwrightPath,
-    playwright.replace(REFERENCE_VISUAL_PROJECT, "")
-  );
-};
 const normalizeStandaloneLintConfig = async (
   destination: string
 ): Promise<void> => {
@@ -317,9 +290,6 @@ const normalizeStandaloneLintConfig = async (
 const normalizeScaffoldContent = async (destination: string): Promise<void> => {
   await normalizePackageManifest(path.join(destination, "package.json"));
   await normalizeTsConfig(path.join(destination, "tsconfig.json"));
-  if (existsSync(path.join(destination, "playwright.config.ts"))) {
-    await removeReferenceVisualProject(destination);
-  }
   await normalizeStandaloneLintConfig(destination);
 };
 export {

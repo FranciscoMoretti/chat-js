@@ -27,10 +27,16 @@ const fixture = vi.hoisted(() => {
     groupId: "group",
     slots: [{ operationId: "pending", modelId: "model", selected: false }],
   };
-  const snapshot = { agents: new Map() };
+  const snapshot = {
+    agents: new Map(),
+    branches: [],
+    paths: new Map(),
+    nodes: new Map(),
+    promptGroups: [],
+    branchId: "conversation",
+  };
   const controller = {
     getSnapshot: () => snapshot,
-    logicalId: () => "user",
     selectBranch,
     selectNode: vi.fn<(_id: string) => void>(),
     subscribe: (listener: () => void) => {
@@ -43,13 +49,6 @@ const fixture = vi.hoisted(() => {
   return { controller, emit, group, listeners, snapshot };
 });
 
-vi.mock("@/components/eve/eve-logical-context", () => ({
-  useLogicalChat: () => ({
-    controller: fixture.controller,
-    snapshot: fixture.snapshot,
-    ownerId: "owner",
-  }),
-}));
 vi.mock("@/chatjs/plugins/parallel-responses/logical-response-slots", () => ({
   logicalResponseSlots: () => fixture.group,
 }));
@@ -97,6 +96,10 @@ it("confirms a pending response once, clears it before recursive selection event
   act(() => {
     harness = createDomHarness(
       <ParallelResponses
+        controller={fixture.controller}
+        snapshot={fixture.snapshot}
+        ownerId="owner"
+        logicalMessageId="user"
         onModelChange={changeModel}
         branchId="conversation"
         messageId="message"
@@ -147,6 +150,10 @@ it("confirms a pending response once, clears it before recursive selection event
       fixture.emit();
       rendered.update(
         <ParallelResponses
+          controller={fixture.controller}
+          snapshot={fixture.snapshot}
+          ownerId="owner"
+          logicalMessageId="user"
           onModelChange={changeModel}
           branchId="conversation"
           messageId="message"
@@ -168,6 +175,10 @@ it("confirms a pending response once, clears it before recursive selection event
       fixture.controller = { ...fixture.controller };
       rendered.update(
         <ParallelResponses
+          controller={fixture.controller}
+          snapshot={fixture.snapshot}
+          ownerId="owner"
+          logicalMessageId="user"
           onModelChange={changeModel}
           branchId="conversation"
           messageId="message"

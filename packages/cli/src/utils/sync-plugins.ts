@@ -261,10 +261,13 @@ const allPluginRegistrationTargets = [
 const planPluginRegistrations = async (
   cwd: string,
   plugins: readonly PluginDefinition[],
-  retainedSchemas?: Readonly<Record<string, readonly string[]>>,
-  app?: WebApplicationId
+  options: {
+    readonly retainedSchemas?: Readonly<Record<string, readonly string[]>>;
+    readonly app?: WebApplicationId;
+    readonly proposedFiles?: ReadonlyMap<string, string>;
+  } = {}
 ): Promise<Map<string, string>> => {
-  const webApp = app ?? (await installedWebApp(cwd));
+  const webApp = options.app ?? (await installedWebApp(cwd));
   if (webApp === undefined) {
     return new Map();
   }
@@ -279,8 +282,9 @@ const planPluginRegistrations = async (
   validatePluginContributions(plugins);
   const databaseSchemas = await planDatabaseSchemas(
     cwd,
-    plugins.map((plugin) => plugin.id),
-    retainedSchemas
+    plugins,
+    options.retainedSchemas,
+    options.proposedFiles
   );
   return renderPluginRegistrations(plugins, databaseSchemas, webApp);
 };
@@ -303,7 +307,7 @@ const syncPlugins = async (
   }
   await writeGeneratedFiles(
     cwd,
-    await planPluginRegistrations(cwd, plugins, undefined, options.app)
+    await planPluginRegistrations(cwd, plugins, { app: options.app })
   );
 };
 

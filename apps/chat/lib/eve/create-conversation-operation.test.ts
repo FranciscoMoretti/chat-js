@@ -5,7 +5,7 @@ import type { eveRequest } from "./server";
 import type { createEveConversation } from "../db/eve-queries";
 
 import { CreationConflictError } from "@/lib/db/creation-conflict-error";
-import { CreationRejectedError } from "@/lib/creation-rejected-error";
+import { CreationRejectedError } from "@/lib/eve/creation-contract";
 
 import { createEveConversationOperation } from "./create-conversation-operation";
 import { EveUsageReconciliationBusyError } from "./usage-reconciliation-busy";
@@ -36,8 +36,6 @@ vi.mock("@/lib/db/eve-dispatch", async (original) => ({
 vi.mock("@/lib/db/client", () => ({ db: {} }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/db/eve-queries", () => ({
-  CreationConflictError,
-  CreationRejectedError,
   createEveConversation: mocks.reserve,
   getEveConversation: mocks.source,
   getEveCreation: mocks.creation,

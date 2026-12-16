@@ -4,28 +4,14 @@ import { selectCoreDependencies } from "../../../registry/core-dependencies";
 import { registry } from "../../../registry/registry";
 import { itemClaims } from "../../../registry/src/installation-ownership";
 import { targetPath } from "../../../registry/src/file-ownership";
-import { findTemplateDir, getCliPackageRoot } from "./template-directory";
-import { copyDevelopmentSupervisor } from "./copy-development-supervisor";
-import {
-  access,
-  cp,
-  mkdir,
-  readFile,
-  rm,
-  rmdir,
-  writeFile,
-} from "node:fs/promises";
+import { requireTemplateDir } from "./template-directory";
+import { cp, mkdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import {
   isJsonObject,
   isStringArray,
   parseJsonObject,
   requireJsonObject,
 } from "./json-object";
-import {
-  normalizeScaffoldContent,
-  shouldCopyChatAppFile,
-  shouldCopyElectronFile,
-} from "./scaffold-content";
 import {
   normalizeScaffoldedPackageJson,
   parsePackageJson,
@@ -34,11 +20,11 @@ import type { PackageManager } from "#cli/types";
 import { existsSync } from "node:fs";
 import { initializePluginUi } from "#cli/utils/sync-plugins";
 import pathModule from "node:path";
+import { optionalFile } from "#cli/utils/installation-files";
 import { registryUrl } from "#cli/registry/shadcn";
-import { resolvePackageDirectory } from "./resolve-package-directory";
+import { shouldCopyElectronFile } from "./scaffold-content";
 import { runCommand } from "#cli/utils/run-command";
 import { toolRegistrationTargets, syncTools } from "#cli/utils/sync-tools";
-import { vendorPatchedPackage } from "./vendor-patched-package";
 
 const JSON_INDENTATION_SPACES = 2;
 
@@ -54,14 +40,6 @@ const PNPM_BUILD_SCRIPT_ALLOWLIST = [
   "sharp",
 ] as const;
 
-const getRepoRoot = (): string =>
-  pathModule.resolve(getCliPackageRoot(), "../..");
-
-const shouldCopyChatAppFilePath = (
-  sourceDir: string,
-  filePath: string
-): boolean => shouldCopyChatAppFile(pathModule.relative(sourceDir, filePath));
-
 const runScript = (packageManager: PackageManager, script: string): string =>
   `${packageManager} run ${script}`;
 
@@ -69,12 +47,11 @@ const replaceInFile = async (
   filePath: string,
   replacements: readonly (readonly [string, string])[]
 ): Promise<void> => {
-  try {
-    await access(filePath);
-  } catch {
+  const source = await optionalFile(filePath);
+  if (source === null) {
     return;
   }
-  let content = await readFile(filePath, "utf-8");
+  let content = source.toString("utf-8");
   for (const [search, replacement] of replacements) {
     content = content.replaceAll(search, replacement);
   }
@@ -124,123 +101,11 @@ const writePnpmWorkspaceConfig = async (
     ].join("\n")}\n`
   );
 };
-const applyChatTemplateSourceTransforms = async (
-  destination: string
-): Promise<void> => {
-  await copyDevelopmentSupervisor(getRepoRoot(), destination);
-  await Promise.all(
-    ["components/github-link.tsx", "components/docs-link.tsx"].map(
-      async (file): Promise<void> => {
-        await rm(pathModule.join(destination, file), { force: true });
-      }
-    )
-  );
-
-  const headerPath = pathModule.join(
-    destination,
-    "components",
-    "header-actions.tsx"
-  );
-  await replaceInFile(headerPath, [
-    ['import { DocsLink } from "@/components/docs-link";\n', ""],
-    ['import { GitHubLink } from "@/components/github-link";\n', ""],
-    ["<DocsLink />", ""],
-    ["<GitHubLink />", ""],
-  ]);
-
-  const globalsCssPath = pathModule.join(destination, "app", "chatjs.css");
-  await replaceInFile(globalsCssPath, [
-    [
-      '@source "../node_modules/streamdown/dist/*.js";\n@source "../../../node_modules/streamdown/dist/*.js";',
-      '@source "../node_modules/streamdown/dist/*.js";',
-    ],
-  ]);
-
-  const repoPackageJsonPath = pathModule.join(getRepoRoot(), "package.json");
-  const rootPackageJson = parseJsonObject(
-    await readFile(repoPackageJsonPath, "utf-8"),
-    "Repository package.json"
-  );
-  const packageJsonPath = pathModule.join(destination, "package.json");
-  const packageJson = parseJsonObject(
-    await readFile(packageJsonPath, "utf-8"),
-    "Template package.json"
-  );
-  packageJson.packageManager = rootPackageJson.packageManager;
-  await writeFile(
-    packageJsonPath,
-    `${JSON.stringify(packageJson, null, JSON_INDENTATION_SPACES)}\n`
-  );
-
-  await vendorPatchedPackage({
-    destination,
-    packageDir: await resolvePackageDirectory(
-      "@workflow/world-postgres",
-      pathModule.join(getRepoRoot(), "apps", "chat")
-    ),
-    packageName: "@workflow/world-postgres",
-    patchPath: pathModule.join(
-      getRepoRoot(),
-      "patches",
-      "workflow-world-postgres@5.1.1.patch"
-    ),
-  });
-};
-
-const applyElectronTemplateSourceTransforms = async (
-  destination: string
-): Promise<void> => {
-  await replaceInFile(
-    pathModule.join(destination, "scripts/write-branding.ts"),
-    [
-      ['"../../chat/lib/config"', '"../../lib/config"'],
-      [
-        '"../../chat/chatjs/plugins/desktop/protocol"',
-        '"../../chatjs/plugins/desktop/protocol"',
-      ],
-    ]
-  );
-
-  const packageJsonPath = pathModule.join(destination, "package.json");
-  await replaceInFile(packageJsonPath, [
-    ['"name": "@chat-js/electron"', '"name": "__PROJECT_NAME__-electron"'],
-    [
-      '"url": "https://github.com/FranciscoMoretti/chat-js.git"',
-      '"url": "https://github.com/__GITHUB_OWNER__/__GITHUB_REPO__.git"',
-    ],
-  ]);
-};
-const copyChatTemplateFromRepoSource = async (
-  destination: string
-): Promise<void> => {
-  const sourceDir = pathModule.join(getRepoRoot(), "apps", "chat");
-  await cp(sourceDir, destination, {
-    filter: (filePath) =>
-      shouldCopyChatAppFilePath(sourceDir, filePath) &&
-      pathModule.relative(sourceDir, filePath) !==
-        pathModule.join("lib", "db", "migrations"),
-    recursive: true,
-  });
-  await applyChatTemplateSourceTransforms(destination);
-};
-const copyElectronTemplateFromRepoSource = async (
-  destination: string
-): Promise<void> => {
-  const sourceDir = pathModule.join(getRepoRoot(), "apps", "electron");
-  await cp(sourceDir, destination, {
-    filter: (filePath) =>
-      shouldCopyElectronFile(pathModule.relative(sourceDir, filePath)),
-    recursive: true,
-  });
-  await applyElectronTemplateSourceTransforms(destination);
-};
-const normalizeChatAppFiles = async (
+const normalizeWebAppFiles = async (
   destination: string,
   packageManager: PackageManager,
   app: WebApplicationId
 ): Promise<void> => {
-  await normalizeScaffoldContent(destination);
-
   await replaceInFile(pathModule.join(destination, "playwright.config.ts"), [
     ['command: "bun dev"', `command: "${runScript(packageManager, "dev")}"`],
   ]);
@@ -252,26 +117,24 @@ const normalizeChatAppFiles = async (
     ],
   ]);
 
-  await replaceInFile(
-    pathModule.join(destination, "scripts", "worktree-setup.sh"),
-    [["bun i", `${packageManager} install`]]
-  );
-
   const vercelJsonPath = pathModule.join(destination, "vercel.json");
-  const vercelJson = parseJsonObject(
-    await readFile(vercelJsonPath, "utf-8"),
-    "Template vercel.json"
-  );
-  // Deployment branch rules belong to the reference app.
-  delete vercelJson.git;
-  if (app === "chat") {
-    vercelJson.installCommand = `${packageManager} install`;
+  const vercelFile = await optionalFile(vercelJsonPath);
+  if (vercelFile) {
+    const vercelJson = parseJsonObject(
+      vercelFile.toString("utf-8"),
+      "Template vercel.json"
+    );
+    // Deployment branch rules belong to the reference app.
+    delete vercelJson.git;
+    if (app === "chat") {
+      vercelJson.installCommand = `${packageManager} install`;
+    }
+    vercelJson.buildCommand = runScript(packageManager, "build");
+    await writeFile(
+      vercelJsonPath,
+      `${JSON.stringify(vercelJson, null, JSON_INDENTATION_SPACES)}\n`
+    );
   }
-  vercelJson.buildCommand = runScript(packageManager, "build");
-  await writeFile(
-    vercelJsonPath,
-    `${JSON.stringify(vercelJson, null, JSON_INDENTATION_SPACES)}\n`
-  );
 
   if (packageManager === "pnpm") {
     await writePnpmWorkspaceConfig(destination);
@@ -343,24 +206,15 @@ const scaffoldFromTemplate = async (
 ): Promise<void> => {
   const packageManager = options.packageManager ?? "bun";
   const app = options.app ?? "chat";
-  const host = findTemplateDir("host");
-  const product = findTemplateDir(applications[app].template);
-  if (host !== null && product !== null) {
-    await cp(host, destination, { recursive: true });
-    await cp(product, destination, {
-      recursive: true,
-      filter: (file) =>
-        pathModule.relative(product, file) !==
-        pathModule.join("lib", "db", "migrations"),
-    });
-  } else {
-    if (app !== "chat") {
-      throw new Error(
-        `Missing ${applications[app].label} or host template. Run the CLI template sync.`
-      );
-    }
-    await copyChatTemplateFromRepoSource(destination);
-  }
+  const host = requireTemplateDir("host");
+  const product = requireTemplateDir(applications[app].template);
+  await cp(host, destination, { recursive: true });
+  await cp(product, destination, {
+    recursive: true,
+    filter: (file) =>
+      pathModule.relative(product, file) !==
+      pathModule.join("lib", "db", "migrations"),
+  });
 
   // The registry owns its declared files, including adapters outside plugin folders.
   // Remove the reference installation before generating fresh provider defaults.
@@ -390,27 +244,17 @@ const scaffoldFromTemplate = async (
       template: applications[app].template,
     }
   );
+  packageJson.dependencies = selectCoreDependencies(
+    packageJson.dependencies ?? {},
+    applications[app]
+  );
+  packageJson.devDependencies = selectCoreDependencies(
+    packageJson.devDependencies ?? {},
+    applications[app]
+  );
   await writeFile(
     packageJsonPath,
     `${JSON.stringify(packageJson, null, JSON_INDENTATION_SPACES)}\n`
-  );
-
-  const manifest = parseJsonObject(
-    await readFile(packageJsonPath, "utf-8"),
-    "Template package.json"
-  );
-  const consumerManifest = parsePackageJson(JSON.stringify(manifest));
-  manifest.dependencies = selectCoreDependencies(
-    consumerManifest.dependencies ?? {},
-    applications[app]
-  );
-  manifest.devDependencies = selectCoreDependencies(
-    consumerManifest.devDependencies ?? {}
-  );
-
-  await writeFile(
-    packageJsonPath,
-    `${JSON.stringify(manifest, null, JSON_INDENTATION_SPACES)}\n`
   );
   const componentsPath = pathModule.join(destination, "components.json");
   const components = parseJsonObject(
@@ -456,7 +300,7 @@ const scaffoldFromTemplate = async (
     }
   }
   await initializePluginUi(destination, app);
-  await normalizeChatAppFiles(destination, packageManager, app);
+  await normalizeWebAppFiles(destination, packageManager, app);
 };
 
 interface ElectronScaffoldOptions {
@@ -492,16 +336,12 @@ const scaffoldElectron = async (
     );
   }
   try {
-    const templateDir = findTemplateDir("electron");
-
-    await (typeof templateDir === "string" && templateDir !== ""
-      ? cp(templateDir, destination, {
-          filter: (file) =>
-            shouldCopyElectronFile(pathModule.relative(templateDir, file)),
-          recursive: true,
-        })
-      : copyElectronTemplateFromRepoSource(destination));
-
+    const template = requireTemplateDir("electron");
+    await cp(template, destination, {
+      filter: (file) =>
+        shouldCopyElectronFile(pathModule.relative(template, file)),
+      recursive: true,
+    });
     const packageJsonPath = pathModule.join(destination, "package.json");
     const packageJsonSource = await readFile(packageJsonPath, "utf-8");
     const packageJson = normalizeScaffoldedPackageJson(

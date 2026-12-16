@@ -1,7 +1,7 @@
 import { resolveInfrastructure } from "../../../registry/infrastructure";
 import type { HostingTarget } from "../../../registry/infrastructure";
 import { applications } from "../../../registry/applications";
-import { findTemplateDir } from "./template-directory";
+import { requireTemplateDir } from "./template-directory";
 import { writeDisabledTools } from "./agent-configuration";
 import { appendFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -258,10 +258,7 @@ const prepareBoardWorker = async (
   if (!files.length) {
     return;
   }
-  const overlay = findTemplateDir("factory");
-  if (overlay === null) {
-    throw new Error("Board integration files are missing.");
-  }
+  const overlay = requireTemplateDir("factory");
   await Promise.all(
     files.map(async (file) => {
       const target = path.join(worker, "agent", file);

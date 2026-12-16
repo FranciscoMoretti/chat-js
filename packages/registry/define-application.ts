@@ -55,3 +55,46 @@ export interface Application extends ApplicationPolicy {
 export const defineApplication = <const T extends Application>(
   define: (schema: typeof z) => T
 ): T => define(z);
+
+/** A Next starter with its own native EVE agent and Postgres schema. */
+export const defineWebApplication = <
+  const Id extends string,
+  const Options extends Pick<Application, "label"> &
+    Partial<
+      Pick<
+        Application,
+        | "plugins"
+        | "reports"
+        | "modelPicker"
+        | "desktop"
+        | "setup"
+        | "packages"
+        | "chatSdk"
+        | "interactiveApproval"
+        | "requiresBun"
+        | "required"
+        | "unavailable"
+      >
+    >,
+>(
+  id: Id,
+  options: Options
+) =>
+  defineApplication((schema) => ({
+    ...options,
+    modelPicker: options.modelPicker ?? false,
+    desktop: options.desktop ?? false,
+    setup: options.setup ?? [],
+    chatSdk: options.chatSdk ?? "4.44.0",
+    interactiveApproval: options.interactiveApproval ?? true,
+    requiresBun: options.requiresBun ?? false,
+    required: options.required ?? [],
+    unavailable: options.unavailable ?? {},
+    selection: schema.strictObject({ kind: schema.literal(id) }),
+    dependencies: ["database"],
+    infrastructure: { database: true, files: true, sandbox: true },
+    web: true,
+    template: `${id}-app`,
+    workerRoot: ".",
+    optional: [],
+  }));

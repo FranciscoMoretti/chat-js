@@ -18,7 +18,7 @@ import { createClientSnapshot } from "@/components/client-snapshot";
 import type { SelectedModelValue } from "@/chatjs/core/chat/turn-model-picker";
 import type { UiToolName } from "@/lib/ai/types";
 import type { EveForkInput } from "@/lib/eve/contracts";
-import { CreationRejectedError } from "@/lib/eve/create-conversation";
+import { CreationRejectedError } from "@/lib/eve/creation-contract";
 import type { DraftAttachment } from "@/lib/eve/draft";
 import { draftMessage, restoreDraft } from "@/lib/eve/draft";
 import { eveMessageTitle } from "@/lib/eve/message-input";

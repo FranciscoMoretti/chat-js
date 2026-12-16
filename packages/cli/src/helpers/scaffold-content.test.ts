@@ -43,6 +43,10 @@ test.each([
       "evals/my-eval.eval.ts",
       "components/ui/example-visual-fixture.tsx",
       "tests/visual/eve-tool-results.browser.tsx",
+      "tests/opaque-fixture.ts",
+      "tests/helpers/maintainer-only.ts",
+      "vitest.another-suite.config.ts",
+      "playwright.config.ts",
       "tests/visual/sandbox.css",
       "tests/layout-primitives.visual.css",
       "tests/visual/pages/chat.browser.tsx",
@@ -106,6 +110,9 @@ test.each([
       "app/page.tsx",
       "agent/channels/eve.ts",
       "lib/eve/message-delivery.test.ts",
+      "tests/chat.e2e.ts",
+      "tests/helpers/eve-tool-context.ts",
+      "playwright.chat.config.ts",
       "chatjs/generated/tools.ts",
       "chatjs/core/ui/slots.tsx",
       "chatjs/plugins/example/app-ui.ts",
@@ -172,7 +179,7 @@ test("Board distributes new product modules and keeps local state and mirrored U
   }
 });
 
-test("only opted-in unit tests ship, and every listed test exists", async () => {
+test("only opted-in tests ship, and every listed file exists", async () => {
   for (const file of [
     "lib/eve/new-research.test.ts",
     "app/experimental.spec.tsx",

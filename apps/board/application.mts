@@ -1,7 +1,7 @@
 import { defineApplication } from "../../packages/registry/define-application";
 
 const boardBackends = ["managed", "postgres"] as const;
-export const boardApplication = defineApplication((z) => ({
+export const application = defineApplication((z) => ({
   selection: z.strictObject({
     kind: z.literal("board"),
     backend: z.enum(boardBackends).default("managed"),
