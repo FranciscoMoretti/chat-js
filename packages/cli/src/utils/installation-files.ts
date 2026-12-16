@@ -1,4 +1,4 @@
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import { preflight } from "./preflight";
 import type { Dirent } from "node:fs";
 
@@ -69,3 +69,25 @@ const optionalDirectoryFiles = async (
 };
 
 export { directoryFiles, optionalDirectoryFiles, optionalFile };
+
+// Serialize commands that publish plugin source, registrations and receipts.
+// Use exclusive creation so a competing CLI cannot enter on the same checkout.
+export const lockInstallation = async (cwd: string) => {
+  const file = path.join(cwd, ".chatjs-install.lock");
+  try {
+    await writeFile(file, String(process.pid), { flag: "wx" });
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "EEXIST") {
+      throw new Error(
+        `Another ChatJS command is writing this project. Retry when it finishes. If it was interrupted, confirm no other command is active before deleting ${file}.`,
+        { cause: error }
+      );
+    }
+    throw error;
+  }
+  return {
+    [Symbol.asyncDispose]: async () => {
+      await unlink(file);
+    },
+  };
+};

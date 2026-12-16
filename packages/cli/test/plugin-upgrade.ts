@@ -1,6 +1,6 @@
 import { rejects } from "node:assert/strict";
 import { expect } from "bun:test";
-import { readFile, writeFile } from "node:fs/promises";
+import { link, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { run } from "./run-command";
 
@@ -26,12 +26,13 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
       readonly dependencies?: readonly string[];
       readonly prerequisite?: string;
       readonly extraSchema?: string;
-      readonly badUi?: boolean;
+      readonly badUi?: "app-ui.ts" | "./app-ui.ts";
     } = {}
   ) => {
     const { style = "blue", dropSchema, dependencies = [], badUi } = options;
     const extra = `${root}/extra.ts`;
     const nextSchema = options.extraSchema === extra;
+    const convention = badUi === undefined ? [] : [`${root}/${badUi}`];
     const helper = nextSchema ? [`${root}/./helper.ts`] : [];
     const plugin = {
       contractVersion: 3,
@@ -44,7 +45,7 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
         ...(nextSchema ? [extra] : []),
         local,
         `${root}/schema.ts`,
-        ...(badUi === true ? [`${root}/app-ui.ts`] : []),
+        ...convention,
       ],
       databaseSchemas:
         dropSchema === true
@@ -63,9 +64,7 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
       [view, content],
       ...helper.map((target) => [target, "export const enabled = true;\n"]),
       ...(nextSchema ? [[extra, "export {};\n"]] : []),
-      ...(badUi === true
-        ? [[`${root}/app-ui.ts`, "export const wrongName = {};\n"]]
-        : []),
+      ...convention.map((file) => [file, "export const wrongName = {};\n"]),
       [`${root}/schema.ts`, "export {};\n"],
       [local, `export const style = "${style}";\n`],
     ].map(([target, text]) => ({
@@ -117,6 +116,10 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
   const custom = 'export const style = "my-brand";\n';
   await writeFile(path.join(cwd, local), custom);
   const upgrade = ["add", source, "--upgrade", "studio-notes"];
+  await release("2.0.0-dotted", "export const title = 'Notes';\n", {
+    badUi: "./app-ui.ts",
+  });
+  await rejects(cli(...upgrade, "--dry-run"), /installed-app-ui.ts.*appUi/u);
   await release("2.0.0-empty", "");
   await rejects(cli(...upgrade, "--yes"), /empty plugin source/u);
   await release("2.0.0", 'export { removedHostName } from "@/lib/config";\n');
@@ -140,7 +143,7 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
   await rejects(cli(...upgrade, "--yes"), /retires .*schema.ts/u);
   await release("2.0.0-rc.3", compatible, { dependencies: ["studio-package"] });
   await rejects(cli(...upgrade, "--yes"), /Package requirements changed/u);
-  await release("2.0.0-rc.4", compatible, { badUi: true });
+  await release("2.0.0-rc.4", compatible, { badUi: "app-ui.ts" });
   await rejects(cli(...upgrade, "--yes"), /installed-app-ui.ts.*appUi/u);
   await release("2.0.1", compatible, { style: "red" });
   await rejects(
@@ -175,6 +178,19 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
     extraSchema
   );
   expect(await read(descriptor)).toBe(original);
+  const lock = path.join(cwd, ".chatjs-install.lock");
+  await writeFile(lock, "another writer");
+  await rejects(cli("sync"), /Another ChatJS command/u);
+  await unlink(lock);
+  const otherFile = path.join(
+    cwd,
+    "chatjs/plugins/feedback/feedback-actions.tsx"
+  );
+  await unlink(otherFile);
+  await link(path.join(cwd, view), otherFile);
+  await rejects(cli(...upgrade, "--dry-run"), /shared source.*feedback/u);
+  await unlink(otherFile);
+  await writeFile(otherFile, edited);
   await cli(...upgrade, "--yes");
   expect(await read(view)).toContain("config as settings");
   expect(await read(`${root}/helper.ts`)).toContain("enabled = true");

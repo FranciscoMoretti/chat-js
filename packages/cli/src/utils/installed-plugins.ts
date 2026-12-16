@@ -23,7 +23,8 @@ const pluginSourceFiles = (definition: PluginDefinition): string[] => [
 // never rewrite the descriptor or claim the file in an installation receipt.
 export const discoverPluginEntries = async (
   cwd: string,
-  definition: PluginDefinition
+  definition: PluginDefinition,
+  proposed?: ReadonlyMap<string, string>
 ): Promise<PluginDefinition> => {
   const root = `chatjs/plugins/${definition.id}`;
   await preflight(cwd, [`${root}/plugin.json`]);
@@ -39,6 +40,13 @@ export const discoverPluginEntries = async (
       throw error;
     })
   );
+  // A proposed file can have a non-canonical manifest path (e.g. ./app-ui.ts).
+  // Match the actual directory entry that discovery will see after installation.
+  for (const file of proposed?.keys() ?? []) {
+    if (path.dirname(file) === path.join(cwd, root)) {
+      names.add(path.basename(file));
+    }
+  }
   const extra = pluginConventions(definition)
     .filter(({ file }) => names.has(file) && file !== "session-profile.ts")
     .map(({ file }) => `${root}/${file}`)

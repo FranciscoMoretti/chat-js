@@ -1,3 +1,4 @@
+import { lockInstallation } from "#cli/utils/installation-files";
 import {
   projectDirectory,
   dryRun,
@@ -74,6 +75,7 @@ export const remove = selectionCommand("remove")
             return;
           }
         }
+        await using _lock = await lockInstallation(cwd);
         const result = await removePlugins(cwd, ids, {
           backup: options.backup,
         });

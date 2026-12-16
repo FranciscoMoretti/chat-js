@@ -1,5 +1,7 @@
+import { lockInstallation } from "#cli/utils/installation-files";
 import {
   checkHostImports,
+  checkInstalledUpgrade,
   reviewPluginUpgrade,
 } from "#cli/utils/plugin-upgrade";
 import { warnMissingChatMounts } from "#cli/utils/plugin-mounts";
@@ -508,12 +510,14 @@ export const add = selectionCommand("add")
             return;
           }
         }
+        await using _lock = await lockInstallation(cwd);
         await installPlan(
           cwd,
           plan,
           {
             finalize: async (): Promise<void> => {
               if (options.upgrade !== undefined) {
+                checkInstalledUpgrade(cwd);
                 return;
               }
               const manager = inferPackageManager(cwd);

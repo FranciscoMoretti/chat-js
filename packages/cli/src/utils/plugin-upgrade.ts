@@ -5,7 +5,7 @@ import {
   pluginSourceFiles,
   readInstalledPlugins,
 } from "./installed-plugins";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { createPatch } from "diff";
 import path from "node:path";
 import ts from "typescript";
@@ -84,6 +84,12 @@ const checkPluginTypes = (
       `The proposed app does not type-check. Resolve these errors in your app or choose a compatible plugin release before upgrading.\n${ts.formatDiagnostics(diagnostics, host)}`
     );
   }
+};
+
+// Recheck real host source and regenerated registrations under the write
+// lock before publishing a receipt. The user may edit the app during review.
+export const checkInstalledUpgrade = (cwd: string): void => {
+  checkPluginTypes(cwd, new Map());
 };
 
 type Plan = Awaited<ReturnType<typeof planInstallation>>;
@@ -183,6 +189,11 @@ export const checkHostImports = async (
   }
 };
 
+const fileIdentity = async (file: string) => {
+  const { dev, ino } = await stat(file, { bigint: true });
+  return `${dev}:${ino}`;
+};
+
 const diffPlugin = async (
   cwd: string,
   descriptor: string,
@@ -193,6 +204,7 @@ const diffPlugin = async (
   const receipt = await readReceipt(cwd);
   const baselines = await readSourceBaselines(cwd);
   const changes = new Set<string>();
+  const replaced = new Set<string>();
   const conflicts: string[] = [];
   const proposed = new Map<string, string>();
   for (const [target, content] of sources) {
@@ -229,6 +241,10 @@ const diffPlugin = async (
 
     if (local?.toString() !== content) {
       changes.add(pathKey(target));
+      if (local) {
+        // oxlint-disable-next-line no-await-in-loop -- Record identity alongside each reviewed replacement.
+        replaced.add(await fileIdentity(destination));
+      }
       report(
         createPatch(
           target,
@@ -245,7 +261,7 @@ const diffPlugin = async (
       `Cannot safely upgrade ${descriptor}. Modified, missing or untracked: ${conflicts.join(", ")}. Use add --files-only to merge manually. No files changed.`
     );
   }
-  return { changes, receipt, proposed };
+  return { changes, receipt, proposed, replaced };
 };
 
 const validateTargets = (
@@ -344,33 +360,35 @@ export const reviewPluginUpgrade = async (
     );
   }
   const sources = validateTargets(plugin, descriptor, incoming, files);
-  const { changes, receipt, proposed } = await diffPlugin(
+  const { changes, receipt, proposed, replaced } = await diffPlugin(
     cwd,
     descriptor,
     previousPaths,
     sources,
     report
   );
-  for (const other of installed) {
-    if (other.id === id) {
-      continue;
-    }
-    const shared = pluginSourceFiles(other).find((file) =>
-      changes.has(pathKey(file))
-    );
-    if (shared !== undefined) {
-      throw new Error(
-        `Cannot upgrade shared source ${shared} also owned by ${other.id}. Use add --files-only to integrate manually.`
-      );
-    }
-  }
+  // Compare actual filesystem identity, including differently cased names
+  // on case-insensitive volumes and hard-linked shared adapters.
+  await Promise.all(
+    installed
+      .filter((other) => other.id !== id)
+      .flatMap((other) =>
+        pluginSourceFiles(other).map(async (file) => {
+          if (replaced.has(await fileIdentity(path.join(cwd, file)))) {
+            throw new Error(
+              `Cannot upgrade shared source ${file} also owned by ${other.id}. Use add --files-only to integrate manually.`
+            );
+          }
+        })
+      )
+  );
   const packages = await checkUpgradeDependencies(cwd, plugin.id, plan.items);
   if (packages.length) {
     report(
       `Keep installed packages. Check publisher requirements: ${packages.join(", ")}`
     );
   }
-  const updated = await discoverPluginEntries(cwd, plugin);
+  const updated = await discoverPluginEntries(cwd, plugin, proposed);
   const registrations = await planPluginRegistrations(
     cwd,
     installed.map((entry) => (entry.id === id ? updated : entry)),
