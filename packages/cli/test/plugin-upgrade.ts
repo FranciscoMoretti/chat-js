@@ -200,4 +200,8 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
     cli("remove", "studio-notes", "--yes"),
     /Modified or untracked plugin source/u
   );
+  await cli("remove", "studio-notes", "--yes", "--backup");
+  expect(await Bun.file(path.join(cwd, root, "helper.ts")).exists()).toBe(
+    false
+  );
 };

@@ -18,7 +18,7 @@ import { mcpItem } from "../../../registry/src/plugins/mcp/manifest";
 import { creditsItem } from "../../../registry/src/plugins/credits/manifest";
 import { readInstalledPlugins } from "./installed-plugins";
 import { recordInstalledSource } from "./source-receipt";
-import { removePlugins } from "./remove-plugins";
+import { planPluginRemoval, removePlugins } from "./remove-plugins";
 import { syncPlugins } from "./sync-plugins";
 import { directoryFiles } from "./installation-files";
 
@@ -376,4 +376,23 @@ test("a failed workspace formatter restores the previous schema record, registra
   );
   expect(await contents()).toEqual(before);
   expect(await installedIds(root)).toEqual(["sharing"]);
+});
+
+test("a confirmed removal cannot delete a newer clean release with the same ID", async () => {
+  const root = await fixture();
+  await install(root, projectsItem);
+  const ids = ["projects"];
+  const reviewed = await planPluginRemoval(root, ids);
+  const file = "chatjs/plugins/projects/chat-server.ts";
+  const replacement = `${await readFile(path.join(root, file), "utf-8")}\n// New release\n`;
+  await writeFile(path.join(root, file), replacement);
+  await recordInstalledSource(root, [file]);
+  await rejects(
+    removePlugins(root, ids, { reviewed }),
+    /changed since the removal preview/u
+  );
+  expect(await readFile(path.join(root, file), "utf-8")).toBe(replacement);
+  const current = await planPluginRemoval(root, ids);
+  await removePlugins(root, ids, { reviewed: current });
+  expect(await installedIds(root)).toEqual([]);
 });

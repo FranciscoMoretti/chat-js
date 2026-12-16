@@ -13,7 +13,7 @@ import {
 import { selectionCommand } from "#cli/helpers/selection-options";
 import path from "node:path";
 import { handleError } from "#cli/utils/handle-error";
-import { removePlugins } from "#cli/utils/remove-plugins";
+import { planPluginRemoval, removePlugins } from "#cli/utils/remove-plugins";
 
 export const remove = selectionCommand("remove")
   .description(
@@ -51,7 +51,7 @@ export const remove = selectionCommand("remove")
           }
           ids = picked;
         }
-        const plan = await removePlugins(cwd, ids, { dryRun: true });
+        const plan = await planPluginRemoval(cwd, ids);
         for (const item of plan.activation) {
           log.info(
             `${item.id} activation being removed:\n${formatActivation(item)}`
@@ -78,6 +78,7 @@ export const remove = selectionCommand("remove")
         await using _lock = await lockInstallation(cwd);
         const result = await removePlugins(cwd, ids, {
           backup: options.backup,
+          reviewed: plan,
         });
         log.success(
           `Removed plugin registrations and owned source.${result.backup === undefined ? "" : ` Source backup: ${result.backup}`} No database changes were applied.`
