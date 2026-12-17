@@ -13,7 +13,7 @@ import type {
 } from "@vercel/board";
 
 export const boardApi = "/api/factory-board";
-export const boardFileLimit = 100 * 1024 * 1024;
+const directLimit = 100 * 1024 * 1024;
 export const boardFileCount = 10;
 export const boardTaskPageSize = 100;
 const inlineLimit = 4 * 1024 * 1024;
@@ -43,12 +43,15 @@ export const makeBoardClient = ({
     ? "http://localhost"
     : window.location.origin,
   request = fetch,
+  directUploads = request !== fetch,
   fileUrl,
 }: {
   origin?: string;
+  directUploads?: boolean;
   request?: (request: Request) => Promise<Response>;
   fileUrl?: (id: string) => string | undefined;
 }) => {
+  const fileLimit = directUploads ? directLimit : inlineLimit;
   const taskClaims = new Map<string, TaskClaim>();
   const taskClaim = (id: string, actor: string) => {
     const key = taskClaimKey(id, actor);
@@ -117,6 +120,7 @@ export const makeBoardClient = ({
     });
   return {
     preview: request !== fetch,
+    fileLimit,
     members: async (signal: AbortSignal) =>
       await call<BoardMember[]>("/members", { signal }),
     me: async (signal: AbortSignal) => await call<Me>("/me", { signal }),
@@ -217,6 +221,11 @@ export const makeBoardClient = ({
     attachmentUrl: (id: string) =>
       fileUrl?.(id) ?? `${boardApi}/attachments/${encodeURIComponent(id)}`,
     upload: async (file: File) => {
+      if (file.size > fileLimit) {
+        throw new Error(
+          `This Board accepts files up to ${fileLimit / (1024 * 1024)} MB.`
+        );
+      }
       const type = file.type || "application/octet-stream";
       if (file.size <= inlineLimit || request !== fetch) {
         const { attachment } = await call<{ attachment: Attachment }>(

@@ -8,7 +8,7 @@ import { useAccountControl } from "@/components/sidebar-user-nav";
 import { notifyBoardEvent } from "@/lib/workspace/notifications";
 import { SessionProvider } from "@/providers/session-provider";
 
-type InstalledBoardProps = Pick<ComponentProps<typeof FactoryBoard>, "initialLocation" | "channelPrefix" | "name">;
+type InstalledBoardProps = Pick<ComponentProps<typeof FactoryBoard>, "initialLocation" | "channelPrefix" | "name" | "directUploads">;
 
 const SignedInBoard = (props: InstalledBoardProps) => {
   const account = useAccountControl();

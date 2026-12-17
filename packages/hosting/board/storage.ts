@@ -1,18 +1,51 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import pathModule from "node:path";
 import type { BlobStore } from "@vercel/board/backend-postgres";
 import { vercelBlob } from "@vercel/board/backend-postgres/blob-vercel";
 import type { Files } from "files-sdk";
 import { FilesError } from "files-sdk";
 
+const outsidePublic = (directory: string, publicRoot: string) => {
+  const relative = pathModule.relative(publicRoot, directory);
+  if (
+    relative !== ".." &&
+    !relative.startsWith(`..${pathModule.sep}`) &&
+    !pathModule.isAbsolute(relative)
+  ) {
+    throw new Error("Keep CHATJS_FILES_DIR outside the public directory.");
+  }
+};
+
 const diskStorage = (filesDir: string): BlobStore => {
+  const publicRoot = pathModule.resolve("public");
+  outsidePublic(filesDir, publicRoot);
+
   const filePath = (key: string) =>
     pathModule.join(filesDir, createHash("sha256").update(key).digest("hex"));
 
   return {
     async put(key, data, contentType) {
       await mkdir(filesDir, { mode: 0o700, recursive: true });
+      const destination = await realpath(filesDir);
+      const served = await realpath(publicRoot).catch((error: unknown) => {
+        if (
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "ENOENT"
+        ) {
+          return publicRoot;
+        }
+        throw error;
+      });
+      outsidePublic(destination, served);
       const path = filePath(key);
       const temporary = `${path}.${randomUUID()}`;
       try {

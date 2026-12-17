@@ -7,7 +7,7 @@ import { useBoardDraft } from "./board-drafts";
 import { Composer } from "@/components/composer/composer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { boardFileCount, boardFileLimit } from "./board-client";
+import { boardFileCount } from "./board-client";
 import type { FactoryBoardClient } from "./board-client";
 import { DraftBoardAttachment } from "./board-attachments";
 
@@ -176,7 +176,7 @@ export const BoardComposer = ({
                 disabled={busy}
                 count={files.length}
                 maxFiles={boardFileCount}
-                maxBytes={boardFileLimit}
+                maxBytes={board.fileLimit}
                 onFiles={(added, error) => {
                   if (added.length === 0) {
                     update({ error });
