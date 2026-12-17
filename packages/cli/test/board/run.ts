@@ -1,6 +1,7 @@
 import { verifyChannels } from "./channels";
 import { verifyInbox } from "./inbox";
 import { verifyGeneration } from "./generation";
+import { verifyBoardLimits } from "./limits";
 import { verifyFeedback } from "./feedback";
 import { verifyTasks } from "./tasks";
 import { verifyWorkspace } from "./workspace";
@@ -132,6 +133,7 @@ try {
         await verifyChannels(page, member);
         await page.goto("/board");
         await verifyWorkspace(page, member);
+        await verifyBoardLimits(page.request, db, board.url);
         await db`update "user" set email_verified=false where email='member@example.com'`;
         const unverified = await member.request.get(me, { headers });
         expect(unverified.status()).toBe(403);

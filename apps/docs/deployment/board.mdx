@@ -1,0 +1,69 @@
+---
+title: Board operations
+description: "Operate a Board workspace, verify access and delivery, and restore PostgreSQL and private attachments together."
+---
+
+Start with the generated `HOSTING.md`, `.env.example` and the backend selected in `app.config.ts`. Each installation serves one workspace. Give production, staging and recovery environments separate databases, storage and credentials.
+
+## Inventory the data
+
+| Data | Where it lives | What to recover |
+| --- | --- | --- |
+| Accounts, invitations, preferences, dispatch receipts and plugin data | Application PostgreSQL database in `DATABASE_URL` | The full database, including migration history |
+| Managed Board | The connected Board service | Messages, tasks, schedules and files through the service |
+| PostgreSQL Board | The `factory_board` schema by default, or a separate database at `FACTORY_BOARD_DATABASE_URL` | The Board log, tables and matching attachment storage |
+| Self-hosted workflows | PostgreSQL, with `WORKFLOW_POSTGRES_URL` when configured separately | Workflow state and queues |
+| Vercel workflows | Hosted Workflow service | Coordinate recovery with the deployment and service |
+
+An application database dump alone cannot recover Managed Board or external file storage. Confirm the restore process with each hosted provider before accepting production data. A local development Board is a separate fixture. Its `.board` directory is outside the PostgreSQL backup.
+
+## Deploy and check readiness
+
+Set `APP_URL` to your public HTTPS origin. Configure sign-in and set `FACTORY_OWNER_EMAIL` to the owner's verified email. Keep the web process behind your reverse proxy and the worker on loopback when self-hosting. Forward the original host and protocol from a trusted proxy. Preserve browser origin headers and leave cross-origin access disabled on workspace endpoints.
+
+For a self-hosted Board, generate separate random `FACTORY_BOARD_SECRET` and `FACTORY_WORKER_SECRET` values of at least 32 characters each. The worker uses the first to call Board. Board uses the second to deliver events to EVE. Keep both out of browser configuration, logs and the repository.
+
+Run `bun run setup` after configuring the environment. Apply reviewed migrations before admitting traffic. PostgreSQL Board applies its SDK schema on first use, so the Board connection must also have permission to manage its tables. Use the generated build and start scripts and monitor both processes.
+
+Probe `GET /api/health`. A ready response is HTTP 200 with `{"status":"ready"}`. HTTP 503 means a worker, database or Board check failed or timed out. Check connectivity, the selected database and migration history, then worker startup. The endpoint omits credentials and error details. Check uploads and model delivery separately.
+
+For self-hosted PostgreSQL, keep the server running. Startup opens Board so it can resume pending schedules. For PostgreSQL on Vercel, preserve the generated queue trigger for `/api/board-scheduler` in `vercel.json`. Keep its queue endpoint separate from the public Board API. Verify a reminder arrives once after a restart.
+
+## Protect files and traffic
+
+- Use a private object store. For disk storage, mount a persistent directory at `CHATJS_FILES_DIR` outside `public/` on a single host. Keep memory storage for tests.
+- Board accepts up to ten files per message. Inline uploads support up to 4 MiB each. Managed Board and adapters with both signed upload URLs and a metadata lookup, such as Vercel Blob, permit up to 100 MiB per file. Verify a signed-out browser cannot download the attachment.
+- Authenticated members have separate limits of 120 changes and 120 upload requests per minute. A large file can require both a ticket and a completion request. Wait for the `Retry-After` interval after HTTP 429. Reads remain available. Apply edge limits to public entry points, downloads and unauthenticated traffic as well.
+- For direct GitHub or Slack mirroring, preserve the raw signed request and signature headers at the proxy. Keep Slack clocks synchronized. Repeated GitHub lifecycle deliveries with identical bodies use the same inbox key. Board records completed worker deliveries separately. Preserve their receipts through recovery.
+- Alert on repeated `board.wake` errors. The log includes a reason and attempt count. Check worker reachability, authentication and deadlines before asking someone to retry. Exclude authorization headers, cookies, signed URLs and message content from proxy and log exports.
+
+## Back up and restore PostgreSQL Board
+
+1. Record the app version, lockfile, generated recipe and storage configuration. Keep secrets in a separate secret manager. Stop incoming webhooks and writes, let active jobs drain, then stop the web and worker processes. Record a known thread, file checksum, revoked member and pending reminder for verification.
+2. Back up every distinct database and the corresponding private volume or object versions while writes stay paused. Encrypt the backup, restrict access and store a copy away from the application host.
+3. Restore into **empty, isolated databases and storage**. Disable outbound integrations during the drill. Use a separate destination for each database. Restore roles and grants needed by the service.
+4. Point all connection settings at the restored copies, including `DATABASE_MIGRATION_URL` if set. Review unapplied SQL and run `bun run setup`. If migration history disagrees with the release, stop and inspect the selected backup and source revision.
+5. Check readiness, compare the thread and file checksum, confirm the revoked account still has no access and verify the pending reminder arrives once. Reconcile any external actions since the snapshot before resuming webhooks and traffic. Keep the old installation stopped.
+
+For a single database with disk storage, the following example uses PostgreSQL client settings for the host, port, role and authentication. Set `SOURCE_DB` and `RESTORED_DB` to database names. Use a fresh backup directory and an unused restore path. Run the backup commands on the source host.
+
+```bash
+set -eu
+umask 077
+mkdir "${BACKUP_DIR:?}"
+pg_dump -Fc -f "$BACKUP_DIR/workspace.dump" "${SOURCE_DB:?}"
+cp -a "${CHATJS_FILES_DIR:?}/." "$BACKUP_DIR/files"
+```
+
+After transferring the backup, connect the PostgreSQL tools to the isolated destination and run the restore commands there.
+
+```bash
+set -eu
+umask 077
+createdb "${RESTORED_DB:?}"
+pg_restore --exit-on-error --no-owner --no-privileges -d "$RESTORED_DB" "${BACKUP_DIR:?}/workspace.dump"
+test ! -e "${RESTORED_FILES_DIR:?}"
+cp -a "$BACKUP_DIR/files" "$RESTORED_FILES_DIR"
+```
+
+Set `CHATJS_FILES_DIR` to the restored directory before starting the replacement app. If the original workspace used separate Board or workflow databases, repeat the database steps with their own archive and destination names.
