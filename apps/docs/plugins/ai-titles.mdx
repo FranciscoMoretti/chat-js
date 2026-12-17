@@ -1,9 +1,9 @@
 ---
 title: AI Titles
-description: "Install automatic conversation titles, choose the model that generates them, and see how ChatJS preserves titles that a user has edited."
+description: "Generate titles for Chat conversations and Board threads, choose the model, and understand when a request can incur a charge."
 ---
 
-Use AI Titles to generate a concise name from your first message after a new chat is created. Your chat starts with a message-derived fallback title while generation runs.
+Use AI Titles to name a new Chat conversation or show a short heading when you open a Board thread. Both apps use the first message as a fallback while generation runs.
 
 ## Installation
 
@@ -11,9 +11,24 @@ Use AI Titles to generate a concise name from your first message after a new cha
 bunx chat-js@beta add ai-titles
 ```
 
-The CLI registers the plugin's `afterCreate` callback. You do not need a new database table or migration.
+The CLI selects the integration for your app. In an existing Board installation, generate the [plugin migration](/plugins/using-plugins#database-migrations), review the SQL, then apply it.
 
-## Usage
+```bash
+bun run db:generate
+bun run db:migrate
+```
+
+Chat registers the plugin's `afterCreate` callback and uses its existing tables.
+
+## Board threads
+
+Open a thread. The plugin displays a title in the thread header without editing the post or changing the channel timeline. An empty or deleted root message triggers no model call.
+
+Board authorizes your workspace membership and reads the original post from the server. Its `BoardThreadTitle` table records a claim before calling the provider, scoped to your account, the source revision and the model. Opening the same version again reuses your result. A failed or interrupted generation leaves the fallback in place for that version. Different members can each incur a model call for the same thread.
+
+The thread header mounts `BoardThreadTitle`. To change the display, edit `chatjs/plugins/ai-titles/thread-title.tsx`. Create uses a local sample without contacting a model.
+
+## Chat conversations
 
 Start a chat normally. The plugin generates its title after the creation response, outside the creation transaction. Parallel responses share one logical chat and use a bound candidate for title generation. Forks keep their existing naming behavior.
 
@@ -21,7 +36,7 @@ If generation fails or returns an empty title, your fallback stays. If you renam
 
 ## Options
 
-Choose your title model through the existing gateway workflow setting in `agent.config.ts`:
+Choose your title model through the gateway workflow setting in `agent.config.ts`. Keep your existing `agentOptions` export.
 
 ```ts title="agent.config.ts"
 import { defineConfig } from "@/lib/config-schema";
@@ -40,30 +55,30 @@ Use a model ID supported by your installed gateway. Your gateway supplies the de
 
 ## Customization
 
-Edit `chatjs/plugins/ai-titles/generate-title.ts` to change the prompt, normalization, or timeout. The default timeout is 15 seconds, with no model retries. `title-queries.ts` rechecks ownership, bound state, the fallback value, and title status before updating the logical chat. Generating a title does not change chat recency.
+Edit `chatjs/plugins/ai-titles/title-model.ts` to change the prompt, normalization, or timeout. The default timeout is 15 seconds, with no model retries. In Chat, `title-queries.ts` rechecks ownership, bound state, the fallback value, and title status before updating the logical chat. Generating a title does not change chat recency.
 
-Core owns fallback titles, manual rename, and title status. Without this plugin, your chats retain their fallback titles until you rename them. The callback is best-effort work after a response, not a durable job queue. See the [Plugin API](/reference/plugin-api).
+Chat owns fallback titles, manual rename, and title status. Without this plugin, your chats retain their fallback titles until you rename them. The callback runs as best-effort work after a response. See the [Plugin API](/reference/plugin-api).
 
 ## Debug a title generation locally
 
-To see the exact prompt and model response for a title, install the AI SDK recorder in your generated app:
+Use a local test account with sample messages. The AI SDK recorder stores prompts and model responses on disk.
 
 ```bash
 bun add -d @ai-sdk/devtools@1.0.75
 ```
 
-Make these temporary edits in your installed `chatjs/plugins/ai-titles/generate-title.ts`. Wrapping the model at this call records only the title request.
+Make these temporary edits in your installed `chatjs/plugins/ai-titles/title-model.ts`. Wrapping the model at this call records only the title request.
 
 ```diff
 -import { generateText } from "ai";
 +import { devToolsMiddleware } from "@ai-sdk/devtools";
 +import { generateText, wrapLanguageModel } from "ai";
 
--      model: await resolveAuxiliaryModel(agentConfig.workflows.title),
-+      model: wrapLanguageModel({
-+        model: await resolveAuxiliaryModel(agentConfig.workflows.title),
-+        middleware: devToolsMiddleware(),
-+      }),
+-    model,
++    model: wrapLanguageModel({
++      model,
++      middleware: devToolsMiddleware(),
++    }),
 ```
 
 Restart `bun run dev` and start a new chat to trigger title generation. In a second terminal in the same app directory, run `bun run devtools` to inspect the recording in `.devtools/generations.json`. Revert the temporary edits and run `bun remove @ai-sdk/devtools` when you finish debugging.
