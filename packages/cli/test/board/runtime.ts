@@ -104,7 +104,7 @@ const install = async (
   }
 };
 
-const database = async (root: string, env: NodeJS.ProcessEnv) => {
+export const database = async (root: string, env: NodeJS.ProcessEnv) => {
   const password = secret();
   const port = await freePort();
   const data = pathModule.join(root, "data");
