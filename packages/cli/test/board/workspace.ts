@@ -3,28 +3,24 @@ import type { Page } from "playwright/test";
 
 export const verifyWorkspace = async (owner: Page, member: Page) => {
   const settings = "/api/workspace";
-  const origin = new URL(owner.url()).origin;
+  const { origin } = new URL(owner.url());
   const headers = { origin };
   const invite = { action: "invite", email: "outsider@example.com" };
-  expect(
-    (await member.request.post(settings, { headers, data: invite })).status()
-  ).toBe(403);
-  expect(
-    (
-      await owner.request.post(settings, {
-        headers: { origin: "https://other.example.com" },
-        data: invite,
-      })
-    ).status()
-  ).toBe(403);
-  expect(
-    (
-      await owner.request.post(settings, {
-        headers,
-        data: { action: "invite", email: "invalid" },
-      })
-    ).status()
-  ).toBe(400);
+  const forbidden = await member.request.post(settings, {
+    headers,
+    data: invite,
+  });
+  expect(forbidden.status()).toBe(403);
+  const crossOrigin = await owner.request.post(settings, {
+    headers: { origin: "https://other.example.com" },
+    data: invite,
+  });
+  expect(crossOrigin.status()).toBe(403);
+  const invalid = await owner.request.post(settings, {
+    headers,
+    data: { action: "invite", email: "invalid" },
+  });
+  expect(invalid.status()).toBe(400);
   await owner.goto("/settings");
   await expect(
     owner.getByRole("heading", { name: "Workspace settings" })
@@ -43,7 +39,8 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
   await expect(member.getByLabel("Display name")).toBeVisible();
   await expect(member.getByRole("heading", { name: "Members" })).toHaveCount(0);
   await expect(member.getByLabel("Task assignments")).toBeChecked();
-  expect(await (await member.request.get(settings)).json()).toMatchObject({
+  const personal = await member.request.get(settings);
+  expect(await personal.json()).toMatchObject({
     role: "member",
     invitations: [],
   });
@@ -83,5 +80,6 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
   await expect(
     owner.getByText("member@example.com", { exact: true })
   ).toBeVisible();
-  expect((await member.request.get(settings)).status()).toBe(200);
+  const restored = await member.request.get(settings);
+  expect(restored.status()).toBe(200);
 };
