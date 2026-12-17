@@ -16,10 +16,15 @@ export const verifyBoardLimits = async (
     headers: { ...headers, origin: "https://other.example.org" },
   });
   expect(foreign.status()).toBe(403);
-  const unsigned = await request.post("/api/board/webhooks/github", {
-    data: {},
-  });
-  expect(unsigned.status()).toBe(401);
+  // This installation has no GitHub integration or configured Slack mirror.
+  await Promise.all(
+    ["github", "slack"].map(async (provider) => {
+      const disabled = await request.post(`/api/board/webhooks/${provider}`, {
+        data: {},
+      });
+      expect(disabled.status()).toBe(404);
+    })
+  );
   const invalid = await request.post("/api/workspace", {
     headers,
     data: { name: "A".repeat(4096) },

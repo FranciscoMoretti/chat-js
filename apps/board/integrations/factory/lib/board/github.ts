@@ -1,3 +1,5 @@
+import { createGitHubSync } from "../../hosting/direct-github.ts";
+import { githubConnector, repoChannels } from "./channels.ts";
 import { getToken } from "@vercel/connect";
 import type { SyncFn } from "@vercel/board/sync";
 import type { GitHubEvent, GitHubRepo } from "@vercel/board/sync-github";
@@ -43,3 +45,11 @@ export function appLogin(connector: string): () => Promise<string | null> {
       return body.data?.viewer?.login ?? Promise.reject(new Error(`no viewer: ${response.status}`));
     })().catch(() => ((login = undefined), null)));
 }
+
+export const githubSync = (mode: "managed" | "preview" | "self-hosted") =>
+  createGitHubSync({
+    mode,
+    connector: githubConnector,
+    repositories: login => withoutForksOrOwn(repoChannels, login),
+    githubLogin: appLogin(githubConnector),
+  });

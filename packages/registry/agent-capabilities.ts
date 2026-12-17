@@ -76,14 +76,24 @@ export const capabilityPolicy = (app: ApplicationId) => {
     return { kind: "native" } as const;
   };
   const dependencyIssue = (id: string, enabled: readonly string[]) => {
-    const item = optional.find((candidate) => candidate.id === id);
-    const dependency = item?.requires;
-    const title =
-      optional.find((candidate) => candidate.id === dependency)?.title ??
-      dependency;
-    return dependency !== undefined && !enabled.includes(dependency)
-      ? `${item?.title ?? id} requires ${title}.`
-      : undefined;
+    const seen = new Set<string>();
+    let issue: string | undefined;
+    let item = optional.find((candidate) => candidate.id === id);
+    while (item?.requires !== undefined) {
+      if (seen.has(item.id)) {
+        issue = `Circular dependency in ${item.title}.`;
+        break;
+      }
+      seen.add(item.id);
+      const dependency: string = item.requires;
+      const next = optional.find((candidate) => candidate.id === dependency);
+      if (!enabled.includes(dependency)) {
+        issue = `${item.title} requires ${next?.title ?? dependency}.`;
+        break;
+      }
+      item = next;
+    }
+    return issue;
   };
   return { selectable, required, classify, dependencyIssue };
 };

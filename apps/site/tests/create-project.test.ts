@@ -48,7 +48,11 @@ test("Board-only choices stay out of Chat and return with the same search and ho
       plugins: [],
       tools: [],
       gateway: "vercel",
-      eve: ["integration/board-repository", "extension/agent-browser"],
+      eve: [
+        "integration/board-github",
+        "integration/board-repository",
+        "extension/agent-browser",
+      ],
     })
   );
   const { installation, retained } = readProjectDraft(board, "chat", {});

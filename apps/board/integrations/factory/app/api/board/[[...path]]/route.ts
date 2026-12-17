@@ -1,5 +1,5 @@
 import { directWebhook } from "../../../../lib/board/webhook";
-import { factory } from "../../../../lib/board/factory";
+import { factory, sync } from "../../../../lib/board/factory";
 import { agentProfile, selfHostedBoard, usesBoardServiceAuth, verifyBoardWorker } from "../../../../lib/local-board";
 import { channel } from "../../../../lib/project";
 
@@ -9,6 +9,7 @@ async function handle(request: Request): Promise<Response> {
   if (!usesBoardServiceAuth()) return factory.fetch(request);
   const path = new URL(request.url).pathname;
   if (request.method === "POST" && /^\/api\/board\/webhooks\/(?:github|slack)$/u.test(path)) {
+    if (!Object.hasOwn(sync, path.slice("/api/board/webhooks/".length))) return new Response(null, { status: 404 });
     const webhook = await directWebhook(request);
     return webhook instanceof Response ? webhook : factory.fetch(webhook);
   }

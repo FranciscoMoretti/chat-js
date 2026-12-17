@@ -1,12 +1,8 @@
-import { ownRepo } from "../github.ts";
 import { projectName } from "../project.ts";
 import { agentProfile, factoryWorkerSecret, usesBoardServiceAuth } from "../local-board.ts";
 
 /** The project handle and @agent both identify the worker’s dedicated profile. */
 export const NAME = projectName();
-
-/** This factory's own repo, which it changes when it's asked to improve itself. */
-export const OWN_REPO = ownRepo();
 
 /** This deployment's own origin: its URL on Vercel, the dev server's locally. Not `PORT` under eve, whose dev process has its own. */
 export const ORIGIN = !usesBoardServiceAuth() && process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : process.env.APP_URL ?? `http://127.0.0.1:${process.env.PORT ?? 3229}`;

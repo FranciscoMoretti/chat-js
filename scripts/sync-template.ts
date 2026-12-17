@@ -38,8 +38,13 @@ const {
 await syncApplicationIndex(rootDir, check === true);
 const { applications, applicationIds, webApplicationIds } =
   await import("../packages/registry/applications");
-const { boardSources, boardAgentRoot, isBoardChannelFile, isBoardChannelPath } =
-  await import("./board-sources");
+const {
+  boardSources,
+  boardOptionalFiles,
+  boardAgentRoot,
+  isBoardChannelFile,
+  isBoardChannelPath,
+} = await import("./board-sources");
 const {
   normalizeScaffoldContent,
   shouldCopyProductFile,
@@ -225,7 +230,22 @@ const copyTemplate = async (destination: string): Promise<void> => {
 const copyFactory = async (destination: string) => {
   const root = join(rootDir, "apps/board", boardAgentRoot);
   await rm(destination, { recursive: true, force: true });
-  await cp(root, destination, {
+  await mkdir(join(destination, boardAgentRoot), { recursive: true });
+  await Promise.all(
+    [...boardOptionalFiles].map(async (file) => {
+      if (file.startsWith(`${boardAgentRoot}/`)) {
+        return;
+      }
+      const target = join(destination, file);
+      await mkdir(path.dirname(target), { recursive: true });
+      await cp(
+        boardSources.get(file) ?? join(rootDir, "apps/board", file),
+        target,
+        { recursive: true }
+      );
+    })
+  );
+  await cp(root, join(destination, boardAgentRoot), {
     recursive: true,
     filter: (file) => {
       const name = relative(root, file).split(path.sep).join("/");
@@ -249,6 +269,13 @@ const copyProduct =
         if (!shouldCopyProductFile(product, name, host)) {
           return false;
         }
+        if (
+          product === "board" &&
+          (boardOptionalFiles.has(name) ||
+            name === `${applications.board.workerRoot}/lib/board/sync.ts`)
+        ) {
+          return false;
+        }
         if (product !== "board" || !name.startsWith(`${boardAgentRoot}/`)) {
           return true;
         }
@@ -266,6 +293,9 @@ const copyProduct =
     if (product === "board") {
       await Promise.all(
         [...boardSources].map(async ([file, source]) => {
+          if (boardOptionalFiles.has(file)) {
+            return;
+          }
           if (host.has(file)) {
             throw new Error(`Shared host overlaps Board source: ${file}`);
           }

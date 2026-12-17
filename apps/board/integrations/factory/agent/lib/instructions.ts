@@ -1,6 +1,9 @@
 import { selfHostedBoard } from "../../lib/local-board";
 import { channel } from "../../lib/project";
-import { NAME, OWN_REPO } from "../../lib/board/identity";
+import { NAME } from "../../lib/board/identity";
+import { ownRepo } from "../../lib/board/channels";
+
+const OWN_REPO = ownRepo();
 
 /** This factory's channels on the team's board: its own, and the one where it changes itself. */
 const HOME = channel();
