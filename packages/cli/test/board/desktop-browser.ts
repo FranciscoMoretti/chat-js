@@ -1,0 +1,175 @@
+import { strict as assert } from "node:assert";
+import { createRequire } from "node:module";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { _electron, chromium } from "playwright";
+import type { ElectronApplication, Page } from "playwright";
+import { expect } from "playwright/test";
+import postgres from "postgres";
+
+const origin = process.argv.at(-1);
+assert.ok(origin !== undefined && new URL(origin).hostname === "127.0.0.1");
+const { BOARD_TEST_DATABASE_URL: database, ...environment } = process.env;
+assert.ok(database !== undefined && new URL(database).hostname === "127.0.0.1");
+const companion = process.cwd();
+const profile = path.resolve(companion, `../../profile-${Date.now()}`);
+const application = path.join(
+  companion,
+  "out",
+  `App-${process.platform}-${process.arch}`
+);
+const mac = process.platform === "darwin";
+// On macOS use Electron to run the packaged archive. LaunchServices would
+// otherwise register this temporary application's scheme on the developer Mac.
+const executablePath: unknown = mac
+  ? createRequire(path.join(companion, "package.json"))("electron")
+  : path.join(application, "app");
+
+assert.ok(typeof executablePath === "string");
+const archive = path.join(application, "App.app/Contents/Resources/app.asar");
+const timeout = 30_000;
+
+const openBoard = async () => {
+  const desktop = await _electron.launch({
+    cwd: companion,
+    executablePath,
+    args: [
+      `--user-data-dir=${profile}`,
+      "--use-mock-keychain",
+      "--password-store=basic",
+      ...(mac ? [archive] : []),
+    ],
+    env: {
+      ...environment,
+      ELECTRON_APP_URL: origin,
+      XDG_CONFIG_HOME: profile,
+    },
+    timeout,
+  });
+  return desktop;
+};
+
+const signIn = async (desktop: ElectronApplication, page: Page) => {
+  const browser = await chromium.launch();
+  try {
+    // Only substitute the OS handoff. Both sessions, PKCE, the transfer token,
+    // preload bridge, HTTP cookies and authenticated requests are real.
+    const started = await desktop.evaluateHandle(({ shell }) => {
+      const launch = { url: "" };
+      // oxlint-disable-next-line require-await -- Match the Electron shell signature.
+      shell.openExternal = async (address: string) => {
+        launch.url = address;
+      };
+      return launch;
+    });
+    await page.getByRole("button", { name: "Continue in browser" }).click();
+    await expect
+      .poll(async () => await started.evaluate(({ url }) => url), { timeout })
+      .toContain(`${origin}/device-login?`);
+    const browserUrl = await started.evaluate(({ url }) => url);
+    const tab = await browser.newPage();
+    await tab.goto(`${origin}/api/dev-login`);
+    const session = await tab.context().newCDPSession(tab);
+    await session.send("Page.enable");
+    let callback = "";
+    session.on("Page.frameRequestedNavigation", ({ url }) => {
+      if (url.startsWith("app://auth/callback#token=")) {
+        callback = url;
+      }
+    });
+    await tab.goto(browserUrl);
+    await expect.poll(() => callback !== "", { timeout }).toBe(true);
+    await desktop.evaluate(({ app }, link) => {
+      app.emit("second-instance", {}, ["app", link]);
+    }, callback);
+    await page.getByRole("button", { name: "New channel" }).waitFor();
+  } finally {
+    await browser.close();
+  }
+};
+
+const sendAndDownload = async (page: Page, app: ElectronApplication) => {
+  await page.getByRole("button", { name: "New channel" }).click();
+  await page.getByLabel("Channel name").fill(`desktop-${Date.now()}`);
+  await page.getByRole("button", { name: "Create channel" }).click();
+  const composer = page.getByPlaceholder(/Message #desktop/u);
+  await composer.fill("Test desktop attachment");
+  const bytes = Buffer.from("Desktop attachment contents.");
+  await page.getByLabel("Select files").setInputFiles({
+    name: "desktop.txt",
+    mimeType: "text/plain",
+    buffer: bytes,
+  });
+  await composer.press("Enter");
+  const destination = path.join(profile, "saved.txt");
+  const download = await app.evaluateHandle(({ session }, file) => {
+    const { promise, resolve, reject } = Promise.withResolvers<string>();
+    session.defaultSession.once("will-download", (_event, item) => {
+      item.setSavePath(file);
+      item.once("done", (_done, state) => {
+        if (state === "completed") {
+          resolve(item.getFilename());
+        } else {
+          reject(new Error(state));
+        }
+      });
+    });
+    return { promise };
+  }, destination);
+  await page.getByRole("link", { name: "Download desktop.txt" }).click();
+  assert.equal(
+    await download.evaluate(async ({ promise }) => await promise),
+    "desktop.txt"
+  );
+  assert.deepEqual(await readFile(destination), bytes);
+};
+
+const verifyMembership = async (page: Page) => {
+  const sql = postgres(database, { max: 1 });
+  try {
+    const users =
+      await sql`update "user" set email_verified = false where email = 'dev@localhost' returning id`;
+    assert.equal(users.length, 1);
+    const denial = await page.goto(`${origin}/board`);
+    assert.equal(denial?.status(), 403);
+    const denied = await page.request.get(`${origin}/api/factory-board/me`);
+    assert.equal(denied.status(), 403);
+    await sql`update "user" set email_verified = true where email = 'dev@localhost'`;
+    await page.goto(`${origin}/board`);
+  } finally {
+    await sql.end();
+  }
+};
+
+const desktop = await openBoard();
+try {
+  const findPage = () =>
+    desktop
+      .windows()
+      .find((window) => window.url().startsWith(`${origin}/login`));
+  await expect.poll(() => findPage() !== undefined, { timeout }).toBe(true);
+  const page = findPage();
+  assert.ok(page);
+  page.setDefaultTimeout(timeout);
+  assert.equal(await desktop.evaluate(({ app }) => app.getName()), "App");
+  await signIn(desktop, page);
+  await sendAndDownload(page, desktop);
+  await desktop.evaluate(({ app, BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].close();
+    app.emit("second-instance", {}, ["app", "app://open/board/tasks"]);
+  });
+  await page.waitForURL(`${origin}/board/tasks`);
+  assert.ok(
+    await desktop.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].isVisible()
+    )
+  );
+  await verifyMembership(page);
+  await page.getByRole("button", { name: /Dev User/u }).click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await page.getByRole("button", { name: "Continue in browser" }).waitFor();
+  const result = await page.request.get(`${origin}/board`, { maxRedirects: 0 });
+  assert.equal(result.status(), 303);
+} finally {
+  await desktop.close();
+}

@@ -37,7 +37,7 @@ beforeAll(async () => {
   application = new Script(await result.outputs[0].text());
 });
 
-const launch = async () => {
+const launch = async (argv: string[] = []) => {
   // Electron emitters use EventEmitter's API.
   // oxlint-disable-next-line unicorn/prefer-event-target
   const app = Object.assign(new EventEmitter(), {
@@ -73,7 +73,7 @@ const launch = async () => {
     hide: mock(() => {}),
     isDestroyed: () => false,
     isMinimized: mock(() => false),
-    loadURL: async () => {},
+    loadURL: mock(async (_url: string) => {}),
     removeMenu: () => {},
     restore: mock(() => {}),
     show: mock(() => {}),
@@ -121,7 +121,7 @@ const launch = async () => {
     console,
     module: { exports: {} },
     performance,
-    process: { env: {}, platform: "win32" },
+    process: { argv, env: {}, platform: "win32" },
     require(id: string): unknown {
       switch (id) {
         case "electron": {
@@ -132,6 +132,7 @@ const launch = async () => {
             APP_NAME: "Test Chat",
             APP_SCHEME: "chatjs",
             APP_URL: appUrl,
+            ELECTRON_AUTH_CALLBACK_PATH: "/auth/callback",
             ELECTRON_AUTH_COOKIE_PREFIX: "chatjs",
           };
         }
@@ -370,4 +371,43 @@ test("an ordinary second launch restores a minimized or tray-hidden window", asy
   expect(win.restore).toHaveBeenCalledTimes(1);
   expect(win.show).toHaveBeenCalledTimes(2);
   expect(win.focus).toHaveBeenCalledTimes(2);
+});
+
+test("launch and reopen route a link to the configured app, preserving thread state", async () => {
+  const { app, win } = await launch([
+    "app",
+    "chatjs://open/board/c/docs?thread=thread1",
+  ]);
+  expect(win.loadURL).toHaveBeenCalledWith(
+    `${appUrl}/board/c/docs?thread=thread1`
+  );
+  const preventDefault = mock(() => {});
+  app.emit("open-url", { preventDefault }, "chatjs://open/board/tasks");
+  expect(preventDefault).toHaveBeenCalled();
+  expect(win.loadURL).toHaveBeenLastCalledWith(`${appUrl}/board/tasks`);
+  app.emit("second-instance", {}, ["app", "chatjs://open/chat/c-123#turn-1"]);
+  expect(win.loadURL).toHaveBeenLastCalledWith(`${appUrl}/chat/c-123#turn-1`);
+  expect(win.show).toHaveBeenCalledTimes(2);
+});
+
+test("foreign schemes, credentials and fake callback URLs cannot navigate or authorize", async () => {
+  const { app, win, authClient, invoke } = await launch();
+  await invoke("better-auth:requestAuth");
+  for (const link of [
+    "https://auth/callback#token=bad",
+    "wrong://open/board",
+    "chatjs://untrusted/callback#token=bad",
+    "chatjs://auth/wrong#token=bad",
+    "chatjs://fake@auth/callback#token=bad",
+    "chatjs://open//other.test",
+    "chatjs://open/../api/dev-login",
+    "chatjs://open/device-login",
+    "chatjs://open:123/board",
+    "chatjs://user@open/board",
+  ]) {
+    app.emit("open-url", { preventDefault() {} }, link);
+  }
+  await setImmediate();
+  expect(win.loadURL).toHaveBeenCalledTimes(1);
+  expect(authClient.authenticate).not.toHaveBeenCalled();
 });
