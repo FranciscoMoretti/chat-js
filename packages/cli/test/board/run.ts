@@ -1,3 +1,4 @@
+import { verifyBoardLimits } from "./limits";
 import { verifyFeedback } from "./feedback";
 import { verifyWorkspace } from "./workspace";
 import { verifyDurableWorker } from "./production";
@@ -109,6 +110,7 @@ try {
         await findAttachments(member);
         await page.goto("/board");
         await verifyWorkspace(page, member);
+        await verifyBoardLimits(page.request, db, board.url);
         await db`update "user" set email_verified=false where email='member@example.com'`;
         const unverified = await member.request.get(me, { headers });
         expect(unverified.status()).toBe(403);
