@@ -4,7 +4,7 @@ import {
   checkInstalledUpgrade,
   reviewPluginUpgrade,
 } from "#cli/utils/plugin-upgrade";
-import { warnMissingChatMounts } from "#cli/utils/plugin-mounts";
+import { warnMissingPluginMounts } from "#cli/utils/plugin-mounts";
 import {
   projectDirectory,
   dryRun,
@@ -577,7 +577,7 @@ export const add = selectionCommand("add")
           }
         );
         await scaffoldDesktopCompanion(cwd, plan);
-        warnMissingChatMounts(cwd, plan.plugins, plan.selection.app);
+        warnMissingPluginMounts(cwd, plan.plugins);
         printSetupRequirements(setup);
         log.success(
           "Installed and registered. Review .env.local, then run setup."

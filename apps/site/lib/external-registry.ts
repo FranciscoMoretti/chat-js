@@ -1,3 +1,4 @@
+import { pluginSelector } from "../../../packages/registry/plugin-integrations";
 import { z } from "zod";
 import {
   eveCompositionIssue,
@@ -223,6 +224,10 @@ const collectMetadata = async (
         continue;
       }
       try {
+        // The index lists the concrete descriptors Create can display per app.
+        if (pluginSelector(item.meta?.chatjs)) {
+          continue;
+        }
         const metadata = chatjsItem(source, title, address, item);
         chatjs.set(address, metadata);
         for (const dependency of metadata.dependencies) {

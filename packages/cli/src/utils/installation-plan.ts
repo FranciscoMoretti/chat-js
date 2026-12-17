@@ -1,10 +1,6 @@
 import { validatePluginContributions } from "./plugin-contributions";
 import { resolveProject } from "../../../registry/project-plan";
-import {
-  pluginIssue,
-  pluginHost,
-  resolvePluginSource,
-} from "../../../registry/applications";
+import { pluginIssue, pluginHost } from "../../../registry/applications";
 import { installedApp } from "./installed-app";
 import { hasPluginEntry } from "../../../registry/plugin-entry";
 import { resolveItemPayload } from "#cli/registry/resolved-items";
@@ -23,7 +19,8 @@ import type { GatewayDefinition } from "../../../registry/src/gateways/definitio
 
 import { gatewayDefinitionSchema } from "../../../registry/src/gateways/definition";
 
-import { itemAddress, readItem } from "#cli/registry/shadcn";
+import { readAppItem } from "#cli/registry/app-item";
+import { itemAddress } from "#cli/registry/shadcn";
 
 import type { InstallationSelection } from "../../../registry/installation";
 import {
@@ -77,7 +74,7 @@ export const planInstallation = async (
   const installed = options.fresh === true ? [] : await readInstalledTools(cwd);
   const expected = new Map<string, ToolDefinition>();
   const sources = new Set<string>();
-  const items = new Map<string, ReturnType<typeof readItem>>();
+  const items = new Map<string, ReturnType<typeof readAppItem>>();
   const plugins = new Map<string, PluginDefinition>();
   const prerequisites = new Map<string, string>();
   const providers = new Map<string, string>();
@@ -100,7 +97,7 @@ export const planInstallation = async (
     providers.set(definition.kind, definition.id);
   };
   const visit = async (source: string, kind?: string): Promise<void> => {
-    const pending = items.get(source) ?? readItem(source, cwd);
+    const pending = items.get(source) ?? readAppItem(source, cwd, host);
     items.set(source, pending);
     const item = await pending;
     const metadata: unknown = item.meta?.chatjs;
@@ -182,21 +179,18 @@ export const planInstallation = async (
       )
     );
   };
-  // Resolve public choices once. Registry dependencies specify exact item addresses.
-  const rootItem = (source: string) =>
-    resolvePluginSource(host, itemAddress(source, "tool"));
   await Promise.all([
     ...(options.items ?? []).map(async (source) => {
-      await visit(rootItem(source));
+      await visit(itemAddress(source, "tool"));
     }),
     ...distribution.tools.map(async (source): Promise<void> => {
       await visit(
-        rootItem(source),
+        itemAddress(source, "tool"),
         options.requireToolKind === true ? "tool" : undefined
       );
     }),
     ...selection.plugins.map(async (source): Promise<void> => {
-      await visit(rootItem(source), "plugin");
+      await visit(itemAddress(source, "tool"), "plugin");
     }),
     ...(typeof selection.gateway === "string" && selection.gateway !== ""
       ? [visit(itemAddress(selection.gateway, "gateway"), "gateway")]
@@ -217,7 +211,7 @@ export const planInstallation = async (
       hasPluginEntry(plugin, "turn-models.ts")
     )
   ) {
-    await visit(rootItem(picker), "plugin");
+    await visit(itemAddress(picker, "tool"), "plugin");
     selection.plugins.push(picker);
   }
   const providerChanges = await Promise.all(

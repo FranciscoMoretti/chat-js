@@ -152,3 +152,50 @@ void test("reports an empty index separately from an item URL or an unavailable 
     { error: "unavailable" }
   );
 });
+
+void test("external selectors expose only the concrete host descriptors in Create", async () => {
+  const source = registrySourceSchema.parse({
+    url: "https://registry.example/registry.json",
+  });
+  const integrations = { conversation: "sidebar", board: "threads" };
+  const items = [
+    {
+      name: "finder",
+      type: "registry:item",
+      meta: { chatjs: { kind: "plugin", id: "finder", integrations } },
+    },
+    ...Object.entries(integrations).map(([requiresHost, name]) => ({
+      name,
+      type: "registry:item",
+      meta: {
+        chatjs: {
+          kind: "plugin",
+          id: "finder",
+          requiresHost,
+          contractVersion: 3,
+          files: ["chatjs/plugins/finder/app-ui.ts"],
+        },
+      },
+      files: [{ content: 'throw new Error("Must never run");' }],
+    })),
+  ];
+  const result = await discoverRegistry(
+    source,
+    async (url) =>
+      await Promise.resolve(
+        url === source.url
+          ? { items }
+          : items.find((item) => url.endsWith(`/${item.name}.json`))
+      )
+  );
+  assert.ok("catalog" in result);
+  assert.equal(result.catalog.skipped, 0);
+  assert.deepEqual(
+    result.catalog.chatjs.map((item) => item.address),
+    [
+      "https://registry.example/sidebar.json",
+      "https://registry.example/threads.json",
+    ]
+  );
+  assert.ok(!JSON.stringify(result.catalog).includes("Must never run"));
+});

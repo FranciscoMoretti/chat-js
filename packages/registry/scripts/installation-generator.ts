@@ -26,7 +26,7 @@ import {
 import type { RegistryItem } from "shadcn/schema";
 import path from "node:path";
 import { planInstallation } from "../../cli/src/utils/installation-plan";
-import { registry } from "../registry";
+import { registry, selectors } from "../registry";
 import { resolveGateway } from "../../cli/src/registry/gateways";
 import { resolveStorage } from "../../cli/src/registry/storage";
 import { incrementalPluginFiles } from "./demo-incremental";
@@ -192,7 +192,7 @@ const generateInstallation = async (
   const staged = await withRegistryProject(
     {
       namespace: "@chatjs",
-      items,
+      items: [...items, ...selectors],
       files: projectFiles,
       protectedPaths: bootstrapPaths,
       preinstalledRegistryDependencies: nativeDependencies,
@@ -230,7 +230,9 @@ const generateInstallation = async (
         : undefined;
       timings.planMs = performance.now() - beforePlan;
       await project.install(
-        incrementalItem ? ["@chatjs/demo-incremental"] : plan.sources,
+        incrementalItem
+          ? ["@chatjs/demo-incremental"]
+          : plan.items.map((item) => `@chatjs/${item.name}`),
         incrementalItem ? [incrementalItem] : []
       );
       const beforeConfigure = performance.now();

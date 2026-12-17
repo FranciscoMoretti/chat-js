@@ -57,10 +57,7 @@ export const definePluginItem = (
   }
   return {
     ...item,
-    name:
-      integration !== undefined && integration !== "conversation"
-        ? `${item.name}-${integration}`
-        : item.name,
+    name: integration === undefined ? item.name : `${item.name}-${integration}`,
     files,
     type: "registry:item" as const,
     meta: {

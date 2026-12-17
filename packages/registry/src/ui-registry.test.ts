@@ -9,7 +9,8 @@ import { pluginDefinitionSchema, toolDefinitionSchema } from "../metadata";
 import { registryItemForUi } from "../ui-registry";
 
 test.each([
-  "search",
+  "search-conversation",
+  "search-board",
   "sharing",
   "projects",
   "mcp",

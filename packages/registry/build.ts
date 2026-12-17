@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { assertItemDependencies } from "./dependency-contract";
 import { registryDescriptor } from "./descriptor";
 import path from "node:path";
-import { registry } from "./registry";
+import { registry, selectors } from "./registry";
 import { spawn } from "bun";
 import { registryItemSchema, registrySchema } from "shadcn/schema";
 import { uiBases } from "./ui-bases";
@@ -85,6 +85,7 @@ await Promise.all(
     }
   })
 );
+registry.items.push(...selectors);
 await writeFile(
   path.join(cwd, "registry.json"),
   `${JSON.stringify(registry, null, JSON_INDENTATION)}\n`
