@@ -1,0 +1,120 @@
+import { verifyDurableWorker } from "./production";
+import { publish, findAttachments } from "./plugins";
+import { chromium, expect } from "playwright/test";
+import postgres from "postgres";
+import { exerciseBoard } from "../../../../apps/site/tests/factory-journey.mts";
+import { withBoard } from "./runtime";
+import { model } from "./model";
+import { seed, signIn } from "./seed";
+
+const selfHosted = process.argv.includes("--postgres");
+const gateway = model();
+try {
+  await withBoard(
+    async (board) => {
+      const databaseUrl = board.env.DATABASE_URL;
+      if (databaseUrl === undefined || databaseUrl === "") {
+        throw new Error("Missing isolated database");
+      }
+      const browser = await chromium.launch();
+      const db = postgres(databaseUrl);
+      try {
+        const failures: string[] = [];
+        const page = await browser.newPage({
+          baseURL: board.url,
+          viewport: { width: 1440, height: 920 },
+        });
+        const member = await browser.newPage({
+          baseURL: board.url,
+          viewport: { width: 1440, height: 920 },
+        });
+        for (const tab of [page, member]) {
+          tab.on("pageerror", ({ message }) => failures.push(message));
+          tab.on("response", (response) => {
+            if (response.status() >= 500) {
+              failures.push(`${response.status()} ${response.url()}`);
+            }
+          });
+        }
+        await seed(page.request, board);
+        console.log("seed complete");
+        // Give the first real development session a verified invited account in the
+        // throwaway database. A second login now creates a separate owner session.
+        await member.goto("/api/dev-login");
+        await expect(member).toHaveURL(`${board.url}/board`);
+        const rows =
+          await db`update "user" set email='member@example.com', name='Team Member' where email='dev@localhost' returning id`;
+        expect(rows).toHaveLength(1);
+        const identity = await signIn(page, board.url);
+        const me = `${board.url}/api/factory-board/me`;
+        const headers = { "x-factory-board": "1" };
+        const memberResponse = await member.request.get(me, { headers });
+        expect(memberResponse.ok()).toBe(true);
+        const memberAccount: unknown = await memberResponse.json();
+        expect(memberAccount).toMatchObject({ actor: expect.any(String) });
+        expect(memberAccount).not.toMatchObject({ actor: identity.actor });
+        await member.goto("/board/c/project-factory/docs");
+        const article = member.getByRole("article").filter({
+          has: member.getByText("Publishing guide", { exact: true }),
+        });
+        await article
+          .getByRole("button", { name: "Reply", exact: true })
+          .click();
+        const thread = member.getByRole("region", {
+          name: "Thread",
+          exact: true,
+        });
+        await thread
+          .getByRole("textbox", { name: "Reply", exact: true })
+          .fill("Member feedback");
+        await thread.getByRole("button", { name: "Send", exact: true }).click();
+        await expect(
+          page.getByRole("button", { name: "1 reply", exact: true })
+        ).toBeVisible();
+        await expect(
+          thread.getByText("Member feedback", { exact: true })
+        ).toHaveCount(1);
+        const ownerPost = member
+          .getByRole("article")
+          .filter({ hasText: "Attributed by the server" });
+        await expect(ownerPost).toHaveCount(1);
+        await expect(
+          ownerPost.getByRole("button", { name: "Edit message" })
+        ).toHaveCount(0);
+        console.log("Member replies reached the owner in real time");
+        await exerciseBoard(page);
+        console.log("parity complete");
+        await page.goto("/board/c/project-factory/docs");
+        await publish(page);
+        console.log("mention complete");
+        await Promise.all([
+          page.goto("about:blank"),
+          member.goto("about:blank"),
+        ]);
+        await board.restart();
+        await findAttachments(member);
+        await db`update "user" set email_verified=false where email='member@example.com'`;
+        const unverified = await member.request.get(me, { headers });
+        expect(unverified.status()).toBe(403);
+        console.log("Recovered the thread and both attachments after restart");
+        if (selfHosted) {
+          await member.goto("about:blank");
+          await verifyDurableWorker(board, page);
+          console.log(
+            "Verified direct mention through the built app and durable worker"
+          );
+        }
+        expect(failures).toEqual([]);
+      } finally {
+        await db.end();
+        await browser.close();
+      }
+    },
+    {
+      postgres: selfHosted,
+      modelURL: `${gateway.url}v1`,
+    }
+  );
+} finally {
+  await gateway.stop(true);
+}
