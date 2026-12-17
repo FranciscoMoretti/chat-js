@@ -97,6 +97,11 @@ export const workerScenario = () => {
         control: z.null(),
       })
       .parse(dto);
+    const forged = await owner.request.post(endpoint, {
+      headers: { origin: new URL(owner.url()).origin },
+      data: { sequence, action: "cancel", sessionId: "untrusted" },
+    });
+    expect(forged.status()).toBe(400);
     const forbidden = await command(member, id, sequence, "cancel");
     expect(forbidden.status()).toBe(403);
     const activeRetry = await command(owner, id, sequence, "retry");

@@ -58,8 +58,7 @@ const options = {
     fixtureSlack,
   }),
   watch: {
-    // A watcher writes as a profile named for its ID, and the agent as the deployment itself: the
-    // board never wakes a watcher for its own writes, so this way the agent's check-ins reach it.
+    // The watcher and agent have separate profiles. Board suppresses the watcher’s own writes.
     [WATCHER]: { tail: hears, run: (context) => wakeAgent(context, sendWake) },
   },
 } satisfies BoardOptions;
