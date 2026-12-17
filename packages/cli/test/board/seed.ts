@@ -106,7 +106,7 @@ export const signIn = async (page: Page, installedUrl: string) => {
     ...headers,
     origin: proxy.origin,
     "x-board-profile": "factory",
-    "x-board-can": "all",
+    "x-board-can": "project-factory/=read,post,react,label",
   };
   const posted = await page.request.post(new URL("messages", proxy).href, {
     headers: forged,

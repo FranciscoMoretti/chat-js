@@ -109,6 +109,11 @@ export const BoardContent = ({
             <option value="open">Open tasks</option>
             <option value="all">All tasks</option>
             <option value="ready">Ready</option>
+            <option value="waiting">Waiting</option>
+            <option value="claimed">Claimed</option>
+            <option value="blocked">Blocked</option>
+            <option value="failed">Failed</option>
+            <option value="canceled">Canceled</option>
             <option value="completed">Completed</option>
           </select>
         )}

@@ -399,3 +399,40 @@ test("Board attachment input is optional and isolates paste, drop and limits by 
     page.getByRole("link", { name: "Download costs.csv" })
   ).toBeVisible();
 });
+
+test("Board assigns a task and schedules a thread reminder", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto(boardChannel);
+  const main = page.getByRole("region", { name: "docs", exact: true });
+  await main.getByRole("button", { name: "Create task", exact: true }).click();
+  await main
+    .getByRole("textbox", { name: "Message", exact: true })
+    .fill("Prepare release notes");
+  await main.getByRole("button", { name: "Send", exact: true }).click();
+  const post = main
+    .getByRole("article")
+    .filter({ hasText: "Prepare release notes" });
+  await post.getByRole("button", { name: "Reply", exact: true }).click();
+  const thread = page.getByRole("region", { name: "Thread", exact: true });
+  await thread.getByRole("button", { name: "Task details" }).click();
+  await thread.getByLabel("Assigned to").selectOption({ label: "Agent" });
+  await expect(
+    thread.getByText("Agent", { exact: true }).first()
+  ).toBeVisible();
+  await thread.getByRole("button", { name: "Schedule message" }).click();
+  await thread.getByRole("button", { name: "Remind thread in 1 hour" }).click();
+  await thread.getByRole("button", { name: "Send", exact: true }).click();
+  await thread.getByText("Scheduled messages (1)").click();
+  await expect(
+    thread.getByText("Reminder to follow up on this thread.")
+  ).toBeVisible();
+  await uiVerify.snapshot(
+    "Board task assignment, history and scheduled reminder"
+  );
+  await page.screenshot({ path: testInfo.outputPath("board-task.png") });
+});

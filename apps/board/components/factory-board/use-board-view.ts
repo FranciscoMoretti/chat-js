@@ -74,6 +74,24 @@ const useBoardActivity = (
   });
 };
 
+export const useBoardTasks = (
+  board: FactoryBoardClient,
+  state: string,
+  enabled = true
+) =>
+  useInfiniteQuery({
+    queryKey: [...queryRoot, "tasks", state],
+    queryFn: async ({ pageParam, signal }) =>
+      await board.tasks(state, pageParam, signal),
+    initialPageParam: "",
+    getNextPageParam: (page, _pages, after) =>
+      page.tasks.length === boardTaskPageSize && page.cursor !== after
+        ? page.cursor
+        : null,
+    enabled,
+    refetchInterval: pollMs,
+  });
+
 export const useBoardView = (
   board: FactoryBoardClient,
   location: BoardLocation,
@@ -92,18 +110,7 @@ export const useBoardView = (
   const channel = location.channel ?? channels[0]?.path;
   const { view } = location;
   const threads = useChannelThreads(board, channel, view === "channel");
-  const tasks = useInfiniteQuery({
-    queryKey: [...queryRoot, "tasks", tasksState],
-    queryFn: async ({ pageParam, signal }) =>
-      await board.tasks(tasksState, pageParam, signal),
-    initialPageParam: "",
-    getNextPageParam: (page, _pages, after) =>
-      page.tasks.length === boardTaskPageSize && page.cursor !== after
-        ? page.cursor
-        : null,
-    enabled: view === "tasks",
-    refetchInterval: pollMs,
-  });
+  const tasks = useBoardTasks(board, tasksState, view === "tasks");
   const activity = useBoardActivity(board, channels, view === "activity");
   const statusError = me.error ?? channelList.error;
   const channelLoading = channelList.isPending;

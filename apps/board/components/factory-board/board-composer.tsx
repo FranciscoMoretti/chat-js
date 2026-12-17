@@ -1,5 +1,6 @@
 "use client";
 
+import { BoardSchedules } from "./board-schedules";
 import { startTransition, useRef } from "react";
 import { Clock, ListTodo } from "@/components/app-icons";
 import { BoardAttachmentControls } from "@/components/board-slots";
@@ -91,11 +92,9 @@ export const BoardComposer = ({
         noSync: boardOnly,
       };
       if (scheduling) {
-        await board.schedule(
-          destination,
-          input,
-          new Date(sendAt).toISOString()
-        );
+        await board.schedule(destination, input, {
+          at: new Date(sendAt).toISOString(),
+        });
       } else if (task) {
         await board.createTask(destination, input);
       } else {
@@ -120,15 +119,52 @@ export const BoardComposer = ({
       className="shrink-0 px-4 pt-2 pb-4"
       data-testid={thread === undefined ? "channel-composer" : "reply-composer"}
     >
-      {scheduling && (
-        <Input
-          type="datetime-local"
-          aria-label="Send at"
-          value={sendAt}
-          onChange={(event) => {
-            edit({ sendAt: event.target.value });
-          }}
+      {!readOnly && (
+        <BoardSchedules
+          board={board}
+          channel={channel}
+          thread={thread}
+          onChanged={onSent}
         />
+      )}
+      {scheduling && (
+        <div className="mb-2 space-y-1">
+          <div className="flex items-center gap-2 text-sm">
+            Send at
+            <Input
+              type="datetime-local"
+              className="min-w-0 flex-1"
+              aria-label="Send at"
+              value={sendAt}
+              onChange={(event) => {
+                edit({ sendAt: event.target.value });
+              }}
+            />
+          </div>
+          {thread !== undefined && (
+            <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  const date = new Date(Date.now() + 3_600_000);
+                  const local = new Date(
+                    date.getTime() - date.getTimezoneOffset() * 60_000
+                  );
+                  edit({
+                    sendAt: local.toISOString().slice(0, 16),
+                    text: draft.text || "Reminder to follow up on this thread.",
+                  });
+                }}
+              >
+                Remind thread in 1 hour
+              </Button>
+              <span>Visible to everyone in this thread.</span>
+            </div>
+          )}
+        </div>
       )}
       <ComposerStatus readOnly={readOnly} error={draft.error} />
       <Composer
