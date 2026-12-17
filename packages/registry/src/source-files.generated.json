@@ -1,6 +1,15 @@
 {
   "plugins": {
-    "ai-titles": ["src/chat-server.ts", "src/generate-title.ts", "src/title-queries.ts"],
+    "ai-titles": [
+      "integrations/board/adapters/app/api/board-ai/titles/[root]/route.ts",
+      "integrations/board/app-ui.ts",
+      "integrations/board/board-schema.ts",
+      "integrations/board/thread-title.tsx",
+      "integrations/conversation/chat-server.ts",
+      "integrations/conversation/generate-title.ts",
+      "integrations/conversation/title-queries.ts",
+      "src/title-model.ts"
+    ],
     "attachment-uploads": [
       "integrations/board/app-ui.ts",
       "integrations/board/attach-files.tsx",
@@ -54,22 +63,27 @@
       "src/message-vote-actions.tsx"
     ],
     "followup-suggestions": [
-      "adapters/agent/hooks/followup-suggestions.ts",
-      "src/app-ui.ts",
-      "src/chat-server.ts",
+      "integrations/board/adapters/app/api/board-ai/suggestions/[root]/[reply]/route.ts",
+      "integrations/board/app-ui.ts",
+      "integrations/board/board-schema.ts",
+      "integrations/board/board-suggestions.tsx",
+      "integrations/conversation/adapters/agent/hooks/followup-suggestions.ts",
+      "integrations/conversation/app-ui.ts",
+      "integrations/conversation/chat-server.ts",
+      "integrations/conversation/followup-completion.ts",
+      "integrations/conversation/followup-context.ts",
+      "integrations/conversation/followup-hook.ts",
+      "integrations/conversation/followup-queries.ts",
+      "integrations/conversation/followup-schema.ts",
+      "integrations/conversation/generate-suggestions.ts",
+      "integrations/conversation/router.ts",
+      "integrations/conversation/suggestions.tsx",
+      "integrations/conversation/use-followups.ts",
       "src/configuration-schema.ts",
-      "src/followup-completion.ts",
-      "src/followup-context.ts",
-      "src/followup-hook.ts",
-      "src/followup-queries.ts",
-      "src/followup-schema.ts",
       "src/followup-suggestions-view.tsx",
-      "src/generate-suggestions.ts",
-      "src/router.ts",
+      "src/suggestion-model.ts",
       "src/suggestion-output.ts",
-      "src/suggestion.tsx",
-      "src/suggestions.tsx",
-      "src/use-followups.ts"
+      "src/suggestion.tsx"
     ],
     "guest-chat": [
       "adapters/agent/instrumentation/guest-retention.ts",

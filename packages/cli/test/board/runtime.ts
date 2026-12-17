@@ -71,6 +71,7 @@ const install = async (
       "video-viewer",
       "attachment-uploads",
       "feedback",
+      ...(desktop ? [] : ["ai-titles", "followup-suggestions"]),
       "streamdown-math",
       "streamdown-mermaid",
       "spreadsheet-viewer",

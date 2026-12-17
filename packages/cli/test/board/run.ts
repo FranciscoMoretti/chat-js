@@ -1,3 +1,4 @@
+import { verifyGeneration } from "./generation";
 import { verifyFeedback } from "./feedback";
 import { verifyWorkspace } from "./workspace";
 import { verifyDurableWorker } from "./production";
@@ -10,7 +11,10 @@ import { model } from "./model";
 import { seed, signIn } from "./seed";
 
 const selfHosted = process.argv.includes("--postgres");
-const gateway = model();
+const calls = { title: 0, suggestions: 0 };
+const gateway = model((kind) => {
+  calls[kind] += 1;
+});
 try {
   await withBoard(
     async (board) => {
@@ -100,6 +104,7 @@ try {
         await page.goto("/board/c/project-factory/docs");
         await publish(page);
         await verifyFeedback(page, member);
+        const suggestions = await verifyGeneration(page, calls);
         console.log("mention complete");
         await Promise.all([
           page.goto("about:blank"),
@@ -112,6 +117,11 @@ try {
         await db`update "user" set email_verified=false where email='member@example.com'`;
         const unverified = await member.request.get(me, { headers });
         expect(unverified.status()).toBe(403);
+        const denied = await member.request.post(suggestions, {
+          headers: { origin: board.url },
+        });
+        expect(denied.status()).toBe(403);
+        expect(calls.suggestions).toBe(1);
         console.log("Recovered the thread and both attachments after restart");
         if (selfHosted) {
           await member.goto("about:blank");
