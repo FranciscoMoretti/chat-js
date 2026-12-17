@@ -13,6 +13,7 @@ import type { AccountMenu } from "@/components/account-menu";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { boardApi, makeBoardClient } from "./board-client";
 import type { FactoryBoardClient } from "./board-client";
+import { BoardDrafts } from "./board-drafts";
 import { BoardContent } from "./board-content";
 import { boardHref, boardLocation } from "./board-location";
 import type { BoardLocation } from "./board-location";
@@ -23,6 +24,7 @@ import { NewChannel } from "./new-channel";
 import { queryRoot, useBoardView } from "./use-board-view";
 
 interface BoardProps {
+  name: string;
   account: ComponentProps<typeof AccountMenu>;
   initialLocation: BoardLocation;
   channelPrefix: string;
@@ -31,6 +33,7 @@ interface BoardProps {
 
 const BoardPanel = ({
   board,
+  name,
   account,
   initialLocation,
   channelPrefix,
@@ -91,13 +94,25 @@ const BoardPanel = ({
     };
   }, [installed]);
   useEffect(() => {
-    if (!hasSearch) {
-      return () => {
-        /* A Board without Search owns no keyboard shortcut. */
-      };
-    }
     const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      if (event.defaultPrevented || event.isComposing || event.repeat) {
+        return;
+      }
+      if (
+        event.key === "Escape" &&
+        location.thread &&
+        !document.querySelector(
+          '[role="dialog"], [role="menu"], [role="alertdialog"]'
+        )
+      ) {
+        event.preventDefault();
+        navigate({ ...location, thread: undefined });
+      }
+      if (
+        hasSearch &&
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === "k"
+      ) {
         event.preventDefault();
         setSearchOpen(true);
       }
@@ -106,7 +121,7 @@ const BoardPanel = ({
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [hasSearch]);
+  }, [hasSearch, location, installed]);
   useEffect(() => {
     if (!installed) {
       return () => {
@@ -136,6 +151,7 @@ const BoardPanel = ({
       data-testid="factory-board"
     >
       <BoardSidebar
+        name={name}
         account={account}
         channels={data.channels}
         location={location}
@@ -156,33 +172,36 @@ const BoardPanel = ({
             : undefined
         }
       />
-      <SidebarInset className="min-h-0 min-w-0">
-        <div className="bg-background flex h-full min-h-0 min-w-0 overflow-hidden">
-          <BoardContent
-            board={board}
-            location={location}
-            data={data}
-            tasksState={tasksState}
-            onTaskFilter={setTasksState}
-            onOpen={openMessage}
-            refresh={refresh}
-            access={access}
-          />
-          {location.thread !== undefined && (
-            <BoardThread
-              key={location.thread}
-              id={location.thread}
+      <BoardDrafts key={data.me?.actor}>
+        <SidebarInset className="min-h-0 min-w-0">
+          <div className="bg-background flex h-full min-h-0 min-w-0 overflow-hidden">
+            <BoardContent
               board={board}
-              me={data.me}
-              access={access}
+              location={location}
+              data={data}
+              tasksState={tasksState}
+              onTaskFilter={setTasksState}
+              onOpen={openMessage}
               refresh={refresh}
-              onClose={() => {
-                navigate({ ...location, thread: undefined });
-              }}
+              access={access}
             />
-          )}
-        </div>
-      </SidebarInset>
+            {location.thread !== undefined && (
+              <BoardThread
+                key={location.thread}
+                id={location.thread}
+                link={installed ? boardHref(location) : undefined}
+                board={board}
+                me={data.me}
+                access={access}
+                refresh={refresh}
+                onClose={() => {
+                  navigate({ ...location, thread: undefined });
+                }}
+              />
+            )}
+          </div>
+        </SidebarInset>
+      </BoardDrafts>
       {hasSearch && searchOpen && (
         <ThreadSearch
           queryRoot={queryRoot}

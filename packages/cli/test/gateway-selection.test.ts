@@ -365,7 +365,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
     "components/account-menu.tsx",
     "lib/eve/resolve-model.ts",
     "lib/db/auth-schema.ts",
-    "app/page.tsx",
+    "next.config.ts",
     "app/(auth)/login/page.tsx",
     "app/settings/page.tsx",
     "app/board/[[...path]]/page.tsx",

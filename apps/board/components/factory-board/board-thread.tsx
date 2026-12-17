@@ -1,7 +1,8 @@
 "use client";
 
 import { startTransition, useState } from "react";
-import { ChevronLeft, ListTodo } from "@/components/app-icons";
+import { toast } from "sonner";
+import { ChevronLeft, Copy, ListTodo } from "@/components/app-icons";
 import type { Me, MessageView } from "@vercel/board";
 import type { Access } from "@vercel/board/access";
 import { Button } from "@/components/ui/button";
@@ -141,6 +142,7 @@ const canMakeTask = (message: MessageView) => !message.task && !message.deleted;
 
 export const BoardThread = ({
   id,
+  link,
   board,
   me,
   access,
@@ -148,6 +150,7 @@ export const BoardThread = ({
   onClose,
 }: {
   id: string;
+  link?: string;
   board: FactoryBoardClient;
   me?: Me;
   access?: Access;
@@ -200,6 +203,25 @@ export const BoardThread = ({
             </p>
           )}
         </div>
+        {root && link && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Copy thread link"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(
+                  new URL(link, window.location.origin).href
+                );
+                toast.success("Thread link copied");
+              } catch {
+                toast.error("Copy the thread link from the address bar.");
+              }
+            }}
+          >
+            <Copy />
+          </Button>
+        )}
         {root && canPost && canMakeTask(root) && (
           <MakeTaskButton
             disabled={taskPending}

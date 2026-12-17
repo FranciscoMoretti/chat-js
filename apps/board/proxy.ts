@@ -86,7 +86,6 @@ export const proxy = async (
     return NextResponse.redirect(login, 303);
   }
   if (
-    pathname === "/" ||
     isPublicApiRoute(pathname) ||
     isMetadataRoute(pathname) ||
     isPlaywrightTestEnvironment
