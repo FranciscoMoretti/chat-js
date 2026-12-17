@@ -192,8 +192,8 @@ export const BoardComposer = ({
         }
         draft={draft.text}
         editorRef={mentions.editor}
-        onEditorKeyDown={mentions.onEditorKeyDown}
-        onDraftChange={mentions.onDraftChange}
+        onEditorKeyDown={mentions.handleEditorKeyDown}
+        onDraftChange={mentions.handleDraftChange}
         onSubmit={() => {
           startTransition(send);
         }}

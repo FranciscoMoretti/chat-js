@@ -115,6 +115,7 @@ export const verifyTasks = async (owner: Page, member: Page) => {
   await button(panel(member), "Claim").click();
   await button(panel(member), "Release").click();
   await explain(owner, "Block", "Waiting for approval");
+  await expect(button(panel(member), "Claim")).toHaveCount(0);
   await button(panel(owner), "Unblock").click();
   await button(panel(member), "Claim").click();
   await explain(member, "Fail", "Needs another pass");

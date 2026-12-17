@@ -533,6 +533,39 @@ export const createFactoryFixtureTransport = ({
     };
   };
 
+  const readInbox = (all: MessageView[]) => {
+    const first = messages.get(fixtures.decision);
+    if (!first || first.deleted) {
+      return Response.json({
+        items: [],
+        older: null,
+        cursor: "0",
+        unread: 0,
+      });
+    }
+    const last =
+      all.findLast((message) => message.re === first.id && !message.deleted) ??
+      first;
+    const item = {
+      first,
+      last,
+      thread: first.id,
+      reader: identity.actor,
+      message: null,
+      unread,
+      reasons: ["thread"],
+      snoozed: null,
+      at: last.createdAt,
+      version: last.version,
+    };
+    return Response.json({
+      items: [item],
+      older: null,
+      cursor: String(cursor),
+      unread,
+    });
+  };
+
   const read = async (
     request: Request,
     key: string,
@@ -560,37 +593,7 @@ export const createFactoryFixtureTransport = ({
         return Response.json(fixtures.discovery);
       }
       case "/me/inbox": {
-        const first = messages.get(fixtures.decision);
-        if (!first || first.deleted) {
-          return Response.json({
-            items: [],
-            older: null,
-            cursor: "0",
-            unread: 0,
-          });
-        }
-        const last =
-          all.findLast(
-            (message) => message.re === first.id && !message.deleted
-          ) ?? first;
-        const item = {
-          first,
-          last,
-          thread: first.id,
-          reader: identity.actor,
-          message: null,
-          unread,
-          reasons: ["thread"],
-          snoozed: null,
-          at: last.createdAt,
-          version: last.version,
-        };
-        return Response.json({
-          items: [item],
-          older: null,
-          cursor: String(cursor),
-          unread,
-        });
+        return readInbox(all);
       }
       case "/me": {
         return Response.json(identity);

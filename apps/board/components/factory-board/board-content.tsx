@@ -41,6 +41,13 @@ export const BoardStatus = ({
   );
 };
 
+const emptyViews = {
+  tasks: "No tasks match this view.",
+  inbox: "Mentions and replies will appear here.",
+  activity: "No messages yet.",
+  channel: "No messages yet.",
+};
+
 const headers = {
   channel: { label: "Channel", Icon: ChannelGlyph },
   inbox: { label: "Inbox", Icon: CircleDot },
@@ -78,8 +85,7 @@ export const BoardContent = ({
   const { Icon, label } = headers[view];
   const title =
     view === "channel" && channel !== undefined ? shortChannel(channel) : label;
-  const empty =
-    view === "tasks" ? "No tasks match this view." : "No messages yet.";
+  const newestFirst = view === "tasks" || view === "inbox";
   const loadMore = more !== undefined && (
     <Button
       className="self-center"
@@ -152,17 +158,11 @@ export const BoardContent = ({
         )}
         {(error instanceof Error || (data.items ?? summaries).length === 0) && (
           <BoardStatus
-            text={
-              loading
-                ? "Loading Board…"
-                : view === "inbox"
-                  ? "Mentions and replies will appear here."
-                  : empty
-            }
+            text={loading ? "Loading Board…" : emptyViews[view]}
             error={error}
           />
         )}
-        {view !== "tasks" && view !== "inbox" && loadMore}
+        {!newestFirst && loadMore}
         {summaries.map(({ message, replies }) => (
           <div
             key={message.id}
@@ -186,7 +186,7 @@ export const BoardContent = ({
             />
           </div>
         ))}
-        {(view === "tasks" || view === "inbox") && loadMore}
+        {newestFirst && loadMore}
       </div>
       {view === "channel" && channel !== undefined && (
         <BoardComposer
