@@ -1640,3 +1640,41 @@ test("Board Feedback rates only agent replies without contacting a server in Cre
   await expect(up).toHaveCount(0);
   expect(requests).toEqual([]);
 });
+
+test("Board AI plugins use example data in Create and preserve draft text", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/api/board-ai/")) {
+      requests.push(request.url());
+    }
+  });
+  await page.goto("/create?ui=board");
+  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("checkbox", { name: /^AI titles$/iu }).check();
+  await page
+    .getByRole("checkbox", { name: /^Follow-up suggestions$/iu })
+    .check();
+  const preview = createPreview(page);
+  const thread = preview.getByRole("region", { name: "Thread", exact: true });
+  await expect(
+    thread.getByText("Publishing Guide", { exact: true })
+  ).toBeVisible();
+  await preview.getByRole("button", { name: "web", exact: true }).click();
+  await preview.getByRole("button", { name: "1 reply", exact: true }).click();
+  const draft = thread.getByRole("textbox", { name: "Reply", exact: true });
+  await draft.fill("One more thing");
+  await thread.getByRole("button", { name: "Suggest replies" }).click();
+  await thread
+    .getByRole("button", { name: "What should I check next?" })
+    .click();
+  await expect(draft).toHaveValue("One more thing\nWhat should I check next?");
+  await uiVerify.snapshot("Board follow-up suggestions and draft");
+  await page.screenshot({ path: testInfo.outputPath("board-ai.png") });
+  expect(requests).toEqual([]);
+});

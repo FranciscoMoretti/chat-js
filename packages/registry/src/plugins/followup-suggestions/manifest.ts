@@ -2,6 +2,8 @@ import { definePluginItem } from "../define-item";
 
 export const followupSuggestionsItem = definePluginItem(
   {
+    integration: "conversation",
+    registryDependencies: ["button"],
     dependencies: ["@tanstack/react-query", "drizzle-orm", "lucide-react"],
     name: "followup-suggestions",
     description: "Durable follow-up suggestions for completed answers",
@@ -9,5 +11,21 @@ export const followupSuggestionsItem = definePluginItem(
   {
     uiBase: "base",
     databaseSchemas: ["chatjs/plugins/followup-suggestions/followup-schema.ts"],
+  }
+);
+
+export const boardSuggestionsItem = definePluginItem(
+  {
+    name: "followup-suggestions",
+    integration: "board",
+    title: "Follow-up suggestions",
+    description:
+      "Suggest related questions for an agent reply and add one to your draft.",
+    registryDependencies: ["button", "@chatjs/board-generation"],
+    dependencies: ["@tanstack/react-query", "drizzle-orm", "lucide-react"],
+  },
+  {
+    uiBase: "base",
+    databaseSchemas: ["chatjs/plugins/followup-suggestions/board-schema.ts"],
   }
 );
