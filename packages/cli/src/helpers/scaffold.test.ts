@@ -934,9 +934,12 @@ describe("scaffoldElectron", (): void => {
           generateAssets: z.custom<() => Promise<void>>(
             (value): boolean => typeof value === "function"
           ),
-          prePackage: z.custom<() => Promise<void>>(
-            (value): boolean => typeof value === "function"
-          ),
+          prePackage: z.custom<
+            (
+              forge: { packagerConfig: { executableName: string } },
+              platform: string
+            ) => Promise<void>
+          >((value): boolean => typeof value === "function"),
           preStart: z.custom<() => Promise<void>>(
             (value): boolean => typeof value === "function"
           ),
@@ -946,7 +949,11 @@ describe("scaffoldElectron", (): void => {
     expect(config).toBeDefined();
     await config.hooks.generateAssets();
     await config.hooks.preStart();
-    await config.hooks.prePackage();
+    const forge = { packagerConfig: { executableName: "my-chat-app" } };
+    await config.hooks.prePackage(forge, "darwin");
+    expect(forge.packagerConfig.executableName).toBe("My Chat App");
+    await config.hooks.prePackage(forge, "linux");
+    expect(forge.packagerConfig.executableName).toBe("my-chat-app");
     await config.hooks.packageAfterCopy({}, electronDir);
     const metadata = await readFile(
       pathModule.join(electronDir, "package.json"),
@@ -959,10 +966,11 @@ describe("scaffoldElectron", (): void => {
       productName: "My Chat App",
       homepage: "http://localhost:3000",
     });
-    expect(completedBuilds).toBe(2);
+    expect(completedBuilds).toBe(3);
     expect(commands).toEqual([
       { args: ["run", "prebuild"], command: "npm", nodeEnv: undefined },
       { args: ["run", "build"], command: "npm", nodeEnv: "development" },
+      { args: ["run", "build"], command: "npm", nodeEnv: "production" },
       { args: ["run", "build"], command: "npm", nodeEnv: "production" },
     ]);
   });

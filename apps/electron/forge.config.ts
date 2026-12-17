@@ -127,7 +127,11 @@ const createForgeConfig = (): ForgeConfig => {
           })
         );
       },
-      prePackage: async () => {
+      prePackage: async (forge, platform) => {
+        // Electron Packager uses the executable name as CFBundleDisplayName.
+        // Other installers use the stable protocol slug as the binary name.
+        forge.packagerConfig.executableName =
+          platform === "darwin" ? appName : appPrefix;
         if (branding.appUrl === "https://your-domain.com") {
           throw new Error(
             "Set appUrl in app.config.ts before packaging the desktop app."
