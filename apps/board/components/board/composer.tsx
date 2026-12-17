@@ -41,12 +41,14 @@ const ComposerStatus = ({
 export const BoardComposer = ({
   board,
   channel,
+  channelName,
   thread,
   readOnly,
   onSent,
 }: {
   board: BoardClient;
   channel: string;
+  channelName?: string;
   thread?: string;
   readOnly: boolean;
   onSent: () => void;
@@ -186,8 +188,8 @@ export const BoardComposer = ({
       <Composer
         label={thread === undefined ? "Message" : "Reply"}
         placeholder={
-          thread === undefined
-            ? `Message #${channel.split("/").at(-1)}…`
+          channelName !== undefined
+            ? `Message #${channelName}…`
             : "Reply to thread…"
         }
         draft={draft.text}

@@ -31,11 +31,11 @@ export const BoardSearch = ({
             onChange={(event) => {
               setChosenChannel(event.target.value);
             }}
-            className="bg-background rounded-md border px-2 py-1"
+            className="bg-background max-w-52 min-w-0 truncate rounded-md border px-2 py-1"
           >
-            {channels.map(({ path }) => (
+            {channels.map(({ path, label }) => (
               <option value={path} key={path}>
-                #{path.split("/").at(-1)}
+                #{label}
               </option>
             ))}
           </select>

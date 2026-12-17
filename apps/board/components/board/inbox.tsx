@@ -11,11 +11,13 @@ import { useBoardMembers } from "./use-board-view";
 export const BoardInbox = ({
   board,
   items,
+  displayChannel,
   onOpen,
   refresh,
 }: {
   board: BoardClient;
   items: InboxItemView[];
+  displayChannel: (path: string) => string;
   onOpen: (message: MessageView) => void;
   refresh: () => void;
 }) => {
@@ -55,7 +57,7 @@ export const BoardInbox = ({
               }}
             >
               <span className="text-muted-foreground flex gap-2 text-xs">
-                #{item.first.channel.split("/").at(-1)}
+                #{displayChannel(item.first.channel)}
                 {item.reasons.includes("mention") && <span> Mention </span>}
                 {unread && (
                   <span className="text-foreground font-medium">

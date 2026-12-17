@@ -25,6 +25,16 @@ export const verifyChannels = async (owner: Page, member: Page) => {
   await expect(
     member.getByText("Writing and reviewing docs", { exact: true })
   ).toBeVisible();
+  await expect(
+    member.getByPlaceholder(`Message #${channelTitle}…`)
+  ).toBeVisible();
+  await member.getByRole("button", { name: "Search Board" }).click();
+  const filter = member
+    .getByRole("dialog", { name: "Search Board" })
+    .getByLabel("Channel");
+  await expect(filter).toHaveValue(path);
+  await expect(filter.locator("option:checked")).toHaveText(`#${channelTitle}`);
+  await member.keyboard.press("Escape");
   await settings(member).click();
   await expect(dialog(member).getByLabel("Display name")).toHaveCount(0);
   await expect(dialog(member).getByLabel("In my sidebar")).toHaveValue(

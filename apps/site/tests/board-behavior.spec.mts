@@ -601,6 +601,18 @@ test("Board keeps stable links and lets owners organize channel details", async 
   await expect(
     page.getByText("Publishing guides and release notes", { exact: true })
   ).toBeVisible();
+  await expect(page.getByPlaceholder("Message #Documentation…")).toBeVisible();
+  await page.getByRole("button", { name: "Search Board" }).click();
+  const filter = page
+    .getByRole("dialog", { name: "Search Board" })
+    .getByLabel("Channel");
+  await expect(filter).toHaveValue("workspace/docs");
+  await expect(filter.locator("option:checked")).toHaveText("#Documentation");
+  await uiVerify.snapshot("Search in a renamed Board channel");
+  await page.screenshot({
+    path: testInfo.outputPath("board-channel-search.png"),
+  });
+  await page.keyboard.press("Escape");
   await settings.click();
   await dialog.getByLabel("In my sidebar").selectOption("hidden");
   await dialog.getByRole("button", { name: "Save changes" }).click();

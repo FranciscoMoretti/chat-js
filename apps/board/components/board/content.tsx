@@ -20,9 +20,6 @@ import type { BoardClient } from "./client";
 import type { BoardLocation } from "./location";
 import type { useBoardView } from "./use-board-view";
 
-export const shortChannel = (channel: string) =>
-  channel.split("/").at(-1) ?? channel;
-
 export const BoardStatus = ({
   text,
   error,
@@ -160,6 +157,11 @@ export const BoardContent = (props: ContentProps) => {
     view === "channel" && channel !== undefined
       ? channelLabel(channel, current?.details)
       : label;
+  const displayChannel = (path: string) =>
+    channelLabel(
+      path,
+      data.channels.find((entry) => entry.path === path)?.details
+    );
   const newestFirst = view === "tasks" || view === "inbox";
   const loadMore = more !== undefined && (
     <Button
@@ -189,6 +191,7 @@ export const BoardContent = (props: ContentProps) => {
         {data.items && (
           <BoardInbox
             items={data.items}
+            displayChannel={displayChannel}
             board={board}
             onOpen={onOpen}
             refresh={refresh}
@@ -208,7 +211,7 @@ export const BoardContent = (props: ContentProps) => {
           >
             {view === "activity" && (
               <span className="text-muted-foreground px-3 text-xs">
-                #{shortChannel(message.channel)}
+                #{displayChannel(message.channel)}
               </span>
             )}
             <BoardMessage
@@ -231,6 +234,7 @@ export const BoardContent = (props: ContentProps) => {
           key={channel}
           board={board}
           channel={channel}
+          channelName={title}
           readOnly={access?.can("post", channel) !== true}
           onSent={refresh}
         />

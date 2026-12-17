@@ -24,6 +24,7 @@ import { BoardDrafts } from "./drafts";
 import { BoardContent } from "./content";
 import { boardHref, boardLocation } from "./location";
 import type { BoardLocation } from "./location";
+import { channelLabel } from "../../lib/workspace/channel";
 import { ThreadSearch } from "@/components/board-slots";
 import { BoardSidebar } from "./sidebar";
 import { BoardThread } from "./thread";
@@ -241,7 +242,10 @@ const BoardPanel = ({
         <ThreadSearch
           queryRoot={queryRoot}
           loadThreads={board.threads}
-          channels={data.channels}
+          channels={data.channels.map(({ path, details }) => ({
+            path,
+            label: channelLabel(path, details),
+          }))}
           selected={data.channel}
           onSelect={openMessage}
           onClose={() => {

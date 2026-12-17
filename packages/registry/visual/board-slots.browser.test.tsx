@@ -15,7 +15,10 @@ const Search = ({ onLoad }: { readonly onLoad: () => void }) =>
   ThreadSearch.useHasContent() ? (
     <ThreadSearch
       queryRoot={["board"]}
-      channels={[{ path: "docs" }, { path: "web" }]}
+      channels={[
+        { path: "docs", label: "Documentation" },
+        { path: "web", label: "web" },
+      ]}
       loadThreads={async ({ channel, text }) => {
         onLoad();
         if (text === undefined || text === "") {
@@ -54,7 +57,7 @@ test("Board mounts the registered search dialog and clears it on removal", async
     expect(dialog()).toBeNull();
     await render(true);
     await expect.poll(() => dialog()?.textContent).toContain("Search Board");
-    expect(dialog()?.textContent).toContain("#docs");
+    expect(dialog()?.textContent).toContain("#Documentation");
     await takeSnapshot("board-thread-search");
     const input = page.getByRole("combobox", { name: "Search Board messages" });
     await act(async () => {
