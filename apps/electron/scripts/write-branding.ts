@@ -1,3 +1,4 @@
+import { distribution } from "./distribution";
 import { config } from "../../chat/lib/config";
 import {
   ELECTRON_AUTH_CALLBACK_PATH,
@@ -6,16 +7,14 @@ import {
 } from "../../chat/app/(auth)/device-login/protocol";
 import { writeFile } from "node:fs/promises";
 
-const { appName, appPrefix, appUrl } = config;
+const identity = distribution(config, process.env);
 
 const JSON_INDENTATION_SPACES = 2;
 const FAILURE_EXIT_CODE = 1;
 
 const brandingJson = JSON.stringify(
   {
-    appName,
-    appPrefix,
-    appUrl,
+    ...identity,
     auth: {
       callbackPath: ELECTRON_AUTH_CALLBACK_PATH,
       clientId: ELECTRON_AUTH_CLIENT_ID,
@@ -31,7 +30,7 @@ const writeBranding = async (): Promise<void> => {
       new URL("../branding.json", import.meta.url),
       `${brandingJson}\n`
     );
-    console.log("branding.json written:", { appName, appPrefix, appUrl });
+    console.log("branding.json written:", identity.appName);
   } catch (error) {
     console.error(error);
     process.exitCode = FAILURE_EXIT_CODE;

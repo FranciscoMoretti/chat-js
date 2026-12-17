@@ -1,0 +1,61 @@
+import { expect, test } from "bun:test";
+import { distribution } from "./distribution";
+
+const app = {
+  appName: "Board",
+  appPrefix: "board",
+  appUrl: "https://board.example.com",
+};
+test("an unsigned Board companion uses the selected app identity and never infers an update feed", () => {
+  expect(
+    distribution(
+      {
+        appName: "Chat",
+        appPrefix: "chat",
+        appUrl: "https://chat.example.com",
+      },
+      {
+        DESKTOP_APP_NAME: app.appName,
+        DESKTOP_APP_PREFIX: app.appPrefix,
+        DESKTOP_ORIGIN: `${app.appUrl}/`,
+      }
+    )
+  ).toEqual(app);
+  expect(
+    distribution(app, { DESKTOP_UPDATE_REPOSITORY: "acme/board-desktop" })
+  ).toMatchObject({ updateRepository: "acme/board-desktop" });
+});
+test.each([
+  "http://public.example.org",
+  "https://a:b@trusted.example.org",
+  "https://app.test/path",
+  "https://app.test#token",
+  "https://app.test?token",
+  "file:///tmp/test",
+  "data:text/plain,sample",
+])("reject unsafe app origin %s", (url) => {
+  expect(() => distribution(app, { DESKTOP_ORIGIN: url })).toThrow();
+});
+test.each(["https", "javascript", "file", "bad/scheme", "--flag", ""])(
+  "reject unsafe app scheme %s",
+  (scheme) => {
+    expect(() => distribution(app, { DESKTOP_APP_PREFIX: scheme })).toThrow();
+  }
+);
+test("reject unsafe updater configuration", () => {
+  for (const repository of [
+    "https://github.com/owner/repo",
+    "../../evil",
+    "owner/app?release",
+  ]) {
+    expect(() =>
+      distribution(app, { DESKTOP_UPDATE_REPOSITORY: repository })
+    ).toThrow();
+  }
+  expect(() =>
+    distribution(app, {
+      DESKTOP_UPDATE_REPOSITORY: "acme/app",
+      DESKTOP_ORIGIN: "http://localhost:3000",
+    })
+  ).toThrow();
+});

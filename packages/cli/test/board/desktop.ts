@@ -9,7 +9,10 @@ await withBoard(
     const companion = path.join(cwd, "electron");
     await run(companion, ["bun", "install"]);
     // The real Forge package hook runs prebuild and bundles both main and preload.
-    await run(companion, ["bun", "run", "package"]);
+    await run(companion, ["bun", "run", "package"], undefined, {
+      ...env,
+      DESKTOP_ORIGIN: url,
+    });
     await run(cwd, ["bunx", "tsc", "--noEmit"]);
     await run(
       companion,

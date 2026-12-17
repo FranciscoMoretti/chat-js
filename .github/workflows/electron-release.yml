@@ -7,6 +7,15 @@ on:
     paths:
       - "apps/electron/package.json"
   workflow_dispatch:
+    inputs:
+      application:
+        description: Desktop companion
+        type: choice
+        options: [chat, board]
+        default: chat
+      board_origin:
+        description: Deployed HTTPS Board origin for unsigned test builds
+        type: string
 
 permissions:
   contents: read
@@ -64,9 +73,11 @@ jobs:
             fi
           fi
 
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=@chat-js/electron@$VERSION" >> "$GITHUB_OUTPUT"
-          echo "should_release=$SHOULD_RELEASE" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$VERSION"
+            echo "tag=@chat-js/electron@$VERSION"
+            echo "should_release=$SHOULD_RELEASE"
+          } >> "$GITHUB_OUTPUT"
 
   build:
     name: Build ${{ matrix.label }}
@@ -93,9 +104,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.1
+          bun-version: 1.3.11
 
       - uses: actions/cache@v4
         with:
@@ -111,14 +126,38 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y fakeroot rpm
 
+      - name: Configure unsigned Board companion
+        if: inputs.application == 'board'
+        env:
+          BOARD_ORIGIN: ${{ inputs.board_origin }}
+        shell: bash
+        run: |
+          bun -e '
+            import board from "./apps/board/app.config.ts";
+            import { distribution } from "./apps/electron/scripts/distribution";
+            import { appendFileSync } from "node:fs";
+            const app = distribution({ ...board, appUrl: process.env.BOARD_ORIGIN ?? "" }, {});
+            if (!app.appUrl.startsWith("https://")) throw new Error("Enter a deployed HTTPS Board origin");
+            appendFileSync(process.env.GITHUB_ENV, [
+              "DESKTOP_APP_NAME=" + app.appName,
+              "DESKTOP_APP_PREFIX=" + app.appPrefix,
+              "DESKTOP_ORIGIN=" + app.appUrl,
+              "",
+            ].join("\n"));
+          '
+
+      - name: Verify desktop identity and security contracts
+        working-directory: apps/electron
+        run: bun test
+
       - name: Build Forge distributables
         working-directory: apps/electron
-        run: bun run make -- --platform=${{ matrix.platform }} --arch=${{ matrix.arch }}
+        run: bun run make --platform=${{ matrix.platform }} --arch=${{ matrix.arch }}
 
       - name: Upload release assets
         uses: actions/upload-artifact@v4
         with:
-          name: electron-release-${{ matrix.platform }}-${{ matrix.arch }}
+          name: ${{ inputs.application == 'board' && 'board-unsigned' || 'electron-release' }}-${{ matrix.platform }}-${{ matrix.arch }}
           path: apps/electron/out/make/**/*
           if-no-files-found: error
 
@@ -127,7 +166,7 @@ jobs:
     permissions:
       contents: write
     needs: [prepare, build]
-    if: needs.prepare.outputs.should_release == 'true'
+    if: needs.prepare.outputs.should_release == 'true' && inputs.application != 'board'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4

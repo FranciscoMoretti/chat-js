@@ -49,8 +49,8 @@ const ElectronBrowserSignIn = ({
             try {
               await Promise.resolve();
               await requestAuth();
-            } catch (error) {
-              console.error("Failed to launch browser sign-in", error);
+            } catch {
+              console.error("Failed to launch browser sign-in");
             }
           };
           void launchBrowserSignIn();
