@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { firefox, webkit, expect as check } from "playwright/test";
 import type { BrowserType, Page } from "playwright/test";
 
@@ -30,7 +31,34 @@ export const verifyEditing = async (owner: Page, member: Page) => {
   await main
     .getByRole("textbox", { name: "Message", exact: true })
     .fill(before);
+  const posted = owner.waitForResponse(
+    (reply) =>
+      reply.request().method() === "POST" && reply.url().endsWith("/messages")
+  );
   await main.getByRole("button", { name: "Send", exact: true }).click();
+  const response = await posted;
+  const { message } = z
+    .object({ message: z.object({ id: z.string() }) })
+    .parse(await response.json());
+  const headers = {
+    origin: new URL(member.url()).origin,
+    "x-chatjs-board": "1",
+  };
+  await Promise.all(
+    ["edit", "delete"].map(async (action) => {
+      const attempt = await member.request.post(
+        `/api/workspace/board/messages/${message.id}/${action}`,
+        {
+          headers,
+          data: action === "edit" ? { text: "Unauthorised change" } : {},
+        }
+      );
+      expect(attempt.status()).toBe(403);
+      expect(await attempt.json()).toMatchObject({
+        error: { code: "forbidden" },
+      });
+    })
+  );
   const original = main.getByRole("article").filter({ hasText: before });
   await expect(original).toHaveCount(1);
   await search(member, before, true);

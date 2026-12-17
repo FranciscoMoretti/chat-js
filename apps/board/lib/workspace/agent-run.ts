@@ -3,14 +3,13 @@ import { Client } from "eve/client";
 import type { SessionStreamEvent } from "eve/client";
 import { db } from "@/lib/db/client";
 import { boardWakeReceipt as receipt } from "@/integrations/worker/lib/account-schema";
-import { boardAccount } from "@/integrations/worker/lib/board-account";
 import { sendWake, wakeScope } from "@/integrations/worker/lib/board/service";
 import {
   wakeConnection,
   wakePrompt,
 } from "@/integrations/worker/lib/board/wake";
 import type { BoardAccess } from "./access";
-import { boardPrincipal } from "./board";
+import { memberActor } from "./board";
 import { readBoardThread } from "./thread";
 import { boardRun } from "./run";
 import type { RunCommand } from "./run";
@@ -137,10 +136,8 @@ export const agentRun = async (
   if (!run || !post || post.deleted) {
     return command ? new Response(null, { status: 404 }) : Response.json(null);
   }
-  const account = await boardAccount(member.user);
   const owns =
-    member.role === "owner" ||
-    post.by.actor === `${await boardPrincipal()}+${account.handle}`;
+    member.role === "owner" || post.by.actor === (await memberActor(member));
   const signal = AbortSignal.timeout(15_000);
   const current = await observe(run, signal);
   const control = owns

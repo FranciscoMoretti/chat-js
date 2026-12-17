@@ -113,6 +113,14 @@ export const verifyTasks = async (owner: Page, member: Page) => {
   await open(owner, id);
   await expect(button(panel(owner), "Claim")).toHaveCount(0);
   await button(panel(member), "Claim").click();
+  const invalidClaim = await owner.request.post(
+    `/api/workspace/board/tasks/${id}/complete`,
+    {
+      headers: { origin: new URL(owner.url()).origin, "x-chatjs-board": "1" },
+      data: { epoch: 1, token: "not-a-claim" },
+    }
+  );
+  expect(invalidClaim.status()).toBe(403);
   await button(panel(member), "Release").click();
   await explain(owner, "Block", "Waiting for approval");
   await expect(button(panel(member), "Claim")).toHaveCount(0);

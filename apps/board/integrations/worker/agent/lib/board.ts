@@ -1,19 +1,10 @@
 import { z } from "zod";
 
+const threadId = z.string().regex(/^[1-9]\d*$/u);
+
 export const wakeContext = z.object({
-  board: z.object({ thread: z.string().min(1), directMention: z.boolean().optional() }),
+  board: z.object({ thread: threadId, directMention: z.boolean().optional() }),
 });
-
-type Auth = { attributes: Readonly<Record<string, string | readonly string[]>> } | null | undefined;
-
-/** The thread a session works on, or null for one the board didn't start. */
-export function threadOf(session: { auth: { current: Auth; initiator: Auth } }): string | null {
-  for (const auth of [session.auth.current, session.auth.initiator]) {
-    const thread = auth?.attributes.boardThread;
-    if (typeof thread === "string" && thread) return thread;
-  }
-  return null;
-}
 
 type Identity = {
   attributes: Readonly<Record<string, string | readonly string[]>>;
@@ -21,6 +12,11 @@ type Identity = {
   principalId: string;
   principalType: string;
 };
+
+// The default Vercel OIDC strategy also admits development and service
+// callers. Only a runtime in this project and deployment environment may wake Board.
+export const boardRuntime = (identity: Identity) =>
+  identity.authenticator === "oidc" && identity.principalType === "runtime";
 
 export function authenticatedBoardThread(session: {
   parent?: unknown;
@@ -40,12 +36,9 @@ export function authenticatedBoardThread(session: {
   const local =
     current.authenticator === "board" &&
     current.principalType === "service";
-  const hosted =
-    current.authenticator === "oidc" && current.principalType === "runtime";
-  const thread = current.attributes.boardThread;
+  const thread = threadId.safeParse(current.attributes.boardThread).data;
   if (
-    (local || hosted) &&
-    typeof thread === "string" &&
+    (local || boardRuntime(current)) &&
     thread &&
     (initiator.attributes.boardThread === undefined ||
       initiator.attributes.boardThread === thread)
