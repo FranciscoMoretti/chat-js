@@ -71,36 +71,56 @@ const env: NodeJS.ProcessEnv = {
     : isLocalBoardServer(devEnv) ? localBoardConnection(devEnv) : {}),
   FACTORY_WORKER_ORIGIN: workerOrigin,
 };
+// The EVE and Next CLIs both launch child processes. Own each process group so
+// a stopped CLI cannot leave its server running on the next launch.
+const detached = process.platform !== "win32";
 const worker = spawn(
   process.execPath,
   [workerCli, production ? "start" : "dev", "--host", "127.0.0.1", "--port", workerPort,
     ...(production ? [] : ["--no-ui"])],
-  { cwd: workerRoot, stdio: "inherit", env },
+  { cwd: workerRoot, stdio: "inherit", detached, env },
 );
 const next = spawn(
   process.execPath,
   [nextBin, production ? "start" : "dev", "--hostname", hostname, "--port", port],
-  { stdio: "inherit", env },
+  { stdio: "inherit", detached, env },
 );
+const children = [worker, next];
+const signalChildren = (signal: NodeJS.Signals) => {
+  for (const child of children) {
+    if (!detached || !child.pid) {
+      child.kill(signal);
+      continue;
+    }
+    try {
+      process.kill(-child.pid, signal);
+    } catch (error) {
+      // A process group disappears as soon as its last server exits.
+      if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
+    }
+  }
+};
 let stopping = false;
 const stop = () => {
+  if (stopping) return;
   stopping = true;
-  worker.kill();
-  next.kill();
+  signalChildren("SIGTERM");
+  setTimeout(() => signalChildren("SIGKILL"), 5000).unref();
 };
-process.once("SIGINT", stop);
-process.once("SIGTERM", stop);
-worker.once("exit", (status) => {
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);
+const closed = children.map(async child => {
+  const [status] = await once(child, "exit");
   if (!stopping) {
-    process.exitCode = status || 1;
-    next.kill();
+    process.exitCode = status || (child === worker ? 1 : 0);
+    stop();
   }
 });
 
 async function restoreBoardTimers() {
   // Opening the Board on startup re-arms pending Postgres schedules, even with no browser open.
   const deadline = AbortSignal.timeout(120_000);
-  while (!deadline.aborted && next.exitCode === null) {
+  while (!stopping && !deadline.aborted && next.exitCode === null) {
     try {
       const workerHealth = await fetch(`${workerOrigin}/eve/v1/health`, { signal: AbortSignal.timeout(1500) });
       if (workerHealth.status >= 500) throw new Error("Eve is still starting.");
@@ -117,7 +137,7 @@ async function restoreBoardTimers() {
     }
     await delay(500);
   }
-  if (next.exitCode === null) throw new Error("Factory Board startup check timed out.");
+  if (!stopping && next.exitCode === null) throw new Error("Factory Board startup check timed out.");
 }
 
 if (selfHostedBoard) {
@@ -127,7 +147,6 @@ if (selfHostedBoard) {
     process.exitCode = 1;
   });
 }
-const [code] = await once(next, "exit");
-stopping = true;
-worker.kill();
-process.exitCode = process.exitCode || code || 0;
+await Promise.all(closed);
+// Neither CLI can reap a grandchild that has outlived it.
+if (detached) signalChildren("SIGKILL");
