@@ -112,6 +112,10 @@ try {
         await expect(
           ownerPost.getByRole("button", { name: "Edit message" })
         ).toHaveCount(0);
+        const captures = process.env.BOARD_CAPTURE_DIR;
+        if (captures !== undefined && captures !== "") {
+          await page.screenshot({ path: `${captures}/live-reply.png` });
+        }
         console.log("Member replies reached the owner in real time");
         await exerciseBoard(page);
         console.log("parity complete");

@@ -19,6 +19,7 @@ import type { AccountMenu } from "@/components/account-menu";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { boardApi, makeBoardClient } from "./client";
 import type { BoardClient } from "./client";
+import { boardRefresh } from "./refresh";
 import { BoardDrafts } from "./drafts";
 import { BoardContent } from "./content";
 import { boardHref, boardLocation } from "./location";
@@ -164,23 +165,16 @@ const BoardPanel = ({
       };
     }
     const events = new EventSource(`${boardApi}/events`);
-    let timer: number | undefined;
-    const refreshOnEvent = () => {
-      clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        startTransition(async () => {
-          await cache.invalidateQueries({ queryKey: queryRoot });
-        });
-      }, 150);
-    };
     const controller = new AbortController();
+    const refreshOnEvent = boardRefresh(controller.signal, async () => {
+      await cache.invalidateQueries({ queryKey: queryRoot });
+    });
     events.addEventListener("board", (event: MessageEvent<string>) => {
       refreshOnEvent();
       receive(event, controller.signal);
     });
     events.addEventListener("open", refreshOnEvent);
     return () => {
-      clearTimeout(timer);
       controller.abort();
       events.close();
     };
