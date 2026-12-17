@@ -1,3 +1,4 @@
+import { verifyEditing, verifyMobile } from "./editing";
 import { verifyChannels } from "./channels";
 import { verifyInbox } from "./inbox";
 import { verifyGeneration } from "./generation";
@@ -41,6 +42,7 @@ try {
           viewport: { width: 1440, height: 920 },
         });
         for (const tab of [page, member]) {
+          tab.setDefaultTimeout(15_000);
           tab.on("pageerror", ({ message }) => failures.push(message));
           tab.on("response", (response) => {
             if (response.status() >= 500) {
@@ -130,6 +132,11 @@ try {
         await expect(
           member.getByText("Agent finished", { exact: true })
         ).toBeVisible({ timeout: 15_000 });
+        await verifyEditing(page, member);
+        if (process.argv.includes("--browsers")) {
+          await verifyMobile(member);
+          console.log("Firefox and WebKit mobile layout and navigation passed");
+        }
         await verifyChannels(page, member);
         await page.goto("/board");
         await verifyWorkspace(page, member);
@@ -153,6 +160,22 @@ try {
           );
         }
         expect(failures).toEqual([]);
+      } catch (error) {
+        const output = process.env.BOARD_CAPTURE_DIR;
+        if (output !== undefined && output !== "") {
+          await Promise.allSettled(
+            browser.contexts().flatMap((context, index) =>
+              context.pages().map(
+                async (tab, i) =>
+                  await tab.screenshot({
+                    path: `${output}/failure-${index}-${i}.png`,
+                    timeout: 3000,
+                  })
+              )
+            )
+          );
+        }
+        throw error;
       } finally {
         await db.end();
         await browser.close();

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import pathModule from "node:path";
 import cliPackage from "../../package.json" with { type: "json" };
@@ -304,6 +304,13 @@ export const withBoard = async (
       await pg.stop();
     }
   } finally {
-    await rm(root, { recursive: true, force: true, maxRetries: 3 });
+    // Use Node for large Next build trees. Bun's recursive rm can raise EFAULT
+    // on macOS after shutdown and mask a failing browser assertion.
+    await run(tmpdir(), [
+      "node",
+      "-e",
+      'require("node:fs").rmSync(process.argv[1], { recursive: true, force: true, maxRetries: 3 })',
+      root,
+    ]);
   }
 };

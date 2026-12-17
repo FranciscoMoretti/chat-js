@@ -35,6 +35,9 @@ jobs:
           bunx playwright install --with-deps chromium
           sudo apt-get install -y postgresql xvfb
           echo "$(pg_config --bindir)" >> "$GITHUB_PATH"
+      - name: Install additional browsers
+        if: github.event_name != 'pull_request'
+        run: bunx playwright install --with-deps firefox webkit
       - name: Board backup, upgrade and restore
         run: |
           bun run --cwd apps/board host:sync
@@ -45,4 +48,14 @@ jobs:
         run: xvfb-run -a bun packages/cli/test/board/desktop.ts
       - name: Self-hosted Postgres Board
         if: github.event_name != 'pull_request'
-        run: bun packages/cli/test/board/run.ts --postgres
+        env:
+          BOARD_CAPTURE_DIR: ${{ runner.temp }}/board-captures
+        run: bun packages/cli/test/board/run.ts --postgres --browsers
+      - name: Preserve Board screenshots
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: board-browser-captures
+          path: ${{ runner.temp }}/board-captures/*.png
+          if-no-files-found: ignore
+          retention-days: 7
