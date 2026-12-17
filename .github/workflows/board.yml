@@ -35,6 +35,10 @@ jobs:
           bunx playwright install --with-deps chromium
           sudo apt-get install -y postgresql xvfb
           echo "$(pg_config --bindir)" >> "$GITHUB_PATH"
+      - name: Board backup, upgrade and restore
+        run: |
+          bun run --cwd apps/board host:sync
+          bun packages/cli/test/board/operations.ts
       - name: Local Board and EVE worker
         run: bun packages/cli/test/board/run.ts
       - name: Board desktop

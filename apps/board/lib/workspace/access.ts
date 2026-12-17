@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db/client";
+import { allowBoardWrite } from "./rate-limit";
 import { invitation } from "./schema";
 import { boardMembership, emailKey } from "./policy";
-import { boardOriginResponse, boardWriteOriginMatches } from "./origin";
+import { boardOriginResponse, boardOriginMatches } from "./origin";
 
 export const workspaceRole = async (account: {
   email: string;
@@ -19,19 +20,25 @@ export const workspaceRole = async (account: {
   return boardMembership(account, process.env, decision?.granted);
 };
 
-const denied = (status: number, message: string) =>
+const codes = { 401: "unauthorized", 403: "forbidden", 429: "rate_limited" };
+
+const denied = (status: keyof typeof codes, message: string) =>
   Response.json(
-    { error: { code: status === 401 ? "unauthorized" : "forbidden", message } },
+    { error: { code: codes[status], message } },
     { status, headers: { "cache-control": "private, no-store" } }
   );
 
 // All Board-owned endpoints check the session and the current invitation.
 // A signed-in browser does not retain access after the owner revokes it.
-export const authorizeBoard = async (request: Request) => {
+export const authorizeBoard = async (
+  request: Request,
+  action: "change" | "upload" = "change"
+) => {
   const site = request.headers.get("sec-fetch-site");
   if (
     (site !== null && site !== "same-origin") ||
-    (request.method !== "GET" && !boardWriteOriginMatches(request.headers))
+    ((request.method !== "GET" || request.headers.has("origin")) &&
+      !boardOriginMatches(request.headers))
   ) {
     return denied(403, "Open the Board from this app.");
   }
@@ -49,6 +56,14 @@ export const authorizeBoard = async (request: Request) => {
   const role = await workspaceRole(session.user);
   if (!role) {
     return denied(403, "This account has not been invited to the Board.");
+  }
+  if (
+    request.method !== "GET" &&
+    !(await allowBoardWrite(db.$client, session.user.id, action))
+  ) {
+    const response = denied(429, "Too many requests. Try again in a minute.");
+    response.headers.set("retry-after", "60");
+    return response;
   }
   return { user: session.user, role };
 };
