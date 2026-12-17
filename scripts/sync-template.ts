@@ -36,7 +36,7 @@ const {
   options: { app: { type: "string" }, check: { type: "boolean" } },
 });
 await syncApplicationIndex(rootDir, check === true);
-const { applications, applicationIds, webApplicationIds } =
+const { applications, applicationIds, webApplicationIds, pluginItemFor } =
   await import("../packages/registry/applications");
 const {
   boardSources,
@@ -419,12 +419,17 @@ const templates = [
     label: "electron",
     directory: electronTemplateDir,
     copy: copyElectronTemplate,
-    enabled: app === undefined || app === "chat",
+    enabled:
+      app === undefined ||
+      webApplicationIds.some(
+        (id) =>
+          id === app && pluginItemFor(applications[id], "desktop") !== undefined
+      ),
   },
 ];
-// npm packs the entire generated directory, including retired starters.
+// npm packs the entire generated directory, including retired integrations.
 if (app === undefined) {
-  const generated = new Bun.Glob("packages/cli/templates/*-app");
+  const generated = new Bun.Glob("packages/cli/templates/*");
   const retired = [
     ...generated.scanSync({ cwd: rootDir, onlyFiles: false }),
   ].filter(
