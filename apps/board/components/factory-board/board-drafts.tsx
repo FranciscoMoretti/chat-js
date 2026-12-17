@@ -6,6 +6,7 @@ import type { Dispatch, ReactNode, SetStateAction } from "react";
 interface Draft {
   text: string;
   files: File[];
+  mentions: Map<string, string>;
   task: boolean;
   scheduling: boolean;
   sendAt: string;
@@ -18,6 +19,7 @@ interface Draft {
 const empty: Draft = {
   text: "",
   files: [],
+  mentions: new Map(),
   task: false,
   scheduling: false,
   sendAt: "",

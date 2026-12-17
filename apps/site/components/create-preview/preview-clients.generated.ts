@@ -7,19 +7,20 @@ import { appUi as plugin4 } from "../../../../packages/registry/src/plugins/feed
 import { appUi as plugin5 } from "../../../chat/chatjs/plugins/feedback/app-ui";
 import { appUi as plugin6 } from "../../../../packages/registry/src/plugins/followup-suggestions/integrations/board/app-ui";
 import { appUi as plugin7 } from "../../../chat/chatjs/plugins/followup-suggestions/app-ui";
-import { appUi as plugin8 } from "../../../chat/chatjs/plugins/image-gallery/app-ui";
-import { appUi as plugin9 } from "../../../chat/chatjs/plugins/image-viewer/app-ui";
-import { appUi as plugin10 } from "../../../chat/chatjs/plugins/mcp/app-ui";
-import { appUi as plugin11 } from "../../../chat/chatjs/plugins/model-preferences/app-ui";
-import { appUi as plugin12 } from "../../../chat/chatjs/plugins/parallel-responses/app-ui";
-import { appUi as plugin13 } from "../../../chat/chatjs/plugins/projects/app-ui";
-import { appUi as plugin14 } from "../../../../packages/registry/src/plugins/search/integrations/board/app-ui";
-import { appUi as plugin15 } from "../../../chat/chatjs/plugins/search/app-ui";
-import { appUi as plugin16 } from "../../../chat/chatjs/plugins/sharing/app-ui";
-import { appUi as plugin17 } from "../../../chat/chatjs/plugins/spreadsheet-viewer/app-ui";
-import { appUi as plugin18 } from "../../../chat/chatjs/plugins/streamdown-math/app-ui";
-import { appUi as plugin19 } from "../../../chat/chatjs/plugins/streamdown-mermaid/app-ui";
-import { appUi as plugin20 } from "../../../chat/chatjs/plugins/video-viewer/app-ui";
+import { appUi as plugin8 } from "../../../../packages/registry/src/plugins/image-gallery/integrations/board/app-ui";
+import { appUi as plugin9 } from "../../../chat/chatjs/plugins/image-gallery/app-ui";
+import { appUi as plugin10 } from "../../../chat/chatjs/plugins/image-viewer/app-ui";
+import { appUi as plugin11 } from "../../../chat/chatjs/plugins/mcp/app-ui";
+import { appUi as plugin12 } from "../../../chat/chatjs/plugins/model-preferences/app-ui";
+import { appUi as plugin13 } from "../../../chat/chatjs/plugins/parallel-responses/app-ui";
+import { appUi as plugin14 } from "../../../chat/chatjs/plugins/projects/app-ui";
+import { appUi as plugin15 } from "../../../../packages/registry/src/plugins/search/integrations/board/app-ui";
+import { appUi as plugin16 } from "../../../chat/chatjs/plugins/search/app-ui";
+import { appUi as plugin17 } from "../../../chat/chatjs/plugins/sharing/app-ui";
+import { appUi as plugin18 } from "../../../chat/chatjs/plugins/spreadsheet-viewer/app-ui";
+import { appUi as plugin19 } from "../../../chat/chatjs/plugins/streamdown-math/app-ui";
+import { appUi as plugin20 } from "../../../chat/chatjs/plugins/streamdown-mermaid/app-ui";
+import { appUi as plugin21 } from "../../../chat/chatjs/plugins/video-viewer/app-ui";
 
 export const previewClients = [
   { apps: ["board"], plugin: plugin0 },
@@ -30,17 +31,18 @@ export const previewClients = [
   { apps: ["chat"], plugin: plugin5 },
   { apps: ["board"], plugin: plugin6 },
   { apps: ["chat"], plugin: plugin7 },
-  { apps: ["chat"], plugin: plugin8 },
-  { apps: ["chat", "board"], plugin: plugin9 },
-  { apps: ["chat"], plugin: plugin10 },
+  { apps: ["board"], plugin: plugin8 },
+  { apps: ["chat"], plugin: plugin9 },
+  { apps: ["chat", "board"], plugin: plugin10 },
   { apps: ["chat"], plugin: plugin11 },
   { apps: ["chat"], plugin: plugin12 },
   { apps: ["chat"], plugin: plugin13 },
-  { apps: ["board"], plugin: plugin14 },
-  { apps: ["chat"], plugin: plugin15 },
+  { apps: ["chat"], plugin: plugin14 },
+  { apps: ["board"], plugin: plugin15 },
   { apps: ["chat"], plugin: plugin16 },
-  { apps: ["chat", "board"], plugin: plugin17 },
+  { apps: ["chat"], plugin: plugin17 },
   { apps: ["chat", "board"], plugin: plugin18 },
   { apps: ["chat", "board"], plugin: plugin19 },
   { apps: ["chat", "board"], plugin: plugin20 },
+  { apps: ["chat", "board"], plugin: plugin21 },
 ];

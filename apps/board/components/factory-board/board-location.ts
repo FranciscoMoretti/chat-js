@@ -1,15 +1,15 @@
 export interface BoardLocation {
   channel?: string;
   thread?: string;
-  view: "channel" | "activity" | "tasks";
+  view: "channel" | "activity" | "tasks" | "inbox";
 }
 
 export const boardLocation = (
   path: readonly string[],
   thread?: string
 ): BoardLocation => {
-  if (path[0] === "tasks") {
-    return { view: "tasks", thread };
+  if (path[0] === "tasks" || path[0] === "inbox") {
+    return { view: path[0], thread };
   }
   if (path[0] === "c" && path.length > 1) {
     return { view: "channel", channel: path.slice(1).join("/"), thread };
@@ -18,7 +18,7 @@ export const boardLocation = (
 };
 
 export const boardHref = ({ channel, thread, view }: BoardLocation) => {
-  let path = view === "tasks" ? "/board/tasks" : "/board";
+  let path = view === "tasks" || view === "inbox" ? `/board/${view}` : "/board";
   if (view === "channel" && channel !== undefined) {
     path = `/board/c/${channel.split("/").map(encodeURIComponent).join("/")}`;
   }

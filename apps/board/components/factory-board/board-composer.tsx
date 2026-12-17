@@ -1,7 +1,10 @@
 "use client";
 
+import { BoardSchedules } from "./board-schedules";
 import { startTransition, useRef } from "react";
 import { Clock, ListTodo } from "@/components/app-icons";
+import { expandMentions } from "../../lib/workspace/mentions";
+import { useBoardMentions } from "./board-mentions";
 import { BoardAttachmentControls } from "@/components/board-slots";
 import { useBoardDraft } from "./board-drafts";
 import { Composer } from "@/components/composer/composer";
@@ -52,6 +55,14 @@ export const BoardComposer = ({
   const { files, busy, task, scheduling, sendAt, boardOnly } = draft;
   const target = useRef<HTMLDivElement>(null);
 
+  const mentions = useBoardMentions(
+    board,
+    draft.text,
+    draft.mentions,
+    (text, selected) => {
+      edit({ text, mentions: selected ?? draft.mentions });
+    }
+  );
   const send = async () => {
     if (busy || readOnly) {
       return;
@@ -86,16 +97,14 @@ export const BoardComposer = ({
       const destination = thread === undefined ? { channel } : { re: thread };
       const input = {
         id,
-        text: draft.text.trim(),
+        text: expandMentions(draft.text.trim(), draft.mentions),
         attachments,
         noSync: boardOnly,
       };
       if (scheduling) {
-        await board.schedule(
-          destination,
-          input,
-          new Date(sendAt).toISOString()
-        );
+        await board.schedule(destination, input, {
+          at: new Date(sendAt).toISOString(),
+        });
       } else if (task) {
         await board.createTask(destination, input);
       } else {
@@ -117,18 +126,61 @@ export const BoardComposer = ({
   return (
     <div
       ref={target}
-      className="shrink-0 px-4 pt-2 pb-4"
+      className="relative shrink-0 px-4 pt-2 pb-4"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          mentions.close();
+        }
+      }}
       data-testid={thread === undefined ? "channel-composer" : "reply-composer"}
     >
-      {scheduling && (
-        <Input
-          type="datetime-local"
-          aria-label="Send at"
-          value={sendAt}
-          onChange={(event) => {
-            edit({ sendAt: event.target.value });
-          }}
+      {!readOnly && (
+        <BoardSchedules
+          board={board}
+          channel={channel}
+          thread={thread}
+          onChanged={onSent}
         />
+      )}
+      {mentions.menu}
+      {scheduling && (
+        <div className="mb-2 space-y-1">
+          <div className="flex items-center gap-2 text-sm">
+            Send at
+            <Input
+              type="datetime-local"
+              className="min-w-0 flex-1"
+              aria-label="Send at"
+              value={sendAt}
+              onChange={(event) => {
+                edit({ sendAt: event.target.value });
+              }}
+            />
+          </div>
+          {thread !== undefined && (
+            <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  const date = new Date(Date.now() + 3_600_000);
+                  const local = new Date(
+                    date.getTime() - date.getTimezoneOffset() * 60_000
+                  );
+                  edit({
+                    sendAt: local.toISOString().slice(0, 16),
+                    text: draft.text || "Reminder to follow up on this thread.",
+                  });
+                }}
+              >
+                Remind thread in 1 hour
+              </Button>
+              <span>Visible to everyone in this thread.</span>
+            </div>
+          )}
+        </div>
       )}
       <ComposerStatus readOnly={readOnly} error={draft.error} />
       <Composer
@@ -139,9 +191,9 @@ export const BoardComposer = ({
             : "Reply to thread…"
         }
         draft={draft.text}
-        onDraftChange={(text) => {
-          edit({ text });
-        }}
+        editorRef={mentions.editor}
+        onEditorKeyDown={mentions.onEditorKeyDown}
+        onDraftChange={mentions.onDraftChange}
         onSubmit={() => {
           startTransition(send);
         }}

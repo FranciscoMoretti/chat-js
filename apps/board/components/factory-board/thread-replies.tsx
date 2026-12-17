@@ -1,12 +1,11 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import type { MessageView } from "@vercel/board";
 import { AgentReplyActions, BoardThreadTitle } from "@/components/board-slots";
 import { BoardMessage } from "./board-message";
 import { useBoardDraft } from "./board-drafts";
-import { queryRoot } from "./use-board-view";
+import { useBoardMembers } from "./use-board-view";
 
 export const ThreadTitle = ({
   root,
@@ -43,12 +42,8 @@ export const ThreadReplies = ({
   const { board } = props;
   const { draft, edit } = useBoardDraft(root.channel, root.id);
   const actions = AgentReplyActions.useHasContent();
-  const members = useQuery({
-    queryKey: [...queryRoot, "members"],
-    queryFn: async ({ signal }) => await board.members(signal),
-    enabled: actions && replies.length > 0,
-  });
-  const agent = members.data?.find(({ kind }) => kind === "agent");
+  const members = useBoardMembers(board);
+  const agent = members.find(({ kind }) => kind === "agent");
   const suggest = (text: string) => {
     if (canPost && !draft.busy) {
       edit({ text: draft.text === "" ? text : `${draft.text}\n${text}` });

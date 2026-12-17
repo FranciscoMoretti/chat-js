@@ -168,7 +168,11 @@ Keep the app’s plugin provider around the customized layout. Chat uses `ChatPl
 | Feedback | Render `MessageActions` on assistant messages with the branch ID, message ID and disabled state. |
 | Projects | Keep `SidebarSections`, `ChatActions` and `ChatBreadcrumbs` in the navigation and chat menus. |
 
-Board exposes `ThreadSearch` and `BoardAttachmentControls` from `@/components/board-slots`. For Search, supply the active channel, thread loader, query key and navigation callbacks as shown in [Build a plugin](/plugins/build). For attachment controls, pass the composer element ref as `target`, `disabled`, `count`, `maxFiles`, `maxBytes` and `onFiles(files, error?)`. Return the selected files to the draft through that callback. Board owns delivery, authorization and retry IDs. Both apps expose `FileViewerActions` from `@/components/file-viewer-actions`.
+Board exposes `ThreadSearch`, `BoardChannelActions` and `BoardAttachmentControls` from `@/components/board-slots`. For Search, supply the active channel, thread loader, query key and navigation callbacks as shown in [Build a plugin](/plugins/build). For attachment controls, pass the composer element ref as `target`, `disabled`, `count`, `maxFiles`, `maxBytes` and `onFiles(files, error?)`. Return the selected files to the draft through that callback. Board owns delivery, authorization and retry IDs.
+
+Mount `BoardChannelActions` in the header of the active channel when the member has read access. Pass the full `channel` path, a member-scoped `queryRoot`, the authenticated client’s `loadThreads(options, signal)`, `loadThread(id, signal)` and `attachmentUrl(id)`, and `onOpen(rootMessage)` to navigate to a thread. Include the channel in query keys and pass the abort signal through to each read.
+
+Both apps expose `FileViewerActions` from `@/components/file-viewer-actions`.
 
 An exported slot alone produces no UI. The CLI reads direct `slot(Target, Component)` calls in `app-ui.ts` and `layout-ui.ts`, including aliased imports. It looks for value references to that slot in application code. A type reference or `Target.useHasContent()` alone does not render it. When `add` or `sync` cannot find an expected mount, it warns and leaves your layout untouched. Restore the typed mount where it belongs, or check that your wrapper actually renders it. Static checks cannot tell whether a conditional branch renders. Verify navigation and interactions in the browser.
 

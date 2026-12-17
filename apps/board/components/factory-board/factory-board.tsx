@@ -84,7 +84,10 @@ const BoardPanel = ({
   const openMessage = (message: Pick<MessageView, "id" | "channel">) => {
     setSearchOpen(false);
     navigate({
-      view: location.view === "tasks" && !searchOpen ? "tasks" : "channel",
+      view:
+        (location.view === "tasks" || location.view === "inbox") && !searchOpen
+          ? location.view
+          : "channel",
       channel: message.channel,
       thread: message.id,
     });
@@ -190,6 +193,7 @@ const BoardPanel = ({
         name={name}
         account={account}
         channels={data.channels}
+        unread={data.unread}
         location={location}
         navigate={navigate}
         loading={data.channelLoading}

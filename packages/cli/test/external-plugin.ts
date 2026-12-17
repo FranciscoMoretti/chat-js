@@ -81,9 +81,9 @@ const publisher = (version: string) => {
           appUi,
           `"use client";
 import { definePlugin, slot as bind } from "@/chatjs/core/ui/slots";
-import { ${slot} as Location ${controls ? ", BoardAttachmentControls, BoardThreadTitle, AgentReplyActions" : ""} } from "@/components/${from}";
+import { ${slot} as Location ${controls ? ", BoardAttachmentControls, BoardChannelActions, BoardThreadTitle, AgentReplyActions" : ""} } from "@/components/${from}";
 import { Studio } from "./${name}";
-export const appUi = definePlugin({ id:"${id}", slots:[bind(Location,Studio)${controls ? ",bind(BoardAttachmentControls,Studio),bind(BoardThreadTitle,Studio),bind(AgentReplyActions,Studio)" : ""}] });
+export const appUi = definePlugin({ id:"${id}", slots:[bind(Location,Studio)${controls ? ",bind(BoardAttachmentControls,Studio),bind(BoardChannelActions,Studio),bind(BoardThreadTitle,Studio),bind(AgentReplyActions,Studio)" : ""}] });
 `
         ),
         source(
@@ -177,8 +177,8 @@ export const StudioMount = (props: ComponentProps<typeof Place>) =>
       const threadSlots =
         host === "board"
           ? `
-import { BoardThreadTitle, AgentReplyActions, BoardAttachmentControls } from "./components/board-slots";
-for (const Mount of [BoardThreadTitle, AgentReplyActions, BoardAttachmentControls]) {
+import { BoardThreadTitle, AgentReplyActions, BoardAttachmentControls, BoardChannelActions } from "./components/board-slots";
+for (const Mount of [BoardThreadTitle, AgentReplyActions, BoardAttachmentControls, BoardChannelActions]) {
   strictEqual(renderToStaticMarkup(h(Plugins,{plugins:installedAppPlugins},h(Mount))), '${output}');
 }`
           : "";

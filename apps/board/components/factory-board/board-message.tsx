@@ -10,6 +10,8 @@ import {
   SmilePlus,
   Trash2,
 } from "@/components/app-icons";
+import { readableMentions } from "../../lib/workspace/mentions";
+import { useBoardMembers } from "./use-board-view";
 import { MessageAction } from "@/components/message-action";
 import { Response } from "@/components/ai-elements/response";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -170,6 +172,12 @@ const MessageLabels = ({ labels }: { labels: MessageView["labels"] }) => {
   );
 };
 
+const authorName = (message: MessageView) =>
+  message.author?.name ??
+  message.author?.handle ??
+  message.by.profile ??
+  "Board";
+
 export const BoardMessage = ({
   board,
   message,
@@ -189,12 +197,11 @@ export const BoardMessage = ({
 }) => {
   const [draft, setDraft] = useState<{ text: string; revision: number }>();
   const [deleteRevision, setDeleteRevision] = useState<number>();
+  const members = useBoardMembers(board);
   const owner = me?.actor === message.by.actor;
   const name =
-    message.author?.name ??
-    message.author?.handle ??
-    message.by.profile ??
-    "Board";
+    members.find(({ actor }) => actor === message.by.actor)?.name ??
+    authorName(message);
   const mutation = useMutation({
     mutationFn: async (operation: () => Promise<unknown>) => await operation(),
     onSuccess: onChanged,
@@ -234,7 +241,7 @@ export const BoardMessage = ({
           <>
             {draft === undefined ? (
               <Response mode="static" className="min-w-0 text-sm break-words">
-                {message.text}
+                {readableMentions(message.text, members)}
               </Response>
             ) : (
               <form

@@ -4,6 +4,7 @@ import type { ChannelView } from "@vercel/board";
 import type { ComponentProps } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import {
+  CircleDot,
   ListFilter,
   Braces,
   ListTodo,
@@ -30,6 +31,7 @@ export const BoardSidebar = ({
   name,
   account,
   channels,
+  unread,
   location,
   navigate,
   onSearch,
@@ -39,6 +41,7 @@ export const BoardSidebar = ({
   name: string;
   account: ComponentProps<typeof AccountMenu>;
   channels: ChannelView[];
+  unread: number;
   location: BoardLocation;
   navigate: (location: BoardLocation) => void;
   onSearch?: () => void;
@@ -91,6 +94,25 @@ export const BoardSidebar = ({
               >
                 <ListFilter />
                 <span>Activity</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={location.view === "inbox"}
+                onClick={() => {
+                  open({ view: "inbox" });
+                }}
+              >
+                <CircleDot />
+                <span>Inbox</span>
+                {unread > 0 && (
+                  <span
+                    className="bg-primary text-primary-foreground ms-auto rounded-full px-1.5 text-xs"
+                    aria-label={`${unread} unread`}
+                  >
+                    {unread}
+                  </span>
+                )}
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>

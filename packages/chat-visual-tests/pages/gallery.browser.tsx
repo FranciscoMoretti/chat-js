@@ -67,6 +67,7 @@ test("the library shows generated SVG and raster images and their format-specifi
   await expect.element(svg).toBeVisible();
   const png = page.getByRole("button", { name: /Atlantic lighthouse/u });
   await expect.element(png).toBeVisible();
+  await expect.element(png.getByText("png", { exact: true })).toBeVisible();
   await captureVariants("mixed image library");
   await svg.click();
   const dialog = page.getByRole("dialog");

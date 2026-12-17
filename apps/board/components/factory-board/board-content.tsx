@@ -1,12 +1,15 @@
 "use client";
 
 import { startTransition } from "react";
-import { ListTodo, MessageSquare } from "@/components/app-icons";
+import { BoardInbox } from "./board-inbox";
+import { CircleDot, ListTodo, MessageSquare } from "@/components/app-icons";
 import type { MessageView } from "@vercel/board";
 import type { Access } from "@vercel/board/access";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
+import { BoardChannelActions } from "@/components/board-slots";
+import { queryRoot } from "./use-board-view";
 import { BoardComposer } from "./board-composer";
 import { BoardMessage } from "./board-message";
 import { ChannelGlyph } from "./channel-glyph";
@@ -40,9 +43,16 @@ export const BoardStatus = ({
 
 const headers = {
   channel: { label: "Channel", Icon: ChannelGlyph },
+  inbox: { label: "Inbox", Icon: CircleDot },
   activity: { label: "Activity", Icon: MessageSquare },
   tasks: { label: "Tasks", Icon: ListTodo },
 };
+
+const readableChannel = (
+  channel: string | undefined,
+  access?: Access
+): channel is string =>
+  channel !== undefined && access?.can("read", channel) === true;
 
 export const BoardContent = ({
   board,
@@ -97,6 +107,19 @@ export const BoardContent = ({
         <SidebarTrigger />
         <Icon className="text-muted-foreground size-4" />
         <h1 className="truncate text-sm font-semibold">{title}</h1>
+        {view === "channel" && me && readableChannel(channel, access) && (
+          <div className="ms-auto flex items-center gap-1 empty:hidden">
+            <BoardChannelActions
+              key={channel}
+              channel={channel}
+              queryRoot={[...queryRoot, me.actor]}
+              loadThreads={board.threads}
+              loadThread={board.thread}
+              attachmentUrl={board.attachmentUrl}
+              onOpen={onOpen}
+            />
+          </div>
+        )}
         {view === "tasks" && (
           <select
             aria-label="Task status"
@@ -109,18 +132,37 @@ export const BoardContent = ({
             <option value="open">Open tasks</option>
             <option value="all">All tasks</option>
             <option value="ready">Ready</option>
+            <option value="waiting">Waiting</option>
+            <option value="claimed">Claimed</option>
+            <option value="blocked">Blocked</option>
+            <option value="failed">Failed</option>
+            <option value="canceled">Canceled</option>
             <option value="completed">Completed</option>
           </select>
         )}
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2">
-        {(error instanceof Error || summaries.length === 0) && (
+        {data.items && (
+          <BoardInbox
+            items={data.items}
+            board={board}
+            onOpen={onOpen}
+            refresh={refresh}
+          />
+        )}
+        {(error instanceof Error || (data.items ?? summaries).length === 0) && (
           <BoardStatus
-            text={loading ? "Loading Board…" : empty}
+            text={
+              loading
+                ? "Loading Board…"
+                : view === "inbox"
+                  ? "Mentions and replies will appear here."
+                  : empty
+            }
             error={error}
           />
         )}
-        {view !== "tasks" && loadMore}
+        {view !== "tasks" && view !== "inbox" && loadMore}
         {summaries.map(({ message, replies }) => (
           <div
             key={message.id}
@@ -144,7 +186,7 @@ export const BoardContent = ({
             />
           </div>
         ))}
-        {view === "tasks" && loadMore}
+        {(view === "tasks" || view === "inbox") && loadMore}
       </div>
       {view === "channel" && channel !== undefined && (
         <BoardComposer

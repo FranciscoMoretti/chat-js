@@ -4,8 +4,11 @@ import type {
   Attachment,
   ChannelsPage,
   ChannelView,
+  InboxPage,
   Me,
   MessageView,
+  EventsPage,
+  ScheduleView,
   TasksPage,
   ThreadsPage,
   ThreadView,
@@ -36,6 +39,13 @@ interface MessageInput {
   attachments: string[];
   noSync?: boolean;
 }
+export type TaskAction =
+  | { action: "claim" | "renew" | "release" | "unblock" | "reopen" }
+  | { action: "complete"; result?: string }
+  | { action: "fail" | "block" | "cancel"; reason: string }
+  | { action: "assign"; for: string | null }
+  | { action: "needs"; needs: string[] };
+
 type Destination = { channel: string } | { re: string };
 
 export const makeBoardClient = ({
@@ -117,6 +127,14 @@ export const makeBoardClient = ({
     });
   return {
     preview: request !== fetch,
+    inbox: async (before: string, signal: AbortSignal) =>
+      await call<InboxPage>(
+        "/me/inbox",
+        { signal },
+        before === "" ? {} : { before }
+      ),
+    markInbox: async (id: string, unread: boolean) =>
+      await write("/me/inbox/read", { id, unread }),
     members: async (signal: AbortSignal) =>
       await call<BoardMember[]>("/members", { signal }),
     me: async (signal: AbortSignal) => await call<Me>("/me", { signal }),
@@ -178,9 +196,37 @@ export const makeBoardClient = ({
       }),
     schedule: async (
       destination: Destination,
-      input: MessageInput,
-      at: string
-    ) => await write("/schedules", { ...destination, ...input, at }),
+      input: Omit<MessageInput, "id">,
+      timing: { at: string }
+    ) =>
+      await write("/schedules", {
+        ...destination,
+        text: input.text,
+        attachments: input.attachments,
+        noSync: input.noSync,
+        ...timing,
+      }),
+    schedules: async (channel: string, actor: string, signal: AbortSignal) => {
+      const { schedules } = await call<{ schedules: ScheduleView[] }>(
+        "/schedules",
+        { signal },
+        { channel, by: actor }
+      );
+      return schedules.filter(
+        (schedule) =>
+          schedule.state === "pending" &&
+          schedule.by.actor === actor &&
+          schedule.channel === channel
+      );
+    },
+    cancelSchedule: async (id: string) =>
+      await write(`/schedules/${encodeURIComponent(id)}/cancel`, {}),
+    taskEvents: async (id: string, after: string, signal: AbortSignal) =>
+      await call<EventsPage>(
+        "/events",
+        { signal },
+        { re: id, after, wait: "0", all: "true" }
+      ),
     edit: async (message: Pick<MessageView, "id" | "revision">, text: string) =>
       await write(`/messages/${message.id}/edit`, {
         text,
@@ -195,24 +241,21 @@ export const makeBoardClient = ({
     taskClaim,
     taskAction: async (
       id: string,
-      action:
-        | "claim"
-        | "complete"
-        | "release"
-        | "cancel"
-        | "reopen"
-        | "unblock",
-      actor: string
+      actor: string,
+      { action, ...fields }: TaskAction,
+      held?: TaskClaim
     ) => {
-      const result = await write<{
-        task: MessageView;
-        claim?: TaskClaim;
-      }>(
+      const proof = ["renew", "release", "complete", "fail", "block"].includes(
+        action
+      )
+        ? held
+        : undefined;
+      const result = await write<{ task: MessageView; claim?: TaskClaim }>(
         `/tasks/${id}/${action}`,
-        action === "claim" ? {} : (taskClaim(id, actor) ?? {})
+        { ...fields, ...proof }
       );
-      rememberClaim(id, actor, result.claim);
-      return result;
+      const claim = action === "renew" ? held : result.claim;
+      rememberClaim(id, actor, claim);
     },
     attachmentUrl: (id: string) =>
       fileUrl?.(id) ?? `${boardApi}/attachments/${encodeURIComponent(id)}`,

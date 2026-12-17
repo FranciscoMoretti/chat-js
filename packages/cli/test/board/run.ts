@@ -1,5 +1,7 @@
 import { verifyGeneration } from "./generation";
+import { verifyInbox } from "./inbox";
 import { verifyFeedback } from "./feedback";
+import { verifyTasks } from "./tasks";
 import { verifyWorkspace } from "./workspace";
 import { verifyDurableWorker } from "./production";
 import { publish, findAttachments } from "./plugins";
@@ -101,10 +103,15 @@ try {
         console.log("Member replies reached the owner in real time");
         await exerciseBoard(page);
         console.log("parity complete");
+        await verifyTasks(page, member);
+        console.log(
+          "Task assignment, dependency, lifecycle, reminder and delivery complete"
+        );
         await page.goto("/board/c/project-factory/docs");
         await publish(page);
         await verifyFeedback(page, member);
         const suggestions = await verifyGeneration(page, calls);
+        await verifyInbox(page, member);
         console.log("mention complete");
         await Promise.all([
           page.goto("about:blank"),
