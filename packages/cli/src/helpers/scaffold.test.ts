@@ -904,19 +904,12 @@ describe("scaffoldElectron", (): void => {
         moduleExports = { existsSync, readFileSync };
       } else if (specifier === "node:path") {
         moduleExports = { default: pathModule };
+      } else if (specifier === "node:fs/promises") {
+        moduleExports = { readFile, writeFile };
+      } else if (specifier === "./scripts/makers") {
+        moduleExports = { makers: () => [] };
       } else {
-        const makerExportNameBySpecifier: Readonly<Record<string, string>> = {
-          "@electron-forge/maker-deb": "MakerDeb",
-          "@electron-forge/maker-dmg": "MakerDMG",
-          "@electron-forge/maker-rpm": "MakerRpm",
-          "@electron-forge/maker-squirrel": "MakerSquirrel",
-          "@electron-forge/maker-zip": "MakerZIP",
-        };
-        const makerExportName = makerExportNameBySpecifier[specifier];
-        if (makerExportName === undefined) {
-          throw new Error(`Unexpected Forge dependency: ${specifier}`);
-        }
-        moduleExports = { [makerExportName]: Object };
+        throw new Error(`Unexpected Forge dependency: ${specifier}`);
       }
 
       return new SyntheticModule(
@@ -933,6 +926,9 @@ describe("scaffoldElectron", (): void => {
     const config = z
       .object({
         hooks: z.object({
+          packageAfterCopy: z.custom<
+            (config: unknown, directory: string) => Promise<void>
+          >((value): boolean => typeof value === "function"),
           generateAssets: z.custom<() => Promise<void>>(
             (value): boolean => typeof value === "function"
           ),
@@ -949,6 +945,18 @@ describe("scaffoldElectron", (): void => {
     await config.hooks.generateAssets();
     await config.hooks.preStart();
     await config.hooks.prePackage();
+    await config.hooks.packageAfterCopy({}, electronDir);
+    const metadata = await readFile(
+      pathModule.join(electronDir, "package.json"),
+      "utf-8"
+    );
+    expect(
+      parseJsonObject(metadata, "packaged desktop manifest")
+    ).toMatchObject({
+      name: "my-chat-app",
+      productName: "My Chat App",
+      homepage: "http://localhost:3000",
+    });
     expect(completedBuilds).toBe(2);
     expect(commands).toEqual([
       { args: ["run", "prebuild"], command: "npm", nodeEnv: undefined },

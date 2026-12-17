@@ -60,7 +60,8 @@ const launch = async (argv: string[] = []) => {
     mainFrame: frame,
     openDevTools: () => {},
     send: () => {},
-    session: { cookies },
+    // oxlint-disable-next-line unicorn/prefer-event-target -- Electron sessions use event emitters.
+    session: Object.assign(new EventEmitter(), { cookies }),
     setWindowOpenHandler: mock(
       (
         _handler: (details: { readonly url: string }) => { action: string }
@@ -402,6 +403,7 @@ test("foreign schemes, credentials and fake callback URLs cannot navigate or aut
     "chatjs://open//other.test",
     "chatjs://open/../api/dev-login",
     "chatjs://open/device-login",
+    "chatjs://open/%61pi/dev-login",
     "chatjs://open:123/board",
     "chatjs://user@open/board",
   ]) {
@@ -410,4 +412,44 @@ test("foreign schemes, credentials and fake callback URLs cannot navigate or aut
   await setImmediate();
   expect(win.loadURL).toHaveBeenCalledTimes(1);
   expect(authClient.authenticate).not.toHaveBeenCalled();
+});
+
+test("downloads require the active renderer and an unbroken same-origin URL chain", async () => {
+  const { contents } = await launch();
+  const preventDefault = mock(() => {});
+  const download = (chain: string[], sender: unknown = contents) => {
+    contents.session.emit(
+      "will-download",
+      { preventDefault },
+      { getURLChain: () => chain },
+      sender
+    );
+  };
+  const file = `${appUrl}/api/factory-board/attachments/test`;
+  download([file]);
+  download([`blob:${appUrl}/file`]);
+  expect(preventDefault).not.toHaveBeenCalled();
+  download([file, "https://elsewhere.example/file"]);
+  download(["file:///etc/private"]);
+  download([file], {});
+  download([]);
+  expect(preventDefault).toHaveBeenCalledTimes(4);
+});
+
+test("auth failures never forward token-bearing provider errors to the renderer", async () => {
+  const { app, authClient, invoke } = await launch();
+  authClient.authenticate.mockImplementationOnce(async () => {
+    await setImmediate();
+    throw new Error("sensitive-test-token");
+  });
+  await invoke("better-auth:requestAuth");
+  const link = "chatjs://auth/callback#token=example";
+  app.emit("open-url", { preventDefault() {} }, link);
+  app.emit("open-url", { preventDefault() {} }, link);
+  await setImmediate();
+  await setImmediate();
+  expect(authClient.authenticate).toHaveBeenCalledTimes(1);
+  const state = await invoke("chatjs:get-auth-state");
+  expect(state).toMatchObject({ status: "error" });
+  expect(JSON.stringify(state)).not.toContain("sensitive-test-token");
 });

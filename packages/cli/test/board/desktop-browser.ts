@@ -46,7 +46,9 @@ const openBoard = async () => {
     ],
     env: {
       ...environment,
-      ELECTRON_APP_URL: origin,
+      // The macOS harness runs the ASAR via the development runtime. An
+      // installed Linux build must ignore a conflicting launch environment.
+      ELECTRON_APP_URL: mac ? origin : "https://untrusted.example.invalid",
       XDG_CONFIG_HOME: profile,
     },
     timeout,
@@ -72,6 +74,16 @@ const signIn = async (desktop: ElectronApplication, page: Page) => {
       .poll(async () => await started.evaluate(({ url }) => url), { timeout })
       .toContain(`${origin}/device-login?`);
     const browserUrl = await started.evaluate(({ url }) => url);
+    const login = new URL(browserUrl);
+    assert.equal(login.origin, origin);
+    assert.equal(login.searchParams.get("client_id"), "electron");
+    assert.equal(login.searchParams.get("code_challenge_method"), "S256");
+    assert.match(
+      login.searchParams.get("code_challenge") ?? "",
+      /^[A-Za-z0-9_-]{43}=?$/u
+    );
+    assert.match(login.searchParams.get("state") ?? "", /^[a-z\d]+$/iu);
+    assert.equal(login.searchParams.has("code_verifier"), false);
     const tab = await browser.newPage();
     await tab.goto(`${origin}/api/dev-login`);
     const session = await tab.context().newCDPSession(tab);

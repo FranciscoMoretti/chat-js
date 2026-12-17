@@ -15,7 +15,7 @@ bunx chat-js@beta add desktop
 
 The CLI installs `chatjs/plugins/desktop/`, its `/device-login` route, and authentication registrations. It also creates an `electron/` companion directory when one does not already exist. Adding the plugin again preserves an existing companion. Desktop adds no database tables or migrations.
 
-Start your web app, then launch the companion in another terminal:
+Start your web app, then launch the companion in another terminal.
 
 ```bash
 cd electron
@@ -23,7 +23,7 @@ bun install
 bun run dev
 ```
 
-The companion loads `http://localhost:3000` in development. Set `ELECTRON_APP_URL` when your web app runs at another address. See [Desktop Distribution](/deployment/desktop) for icons, installers, signing, and releases.
+The companion loads `http://localhost:3000` in development. Set `ELECTRON_APP_URL` when your local app runs at another address. Packaged builds use the embedded app origin. See [Desktop Distribution](/deployment/desktop) for icons, installers, signing, and releases.
 
 ## Authentication
 
@@ -47,6 +47,14 @@ Desktop is enabled by installation. There is no `desktopApp.enabled` flag.
 
 Use `<appPrefix>://open/<path>` to bring the installed app to the foreground. For a build with `appPrefix: "team"`, `team://open/board/tasks` opens Tasks and `team://open/board/c/project-factory/docs?thread=42` opens a Board thread. Copy the path and query from your own web app. The companion uses its configured web origin and leaves access checks to the server. Sign-in callbacks use a separate address and require a pending sign-in.
 
+## Board on desktop
+
+Sign in with a verified, invited account. Open **Settings** and enable notifications on this device to receive alerts for selected activity while the app runs in the background. You can change the categories for mentions, replies and tasks. Closing the window hides it in the tray. Quit the app to stop background activity.
+
+File downloads use your signed-in session. The companion accepts downloads from its own renderer and origin, including blobs created by the app. An external redirect during download is blocked. Keep authenticated attachments behind your app's download endpoint.
+
+To test the reference build or package your own, see [Desktop Distribution](/deployment/desktop).
+
 ## File ownership
 
 | Location | Responsibility |
@@ -66,7 +74,7 @@ Use `<appPrefix>://open/<path>` to bring the installed app to the foreground. Fo
 
 Desktop provides server authentication, an authentication form wrapper and sign-out handler, modified-link navigation, and a layout component. These are explicit contracts in the [Plugin API](/reference/plugin-api). Each authentication or navigation slot accepts one provider. The layout placement is shared with other plugins.
 
-Navigation and sign-out import renderer detection from the dependency-free bridge module. The form and sign-out handler have separate generated imports; neither navigation nor sign-out imports the layout declaration, login form, or session overlay. The global slot binding lives in `layout-ui.ts`. Core retains its regular web authentication and form presentation.
+Navigation and sign-out import renderer detection from the dependency-free bridge module. The form and sign-out handler have separate generated imports. Neither navigation nor sign-out imports the layout declaration, login form, or session overlay. The global slot binding lives in `layout-ui.ts`. Core retains its regular web authentication and form presentation.
 
 ### Providing a desktop integration
 

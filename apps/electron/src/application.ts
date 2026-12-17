@@ -2,6 +2,7 @@ import {
   APP_NAME,
   APP_SCHEME,
   APP_URL,
+  UPDATE_REPOSITORY,
   WINDOW_DEFAULTS,
   ELECTRON_AUTH_COOKIE_PREFIX,
   ELECTRON_AUTH_CALLBACK_PATH,
@@ -119,16 +120,12 @@ const registerProtocolClient = (): void => {
   app.setAsDefaultProtocolClient(APP_SCHEME);
 };
 
-const getAuthErrorDetail = (error: unknown): string => {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return String(error);
-};
-
 const parseWebUrl = (url: string): URL | null => {
   const parsed = URL.parse(url);
-  return parsed?.protocol === "https:" || parsed?.protocol === "http:"
+  return parsed &&
+    !parsed.username &&
+    !parsed.password &&
+    (parsed.protocol === "https:" || parsed.protocol === "http:")
     ? parsed
     : null;
 };
@@ -140,8 +137,8 @@ const openInBrowser = async (url: string): Promise<void> => {
   }
   try {
     await shell.openExternal(destination.href);
-  } catch (error) {
-    console.warn("[electron-main] failed to open link in browser", error);
+  } catch {
+    console.warn("[electron-main] failed to open link in browser");
   }
 };
 
@@ -266,11 +263,8 @@ const setAuthOverlay = async (
         void (async (): Promise<void> => {
           try {
             await win.webContents.executeJavaScript(script);
-          } catch (error) {
-            console.warn(
-              "[electron-main] failed to update auth overlay",
-              error
-            );
+          } catch {
+            console.warn("[electron-main] failed to update auth overlay");
           }
         })();
       });
@@ -278,8 +272,8 @@ const setAuthOverlay = async (
     }
 
     await win.webContents.executeJavaScript(script);
-  } catch (error) {
-    console.warn("[electron-main] failed to update auth overlay", error);
+  } catch {
+    console.warn("[electron-main] failed to update auth overlay");
   }
 };
 
@@ -359,14 +353,13 @@ ipcMain.handle(
 
     try {
       await electronAuthClient.requestAuth(parseAuthRequestOptions(options));
-    } catch (error) {
+    } catch {
       isAuthFlowInProgress = false;
       await setAuthState({
-        detail: getAuthErrorDetail(error),
         message: "Couldn't open the browser sign-in flow.",
         status: "error",
       });
-      throw error;
+      throw new Error("Could not start browser sign-in.");
     }
   }
 );
@@ -444,6 +437,7 @@ const syncAuthSessionCookies = async (
 
 ipcMain.handle("better-auth:signOut", async (event: IpcMainInvokeEvent) => {
   assertAppAuthSender(event);
+  await resetAuthFlow();
   const result = await electronAuthClient.signOut();
   await syncAuthSessionCookies();
   return result;
@@ -463,7 +457,10 @@ const getAppAssetPath = (...segments: readonly string[]): string =>
 
 const authenticateFromDeepLink = async (parsed: URL): Promise<boolean> => {
   try {
-    if (!isAuthFlowInProgress) {
+    if (
+      !isAuthFlowInProgress ||
+      currentAuthState.status !== "awaiting-browser"
+    ) {
       return false;
     }
 
@@ -476,7 +473,7 @@ const authenticateFromDeepLink = async (parsed: URL): Promise<boolean> => {
     }
 
     const token = parsed.hash.slice("#token=".length);
-    if (token === "") {
+    if (!/^[a-zA-Z0-9_-]+(?:(?:%3D|=){1,2})?$/iu.test(token)) {
       return false;
     }
 
@@ -486,11 +483,10 @@ const authenticateFromDeepLink = async (parsed: URL): Promise<boolean> => {
     });
     await electronAuthClient.authenticate({ token });
     return true;
-  } catch (error) {
-    console.error("[electron-main] deep link authentication failed", error);
+  } catch {
+    console.error("[electron-main] deep link authentication failed");
     isAuthFlowInProgress = false;
     await setAuthState({
-      detail: getAuthErrorDetail(error),
       message: "We couldn't finish sign-in automatically.",
       status: "error",
     });
@@ -520,11 +516,11 @@ const waitForElectronSession = async (
       if (hasCookie && hasUser && performance.now() < deadline) {
         return true;
       }
-    } catch (error) {
+    } catch {
       if (signal.aborted) {
         return false;
       }
-      console.warn("[electron-main] session check failed while waiting", error);
+      console.warn("[electron-main] session check failed while waiting");
     }
 
     const remainingMs = deadline - performance.now();
@@ -582,14 +578,13 @@ const scheduleAuthRefresh = (): void => {
           message: null,
           status: "idle",
         });
-      } catch (error) {
+      } catch {
         if (authFlowId !== currentAuthFlowId) {
           return;
         }
-        console.error("[electron-main] auth refresh failed", error);
+        console.error("[electron-main] auth refresh failed");
         isAuthFlowInProgress = false;
         await setAuthState({
-          detail: getAuthErrorDetail(error),
           message: "Sign-in refresh failed.",
           status: "error",
         });
@@ -622,6 +617,7 @@ const appDestination = (link: URL): string | undefined => {
   if (
     link.hostname !== "open" ||
     !link.pathname.startsWith("/") ||
+    link.pathname.split("/")[1].includes("%") ||
     /^\/(?:[/\\]|api(?:\/|$)|_next(?:\/|$)|device-login(?:\/|$))/iu.test(
       link.pathname
     )
@@ -662,8 +658,8 @@ const openDeepLink = async (value: string): Promise<void> => {
   showMainWindow();
   try {
     await mainWindow.loadURL(destination);
-  } catch (error) {
-    console.warn("[electron-main] Could not open the requested page", error);
+  } catch {
+    console.warn("[electron-main] Could not open the requested page");
   }
 };
 
@@ -674,6 +670,7 @@ const createWindow = (): BrowserWindow => {
       ? { titleBarStyle: "default" as const }
       : { titleBarOverlay: true, titleBarStyle: "hidden" as const }),
     webPreferences: {
+      sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
       preload: getAppAssetPath("dist", "preload.js"),
@@ -704,7 +701,13 @@ const createWindow = (): BrowserWindow => {
   // Avoid touching encrypted auth storage on app launch. On macOS this can
   // trigger an immediate Keychain prompt before the window even loads, which
   // feels like a crash. Session sync still runs after explicit auth events.
-  void win.loadURL(pendingDestination ?? APP_URL);
+  void (async () => {
+    try {
+      await win.loadURL(pendingDestination ?? APP_URL);
+    } catch {
+      console.warn("[electron-main] Could not load the configured app");
+    }
+  })();
   pendingDestination = undefined;
 
   win.webContents.on("did-finish-load", (): void => {
@@ -826,8 +829,12 @@ const setupApplicationMenu = (): void => {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 };
 
+const quiet = () => {
+  // Suppress raw feed URLs and diagnostics from the updater.
+};
+
 const setupAutoUpdater = async (): Promise<void> => {
-  if (!app.isPackaged) {
+  if (UPDATE_REPOSITORY === undefined) {
     return;
   }
 
@@ -840,17 +847,30 @@ const setupAutoUpdater = async (): Promise<void> => {
       // the update check; the window and tray have already started normally.
       await sleep(SQUIRREL_FIRST_RUN_DELAY_MS);
     }
-    const { updateElectronApp } = await import("update-electron-app");
+    const { UpdateSourceType, updateElectronApp } =
+      await import("update-electron-app");
 
     updateElectronApp({
-      logger: console,
+      updateSource: {
+        type: UpdateSourceType.ElectronPublicUpdateService,
+        repo: UPDATE_REPOSITORY,
+      },
+      logger: {
+        log: quiet,
+        info: quiet,
+        warn: () => {
+          console.warn("[electron-main] Update warning");
+        },
+        error: () => {
+          console.error("[electron-main] Update unavailable");
+        },
+      },
       notifyUser: true,
       updateInterval: "1 hour",
     });
-  } catch (error) {
+  } catch {
     console.warn(
-      "[electron-main] update-electron-app is unavailable; automatic updates are disabled.",
-      error
+      "[electron-main] update-electron-app is unavailable; automatic updates are disabled."
     );
   }
 };
@@ -872,6 +892,22 @@ void (async (): Promise<void> => {
   app.setName(APP_NAME);
   setupApplicationMenu();
   mainWindow = createWindow();
+  mainWindow.webContents.session.on("will-download", (event, item, sender) => {
+    const chain = item.getURLChain();
+    if (
+      sender !== mainWindow?.webContents ||
+      chain.length === 0 ||
+      !chain.every((entry) => {
+        const target = URL.parse(entry);
+        return (
+          isAppUrl(entry) ||
+          (target?.protocol === "blob:" && target.origin === APP_ORIGIN)
+        );
+      })
+    ) {
+      event.preventDefault();
+    }
+  });
   tray = createTray();
   void setupAutoUpdater();
 

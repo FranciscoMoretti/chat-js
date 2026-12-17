@@ -15,10 +15,14 @@ const branding = {
 const devUrl = "http://localhost:3000";
 const overrideUrl = "https://override.example.test";
 let startup: Script;
+let config: Script;
 
 beforeAll(async () => {
   const result = await Bun.build({
-    entrypoints: [path.join(import.meta.dir, "lib/auth-client.ts")],
+    entrypoints: [
+      path.join(import.meta.dir, "lib/auth-client.ts"),
+      path.join(import.meta.dir, "config.ts"),
+    ],
     external: [
       "@better-auth/electron/client",
       "@better-auth/electron/storage",
@@ -41,6 +45,7 @@ beforeAll(async () => {
   });
   expect(result.success).toBe(true);
   startup = new Script(await result.outputs[0].text());
+  config = new Script(await result.outputs[1].text());
 });
 
 test.each([
@@ -66,11 +71,11 @@ test.each([
     expectedUrl: devUrl,
   },
   {
-    name: "packaged launch honors the configured URL",
+    name: "packaged launch ignores the developer URL override",
     isPackaged: true,
     nodeEnv: "development",
     configuredUrl: overrideUrl,
-    expectedUrl: overrideUrl,
+    expectedUrl: branding.appUrl,
   },
   {
     name: "unpackaged launch honors the configured URL",
@@ -131,3 +136,31 @@ test.each([
     expect(plugin.storage.getItem("session")).toBe("local-session");
   }
 });
+
+test.each([
+  { platform: "darwin", isPackaged: true, allowed: true },
+  { platform: "win32", isPackaged: true, allowed: true },
+  { platform: "linux", isPackaged: true, allowed: false },
+  { platform: "win32", isPackaged: false, allowed: false },
+])(
+  "updater checks for $platform packaged=$isPackaged require an explicit release feed",
+  ({ platform, isPackaged, allowed }) => {
+    const configured = (updateRepository?: string) => {
+      const loaded: { exports: Record<string, unknown> } = { exports: {} };
+      config.runInNewContext({
+        module: loaded,
+        process: {
+          platform,
+          env: { DESKTOP_UPDATE_REPOSITORY: "evil/launch-override" },
+        },
+        require: (id: string) =>
+          id === "electron"
+            ? { app: { isPackaged } }
+            : { ...branding, updateRepository },
+      });
+      return loaded.exports.UPDATE_REPOSITORY;
+    };
+    expect(configured()).toBeUndefined();
+    expect(configured("team/board")).toBe(allowed ? "team/board" : undefined);
+  }
+);

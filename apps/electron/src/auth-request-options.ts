@@ -9,16 +9,15 @@ const isAuthRequestOptions = (
   if (!isRecord(value)) {
     return false;
   }
-  const strings = [
-    "provider",
-    "callbackURL",
-    "newUserCallbackURL",
-    "errorCallbackURL",
-  ];
+  const strings = ["callbackURL", "newUserCallbackURL", "errorCallbackURL"];
   const flags = ["disableRedirect", "requestSignUp"];
   return (
+    (value.provider === undefined || typeof value.provider === "string") &&
     strings.every(
-      (key) => value[key] === undefined || typeof value[key] === "string"
+      (key) =>
+        value[key] === undefined ||
+        value[key] === "" ||
+        (typeof value[key] === "string" && /^\/(?![/\\])/u.test(value[key]))
     ) &&
     flags.every(
       (key) => value[key] === undefined || typeof value[key] === "boolean"

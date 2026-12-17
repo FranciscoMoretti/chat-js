@@ -3,7 +3,7 @@ title: Follow-up Suggestions
 description: "Generate suggested questions after an assistant reply, select the suggestion model, and customize how follow-ups appear in the conversation."
 ---
 
-Use Follow-up Suggestions to generate three to five related questions after your completed answers. When you select a suggestion, you send it through the existing chat or comparison flow.
+Generate related questions for an answer. Chat shows them automatically and sends the question you select. Board generates them on request and lets you edit the draft before sending.
 
 ## Installation
 
@@ -13,7 +13,7 @@ Use Follow-up Suggestions to generate three to five related questions after your
 bunx chat-js@beta add followup-suggestions
 ```
 
-When you install the plugin, the CLI registers the native EVE hook, server router, suggestions UI, and session cleanup callback.
+The CLI installs the integration for your app. Both apps share the prompt, output validation and question controls.
 
 ### Migrate the database
 
@@ -27,9 +27,17 @@ See [plugin migrations](/plugins/using-plugins#database-migrations).
 
 ### Control generation
 
-Installing the plugin enables generation by default. To disable generation and display, set `ai.tools.followupSuggestions.enabled` to `false` in `agent.config.ts`. The server returns an empty list for a disabled feature, which stops client polling.
+Installing the plugin enables generation by default. To disable model calls, set `ai.tools.followupSuggestions.enabled` to `false` in `agent.config.ts`. Chat stops polling and Board reports that suggestions are unavailable.
 
-## Usage
+## Board threads
+
+Open a thread and choose **Suggest replies** under an agent response. Choose a question to append it to your current reply draft. You can edit or remove it before you send. Create uses example questions, so trying it in the preview makes no model calls.
+
+Board checks your membership, loads the authorized thread, and verifies that the selected reply belongs to the agent and is still available. The server sends the root post and reply to your configured model. A claim in `BoardReplySuggestions` limits paid calls to one attempt per member, source revision and model. Another member can request a separate set. If an attempt fails, you can still write your own reply.
+
+Edit `chatjs/plugins/followup-suggestions/board-suggestions.tsx` to change the `AgentReplyActions` contribution. Both apps use `suggestion-model.ts` for the generation prompt and `followup-suggestions-view.tsx` for the question controls.
+
+## Chat conversations
 
 You see suggestions below the last editable assistant message after generation finishes. They use your configured model provider and incur an auxiliary model call. Generation failures leave the completed answer usable.
 
@@ -37,22 +45,22 @@ Guest and background sessions do not generate suggestions. A new, failed, or can
 
 ## Options
 
-Configure these fields under `ai.tools.followupSuggestions` in `agent.config.ts`:
+Configure these fields under `ai.tools.followupSuggestions` in `agent.config.ts`.
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `enabled` | `true` | Enable generation and display |
+| `enabled` | `true` | Enable generation |
 | `default` | The configured fast model role | Choose the model for suggestion generation |
 
-Choose a model available through your gateway. The plugin uses core model resolution and usage accounting.
+Choose a model available through your gateway. Both apps use core model resolution. Chat records usage against the active turn.
 
-## Schema
+## Chat storage
 
 You store results in the plugin-owned `EveFollowup` table. Each result retains its native session, turn, and completion-event identity. Branches within the same owned logical chat can read inherited results by exact completion event.
 
 A durable claim is written before the model call. Replayed callbacks and interrupted claims do not regenerate paid output. Deleting a native session removes its records transactionally, and late generation cannot recreate a deleted claim.
 
-## Customize generation
+## Customize Chat generation
 
 1. `agent/hooks/followup-suggestions.ts` registers the plugin's native EVE hook.
 2. `chatjs/plugins/followup-suggestions/followup-hook.ts` collects the current exchange and dispatches generation when the turn settles.
@@ -61,7 +69,7 @@ A durable claim is written before the model call. Replayed callbacks and interru
 
 Edit the generation prompt to change the style of questions. Keep the durable claim before the paid call, preserve completion identity, and retain model usage accounting. The output schema in `suggestion-output.ts` accepts three to five nonempty suggestions of at most 80 characters each.
 
-## Customize display
+## Customize Chat display
 
 `chatjs/plugins/followup-suggestions/use-followups.ts` matches the completed answer and reads stored results with bounded polling. Suggestions are persisted separately from the native transcript and are displayed after generation finishes.
 
@@ -69,7 +77,7 @@ Edit `followup-suggestions-view.tsx` to change their presentation. The plugin's 
 
 The `Suggestions` placement receives the native session ID, conversation ID, native events, last-message identity, disabled state, and selection callback.
 
-## Preserve cleanup
+## Preserve Chat cleanup
 
 The plugin's `chat-server.ts` removes results for deleted native sessions inside the existing deletion transaction. Keep this callback when changing storage so deleting one branch preserves surviving results and late generation cannot recreate a deleted claim.
 
