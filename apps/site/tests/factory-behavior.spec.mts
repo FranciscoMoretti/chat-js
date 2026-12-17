@@ -597,3 +597,47 @@ test("Factory sidebar search opens a thread and previews its attachments", async
   await uiVerify.snapshot("Factory Board with an attached reply");
   await page.screenshot({ path: testInfo.outputPath("factory-desktop.png") });
 });
+
+test("Board keeps channel and thread drafts separate across navigation", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto(boardThread);
+  const message = page.getByRole("textbox", { name: "Message", exact: true });
+  const reply = page.getByRole("textbox", { name: "Reply", exact: true });
+  const thread = page.getByRole("region", { name: "Thread", exact: true });
+  await message.fill("A draft for everyone in docs");
+  await reply.fill("A private work in progress");
+  await thread.getByRole("button", { name: "Board only" }).click();
+  await page.keyboard.press("Escape");
+  await expect(thread).toHaveCount(0);
+  await page.getByRole("button", { name: "rsi", exact: true }).click();
+  await expect(message).toHaveValue("");
+  await message.fill("A separate draft");
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await expect(message).toHaveValue("A draft for everyone in docs");
+  await page
+    .getByRole("article")
+    .filter({ hasText: "Publishing guide" })
+    .getByRole("button", { name: "1 reply", exact: true })
+    .click();
+  await expect(reply).toHaveValue("A private work in progress");
+  await expect(
+    thread.getByRole("button", { name: "Board only" })
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page
+      .getByTestId("channel-composer")
+      .getByRole("button", { name: "Board only" })
+  ).toHaveAttribute("aria-pressed", "false");
+  await uiVerify.snapshot("Board restored drafts");
+  await page.screenshot({ path: testInfo.outputPath("board-drafts.png") });
+  await thread.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(reply).toHaveValue("");
+  await expect(message).toHaveValue("A draft for everyone in docs");
+  await page.getByRole("button", { name: "rsi", exact: true }).click();
+  await expect(message).toHaveValue("A separate draft");
+});

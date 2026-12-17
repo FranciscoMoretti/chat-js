@@ -27,6 +27,7 @@ import type { BoardLocation } from "./board-location";
 import { ChannelGlyph } from "./channel-glyph";
 
 export const BoardSidebar = ({
+  name,
   account,
   channels,
   location,
@@ -35,6 +36,7 @@ export const BoardSidebar = ({
   onCreateChannel,
   loading,
 }: {
+  name: string;
   account: ComponentProps<typeof AccountMenu>;
   channels: ChannelView[];
   location: BoardLocation;
@@ -56,10 +58,10 @@ export const BoardSidebar = ({
             <Braces className="size-4" />
           </span>
           <div className="min-w-0">
-            <span className="block truncate text-sm font-semibold">
-              Factory
-            </span>
-            <span className="text-muted-foreground block text-xs">Board</span>
+            <span className="block truncate text-sm font-semibold">{name}</span>
+            {name !== "Board" && (
+              <span className="text-muted-foreground block text-xs">Board</span>
+            )}
           </div>
         </div>
         {onSearch && (

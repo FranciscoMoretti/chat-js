@@ -2,5 +2,6 @@
   "contractVersion": 3,
   "id": "streamdown-math",
   "kind": "plugin",
+  "requiresCapabilities": ["markdown"],
   "files": ["chatjs/plugins/streamdown-math/app-ui.ts"]
 }

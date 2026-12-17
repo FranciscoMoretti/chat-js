@@ -365,7 +365,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
     "components/account-menu.tsx",
     "lib/eve/resolve-model.ts",
     "lib/db/auth-schema.ts",
-    "app/page.tsx",
+    "next.config.ts",
     "app/(auth)/login/page.tsx",
     "app/settings/page.tsx",
     "app/board/[[...path]]/page.tsx",
@@ -523,6 +523,23 @@ it("creates a Board with Search and viewers and replays the worker and migration
     cliEntry,
     "components/factory-board/board-attachments.tsx"
   );
+  const markdown = ["streamdown-math", "streamdown-mermaid"];
+  const installedUi = async () =>
+    await Bun.file(nodePath.join(minimal, search)).text();
+  for (const id of markdown) {
+    expect(await exists(`chatjs/plugins/${id}/app-ui.ts`)).toBe(false);
+    await run(minimal, ["node", cliEntry, "add", id, "--yes"]);
+    expect(await installedUi()).toContain(`plugins/${id}/app-ui`);
+  }
+  await run(minimal, ["bun", "run", "test:types"]);
+  for (const id of markdown) {
+    await run(minimal, ["node", cliEntry, "remove", id, "--yes"]);
+    expect(await installedUi()).not.toContain(`plugins/${id}/app-ui`);
+    expect(await exists(`chatjs/plugins/${id}/app-ui.ts`)).toBe(false);
+  }
+  for (const id of markdown) {
+    await run(minimal, ["node", cliEntry, "add", id, "--yes"]);
+  }
   expect(await exists(boardSearch)).toBe(false);
   expect(await exists(chatSearch)).toBe(false);
   expect(await exists(sharedSearch)).toBe(false);

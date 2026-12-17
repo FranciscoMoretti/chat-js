@@ -32,7 +32,7 @@ export const previewClients = [
   { apps: ["board"], plugin: plugin11 },
   { apps: ["chat"], plugin: plugin12 },
   { apps: ["chat", "board"], plugin: plugin13 },
-  { apps: ["chat"], plugin: plugin14 },
-  { apps: ["chat"], plugin: plugin15 },
+  { apps: ["chat", "board"], plugin: plugin14 },
+  { apps: ["chat", "board"], plugin: plugin15 },
   { apps: ["chat", "board"], plugin: plugin16 },
 ];

@@ -1,3 +1,4 @@
+import { config } from "@/lib/config";
 import { Suspense } from "react";
 import { boardLocation } from "@/components/factory-board/board-location";
 import { channel } from "@/integrations/factory/lib/project";
@@ -12,6 +13,7 @@ const BoardPage = async ({ params, searchParams }: Props) => {
   const [{ path = [] }, { thread }] = await Promise.all([params, searchParams]);
   return (
     <InstalledBoard
+      name={config.appName}
       initialLocation={boardLocation(
         path,
         typeof thread === "string" ? thread : undefined
