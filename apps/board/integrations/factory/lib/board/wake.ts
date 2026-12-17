@@ -1,6 +1,7 @@
 import type { AgentMessage, Deliver } from "../dispatch-wake.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import type { WatcherContext } from "@vercel/board";
+import { createModuleLogger } from "../../../../lib/logger.ts";
 import { workerDispatch } from "../../../../lib/eve/worker-dispatch.ts";
 import { byAgent, NAME, ORIGIN, wakeToken } from "./identity.ts";
 import { mentionsFactory } from "./mentions.ts";
@@ -47,6 +48,7 @@ export async function wakeAgent({ event, board }: WatcherContext, deliver: Deliv
  * Delivers a message to the agent, trying 3 times, and says so in the thread if it never gets there.
  * Throwing instead would lose it quietly: the board retries a watcher a few times, then drops the event.
  */
+const logger = createModuleLogger("board.wake");
 const DELIVERY_MS = 235_000;
 
 export async function sendToAgent(board: Pick<WatcherContext["board"], "reply">, message: AgentMessage, deliver: Deliver, retryMs = 5_000) {
@@ -55,20 +57,23 @@ export async function sendToAgent(board: Pick<WatcherContext["board"], "reply">,
   const deadline = new Promise<never>((_, reject) => {
     signal.addEventListener("abort", () => reject(signal.reason), { once: true });
   });
-  let failure: unknown;
+  let attempts = 0;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       if (attempt > 1) await delay(retryMs * (attempt - 1), undefined, { signal });
       signal.throwIfAborted();
+      attempts += 1;
       return await Promise.race([deliver(message, signal), deadline]);
-    } catch (error) {
-      failure = error;
+    } catch {
       if (signal.aborted) break;
     }
   }
-  console.error(`[factory] the agent couldn't start on board thread #${message.thread}:`, failure);
-  const reason = (failure instanceof Error ? failure.message : String(failure)).split("\n")[0]!.slice(0, 200);
-  await board.reply(message.thread, `The agent couldn't start: \`${reason}\`. Reply here to try again.`);
+  // Upstream errors can contain request bodies, headers or connection strings.
+  logger.error(
+    { attempts, reason: signal.aborted ? "deadline" : "delivery" },
+    "Board could not start the agent"
+  );
+  await board.reply(message.thread, "The agent couldn't start. Reply here to try again.");
 }
 
 /** How long to wait, each time, for a session that just started to take its first message: about a second in all, usually. */
