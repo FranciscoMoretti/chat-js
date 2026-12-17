@@ -1,6 +1,7 @@
 import { config } from "@/lib/config";
 import { Suspense } from "react";
 import { boardLocation } from "@/components/factory-board/board-location";
+import { directUploads } from "@/integrations/factory/lib/board-storage";
 import { channel } from "@/integrations/factory/lib/project";
 import { InstalledBoard } from "./installed-board";
 
@@ -14,6 +15,7 @@ const BoardPage = async ({ params, searchParams }: Props) => {
   return (
     <InstalledBoard
       name={config.appName}
+      directUploads={directUploads}
       initialLocation={boardLocation(
         path,
         typeof thread === "string" ? thread : undefined

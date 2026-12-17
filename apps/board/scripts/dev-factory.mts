@@ -123,7 +123,7 @@ async function restoreBoardTimers() {
   while (!stopping && !deadline.aborted && next.exitCode === null) {
     try {
       const workerHealth = await fetch(`${workerOrigin}/eve/v1/health`, { signal: AbortSignal.timeout(1500) });
-      if (workerHealth.status >= 500) throw new Error("Eve is still starting.");
+      if (!workerHealth.ok) throw new Error("Eve is still starting.");
       const status = await fetch(`${boardOrigin}/api/board/me`, {
         headers: { authorization: `Bearer ${env.BOARD_TOKEN}` },
         signal: AbortSignal.timeout(5000),
