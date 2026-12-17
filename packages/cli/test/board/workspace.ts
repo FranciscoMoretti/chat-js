@@ -1,6 +1,23 @@
 import { expect } from "playwright/test";
 import type { Page } from "playwright/test";
 
+const subscribe = async (member: Page) => {
+  const cookies = await member.context().cookies();
+  const events = await fetch(
+    new URL("/api/factory-board/events", member.url()),
+    {
+      headers: {
+        accept: "text/event-stream",
+        cookie: cookies.map(({ name, value }) => `${name}=${value}`).join("; "),
+      },
+      signal: AbortSignal.timeout(25_000),
+    }
+  );
+  expect(events.status).toBe(200);
+  expect(events.headers.get("content-type")).toContain("text/event-stream");
+  return events;
+};
+
 export const verifyWorkspace = async (owner: Page, member: Page) => {
   const settings = "/api/workspace";
   const { origin } = new URL(owner.url());
@@ -53,6 +70,7 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
     await member.setViewportSize({ width: 390, height: 844 });
     await member.screenshot({ path: `${capture}/member.png`, fullPage: true });
   }
+  const live = await subscribe(member);
   await owner
     .getByRole("listitem")
     .filter({ hasText: "member@example.com" })
@@ -62,6 +80,17 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
   await expect(
     owner.getByText("member@example.com", { exact: true })
   ).toHaveCount(0);
+  const post = await owner.request.post("/api/factory-board/messages", {
+    headers: { origin, "x-factory-board": "1" },
+    data: {
+      channel: "project-factory/docs",
+      text: "Private after revocation",
+      id: "after-removal",
+    },
+  });
+  expect(post.ok()).toBe(true);
+  const received = await live.text();
+  expect(received).not.toContain("Private after revocation");
   for (const path of [
     settings,
     "/settings",

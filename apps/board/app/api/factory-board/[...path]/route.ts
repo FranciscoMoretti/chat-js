@@ -1,3 +1,4 @@
+import { workspaceEvents } from "@/lib/workspace/live-events";
 import { changeChannel, describeChannels } from "@/lib/workspace/channels";
 import { limitedBody } from "@/lib/workspace/body";
 import { requestBoard } from "@/lib/workspace/board";
@@ -57,7 +58,9 @@ const handle = async (request: Request): Promise<Response> => {
   if (member instanceof Response) {
     return member;
   }
-  if (path === "/channel-settings") return await changeChannel(request, member);
+  if (path === "/channel-settings") {
+    return await changeChannel(request, member);
+  }
   if (path === "/members") {
     return Response.json(await workspaceDirectory(), { headers: sharedHeaders });
   }
@@ -104,7 +107,10 @@ const handle = async (request: Request): Promise<Response> => {
         }
       }
     }
-    return new Response(result.body, {
+    const stream = eventStream && result.ok && result.body
+      ? workspaceEvents(request, result.body)
+      : result.body;
+    return new Response(stream, {
       status: result.status,
       headers: responseHeaders,
     });

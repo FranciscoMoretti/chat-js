@@ -34,27 +34,29 @@ export const verifyChannels = async (owner: Page, member: Page) => {
   await member.reload();
   await expect(member.getByText("Hidden channels (1)")).toBeVisible();
   await expect(member.getByRole("heading", { name: heading })).toBeVisible();
-  const change = async (data: unknown) =>
-    await member.request.post("/api/factory-board/channel-settings", {
-      headers: { origin: new URL(member.url()).origin, "x-factory-board": "1" },
-      data,
-    });
+  const change = async (data: unknown) => {
+    const response = await member.request.post(
+      "/api/factory-board/channel-settings",
+      {
+        headers: {
+          origin: new URL(member.url()).origin,
+          "x-factory-board": "1",
+        },
+        data,
+      }
+    );
+    return response.status();
+  };
   expect(
-    (
-      await change({
-        path,
-        position: "normal",
-        details: { name: "Forbidden", topic: "" },
-      })
-    ).status()
+    await change({
+      path,
+      position: "normal",
+      details: { name: "Forbidden", topic: "" },
+    })
   ).toBe(403);
+  expect(await change({ path: "outside/docs", position: "hidden" })).toBe(404);
   expect(
-    (await change({ path: "outside/docs", position: "hidden" })).status()
-  ).toBe(404);
-  expect(
-    (
-      await change({ path: "project-factory/missing", position: "hidden" })
-    ).status()
+    await change({ path: "project-factory/missing", position: "hidden" })
   ).toBe(404);
   await owner.reload();
   await expect(

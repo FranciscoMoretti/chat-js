@@ -117,6 +117,13 @@ export const makeBoardClient = ({
     headers.set("x-factory-board", "1");
     const response = await request(new Request(url, { ...init, headers }));
     if (!response.ok) {
+      if (
+        request === fetch &&
+        (path === "/me" || path === "/channels") &&
+        (response.status === 401 || response.status === 403)
+      ) {
+        window.location.replace("/board");
+      }
       const value: unknown = await response.json().catch(() => null);
       const description = boardError.safeParse(value);
       throw new Error(
