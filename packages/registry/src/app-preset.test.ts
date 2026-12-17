@@ -87,7 +87,7 @@ test("Research exports portable intent while Chat installs a single account tool
 
 test("presets cannot smuggle a plugin into an incompatible host", () => {
   const app = { kind: "board", backend: "postgres" } as const;
-  for (const id of ["feedback", "image-gallery"]) {
+  for (const id of ["feedback", "sharing"]) {
     expect(() =>
       readInstallationInput(JSON.stringify({ app, plugins: [`@chatjs/${id}`] }))
     ).toThrow("conversation host");

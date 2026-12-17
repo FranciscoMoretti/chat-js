@@ -3,6 +3,7 @@
   "uiBase": "base",
   "id": "image-gallery",
   "kind": "plugin",
+  "requiresHost": "conversation",
   "files": [
     "agent/hooks/image-gallery.ts",
     "app/(chat)/gallery/page.tsx",
@@ -17,7 +18,9 @@
     "chatjs/plugins/image-gallery/hook.ts",
     "chatjs/plugins/image-gallery/image-gallery-schema.ts",
     "chatjs/plugins/image-gallery/page.tsx",
-    "chatjs/plugins/image-gallery/queries.ts"
+    "chatjs/plugins/image-gallery/queries.ts",
+    "chatjs/plugins/image-gallery/gallery-tile.css",
+    "chatjs/plugins/image-gallery/gallery-tile.tsx"
   ],
   "databaseSchemas": ["chatjs/plugins/image-gallery/image-gallery-schema.ts"],
   "requiresPlugins": ["image-viewer"]

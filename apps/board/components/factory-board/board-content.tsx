@@ -7,6 +7,8 @@ import type { Access } from "@vercel/board/access";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
+import { BoardChannelActions } from "@/components/board-slots";
+import { queryRoot } from "./use-board-view";
 import { BoardComposer } from "./board-composer";
 import { BoardMessage } from "./board-message";
 import { ChannelGlyph } from "./channel-glyph";
@@ -43,6 +45,12 @@ const headers = {
   activity: { label: "Activity", Icon: MessageSquare },
   tasks: { label: "Tasks", Icon: ListTodo },
 };
+
+const readableChannel = (
+  channel: string | undefined,
+  access?: Access
+): channel is string =>
+  channel !== undefined && access?.can("read", channel) === true;
 
 export const BoardContent = ({
   board,
@@ -97,6 +105,19 @@ export const BoardContent = ({
         <SidebarTrigger />
         <Icon className="text-muted-foreground size-4" />
         <h1 className="truncate text-sm font-semibold">{title}</h1>
+        {view === "channel" && me && readableChannel(channel, access) && (
+          <div className="ms-auto flex items-center gap-1 empty:hidden">
+            <BoardChannelActions
+              key={channel}
+              channel={channel}
+              queryRoot={[...queryRoot, me.actor]}
+              loadThreads={board.threads}
+              loadThread={board.thread}
+              attachmentUrl={board.attachmentUrl}
+              onOpen={onOpen}
+            />
+          </div>
+        )}
         {view === "tasks" && (
           <select
             aria-label="Task status"

@@ -81,9 +81,9 @@ const publisher = (version: string) => {
           appUi,
           `"use client";
 import { definePlugin, slot as bind } from "@/chatjs/core/ui/slots";
-import { ${slot} as Location ${controls ? ", BoardAttachmentControls" : ""} } from "@/components/${from}";
+import { ${slot} as Location ${controls ? ", BoardAttachmentControls, BoardChannelActions" : ""} } from "@/components/${from}";
 import { Studio } from "./${name}";
-export const appUi = definePlugin({ id:"${id}", slots:[bind(Location,Studio)${controls ? ",bind(BoardAttachmentControls,Studio)" : ""}] });
+export const appUi = definePlugin({ id:"${id}", slots:[bind(Location,Studio)${controls ? ",bind(BoardAttachmentControls,Studio),bind(BoardChannelActions,Studio)" : ""}] });
 `
         ),
         source(
