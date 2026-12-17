@@ -2,13 +2,17 @@
   "plugins": {
     "ai-titles": ["src/chat-server.ts", "src/generate-title.ts", "src/title-queries.ts"],
     "attachment-uploads": [
-      "adapters/app/(chat)/api/files/upload/route.ts",
-      "src/app-ui.ts",
-      "src/controls.tsx",
-      "src/routes/upload.ts",
-      "src/upload-prep.ts",
-      "src/upload.ts",
-      "src/uploads.ts"
+      "integrations/board/app-ui.ts",
+      "integrations/board/attach-files.tsx",
+      "integrations/conversation/adapters/app/(chat)/api/files/upload/route.ts",
+      "integrations/conversation/app-ui.ts",
+      "integrations/conversation/controls.tsx",
+      "integrations/conversation/routes/upload.ts",
+      "integrations/conversation/upload-prep.ts",
+      "integrations/conversation/upload.ts",
+      "integrations/conversation/uploads.ts",
+      "src/file-batch.ts",
+      "src/use-attachment-picker.ts"
     ],
     "credits": [
       "src/app-ui.ts",

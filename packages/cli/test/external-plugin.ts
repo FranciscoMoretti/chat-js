@@ -61,6 +61,7 @@ const publisher = (version: string) => {
   for (const [host, { name, slot, from }] of Object.entries(integrations)) {
     const appUi = `${root}/app-ui.ts`;
     const view = `${root}/${name}.ts`;
+    const controls = host === "board";
     const descriptor = {
       contractVersion: 3,
       id,
@@ -80,9 +81,9 @@ const publisher = (version: string) => {
           appUi,
           `"use client";
 import { definePlugin, slot as bind } from "@/chatjs/core/ui/slots";
-import { ${slot} as Location } from "@/components/${from}";
+import { ${slot} as Location ${controls ? ", BoardAttachmentControls" : ""} } from "@/components/${from}";
 import { Studio } from "./${name}";
-export const appUi = definePlugin({ id:"${id}", slots:[bind(Location,Studio)] });
+export const appUi = definePlugin({ id:"${id}", slots:[bind(Location,Studio)${controls ? ",bind(BoardAttachmentControls,Studio)" : ""}] });
 `
         ),
         source(

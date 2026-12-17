@@ -303,7 +303,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   );
   expect(commandSelection(await command.textContent())).toMatchObject({
     app: { kind: "board", backend: "managed" },
-    plugins: ["search", "image-viewer", "video-viewer"],
+    plugins: ["search", "image-viewer", "video-viewer", "attachment-uploads"],
   });
   await uiVerify.snapshot("Board-only install command");
   await page.keyboard.press("Escape");

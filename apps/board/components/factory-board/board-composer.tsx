@@ -1,7 +1,8 @@
 "use client";
 
 import { startTransition, useRef } from "react";
-import { Clock, ListTodo, Paperclip } from "@/components/app-icons";
+import { Clock, ListTodo } from "@/components/app-icons";
+import { BoardAttachmentControls } from "@/components/board-slots";
 import { useBoardDraft } from "./board-drafts";
 import { Composer } from "@/components/composer/composer";
 import { Button } from "@/components/ui/button";
@@ -9,16 +10,6 @@ import { Input } from "@/components/ui/input";
 import { boardFileCount, boardFileLimit } from "./board-client";
 import type { FactoryBoardClient } from "./board-client";
 import { DraftBoardAttachment } from "./board-attachments";
-
-const validateFiles = (selected: File[], eligible: File[], count: number) => {
-  if (eligible.length !== selected.length) {
-    return "Attachments must be between 1 byte and 100 MB.";
-  }
-  if (count + selected.length > boardFileCount) {
-    return "You can attach up to 10 files.";
-  }
-  return "";
-};
 
 const ComposerStatus = ({
   readOnly,
@@ -59,20 +50,7 @@ export const BoardComposer = ({
 }) => {
   const { draft, edit, update } = useBoardDraft(channel, thread);
   const { files, busy, task, scheduling, sendAt, boardOnly } = draft;
-  const upload = useRef<HTMLInputElement>(null);
-
-  const addFiles = (additions: File[]) => {
-    if (readOnly || busy) {
-      return;
-    }
-    const eligible = additions.filter(
-      (file) => file.size > 0 && file.size <= boardFileLimit
-    );
-    edit({
-      files: [...files, ...eligible].slice(0, boardFileCount),
-      error: validateFiles(additions, eligible, files.length) || undefined,
-    });
-  };
+  const target = useRef<HTMLDivElement>(null);
 
   const send = async () => {
     if (busy || readOnly) {
@@ -138,20 +116,10 @@ export const BoardComposer = ({
 
   return (
     <div
+      ref={target}
       className="shrink-0 px-4 pt-2 pb-4"
       data-testid={thread === undefined ? "channel-composer" : "reply-composer"}
     >
-      <input
-        ref={upload}
-        type="file"
-        multiple
-        hidden
-        aria-label="Select files"
-        onChange={(event) => {
-          addFiles([...(event.currentTarget.files ?? [])]);
-          event.currentTarget.value = "";
-        }}
-      />
       {scheduling && (
         <Input
           type="datetime-local"
@@ -182,12 +150,6 @@ export const BoardComposer = ({
         maxLength={10_000}
         readOnly={readOnly}
         hasAttachments={files.length > 0}
-        onPaste={(event) => {
-          const additions = [...event.clipboardData.files];
-          if (additions.length) {
-            addFiles(additions);
-          }
-        }}
         attachments={
           files.length > 0 && (
             <div className="flex flex-wrap gap-2 px-2">
@@ -209,16 +171,20 @@ export const BoardComposer = ({
         tools={
           !readOnly && (
             <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Attach files"
+              <BoardAttachmentControls
+                target={target}
                 disabled={busy}
-                onClick={() => upload.current?.click()}
-              >
-                <Paperclip />
-              </Button>
+                count={files.length}
+                maxFiles={boardFileCount}
+                maxBytes={boardFileLimit}
+                onFiles={(added, error) => {
+                  if (added.length === 0) {
+                    update({ error });
+                    return;
+                  }
+                  edit({ files: [...files, ...added], error });
+                }}
+              />
               {thread === undefined && (
                 <Button
                   type="button"

@@ -123,6 +123,7 @@ test("Factory Board shows permission and reply errors in preview", async ({
     thread.getByRole("button", { name: "Send", exact: true })
   ).toBeDisabled();
   await expect(thread.getByText("You have read-only access.")).toBeVisible();
+  await expect(thread.locator('input[type="file"]')).toHaveCount(0);
   await uiVerify.snapshot("Factory Board read-only thread");
 
   await page.goto(`${threadUrl}&board-fixture=reply-error`);
@@ -300,4 +301,101 @@ test("Board keeps channel and thread drafts separate across navigation", async (
   await expect(message).toHaveValue("A draft for everyone in docs");
   await page.getByRole("button", { name: "rsi", exact: true }).click();
   await expect(message).toHaveValue("A separate draft");
+});
+
+test("Board attachment input is optional and isolates paste, drop and limits by composer", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto(boardThread);
+  const channel = page.getByTestId("channel-composer");
+  const reply = page.getByTestId("reply-composer");
+  const button = reply.getByRole("button", { name: "Attach files" });
+  await expect(button).toBeVisible();
+  const selectUploads = async (enabled: boolean) => {
+    await page.evaluate((active) => {
+      window.postMessage(
+        {
+          type: "chatjs:create-installation",
+          installation: {
+            app: { kind: "board", backend: "managed" },
+            gateway: "vercel",
+            plugins: [
+              "search",
+              "image-viewer",
+              "video-viewer",
+              ...(active ? ["attachment-uploads"] : []),
+            ],
+          },
+        },
+        window.location.origin
+      );
+    }, enabled);
+  };
+  await selectUploads(false);
+  await expect(button).toHaveCount(0);
+  await expect(channel.locator('input[type="file"]')).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Search Board", exact: true })
+  ).toBeVisible();
+  await uiVerify.snapshot("Board with viewers and no uploads");
+  await selectUploads(true);
+  await expect(button).toBeVisible();
+  const message = channel.getByRole("textbox", {
+    name: "Message",
+    exact: true,
+  });
+  const editor = reply.getByRole("textbox", { name: "Reply", exact: true });
+  await editor.fill("A draft with a pasted file");
+  const paste = await editor.evaluate((node) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(
+      new File(["pasted"], "notes.txt", { type: "text/plain" })
+    );
+    return node.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData,
+      })
+    );
+  });
+  expect(paste).toBe(false);
+  await expect(reply.getByText("notes.txt")).toBeVisible();
+  await expect(channel.getByText("notes.txt")).toHaveCount(0);
+  const drop = await message.evaluate((node) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(
+      new File(["dropped"], "costs.csv", { type: "text/csv" })
+    );
+    return node.dispatchEvent(
+      new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer })
+    );
+  });
+  expect(drop).toBe(false);
+  await expect(channel.getByText("costs.csv")).toBeVisible();
+  await expect(reply.getByText("costs.csv")).toHaveCount(0);
+  await channel.locator('input[type="file"]').setInputFiles({
+    name: "empty.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.alloc(0),
+  });
+  await expect(channel.getByRole("alert")).toHaveText(
+    "Attachments must be between 1 byte and 100 MB."
+  );
+  await expect(channel.getByText("empty.txt")).toHaveCount(0);
+  await uiVerify.snapshot("Board composer drop and paste");
+  await page.screenshot({ path: testInfo.outputPath("board-uploads.png") });
+  await reply.getByRole("button", { name: "Remove notes.txt" }).click();
+  await expect(reply.getByText("notes.txt")).toHaveCount(0);
+  await expect(editor).toHaveValue("A draft with a pasted file");
+  await message.fill("Here are the costs");
+  await channel.getByRole("button", { name: "Board only" }).click();
+  await channel.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "Download costs.csv" })
+  ).toBeVisible();
 });

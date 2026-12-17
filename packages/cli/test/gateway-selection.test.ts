@@ -507,6 +507,9 @@ it("creates a Board with Search and viewers and replays the worker and migration
   const emptyUi = await Bun.file(nodePath.join(minimal, search)).text();
   expect(emptyUi).toContain("installedAppPlugins: readonly UiPlugin[] = []");
   expect(emptyUi).not.toContain("plugins/search");
+  const uploadRoot = "chatjs/plugins/attachment-uploads";
+  const picker = `${uploadRoot}/use-attachment-picker.ts`;
+  expect(await installedFile(picker).exists()).toBe(false);
   const boardSearch = "chatjs/plugins/search/board-search.tsx";
   const sharedSearch = "chatjs/ui/search/use-search.ts";
   const exists = async (file: string) =>
@@ -519,6 +522,21 @@ it("creates a Board with Search and viewers and replays the worker and migration
       "chatjs/plugins/video-viewer/viewer-action.tsx"
     ).exists()
   ).toBe(true);
+  expect(await exists(picker)).toBe(false);
+  await run(minimal, ["node", cliEntry, "add", "attachment-uploads", "--yes"]);
+  expect(await exists(picker)).toBe(true);
+  expect(await exists(`${uploadRoot}/attach-files.tsx`)).toBe(true);
+  expect(await exists(`${uploadRoot}/uploads.ts`)).toBe(false);
+  expect(await exists("app/(chat)/api/files/upload/route.ts")).toBe(false);
+  await run(minimal, ["bun", "run", "test:types"]);
+  await run(minimal, [
+    "node",
+    cliEntry,
+    "remove",
+    "attachment-uploads",
+    "--yes",
+  ]);
+  expect(await exists(picker)).toBe(false);
   await verifyFileViewers(
     minimal,
     cliEntry,

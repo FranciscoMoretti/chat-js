@@ -12,7 +12,7 @@ export const application = defineApplication((z) => ({
   reports: "thread",
   plugins: {
     capabilities: ["file-viewer-actions", "markdown", "desktop"],
-    defaults: ["search", "image-viewer", "video-viewer"],
+    defaults: ["search", "image-viewer", "video-viewer", "attachment-uploads"],
     host: "board",
   },
   dependencies: ["database", "board"],

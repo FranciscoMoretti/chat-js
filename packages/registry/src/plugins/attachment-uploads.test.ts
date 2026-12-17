@@ -1,3 +1,4 @@
+import { fileBatch } from "./attachment-uploads/src/file-batch";
 import { expect, mock, test } from "bun:test";
 
 const COMPRESSED_IMAGE_TEXT = "png";
@@ -13,7 +14,7 @@ await mock.module("browser-image-compression", () => ({
   default: compression,
 }));
 const { processFilesForUpload } =
-  await import("./attachment-uploads/src/upload-prep");
+  await import("./attachment-uploads/integrations/conversation/upload-prep");
 
 const options = {
   acceptedTypes: { "application/pdf": [".pdf"], "image/png": [".png"] },
@@ -96,4 +97,17 @@ test("preparation preserves mixed PDF and compressed-image input order", async (
     "first.pdf",
     "second.png",
   ]);
+});
+
+test("Board batch limits reject empty and oversized files without replacing accepted File identities", () => {
+  const empty = new File([], "empty");
+  const valid = new File(["1234"], "sample.txt", { type: "text/plain" });
+  const large = new File(["12345"], "sample.zip");
+  const next = new File(["12"], "sample.pdf");
+  const batch = fileBatch([empty, valid, large, next], 4, 1);
+  expect(batch.rejected).toEqual([empty, large]);
+  expect(batch.files).toHaveLength(1);
+  expect(batch.files[0]).toBe(valid);
+  expect(batch.overflow).toBe(true);
+  expect(fileBatch([valid], 4, 0).files).toEqual([]);
 });
