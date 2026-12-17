@@ -1,16 +1,11 @@
 import { createHash } from "node:crypto";
 
+export type BoardAnswer = { sessionId: string; turnId: string; thread: string; text: string; label?: "Report" };
+
 const boardPartSize = 9_000;
 type BoardReply = (thread: string, message: { id: string; text: string }) => Promise<unknown>;
 
-export async function publishBoardText(input: {
-  sessionId: string;
-  turnId: string;
-  thread: string;
-  text: string;
-  label?: "Report";
-  reply: BoardReply;
-}) {
+export async function publishBoardText(input: BoardAnswer & { reply: BoardReply }) {
   const key = createHash("sha256")
     .update(JSON.stringify([input.sessionId, input.turnId]))
     .digest("hex");
@@ -52,4 +47,11 @@ export async function publishBoardText(input: {
     offset = end;
     part++;
   }
+}
+
+export async function writeAnswer(answer: BoardAnswer) {
+  const { factoryClient } = await import("../../lib/board/board-client");
+  const { agentBoard } = await import("./vb-tool");
+  const board = agentBoard(factoryClient);
+  await publishBoardText({ ...answer, reply: (thread, message) => board.reply(thread, message) });
 }

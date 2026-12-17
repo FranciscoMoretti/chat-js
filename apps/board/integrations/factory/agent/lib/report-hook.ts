@@ -1,6 +1,5 @@
 import { defineState } from "eve/context";
 import { defineHook } from "eve/hooks";
-import { start } from "eve/workflow/api";
 import { publishBoardAnswer } from "./publish-answer";
 import { boardReport, reportDestination } from "./report";
 
@@ -44,7 +43,7 @@ export function reportHook(producers: readonly string[]) {
             output: data.output,
             getSandbox: () => ctx.getSandbox(),
           });
-          if (answer) await start(publishBoardAnswer, [answer]);
+          if (answer) await publishBoardAnswer(answer);
         } catch {
           // A report is an optional additional reply. Failing this hook would
           // fail the whole turn, including the agent's regular answer.
