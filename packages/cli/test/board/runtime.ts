@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import pathModule from "node:path";
 import cliPackage from "../../package.json" with { type: "json" };
 import { run } from "../run-command";
+import { denied, providerError } from "./model";
 
 const cli = pathModule.join(import.meta.dir, "../..");
 const registry = pathModule.join(cli, "../registry");
@@ -161,9 +162,25 @@ const start = (cwd: string, env: NodeJS.ProcessEnv) => {
       cwd,
       env,
       detached: true,
-      stdio: ["ignore", "inherit", "inherit"],
+      stdio: ["ignore", "pipe", "pipe"],
     }
   );
+  // Check both native worker and web server output, including split writes.
+  const check = { leaked: false };
+  const overlap = Math.max(providerError.length, denied.length);
+  for (const [source, target] of [
+    [child.stdout, process.stdout],
+    [child.stderr, process.stderr],
+  ] as const) {
+    let tail = "";
+    source.on("data", (chunk: Buffer) => {
+      const output = tail + chunk.toString();
+      check.leaked ||=
+        output.includes(providerError) || output.includes(denied);
+      tail = output.slice(-overlap);
+    });
+    source.pipe(target, { end: false });
+  }
   const done = once(child, "exit");
   return {
     async ready() {
@@ -224,6 +241,11 @@ const start = (cwd: string, env: NodeJS.ProcessEnv) => {
               }
             }
           )
+        );
+      }
+      if (check.leaked) {
+        throw new Error(
+          "Provider error exposed the prompt or upstream response in server logs"
         );
       }
     },

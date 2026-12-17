@@ -496,6 +496,7 @@
     "lib/eve/lifecycle/postgres/eve-queue-fence.ts",
     "lib/eve/lifecycle/postgres/eve-resource-fence.ts",
     "lib/eve/project-agent.ts",
+    "lib/eve/provider-errors.ts",
     "lib/eve/resolve-model.ts",
     "lib/eve/tool-availability.ts",
     "lib/eve/tool-configuration.ts",

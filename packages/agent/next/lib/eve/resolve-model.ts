@@ -2,6 +2,7 @@ import type { SessionModel } from "@/chatjs/core/session/contracts";
 import { getModelProviderOptions } from "@/integrations/providers/model-options";
 import { wrapLanguageModel } from "ai";
 import { z } from "zod";
+import { safeProviderErrors } from "./provider-errors";
 
 import { getActiveGateway } from "@/lib/ai/active-gateway";
 import type { ModelData } from "@/lib/ai/model-data";
@@ -71,7 +72,7 @@ export const createGatewayLanguageModel = (
     return model;
   }
   return wrapLanguageModel({
-    middleware: { specificationVersion: "v4" },
+    middleware: safeProviderErrors,
     model,
     modelId: selectedModelId,
   });

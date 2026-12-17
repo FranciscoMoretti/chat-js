@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const denied = "Review this failing request";
+export const providerError = "sensitive backend fixture";
+
 export const answer = "Deterministic worker answer";
 
 export const questions = [
