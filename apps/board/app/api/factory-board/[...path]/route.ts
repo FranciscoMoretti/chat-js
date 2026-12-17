@@ -1,9 +1,7 @@
 import { factory } from "@/integrations/factory/lib/board/factory";
 import { boardAccount } from "@/integrations/factory/lib/board-account";
-import { boardMembership } from "@/integrations/factory/lib/board-membership";
-import { boardOriginResponse, boardWriteOriginMatches } from "@/integrations/factory/lib/board-origin";
+import { authorizeBoard } from "@/lib/workspace/access";
 import { channel } from "@/integrations/factory/lib/project";
-import { auth } from "@/lib/auth";
 
 export const maxDuration = 300;
 
@@ -72,32 +70,14 @@ const handle = async (request: Request): Promise<Response> => {
   if (reading ? !attachment && !reads.test(path) : !writes.test(path)) {
     return error(404, "not_found", "This Board operation is unavailable.");
   }
-  const site = request.headers.get("sec-fetch-site");
-  if (
-    (site && site !== "same-origin") ||
-    (!attachment &&
-      !eventStream &&
-      request.headers.get("x-factory-board") !== "1") ||
-    (!reading && !boardWriteOriginMatches(request.headers))
-  ) {
+  if (!attachment && !eventStream && request.headers.get("x-factory-board") !== "1") {
     return error(403, "forbidden", "Open the Board from this app.");
   }
-  const blocked = boardOriginResponse(url, request.headers);
-  if (blocked) {
-    return blocked;
+  const member = await authorizeBoard(request);
+  if (member instanceof Response) {
+    return member;
   }
-  const session = await auth.api.getSession({
-    headers: request.headers,
-    query: { disableCookieCache: true },
-  });
-  if (!session?.user) {
-    return error(401, "unauthorized", "Sign in to open Board.");
-  }
-
-  if (!boardMembership(session.user)) {
-    return error(403, "forbidden", "This account has not been invited to the Board.");
-  }
-  const account = await boardAccount(session.user);
+  const account = await boardAccount(member.user);
   const profile = account.avatar
     ? { name: account.handle, avatar: account.avatar }
     : account.handle;

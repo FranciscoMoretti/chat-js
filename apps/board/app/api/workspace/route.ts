@@ -1,0 +1,56 @@
+import { z } from "zod";
+import { authorizeBoard } from "@/lib/workspace/access";
+import { emailKey, ownerEmail } from "@/lib/workspace/policy";
+import { saveProfile, setInvitation, workspaceSettings } from "@/lib/workspace/settings";
+
+const change = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("profile"),
+    name: z.string().trim().min(1).max(80),
+    notifications: z.strictObject({
+      mentions: z.boolean(),
+      replies: z.boolean(),
+      tasks: z.boolean(),
+    }),
+  }),
+  z.strictObject({
+    action: z.enum(["invite", "revoke"]),
+    email: z.string().trim().max(254).pipe(z.email()).transform(emailKey),
+  }),
+]);
+
+const reply = (data: unknown, status = 200) => Response.json(data, {
+  status, headers: { "cache-control": "private, no-store" },
+});
+
+export const GET = async (request: Request) => {
+  const member = await authorizeBoard(request);
+  if (member instanceof Response) {
+    return member;
+  }
+  return reply(await workspaceSettings(member.user, member.role));
+};
+
+export const POST = async (request: Request) => {
+  const member = await authorizeBoard(request);
+  if (member instanceof Response) {
+    return member;
+  }
+  if (Number(request.headers.get("content-length")) > 4096) {
+    return reply({ error: "Request too large." }, 413);
+  }
+  const input = change.safeParse(await request.json().catch(() => null));
+  if (!input.success) {
+    return reply({ error: "Check the name or email address." }, 400);
+  }
+  const { data } = input;
+  if (data.action === "profile") {
+    await saveProfile(member.user.id, data.name, data.notifications);
+    return reply(await workspaceSettings({ ...member.user, name: data.name }, member.role));
+  }
+  if (member.role !== "owner" || data.email === ownerEmail()) {
+    return reply({ error: "Only the owner can change member access." }, 403);
+  }
+  await setInvitation(data.email, data.action === "invite", member.user.id);
+  return reply(await workspaceSettings(member.user, member.role));
+};

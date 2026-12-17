@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { boardMembership } from "./integrations/factory/lib/board-membership";
-import { boardOriginResponse } from "./integrations/factory/lib/board-origin";
+import { workspaceRole } from "./lib/workspace/access";
+import { boardOriginResponse } from "./lib/workspace/origin";
 
 import { auth } from "@/lib/auth";
 import { authentication } from "@/integrations/auth/server";
@@ -70,12 +70,12 @@ export const proxy = async (
 ): Promise<NextResponse | undefined> => {
   const url = req.nextUrl;
   const { pathname } = url;
-  if (pathname === "/board" || pathname.startsWith("/board/")) {
+  if (pathname === "/board" || pathname.startsWith("/board/") || pathname === "/settings") {
     const blocked = boardOriginResponse(new URL(url.href), req.headers, true);
     if (blocked) return new NextResponse(blocked.body, { status: blocked.status, headers: blocked.headers });
     const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
     if (session?.user) {
-      if (boardMembership(session.user)) return undefined;
+      if (await workspaceRole(session.user)) return undefined;
       return new NextResponse("This account has not been invited to the Board.", {
         status: 403,
         headers: { "cache-control": "private, no-store" },

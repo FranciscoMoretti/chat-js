@@ -2,7 +2,7 @@ import { repoChannels } from "@/integrations/factory/lib/board/channels";
 import { slackChannels } from "@/integrations/factory/lib/board/factory";
 import { verifyVercelOidc } from "eve/channels/auth";
 import { auth } from "@/lib/auth";
-import { boardMembership } from "@/integrations/factory/lib/board-membership";
+import { boardMembership } from "@/lib/workspace/policy";
 import { directGitHubConfig } from "@/integrations/factory/hosting/direct-github";
 import { selfHostedBoard, verifyBoardWorker } from "@/integrations/factory/lib/local-board";
 import { check } from "@/integrations/factory/lib/launcher";

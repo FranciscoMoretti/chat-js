@@ -4,3 +4,4 @@ import type { user } from "./auth-schema";
 export { eveWorkflowBackend } from "./workflow-schema";
 export { account, session, user, verification, schema } from "./auth-schema";
 export type User = InferSelectModel<typeof user>;
+export { invitation, preferences } from "../workspace/schema";

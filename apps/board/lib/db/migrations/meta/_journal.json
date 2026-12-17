@@ -8,6 +8,13 @@
       "when": 1797064168541,
       "tag": "0000_board_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797496617337,
+      "tag": "0001_workspace",
+      "breakpoints": true
     }
   ]
 }
