@@ -201,11 +201,17 @@ const verify = async (
 try {
   const pg = await database(root, env);
   try {
+    await run(
+      import.meta.dir,
+      ["bun", "test", "../board-dispatch.test.ts"],
+      undefined,
+      { ...env, CHATJS_DISPATCH_TEST_DATABASE_URL: pg.url }
+    );
     const before = await prepare(pg.url);
     const restored = await backupAndRestore(pg.url);
     await verify(restored, before);
     console.log(
-      "Board PostgreSQL recovery, migration, write budgets and scheduler passed."
+      "Board dispatch, PostgreSQL recovery, migration, write budgets and scheduler passed."
     );
   } finally {
     await pg.stop();
