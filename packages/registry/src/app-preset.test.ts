@@ -102,6 +102,8 @@ test("presets cannot smuggle a plugin into an incompatible host", () => {
       "image-viewer",
       "@chatjs/video-viewer",
       "spreadsheet-viewer",
+      "streamdown-math",
+      "@chatjs/streamdown-mermaid",
     ],
     tools: [],
   };
@@ -130,6 +132,13 @@ test("a new web starter opts into its own slot contract without an installer all
   expect(requestedPluginIssue(starter, "image-viewer")).toContain(
     "file-viewer-actions"
   );
+  for (const id of ["streamdown-math", "@chatjs/streamdown-mermaid"]) {
+    expect(requestedPluginIssue(starter, id)).toContain("markdown");
+    for (const app of [applications.chat, applications.board]) {
+      expect(requestedPluginIssue(app, id)).toBeUndefined();
+      expect(app.plugins.defaults).not.toContain(id.split("/").at(-1));
+    }
+  }
   const files = {
     ...starter,
     plugins: { host: "notebook", capabilities: ["file-viewer-actions"] },

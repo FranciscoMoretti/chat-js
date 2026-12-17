@@ -1521,3 +1521,64 @@ for (const ui of ["chat", "board", "none"] as const) {
     }
   });
 }
+
+test("Board renders optional Markdown extensions independently in a thread", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto("/create?ui=board");
+  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  const preview = createPreview(page);
+  const thread = preview.getByRole("region", { name: "Thread", exact: true });
+  const math = page.getByRole("checkbox", {
+    name: "Math equations",
+    exact: true,
+  });
+  const mermaid = page.getByRole("checkbox", {
+    name: "Mermaid diagrams",
+    exact: true,
+  });
+  const equation = thread.locator(".katex-html");
+  const graph = thread.getByRole("img", { name: "Mermaid chart" });
+  await expect(math).not.toBeChecked();
+  await expect(mermaid).not.toBeChecked();
+  await thread
+    .getByRole("textbox", { name: "Reply", exact: true })
+    .fill(
+      [
+        "$$",
+        "a^2 + b^2 = c^2",
+        "$$",
+        "",
+        "```mermaid",
+        "graph LR",
+        "Review --> Publish",
+        "```",
+      ].join("\n")
+    );
+  await thread.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(
+    thread.getByText("Review --> Publish", { exact: false }).first()
+  ).toBeVisible();
+  await expect(equation).toHaveCount(0);
+  await expect(graph).toHaveCount(0);
+  await math.check();
+  await expect(equation).toBeVisible();
+  await expect(graph).toHaveCount(0);
+  await mermaid.check();
+  await thread
+    .getByRole("button", { name: "Download diagram" })
+    .scrollIntoViewIfNeeded();
+  await expect(graph).toContainText("Publish");
+  await graph.scrollIntoViewIfNeeded();
+  await uiVerify.snapshot("Board reply with math and diagram");
+  await page.screenshot({ path: testInfo.outputPath("board-markdown.png") });
+  await math.uncheck();
+  await expect(equation).toHaveCount(0);
+  await expect(graph).toBeVisible();
+  await mermaid.uncheck();
+  await expect(graph).toHaveCount(0);
+});

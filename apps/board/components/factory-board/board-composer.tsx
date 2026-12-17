@@ -1,7 +1,8 @@
 "use client";
 
-import { startTransition, useRef, useState } from "react";
+import { startTransition, useRef } from "react";
 import { Clock, ListTodo, Paperclip } from "@/components/app-icons";
+import { useBoardDraft } from "./board-drafts";
 import { Composer } from "@/components/composer/composer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,47 +57,34 @@ export const BoardComposer = ({
   readOnly: boolean;
   onSent: () => void;
 }) => {
-  const [draft, setDraft] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
-  const [task, setTask] = useState(false);
-  const [scheduling, setScheduling] = useState(false);
-  const [sendAt, setSendAt] = useState("");
-  const [boardOnly, setBoardOnly] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [mutationError, setMutationError] = useState<string>();
+  const { draft, edit, update } = useBoardDraft(channel, thread);
+  const { files, busy, task, scheduling, sendAt, boardOnly } = draft;
   const upload = useRef<HTMLInputElement>(null);
-  const attempt = useRef<{
-    key: string;
-    id: string;
-    uploaded: Map<File, string>;
-  }>(null);
 
   const addFiles = (additions: File[]) => {
+    if (readOnly || busy) {
+      return;
+    }
     const eligible = additions.filter(
       (file) => file.size > 0 && file.size <= boardFileLimit
     );
-    setMutationError(
-      validateFiles(additions, eligible, files.length) || undefined
-    );
-    setFiles((previous) => [...previous, ...eligible].slice(0, boardFileCount));
-    attempt.current = null;
+    edit({
+      files: [...files, ...eligible].slice(0, boardFileCount),
+      error: validateFiles(additions, eligible, files.length) || undefined,
+    });
   };
 
   const send = async () => {
-    setMutationError(undefined);
-    setBusy(true);
+    if (busy || readOnly) {
+      return;
+    }
+    const attempt = draft.attempt ?? {
+      id: crypto.randomUUID(),
+      uploaded: new Map<File, string>(),
+    };
+    update({ attempt, error: undefined, busy: true });
     try {
-      const key = JSON.stringify([
-        draft.trim(),
-        task,
-        scheduling,
-        sendAt,
-        boardOnly,
-      ]);
-      if (attempt.current?.key !== key) {
-        attempt.current = { key, id: crypto.randomUUID(), uploaded: new Map() };
-      }
-      const { id, uploaded } = attempt.current;
+      const { id, uploaded } = attempt;
       const results = await Promise.allSettled(
         files.map(async (file) => {
           const existing = uploaded.get(file);
@@ -118,7 +106,12 @@ export const BoardComposer = ({
         return result.value;
       });
       const destination = thread === undefined ? { channel } : { re: thread };
-      const input = { id, text: draft.trim(), attachments, noSync: boardOnly };
+      const input = {
+        id,
+        text: draft.text.trim(),
+        attachments,
+        noSync: boardOnly,
+      };
       if (scheduling) {
         await board.schedule(
           destination,
@@ -130,21 +123,17 @@ export const BoardComposer = ({
       } else {
         await board.post(destination, input);
       }
-      attempt.current = null;
-      setDraft("");
-      setFiles([]);
-      setTask(false);
-      setScheduling(false);
-      setSendAt("");
+      update();
       onSent();
     } catch (error) {
-      setMutationError(
-        error instanceof Error
-          ? error.message
-          : "Board could not send this message."
-      );
+      update({
+        busy: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Board could not send this message.",
+      });
     }
-    setBusy(false);
   };
 
   return (
@@ -169,11 +158,11 @@ export const BoardComposer = ({
           aria-label="Send at"
           value={sendAt}
           onChange={(event) => {
-            setSendAt(event.target.value);
+            edit({ sendAt: event.target.value });
           }}
         />
       )}
-      <ComposerStatus readOnly={readOnly} error={mutationError} />
+      <ComposerStatus readOnly={readOnly} error={draft.error} />
       <Composer
         label={thread === undefined ? "Message" : "Reply"}
         placeholder={
@@ -181,12 +170,14 @@ export const BoardComposer = ({
             ? `Message #${channel.split("/").at(-1)}…`
             : "Reply to thread…"
         }
-        draft={draft}
-        onDraftChange={setDraft}
+        draft={draft.text}
+        onDraftChange={(text) => {
+          edit({ text });
+        }}
         onSubmit={() => {
           startTransition(send);
         }}
-        disabled={readOnly || (scheduling && !sendAt)}
+        disabled={busy || readOnly || (scheduling && !sendAt)}
         status={busy ? "submitted" : "ready"}
         maxLength={10_000}
         readOnly={readOnly}
@@ -208,10 +199,7 @@ export const BoardComposer = ({
                     if (busy) {
                       return;
                     }
-                    attempt.current = null;
-                    setFiles((previous) =>
-                      previous.filter((_, i) => i !== index)
-                    );
+                    edit({ files: files.filter((_, i) => i !== index) });
                   }}
                 />
               ))}
@@ -240,7 +228,7 @@ export const BoardComposer = ({
                   aria-pressed={task}
                   disabled={busy || scheduling}
                   onClick={() => {
-                    setTask(!task);
+                    edit({ task: !task });
                   }}
                 >
                   <ListTodo />
@@ -254,7 +242,7 @@ export const BoardComposer = ({
                 aria-pressed={scheduling}
                 disabled={busy || task}
                 onClick={() => {
-                  setScheduling(!scheduling);
+                  edit({ scheduling: !scheduling });
                 }}
               >
                 <Clock />
@@ -266,7 +254,7 @@ export const BoardComposer = ({
                 aria-pressed={boardOnly}
                 disabled={busy}
                 onClick={() => {
-                  setBoardOnly(!boardOnly);
+                  edit({ boardOnly: !boardOnly });
                 }}
               >
                 Board only

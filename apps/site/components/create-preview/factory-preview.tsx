@@ -80,6 +80,7 @@ const PreviewBoardContent = ({
     >
       <FactoryBoard
         key={scene}
+        name="Board"
         fixture={board}
         channelPrefix="project-factory/"
         initialLocation={

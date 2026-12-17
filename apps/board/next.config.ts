@@ -7,6 +7,8 @@ import { workerRoot } from "./lib/eve/worker-root";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  redirects: () =>
+    Promise.resolve([{ source: "/", destination: "/board", permanent: false }]),
   experimental: {
     optimizePackageImports: ["react-tweet", "lucide-react"],
     staleTimes: {
