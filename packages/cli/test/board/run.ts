@@ -1,4 +1,6 @@
-import { verifyEditing, verifyMobile } from "./editing";
+import path from "node:path";
+import { run } from "../run-command";
+import { verifyEditing } from "./editing";
 import { verifyChannels } from "./channels";
 import { verifyInbox } from "./inbox";
 import { verifyGeneration } from "./generation";
@@ -144,7 +146,15 @@ try {
         ).toBeVisible({ timeout: 15_000 });
         await verifyEditing(page, member);
         if (process.argv.includes("--browsers")) {
-          await verifyMobile(member);
+          // Run Firefox and WebKit in Node. Bun can hang reaping a browser
+          // after it exits. The temporary state lives outside the app.
+          const state = path.join(board.cwd, "..", "member.json");
+          await member.context().storageState({ path: state });
+          await run(
+            import.meta.dir,
+            ["node", "mobile.ts", board.url, state],
+            120_000
+          );
           console.log("Firefox and WebKit mobile layout and navigation passed");
         }
         await verifyChannels(page, member);
