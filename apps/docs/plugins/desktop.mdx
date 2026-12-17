@@ -39,7 +39,7 @@ The native login and registration pages open your default browser. The browser p
 
 The plugin allows `/device-login` and login or registration requests carrying its `client_id` through the app's login redirect. Better Auth still validates the transfer and exchange. The server accepts only the exact synthetic origin for your configured desktop protocol.
 
-Packaged builds restore the session for the configured origin before opening a link. Development builds keep the session in memory.
+Packaged builds restore the session for the configured origin before opening a link when the operating system provides secure storage. On Linux, use a keyring such as GNOME Keyring or KWallet. With [Electron’s basic text fallback](https://www.electronjs.org/docs/latest/api/safe-storage), unavailable encryption, or a development build, sessions stay in memory and you sign in again after quitting.
 
 Native sign-out runs through the preload bridge. A failed native sign-out leaves the current page in place and reports the failure. Successful sign-out clears the app's caches and navigates to login. A later session-refresh failure does not undo a completed sign-out.
 

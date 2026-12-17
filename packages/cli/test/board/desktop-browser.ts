@@ -289,6 +289,11 @@ try {
   desktop = await openBoard();
   page = await desktop.firstWindow();
   page.setDefaultTimeout(timeout);
+  if (process.platform === "linux") {
+    // With the intentionally keyring-free CI profile, relaunch must require login.
+    await page.getByRole("button", { name: "Continue in browser" }).waitFor();
+    await signIn(desktop, page);
+  }
   await page.getByRole("button", { name: "New channel" }).waitFor();
   await sendAndDownload(page, desktop);
   await verifyNotifications(page, desktop);
