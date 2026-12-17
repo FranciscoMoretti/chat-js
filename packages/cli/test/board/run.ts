@@ -1,3 +1,4 @@
+import { verifyChannels } from "./channels";
 import { verifyInbox } from "./inbox";
 import { verifyGeneration } from "./generation";
 import { verifyFeedback } from "./feedback";
@@ -119,6 +120,7 @@ try {
         ]);
         await board.restart();
         await findAttachments(member);
+        await verifyChannels(page, member);
         await page.goto("/board");
         await verifyWorkspace(page, member);
         await db`update "user" set email_verified=false where email='member@example.com'`;
@@ -129,7 +131,9 @@ try {
         });
         expect(denied.status()).toBe(403);
         expect(calls.suggestions).toBe(1);
-        console.log("Recovered the thread and both attachments after restart");
+        console.log(
+          "Recovered the thread and all three attachments after restart"
+        );
         if (selfHosted) {
           await member.goto("about:blank");
           await verifyDurableWorker(board, page);

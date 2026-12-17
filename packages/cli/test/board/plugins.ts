@@ -17,7 +17,9 @@ export const publish = async (page: Page) => {
     .getByTestId("channel-composer")
     .locator('input[type="file"]')
     .setInputFiles(
-      ["flowers.jpg", "flowers.mp4"].map((name) => path.join(sample, name))
+      ["flowers.jpg", "flowers.mp4", "launch-budget.csv"].map((name) =>
+        path.join(sample, name)
+      )
     );
   await expect(main.getByText("flowers.jpg", { exact: true })).toBeVisible();
   await expect(main.getByText("flowers.mp4", { exact: true })).toBeVisible();
@@ -69,12 +71,26 @@ export const findAttachments = async (page: Page) => {
     )
     .toBeGreaterThan(0);
   await page.keyboard.press("Escape");
+  await thread
+    .getByRole("button", { name: "Preview launch-budget.csv" })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "launch-budget.csv" });
+  await expect(sheet.getByText("Design", { exact: true })).toBeVisible();
+  await expect(sheet.getByText("120", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   const href = await thread
     .getByRole("link", { name: "Download flowers.jpg" })
     .getAttribute("href");
   if (href === null) {
     throw new Error("Missing image download");
   }
+  await page.getByRole("button", { name: "Channel images" }).click();
+  const gallery = page.getByRole("dialog", { name: "Channel images" });
+  await expect(
+    gallery.getByRole("link", { name: "Download flowers.jpg" })
+  ).toHaveAttribute("href", href);
+  await expect(gallery.getByRole("link", { name: /mp4|csv/u })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   const url = new URL(href, page.url());
   const anonymous = await fetch(url);
   expect(anonymous.status).toBe(401);

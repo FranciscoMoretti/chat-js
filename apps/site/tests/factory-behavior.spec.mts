@@ -583,3 +583,32 @@ test("Board inbox tracks unread items and opens the right thread", async ({
   await list.getByRole("button", { name: "Mark unread", exact: true }).click();
   await expect(list.getByText("1 unread")).toBeVisible();
 });
+
+test("Board keeps stable links and lets owners organize channel details", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  await page.goto(boardChannel);
+  const settings = page.getByRole("button", { name: "Channel settings" });
+  await settings.click();
+  const dialog = page.getByRole("dialog", { name: "Channel settings" });
+  await dialog.getByLabel("Display name").fill("Documentation");
+  await dialog.getByLabel("Topic").fill("Publishing guides and release notes");
+  await dialog.getByLabel("In my sidebar").selectOption("pinned");
+  await uiVerify.snapshot("Board channel settings");
+  await page.screenshot({ path: testInfo.outputPath("board-channel.png") });
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Documentation", exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByText("Publishing guides and release notes", { exact: true })
+  ).toBeVisible();
+  await settings.click();
+  await dialog.getByLabel("In my sidebar").selectOption("hidden");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  const link = page.getByRole("button", { name: "Documentation", exact: true });
+  await expect(link).not.toBeVisible();
+  await page.getByText("Hidden channels (1)").click();
+  await expect(link).toBeVisible();
+});

@@ -202,9 +202,9 @@ const start = (cwd: string, env: NodeJS.ProcessEnv) => {
         process.kill(-child.pid, "SIGTERM");
         const stopped = await Promise.race([
           done,
-          once(AbortSignal.timeout(15_000), "abort").then(() => {}),
+          once(AbortSignal.timeout(15_000), "abort").then(() => null),
         ]);
-        if (stopped === undefined) {
+        if (stopped === null) {
           process.kill(-child.pid, "SIGKILL");
           throw new Error("Board did not exit after SIGTERM");
         }

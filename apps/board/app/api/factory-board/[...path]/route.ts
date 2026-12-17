@@ -1,3 +1,4 @@
+import { changeChannel, describeChannels } from "@/lib/workspace/channels";
 import { limitedBody } from "@/lib/workspace/body";
 import { requestBoard } from "@/lib/workspace/board";
 import { workspaceDirectory } from "@/lib/workspace/directory";
@@ -11,18 +12,16 @@ const prefix = `${channel()}/`;
 const attachmentPath = /^\/attachments\/[a-zA-Z0-9_-]+$/u;
 const inlineMedia =
   /^(?:image\/(?:avif|gif|jpeg|png|webp)|video\/(?:mp4|webm)|text\/plain)(?:;|$)/iu;
-const reads = /^(?:\/(?:me|me\/inbox|members|channels|threads|tasks|events|schedules)|\/messages\/\d+)$/u;
+const reads =
+  /^(?:\/(?:me|me\/inbox|members|channels|threads|tasks|events|schedules)|\/messages\/\d+)$/u;
 const writes =
-  /^(?:\/(?:me\/inbox\/read|channels|messages|tasks|schedules|attachments)|\/messages\/\d+\/(?:edit|delete|reactions)|\/tasks\/\d+\/(?:claim|renew|release|complete|cancel|fail|reopen|block|unblock|assign|needs)|\/schedules\/[a-zA-Z0-9_-]+\/cancel|\/attachments\/uploads(?:\/[a-zA-Z0-9_-]+)?)$/u;
+  /^(?:\/(?:me\/inbox\/read|channel-settings|channels|messages|tasks|schedules|attachments)|\/messages\/\d+\/(?:edit|delete|reactions)|\/tasks\/\d+\/(?:claim|renew|release|complete|cancel|fail|reopen|block|unblock|assign|needs)|\/schedules\/[a-zA-Z0-9_-]+\/cancel|\/attachments\/uploads(?:\/[a-zA-Z0-9_-]+)?)$/u;
 const sharedHeaders = {
   "cache-control": "private, no-store",
   "x-content-type-options": "nosniff",
 };
 const error = (status: number, code: string, message: string) =>
-  Response.json(
-    { error: { code, message } },
-    { status, headers: sharedHeaders }
-  );
+  Response.json({ error: { code, message } }, { status, headers: sharedHeaders });
 
 const validAssignment = async (body: Uint8Array) => {
   let input: unknown;
@@ -34,9 +33,9 @@ const validAssignment = async (body: Uint8Array) => {
   if (!input || typeof input !== "object" || !("for" in input) || input.for === null) {
     return true;
   }
-  const recipient=input.for;
+  const recipient = input.for;
   const directory = await workspaceDirectory();
-  return directory.some(({actor})=>actor===recipient);
+  return directory.some(({ actor }) => actor === recipient);
 };
 
 const handle = async (request: Request): Promise<Response> => {
@@ -53,11 +52,12 @@ const handle = async (request: Request): Promise<Response> => {
   }
   const member = await authorizeBoard(
     request,
-    path.startsWith("/attachments") ? "upload" : "change"
+    path.startsWith("/attachments") ? "upload" : "change",
   );
   if (member instanceof Response) {
     return member;
   }
+  if (path === "/channel-settings") return await changeChannel(request, member);
   if (path === "/members") {
     return Response.json(await workspaceDirectory(), { headers: sharedHeaders });
   }
@@ -69,15 +69,12 @@ const handle = async (request: Request): Promise<Response> => {
   }
   const body = reading
     ? undefined
-    : await limitedBody(
-        request,
-        path === "/attachments" ? 4 * 1024 * 1024 : 1024 * 1024
-      );
+    : await limitedBody(request, path === "/attachments" ? 4 * 1024 * 1024 : 1024 * 1024);
   if (body === null) {
     return error(413, "too_large", "This Board request is too large.");
   }
   if (body && (path === "/tasks" || path.endsWith("/assign")) && !(await validAssignment(body))) {
-    return error(400,"invalid_assignee","Choose a current workspace member.");
+    return error(400, "invalid_assignee", "Choose a current workspace member.");
   }
   try {
     const result = await requestBoard(member, path + url.search, {
@@ -86,13 +83,13 @@ const handle = async (request: Request): Promise<Response> => {
       method: request.method,
       signal: request.signal,
     });
+    if (path === "/channels" && reading && result.ok) {
+      return Response.json(await describeChannels(member, await result.json()), {
+        headers: sharedHeaders,
+      });
+    }
     const responseHeaders = new Headers(sharedHeaders);
-    for (const key of [
-      "content-type",
-      "content-disposition",
-      "accept-ranges",
-      "content-range",
-    ]) {
+    for (const key of ["content-type", "content-disposition", "accept-ranges", "content-range"]) {
       const value = result.headers.get(key);
       if (value !== null) {
         responseHeaders.set(key, value);
@@ -102,9 +99,7 @@ const handle = async (request: Request): Promise<Response> => {
       responseHeaders.set("content-security-policy", "sandbox");
       if (!inlineMedia.test(responseHeaders.get("content-type") ?? "")) {
         responseHeaders.set("content-type", "application/octet-stream");
-        if (
-          !responseHeaders.get("content-disposition")?.startsWith("attachment")
-        ) {
+        if (!responseHeaders.get("content-disposition")?.startsWith("attachment")) {
           responseHeaders.set("content-disposition", "attachment");
         }
       }

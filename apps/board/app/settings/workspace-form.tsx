@@ -28,8 +28,8 @@ const Members = ({
       <div className="space-y-1">
         <h2 className="font-semibold">Members</h2>
         <p className="text-muted-foreground text-sm">
-          Grant access to every channel. Share the Board address with each person.
-          They must sign in with the verified email you add here.
+          Grant access to every channel. Share the Board address with each person. They must sign in
+          with the verified email you add here.
         </p>
       </div>
       <form
@@ -42,8 +42,17 @@ const Members = ({
           form.reset();
         }}
       >
-        <Input required name="email" type="email" aria-label="Member email" placeholder="teammate@example.com" maxLength={254} />
-        <Button type="submit" disabled={pending}>Grant access</Button>
+        <Input
+          required
+          name="email"
+          type="email"
+          aria-label="Member email"
+          placeholder="teammate@example.com"
+          maxLength={254}
+        />
+        <Button type="submit" disabled={pending}>
+          Grant access
+        </Button>
       </form>
       <ul className="divide-y">
         {invitations.map((email) => (
@@ -51,14 +60,37 @@ const Members = ({
             <span className="min-w-0 flex-1 truncate">{email}</span>
             {confirm === email ? (
               <>
-                <Button size="sm" variant="ghost" onClick={() => { setConfirm(undefined); }}>Cancel</Button>
-                <Button size="sm" variant="destructive" disabled={pending} onClick={() => {
-                  save({ action: "revoke", email });
-                  setConfirm(undefined);
-                }}>Confirm removal</Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setConfirm(undefined);
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={pending}
+                  onClick={() => {
+                    save({ action: "revoke", email });
+                    setConfirm(undefined);
+                  }}
+                >
+                  Confirm removal
+                </Button>
               </>
             ) : (
-              <Button size="sm" variant="ghost" onClick={() => { setConfirm(email); }}>Remove</Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setConfirm(email);
+                }}
+              >
+                Remove
+              </Button>
             )}
           </li>
         ))}
@@ -93,19 +125,24 @@ export const WorkspaceForm = ({ initial }: { initial: WorkspaceSettings }) => {
   };
   return (
     <>
-      <form className="space-y-6" onSubmit={(event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        save({
-          action: "profile",
-          name: data.get("name"),
-          notifications: Object.fromEntries(topics.map(([key]) => [key, data.has(key)])),
-        });
-      }}>
+      <form
+        className="space-y-6"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          save({
+            action: "profile",
+            name: data.get("name"),
+            notifications: Object.fromEntries(topics.map(([key]) => [key, data.has(key)])),
+          });
+        }}
+      >
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold">Profile</h2>
-            <span className="text-muted-foreground min-w-0 truncate text-sm">{profile.email} · {role}</span>
+            <span className="text-muted-foreground min-w-0 truncate text-sm">
+              {profile.email} · {role}
+            </span>
           </div>
           <label className="grid gap-2 text-sm">
             Display name
@@ -118,13 +155,20 @@ export const WorkspaceForm = ({ initial }: { initial: WorkspaceSettings }) => {
           <div className="flex flex-wrap gap-4">
             {topics.map(([key, label]) => (
               <label key={key} className="flex items-center gap-2 text-sm">
-                <input type="checkbox" name={key} defaultChecked={profile.notifications[key]} className="accent-primary size-4" />
+                <input
+                  type="checkbox"
+                  name={key}
+                  defaultChecked={profile.notifications[key]}
+                  className="accent-primary size-4"
+                />
                 {label}
               </label>
             ))}
           </div>
         </fieldset>
-        <Button type="submit" disabled={pending}>Save changes</Button>
+        <Button type="submit" disabled={pending}>
+          Save changes
+        </Button>
       </form>
       {role === "owner" && <Members invitations={invitations} pending={pending} save={save} />}
     </>

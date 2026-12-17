@@ -1,6 +1,9 @@
 "use client";
 
 import { startTransition } from "react";
+import { ChannelSettings } from "./channel-settings";
+import { channelLabel } from "../../lib/workspace/channel";
+import type { WorkspaceChannel } from "../../lib/workspace/channel";
 import { BoardInbox } from "./board-inbox";
 import { CircleDot, ListTodo, MessageSquare } from "@/components/app-icons";
 import type { MessageView } from "@vercel/board";
@@ -61,16 +64,7 @@ const readableChannel = (
 ): channel is string =>
   channel !== undefined && access?.can("read", channel) === true;
 
-export const BoardContent = ({
-  board,
-  location,
-  data,
-  tasksState,
-  onTaskFilter,
-  onOpen,
-  refresh,
-  access,
-}: {
+interface ContentProps {
   board: FactoryBoardClient;
   location: BoardLocation;
   data: ReturnType<typeof useBoardView>;
@@ -79,12 +73,93 @@ export const BoardContent = ({
   onOpen: (message: MessageView) => void;
   refresh: () => void;
   access?: Access;
-}) => {
+}
+const BoardHeader = ({
+  board,
+  location,
+  data,
+  tasksState,
+  onTaskFilter,
+  onOpen,
+  refresh,
+  access,
+  title,
+  current,
+}: ContentProps & { title: string; current?: WorkspaceChannel }) => {
+  const { view } = location;
+  const { me, channel } = data;
+  const { Icon } = headers[view];
+  return (
+    <header className="flex min-h-14 shrink-0 items-center gap-2 border-b px-3">
+      <SidebarTrigger />
+      <Icon className="text-muted-foreground size-4" />
+      <div className="min-w-0">
+        <h1 className="truncate text-sm font-semibold">{title}</h1>
+        {current?.details && current.details.topic !== "" && (
+          <p
+            className="text-muted-foreground truncate text-xs"
+            title={current.details.topic}
+          >
+            {current.details.topic}
+          </p>
+        )}
+      </div>
+      {view === "channel" && me && readableChannel(channel, access) && (
+        <div key={channel} className="ms-auto flex shrink-0 items-center gap-1">
+          <BoardChannelActions
+            channel={channel}
+            queryRoot={[...queryRoot, me.actor]}
+            loadThreads={board.threads}
+            loadThread={board.thread}
+            attachmentUrl={board.attachmentUrl}
+            onOpen={onOpen}
+          />
+          {current && (
+            <ChannelSettings
+              channel={current}
+              board={board}
+              onChanged={refresh}
+            />
+          )}
+        </div>
+      )}
+      {view === "tasks" && (
+        <select
+          aria-label="Task status"
+          className="bg-background ms-auto rounded-md border px-2 py-1 text-sm"
+          value={tasksState}
+          onChange={(event) => {
+            onTaskFilter(event.target.value);
+          }}
+        >
+          <option value="open">Open tasks</option>
+          <option value="all">All tasks</option>
+          <option value="ready">Ready</option>
+          <option value="waiting">Waiting</option>
+          <option value="claimed">Claimed</option>
+          <option value="blocked">Blocked</option>
+          <option value="failed">Failed</option>
+          <option value="canceled">Canceled</option>
+          <option value="completed">Completed</option>
+        </select>
+      )}
+    </header>
+  );
+};
+export const BoardContent = (props: ContentProps) => {
+  const { board, location, data, onOpen, refresh, access } = props;
+
   const { view } = location;
   const { channel, me, summaries, error, loading, more } = data;
-  const { Icon, label } = headers[view];
+  const current =
+    view === "channel"
+      ? data.channels.find(({ path }) => path === channel)
+      : undefined;
+  const { label } = headers[view];
   const title =
-    view === "channel" && channel !== undefined ? shortChannel(channel) : label;
+    view === "channel" && channel !== undefined
+      ? channelLabel(channel, current?.details)
+      : label;
   const newestFirst = view === "tasks" || view === "inbox";
   const loadMore = more !== undefined && (
     <Button
@@ -109,44 +184,7 @@ export const BoardContent = ({
       )}
       aria-label={title}
     >
-      <header className="flex min-h-14 shrink-0 items-center gap-2 border-b px-3">
-        <SidebarTrigger />
-        <Icon className="text-muted-foreground size-4" />
-        <h1 className="truncate text-sm font-semibold">{title}</h1>
-        {view === "channel" && me && readableChannel(channel, access) && (
-          <div className="ms-auto flex items-center gap-1 empty:hidden">
-            <BoardChannelActions
-              key={channel}
-              channel={channel}
-              queryRoot={[...queryRoot, me.actor]}
-              loadThreads={board.threads}
-              loadThread={board.thread}
-              attachmentUrl={board.attachmentUrl}
-              onOpen={onOpen}
-            />
-          </div>
-        )}
-        {view === "tasks" && (
-          <select
-            aria-label="Task status"
-            className="bg-background ms-auto rounded-md border px-2 py-1 text-sm"
-            value={tasksState}
-            onChange={(event) => {
-              onTaskFilter(event.target.value);
-            }}
-          >
-            <option value="open">Open tasks</option>
-            <option value="all">All tasks</option>
-            <option value="ready">Ready</option>
-            <option value="waiting">Waiting</option>
-            <option value="claimed">Claimed</option>
-            <option value="blocked">Blocked</option>
-            <option value="failed">Failed</option>
-            <option value="canceled">Canceled</option>
-            <option value="completed">Completed</option>
-          </select>
-        )}
-      </header>
+      <BoardHeader {...props} title={title} current={current} />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2">
         {data.items && (
           <BoardInbox

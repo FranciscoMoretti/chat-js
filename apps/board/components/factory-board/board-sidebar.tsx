@@ -1,6 +1,7 @@
 "use client";
 
-import type { ChannelView } from "@vercel/board";
+import { channelLabel } from "../../lib/workspace/channel";
+import type { WorkspaceChannel } from "../../lib/workspace/channel";
 import type { ComponentProps } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import {
@@ -9,6 +10,7 @@ import {
   Braces,
   ListTodo,
   Plus,
+  Pin,
   Search,
 } from "@/components/app-icons";
 import {
@@ -40,7 +42,7 @@ export const BoardSidebar = ({
 }: {
   name: string;
   account: ComponentProps<typeof AccountMenu>;
-  channels: ChannelView[];
+  channels: WorkspaceChannel[];
   unread: number;
   location: BoardLocation;
   navigate: (location: BoardLocation) => void;
@@ -53,6 +55,21 @@ export const BoardSidebar = ({
     navigate(next);
     setOpenMobile(false);
   };
+  const hidden = channels.filter(({ position }) => position === "hidden");
+  const renderChannel = ({ path, details, position }: WorkspaceChannel) => (
+    <SidebarMenuItem key={path}>
+      <SidebarMenuButton
+        isActive={location.view === "channel" && location.channel === path}
+        onClick={() => {
+          open({ view: "channel", channel: path });
+        }}
+        title={path}
+      >
+        {position === "pinned" ? <Pin /> : <ChannelGlyph />}
+        <span>{channelLabel(path, details)}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
   return (
     <Sidebar variant="sidebar" collapsible="offcanvas">
       <SidebarHeader className="gap-3 border-b p-3">
@@ -143,28 +160,28 @@ export const BoardSidebar = ({
             )}
           </div>
           <SidebarMenu>
-            {channels.map(({ path }) => (
-              <SidebarMenuItem key={path}>
-                <SidebarMenuButton
-                  isActive={
-                    location.view === "channel" && location.channel === path
-                  }
-                  onClick={() => {
-                    open({ view: "channel", channel: path });
-                  }}
-                  title={path}
-                >
-                  <ChannelGlyph />
-                  <span>{path.split("/").at(-1)}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
+            {channels
+              .filter(({ position }) => position === "pinned")
+              .map(renderChannel)}
+            {channels
+              .filter(
+                ({ position }) => position !== "hidden" && position !== "pinned"
+              )
+              .map(renderChannel)}
             {!channels.length && (
               <p className="text-muted-foreground px-2 text-xs">
                 {loading ? "Loading channels…" : "No channels yet."}
               </p>
             )}
           </SidebarMenu>
+          {hidden.length > 0 && (
+            <details className="mt-2">
+              <summary className="text-muted-foreground cursor-pointer px-2 py-1 text-xs">
+                Hidden channels ({hidden.length})
+              </summary>
+              <SidebarMenu>{hidden.map(renderChannel)}</SidebarMenu>
+            </details>
+          )}
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="border-t">

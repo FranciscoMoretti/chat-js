@@ -1,3 +1,5 @@
+import { channelChange } from "../../../board/lib/workspace/channel";
+import type { ChannelChange } from "../../../board/lib/workspace/channel";
 import type {
   Attachment,
   ChannelView,
@@ -453,6 +455,7 @@ export const createFactoryFixtureTransport = ({
     return await fetch(new URL(path, location.origin), { signal });
   };
 
+  const preferences = new Map<string, ChannelChange>();
   const listChannels = (params: URLSearchParams) => {
     const prefix = params.get("prefix") ?? "";
     const after = params.get("after") ?? "";
@@ -467,7 +470,12 @@ export const createFactoryFixtureTransport = ({
       });
     const page = visible.slice(0, limit);
     return {
-      channels: page,
+      channels: page.map((item) => ({
+        ...item,
+        canManage: true,
+        position: "normal",
+        ...preferences.get(item.path),
+      })),
       cursor: String(cursor),
       next: visible.length > page.length ? (page.at(-1)?.path ?? null) : null,
     };
@@ -960,6 +968,11 @@ export const createFactoryFixtureTransport = ({
 
   const write = async (request: Request, key: string): Promise<Response> => {
     const by = identity;
+    if (key === "/channel-settings") {
+      const change = channelChange.parse(await request.json());
+      preferences.set(change.path, change);
+      return Response.json({ saved: true });
+    }
     if (key === "/me/inbox/read") {
       const change = await parseRequest(
         request,

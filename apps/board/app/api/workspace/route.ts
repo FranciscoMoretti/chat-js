@@ -20,9 +20,11 @@ const change = z.discriminatedUnion("action", [
   }),
 ]);
 
-const reply = (data: unknown, status = 200) => Response.json(data, {
-  status, headers: { "cache-control": "private, no-store" },
-});
+const reply = (data: unknown, status = 200) =>
+  Response.json(data, {
+    status,
+    headers: { "cache-control": "private, no-store" },
+  });
 
 export const GET = async (request: Request) => {
   const member = await authorizeBoard(request);

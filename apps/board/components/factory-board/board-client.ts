@@ -1,9 +1,12 @@
+import type {
+  ChannelChange,
+  WorkspaceChannel,
+} from "../../lib/workspace/channel";
 import type { BoardMember } from "../../lib/workspace/member";
 import { z } from "zod";
 import type {
   Attachment,
   ChannelsPage,
-  ChannelView,
   InboxPage,
   Me,
   MessageView,
@@ -26,6 +29,10 @@ const taskClaimSchema = z.object({ epoch: z.number(), token: z.string() });
 type TaskClaim = z.infer<typeof taskClaimSchema>;
 const taskClaimKey = (id: string, actor: string) =>
   `chatjs:factory-board-claim:${actor}:${id}`;
+
+type WorkspacePage = Omit<ChannelsPage, "channels"> & {
+  channels: WorkspaceChannel[];
+};
 
 interface ReadOptions {
   channel: string;
@@ -138,13 +145,15 @@ export const makeBoardClient = ({
     members: async (signal: AbortSignal) =>
       await call<BoardMember[]>("/members", { signal }),
     me: async (signal: AbortSignal) => await call<Me>("/me", { signal }),
+    changeChannel: async (input: ChannelChange) =>
+      await write("/channel-settings", input),
     channels: async (signal: AbortSignal) => {
-      const channels: ChannelView[] = [];
+      const channels: WorkspaceChannel[] = [];
       let after: string | null = null;
       do {
         // Each page's cursor is required for the next request.
         // oxlint-disable-next-line eslint/no-await-in-loop
-        const page: ChannelsPage = await call<ChannelsPage>(
+        const page: WorkspacePage = await call<WorkspacePage>(
           "/channels",
           { signal },
           { limit: "500", ...(after === null ? {} : { after }) }
