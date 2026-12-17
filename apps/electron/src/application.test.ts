@@ -37,7 +37,7 @@ beforeAll(async () => {
   application = new Script(await result.outputs[0].text());
 });
 
-const launch = async (argv: string[] = []) => {
+const launch = async (argv: string[] = [], restore = false) => {
   // Electron emitters use EventEmitter's API.
   // oxlint-disable-next-line unicorn/prefer-event-target
   const app = Object.assign(new EventEmitter(), {
@@ -138,7 +138,11 @@ const launch = async (argv: string[] = []) => {
           };
         }
         case "./lib/auth-client": {
-          return { electronAuthClient: authClient };
+          return {
+            electronAuthClient: authClient,
+            canRestoreSession: () => restore,
+            rememberSession: mock(() => {}),
+          };
         }
         default: {
           return nodeRequire(id);
@@ -452,4 +456,16 @@ test("auth failures never forward token-bearing provider errors to the renderer"
   const state = await invoke("chatjs:get-auth-state");
   expect(state).toMatchObject({ status: "error" });
   expect(JSON.stringify(state)).not.toContain("sensitive-test-token");
+});
+
+test("a returning user restores the HttpOnly cookie before opening their first thread", async () => {
+  const { cookies, win } = await launch(
+    ["app", "chatjs://open/board/tasks"],
+    true
+  );
+  expect(cookies.set).toHaveBeenCalled();
+  expect(win.loadURL).toHaveBeenCalledWith(`${appUrl}/board/tasks`);
+  expect(cookies.set.mock.invocationCallOrder[0]).toBeLessThan(
+    win.loadURL.mock.invocationCallOrder[0]
+  );
 });

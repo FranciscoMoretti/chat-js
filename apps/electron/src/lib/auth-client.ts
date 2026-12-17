@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   APP_SCHEME,
   APP_URL,
@@ -30,7 +31,19 @@ const memoryStorage = (): {
   };
 };
 
-const electronAuthStorage = app.isPackaged ? storage() : memoryStorage();
+// Two deployments can share an app name. Never transfer their native cookies.
+const originKey = createHash("sha256").update(APP_URL).digest("hex");
+const electronAuthStorage = app.isPackaged
+  ? storage({ configName: `session-${originKey}` })
+  : memoryStorage();
+
+// Keep only a boolean outside the SDK's encrypted storage. First launch and
+// signed-out launches should never prompt to unlock an empty keychain.
+export const canRestoreSession = () =>
+  app.isPackaged && electronAuthStorage.getItem("signedIn") === true;
+export const rememberSession = (signedIn: boolean) => {
+  electronAuthStorage.setItem("signedIn", signedIn);
+};
 
 const electronAuthClient = createAuthClient({
   baseURL: APP_URL,

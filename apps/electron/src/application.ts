@@ -22,7 +22,11 @@ import {
   isSessionTokenCookieName,
 } from "./lib/auth-cookies";
 import type { IpcMainInvokeEvent, MenuItemConstructorOptions } from "electron";
-import { electronAuthClient } from "./lib/auth-client";
+import {
+  electronAuthClient,
+  canRestoreSession,
+  rememberSession,
+} from "./lib/auth-client";
 import { parseAuthRequestOptions } from "./auth-request-options";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -394,6 +398,7 @@ const syncAuthSessionCookies = async (
   );
 
   const cookieHeader = electronAuthClient.getCookie();
+  rememberSession(hasSessionCookie(cookieHeader));
 
   if (!cookieHeader) {
     return;
@@ -698,12 +703,17 @@ const createWindow = (): BrowserWindow => {
     }
   });
 
-  // Avoid touching encrypted auth storage on app launch. On macOS this can
-  // trigger an immediate Keychain prompt before the window even loads, which
-  // feels like a crash. Session sync still runs after explicit auth events.
+  const initialPage = pendingDestination ?? APP_URL;
   void (async () => {
     try {
-      await win.loadURL(pendingDestination ?? APP_URL);
+      if (canRestoreSession()) {
+        await syncAuthSessionCookies(win);
+      }
+    } catch {
+      console.warn("[electron-main] Could not restore the previous session");
+    }
+    try {
+      await win.loadURL(initialPage);
     } catch {
       console.warn("[electron-main] Could not load the configured app");
     }

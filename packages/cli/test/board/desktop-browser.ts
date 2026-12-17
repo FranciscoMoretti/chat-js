@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { createRequire } from "node:module";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { _electron, chromium } from "playwright";
 import type { ElectronApplication, Page } from "playwright";
@@ -33,6 +33,20 @@ const executablePath: unknown = mac
 assert.ok(typeof executablePath === "string");
 const archive = path.join(application, "App.app/Contents/Resources/app.asar");
 const timeout = 30_000;
+// The Mac developer binary is only a launcher. Exercise packaged storage on
+// disk across real process exits without registering the temporary scheme.
+const bootstrap = path.join(companion, "packaged.cjs");
+if (mac) {
+  await writeFile(
+    bootstrap,
+    `
+const {app}=require("electron");
+app.setAppPath(${JSON.stringify(archive)});
+Object.defineProperty(app,"isPackaged",{value:true});
+require(${JSON.stringify(archive)});
+`
+  );
+}
 
 const openBoard = async () => {
   const desktop = await _electron.launch({
@@ -42,13 +56,12 @@ const openBoard = async () => {
       `--user-data-dir=${profile}`,
       "--use-mock-keychain",
       "--password-store=basic",
-      ...(mac ? [archive] : []),
+      ...(mac ? [bootstrap] : []),
     ],
     env: {
       ...environment,
-      // The macOS harness runs the ASAR via the development runtime. An
-      // installed Linux build must ignore a conflicting launch environment.
-      ELECTRON_APP_URL: mac ? origin : "https://untrusted.example.invalid",
+      // A launch environment cannot redirect a packaged session.
+      ELECTRON_APP_URL: "https://untrusted.example.invalid",
       XDG_CONFIG_HOME: profile,
     },
     timeout,
@@ -159,7 +172,9 @@ const verifyNotifications = async (
         super();
         document.documentElement.dataset.notification = title;
         window.addEventListener("activate-alert", () => {
-          this.dispatchEvent(new Event("click"));
+          if (document.documentElement.dataset.notification === title) {
+            this.dispatchEvent(new Event("click"));
+          }
         });
       }
       close() {
@@ -188,8 +203,40 @@ const verifyNotifications = async (
   await page.evaluate(() => {
     Object.defineProperty(document, "hasFocus", { value: () => false });
   });
+  const parent = await page.request.post(
+    `${origin}/api/factory-board/messages`,
+    {
+      headers: { origin, "x-factory-board": "1" },
+      data: { channel, text: "Thread I started" },
+    }
+  );
+  assert.equal(parent.status(), 201);
+  const root = z
+    .object({ message: z.object({ id: z.string() }) })
+    .parse(await parent.json());
+  const headers = { authorization: `Bearer ${secret}` };
+  const reply = await page.request.post(`${origin}/api/board/messages`, {
+    headers,
+    data: { re: root.message.id, text: "Another thought" },
+  });
+  assert.equal(reply.status(), 201);
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-notification",
+    "Thread reply",
+    { timeout }
+  );
+  const task = await page.request.post(`${origin}/api/board/tasks`, {
+    headers,
+    data: { channel, text: "Review this task", for: actor },
+  });
+  assert.equal(task.status(), 201);
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-notification",
+    "Task assigned to you",
+    { timeout }
+  );
   const result = await page.request.post(`${origin}/api/board/messages`, {
-    headers: { authorization: `Bearer ${secret}` },
+    headers,
     data: { channel, text: `Heads up @[${actor}]` },
   });
   assert.equal(result.status(), 201);
@@ -226,18 +273,23 @@ const verifyMembership = async (page: Page) => {
   }
 };
 
-const desktop = await openBoard();
+let desktop = await openBoard();
 try {
   const findPage = () =>
     desktop
       .windows()
       .find((window) => window.url().startsWith(`${origin}/login`));
   await expect.poll(() => findPage() !== undefined, { timeout }).toBe(true);
-  const page = findPage();
+  let page = findPage();
   assert.ok(page);
   page.setDefaultTimeout(timeout);
   assert.equal(await desktop.evaluate(({ app }) => app.getName()), "App");
   await signIn(desktop, page);
+  await desktop.close();
+  desktop = await openBoard();
+  page = await desktop.firstWindow();
+  page.setDefaultTimeout(timeout);
+  await page.getByRole("button", { name: "New channel" }).waitFor();
   await sendAndDownload(page, desktop);
   await verifyNotifications(page, desktop);
   await desktop.evaluate(({ app, BrowserWindow }) => {
@@ -256,6 +308,12 @@ try {
   await page.getByRole("button", { name: "Continue in browser" }).waitFor();
   const result = await page.request.get(`${origin}/board`, { maxRedirects: 0 });
   assert.equal(result.status(), 303);
+  await desktop.close();
+  desktop = await openBoard();
+  page = await desktop.firstWindow();
+  await page
+    .getByRole("button", { name: "Continue in browser" })
+    .waitFor({ timeout });
 } finally {
   await desktop.close();
 }

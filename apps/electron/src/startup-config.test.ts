@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beforeAll, expect, mock, test } from "bun:test";
 import path from "node:path";
 import { Script } from "node:vm";
@@ -103,6 +104,7 @@ test.each([
     ) => options
   );
   const modules = new Map<string, unknown>([
+    ["node:crypto", { createHash }],
     ["../branding.json", branding],
     ["better-auth/client", { createAuthClient }],
     ["@better-auth/electron/client", { electronClient }],
@@ -128,6 +130,9 @@ test.each([
   expect(safeStorage.isEncryptionAvailable()).toBe(isPackaged);
   if (isPackaged) {
     expect(storage).toHaveBeenCalledTimes(1);
+    expect(storage).toHaveBeenCalledWith({
+      configName: `session-${createHash("sha256").update(expectedUrl).digest("hex")}`,
+    });
     expect(plugin.storage).toBe(protectedStorage);
   } else {
     expect(storage).not.toHaveBeenCalled();
