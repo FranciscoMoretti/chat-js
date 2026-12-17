@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { registryResolution } from "#cli/registry/resolution-context";
 import { toolDefinitionSchema } from "../../../registry/metadata";
 
-import { needsDesktopCompanion } from "../helpers/scaffold";
+import { needsDesktopCompanion } from "../helpers/desktop-companion";
 import { planInstallation } from "./installation-plan";
 
 const roots: string[] = [];

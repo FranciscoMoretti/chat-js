@@ -52,6 +52,45 @@ const snapshot = async (root: string) => {
   );
 };
 
+test("status and removal agree on the scaffolded companion of a custom desktop provider", async () => {
+  const root = await fixture();
+  const descriptor = "chatjs/plugins/alpha/plugin.json";
+  const protocol = "app/(auth)/device-login/protocol.ts";
+  const script = "electron/scripts/write-branding.ts";
+  await put(
+    root,
+    descriptor,
+    JSON.stringify({
+      contractVersion: 3,
+      kind: "plugin",
+      id: "alpha",
+      requiresCapabilities: ["desktop"],
+      files: [protocol],
+    })
+  );
+  await put(root, protocol, 'export const id = "alpha";');
+  await put(
+    root,
+    script,
+    'import { id } from "../../app/(auth)/device-login/protocol";'
+  );
+  await put(root, "electron/custom.ts", "export const local = true;");
+  await recordInstalledSource(root, [descriptor, protocol, script]);
+  const report = await installationStatus(root);
+  const [provider] = report.plugins;
+  expect(provider.removalReferences).toEqual([]);
+  expect(provider.files.map((file) => file.path)).toEqual([
+    protocol,
+    descriptor,
+    script,
+  ]);
+  const removal = await removePlugins(root, ["alpha"]);
+  expect(removal.files).toEqual([protocol, descriptor, script]);
+  expect(await readFile(path.join(root, "electron/custom.ts"), "utf-8")).toBe(
+    "export const local = true;"
+  );
+});
+
 const checkStatusInventory = async (): Promise<void> => {
   const root = await fixture();
   const files = [

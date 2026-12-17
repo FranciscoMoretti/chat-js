@@ -1,3 +1,7 @@
+import {
+  verifyDesktopLifecycle,
+  reinstallBoardPlugins,
+} from "./board/plugin-lifecycle";
 import { verifyFileViewers } from "./file-viewers";
 import { testFullInstallation } from "./full-installation";
 import { rejects } from "node:assert/strict";
@@ -565,6 +569,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   const emptyUi = await Bun.file(nodePath.join(minimal, search)).text();
   expect(emptyUi).toContain("installedAppPlugins: readonly UiPlugin[] = []");
   expect(emptyUi).not.toContain("plugins/search");
+  await verifyDesktopLifecycle(minimal, cliEntry);
   const uploadRoot = "chatjs/plugins/attachment-uploads";
   const picker = `${uploadRoot}/use-attachment-picker.ts`;
   expect(await installedFile(picker).exists()).toBe(false);
@@ -701,8 +706,9 @@ it("creates a Board with Search and viewers and replays the worker and migration
     "plugins/search/app-ui"
   );
   expect(await exists(chatSearch)).toBe(false);
+  await reinstallBoardPlugins(minimal, cliEntry);
   await run(minimal, ["bun", "run", "test:types"]);
-});
+}, 300_000);
 
 const gatewaySource = (gateway: string): string => {
   if (gateway === "acme") {

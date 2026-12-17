@@ -41,10 +41,10 @@ import { intro, outro } from "@clack/prompts";
 import { choose, promptAuth, promptProjectName } from "#cli/helpers/prompts";
 import { readFile, writeFile } from "node:fs/promises";
 import {
+  desktopCompanionTargets,
   needsDesktopCompanion,
-  scaffoldElectron,
-  scaffoldFromGit,
-} from "#cli/helpers/scaffold";
+} from "#cli/helpers/desktop-companion";
+import { scaffoldElectron, scaffoldFromGit } from "#cli/helpers/scaffold";
 import type { Command } from "commander";
 import type { ReadonlyInput } from "#cli/helpers/readonly-input";
 import { buildConfigTs } from "#cli/helpers/config-builder";
@@ -454,6 +454,9 @@ const installRegistryItems = async (
     );
     await recordInstalledSource(project.targetDir, [
       ...plannedSourceTargets(plan),
+      ...(needsDesktopCompanion(plan.plugins)
+        ? await desktopCompanionTargets(packageManager)
+        : []),
       ...(await optionalDirectoryFiles(project.targetDir, "chatjs/core")),
       ...(await optionalDirectoryFiles(project.targetDir, "chatjs/providers")),
       "app.config.ts",

@@ -1,3 +1,4 @@
+import { preflight } from "#cli/utils/preflight";
 import { lockInstallation } from "#cli/utils/installation-files";
 import {
   checkHostImports,
@@ -19,7 +20,11 @@ import {
   createCatalog,
 } from "../../../registry/create-catalog";
 import { existsSync } from "node:fs";
-import { needsDesktopCompanion, scaffoldElectron } from "#cli/helpers/scaffold";
+import {
+  desktopCompanionTargets,
+  needsDesktopCompanion,
+} from "#cli/helpers/desktop-companion";
+import { scaffoldElectron } from "#cli/helpers/scaffold";
 import { assertUiCompatibility } from "#cli/utils/ui-compatibility";
 import { readInstalledPlugins } from "#cli/utils/installed-plugins";
 import { configureSandboxProvider } from "#cli/helpers/sandbox-provider";
@@ -271,21 +276,49 @@ const printSetupRequirements = (setup: ReadonlyNative<AddSetup>): void => {
   }
 };
 
-const scaffoldDesktopCompanion = async (
+const prepareDesktopCompanion = async (
   cwd: string,
-  plan: ReadonlyNative<InstallationPlan>
-): Promise<void> => {
-  if (needsDesktopCompanion(plan.plugins)) {
-    if (!existsSync(path.join(cwd, "electron"))) {
-      await scaffoldElectron(cwd, {
-        packageManager: inferPackageManager(cwd),
-        projectName: path.basename(cwd),
-      });
-    }
-    log.info(
-      `Run the web app first, then: cd electron && ${inferPackageManager(cwd)} install && ${inferPackageManager(cwd)} run dev`
+  plugins: readonly PluginInput[]
+) => {
+  const enabled = needsDesktopCompanion(plugins);
+  const manager = inferPackageManager(cwd);
+  const manifest = "electron/package.json";
+  if (enabled) {
+    await preflight(cwd, [manifest]);
+  }
+  const targets =
+    enabled && !existsSync(path.join(cwd, manifest))
+      ? await desktopCompanionTargets(manager)
+      : [];
+  if (targets.length) {
+    await preflight(cwd, targets);
+  }
+  const collision = targets.find((file) => existsSync(path.join(cwd, file)));
+  if (collision !== undefined) {
+    throw new Error(
+      `Cannot scaffold Electron over existing ${collision}. Move it before adding Desktop.`
     );
   }
+  return {
+    targets,
+    print: () => {
+      if (enabled) {
+        log.info(
+          `Run the web app first, then: cd electron && ${manager} install && ${manager} run dev`
+        );
+      }
+    },
+    rollbackTargets: targets.length ? ["tsconfig.json"] : [],
+    install: async () => {
+      if (targets.length) {
+        await scaffoldElectron(cwd, {
+          packageManager: manager,
+          projectName: path.basename(cwd),
+          reuseDirectory: true,
+        });
+      }
+    },
+  };
 };
 
 const exportAddSelection = async (
@@ -510,6 +543,7 @@ export const add = selectionCommand("add")
         }
         await using _lock = await lockInstallation(cwd);
         await setup.verifyOwnership?.();
+        const companion = await prepareDesktopCompanion(cwd, plan.plugins);
         await installPlan(
           cwd,
           plan,
@@ -541,6 +575,7 @@ export const add = selectionCommand("add")
               );
             },
             managedTargets: [
+              ...companion.targets,
               ...(selectedGateway
                 ? ["chatjs/providers/gateway-defaults.ts"]
                 : []),
@@ -551,6 +586,7 @@ export const add = selectionCommand("add")
             overwrite: options.overwrite,
             reviewedReceipt: setup.reviewedReceipt,
             rollbackTargets: [
+              ...companion.rollbackTargets,
               ...(hasNonEmptyValue(configEdit) ? ["agent.config.ts"] : []),
               ...(selectedGateway || selectedStorage || selectedSandbox
                 ? [".env.example"]
@@ -558,6 +594,7 @@ export const add = selectionCommand("add")
             ],
           },
           async (): Promise<void> => {
+            await companion.install();
             if (selectedSandbox) {
               await configureSandboxProvider(cwd, selectedSandbox);
             }
@@ -576,7 +613,7 @@ export const add = selectionCommand("add")
             });
           }
         );
-        await scaffoldDesktopCompanion(cwd, plan);
+        companion.print();
         warnMissingPluginMounts(cwd, plan.plugins);
         printSetupRequirements(setup);
         log.success(

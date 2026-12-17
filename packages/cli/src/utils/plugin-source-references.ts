@@ -97,6 +97,11 @@ export const findSourceReferences = async (
         continue;
       }
       const file = path.posix.join(directory, entry.name);
+      // Forge emits signed bundles with framework symlinks. Its ignored output
+      // directory contains no application source. Still reject symlinked roots.
+      if (file === "electron/out" && entry.isDirectory()) {
+        continue;
+      }
       if (excluded.has(file) || installationBackup.test(file)) {
         continue;
       }

@@ -1,3 +1,5 @@
+import { strict as assert } from "node:assert";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { run } from "../run-command";
 import { model } from "./model";
@@ -24,6 +26,20 @@ await withBoard(
         BOARD_TEST_SECRET: env.FACTORY_BOARD_SECRET,
       }
     );
+    // A fresh installation must be removable even after a real Forge build.
+    const cli = path.resolve(cwd, "../cli/node_modules/chat-js/dist/index.js");
+    await run(cwd, ["node", cli, "remove", "desktop", "--yes"]);
+    assert.equal(
+      existsSync(path.join(companion, "scripts/write-branding.ts")),
+      false
+    );
+    assert.equal(existsSync(path.join(companion, "package.json")), false);
+    assert.equal(
+      existsSync(path.join(cwd, "app/(auth)/device-login/protocol.ts")),
+      false
+    );
+    assert.equal(existsSync(path.join(companion, "out")), true);
+    assert.equal(existsSync(path.join(companion, "node_modules")), true);
   },
   { desktop: true, postgres: true, modelURL: new URL("/v1", gateway.url).href }
 );

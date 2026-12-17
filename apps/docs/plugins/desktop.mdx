@@ -13,7 +13,7 @@ For Chat or Board, choose **App → Interface → Electron desktop app** in Crea
 bunx chat-js@beta add desktop
 ```
 
-The CLI installs `chatjs/plugins/desktop/`, its `/device-login` route, and authentication registrations. It also creates an `electron/` companion directory when one does not already exist. Adding the plugin again preserves an existing companion. Desktop adds no database tables or migrations.
+The CLI installs `chatjs/plugins/desktop/`, its `/device-login` route, and authentication registrations. It also scaffolds `electron/` unless you already have a companion with its own `electron/package.json`. Desktop adds no database tables or migrations.
 
 Start your web app, then launch the companion in another terminal.
 
@@ -25,6 +25,12 @@ bun run dev
 
 The companion loads `http://localhost:3000` in development. Set `ELECTRON_APP_URL` when your local app runs at another address. Packaged builds use the embedded app origin. See [Desktop Distribution](/deployment/desktop) for icons, installers, signing, and releases.
 
+## Remove and reinstall
+
+Run `bunx chat-js@beta remove desktop --dry-run` to review the files the CLI owns. Removing Desktop removes the sign-in route, registrations and scaffolded companion sources. It leaves your application code, dependencies and build output in place. The CLI does not claim a companion you supplied yourself.
+
+If you edited the generated companion, removal stops until you pass `--backup`. Backups are stored under `chatjs/removed-plugins/`. Reinstall with `bunx chat-js@beta add desktop`, then reapply any customizations from the backup.
+
 ## Authentication
 
 Board enforces the same verified email and membership checks for desktop and web requests. Completing browser sign-in does not grant access to a Board.
@@ -32,6 +38,8 @@ Board enforces the same verified email and membership checks for desktop and web
 The native login and registration pages open your default browser. The browser performs the ordinary social sign-in and hands the session back through Better Auth's Electron integration with PKCE. If you are already signed in in the browser, you can continue with that account.
 
 The plugin allows `/device-login` and login or registration requests carrying its `client_id` through the app's login redirect. Better Auth still validates the transfer and exchange. The server accepts only the exact synthetic origin for your configured desktop protocol.
+
+Packaged builds restore the session for the configured origin before opening a link. Development builds keep the session in memory.
 
 Native sign-out runs through the preload bridge. A failed native sign-out leaves the current page in place and reports the failure. Successful sign-out clears the app's caches and navigates to login. A later session-refresh failure does not undo a completed sign-out.
 

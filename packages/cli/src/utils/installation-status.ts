@@ -1,3 +1,4 @@
+import { installedDesktopSources } from "#cli/helpers/desktop-companion";
 import { applications } from "../../../registry/applications";
 import { installedApp } from "./installed-app";
 import {
@@ -63,6 +64,7 @@ export const installationStatus = async (
         ...new Set([
           `chatjs/plugins/${plugin.id}/plugin.json`,
           ...pluginSourceFiles(plugin),
+          ...installedDesktopSources([plugin], receipt),
           ...(await directoryFiles(cwd, `chatjs/plugins/${plugin.id}`)),
         ]),
       ].toSorted();
