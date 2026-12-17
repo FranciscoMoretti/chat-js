@@ -1,6 +1,6 @@
 "use client";
 
-import { useAttachmentPicker } from "@/chatjs/core/uploads/use-attachment-picker";
+import { attachmentUploads } from "@/integrations/chat/uploads";
 
 import type {
   ComponentProps,
@@ -101,19 +101,15 @@ const CapableComposer = ({
       current.filter((file) => file.url !== attachment.url)
     );
   };
-  const uploads = useAttachmentPicker({
+  const target = React.useRef<HTMLFieldSetElement>(null);
+  const uploads = attachmentUploads.usePicker({
+    target,
     disabled: Boolean(uploadLocked) || !files.enabled,
     onFiles: files.enqueue,
   });
   return (
-    <div
-      {...{
-        "aria-label": "Message composer",
-        role: "group",
-        ...uploads.rootProps,
-      }}
-    >
-      {files.enabled && <input {...uploads.inputProps} />}
+    <fieldset ref={target} className="min-w-0" aria-label="Message composer">
+      {uploads && <input {...uploads.inputProps} />}
       <Composer
         {...props}
         attachments={
@@ -136,7 +132,7 @@ const CapableComposer = ({
               selectedModelId={models[0]?.id ?? ""}
               selectedTool={selectedTool}
               onToolChange={onToolChange}
-              onAttach={files.enabled ? uploads.open : uploadsOmitted}
+              onAttach={uploads?.open ?? uploadsOmitted}
             />
             <ActiveTool
               selectedTool={selectedTool}
@@ -164,7 +160,7 @@ const CapableComposer = ({
             : "The selected model does not support all attached files."}
         </p>
       )}
-    </div>
+    </fieldset>
   );
 };
 

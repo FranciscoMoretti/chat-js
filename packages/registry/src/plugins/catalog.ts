@@ -17,7 +17,10 @@ import { followupSuggestionsItem } from "./followup-suggestions/manifest";
 import { feedbackItem } from "./feedback/manifest";
 import { projectsItem } from "./projects/manifest";
 import { mcpItem } from "./mcp/manifest";
-import { attachmentUploadsItem } from "./attachment-uploads/manifest";
+import {
+  boardAttachmentUploadsItem,
+  attachmentUploadsItem,
+} from "./attachment-uploads/manifest";
 
 export const pluginItems = [
   imageViewerItem,
@@ -41,4 +44,5 @@ export const pluginItems = [
   sharingItem,
   mcpItem,
   attachmentUploadsItem,
+  boardAttachmentUploadsItem,
 ];

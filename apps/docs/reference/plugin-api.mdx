@@ -168,7 +168,7 @@ Keep the app’s plugin provider around the customized layout. Chat uses `ChatPl
 | Feedback | Render `MessageActions` on assistant messages with the branch ID, message ID and disabled state. |
 | Projects | Keep `SidebarSections`, `ChatActions` and `ChatBreadcrumbs` in the navigation and chat menus. |
 
-Board exposes `ThreadSearch` from `@/components/board-slots`. Supply the active channel, thread loader, query key and navigation callbacks as shown in [Build a plugin](/plugins/build). Both apps expose `FileViewerActions` from `@/components/file-viewer-actions`.
+Board exposes `ThreadSearch` and `BoardAttachmentControls` from `@/components/board-slots`. For Search, supply the active channel, thread loader, query key and navigation callbacks as shown in [Build a plugin](/plugins/build). For attachment controls, pass the composer element ref as `target`, `disabled`, `count`, `maxFiles`, `maxBytes` and `onFiles(files, error?)`. Return the selected files to the draft through that callback. Board owns delivery, authorization and retry IDs. Both apps expose `FileViewerActions` from `@/components/file-viewer-actions`.
 
 An exported slot alone produces no UI. The CLI reads direct `slot(Target, Component)` calls in `app-ui.ts` and `layout-ui.ts`, including aliased imports. It looks for value references to that slot in application code. A type reference or `Target.useHasContent()` alone does not render it. When `add` or `sync` cannot find an expected mount, it warns and leaves your layout untouched. Restore the typed mount where it belongs, or check that your wrapper actually renders it. Static checks cannot tell whether a conditional branch renders. Verify navigation and interactions in the browser.
 

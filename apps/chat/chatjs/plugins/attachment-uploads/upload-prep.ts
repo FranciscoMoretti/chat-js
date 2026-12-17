@@ -1,5 +1,6 @@
 // Utilities for client-side file preparation prior to upload
 
+import { fileBatch } from "@/chatjs/plugins/attachment-uploads/file-batch";
 import imageCompression from "browser-image-compression";
 
 const FILE_EXTENSION_REGEX = /\.[^.]+$/u;
@@ -105,28 +106,20 @@ export const processFilesForUpload = async (
     } else if (file.type.startsWith("image/")) {
       // oxlint-disable-next-line no-await-in-loop -- Compress one image at a time to bound browser worker and memory use.
       const maybeCompressed = await compressImageIfNeeded(file, options);
-      if (maybeCompressed.size > maxBytes) {
-        stillOversized.push(file);
-      } else {
-        prepared.push(maybeCompressed);
-      }
+      prepared.push(maybeCompressed);
     } else if (file.type === "application/pdf") {
-      if (file.size > maxBytes) {
-        stillOversized.push(file);
-      } else {
-        prepared.push(file);
-      }
+      prepared.push(file);
     } else {
       unsupportedFiles.push(file);
     }
   }
-
+  const batch = fileBatch(prepared, maxBytes, 16 - attachmentCount);
   return {
-    files: prepared,
-    stillOversized,
+    files: batch.files,
+    stillOversized: batch.rejected,
     unsupportedFiles,
     error:
-      stillOversized.length > 0 || unsupportedFiles.length > 0
+      batch.rejected.length > 0 || unsupportedFiles.length > 0
         ? "Some files could not be attached. Use images or PDFs within the upload size limit."
         : undefined,
   };

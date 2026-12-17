@@ -1,3 +1,4 @@
+import type { ComponentPropsWithRef, RefObject } from "react";
 import type { DraftAttachment } from "@/lib/eve/draft";
 
 /** Installed once; only filters the picker. Core retains catalog and eligibility. */
@@ -21,6 +22,14 @@ interface AttachmentUploadBehavior {
 }
 
 interface AttachmentUploadIntegration {
+  usePicker: (input: {
+    target: RefObject<HTMLElement | null>;
+    disabled: boolean;
+    onFiles: AttachmentUploadBehavior["enqueue"];
+  }) => {
+    inputProps: ComponentPropsWithRef<"input">;
+    open: (accept: string, capture?: "user" | "environment") => void;
+  } | null;
   useUploads: (input: AttachmentUploadInput) => AttachmentUploadBehavior;
 }
 

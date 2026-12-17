@@ -6,6 +6,7 @@ export const attachmentUploads: AttachmentUploadIntegration = selectIntegration(
   "attachment uploads",
   installedUploads
 ) ?? {
+  usePicker: () => null,
   useUploads: () => ({
     enabled: false,
     busy: false,
