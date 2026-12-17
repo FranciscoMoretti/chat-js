@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore, useTransition } from "react";
+import { deviceNotificationsEnabled, notificationKey } from "@/lib/workspace/notifications";
 import { Button } from "@/components/ui/button";
 
 const listen = (refresh: () => void) => {
@@ -9,16 +10,10 @@ const listen = (refresh: () => void) => {
 };
 
 export const DeviceNotifications = ({ userId }: { userId: string }) => {
-  const key = `board.notifications.enabled:${userId}`;
+  const key = notificationKey(userId);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
-  const enabled = useSyncExternalStore(listen, () => {
-    try {
-      return "Notification" in window && Notification.permission === "granted" && localStorage.getItem(key) === "true";
-    } catch {
-      return false;
-    }
-  }, () => false);
+  const enabled = useSyncExternalStore(listen, () => deviceNotificationsEnabled(userId), () => false);
   const toggle = async () => {
     try {
       if (!enabled && (await Notification.requestPermission()) !== "granted") {

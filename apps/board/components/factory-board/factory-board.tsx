@@ -7,7 +7,13 @@ import {
 } from "@tanstack/react-query";
 import { compileAccess } from "@vercel/board/access";
 import type { MessageView } from "@vercel/board";
-import { startTransition, useCallback, useEffect, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from "react";
 import type { ComponentProps } from "react";
 import type { AccountMenu } from "@/components/account-menu";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -29,6 +35,12 @@ interface BoardProps {
   initialLocation: BoardLocation;
   channelPrefix: string;
   fixture?: FactoryBoardClient;
+  onBoardEvent?: (
+    data: string,
+    actor: string,
+    board: FactoryBoardClient,
+    signal: AbortSignal
+  ) => void;
 }
 
 const BoardPanel = ({
@@ -38,6 +50,7 @@ const BoardPanel = ({
   initialLocation,
   channelPrefix,
   installed,
+  onBoardEvent,
 }: Omit<BoardProps, "fixture"> & {
   board: FactoryBoardClient;
   installed: boolean;
@@ -125,6 +138,13 @@ const BoardPanel = ({
       window.removeEventListener("keydown", onKey);
     };
   }, [hasSearch, location, navigate]);
+  const receive = useEffectEvent(
+    (event: MessageEvent<string>, signal: AbortSignal) => {
+      if (data.me) {
+        onBoardEvent?.(event.data, data.me.actor, board, signal);
+      }
+    }
+  );
   useEffect(() => {
     if (!installed) {
       return () => {
@@ -141,10 +161,15 @@ const BoardPanel = ({
         });
       }, 150);
     };
-    events.addEventListener("board", refreshOnEvent);
+    const controller = new AbortController();
+    events.addEventListener("board", (event: MessageEvent<string>) => {
+      refreshOnEvent();
+      receive(event, controller.signal);
+    });
     events.addEventListener("open", refreshOnEvent);
     return () => {
       clearTimeout(timer);
+      controller.abort();
       events.close();
     };
   }, [cache, installed]);
