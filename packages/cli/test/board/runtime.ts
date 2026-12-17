@@ -27,7 +27,8 @@ const install = async (
   root: string,
   env: NodeJS.ProcessEnv,
   desktop: boolean,
-  postgres: boolean
+  postgres: boolean,
+  eve: readonly string[]
 ) => {
   await run(registry, ["bun", "run", "build"]);
   await run(cli, ["bun", "run", "build"]);
@@ -64,6 +65,7 @@ const install = async (
       storage: { source: "fs" },
     }),
     agent: { defaultTools: false },
+    ...(eve.length > 0 && { eve }),
     gateway: "openai-compatible",
     plugins: [
       "search",
@@ -237,7 +239,17 @@ export interface InstalledBoard {
 
 export const withBoard = async (
   test: (board: InstalledBoard) => Promise<void>,
-  { desktop = false, postgres = false, modelURL = "http://127.0.0.1:1/v1" } = {}
+  {
+    desktop = false,
+    postgres = false,
+    modelURL = "http://127.0.0.1:1/v1",
+    eve = [],
+  }: {
+    desktop?: boolean;
+    postgres?: boolean;
+    modelURL?: string;
+    eve?: readonly string[];
+  } = {}
 ) => {
   const root = await mkdtemp(pathModule.join(tmpdir(), "chatjs-board-"));
   const cwd = pathModule.join(root, "app");
@@ -250,7 +262,7 @@ export const withBoard = async (
     NEXT_TELEMETRY_DISABLED: "1",
   };
   try {
-    await install(root, base, desktop, postgres);
+    await install(root, base, desktop, postgres, eve);
     const pg = await database(root, base);
     try {
       const url = `http://${host}:${await freePort()}`;

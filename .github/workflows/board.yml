@@ -41,6 +41,8 @@ jobs:
           bun packages/cli/test/board/operations.ts
       - name: Local Board and EVE worker
         run: bun packages/cli/test/board/run.ts
+      - name: Board research reports
+        run: bun packages/cli/test/board/research.ts
       - name: Board desktop
         run: xvfb-run -a bun packages/cli/test/board/desktop.ts
       - name: Self-hosted Postgres Board

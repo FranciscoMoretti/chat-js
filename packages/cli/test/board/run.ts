@@ -18,9 +18,12 @@ import { seed, signIn } from "./seed";
 const selfHosted = process.argv.includes("--postgres");
 const scenario = workerScenario();
 const calls = { title: 0, suggestions: 0 };
-const gateway = model((kind) => {
-  calls[kind] += 1;
-}, scenario.intercept);
+const gateway = model({
+  record: (kind) => {
+    calls[kind] += 1;
+  },
+  intercept: scenario.intercept,
+});
 try {
   await withBoard(
     async (board) => {

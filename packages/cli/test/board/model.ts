@@ -8,10 +8,16 @@ export const questions = [
   "Who should review it?",
 ];
 export const title = "Flower Review";
-export const model = (
-  record?: (kind: "title" | "suggestions") => void,
-  intercept?: (body: string) => Promise<Response | null>
-) =>
+interface GatewayOptions {
+  record?: (kind: "title" | "suggestions") => void;
+  intercept?: (body: string) => Promise<Response | null>;
+  script?: (
+    messages: string,
+    tools: readonly { name: string; parameters?: unknown }[]
+  ) => string | { name: string; input: object };
+}
+
+export const model = ({ record, intercept, script }: GatewayOptions = {}) =>
   Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -34,10 +40,21 @@ export const model = (
         stream,
         model: modelId,
         messages,
+        tools,
       } = z
         .object({
           model: z.enum(["gpt-5-mini", "gpt-5-nano"]),
           messages: z.array(z.unknown()),
+          tools: z
+            .array(
+              z.object({
+                function: z.object({
+                  name: z.string(),
+                  parameters: z.unknown(),
+                }),
+              })
+            )
+            .optional(),
           stream: z.boolean().optional(),
         })
         .parse(await request.json());
@@ -64,7 +81,32 @@ export const model = (
           content = title;
         }
       }
-      const message = { role: "assistant", content };
+      const result =
+        modelId === "gpt-5-mini"
+          ? script?.(
+              JSON.stringify(messages),
+              (tools ?? []).map((tool) => tool.function)
+            )
+          : undefined;
+      const message =
+        typeof result === "object"
+          ? {
+              role: "assistant",
+              content: null,
+              tool_calls: [
+                {
+                  index: 0,
+                  id: `call_${crypto.randomUUID()}`,
+                  type: "function",
+                  function: {
+                    name: result.name,
+                    arguments: JSON.stringify(result.input),
+                  },
+                },
+              ],
+            }
+          : { role: "assistant", content: result ?? content };
+      const end = typeof result === "object" ? "tool_calls" : "stop";
       const usage = {
         prompt_tokens: 6,
         completion_tokens: 4,
@@ -73,13 +115,13 @@ export const model = (
       if (stream !== true) {
         return Response.json({
           ...completion,
-          choices: [{ index: 0, message, finish_reason: "stop" }],
+          choices: [{ index: 0, message, finish_reason: end }],
           usage,
         });
       }
       const events = [
         { index: 0, delta: message, finish_reason: null },
-        { index: 0, delta: {}, finish_reason: "stop" },
+        { index: 0, delta: {}, finish_reason: end },
       ].map(
         (choice) =>
           `data: ${JSON.stringify({ ...completion, object: "chat.completion.chunk", choices: [choice], usage })}\n\n`
