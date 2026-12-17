@@ -2,6 +2,8 @@
 
 import { startTransition, useRef } from "react";
 import { Clock, ListTodo } from "@/components/app-icons";
+import { expandMentions } from "../../lib/workspace/mentions";
+import { useBoardMentions } from "./board-mentions";
 import { BoardAttachmentControls } from "@/components/board-slots";
 import { useBoardDraft } from "./board-drafts";
 import { Composer } from "@/components/composer/composer";
@@ -52,6 +54,14 @@ export const BoardComposer = ({
   const { files, busy, task, scheduling, sendAt, boardOnly } = draft;
   const target = useRef<HTMLDivElement>(null);
 
+  const mentions = useBoardMentions(
+    board,
+    draft.text,
+    draft.mentions,
+    (text, selected) => {
+      edit({ text, mentions: selected ?? draft.mentions });
+    }
+  );
   const send = async () => {
     if (busy || readOnly) {
       return;
@@ -86,7 +96,7 @@ export const BoardComposer = ({
       const destination = thread === undefined ? { channel } : { re: thread };
       const input = {
         id,
-        text: draft.text.trim(),
+        text: expandMentions(draft.text.trim(), draft.mentions),
         attachments,
         noSync: boardOnly,
       };
@@ -117,7 +127,12 @@ export const BoardComposer = ({
   return (
     <div
       ref={target}
-      className="shrink-0 px-4 pt-2 pb-4"
+      className="relative shrink-0 px-4 pt-2 pb-4"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          mentions.close();
+        }
+      }}
       data-testid={thread === undefined ? "channel-composer" : "reply-composer"}
     >
       {scheduling && (
@@ -130,6 +145,7 @@ export const BoardComposer = ({
           }}
         />
       )}
+      {mentions.menu}
       <ComposerStatus readOnly={readOnly} error={draft.error} />
       <Composer
         label={thread === undefined ? "Message" : "Reply"}
@@ -139,9 +155,9 @@ export const BoardComposer = ({
             : "Reply to thread…"
         }
         draft={draft.text}
-        onDraftChange={(text) => {
-          edit({ text });
-        }}
+        editorRef={mentions.editor}
+        onEditorKeyDown={mentions.onKeyDown}
+        onDraftChange={mentions.change}
         onSubmit={() => {
           startTransition(send);
         }}

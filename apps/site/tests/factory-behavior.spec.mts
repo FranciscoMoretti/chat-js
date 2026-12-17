@@ -399,3 +399,33 @@ test("Board attachment input is optional and isolates paste, drop and limits by 
     page.getByRole("link", { name: "Download costs.csv" })
   ).toBeVisible();
 });
+
+test("Board completes mentions in the current editor and keeps the thread open on Escape", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto(boardThread);
+  const reply = page.getByRole("textbox", { name: "Reply", exact: true });
+  await reply.fill("Ask @");
+  const menu = page.getByRole("listbox", { name: "Mention a member" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(reply).toBeVisible();
+  await reply.fill("Ask @ad");
+  await expect(menu.getByRole("option")).toHaveCount(1);
+  await uiVerify.snapshot("Board reply mentions");
+  await page.screenshot({ path: testInfo.outputPath("board-mentions.png") });
+  await page.keyboard.press("Enter");
+  await expect(reply).toHaveValue("Ask @ada ");
+  await reply.pressSequentially("about release notes");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByText("Ask @ada about release notes", { exact: true })
+  ).toBeVisible();
+  await reply.fill("Email ada@example.com");
+  await expect(menu).toHaveCount(0);
+});

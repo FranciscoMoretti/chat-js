@@ -168,3 +168,12 @@ export const useBoardThread = (board: FactoryBoardClient, id: string) =>
     queryFn: async ({ signal }) => await board.thread(id, signal),
     refetchInterval: pollMs,
   });
+
+export const useBoardMembers = (board: FactoryBoardClient) => {
+  const members = useQuery({
+    queryKey: [...queryRoot, "members"],
+    queryFn: async ({ signal }) => await board.members(signal),
+    staleTime: 60_000,
+  });
+  return members.data ?? [];
+};
