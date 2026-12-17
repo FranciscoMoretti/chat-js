@@ -145,12 +145,16 @@ const database = async (root: string, env: NodeJS.ProcessEnv) => {
 };
 
 const start = (cwd: string, env: NodeJS.ProcessEnv) => {
-  const child = spawn("bun", ["run", "dev"], {
-    cwd,
-    env,
-    detached: true,
-    stdio: ["ignore", "inherit", "inherit"],
-  });
+  const child = spawn(
+    "bun",
+    ["run", env.NODE_ENV === "production" ? "start" : "dev"],
+    {
+      cwd,
+      env,
+      detached: true,
+      stdio: ["ignore", "inherit", "inherit"],
+    }
+  );
   const done = once(child, "exit");
   return {
     async ready() {
@@ -195,11 +199,11 @@ const start = (cwd: string, env: NodeJS.ProcessEnv) => {
   };
 };
 
-interface InstalledBoard {
+export interface InstalledBoard {
   cwd: string;
   url: string;
   env: NodeJS.ProcessEnv;
-  restart: () => Promise<void>;
+  restart: (mode?: "development" | "production") => Promise<void>;
 }
 
 export const withBoard = async (
@@ -254,9 +258,13 @@ export const withBoard = async (
           cwd,
           url,
           env,
-          async restart() {
+          async restart(mode = "development") {
             await app.stop();
-            app = start(cwd, env);
+            const nextEnv = { ...env, NODE_ENV: mode };
+            if (mode === "production") {
+              await run(cwd, ["bun", "run", "factory:build"], 480_000, nextEnv);
+            }
+            app = start(cwd, nextEnv);
             await app.ready();
           },
         });
