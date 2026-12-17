@@ -188,9 +188,9 @@ export const BoardComposer = ({
       <Composer
         label={thread === undefined ? "Message" : "Reply"}
         placeholder={
-          channelName !== undefined
-            ? `Message #${channelName}…`
-            : "Reply to thread…"
+          channelName === undefined
+            ? "Reply to thread…"
+            : `Message #${channelName}…`
         }
         draft={draft.text}
         editorRef={mentions.editor}

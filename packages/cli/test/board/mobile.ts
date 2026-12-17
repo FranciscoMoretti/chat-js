@@ -3,7 +3,7 @@ import type { BrowserType } from "playwright/test";
 
 const expect = check.configure({ timeout: 12_000 });
 const docs = "/board/c/workspace/docs";
-const [, , baseURL, storageState] = process.argv;
+const [baseURL, storageState] = process.argv.slice(2);
 if (!baseURL || !storageState) {
   throw new Error("Pass the installed Board URL and signed-in member state");
 }

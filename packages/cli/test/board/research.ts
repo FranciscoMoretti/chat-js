@@ -95,8 +95,8 @@ const read = async (page: Page, id: string) => {
 };
 const verify = async (page: Page, subject: string) => {
   // A teammate can still read and download source files with no UI plugins.
-  const source = Buffer.from("subject,version\n" + subject + ",1\n");
-  const filename = subject + ".csv";
+  const source = Buffer.from(`subject,version\n${subject},1\n`);
+  const filename = `${subject}.csv`;
   const upload = await page.request.post("/api/workspace/board/attachments", {
     headers: {
       ...headers,
@@ -141,8 +141,11 @@ const verify = async (page: Page, subject: string) => {
   ).toHaveCount(0);
   const link = thread.getByRole("link", { name: `Download ${filename}` });
   const href = await link.getAttribute("href");
-  if (!href) throw new Error("Missing source file link");
-  expect(await (await page.request.get(href)).body()).toEqual(source);
+  if (href === null) {
+    throw new Error("Missing source file link");
+  }
+  const download = await page.request.get(href);
+  expect(await download.body()).toEqual(source);
   // Streamdown's safe link asks the user to confirm before opening another site.
   await thread
     .getByRole("button", { name: "Fixture source" })
