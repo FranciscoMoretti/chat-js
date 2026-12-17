@@ -6,7 +6,7 @@ import { threadRepos } from "../../lib/github";
 import { selfHostedBoard } from "../../lib/local-board";
 import { repoName } from "../../lib/onboard";
 import { factoryClient } from "../../lib/board/board-client";
-import { threadOf } from "../lib/board";
+import { authenticatedBoardThread } from "../lib/board";
 import { agentBoard } from "../lib/vb-tool";
 
 const repo = z.string().transform((name, ctx) => {
@@ -28,7 +28,7 @@ export default defineTool({
     if (!selfHostedBoard) return "Use the Factory’s GitHub CLI on Vercel.";
     const config = directGitHubConfig();
     if (!config) return "Configure the Factory GitHub App before using this tool.";
-    const thread = threadOf(ctx.session);
+    const thread = authenticatedBoardThread(ctx.session);
     if (!thread) return "A Board thread is required for GitHub access.";
     const { message } = await agentBoard(factoryClient).thread(thread);
     const target = threadRepos(message, repoChannels)

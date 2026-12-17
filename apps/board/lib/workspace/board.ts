@@ -21,6 +21,14 @@ export const boardPrincipal = async () => {
   return identity.principal;
 };
 
+export const memberActor = async (member: BoardAccess) => {
+  const [principal, account] = await Promise.all([
+    boardPrincipal(),
+    boardAccount(member.user),
+  ]);
+  return `${principal}+${account.handle}`;
+};
+
 export const agentActor = async () =>
   `${await boardPrincipal()}+${agentProfile}`;
 

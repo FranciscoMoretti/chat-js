@@ -1,21 +1,26 @@
-import { vercelOidc, type AuthFn } from "eve/channels/auth";
-import { factoryPrincipal, selfHostedBoard, verifyFactoryWake } from "../../lib/local-board";
+import { extractBearerToken, verifyVercelOidc, type AuthFn } from "eve/channels/auth";
+import { factoryPrincipal, usesBoardServiceAuth, verifyFactoryWake } from "../../lib/local-board";
 
-const boardService: AuthFn = (request) => {
-  const auth = request.headers.get("authorization");
-  if (!auth?.startsWith("Bearer ") || !verifyFactoryWake(auth.slice(7))) return null;
-  return { principalId: factoryPrincipal, principalType: "service", authenticator: "factory-board", attributes: {} };
-};
 import { defaultEveAuth, eveChannel } from "eve/channels/eve";
 import { reply } from "eve/events";
 import { boardReplyState, directReply, directMentionHistoryId, replyAfterDelivery } from "../lib/direct-reply";
 import { publishBoardAnswer } from "../lib/publish-answer";
-import { authenticatedBoardThread, wakeContext } from "../lib/board";
+import { authenticatedBoardThread, boardRuntime, wakeContext } from "../lib/board";
+
+const boardService: AuthFn = async (request) => {
+  const token = extractBearerToken(request.headers.get("authorization"));
+  if (usesBoardServiceAuth()) {
+    if (!verifyFactoryWake(token)) return null;
+    return { principalId: factoryPrincipal, principalType: "service", authenticator: "factory-board", attributes: {} };
+  }
+  const verified = await verifyVercelOidc(token);
+  return verified.ok && boardRuntime(verified.sessionAuth) ? verified.sessionAuth : null;
+};
 
 // Where the board's watcher reaches the agent. A message that lands during a turn steers it (eve's
 // default), so a burst of replies costs no extra turns.
 export default eveChannel({
-  auth: selfHostedBoard ? [boardService] : [boardService, vercelOidc()],
+  auth: [boardService],
   // The thread a wake-up names is kept on the session, where the agent's tools read it.
   onMessage(ctx) {
     const auth = defaultEveAuth(ctx);

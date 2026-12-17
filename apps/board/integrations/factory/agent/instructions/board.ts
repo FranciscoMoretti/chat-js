@@ -1,11 +1,11 @@
 import { directReply } from "../lib/direct-reply";
 import { defineDynamic } from "eve";
 import { defineInstructions } from "eve/instructions";
-import { threadOf } from "../lib/board";
+import { authenticatedBoardThread } from "../lib/board";
 import { NAME } from "../../lib/board/identity";
 
 export default defineDynamic((ctx) => {
-  const thread = threadOf(ctx.session);
+  const thread = authenticatedBoardThread(ctx.session);
   if (!thread) return null;
   const delivery = directReply(ctx.turn?.id)
     ? "This turn contains a direct mention. Answer in final text. Only use vb reply for an answer with an attachment."

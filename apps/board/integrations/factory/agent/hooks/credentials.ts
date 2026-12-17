@@ -1,5 +1,5 @@
 import { defineHook } from "eve/hooks";
-import { threadOf } from "../lib/board";
+import { authenticatedBoardThread } from "../lib/board";
 import { give } from "../lib/credentials";
 import { isLocalBoardServer } from "../../lib/local-board";
 
@@ -7,7 +7,7 @@ import { isLocalBoardServer } from "../../lib/local-board";
 export default defineHook({
   events: {
     async "turn.started"(_event, ctx) {
-      const thread = threadOf(ctx.session);
+      const thread = authenticatedBoardThread(ctx.session);
       if (thread && (!isLocalBoardServer() || process.env.FACTORY_LOCAL_SANDBOX === "1")) await give(ctx, thread, { force: true });
     },
   },

@@ -1,4 +1,8 @@
-import { authenticatedBoardThread } from "../../../apps/board/integrations/factory/agent/lib/board";
+import {
+  authenticatedBoardThread,
+  boardRuntime,
+  wakeContext,
+} from "../../../apps/board/integrations/factory/agent/lib/board";
 import { expect, test } from "bun:test";
 import { channel } from "../../../apps/board/integrations/factory/lib/project";
 import { directTurnRefusals } from "../../../apps/board/integrations/factory/agent/lib/vb-tool";
@@ -43,6 +47,36 @@ const local = {
   attributes: { boardThread: "123" },
 };
 const runtime = { ...local, authenticator: "oidc", principalType: "runtime" };
+
+test("Board accepts hosted runtime credentials only, and rejects untrusted thread attributes", () => {
+  expect(boardRuntime(runtime)).toBe(true);
+  for (const auth of [
+    { ...runtime, principalType: "user" },
+    { ...runtime, principalType: "service" },
+    { ...runtime, authenticator: "another-channel" },
+    { ...local, authenticator: "another-channel" },
+  ]) {
+    expect(boardRuntime(auth)).toBe(false);
+    expect(
+      authenticatedBoardThread({ auth: { current: auth, initiator: auth } })
+    ).toBeUndefined();
+  }
+  for (const thread of [
+    "0",
+    "",
+    "123/other",
+    "../123",
+    "not-a-thread",
+    "001",
+    ["123"],
+  ]) {
+    expect(wakeContext.safeParse({ board: { thread } }).success).toBe(false);
+    const auth = { ...runtime, attributes: { boardThread: thread } };
+    expect(
+      authenticatedBoardThread({ auth: { current: auth, initiator: auth } })
+    ).toBeUndefined();
+  }
+});
 
 test("only a root Factory worker binds Board publication to its authenticated thread", () => {
   for (const identity of [local, runtime]) {

@@ -1,3 +1,4 @@
+import { mayChangeBoardItem } from "@/lib/workspace/ownership";
 import { workspaceEvents } from "@/lib/workspace/live-events";
 import { changeChannel, describeChannels } from "@/lib/workspace/channels";
 import { limitedBody } from "@/lib/workspace/body";
@@ -80,6 +81,9 @@ const handle = async (request: Request): Promise<Response> => {
     return error(400, "invalid_assignee", "Choose a current workspace member.");
   }
   try {
+    if (!reading && !(await mayChangeBoardItem(member, path, request.signal))) {
+      return error(403, "forbidden", "This Board item belongs to another member.");
+    }
     const result = await requestBoard(member, path + url.search, {
       body,
       headers: request.headers,
