@@ -4,7 +4,7 @@ import React from "react";
 import type { JSX as ReactJSX } from "react";
 
 import { MessageAction } from "@/components/message-action";
-import { MessageVoteActions } from "./message-vote-actions";
+import { MessageVoteActions } from "@/chatjs/plugins/feedback/message-vote-actions";
 import { useTRPC } from "@/trpc/react";
 
 export const FeedbackActions = ({

@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { boardFeedback } from "@/chatjs/plugins/feedback/feedback-schema";
+import { boardFeedback } from "@/chatjs/plugins/feedback/board-schema";
 import { db } from "@/lib/db/client";
 import { authorizeBoard } from "@/lib/workspace/access";
 import { readBoardThread } from "@/lib/workspace/thread";

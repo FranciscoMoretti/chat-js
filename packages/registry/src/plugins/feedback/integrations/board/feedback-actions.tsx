@@ -1,18 +1,20 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
 import { RefreshCw } from "lucide-react";
 import type { ComponentProps } from "react";
 import { startTransition } from "react";
 import type { AgentReplyActions } from "@/components/board-slots";
 import { MessageAction } from "@/components/message-action";
-import { MessageVoteActions } from "./message-vote-actions";
+import { MessageVoteActions } from "@/chatjs/plugins/feedback/message-vote-actions";
 
-interface Vote {
-  messageId: string;
-  revision: number;
-  isUpvoted: boolean;
-}
+const voteSchema = z.object({
+  messageId: z.string(),
+  revision: z.int(),
+  isUpvoted: z.boolean(),
+});
+type Vote = z.infer<typeof voteSchema>;
 
 const requestVotes = async (
   id: string,
@@ -25,8 +27,7 @@ const requestVotes = async (
   if (!response.ok) {
     throw new Error("Could not load private feedback.");
   }
-  const votes: Vote[] = await response.json();
-  return votes;
+  return z.array(voteSchema).parse(await response.json());
 };
 
 export const FeedbackActions = ({
@@ -89,7 +90,7 @@ export const FeedbackActions = ({
         ({ messageId, revision }) =>
           messageId === reply.id && revision === reply.revision
       )}
-      onVote={mutation.mutateAsync}
+      onVote={async (type) => await mutation.mutateAsync(type)}
     />
   );
 };

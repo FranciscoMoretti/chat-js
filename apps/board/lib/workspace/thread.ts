@@ -10,6 +10,8 @@ export const readBoardThread = async (member: BoardAccess, rootId: string) => {
   if (!response.ok) {
     return new Response(null, { status: response.status });
   }
+  // The authenticated SDK request above returns the pinned Board ThreadView wire format.
+  // oxlint-disable-next-line typescript/no-unsafe-assignment
   const thread: ThreadView = await response.json();
   if (
     thread.message.id !== rootId ||

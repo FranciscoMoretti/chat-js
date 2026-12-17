@@ -35,6 +35,6 @@ export const boardFeedbackItem = definePluginItem(
   },
   {
     uiBase: "base",
-    databaseSchemas: ["chatjs/plugins/feedback/feedback-schema.ts"],
+    databaseSchemas: ["chatjs/plugins/feedback/board-schema.ts"],
   }
 );

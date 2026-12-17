@@ -70,6 +70,10 @@ const install = async (
       "image-viewer",
       "video-viewer",
       "attachment-uploads",
+      "feedback",
+      "streamdown-math",
+      "streamdown-mermaid",
+      "spreadsheet-viewer",
       ...(desktop ? ["desktop"] : []),
     ],
   };

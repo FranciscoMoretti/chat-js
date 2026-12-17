@@ -81,9 +81,9 @@ const publisher = (version: string) => {
           appUi,
           `"use client";
 import { definePlugin, slot as bind } from "@/chatjs/core/ui/slots";
-import { ${slot} as Location ${controls ? ", BoardAttachmentControls" : ""} } from "@/components/${from}";
+import { ${slot} as Location ${controls ? ", BoardAttachmentControls, BoardThreadTitle, AgentReplyActions" : ""} } from "@/components/${from}";
 import { Studio } from "./${name}";
-export const appUi = definePlugin({ id:"${id}", slots:[bind(Location,Studio)${controls ? ",bind(BoardAttachmentControls,Studio)" : ""}] });
+export const appUi = definePlugin({ id:"${id}", slots:[bind(Location,Studio)${controls ? ",bind(BoardAttachmentControls,Studio),bind(BoardThreadTitle,Studio),bind(AgentReplyActions,Studio)" : ""}] });
 `
         ),
         source(
@@ -174,6 +174,14 @@ export const StudioMount = (props: ComponentProps<typeof Place>) =>
         version !== undefined
       );
       const output = version === undefined ? "" : `Studio ${host} ${version}`;
+      const threadSlots =
+        host === "board"
+          ? `
+import { BoardThreadTitle, AgentReplyActions, BoardAttachmentControls } from "./components/board-slots";
+for (const Mount of [BoardThreadTitle, AgentReplyActions, BoardAttachmentControls]) {
+  strictEqual(renderToStaticMarkup(h(Plugins,{plugins:installedAppPlugins},h(Mount))), '${output}');
+}`
+          : "";
       await run(cwd, [
         "bun",
         "-e",
@@ -184,6 +192,7 @@ import { installedAppPlugins } from "./chatjs/generated/installed-app-ui";
 import { StudioMount } from "./components/studio-mount";
 import { createElement as h } from "react";
 import { strictEqual } from "node:assert";
+${threadSlots}
 strictEqual(renderToStaticMarkup(h(Plugins,{plugins:installedAppPlugins},h(StudioMount))), '<nav aria-label="Studio">${output}</nav>');
 `,
       ]);

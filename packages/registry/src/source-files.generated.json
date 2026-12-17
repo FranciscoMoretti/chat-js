@@ -42,8 +42,8 @@
     "feedback": [
       "integrations/board/adapters/app/api/feedback/route.ts",
       "integrations/board/app-ui.ts",
+      "integrations/board/board-schema.ts",
       "integrations/board/feedback-actions.tsx",
-      "integrations/board/feedback-schema.ts",
       "integrations/conversation/app-ui.ts",
       "integrations/conversation/chat-server.ts",
       "integrations/conversation/feedback-actions.tsx",
