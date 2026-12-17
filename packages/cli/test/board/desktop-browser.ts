@@ -6,10 +6,15 @@ import { _electron, chromium } from "playwright";
 import type { ElectronApplication, Page } from "playwright";
 import { expect } from "playwright/test";
 import postgres from "postgres";
+import { z } from "zod";
 
 const origin = process.argv.at(-1);
 assert.ok(origin !== undefined && new URL(origin).hostname === "127.0.0.1");
-const { BOARD_TEST_DATABASE_URL: database, ...environment } = process.env;
+const {
+  BOARD_TEST_DATABASE_URL: database,
+  BOARD_TEST_SECRET: secret,
+  ...environment
+} = process.env;
 assert.ok(database !== undefined && new URL(database).hostname === "127.0.0.1");
 const companion = process.cwd();
 const profile = path.resolve(companion, `../../profile-${Date.now()}`);
@@ -124,6 +129,72 @@ const sendAndDownload = async (page: Page, app: ElectronApplication) => {
   assert.deepEqual(await readFile(destination), bytes);
 };
 
+const verifyNotifications = async (
+  page: Page,
+  desktop: ElectronApplication
+) => {
+  const channel = new URL(page.url()).pathname.slice("/board/c/".length);
+  assert.match(channel, /^project-factory\/desktop-/u);
+  // Capture the OS notification without prompting the developer or showing
+  // private message contents. The permission UI, stream and agent write are real.
+  await page.addInitScript(() => {
+    class Alert extends EventTarget {
+      static permission = "granted";
+      static requestPermission() {
+        return this.permission;
+      }
+      constructor(title: string) {
+        super();
+        document.documentElement.dataset.notification = title;
+        window.addEventListener("activate-alert", () => {
+          this.dispatchEvent(new Event("click"));
+        });
+      }
+      close() {
+        this.dispatchEvent(new Event("close"));
+        delete document.documentElement.dataset.notification;
+      }
+    }
+    Object.defineProperty(window, "Notification", { value: Alert });
+  });
+  await page.goto(`${origin}/settings`);
+  await page.getByRole("button", { name: "Enable notifications" }).click();
+  await page.getByRole("button", { name: "Disable notifications" }).waitFor();
+  const events = page.waitForResponse(
+    (response) => response.url() === `${origin}/api/factory-board/events`
+  );
+  await page.goto(`${origin}/board`);
+  await events;
+  await page.getByRole("button", { name: "New channel" }).waitFor();
+  const me = await page.request.get(`${origin}/api/factory-board/me`, {
+    headers: { "x-factory-board": "1" },
+  });
+  const { actor } = z.object({ actor: z.string() }).parse(await me.json());
+  await desktop.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].hide();
+  });
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hasFocus", { value: () => false });
+  });
+  const result = await page.request.post(`${origin}/api/board/messages`, {
+    headers: { authorization: `Bearer ${secret}` },
+    data: { channel, text: `Heads up @[${actor}]` },
+  });
+  assert.equal(result.status(), 201);
+  const { message } = z
+    .object({ message: z.object({ id: z.string() }) })
+    .parse(await result.json());
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-notification",
+    "You were mentioned",
+    { timeout }
+  );
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("activate-alert"));
+  });
+  await page.waitForURL(`${origin}/board/c/${channel}?thread=${message.id}`);
+};
+
 const verifyMembership = async (page: Page) => {
   const sql = postgres(database, { max: 1 });
   try {
@@ -132,7 +203,9 @@ const verifyMembership = async (page: Page) => {
     assert.equal(users.length, 1);
     const denial = await page.goto(`${origin}/board`);
     assert.equal(denial?.status(), 403);
-    const denied = await page.request.get(`${origin}/api/factory-board/me`);
+    const denied = await page.request.get(`${origin}/api/factory-board/me`, {
+      headers: { "x-factory-board": "1" },
+    });
     assert.equal(denied.status(), 403);
     await sql`update "user" set email_verified = true where email = 'dev@localhost'`;
     await page.goto(`${origin}/board`);
@@ -154,6 +227,7 @@ try {
   assert.equal(await desktop.evaluate(({ app }) => app.getName()), "App");
   await signIn(desktop, page);
   await sendAndDownload(page, desktop);
+  await verifyNotifications(page, desktop);
   await desktop.evaluate(({ app, BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0].close();
     app.emit("second-instance", {}, ["app", "app://open/board/tasks"]);
