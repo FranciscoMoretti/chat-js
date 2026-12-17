@@ -1,4 +1,7 @@
-import { applications } from "../../../../packages/registry/applications";
+import {
+  applications,
+  pluginItemFor,
+} from "../../../../packages/registry/applications";
 import { createCatalog } from "../../../../packages/registry/create-catalog";
 import {
   authProviderLabels,
@@ -19,31 +22,35 @@ const authTiles = {
 >;
 
 export const AppAccess = () => {
-  const { installation, ui, update } = useInstallation();
+  const {
+    installation,
+    ui,
+    update,
+    requestedPlugins: plugins,
+    setPlugins,
+  } = useInstallation();
   if (!installation || !applications[ui].web) {
     return null;
   }
   const selected = installation.auth ?? defaultAuthProviders;
   const desktop = createCatalog.electron.pluginId;
-  const { plugins } = installation;
   return (
     <>
       <section aria-label="Platforms" className="border-t p-4 text-sm">
         <h2 className="mb-2 font-medium">Platforms</h2>
         <div className="text-muted-foreground text-xs">Web is included.</div>
-        {applications[ui].desktop && (
+        {pluginItemFor(applications[ui], desktop) && (
           <label className="mt-3 flex cursor-pointer items-center justify-between gap-3">
             {createCatalog.electron.label}
             <Checkbox
               aria-label={createCatalog.electron.label}
               checked={plugins.includes(desktop)}
               onCheckedChange={(enabled) => {
-                update({
-                  ...installation,
-                  plugins: enabled
+                setPlugins(
+                  enabled
                     ? [...plugins, desktop]
-                    : plugins.filter((id) => id !== desktop),
-                });
+                    : plugins.filter((id) => id !== desktop)
+                );
               }}
             />
           </label>

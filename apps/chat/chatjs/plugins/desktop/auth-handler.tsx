@@ -4,8 +4,6 @@ import type {
   ElectronRendererAuthState,
 } from "./bridge";
 
-import { nonEmptyText } from "@/components/text-value";
-
 import { AlertCircle, LoaderCircle } from "lucide-react";
 import React, { useEffect, useState } from "react";
 
@@ -189,7 +187,11 @@ export const ElectronAuthHandler = (): ReactJSX.Element | null => {
     });
     const unsubscribeAuthError = window.onAuthError(
       (ctx: Readonly<ElectronAuthErrorContext>) => {
-        toast.error(nonEmptyText(ctx.message) ?? "Authentication failed");
+        toast.error(
+          typeof ctx.message === "string" && ctx.message !== ""
+            ? ctx.message
+            : "Authentication failed"
+        );
       }
     );
     const unsubscribeAuthState = window.electronAPI.onAuthStateChanged(

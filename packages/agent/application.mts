@@ -10,7 +10,6 @@ export const noneApplication = defineApplication((z) => ({
     selectableWorkflows: true,
   },
   modelPicker: false,
-  desktop: false,
   setup: [],
   web: false,
   template: "agent",

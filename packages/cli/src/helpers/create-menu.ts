@@ -12,6 +12,7 @@ import {
   applications,
   hasAppPlugins,
   pluginHost,
+  pluginItemFor,
 } from "../../../registry/applications";
 import type { ApplicationId } from "../../../registry/applications";
 import { decodePreset } from "shadcn/preset";
@@ -203,10 +204,10 @@ const applyPluginDefaults = (
 ) => {
   const host = applications[id];
   if (
-    !host.desktop &&
+    !pluginItemFor(host, createCatalog.electron.pluginId) &&
     plugins.has(pluginAddress(createCatalog.electron.pluginId))
   ) {
-    throw new Error("The desktop companion requires a Chat app.");
+    throw new Error("This app does not support the desktop companion.");
   }
   // Picker defaults are resolved after reading turn-model contributions.
   for (const plugin of pluginHost(host).defaults) {
@@ -491,7 +492,10 @@ const editSetup = async (draft: Draft, cwd: string): Promise<void> => {
 };
 
 const editApp = async (draft: Draft) => {
-  const { desktop } = applications[draft.selection.app?.kind ?? "chat"];
+  const desktop = pluginItemFor(
+    applications[draft.selection.app?.kind ?? "chat"],
+    createCatalog.electron.pluginId
+  );
   const section = await choose("App settings", [
     createCatalog.auth.menu,
     ...(desktop ? [createCatalog.electron.menu] : []),

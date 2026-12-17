@@ -3,8 +3,10 @@
   "uiBase": "base",
   "id": "desktop",
   "kind": "plugin",
+  "requiresCapabilities": ["desktop"],
   "files": [
     "app/(auth)/device-login/page.tsx",
+    "app/(auth)/device-login/protocol.ts",
     "chatjs/plugins/desktop/auth-form.tsx",
     "chatjs/plugins/desktop/auth-handler.tsx",
     "chatjs/plugins/desktop/auth-server.ts",
@@ -16,7 +18,6 @@
     "chatjs/plugins/desktop/electron-auth.ts",
     "chatjs/plugins/desktop/layout-ui.ts",
     "chatjs/plugins/desktop/navigation.ts",
-    "chatjs/plugins/desktop/protocol.ts",
     "chatjs/plugins/desktop/sign-out.ts"
   ]
 }

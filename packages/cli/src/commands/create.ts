@@ -40,7 +40,11 @@ import { installPlan, plannedSourceTargets } from "#cli/utils/install-plan";
 import { intro, outro } from "@clack/prompts";
 import { choose, promptAuth, promptProjectName } from "#cli/helpers/prompts";
 import { readFile, writeFile } from "node:fs/promises";
-import { scaffoldElectron, scaffoldFromGit } from "#cli/helpers/scaffold";
+import {
+  needsDesktopCompanion,
+  scaffoldElectron,
+  scaffoldFromGit,
+} from "#cli/helpers/scaffold";
 import type { Command } from "commander";
 import type { ReadonlyInput } from "#cli/helpers/readonly-input";
 import { buildConfigTs } from "#cli/helpers/config-builder";
@@ -216,12 +220,6 @@ const prepareCreateSetup = async (
     targetDir
   );
   const plugins = new Set(plan.plugins.map((plugin) => plugin.id));
-  if (
-    !applications[selection.app?.kind ?? "chat"].desktop &&
-    plugins.has("desktop")
-  ) {
-    throw new Error("The desktop companion requires a Chat app.");
-  }
   const providers: readonly AuthProvider[] =
     selection.auth ?? defaultAuthProviders;
   return {
@@ -244,7 +242,7 @@ const prepareCreateSetup = async (
       selection.sandbox === undefined
         ? undefined
         : await resolveSandbox(selection.sandbox, targetDir),
-    withElectron: plugins.has("desktop"),
+    withElectron: needsDesktopCompanion(plan.plugins),
   };
 };
 

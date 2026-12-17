@@ -308,6 +308,18 @@ interface ElectronScaffoldOptions {
   readonly packageManager?: PackageManager;
 }
 
+export const needsDesktopCompanion = (
+  plugins: readonly {
+    readonly files: readonly string[];
+    readonly requiresCapabilities?: readonly string[];
+  }[]
+): boolean =>
+  plugins.some(
+    (plugin) =>
+      plugin.requiresCapabilities?.includes("desktop") === true &&
+      plugin.files.includes("app/(auth)/device-login/protocol.ts")
+  );
+
 const scaffoldElectron = async (
   projectDir: string,
   opts: ElectronScaffoldOptions

@@ -11,7 +11,7 @@ export const application = defineApplication((z) => ({
   installer: "custom",
   reports: "thread",
   plugins: {
-    capabilities: ["file-viewer-actions"],
+    capabilities: ["file-viewer-actions", "desktop"],
     defaults: ["search", "image-viewer", "video-viewer"],
     host: "board",
   },
@@ -29,7 +29,6 @@ export const application = defineApplication((z) => ({
     },
   },
   modelPicker: false,
-  desktop: false,
   setup: [
     "Generate a separate FACTORY_BOARD_SECRET for the local worker.",
     "Hosted Board uses the Board backend and scheduler selected at creation.",

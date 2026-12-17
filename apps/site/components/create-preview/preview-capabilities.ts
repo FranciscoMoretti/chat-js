@@ -62,7 +62,7 @@ export const pluginPreviewLabel = ({
   if (id === "guest-chat") {
     return "Preview as Guest";
   }
-  if (id === "desktop") {
+  if (definition.requiresCapabilities?.includes("desktop") === true) {
     return "Desktop app only";
   }
   return hasPluginEntry(definition, "layout-ui.ts")

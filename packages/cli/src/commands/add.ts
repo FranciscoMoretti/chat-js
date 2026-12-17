@@ -19,7 +19,7 @@ import {
   createCatalog,
 } from "../../../registry/create-catalog";
 import { existsSync } from "node:fs";
-import { scaffoldElectron } from "#cli/helpers/scaffold";
+import { needsDesktopCompanion, scaffoldElectron } from "#cli/helpers/scaffold";
 import { assertUiCompatibility } from "#cli/utils/ui-compatibility";
 import { readInstalledPlugins } from "#cli/utils/installed-plugins";
 import { configureSandboxProvider } from "#cli/helpers/sandbox-provider";
@@ -275,11 +275,7 @@ const scaffoldDesktopCompanion = async (
   cwd: string,
   plan: ReadonlyNative<InstallationPlan>
 ): Promise<void> => {
-  if (
-    plan.plugins.some(
-      (plugin: PluginInput) => plugin.id === createCatalog.electron.pluginId
-    )
-  ) {
+  if (needsDesktopCompanion(plan.plugins)) {
     if (!existsSync(path.join(cwd, "electron"))) {
       await scaffoldElectron(cwd, {
         packageManager: inferPackageManager(cwd),

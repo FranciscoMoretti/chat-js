@@ -41,7 +41,6 @@ export interface Application extends ApplicationPolicy {
     };
   };
   modelPicker: boolean;
-  desktop: boolean;
   web: boolean;
   setup: readonly string[];
   template: string;
@@ -67,7 +66,6 @@ export const defineWebApplication = <
         | "plugins"
         | "reports"
         | "modelPicker"
-        | "desktop"
         | "setup"
         | "packages"
         | "chatSdk"
@@ -84,7 +82,6 @@ export const defineWebApplication = <
   defineApplication((schema) => ({
     ...options,
     modelPicker: options.modelPicker ?? false,
-    desktop: options.desktop ?? false,
     setup: options.setup ?? [],
     chatSdk: options.chatSdk ?? "4.44.0",
     interactiveApproval: options.interactiveApproval ?? true,

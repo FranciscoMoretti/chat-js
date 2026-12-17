@@ -183,8 +183,8 @@ const applyElectronTemplateTransforms = async (
     source
       .replace('"../../chat/lib/config"', '"../../lib/config"')
       .replace(
-        '"../../chat/chatjs/plugins/desktop/protocol"',
-        '"../../chatjs/plugins/desktop/protocol"'
+        '"../../chat/app/(auth)/device-login/protocol"',
+        '"../../app/(auth)/device-login/protocol"'
       )
   );
 

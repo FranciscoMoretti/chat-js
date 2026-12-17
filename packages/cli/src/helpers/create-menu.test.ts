@@ -200,24 +200,23 @@ it("expands presets without a runtime mode or automatic repository access", asyn
   );
 });
 
-it("rejects unsupported Board agent and desktop flags before installation", async () => {
+it("resolves Board desktop flags and rejects unsupported agent settings", async () => {
   const board = { app: "board" } as const;
   const selection = await createSelectionFromFlags(project.targetDir, {
     ...board,
     agentConfig: { reasoning: "low", defaultTools: true, approval: "never" },
   });
   expect(selection.agent?.reasoning).toBe("low");
-  await rejects(
-    createSelectionFromFlags(project.targetDir, { ...board, electron: true }),
-    /The desktop companion requires a Chat app/u
-  );
-  await rejects(
-    createSelectionFromFlags(project.targetDir, {
-      ...board,
-      plugin: ["@chatjs/desktop"],
-    }),
-    /The desktop companion requires a Chat app/u
-  );
+  const electron = await createSelectionFromFlags(project.targetDir, {
+    ...board,
+    electron: true,
+  });
+  const explicit = await createSelectionFromFlags(project.targetDir, {
+    ...board,
+    plugin: ["@chatjs/desktop"],
+  });
+  expect(electron.plugins).toContain("desktop");
+  expect(explicit.plugins).toContain("@chatjs/desktop");
   await rejects(
     createSelectionFromFlags(project.targetDir, {
       ...board,

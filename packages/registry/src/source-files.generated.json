@@ -21,6 +21,7 @@
     ],
     "desktop": [
       "adapters/app/(auth)/device-login/page.tsx",
+      "adapters/app/(auth)/device-login/protocol.ts",
       "src/auth-form.tsx",
       "src/auth-handler.tsx",
       "src/auth-server.ts",
@@ -32,7 +33,6 @@
       "src/electron-auth.ts",
       "src/layout-ui.ts",
       "src/navigation.ts",
-      "src/protocol.ts",
       "src/sign-out.ts"
     ],
     "feedback": [
