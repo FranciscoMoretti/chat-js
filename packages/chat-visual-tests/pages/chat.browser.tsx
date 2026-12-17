@@ -1519,7 +1519,9 @@ test("conversation with saved private feedback", async () => {
   await expect
     .element(page.getByTestId("message-upvote"))
     .toHaveAttribute("aria-pressed", "true");
-  await expect.element(page.getByTestId("message-upvote")).toBeDisabled();
+  await expect
+    .element(page.getByTestId("message-upvote"))
+    .toHaveAttribute("aria-disabled", "true");
   await expect.element(page.getByTestId("message-downvote")).toBeEnabled();
 });
 
@@ -1573,7 +1575,7 @@ test("idle conversation refresh keeps the completed reply controls visible", asy
       await refresh.promise;
     };
     window.dispatchEvent(new Event("focus"));
-    await expect.element(edit).toBeDisabled();
+    await expect.element(edit).toHaveAttribute("aria-disabled", "true");
     await expect.element(feedback).toBeVisible();
     await expect.element(related).toBeVisible();
     await expect.element(send).toBeDisabled();
