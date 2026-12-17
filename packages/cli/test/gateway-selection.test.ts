@@ -1,3 +1,4 @@
+import { testBoardPluginSelections } from "./board/plugin-selection";
 import {
   verifyDesktopLifecycle,
   reinstallBoardPlugins,
@@ -1759,6 +1760,9 @@ it(
 );
 
 testChatPluginSelections(root, cliEntry);
+if (process.env.CHATJS_BOARD_MATRIX === "1") {
+  testBoardPluginSelections(root, cliEntry);
+}
 testExternalPlugin(root, cliEntry);
 
 testFullInstallation(root, cliEntry);
