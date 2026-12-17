@@ -815,16 +815,24 @@ test("Factory template edits survive sharing and configure the generated worker"
   const github = page
     .getByTestId("eve-integration/board-github")
     .getByRole("checkbox");
+  const mirror = page
+    .getByTestId("eve-integration/board-slack")
+    .getByRole("checkbox");
+  await expect(mirror).not.toBeChecked();
   await expect(github).not.toBeChecked();
   await expect(repository).toBeDisabled();
-  await github.check();
+  await github.click();
+  await expect(github).toBeChecked();
   await expect(repository).toBeEnabled();
-  await repository.check();
+  await repository.click();
+  await expect(repository).toBeChecked();
   const workflow = page
     .getByTestId("eve-instructions/board-workflow")
     .getByRole("checkbox");
-  await workflow.check();
-  await github.uncheck();
+  await workflow.click();
+  await expect(workflow).toBeChecked();
+  await github.click();
+  await expect(github).not.toBeChecked();
   await expect(repository).not.toBeChecked();
   await expect(workflow).not.toBeChecked();
   await expect(workflow).toBeDisabled();
@@ -837,6 +845,7 @@ test("Factory template edits survive sharing and configure the generated worker"
   await uiVerify.snapshot("Board with portable Coding preset");
   await page.getByRole("button", { name: "Agent presets" }).click();
   await page.getByRole("menuitem", { name: "Apply Factory template" }).click();
+  await expect(mirror).not.toBeChecked();
   await expect(github).toBeChecked();
   await expect(repository).toBeChecked();
   const model = page.getByRole("textbox", { name: "Model ID" });
@@ -893,6 +902,19 @@ test("Factory template edits survive sharing and configure the generated worker"
     name: "Channels",
     exact: true,
   });
+  const direct = page.getByTestId("eve-channel/slack").getByRole("checkbox");
+  await direct.click();
+  await expect(direct).toBeChecked();
+  await page.getByRole("button", { name: "Back to Agent" }).click();
+  await expect(mirror).toBeDisabled();
+  await channelStep.click();
+  await direct.click();
+  await expect(direct).not.toBeChecked();
+  await page.getByRole("button", { name: "Back to Agent" }).click();
+  await mirror.click();
+  await expect(mirror).toBeChecked();
+  await channelStep.click();
+  await expect(direct).toBeDisabled();
   await expect(channelStep).toContainText("1 selected");
   await page.getByTestId("eve-channel/discord").getByRole("checkbox").check();
   await expect(channelStep).toContainText("2 selected");
@@ -928,6 +950,7 @@ test("Factory template edits survive sharing and configure the generated worker"
       "integration/board-github",
       "integration/board-repository",
       "instructions/board-workflow",
+      "integration/board-slack",
       "tool/glob",
       "memory/file",
       "connection/linear",
@@ -954,6 +977,7 @@ test("Factory template edits survive sharing and configure the generated worker"
   await expect(browser).not.toBeChecked();
   await expect(glob).toBeChecked();
   await expect(memory).toBeChecked();
+  await expect(mirror).toBeChecked();
   await expect(repository).toBeChecked();
 
   await page.getByRole("tab", { name: "App", exact: true }).click();
@@ -965,6 +989,7 @@ test("Factory template edits survive sharing and configure the generated worker"
     .toEqual(selection.agent);
   const portable = commandSelection(await standalone.textContent()).eve;
   expect(portable).toContain("skill/code-review");
+  expect(portable).not.toContain("integration/board-slack");
   expect(portable).not.toContain("integration/board-github");
   expect(portable).not.toContain("integration/board-repository");
   expect(portable).not.toContain("instructions/board-workflow");

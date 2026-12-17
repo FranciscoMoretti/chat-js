@@ -63,7 +63,7 @@ Search, retrieval, execution, media and research availability come from installe
 | `attachments.maxBytes`, `.maxDimension`, `.acceptedTypes` | Chat defaults to 1 MiB and 2048 pixels for PDF, JPEG and PNG uploads. [Board file limits](/plugins/attachments#board) come from its storage backend. |
 | `appName`, `appTitle`, `appPrefix`, `appDescription`, `appUrl` | Product identity and URLs. The schema defaults to `My AI Chat`, prefix `chatjs` and `https://your-domain.com`. The name must be nonempty and the URL must be valid. |
 
-Board also exports `application` from `app.config.ts`. Its `boardBackend`, `boardHosting` and `slackDelivery` fields describe the services installed by the CLI. See [Board operations](/deployment/board).
+Board also exports `application` from `app.config.ts`. Its `boardBackend` and `boardHosting` fields describe the installed services. The CLI generates the selected sync providers in `integrations/worker/lib/board/sync.ts`. See [Board operations](/deployment/board).
 
 ## Environment validation
 

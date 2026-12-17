@@ -130,6 +130,22 @@ export const application = defineApplication((z) => ({
       ],
     },
     {
+      id: "integration/board-slack",
+      workerDependencies: ["@chat-adapter/slack"],
+      syncProvider: "slack",
+      conflictsWith: {
+        id: "channel/slack",
+        message:
+          "Choose either Slack sync in Integrations or direct Slack in Channels.",
+      },
+      title: "Slack sync",
+      description: "Mirror mapped Slack channels and their threads in Board.",
+      files: [
+        `${workerRoot}/hosting/sync.ts`,
+        `${workerRoot}/lib/board/slack.ts`,
+      ],
+    },
+    {
       id: "integration/board-repository",
       workerDependencies: ["@vercel/sandbox"],
       requires: "integration/board-github",

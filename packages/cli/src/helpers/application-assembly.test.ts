@@ -137,3 +137,25 @@ test("repository permissions are never inferred from a workflow or a portable pr
     "native"
   );
 });
+
+test("Board Slack mirroring and direct EVE Slack are mutually exclusive", () => {
+  const app = { kind: "board" };
+  const mirror = "integration/board-slack";
+  for (const selection of [
+    { app, channels: ["slack"], eve: [mirror] },
+    { app, eve: [mirror, "channel/slack"] },
+  ]) {
+    expect(() => installationSelectionSchema.parse(selection)).toThrow(
+      "Slack sync"
+    );
+  }
+  const project = installationSelectionSchema.parse({
+    app,
+    eve: [mirror, "integration/board-github", "integration/board-repository"],
+    channels: ["teams"],
+  });
+  expect(planApplication(project, "bun").capabilities.selected).toContain(
+    mirror
+  );
+  expect(agentCapability("chat", mirror).kind).toBe("unavailable");
+});

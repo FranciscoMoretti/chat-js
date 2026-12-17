@@ -7,6 +7,7 @@ interface CapabilityInfo {
   /** This app supplies its own implementation of a public EVE item. */
   registryItem?: boolean;
   requires?: string;
+  conflictsWith?: { id: string; message: string };
 }
 export interface ApplicationPolicy {
   optional: readonly CapabilityInfo[];

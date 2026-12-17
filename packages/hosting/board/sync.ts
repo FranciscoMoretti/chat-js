@@ -1,19 +1,17 @@
 import { createSlackAdapter } from "@chat-adapter/slack";
-import { slack, channels } from "@vercel/board/sync-slack";
 import type { SlackProvider } from "@vercel/board/sync-slack";
+import { slack, channels } from "@vercel/board/sync-slack";
 
 export const createSlackSync = (options: {
   mode: "managed" | "self-hosted" | "preview";
-  slackDelivery: "board" | "eve";
   connector: string;
   slackChannels: Record<string, string>;
-  fixtureSlack: () => Record<string, SlackProvider>;
-}) => {
-  if (options.slackDelivery === "eve") {
+}): Record<string, SlackProvider> => {
+  if (
+    options.mode === "preview" ||
+    !Object.keys(options.slackChannels).length
+  ) {
     return {};
-  }
-  if (options.mode === "preview") {
-    return options.fixtureSlack();
   }
   if (options.mode === "managed") {
     return {
@@ -31,7 +29,7 @@ export const createSlackSync = (options: {
     signingSecret === undefined ||
     signingSecret === ""
   ) {
-    return options.fixtureSlack();
+    return {};
   }
   return {
     slack: slack(

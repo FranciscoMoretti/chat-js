@@ -1,24 +1,21 @@
-import { application } from "../../../../app.config.ts";
 import { createSlackSync } from "../../hosting/sync.ts";
-import { fixtureSlack } from "../fixture-slack.ts";
-import { channel, projectName, slackChannel } from "../project.ts";
+import { channel, projectName } from "../project.ts";
 
-export const slackConnector = `slack/${projectName()}`;
-
-/** Each Slack channel (a name or an ID) and the board channel it mirrors, both ways. */
+/** Map Slack names or IDs to channel names in this Board workspace. */
 const configuredChannels: Record<string, string> = {
-  [slackChannel("-rsi")]: channel("rsi"),
-  ...(process.env.BOARD_SLACK_CHANNEL ? { [process.env.BOARD_SLACK_CHANNEL]: channel("sparka") } : {}),
-  // "#web": channel("web"),
+  // "#web": "web",
 };
 
-export const slackChannels = application.slackDelivery === "board" ? configuredChannels : {};
+export const slackMirror = {
+  connector: `slack/${projectName()}`,
+  channels: Object.fromEntries(
+    Object.entries(configuredChannels).map(([source, target]) => [source, channel(target)]),
+  ),
+};
 
 export const slackSync = (mode: "managed" | "preview" | "self-hosted") =>
   createSlackSync({
     mode,
-    slackDelivery: application.slackDelivery,
-    connector: slackConnector,
-    slackChannels,
-    fixtureSlack,
+    connector: slackMirror.connector,
+    slackChannels: slackMirror.channels,
   });

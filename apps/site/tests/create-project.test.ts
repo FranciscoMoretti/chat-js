@@ -49,6 +49,7 @@ test("Board-only choices stay out of Chat and return with the same search and ho
       tools: [],
       gateway: "vercel",
       eve: [
+        "integration/board-slack",
         "integration/board-github",
         "integration/board-repository",
         "extension/agent-browser",
@@ -68,6 +69,14 @@ test("Board-only choices stay out of Chat and return with the same search and ho
   expect(restored.plugins).toEqual([]);
   expect(restored.app).toEqual(board.app);
   expect(restored.eve).toContain("integration/board-repository");
+  expect(restored.eve).toContain("integration/board-slack");
+  const direct = resolveCreateProject(
+    { ...installation, channels: ["slack"] },
+    "board",
+    retained
+  ).selection;
+  expect(direct.channels).toEqual(["slack"]);
+  expect(direct.eve).not.toContain("integration/board-slack");
 });
 
 for (const ui of ["chat", "board", "none"] as const) {

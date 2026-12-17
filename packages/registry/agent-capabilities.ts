@@ -12,6 +12,7 @@ interface Selection {
     readonly disabledDefaultTools?: readonly string[];
   };
   readonly eve?: readonly string[];
+  readonly channels?: readonly string[];
 }
 
 export const portableModules = modules.items;
@@ -75,7 +76,23 @@ export const capabilityPolicy = (app: ApplicationId) => {
     }
     return { kind: "native" } as const;
   };
-  const dependencyIssue = (id: string, enabled: readonly string[]) => {
+  const dependencyIssue = (
+    id: string,
+    enabled: readonly string[],
+    channels: readonly string[] = []
+  ) => {
+    const selected = (item: string) =>
+      enabled.includes(item) ||
+      channels.some((channel) => item === `channel/${channel}`);
+    const conflict = optional.find(
+      (item) =>
+        item.conflictsWith !== undefined &&
+        ((item.id === id && selected(item.conflictsWith.id)) ||
+          (item.conflictsWith.id === id && selected(item.id)))
+    );
+    if (conflict?.conflictsWith) {
+      return conflict.conflictsWith.message;
+    }
     const seen = new Set<string>();
     let issue: string | undefined;
     let item = optional.find((candidate) => candidate.id === id);
@@ -87,7 +104,7 @@ export const capabilityPolicy = (app: ApplicationId) => {
       seen.add(item.id);
       const dependency: string = item.requires;
       const next = optional.find((candidate) => candidate.id === dependency);
-      if (!enabled.includes(dependency)) {
+      if (!selected(dependency)) {
         issue = `${item.title} requires ${next?.title ?? dependency}.`;
         break;
       }
@@ -102,7 +119,7 @@ export const agentCapability = (app: ApplicationId, id: string) =>
 
 export const resolveAgentCapabilities = (
   app: ApplicationId,
-  { agent, eve = [] }: Selection
+  { agent, eve = [], channels = [] }: Selection
 ) => {
   const policy = capabilityPolicy(app);
   const defaults = policy.selectable;
@@ -118,7 +135,7 @@ export const resolveAgentCapabilities = (
   for (const [index, id] of eve.entries()) {
     const capability = policy.classify(id);
     const { kind } = capability;
-    const issue = capability.issue ?? policy.dependencyIssue(id, eve);
+    const issue = capability.issue ?? policy.dependencyIssue(id, eve, channels);
     if (issue !== undefined) {
       excluded.push({ id, issue, index });
     } else if (kind !== "channel") {
