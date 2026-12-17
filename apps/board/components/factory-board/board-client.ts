@@ -4,6 +4,7 @@ import type {
   Attachment,
   ChannelsPage,
   ChannelView,
+  InboxPage,
   Me,
   MessageView,
   EventsPage,
@@ -126,6 +127,14 @@ export const makeBoardClient = ({
     });
   return {
     preview: request !== fetch,
+    inbox: async (before: string, signal: AbortSignal) =>
+      await call<InboxPage>(
+        "/me/inbox",
+        { signal },
+        before === "" ? {} : { before }
+      ),
+    markInbox: async (id: string, unread: boolean) =>
+      await write("/me/inbox/read", { id, unread }),
     members: async (signal: AbortSignal) =>
       await call<BoardMember[]>("/members", { signal }),
     me: async (signal: AbortSignal) => await call<Me>("/me", { signal }),

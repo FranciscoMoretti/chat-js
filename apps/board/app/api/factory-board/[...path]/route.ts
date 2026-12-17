@@ -10,9 +10,9 @@ const prefix = `${channel()}/`;
 const attachmentPath = /^\/attachments\/[a-zA-Z0-9_-]+$/u;
 const inlineMedia =
   /^(?:image\/(?:avif|gif|jpeg|png|webp)|video\/(?:mp4|webm)|text\/plain)(?:;|$)/iu;
-const reads = /^(?:\/(?:me|members|channels|threads|tasks|events|schedules)|\/messages\/\d+)$/u;
+const reads = /^(?:\/(?:me|me\/inbox|members|channels|threads|tasks|events|schedules)|\/messages\/\d+)$/u;
 const writes =
-  /^(?:\/(?:channels|messages|tasks|schedules|attachments)|\/messages\/\d+\/(?:edit|delete|reactions)|\/tasks\/\d+\/(?:claim|renew|release|complete|cancel|fail|reopen|block|unblock|assign|needs)|\/schedules\/[a-zA-Z0-9_-]+\/cancel|\/attachments\/uploads(?:\/[a-zA-Z0-9_-]+)?)$/u;
+  /^(?:\/(?:me\/inbox\/read|channels|messages|tasks|schedules|attachments)|\/messages\/\d+\/(?:edit|delete|reactions)|\/tasks\/\d+\/(?:claim|renew|release|complete|cancel|fail|reopen|block|unblock|assign|needs)|\/schedules\/[a-zA-Z0-9_-]+\/cancel|\/attachments\/uploads(?:\/[a-zA-Z0-9_-]+)?)$/u;
 const sharedHeaders = {
   "cache-control": "private, no-store",
   "x-content-type-options": "nosniff",

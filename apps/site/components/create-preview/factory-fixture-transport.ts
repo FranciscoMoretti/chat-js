@@ -301,6 +301,7 @@ export const createFactoryFixtureTransport = ({
   const identity: Me = readOnly
     ? { ...fixtures.identity, can: { "project-factory/": ["read"] } }
     : fixtures.identity;
+  let unread = 1;
   const messages = new Map(
     fixtures.messages.map((message) => [message.id, message])
   );
@@ -557,6 +558,39 @@ export const createFactoryFixtureTransport = ({
     switch (key) {
       case "/": {
         return Response.json(fixtures.discovery);
+      }
+      case "/me/inbox": {
+        const first = messages.get(fixtures.decision);
+        if (!first || first.deleted) {
+          return Response.json({
+            items: [],
+            older: null,
+            cursor: "0",
+            unread: 0,
+          });
+        }
+        const last =
+          all.findLast(
+            (message) => message.re === first.id && !message.deleted
+          ) ?? first;
+        const item = {
+          first,
+          last,
+          thread: first.id,
+          reader: identity.actor,
+          message: null,
+          unread,
+          reasons: ["thread"],
+          snoozed: null,
+          at: last.createdAt,
+          version: last.version,
+        };
+        return Response.json({
+          items: [item],
+          older: null,
+          cursor: String(cursor),
+          unread,
+        });
       }
       case "/me": {
         return Response.json(identity);
@@ -923,6 +957,14 @@ export const createFactoryFixtureTransport = ({
 
   const write = async (request: Request, key: string): Promise<Response> => {
     const by = identity;
+    if (key === "/me/inbox/read") {
+      const change = await parseRequest(
+        request,
+        z.object({ unread: z.boolean() })
+      );
+      unread = change.unread ? 1 : 0;
+      return Response.json({});
+    }
     if (key.endsWith("/typing")) {
       return Response.json({ targets: [] });
     }

@@ -1,3 +1,4 @@
+import { verifyInbox } from "./inbox";
 import { verifyFeedback } from "./feedback";
 import { verifyTasks } from "./tasks";
 import { verifyWorkspace } from "./workspace";
@@ -105,6 +106,7 @@ try {
         await page.goto("/board/c/project-factory/docs");
         await publish(page);
         await verifyFeedback(page, member);
+        await verifyInbox(page, member);
         console.log("mention complete");
         await Promise.all([
           page.goto("about:blank"),

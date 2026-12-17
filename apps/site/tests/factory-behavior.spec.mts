@@ -559,3 +559,27 @@ test("Board assigns a task and schedules a thread reminder", async ({
   );
   await page.screenshot({ path: testInfo.outputPath("board-task.png") });
 });
+
+test("Board inbox tracks unread items and opens the right thread", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1320, height: 800 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto(boardChannel);
+  const inbox = page.getByRole("button", { name: /Inbox/u });
+  await inbox.click();
+  const list = page.getByRole("region", { name: "Inbox", exact: true });
+  await expect(list.getByText("1 unread")).toBeVisible();
+  await uiVerify.snapshot("Board inbox with a new reply");
+  await page.screenshot({ path: testInfo.outputPath("board-inbox.png") });
+  await list
+    .getByRole("button", { name: /Choose a title wrapping rule/u })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Thread", exact: true })
+  ).toBeVisible();
+  await list.getByRole("button", { name: "Mark unread", exact: true }).click();
+  await expect(list.getByText("1 unread")).toBeVisible();
+});
