@@ -3,6 +3,9 @@ import type { Page } from "playwright/test";
 
 export const verifyFeedback = async (owner: Page, member: Page) => {
   const thread = owner.getByRole("region", { name: "Thread", exact: true });
+  await expect(thread.getByText("Agent finished", { exact: true })).toBeVisible(
+    { timeout: 45_000 }
+  );
   const up = thread.getByTestId("message-upvote");
   await expect(up).toHaveCount(1);
   await up.click();

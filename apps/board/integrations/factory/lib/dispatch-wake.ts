@@ -3,8 +3,9 @@ import { setTimeout as delay } from "node:timers/promises";
 import { escapeLiteral } from "pg";
 import type { Sql } from "postgres";
 
-export type AgentMessage = { thread: string; key: string; text: string; directMention?: boolean };
-export type Deliver = (message: AgentMessage, signal: AbortSignal) => Promise<void>;
+export type AgentMessage = { thread: string; key: string; text: string; directMention?: boolean; post?: string };
+type Receipt = { sessionId: string; deliveryId: string };
+export type Deliver = (message: AgentMessage, signal: AbortSignal) => Promise<void | Receipt>;
 
 const attemptTimeoutMs = 30_000;
 // Allow time for an on-time owner to write its receipt before a replacement can start.
@@ -71,14 +72,18 @@ export const dispatchBoardWake = (
       await delay(200, undefined, { signal });
     }
     try {
+      let accepted: void | Receipt = undefined;
       // A previous owner may have committed while this event waited for the lease.
       if (!await hasRows(receipt)) {
         checkDeadline();
-        await Promise.race([deliver(message, signal), interrupted.promise]);
+        accepted = await Promise.race([deliver(message, signal), interrupted.promise]);
       }
+      const direct = message.directMention && message.post && accepted
+        ? [message.post, accepted.sessionId, accepted.deliveryId].map(escapeLiteral).join(", ")
+        : "NULL, NULL, NULL";
       const completed = await hasRows(`WITH released AS (${release}), accepted AS (
-        INSERT INTO "FactoryWakeReceipt" ("board", "thread", "cursor")
-        SELECT "board", "thread", ${cursor} FROM released ON CONFLICT DO NOTHING
+        INSERT INTO "FactoryWakeReceipt" ("board", "thread", "cursor", "post", "sessionId", "deliveryId")
+        SELECT "board", "thread", ${cursor}, ${direct} FROM released ON CONFLICT DO NOTHING
       ) SELECT 1 FROM released`);
       if (!completed) throw new Error("Board dispatch lease was reclaimed");
     } catch (error) {

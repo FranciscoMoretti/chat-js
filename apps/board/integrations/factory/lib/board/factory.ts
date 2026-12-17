@@ -33,7 +33,8 @@ const { backend, name, scheduler } = createBoardBackend({
 export { scheduler };
 export const boardName = application.boardBackend === "postgres" && !localMode || process.env.VERCEL_ENV === "production" ? null : "factory-dev";
 
-const sendWake = dispatchBoardWake(() => runtimeDatabase().$client, JSON.stringify([application.boardBackend, channel(), name]), deliverWake);
+export const wakeScope = JSON.stringify([application.boardBackend, channel(), name]);
+export const sendWake = dispatchBoardWake(() => runtimeDatabase().$client, wakeScope, deliverWake);
 
 const options = {
   ...(name ? { name } : {}),

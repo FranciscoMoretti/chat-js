@@ -32,7 +32,7 @@ const databaseTest = (
     const second = postgres(databaseUrl, options);
     try {
       await admin`create schema ${admin(schema)}`;
-      await admin`create table ${admin(schema)}."FactoryWakeReceipt" ("board" text, "thread" text, "cursor" text, primary key ("board","thread","cursor"))`;
+      await admin`create table ${admin(schema)}."FactoryWakeReceipt" ("board" text, "thread" text, "cursor" text, "post" text, "sessionId" text, "deliveryId" text, primary key ("board","thread","cursor"))`;
       await admin`create table ${admin(schema)}."FactoryWakeLease" ("board" text, "thread" text, "owner" text not null, "expiresAt" timestamptz not null, primary key ("board","thread"))`;
       await run(admin, first, second, schema);
     } finally {

@@ -2,10 +2,11 @@ import { z } from "zod";
 
 export const answer = "Deterministic worker answer";
 
-export const model = () =>
+export const model = (intercept?: (body: string) => Promise<Response | null>) =>
   Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
+    idleTimeout: 120,
     async fetch(request) {
       const { pathname } = new URL(request.url);
       if (pathname === "/v1/models") {
@@ -16,12 +17,17 @@ export const model = () =>
       if (pathname !== "/v1/chat/completions") {
         return new Response(null, { status: 404 });
       }
+      const body: unknown = await request.json();
+      const response = await intercept?.(JSON.stringify(body));
+      if (response) {
+        return response;
+      }
       const { stream } = z
         .object({
           model: z.literal("gpt-5-mini"),
           stream: z.boolean().optional(),
         })
-        .parse(await request.json());
+        .parse(body);
       const completion = {
         model: "gpt-5-mini",
         id: `ch-${crypto.randomUUID()}`,
