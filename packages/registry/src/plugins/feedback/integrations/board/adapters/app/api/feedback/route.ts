@@ -3,6 +3,7 @@ import { z } from "zod";
 import { boardFeedback } from "@/chatjs/plugins/feedback/board-schema";
 import { db } from "@/lib/db/client";
 import { authorizeBoard } from "@/lib/workspace/access";
+import { readBoardJson } from "@/lib/workspace/body";
 import { readBoardThread } from "@/lib/workspace/thread";
 
 const vote = z.strictObject({
@@ -29,7 +30,11 @@ const feedback = async (request: Request) => {
   );
   const userId = member.user.id;
   if (request.method === "POST") {
-    const input = vote.safeParse(await request.json().catch(() => null));
+    const body = await readBoardJson(request);
+    if (body instanceof Response) {
+      return body;
+    }
+    const input = vote.safeParse(body);
     if (!input.success) {
       return new Response(null, { status: 400 });
     }

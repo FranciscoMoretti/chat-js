@@ -1,3 +1,4 @@
+import { limitedBody } from "@/lib/workspace/body";
 import { requestBoard } from "@/lib/workspace/board";
 import { workspaceDirectory } from "@/lib/workspace/directory";
 import { authorizeBoard } from "@/lib/workspace/access";
@@ -22,41 +23,6 @@ const error = (status: number, code: string, message: string) =>
     { error: { code, message } },
     { status, headers: sharedHeaders }
   );
-
-const limitedBody = async (request: Request, limit: number) => {
-  if (Number(request.headers.get("content-length") ?? 0) > limit) {
-    return null;
-  }
-  if (!request.body) {
-    return new Uint8Array();
-  }
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) {
-        break;
-      }
-      bytes += value.byteLength;
-      if (bytes > limit) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const result = new Uint8Array(bytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    result.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return result;
-};
 
 const validAssignment = async (body: Uint8Array) => {
   let input: unknown;
@@ -85,7 +51,10 @@ const handle = async (request: Request): Promise<Response> => {
   if (!attachment && !eventStream && request.headers.get("x-factory-board") !== "1") {
     return error(403, "forbidden", "Open the Board from this app.");
   }
-  const member = await authorizeBoard(request);
+  const member = await authorizeBoard(
+    request,
+    path.startsWith("/attachments") ? "upload" : "change"
+  );
   if (member instanceof Response) {
     return member;
   }

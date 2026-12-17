@@ -172,6 +172,8 @@ Board exposes `ThreadSearch`, `BoardChannelActions` and `BoardAttachmentControls
 
 Mount `BoardChannelActions` in the header of the active channel when the member has read access. Pass the full `channel` path, a member-scoped `queryRoot`, the authenticated client’s `loadThreads(options, signal)`, `loadThread(id, signal)` and `attachmentUrl(id)`, and `onOpen(rootMessage)` to navigate to a thread. Include the channel in query keys and pass the abort signal through to each read.
 
+For a Board server route call `authorizeBoard(request)` from `@/lib/workspace/access` first. Return a `Response` result unchanged. It handles membership checks, the browser origin and write limits. Use `readBoardJson(request, byteLimit)` from `@/lib/workspace/body` for small writes. The limit defaults to 4096 bytes, including streamed data. Return its 413 `Response` on overflow and validate other results against your schema. Invalid JSON yields `null`.
+
 Both apps expose `FileViewerActions` from `@/components/file-viewer-actions`.
 
 An exported slot alone produces no UI. The CLI reads direct `slot(Target, Component)` calls in `app-ui.ts` and `layout-ui.ts`, including aliased imports. It looks for value references to that slot in application code. A type reference or `Target.useHasContent()` alone does not render it. When `add` or `sync` cannot find an expected mount, it warns and leaves your layout untouched. Restore the typed mount where it belongs, or check that your wrapper actually renders it. Static checks cannot tell whether a conditional branch renders. Verify navigation and interactions in the browser.
