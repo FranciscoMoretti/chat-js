@@ -1,6 +1,6 @@
 import { ownRepo } from "../github.ts";
 import { projectName } from "../project.ts";
-import { factoryWorkerSecret, usesBoardServiceAuth } from "../local-board.ts";
+import { agentProfile, factoryWorkerSecret, usesBoardServiceAuth } from "../local-board.ts";
 
 // Who the agent is on the board: this deployment, writing as itself. It has no profile of its own,
 // so the board, and Slack, show it by its Vercel project's name and not as a name "via" that project.
@@ -37,13 +37,8 @@ export const WATCHER = "wake";
  */
 export const LAUNCHER = "launcher";
 
-/**
- * The profiles the agent writes under: none, as it writes now, `factory`, as it wrote at first, and
- * what this project's BOARD_PROFILE says, when it says one. Lowercase, as the board names an actor:
- * `Factory` and `factory` are one profile.
- */
 export const agentProfiles = (env: Record<string, string | undefined> = process.env): ReadonlySet<string | null> =>
-  new Set([null, "factory", ...(env.BOARD_PROFILE ? [env.BOARD_PROFILE.toLowerCase()] : [])]);
+  new Set([null, agentProfile, "factory", ...(env.BOARD_PROFILE ? [env.BOARD_PROFILE.toLowerCase()] : [])]);
 
 /**
  * Whether the agent wrote a message, or reacted: this deployment (`principal`, which its watcher

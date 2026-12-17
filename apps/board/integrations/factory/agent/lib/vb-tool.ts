@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Board } from "@vercel/board";
 import { vb } from "@vercel/board/cli";
 import { z } from "zod";
+import { agentProfile } from "../../lib/local-board.ts";
 import { channel } from "../../lib/project.ts";
 
 // The vb tool: vb's board commands, run in the function on the factory's own board handle, as this
@@ -21,12 +22,10 @@ export const AGENT_CAN = { [`${channel()}/`]: ["read", "post", "react", "label"]
 
 /**
  * The agent on `board`: this deployment itself, held to its own channels. The deployment may do
- * more (it runs the board's sync, and reads every channel its team lets it), and the board holds
- * this handle to `AGENT_CAN` on every call: the rest of the board, sync's raw events, its sources
- * and its grants are refused there, not here. `null` says no profile, whatever `BOARD_PROFILE`
- * names in the environment: under a profile its own replies would read as someone else's, and wake it.
+ * more (it runs the board's sync and reads every channel its team lets it). Use the
+ * agent profile so the SDK can assign a task specifically to this worker.
  */
-export const agentBoard = (board: Board): Board => board.as(null, { can: AGENT_CAN });
+export const agentBoard = (board: Board): Board => board.as(agentProfile, { can: AGENT_CAN });
 
 /** Only a canonical post to a channel in our namespace starts a thread unambiguously. */
 export function directTurnRefusals(args: readonly string[]) {

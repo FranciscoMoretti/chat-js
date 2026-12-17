@@ -35,8 +35,8 @@ export async function wakeAgent({ event, board }: WatcherContext, deliver: Deliv
     })}`;
   } else if (event.type === "reaction.added") {
     const me = await own(board);
-    const authoredByFactory = message.by.principal === factoryPrincipal || byAgent(message.by, me);
-    const selfReaction = event.payload.by.principal === factoryPrincipal || byAgent(event.payload.by, me);
+    const authoredByFactory = byAgent(message.by, factoryPrincipal) || byAgent(message.by, me);
+    const selfReaction = byAgent(event.payload.by, factoryPrincipal) || byAgent(event.payload.by, me);
     if (!authoredByFactory || selfReaction) return;
     text = `${event.actor?.name ?? "Someone"} reacted :${event.payload.emoji}: to your message #${message.id} in board thread #${thread}.`;
   } else return;
