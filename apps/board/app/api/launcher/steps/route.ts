@@ -1,5 +1,5 @@
 import { repoChannels } from "@/integrations/factory/lib/board/channels";
-import { slackChannels } from "@/integrations/factory/lib/board/factory";
+import { slackChannels } from "@/integrations/factory/lib/board/slack";
 import { verifyVercelOidc } from "eve/channels/auth";
 import { auth } from "@/lib/auth";
 import { boardMembership } from "@/lib/workspace/policy";

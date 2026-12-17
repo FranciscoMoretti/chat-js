@@ -2,7 +2,8 @@ import { application } from "../../../app.config.ts";
 import { usesVercelGateway } from "./gateway.ts";
 import type { Board, ChannelsPage, MessageView } from "@vercel/board";
 import { byAgent } from "./board/identity.ts";
-import { githubScope, ownRepo } from "./github.ts";
+import { githubScope } from "./github.ts";
+import { ownRepo } from "./board/channels.ts";
 import { projectOf, type Project } from "./project.ts";
 
 // The launcher's steps: each is a short list of tasks, checked from this deployment as it is now.
@@ -97,7 +98,7 @@ const taken = (error: unknown) => (error as { code?: string } | null)?.code === 
 function attach(deps: Deps, service: "github" | "slack", connector: string, project: Project): Task {
   return todo(`Attach ${named(connector)} to this project`, {
     hint: "It's on this team for another project.",
-    ...sourceLink(deps, FACTORY_FILE, "Use another name", (lines) => lines.findIndex((line) => line.startsWith("export const connectors"))),
+    ...sourceLink(deps, service === "slack" ? SLACK_FILE : CHANNELS_FILE, "Use another name", (lines) => lines.findIndex((line) => line.startsWith(`export const ${service}Connector`))),
     commands: [`vercel connect attach ${connector} --triggers --trigger-path /api/board/webhooks/${service}${project ? ` --project ${project.name} --scope ${project.team}` : ""}`],
   });
 }
@@ -118,7 +119,7 @@ export const isLocal = (env: Env) => !env.VERCEL_ENV || env.VERCEL_ENV === "deve
 
 /** The files a person edits, from the project's root: the repos and Slack channels the board syncs, and beside them its connectors. */
 export const CHANNELS_FILE = "integrations/factory/lib/board/channels.ts";
-export const FACTORY_FILE = "integrations/factory/lib/board/factory.ts";
+const SLACK_FILE = "integrations/factory/lib/board/slack.ts";
 
 /**
  * One of those files in this factory's own repo on GitHub, on the branch it was deployed from, opened
@@ -311,7 +312,7 @@ async function slackStep(deps: Deps, project: Project): Promise<Step> {
   const names = (lines: string[]) => {
     const quoted = lines.findIndex((line) => wanted.some((name) => [`"${name}"`, `'${name}'`].some((key) => line.trimStart().startsWith(key))));
     if (quoted !== -1) return quoted;
-    const map = lines.findIndex((line) => line.startsWith("export const slackChannels"));
+    const map = lines.findIndex((line) => line.startsWith("const configuredChannels"));
     const first = map === -1 ? -1 : lines.findIndex((line, i) => i > map && line.trim() !== "" && !line.trimStart().startsWith("//"));
     return first !== -1 && !lines[first]!.startsWith("}") ? first : -1;
   };
@@ -323,7 +324,7 @@ async function slackStep(deps: Deps, project: Project): Promise<Step> {
     return mirrored.length === 1 ? `Where ${mirrored[0]} shows in Slack.` : "Where the factory's channels show in Slack.";
   };
   const invite = (channels: string[], command?: string): Task =>
-    todo(INVITE(channels), { hint: why(channels), ...sourceLink(deps, CHANNELS_FILE, "Change the channel", names), ...(command ? { commands: [command] } : {}) });
+    todo(INVITE(channels), { hint: why(channels), ...sourceLink(deps, SLACK_FILE, "Change the channel", names), ...(command ? { commands: [command] } : {}) });
   const token = await deps.connect(connector).catch((error: unknown) => error);
   if (typeof token !== "string") {
     if (isLocal(deps.env) && !deps.env.VERCEL_OIDC_TOKEN) return step("slack", [todo(CONNECT), invite(wanted)], true);

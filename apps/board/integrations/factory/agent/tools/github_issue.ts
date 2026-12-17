@@ -1,8 +1,8 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { repoChannels } from "../../lib/board/channels";
-import { directGitHubConfig, directGitHubToken } from "../../hosting/direct-github";
-import { threadRepos } from "../../lib/github";
+import { directGitHubConfig } from "../../hosting/direct-github";
+import { directGitHubToken, threadRepos } from "../../lib/github";
 import { selfHostedBoard } from "../../lib/local-board";
 import { repoName } from "../../lib/onboard";
 import { factoryClient } from "../../lib/board/board-client";

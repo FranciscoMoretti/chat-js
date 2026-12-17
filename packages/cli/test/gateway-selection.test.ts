@@ -468,6 +468,64 @@ it("creates a Board with Search and viewers and replays the worker and migration
     plugins: [],
   });
   const minimal = nodePath.join(root, plain);
+  const ghOnly = "board-github";
+  await create(ghOnly, {
+    ...selection,
+    channels: [],
+    eve: ["integration/board-github"],
+    plugins: [],
+  });
+  const github = nodePath.join(root, ghOnly);
+  const githubFiles = [
+    "integrations/factory/lib/board/github.ts",
+    "integrations/factory/lib/board/channels.ts",
+    "integrations/factory/hosting/direct-github.ts",
+  ];
+  const repositoryFiles = [
+    "FACTORY.md",
+    "app/api/launcher/steps/route.ts",
+    "integrations/factory/lib/github.ts",
+    "integrations/factory/lib/launcher.ts",
+    "integrations/factory/lib/onboard.ts",
+    "integrations/factory/lib/setup.ts",
+    "integrations/factory/lib/board/services.ts",
+    "integrations/factory/agent/tools/github_issue.ts",
+  ];
+  await Promise.all(
+    [minimal, github, cwd, replay].map(async (dir) => {
+      const sync = dir !== minimal;
+      const sandbox = dir === cwd || dir === replay;
+      const file = (filename: string) => Bun.file(nodePath.join(dir, filename));
+      await Promise.all([
+        ...githubFiles.map(async (filename) => {
+          expect(await file(filename).exists()).toBe(sync);
+        }),
+        ...repositoryFiles.map(async (filename) => {
+          expect(await file(filename).exists()).toBe(sandbox);
+        }),
+      ]);
+      const manifest = parsePackageJson(
+        await file("integrations/factory/package.json").text()
+      );
+      expect(Boolean(manifest.dependencies?.["@chat-adapter/github"])).toBe(
+        sync
+      );
+      expect(Boolean(manifest.dependencies?.["@vercel/connect"])).toBe(sync);
+      expect(Boolean(manifest.dependencies?.["@agent-browser/eve"])).toBe(
+        sandbox
+      );
+      const env = await file(".env.example").text();
+      const guide = await file("HOSTING.md").text();
+      expect(env.includes("FACTORY_GITHUB_APP_ID")).toBe(sync);
+      expect(guide.includes("FACTORY.md")).toBe(sandbox);
+      const providers = await file(
+        "integrations/factory/lib/board/sync.ts"
+      ).text();
+      expect(providers.includes("githubSync")).toBe(sync);
+      expect(providers).toContain("slackSync");
+    })
+  );
+  await run(github, ["bun", "run", "test:types"]);
   await Promise.all(
     [
       "hooks/credentials.ts",

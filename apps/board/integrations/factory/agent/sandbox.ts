@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { installAgentBrowser } from "@agent-browser/eve/sandbox";
 import { defineSandbox } from "eve/sandbox";
 import { DEFAULT_EVE_GIT_SANDBOX_IMAGE, DockerSandbox } from "eve/sandbox/docker";
 import { JustBashSandbox } from "eve/sandbox/just-bash";
@@ -49,8 +48,6 @@ export const productionEnvironment = localFixture || selfHostedBoard ? undefined
     await sandbox.writeTextFile({ path: "/tmp/factory-git.sh", content: GIT });
     const git = await sandbox.run({ command: "bash /tmp/factory-git.sh" });
     if (git.exitCode !== 0) throw new Error(`sandbox git setup failed: ${git.stderr.slice(-500)}`);
-    // The browser (agent/extensions/browser.ts) and Chromium. Optional too: the extension installs on first use otherwise.
-    await installAgentBrowser(sandbox).catch((error: unknown) => console.warn("[factory] agent-browser didn't install; it will on first use:", error));
   },
 });
 
@@ -70,7 +67,6 @@ const dockerEnvironment = selfHostedBoard ? DockerSandbox.environment({
     // Browser tools are optional. Workspace commands stay inside this container.
     const result = await sandbox.run({ command: 'sudo npm install -g pnpm && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg' });
     if (result.exitCode !== 0) console.warn("[factory] optional sandbox tooling:", result.stderr.slice(-500));
-    await installAgentBrowser(sandbox).catch((error: unknown) => console.warn("[factory] browser setup:", error));
   },
 }) : undefined;
 

@@ -1,5 +1,8 @@
 import { defineApplication } from "../../packages/registry/define-application";
 
+const workerRoot = "integrations/factory";
+const agent = `${workerRoot}/agent`;
+const gateway = `${workerRoot}/lib/gateway.ts`;
 const boardBackends = ["managed", "postgres"] as const;
 export const application = defineApplication((z) => ({
   selection: z.strictObject({
@@ -35,25 +38,30 @@ export const application = defineApplication((z) => ({
   ],
   web: true,
   template: "board-app",
-  workerRoot: "integrations/factory",
+  workerRoot,
   chatSdk: "4.45.0",
   interactiveApproval: false,
   requiresBun: true,
   optional: [
     {
       id: "extension/agent-browser",
+      workerDependencies: ["@agent-browser/eve"],
+      files: [`${agent}/extensions/browser.ts`],
       registryItem: true,
       title: "Agent Browser",
       description: "Use the browser tools in the agent sandbox.",
     },
     {
       id: "tool/narrate",
+      workerDependencies: ["ai"],
+      files: [`${agent}/tools/narrate.ts`, gateway],
       title: "Narrate",
       description:
         "Add voice and captions to an active Agent Browser recording. Requires Chromium and FFmpeg in the sandbox.",
     },
     {
       id: "instrumentation/otel",
+      files: [`${agent}/instrumentation/otel.ts`],
       registryItem: true,
       title: "OpenTelemetry",
       description: "Record agent turns and outgoing requests in Agent Runs.",
@@ -110,13 +118,50 @@ export const application = defineApplication((z) => ({
       description: "Board workflow skill.",
     },
     {
+      id: "integration/board-github",
+      workerDependencies: ["@chat-adapter/github", "@vercel/connect"],
+      syncProvider: "github",
+      title: "GitHub sync",
+      description: "Sync issues and pull requests into mapped Board channels.",
+      files: [
+        `${workerRoot}/hosting/direct-github.ts`,
+        `${workerRoot}/lib/board/github.ts`,
+        `${workerRoot}/lib/board/channels.ts`,
+      ],
+    },
+    {
       id: "integration/board-repository",
+      workerDependencies: ["@vercel/sandbox"],
+      requires: "integration/board-github",
+      files: [
+        "FACTORY.md",
+        "app/api/launcher",
+        `${workerRoot}/lib/setup.ts`,
+        `${workerRoot}/lib/launcher.ts`,
+        `${workerRoot}/lib/onboard.ts`,
+        `${workerRoot}/lib/github.ts`,
+        `${workerRoot}/lib/board/services.ts`,
+        gateway,
+        `${agent}/sandbox.ts`,
+        `${agent}/lib/git`,
+        `${agent}/lib/credentials.ts`,
+        `${agent}/lib/tokens.ts`,
+        `${agent}/lib/policy.ts`,
+        `${agent}/hooks/credentials.ts`,
+        `${agent}/tools/setup_steps.ts`,
+        `${agent}/tools/github_issue.ts`,
+        `${agent}/tools/read_fixture_policy.ts`,
+      ],
       title: "Repository sandbox",
       description:
         "Use a development sandbox with repository permissions scoped to the Board thread.",
     },
     {
       id: "instructions/board-workflow",
+      files: [
+        `${agent}/instructions/factory.ts`,
+        `${agent}/lib/instructions.ts`,
+      ],
       requires: "integration/board-repository",
       title: "Board workflow",
       description:

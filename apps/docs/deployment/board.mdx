@@ -5,6 +5,16 @@ description: "Operate a Board workspace, verify access and delivery, and restore
 
 Start with the generated `HOSTING.md`, `.env.example` and the backend selected in `app.config.ts`. Each installation serves one workspace. Give production, staging and recovery environments separate databases, storage and credentials.
 
+## Choose integrations
+
+Board works without GitHub or Slack credentials. In Create, open **Agent** to choose integrations. Check the `eve` list in the installation recipe to see exactly what you installed.
+
+- **GitHub sync** (`integration/board-github`) imports issues and pull requests. Edit `repoChannels` in `integrations/factory/lib/board/channels.ts`. Review the default mapping of the project's own repository to `rsi`. On Vercel, attach the GitHub connector named there. On your own host, configure the GitHub App values in `.env.example` and send signed events to `/api/board/webhooks/github`.
+- **Repository sandbox** (`integration/board-repository`) requires GitHub sync. It adds the development sandbox, thread-scoped repository tools and owner setup checks. Follow the generated `FACTORY.md`. Native threads can reach only repositories mapped to their channel. A GitHub thread can reach only its mapped source repository. Grant access accordingly.
+- **Factory** applies the Coding preset, both integrations, Board workflow instructions, browser tools and development skills to one EVE worker. The Coding preset alone grants no repository access.
+
+For a Slack mirror, edit `configuredChannels` in `integrations/factory/lib/board/slack.ts`. Attach the named Slack connector on Vercel. For self-hosting, set `FACTORY_SLACK_BOT_TOKEN` and `FACTORY_SLACK_SIGNING_SECRET` and send events to `/api/board/webhooks/slack`. Selecting **Slack** under **Channels** sends messages directly to EVE and disables the Board mirror. Follow `CHANNELS.md` for that mode.
+
 ## Inventory the data
 
 | Data | Where it lives | What to recover |

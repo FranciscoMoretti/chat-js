@@ -102,7 +102,18 @@ test("Board can run a native worker without Factory while retaining its channel 
 test("repository permissions are never inferred from a workflow or a portable preset", () => {
   const board = { app: { kind: "board" } };
   const repository = "integration/board-repository";
+  const github = "integration/board-github";
+  expect(() =>
+    installationSelectionSchema.parse({ ...board, eve: [repository] })
+  ).toThrow("requires GitHub sync");
   const workflow = "instructions/board-workflow";
+  expect(agentCapability("chat", github).kind).toBe("unavailable");
+  expect(
+    resolveAgentCapabilities("board", {
+      eve: [repository, workflow],
+      agent: { defaultTools: false },
+    }).selected
+  ).toEqual([]);
   expect(() =>
     installationSelectionSchema.parse({ ...board, eve: [workflow] })
   ).toThrow("requires Repository sandbox");
@@ -115,9 +126,10 @@ test("repository permissions are never inferred from a workflow or a portable pr
   const project = installationSelectionSchema.parse({
     ...board,
     agent: { defaultTools: false },
-    eve: [repository, workflow],
+    eve: [github, repository, workflow],
   });
   expect(planApplication(project, "bun").capabilities.selected).toEqual([
+    github,
     repository,
     workflow,
   ]);

@@ -17,6 +17,12 @@ export const boardSources = new Map<string, URL>(
   )
 );
 
+export const boardOptionalFiles = new Set<string>(
+  applications.board.optional.flatMap((item) =>
+    "files" in item ? [...item.files] : []
+  )
+);
+
 // Only these modules form the Board channel. All other reference worker
 // modules are staged only for explicitly selected Board capabilities.
 export const boardAgentRoot = `${worker}/agent`;

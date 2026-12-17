@@ -29,6 +29,7 @@ export const factoryProject = {
     "skill/review-pr",
     "skill/try-it",
     "skill/ui-demo",
+    "integration/board-github",
     "integration/board-repository",
     "instructions/board-workflow",
   ],

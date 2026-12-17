@@ -624,6 +624,7 @@ test("Imported Board backend edits persist with compatible storage", async ({
     plugins: [],
     eve: [
       ...portable,
+      "integration/board-github",
       "integration/board-repository",
       "instructions/board-workflow",
     ],
@@ -680,6 +681,7 @@ test("Imported Board backend edits persist with compatible storage", async ({
   expect(board.eve).toEqual(
     expect.arrayContaining([
       ...portable,
+      "integration/board-github",
       "integration/board-repository",
       "instructions/board-workflow",
     ])
@@ -810,7 +812,22 @@ test("Factory template edits survive sharing and configure the generated worker"
   const repository = page
     .getByTestId("eve-integration/board-repository")
     .getByRole("checkbox");
+  const github = page
+    .getByTestId("eve-integration/board-github")
+    .getByRole("checkbox");
+  await expect(github).not.toBeChecked();
+  await expect(repository).toBeDisabled();
+  await github.check();
+  await expect(repository).toBeEnabled();
+  await repository.check();
+  const workflow = page
+    .getByTestId("eve-instructions/board-workflow")
+    .getByRole("checkbox");
+  await workflow.check();
+  await github.uncheck();
   await expect(repository).not.toBeChecked();
+  await expect(workflow).not.toBeChecked();
+  await expect(workflow).toBeDisabled();
   await page.getByRole("button", { name: "Agent presets" }).click();
   await page.getByRole("menuitem", { name: "Coding", exact: true }).click();
   await expect(
@@ -820,6 +837,7 @@ test("Factory template edits survive sharing and configure the generated worker"
   await uiVerify.snapshot("Board with portable Coding preset");
   await page.getByRole("button", { name: "Agent presets" }).click();
   await page.getByRole("menuitem", { name: "Apply Factory template" }).click();
+  await expect(github).toBeChecked();
   await expect(repository).toBeChecked();
   const model = page.getByRole("textbox", { name: "Model ID" });
   const reasoning = page.getByLabel("Reasoning effort");
@@ -907,6 +925,7 @@ test("Factory template edits survive sharing and configure the generated worker"
   });
   expect(selection.eve).toEqual(
     expect.arrayContaining([
+      "integration/board-github",
       "integration/board-repository",
       "instructions/board-workflow",
       "tool/glob",
@@ -946,6 +965,7 @@ test("Factory template edits survive sharing and configure the generated worker"
     .toEqual(selection.agent);
   const portable = commandSelection(await standalone.textContent()).eve;
   expect(portable).toContain("skill/code-review");
+  expect(portable).not.toContain("integration/board-github");
   expect(portable).not.toContain("integration/board-repository");
   expect(portable).not.toContain("instructions/board-workflow");
   expect(portable).not.toContain("skill/open-pr");

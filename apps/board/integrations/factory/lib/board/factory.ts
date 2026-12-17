@@ -1,7 +1,6 @@
 import { createBoardBackend } from "../../hosting/backend.ts";
-import { createBoardSync } from "../../hosting/sync.ts";
+import { boardSync } from "./sync.ts";
 import { board, type BoardOptions } from "@vercel/board";
-import { fixtureSlack } from "../fixture-slack.ts";
 import { boardStorage } from "../board-storage.ts";
 import { factoryPrincipal, isLocalBoard, isLocalBoardServer, selfHostedBoard, usesBoardServiceAuth, previewBoardName, previewBoardOptions, verifyBoardWorker } from "../local-board.ts";
 import { application } from "../../../../app.config.ts";
@@ -10,13 +9,6 @@ import { runtimeDatabase } from "../../../../lib/db/runtime-client.ts";
 import { dispatchBoardWake } from "../dispatch-wake.ts";
 import { deliverWake, wakeAgent } from "./wake.ts";
 import { channel } from "../project.ts";
-import { connectors, repoChannels, slackChannels as configuredSlackChannels } from "./channels.ts";
-import { appLogin, withoutForksOrOwn } from "./github.ts";
-
-// The installed backend keeps the Board data. This mount owns its sync and watcher.
-
-/** Which repos and Slack channels come in, and where, and which channels reach which services: channels.ts is the file to edit. */
-export const slackChannels = application.slackDelivery === "board" ? configuredSlackChannels : {};
 
 /** What the agent hears: every message in this factory's channels, the one named for its project and the ones under it. */
 export const hears = `${channel()}/`;
@@ -36,6 +28,8 @@ export const boardName = application.boardBackend === "postgres" && !localMode |
 export const wakeScope = JSON.stringify([application.boardBackend, channel(), name]);
 export const sendWake = dispatchBoardWake(() => runtimeDatabase().$client, wakeScope, deliverWake);
 
+export const sync = boardSync(selfHostedBoard ? "self-hosted" : localServer ? "preview" : "managed");
+
 const options = {
   ...(name ? { name } : {}),
   ...(usesBoardServiceAuth() ? {
@@ -48,15 +42,7 @@ const options = {
         : null,
   } : {}),
   basePath: "/api/board",
-  sync: createBoardSync({
-    mode: selfHostedBoard ? "self-hosted" : localServer ? "preview" : "managed",
-    slackDelivery: application.slackDelivery,
-    connectors,
-    repositories: login => withoutForksOrOwn(repoChannels, login),
-    githubLogin: appLogin(connectors.github),
-    slackChannels,
-    fixtureSlack,
-  }),
+  sync,
   watch: {
     // The watcher and agent have separate profiles. Board suppresses the watcher’s own writes.
     [WATCHER]: { tail: hears, run: (context) => wakeAgent(context, sendWake) },
