@@ -10,14 +10,16 @@ import { chromium, expect } from "playwright/test";
 import postgres from "postgres";
 import { exerciseBoard } from "../../../../apps/site/tests/factory-journey.mts";
 import { withBoard } from "./runtime";
+import { workerScenario } from "./worker";
 import { model } from "./model";
 import { seed, signIn } from "./seed";
 
 const selfHosted = process.argv.includes("--postgres");
+const scenario = workerScenario();
 const calls = { title: 0, suggestions: 0 };
 const gateway = model((kind) => {
   calls[kind] += 1;
-});
+}, scenario.intercept);
 try {
   await withBoard(
     async (board) => {
@@ -113,6 +115,10 @@ try {
         await verifyFeedback(page, member);
         const suggestions = await verifyGeneration(page, calls);
         await verifyInbox(page, member);
+        await scenario.verify(page, member);
+        console.log(
+          "Verified parallel worker runs, ambient delivery, cancellation, errors and idempotent retry"
+        );
         console.log("mention complete");
         await Promise.all([
           page.goto("about:blank"),
@@ -120,6 +126,9 @@ try {
         ]);
         await board.restart();
         await findAttachments(member);
+        await expect(
+          member.getByText("Agent finished", { exact: true })
+        ).toBeVisible({ timeout: 15_000 });
         await verifyChannels(page, member);
         await page.goto("/board");
         await verifyWorkspace(page, member);

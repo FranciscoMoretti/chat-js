@@ -8,6 +8,7 @@ import type { Access } from "@vercel/board/access";
 import { Button } from "@/components/ui/button";
 import type { FactoryBoardClient } from "./board-client";
 import { ThreadReplies, ThreadTitle } from "./thread-replies";
+import { BoardAgentRun } from "./board-agent-run";
 import { BoardComposer } from "./board-composer";
 import { BoardMessage, MakeTaskButton } from "./board-message";
 import { BoardStatus } from "./board-content";
@@ -150,13 +151,20 @@ export const BoardThread = ({
         )}
       </div>
       {root && (
-        <BoardComposer
-          board={board}
-          channel={channel}
-          thread={root.id}
-          readOnly={root.deleted || !canPost}
-          onSent={refresh}
-        />
+        <>
+          <BoardAgentRun
+            root={root}
+            replies={replies}
+            preview={board.preview}
+          />
+          <BoardComposer
+            board={board}
+            channel={channel}
+            thread={root.id}
+            readOnly={root.deleted || !canPost}
+            onSent={refresh}
+          />
+        </>
       )}
     </section>
   );

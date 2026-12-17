@@ -33,7 +33,8 @@ const { backend, name, scheduler } = createBoardBackend({
 export { scheduler };
 export const boardName = application.boardBackend === "postgres" && !localMode || process.env.VERCEL_ENV === "production" ? null : "factory-dev";
 
-const sendWake = dispatchBoardWake(() => runtimeDatabase().$client, JSON.stringify([application.boardBackend, channel(), name]), deliverWake);
+export const wakeScope = JSON.stringify([application.boardBackend, channel(), name]);
+export const sendWake = dispatchBoardWake(() => runtimeDatabase().$client, wakeScope, deliverWake);
 
 const options = {
   ...(name ? { name } : {}),
@@ -57,8 +58,7 @@ const options = {
     fixtureSlack,
   }),
   watch: {
-    // A watcher writes as a profile named for its ID, and the agent as the deployment itself: the
-    // board never wakes a watcher for its own writes, so this way the agent's check-ins reach it.
+    // The watcher and agent have separate profiles. Board suppresses the watcher’s own writes.
     [WATCHER]: { tail: hears, run: (context) => wakeAgent(context, sendWake) },
   },
 } satisfies BoardOptions;

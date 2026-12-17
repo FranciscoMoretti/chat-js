@@ -2,10 +2,7 @@ import { ownRepo } from "../github.ts";
 import { projectName } from "../project.ts";
 import { agentProfile, factoryWorkerSecret, usesBoardServiceAuth } from "../local-board.ts";
 
-// Who the agent is on the board: this deployment, writing as itself. It has no profile of its own,
-// so the board, and Slack, show it by its Vercel project's name and not as a name "via" that project.
-
-/** Its name on the board, and what people @mention: the Vercel project's. */
+/** The project handle and @agent both identify the worker’s dedicated profile. */
 export const NAME = projectName();
 
 /** This factory's own repo, which it changes when it's asked to improve itself. */

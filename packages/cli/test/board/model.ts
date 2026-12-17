@@ -8,10 +8,14 @@ export const questions = [
   "Who should review it?",
 ];
 export const title = "Flower Review";
-export const model = (record?: (kind: "title" | "suggestions") => void) =>
+export const model = (
+  record?: (kind: "title" | "suggestions") => void,
+  intercept?: (body: string) => Promise<Response | null>
+) =>
   Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
+    idleTimeout: 120,
     async fetch(request) {
       const { pathname } = new URL(request.url);
       if (pathname === "/v1/models") {
@@ -37,6 +41,12 @@ export const model = (record?: (kind: "title" | "suggestions") => void) =>
           stream: z.boolean().optional(),
         })
         .parse(await request.json());
+      if (modelId === "gpt-5-mini") {
+        const response = await intercept?.(JSON.stringify(messages));
+        if (response) {
+          return response;
+        }
+      }
       const completion = {
         model: modelId,
         id: `ch-${crypto.randomUUID()}`,

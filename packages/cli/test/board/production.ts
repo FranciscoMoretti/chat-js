@@ -34,4 +34,7 @@ export const verifyDurableWorker = async (
   await expect(thread.getByText(answer, { exact: true })).toHaveCount(1, {
     timeout: 120_000,
   });
+  await expect(thread.getByText("Agent finished", { exact: true })).toBeVisible(
+    { timeout: 30_000 }
+  );
 };

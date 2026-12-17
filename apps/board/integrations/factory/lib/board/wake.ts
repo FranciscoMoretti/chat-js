@@ -1,6 +1,6 @@
 import type { AgentMessage, Deliver } from "../dispatch-wake.ts";
 import { setTimeout as delay } from "node:timers/promises";
-import type { WatcherContext } from "@vercel/board";
+import type { MessageView, WatcherContext } from "@vercel/board";
 import { createModuleLogger } from "../../../../lib/logger.ts";
 import { workerDispatch } from "../../../../lib/eve/worker-dispatch.ts";
 import { byAgent, NAME, ORIGIN, wakeToken } from "./identity.ts";
@@ -10,13 +10,21 @@ import { factoryPrincipal, usesBoardServiceAuth } from "../local-board.ts";
 // All the board sees of the agent: its watcher hands over every message posted where it tails, and
 // reactions to the agent's own messages. The agent reads the thread and decides what each needs.
 
-/** Who this deployment's own code writes as, read from the board once: the agent writes as it, under no profile. */
+/** The service principal behind all profiles on this Board. */
 let principal: Promise<string> | undefined;
 const own = (board: Pick<WatcherContext["board"], "me">) =>
   (principal ??= board.me().then((me) => me.principal)).catch((error: unknown) => {
     principal = undefined;
     throw error;
   });
+
+export function wakePrompt(message: MessageView, directMention: boolean): string {
+    const thread = message.re ?? message.id;
+    const summary = message.re ? `New message #${message.id} in board thread #${thread}.` : `New board thread #${thread}.`;
+    return `${summary} Read the thread with vb. ${directMention ? "The channel will publish your final answer." : "Use vb reply if the team needs an answer."}\n\n${JSON.stringify({
+      text: message.text.slice(0, 4_000),
+    })}`;
+}
 
 export async function wakeAgent({ event, board }: WatcherContext, deliver: Deliver): Promise<void> {
   const message = event.message;
@@ -30,10 +38,7 @@ export async function wakeAgent({ event, board }: WatcherContext, deliver: Deliv
     const self = byAgent(message.by, principal) || byAgent(message.by, factoryPrincipal);
     if (self && message.schedule === undefined) return;
     directMention = !self && !message.schedule && mentionsFactory(message.text, usesBoardServiceAuth() ? factoryPrincipal : principal, NAME);
-    const summary = message.re ? `New message #${message.id} in board thread #${thread}.` : `New board thread #${thread}.`;
-    text = `${summary} Read the thread with vb. ${directMention ? "The channel will publish your final answer." : "Use vb reply if the team needs an answer."}\n\n${JSON.stringify({
-      text: message.text.slice(0, 4_000),
-    })}`;
+    text = wakePrompt(message, directMention);
   } else if (event.type === "reaction.added") {
     const me = await own(board);
     const authoredByFactory = byAgent(message.by, factoryPrincipal) || byAgent(message.by, me);
@@ -41,7 +46,7 @@ export async function wakeAgent({ event, board }: WatcherContext, deliver: Deliv
     if (!authoredByFactory || selfReaction) return;
     text = `${event.actor?.name ?? "Someone"} reacted :${event.payload.emoji}: to your message #${message.id} in board thread #${thread}.`;
   } else return;
-  await sendToAgent(board, { thread, key: event.cursor, text, directMention }, deliver);
+  await sendToAgent(board, { thread, key: event.cursor, post: message.id, text, directMention }, deliver);
 }
 
 /**
@@ -63,7 +68,8 @@ export async function sendToAgent(board: Pick<WatcherContext["board"], "reply">,
       if (attempt > 1) await delay(retryMs * (attempt - 1), undefined, { signal });
       signal.throwIfAborted();
       attempts += 1;
-      return await Promise.race([deliver(message, signal), deadline]);
+      await Promise.race([deliver(message, signal), deadline]);
+      return;
     } catch {
       if (signal.aborted) break;
     }
@@ -79,17 +85,23 @@ export async function sendToAgent(board: Pick<WatcherContext["board"], "reply">,
 /** How long to wait, each time, for a session that just started to take its first message: about a second in all, usually. */
 const READY_MS = [250, 500, 1_000, 2_000];
 
-export const deliverWake: Deliver = async ({ thread, key, text, directMention }, signal) => {
+export const wakeConnection = async () => {
   const token = await wakeToken();
-  const origin = process.env.FACTORY_WORKER_ORIGIN ?? ORIGIN;
-  const worker = workerDispatch((path, init) => fetch(new URL(path, origin), {
-    ...init,
-    redirect: "error",
-    headers: {
-      "content-type": "application/json",
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-      ...(!usesBoardServiceAuth() && token ? { "x-vercel-trusted-oidc-idp-token": token } : {}),
-    },
+  if (!token) throw new Error("Missing Board worker authorization.");
+  const headers: Record<string, string> = usesBoardServiceAuth() ? {} : { "x-vercel-trusted-oidc-idp-token": token };
+  return {
+    baseUrl: process.env.FACTORY_WORKER_ORIGIN ?? ORIGIN,
+    auth: { bearer: token },
+    redirect: "error" as const,
+    headers,
+  };
+};
+
+export const deliverWake: Deliver = async ({ thread, key, text, directMention }, signal) => {
+  const { baseUrl, headers, auth, redirect } = await wakeConnection();
+  const worker = workerDispatch((path, init) => fetch(new URL(path, baseUrl), {
+    ...init, redirect,
+    headers: { ...headers, "content-type": "application/json", authorization: `Bearer ${auth.bearer}` },
   }));
-  await worker.deliver(`thread-${thread}`, { message: text, clientContext: { board: { thread, directMention: directMention === true } }, idempotencyKey: key }, signal, READY_MS);
+  return await worker.deliver(`thread-${thread}`, { message: text, clientContext: { board: { thread, directMention: directMention === true } }, idempotencyKey: key }, signal, READY_MS);
 };

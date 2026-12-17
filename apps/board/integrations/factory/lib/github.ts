@@ -6,18 +6,18 @@ export function ownRepo(env: Env = process.env): string | null {
   return env.VERCEL_GIT_REPO_OWNER && env.VERCEL_GIT_REPO_SLUG ? `${env.VERCEL_GIT_REPO_OWNER}/${env.VERCEL_GIT_REPO_SLUG}` : null;
 }
 
-/**
- * The repos a thread's GitHub token covers. A thread synced from GitHub covers its own repo alone,
- * read from where the board says its root came from (`origin`, which only the board writes, unlike
- * labels), and only when that's one of `repos`. Any other thread covers all of `repos`. No root, as
- * when reading it failed, covers nothing.
- */
-export function threadRepos(root: { origin?: { thread?: string | null } | null } | null, repos: string[]): string[] {
-  if (!root) return [];
-  // github:<owner>/<repo>:<number>, its sync's key first.
-  const from = root.origin?.thread?.match(/^[^:]+:([^/:]+\/[^/:]+):/)?.[1]?.toLowerCase();
-  if (!from) return repos;
-  return repos.filter((repo) => repo.toLowerCase() === from);
+/** Channel mappings bound repository access. Only the SDK sets a root's origin. */
+export function threadRepos(
+  root: { channel: string; deleted?: boolean; origin?: { thread?: string | null } | null } | null,
+  channels: Readonly<Record<string, string>>,
+): string[] {
+  if (!root || root.deleted || !root.channel) return [];
+  const mapped = Object.keys(channels).filter(repo => channels[repo] === root.channel);
+  if (!root.origin || root.origin.thread?.startsWith("slack:")) return mapped;
+  // A GitHub import can reach only its original repository in this channel.
+  // Unknown and malformed external origins grant no access.
+  const source = root.origin.thread?.match(/^github:([^/:]+\/[^/:]+):\d+(?::|$)/i)?.[1]?.toLowerCase();
+  return mapped.filter(repo => repo.toLowerCase() === source);
 }
 
 /**
