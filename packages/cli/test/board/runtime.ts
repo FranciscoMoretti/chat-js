@@ -24,10 +24,24 @@ const freePort = async () => {
   return port;
 };
 
+const defaultPlugins = (desktop: boolean) => [
+  "search",
+  "image-viewer",
+  "video-viewer",
+  "attachment-uploads",
+  "feedback",
+  "image-gallery",
+  ...(desktop ? [] : ["ai-titles", "followup-suggestions"]),
+  "streamdown-math",
+  "streamdown-mermaid",
+  "spreadsheet-viewer",
+  ...(desktop ? ["desktop"] : []),
+];
+
 const install = async (
   root: string,
   env: NodeJS.ProcessEnv,
-  desktop: boolean,
+  plugins: readonly string[],
   postgres: boolean,
   eve: readonly string[]
 ) => {
@@ -68,19 +82,7 @@ const install = async (
     agent: { defaultTools: false },
     ...(eve.length > 0 && { eve }),
     gateway: "openai-compatible",
-    plugins: [
-      "search",
-      "image-viewer",
-      "video-viewer",
-      "attachment-uploads",
-      "feedback",
-      "image-gallery",
-      ...(desktop ? [] : ["ai-titles", "followup-suggestions"]),
-      "streamdown-math",
-      "streamdown-mermaid",
-      "spreadsheet-viewer",
-      ...(desktop ? ["desktop"] : []),
-    ],
+    plugins,
   };
   try {
     await run(
@@ -263,11 +265,13 @@ export const withBoard = async (
   test: (board: InstalledBoard) => Promise<void>,
   {
     desktop = false,
+    plugins = defaultPlugins(desktop),
     postgres = false,
     modelURL = "http://127.0.0.1:1/v1",
     eve = [],
   }: {
     desktop?: boolean;
+    plugins?: readonly string[];
     postgres?: boolean;
     modelURL?: string;
     eve?: readonly string[];
@@ -284,7 +288,7 @@ export const withBoard = async (
     NEXT_TELEMETRY_DISABLED: "1",
   };
   try {
-    await install(root, base, desktop, postgres, eve);
+    await install(root, base, plugins, postgres, eve);
     const pg = await database(root, base);
     try {
       const url = `http://${host}:${await freePort()}`;

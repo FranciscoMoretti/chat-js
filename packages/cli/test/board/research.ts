@@ -94,9 +94,29 @@ const read = async (page: Page, id: string) => {
     .replies;
 };
 const verify = async (page: Page, subject: string) => {
+  // A teammate can still read and download source files with no UI plugins.
+  const source = Buffer.from("subject,version\n" + subject + ",1\n");
+  const filename = subject + ".csv";
+  const upload = await page.request.post("/api/workspace/board/attachments", {
+    headers: {
+      ...headers,
+      origin: new URL(page.url()).origin,
+      "content-type": "text/csv",
+      "x-board-filename": filename,
+    },
+    data: source,
+  });
+  expect(upload.status()).toBe(201);
+  const { attachment } = z
+    .object({ attachment: z.object({ id: z.string() }) })
+    .parse(await upload.json());
   const post = await page.request.post("/api/workspace/board/messages", {
     headers: { origin: new URL(page.url()).origin, ...headers },
-    data: { channel, text: `@agent Research ${subject}` },
+    data: {
+      channel,
+      attachments: [attachment.id],
+      text: `@agent Research ${subject}`,
+    },
   });
   expect(post.status(), await post.text()).toBe(201);
   const {
@@ -113,6 +133,16 @@ const verify = async (page: Page, subject: string) => {
     { timeout: 15_000 }
   );
   await expect(thread.getByText(summary, { exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Search Board" })).toHaveCount(
+    0
+  );
+  await expect(
+    thread.getByRole("button", { name: `Preview ${filename}` })
+  ).toHaveCount(0);
+  const link = thread.getByRole("link", { name: `Download ${filename}` });
+  const href = await link.getAttribute("href");
+  if (!href) throw new Error("Missing source file link");
+  expect(await (await page.request.get(href)).body()).toEqual(source);
   // Streamdown's safe link asks the user to confirm before opening another site.
   await thread
     .getByRole("button", { name: "Fixture source" })
@@ -180,7 +210,11 @@ try {
         await browser.close();
       }
     },
-    { eve: agentPresets.research.items, modelURL: `${gateway.url}v1` }
+    {
+      plugins: [],
+      eve: agentPresets.research.items,
+      modelURL: `${gateway.url}v1`,
+    }
   );
 } finally {
   await gateway.stop(true);
