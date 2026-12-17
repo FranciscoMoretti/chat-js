@@ -7,7 +7,10 @@ import {
   resolveEveModel,
 } from "./model-selection";
 
-const { discoverModels } = vi.hoisted(() => ({
+const { discoverModels, modelCall } = vi.hoisted(() => ({
+  modelCall: vi
+    .fn<(id: string) => Promise<never>>()
+    .mockRejectedValue(new Error("private provider details")),
   discoverModels: vi.fn().mockResolvedValue([
     {
       context_window: 0,
@@ -63,7 +66,7 @@ vi.mock("../ai/active-gateway", () => ({
                 },
                 warnings: [],
               })
-            : vi.fn().mockRejectedValue(new Error(`provider model: ${id}`)),
+            : async () => await modelCall(id),
         modelId: id,
         provider: "test",
       }),
@@ -146,8 +149,9 @@ test("only auxiliary xAI reasoning selections remove thinking tags from generate
 test("the logical reasoning identity still dispatches to the original provider model", async () => {
   const resolved = await resolveEveModel("thinking-reasoning");
   await expect(resolved.model.doGenerate({ prompt: [] })).rejects.toThrow(
-    "provider model: thinking"
+    "Model provider request failed"
   );
+  expect(modelCall).toHaveBeenLastCalledWith("thinking");
 });
 test.each(["unknown", "disabled", "image", "plain-reasoning"])(
   "rejects unavailable selection %s",

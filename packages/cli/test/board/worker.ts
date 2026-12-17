@@ -1,11 +1,10 @@
 import { expect as baseExpect } from "playwright/test";
 import type { Page } from "playwright/test";
 import { z } from "zod";
-import { answer } from "./model";
+import { answer, denied, providerError } from "./model";
 
 const expect = baseExpect.configure({ timeout: 60_000 });
 const stalled = "Review this slow request";
-const denied = "Review this failing request";
 const ambient = "Discuss the quiet release";
 const concurrent = "Review this independent request";
 
@@ -63,7 +62,7 @@ export const workerScenario = () => {
         {
           error: {
             type: "invalid_request_error",
-            message: "sensitive backend fixture",
+            message: providerError,
           },
         },
         { status: 400 }
@@ -129,7 +128,7 @@ export const workerScenario = () => {
     await expect(
       thread(member).getByText("Agent couldn’t finish")
     ).toBeVisible();
-    await expect(thread(member)).not.toContainText("sensitive backend fixture");
+    await expect(thread(member)).not.toContainText(providerError);
     reject = false;
     await thread(member).getByRole("button", { name: "Retry agent" }).click();
     await finished(member);
