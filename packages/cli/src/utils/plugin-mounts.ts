@@ -15,105 +15,155 @@ const excluded = [
   "chatjs",
   "agent",
 ];
-const slotModule = /(?:^|\/)chat-slots(?:\.tsx?)?$/u;
 
-const readBindings = (file: string) => {
+const modulePath = (cwd: string, file: string, specifier: string) => {
+  if (!specifier.startsWith(".") && !specifier.startsWith("@/")) {
+    return null;
+  }
+  const local = specifier.startsWith(".")
+    ? path.relative(cwd, path.resolve(path.dirname(file), specifier))
+    : specifier.slice(2);
+  return local.startsWith("..")
+    ? null
+    : `@/${local.replaceAll(path.sep, "/").replace(/\.[jt]sx?$/u, "")}`;
+};
+
+interface Binding {
+  specifier: string;
+  name: string;
+}
+
+const readBindings = (cwd: string, file: string, hints: readonly string[]) => {
   const source = ts.sys.readFile(file);
-  if (source === undefined || !source.includes("chat-slots")) {
+  if (source === undefined || !hints.some((hint) => source.includes(hint))) {
     return null;
   }
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
-  const local = new Map<string, string>();
-  const namespaces = new Set<string>();
+  const local = new Map<string, Binding>();
+  const namespaces = new Map<string, string>();
   for (const node of ast.statements) {
     if (
       !ts.isImportDeclaration(node) ||
       !ts.isStringLiteral(node.moduleSpecifier) ||
-      !slotModule.test(node.moduleSpecifier.text) ||
       node.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword
     ) {
       continue;
     }
+    const specifier = modulePath(cwd, file, node.moduleSpecifier.text);
     const bindings = node.importClause?.namedBindings;
-    if (!bindings) {
+    if (specifier === null || !bindings) {
       continue;
     }
     if (ts.isNamespaceImport(bindings)) {
-      namespaces.add(bindings.name.text);
+      namespaces.set(bindings.name.text, specifier);
     } else {
       for (const item of bindings.elements) {
         if (!item.isTypeOnly) {
-          local.set(item.name.text, (item.propertyName ?? item.name).text);
+          local.set(item.name.text, {
+            specifier,
+            name: (item.propertyName ?? item.name).text,
+          });
         }
       }
     }
   }
-  return { ast, local, namespaces };
+  const resolve = (node?: ts.Node) => {
+    if (node && ts.isIdentifier(node)) {
+      return local.get(node.text);
+    }
+    if (
+      node &&
+      ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression)
+    ) {
+      const specifier = namespaces.get(node.expression.text);
+      if (specifier !== undefined) {
+        return { specifier, name: node.name.text };
+      }
+    }
+    return null;
+  };
+  return { ast, resolve, namespaces };
 };
 
 const requiredMounts = (cwd: string, plugins: readonly PluginDefinition[]) => {
-  const required = new Map<string, Set<string>>();
+  const required = new Map<string, Map<string, Set<string>>>();
   for (const plugin of plugins) {
-    if (!hasPluginEntry(plugin, "app-ui.ts")) {
-      continue;
-    }
-    const bindings = readBindings(
-      path.join(cwd, "chatjs/plugins", plugin.id, "app-ui.ts")
-    );
-    if (!bindings) {
-      continue;
-    }
-    const { ast, local } = bindings;
-    const visit = (node: ts.Node): void => {
-      if (
-        ts.isCallExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        node.expression.text === "slot"
-      ) {
-        const target = node.arguments.at(0);
-        if (target && ts.isIdentifier(target)) {
-          const name = local.get(target.text);
-          if (name !== undefined) {
-            const consumers = required.get(name) ?? new Set<string>();
-            consumers.add(plugin.id);
-            required.set(name, consumers);
+    for (const entry of ["app-ui.ts", "layout-ui.ts"] as const) {
+      if (!hasPluginEntry(plugin, entry)) {
+        continue;
+      }
+      const bindings = readBindings(
+        cwd,
+        path.join(cwd, "chatjs/plugins", plugin.id, entry),
+        ["slots"]
+      );
+      if (!bindings) {
+        continue;
+      }
+      const { ast, resolve } = bindings;
+      const visit = (node: ts.Node): void => {
+        if (ts.isCallExpression(node)) {
+          const fn = resolve(node.expression);
+          const target = resolve(node.arguments.at(0));
+          if (
+            fn?.specifier === "@/chatjs/core/ui/slots" &&
+            fn.name === "slot" &&
+            target
+          ) {
+            const exports =
+              required.get(target.specifier) ?? new Map<string, Set<string>>();
+            const ids = exports.get(target.name) ?? new Set<string>();
+            ids.add(plugin.id);
+            exports.set(target.name, ids);
+            required.set(target.specifier, exports);
           }
         }
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(ast);
+        ts.forEachChild(node, visit);
+      };
+      visit(ast);
+    }
   }
   return required;
 };
 
 // Treat forwarded bindings as possible mounts. Never reject an unfamiliar layout.
-const accountForMounts = (file: string, missing: Map<string, Set<string>>) => {
-  const bindings = readBindings(file);
+const accountForMounts = (
+  cwd: string,
+  file: string,
+  hints: readonly string[],
+  missing: ReturnType<typeof requiredMounts>
+) => {
+  const bindings = readBindings(cwd, file, hints);
   if (!bindings) {
     return;
   }
-  const { ast, local, namespaces } = bindings;
+  const { ast, resolve, namespaces } = bindings;
+  const forward = (node: ts.ExportDeclaration) => {
+    if (
+      !node.isTypeOnly &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      const specifier = modulePath(cwd, file, node.moduleSpecifier.text);
+      const names = specifier === null ? undefined : missing.get(specifier);
+      if (!node.exportClause || !ts.isNamedExports(node.exportClause)) {
+        names?.clear();
+      } else {
+        for (const item of node.exportClause.elements) {
+          if (!item.isTypeOnly) {
+            names?.delete((item.propertyName ?? item.name).text);
+          }
+        }
+      }
+    }
+  };
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) || ts.isTypeNode(node)) {
       return;
     }
-    if (
-      ts.isExportDeclaration(node) &&
-      !node.isTypeOnly &&
-      node.moduleSpecifier &&
-      ts.isStringLiteral(node.moduleSpecifier) &&
-      slotModule.test(node.moduleSpecifier.text)
-    ) {
-      if (!node.exportClause || !ts.isNamedExports(node.exportClause)) {
-        missing.clear();
-      } else {
-        for (const item of node.exportClause.elements) {
-          if (!item.isTypeOnly) {
-            missing.delete((item.propertyName ?? item.name).text);
-          }
-        }
-      }
+    if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
+      forward(node);
       return;
     }
     if (
@@ -122,17 +172,15 @@ const accountForMounts = (file: string, missing: Map<string, Set<string>>) => {
     ) {
       return;
     }
+    const target = resolve(node);
+    if (target) {
+      missing.get(target.specifier)?.delete(target.name);
+      return;
+    }
     if (ts.isIdentifier(node)) {
-      const name = local.get(node.text);
-      if (name !== undefined) {
-        missing.delete(name);
-      }
-      if (namespaces.has(node.text)) {
-        if (ts.isPropertyAccessExpression(node.parent)) {
-          missing.delete(node.parent.name.text);
-        } else {
-          missing.clear();
-        }
+      const specifier = namespaces.get(node.text);
+      if (specifier !== undefined) {
+        missing.get(specifier)?.clear();
       }
     }
     ts.forEachChild(node, visit);
@@ -140,32 +188,40 @@ const accountForMounts = (file: string, missing: Map<string, Set<string>>) => {
   visit(ast);
 };
 
-export const warnMissingChatMounts = (
+export const missingPluginMounts = (
   cwd: string,
-  plugins: readonly PluginDefinition[],
-  app: { readonly kind: string } | undefined
+  plugins: readonly PluginDefinition[]
 ) => {
-  if (app?.kind !== "chat") {
-    return;
-  }
   const missing = requiredMounts(cwd, plugins);
   if (!missing.size) {
-    return;
+    return [];
   }
-  const files = ts.sys.readDirectory(
+  const hints = [...missing.keys()].map((specifier) =>
+    path.basename(specifier)
+  );
+  for (const file of ts.sys.readDirectory(
     cwd,
     [".ts", ".tsx", ".js", ".jsx"],
     excluded
-  );
-  for (const file of files) {
-    accountForMounts(file, missing);
-    if (!missing.size) {
-      return;
+  )) {
+    accountForMounts(cwd, file, hints, missing);
+    if ([...missing.values()].every((names) => !names.size)) {
+      return [];
     }
   }
-  for (const [name, ids] of missing) {
-    process.stderr.write(
-      `Warning: ${[...ids].join(", ")}: could not find <${name} /> in application code. Restore the typed mount from @/components/chat-slots in your layout or verify your custom wrapper.\n`
-    );
+  return [...missing].flatMap(([specifier, names]) =>
+    [...names].map(
+      ([name, ids]) =>
+        `${[...ids].join(", ")}: could not find <${name} /> in application code. Restore the typed mount from ${specifier} in your layout or verify your custom wrapper.`
+    )
+  );
+};
+
+export const warnMissingPluginMounts = (
+  cwd: string,
+  plugins: readonly PluginDefinition[]
+) => {
+  for (const warning of missingPluginMounts(cwd, plugins)) {
+    process.stderr.write(`Warning: ${warning}\n`);
   }
 };

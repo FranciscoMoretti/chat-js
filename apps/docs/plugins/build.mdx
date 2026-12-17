@@ -176,9 +176,36 @@ Use the same plugin ID for equivalent integrations. Each distributed item contai
 | Chat | Sidebar UI, router, schema, indexing hook, backfill and cleanup |
 | Board | Thread search UI that calls the existing Board client |
 
-The built-in catalog resolves `chat-js add search` using the app recorded in the project. For an external registry with distinct integrations, publish separate item addresses and give users the address for their app. The CLI validates the selected descriptor. It does not infer alternate URLs for third-party items.
+### Give every app the same install command
 
-For example, this excerpt from the MCP descriptor shows how the file list registers the server entry point:
+To offer one address for different implementations, publish a metadata-only `registry:item` alongside the concrete items in your shadcn registry. This is the selector that powers `chat-js add search`.
+
+```json
+{
+  "name": "search",
+  "type": "registry:item",
+  "meta": {
+    "chatjs": {
+      "kind": "plugin",
+      "id": "search",
+      "integrations": {
+        "conversation": "search-conversation",
+        "board": "search-board"
+      }
+    }
+  }
+}
+```
+
+Each key is the host interface the app exposes. Each value is a sibling item name in the same registry. Use lowercase IDs starting with a letter. Keep paths, URLs, files and dependencies out of the selector.
+
+For example, with `@studio` configured in `components.json`, `chat-js add @studio/search` resolves to `@studio/search-conversation` in Chat and `@studio/search-board` in Board. You can also provide an HTTPS URL ending in `/search.json`. The CLI reads the sibling JSON file in that directory. A local file path works for an individual implementation.
+
+Both implementations declare `id: "search"`, `kind: "plugin"`, `contractVersion: 3` and an explicit `requiresHost` matching their key. Put each implementation's own `files`, `plugin.json` and dependencies on that item. The CLI checks the selected ID and host before installation. It pins the concrete payload for recipe replay. List the concrete items in your registry index for Create to discover their metadata. Create does not run third-party code in its preview.
+
+### Describe a concrete item
+
+This excerpt from the MCP descriptor shows how the file list registers the server entry point.
 
 ```json
 {
@@ -223,7 +250,9 @@ Run `chat-js sync` after a direct shadcn installation. Sync validates descriptor
 1. Generate an empty project outside the monorepo. Confirm it runs without the optional source or dependencies.
 2. Install the plugin and run `bun run test:types`. Verify the entry appears once in the generated registration. Exercise a real user action and an error path.
 3. Change the layout while preserving the typed mount. Run `chat-js sync` and exercise the action again.
-4. Remove and reinstall the plugin. Check that application edits survive, other consumers retain shared files and database migrations remain intact.
-5. Repeat for each supported app. Check that browser imports cannot reach credentials and that each installation excludes unrelated server and worker entries.
+4. Temporarily remove the JSX mount while keeping its export. Run `chat-js sync` and check that the warning identifies the plugin, slot and import path. Restore the mount and check the warning disappears.
+5. Publish a new version. With a configured registry, run `chat-js add @studio/my-plugin --upgrade my-plugin --dry-run`, review the proposal, then repeat without `--dry-run`. Use the same public address you installed and the stable plugin ID.
+6. Remove and reinstall the plugin. Check that application edits survive, other consumers retain shared files and database migrations remain intact.
+7. Repeat for each supported app. Check that browser imports cannot reach credentials and that each installation excludes unrelated server and worker entries.
 
 Then [publish the registry](/registry/publish).

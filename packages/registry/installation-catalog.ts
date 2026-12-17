@@ -1,3 +1,4 @@
+import { pluginSelector } from "./plugin-integrations";
 import { resolveInfrastructure } from "./infrastructure";
 import {
   storageFields,
@@ -103,7 +104,10 @@ export const installationCatalogItem = (
 
 export const installationCatalog = (
   items: readonly RegistryItem[]
-): InstallationCatalogItem[] => items.map(installationCatalogItem);
+): InstallationCatalogItem[] =>
+  items
+    .filter((item) => !pluginSelector(item.meta?.chatjs))
+    .map(installationCatalogItem);
 
 export const catalogItemAddress = (item: InstallationCatalogItem): string =>
   item.address ?? item.definition?.id ?? item.name;

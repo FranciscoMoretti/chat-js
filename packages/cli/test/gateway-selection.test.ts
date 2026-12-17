@@ -21,6 +21,7 @@ import {
 } from "./native-tool-fixture";
 import { run } from "./run-command";
 import { testChatPluginSelections } from "./chat-plugin-selection";
+import { testExternalPlugin } from "./external-plugin";
 
 const originalRegistryUrl = process.env.CHATJS_REGISTRY_URL;
 const root = await mkdtemp(
@@ -1542,5 +1543,6 @@ it(
 );
 
 testChatPluginSelections(root, cliEntry);
+testExternalPlugin(root, cliEntry);
 
 testFullInstallation(root, cliEntry);

@@ -581,16 +581,17 @@ test.each([
         );
       })
     );
+    const { id } = item.meta.chatjs;
     await writeFile(
-      path.join(root, `chatjs/plugins/${item.name}/plugin.json`),
+      path.join(root, `chatjs/plugins/${id}/plugin.json`),
       JSON.stringify(item.meta?.chatjs)
     );
-    await syncPlugins(root, { expected: [item.name] });
+    await syncPlugins(root, { expected: [id] });
     const lifecycle = await readFile(
       path.join(root, "chatjs/generated/installed-chat.ts"),
       "utf-8"
     );
-    if (item.name === "model-preferences") {
+    if (id === "model-preferences") {
       expect(lifecycle).not.toContain("@/chatjs/plugins/");
       const visibility = await readFile(
         path.join(root, "chatjs/generated/installed-model-visibility.ts"),
@@ -601,7 +602,7 @@ test.each([
         "@/chatjs/plugins/model-preferences/model-visibility"
       );
     } else {
-      expect(lifecycle).toContain(`@/chatjs/plugins/${item.name}/chat-server`);
+      expect(lifecycle).toContain(`@/chatjs/plugins/${id}/chat-server`);
     }
     expect(lifecycle).not.toContain("router");
     expect(lifecycle).not.toContain("routers");
@@ -610,13 +611,13 @@ test.each([
         path.join(root, "chatjs/generated/installed-routers.ts"),
         "utf-8"
       )
-    ).toContain(`from "@/chatjs/plugins/${item.name}/router"`);
+    ).toContain(`from "@/chatjs/plugins/${id}/router"`);
     expect(
       await readFile(
         path.join(root, "chatjs/generated/installed-database.ts"),
         "utf-8"
       )
-    ).toContain(`chatjs/plugins/${item.name}/${schema}`);
+    ).toContain(`chatjs/plugins/${id}/${schema}`);
   }
 );
 
