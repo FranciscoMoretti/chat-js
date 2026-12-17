@@ -27,8 +27,9 @@ export default defineTool({
         const { audio } = await generateSpeech({ model: gateway.speechModel(VOICE_MODEL), text: line, voice: VOICE, outputFormat: "mp3", abortSignal: ctx.abortSignal });
         await sandbox.writeBinaryFile({ path: CLIP, content: audio.uint8Array });
         voice = ` --voice ${CLIP}`;
-      } catch (error) {
-        console.warn("[factory] couldn't make the narration's voice, so this line is captioned only:", error);
+      } catch {
+        // Speech errors can include the request text and provider response.
+        console.warn("[factory] Voice generation failed. Using captions only.");
       }
     }
     const step = await sandbox.run({ command: `"$HOME/.agents/skills/ui-demo/scripts/ui-demo" step ${quoted(line)}${voice}` });
