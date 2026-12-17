@@ -537,6 +537,20 @@ it("creates a Board with Search and viewers and replays the worker and migration
     "--yes",
   ]);
   expect(await exists(picker)).toBe(false);
+  const gallery = "chatjs/plugins/image-gallery";
+  expect(await exists(`${gallery}/gallery-tile.tsx`)).toBe(false);
+  await run(minimal, ["node", cliEntry, "add", "image-gallery", "--yes"]);
+  expect(await exists(`${gallery}/gallery-tile.tsx`)).toBe(true);
+  expect(await exists(`${gallery}/channel-gallery.tsx`)).toBe(true);
+  expect(await exists(`${gallery}/image-gallery-schema.ts`)).toBe(false);
+  expect(await exists("app/(chat)/gallery/page.tsx")).toBe(false);
+  expect(await exists("chatjs/plugins/image-viewer/image-modal.tsx")).toBe(
+    false
+  );
+  await run(minimal, ["bun", "run", "test:types"]);
+  await run(minimal, ["node", cliEntry, "remove", "image-gallery", "--yes"]);
+  expect(await exists(`${gallery}/gallery-tile.tsx`)).toBe(false);
+  expect(await exists(`${gallery}/gallery-tile.css`)).toBe(false);
   await verifyFileViewers(
     minimal,
     cliEntry,

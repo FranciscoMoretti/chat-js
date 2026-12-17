@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { exerciseBoard } from "./factory-journey.mts";
 import { expect, test } from "@uiverify/playwright";
 import { board } from "@vercel/board";
@@ -398,6 +400,97 @@ test("Board attachment input is optional and isolates paste, drop and limits by 
   await expect(
     page.getByRole("link", { name: "Download costs.csv" })
   ).toBeVisible();
+});
+
+test("Board image gallery scopes images and replies to the active channel with or without Image Viewer", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto(boardChannel);
+  await expect(
+    page.getByText("Publishing guide", { exact: true })
+  ).toBeVisible();
+  const select = async (plugins: string[]) => {
+    await page.evaluate((selected) => {
+      window.postMessage(
+        {
+          type: "chatjs:create-installation",
+          installation: {
+            app: { kind: "board", backend: "managed" },
+            gateway: "vercel",
+            plugins: selected,
+          },
+        },
+        window.location.origin
+      );
+    }, plugins);
+  };
+  const button = page.getByRole("button", { name: "Channel images" });
+  const gallery = page.getByRole("dialog", { name: "Channel images" });
+  await expect(button).toHaveCount(0);
+  await select(["image-gallery"]);
+  await button.click();
+  const download = gallery.getByRole("link", {
+    name: "Download Social card.jpg",
+  });
+  await expect(download).toBeVisible();
+  await expect(gallery.getByRole("link")).toHaveCount(1);
+  await expect(gallery.getByRole("button", { name: /Preview/u })).toHaveCount(
+    0
+  );
+  const downloading = page.waitForEvent("download");
+  await download.click();
+  const saved = await downloading;
+  expect(saved.suggestedFilename()).toBe("Social card.jpg");
+  const original = new URL(
+    "../public/create/samples/flowers.jpg",
+    import.meta.url
+  );
+  const downloaded = await readFile(await saved.path());
+  expect(downloaded.equals(await readFile(original))).toBe(true);
+  await gallery
+    .getByRole("button", { name: "Open thread for Social card.jpg" })
+    .click();
+  const reply = page.getByTestId("reply-composer");
+  await expect(reply).toBeVisible();
+  await select(["image-gallery", "image-viewer", "attachment-uploads"]);
+  await reply
+    .locator('input[type="file"]')
+    .setInputFiles(fileURLToPath(original));
+  await reply
+    .getByRole("textbox", { name: "Reply", exact: true })
+    .fill("One more photo");
+  await reply.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("One more photo")).toBeVisible();
+  await button.click();
+  await expect(
+    gallery.getByRole("link", { name: "Download flowers.jpg" })
+  ).toBeVisible();
+  await expect(download).toBeVisible();
+  await uiVerify.snapshot("Board channel images");
+  await page.screenshot({ path: testInfo.outputPath("board-gallery.png") });
+  await gallery
+    .getByRole("button", { name: "Preview Social card.jpg" })
+    .click();
+  const viewer = page.getByRole("dialog", { name: "Social card.jpg" });
+  await expect(
+    viewer.getByRole("img", { name: "Social card.jpg" })
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(viewer).not.toBeVisible();
+  await expect(gallery).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(gallery).not.toBeVisible();
+  await expect(reply).toBeVisible();
+  await page.getByRole("button", { name: "rsi", exact: true }).click();
+  await button.click();
+  await expect(
+    gallery.getByText("No images in this channel yet.")
+  ).toBeVisible();
+  await expect(gallery.getByRole("link")).toHaveCount(0);
 });
 
 test("Board completes mentions in the current editor and keeps the thread open on Escape", async ({

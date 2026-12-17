@@ -71,6 +71,7 @@ const install = async (
       "video-viewer",
       "attachment-uploads",
       "feedback",
+      "image-gallery",
       "streamdown-math",
       "streamdown-mermaid",
       "spreadsheet-viewer",

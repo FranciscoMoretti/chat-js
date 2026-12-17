@@ -463,7 +463,7 @@ it("rejects mismatched app plugins from flags before staging", async () => {
   await rejects(
     createSelectionFromFlags(project.targetDir, {
       app: "board",
-      plugin: ["image-gallery"],
+      plugin: ["sharing"],
     }),
     /conversation host/u
   );
