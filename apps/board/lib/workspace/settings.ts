@@ -4,7 +4,7 @@ import { user } from "@/lib/db/auth-schema";
 import { invitation, preferences } from "./schema";
 import { configuredMembers, ownerEmail } from "./policy";
 
-const invitedEmails = async () => {
+export const invitedEmails = async () => {
   const allowed = new Set(configuredMembers());
   for (const { email, granted } of await db.select().from(invitation)) {
     if (granted) {
