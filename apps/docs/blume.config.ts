@@ -89,6 +89,12 @@ export default defineConfig({
           items: ["/", "/quickstart", "/project-structure", "/changelog"],
         },
         {
+          label: "Applications",
+          icon: "layout-grid",
+          collapsed: false,
+          items: ["/core/chat", "/core/board"],
+        },
+        {
           label: "Concepts",
           icon: "book-open",
           collapsed: true,
@@ -204,6 +210,7 @@ export default defineConfig({
           collapsed: true,
           items: [
             "/deployment",
+            "/deployment/board",
             {
               label: "Hosting",
               icon: "server",
@@ -369,7 +376,7 @@ export default defineConfig({
   seo: {
     og: {
       description:
-        "Guides and references for building and deploying an AI chat app with ChatJS and EVE.",
+        "Build and deploy Chat, Board or a standalone EVE agent with ChatJS.",
       site: "ChatJS",
       logo: "/logo/dark.svg",
       palette: {

@@ -13,7 +13,7 @@ Board enables uploads by default. If you started without them, run this command 
 bunx chat-js@beta add attachment-uploads
 ```
 
-Choose **Attach files** in a channel or thread, or drop or paste files into that composer. You can attach up to 10 files per message. Each must be nonempty and at most 100 MB. Board keeps the original files in the local draft until you send, schedule or create a task. Switching channels or threads keeps each draft separate while the Board stays open.
+Choose **Attach files** in a channel or thread, or drop or paste files into that composer. You can attach up to 10 files per message. Each file must be nonempty. Inline uploads accept up to 4 MiB per file. Managed Board and storage adapters that support direct signed uploads and metadata checks accept up to 100 MiB. See [Board operations](/deployment/board#protect-files-and-traffic). Board keeps the original files in the local draft until you send, schedule or create a task. Switching channels or threads keeps each draft separate while the Board stays open.
 
 Board uses its authenticated attachment API. If a send fails, retry the unchanged draft to reuse uploaded files. Read-only composers do not offer upload controls. **Board only** applies to the whole message, including its attachments.
 

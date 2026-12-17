@@ -1,6 +1,6 @@
 ---
 title: Config Reference
-description: "Look up the inputs accepted by agent.config.ts and app.config.ts, including model defaults, authentication, branding, and settings contributed by installed tools."
+description: "Look up model, authentication and branding settings in agent.config.ts and app.config.ts for Chat and Board, including plugin defaults."
 ---
 
 In Chat and Board, use `ConfigInput` for the default export in `agent.config.ts` and `AppConfig` for the default export in `app.config.ts`. The browser reads only validated public app settings. The worker reads its model defaults and installed tool schemas through `lib/agent-config.ts`. The named `agentOptions` export supplies EVE settings such as reasoning and tool policy.
@@ -58,10 +58,12 @@ Search, retrieval, execution, media and research availability come from installe
 
 | Input | Meaning |
 | --- | --- |
-| `features.parallelResponses` | Show multi-response selection when [Parallel Responses](/plugins/parallel-responses) is installed. The preference defaults to `true`. The resolved flag is `false` without the plugin. |
+| `features.parallelResponses` | In Chat, show multi-response selection when [Parallel Responses](/plugins/parallel-responses) is installed. The preference defaults to `true`. The resolved flag is `false` without the plugin. |
 | `authentication.github`, `.google`, `.vercel` | OAuth provider toggles. The schema enables GitHub by default. The starter can override this selection. |
-| `attachments.maxBytes`, `.maxDimension`, `.acceptedTypes` | Positive integer limits default to 1 MiB and 2048 pixels. Accepted types default to PDF, JPEG and PNG. |
+| `attachments.maxBytes`, `.maxDimension`, `.acceptedTypes` | Chat defaults to 1 MiB and 2048 pixels for PDF, JPEG and PNG uploads. [Board file limits](/plugins/attachments#board) come from its storage backend. |
 | `appName`, `appTitle`, `appPrefix`, `appDescription`, `appUrl` | Product identity and URLs. The schema defaults to `My AI Chat`, prefix `chatjs` and `https://your-domain.com`. The name must be nonempty and the URL must be valid. |
+
+Board also exports `application` from `app.config.ts`. Its `boardBackend`, `boardHosting` and `slackDelivery` fields describe the services installed by the CLI. See [Board operations](/deployment/board).
 
 ## Environment validation
 

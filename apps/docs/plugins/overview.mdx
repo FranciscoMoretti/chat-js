@@ -7,9 +7,20 @@ Choose a plugin to see its installation steps, usage, configuration, and storage
 
 ## Chat and Board
 
-[Search](/plugins/search) finds conversations in Chat and threads in Board. The installer selects the integration for your app.
+Install the same plugin by name in either project. The CLI selects the files and integration points for [Chat](/core/chat) or [Board](/core/board).
 
-Install Image Gallery with `bunx chat-js@beta add image-gallery`. Chat adds a library for generated images and favorites. In Board, choose **Images** in a channel header to browse images shared in that channel and its replies. Open the source thread or download the original file. Install `image-viewer` to also open full-size previews.
+| Plugin | Chat | Board |
+| --- | --- | --- |
+| [Search](/plugins/search) | Find your conversations | Search messages in a channel and open the thread |
+| [Attachments](/plugins/attachments) | Upload images and PDFs | Add files to a post, reply or task |
+| Image Gallery | Browse generated images and favorites | Browse images from a channel and its replies, download files or jump to the source |
+| [Feedback](/plugins/feedback) | Rate assistant messages privately | Keep a personal vote on each agent reply |
+| [AI Titles](/plugins/ai-titles) | Name new conversations | Name threads |
+| [Follow-up Suggestions](/plugins/followup-suggestions) | Generate related questions | Add a suggested question to your draft |
+| Math and Mermaid | Render formulas and diagrams | Render formulas and diagrams in discussions |
+| [Desktop](/plugins/desktop) | Open your chats in a desktop window | Connect to your workspace and follow deep links |
+
+To add the gallery, run `bunx chat-js@beta add image-gallery`. In Board, choose **Images** in the channel header. Add `image-viewer` to open full-size previews.
 
 ## Chat
 
@@ -19,14 +30,9 @@ Install Image Gallery with `bunx chat-js@beta add image-gallery`. Chat adds a li
 | [Model Preferences](/plugins/model-preferences) | Choose which models appear in your picker |
 | [Sharing](/plugins/sharing) | Publish read-only conversations with revocable access |
 | [Guest Chat](/plugins/guest-chat) | Let visitors try disposable text conversations |
-| [Desktop](/plugins/desktop) | Connect an Electron companion through browser sign-in and session transfer |
 | [Credits](/plugins/credits) | Gate spending and debit user balances from recorded usage |
-| [AI Titles](/plugins/ai-titles) | Automatically name new chats |
 | [Model Picker](/plugins/model-picker) | Choose one model for a turn |
 | [Parallel Responses](/plugins/parallel-responses) | Compare replies from one or more models and continue a chosen branch |
-| [Feedback](/plugins/feedback) | Collect private ratings on assistant messages |
-| [Follow-up Suggestions](/plugins/followup-suggestions) | Generate related questions after an answer |
-| [Attachments](/plugins/attachments) | Upload images and PDFs from the composer |
 
 ## File viewers
 

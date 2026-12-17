@@ -1,10 +1,10 @@
 ---
 title: "Introduction"
-description: "Start with a working AI chat app. Choose a model gateway, add tools and integrations, customize the source, and deploy your application."
+description: "Choose a private chat app, a shared Board workspace or an EVE agent. Customize the source and deploy your own application."
 seo:
-  title: "Build an AI chat app with ChatJS"
+  title: "Choose Chat, Board or an agent"
   image: /images/opengraph-image.jpg
-  description: "Start with a working AI chat app. Add the tools and integrations you need, choose your providers, and customize the code to make it yours."
+  description: "Start with a working app or a standalone agent. Choose your providers and customize the source to make it yours."
 ---
 
 <Callout type="warning">
@@ -13,19 +13,34 @@ seo:
   release. Use `chat-js@beta` to try the current beta.
 </Callout>
 
-Start with a working AI chat app. Add the tools and integrations you need, choose your providers, and customize the code to make it yours.
+Start with a working app or a standalone agent. Choose your providers and customize the source to make it yours.
+
+## Choose your app
+
+<CardGroup cols={2}>
+  <Card title="Chat" icon="message-square" href="/core/chat">
+    Give each user a personal assistant with saved conversations, streaming
+    answers and branches.
+  </Card>
+  <Card title="Board" icon="layout-grid" href="/core/board">
+    Give a team shared channels, threads, tasks and an agent that can join the
+    discussion.
+  </Card>
+</CardGroup>
+
+Choose [Agent only](/cli/create#examples) to run EVE without a web app. You can connect the agent directly to Slack, Microsoft Teams or WhatsApp with any of these choices.
 
 <img
   class="block dark:hidden"
   src="/docs/images/hero-light.webp"
-  alt="ChatJS — The building blocks for your AI app"
+  alt="ChatJS. The building blocks for your AI app"
   width="1280"
   height="640"
 />
 <img
   class="hidden dark:block"
   src="/docs/images/hero-dark.webp"
-  alt="ChatJS — The building blocks for your AI app"
+  alt="ChatJS. The building blocks for your AI app"
   width="1280"
   height="640"
 />
@@ -34,7 +49,7 @@ Explore the [live demo](https://www.demo.chatjs.dev) to try the chat interface, 
 
 ## Start building
 
-The starter includes sign-in, saved conversations, and streaming responses. Next.js serves the web app. EVE runs the agent, executes tools, and restores conversations when users reconnect.
+Use the [app builder](https://www.chatjs.dev/create) to preview Chat and Board, or start in your terminal. Next.js serves the selected web app. EVE runs the agent and its tools.
 
 ```bash
 npx chat-js@beta create my-app

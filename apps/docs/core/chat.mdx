@@ -1,0 +1,33 @@
+---
+title: Chat
+description: "Build a personal AI assistant with saved conversations, streaming replies and optional tools, uploads and sharing."
+---
+
+Choose Chat when each person needs their own conversation history. A user can ask an agent to review a document, return to the same chat later, and try a different answer without losing the original. For a team working in shared channels, choose [Board](/core/board).
+
+## Start a conversation
+
+Choose **Chat** in the [app builder](https://www.chatjs.dev/create) or pass `--app chat` to [create](/cli/create). Chat is the default web application. Follow the [quickstart](/quickstart) to set up PostgreSQL, a model gateway and sign-in.
+
+1. Sign in and send a question. Check that the answer streams into the conversation.
+2. Reload and open the conversation from the sidebar. Your messages and the answer should still be there.
+3. Edit your question or regenerate an answer. Switch between the alternatives to see how branches work. See [Conversations](/core/conversations).
+
+## Choose what users can do
+
+| If you want users to… | Choose |
+| --- | --- |
+| Find a previous answer or organize related work | [Search](/plugins/search), [Projects](/plugins/projects) and [AI Titles](/plugins/ai-titles) |
+| Choose a model or compare answers side by side | [Model Picker](/plugins/model-picker) or [Parallel Responses](/plugins/parallel-responses) |
+| Upload a PDF and ask questions about it | [Attachments](/plugins/attachments), durable file storage and a compatible model |
+| Ask the agent to find sources | [Web Search](/tools/web-search) or [Deep Research](/tools/deep-research) |
+| Show someone a read-only conversation | [Sharing](/plugins/sharing) |
+| Use a desktop window with the same account | [Desktop](/plugins/desktop) |
+
+[Search](/plugins/search) looks through the user's own conversations. Web Search gives the agent a tool for looking up information online. You can install them independently.
+
+## Customize your app
+
+The Next.js app owns navigation, the composer and the transcript. Edit the ordinary components in your project. Keep the [typed plugin mounts](/reference/plugin-api) in the layouts where you want future plugins to appear. For a walkthrough, see [Customize the chat layout](/cookbook/chat-layout).
+
+Use `app.config.ts` for app behavior and `agent.config.ts` for model choices. Your EVE agent runs tools and manages execution. [Execution and recovery](/core/execution) explains what happens when a browser disconnects before a turn finishes.

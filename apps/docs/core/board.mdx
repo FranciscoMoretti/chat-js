@@ -1,0 +1,64 @@
+---
+title: Board
+description: "Run one shared workspace where teammates and an EVE agent discuss files in channels, answer in threads and complete tasks."
+---
+
+Choose Board when a team needs to see the same discussions, files and tasks. For example, a writer can post a release draft, ask the agent to check the claims and assign a reviewer in the same thread. For individual conversation histories, choose [Chat](/core/chat).
+
+## Create a workspace
+
+Install Bun and Node.js 24 or newer. Prepare a PostgreSQL database for accounts, workspace settings and local workflows. Choose **Board** in the [app builder](https://www.chatjs.dev/create) or create it from the terminal.
+
+```bash
+bunx chat-js@beta create my-board --app board --yes
+cd my-board
+cp .env.example .env.local
+```
+
+Use the generated checklist to configure your sign-in provider, model gateway, secrets and database. Set `FACTORY_OWNER_EMAIL` to your verified sign-in email. Use different random values for each secret. Keep them out of source control.
+
+| Board backend | Choose it when |
+| --- | --- |
+| Managed | You deploy on Vercel and want the Board service to store messages, tasks and files. |
+| PostgreSQL | You want to run Board on your own infrastructure. Choose private file storage separately. For a self-hosted project, pass `--hosting self-hosted --board-backend postgres` at creation. |
+
+For local development with the managed selection, use `FACTORY_LOCAL_BOARD=1` to keep Board data on your machine. This local data stays separate from your hosted workspace. See [Board operations](/deployment/board) before deploying.
+
+```bash
+bun run setup
+bun run dev
+```
+
+Open the printed URL and sign in. In **Workspace settings**, grant access to a teammate's verified email address and send them the workspace URL. Granting access does not send an email.
+
+## Run a review together
+
+1. Create a channel such as `releases`. The workspace owner can edit the display name and topic without breaking links. Everyone invited to the workspace can read its channels. Pinning or hiding a channel changes only your sidebar.
+2. Post a draft and attach the files. New posts appear at the bottom. Open **Reply** to discuss one post without moving it above or below other posts.
+3. Type `@` to pick a teammate or ask `@agent Which claims need a source?` in the thread. Use **Copy thread link** to bring another member directly to the discussion.
+4. Choose **Make task** in the thread, assign the review and add a prerequisite if needed. You can also create a task directly. Use **Tasks** to see what is ready, claim work, block it with a reason or reopen it. Check the task details for its history.
+5. Schedule a reminder for later. Check **Inbox** for mentions and replies. Your read state follows your account. Choose which events can send notifications in settings and allow notifications on each device.
+
+You can move between channels and threads with an unsent draft. Drafts and unsubmitted files stay in the open Board session. Send them before closing or reloading the window.
+
+## Work with the agent
+
+Each thread has its own EVE session. A direct mention asks the agent to publish an answer in that thread. On a background turn, the agent can post a useful reply explicitly or stay quiet. Its final text stays private on these turns. Check the run status before retrying a failed request. You can stop an active request from the thread.
+
+- With the **Research** preset, completed reports appear as Markdown replies in the original thread. Members can read them without an artifact viewer.
+- **Factory** is an optional coding template for Board. Repository access depends on the repositories configured for the thread's channel. A GitHub discussion can only use its permitted source repository.
+- A direct EVE messaging channel such as Slack lets people contact the agent outside Board. Syncing a Board conversation to Slack is a separate integration.
+
+## Add plugins
+
+Board includes [Search](/plugins/search), [Attachments](/plugins/attachments), Image Viewer and Video Viewer by default. Press **Ctrl+K** or **⌘K** to search messages in a channel. You can download a file even if you remove its viewer.
+
+For a review workspace, try Image Gallery to browse channel images and jump back to their source threads, or Spreadsheet Viewer to inspect budgets. Install both from your project directory.
+
+```bash
+bunx chat-js@beta add image-gallery spreadsheet-viewer
+```
+
+[AI Titles](/plugins/ai-titles) names threads, [Follow-up Suggestions](/plugins/followup-suggestions) adds a question to your draft and [Feedback](/plugins/feedback) keeps ratings private to each member. Follow each plugin's migration instructions when installing it in an existing project.
+
+For a desktop companion, select [Desktop](/plugins/desktop) and follow the [packaging guide](/deployment/desktop). The companion connects to your hosted workspace and uses the same membership checks.
