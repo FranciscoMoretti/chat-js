@@ -27,7 +27,7 @@ async function githubToken(getToken: typeof import("@vercel/connect").getToken, 
     console.warn(`[factory] couldn't read thread ${thread}, so the agent can't reach GitHub this turn`);
     return null;
   }
-  const repos = threadRepos(root, Object.keys(repoChannels));
+  const repos = threadRepos(root, repoChannels);
   const scope = githubScope(repos);
   if (!scope) {
     console.warn(`[factory] no repo to scope a GitHub token to for thread ${thread} (repoChannels in factory.ts), so the agent can't reach GitHub this turn`);

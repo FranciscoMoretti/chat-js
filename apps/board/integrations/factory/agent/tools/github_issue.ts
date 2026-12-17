@@ -31,7 +31,7 @@ export default defineTool({
     const thread = threadOf(ctx.session);
     if (!thread) return "A Board thread is required for GitHub access.";
     const { message } = await agentBoard(factoryClient).thread(thread);
-    const target = threadRepos(message, Object.keys(repoChannels))
+    const target = threadRepos(message, repoChannels)
       .find((allowed) => allowed.toLowerCase() === input.repo.toLowerCase());
     if (!target) return "That repository is outside this thread’s GitHub scope.";
     const read = input.action === "read";

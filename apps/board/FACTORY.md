@@ -11,3 +11,9 @@ ChatJS signs people in. Set `FACTORY_OWNER_EMAIL` to the owner's verified accoun
 5. For Slack, configure your app's bot token and signing secret, add its channel mapping, and send events to `/api/board/webhooks/slack`.
 
 For local development, set `APP_URL=http://127.0.0.1:3229` and run `bun run dev`. The development login at `/api/dev-login` is available on loopback.
+
+## Choose which threads can reach a repository
+
+In a starter with the repository integration, edit `repoChannels` in `integrations/factory/lib/board/channels.ts` and redeploy. For example, add `"acme/web": channel("web")` to allow the web channel to work on that repository. Installing the GitHub App grants no other channel access. A configured project repository maps to `rsi` by default.
+
+A native Board or Slack thread can use the repositories mapped to its exact channel. A GitHub issue or pull request can use only its source repository, and only when that mapping matches. Deleted or unreadable roots and unknown imports have no repository access. Message text and labels cannot change these permissions. Map a repository only to a channel whose participants should have that access.
