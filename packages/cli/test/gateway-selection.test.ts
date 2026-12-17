@@ -523,23 +523,25 @@ it("creates a Board with Search and viewers and replays the worker and migration
     cliEntry,
     "components/factory-board/board-attachments.tsx"
   );
-  const markdown = ["streamdown-math", "streamdown-mermaid"];
-  const installedUi = async () =>
-    await Bun.file(nodePath.join(minimal, search)).text();
-  for (const id of markdown) {
-    expect(await exists(`chatjs/plugins/${id}/app-ui.ts`)).toBe(false);
-    await run(minimal, ["node", cliEntry, "add", id, "--yes"]);
-    expect(await installedUi()).toContain(`plugins/${id}/app-ui`);
-  }
+  const markdown = async (command: "add" | "remove", id: string) => {
+    await run(minimal, ["node", cliEntry, command, id, "--yes"]);
+    const ui = await Bun.file(nodePath.join(minimal, search)).text();
+    expect(ui.includes(`plugins/${id}/app-ui`)).toBe(command === "add");
+    expect(await exists(`chatjs/plugins/${id}/app-ui.ts`)).toBe(
+      command === "add"
+    );
+  };
+  expect(await exists("chatjs/plugins/streamdown-math/app-ui.ts")).toBe(false);
+  expect(await exists("chatjs/plugins/streamdown-mermaid/app-ui.ts")).toBe(
+    false
+  );
+  await markdown("add", "streamdown-math");
+  await markdown("add", "streamdown-mermaid");
   await run(minimal, ["bun", "run", "test:types"]);
-  for (const id of markdown) {
-    await run(minimal, ["node", cliEntry, "remove", id, "--yes"]);
-    expect(await installedUi()).not.toContain(`plugins/${id}/app-ui`);
-    expect(await exists(`chatjs/plugins/${id}/app-ui.ts`)).toBe(false);
-  }
-  for (const id of markdown) {
-    await run(minimal, ["node", cliEntry, "add", id, "--yes"]);
-  }
+  await markdown("remove", "streamdown-math");
+  await markdown("remove", "streamdown-mermaid");
+  await markdown("add", "streamdown-math");
+  await markdown("add", "streamdown-mermaid");
   expect(await exists(boardSearch)).toBe(false);
   expect(await exists(chatSearch)).toBe(false);
   expect(await exists(sharedSearch)).toBe(false);

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useState } from "react";
+import { createContext, use, useMemo, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
 interface Draft {
@@ -33,8 +33,12 @@ const DraftContext = createContext<
 // Scope drafts, local files and retry IDs to the signed-in Board session.
 // A navigation can unmount the composer while uploads are still in flight.
 export const BoardDrafts = ({ children }: { children: ReactNode }) => {
-  const state = useState<Drafts>(() => new Map());
-  return <DraftContext value={state}>{children}</DraftContext>;
+  const [drafts, setDrafts] = useState<Drafts>(() => new Map());
+  const value = useMemo<[Drafts, typeof setDrafts]>(
+    () => [drafts, setDrafts],
+    [drafts]
+  );
+  return <DraftContext value={value}>{children}</DraftContext>;
 };
 
 export const useBoardDraft = (channel: string, thread?: string) => {

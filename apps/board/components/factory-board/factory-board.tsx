@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { compileAccess } from "@vercel/board/access";
 import type { MessageView } from "@vercel/board";
-import { startTransition, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import type { ComponentProps } from "react";
 import type { AccountMenu } from "@/components/account-menu";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -59,12 +59,15 @@ const BoardPanel = ({
       await cache.invalidateQueries({ queryKey: queryRoot });
     });
   };
-  const navigate = (next: BoardLocation) => {
-    setLocation(next);
-    if (installed) {
-      window.history.pushState(null, "", boardHref(next));
-    }
-  };
+  const navigate = useCallback(
+    (next: BoardLocation) => {
+      setLocation(next);
+      if (installed) {
+        window.history.pushState(null, "", boardHref(next));
+      }
+    },
+    [installed]
+  );
   const openMessage = (message: Pick<MessageView, "id" | "channel">) => {
     setSearchOpen(false);
     navigate({
@@ -100,7 +103,7 @@ const BoardPanel = ({
       }
       if (
         event.key === "Escape" &&
-        location.thread &&
+        location.thread !== undefined &&
         !document.querySelector(
           '[role="dialog"], [role="menu"], [role="alertdialog"]'
         )
@@ -121,7 +124,7 @@ const BoardPanel = ({
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [hasSearch, location, installed]);
+  }, [hasSearch, location, navigate]);
   useEffect(() => {
     if (!installed) {
       return () => {

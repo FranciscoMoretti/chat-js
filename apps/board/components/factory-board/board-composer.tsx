@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { startTransition, useRef } from "react";
 import { Clock, ListTodo, Paperclip } from "@/components/app-icons";
 import { useBoardDraft } from "./board-drafts";
 import { Composer } from "@/components/composer/composer";
@@ -62,7 +62,9 @@ export const BoardComposer = ({
   const upload = useRef<HTMLInputElement>(null);
 
   const addFiles = (additions: File[]) => {
-    if (readOnly || busy) return;
+    if (readOnly || busy) {
+      return;
+    }
     const eligible = additions.filter(
       (file) => file.size > 0 && file.size <= boardFileLimit
     );
@@ -73,7 +75,9 @@ export const BoardComposer = ({
   };
 
   const send = async () => {
-    if (busy || readOnly) return;
+    if (busy || readOnly) {
+      return;
+    }
     const attempt = draft.attempt ?? {
       id: crypto.randomUUID(),
       uploaded: new Map<File, string>(),
@@ -167,8 +171,12 @@ export const BoardComposer = ({
             : "Reply to thread…"
         }
         draft={draft.text}
-        onDraftChange={(text) => edit({ text })}
-        onSubmit={send}
+        onDraftChange={(text) => {
+          edit({ text });
+        }}
+        onSubmit={() => {
+          startTransition(send);
+        }}
         disabled={busy || readOnly || (scheduling && !sendAt)}
         status={busy ? "submitted" : "ready"}
         maxLength={10_000}

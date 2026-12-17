@@ -140,6 +140,29 @@ const TaskControls = ({
 
 const canMakeTask = (message: MessageView) => !message.task && !message.deleted;
 
+const CopyThreadLink = ({ link }: { link?: string }) =>
+  link === undefined ? null : (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label="Copy thread link"
+      onClick={() => {
+        startTransition(async () => {
+          try {
+            await navigator.clipboard.writeText(
+              new URL(link, window.location.origin).href
+            );
+            toast.success("Thread link copied");
+          } catch {
+            toast.error("Copy the thread link from the address bar.");
+          }
+        });
+      }}
+    >
+      <Copy />
+    </Button>
+  );
+
 export const BoardThread = ({
   id,
   link,
@@ -203,25 +226,7 @@ export const BoardThread = ({
             </p>
           )}
         </div>
-        {root && link && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Copy thread link"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(
-                  new URL(link, window.location.origin).href
-                );
-                toast.success("Thread link copied");
-              } catch {
-                toast.error("Copy the thread link from the address bar.");
-              }
-            }}
-          >
-            <Copy />
-          </Button>
-        )}
+        <CopyThreadLink link={link} />
         {root && canPost && canMakeTask(root) && (
           <MakeTaskButton
             disabled={taskPending}
