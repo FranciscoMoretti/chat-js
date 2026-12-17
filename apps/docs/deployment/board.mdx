@@ -33,7 +33,9 @@ Set `APP_URL` to your public HTTPS origin. Configure sign-in and set `BOARD_OWNE
 
 For a self-hosted Board, generate separate random `BOARD_SECRET` and `BOARD_WORKER_SECRET` values of at least 32 characters each. The worker uses the first to call Board. Board uses the second to deliver events to EVE. Keep both out of browser configuration, logs and the repository.
 
-Run `bun run setup` after configuring the environment. Apply reviewed migrations before admitting traffic. PostgreSQL Board applies its SDK schema on first use, so the Board connection must also have permission to manage its tables. Use the generated build and start scripts and monitor both processes.
+Run `bun run setup` after configuring the environment. Apply reviewed migrations before admitting traffic. PostgreSQL Board applies its SDK schema on first use, so the Board connection must also have permission to manage its tables. On a self-hosted Board, build with `bun run board:build` and start with `bun run start`. Monitor both processes.
+
+If your tools need a sandbox, make Docker available when building and running a self-hosted worker with EVE’s default sandbox, or configure a supported provider. Development can use a local fallback that production disables. Test a tool that actually opens the sandbox before granting repository access. A text reply alone does not exercise it.
 
 Probe `GET /api/health`. A ready response is HTTP 200 with `{"status":"ready"}`. HTTP 503 means a worker, database or Board check failed or timed out. Check connectivity, the selected database and migration history, then worker startup. The endpoint omits credentials and error details. Check uploads and model delivery separately.
 

@@ -17,7 +17,7 @@ jobs:
   board:
     name: Installed Board
     runs-on: ubuntu-22.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -34,7 +34,7 @@ jobs:
         run: |
           bunx playwright install --with-deps chromium
           sudo apt-get install -y postgresql xvfb
-          echo "$(pg_config --bindir)" >> "$GITHUB_PATH"
+          pg_config --bindir >> "$GITHUB_PATH"
       - name: Install additional browsers
         if: github.event_name != 'pull_request'
         run: bunx playwright install --with-deps firefox webkit
@@ -53,6 +53,11 @@ jobs:
         env:
           BOARD_CAPTURE_DIR: ${{ runner.temp }}/board-captures
         run: bun packages/cli/test/board/run.ts --postgres --browsers
+      - name: Packed Board and external plugin lifecycle
+        if: github.event_name != 'pull_request'
+        run: >-
+          bun run --cwd packages/cli test:gateways
+          --test-name-pattern '^(creates a Board|external plugin follows the board host)'
       - name: Preserve Board screenshots
         if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
