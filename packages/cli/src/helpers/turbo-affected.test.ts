@@ -36,6 +36,7 @@ beforeAll(async (): Promise<void> => {
     "bun.lock",
     "package.json",
     ...[
+      "apps/board",
       "apps/chat",
       "apps/docs",
       "apps/site",
