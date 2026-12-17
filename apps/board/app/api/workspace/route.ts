@@ -1,3 +1,4 @@
+import { readBoardJson } from "@/lib/workspace/body";
 import { z } from "zod";
 import { authorizeBoard } from "@/lib/workspace/access";
 import { emailKey, ownerEmail } from "@/lib/workspace/policy";
@@ -36,10 +37,11 @@ export const POST = async (request: Request) => {
   if (member instanceof Response) {
     return member;
   }
-  if (Number(request.headers.get("content-length")) > 4096) {
-    return reply({ error: "Request too large." }, 413);
+  const body = await readBoardJson(request);
+  if (body instanceof Response) {
+    return body;
   }
-  const input = change.safeParse(await request.json().catch(() => null));
+  const input = change.safeParse(body);
   if (!input.success) {
     return reply({ error: "Check the name or email address." }, 400);
   }

@@ -23,6 +23,7 @@ const interfaces: Readonly<Record<string, readonly string[]>> = {
   ],
   "components/eve/eve-composer.tsx": ["EveComposer"],
   "lib/workspace/access.ts": ["authorizeBoard", "BoardAccess"],
+  "lib/workspace/body.ts": ["readBoardJson"],
   "lib/workspace/thread.ts": ["readBoardThread"],
   "components/message-action.tsx": ["MessageAction"],
   "components/navigation-links.tsx": [

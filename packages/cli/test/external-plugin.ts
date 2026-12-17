@@ -62,13 +62,14 @@ const publisher = (version: string) => {
     const appUi = `${root}/app-ui.ts`;
     const view = `${root}/${name}.ts`;
     const controls = host === "board";
+    const settings = `${root}/settings.ts`;
     const descriptor = {
       contractVersion: 3,
       id,
       kind: "plugin",
       version,
       requiresHost: host,
-      files: [appUi, view],
+      files: [appUi, view, ...(controls ? [settings] : [])],
     };
     items.set(name, {
       name,
@@ -77,6 +78,21 @@ const publisher = (version: string) => {
       registryDependencies: ["@studio/studio-label"],
       files: [
         source(`${root}/plugin.json`, JSON.stringify(descriptor)),
+        ...(controls
+          ? [
+              source(
+                settings,
+                `import { authorizeBoard } from "@/lib/workspace/access";
+import { readBoardJson } from "@/lib/workspace/body";
+export const readSettings = async (request: Request) => {
+  const member = await authorizeBoard(request);
+  if (member instanceof Response) return member;
+  return await readBoardJson(request);
+};
+`
+              ),
+            ]
+          : []),
         source(
           appUi,
           `"use client";

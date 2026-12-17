@@ -9,6 +9,13 @@
       ],
       "@/lib/workspace/*": ["../../apps/board/lib/workspace/*"],
       "@/integrations/factory/*": ["../../apps/board/integrations/factory/*"],
+      "@/chatjs/integrations/board/*": ["./src/integrations/board/*"],
+      "@/chatjs/plugins/ai-titles/board-schema": [
+        "./src/plugins/ai-titles/integrations/board/board-schema.ts"
+      ],
+      "@/chatjs/plugins/followup-suggestions/board-schema": [
+        "./src/plugins/followup-suggestions/integrations/board/board-schema.ts"
+      ],
       "@/chatjs/plugins/feedback/board-schema": [
         "./src/plugins/feedback/integrations/board/board-schema.ts"
       ],

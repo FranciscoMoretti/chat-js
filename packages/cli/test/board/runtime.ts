@@ -72,6 +72,7 @@ const install = async (
       "attachment-uploads",
       "feedback",
       "image-gallery",
+      ...(desktop ? [] : ["ai-titles", "followup-suggestions"]),
       "streamdown-math",
       "streamdown-mermaid",
       "spreadsheet-viewer",
@@ -105,7 +106,7 @@ const install = async (
   }
 };
 
-const database = async (root: string, env: NodeJS.ProcessEnv) => {
+export const database = async (root: string, env: NodeJS.ProcessEnv) => {
   const password = secret();
   const port = await freePort();
   const data = pathModule.join(root, "data");
@@ -199,7 +200,29 @@ const start = (cwd: string, env: NodeJS.ProcessEnv) => {
     async stop() {
       if (child.pid !== undefined && child.pid > 0 && child.exitCode === null) {
         process.kill(-child.pid, "SIGTERM");
-        await done;
+        const stopped = await Promise.race([
+          done,
+          once(AbortSignal.timeout(15_000), "abort").then(() => {}),
+        ]);
+        if (stopped === undefined) {
+          process.kill(-child.pid, "SIGKILL");
+          throw new Error("Board did not exit after SIGTERM");
+        }
+        await Promise.all(
+          [env.APP_URL, `http://${host}:${env.FACTORY_WORKER_PORT}`].map(
+            async (origin) => {
+              if (origin === undefined) {
+                throw new Error("Missing server origin");
+              }
+              const server = await fetch(origin, {
+                signal: AbortSignal.timeout(1000),
+              }).catch(() => null);
+              if (server) {
+                throw new Error(`Board left a server running at ${origin}`);
+              }
+            }
+          )
+        );
       }
     },
   };

@@ -1,0 +1,215 @@
+// Run with Bun and PostgreSQL's client and server tools on PATH. No production credentials.
+import assert from "node:assert/strict";
+import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { expect } from "playwright/test";
+import { board } from "@vercel/board";
+import { postgres as boardPostgres } from "@vercel/board/backend-postgres";
+import postgres from "postgres";
+import { allowBoardWrite } from "../../../../apps/board/lib/workspace/rate-limit";
+import journal from "../../../../apps/board/lib/db/migrations/meta/_journal.json" with { type: "json" };
+import { createBoardStorage } from "../../../hosting/board/storage";
+import { run } from "../run-command";
+import { database } from "./runtime";
+
+const root = await mkdtemp(path.join(tmpdir(), "board-recovery-"));
+const env: NodeJS.ProcessEnv = {
+  PATH: process.env.PATH,
+  LC_ALL: "C",
+  NODE_ENV: "test",
+};
+const app = path.resolve(import.meta.dir, "../../../../apps/board");
+const migrations = "lib/db/migrations";
+const channel = "project-factory/docs";
+const payload = "Original attachment bytes";
+
+const migrate = async (url: string, baseline = false) => {
+  const dir = path.join(root, baseline ? "previous" : "current");
+  const target = path.join(dir, migrations);
+  await cp(path.join(app, migrations), target, { recursive: true });
+  if (baseline) {
+    // Reconstruct the previous release's migration list without modifying the app.
+    await writeFile(
+      path.join(target, "meta/_journal.json"),
+      JSON.stringify({
+        ...journal,
+        entries: journal.entries.slice(0, 2),
+      })
+    );
+  }
+  await run(
+    dir,
+    [
+      "node",
+      fileURLToPath(import.meta.resolve("tsx/cli")),
+      path.join(app, "lib/db/migrate.ts"),
+    ],
+    undefined,
+    { ...env, DATABASE_URL: url }
+  );
+};
+
+const workspace = (url: string, folder: string) => {
+  const blob = createBoardStorage({
+    provider: "fs",
+    diskDirectory: path.join(root, folder),
+    storageOptions: {},
+    createFiles: () => {
+      throw new Error("Unexpected remote file access");
+    },
+  });
+  const connection = new URL(url);
+  connection.searchParams.set("options", "-c search_path=factory_board");
+  const backend = boardPostgres({
+    blob,
+    connectionString: connection.href,
+    autoMigrate: true,
+  });
+  return { backend, client: board({ backend }) };
+};
+
+const prepare = async (url: string) => {
+  await migrate(url, true);
+  const sql = postgres(url);
+  try {
+    await sql`INSERT INTO "user" (id, name, email) VALUES ('a', 'Ada', 'ada@example.org'), ('b', 'Bob', 'bob@example.org')`;
+    await sql`INSERT INTO "BoardInvitation" (email, granted, "changedBy") VALUES ('bob@example.org', false, 'a')`;
+    await sql`INSERT INTO "FactoryWakeReceipt" (board, thread, cursor) VALUES ('workspace','thread','delivery')`;
+  } finally {
+    await sql.end();
+  }
+  const { backend, client } = workspace(url, "files");
+  try {
+    const file = await client.upload({
+      data: new TextEncoder().encode(payload),
+      name: "proof.txt",
+      type: "text/plain",
+    });
+    const message = await client.post(channel, {
+      text: "Restore me",
+      attachments: [file],
+    });
+    await client.schedule({ re: message.id }, { text: "Reminder", in: "1s" });
+    return { message, file };
+  } finally {
+    // The SDK catches up scheduled events asynchronously after a read.
+    await delay(100);
+    await backend.close();
+  }
+};
+
+const backupAndRestore = async (url: string) => {
+  const source = new URL(url);
+  const config = {
+    ...env,
+    PGHOST: source.hostname,
+    PGPORT: source.port,
+    PGUSER: source.username,
+    PGPASSWORD: source.password,
+  };
+  await run(
+    root,
+    ["pg_dump", "-Fc", "-f", "workspace.dump", "postgres"],
+    undefined,
+    config
+  );
+  await cp(path.join(root, "files"), path.join(root, "files-backup"), {
+    recursive: true,
+  });
+  await run(root, ["createdb", "restored"], undefined, config);
+  await run(
+    root,
+    [
+      "pg_restore",
+      "--exit-on-error",
+      "--no-owner",
+      "--no-privileges",
+      "-d",
+      "restored",
+      "workspace.dump",
+    ],
+    undefined,
+    config
+  );
+  await cp(path.join(root, "files-backup"), path.join(root, "restored-files"), {
+    recursive: true,
+  });
+  return new URL("/restored", url).href;
+};
+
+const verifyBudget = async (url: string) => {
+  const sql = postgres(url);
+  const peer = postgres(url);
+  try {
+    const denied =
+      await sql`SELECT email FROM "BoardInvitation" WHERE granted = false`;
+    const receipts =
+      await sql`SELECT cursor FROM "FactoryWakeReceipt" WHERE cursor='delivery'`;
+    assert.equal(denied.length, 1);
+    assert.equal(receipts.length, 1);
+    // Use a future window to avoid a wall-clock minute boundary during the concurrent test.
+    await sql`INSERT INTO "BoardWriteWindow" VALUES ('a','change', now() + interval '1 minute', 119)`;
+    const writes = await Promise.all(
+      [sql, peer].map(async (db) => await allowBoardWrite(db, "a", "change"))
+    );
+    assert.equal(writes.filter(Boolean).length, 1);
+    assert.equal(await allowBoardWrite(sql, "a", "change"), false);
+    assert.equal(await allowBoardWrite(sql, "a", "upload"), true);
+    assert.equal(await allowBoardWrite(peer, "b", "change"), true);
+    await sql`UPDATE "BoardWriteWindow" SET minute = now() - interval '2 minutes'`;
+    assert.equal(await allowBoardWrite(peer, "a", "change"), true);
+  } finally {
+    await Promise.all([sql.end(), peer.end()]);
+  }
+};
+
+const verify = async (
+  url: string,
+  { message, file }: Awaited<ReturnType<typeof prepare>>
+) => {
+  await migrate(url);
+  await migrate(url);
+  await verifyBudget(url);
+  const { backend, client } = workspace(url, "restored-files");
+  try {
+    const { applied, current } = await backend.tables();
+    assert.equal(applied, current);
+    const restored = await client.thread(message.id);
+    assert.equal(restored.message.text, message.text);
+    assert.equal(restored.message.attachments[0]?.id, file.id);
+    const download = await client.download(file.id);
+    assert.equal(await download.text(), payload);
+    await expect
+      .poll(
+        async () => {
+          const after = await client.thread(message.id);
+          return after.replies.map(({ text }) => text);
+        },
+        { timeout: 10_000 }
+      )
+      .toEqual(["Reminder"]);
+  } finally {
+    // The SDK catches up scheduled events asynchronously after a read.
+    await delay(100);
+    await backend.close();
+  }
+};
+
+try {
+  const pg = await database(root, env);
+  try {
+    const before = await prepare(pg.url);
+    const restored = await backupAndRestore(pg.url);
+    await verify(restored, before);
+    console.log(
+      "Board PostgreSQL recovery, migration, write budgets and scheduler passed."
+    );
+  } finally {
+    await pg.stop();
+  }
+} finally {
+  await rm(root, { recursive: true, force: true });
+}

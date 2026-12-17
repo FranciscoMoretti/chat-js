@@ -1,4 +1,4 @@
-import { generateText } from "ai";
+import { generateTitle } from "@/chatjs/plugins/ai-titles/title-model";
 
 import { resolveAuxiliaryModel } from "@/lib/eve/model-selection";
 import { agentConfig } from "@/lib/agent-config";
@@ -14,15 +14,10 @@ import {
 } from "@/lib/eve/conversation-title";
 import type { ReadonlyEveMessageInput } from "@/lib/eve/readonly-message-types";
 
-const TITLE_GENERATION_TIMEOUT_MS = 15_000;
-const surroundingQuotes = /^[\s"'“”‘’]+|[\s"'“”‘’]+$/gu;
 const log = createModuleLogger("eve.ai-titles");
 type EveTitleResult =
   | { source: "generated"; title: string }
   | { source: "fallback"; title: string };
-
-const normalizeGeneratedTitle = (title: string): string =>
-  compactTitle(title.replace(surroundingQuotes, ""));
 
 /**
  * Auxiliary title generation must never prevent a conversation from starting.
@@ -34,22 +29,12 @@ const generateEveConversationTitleResult = async (
 ): Promise<EveTitleResult> => {
   const fallback = eveConversationTitleFallback(message);
   try {
-    const { text } = await generateText({
-      abortSignal: AbortSignal.timeout(TITLE_GENERATION_TIMEOUT_MS),
-      instructions: `Generate a concise title for a chat conversation based on the user's first message.
-
-Rules (strictly follow all):
-- Maximum 40 characters — hard limit, never exceed this
-- 3-6 words is ideal
-- No quotes, colons, or punctuation at the end
-- No filler words like "How to" or "Question about"
-- Use title case
-- Return ONLY the title, nothing else`,
-      maxRetries: 0,
-      model: await resolveAuxiliaryModel(agentConfig.workflows.title),
-      prompt: JSON.stringify(message),
-    });
-    const title = normalizeGeneratedTitle(text);
+    const title = compactTitle(
+      await generateTitle(
+        { model: await resolveAuxiliaryModel(agentConfig.workflows.title) },
+        JSON.stringify(message)
+      )
+    );
 
     if (title) {
       return { source: "generated", title };

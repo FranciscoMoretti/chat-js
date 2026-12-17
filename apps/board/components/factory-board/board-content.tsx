@@ -1,7 +1,8 @@
 "use client";
 
 import { startTransition } from "react";
-import { ListTodo, MessageSquare } from "@/components/app-icons";
+import { BoardInbox } from "./board-inbox";
+import { CircleDot, ListTodo, MessageSquare } from "@/components/app-icons";
 import type { MessageView } from "@vercel/board";
 import type { Access } from "@vercel/board/access";
 import { Button } from "@/components/ui/button";
@@ -40,8 +41,16 @@ export const BoardStatus = ({
   );
 };
 
+const emptyViews = {
+  tasks: "No tasks match this view.",
+  inbox: "Mentions and replies will appear here.",
+  activity: "No messages yet.",
+  channel: "No messages yet.",
+};
+
 const headers = {
   channel: { label: "Channel", Icon: ChannelGlyph },
+  inbox: { label: "Inbox", Icon: CircleDot },
   activity: { label: "Activity", Icon: MessageSquare },
   tasks: { label: "Tasks", Icon: ListTodo },
 };
@@ -76,8 +85,7 @@ export const BoardContent = ({
   const { Icon, label } = headers[view];
   const title =
     view === "channel" && channel !== undefined ? shortChannel(channel) : label;
-  const empty =
-    view === "tasks" ? "No tasks match this view." : "No messages yet.";
+  const newestFirst = view === "tasks" || view === "inbox";
   const loadMore = more !== undefined && (
     <Button
       className="self-center"
@@ -140,13 +148,21 @@ export const BoardContent = ({
         )}
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2">
-        {(error instanceof Error || summaries.length === 0) && (
+        {data.items && (
+          <BoardInbox
+            items={data.items}
+            board={board}
+            onOpen={onOpen}
+            refresh={refresh}
+          />
+        )}
+        {(error instanceof Error || (data.items ?? summaries).length === 0) && (
           <BoardStatus
-            text={loading ? "Loading Board…" : empty}
+            text={loading ? "Loading Board…" : emptyViews[view]}
             error={error}
           />
         )}
-        {view !== "tasks" && loadMore}
+        {!newestFirst && loadMore}
         {summaries.map(({ message, replies }) => (
           <div
             key={message.id}
@@ -170,7 +186,7 @@ export const BoardContent = ({
             />
           </div>
         ))}
-        {view === "tasks" && loadMore}
+        {newestFirst && loadMore}
       </div>
       {view === "channel" && channel !== undefined && (
         <BoardComposer

@@ -1,6 +1,6 @@
 import { authBaseUrl } from "@/lib/auth";
 
-export const boardWriteOriginMatches = (headers: Pick<Headers, "get">) => {
+export const boardOriginMatches = (headers: Pick<Headers, "get">) => {
   const origin = URL.parse(authBaseUrl);
   return origin !== null && headers.get("origin") === origin.origin;
 };

@@ -14,9 +14,12 @@ import { parallelResponsesItem } from "./parallel-responses/manifest";
 import { modelPickerItem } from "./model-picker/manifest";
 import { modelPreferencesItem } from "./model-preferences/manifest";
 import { sharingItem } from "./sharing/manifest";
-import { aiTitlesItem } from "./ai-titles/manifest";
+import { aiTitlesItem, boardTitlesItem } from "./ai-titles/manifest";
 import { searchItem, boardSearchItem } from "./search/manifest";
-import { followupSuggestionsItem } from "./followup-suggestions/manifest";
+import {
+  followupSuggestionsItem,
+  boardSuggestionsItem,
+} from "./followup-suggestions/manifest";
 import { feedbackItem, boardFeedbackItem } from "./feedback/manifest";
 import { projectsItem } from "./projects/manifest";
 import { mcpItem } from "./mcp/manifest";
@@ -37,6 +40,7 @@ export const pluginItems = [
   feedbackItem,
   boardFeedbackItem,
   followupSuggestionsItem,
+  boardSuggestionsItem,
   searchItem,
   boardSearchItem,
   desktopItem,
@@ -46,6 +50,7 @@ export const pluginItems = [
   modelPickerItem,
   parallelResponsesItem,
   aiTitlesItem,
+  boardTitlesItem,
   sharingItem,
   mcpItem,
   attachmentUploadsItem,

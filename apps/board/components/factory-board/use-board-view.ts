@@ -92,6 +92,26 @@ export const useBoardTasks = (
     refetchInterval: pollMs,
   });
 
+const useInbox = (board: FactoryBoardClient) => {
+  const inbox = useInfiniteQuery({
+    queryKey: [...queryRoot, "inbox"],
+    queryFn: async ({ pageParam, signal }) =>
+      await board.inbox(pageParam, signal),
+    initialPageParam: "",
+    getNextPageParam: (page) => page.older,
+    refetchInterval: pollMs,
+  });
+  return {
+    unread: inbox.data?.pages[0]?.unread ?? 0,
+    items: inbox.data?.pages.flatMap((page) => page.items) ?? [],
+    error: inbox.error,
+    isPending: inbox.isPending,
+    more: inbox.hasNextPage
+      ? { fetch: inbox.fetchNextPage, pending: inbox.isFetchingNextPage }
+      : undefined,
+  };
+};
+
 export const useBoardView = (
   board: FactoryBoardClient,
   location: BoardLocation,
@@ -112,14 +132,31 @@ export const useBoardView = (
   const threads = useChannelThreads(board, channel, view === "channel");
   const tasks = useBoardTasks(board, tasksState, view === "tasks");
   const activity = useBoardActivity(board, channels, view === "activity");
+  const inbox = useInbox(board);
   const statusError = me.error ?? channelList.error;
   const channelLoading = channelList.isPending;
-  const base = { me: me.data, channels, channel, channelLoading };
+  const base = {
+    items: undefined,
+    unread: inbox.unread,
+    me: me.data,
+    channels,
+    channel,
+    channelLoading,
+  };
   const status = (error: Error | null | undefined, isPending: boolean) => ({
     error: statusError ?? error,
     loading: channelLoading || isPending,
   });
   switch (view) {
+    case "inbox": {
+      return {
+        ...base,
+        items: inbox.items,
+        summaries: [],
+        ...status(inbox.error, inbox.isPending),
+        more: inbox.more,
+      };
+    }
     case "tasks": {
       return {
         ...base,

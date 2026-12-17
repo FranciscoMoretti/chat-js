@@ -1,3 +1,5 @@
+import { verifyInbox } from "./inbox";
+import { verifyGeneration } from "./generation";
 import { verifyFeedback } from "./feedback";
 import { verifyTasks } from "./tasks";
 import { verifyWorkspace } from "./workspace";
@@ -13,7 +15,10 @@ import { seed, signIn } from "./seed";
 
 const selfHosted = process.argv.includes("--postgres");
 const scenario = workerScenario();
-const gateway = model(scenario.intercept);
+const calls = { title: 0, suggestions: 0 };
+const gateway = model((kind) => {
+  calls[kind] += 1;
+}, scenario.intercept);
 try {
   await withBoard(
     async (board) => {
@@ -107,6 +112,8 @@ try {
         await page.goto("/board/c/project-factory/docs");
         await publish(page);
         await verifyFeedback(page, member);
+        const suggestions = await verifyGeneration(page, calls);
+        await verifyInbox(page, member);
         await scenario.verify(page, member);
         console.log(
           "Verified parallel worker runs, ambient delivery, cancellation, errors and idempotent retry"
@@ -126,6 +133,11 @@ try {
         await db`update "user" set email_verified=false where email='member@example.com'`;
         const unverified = await member.request.get(me, { headers });
         expect(unverified.status()).toBe(403);
+        const denied = await member.request.post(suggestions, {
+          headers: { origin: board.url },
+        });
+        expect(denied.status()).toBe(403);
+        expect(calls.suggestions).toBe(1);
         console.log("Recovered the thread and both attachments after restart");
         if (selfHosted) {
           await member.goto("about:blank");

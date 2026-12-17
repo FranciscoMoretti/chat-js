@@ -80,23 +80,21 @@ export const useBoardMentions = (
     close: () => {
       setSearch(undefined);
     },
-    onDraftChange: (next: string) => {
+    handleDraftChange: (next: string) => {
       onChange(next);
       setSearch(mentionAt(next, editor.current?.selectionStart ?? next.length));
       setIndex(0);
     },
-    onEditorKeyDown: options.length > 0 ? onKeyDown : undefined,
+    handleEditorKeyDown: options.length > 0 ? onKeyDown : undefined,
     menu: options.length > 0 && (
-      <div
+      <fieldset
         className="bg-popover text-popover-foreground absolute inset-x-4 bottom-full z-10 rounded-xl border p-1 shadow-md"
-        role="group"
         aria-label="Mention a member"
       >
         {options.map((person, i) => (
           <Button
             type="button"
             key={person.actor}
-
             aria-current={i === index}
             className="w-full justify-start"
             variant={i === index ? "secondary" : "ghost"}
@@ -113,7 +111,7 @@ export const useBoardMentions = (
             </span>
           </Button>
         ))}
-      </div>
+      </fieldset>
     ),
   };
 };
