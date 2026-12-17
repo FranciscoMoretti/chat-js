@@ -1600,3 +1600,43 @@ test("Board renders optional Markdown extensions independently in a thread", asy
   await mermaid.uncheck();
   await expect(graph).toHaveCount(0);
 });
+
+test("Board Feedback rates only agent replies without contacting a server in Create", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/feedback") {
+      requests.push(request.url());
+    }
+  });
+  await page.goto("/create?ui=board");
+  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  const feedback = page.getByRole("checkbox", {
+    name: "Feedback",
+    exact: true,
+  });
+  await feedback.check();
+  const preview = createPreview(page);
+  const up = preview.getByTestId("message-upvote");
+  await expect(
+    preview.getByText("Can we add an example for posts without a cover?", {
+      exact: true,
+    })
+  ).toBeVisible();
+  await expect(up).toHaveCount(0);
+  await preview.getByRole("button", { name: "web", exact: true }).click();
+  await preview.getByRole("button", { name: "1 reply", exact: true }).click();
+  await expect(up).toHaveCount(1);
+  await up.click();
+  await expect(up).toHaveAttribute("aria-pressed", "true");
+  await uiVerify.snapshot("Board Feedback on an agent reply");
+  await page.screenshot({ path: testInfo.outputPath("board-feedback.png") });
+  await feedback.uncheck();
+  await expect(up).toHaveCount(0);
+  expect(requests).toEqual([]);
+});

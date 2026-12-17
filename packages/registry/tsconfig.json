@@ -7,6 +7,11 @@
       "@/components/board-slots": [
         "../../apps/board/components/board-slots.tsx"
       ],
+      "@/lib/workspace/*": ["../../apps/board/lib/workspace/*"],
+      "@/integrations/factory/*": ["../../apps/board/integrations/factory/*"],
+      "@/chatjs/plugins/feedback/board-schema": [
+        "./src/plugins/feedback/integrations/board/board-schema.ts"
+      ],
       "@/*": ["../../apps/chat/*"],
       "drizzle-orm": ["../../apps/chat/node_modules/drizzle-orm"],
       "drizzle-orm/*": ["../../apps/chat/node_modules/drizzle-orm/*"]

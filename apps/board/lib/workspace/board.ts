@@ -1,13 +1,87 @@
 import { factory } from "@/integrations/factory/lib/board/factory";
 import { boardAccount } from "@/integrations/factory/lib/board-account";
+import {
+  agentProfile,
+  factoryPrincipal,
+  usesBoardServiceAuth,
+} from "@/integrations/factory/lib/local-board";
 import { channel } from "@/integrations/factory/lib/project";
 import type { BoardAccess } from "./access";
 
-const reader = factory.as(null, { can: { [`${channel()}/`]: ["read"] } });
+const prefix = `${channel()}/`;
+const scoped = factory.as(null, {
+  can: { [prefix]: ["read", "post", "react", "label"] },
+});
 
-export const agentActor = async () => (await reader.me()).actor;
+export const boardPrincipal = async () => {
+  if (usesBoardServiceAuth()) {
+    return factoryPrincipal;
+  }
+  const identity = await scoped.me();
+  return identity.principal;
+};
 
-export const requestBoard = async (member: BoardAccess, path: string) => {
+export const agentActor = async () =>
+  `${await boardPrincipal()}+${agentProfile}`;
+
+// All members act as profiles of one workspace principal. A local SDK handle's
+// .as() instead creates a separate principal per user, preventing assignment.
+// Use the authenticated SDK request handler in-process for local backends.
+export const requestBoard = async (
+  member: BoardAccess,
+  path: string,
+  init: RequestInit = {}
+): Promise<Response> => {
+  if (!/^\/[a-z0-9/_-]+(?:\?.*)?$/iu.test(path) || path.startsWith("//")) {
+    throw new Error("Expected a Board API path.");
+  }
   const account = await boardAccount(member.user);
-  return await reader.request(path, { as: account.handle, method: "GET" });
+  const supplied = new Headers(init.headers);
+  const headers = new Headers();
+  for (const key of [
+    "accept",
+    "content-type",
+    "x-board-filename",
+    "range",
+    "last-event-id",
+  ]) {
+    const value = supplied.get(key);
+    if (value !== null) {
+      headers.set(key, value);
+    }
+  }
+  if (!usesBoardServiceAuth()) {
+    const body =
+      init.body === undefined || init.body === null
+        ? undefined
+        : new Uint8Array(await new Response(init.body).arrayBuffer());
+    return await scoped.request(path, {
+      as: { name: account.handle, avatar: account.avatar },
+      headers: Object.fromEntries(headers),
+      method: init.method,
+      signal: init.signal ?? undefined,
+      body,
+    });
+  }
+  const token = process.env.FACTORY_BOARD_SECRET;
+  if (token === undefined || token === "") {
+    throw new Error("The Board service is not configured.");
+  }
+  headers.set("authorization", `Bearer ${token}`);
+  headers.set("x-board-can", `${prefix}=read,post,react,label`);
+  headers.set(
+    "x-board-profile",
+    account.avatar === undefined
+      ? account.handle
+      : `${account.handle}; avatar=${JSON.stringify(account.avatar)}`
+  );
+  const url = new URL(`/api/board${path}`, process.env.APP_URL);
+  return await factory.fetch(
+    new Request(url, {
+      method: init.method,
+      body: init.body,
+      signal: init.signal,
+      headers,
+    })
+  );
 };

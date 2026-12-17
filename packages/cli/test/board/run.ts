@@ -1,3 +1,4 @@
+import { verifyFeedback } from "./feedback";
 import { verifyWorkspace } from "./workspace";
 import { verifyDurableWorker } from "./production";
 import { publish, findAttachments } from "./plugins";
@@ -98,6 +99,7 @@ try {
         console.log("parity complete");
         await page.goto("/board/c/project-factory/docs");
         await publish(page);
+        await verifyFeedback(page, member);
         console.log("mention complete");
         await Promise.all([
           page.goto("about:blank"),

@@ -22,6 +22,8 @@ const interfaces: Readonly<Record<string, readonly string[]>> = {
     "ConversationPage",
   ],
   "components/eve/eve-composer.tsx": ["EveComposer"],
+  "lib/workspace/access.ts": ["authorizeBoard", "BoardAccess"],
+  "lib/workspace/thread.ts": ["readBoardThread"],
   "components/message-action.tsx": ["MessageAction"],
   "components/navigation-links.tsx": [
     "BreadcrumbNavigationLink",

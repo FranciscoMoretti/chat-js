@@ -87,7 +87,7 @@ test("Research exports portable intent while Chat installs a single account tool
 
 test("presets cannot smuggle a plugin into an incompatible host", () => {
   const app = { kind: "board", backend: "postgres" } as const;
-  for (const id of ["feedback", "sharing"]) {
+  for (const id of ["projects", "sharing"]) {
     expect(() =>
       readInstallationInput(JSON.stringify({ app, plugins: [`@chatjs/${id}`] }))
     ).toThrow("conversation host");
@@ -102,6 +102,7 @@ test("presets cannot smuggle a plugin into an incompatible host", () => {
       "image-viewer",
       "@chatjs/video-viewer",
       "spreadsheet-viewer",
+      "feedback",
       "streamdown-math",
       "@chatjs/streamdown-mermaid",
     ],

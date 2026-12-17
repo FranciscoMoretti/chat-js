@@ -1,7 +1,9 @@
 import path from "node:path";
 import { run } from "../run-command";
+import { model } from "./model";
 import { withBoard } from "./runtime";
 
+using gateway = model();
 await withBoard(
   async ({ url, cwd, env }) => {
     const companion = path.join(cwd, "electron");
@@ -13,8 +15,12 @@ await withBoard(
       companion,
       ["node", path.join(import.meta.dir, "desktop-browser.ts"), url],
       180_000,
-      { ...process.env, BOARD_TEST_DATABASE_URL: env.DATABASE_URL }
+      {
+        ...process.env,
+        BOARD_TEST_DATABASE_URL: env.DATABASE_URL,
+        BOARD_TEST_SECRET: env.FACTORY_BOARD_SECRET,
+      }
     );
   },
-  { desktop: true, postgres: true }
+  { desktop: true, postgres: true, modelURL: new URL("/v1", gateway.url).href }
 );
