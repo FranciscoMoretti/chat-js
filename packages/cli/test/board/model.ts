@@ -75,6 +75,8 @@ export const model = ({ record, intercept, script }: GatewayOptions = {}) =>
           JSON.stringify(messages).includes("What question should I ask next?")
         ) {
           record?.("suggestions");
+          // Keep the provider call in flight while a second browser request joins it.
+          await Bun.sleep(350);
           content = JSON.stringify({ suggestions: questions });
         } else {
           record?.("title");

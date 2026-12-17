@@ -36,7 +36,7 @@ export const verifyEditing = async (owner: Page, member: Page) => {
   await search(member, before, true);
   await original.getByRole("button", { name: "Edit message" }).click();
   await original.getByRole("textbox", { name: "Edit message" }).fill(after);
-  await original.getByRole("button", { name: "Save", exact: true }).click();
+  await main.getByRole("button", { name: "Save", exact: true }).click();
   const updated = main.getByRole("article").filter({ hasText: after });
   await expect(updated).toHaveCount(1);
   await expect(member.getByText(after, { exact: true })).toBeVisible();
@@ -90,7 +90,9 @@ const mobile = async (type: BrowserType, member: Page) => {
     await thread.getByRole("button", { name: "Close thread" }).click();
     await expect(editor).toHaveValue("Unsent mobile draft");
     await expect(
-      page.getByText("Unsent mobile draft", { exact: true })
+      main
+        .getByRole("article")
+        .getByText("Unsent mobile draft", { exact: true })
     ).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {

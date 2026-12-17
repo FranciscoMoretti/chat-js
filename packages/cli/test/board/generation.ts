@@ -40,6 +40,7 @@ export const verifyGeneration = async (
   const endpoint = submission.url();
   const duplicate = await page.request.post(endpoint, { headers });
   expect(duplicate.status()).toBe(200);
+  expect(await duplicate.json()).toEqual(questions);
   await thread.getByRole("button", { name: questions[0] }).click();
   await expect(draft).toHaveValue(`Existing draft\n${questions[0]}`);
   const cached = await page.request.post(endpoint, { headers });

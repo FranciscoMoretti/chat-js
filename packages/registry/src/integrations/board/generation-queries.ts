@@ -1,3 +1,4 @@
+import { setTimeout as wait } from "node:timers/promises";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -11,6 +12,35 @@ type OutputTable = PgTable & {
   key: PgColumn;
   userId: PgColumn;
   output: PgColumn;
+};
+
+// A competing request can observe a committed claim before the provider
+// returns. Wait outside a transaction and never take over a paid operation.
+// Null means pending, including an interrupted process. [] is a final fallback.
+const readClaim = async (
+  table: OutputTable,
+  key: string,
+  signal: AbortSignal
+) => {
+  const read = async () => {
+    const [row] = await db
+      .select({ output: table.output })
+      .from(table)
+      .where(eq(table.key, key));
+    return row?.output;
+  };
+  let output: unknown = await read();
+  for (const delay of [100, 250, 500, 1000, 2000, 3000, 4000]) {
+    if (output !== null || signal.aborted) {
+      break;
+    }
+    // Bound concurrent reads while a single request owns generation.
+    // oxlint-disable-next-line no-await-in-loop
+    await wait(delay);
+    // oxlint-disable-next-line no-await-in-loop
+    output = await read();
+  }
+  return Response.json(output ?? []);
 };
 
 // Read fresh permissions and server-owned text before any cache lookup or generation.
@@ -51,17 +81,14 @@ export const boardGeneration = async (request: Request, rootId: string) => {
       .onConflictDoNothing()
       .returning({ key: table.key });
     if (claims.length === 0) {
-      const [existing] = await db
-        .select({ output: table.output })
-        .from(table)
-        .where(eq(table.key, key));
-      return Response.json(existing?.output ?? []);
+      return await readClaim(table, key, request.signal);
     }
     try {
       const output = await run(await resolveConfiguredModel(modelId));
       await db.update(table).set({ output }).where(eq(table.key, key));
       return Response.json(output);
     } catch {
+      await db.update(table).set({ output: [] }).where(eq(table.key, key));
       return Response.json([], { status: 503 });
     }
   };
