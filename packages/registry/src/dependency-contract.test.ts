@@ -20,7 +20,7 @@ test("core pins the schema helper required by its AI SDK", () => {
 
 test("a plugin cannot borrow an undeclared package from core or another selected item", async () => {
   const item = registry.items.find(
-    (candidate) => candidate.name === "feedback"
+    (candidate) => candidate.name === "feedback-conversation"
   );
   if (!item) {
     throw new Error("Missing feedback registry fixture");
@@ -52,5 +52,5 @@ test("a plugin cannot borrow an undeclared package from core or another selected
   };
   expect(() => {
     assertItemDependencies(broken, files);
-  }).toThrow("feedback: undeclared dependency drizzle-orm");
+  }).toThrow("feedback-conversation: undeclared dependency drizzle-orm");
 });
