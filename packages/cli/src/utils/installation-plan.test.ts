@@ -326,7 +326,7 @@ test("add checks plugins against the recipe even when the request omits the app"
     })
   );
   await rejects(
-    planInstallation(root, { plugins: ["feedback"], tools: [] }),
+    planInstallation(root, { plugins: ["projects"], tools: [] }),
     /conversation host/u
   );
 });

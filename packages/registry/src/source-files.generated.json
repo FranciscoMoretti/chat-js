@@ -40,14 +40,18 @@
       "src/sign-out.ts"
     ],
     "feedback": [
-      "src/app-ui.ts",
-      "src/chat-server.ts",
-      "src/feedback-actions.tsx",
-      "src/feedback-queries.ts",
-      "src/feedback-schema.ts",
-      "src/message-vote-actions.tsx",
-      "src/router.ts",
-      "src/vote-message.ts"
+      "integrations/board/adapters/app/api/feedback/route.ts",
+      "integrations/board/app-ui.ts",
+      "integrations/board/feedback-actions.tsx",
+      "integrations/board/feedback-schema.ts",
+      "integrations/conversation/app-ui.ts",
+      "integrations/conversation/chat-server.ts",
+      "integrations/conversation/feedback-actions.tsx",
+      "integrations/conversation/feedback-queries.ts",
+      "integrations/conversation/feedback-schema.ts",
+      "integrations/conversation/router.ts",
+      "integrations/conversation/vote-message.ts",
+      "src/message-vote-actions.tsx"
     ],
     "followup-suggestions": [
       "adapters/agent/hooks/followup-suggestions.ts",

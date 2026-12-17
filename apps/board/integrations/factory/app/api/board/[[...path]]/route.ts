@@ -1,5 +1,5 @@
 import { factory } from "../../../../lib/board/factory";
-import { selfHostedBoard, verifyBoardWorker } from "../../../../lib/local-board";
+import { agentProfile, selfHostedBoard, verifyBoardWorker } from "../../../../lib/local-board";
 import { channel } from "../../../../lib/project";
 
 export const maxDuration = 300;
@@ -14,7 +14,7 @@ function handle(request: Request): Promise<Response> | Response {
   if (!verifyBoardWorker(credential ?? null)) return new Response("Unauthorized", { status: 401 });
   const headers = new Headers(request.headers);
   headers.set("x-board-can", `${channel()}/=read,post,react,label`);
-  headers.delete("x-board-profile");
+  headers.set("x-board-profile", agentProfile);
   const forwarded = new Request(request.url, {
     method: request.method,
     headers,

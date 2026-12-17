@@ -10,6 +10,7 @@ import {
   SmilePlus,
   Trash2,
 } from "@/components/app-icons";
+import { MessageAction } from "@/components/message-action";
 import { Response } from "@/components/ai-elements/response";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -94,37 +95,31 @@ const MessageActions = ({
         );
       })}
       {canReact && (
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label="Add thumbs-up"
+        <MessageAction
+          tooltip="Add thumbs-up"
           disabled={pending}
           onClick={quickReaction}
         >
           <SmilePlus />
-        </Button>
+        </MessageAction>
       )}
       {onEdit && (
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label="Edit message"
+        <MessageAction
+          tooltip="Edit message"
           disabled={pending}
           onClick={onEdit}
         >
           <Pencil />
-        </Button>
+        </MessageAction>
       )}
       {onDelete && (
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label="Delete message"
+        <MessageAction
+          tooltip="Delete message"
           disabled={pending}
           onClick={onDelete}
         >
           <Trash2 />
-        </Button>
+        </MessageAction>
       )}
     </div>
   );

@@ -2,6 +2,7 @@ import { board } from "@vercel/board";
 import { agentBoard } from "../integrations/factory/agent/lib/vb-tool.ts";
 import {
   factoryPrincipal,
+  agentProfile,
   isLocalBoard,
   localBoardConnection,
 } from "../integrations/factory/lib/local-board.ts";
@@ -16,7 +17,7 @@ const worker = agentBoard(board());
 const identity = await worker.me().catch((cause: unknown) => {
   throw new Error("Start Factory with bun run dev before seeding its local Board.", { cause });
 });
-if (identity.actor !== factoryPrincipal) {
+if (identity.actor !== `${factoryPrincipal}+${agentProfile}`) {
   throw new Error("The seed must connect as the live Factory worker.");
 }
 
