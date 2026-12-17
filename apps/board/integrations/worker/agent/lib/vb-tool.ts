@@ -16,7 +16,7 @@ export const inputSchema = z.object({
     ),
 });
 
-/** What the agent may do on the board, and where: read, post, react and label in this factory's channels. */
+/** The agent can read, post, react and label in this workspace's channels. */
 export const AGENT_CAN = { [`${channel()}/`]: ["read", "post", "react", "label"] } as const;
 
 /**

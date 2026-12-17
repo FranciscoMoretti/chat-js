@@ -8,16 +8,16 @@ import { channel } from "../../../apps/board/integrations/worker/lib/project";
 import { directTurnRefusals } from "../../../apps/board/integrations/worker/agent/lib/vb-tool";
 import { mentionsAgent } from "../../../apps/board/integrations/worker/lib/board/mentions";
 
-test("only prose mentions of the Factory actor, its project or @agent request a reply", () => {
+test("only prose mentions of the Board agent, its project or @agent request a reply", () => {
   const actor = "vercel:project:123";
-  const matches = (text: string) => mentionsAgent(text, actor, "factory-v2");
+  const matches = (text: string) => mentionsAgent(text, actor, "my-project");
   for (const text of [
     "cc @[vercel:project:123]",
     "~~~ts\n@other\n~~~~\n@agent",
     "Before ``a `nested` example`` and then @agent",
     "An unmatched `` delimiter leaves @agent in prose",
     "Hey @agent!",
-    "@Factory-V2, help",
+    "@My-Project, help",
   ]) {
     expect(matches(text)).toBe(true);
   }
@@ -33,7 +33,7 @@ test("only prose mentions of the Factory actor, its project or @agent request a 
     "````md\n```\n@agent\n````",
     "~~~md\n```\n@[vercel:project:123]\n```\n~~~",
     "> ~~~~\n> ~~~\n> @agent",
-    "~~~unclosed\n@factory-v2",
+    "~~~unclosed\n@my-project",
     "```\n@[vercel:project:123]\n```",
   ]) {
     expect(matches(text)).toBe(false);
@@ -43,7 +43,7 @@ test("only prose mentions of the Factory actor, its project or @agent request a 
 const local = {
   authenticator: "board",
   principalType: "service",
-  principalId: "factory",
+  principalId: "board",
   attributes: { boardThread: "123" },
 };
 const runtime = { ...local, authenticator: "oidc", principalType: "runtime" };

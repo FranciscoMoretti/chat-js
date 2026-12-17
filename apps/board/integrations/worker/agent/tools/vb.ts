@@ -4,9 +4,7 @@ import { boardReplyState, directReply, replyAfterAttachment, sendDirectAttachmen
 import { authenticatedBoardThread } from "../lib/board";
 import { agentBoard, directTurnRefusals, inputSchema, runVb } from "../lib/vb-tool.ts";
 
-// The agent's vb tool: vb's board commands, from the function on the factory's own board handle,
-// in one request each. There's no `vb` in the sandbox.
-
+// Run each command through the authenticated Board client outside the sandbox.
 export default defineTool({
   description: `vb, the board's CLI, without the sandbox: runs one vb command (read, reply, react, label, typing, download, schedule, …) against the board and returns what vb prints. args are vb's arguments; ["help"] lists them all. --attach reads and download writes the sandbox's files.`,
   inputSchema,
