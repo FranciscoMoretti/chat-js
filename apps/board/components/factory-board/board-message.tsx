@@ -172,6 +172,12 @@ const MessageLabels = ({ labels }: { labels: MessageView["labels"] }) => {
   );
 };
 
+const authorName = (message: MessageView) =>
+  message.author?.name ??
+  message.author?.handle ??
+  message.by.profile ??
+  "Board";
+
 export const BoardMessage = ({
   board,
   message,
@@ -195,10 +201,7 @@ export const BoardMessage = ({
   const owner = me?.actor === message.by.actor;
   const name =
     members.find(({ actor }) => actor === message.by.actor)?.name ??
-    message.author?.name ??
-    message.author?.handle ??
-    message.by.profile ??
-    "Board";
+    authorName(message);
   const mutation = useMutation({
     mutationFn: async (operation: () => Promise<unknown>) => await operation(),
     onSuccess: onChanged,

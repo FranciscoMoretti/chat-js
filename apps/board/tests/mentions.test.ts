@@ -15,6 +15,6 @@ test("selected mentions bind only the full selected handle, including after a li
       { actor, kind: "person", name: "Ada", handle: "m-ada" },
     ])
   ).toBe(draft);
-  expect(mentionAt("ada@example", 11)).toBeUndefined();
+  expect(mentionAt("ada@example", 11)).toBeNull();
   expect(mentionAt("hi @Ada", 7)).toEqual({ start: 3, end: 7, query: "ada" });
 });

@@ -1,9 +1,11 @@
 import type { BoardMember } from "./member";
 
 export const mentionAt = (text: string, caret: number) => {
-  const match = /(?:^|\s)@([\p{L}\p{N}_.-]*)$/u.exec(text.slice(0, caret));
+  const match = /(?:^|\s)@(?<query>[\p{L}\p{N}_.-]*)$/u.exec(
+    text.slice(0, caret)
+  );
   if (!match || /[\p{L}\p{N}_]/u.test(text.at(caret) ?? "")) {
-    return undefined;
+    return null;
   }
   return {
     start: caret - match[1].length - 1,
@@ -19,14 +21,14 @@ export const mentionLabel = (member: BoardMember) =>
     : member.name
         .toLowerCase()
         .replaceAll(/[^\p{L}\p{N}]+/gu, "-")
-        .replace(/^-|-$/gu, "") || "member";
+        .replaceAll(/^-|-$/gu, "") || "member";
 
 export const expandMentions = (
   text: string,
   selected: ReadonlyMap<string, string>
 ) =>
   text.replaceAll(
-    /(?<![\w@.-])@([\p{L}\p{N}_-]+)/gu,
+    /(?<![\w@.-])@(?<alias>[\p{L}\p{N}_-]+)/gu,
     (token: string, key: string) => {
       const actor = selected.get(key);
       return actor === undefined ? token : `@[${actor}]`;
@@ -37,7 +39,10 @@ export const readableMentions = (
   text: string,
   people: readonly BoardMember[]
 ) =>
-  text.replaceAll(/@\[([^\]\s]+)\]/gu, (token: string, actor: string) => {
-    const member = people.find((person) => person.actor === actor);
-    return member ? `@${mentionLabel(member)}` : token;
-  });
+  text.replaceAll(
+    /@\[(?<actor>[^\]\s]+)\]/gu,
+    (token: string, actor: string) => {
+      const member = people.find((person) => person.actor === actor);
+      return member ? `@${mentionLabel(member)}` : token;
+    }
+  );

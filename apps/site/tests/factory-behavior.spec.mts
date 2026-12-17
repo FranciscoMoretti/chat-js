@@ -503,13 +503,13 @@ test("Board completes mentions in the current editor and keeps the thread open o
   await page.goto(boardThread);
   const reply = page.getByRole("textbox", { name: "Reply", exact: true });
   await reply.fill("Ask @");
-  const menu = page.getByRole("listbox", { name: "Mention a member" });
+  const menu = page.getByRole("group", { name: "Mention a member" });
   await expect(menu).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(reply).toBeVisible();
   await reply.fill("Ask @ad");
-  await expect(menu.getByRole("option")).toHaveCount(1);
+  await expect(menu.getByRole("button")).toHaveCount(1);
   await uiVerify.snapshot("Board reply mentions");
   await page.screenshot({ path: testInfo.outputPath("board-mentions.png") });
   await page.keyboard.press("Enter");
@@ -521,4 +521,41 @@ test("Board completes mentions in the current editor and keeps the thread open o
   ).toBeVisible();
   await reply.fill("Email ada@example.com");
   await expect(menu).toHaveCount(0);
+});
+
+test("Board assigns a task and schedules a thread reminder", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto(boardChannel);
+  const main = page.getByRole("region", { name: "docs", exact: true });
+  await main.getByRole("button", { name: "Create task", exact: true }).click();
+  await main
+    .getByRole("textbox", { name: "Message", exact: true })
+    .fill("Prepare release notes");
+  await main.getByRole("button", { name: "Send", exact: true }).click();
+  const post = main
+    .getByRole("article")
+    .filter({ hasText: "Prepare release notes" });
+  await post.getByRole("button", { name: "Reply", exact: true }).click();
+  const thread = page.getByRole("region", { name: "Thread", exact: true });
+  await thread.getByRole("button", { name: "Task details" }).click();
+  await thread.getByLabel("Assigned to").selectOption({ label: "Agent" });
+  await expect(
+    thread.getByText("Agent", { exact: true }).first()
+  ).toBeVisible();
+  await thread.getByRole("button", { name: "Schedule message" }).click();
+  await thread.getByRole("button", { name: "Remind thread in 1 hour" }).click();
+  await thread.getByRole("button", { name: "Send", exact: true }).click();
+  await thread.getByText("Scheduled messages (1)").click();
+  await expect(
+    thread.getByText("Reminder to follow up on this thread.")
+  ).toBeVisible();
+  await uiVerify.snapshot(
+    "Board task assignment, history and scheduled reminder"
+  );
+  await page.screenshot({ path: testInfo.outputPath("board-task.png") });
 });

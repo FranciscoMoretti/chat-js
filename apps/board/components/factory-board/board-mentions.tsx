@@ -80,24 +80,24 @@ export const useBoardMentions = (
     close: () => {
       setSearch(undefined);
     },
-    change: (next: string) => {
+    onDraftChange: (next: string) => {
       onChange(next);
       setSearch(mentionAt(next, editor.current?.selectionStart ?? next.length));
       setIndex(0);
     },
-    onKeyDown: options.length > 0 ? onKeyDown : undefined,
+    onEditorKeyDown: options.length > 0 ? onKeyDown : undefined,
     menu: options.length > 0 && (
       <div
         className="bg-popover text-popover-foreground absolute inset-x-4 bottom-full z-10 rounded-xl border p-1 shadow-md"
-        role="listbox"
+        role="group"
         aria-label="Mention a member"
       >
         {options.map((person, i) => (
           <Button
             type="button"
             key={person.actor}
-            role="option"
-            aria-selected={i === index}
+
+            aria-current={i === index}
             className="w-full justify-start"
             variant={i === index ? "secondary" : "ghost"}
             onMouseDown={(event) => {

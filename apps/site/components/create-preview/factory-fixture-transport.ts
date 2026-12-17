@@ -417,7 +417,12 @@ export const createFactoryFixtureTransport = ({
       const after = Number(params.get("after") ?? 0);
       return Response.json({
         cursor: String(cursor),
-        events: events.filter((event) => Number(event.cursor) > after),
+        events: events.filter(
+          (event) =>
+            Number(event.cursor) > after &&
+            (!params.has("re") ||
+              ("message" in event && event.message.id === params.get("re")))
+        ),
       });
     }
     let subscriber: ReadableStreamDefaultController<Uint8Array>;

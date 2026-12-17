@@ -2,7 +2,7 @@
 
 import { startTransition, useState } from "react";
 import { toast } from "sonner";
-import { ChevronLeft, Copy, ListTodo } from "@/components/app-icons";
+import { ChevronLeft, Copy } from "@/components/app-icons";
 import type { Me, MessageView } from "@vercel/board";
 import type { Access } from "@vercel/board/access";
 import { Button } from "@/components/ui/button";
@@ -11,133 +11,8 @@ import { ThreadReplies, ThreadTitle } from "./thread-replies";
 import { BoardComposer } from "./board-composer";
 import { BoardMessage, MakeTaskButton } from "./board-message";
 import { BoardStatus } from "./board-content";
+import { TaskControls } from "./board-task";
 import { useBoardThread } from "./use-board-view";
-
-const TaskControls = ({
-  message,
-  actor,
-  board,
-  onChanged,
-}: {
-  message: MessageView;
-  actor: string;
-  board: FactoryBoardClient;
-  onChanged: () => void;
-}) => {
-  const [held, setHeld] = useState(() => board.taskClaim(message.id, actor));
-  const [busy, setBusy] = useState(false);
-  const [mutationError, setMutationError] = useState<string>();
-  const { task } = message;
-  if (!task) {
-    return null;
-  }
-  type Action = Parameters<FactoryBoardClient["taskAction"]>[1];
-  const act = async (action: Action) => {
-    setBusy(true);
-    setMutationError(undefined);
-    try {
-      const result = await board.taskAction(message.id, action, actor);
-      setHeld(result.claim);
-      onChanged();
-    } catch (error) {
-      setMutationError(
-        error instanceof Error ? error.message : "Could not update the task."
-      );
-    }
-    setBusy(false);
-  };
-  const owner = task.by === actor;
-  return (
-    <div className="bg-muted/45 mx-3 flex flex-wrap items-center gap-2 rounded-lg p-2 text-xs">
-      <span className="text-muted-foreground inline-flex items-center gap-1">
-        <ListTodo className="size-4" />
-        <span className="capitalize">{task.state}</span>
-      </span>
-      {task.blocked && <span>{task.blocked.reason}</span>}
-      {task.needs.length > 0 && (
-        <span className="text-muted-foreground">
-          Needs {task.needs.map((need) => `#${need}`).join(", ")}
-        </span>
-      )}
-      {task.state === "ready" && (task.for === null || task.for === actor) && (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() => {
-            startTransition(async () => {
-              await act("claim");
-            });
-          }}
-        >
-          Claim
-        </Button>
-      )}
-      {task.state === "claimed" &&
-        task.claim?.actor === actor &&
-        held?.epoch === task.epoch && (
-          <>
-            <Button
-              size="sm"
-              disabled={busy}
-              onClick={() => {
-                startTransition(async () => {
-                  await act("complete");
-                });
-              }}
-            >
-              Complete
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                startTransition(async () => {
-                  await act("release");
-                });
-              }}
-            >
-              Release
-            </Button>
-          </>
-        )}
-      {task.state === "blocked" && owner && (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() => {
-            startTransition(async () => {
-              await act("unblock");
-            });
-          }}
-        >
-          Unblock
-        </Button>
-      )}
-      {task.state === "failed" && owner && (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() => {
-            startTransition(async () => {
-              await act("reopen");
-            });
-          }}
-        >
-          Reopen
-        </Button>
-      )}
-      {mutationError !== undefined && (
-        <p role="alert" className="text-destructive">
-          {mutationError}
-        </p>
-      )}
-    </div>
-  );
-};
 
 const canMakeTask = (message: MessageView) => !message.task && !message.deleted;
 
@@ -184,12 +59,11 @@ export const BoardThread = ({
   const thread = useBoardThread(board, id);
   const [taskError, setTaskError] = useState<string>();
   const [taskPending, setTaskPending] = useState(false);
-  const root = thread.data?.message;
+  const { message: root, cursor, replies: posts = [] } = thread.data ?? {};
   const channel = root?.channel ?? "";
   const canPost = access?.can("post", channel) === true;
   const canReact = access?.can("react", channel) === true;
-  const replies =
-    thread.data?.replies.filter((message) => !message.deleted) ?? [];
+  const replies = posts.filter((message) => !message.deleted);
   const makeTask = (message: MessageView) => {
     setTaskError(undefined);
     setTaskPending(true);
@@ -249,9 +123,12 @@ export const BoardThread = ({
               canReact={canReact}
               onChanged={refresh}
             />
-            {canPost && me && (
+            {canPost && me && root.task && (
               <TaskControls
-                message={root}
+                key={root.id}
+                id={root.id}
+                task={root.task}
+                cursor={cursor}
                 actor={me.actor}
                 board={board}
                 onChanged={refresh}
