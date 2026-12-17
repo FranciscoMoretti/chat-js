@@ -378,6 +378,11 @@ test("signed-in composer options expose uploads with the native menu", async () 
     (item) => item.textContent
   );
   expect(items[0]).toContain("Attach files");
+  const picker = document.querySelector(
+    'input[type="file"][aria-label="Attach files"]'
+  );
+  expect(picker).toBeInstanceOf(HTMLInputElement);
+  expect(picker?.closest('[aria-label="Message composer"]')).not.toBeNull();
   await page.screenshot({ path: "__screenshots__/home-upload-menu.png" });
 });
 

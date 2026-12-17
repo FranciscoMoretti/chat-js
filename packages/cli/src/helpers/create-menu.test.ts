@@ -89,7 +89,12 @@ it("configures the Factory worker through Board flags and the interactive tool p
     eveItem: ["@chatjs/deep-research"],
   });
   expect(initial.agent?.disabledDefaultTools).toEqual(["tool/web_fetch"]);
-  expect(initial.plugins).toEqual(["search", "image-viewer", "video-viewer"]);
+  expect(initial.plugins).toEqual([
+    "search",
+    "image-viewer",
+    "video-viewer",
+    "attachment-uploads",
+  ]);
   expect(initial.app).toMatchObject({
     kind: "board",
     backend: "managed",

@@ -12,6 +12,7 @@ import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { config } from "@/lib/config";
 import { useSession } from "@/providers/session-provider";
 
+import { useAttachmentPicker } from "@/chatjs/plugins/attachment-uploads/use-attachment-picker";
 import { uploadAttachment } from "./upload";
 import { processFilesForUpload } from "./upload-prep";
 
@@ -98,4 +99,5 @@ export const useAttachmentUploads = ({
 
 export const attachmentUploads = {
   useUploads: useAttachmentUploads,
+  usePicker: useAttachmentPicker,
 } satisfies AttachmentUploadIntegration;

@@ -124,7 +124,13 @@ const BoardPanel = ({
         event.preventDefault();
         navigate({ ...location, thread: undefined });
       }
+    };
+    // Handle app search before a containing preview forwards unclaimed shortcuts.
+    const onSearch = (event: KeyboardEvent) => {
       if (
+        !event.defaultPrevented &&
+        !event.isComposing &&
+        !event.repeat &&
         hasSearch &&
         (event.metaKey || event.ctrlKey) &&
         event.key.toLowerCase() === "k"
@@ -133,8 +139,10 @@ const BoardPanel = ({
         setSearchOpen(true);
       }
     };
+    document.addEventListener("keydown", onSearch, true);
     window.addEventListener("keydown", onKey);
     return () => {
+      document.removeEventListener("keydown", onSearch, true);
       window.removeEventListener("keydown", onKey);
     };
   }, [hasSearch, location, navigate]);

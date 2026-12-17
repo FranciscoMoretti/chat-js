@@ -195,7 +195,7 @@ export function ProjectFileInput(props: AttachmentUploadInput) {
 }
 ```
 
-Pass the current attachment count and an `onUploaded` callback. An optional `onError` callback lets your app display errors elsewhere. The chat composer separately uses `chatjs/core/uploads/use-attachment-picker.ts` for picker, drop, and paste events. The omitted-plugin default reports `enabled: false` and rejects direct enqueue calls. There is no separate progress or cancellation contract.
+Pass the current attachment count and an `onUploaded` callback. An optional `onError` callback lets your app display errors elsewhere. For the composer, call `attachmentUploads.usePicker({ target, disabled, onFiles: files.enqueue })` with a ref to the containing element. The hook handles file drops and paste events on that element. Spread its `inputProps` onto a file input and call `open(accept, capture?)` from a button. Without an uploads plugin, `usePicker` returns `null`, `useUploads` reports `enabled: false`, and direct enqueue calls reject. There is no separate progress or cancellation contract.
 
 ### Wrap UI
 

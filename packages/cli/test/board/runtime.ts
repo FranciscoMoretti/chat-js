@@ -69,6 +69,7 @@ const install = async (
       "search",
       "image-viewer",
       "video-viewer",
+      "attachment-uploads",
       ...(desktop ? ["desktop"] : []),
     ],
   };
