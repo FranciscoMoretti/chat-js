@@ -542,6 +542,19 @@ it("creates a Board with Search and viewers and replays the worker and migration
     cliEntry,
     "components/factory-board/board-attachments.tsx"
   );
+  const feedbackRoute = "app/api/feedback/route.ts";
+  const feedbackSchema = "chatjs/plugins/feedback/board-schema.ts";
+  expect(await exists(feedbackRoute)).toBe(false);
+  expect(await exists(feedbackSchema)).toBe(false);
+  await run(minimal, ["node", cliEntry, "add", "feedback", "--yes"]);
+  expect(await exists(feedbackRoute)).toBe(true);
+  expect(await exists(feedbackSchema)).toBe(true);
+  expect(await exists("chatjs/plugins/feedback/router.ts")).toBe(false);
+  await run(minimal, ["node", cliEntry, "remove", "feedback", "--yes"]);
+  expect(await exists(feedbackRoute)).toBe(false);
+  expect(await exists(feedbackSchema)).toBe(true);
+  await run(minimal, ["node", cliEntry, "add", "@chatjs/feedback", "--yes"]);
+  expect(await exists(feedbackRoute)).toBe(true);
   const markdown = async (command: "add" | "remove", id: string) => {
     await run(minimal, ["node", cliEntry, command, id, "--yes"]);
     const ui = await Bun.file(nodePath.join(minimal, search)).text();

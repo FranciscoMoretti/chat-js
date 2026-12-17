@@ -71,9 +71,9 @@ export const requestBoard = async (
   headers.set("x-board-can", `${prefix}=read,post,react,label`);
   headers.set(
     "x-board-profile",
-    account.avatar !== undefined
-      ? `${account.handle}; avatar=${JSON.stringify(account.avatar)}`
-      : account.handle
+    account.avatar === undefined
+      ? account.handle
+      : `${account.handle}; avatar=${JSON.stringify(account.avatar)}`
   );
   const url = new URL(`/api/board${path}`, process.env.APP_URL);
   return await factory.fetch(
