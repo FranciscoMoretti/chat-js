@@ -1,0 +1,22 @@
+import type { ThreadView } from "@vercel/board";
+import type { BoardAccess } from "./access";
+import { agentActor, requestBoard } from "./board";
+
+export const readBoardThread = async (member: BoardAccess, rootId: string) => {
+  if (!/^\d+$/u.test(rootId)) {
+    return new Response(null, { status: 400 });
+  }
+  const response = await requestBoard(member, `/messages/${rootId}`);
+  if (!response.ok) {
+    return new Response(null, { status: response.status });
+  }
+  const thread: ThreadView = await response.json();
+  if (
+    thread.message.id !== rootId ||
+    thread.message.deleted ||
+    thread.message.re !== null
+  ) {
+    return new Response(null, { status: 404 });
+  }
+  return { thread, agentActor: await agentActor() };
+};

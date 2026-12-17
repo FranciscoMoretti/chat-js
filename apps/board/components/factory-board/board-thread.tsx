@@ -7,6 +7,7 @@ import type { Me, MessageView } from "@vercel/board";
 import type { Access } from "@vercel/board/access";
 import { Button } from "@/components/ui/button";
 import type { FactoryBoardClient } from "./board-client";
+import { ThreadReplies, ThreadTitle } from "./thread-replies";
 import { BoardComposer } from "./board-composer";
 import { BoardMessage, MakeTaskButton } from "./board-message";
 import { BoardStatus } from "./board-content";
@@ -220,11 +221,7 @@ export const BoardThread = ({
         </Button>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-semibold">Thread</h2>
-          {root && (
-            <p className="text-muted-foreground truncate text-xs">
-              {root.text.split("\n")[0].replaceAll("**", "")}
-            </p>
-          )}
+          {root && <ThreadTitle root={root} preview={board.preview} />}
         </div>
         <CopyThreadLink link={link} />
         {root && canPost && canMakeTask(root) && (
@@ -263,16 +260,15 @@ export const BoardThread = ({
             <p className="text-muted-foreground mx-3 mt-3 border-b pb-2 text-xs">
               {replies.length} {replies.length === 1 ? "reply" : "replies"}
             </p>
-            {replies.map((message) => (
-              <BoardMessage
-                key={message.id}
-                board={board}
-                message={message}
-                me={me}
-                canReact={canReact}
-                onChanged={refresh}
-              />
-            ))}
+            <ThreadReplies
+              root={root}
+              replies={replies}
+              canPost={canPost}
+              board={board}
+              me={me}
+              canReact={canReact}
+              onChanged={refresh}
+            />
           </>
         )}
       </div>
