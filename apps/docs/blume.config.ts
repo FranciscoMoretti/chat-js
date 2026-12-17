@@ -210,6 +210,7 @@ export default defineConfig({
               collapsed: true,
               items: [
                 "/deployment/vercel",
+                "/deployment/floo",
                 "/deployment/docker",
                 "/deployment/self-hosted",
               ],
