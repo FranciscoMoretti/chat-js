@@ -1,5 +1,4 @@
-import { factory } from "@/integrations/factory/lib/board/factory";
-import { boardAccount } from "@/integrations/factory/lib/board-account";
+import { requestBoard } from "@/lib/workspace/board";
 import { workspaceDirectory } from "@/lib/workspace/directory";
 import { authorizeBoard } from "@/lib/workspace/access";
 import { channel } from "@/integrations/factory/lib/project";
@@ -8,15 +7,12 @@ export const maxDuration = 300;
 
 const apiPrefix = "/api/factory-board";
 const prefix = `${channel()}/`;
-const scoped = factory.as(null, {
-  can: { [prefix]: ["read", "post", "react", "label"] },
-});
 const attachmentPath = /^\/attachments\/[a-zA-Z0-9_-]+$/u;
 const inlineMedia =
   /^(?:image\/(?:avif|gif|jpeg|png|webp)|video\/(?:mp4|webm)|text\/plain)(?:;|$)/iu;
-const reads = /^(?:\/(?:me|members|channels|threads|tasks|events)|\/messages\/\d+)$/u;
+const reads = /^(?:\/(?:me|members|channels|threads|tasks|events|schedules)|\/messages\/\d+)$/u;
 const writes =
-  /^(?:\/(?:channels|messages|tasks|schedules|attachments)|\/messages\/\d+\/(?:edit|delete|reactions)|\/tasks\/\d+\/(?:claim|release|complete|cancel|reopen|unblock)|\/attachments\/uploads(?:\/[a-zA-Z0-9_-]+)?)$/u;
+  /^(?:\/(?:channels|messages|tasks|schedules|attachments)|\/messages\/\d+\/(?:edit|delete|reactions)|\/tasks\/\d+\/(?:claim|renew|release|complete|cancel|fail|reopen|block|unblock|assign|needs)|\/schedules\/[a-zA-Z0-9_-]+\/cancel|\/attachments\/uploads(?:\/[a-zA-Z0-9_-]+)?)$/u;
 const sharedHeaders = {
   "cache-control": "private, no-store",
   "x-content-type-options": "nosniff",
@@ -62,6 +58,21 @@ const limitedBody = async (request: Request, limit: number) => {
   return result;
 };
 
+const validAssignment = async (body: Uint8Array) => {
+  let input: unknown;
+  try {
+    input = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    return false;
+  }
+  if (!input || typeof input !== "object" || !("for" in input) || input.for === null) {
+    return true;
+  }
+  const recipient=input.for;
+  const directory = await workspaceDirectory();
+  return directory.some(({actor})=>actor===recipient);
+};
+
 const handle = async (request: Request): Promise<Response> => {
   const url = new URL(request.url);
   const path = url.pathname.slice(apiPrefix.length);
@@ -78,13 +89,8 @@ const handle = async (request: Request): Promise<Response> => {
   if (member instanceof Response) {
     return member;
   }
-  const account = await boardAccount(member.user);
-  const profile = account.avatar
-    ? { name: account.handle, avatar: account.avatar }
-    : account.handle;
   if (path === "/members") {
-    const [agent, viewer] = await Promise.all([scoped.me(), scoped.as(profile).me()]);
-    return Response.json(await workspaceDirectory(agent, viewer), { headers: sharedHeaders });
+    return Response.json(await workspaceDirectory(), { headers: sharedHeaders });
   }
   if (path === "/channels" && reading) {
     url.searchParams.set("prefix", prefix);
@@ -101,24 +107,13 @@ const handle = async (request: Request): Promise<Response> => {
   if (body === null) {
     return error(413, "too_large", "This Board request is too large.");
   }
-  const headers: Record<string, string> = {};
-  for (const key of [
-    "accept",
-    "content-type",
-    "x-board-filename",
-    "range",
-    "last-event-id",
-  ]) {
-    const value = request.headers.get(key);
-    if (value !== null) {
-      headers[key] = value;
-    }
+  if (body && (path === "/tasks" || path.endsWith("/assign")) && !(await validAssignment(body))) {
+    return error(400,"invalid_assignee","Choose a current workspace member.");
   }
   try {
-    const result = await scoped.request(path + url.search, {
-      as: profile,
+    const result = await requestBoard(member, path + url.search, {
       body,
-      headers,
+      headers: request.headers,
       method: request.method,
       signal: request.signal,
     });

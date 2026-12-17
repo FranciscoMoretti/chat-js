@@ -4,6 +4,7 @@ import { application } from "../../../app.config.ts";
 
 export const selfHostedBoard = application.boardHosting === "self-hosted";
 export const previewBoardName = "factory-v3";
+export const agentProfile = "agent";
 export const factoryPrincipal = "vercel:user:local-factory-worker";
 const isDevelopment = (env: NodeJS.ProcessEnv) =>
   env.NODE_ENV !== "production" && env.VERCEL !== "1";

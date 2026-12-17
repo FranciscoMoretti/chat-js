@@ -61,7 +61,7 @@ export const seed = async (
     message.text.startsWith("**Choose how long titles wrap**")
   );
   expect(decision?.message.task).toMatchObject({
-    by: worker.actor,
+    by: `${worker.principal}+agent`,
     owner: worker.principal,
     state: "blocked",
   });
@@ -94,7 +94,7 @@ export const signIn = async (page: Page, installedUrl: string) => {
   const identity = z
     .object({ actor: z.string(), handle: z.string() })
     .parse(await verified.json());
-  expect(identity.handle).toMatch(/^m-dev-user-/u);
+  expect(identity.handle).toMatch(/\/m-dev-user-/u);
   await expect(
     page.getByRole("textbox", { name: "Who's posting?" })
   ).toHaveCount(0);
@@ -112,6 +112,7 @@ export const signIn = async (page: Page, installedUrl: string) => {
     headers: forged,
     data: {
       channel: "project-factory/docs",
+      id: "board-ownership",
       text: "Attributed by the server",
     },
   });
@@ -119,9 +120,31 @@ export const signIn = async (page: Page, installedUrl: string) => {
   await expect(
     page.getByText("Attributed by the server", { exact: true })
   ).toBeVisible();
-  expect(await posted.json()).toMatchObject({
-    message: { by: { actor: identity.actor } },
+  const created = z
+    .object({
+      message: z.object({
+        id: z.string(),
+        by: z.object({ actor: z.string() }),
+      }),
+    })
+    .parse(await posted.json());
+  expect(created.message.by.actor).toBe(identity.actor);
+  const retry = await page.request.post(new URL("messages", proxy).href, {
+    headers: forged,
+    data: {
+      channel: "project-factory/docs",
+      id: "board-ownership",
+      text: "Attributed by the server",
+    },
   });
+  expect(await retry.json()).toMatchObject({
+    message: { id: created.message.id, by: { actor: identity.actor } },
+  });
+  const worker = await page.request.get(
+    new URL("/api/board/me", installedUrl).href,
+    { headers: forged }
+  );
+  expect(worker.status()).toBe(401);
   const outside = await page.request.post(new URL("messages", proxy).href, {
     headers: forged,
     data: { channel: "another-project/private", text: "Out of scope" },
