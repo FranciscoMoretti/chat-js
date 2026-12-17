@@ -1,8 +1,8 @@
 import { createBoardBackend } from "../../hosting/backend.ts";
-import { boardSync } from "./sync.ts";
+import { sync } from "./sync.ts";
 import { board, type BoardOptions } from "@vercel/board";
 import { boardStorage } from "../board-storage.ts";
-import { boardPrincipalId, isLocalBoard, isLocalBoardServer, selfHostedBoard, usesBoardServiceAuth, previewBoardName, previewBoardOptions, verifyBoardWorker } from "../local-board.ts";
+import { boardPrincipalId, isLocalBoard, selfHostedBoard, usesBoardServiceAuth, previewBoardName, previewBoardOptions, verifyBoardWorker } from "../local-board.ts";
 import { application } from "../../../../app.config.ts";
 import { WATCHER } from "./identity.ts";
 import { runtimeDatabase } from "../../../../lib/db/runtime-client.ts";
@@ -15,7 +15,6 @@ export const hears = `${channel()}/`;
 
 /** Managed production uses the team's default board. Managed previews use their own name. */
 const localMode = isLocalBoard();
-const localServer = isLocalBoardServer();
 const { backend, name, scheduler } = createBoardBackend({
   backend: application.boardBackend,
   selfHosted: selfHostedBoard,
@@ -27,8 +26,6 @@ export const boardName = application.boardBackend === "postgres" && !localMode |
 
 export const wakeScope = JSON.stringify([application.boardBackend, channel(), name]);
 export const sendWake = dispatchBoardWake(() => runtimeDatabase().$client, wakeScope, deliverWake);
-
-export const sync = boardSync(selfHostedBoard ? "self-hosted" : localServer ? "preview" : "managed");
 
 const options = {
   ...(name ? { name } : {}),

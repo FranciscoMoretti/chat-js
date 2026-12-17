@@ -13,7 +13,7 @@ flowchart LR
     Worker --> Model[Model provider]
 ```
 
-EVE’s HTTP and web channel exposes the worker’s session and event-stream API under `/eve/v1`. A custom web client can use that channel directly. The Chat application adds conversation permissions and branch history. Board owns thread membership and decides which posts wake its worker. Selecting the direct Slack channel for a Board project routes Slack events to EVE and turns off Board's Slack sync. Without the direct channel, Board can sync Slack threads and wake the worker through its watch.
+EVE’s HTTP and web channel exposes the worker’s session and event-stream API under `/eve/v1`. A custom web client can use that channel directly. The Chat application adds conversation permissions and branch history. Board owns thread membership and decides which posts wake its worker. Board offers two optional Slack paths. The direct channel delivers mentions and messages to EVE. Slack sync mirrors mapped channels in Board, where the watcher can wake the worker. Select one path or leave both off.
 
 Each installed channel supplies its own credential requirements. Hosting runs the worker and any web server and supplies the resources the selection needs. For example, the WhatsApp adapter uses Redis for its channel state.
 

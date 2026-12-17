@@ -1,5 +1,6 @@
 import { directWebhook } from "../../../../lib/board/webhook";
-import { boardService, sync } from "../../../../lib/board/service";
+import { boardService } from "../../../../lib/board/service";
+import { sync } from "../../../../lib/board/sync";
 import { agentProfile, selfHostedBoard, usesBoardServiceAuth, verifyBoardWorker } from "../../../../lib/local-board";
 import { channel } from "../../../../lib/project";
 

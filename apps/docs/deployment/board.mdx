@@ -13,7 +13,12 @@ Board works without GitHub or Slack credentials. In Create, open **Agent** to ch
 - **Repository sandbox** (`integration/board-repository`) requires GitHub sync. It adds the development sandbox, thread-scoped repository tools and owner setup checks. Follow the generated `FACTORY.md`. Native threads can reach only repositories mapped to their channel. A GitHub thread can reach only its mapped source repository. Grant access accordingly.
 - **Factory** applies the Coding preset, both integrations, Board workflow instructions, browser tools and development skills to one EVE worker. The Coding preset alone grants no repository access.
 
-For a Slack mirror, edit `configuredChannels` in `integrations/worker/lib/board/slack.ts`. Attach the named Slack connector on Vercel. For self-hosting, set `BOARD_SLACK_BOT_TOKEN` and `BOARD_SLACK_SIGNING_SECRET` and send events to `/api/board/webhooks/slack`. Selecting **Slack** under **Channels** sends messages directly to EVE and disables the Board mirror. Follow `CHANNELS.md` for that mode.
+### Choose how Slack reaches the agent
+
+Board and Factory start with Slack off. Choose one delivery path in **Agent** so one event triggers one reply.
+
+- **Channels → Slack** sends mentions and direct messages to EVE. Follow `CHANNELS.md` in the generated project.
+- **Integrations → Slack sync** (`integration/board-slack`) mirrors selected channels and their threads in Board. The Board watcher handles agent replies. In `integrations/worker/lib/board/slack.ts`, add mappings to `configuredChannels`, for example `"#web": "web"` to mirror the Slack channel `#web` to Board’s `web` channel. An empty mapping mirrors nothing. On Vercel, attach the named Slack connector. On your own host, set `BOARD_SLACK_BOT_TOKEN` and `BOARD_SLACK_SIGNING_SECRET` and send events to `/api/board/webhooks/slack`. Invite the Slack app to each mapped channel and test a reply in both directions.
 
 ## Inventory the data
 

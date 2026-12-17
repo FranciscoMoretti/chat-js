@@ -124,7 +124,8 @@ const projectSelectionSchema = z
       const capability = policy.classify(id);
       const { kind } = capability;
       const issue =
-        capability.issue ?? policy.dependencyIssue(id, selection.eve ?? []);
+        capability.issue ??
+        policy.dependencyIssue(id, selection.eve ?? [], selection.channels);
       if (kind === "manual" || issue === undefined) {
         continue;
       }

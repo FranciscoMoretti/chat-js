@@ -6,6 +6,6 @@ test("the default Board selection matches the reference project", async () => {
     new URL("../../../../apps/board/app.config.ts", import.meta.url)
   ).text();
   expect(reference).toContain(
-    renderBoardApplication({ kind: "board", backend: "managed" }, false)
+    renderBoardApplication({ kind: "board", backend: "managed" })
   );
 });

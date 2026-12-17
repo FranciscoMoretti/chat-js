@@ -20,7 +20,7 @@ export const envVarsPage = (project: Project): string | null =>
 
 /**
  * This workspace's name on its team: its Vercel project's. What a team keeps one of per name is named
- * for it (the Connect connectors, the Slack channel), so a team's second workspace gets its own.
+ * for it (the Connect connectors), so a team's second workspace gets its own.
  * Vercel sets the name on a deployment; a dev server reads it from the token `vercel env pull` wrote.
  */
 export function projectName(env: Env = process.env): string {
@@ -41,14 +41,4 @@ export function channel(name?: string, env: Env = process.env): string {
     ? `project-${createHash("sha256").update(namespace).digest("hex").slice(0, 32)}`
     : "workspace";
   return name ? `${home}/${name}` : home;
-}
-
-/**
- * A Slack channel named for the project, with `suffix` after its name. Slack takes less than Vercel
- * does: lowercase letters, digits, `-` and `_`, 80 characters at most. So a `.` becomes a `-`, and a
- * long name is cut to fit.
- */
-export function slackChannel(suffix: string, env: Env = process.env): string {
-  const name = projectName(env).toLowerCase().replace(/[^a-z0-9_-]/g, "-");
-  return `#${name.slice(0, 80 - suffix.length)}${suffix}`;
 }

@@ -285,6 +285,51 @@ afterAll(async () => {
 const workerFile = (directory: string, file: string) =>
   Bun.file(nodePath.join(directory, "integrations/worker/agent", file));
 
+it("creates a Board with only the Slack mirror and no direct channel", async () => {
+  const directory = "board-slack-mirror";
+  const cwd = nodePath.join(root, directory);
+  await run(root, [
+    "node",
+    cliEntry,
+    "create",
+    directory,
+    "--yes",
+    "--installation",
+    JSON.stringify({
+      app: { kind: "board", backend: "postgres" },
+      hosting: { target: "self-hosted" },
+      storage: { source: "fs" },
+      agent: { defaultTools: false },
+      gateway: "openai-compatible",
+      plugins: [],
+      eve: ["integration/board-slack"],
+    }),
+    "--",
+    "--base",
+    "ui-sdk",
+  ]);
+  const file = (filename: string) => Bun.file(nodePath.join(cwd, filename));
+  const manifest = parsePackageJson(
+    await file("integrations/worker/package.json").text()
+  );
+  expect(manifest.dependencies?.["@chat-adapter/slack"]).toBeTruthy();
+  expect(manifest.dependencies?.["@chat-adapter/github"]).toBeUndefined();
+  expect(await workerFile(cwd, "channels/slack.ts").exists()).toBe(false);
+  expect(await file("integrations/worker/lib/fixture-slack.ts").exists()).toBe(
+    false
+  );
+  expect(await file("integrations/worker/hosting/sync.ts").exists()).toBe(true);
+  const adapter = await file("integrations/worker/lib/board/slack.ts").text();
+  expect(adapter).not.toContain("sparka");
+  const sync = await file("integrations/worker/lib/board/sync.ts").text();
+  expect(sync).toContain("slackSync");
+  expect(sync).not.toContain("githubSync");
+  const env = await file(".env.example").text();
+  expect(env).toContain("BOARD_SLACK_BOT_TOKEN");
+  expect(env).not.toMatch(/^SLACK_BOT_TOKEN=/mu);
+  await run(cwd, ["bun", "run", "test:types"]);
+});
+
 it("creates a Board with Search and viewers and replays the worker and migration", async () => {
   const selection = {
     app: {
@@ -379,7 +424,6 @@ it("creates a Board with Search and viewers and replays the worker and migration
     "integrations/worker/lib/board/service.ts",
     "integrations/worker/lib/board/channels.ts",
     "integrations/worker/hosting/backend.ts",
-    "integrations/worker/hosting/sync.ts",
     "integrations/worker/agent/channels/slack.ts",
   ];
   expect(
@@ -390,9 +434,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   expect(await installedFile("integrations/database.ts").text()).toContain(
     "integrations/worker/lib/account-schema.ts"
   );
-  expect(await installedFile("app.config.ts").text()).toContain(
-    'slackDelivery: "eve"'
-  );
+  expect(await installedFile("CHANNELS.md").text()).toContain("Slack");
   const search = "chatjs/generated/installed-app-ui.ts";
   const chatSearch = "chatjs/plugins/search/search-schema.ts";
   expect(await Bun.file(nodePath.join(cwd, "app.config.ts")).text()).toContain(
@@ -524,7 +566,19 @@ it("creates a Board with Search and viewers and replays the worker and migration
         "integrations/worker/lib/board/sync.ts"
       ).text();
       expect(providers.includes("githubSync")).toBe(sync);
-      expect(providers).toContain("slackSync");
+      expect(providers).not.toContain("slackSync");
+      expect(manifest.dependencies?.["@chat-adapter/slack"]).toBeUndefined();
+      expect(env).not.toContain("BOARD_SLACK_");
+      expect(await file("integrations/worker/hosting/sync.ts").exists()).toBe(
+        false
+      );
+      expect(
+        await file("integrations/worker/lib/fixture-slack.ts").exists()
+      ).toBe(false);
+      expect(
+        await file("integrations/worker/lib/board/slack.ts").exists()
+      ).toBe(false);
+      expect(await workerFile(dir, "channels/slack.ts").exists()).toBe(sandbox);
     })
   );
   await run(github, ["bun", "run", "test:types"]);
@@ -556,9 +610,6 @@ it("creates a Board with Search and viewers and replays the worker and migration
       .selection.agent?.defaultTools
   ).toBe(false);
   await run(minimal, ["bun", "run", "test:types"]);
-  expect(
-    await Bun.file(nodePath.join(minimal, "app.config.ts")).text()
-  ).toContain('slackDelivery: "board"');
   expect(
     await Bun.file(
       nodePath.join(minimal, "integrations/worker/agent/channels/slack.ts")

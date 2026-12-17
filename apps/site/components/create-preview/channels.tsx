@@ -46,7 +46,7 @@ export const SelectedChannels = ({
 };
 
 export const Channels = () => {
-  const { ui, channels } = useInstallation();
+  const { ui } = useInstallation();
   const choices = useCatalogChoices();
   const { directory, error, isLoading, mutate } = useIntegrationCatalog();
   const [search, setSearch] = useState("");
@@ -102,9 +102,8 @@ export const Channels = () => {
       )}
       {ui === "board" && (
         <p className="builder-note">
-          {channels.includes("slack")
-            ? "EVE replies directly in Slack. Board’s Slack sync is off."
-            : "Select Slack for direct EVE replies. You can also connect Slack through Board sync after setup."}
+          Choose Slack here for direct EVE replies or Slack sync under
+          Integrations to mirror Board threads.
         </p>
       )}
     </section>

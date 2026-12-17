@@ -2,20 +2,21 @@ import { expect, test } from "bun:test";
 import { createGitHubSync } from "./direct-github";
 import { createSlackSync } from "./sync";
 
-test("direct Slack bypasses Board mirroring on every host", () => {
-  for (const mode of ["preview", "self-hosted", "managed"] as const) {
-    expect(
-      createSlackSync({
-        mode,
-        connector: "slack/test",
-        slackChannels: {},
-        fixtureSlack: () => {
-          throw new Error("Direct Slack must not start the Board fixture");
-        },
-        slackDelivery: "eve",
-      })
-    ).toEqual({});
-  }
+test("previews and empty channel maps never open a Slack mirror", () => {
+  expect(
+    createSlackSync({
+      mode: "managed",
+      connector: "slack/test",
+      slackChannels: {},
+    })
+  ).toEqual({});
+  expect(
+    createSlackSync({
+      mode: "preview",
+      connector: "slack/test",
+      slackChannels: { "#team": "workspace/team" },
+    })
+  ).toEqual({});
 });
 
 test("GitHub and Slack sync work independently and compose on managed Board", () => {
@@ -29,9 +30,7 @@ test("GitHub and Slack sync work independently and compose on managed Board", ()
   const mirror = createSlackSync({
     mode: "managed",
     connector: "slack/test",
-    slackChannels: {},
-    fixtureSlack: () => ({}),
-    slackDelivery: "board",
+    slackChannels: { "#team": "workspace/team" },
   });
   expect(Object.keys(managed)).toEqual(["github"]);
   expect(Object.keys(mirror)).toEqual(["slack"]);
