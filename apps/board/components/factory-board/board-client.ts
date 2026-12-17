@@ -1,3 +1,4 @@
+import type { BoardMember } from "../../lib/workspace/member";
 import { z } from "zod";
 import type {
   Attachment,
@@ -115,6 +116,9 @@ export const makeBoardClient = ({
       body: JSON.stringify(data),
     });
   return {
+    preview: request !== fetch,
+    members: async (signal: AbortSignal) =>
+      await call<BoardMember[]>("/members", { signal }),
     me: async (signal: AbortSignal) => await call<Me>("/me", { signal }),
     channels: async (signal: AbortSignal) => {
       const channels: ChannelView[] = [];

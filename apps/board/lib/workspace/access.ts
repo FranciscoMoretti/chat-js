@@ -52,3 +52,8 @@ export const authorizeBoard = async (request: Request) => {
   }
   return { user: session.user, role };
 };
+
+export type BoardAccess = Exclude<
+  Awaited<ReturnType<typeof authorizeBoard>>,
+  Response
+>;

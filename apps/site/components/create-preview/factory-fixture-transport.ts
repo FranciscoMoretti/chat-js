@@ -556,6 +556,15 @@ export const createFactoryFixtureTransport = ({
       case "/me": {
         return Response.json(identity);
       }
+      case "/members": {
+        return Response.json(
+          fixtures.actors.map(({ id, name, handle }) =>
+            handle === "factory"
+              ? { actor: id, name: "Agent", handle: "agent", kind: "agent" }
+              : { actor: id, name, handle, kind: "person" }
+          )
+        );
+      }
       case "/actors": {
         return Response.json({ actors: fixtures.actors });
       }

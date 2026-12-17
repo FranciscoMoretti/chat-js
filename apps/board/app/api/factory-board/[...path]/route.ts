@@ -1,5 +1,6 @@
 import { factory } from "@/integrations/factory/lib/board/factory";
 import { boardAccount } from "@/integrations/factory/lib/board-account";
+import { workspaceDirectory } from "@/lib/workspace/directory";
 import { authorizeBoard } from "@/lib/workspace/access";
 import { channel } from "@/integrations/factory/lib/project";
 
@@ -13,7 +14,7 @@ const scoped = factory.as(null, {
 const attachmentPath = /^\/attachments\/[a-zA-Z0-9_-]+$/u;
 const inlineMedia =
   /^(?:image\/(?:avif|gif|jpeg|png|webp)|video\/(?:mp4|webm)|text\/plain)(?:;|$)/iu;
-const reads = /^(?:\/(?:me|channels|threads|tasks|events)|\/messages\/\d+)$/u;
+const reads = /^(?:\/(?:me|members|channels|threads|tasks|events)|\/messages\/\d+)$/u;
 const writes =
   /^(?:\/(?:channels|messages|tasks|schedules|attachments)|\/messages\/\d+\/(?:edit|delete|reactions)|\/tasks\/\d+\/(?:claim|release|complete|cancel|reopen|unblock)|\/attachments\/uploads(?:\/[a-zA-Z0-9_-]+)?)$/u;
 const sharedHeaders = {
@@ -81,6 +82,10 @@ const handle = async (request: Request): Promise<Response> => {
   const profile = account.avatar
     ? { name: account.handle, avatar: account.avatar }
     : account.handle;
+  if (path === "/members") {
+    const [agent, viewer] = await Promise.all([scoped.me(), scoped.as(profile).me()]);
+    return Response.json(await workspaceDirectory(agent, viewer), { headers: sharedHeaders });
+  }
   if (path === "/channels" && reading) {
     url.searchParams.set("prefix", prefix);
   }

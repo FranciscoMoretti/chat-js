@@ -1,3 +1,4 @@
+import { verifyWorkspace } from "./workspace";
 import { verifyDurableWorker } from "./production";
 import { publish, findAttachments } from "./plugins";
 import { chromium, expect } from "playwright/test";
@@ -53,6 +54,17 @@ try {
         const memberAccount: unknown = await memberResponse.json();
         expect(memberAccount).toMatchObject({ actor: expect.any(String) });
         expect(memberAccount).not.toMatchObject({ actor: identity.actor });
+        const directory = await page.request.get("/api/factory-board/members", {
+          headers,
+        });
+        expect(directory.status()).toBe(200);
+        expect(await directory.json()).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ actor: identity.actor, kind: "person" }),
+            expect.objectContaining({ name: "Team Member", kind: "person" }),
+            expect.objectContaining({ handle: "agent", kind: "agent" }),
+          ])
+        );
         await member.goto("/board/c/project-factory/docs");
         const article = member.getByRole("article").filter({
           has: member.getByText("Publishing guide", { exact: true }),
@@ -93,6 +105,8 @@ try {
         ]);
         await board.restart();
         await findAttachments(member);
+        await page.goto("/board");
+        await verifyWorkspace(page, member);
         await db`update "user" set email_verified=false where email='member@example.com'`;
         const unverified = await member.request.get(me, { headers });
         expect(unverified.status()).toBe(403);
