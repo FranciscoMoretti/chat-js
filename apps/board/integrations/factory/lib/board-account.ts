@@ -21,7 +21,8 @@ export async function boardAccount(account: Account) {
   if (!identity) {
     await db.insert(factoryBoardAccount)
       .values({ userId: account.id, handle: newHandle(account) })
-      .onConflictDoNothing({ target: factoryBoardAccount.userId });
+      // Concurrent first requests can conflict on either the user ID or its derived handle.
+      .onConflictDoNothing();
     identity = await find();
     if (!identity) throw new Error("Could not bind the Board account.");
   }

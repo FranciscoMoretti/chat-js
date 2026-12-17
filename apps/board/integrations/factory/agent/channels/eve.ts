@@ -9,7 +9,6 @@ const boardService: AuthFn = (request) => {
 import { defaultEveAuth, eveChannel } from "eve/channels/eve";
 import { reply } from "eve/events";
 import { boardReplyState, directReply, directMentionHistoryId, replyAfterDelivery } from "../lib/direct-reply";
-import { start } from "eve/workflow/api";
 import { publishBoardAnswer } from "../lib/publish-answer";
 import { authenticatedBoardThread, wakeContext } from "../lib/board";
 
@@ -49,7 +48,7 @@ export default eveChannel({
         .filter(part => part.kind === "text" && part.phase === "reply" && !part.interrupted && typeof part.value === "string")
         .map(part => part.value).join("\n");
       if (!text.trim()) return;
-      await start(publishBoardAnswer, [{ sessionId: session.id, turnId: data.turnId, thread: mode.thread, text }]);
+      await publishBoardAnswer({ sessionId: session.id, turnId: data.turnId, thread: mode.thread, text });
     },
   },
 });

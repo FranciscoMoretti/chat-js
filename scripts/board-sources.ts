@@ -27,6 +27,7 @@ const channelFiles = new Set([
   "lib/board.ts",
   "lib/direct-reply.ts",
   "lib/publish-answer.ts",
+  "lib/publish-workflow.ts",
   "lib/publish-text.ts",
   "lib/vb-tool.ts",
   "tools/agent.ts",
