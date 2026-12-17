@@ -141,7 +141,11 @@
     "@chatjs/board#host:sync": {
       "cache": false
     },
+    "@chatjs/board#test:unit": {
+      "dependsOn": ["host:sync"]
+    },
     "@chatjs/board#test:types": {
+      "dependsOn": ["host:sync"],
       "cache": false
     },
     "@chatjs/chat#test:e2e": {
