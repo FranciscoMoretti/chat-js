@@ -4,6 +4,7 @@ import {
   APP_URL,
   WINDOW_DEFAULTS,
   ELECTRON_AUTH_COOKIE_PREFIX,
+  ELECTRON_AUTH_CALLBACK_PATH,
 } from "./config";
 import {
   BrowserWindow,
@@ -460,14 +461,17 @@ ipcMain.handle("better-auth:getUser", async (event: IpcMainInvokeEvent) => {
 const getAppAssetPath = (...segments: readonly string[]): string =>
   path.join(app.getAppPath(), ...segments);
 
-const authenticateFromDeepLink = async (url: string): Promise<boolean> => {
+const authenticateFromDeepLink = async (parsed: URL): Promise<boolean> => {
   try {
     if (!isAuthFlowInProgress) {
       return false;
     }
 
-    const parsed = new URL(url);
-    if (!parsed.hash.startsWith("#token=")) {
+    if (
+      `/${parsed.hostname}${parsed.pathname}` !== ELECTRON_AUTH_CALLBACK_PATH ||
+      parsed.search !== "" ||
+      !parsed.hash.startsWith("#token=")
+    ) {
       return false;
     }
 
@@ -595,6 +599,74 @@ const scheduleAuthRefresh = (): void => {
   }, AUTH_REFRESH_DELAY_MS);
 };
 
+// macOS can deliver open-url before ready. Windows and Linux put the first
+// link in argv and subsequent links in second-instance.
+const commandLink = (argv: readonly string[]) =>
+  argv.find((value) => value.startsWith(`${APP_SCHEME}://`));
+
+const parseLink = (value: string): URL | undefined => {
+  const link = URL.parse(value);
+  if (
+    !link ||
+    link.protocol !== `${APP_SCHEME}:` ||
+    link.username ||
+    link.password ||
+    link.port
+  ) {
+    return undefined;
+  }
+  return link;
+};
+
+const appDestination = (link: URL): string | undefined => {
+  if (
+    link.hostname !== "open" ||
+    !link.pathname.startsWith("/") ||
+    /^\/(?:[/\\]|api(?:\/|$)|_next(?:\/|$)|device-login(?:\/|$))/iu.test(
+      link.pathname
+    )
+  ) {
+    return undefined;
+  }
+  // Assign URL components rather than resolving a caller-supplied URL. The
+  // renderer must keep the installed origin and its normal access checks.
+  const target = new URL(APP_URL);
+  target.pathname = link.pathname;
+  target.search = link.search;
+  target.hash = link.hash;
+  return target.href;
+};
+
+const initialLink = parseLink(commandLink(process.argv) ?? "");
+let pendingDestination = initialLink && appDestination(initialLink);
+
+const openDeepLink = async (value: string): Promise<void> => {
+  const link = parseLink(value);
+  if (!link) {
+    return;
+  }
+  if (link.hostname !== "open") {
+    if (await authenticateFromDeepLink(link)) {
+      scheduleAuthRefresh();
+    }
+    return;
+  }
+  const destination = appDestination(link);
+  if (destination === undefined) {
+    return;
+  }
+  if (!mainWindow) {
+    pendingDestination = destination;
+    return;
+  }
+  showMainWindow();
+  try {
+    await mainWindow.loadURL(destination);
+  } catch (error) {
+    console.warn("[electron-main] Could not open the requested page", error);
+  }
+};
+
 const createWindow = (): BrowserWindow => {
   const win = new BrowserWindow({
     ...WINDOW_DEFAULTS,
@@ -632,7 +704,8 @@ const createWindow = (): BrowserWindow => {
   // Avoid touching encrypted auth storage on app launch. On macOS this can
   // trigger an immediate Keychain prompt before the window even loads, which
   // feels like a crash. Session sync still runs after explicit auth events.
-  void win.loadURL(APP_URL);
+  void win.loadURL(pendingDestination ?? APP_URL);
+  pendingDestination = undefined;
 
   win.webContents.on("did-finish-load", (): void => {
     const overlayMessage = currentAuthOverlayMessage;
@@ -811,33 +884,20 @@ void (async (): Promise<void> => {
   });
 })();
 
-app.on("open-url", (_event: unknown, url): void => {
-  void (async (): Promise<void> => {
-    const didAuthenticate = await authenticateFromDeepLink(url);
-    if (didAuthenticate) {
-      scheduleAuthRefresh();
-    }
-  })();
+app.on("open-url", (event, url): void => {
+  event.preventDefault();
+  void openDeepLink(url);
 });
 
 app.on(
   "second-instance",
   (_event: unknown, commandLine: readonly string[]): void => {
-    const deepLinkUrl = commandLine.find((value): boolean =>
-      value.startsWith(`${APP_SCHEME}://`)
-    );
-
-    if (deepLinkUrl === undefined) {
+    const link = commandLink(commandLine);
+    if (link === undefined) {
       showMainWindow();
-      return;
+    } else {
+      void openDeepLink(link);
     }
-
-    void (async (): Promise<void> => {
-      const didAuthenticate = await authenticateFromDeepLink(deepLinkUrl);
-      if (didAuthenticate) {
-        scheduleAuthRefresh();
-      }
-    })();
   }
 );
 app.on("before-quit", (): void => {
