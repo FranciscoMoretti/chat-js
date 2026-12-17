@@ -1,5 +1,6 @@
 import {
   applicationIds,
+  pluginItemFor,
   webApplicationIds,
   applications,
 } from "../../../packages/registry/applications";
@@ -47,6 +48,22 @@ for (const id of webApplicationIds) {
     await expect(
       page.getByRole("radio", { name: applications[id].label, exact: true })
     ).toBeChecked();
+    const desktop = page.getByRole("checkbox", {
+      name: "Electron desktop app",
+    });
+    const supportsDesktop =
+      pluginItemFor(applications[id], "desktop") !== undefined;
+    if (supportsDesktop) {
+      await expect(desktop).not.toBeChecked();
+      await desktop.check();
+      await expect(desktop).toBeChecked();
+      await uiVerify.snapshot(`${id} desktop platform`);
+      await page.screenshot({
+        path: testInfo.outputPath("desktop-platform.png"),
+      });
+    } else {
+      await expect(desktop).toHaveCount(0);
+    }
     if (!["chat", "board"].includes(id)) {
       await uiVerify.snapshot(`${id} configuration`);
       await page.screenshot({ path: testInfo.outputPath("starter.png") });
@@ -56,6 +73,7 @@ for (const id of webApplicationIds) {
     await expect(command).toContainText("--app-preset");
     const selection = commandSelection(await command.textContent());
     expect(selection.app?.kind ?? "chat").toBe(id);
+    expect(selection.plugins.includes("desktop")).toBe(supportsDesktop);
   });
 }
 

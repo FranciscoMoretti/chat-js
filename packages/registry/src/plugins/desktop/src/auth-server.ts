@@ -2,7 +2,7 @@ import type { AuthenticationIntegration } from "@/chatjs/core/authentication/con
 import {
   ELECTRON_AUTH_CLIENT_ID,
   ELECTRON_AUTH_COOKIE_PREFIX,
-} from "./protocol";
+} from "@/app/(auth)/device-login/protocol";
 import { ELECTRON_APP_SCHEME } from "./electron-auth";
 import type { AuthContext } from "better-auth";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
