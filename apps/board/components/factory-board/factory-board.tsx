@@ -35,6 +35,7 @@ interface BoardProps {
   initialLocation: BoardLocation;
   channelPrefix: string;
   fixture?: FactoryBoardClient;
+  directUploads?: boolean;
   onBoardEvent?: (
     data: string,
     actor: string,
@@ -51,7 +52,7 @@ const BoardPanel = ({
   channelPrefix,
   installed,
   onBoardEvent,
-}: Omit<BoardProps, "fixture"> & {
+}: Omit<BoardProps, "fixture" | "directUploads"> & {
   board: FactoryBoardClient;
   installed: boolean;
 }) => {
@@ -272,14 +273,18 @@ const BoardPanel = ({
   );
 };
 
-export const FactoryBoard = ({ fixture, ...props }: BoardProps) => {
+export const FactoryBoard = ({
+  fixture,
+  directUploads,
+  ...props
+}: BoardProps) => {
   // Installed Boards own their client. Preview scenes share their fixture client.
   // oxlint-disable-next-line react/hook-use-state
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
   );
   // oxlint-disable-next-line react/hook-use-state
-  const [board] = useState(() => fixture ?? makeBoardClient({}));
+  const [board] = useState(() => fixture ?? makeBoardClient({ directUploads }));
   return (
     <QueryClientProvider client={client}>
       <BoardPanel {...props} board={board} installed={fixture === undefined} />

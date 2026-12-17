@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { Files } from "files-sdk";
@@ -19,6 +19,12 @@ test("a private disk Board keeps attachment bytes and private metadata across in
     });
   try {
     await storage().put("board/key", new Uint8Array([1, 2, 3]), "text/plain");
+    const [name] = await readdir(diskDirectory);
+    expect(name).toMatch(/^[0-9a-f]{64}$/u);
+    if (name && process.platform !== "win32") {
+      const { mode } = await stat(path.join(diskDirectory, name));
+      expect(mode.toString(8).endsWith("00")).toBe(true);
+    }
     const reopened = await storage().get("board/key");
     expect(reopened?.contentType).toBe("text/plain");
     expect(reopened?.data).toEqual(Buffer.from([1, 2, 3]));
@@ -50,3 +56,16 @@ test.each([
     expect(options).toEqual([expected]);
   }
 );
+
+test("private Board attachments cannot be written below Next public", () => {
+  expect(() =>
+    createBoardStorage({
+      provider: "fs",
+      storageOptions: {},
+      diskDirectory: path.resolve("public", "incoming"),
+      createFiles: () => {
+        throw new Error("Unexpected remote storage");
+      },
+    })
+  ).toThrow("outside the public directory");
+});
