@@ -542,6 +542,45 @@ it("creates a Board with Search and viewers and replays the worker and migration
     cliEntry,
     "components/factory-board/board-attachments.tsx"
   );
+  const titleRoute = "app/api/board-ai/titles/[root]/route.ts";
+  const suggestionRoute =
+    "app/api/board-ai/suggestions/[root]/[reply]/route.ts";
+  const generation = "chatjs/integrations/board/generation-queries.ts";
+  expect(await exists(generation)).toBe(false);
+  await run(minimal, ["node", cliEntry, "add", "ai-titles", "--yes"]);
+  expect(await exists(generation)).toBe(true);
+  expect(await exists(titleRoute)).toBe(true);
+  expect(await exists(suggestionRoute)).toBe(false);
+  expect(await exists("chatjs/plugins/ai-titles/title-queries.ts")).toBe(false);
+  await run(minimal, [
+    "node",
+    cliEntry,
+    "add",
+    "followup-suggestions",
+    "--yes",
+  ]);
+  expect(await exists(suggestionRoute)).toBe(true);
+  expect(await exists("agent/hooks/followup-suggestions.ts")).toBe(false);
+  await run(minimal, ["node", cliEntry, "remove", "ai-titles", "--yes"]);
+  expect(await exists(titleRoute)).toBe(false);
+  expect(await exists(generation)).toBe(true);
+  await run(minimal, [
+    "node",
+    cliEntry,
+    "remove",
+    "followup-suggestions",
+    "--yes",
+  ]);
+  expect(await exists(suggestionRoute)).toBe(false);
+  expect(await exists(generation)).toBe(false);
+  await run(minimal, [
+    "node",
+    cliEntry,
+    "add",
+    "@chatjs/followup-suggestions",
+    "--yes",
+  ]);
+  expect(await exists(suggestionRoute)).toBe(true);
   const feedbackRoute = "app/api/feedback/route.ts";
   const feedbackSchema = "chatjs/plugins/feedback/board-schema.ts";
   expect(await exists(feedbackRoute)).toBe(false);
