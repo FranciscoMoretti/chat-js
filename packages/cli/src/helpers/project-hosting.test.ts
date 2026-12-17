@@ -9,7 +9,7 @@ import {
 } from "../../../registry/infrastructure";
 import { decodeAppPreset, encodeAppPreset } from "../../../registry/app-preset";
 import { createSelectionFromFlags } from "./create-menu";
-import { writeProjectHosting } from "./project-hosting";
+import { renderHostingGuide, writeProjectHosting } from "./project-hosting";
 import { writeAgentConfiguration } from "./agent-configuration";
 
 test.each(["chat", "board"] as const)(
@@ -60,6 +60,15 @@ test("managed Board includes storage but keeps the accounts database", async () 
       .issues
   ).toEqual([]);
   expect(project.sandbox).toBeUndefined();
+  const guide = renderHostingGuide(project);
+  expect(guide).toContain("BOARD_OWNER_EMAIL");
+  expect(guide).toContain("board:seed");
+  expect(guide).not.toContain("FACTORY.md");
+  const selfHosted = renderHostingGuide(
+    withHostingTarget(project, "self-hosted")
+  );
+  expect(selfHosted).toContain("board:build");
+  expect(selfHosted).not.toContain("board:seed");
   expect(withHostingTarget(project, "self-hosted").app).toEqual({
     kind: "board",
     backend: "postgres",

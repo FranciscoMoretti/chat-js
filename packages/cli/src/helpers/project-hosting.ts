@@ -16,9 +16,6 @@ export const renderHostingGuide = (selection: InstallationSelection) => {
     plan.selfHosted
       ? "Run on a persistent Node.js 24 server. Build with the project's build script and run the start script behind HTTPS."
       : "Deploy the project to Vercel. Set production environment variables in project settings.",
-    board &&
-      plan.selfHosted &&
-      "For Board use bun run board:build before bun run start.",
     selection.eve?.includes("integration/board-repository") === true &&
       "See FACTORY.md for the repository sandbox and thread permissions.",
     plan.storage === "fs" &&
@@ -27,12 +24,22 @@ export const renderHostingGuide = (selection: InstallationSelection) => {
     plan.web
       ? "Copy .env.example to .env.local for local development. Configure the sign-in providers and generate separate authentication and worker secrets."
       : "Copy .env.example to .env for local development. Run agent:info to verify EVE discovery.",
+    board && "## Board workspace",
+    board &&
+      "Set BOARD_OWNER_EMAIL to your verified sign-in email. Generate separate BOARD_SECRET and BOARD_WORKER_SECRET values with `openssl rand -hex 32` for each. Keep secrets out of source control. Grant teammates access from Workspace settings.",
+    board &&
+      "Run `bun run setup` before `bun run dev`. The web app starts the EVE worker. Use the printed app URL for sign-in and keep the worker port private.",
+    board === "managed" &&
+      "With BOARD_LOCAL=1, local messages and files stay in .board/. To try sample content, run `bun run board:seed` once from a second terminal while an empty local Board is running.",
+    board &&
+      plan.selfHosted &&
+      "For production set APP_URL to your HTTPS origin. Build with `bun run board:build` and serve with `bun run start`. Test /api/health and send an @agent mention. If tools need the default sandbox, provide Docker at build time and runtime.",
     plan.database &&
       `## PostgreSQL · ${databaseChoices[plan.database].label}\n\n${databaseChoices[plan.database].note} Set ${persistentWorker ? "WORKFLOW_POSTGRES_URL" : "DATABASE_URL"} and run the ${persistentWorker ? "db:migrate" : "setup"} script before starting.`,
     board &&
       (board === "managed"
-        ? "Board stores its own messages and files. PostgreSQL stores accounts."
-        : "Board uses a separate schema by default. Set BOARD_DATABASE_URL to use a separate database."),
+        ? "Managed Board stores messages, tasks and files. PostgreSQL stores accounts, workspace settings and delivery receipts."
+        : "Board uses the board_data schema by default. Set BOARD_DATABASE_URL to use a separate database."),
     plan.storage !== undefined &&
       (plan.storage === "fs"
         ? "Mount a persistent private volume at CHATJS_FILES_DIR. Keep it outside the public directory and use a single server."
