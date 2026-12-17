@@ -1,3 +1,7 @@
+import {
+  installedDesktopSources,
+  needsDesktopCompanion,
+} from "#cli/helpers/desktop-companion";
 import { isDeepStrictEqual } from "node:util";
 import { installationActivation } from "./installation-activation";
 import { existsSync } from "node:fs";
@@ -129,6 +133,12 @@ export const planPluginRemoval = async (
       }
     }
   }
+  const receipt = await readReceipt(cwd);
+  if (!needsDesktopCompanion(remaining)) {
+    for (const file of installedDesktopSources(retiring, receipt)) {
+      candidates.add(file);
+    }
+  }
   for (const plugin of remaining) {
     for (const file of plugin.files) {
       if (candidates.has(path.posix.normalize(file))) {
@@ -138,7 +148,6 @@ export const planPluginRemoval = async (
       }
     }
   }
-  const receipt = await readReceipt(cwd);
   const retiringFiles = [...candidates].filter((file) => !preserved.has(file));
   const shared = await unusedSharedSources(cwd, receipt, retiringFiles);
   for (const file of shared) {
