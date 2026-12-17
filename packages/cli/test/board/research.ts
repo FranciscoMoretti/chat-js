@@ -75,23 +75,26 @@ const gateway = model({
     return summary;
   },
 });
-const headers = { "x-factory-board": "1" };
-const channel = "project-factory/docs";
+const headers = { "x-chatjs-board": "1" };
+const channel = "workspace/docs";
 const agentReply = z.object({
   text: z.string(),
   by: z.object({ actor: z.string() }),
   attachments: z.array(z.unknown()),
 });
 const read = async (page: Page, id: string) => {
-  const response = await page.request.get(`/api/factory-board/messages/${id}`, {
-    headers,
-  });
+  const response = await page.request.get(
+    `/api/workspace/board/messages/${id}`,
+    {
+      headers,
+    }
+  );
   expect(response.status()).toBe(200);
   return z.object({ replies: z.array(agentReply) }).parse(await response.json())
     .replies;
 };
 const verify = async (page: Page, subject: string) => {
-  const post = await page.request.post("/api/factory-board/messages", {
+  const post = await page.request.post("/api/workspace/board/messages", {
     headers: { origin: new URL(page.url()).origin, ...headers },
     data: { channel, text: `@agent Research ${subject}` },
   });
@@ -157,7 +160,7 @@ try {
         expect(await read(owner, b.id)).toEqual(b.replies);
         expect(await read(member, a.id)).toEqual(a.replies);
         const endpoint = new URL(
-          `/api/factory-board/messages/${a.id}`,
+          `/api/workspace/board/messages/${a.id}`,
           board.url
         );
         const anonymous = await fetch(endpoint, { headers });

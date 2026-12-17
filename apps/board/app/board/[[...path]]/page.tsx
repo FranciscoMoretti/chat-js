@@ -1,8 +1,8 @@
 import { config } from "@/lib/config";
 import { Suspense } from "react";
-import { boardLocation } from "@/components/factory-board/board-location";
-import { directUploads } from "@/integrations/factory/lib/board-storage";
-import { channel } from "@/integrations/factory/lib/project";
+import { boardLocation } from "@/components/board/location";
+import { directUploads } from "@/integrations/worker/lib/board-storage";
+import { channel } from "@/integrations/worker/lib/project";
 import { InstalledBoard } from "./installed-board";
 
 interface Props {

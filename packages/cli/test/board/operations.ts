@@ -23,7 +23,7 @@ const env: NodeJS.ProcessEnv = {
 };
 const app = path.resolve(import.meta.dir, "../../../../apps/board");
 const migrations = "lib/db/migrations";
-const channel = "project-factory/docs";
+const channel = "workspace/docs";
 const payload = "Original attachment bytes";
 
 const migrate = async (url: string, baseline = false) => {
@@ -52,7 +52,7 @@ const migrate = async (url: string, baseline = false) => {
   );
 };
 
-const workspace = (url: string, folder: string) => {
+const workspace = (url: string, folder: string, schema = "board_data") => {
   const blob = createBoardStorage({
     provider: "fs",
     diskDirectory: path.join(root, folder),
@@ -62,7 +62,7 @@ const workspace = (url: string, folder: string) => {
     },
   });
   const connection = new URL(url);
-  connection.searchParams.set("options", "-c search_path=factory_board");
+  connection.searchParams.set("options", `-c search_path=${schema}`);
   const backend = boardPostgres({
     blob,
     connectionString: connection.href,
@@ -81,7 +81,7 @@ const prepare = async (url: string) => {
   } finally {
     await sql.end();
   }
-  const { backend, client } = workspace(url, "files");
+  const { backend, client } = workspace(url, "files", "factory_board");
   try {
     const file = await client.upload({
       data: new TextEncoder().encode(payload),
@@ -147,7 +147,7 @@ const verifyBudget = async (url: string) => {
     const denied =
       await sql`SELECT email FROM "BoardInvitation" WHERE granted = false`;
     const receipts =
-      await sql`SELECT cursor FROM "FactoryWakeReceipt" WHERE cursor='delivery'`;
+      await sql`SELECT cursor FROM "BoardWakeReceipt" WHERE cursor='delivery'`;
     assert.equal(denied.length, 1);
     assert.equal(receipts.length, 1);
     // Use a future window to avoid a wall-clock minute boundary during the concurrent test.

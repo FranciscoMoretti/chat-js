@@ -11,8 +11,8 @@ export const verifyBoardLimits = async (
   expect(health.status()).toBe(200);
   expect(health.headers()["cache-control"]).toContain("no-store");
   expect(await health.json()).toEqual({ status: "ready" });
-  const headers = { origin, "x-factory-board": "1" };
-  const foreign = await request.get("/api/factory-board/me", {
+  const headers = { origin, "x-chatjs-board": "1" };
+  const foreign = await request.get("/api/workspace/board/me", {
     headers: { ...headers, origin: "https://other.example.org" },
   });
   expect(foreign.status()).toBe(403);
@@ -39,15 +39,15 @@ export const verifyBoardLimits = async (
   `;
   expect(rows).toHaveLength(1);
   try {
-    const blocked = await request.post("/api/factory-board/messages", {
+    const blocked = await request.post("/api/workspace/board/messages", {
       headers,
-      data: { channel: "project-factory/docs", text: "Should be throttled" },
+      data: { channel: "workspace/docs", text: "Should be throttled" },
     });
     expect(blocked.status()).toBe(429);
     expect(blocked.headers()["retry-after"]).toBe("60");
-    const me = await request.get("/api/factory-board/me", { headers });
+    const me = await request.get("/api/workspace/board/me", { headers });
     expect(me.status()).toBe(200);
-    const upload = await request.post("/api/factory-board/attachments", {
+    const upload = await request.post("/api/workspace/board/attachments", {
       headers: {
         ...headers,
         "content-type": "text/plain",

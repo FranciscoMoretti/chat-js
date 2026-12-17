@@ -1,8 +1,8 @@
 import { mentionedActors } from "@vercel/board/schemas";
 import { z } from "zod";
 import type { WorkspaceSettings } from "./settings";
-import type { FactoryBoardClient } from "@/components/factory-board/board-client";
-import { boardHref } from "@/components/factory-board/board-location";
+import type { BoardClient } from "@/components/board/client";
+import { boardHref } from "@/components/board/location";
 
 export const notificationKey = (userId: string) =>
   `board.notifications.enabled:${userId}`;
@@ -107,7 +107,7 @@ export const notifyBoardEvent = async (
   data: string,
   userId: string,
   actor: string,
-  board: Pick<FactoryBoardClient, "thread">,
+  board: Pick<BoardClient, "thread">,
   signal: AbortSignal
 ) => {
   if (document.hasFocus() || !deviceNotificationsEnabled(userId)) {

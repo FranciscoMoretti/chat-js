@@ -191,11 +191,11 @@ const start = (cwd: string, env: NodeJS.ProcessEnv) => {
         while (!deadline.aborted) {
           try {
             const health = await fetch(
-              `http://${host}:${env.FACTORY_WORKER_PORT}/eve/v1/health`,
+              `http://${host}:${env.BOARD_WORKER_PORT}/eve/v1/health`,
               { signal: AbortSignal.timeout(3000) }
             );
             const me = await fetch(`${env.APP_URL}/api/board/me`, {
-              headers: { authorization: `Bearer ${env.FACTORY_BOARD_SECRET}` },
+              headers: { authorization: `Bearer ${env.BOARD_SECRET}` },
               signal: AbortSignal.timeout(10_000),
             });
             if (health.ok && me.ok) {
@@ -228,7 +228,7 @@ const start = (cwd: string, env: NodeJS.ProcessEnv) => {
           throw new Error("Board did not exit after SIGTERM");
         }
         await Promise.all(
-          [env.APP_URL, `http://${host}:${env.FACTORY_WORKER_PORT}`].map(
+          [env.APP_URL, `http://${host}:${env.BOARD_WORKER_PORT}`].map(
             async (origin) => {
               if (origin === undefined) {
                 throw new Error("Missing server origin");
@@ -291,18 +291,18 @@ export const withBoard = async (
       const config = {
         AUTH_SECRET: secret(),
         EVE_GATEWAY_SECRET: secret(),
-        FACTORY_BOARD_SECRET: secret(),
-        FACTORY_WORKER_SECRET: secret(),
+        BOARD_SECRET: secret(),
+        BOARD_WORKER_SECRET: secret(),
         AUTH_GITHUB_ID: "fixture",
         AUTH_GITHUB_SECRET: "fixture",
         DATABASE_URL: pg.url,
         WORKFLOW_POSTGRES_URL: pg.url,
         APP_URL: url,
-        FACTORY_WORKER_PORT: String(await freePort()),
-        FACTORY_LOCAL_BOARD: postgres ? "0" : "1",
-        FACTORY_OWNER_EMAIL: "dev@localhost",
-        FACTORY_MEMBER_EMAILS: "member@example.com",
-        FACTORY_MODEL: "gpt-5-mini",
+        BOARD_WORKER_PORT: String(await freePort()),
+        BOARD_LOCAL: postgres ? "0" : "1",
+        BOARD_OWNER_EMAIL: "dev@localhost",
+        BOARD_MEMBER_EMAILS: "member@example.com",
+        BOARD_MODEL: "gpt-5-mini",
         OPENAI_COMPATIBLE_BASE_URL: modelURL,
         OPENAI_COMPATIBLE_API_KEY: "fixture",
       };
@@ -325,7 +325,7 @@ export const withBoard = async (
             await app.stop();
             const nextEnv = { ...env, NODE_ENV: mode };
             if (mode === "production") {
-              await run(cwd, ["bun", "run", "factory:build"], 480_000, nextEnv);
+              await run(cwd, ["bun", "run", "board:build"], 480_000, nextEnv);
             }
             app = start(cwd, nextEnv);
             await app.ready();

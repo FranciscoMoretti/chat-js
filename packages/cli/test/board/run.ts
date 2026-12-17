@@ -10,7 +10,7 @@ import { verifyDurableWorker } from "./production";
 import { publish, findAttachments } from "./plugins";
 import { chromium, expect } from "playwright/test";
 import postgres from "postgres";
-import { exerciseBoard } from "../../../../apps/site/tests/factory-journey.mts";
+import { exerciseBoard } from "../../../../apps/site/tests/board-journey.mts";
 import { withBoard } from "./runtime";
 import { workerScenario } from "./worker";
 import { model } from "./model";
@@ -63,16 +63,19 @@ try {
           await db`update "user" set email='member@example.com', name='Team Member' where email='dev@localhost' returning id`;
         expect(rows).toHaveLength(1);
         const identity = await signIn(page, board.url);
-        const me = `${board.url}/api/factory-board/me`;
-        const headers = { "x-factory-board": "1" };
+        const me = `${board.url}/api/workspace/board/me`;
+        const headers = { "x-chatjs-board": "1" };
         const memberResponse = await member.request.get(me, { headers });
         expect(memberResponse.ok()).toBe(true);
         const memberAccount: unknown = await memberResponse.json();
         expect(memberAccount).toMatchObject({ actor: expect.any(String) });
         expect(memberAccount).not.toMatchObject({ actor: identity.actor });
-        const directory = await page.request.get("/api/factory-board/members", {
-          headers,
-        });
+        const directory = await page.request.get(
+          "/api/workspace/board/members",
+          {
+            headers,
+          }
+        );
         expect(directory.status()).toBe(200);
         expect(await directory.json()).toEqual(
           expect.arrayContaining([
@@ -81,7 +84,7 @@ try {
             expect.objectContaining({ handle: "agent", kind: "agent" }),
           ])
         );
-        await member.goto("/board/c/project-factory/docs");
+        await member.goto("/board/c/workspace/docs");
         const article = member.getByRole("article").filter({
           has: member.getByText("Publishing guide", { exact: true }),
         });
@@ -116,7 +119,7 @@ try {
         console.log(
           "Task assignment, dependency, lifecycle, reminder and delivery complete"
         );
-        await page.goto("/board/c/project-factory/docs");
+        await page.goto("/board/c/workspace/docs");
         await publish(page);
         await verifyFeedback(page, member);
         const suggestions = await verifyGeneration(page, calls);

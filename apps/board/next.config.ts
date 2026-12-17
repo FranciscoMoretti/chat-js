@@ -7,6 +7,7 @@ import { workerRoot } from "./lib/eve/worker-root";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  devIndicators: false,
   redirects: () =>
     Promise.resolve([{ source: "/", destination: "/board", permanent: false }]),
   experimental: {
@@ -44,7 +45,7 @@ const nextConfig: NextConfig = {
 };
 
 const configure = (phase: string, context: { defaultConfig: NextConfig }) => {
-  const origin = process.env.FACTORY_WORKER_ORIGIN;
+  const origin = process.env.BOARD_WORKER_ORIGIN;
   if (application.boardHosting === "self-hosted" || (phase === PHASE_DEVELOPMENT_SERVER && origin)) {
     return {
       ...nextConfig,

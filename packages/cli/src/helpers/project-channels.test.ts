@@ -12,7 +12,7 @@ import { parseJsonObject } from "./json-object";
 test("Board channel installation preserves existing mounts and configures the project environment once", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-board-channels-"));
   try {
-    const worker = path.join(root, "integrations/factory");
+    const worker = path.join(root, "integrations/worker");
     const mounts = path.join(worker, "agent/channels");
     await mkdir(mounts, { recursive: true });
     await writeFile(
@@ -40,7 +40,7 @@ test("Board channel installation preserves existing mounts and configures the pr
     expect(env.match(/^SLACK_BOT_TOKEN=/gmu)).toHaveLength(1);
     expect(env.match(/^WHATSAPP_VERIFY_TOKEN=/gmu)).toHaveLength(1);
     expect(await readFile(path.join(root, "CHANNELS.md"), "utf-8")).toContain(
-      "integrations/factory"
+      "integrations/worker"
     );
     const manifest = parseJsonObject(
       await readFile(path.join(worker, "package.json"), "utf-8"),

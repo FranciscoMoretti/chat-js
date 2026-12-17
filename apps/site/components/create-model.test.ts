@@ -1,5 +1,5 @@
 import boardPackage from "../../board/package.json";
-import workerPackage from "../../board/integrations/factory/package.json";
+import workerPackage from "../../board/integrations/worker/package.json";
 import sitePackage from "../package.json";
 import assert from "node:assert/strict";
 import { test } from "node:test";

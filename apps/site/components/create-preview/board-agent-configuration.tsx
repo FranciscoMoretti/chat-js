@@ -30,7 +30,7 @@ const reasoningLabels = {
 } satisfies Record<(typeof agentReasoningLevels)[number], string>;
 
 export const BoardAgentConfiguration = () => {
-  const { boardAgent, boardModel, factoryGateway, updateBoardAgent } =
+  const { boardAgent, boardModel, boardGateway, updateBoardAgent } =
     useInstallation();
   const modelValid = validBoardModel(boardModel);
 
@@ -46,29 +46,29 @@ export const BoardAgentConfiguration = () => {
           <ModelGateway />
           <div className="grid gap-5 md:grid-cols-2">
             <Field>
-              <FieldLabel htmlFor="factory-model">Model ID</FieldLabel>
+              <FieldLabel htmlFor="board-model">Model ID</FieldLabel>
               <Input
-                id="factory-model"
+                id="board-model"
                 value={boardModel}
                 maxLength={200}
                 aria-invalid={!modelValid}
-                aria-describedby="factory-model-description"
+                aria-describedby="board-model-description"
                 onChange={(event) => {
                   updateBoardAgent({ model: event.target.value });
                 }}
               />
-              <FieldDescription id="factory-model-description">
+              <FieldDescription id="board-model-description">
                 {modelValid
-                  ? `Use a model ID from ${factoryGateway.title}. Board runs on EVE ${boardEveVersion} and accepts FACTORY_MODEL at deployment.`
+                  ? `Use a model ID from ${boardGateway.title}. Board runs on EVE ${boardEveVersion} and accepts BOARD_MODEL at deployment.`
                   : boardModelIssue}
               </FieldDescription>
             </Field>
             <Field>
-              <FieldLabel htmlFor="factory-reasoning">
+              <FieldLabel htmlFor="board-reasoning">
                 Reasoning effort
               </FieldLabel>
               <select
-                id="factory-reasoning"
+                id="board-reasoning"
                 className="border-input bg-background focus-visible:outline-ring h-9 w-full rounded-md border px-2.5 text-sm focus-visible:outline-2"
                 value={boardAgent.reasoning}
                 onChange={(event) => {

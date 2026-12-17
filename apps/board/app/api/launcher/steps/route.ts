@@ -1,13 +1,13 @@
-import { repoChannels } from "@/integrations/factory/lib/board/channels";
-import { slackChannels } from "@/integrations/factory/lib/board/slack";
+import { repoChannels } from "@/integrations/worker/lib/board/channels";
+import { slackChannels } from "@/integrations/worker/lib/board/slack";
 import { verifyVercelOidc } from "eve/channels/auth";
 import { auth } from "@/lib/auth";
 import { boardMembership } from "@/lib/workspace/policy";
-import { directGitHubConfig } from "@/integrations/factory/hosting/direct-github";
-import { selfHostedBoard, verifyBoardWorker } from "@/integrations/factory/lib/local-board";
-import { check } from "@/integrations/factory/lib/launcher";
-import { repoName } from "@/integrations/factory/lib/onboard";
-import { selfHostedSteps, stepsView } from "@/integrations/factory/lib/setup";
+import { directGitHubConfig } from "@/integrations/worker/hosting/direct-github";
+import { selfHostedBoard, verifyBoardWorker } from "@/integrations/worker/lib/local-board";
+import { check } from "@/integrations/worker/lib/launcher";
+import { repoName } from "@/integrations/worker/lib/onboard";
+import { selfHostedSteps, stepsView } from "@/integrations/worker/lib/setup";
 
 // Live deployment checks for setup_steps, optionally scoped to one repository.
 

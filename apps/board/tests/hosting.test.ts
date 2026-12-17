@@ -12,8 +12,8 @@ const verified = (email: string) => ({ email, emailVerified: true });
 describe("Board membership", () => {
   const env: NodeJS.ProcessEnv = {
     NODE_ENV: "production",
-    FACTORY_OWNER_EMAIL: "owner@example.com",
-    FACTORY_MEMBER_EMAILS: " member@example.com, invited@example.com ",
+    BOARD_OWNER_EMAIL: "owner@example.com",
+    BOARD_MEMBER_EMAILS: " member@example.com, invited@example.com ",
   };
 
   test("requires an invitation or ownership and a verified email", () => {

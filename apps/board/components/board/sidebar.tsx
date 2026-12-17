@@ -1,0 +1,192 @@
+"use client";
+
+import { channelLabel } from "../../lib/workspace/channel";
+import type { WorkspaceChannel } from "../../lib/workspace/channel";
+import type { ComponentProps } from "react";
+import { AccountMenu } from "@/components/account-menu";
+import {
+  CircleDot,
+  ListFilter,
+  Braces,
+  ListTodo,
+  Plus,
+  Pin,
+  Search,
+} from "@/components/app-icons";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
+import type { BoardLocation } from "./location";
+import { ChannelGlyph } from "./channel-glyph";
+
+export const BoardSidebar = ({
+  name,
+  account,
+  channels,
+  unread,
+  location,
+  navigate,
+  onSearch,
+  onCreateChannel,
+  loading,
+}: {
+  name: string;
+  account: ComponentProps<typeof AccountMenu>;
+  channels: WorkspaceChannel[];
+  unread: number;
+  location: BoardLocation;
+  navigate: (location: BoardLocation) => void;
+  onSearch?: () => void;
+  onCreateChannel?: () => void;
+  loading: boolean;
+}) => {
+  const { setOpenMobile } = useSidebar();
+  const open = (next: BoardLocation) => {
+    navigate(next);
+    setOpenMobile(false);
+  };
+  const hidden = channels.filter(({ position }) => position === "hidden");
+  const renderChannel = ({ path, details, position }: WorkspaceChannel) => (
+    <SidebarMenuItem key={path}>
+      <SidebarMenuButton
+        isActive={location.view === "channel" && location.channel === path}
+        onClick={() => {
+          open({ view: "channel", channel: path });
+        }}
+        title={path}
+      >
+        {position === "pinned" ? <Pin /> : <ChannelGlyph />}
+        <span>{channelLabel(path, details)}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+  return (
+    <Sidebar variant="sidebar" collapsible="offcanvas">
+      <SidebarHeader className="gap-3 border-b p-3">
+        <div className="flex items-center gap-2 px-1 pt-1">
+          <span className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center rounded-lg">
+            <Braces className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <span className="block truncate text-sm font-semibold">{name}</span>
+            {name !== "Board" && (
+              <span className="text-muted-foreground block text-xs">Board</span>
+            )}
+          </div>
+        </div>
+        {onSearch && (
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                className="bg-sidebar-accent"
+                onClick={onSearch}
+                disabled={!channels.length}
+              >
+                <Search />
+                <span>Search Board</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        )}
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={location.view === "activity"}
+                onClick={() => {
+                  open({ view: "activity" });
+                }}
+              >
+                <ListFilter />
+                <span>Activity</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={location.view === "inbox"}
+                onClick={() => {
+                  open({ view: "inbox" });
+                }}
+              >
+                <CircleDot />
+                <span>Inbox</span>
+                {unread > 0 && (
+                  <span
+                    className="bg-primary text-primary-foreground ms-auto rounded-full px-1.5 text-xs"
+                    aria-label={`${unread} unread`}
+                  >
+                    {unread}
+                  </span>
+                )}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={location.view === "tasks"}
+                onClick={() => {
+                  open({ view: "tasks" });
+                }}
+              >
+                <ListTodo />
+                <span>Tasks</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+        <SidebarGroup>
+          <div className="flex items-center justify-between">
+            <SidebarGroupLabel>Channels</SidebarGroupLabel>
+            {onCreateChannel && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="New channel"
+                onClick={onCreateChannel}
+              >
+                <Plus />
+              </Button>
+            )}
+          </div>
+          <SidebarMenu>
+            {channels
+              .filter(({ position }) => position === "pinned")
+              .map(renderChannel)}
+            {channels
+              .filter(
+                ({ position }) => position !== "hidden" && position !== "pinned"
+              )
+              .map(renderChannel)}
+            {!channels.length && (
+              <p className="text-muted-foreground px-2 text-xs">
+                {loading ? "Loading channels…" : "No channels yet."}
+              </p>
+            )}
+          </SidebarMenu>
+          {hidden.length > 0 && (
+            <details className="mt-2">
+              <summary className="text-muted-foreground cursor-pointer px-2 py-1 text-xs">
+                Hidden channels ({hidden.length})
+              </summary>
+              <SidebarMenu>{hidden.map(renderChannel)}</SidebarMenu>
+            </details>
+          )}
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter className="border-t">
+        <AccountMenu {...account} />
+      </SidebarFooter>
+    </Sidebar>
+  );
+};

@@ -6,14 +6,14 @@ const present = (value: string | undefined): value is string =>
   value !== undefined && value !== "";
 
 export const directGitHubConfig = (env = process.env) => {
-  const appId = env.FACTORY_GITHUB_APP_ID?.trim();
-  const installationId = Number(env.FACTORY_GITHUB_INSTALLATION_ID);
-  const privateKey = env.FACTORY_GITHUB_PRIVATE_KEY?.replaceAll(
+  const appId = env.BOARD_GITHUB_APP_ID?.trim();
+  const installationId = Number(env.BOARD_GITHUB_INSTALLATION_ID);
+  const privateKey = env.BOARD_GITHUB_PRIVATE_KEY?.replaceAll(
     "\\n",
     "\n"
   ).trim();
-  const webhookSecret = env.FACTORY_GITHUB_WEBHOOK_SECRET?.trim();
-  const slug = env.FACTORY_GITHUB_APP_SLUG?.trim();
+  const webhookSecret = env.BOARD_GITHUB_WEBHOOK_SECRET?.trim();
+  const slug = env.BOARD_GITHUB_APP_SLUG?.trim();
   if (
     !present(appId) ||
     !Number.isSafeInteger(installationId) ||

@@ -3,7 +3,7 @@ import type { Page, Locator } from "playwright/test";
 import { z } from "zod";
 
 const expect = baseExpect.configure({ timeout: 15_000 });
-const channel = "project-factory/docs";
+const channel = "workspace/docs";
 const button = (location: Page | Locator, name: string) =>
   location.getByRole("button", { name, exact: true });
 const thread = (page: Page) =>
@@ -16,8 +16,8 @@ const open = async (page: Page, id: string) => {
 };
 
 const create = async (page: Page, text: string) => {
-  const response = await page.request.post("/api/factory-board/tasks", {
-    headers: { origin: new URL(page.url()).origin, "x-factory-board": "1" },
+  const response = await page.request.post("/api/workspace/board/tasks", {
+    headers: { origin: new URL(page.url()).origin, "x-chatjs-board": "1" },
     data: { text, channel },
   });
   expect(response.status(), await response.text()).toBe(201);
@@ -49,9 +49,9 @@ const schedules = async (page: Page, other: Page, id: string) => {
     .object({ schedule: z.object({ id: z.string() }) })
     .parse(await response.json());
   const forbidden = await other.request.post(
-    `/api/factory-board/schedules/${schedule.id}/cancel`,
+    `/api/workspace/board/schedules/${schedule.id}/cancel`,
     {
-      headers: { origin: new URL(other.url()).origin, "x-factory-board": "1" },
+      headers: { origin: new URL(other.url()).origin, "x-chatjs-board": "1" },
       data: {},
     }
   );
@@ -62,8 +62,8 @@ const schedules = async (page: Page, other: Page, id: string) => {
   await expect(view.getByText(reminder, { exact: true })).toBeVisible();
   await button(view, `Cancel scheduled message ${reminder}`).click();
   await expect(scheduled).toHaveCount(0);
-  const delivery = await page.request.post("/api/factory-board/schedules", {
-    headers: { origin: new URL(page.url()).origin, "x-factory-board": "1" },
+  const delivery = await page.request.post("/api/workspace/board/schedules", {
+    headers: { origin: new URL(page.url()).origin, "x-chatjs-board": "1" },
     data: { text: "Time to check in", in: "3s", re: id },
   });
   expect(delivery.status(), await delivery.text()).toBe(201);
@@ -86,10 +86,10 @@ export const verifyTasks = async (owner: Page, member: Page) => {
     task.getByText("Team Member", { exact: true }).first()
   ).toBeVisible();
   const outsider = await owner.request.post(
-    `/api/factory-board/tasks/${id}/assign`,
+    `/api/workspace/board/tasks/${id}/assign`,
     {
-      headers: { origin: new URL(owner.url()).origin, "x-factory-board": "1" },
-      data: { for: "vercel:user:local-factory-worker+unknown" },
+      headers: { origin: new URL(owner.url()).origin, "x-chatjs-board": "1" },
+      data: { for: "vercel:user:local-board-worker+unknown" },
     }
   );
   expect(outsider.status()).toBe(400);
@@ -99,9 +99,9 @@ export const verifyTasks = async (owner: Page, member: Page) => {
   await open(member, id);
   await expect(button(panel(member), "Claim")).toHaveCount(0);
   const forbidden = await member.request.post(
-    `/api/factory-board/tasks/${id}/assign`,
+    `/api/workspace/board/tasks/${id}/assign`,
     {
-      headers: { origin: new URL(member.url()).origin, "x-factory-board": "1" },
+      headers: { origin: new URL(member.url()).origin, "x-chatjs-board": "1" },
       data: { for: null },
     }
   );

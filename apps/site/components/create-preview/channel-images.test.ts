@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { channelImages } from "../../../../packages/registry/src/plugins/image-gallery/integrations/board/channel-images";
-import fixtures from "./factory-preview-fixtures.mts";
+import fixtures from "./board-preview-fixtures.mts";
 
 const root = fixtures.messages.find(
   (message) => message.attachments.length > 0

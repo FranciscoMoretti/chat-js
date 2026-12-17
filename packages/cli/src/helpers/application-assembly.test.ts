@@ -9,7 +9,7 @@ import { planApplication } from "./application-assembly";
 import preset from "../../../agent/presets/capabilities.json";
 import chatPackage from "../../../../apps/chat/package.json";
 import boardPackage from "../../../../apps/board/package.json";
-import workerPackage from "../../../../apps/board/integrations/factory/package.json";
+import workerPackage from "../../../../apps/board/integrations/worker/package.json";
 import standalone from "../../../agent/scaffold/package.json";
 import registry from "../../../registry/package.json";
 import root from "../../../../package.json";
@@ -52,9 +52,9 @@ test("Board projects separate required, local and registry items and reject inco
   expect(capabilities.native).toEqual(["memory/file", "@chatjs/deep-research"]);
   expect(capabilities.selected).toContain("tool/glob");
   expect(capabilities.selected).not.toContain("tool/web_fetch");
-  expect(capabilities.required).toEqual(["channel/factory-board"]);
+  expect(capabilities.required).toEqual(["channel/board"]);
   for (const id of [
-    "channel/factory-board",
+    "channel/board",
     "tool/agent",
     "@acme/custom",
     "https://example.com/tool.json",
@@ -79,7 +79,7 @@ test("Board can run a native worker without Factory while retaining its channel 
   });
   const { capabilities } = planApplication(selection, "bun");
   expect(capabilities.selected).toEqual(["memory/file"]);
-  expect(capabilities.required).toEqual(["channel/factory-board"]);
+  expect(capabilities.required).toEqual(["channel/board"]);
   expect(capabilities.native).toEqual(["memory/file"]);
   expect(agentCapability("board", "tool/bash").kind).toBe("local");
   expect(() =>

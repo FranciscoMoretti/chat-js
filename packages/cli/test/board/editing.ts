@@ -2,7 +2,7 @@ import { firefox, webkit, expect as check } from "playwright/test";
 import type { BrowserType, Page } from "playwright/test";
 
 const expect = check.configure({ timeout: 12_000 });
-const docs = "/board/c/project-factory/docs";
+const docs = "/board/c/workspace/docs";
 
 const search = async (page: Page, text: string, found: boolean) => {
   await page.getByRole("button", { name: "Search Board", exact: true }).click();

@@ -11,9 +11,9 @@ const concurrent = "Review this independent request";
 const thread = (page: Page) =>
   page.getByRole("region", { name: "Thread", exact: true });
 const post = async (page: Page, text: string) => {
-  const response = await page.request.post("/api/factory-board/messages", {
-    headers: { origin: new URL(page.url()).origin, "x-factory-board": "1" },
-    data: { channel: "project-factory/docs", text },
+  const response = await page.request.post("/api/workspace/board/messages", {
+    headers: { origin: new URL(page.url()).origin, "x-chatjs-board": "1" },
+    data: { channel: "workspace/docs", text },
   });
   expect(response.status(), await response.text()).toBe(201);
   const { message } = z
@@ -22,7 +22,7 @@ const post = async (page: Page, text: string) => {
   return message.id;
 };
 const open = async (page: Page, id: string) => {
-  await page.goto(`/board/c/project-factory/docs?thread=${id}`);
+  await page.goto(`/board/c/workspace/docs?thread=${id}`);
   await expect(thread(page)).toBeVisible();
 };
 const finished = async (page: Page) => {

@@ -1,5 +1,5 @@
 import { managedBoardStorage } from "../create-interfaces";
-import type { FactoryBoardBackend } from "../create-interfaces";
+import type { BoardBackend } from "../create-interfaces";
 import { databaseChoices } from "../../../../packages/registry/infrastructure";
 import type { ProjectHosting } from "../../../../packages/registry/infrastructure";
 import { authProviderEnv } from "../../../../packages/registry/installation";
@@ -60,13 +60,13 @@ const databaseNotes = {
     "ChatJS and Board share one PostgreSQL database by default. Board uses its own schema.",
 } as const;
 
-export const databaseNote = (mode: "chat" | FactoryBoardBackend) =>
+export const databaseNote = (mode: "chat" | BoardBackend) =>
   mode === "postgres"
-    ? `${databaseNotes.postgres} Set FACTORY_BOARD_DATABASE_URL only if you want a separate Board database.`
+    ? `${databaseNotes.postgres} Set BOARD_DATABASE_URL only if you want a separate Board database.`
     : databaseNotes[mode];
 
 export const databaseRequirement = (
-  mode: "chat" | FactoryBoardBackend,
+  mode: "chat" | BoardBackend,
   database: ProjectHosting["database"] = "postgres"
 ) => ({
   title: `Database · ${databaseChoices[database].label}`,
@@ -74,7 +74,7 @@ export const databaseRequirement = (
   variables: ["DATABASE_URL"],
 });
 
-const factoryStorageNote = ({
+const boardStorageNote = ({
   selection,
   title,
 }: Readonly<{ selection: { source: string }; title: string }>) => {
@@ -87,8 +87,8 @@ const factoryStorageNote = ({
   return "Files are held in memory and disappear on restart. Use this for local development.";
 };
 
-export const factoryRequirements = (
-  backend: FactoryBoardBackend,
+export const boardRequirements = (
+  backend: BoardBackend,
   hosting: ProjectHosting | undefined,
   gateway: { title: string; requirements: readonly string[] },
   auth: NonNullable<InstallationSelection["auth"]>,
@@ -105,7 +105,7 @@ export const factoryRequirements = (
     ...(backend === "managed"
       ? { note: `${managedBoardStorage}.` }
       : {
-          note: factoryStorageNote(storage),
+          note: boardStorageNote(storage),
           variables:
             storage.selection.source === "fs"
               ? ["CHATJS_FILES_DIR (optional)"]
@@ -122,18 +122,18 @@ export const factoryRequirements = (
     note:
       hosting?.target === "self-hosted"
         ? "Use Node.js 24 or newer, Bun, Postgres, and Docker. Generate two different service secrets, then run bun run setup and bun run dev."
-        : "Use Node.js 24 or newer and Bun. Generate a separate Board secret. Run bun run setup, then bun run dev. For a SQLite demo, set FACTORY_LOCAL_BOARD=1 and run bun run factory:seed to add sample data.",
+        : "Use Node.js 24 or newer and Bun. Generate a separate Board secret. Run bun run setup, then bun run dev. For a SQLite demo, set BOARD_LOCAL=1 and run bun run board:seed to add sample data.",
     variables:
       hosting?.target === "self-hosted"
-        ? ["FACTORY_BOARD_SECRET", "FACTORY_WORKER_SECRET"]
-        : ["FACTORY_BOARD_SECRET"],
+        ? ["BOARD_SECRET", "BOARD_WORKER_SECRET"]
+        : ["BOARD_SECRET"],
   },
   {
     title: "Account sign-in",
     note: "Set the owner’s verified email and a comma-separated list of invited member emails. Configure the sign-in providers you selected.",
     variables: [
-      "FACTORY_OWNER_EMAIL",
-      "FACTORY_MEMBER_EMAILS",
+      "BOARD_OWNER_EMAIL",
+      "BOARD_MEMBER_EMAILS",
       ...auth.flatMap((provider) => authProviderEnv[provider]),
     ],
   },
@@ -141,11 +141,11 @@ export const factoryRequirements = (
     title: "Hosted access",
     note:
       hosting?.target === "self-hosted"
-        ? "Set your public HTTPS URL. Generate two distinct service secrets, then run bun run setup, bun run factory:build, and bun run start on a persistent host with Docker."
+        ? "Set your public HTTPS URL. Generate two distinct service secrets, then run bun run setup, bun run board:build, and bun run start on a persistent host with Docker."
         : "Use your production URL and register it with your sign-in providers. If you enable Vercel Deployment Protection, enable Trusted Sources for worker callbacks.",
     variables:
       hosting?.target === "self-hosted"
-        ? ["APP_URL", "FACTORY_BOARD_SECRET", "FACTORY_WORKER_SECRET"]
+        ? ["APP_URL", "BOARD_SECRET", "BOARD_WORKER_SECRET"]
         : ["APP_URL"],
   },
   ...(hosting?.target === "self-hosted"
@@ -154,11 +154,11 @@ export const factoryRequirements = (
           title: "GitHub App (optional)",
           note: "Install your GitHub App on the repository, map it to a Board channel, and send signed events to /api/board/webhooks/github. See FACTORY.md in your app.",
           variables: [
-            "FACTORY_GITHUB_APP_ID",
-            "FACTORY_GITHUB_INSTALLATION_ID",
-            "FACTORY_GITHUB_PRIVATE_KEY",
-            "FACTORY_GITHUB_WEBHOOK_SECRET",
-            "FACTORY_GITHUB_APP_SLUG",
+            "BOARD_GITHUB_APP_ID",
+            "BOARD_GITHUB_INSTALLATION_ID",
+            "BOARD_GITHUB_PRIVATE_KEY",
+            "BOARD_GITHUB_WEBHOOK_SECRET",
+            "BOARD_GITHUB_APP_SLUG",
           ],
         },
       ]

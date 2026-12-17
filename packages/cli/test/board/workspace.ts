@@ -4,7 +4,7 @@ import type { Page } from "playwright/test";
 const subscribe = async (member: Page) => {
   const cookies = await member.context().cookies();
   const events = await fetch(
-    new URL("/api/factory-board/events", member.url()),
+    new URL("/api/workspace/board/events", member.url()),
     {
       headers: {
         accept: "text/event-stream",
@@ -80,10 +80,10 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
   await expect(
     owner.getByText("member@example.com", { exact: true })
   ).toHaveCount(0);
-  const post = await owner.request.post("/api/factory-board/messages", {
-    headers: { origin, "x-factory-board": "1" },
+  const post = await owner.request.post("/api/workspace/board/messages", {
+    headers: { origin, "x-chatjs-board": "1" },
     data: {
-      channel: "project-factory/docs",
+      channel: "workspace/docs",
       text: "Private after revocation",
       id: "after-removal",
     },
@@ -95,12 +95,12 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
     settings,
     "/settings",
     "/board",
-    "/api/factory-board/me",
+    "/api/workspace/board/me",
   ]) {
     // Each request reuses the same previously authorized session.
     // oxlint-disable-next-line no-await-in-loop
     const access = await member.request.get(path, {
-      headers: { "x-factory-board": "1" },
+      headers: { "x-chatjs-board": "1" },
     });
     expect(access.status(), path).toBe(403);
   }

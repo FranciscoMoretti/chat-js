@@ -3,18 +3,18 @@
 import type { ComponentProps } from "react";
 import { installedAppPlugins } from "@/chatjs/generated/installed-app-ui";
 import { Plugins } from "@/chatjs/core/ui/slots";
-import { FactoryBoard } from "@/components/factory-board/factory-board";
+import { Board } from "@/components/board/board";
 import { useAccountControl } from "@/components/sidebar-user-nav";
 import { notifyBoardEvent } from "@/lib/workspace/notifications";
 import { SessionProvider } from "@/providers/session-provider";
 
-type InstalledBoardProps = Pick<ComponentProps<typeof FactoryBoard>, "initialLocation" | "channelPrefix" | "name" | "directUploads">;
+type InstalledBoardProps = Pick<ComponentProps<typeof Board>, "initialLocation" | "channelPrefix" | "name" | "directUploads">;
 
 const SignedInBoard = (props: InstalledBoardProps) => {
   const account = useAccountControl();
   const userId = account.user?.id;
   return (
-    <FactoryBoard
+    <Board
       {...props}
       account={account}
       onBoardEvent={(data, actor, board, signal) => {

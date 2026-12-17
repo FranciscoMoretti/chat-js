@@ -19,7 +19,7 @@ const integrations = {
     name: "studio-threads",
     slot: "ThreadSearch",
     from: "board-slots",
-    mount: "components/factory-board/factory-board.tsx",
+    mount: "components/board/board.tsx",
   },
 };
 

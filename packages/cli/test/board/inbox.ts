@@ -2,7 +2,7 @@ import { expect } from "playwright/test";
 import type { Page } from "playwright/test";
 
 export const verifyInbox = async (owner: Page, member: Page) => {
-  await owner.goto("/board/c/project-factory/docs");
+  await owner.goto("/board/c/workspace/docs");
   const message = owner.getByRole("textbox", { name: "Message", exact: true });
   await message.fill("Notes for @team");
   const choices = owner.getByRole("group", { name: "Mention a member" });

@@ -6,11 +6,11 @@ import type { ApplicationId } from "../../../packages/registry/applications";
 import type { ProjectHosting } from "../../../packages/registry/infrastructure";
 import type { InstallationSelection } from "../../../packages/registry/installation";
 import { boardAgentView, splitBoardItems } from "./create-board-agent";
-import type { FactoryBoardBackend } from "./create-interfaces";
+import type { BoardBackend } from "./create-interfaces";
 import {
   boardInstallation,
-  defaultFactoryBoardBackend,
-  defaultFactoryGateway,
+  defaultBoardBackend,
+  defaultBoardGateway,
 } from "./create-interfaces";
 import { agentOnlySelection, startingInstallation } from "./create-model";
 import { nativeHosting } from "./create-setup-presets";
@@ -18,7 +18,7 @@ import { nativeHosting } from "./create-setup-presets";
 // The draft keeps choices for inactive starters. Only the active selection
 // crosses the boundary to the registry, preview and CLI.
 export interface ProjectControls {
-  boardBackend?: FactoryBoardBackend;
+  boardBackend?: BoardBackend;
   boardItems?: string[] | null;
   pluginDrafts?: Partial<Record<ApplicationId, string[]>> | null;
   workerWorkflows?: ProjectHosting["workflows"] | null;
@@ -87,7 +87,7 @@ export const resolveCreateProject = (
   const board = draft.app?.kind === "board" ? draft.app : undefined;
   const boardBackend = selfHosted
     ? "postgres"
-    : (board?.backend ?? controls.boardBackend ?? defaultFactoryBoardBackend);
+    : (board?.backend ?? controls.boardBackend ?? defaultBoardBackend);
   const plugins =
     (draft.app?.kind ?? "chat") === ui
       ? draft.plugins
@@ -95,7 +95,7 @@ export const resolveCreateProject = (
           ...pluginHost(applications[ui]).defaults,
         ]);
   const boardAgent = boardAgentView(draft, controls.boardItems ?? []);
-  const gatewayId = draft.gateway ?? defaultFactoryGateway;
+  const gatewayId = draft.gateway ?? defaultBoardGateway;
   const storage = draft.storage ?? {
     source: selfHosted ? "fs" : "memory",
     options: {},

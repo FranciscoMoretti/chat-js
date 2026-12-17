@@ -1,9 +1,9 @@
 import { expect } from "playwright/test";
 import type { Page } from "playwright/test";
 
-const path = "project-factory/docs";
+const path = "workspace/docs";
 const url = `/board/c/${path}`;
-const heading = "Developer guides";
+export const channelTitle = "Developer guides";
 const settings = (page: Page) =>
   page.getByRole("button", { name: "Channel settings" });
 const dialog = (page: Page) =>
@@ -12,11 +12,13 @@ const dialog = (page: Page) =>
 export const verifyChannels = async (owner: Page, member: Page) => {
   await owner.goto(url);
   await settings(owner).click();
-  await dialog(owner).getByLabel("Display name").fill(heading);
+  await dialog(owner).getByLabel("Display name").fill(channelTitle);
   await dialog(owner).getByLabel("Topic").fill("Writing and reviewing docs");
   await dialog(owner).getByLabel("In my sidebar").selectOption("pinned");
   await dialog(owner).getByRole("button", { name: "Save changes" }).click();
-  await expect(owner.getByRole("heading", { name: heading })).toBeVisible();
+  await expect(
+    owner.getByRole("heading", { name: channelTitle })
+  ).toBeVisible();
   expect(new URL(owner.url()).pathname).toBe(url);
 
   await member.goto(url);
@@ -33,14 +35,16 @@ export const verifyChannels = async (owner: Page, member: Page) => {
   await expect(member.getByText("Hidden channels (1)")).toBeVisible();
   await member.reload();
   await expect(member.getByText("Hidden channels (1)")).toBeVisible();
-  await expect(member.getByRole("heading", { name: heading })).toBeVisible();
+  await expect(
+    member.getByRole("heading", { name: channelTitle })
+  ).toBeVisible();
   const change = async (data: unknown) => {
     const response = await member.request.post(
-      "/api/factory-board/channel-settings",
+      "/api/workspace/board/channel-settings",
       {
         headers: {
           origin: new URL(member.url()).origin,
-          "x-factory-board": "1",
+          "x-chatjs-board": "1",
         },
         data,
       }
@@ -55,12 +59,12 @@ export const verifyChannels = async (owner: Page, member: Page) => {
     })
   ).toBe(403);
   expect(await change({ path: "outside/docs", position: "hidden" })).toBe(404);
-  expect(
-    await change({ path: "project-factory/missing", position: "hidden" })
-  ).toBe(404);
+  expect(await change({ path: "workspace/missing", position: "hidden" })).toBe(
+    404
+  );
   await owner.reload();
   await expect(
-    owner.getByRole("button", { name: heading, exact: true })
+    owner.getByRole("button", { name: channelTitle, exact: true })
   ).toBeVisible();
   await settings(owner).click();
   await expect(dialog(owner).getByLabel("In my sidebar")).toHaveValue("pinned");

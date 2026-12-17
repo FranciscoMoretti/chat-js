@@ -1,4 +1,4 @@
-import { scheduler } from "../../../integrations/factory/lib/board/factory";
+import { scheduler } from "../../../integrations/worker/lib/board/service";
 
 export const maxDuration = 300;
 

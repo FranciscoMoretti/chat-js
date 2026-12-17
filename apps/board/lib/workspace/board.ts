@@ -1,21 +1,21 @@
-import { factory } from "@/integrations/factory/lib/board/factory";
-import { boardAccount } from "@/integrations/factory/lib/board-account";
+import { boardService } from "@/integrations/worker/lib/board/service";
+import { boardAccount } from "@/integrations/worker/lib/board-account";
 import {
   agentProfile,
-  factoryPrincipal,
+  boardPrincipalId,
   usesBoardServiceAuth,
-} from "@/integrations/factory/lib/local-board";
-import { channel } from "@/integrations/factory/lib/project";
+} from "@/integrations/worker/lib/local-board";
+import { channel } from "@/integrations/worker/lib/project";
 import type { BoardAccess } from "./access";
 
 const prefix = `${channel()}/`;
-const scoped = factory.as(null, {
+const scoped = boardService.as(null, {
   can: { [prefix]: ["read", "post", "react", "label"] },
 });
 
 export const boardPrincipal = async () => {
   if (usesBoardServiceAuth()) {
-    return factoryPrincipal;
+    return boardPrincipalId;
   }
   const identity = await scoped.me();
   return identity.principal;
@@ -63,7 +63,7 @@ export const requestBoard = async (
       body,
     });
   }
-  const token = process.env.FACTORY_BOARD_SECRET;
+  const token = process.env.BOARD_SECRET;
   if (token === undefined || token === "") {
     throw new Error("The Board service is not configured.");
   }
@@ -76,7 +76,7 @@ export const requestBoard = async (
       : `${account.handle}; avatar=${JSON.stringify(account.avatar)}`
   );
   const url = new URL(`/api/board${path}`, process.env.APP_URL);
-  return await factory.fetch(
+  return await boardService.fetch(
     new Request(url, {
       method: init.method,
       body: init.body,

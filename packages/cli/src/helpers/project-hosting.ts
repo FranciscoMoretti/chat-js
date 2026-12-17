@@ -18,7 +18,7 @@ export const renderHostingGuide = (selection: InstallationSelection) => {
       : "Deploy the project to Vercel. Set production environment variables in project settings.",
     board &&
       plan.selfHosted &&
-      "For Board use bun run factory:build before bun run start.",
+      "For Board use bun run board:build before bun run start.",
     selection.eve?.includes("integration/board-repository") === true &&
       "See FACTORY.md for the repository sandbox and thread permissions.",
     plan.storage === "fs" &&
@@ -32,7 +32,7 @@ export const renderHostingGuide = (selection: InstallationSelection) => {
     board &&
       (board === "managed"
         ? "Board stores its own messages and files. PostgreSQL stores accounts."
-        : "Board uses a separate schema by default. Set FACTORY_BOARD_DATABASE_URL to use a separate database."),
+        : "Board uses a separate schema by default. Set BOARD_DATABASE_URL to use a separate database."),
     plan.storage !== undefined &&
       (plan.storage === "fs"
         ? "Mount a persistent private volume at CHATJS_FILES_DIR. Keep it outside the public directory and use a single server."

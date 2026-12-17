@@ -4,7 +4,7 @@ import type { BlobStore } from "@vercel/board/backend-postgres";
 import { vercelQueues } from "@vercel/board/backend-postgres/scheduler-vercel";
 
 const databaseUrl = (): string => {
-  const override = process.env.FACTORY_BOARD_DATABASE_URL?.trim();
+  const override = process.env.BOARD_DATABASE_URL?.trim();
   if (override !== undefined && override !== "") {
     return override;
   }
@@ -16,7 +16,7 @@ const databaseUrl = (): string => {
   const options = url.searchParams.get("options");
   url.searchParams.set(
     "options",
-    [options, "-c search_path=factory_board"].filter(Boolean).join(" ")
+    [options, "-c search_path=board_data"].filter(Boolean).join(" ")
   );
   return url.href;
 };
@@ -37,13 +37,13 @@ export const createBoardBackend = (options: {
   if (options.backend === "managed") {
     return {
       backend: undefined,
-      name: process.env.VERCEL_ENV === "production" ? null : "factory-dev",
+      name: process.env.VERCEL_ENV === "production" ? null : "board-dev",
       scheduler: undefined,
     };
   }
   const scheduler =
     !options.selfHosted && process.env.VERCEL === "1"
-      ? vercelQueues({ topic: "factory-board" })
+      ? vercelQueues({ topic: "board-events" })
       : undefined;
   return {
     backend: postgres({

@@ -1,0 +1,53 @@
+import { resolve } from "node:path";
+import { timingSafeEqual } from "node:crypto";
+import { application } from "../../../app.config.ts";
+
+export const selfHostedBoard = application.boardHosting === "self-hosted";
+export const previewBoardName = "board-local";
+export const agentProfile = "agent";
+export const boardPrincipalId = "vercel:user:local-board-worker";
+const isDevelopment = (env: NodeJS.ProcessEnv) =>
+  env.NODE_ENV !== "production" && env.VERCEL !== "1";
+export const isLocalBoard = (env = process.env) =>
+  isDevelopment(env) && env.BOARD_LOCAL === "1";
+export const isLocalBoardServer = (env = process.env) =>
+  isDevelopment(env) && (isLocalBoard(env) || application.boardBackend === "postgres");
+export const previewBoardOptions = () => ({ dir: resolve(process.env.BOARD_DIR ?? ".board") });
+
+export const usesBoardServiceAuth = () => selfHostedBoard || isLocalBoardServer();
+
+function matchesSecret(credential: string | null, secret?: string): boolean {
+  if (!credential || !secret || (selfHostedBoard && secret.length < 32)) return false;
+  const expected = Buffer.from(secret);
+  const actual = Buffer.from(credential);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+export const verifyBoardWorker = (credential: string | null) =>
+  usesBoardServiceAuth() && matchesSecret(credential, process.env.BOARD_SECRET);
+
+export const boardWorkerSecret = () =>
+  process.env.BOARD_WORKER_SECRET ||
+  (!selfHostedBoard && isLocalBoardServer() ? process.env.BOARD_SECRET : undefined);
+
+export const verifyBoardWake = (credential: string | null) =>
+  usesBoardServiceAuth() && matchesSecret(credential, boardWorkerSecret());
+
+export function localBoardOrigin(env = process.env) {
+  const page = new URL(env.APP_URL ?? "http://127.0.0.1");
+  if (page.protocol !== "http:" || (page.hostname !== "127.0.0.1" && page.hostname !== "localhost")) {
+    throw new Error("The local Board must use an HTTP loopback origin.");
+  }
+  if (!page.port) page.port = "3229";
+  return new URL(page.origin);
+}
+
+/** The same loopback Board connection is used by the worker and the demo seed. */
+export function localBoardConnection(env = process.env) {
+  const page = localBoardOrigin(env);
+  const token = env.BOARD_SECRET;
+  if (!token?.trim()) {
+    throw new Error("Set BOARD_SECRET in .env.local before running the local Board.");
+  }
+  return { BOARD_URL: new URL("/api/board", page).href, BOARD_TOKEN: token };
+}

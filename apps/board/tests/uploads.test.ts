@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { makeBoardClient } from "../components/factory-board/board-client";
+import { makeBoardClient } from "../components/board/client";
 
 test("only Board stores with signed upload tickets can exceed the inline limit", () => {
   const inline = makeBoardClient({ directUploads: false });

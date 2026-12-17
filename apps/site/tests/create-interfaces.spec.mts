@@ -21,7 +21,7 @@ import {
   decodeAppPreset,
   encodeAppPreset,
 } from "../../../packages/registry/app-preset";
-import fixtures from "../components/create-preview/factory-preview-fixtures.mts";
+import fixtures from "../components/create-preview/board-preview-fixtures.mts";
 
 const createPreview = (page: Page) =>
   page.frameLocator('iframe[title="Preview"]');
@@ -126,7 +126,7 @@ test("Create appends messages to the bottom of the Board channel", async ({
   await composer.fill("Second new channel message");
   await send.click();
   await expect(messages).toHaveText([
-    /Welcome to Factory/u,
+    /Welcome to Board/u,
     /First new channel message/u,
     /Second new channel message/u,
   ]);
@@ -157,7 +157,7 @@ test("Board applies and exports the ChatJS appearance preset", async ({
   await expect(
     preview.getByRole("heading", { name: "Tasks", exact: true })
   ).toBeVisible();
-  await uiVerify.snapshot("Create appearance settings with Factory tasks");
+  await uiVerify.snapshot("Create appearance settings with Board tasks");
   await scenes.getByRole("tab", { name: "Thread", exact: true }).click();
 
   const composer = preview
@@ -217,7 +217,7 @@ test("Board preserves UI SDK through preview, search, and export", async ({
   await expect(
     search.getByRole("option", { name: "Publishing guide" })
   ).toBeVisible();
-  await uiVerify.snapshot("Factory Board search in UI SDK");
+  await uiVerify.snapshot("Board search in UI SDK");
   await input.press("Escape");
   await expect(search).toBeHidden();
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
@@ -235,7 +235,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await page.clock.setFixedTime(new Date(fixtures.time));
   const boardRequests: string[] = [];
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname.startsWith("/api/factory-board/")) {
+    if (new URL(request.url()).pathname.startsWith("/api/workspace/board/")) {
       boardRequests.push(request.url());
     }
   });
@@ -276,7 +276,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await page.getByRole("button", { name: "Requirements" }).click();
   await expect(
     page.getByRole("dialog", { name: "Requirements" })
-  ).toContainText("FACTORY_BOARD_SECRET");
+  ).toContainText("BOARD_SECRET");
   await page.keyboard.press("Escape");
   await expect(
     setup.getByRole("region", { name: "Authentication" })
@@ -409,7 +409,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await page.getByRole("tab", { name: "Interface", exact: true }).click();
   await chat.check();
   await expect(board).not.toBeChecked();
-  await expect(createPreview(page).getByTestId("factory-board")).toHaveCount(0);
+  await expect(createPreview(page).getByTestId("board")).toHaveCount(0);
   await expect(page.locator("iframe")).toBeVisible();
   await expect(page.getByRole("switch", { name: "Factory agent" })).toHaveCount(
     0
@@ -514,7 +514,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   await r2.check();
   const bucket = page.getByLabel("Storage bucket", { exact: true });
   await expect(bucket).toBeVisible();
-  await bucket.fill("factory-fixtures");
+  await bucket.fill("board-fixtures");
   await expect(page).toHaveURL(/[?&]app=agent1_/u);
   await bucket.scrollIntoViewIfNeeded();
   await uiVerify.snapshot("Board Postgres with Cloudflare R2");
@@ -532,7 +532,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   await setup.click();
   await expect(postgres).toBeChecked();
   await expect(r2).toBeChecked();
-  await expect(bucket).toHaveValue("factory-fixtures");
+  await expect(bucket).toHaveValue("board-fixtures");
   await page.getByRole("tab", { name: "App", exact: true }).click();
   await expect(
     authentication.getByRole("checkbox", { name: "Google OAuth" })
@@ -551,7 +551,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   expect(exported.auth).toEqual(["google"]);
   expect(exported.storage).toEqual({
     source: "r2",
-    options: { bucket: "factory-fixtures" },
+    options: { bucket: "board-fixtures" },
   });
   const requirements = page
     .getByRole("dialog", { name: "Create your ChatJS app" })
@@ -567,7 +567,7 @@ test("Board Setup shares and exports the chosen backend", async ({
     checklist.getByRole("heading", { name: "File storage" })
   ).toBeVisible();
   await expect(checklist).toContainText(
-    "Set FACTORY_BOARD_DATABASE_URL only if you want a separate Board database."
+    "Set BOARD_DATABASE_URL only if you want a separate Board database."
   );
   await expect(checklist).toContainText("Cloudflare R2");
   await expect(checklist).toContainText("R2_ACCOUNT_ID");
@@ -575,7 +575,7 @@ test("Board Setup shares and exports the chosen backend", async ({
     checklist.getByText("DATABASE_URL", { exact: true })
   ).toHaveCount(1);
   await expect(
-    checklist.getByText("FACTORY_BOARD_DATABASE_URL", { exact: true })
+    checklist.getByText("BOARD_DATABASE_URL", { exact: true })
   ).toHaveCount(0);
   await checklist
     .getByRole("heading", { name: "File storage" })
@@ -998,7 +998,7 @@ test("Factory template edits survive sharing and configure the generated worker"
   );
 });
 
-test("Factory mobile preview keeps task and thread navigation reachable", async ({
+test("Board mobile preview keeps task and thread navigation reachable", async ({
   page,
   uiVerify,
 }, testInfo) => {
@@ -1020,7 +1020,7 @@ test("Factory mobile preview keeps task and thread navigation reachable", async 
   await preview
     .getByRole("button", { name: "Toggle Sidebar", exact: true })
     .click();
-  await uiVerify.snapshot("Factory Board mobile sidebar");
+  await uiVerify.snapshot("Board mobile sidebar");
   await preview.getByRole("button", { name: "Tasks", exact: true }).click();
   const task = preview
     .getByRole("article")
@@ -1029,7 +1029,7 @@ test("Factory mobile preview keeps task and thread navigation reachable", async 
   await expect(
     thread.getByRole("textbox", { name: "Reply", exact: true })
   ).toBeVisible();
-  await uiVerify.snapshot("Factory Board mobile task thread");
+  await uiVerify.snapshot("Board mobile task thread");
 
   await page.getByRole("tab", { name: "App", exact: true }).click();
   const picker = page.getByRole("radiogroup", { name: "Web interface" });
@@ -1077,7 +1077,7 @@ test("Board Setup exports self-hosted Factory and keeps hosting in shared links"
   ).toBeChecked();
   await expect(page).toHaveURL(/app=agent1_/u);
   await infrastructure.scrollIntoViewIfNeeded();
-  await uiVerify.snapshot("Self-hosted Factory Board infrastructure");
+  await uiVerify.snapshot("Self-hosted Board infrastructure");
   await infrastructure.screenshot({
     path: testInfo.outputPath("self-hosted-infrastructure.png"),
   });

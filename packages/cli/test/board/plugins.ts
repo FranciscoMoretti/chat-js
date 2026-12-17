@@ -44,7 +44,7 @@ export const publish = async (page: Page) => {
 };
 
 export const findAttachments = async (page: Page) => {
-  await page.goto("/board/c/project-factory/docs");
+  await page.goto("/board/c/workspace/docs");
   await page.getByRole("button", { name: "Search Board", exact: true }).click();
   const search = page.getByRole("dialog", { name: "Search Board" });
   const input = search.getByRole("combobox", { name: "Search Board messages" });

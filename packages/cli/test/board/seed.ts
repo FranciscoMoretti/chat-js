@@ -8,11 +8,11 @@ export const seed = async (
   request: APIRequestContext,
   { env, cwd, url: appUrl }: InstalledBoard
 ) => {
-  const secret = env.FACTORY_BOARD_SECRET;
-  if (env.FACTORY_LOCAL_BOARD !== "1") {
+  const secret = env.BOARD_SECRET;
+  if (env.BOARD_LOCAL !== "1") {
     const result = await request.post(`${appUrl}/api/board/messages`, {
       headers: { authorization: `Bearer ${secret}` },
-      data: { channel: "project-factory/docs", text: "Publishing guide" },
+      data: { channel: "workspace/docs", text: "Publishing guide" },
     });
     expect(result.status(), await result.text()).toBe(201);
     return;
@@ -36,7 +36,7 @@ export const seed = async (
   expect(empty.channels, "Use a fresh local Board for the seed test.").toEqual(
     []
   );
-  await run(cwd, ["bun", "run", "factory:seed"], 30_000, env);
+  await run(cwd, ["bun", "run", "board:seed"], 30_000, env);
 
   const worker = z
     .object({ actor: z.string(), principal: z.string() })
@@ -68,12 +68,12 @@ export const seed = async (
 };
 
 export const signIn = async (page: Page, installedUrl: string) => {
-  const deepLink = "/board/c/project-factory/docs";
+  const deepLink = "/board/c/workspace/docs";
   await page.goto(new URL(deepLink, installedUrl).href);
   await expect(page).toHaveURL(/\/login\?/u);
   expect(new URL(page.url()).searchParams.get("returnTo")).toBe(deepLink);
-  const proxy = new URL("/api/factory-board/", installedUrl);
-  const headers = { "x-factory-board": "1" };
+  const proxy = new URL("/api/workspace/board/", installedUrl);
+  const headers = { "x-chatjs-board": "1" };
   const blocked = await page.request.get(new URL("me", proxy).href, {
     headers,
   });
@@ -82,7 +82,7 @@ export const signIn = async (page: Page, installedUrl: string) => {
   await page.goto(new URL("/api/dev-login", installedUrl).href);
   const eventStream = page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === "/api/factory-board/events"
+      new URL(response.url()).pathname === "/api/workspace/board/events"
   );
   await page.goto(new URL(deepLink, installedUrl).href);
   const live = await eventStream;
@@ -105,13 +105,13 @@ export const signIn = async (page: Page, installedUrl: string) => {
   const forged = {
     ...headers,
     origin: proxy.origin,
-    "x-board-profile": "factory",
-    "x-board-can": "project-factory/=read,post,react,label",
+    "x-board-profile": "agent",
+    "x-board-can": "workspace/=read,post,react,label",
   };
   const posted = await page.request.post(new URL("messages", proxy).href, {
     headers: forged,
     data: {
-      channel: "project-factory/docs",
+      channel: "workspace/docs",
       id: "board-ownership",
       text: "Attributed by the server",
     },
@@ -132,7 +132,7 @@ export const signIn = async (page: Page, installedUrl: string) => {
   const retry = await page.request.post(new URL("messages", proxy).href, {
     headers: forged,
     data: {
-      channel: "project-factory/docs",
+      channel: "workspace/docs",
       id: "board-ownership",
       text: "Attributed by the server",
     },

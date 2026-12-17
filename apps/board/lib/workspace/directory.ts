@@ -1,9 +1,9 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { agentProfile } from "@/integrations/factory/lib/local-board";
+import { agentProfile } from "@/integrations/worker/lib/local-board";
 import { boardPrincipal } from "./board";
 import { db } from "@/lib/db/client";
 import { user } from "@/lib/db/auth-schema";
-import { factoryBoardAccount } from "@/integrations/factory/lib/account-schema";
+import { boardAccounts } from "@/integrations/worker/lib/account-schema";
 import { invitedEmails } from "./settings";
 import { ownerEmail } from "./policy";
 import type { BoardMember } from "./member";
@@ -18,16 +18,16 @@ export const workspaceDirectory = async (): Promise<BoardMember[]> => {
     emails.push(owner);
   }
   const people = await db
-    .select({ name: user.name, handle: factoryBoardAccount.handle })
-    .from(factoryBoardAccount)
-    .innerJoin(user, eq(user.id, factoryBoardAccount.userId))
+    .select({ name: user.name, handle: boardAccounts.handle })
+    .from(boardAccounts)
+    .innerJoin(user, eq(user.id, boardAccounts.userId))
     .where(
       and(
         eq(user.emailVerified, true),
         inArray(sql`lower(${user.email})`, emails)
       )
     )
-    .orderBy(user.name, factoryBoardAccount.handle);
+    .orderBy(user.name, boardAccounts.handle);
   return [
     {
       actor: `${principal}+${agentProfile}`,

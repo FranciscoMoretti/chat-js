@@ -23,7 +23,7 @@ await withBoard(
       {
         ...process.env,
         BOARD_TEST_DATABASE_URL: env.DATABASE_URL,
-        BOARD_TEST_SECRET: env.FACTORY_BOARD_SECRET,
+        BOARD_TEST_SECRET: env.BOARD_SECRET,
       }
     );
     // A fresh installation must be removable even after a real Forge build.

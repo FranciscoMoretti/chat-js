@@ -97,13 +97,12 @@ const configureBoardApplication = async (
     dependencies.eve = workerDependencies.eve;
   }
   const scripts = requireJsonObject(manifest.scripts, "Scripts");
-  scripts.dev = "node scripts/dev-factory.mts";
+  scripts.dev = "node scripts/run-board.mts";
   if (target === "self-hosted") {
-    scripts["factory:build"] = "node scripts/dev-factory.mts --build";
-    scripts.start = "node scripts/dev-factory.mts --production";
+    scripts["board:build"] = "node scripts/run-board.mts --build";
+    scripts.start = "node scripts/run-board.mts --production";
   }
-  scripts["factory:seed"] =
-    "node --env-file=.env.local scripts/seed-factory-board.ts";
+  scripts["board:seed"] = "node --env-file=.env.local scripts/seed-board.ts";
 
   const deployment = parseJsonObject(
     await readFile(deployPath, "utf-8"),
@@ -115,7 +114,7 @@ const configureBoardApplication = async (
         experimentalTriggers: [
           {
             type: "queue/v2beta",
-            topic: "factory-board",
+            topic: "board-events",
             retryAfterSeconds: 30,
           },
         ],
@@ -132,11 +131,11 @@ const configureBoardApplication = async (
         "",
         "# Board",
         "# Verified ChatJS account emails allowed into this Board.",
-        "FACTORY_OWNER_EMAIL=",
-        "FACTORY_MEMBER_EMAILS=",
+        "BOARD_OWNER_EMAIL=",
+        "BOARD_MEMBER_EMAILS=",
         "# Separate service secrets (use openssl rand -hex 32 for each).",
-        "FACTORY_BOARD_SECRET=",
-        "FACTORY_WORKER_SECRET=",
+        "BOARD_SECRET=",
+        "BOARD_WORKER_SECRET=",
         ...(target === "self-hosted"
           ? [
               "# Self-hosted requires a persistent Node host.",
@@ -145,29 +144,29 @@ const configureBoardApplication = async (
               ...(github
                 ? [
                     "# GitHub sync",
-                    "# FACTORY_OWN_REPO=",
-                    "# FACTORY_GITHUB_APP_ID=",
-                    "# FACTORY_GITHUB_INSTALLATION_ID=",
-                    "# FACTORY_GITHUB_PRIVATE_KEY=",
-                    "# FACTORY_GITHUB_WEBHOOK_SECRET=",
-                    "# FACTORY_GITHUB_APP_SLUG=",
+                    "# BOARD_OWN_REPO=",
+                    "# BOARD_GITHUB_APP_ID=",
+                    "# BOARD_GITHUB_INSTALLATION_ID=",
+                    "# BOARD_GITHUB_PRIVATE_KEY=",
+                    "# BOARD_GITHUB_WEBHOOK_SECRET=",
+                    "# BOARD_GITHUB_APP_SLUG=",
                   ]
                 : []),
               ...(directSlack
                 ? []
                 : [
                     "# Optional Slack app for the Board mirror:",
-                    "# FACTORY_SLACK_BOT_TOKEN=",
-                    "# FACTORY_SLACK_SIGNING_SECRET=",
+                    "# BOARD_SLACK_BOT_TOKEN=",
+                    "# BOARD_SLACK_SIGNING_SECRET=",
                   ]),
             ]
           : []),
-        "FACTORY_WORKER_PORT=3001",
+        "BOARD_WORKER_PORT=3001",
         "# Optional override for a separate Board Postgres database.",
-        "# FACTORY_BOARD_DATABASE_URL=",
-        "# FACTORY_MODEL=",
-        "# FACTORY_MODEL_CONTEXT_WINDOW_TOKENS=",
-        `FACTORY_LOCAL_BOARD=${app.backend === "postgres" ? "0" : "1"}`,
+        "# BOARD_DATABASE_URL=",
+        "# BOARD_MODEL=",
+        "# BOARD_MODEL_CONTEXT_WINDOW_TOKENS=",
+        `BOARD_LOCAL=${app.backend === "postgres" ? "0" : "1"}`,
         "",
       ].join("\n")
     ),
@@ -291,7 +290,7 @@ const prepareBoardWorker = async (
   if (!files.length) {
     return;
   }
-  const overlay = requireTemplateDir("factory");
+  const overlay = requireTemplateDir("board-integrations");
   await Promise.all(
     files.map(async (file) => {
       const target = path.join(cwd, file);
@@ -325,7 +324,7 @@ export const assembly: Assembly<"board"> = {
         ![...paths].some((file) => file.endsWith(".sql"))
       ) {
         throw new Error(
-          "Recipe is missing the Factory worker lock or Board migration."
+          "Recipe is missing the Board worker lock or Board migration."
         );
       }
     },

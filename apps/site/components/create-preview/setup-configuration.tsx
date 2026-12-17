@@ -31,7 +31,7 @@ import {
 import {
   hostingChoices,
   managedBoardStorage,
-  factoryBoardBackendChoices,
+  boardBackendChoices,
 } from "../create-interfaces";
 import { CategoryNavigation } from "./category-navigation";
 import { ConfigurationSection as Section } from "./configuration-section";
@@ -158,7 +158,7 @@ const SetupPresets = ({
     Hosting: hostingChoices[value.target].label,
     Backend:
       value.app.kind === "board"
-        ? factoryBoardBackendChoices[value.app.backend].label
+        ? boardBackendChoices[value.app.backend].label
         : undefined,
     Workflows: workflowLabels[value.workflows],
     Database: value.database && databaseChoices[value.database].label,
@@ -262,7 +262,7 @@ export const SetupConfiguration = () => {
           {
             id: "board",
             title: "Board backend",
-            detail: factoryBoardBackendChoices[board].label,
+            detail: boardBackendChoices[board].label,
             icon: <Layers />,
             content: <BoardInfrastructure />,
           },

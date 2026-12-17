@@ -1328,7 +1328,7 @@ for (const [ui, width] of [
     await expect(checklist).toContainText("WHATSAPP_ACCESS_TOKEN");
     await expect(checklist).toContainText(
       ui === "board"
-        ? "integrations/factory/chatjs/eve-setup.md"
+        ? "integrations/worker/chatjs/eve-setup.md"
         : "chatjs/eve-setup.md"
     );
     await checklist.scrollIntoViewIfNeeded();

@@ -425,7 +425,7 @@ test("file kinds separate application policy, installed source, generated wiring
 
 test("status finds native Board entries without descending into the worker dependencies", async () => {
   const root = await fixture();
-  const worker = "integrations/factory";
+  const worker = "integrations/worker";
   await put(
     root,
     "chatjs/plugins/alpha/plugin.json",

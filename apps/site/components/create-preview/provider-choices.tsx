@@ -75,19 +75,19 @@ const useProviderSelection = (kind: "gateway" | "storage") => {
     resolution,
     update,
     ui,
-    factoryGateway,
-    setFactoryGateway,
-    factoryStorage,
+    boardGateway,
+    setBoardGateway,
+    boardStorage,
   } = useInstallation();
   if (ui === "board" && kind === "gateway") {
     return {
-      value: factoryGateway.id,
-      select: setFactoryGateway,
+      value: boardGateway.id,
+      select: setBoardGateway,
     };
   }
   const selected = resolution?.selection ?? installation;
   const selectedStorage =
-    ui === "board" ? factoryStorage.selection : selected?.storage;
+    ui === "board" ? boardStorage.selection : selected?.storage;
   const selectedValue =
     kind === "storage" ? selectedStorage?.source : selected?.gateway;
   return {
@@ -215,10 +215,10 @@ export const ProviderChoices = ({
 };
 
 export const StorageOptions = () => {
-  const { catalog, installation, resolution, update, ui, factoryStorage } =
+  const { catalog, installation, resolution, update, ui, boardStorage } =
     useInstallation();
   const selection =
-    ui === "board" ? factoryStorage.selection : resolution?.selection.storage;
+    ui === "board" ? boardStorage.selection : resolution?.selection.storage;
   const storage = catalog.find(
     (item) =>
       item.definition?.kind === "storage" &&

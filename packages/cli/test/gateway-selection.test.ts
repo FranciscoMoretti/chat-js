@@ -14,7 +14,7 @@ import nodePath from "node:path";
 
 import { gatewayMetadata } from "../../registry/src/gateways/metadata";
 import { factoryProject } from "../../registry/project-templates";
-import factoryPackage from "../../../apps/board/integrations/factory/package.json";
+import factoryPackage from "../../../apps/board/integrations/worker/package.json";
 import cliPackage from "../package.json";
 import { GATEWAYS } from "../src/types";
 import { externalGatewayFixture } from "./external-gateway";
@@ -36,7 +36,7 @@ const cliEntry = nodePath.join(root, "cli/node_modules/chat-js/dist/index.js");
 
 const expectFactoryVersions = async (directory: string) => {
   await Promise.all(
-    ["package.json", "integrations/factory/package.json"].map(async (file) => {
+    ["package.json", "integrations/worker/package.json"].map(async (file) => {
       const manifest = parsePackageJson(
         await Bun.file(nodePath.join(directory, file)).text()
       );
@@ -283,7 +283,7 @@ afterAll(async () => {
 });
 
 const workerFile = (directory: string, file: string) =>
-  Bun.file(nodePath.join(directory, "integrations/factory/agent", file));
+  Bun.file(nodePath.join(directory, "integrations/worker/agent", file));
 
 it("creates a Board with Search and viewers and replays the worker and migration", async () => {
   const selection = {
@@ -332,7 +332,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   const recipe = parseAgentRecipe(
     await Bun.file(nodePath.join(cwd, recipePath)).json()
   );
-  const workerTool = "integrations/factory/agent/tools/deepResearch.ts";
+  const workerTool = "integrations/worker/agent/tools/deepResearch.ts";
   expect(await Bun.file(nodePath.join(cwd, "agent/agent.ts")).exists()).toBe(
     false
   );
@@ -375,12 +375,12 @@ it("creates a Board with Search and viewers and replays the worker and migration
     "app/settings/page.tsx",
     "app/board/[[...path]]/page.tsx",
     "app/api/board/[[...path]]/route.ts",
-    "integrations/factory/lib/board/board-client.ts",
-    "integrations/factory/lib/board/factory.ts",
-    "integrations/factory/lib/board/channels.ts",
-    "integrations/factory/hosting/backend.ts",
-    "integrations/factory/hosting/sync.ts",
-    "integrations/factory/agent/channels/slack.ts",
+    "integrations/worker/lib/board/board-client.ts",
+    "integrations/worker/lib/board/service.ts",
+    "integrations/worker/lib/board/channels.ts",
+    "integrations/worker/hosting/backend.ts",
+    "integrations/worker/hosting/sync.ts",
+    "integrations/worker/agent/channels/slack.ts",
   ];
   expect(
     await Promise.all(
@@ -388,7 +388,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
     )
   ).toEqual(boardFiles.map(() => true));
   expect(await installedFile("integrations/database.ts").text()).toContain(
-    "integrations/factory/lib/account-schema.ts"
+    "integrations/worker/lib/account-schema.ts"
   );
   expect(await installedFile("app.config.ts").text()).toContain(
     'slackDelivery: "eve"'
@@ -413,9 +413,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   ).toBe(true);
   expect(await installedFile("agent/hooks/search.ts").exists()).toBe(false);
   expect(
-    recipe.artifacts?.some((file) =>
-      file.content.includes("FactoryBoardAccount")
-    )
+    recipe.artifacts?.some((file) => file.content.includes("BoardAccount"))
   ).toBe(true);
   expect(
     recipe.artifacts?.some((file) =>
@@ -481,19 +479,19 @@ it("creates a Board with Search and viewers and replays the worker and migration
   });
   const github = nodePath.join(root, ghOnly);
   const githubFiles = [
-    "integrations/factory/lib/board/github.ts",
-    "integrations/factory/lib/board/channels.ts",
-    "integrations/factory/hosting/direct-github.ts",
+    "integrations/worker/lib/board/github.ts",
+    "integrations/worker/lib/board/channels.ts",
+    "integrations/worker/hosting/direct-github.ts",
   ];
   const repositoryFiles = [
     "FACTORY.md",
     "app/api/launcher/steps/route.ts",
-    "integrations/factory/lib/github.ts",
-    "integrations/factory/lib/launcher.ts",
-    "integrations/factory/lib/onboard.ts",
-    "integrations/factory/lib/setup.ts",
-    "integrations/factory/lib/board/services.ts",
-    "integrations/factory/agent/tools/github_issue.ts",
+    "integrations/worker/lib/github.ts",
+    "integrations/worker/lib/launcher.ts",
+    "integrations/worker/lib/onboard.ts",
+    "integrations/worker/lib/setup.ts",
+    "integrations/worker/lib/board/services.ts",
+    "integrations/worker/agent/tools/github_issue.ts",
   ];
   await Promise.all(
     [minimal, github, cwd, replay].map(async (dir) => {
@@ -509,7 +507,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
         }),
       ]);
       const manifest = parsePackageJson(
-        await file("integrations/factory/package.json").text()
+        await file("integrations/worker/package.json").text()
       );
       expect(Boolean(manifest.dependencies?.["@chat-adapter/github"])).toBe(
         sync
@@ -520,10 +518,10 @@ it("creates a Board with Search and viewers and replays the worker and migration
       );
       const env = await file(".env.example").text();
       const guide = await file("HOSTING.md").text();
-      expect(env.includes("FACTORY_GITHUB_APP_ID")).toBe(sync);
+      expect(env.includes("BOARD_GITHUB_APP_ID")).toBe(sync);
       expect(guide.includes("FACTORY.md")).toBe(sandbox);
       const providers = await file(
-        "integrations/factory/lib/board/sync.ts"
+        "integrations/worker/lib/board/sync.ts"
       ).text();
       expect(providers.includes("githubSync")).toBe(sync);
       expect(providers).toContain("slackSync");
@@ -563,7 +561,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   ).toContain('slackDelivery: "board"');
   expect(
     await Bun.file(
-      nodePath.join(minimal, "integrations/factory/agent/channels/slack.ts")
+      nodePath.join(minimal, "integrations/worker/agent/channels/slack.ts")
     ).exists()
   ).toBe(false);
   const emptyUi = await Bun.file(nodePath.join(minimal, search)).text();
@@ -617,7 +615,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   await verifyFileViewers(
     minimal,
     cliEntry,
-    "components/factory-board/board-attachments.tsx"
+    "components/board/attachments.tsx"
   );
   const titleRoute = "app/api/board-ai/titles/[root]/route.ts";
   const suggestionRoute =

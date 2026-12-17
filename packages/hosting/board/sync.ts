@@ -23,8 +23,8 @@ export const createSlackSync = (options: {
       ),
     };
   }
-  const botToken = process.env.FACTORY_SLACK_BOT_TOKEN;
-  const signingSecret = process.env.FACTORY_SLACK_SIGNING_SECRET;
+  const botToken = process.env.BOARD_SLACK_BOT_TOKEN;
+  const signingSecret = process.env.BOARD_SLACK_SIGNING_SECRET;
   if (
     botToken === undefined ||
     botToken === "" ||

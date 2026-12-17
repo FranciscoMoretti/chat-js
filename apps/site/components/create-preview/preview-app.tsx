@@ -2,7 +2,7 @@
 
 import { ChatPreview } from "./chat-preview";
 import { usePreviewDesignSystem } from "./design-system-context";
-import { FactoryPreview } from "./factory-preview";
+import { BoardPreview } from "./board-preview";
 import type { PreviewApplication } from "./preview-capabilities";
 import type { ComponentType } from "react";
 import { previewApplication } from "./preview-capabilities";
@@ -16,7 +16,7 @@ const previews = {
       <ChatPreview />
     </PreviewModelPreference>
   ),
-  board: FactoryPreview,
+  board: BoardPreview,
 } satisfies Record<PreviewApplication, ComponentType>;
 
 export const PreviewApp = () => {

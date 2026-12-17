@@ -6,7 +6,7 @@ test("failed wake attempts keep upstream details out of logs and thread replies"
       "bun",
       "--eval",
       `
-        import { sendToAgent } from "./integrations/factory/lib/board/wake.ts";
+        import { sendToAgent } from "./integrations/worker/lib/board/wake.ts";
         let attempts = 0;
         await sendToAgent(
           {reply: (_, text) => console.log(JSON.stringify({ attempts, text }))},

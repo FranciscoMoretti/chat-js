@@ -82,7 +82,7 @@ it("keeps explicit plugin flags separate from the default picker", async () => {
   });
 });
 
-it("configures the Factory worker through Board flags and the interactive tool picker", async () => {
+it("configures the Board worker through Board flags and the interactive tool picker", async () => {
   const initial = await createSelectionFromFlags(project.targetDir, {
     app: "board",
     disabledDefaultTool: ["tool/web_fetch"],

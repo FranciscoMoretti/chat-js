@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { expect, test } from "bun:test";
 import { createGitHubAdapter } from "@chat-adapter/github";
 import { verifySlackRequest } from "@chat-adapter/slack/webhook";
-import { directWebhook } from "../integrations/factory/lib/board/webhook";
+import { directWebhook } from "../integrations/worker/lib/board/webhook";
 
 const secret = "fixture-signing-secret";
 const digest = (text: string) =>

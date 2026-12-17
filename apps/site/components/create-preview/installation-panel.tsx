@@ -9,7 +9,7 @@ import { IntegrationChecklist } from "./integration-checklist";
 import {
   databaseRequirement,
   boardModelIssue,
-  factoryRequirements,
+  boardRequirements,
   setupAction,
   setupActions,
 } from "./setup-guidance";
@@ -117,19 +117,19 @@ export const InstallationChecklist = () => {
     ui,
     boardBackend,
     projectHosting,
-    factoryGateway,
-    factoryStorage,
+    boardGateway,
+    boardStorage,
     projectAuth,
   } = useInstallation();
   if (ui === "board") {
     return (
       <Checklist
-        requirements={factoryRequirements(
+        requirements={boardRequirements(
           boardBackend,
           projectHosting,
-          factoryGateway,
+          boardGateway,
           projectAuth,
-          factoryStorage
+          boardStorage
         )}
       />
     );

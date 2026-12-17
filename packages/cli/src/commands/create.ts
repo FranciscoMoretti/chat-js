@@ -689,10 +689,7 @@ export const create = selectionCommand("create")
     "--agent-preset <name>",
     "Start with general, coding or research capabilities"
   )
-  .option(
-    "--project-template <name>",
-    "Start with the Factory Board project (factory)"
-  )
+  .option("--project-template <name>", "Start with the Board project (factory)")
   .option("--app-preset <code>", "App preset code; bypasses feature defaults")
   .option(
     "--recipe <path>",

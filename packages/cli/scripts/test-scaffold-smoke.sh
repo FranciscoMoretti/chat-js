@@ -75,7 +75,7 @@ diff first-agent/.env.example replay-agent/.env.example
 for project in first-agent replay-agent; do
   test -f "$project/.gitignore"
   test ! -d "$project/app"
-  test ! -d "$project/integrations/factory"
+  test ! -d "$project/integrations/worker"
   (
     cd "$project"
     node node_modules/eve/bin/eve.js info --json > ../agent-info.json

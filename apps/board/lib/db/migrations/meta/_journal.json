@@ -36,6 +36,13 @@
       "when": 1797498408392,
       "tag": "0004_channel_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797499867174,
+      "tag": "0005_board_identity",
+      "breakpoints": true
     }
   ]
 }

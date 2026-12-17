@@ -6,10 +6,10 @@ interface Account {
 export const emailKey = (email: string) => email.trim().toLowerCase();
 
 export const configuredMembers = (env = process.env) =>
-  (env.FACTORY_MEMBER_EMAILS ?? "").split(",").map(emailKey).filter(Boolean);
+  (env.BOARD_MEMBER_EMAILS ?? "").split(",").map(emailKey).filter(Boolean);
 
 export const ownerEmail = (env = process.env) => {
-  const configured = emailKey(env.FACTORY_OWNER_EMAIL ?? "");
+  const configured = emailKey(env.BOARD_OWNER_EMAIL ?? "");
   if (configured !== "") {
     return configured;
   }

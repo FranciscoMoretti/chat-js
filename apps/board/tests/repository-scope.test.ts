@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { githubScope, threadRepos } from "../integrations/factory/lib/github";
+import { githubScope, threadRepos } from "../integrations/worker/lib/github";
 import {
   placeholders,
   serviceRules,
   threadServices,
-} from "../integrations/factory/lib/board/services";
+} from "../integrations/worker/lib/board/services";
 
 const channels = {
   "team/api": "project/api",

@@ -1,6 +1,6 @@
 import { defineApplication } from "../../packages/registry/define-application";
 
-const workerRoot = "integrations/factory";
+const workerRoot = "integrations/worker";
 const agent = `${workerRoot}/agent`;
 const gateway = `${workerRoot}/lib/gateway.ts`;
 const boardBackends = ["managed", "postgres"] as const;
@@ -33,7 +33,7 @@ export const application = defineApplication((z) => ({
   },
   modelPicker: false,
   setup: [
-    "Generate a separate FACTORY_BOARD_SECRET for the local worker.",
+    "Generate a separate BOARD_SECRET for the local worker.",
     "Hosted Board uses the Board backend and scheduler selected at creation.",
   ],
   web: true,
@@ -170,7 +170,7 @@ export const application = defineApplication((z) => ({
   ],
   required: [
     {
-      id: "channel/factory-board",
+      id: "channel/board",
       title: "Board tools and triggers",
       description:
         "Read tasks, reply in Board threads and schedule follow-ups.",

@@ -17,7 +17,7 @@ import { isUiBase } from "../../../../packages/registry/ui-bases";
 import { encodeAppPreset } from "../../../../packages/registry/app-preset";
 import { createCommand } from "@/components/create-model";
 import {
-  factoryBoardBackendChoices,
+  boardBackendChoices,
   hostingChoices,
   managedBoardStorage,
   interfaceLabel,
@@ -150,8 +150,8 @@ const SelectionSummary = ({
     catalog,
     ui,
     boardModel,
-    factoryGateway,
-    factoryStorage,
+    boardGateway,
+    boardStorage,
     boardBackend,
     hostingTarget,
     projectHosting,
@@ -173,7 +173,7 @@ const SelectionSummary = ({
         {board && (
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">Board backend</dt>
-            <dd>{factoryBoardBackendChoices[boardBackend].label}</dd>
+            <dd>{boardBackendChoices[boardBackend].label}</dd>
           </div>
         )}
         <div className="flex justify-between gap-4">
@@ -189,7 +189,7 @@ const SelectionSummary = ({
             <dd>
               {boardBackend === "managed"
                 ? managedBoardStorage
-                : factoryStorage.title}
+                : boardStorage.title}
             </dd>
           </div>
         )}
@@ -197,7 +197,7 @@ const SelectionSummary = ({
           <>
             <div className="flex justify-between gap-4">
               <dt className="text-muted-foreground">Model gateway</dt>
-              <dd>{factoryGateway.title}</dd>
+              <dd>{boardGateway.title}</dd>
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-muted-foreground">Model ID</dt>

@@ -159,7 +159,7 @@ const verifyNotifications = async (
   desktop: ElectronApplication
 ) => {
   const channel = new URL(page.url()).pathname.slice("/board/c/".length);
-  assert.match(channel, /^project-factory\/desktop-/u);
+  assert.match(channel, /^workspace\/desktop-/u);
   // Capture the OS notification without prompting the developer or showing
   // private message contents. The permission UI, stream and agent write are real.
   await page.addInitScript(() => {
@@ -188,13 +188,13 @@ const verifyNotifications = async (
   await page.getByRole("button", { name: "Enable notifications" }).click();
   await page.getByRole("button", { name: "Disable notifications" }).waitFor();
   const events = page.waitForResponse(
-    (response) => response.url() === `${origin}/api/factory-board/events`
+    (response) => response.url() === `${origin}/api/workspace/board/events`
   );
   await page.goto(`${origin}/board`);
   await events;
   await page.getByRole("button", { name: "New channel" }).waitFor();
-  const me = await page.request.get(`${origin}/api/factory-board/me`, {
-    headers: { "x-factory-board": "1" },
+  const me = await page.request.get(`${origin}/api/workspace/board/me`, {
+    headers: { "x-chatjs-board": "1" },
   });
   const { actor } = z.object({ actor: z.string() }).parse(await me.json());
   await desktop.evaluate(({ BrowserWindow }) => {
@@ -204,9 +204,9 @@ const verifyNotifications = async (
     Object.defineProperty(document, "hasFocus", { value: () => false });
   });
   const parent = await page.request.post(
-    `${origin}/api/factory-board/messages`,
+    `${origin}/api/workspace/board/messages`,
     {
-      headers: { origin, "x-factory-board": "1" },
+      headers: { origin, "x-chatjs-board": "1" },
       data: { channel, text: "Thread I started" },
     }
   );
@@ -262,8 +262,8 @@ const verifyMembership = async (page: Page) => {
     assert.equal(users.length, 1);
     const denial = await page.goto(`${origin}/board`);
     assert.equal(denial?.status(), 403);
-    const denied = await page.request.get(`${origin}/api/factory-board/me`, {
-      headers: { "x-factory-board": "1" },
+    const denied = await page.request.get(`${origin}/api/workspace/board/me`, {
+      headers: { "x-chatjs-board": "1" },
     });
     assert.equal(denied.status(), 403);
     await sql`update "user" set email_verified = true where email = 'dev@localhost'`;

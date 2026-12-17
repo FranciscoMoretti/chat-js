@@ -13,7 +13,7 @@ export const verifyDesktopLifecycle = async (cwd: string, cli: string) => {
   const manifest = file("electron/package.json");
   const route = file("app/(auth)/device-login/page.tsx");
   const auth = file("chatjs/generated/installed-auth.ts");
-  const host = file("components/factory-board/board-composer.tsx");
+  const host = file("components/board/composer.tsx");
   const original = await readFile(host, "utf-8");
   const customization = original.replace(
     "relative shrink-0 px-4",

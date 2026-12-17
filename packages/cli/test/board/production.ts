@@ -1,3 +1,4 @@
+import { channelTitle } from "./channels";
 import { expect } from "playwright/test";
 import type { Page } from "playwright/test";
 import type { InstalledBoard } from "./runtime";
@@ -21,8 +22,8 @@ export const verifyDurableWorker = async (
   const dev = await fetch(`${board.url}/api/dev-login`, { redirect: "manual" });
   expect(dev.status).toBe(404);
   await context.addCookies([{ ...session, name: "better-auth.session_token" }]);
-  await owner.goto("/board/c/project-factory/docs");
-  const main = owner.getByRole("region", { name: "docs", exact: true });
+  await owner.goto("/board/c/workspace/docs");
+  const main = owner.getByRole("region", { name: channelTitle, exact: true });
   const text = "@agent Check a deployment";
   await main.getByRole("textbox", { name: "Message", exact: true }).fill(text);
   await main.getByRole("button", { name: "Send", exact: true }).click();

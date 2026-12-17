@@ -51,11 +51,11 @@ const crossesHostBoundary = (directory: string, key: string) =>
 
 const crossesBoardBoundary = (file: string, target: string) => {
   const local = target.replace(/^(?:@|apps\/board)\//u, "");
-  const domain = file.startsWith("integrations/factory/lib/board/");
-  const worker = file.startsWith("integrations/factory/agent/");
+  const domain = file.startsWith("integrations/worker/lib/board/");
+  const worker = file.startsWith("integrations/worker/agent/");
   return (
     ((domain || worker) && /(?:^|\/)app\/api\//u.test(local)) ||
-    (domain && local.startsWith("integrations/factory/agent/"))
+    (domain && local.startsWith("integrations/worker/agent/"))
   );
 };
 

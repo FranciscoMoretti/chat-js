@@ -113,7 +113,7 @@ test("only Board replays its worker dependencies and database migrations", async
           ...recipe,
           artifacts: recipe.artifacts?.filter((item) => item.path !== file),
         })
-      ).toThrow("missing the Factory worker lock or Board migration");
+      ).toThrow("missing the Board worker lock or Board migration");
     }
     expect(() =>
       parseAgentRecipe({

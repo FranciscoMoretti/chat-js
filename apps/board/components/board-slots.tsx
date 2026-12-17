@@ -3,8 +3,8 @@
 import type { MessageView } from "@vercel/board";
 import type { RefObject } from "react";
 import { defineSlot } from "@/chatjs/core/ui/slots";
-import type { FactoryBoardClient } from "./factory-board/board-client";
-import type { BoardSearchProps } from "./factory-board/board-search-props";
+import type { BoardClient } from "./board/client";
+import type { BoardSearchProps } from "./board/search-props";
 
 export const ThreadSearch = defineSlot<BoardSearchProps>();
 
@@ -32,8 +32,8 @@ export const BoardAttachmentControls = defineSlot<{
 export const BoardChannelActions = defineSlot<{
   readonly channel: string;
   readonly queryRoot: readonly string[];
-  readonly loadThreads: FactoryBoardClient["threads"];
-  readonly loadThread: FactoryBoardClient["thread"];
-  readonly attachmentUrl: FactoryBoardClient["attachmentUrl"];
+  readonly loadThreads: BoardClient["threads"];
+  readonly loadThread: BoardClient["thread"];
+  readonly attachmentUrl: BoardClient["attachmentUrl"];
   readonly onOpen: (message: MessageView) => void;
 }>();

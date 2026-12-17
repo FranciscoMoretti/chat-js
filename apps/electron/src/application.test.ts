@@ -429,7 +429,7 @@ test("downloads require the active renderer and an unbroken same-origin URL chai
       sender
     );
   };
-  const file = `${appUrl}/api/factory-board/attachments/test`;
+  const file = `${appUrl}/api/workspace/board/attachments/test`;
   download([file]);
   download([`blob:${appUrl}/file`]);
   expect(preventDefault).not.toHaveBeenCalled();

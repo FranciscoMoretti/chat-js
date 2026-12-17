@@ -1,12 +1,12 @@
-import { authenticatedBoardThread } from "../../../apps/board/integrations/factory/agent/lib/board";
+import { authenticatedBoardThread } from "../../../apps/board/integrations/worker/agent/lib/board";
 import { expect, test } from "bun:test";
-import { channel } from "../../../apps/board/integrations/factory/lib/project";
-import { directTurnRefusals } from "../../../apps/board/integrations/factory/agent/lib/vb-tool";
-import { mentionsFactory } from "../../../apps/board/integrations/factory/lib/board/mentions";
+import { channel } from "../../../apps/board/integrations/worker/lib/project";
+import { directTurnRefusals } from "../../../apps/board/integrations/worker/agent/lib/vb-tool";
+import { mentionsAgent } from "../../../apps/board/integrations/worker/lib/board/mentions";
 
 test("only prose mentions of the Factory actor, its project or @agent request a reply", () => {
   const actor = "vercel:project:123";
-  const matches = (text: string) => mentionsFactory(text, actor, "factory-v2");
+  const matches = (text: string) => mentionsAgent(text, actor, "factory-v2");
   for (const text of [
     "cc @[vercel:project:123]",
     "~~~ts\n@other\n~~~~\n@agent",
@@ -37,14 +37,14 @@ test("only prose mentions of the Factory actor, its project or @agent request a 
 });
 
 const local = {
-  authenticator: "factory-board",
+  authenticator: "board",
   principalType: "service",
   principalId: "factory",
   attributes: { boardThread: "123" },
 };
 const runtime = { ...local, authenticator: "oidc", principalType: "runtime" };
 
-test("only a root Factory worker binds Board publication to its authenticated thread", () => {
+test("only a root Board worker binds Board publication to its authenticated thread", () => {
   for (const identity of [local, runtime]) {
     expect(
       authenticatedBoardThread({
