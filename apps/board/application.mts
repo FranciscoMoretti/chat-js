@@ -33,8 +33,8 @@ export const application = defineApplication((z) => ({
   },
   modelPicker: false,
   setup: [
-    "Generate a separate BOARD_SECRET for the local worker.",
-    "Hosted Board uses the Board backend and scheduler selected at creation.",
+    "Set BOARD_OWNER_EMAIL to your verified sign-in email.",
+    "Generate separate BOARD_SECRET and BOARD_WORKER_SECRET values with openssl rand -hex 32.",
   ],
   web: true,
   template: "board-app",

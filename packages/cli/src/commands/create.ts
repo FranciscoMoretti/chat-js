@@ -502,17 +502,16 @@ const printNextSteps = (
   logger.info("Fill in .env.local");
   logger.break();
   logger.log(formatEnvChecklist(envEntries));
-  for (const instruction of applications[
-    setup.plan.selection.app?.kind ?? "chat"
-  ].setup) {
+  const kind = setup.plan.selection.app?.kind ?? "chat";
+  const application = applications[kind];
+  for (const instruction of application.setup) {
     logger.log(`  ${instruction}`);
   }
   if ((setup.plan.selection.channels?.length ?? 0) > 0) {
     logger.log("  Follow CHANNELS.md to connect your messaging providers.");
   }
   if (hasEveSetup) {
-    const { workerRoot } =
-      applications[setup.plan.selection.app?.kind ?? "chat"];
+    const { workerRoot } = application;
     const setupFile =
       workerRoot === "."
         ? "chatjs/eve-setup.md"
@@ -536,7 +535,7 @@ const printNextSteps = (
   }
   logger.break();
   logger.info("Setup guide");
-  logger.log("  https://www.chatjs.dev/docs/quickstart");
+  logger.log(`  https://www.chatjs.dev/docs/core/${kind}`);
   logger.break();
 };
 
