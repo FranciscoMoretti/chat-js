@@ -1,0 +1,272 @@
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import pathModule from "node:path";
+import cliPackage from "../../package.json" with { type: "json" };
+import { run } from "../run-command";
+
+const cli = pathModule.join(import.meta.dir, "../..");
+const registry = pathModule.join(cli, "../registry");
+const host = "127.0.0.1";
+const secret = () => randomBytes(32).toString("hex");
+
+const freePort = async () => {
+  const listener = Bun.serve({
+    hostname: host,
+    port: 0,
+    fetch: () => new Response(null),
+  });
+  const { port } = listener;
+  await listener.stop(true);
+  return port;
+};
+
+const install = async (
+  root: string,
+  env: NodeJS.ProcessEnv,
+  desktop: boolean,
+  postgres: boolean
+) => {
+  await run(registry, ["bun", "run", "build"]);
+  await run(cli, ["bun", "run", "build"]);
+  await run(cli, ["bun", "pm", "pack", "--destination", root]);
+  const dir = pathModule.join(root, "cli");
+  await mkdir(dir);
+  await writeFile(
+    pathModule.join(dir, "package.json"),
+    JSON.stringify({
+      private: true,
+      dependencies: {
+        "chat-js": `file:${pathModule.join(root, `chat-js-${cliPackage.version}.tgz`)}`,
+      },
+    })
+  );
+  await run(dir, ["bun", "install"], undefined, env);
+  const server = Bun.serve({
+    hostname: host,
+    port: 0,
+    fetch(request) {
+      const path = new URL(request.url).pathname;
+      if (
+        !/^\/(?:base\/|radix\/|ui-sdk\/|eve\/)?[a-z0-9-]+\.json$/u.test(path)
+      ) {
+        return new Response(null, { status: 404 });
+      }
+      return new Response(Bun.file(pathModule.join(registry, "dist/r", path)));
+    },
+  });
+  const installation = {
+    app: { kind: "board", backend: postgres ? "postgres" : "managed" },
+    ...(postgres && {
+      hosting: { target: "self-hosted" },
+      storage: { source: "fs" },
+    }),
+    agent: { defaultTools: false },
+    gateway: "openai-compatible",
+    plugins: [
+      "search",
+      "image-viewer",
+      "video-viewer",
+      ...(desktop ? ["desktop"] : []),
+    ],
+  };
+  try {
+    await run(
+      root,
+      [
+        "node",
+        pathModule.join(dir, "node_modules/chat-js/dist/index.js"),
+        "create",
+        "app",
+        "--yes",
+        "--installation",
+        JSON.stringify(installation),
+        "--",
+        "--base",
+        "ui-sdk",
+      ],
+      300_000,
+      {
+        ...env,
+        CHATJS_REGISTRY_URL: `${server.url}{name}.json`,
+        CHATJS_EVE_REGISTRY_URL: `${server.url}eve/{name}.json`,
+      }
+    );
+  } finally {
+    await server.stop(true);
+  }
+};
+
+const database = async (root: string, env: NodeJS.ProcessEnv) => {
+  const password = secret();
+  const port = await freePort();
+  const data = pathModule.join(root, "data");
+  await writeFile(pathModule.join(root, "password"), password, { mode: 0o600 });
+  await run(
+    root,
+    [
+      "initdb",
+      "-D",
+      data,
+      "-U",
+      "postgres",
+      "--auth=scram-sha-256",
+      "--pwfile=password",
+      "--no-locale",
+      "-E",
+      "utf-8",
+    ],
+    undefined,
+    env
+  );
+  const control = async (...args: string[]) => {
+    await run(root, ["pg_ctl", "-D", data, "-w", ...args], undefined, env);
+  };
+  try {
+    await control(
+      "-l",
+      "postgres.log",
+      "-o",
+      `-h ${host} -p ${port} -k ''`,
+      "start"
+    );
+  } catch (error) {
+    console.error(await Bun.file(pathModule.join(root, "postgres.log")).text());
+    throw error;
+  }
+  return {
+    url: `postgres://postgres:${password}@${host}:${port}/postgres`,
+    stop: async () => {
+      await control("-m", "immediate", "stop");
+    },
+  };
+};
+
+const start = (cwd: string, env: NodeJS.ProcessEnv) => {
+  const child = spawn("bun", ["run", "dev"], {
+    cwd,
+    env,
+    detached: true,
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+  const done = once(child, "exit");
+  return {
+    async ready() {
+      const deadline = AbortSignal.timeout(120_000);
+      const wait = async () => {
+        // Poll sequentially until both listeners are ready.
+        // oxlint-disable eslint/no-await-in-loop
+        while (!deadline.aborted) {
+          try {
+            const health = await fetch(
+              `http://${host}:${env.FACTORY_WORKER_PORT}/eve/v1/health`,
+              { signal: AbortSignal.timeout(3000) }
+            );
+            const me = await fetch(`${env.APP_URL}/api/board/me`, {
+              headers: { authorization: `Bearer ${env.FACTORY_BOARD_SECRET}` },
+              signal: AbortSignal.timeout(10_000),
+            });
+            if (health.ok && me.ok) {
+              return;
+            }
+          } catch {
+            // The web server and worker start independently.
+          }
+          await Bun.sleep(500);
+        }
+        // oxlint-enable eslint/no-await-in-loop
+        throw new Error("Board or worker did not become ready");
+      };
+      await Promise.race([
+        wait(),
+        done.then(([code]) => {
+          throw new Error(`Board exited before startup with code ${code}`);
+        }),
+      ]);
+    },
+    async stop() {
+      if (child.pid !== undefined && child.pid > 0 && child.exitCode === null) {
+        process.kill(-child.pid, "SIGTERM");
+        await done;
+      }
+    },
+  };
+};
+
+interface InstalledBoard {
+  cwd: string;
+  url: string;
+  env: NodeJS.ProcessEnv;
+  restart: () => Promise<void>;
+}
+
+export const withBoard = async (
+  test: (board: InstalledBoard) => Promise<void>,
+  { desktop = false, postgres = false, modelURL = "http://127.0.0.1:1/v1" } = {}
+) => {
+  const root = await mkdtemp(pathModule.join(tmpdir(), "chatjs-board-"));
+  const cwd = pathModule.join(root, "app");
+  const base: NodeJS.ProcessEnv = {
+    PATH: process.env.PATH,
+    NODE_ENV: "development",
+    LC_ALL: "C",
+    HOME: process.env.HOME,
+    TMPDIR: process.env.TMPDIR,
+    NEXT_TELEMETRY_DISABLED: "1",
+  };
+  try {
+    await install(root, base, desktop, postgres);
+    const pg = await database(root, base);
+    try {
+      const url = `http://${host}:${await freePort()}`;
+      const config = {
+        AUTH_SECRET: secret(),
+        EVE_GATEWAY_SECRET: secret(),
+        FACTORY_BOARD_SECRET: secret(),
+        FACTORY_WORKER_SECRET: secret(),
+        AUTH_GITHUB_ID: "fixture",
+        AUTH_GITHUB_SECRET: "fixture",
+        DATABASE_URL: pg.url,
+        WORKFLOW_POSTGRES_URL: pg.url,
+        APP_URL: url,
+        FACTORY_WORKER_PORT: String(await freePort()),
+        FACTORY_LOCAL_BOARD: postgres ? "0" : "1",
+        FACTORY_OWNER_EMAIL: "dev@localhost",
+        FACTORY_MEMBER_EMAILS: "member@example.com",
+        FACTORY_MODEL: "gpt-5-mini",
+        OPENAI_COMPATIBLE_BASE_URL: modelURL,
+        OPENAI_COMPATIBLE_API_KEY: "fixture",
+      };
+      await writeFile(
+        pathModule.join(cwd, ".env.local"),
+        `${Object.entries(config)
+          .map(([key, value]) => `${key}=${value}`)
+          .join("\n")}\n`
+      );
+      const env = { ...base, ...config };
+      await run(cwd, ["bun", "run", "setup"], undefined, env);
+      let app = start(cwd, env);
+      try {
+        await app.ready();
+        await test({
+          cwd,
+          url,
+          env,
+          async restart() {
+            await app.stop();
+            app = start(cwd, env);
+            await app.ready();
+          },
+        });
+      } finally {
+        await app.stop();
+      }
+    } finally {
+      await pg.stop();
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 3 });
+  }
+};
