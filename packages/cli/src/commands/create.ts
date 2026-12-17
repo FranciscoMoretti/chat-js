@@ -371,6 +371,7 @@ const writeConfiguration = async (
       `${JSON.stringify(packageJson, null, JSON_INDENT)}\n`
     );
     const { app, agent } = buildConfigTs({
+      product: web.product,
       appName: project.appName,
       appPrefix: project.appPrefix,
       appUrl: project.appUrl,

@@ -67,6 +67,7 @@ export const renderValidationProject = async (
     )?.meta?.chatjs
   );
   const config = buildConfigTs({
+    product: "chat",
     appName: identity.title,
     appPrefix: identity.name,
     appUrl: "http://localhost:3000",

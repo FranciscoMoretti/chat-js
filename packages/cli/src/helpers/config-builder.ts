@@ -1,3 +1,5 @@
+import { applications, pluginHost } from "../../../registry/applications";
+import type { WebApplicationId } from "../../../registry/applications";
 import type { AuthProvider, Gateway } from "#cli/types";
 import {
   describeChatConfig,
@@ -179,35 +181,9 @@ const generateConfig = (
     .join("\n");
 };
 
-const toConfigInput = (
-  input: ReadonlyInput<{
-    appName: string;
-    appPrefix: string;
-    appUrl: string;
-    gateway: Gateway;
-    gatewayDefaults?: GatewayDefinition["defaults"];
-    auth: Record<AuthProvider, boolean>;
-  }>
-): {
-  ai: {
-    gateway: Gateway;
-  };
-  appName: string;
-  appPrefix: string;
-  appUrl: string;
-  authentication: Readonly<Record<AuthProvider, boolean>>;
-} => ({
-  ai: {
-    gateway: input.gateway,
-  },
-  appName: input.appName,
-  appPrefix: input.appPrefix,
-  appUrl: input.appUrl,
-  authentication: input.auth,
-});
-
 export const buildConfigTs = (
   input: ReadonlyInput<{
+    product: WebApplicationId;
     appName: string;
     appPrefix: string;
     appUrl: string;
@@ -216,14 +192,22 @@ export const buildConfigTs = (
     auth: Record<AuthProvider, boolean>;
   }>
 ): { app: string; agent: string } => {
-  const partial = toConfigInput(input);
-  const { ai, ...appConfig } = partial;
+  const application = applications[input.product];
+  const web = {
+    appName: input.appName,
+    appPrefix: input.appPrefix,
+    appUrl: input.appUrl,
+    authentication: input.auth,
+  };
+  const appConfig = pluginHost(application).conversation
+    ? starterChatDefaults(web)
+    : { ...web, appDescription: `${application.label} powered by ChatJS` };
   const defaults = defaultsFor(input);
   const { roles: _roles, ...gatewayDefaults } = defaults;
   const fullConfig = {
     ai: {
       ...gatewayDefaults,
-      ...ai,
+      gateway: input.gateway,
     },
   };
 
@@ -231,7 +215,7 @@ export const buildConfigTs = (
     app: `import type { AppConfig } from "./lib/web-config";
 
 export default {
-${generateConfig(starterChatDefaults(appConfig), INDENTATION_STEP, "")}
+${generateConfig(appConfig, INDENTATION_STEP, "")}
 } satisfies AppConfig;
 `,
     agent: `import { defineConfig } from "./lib/config-schema";

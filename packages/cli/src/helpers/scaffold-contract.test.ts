@@ -7,6 +7,7 @@ import { buildConfigTs } from "./config-builder";
 
 const buildConfigFor = (gateway: Gateway) =>
   buildConfigTs({
+    product: "chat",
     appName: "Contract Test",
     appPrefix: "contract-test",
     appUrl: "http://localhost:3000",
@@ -19,6 +20,22 @@ const buildConfigFor = (gateway: Gateway) =>
   });
 
 describe("scaffold contracts", () => {
+  it("keeps conversation-only controls out of the Board configuration", () => {
+    const { app } = buildConfigTs({
+      product: "board",
+      appName: "Orbit",
+      appPrefix: "orbit",
+      appUrl: "http://localhost:3229",
+      auth: { github: true, google: false, vercel: false },
+      gateway: "vercel",
+    });
+    expect(app).toContain('appName: "Orbit"');
+    expect(app).toContain('appDescription: "Board powered by ChatJS"');
+    expect(app).toContain("github: true");
+    expect(app).not.toContain("attachments:");
+    expect(app).not.toContain("parallelResponses");
+  });
+
   it("builds valid configs without tool presence switches for every gateway", () => {
     for (const gateway of GATEWAYS) {
       const { agent: output, app } = buildConfigFor(gateway);

@@ -70,9 +70,8 @@ const mobile = async (type: BrowserType, member: Page) => {
     await editor.fill("Unsent mobile draft");
     await main
       .getByRole("article")
-      .filter({ hasText: "Publishing guide" })
+      .filter({ has: page.getByText("Publishing guide", { exact: true }) })
       .getByRole("button", { name: /repl/iu })
-      .first()
       .click();
     const thread = page.getByRole("region", { name: "Thread", exact: true });
     await expect(

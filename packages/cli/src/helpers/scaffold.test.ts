@@ -61,6 +61,7 @@ afterEach(async (): Promise<void> => {
 describe("buildConfigTs", (): void => {
   it("emits core defaults without plugin or policy page settings", (): void => {
     const output = buildConfigTs({
+      product: "chat",
       appName: "My Chat",
       appPrefix: "my-chat",
       appUrl: "http://localhost:3000",
@@ -89,6 +90,7 @@ describe("buildConfigTs", (): void => {
   });
   it("leaves uninstalled media configuration to tool contributions", (): void => {
     const output = buildConfigTs({
+      product: "chat",
       appName: "My Chat",
       appPrefix: "my-chat",
       appUrl: "http://localhost:3000",
