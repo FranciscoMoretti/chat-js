@@ -13,14 +13,23 @@ export const publish = async (page: Page) => {
   const main = page.getByRole("region", { name: "docs", exact: true });
   const draft = main.getByRole("textbox", { name: "Message", exact: true });
   await expect(draft).toBeEditable();
-  await main
+  const picker = main
     .getByTestId("channel-composer")
-    .locator('input[type="file"]')
-    .setInputFiles(
-      ["flowers.jpg", "flowers.mp4", "launch-budget.csv"].map((name) =>
-        path.join(sample, name)
-      )
-    );
+    .locator('input[type="file"]');
+  await picker.setInputFiles({
+    name: "too-big.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.alloc(4 * 1024 * 1024 + 1),
+  });
+  await expect(main.getByRole("alert")).toHaveText(
+    "Attachments must be between 1 byte and 4 MB."
+  );
+  await picker.setInputFiles(
+    ["flowers.jpg", "flowers.mp4", "launch-budget.csv"].map((name) =>
+      path.join(sample, name)
+    )
+  );
+  await expect(main.getByRole("alert")).toHaveCount(0);
   await expect(main.getByText("flowers.jpg", { exact: true })).toBeVisible();
   await expect(main.getByText("flowers.mp4", { exact: true })).toBeVisible();
   await draft.fill("@agent Review flowers");
