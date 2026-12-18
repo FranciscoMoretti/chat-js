@@ -54,8 +54,7 @@ const configure = async (
   ) {
     return {
       ...nextConfig,
-      // oxlint-disable-next-line require-await -- Next expects an asynchronous rewrites callback even for static proxy rules.
-      rewrites: async () => ({
+      rewrites: () => ({
         beforeFiles:
           origin !== undefined && origin !== ""
             ? [

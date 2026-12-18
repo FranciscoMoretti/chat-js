@@ -45,7 +45,7 @@ The upgrade from 8.0.0 pairs Oxlint 1.98.0 with oxlint-tsgolint 7.1.2000 and Oxf
 
 Eight obsolete `unicorn/no-useless-undefined` directives were removed. React refs and mocks retain their explicit arguments. See [Ultracite #851](https://github.com/haydenbleasel/ultracite/issues/851) and the separate [synchronous catch report](https://github.com/haydenbleasel/ultracite/issues/854).
 
-The upgrade added 18 single-line exceptions. Each carries a reason at the call site.
+The upgrade added 17 single-line exceptions. Each carries a reason at the call site.
 
 | Rule | Count | What requires the exception |
 | --- | --: | --- |
@@ -54,13 +54,9 @@ The upgrade added 18 single-line exceptions. Each carries a reason at the call s
 | `no-await-in-loop` | 2 | Multipart Board replies retry the current part before appending the next. |
 | `no-await-in-loop` | 4 | Delivery and lease acquisition each need a result before retrying with backoff. |
 | `no-await-in-loop` | 4 | Board channel pagination needs each cursor. Local startup checks worker readiness before probing Board and backing off. |
-| `require-await` | 1 | Next requires a promise from Board's static rewrites callback. |
 | `react/hook-use-state` | 1 | `useLatestDispatchers` needs one lazy instance per mount. It never calls a setter. |
 
-Recheck these two cases on the next upgrade.
-
-- In `apps/board/next.config.ts`, `async () => ({ beforeFiles: [] })` triggers `require-await`. Using `() => Promise.resolve({ beforeFiles: [] })` triggers `typescript/promise-function-async`. An explicit `await Promise.resolve(...)` passes but introduces an extra async step just for lint. A related [Ultracite report](https://github.com/haydenbleasel/ultracite/issues/695) covers promise-returning functions.
-- In a React hook, `const [instance] = useState(() => new Store())` triggers `react/hook-use-state`. Follow [Oxlint #27310](https://github.com/oxc-project/oxc/issues/27310) for a missing-setter option.
+In a React hook, `const [instance] = useState(() => new Store())` triggers `react/hook-use-state`. Follow [Oxlint #27310](https://github.com/oxc-project/oxc/issues/27310) for a missing-setter option.
 
 Run `bun test ./scripts/lint-config-policy.test.ts` to verify preset parity and Board coverage. The packed CLI Board test in `packages/cli/test/gateway-selection.test.ts` runs the generated app's own lint command, including its EVE tools and report hook.
 
