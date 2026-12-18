@@ -230,11 +230,12 @@ test("replacement reads each source once for all used and unused candidates", as
           reads.mock.calls.filter(([target]) => target === file)
         ).toHaveLength(1);
       }
-      expect(directories.mock.calls.map(([target]) => target)).toEqual([
-        cwd,
-        source,
-        path.join(cwd, "chatjs"),
-      ]);
+      // readdir can visit sibling directories in either order.
+      const visited = directories.mock.calls.map(([target]) => target);
+      expect(visited).toHaveLength(3);
+      for (const directory of [cwd, source, path.join(cwd, "chatjs")]) {
+        expect(visited).toContain(directory);
+      }
     } finally {
       reads.mockRestore();
       directories.mockRestore();
