@@ -29,6 +29,14 @@ bun install --ignore-scripts
 for item in "gateway studio" "sandbox shell" "tool text-stats" "plugin docs-link"; do
   node node_modules/chat-js/dist/index.js registry add $item
 done
+mkdir -p plugins/docs-link/src/adapters/{app/api/docs-link,agent/hooks}
+cat > plugins/docs-link/src/adapters/app/api/docs-link/route.ts <<'TS'
+export const GET = () => Response.json({ url: "https://chatjs.dev/docs" });
+TS
+cat > plugins/docs-link/src/adapters/agent/hooks/docs-link.ts <<'TS'
+import { defineHook } from "eve/hooks";
+export default defineHook({ events: { "content.completed": () => {} } });
+TS
 mkdir gateways/studio/src/gateway
 cat >gateways/studio/src/gateway/models.ts <<'TS'
 import type { AiGatewayModel } from "@/chatjs/core/gateway/models";
@@ -47,6 +55,8 @@ node studio/node_modules/chat-js/dist/index.js create demo --yes --no-electron -
   --gateway "$r/studio-gateway.json" --sandbox-provider "$r/shell-sandbox.json"
 cd demo
 test -f chatjs/plugins/docs-link/plugin.json
+test -f app/api/docs-link/route.ts
+test -f agent/hooks/docs-link.ts
 test -f chatjs/tools/text-stats/chatjs.json
 test -f agent/sandbox.ts
 if grep -q '"@chat-js/registry"' package.json; then exit 1; fi

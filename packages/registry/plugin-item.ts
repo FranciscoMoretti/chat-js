@@ -26,13 +26,22 @@ export const pluginItem = (
     ) {
       return [];
     }
-    const relative =
+    const relative = (
       prefix !== undefined && file.startsWith(prefix)
         ? file.slice(prefix.length)
-        : file;
+        : file
+    ).replace(/^src\//u, "");
+    if (
+      relative.startsWith("adapters/") &&
+      !/^adapters\/(?:agent|app)\//u.test(relative)
+    ) {
+      throw new Error(
+        `Invalid plugin adapter: ${file}. Use adapters/app/ or adapters/agent/.`
+      );
+    }
     const target = relative.startsWith("adapters/")
       ? `~/${relative.slice("adapters/".length)}`
-      : `~/chatjs/plugins/${item.name}/${relative.replace(/^src\//u, "")}`;
+      : `~/chatjs/plugins/${item.name}/${relative}`;
     return [
       {
         path: `src/plugins/${item.name}/${file}`,

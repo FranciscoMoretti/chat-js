@@ -112,6 +112,31 @@ test("validate plugin entries and detect reserved descriptor targets", () => {
   );
 });
 
+test("plugin adapters reach Next and EVE discovery paths and remain owned", () => {
+  const plugin = definePluginItem(base);
+  const sources = new Map([
+    ["hook.ts", "export default {};"],
+    [
+      "adapters/agent/hooks/example.ts",
+      'export { default } from "@/chatjs/plugins/example/hook";',
+    ],
+    [
+      "adapters/app/api/example/route.ts",
+      "export const GET = () => Response.json({});",
+    ],
+  ]);
+  const item = compileItem(plugin, sources);
+  expect(item.meta?.chatjs).toMatchObject({
+    files: [
+      "chatjs/plugins/example/hook.ts",
+      "agent/hooks/example.ts",
+      "app/api/example/route.ts",
+    ],
+  });
+  sources.set("adapters/lib/config.ts", "export default {};");
+  expect(() => compileItem(plugin, sources)).toThrow("Invalid plugin adapter");
+});
+
 test("native sandbox keeps its source and cannot overwrite another agent entry", () => {
   const sandbox = defineSandboxItem({ ...base, runtimes: ["python"] });
   const files = new Map([

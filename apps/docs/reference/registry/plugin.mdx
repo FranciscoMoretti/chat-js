@@ -65,4 +65,12 @@ Use `definePlugin` in `src/app-ui.ts` to connect your component to a typed slot.
 
 The example builds `public/r/docs-link.json`. The CLI installs both files under `chatjs/plugins/docs-link/` and registers `appUi` during sync. The builder derives the file list and writes `plugin.json`. Keep that filename available for the generated descriptor.
 
+For Next.js and EVE discovery, put thin entry files under `src/adapters/`. Keep the implementation alongside the other plugin files. The descriptor tracks all three destinations for upgrades and removal.
+
+| Source under `plugins/docs-link/src/` | Installed path |
+| --- | --- |
+| `docs-link.tsx` | `chatjs/plugins/docs-link/docs-link.tsx` |
+| `adapters/app/api/docs-link/route.ts` | `app/api/docs-link/route.ts` |
+| `adapters/agent/hooks/docs-link.ts` | `agent/hooks/docs-link.ts` |
+
 See the [runtime entry points](/reference/plugin-api#entry-points) for server integration, routing and authentication, or [build a plugin](/plugins/build) for examples across Chat and Board.
