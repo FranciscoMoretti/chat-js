@@ -1,43 +1,24 @@
 ---
 title: Reasoning
-description: "See how the model picker exposes reasoning variants, how the chat displays reasoning output, and where to adjust provider-specific options."
+description: "Set the default reasoning effort in Chat, Board or a standalone EVE agent and understand when a conversation can display a summary."
 ---
 
-## Model variants
+Set `agentOptions.reasoning` in `agent.config.ts` to control how much effort the agent requests from the model. All three starters use `"provider-default"` unless you choose another level.
 
-When a model is tagged with `reasoning` by the gateway, ChatJS creates two entries in the model selector:
+## Choose an effort level
 
-| Variant   | Model ID                 | Behavior                         |
-| --------- | ------------------------ | -------------------------------- |
-| Reasoning | `openai/gpt-5-reasoning` | Applies ChatJS reasoning options |
-| Standard  | `openai/gpt-5`           | Uses agent and provider defaults |
+For example, to request high effort, change the existing `reasoning` field to `"high"`. Keep the model ID and the rest of your agent settings unchanged.
 
-Both variants point to the same underlying API model. The `-reasoning` suffix controls whether ChatJS adds its reasoning options to the request.
+| Value | What you request |
+| --- | --- |
+| `"provider-default"` | Let the provider choose the effort. |
+| `"none"` | Disable reasoning where the model allows it. |
+| `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"` | Request a specific effort level. |
 
-### UI
+The model and provider determine which levels work. Test the same task at two settings and compare answer quality, latency and usage. See [EVE reasoning effort](https://eve.dev/docs/agent-config#reasoning-effort) for how dynamic model selections can override the agent setting.
 
-When a model responds with reasoning content, the UI renders a collapsible "Thinking" section above the answer. Expand it to read the reasoning text or summary the provider returned.
+## Reasoning in Chat
 
-While the model is still generating, the reasoning section streams in real time.
+The [Chat model picker](/plugins/model-picker#reasoning-variants) can offer two choices for one model. Selecting a reasoning variant can add provider-specific options to a turn. You can configure agent effort in Board and standalone EVE without a picker.
 
-## Supported providers
-
-The ChatJS model picker maps a reasoning selection to provider options using the model catalog’s `owned_by` field. For native agent calls, configure reasoning in `agent.config.ts` using [EVE’s reasoning options](https://eve.dev/docs/agent-config#reasoning-effort).
-
-| Provider | Mechanism | Notes |
-| --- | --- | --- |
-| OpenAI | `reasoningSummary` provider option | `gpt-5`, `gpt-5-mini`, and `gpt-5-nano` also set `reasoningEffort: "low"` |
-| Anthropic | `thinking` provider option | Budget of 4096 tokens |
-| Google | `thinkingConfig` provider option | Budget of 10,000 tokens |
-
-## Customization
-
-### Adjusting reasoning budgets
-
-In `integrations/chat/model-options.ts`, change `ANTHROPIC_REASONING_BUDGET_TOKENS` or `GOOGLE_REASONING_BUDGET_TOKENS`. The provider option applies when the user selects that model’s reasoning variant.
-
-### Choose which variants appear
-
-To offer a standard model without its reasoning variant, include the base ID in `webModels.modelIds` in `integrations/chat/models.ts`. Include the suffixed ID as well if you want both. This list defines the full set of models offered in the signed-in picker. See [model visibility](/customization/models#visibility-and-preferences).
-
-Adding the base ID to `ai.disabledModels` hides both variants. For a catalog-wide change to how the picker generates variants, edit `buildWebChatModels` in `lib/ai/web-chat-models.ts`.
+Chat shows a collapsible **Thinking** section when the provider returns reasoning content or a summary. A model can use reasoning internally without returning anything to display.

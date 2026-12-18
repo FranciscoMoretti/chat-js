@@ -3,7 +3,7 @@ title: "Architecture"
 description: "Follow a message from the browser through ChatJS to EVE and the model provider. See where transcripts, application metadata, and usage are stored."
 ---
 
-A ChatJS project runs one EVE worker. Choose its channels independently of the optional Chat or Board application. For example, a Slack-only project contains an EVE worker and the Slack channel. It runs without Next.js or either application’s database migrations.
+A ChatJS project runs [one EVE worker](/core/agent). Choose its [channels](/core/channels) independently of the optional Chat or Board application. For example, a Slack-only project contains an EVE worker and the Slack channel. It runs without Next.js or either application’s database migrations.
 
 ```mermaid
 flowchart LR

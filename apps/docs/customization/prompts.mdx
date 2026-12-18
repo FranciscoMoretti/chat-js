@@ -1,9 +1,17 @@
 ---
 title: Prompts
-description: "Edit the base instructions for signed-in chats and locate the instructions that apply to projects, guest sessions, or individual tools."
+description: "Find the instructions for Chat, Board or a standalone agent. Customize the base prompt and see when project or guest instructions apply."
 ---
 
-## Change the signed-in assistant's instructions
+## Find the instructions for your starter
+
+| Starter | Start here |
+| --- | --- |
+| Chat | `lib/ai/prompts.ts` supplies the base prompt for signed-in conversations. |
+| Board | `integrations/factory/agent/instructions/board.ts` sets thread and reply behavior. `factory.ts` in the same directory adds project guidance. |
+| Agent only | Edit `agent/instructions.md` in the native EVE project. |
+
+## Change the signed-in Chat prompt
 
 Edit `systemPrompt()` in `lib/ai/prompts.ts`. The native EVE entry in `agent/instructions/chat.ts` calls this function for account sessions. For example, a support app could ask the assistant to give readers a way to check each answer.
 

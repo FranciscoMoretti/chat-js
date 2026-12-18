@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import { takeSnapshot } from "@uiverify/vitest";
 
 const pages = [
+  { name: "agent", path: "/docs/core/agent" },
+  { name: "channels", path: "/docs/core/channels" },
   { name: "using-plugins", path: "/docs/plugins/using-plugins" },
   { name: "plugin-authoring", path: "/docs/plugins/build" },
   { name: "model-picker", path: "/docs/plugins/model-picker" },
@@ -29,6 +31,13 @@ const pages = [
   { name: "storage-providers", path: "/docs/storage/providers" },
   { name: "sandbox-providers", path: "/docs/sandboxes/providers" },
   { name: "sandbox-build", path: "/docs/sandboxes/build" },
+  { name: "gateways", path: "/docs/gateways/overview" },
+  { name: "vercel-gateway", path: "/docs/gateways/vercel" },
+  { name: "openai-gateway", path: "/docs/gateways/openai" },
+  { name: "openrouter-gateway", path: "/docs/gateways/openrouter" },
+  { name: "compatible-gateway", path: "/docs/gateways/openai-compatible" },
+  { name: "litellm-gateway", path: "/docs/gateways/litellm" },
+  { name: "prompts", path: "/docs/customization/prompts" },
   { name: "custom-gateway", path: "/docs/gateways/build" },
   { name: "tools", path: "/docs/tools/build" },
   { name: "namespaces", path: "/docs/registry/namespaces" },
@@ -107,6 +116,35 @@ const checkThemeToggle = (source: Document) => {
   toggle.click();
 };
 
+const checkActiveSection = (source: Document, page: (typeof pages)[number]) => {
+  // The active page must remain discoverable inside collapsed navigation.
+  const activeLink = source.querySelector("aside a[aria-current='page']");
+  expect(activeLink).not.toBeNull();
+  const section = activeLink
+    ?.closest("details")
+    ?.querySelector("summary")
+    ?.textContent?.trim();
+  if (page.path.startsWith("/docs/gateways/")) {
+    expect(section).toBe("Gateways");
+  } else if (
+    ["agent", "channels", "models", "reasoning", "prompts"].includes(page.name)
+  ) {
+    expect(section).toBe("Agent");
+  } else if (page.path.startsWith("/docs/plugins/")) {
+    const isGuide = !["plugins", "using-plugins", "plugin-authoring"].includes(
+      page.name
+    );
+    expect(section).toBe(isGuide ? "Plugin guides" : "Plugins");
+  }
+  let ancestor = activeLink?.parentElement;
+  while (ancestor) {
+    if (ancestor.tagName === "DETAILS") {
+      expect(ancestor.hasAttribute("open")).toBe(true);
+    }
+    ancestor = ancestor.parentElement;
+  }
+};
+
 for (const page of pages) {
   test(`docs ${page.name}`, async () => {
     document.head.replaceChildren();
@@ -155,7 +193,8 @@ for (const page of pages) {
     ).toEqual([
       "Get Started",
       "Concepts",
-      "Models & Gateways",
+      "Agent",
+      "Gateways",
       "Tools",
       "Plugins",
       "File Storage",
@@ -199,16 +238,7 @@ for (const page of pages) {
       expect(deployment?.open).toBe(false);
     }
 
-    // The active page must remain discoverable inside collapsed navigation.
-    const activeLink = source.querySelector("aside a[aria-current='page']");
-    expect(activeLink).not.toBeNull();
-    let ancestor = activeLink?.parentElement;
-    while (ancestor) {
-      if (ancestor.tagName === "DETAILS") {
-        expect(ancestor.hasAttribute("open")).toBe(true);
-      }
-      ancestor = ancestor.parentElement;
-    }
+    checkActiveSection(source, page);
 
     for (const attribute of source.documentElement.attributes) {
       document.documentElement.setAttribute(attribute.name, attribute.value);

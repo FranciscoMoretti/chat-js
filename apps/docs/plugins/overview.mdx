@@ -1,9 +1,9 @@
 ---
 title: Plugin catalog
-description: "Browse optional ChatJS plugins for accounts and conversations, including uploads, projects, search, sharing, credits, and external tool connections."
+description: "Find plugins for Chat and Board, including search, file previews, conversation tools and account features. Check which apps each plugin supports."
 ---
 
-Choose a plugin to see its installation steps, usage, configuration, and storage requirements. New to plugins? Start with [Using plugins](/plugins/using-plugins).
+Choose a plugin for your web app, then follow [Install a plugin](/plugins/using-plugins). If you are building a standalone agent, see [EVE capabilities](/core/agent#choose-where-to-add-a-capability).
 
 ## Chat and Board
 
@@ -14,6 +14,7 @@ Choose a plugin to see its installation steps, usage, configuration, and storage
 | Plugin | What it adds |
 | --- | --- |
 | [Projects](/plugins/projects) | Organize conversations and share instructions across related chats |
+| [MCP](/plugins/mcp) | Let users connect their own accounts to external tools |
 | [Model Preferences](/plugins/model-preferences) | Choose which models appear in your picker |
 | [Sharing](/plugins/sharing) | Publish read-only conversations with revocable access |
 | [Guest Chat](/plugins/guest-chat) | Let visitors try disposable text conversations |
@@ -31,14 +32,6 @@ Choose a plugin to see its installation steps, usage, configuration, and storage
 Chat and Board share `image-viewer`, `video-viewer`, and `spreadsheet-viewer`. Board includes image and video previews by default. You can turn each viewer on or off independently. Removing a viewer keeps Board's attachments and download links in place.
 
 To preview a CSV, TSV or XLSX attachment in either app, run `bunx chat-js@beta add spreadsheet-viewer`. See [Documents & Files](/tools/canvas#optional-viewers) for supported formats and limits.
-
-## Integrations
-
-| Plugin | What it adds |
-| --- | --- |
-| [MCP](/plugins/mcp) | Connect external tools with connector settings and OAuth |
-
-Agent observability uses EVE's native instrumentation. Select an integration in the builder's **Agent → Observability** category.
 
 ## Build your own
 

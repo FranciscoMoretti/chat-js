@@ -1,29 +1,28 @@
 ---
 title: Models
-description: "Configure gateway model discovery, set workflow defaults, and choose which models appear in the web chat picker."
+description: "Choose the model that answers in Chat, Board or a standalone EVE agent. Set defaults for workflows and control model access in Chat."
 ---
 
-Your installed [gateway](/gateways/overview) supplies model discovery and inference. Core builds the model catalog, derives capabilities, and applies configured defaults. Install [Model Preferences](/plugins/model-preferences) when users should manage their own picker settings.
+Every starter exports `agentOptions` from `agent.config.ts`. Set `agentOptions.model` to choose the agent’s default model. Configure [reasoning effort](/core/reasoning) and [instructions](/customization/prompts) separately.
 
-<Frame>
-  <video
-    controls
-    playsinline
-    preload="none"
-    width="1280"
-    height="720"
-    aria-label="Selecting models in the chat interface"
-    poster="/docs/images/ai-models-poster.png"
-    src="/docs/images/ai-models.mp4"
-  />
-</Frame>
+Chat and Board resolve model IDs through the [installed gateway](/gateways/overview). The standalone starter passes the model directly to EVE.
 
-## Configuration
+## Which model answers?
 
-Set model defaults in `agent.config.ts`. This example assumes the Vercel gateway is installed:
+| Starter | How the model is selected |
+| --- | --- |
+| Chat | For a signed-in conversation, an eligible selection on the turn or session takes priority. Otherwise Chat prefers `webModels.model`, then `agentOptions.model`, then `ai.workflows.chat`. |
+| Board | The worker uses a nonempty `FACTORY_MODEL` environment override, then `agentOptions.model`. The CLI sets that option when creating the project. Board has no model picker. |
+| Agent only | Edit `agentOptions.model` in `agent.config.ts`. The native EVE starter passes these options to `defineAgent` directly. |
+
+Chat uses the first configured default in that order. If it is unavailable, Chat falls back to the first eligible standard model, then the first remaining variant. [Guest Chat](/plugins/guest-chat) has a separate fixed model in `chatjs/plugins/guest-chat/guest-policy.ts`. Check it when switching gateways.
+
+## Web project configuration
+
+In Chat or Board, edit the `ai` block of the default export in `agent.config.ts`. Keep the named `agentOptions` export and your existing tool settings. This example shows the default export for a Chat app using Vercel AI Gateway.
 
 ```ts title="agent.config.ts"
-import { defineConfig } from "@/lib/config-schema";
+import { defineConfig } from "./lib/config-schema";
 
 export default defineConfig({
   ai: {
@@ -41,33 +40,30 @@ export default defineConfig({
 
 | Setting | Purpose |
 | --- | --- |
-| `ai.gateway` | Discriminator for the installed gateway |
-| `ai.providerOrder` | Provider order in the picker; unlisted providers follow |
-| `ai.disabledModels` | Models hidden from the application catalog |
-| `ai.curatedDefaults` | Recommended models ordered first and preferred when choosing a fallback |
-| `ai.workflows.chat` | Default conversation model |
-| `ai.workflows.title` | Title-generation model default |
+| `ai.gateway` | ID of the installed gateway |
+| `ai.providerOrder` | Chat picker order within each recommendation group. Unlisted providers follow. |
+| `ai.disabledModels` | Base IDs excluded from the Chat picker and rejected by the web worker model resolver |
+| `ai.curatedDefaults` | Base IDs promoted as a group in the Chat picker |
+| `ai.workflows.chat` | Default for Chat when no model override is set |
+| `ai.workflows.title` | Model used by [AI Titles](/plugins/ai-titles) when installed |
 | `ai.workflows.pdf`, `ai.workflows.chatImageCompatible` | Model IDs available to custom workflows. In built-in chat, the selected model must accept the attachment type. |
 | `ai.tools` | Options contributed by installed tools, plus follow-up suggestion settings |
 
 Changing `ai.gateway` alone does not install another provider. Follow the [gateway setup instructions](/gateways/overview) and review your model IDs after switching providers.
 
-## Model discovery
-
-The picker and EVE discover models from the installed gateway at runtime. ChatJS caches a successful catalog for one hour. After you add a model at the provider, it can take up to a cache refresh for it to appear in ChatJS.
-
-Apps scaffolded with CLI `1.0.0-alpha.8` also have a bundled catalog for discovery failures. The current source relies on gateway discovery alone. If EVE has no valid cached catalog and discovery fails, even a turn with an explicit model ID fails before inference. EVE uses the catalog to validate eligibility and capabilities. Retry the turn after discovery recovers.
-
-Vercel AI Gateway exposes a public catalog. With credentials, ChatJS also checks team eligibility. For other gateways, configure the model endpoint and credentials described in the gateway guide. If the picker is empty, check the server log for a discovery error. Verify the endpoint and credentials, then reload the app. If discovery succeeded, check the model list and visibility settings below.
+If the worker reports an unavailable model, [check discovery and credentials](/gateways/overview#model-discovery).
 
 ## Visibility and preferences
 
-ChatJS enables the gateway's discovered text-chat models by default. It removes models listed in `ai.disabledModels` and orders recommended models first. When installed, [Model Preferences](/plugins/model-preferences) lets each user hide models from their picker. These preferences affect picker visibility.
+Chat can restrict model access for signed-in conversations, even without a picker. Board and standalone agents do not read `webModels`.
 
-To offer a specific set of models to signed-in users, edit `integrations/chat/models.ts`.
+To offer a specific set of models to signed-in users, set the properties inside the existing typed `webModels` declaration in `integrations/chat/models.ts`.
 
 ```ts title="integrations/chat/models.ts"
-export const webModels = {
+export const webModels: {
+  readonly model?: string;
+  readonly modelIds?: readonly string[];
+} = {
   model: "openai/gpt-5-mini",
   modelIds: ["openai/gpt-5-mini", "google/gemini-2.5-flash-lite"],
 };
@@ -75,13 +71,7 @@ export const webModels = {
 
 Omit `modelIds` or leave it empty to use the gateway catalog. A populated list contains the complete set of eligible web chat model IDs. Include your preferred model in that list. If the preferred model is unavailable, ChatJS picks an eligible model from the catalog.
 
-[Guest Chat](/plugins/guest-chat) owns its fixed model and locked picker. Guests do not create multi-model comparisons.
-
-## Reasoning and parallel responses
-
-Core derives model capabilities from catalog metadata. Models with reasoning support receive standard and reasoning variants. See [Reasoning](/core/reasoning) for behavior and configuration.
-
-Install [Parallel Responses](/plugins/parallel-responses) to compare replies from one or more models in your catalog. You can use it with or without Model Preferences.
+Install [Model Picker](/plugins/model-picker) for single selection or [Parallel Responses](/plugins/parallel-responses) to compare answers. [Model Preferences](/plugins/model-preferences) lets people hide eligible entries in the picker without changing access.
 
 ## Tool and plugin model defaults
 

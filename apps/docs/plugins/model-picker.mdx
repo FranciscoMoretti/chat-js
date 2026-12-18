@@ -3,12 +3,59 @@ title: Model Picker
 description: "Configure the model picker so people can search available models in the composer and choose which model answers the next message."
 ---
 
-Create selects **Plugins → Model selection → Single model** by default. This installs `model-picker` and its shared selector UI. The composer shows the current model, and a selection updates the model used for the next turn.
+In Chat, Create selects **Plugins → Model selection → Single model** by default. This installs `model-picker` and its shared selector UI. The composer shows the current model, and a selection updates the model used for the next turn.
+
+<Frame>
+  <video
+    controls
+    playsinline
+    preload="none"
+    width="1280"
+    height="720"
+    aria-label="Selecting models in the chat interface"
+    poster="/docs/images/ai-models-poster.png"
+    src="/docs/images/ai-models.mp4"
+  />
+</Frame>
+
+## Installation
 
 Choose **No picker** to send with the effective default model, or choose [Parallel Responses](/plugins/parallel-responses) to compare replies. Each choice installs at most one picker plugin. In an existing app with an empty picker slot, run the following command from the app directory.
 
 ```bash
 bunx chat-js@beta add model-picker
 ```
+
+## Which models appear?
+
+The single picker and [Parallel Responses](/plugins/parallel-responses) share Chat’s model list. Chat excludes disabled models, applies the [signed-in allowlist](/customization/models#visibility-and-preferences) and shows recommended models first. [Model Preferences](/plugins/model-preferences) can hide entries for individual users.
+
+## Reasoning variants
+
+When a language model has the `reasoning` catalog tag, Chat creates two entries for it. For example, a tagged `openai/gpt-5-mini` produces these choices.
+
+| Picker ID | What Chat adds to the request |
+| --- | --- |
+| `openai/gpt-5-mini` | No extra reasoning options |
+| `openai/gpt-5-mini-reasoning` | An OpenAI reasoning summary request and low effort |
+
+Both entries call `openai/gpt-5-mini`. Use the ID from the provider’s catalog when configuring a gateway. The second ID is a Chat selection, and choosing the first does not disable [agent reasoning](/core/reasoning).
+
+The tag controls whether the extra entry appears. The model’s `owned_by` field controls which provider options Chat adds. Some tagged models have **identical request options for both choices**. Your gateway and provider determine whether any extra options take effect.
+
+| Catalog owner | Extra options for the reasoning entry |
+| --- | --- |
+| `openai` | Requests an automatic reasoning summary. Also requests low effort for `gpt-5`, `gpt-5-mini` and `gpt-5-nano`. |
+| `anthropic` | Enables thinking with a budget of 4,096 tokens. |
+| `google` | Requests a thinking budget of 10,000 tokens. |
+| Other owners | None. |
+
+If you see only one entry, inspect the adapter’s `fetchModels()` output. The built-in OpenAI, OpenAI Compatible and LiteLLM adapters list IDs without adding the tag. An allowlist cannot create a variant.
+
+## Customization
+
+To show just the standard entry, include its catalog ID in `webModels.modelIds` and omit the generated variant. Include all other entries you want to offer. Adding the catalog ID to `ai.disabledModels` excludes both choices.
+
+Chat builds the list in `lib/ai/web-chat-models.ts`. The web worker maps selections to provider options in `integrations/providers/model-options.ts`.
 
 To customize the picker in your app, edit `chatjs/plugins/model-picker/single-model-picker.tsx`. See [Composer and submission composition](/reference/plugin-api#composer-and-submission-composition) for the component contract and its connection to the composer.
