@@ -45,7 +45,7 @@ The upgrade from 8.0.0 pairs Oxlint 1.98.0 with oxlint-tsgolint 7.1.2000 and Oxf
 
 Eight obsolete `unicorn/no-useless-undefined` directives were removed. React refs and mocks retain their explicit arguments. See [Ultracite #851](https://github.com/haydenbleasel/ultracite/issues/851) and the separate [synchronous catch report](https://github.com/haydenbleasel/ultracite/issues/854).
 
-The upgrade added 17 single-line exceptions. Each carries a reason at the call site.
+The upgrade added 19 single-line exceptions. Each carries a reason at the call site.
 
 | Rule | Count | What requires the exception |
 | --- | --: | --- |
@@ -54,6 +54,7 @@ The upgrade added 17 single-line exceptions. Each carries a reason at the call s
 | `no-await-in-loop` | 2 | Multipart Board replies retry the current part before appending the next. |
 | `no-await-in-loop` | 4 | Delivery and lease acquisition each need a result before retrying with backoff. |
 | `no-await-in-loop` | 4 | Board channel pagination needs each cursor. Local startup checks worker readiness before probing Board and backing off. |
+| `eslint/func-style` | 2 | EVE requires named async declarations for Board’s top-level workflow and step. The compiler rejects arrow functions. |
 | `react/hook-use-state` | 1 | `useLatestDispatchers` needs one lazy instance per mount. It never calls a setter. |
 
 In a React hook, `const [instance] = useState(() => new Store())` triggers `react/hook-use-state`. Follow [Oxlint #27310](https://github.com/oxc-project/oxc/issues/27310) for a missing-setter option.

@@ -9,13 +9,8 @@ interface BoardAnswer {
   label?: "Report";
 }
 
-/** EVE persists the answer and its destination before the first Board write. */
-export const publishBoardAnswer = async (answer: BoardAnswer) => {
-  "use workflow";
-  await postAnswer(answer);
-};
-
-const postAnswer = async (answer: BoardAnswer) => {
+// oxlint-disable-next-line eslint/func-style -- EVE rejects arrow functions marked with "use step".
+async function postAnswer(answer: BoardAnswer) {
   "use step";
   const { factoryClient } = await import("../../lib/board/board-client");
   const { agentBoard } = await import("./vb-tool");
@@ -46,4 +41,11 @@ const postAnswer = async (answer: BoardAnswer) => {
       }
     );
   }
-};
+}
+
+/** EVE persists the answer and its destination before the first Board write. */
+// oxlint-disable-next-line eslint/func-style -- EVE only registers top-level workflow declarations.
+export async function publishBoardAnswer(answer: BoardAnswer) {
+  "use workflow";
+  await postAnswer(answer);
+}
