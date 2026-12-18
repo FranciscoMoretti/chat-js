@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requireSecure } from "../registry/transport";
 import { gatewayMetadata } from "../../../registry/src/gateways/metadata";
 import type { AuthoredItem } from "../../../registry/authoring";
 
@@ -9,6 +10,7 @@ export const compatibleGateway = (
   const endpoint = new URL(
     z.url({ protocol: /^https?$/u }).parse(item.baseURL)
   );
+  requireSecure(endpoint.href);
   if (
     endpoint.username ||
     endpoint.password ||

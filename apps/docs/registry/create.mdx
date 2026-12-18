@@ -36,7 +36,7 @@ The word counter has two authored files. Edit `tools/text-stats/item.ts` to desc
 
 Omitting the ID uses your registry name. Use distinct published names. Providers add a `-gateway` or `-sandbox` suffix. For file storage, implement a [Files SDK provider](/storage/build).
 
-Keep only distributable source under each `src/`. The builder includes TypeScript, TSX, CSS and JSON, skipping hidden paths, dependencies and test, spec or visual test modules. Keep credentials outside the source tree. The CLI executes **local** `item.ts` modules during validation and builds. Run it only in a trusted checkout.
+Keep only distributable source under each `src/`. The builder includes TypeScript, JavaScript, TSX, JSX, CSS and JSON, skipping hidden paths, dependencies and test, spec or visual test modules. Keep credentials outside the source tree. The CLI executes **local** `item.ts` modules during validation and builds. Run it only in a trusted checkout.
 
 ## Test the word counter
 

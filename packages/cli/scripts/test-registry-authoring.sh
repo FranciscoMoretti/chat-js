@@ -30,6 +30,8 @@ for item in "gateway studio" "sandbox shell" "tool text-stats" "plugin docs-link
   node node_modules/chat-js/dist/index.js registry add $item
 done
 mkdir -p plugins/docs-link/src/adapters/{app/api/docs-link,agent/hooks}
+echo 'export const label = "Docs";' > plugins/docs-link/src/label.js
+echo 'throw new Error("test only");' > plugins/docs-link/src/label.test.js
 cat > plugins/docs-link/src/adapters/app/api/docs-link/route.ts <<'TS'
 export const GET = () => Response.json({ url: "https://chatjs.dev/docs" });
 TS
@@ -55,6 +57,8 @@ node studio/node_modules/chat-js/dist/index.js create demo --yes --no-electron -
   --gateway "$r/studio-gateway.json" --sandbox-provider "$r/shell-sandbox.json"
 cd demo
 test -f chatjs/plugins/docs-link/plugin.json
+test -f chatjs/plugins/docs-link/label.js
+test ! -e chatjs/plugins/docs-link/label.test.js
 test -f app/api/docs-link/route.ts
 test -f agent/hooks/docs-link.ts
 test -f chatjs/tools/text-stats/chatjs.json

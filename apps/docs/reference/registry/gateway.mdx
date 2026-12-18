@@ -39,7 +39,7 @@ interface OpenAICompatibleGatewayOptions {
 | Field | Behavior |
 | --- | --- |
 | `id`, `title` | Match the folder ID and set the name shown in Create. The example builds `public/r/acme-gateway.json`. |
-| `baseURL` | Supply the API root without credentials, query or fragment. Discovery appends `/models` and expects a `data` array with string IDs. |
+| `baseURL` | Supply an HTTPS API root without credentials, query or fragment. Local loopback addresses also accept HTTP. Discovery appends `/models` and expects a `data` array with string IDs. |
 | `apiKeyEnv` | Name the server variable containing the token. The user supplies its value in the installed app. |
 | `defaultModel` | Sets all three language roles, all four workflows and the single curated model. Image and video generation are disabled. |
 | `description`, `dependencies`, `registryDependencies` | Optional summary, extra npm packages and other registry items. The builder includes the OpenAI-compatible SDK. |

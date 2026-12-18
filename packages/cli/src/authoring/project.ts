@@ -62,8 +62,8 @@ const readSources = async (
         throw new Error(`Expected regular file: ${file}`);
       }
       if (
-        !/\.(?:tsx?|css|json)$/u.test(name) ||
-        /\.(?:test|spec|visual)\.tsx?$/u.test(name)
+        !/\.(?:[cm]?[jt]sx?|css|json)$/u.test(name) ||
+        /\.(?:test|spec|visual)\.[cm]?[jt]sx?$/u.test(name)
       ) {
         return [];
       }
@@ -194,10 +194,16 @@ export const writeRegistry = async (
       "A generated file conflicts with an existing file in public/r."
     );
   }
+  const indexContent = output.get("registry.json");
+  if (indexContent === undefined) {
+    throw new Error("Missing registry index.");
+  }
   await Promise.all(
-    [...output].map(async ([file, content]) => {
-      await writeFile(path.join(dir, file), content);
-    })
+    [...output]
+      .filter(([file]) => file !== "registry.json")
+      .map(async ([file, content]) => {
+        await writeFile(path.join(dir, file), content);
+      })
   );
   await Promise.all(
     previous
@@ -206,4 +212,6 @@ export const writeRegistry = async (
         await rm(path.join(dir, file.name));
       })
   );
+  // Keep the previous ownership list until every obsolete item is retired.
+  await writeFile(path.join(dir, "registry.json"), indexContent);
 };

@@ -24,7 +24,7 @@ export const checkEntries = (
   const { definition } = installationCatalogItem(item);
   const sources = new Map(
     files.flatMap(({ target, content }) =>
-      target?.match(/\.tsx?$/u)
+      target?.match(/\.[cm]?[jt]sx?$/u)
         ? [
             [
               target,
@@ -41,6 +41,7 @@ export const checkEntries = (
   );
   const options = {
     noLib: true,
+    allowJs: true,
     noResolve: true,
     types: [],
     jsx: ts.JsxEmit.Preserve,
@@ -94,6 +95,9 @@ export const checkEntries = (
       const root = `chatjs/tools/${definition.id}/`;
       for (const tool of definition.tools) {
         requireExport(`${root}tool.ts`, tool.toolExport);
+        if (tool.workflow) {
+          requireExport(`agent/tools/${tool.toolExport}.ts`, "default");
+        }
         if (tool.rendererExport !== undefined) {
           requireExport(`${root}renderer.tsx`, tool.rendererExport);
         }

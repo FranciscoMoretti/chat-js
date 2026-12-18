@@ -44,6 +44,15 @@ test("gateway defaults, environment and custom entry match installer metadata", 
     )
   ).toThrow("credentials");
   expect(() =>
+    compileItem({ ...compatible, baseURL: "http://example.org/v1" }, new Map())
+  ).toThrow("HTTPS");
+  expect(() =>
+    compileItem(
+      { ...compatible, baseURL: "http://localhost:8000/v1" },
+      new Map()
+    )
+  ).not.toThrow();
+  expect(() =>
     compileItem({ ...compatible, apiKeyEnv: "not-a-variable" }, new Map())
   ).toThrow();
   expect(() =>
@@ -94,6 +103,25 @@ test("a tool gets one descriptor, including its optional renderer and composer",
   expect(() => compileItem(tool, files)).toThrow(
     "undeclared dependency missing-package"
   );
+});
+
+test("a workflow needs its native default export and its typed registration", () => {
+  const tool = defineToolItem({
+    ...base,
+    tools: [{ toolExport: "runReport", workflow: true }],
+  });
+  const files = new Map([
+    [
+      "tool.ts",
+      'export { default as runReport } from "@/agent/tools/runReport";',
+    ],
+  ]);
+  const entry = "agent/tools/runReport.ts";
+  expect(() => compileItem(tool, files)).toThrow(entry);
+  files.set(entry, "export const runReport = {};");
+  expect(() => compileItem(tool, files)).toThrow("expected export default");
+  files.set(entry, "export default {};");
+  expect(() => compileItem(tool, files)).not.toThrow();
 });
 
 test("validate plugin entries and detect reserved descriptor targets", () => {

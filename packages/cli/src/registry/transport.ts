@@ -5,7 +5,7 @@
 let pending: Promise<void> = Promise.resolve();
 const REDIRECT_STATUS_START = 300;
 const REDIRECT_STATUS_END = 400;
-const requireSecure = (url: string, redirect = false): void => {
+export const requireSecure = (url: string, redirect = false): void => {
   const parsed = new URL(url);
   if (parsed.protocol === "https:") {
     return;

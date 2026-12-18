@@ -164,7 +164,11 @@ const providerIssues = (
         `${definition.id} requires native Python and Node processes. Choose Automatic, Vercel Sandbox or Docker in Agent.`
       );
     }
-    issues.push(...mediaIssues(definition, gateway));
+    // Missing and unknown gateways have their own diagnostics. The CLI checks
+    // deferred providers against the fetched item during installation.
+    if (gateway) {
+      issues.push(...mediaIssues(definition, gateway));
+    }
   }
   return issues;
 };
@@ -272,7 +276,8 @@ const requestedSelection = (input: Readonly<InstallationSelection>) => {
 };
 export const resolveInstallationSelection = (
   input: Readonly<InstallationSelection>,
-  catalog: readonly InstallationCatalogItem[]
+  catalog: readonly InstallationCatalogItem[],
+  options: { deferProvider?: (address: string) => boolean } = {}
 ) => {
   const requested = requestedSelection(input);
   const selection = installationSelectionSchema.parse(requested);
@@ -361,10 +366,17 @@ export const resolveInstallationSelection = (
   for (const id of requested.tools) {
     choose(id, "tool");
   }
-  const gatewayItem = choose(requested.gateway, "gateway");
+  const provider = (
+    address: string | undefined,
+    kind: "gateway" | "sandbox"
+  ) =>
+    address !== undefined && options.deferProvider?.(address) === true
+      ? undefined
+      : choose(address, kind);
+  const gatewayItem = provider(requested.gateway, "gateway");
   const gateway = gatewayItem?.definition;
   const storage = choose(requested.storage?.source, "storage")?.definition;
-  const sandboxItem = choose(requested.sandbox, "sandbox");
+  const sandboxItem = provider(requested.sandbox, "sandbox");
   const sandbox = sandboxItem?.definition;
   if (gatewayItem) {
     selection.gateway = catalogItemAddress(gatewayItem);
