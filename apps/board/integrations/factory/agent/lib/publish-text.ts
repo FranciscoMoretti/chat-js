@@ -1,16 +1,19 @@
 import { createHash } from "node:crypto";
 
-const boardPartSize = 9_000;
-type BoardReply = (thread: string, message: { id: string; text: string }) => Promise<unknown>;
+const boardPartSize = 9000;
+type BoardReply = (
+  thread: string,
+  message: { id: string; text: string }
+) => Promise<unknown>;
 
-export async function publishBoardText(input: {
+export const publishBoardText = async (input: {
   sessionId: string;
   turnId: string;
   thread: string;
   text: string;
   label?: "Report";
   reply: BoardReply;
-}) {
+}) => {
   const key = createHash("sha256")
     .update(JSON.stringify([input.sessionId, input.turnId]))
     .digest("hex");
@@ -23,7 +26,7 @@ export async function publishBoardText(input: {
       /[\uD800-\uDBFF]/u.test(input.text.charAt(end - 1))
     ) {
       // Keep a Unicode character together at the part boundary.
-      end++;
+      end += 1;
     }
     const content = input.text.slice(offset, end);
     const text =
@@ -32,24 +35,24 @@ export async function publishBoardText(input: {
         : content;
     const message = { id: `board-answer-${key}-${part}`, text };
     try {
+      // oxlint-disable-next-line no-await-in-loop -- Board displays message parts in write order.
       await input.reply(input.thread, message);
     } catch (error) {
       // A lost HTTP response may follow a successful write. Reuse the exact reply ID and bytes.
       const status =
         error instanceof Error && "status" in error ? error.status : undefined;
-      if (
-        !(
-          error instanceof TypeError ||
-          status === 408 ||
-          status === 429 ||
-          (typeof status === "number" && status >= 500)
-        )
-      ) {
+      if (!(
+        error instanceof TypeError ||
+        status === 408 ||
+        status === 429 ||
+        (typeof status === "number" && status >= 500)
+      )) {
         throw error;
       }
+      // oxlint-disable-next-line no-await-in-loop -- Retry the same part before advancing the reply cursor.
       await input.reply(input.thread, message);
     }
     offset = end;
-    part++;
+    part += 1;
   }
-}
+};

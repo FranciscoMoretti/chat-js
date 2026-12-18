@@ -15,10 +15,10 @@ export const generateEveFollowupSuggestions = async (
   context: FollowupContext,
   scope: ModelCallScope & { readonly turnId: string; readonly eventId: string }
 ): Promise<void> => {
-  if (
-    !(agentConfig.tools.followupSuggestions.enabled && context.assistant.trim())
-  ) {
-    return undefined;
+  if (!(
+    agentConfig.tools.followupSuggestions.enabled && context.assistant.trim()
+  )) {
+    return;
   }
   const modelId = agentConfig.tools.followupSuggestions.default;
   try {

@@ -180,12 +180,10 @@ const referenceEveFiles = async (
         )
       );
     const conversation = conversationRows.at(FIRST_ROW_INDEX);
-    if (
-      !(
-        conversation &&
-        ["creating", "uncertain", "bound"].includes(conversation.state)
-      )
-    ) {
+    if (!(
+      conversation &&
+      ["creating", "uncertain", "bound"].includes(conversation.state)
+    )) {
       throw new Error("Conversation is unavailable for attachments.");
     }
     const files = await tx

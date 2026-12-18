@@ -67,12 +67,10 @@ const importBindings = (source: string, file: string) => {
     }
   };
   const recordLoader = (node: ts.CallExpression) => {
-    if (
-      !(
-        node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-        (ts.isIdentifier(node.expression) && node.expression.text === "require")
-      )
-    ) {
+    if (!(
+      node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      (ts.isIdentifier(node.expression) && node.expression.text === "require")
+    )) {
       return;
     }
     const argument = node.arguments.at(0);

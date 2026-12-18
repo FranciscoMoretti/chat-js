@@ -8,16 +8,18 @@ import type { UseChatHelpers } from "@ai-sdk/react";
 import type { UseThreadHelpers } from "#thread-source/react";
 import { useThread } from "#thread-source/react";
 
+declare function checkType(value: unknown): void;
+
 declare const messageId: string;
 
-const useCompatibilityCheck = (): UseThreadHelpers => {
+export const useCompatibilityCheck = (): UseThreadHelpers => {
   const thread = useThread();
   const chatCompatible: Omit<
     UseChatHelpers<UIMessage>,
     "addToolResult"
   > = thread;
 
-  void chatCompatible.messages;
+  checkType(chatCompatible.messages);
   void chatCompatible.sendMessage({ text: "hello" });
   chatCompatible.setMessages(
     <TMessages extends readonly ReadonlyMessageValue<UIMessage>[]>(
@@ -31,9 +33,9 @@ const useCompatibilityCheck = (): UseThreadHelpers => {
   thread.tree.getChildren(null);
   thread.tree.getSiblings(messageId);
   void thread.tree.stopAll();
-  void thread.tree.activeRuns;
-  void thread.tree.runs;
-  void thread.tree.status;
+  checkType(thread.tree.activeRuns);
+  checkType(thread.tree.runs);
+  checkType(thread.tree.status);
   thread.tree.setActiveRun(messageId);
   thread.tree.getRunForMessage(messageId);
   thread.tree.getSnapshot();
@@ -48,7 +50,7 @@ class StateBackedThread extends AbstractThread {
   }
 }
 
-const useExternalThreadCheck = (): {
+export const useExternalThreadCheck = (): {
   defaultThread: UseThreadHelpers;
   stateBackedThread: UseThreadHelpers;
 } => {
@@ -62,17 +64,13 @@ const useExternalThreadCheck = (): {
   return { defaultThread, stateBackedThread };
 };
 
-const useInvalidOwnershipChecks = (): void => {
+export const useInvalidOwnershipChecks = (): void => {
   const state = new MemoryThreadState();
   // @ts-expect-error Thread uses its own memory-backed state.
-  void new Thread({ state });
+  checkType(new Thread({ state }));
   // @ts-expect-error useThread accepts a thread, not a chat projection.
   useThread({ chat: new Thread() });
 };
-
-void useCompatibilityCheck;
-void useExternalThreadCheck;
-void useInvalidOwnershipChecks;
 
 // The SDK constructs canonical messages; arbitrary subtype fields and narrowed
 // identifiers/roles/part tuples cannot be promised by the threaded engine.
@@ -84,84 +82,76 @@ type ExtendedMessage = LabeledMessage & {
   parts: [{ type: "text"; text: string }];
 };
 
-const useCanonicalMetadataCheck = (): void => {
+export const useCanonicalMetadataCheck = (): void => {
   const labeled = new Thread<LabeledMessage>();
   const helpers = useThread({ thread: labeled });
   const [message] = helpers.messages;
   const label: string | undefined = message?.metadata?.label;
-  void label;
+  checkType(label);
 };
 
-const useUnsupportedShapeChecks = (): void => {
+export const useUnsupportedShapeChecks = (): void => {
   const [message] = new Thread<ExtendedMessage>().getSnapshot().messages;
   // @ts-expect-error The SDK does not construct arbitrary required extensions.
-  void message.tenant;
+  checkType(message.tenant);
   // @ts-expect-error Generated IDs retain the SDK string contract.
   const narrowedId: `tenant-${string}` = message.id;
   // @ts-expect-error The SDK can also construct assistant messages.
   const narrowedRole: "user" = message.role;
   // @ts-expect-error Streaming messages do not guarantee a fixed text tuple.
   const fixedParts: [{ type: "text"; text: string }] = message.parts;
-  void narrowedId;
-  void narrowedRole;
-  void fixedParts;
+  checkType(narrowedId);
+  checkType(narrowedRole);
+  checkType(fixedParts);
 };
 
-const useNormalizedHookCheck = (): void => {
+export const useNormalizedHookCheck = (): void => {
   const helpers = useThread({ thread: new Thread<ExtendedMessage>() });
   const [message] = helpers.messages;
   // @ts-expect-error Hooks must not reintroduce the unsupported extension.
-  void message?.tenant;
+  checkType(message?.tenant);
 };
 
-void useCanonicalMetadataCheck;
-void useUnsupportedShapeChecks;
-void useNormalizedHookCheck;
-
 declare const labeledInitialMessages: LabeledMessage[];
-const useInitialMessageInferenceCheck = (): void => {
+export const useInitialMessageInferenceCheck = (): void => {
   const inferred = new Thread({ messages: labeledInitialMessages });
   const [message] = inferred.getSnapshot().messages;
   const label: string | undefined = message?.metadata?.label;
-  void label;
+  checkType(label);
 };
-void useInitialMessageInferenceCheck;
 
 type RichMessage = UIMessage<
   { label: string },
   { progress: { percent: number } },
   { search: { input: { query: string }; output: { results: string[] } } }
 >;
-const useCanonicalDataCheck = (): void => {
+export const useCanonicalDataCheck = (): void => {
   const [message] = new Thread<RichMessage>().getSnapshot().messages;
   for (const part of message.parts) {
     if (part.type === "data-progress") {
       const percent: number = part.data.percent;
-      void percent;
+      checkType(percent);
     }
   }
 };
-const useCanonicalToolsCheck = (): void => {
+export const useCanonicalToolsCheck = (): void => {
   const [message] = new Thread<RichMessage>().getSnapshot().messages;
   for (const part of message.parts) {
     if (part.type === "tool-search" && part.state === "output-available") {
       const results: string[] = part.output.results;
       const query: string = part.input.query;
-      void results;
-      void query;
+      checkType(results);
+      checkType(query);
     }
   }
 };
-void useCanonicalDataCheck;
-void useCanonicalToolsCheck;
 
 const TYPE_PARAMETER_INDEX = 0;
 
 declare const constructorFinishEvent: Parameters<
   NonNullable<ThreadInit<ExtendedMessage>["onFinish"]>
 >[typeof TYPE_PARAMETER_INDEX];
-const useCanonicalConstructorCallbackCheck = (): void => {
+export const useCanonicalConstructorCallbackCheck = (): void => {
   // @ts-expect-error Constructor callbacks also receive canonical SDK messages.
-  void constructorFinishEvent.message.tenant;
+  checkType(constructorFinishEvent.message.tenant);
 };
-void useCanonicalConstructorCallbackCheck;

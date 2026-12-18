@@ -419,6 +419,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   ).toBe(false);
   await expectFactoryVersions(cwd);
   await run(cwd, ["bun", "run", "test:types"]);
+  await run(cwd, ["bun", "run", "lint"]);
 
   registryAvailable = false;
   try {

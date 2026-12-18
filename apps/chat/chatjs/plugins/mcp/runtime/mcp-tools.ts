@@ -46,7 +46,7 @@ const modelToolName = (name: string): string => {
   if (VALID_TOOL_NAME.test(name)) {
     return name;
   }
-  return `${name.replace(UNSAFE_TOOL_NAME, "_").slice(FIRST_CHARACTER_INDEX, TOOL_NAME_PREFIX_LENGTH)}_${createHash("sha256").update(name).digest("hex").slice(FIRST_CHARACTER_INDEX, TOOL_NAME_HASH_LENGTH)}`;
+  return `${name.replaceAll(UNSAFE_TOOL_NAME, "_").slice(FIRST_CHARACTER_INDEX, TOOL_NAME_PREFIX_LENGTH)}_${createHash("sha256").update(name).digest("hex").slice(FIRST_CHARACTER_INDEX, TOOL_NAME_HASH_LENGTH)}`;
 };
 
 const withAbort = async <T>(
@@ -105,13 +105,11 @@ const assertConnector = (
     | "requireApproval"
   >
 > => {
-  if (
-    !(
-      installedPlugins.has("mcp") &&
-      connector?.enabled === true &&
-      (connector.userId === ownerId || connector.userId === null)
-    )
-  ) {
+  if (!(
+    installedPlugins.has("mcp") &&
+    connector?.enabled === true &&
+    (connector.userId === ownerId || connector.userId === null)
+  )) {
     throw new Error("MCP connector is unavailable.");
   }
   requireMcpCredentials();
@@ -194,13 +192,11 @@ const discoverEveMcpTools = async (
     remoteName: string;
   })[]
 > => {
-  if (
-    !(
-      typeof ownerId === "string" &&
-      ownerId !== "" &&
-      installedPlugins.has("mcp")
-    )
-  ) {
+  if (!(
+    typeof ownerId === "string" &&
+    ownerId !== "" &&
+    installedPlugins.has("mcp")
+  )) {
     return [];
   }
   requireMcpCredentials();

@@ -92,7 +92,7 @@ test("model settings list every available model", async () => {
         .element();
       const viewport = toggle.closest('[data-slot="scroll-area-viewport"]');
       if (!(viewport instanceof HTMLElement)) {
-        throw new Error(
+        throw new TypeError(
           "Model preferences must remain inside their scroll area"
         );
       }

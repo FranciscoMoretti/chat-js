@@ -194,9 +194,11 @@ const updateApplicationImports = async (root: string, directory: string) => {
 const normalizeSpinnerProps = async (root: string) => {
   const filename = path.join(root, "components", "ui", "spinner.tsx");
   const source = await readFile(filename, "utf-8").catch((error: unknown) => {
-    if (
-      !(error instanceof Error && "code" in error && error.code === "ENOENT")
-    ) {
+    if (!(
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "ENOENT"
+    )) {
       throw error;
     }
     return null;

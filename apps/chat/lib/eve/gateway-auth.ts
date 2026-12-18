@@ -148,17 +148,10 @@ export const authenticateEveGateway = async (
     }
   } else if (!(path === "/eve/v1/session" && request.method === "POST")) {
     const policy = gatewaySessionPolicy(path, request.method);
-    if (
-      !(
-        policy &&
-        (await ownsGatewaySession(
-          owner,
-          policy.sessionId,
-          path,
-          request.method
-        ))
-      )
-    ) {
+    if (!(
+      policy &&
+      (await ownsGatewaySession(owner, policy.sessionId, path, request.method))
+    )) {
       return null;
     }
   }

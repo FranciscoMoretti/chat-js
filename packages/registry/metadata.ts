@@ -108,7 +108,7 @@ const toolDefinitionSchema = toolDefinitionBase
         ? item.uiBase !== undefined
         : item.uiBase === undefined,
     {
-      message:
+      error:
         "UI-specific tools require contractVersion 2 and an explicit uiBase",
     }
   )
@@ -121,12 +121,12 @@ const toolDefinitionSchema = toolDefinitionBase
     ) =>
       (item.slot ?? "") === "" ||
       item.tools.every((tool) => tool.workflow !== true),
-    { message: "Provider slots require ordinary native tools" }
+    { error: "Provider slots require ordinary native tools" }
   )
   .refine(
     (item: Readonly<{ slot?: string; tools: readonly unknown[] }>) =>
       (item.slot ?? "") === "" || item.tools.length === PROVIDER_TOOL_COUNT,
-    { message: "A provider slot must register exactly one tool" }
+    { error: "A provider slot must register exactly one tool" }
   );
 
 type ToolDefinition = z.infer<typeof toolDefinitionSchema>;

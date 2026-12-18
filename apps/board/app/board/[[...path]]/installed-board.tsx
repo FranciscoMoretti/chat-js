@@ -7,11 +7,14 @@ import { FactoryBoard } from "@/components/factory-board/factory-board";
 import { useAccountControl } from "@/components/sidebar-user-nav";
 import { SessionProvider } from "@/providers/session-provider";
 
-type InstalledBoardProps = Pick<ComponentProps<typeof FactoryBoard>, "initialLocation" | "channelPrefix">;
+type InstalledBoardProps = Pick<
+  ComponentProps<typeof FactoryBoard>,
+  "initialLocation" | "channelPrefix"
+>;
 
-const SignedInBoard = (props: InstalledBoardProps) => {
-  return <FactoryBoard {...props} account={useAccountControl()} />;
-};
+const SignedInBoard = (props: InstalledBoardProps) => (
+  <FactoryBoard {...props} account={useAccountControl()} />
+);
 
 export const InstalledBoard = (props: InstalledBoardProps) => (
   <SessionProvider>

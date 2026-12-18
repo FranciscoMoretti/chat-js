@@ -1,41 +1,51 @@
 import { z } from "zod";
 
 export const wakeContext = z.object({
-  board: z.object({ thread: z.string().min(1), directMention: z.boolean().optional() }),
+  board: z.object({
+    thread: z.string().min(1),
+    directMention: z.boolean().optional(),
+  }),
 });
 
-type Auth = { attributes: Readonly<Record<string, string | readonly string[]>> } | null | undefined;
+type Auth =
+  | { attributes: Readonly<Record<string, string | readonly string[]>> }
+  | null
+  | undefined;
 
 /** The thread a session works on, or null for one the board didn't start. */
-export function threadOf(session: { auth: { current: Auth; initiator: Auth } }): string | null {
+export const threadOf = (session: {
+  auth: { current: Auth; initiator: Auth };
+}): string | null => {
   for (const auth of [session.auth.current, session.auth.initiator]) {
     const thread = auth?.attributes.boardThread;
-    if (typeof thread === "string" && thread) return thread;
+    if (typeof thread === "string" && thread) {
+      return thread;
+    }
   }
   return null;
-}
+};
 
-type Identity = {
+interface Identity {
   attributes: Readonly<Record<string, string | readonly string[]>>;
   authenticator: string;
   principalId: string;
   principalType: string;
-};
+}
 
-export function authenticatedBoardThread(session: {
+export const authenticatedBoardThread = (session: {
   parent?: unknown;
   auth: { current: Identity | null; initiator: Identity | null };
-}): string | undefined {
+}): string | undefined => {
   const { current, initiator } = session.auth;
   if (
-    session.parent ||
+    Boolean(session.parent) ||
     !current ||
     !initiator ||
     current.principalId !== initiator.principalId ||
     current.authenticator !== initiator.authenticator ||
     current.principalType !== initiator.principalType
   ) {
-    return;
+    return undefined;
   }
   const local =
     current.authenticator === "factory-board" &&
@@ -52,4 +62,5 @@ export function authenticatedBoardThread(session: {
   ) {
     return thread;
   }
-}
+  return undefined;
+};

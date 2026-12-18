@@ -12,12 +12,14 @@ export const inputSchema = z.object({
   args: z
     .array(z.string())
     .describe(
-      'vb\'s arguments, one per item, as you\'d type them after vb: ["read", "42"], ["reply", "42", "on it", "--attach", "~/shot.png"], ["label", "42", "kind=bug"], ["channels", "project-factory"].',
+      'vb\'s arguments, one per item, as you\'d type them after vb: ["read", "42"], ["reply", "42", "on it", "--attach", "~/shot.png"], ["label", "42", "kind=bug"], ["channels", "project-factory"].'
     ),
 });
 
 /** What the agent may do on the board, and where: read, post, react and label in this factory's channels. */
-export const AGENT_CAN = { [`${channel()}/`]: ["read", "post", "react", "label"] } as const;
+export const AGENT_CAN = {
+  [`${channel()}/`]: ["read", "post", "react", "label"],
+} as const;
 
 /**
  * The agent on `board`: this deployment itself, held to its own channels. The deployment may do
@@ -26,24 +28,30 @@ export const AGENT_CAN = { [`${channel()}/`]: ["read", "post", "react", "label"]
  * and its grants are refused there, not here. `null` says no profile, whatever `BOARD_PROFILE`
  * names in the environment: under a profile its own replies would read as someone else's, and wake it.
  */
-export const agentBoard = (board: Board): Board => board.as(null, { can: AGENT_CAN });
+export const agentBoard = (board: Board): Board =>
+  board.as(null, { can: AGENT_CAN });
 
 /** Only a canonical post to a channel in our namespace starts a thread unambiguously. */
-export function directTurnRefusals(args: readonly string[]) {
-  return args[0] === "post" && args[1]?.startsWith(`${channel()}/`) ? ["reply"] : ["reply", "post"];
-}
+export const directTurnRefusals = (args: readonly string[]) =>
+  args[0] === "post" && args[1]?.startsWith(`${channel()}/`)
+    ? ["reply"]
+    : ["reply", "post"];
 
 /** The sandbox's home, where clones and skills live. */
 export const SANDBOX_HOME = "/home/vercel-sandbox";
 
 /** A path as the model writes it: `~/…` and `$HOME/…` are in the sandbox's home, as its file tools read them. */
-export const sandboxPath = (path: string, home = SANDBOX_HOME) => path.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/, home);
+export const sandboxPath = (path: string, home = SANDBOX_HOME) =>
+  path.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/u, home);
 
 /** The sandbox's files, for --attach and download. */
-export type SandboxFiles = {
-  readBinaryFile(options: { path: string }): PromiseLike<Uint8Array | null>;
-  writeBinaryFile(options: { path: string; content: Uint8Array }): PromiseLike<void>;
-};
+export interface SandboxFiles {
+  readBinaryFile: (options: { path: string }) => PromiseLike<Uint8Array | null>;
+  writeBinaryFile: (options: {
+    path: string;
+    content: Uint8Array;
+  }) => PromiseLike<void>;
+}
 
 /**
  * Runs a vb command as the agent, and says what it printed, as bash would: stdout, then stderr, then
@@ -54,21 +62,38 @@ export type SandboxFiles = {
  * derives the same token, with no store, and so does the thread's next session when this one ends.
  * The board takes 32 bytes, so it's the SHA-256 of `holder`.
  */
-export async function runVb(board: Board, args: string[], files: () => Promise<SandboxFiles>, holder: string, refuse?: string[]): Promise<{ ok: boolean; text: string }> {
+export const runVb = async (
+  board: Board,
+  args: string[],
+  files: () => Promise<SandboxFiles>,
+  holder: string,
+  refuse?: string[]
+): Promise<{ ok: boolean; text: string }> => {
   const { code, stdout, stderr } = await vb(board, args, {
     refuse,
     claimToken: createHash("sha256").update(holder).digest("base64url"),
-    readFile: async (path) => (await files()).readBinaryFile({ path: sandboxPath(path) }),
+    readFile: async (path) => {
+      const sandbox = await files();
+      return await sandbox.readBinaryFile({ path: sandboxPath(path) });
+    },
     writeFile: async (path, content, options?: { exclusive?: boolean }) => {
       const sandbox = await files();
       const at = sandboxPath(path);
       // vb asks for this when the name came from the attachment: never replace a file the sandbox has.
-      if (options?.exclusive && (await sandbox.readBinaryFile({ path: at })) !== null) {
-        throw Object.assign(new Error(`${path} already exists`), { code: "EEXIST" });
+      if (
+        options?.exclusive === true &&
+        (await sandbox.readBinaryFile({ path: at })) !== null
+      ) {
+        throw Object.assign(new Error(`${path} already exists`), {
+          code: "EEXIST",
+        });
       }
       await sandbox.writeBinaryFile({ path: at, content });
     },
   });
-  const text = [stdout.trimEnd(), stderr.trimEnd(), code === 0 ? "" : `(exit ${code})`].filter(Boolean).join("\n") || "(no output)";
+  const text =
+    [stdout.trimEnd(), stderr.trimEnd(), code === 0 ? "" : `(exit ${code})`]
+      .filter(Boolean)
+      .join("\n") || "(no output)";
   return { ok: code === 0, text };
-}
+};

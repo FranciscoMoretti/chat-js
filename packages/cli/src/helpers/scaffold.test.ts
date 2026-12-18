@@ -358,7 +358,7 @@ describe("scaffoldFromTemplate", (): void => {
       await readFile(pathModule.join(destination, "package.json"), "utf-8")
     );
     expect(lintManifest).toMatchObject({
-      devDependencies: { "oxlint-tsgolint": "7.0.2004" },
+      devDependencies: { "oxlint-tsgolint": "7.1.2000" },
       scripts: {
         lint: "next typegen . && ultracite check . --type-aware --report-unused-disable-directives-severity error",
       },

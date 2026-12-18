@@ -288,13 +288,11 @@ const scaffoldFromTemplate = async (
       // oxlint-disable-next-line eslint/no-await-in-loop -- Remove children before their empty parents.
       await rmdir(pathModule.join(destination, directory));
     } catch (error) {
-      if (
-        !(
-          error instanceof Error &&
-          "code" in error &&
-          ["ENOENT", "ENOTEMPTY", "EEXIST"].includes(String(error.code))
-        )
-      ) {
+      if (!(
+        error instanceof Error &&
+        "code" in error &&
+        ["ENOENT", "ENOTEMPTY", "EEXIST"].includes(String(error.code))
+      )) {
         throw error;
       }
     }

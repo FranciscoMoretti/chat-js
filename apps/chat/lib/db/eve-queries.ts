@@ -928,13 +928,11 @@ const createEveConversation = async (
           if (binding) {
             throw new EveDispatchUnknownError();
           }
-          if (
-            !(
-              hasQueryRow(current) &&
-              current.creationKind === "message" &&
-              (current.state === "creating" || current.state === "uncertain")
-            )
-          ) {
+          if (!(
+            hasQueryRow(current) &&
+            current.creationKind === "message" &&
+            (current.state === "creating" || current.state === "uncertain")
+          )) {
             throw new CreationConflictError(
               "This conversation can no longer be created."
             );
@@ -991,7 +989,7 @@ const updateEveConversationMetadata = async (
     isPinned?: boolean;
   }>
 ): Promise<Pick<ConversationRow, "id"> | undefined> => {
-  let titleStatus: "manual" | undefined = undefined;
+  let titleStatus: "manual" | undefined;
   if (isNonemptyString(updates.title)) {
     titleStatus = "manual";
   }

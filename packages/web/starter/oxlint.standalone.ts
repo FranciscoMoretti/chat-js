@@ -26,9 +26,26 @@ export default defineConfig({
   ],
   options: { typeAware: true },
   overrides: [
-    // EVE uses discovered tool filenames verbatim as public tool IDs.
+    // EVE discovers tools by filename, including overrides of its built-in tools.
     {
-      files: ["agent/tools/deepResearch.ts"],
+      files: [
+        "agent/tools/deepResearch.ts",
+        "agent/tools/edit_file.ts",
+        "agent/tools/read_file.ts",
+        "agent/tools/web_fetch.ts",
+        "agent/tools/web_search.ts",
+        "agent/tools/write_file.ts",
+        "integrations/factory/agent/tools/deepResearch.ts",
+        "integrations/factory/agent/tools/edit_file.ts",
+        "integrations/factory/agent/tools/end_turn.ts",
+        "integrations/factory/agent/tools/github_issue.ts",
+        "integrations/factory/agent/tools/read_file.ts",
+        "integrations/factory/agent/tools/read_fixture_policy.ts",
+        "integrations/factory/agent/tools/setup_steps.ts",
+        "integrations/factory/agent/tools/web_fetch.ts",
+        "integrations/factory/agent/tools/web_search.ts",
+        "integrations/factory/agent/tools/write_file.ts",
+      ],
       rules: { "unicorn/filename-case": "off" },
     },
   ],

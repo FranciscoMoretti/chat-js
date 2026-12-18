@@ -9,9 +9,22 @@ export default defineTool({
   ...bash,
   async *execute(input, ctx) {
     const thread = threadOf(ctx.session);
-    if (thread && (!isLocalBoardServer() || process.env.FACTORY_LOCAL_SANDBOX === "1")) await give(ctx, thread);
+    if (
+      thread !== null &&
+      thread !== "" &&
+      (!isLocalBoardServer() || process.env.FACTORY_LOCAL_SANDBOX === "1")
+    ) {
+      await give(ctx, thread);
+    }
     const output = await bash.execute(input, ctx);
-    if (Symbol.asyncIterator in Object(output)) yield* output as AsyncIterable<never>;
-    else yield output as never;
+    if (
+      typeof output === "object" &&
+      output !== null &&
+      Symbol.asyncIterator in output
+    ) {
+      yield* output;
+    } else {
+      yield output;
+    }
   },
 });

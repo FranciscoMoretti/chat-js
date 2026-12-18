@@ -10,8 +10,11 @@ import { productionEnvironment } from "../sandbox";
 // the page is named from the deployment's own token, a dev server's from the one it pulled.
 export default defineDynamic(async (ctx) => {
   const thread = threadOf(ctx.session);
-  if (!thread) return null;
-  const token = (await ownToken().catch(() => null)) ?? process.env.VERCEL_OIDC_TOKEN ?? "";
+  if (thread === null || thread === "") {
+    return null;
+  }
+  const token =
+    (await ownToken().catch(() => null)) ?? process.env.VERCEL_OIDC_TOKEN ?? "";
   return defineInstructions({
     content: `${INSTRUCTIONS}\n\n${repositoryGuidance(productionEnvironment !== undefined)}\n\n${secrets(envVarsPage(projectOf(token)))}`,
   });

@@ -156,13 +156,13 @@ const highlightSearchExcerpt = (
       terms.push({
         prefix: Boolean(token.groups.prefix),
         text: token.groups.term
-          .replace(escapedQueryCharacter, "$1")
+          .replaceAll(escapedQueryCharacter, "$1")
           .replaceAll("''", "'"),
       });
     }
     negateNext = false;
   }
-  return excerpt.replace(markedWord, (marked, word: string) => {
+  return excerpt.replaceAll(markedWord, (marked, word: string) => {
     const normalized = words[word] ?? word;
     const lengths = terms
       .filter(

@@ -76,7 +76,7 @@ const readResponse = async (url: URL, signal: AbortSignal) => {
   const events: unknown[] = await pending;
   const [res] = events;
   if (!(res instanceof IncomingMessage)) {
-    throw new Error("The registry returned an invalid response.");
+    throw new TypeError("The registry returned an invalid response.");
   }
   req.on("error", (error) => {
     res.destroy(error);

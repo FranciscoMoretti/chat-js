@@ -55,12 +55,12 @@ export const renderBoardApplication = (
   app: ReadonlyInput<BoardAppSelection>,
   directSlack: boolean,
   target: HostingTarget = "vercel"
-): string => `type ApplicationConfig = {
+): string => `interface ApplicationConfig {
   slackDelivery: "board" | "eve";
   boardBackend: "managed" | "postgres";
   boardHosting: "vercel" | "self-hosted";
   dependencies: readonly ("database" | "board")[];
-};
+}
 
 export const application: ApplicationConfig = {
   slackDelivery: "${directSlack ? "eve" : "board"}",
@@ -252,7 +252,7 @@ const prepareBoardWorker = async (
     await mkdir(hooks, { recursive: true });
     await writeFile(
       path.join(hooks, "reports.ts"),
-      `import { reportHook } from "../lib/report-hook";\nexport default reportHook(${JSON.stringify(reportTools)});\n`
+      `import { reportHook } from "../lib/report-hook";\n\nexport default reportHook(${JSON.stringify(reportTools)});\n`
     );
   }
   if (!files.length) {

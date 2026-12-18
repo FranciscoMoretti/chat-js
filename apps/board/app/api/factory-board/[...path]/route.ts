@@ -1,7 +1,10 @@
 import { factory } from "@/integrations/factory/lib/board/factory";
 import { boardAccount } from "@/integrations/factory/lib/board-account";
 import { boardMembership } from "@/integrations/factory/lib/board-membership";
-import { boardOriginResponse, boardWriteOriginMatches } from "@/integrations/factory/lib/board-origin";
+import {
+  boardOriginResponse,
+  boardWriteOriginMatches,
+} from "@/integrations/factory/lib/board-origin";
 import { channel } from "@/integrations/factory/lib/project";
 import { auth } from "@/lib/auth";
 
@@ -40,12 +43,14 @@ const limitedBody = async (request: Request, limit: number) => {
   let bytes = 0;
   try {
     while (true) {
+      // oxlint-disable-next-line no-await-in-loop -- Read the stream one chunk at a time to enforce the byte limit.
       const { value, done } = await reader.read();
       if (done) {
         break;
       }
       bytes += value.byteLength;
       if (bytes > limit) {
+        // oxlint-disable-next-line no-await-in-loop -- Cancel the oversized stream before releasing its reader.
         await reader.cancel();
         return null;
       }
@@ -63,18 +68,46 @@ const limitedBody = async (request: Request, limit: number) => {
   return result;
 };
 
-const handle = async (request: Request): Promise<Response> => {
-  const url = new URL(request.url);
-  const path = url.pathname.slice(apiPrefix.length);
-  const reading = request.method === "GET";
-  const attachment = reading && attachmentPath.test(path);
-  const eventStream = reading && path === "/events";
-  if (reading ? !attachment && !reads.test(path) : !writes.test(path)) {
-    return error(404, "not_found", "This Board operation is unavailable.");
+const boardResponseHeaders = (incoming: Headers, attachment: boolean) => {
+  const responseHeaders = new Headers(sharedHeaders);
+  for (const key of [
+    "content-type",
+    "content-disposition",
+    "accept-ranges",
+    "content-range",
+  ]) {
+    const value = incoming.get(key);
+    if (value !== null) {
+      responseHeaders.set(key, value);
+    }
   }
+  if (attachment) {
+    responseHeaders.set("content-security-policy", "sandbox");
+    if (!inlineMedia.test(responseHeaders.get("content-type") ?? "")) {
+      responseHeaders.set("content-type", "application/octet-stream");
+      if (
+        responseHeaders.get("content-disposition")?.startsWith("attachment") !==
+        true
+      ) {
+        responseHeaders.set("content-disposition", "attachment");
+      }
+    }
+  }
+  return responseHeaders;
+};
+
+const checkOrigin = (
+  request: Request,
+  url: URL,
+  {
+    reading,
+    attachment,
+    eventStream,
+  }: { reading: boolean; attachment: boolean; eventStream: boolean }
+) => {
   const site = request.headers.get("sec-fetch-site");
   if (
-    (site && site !== "same-origin") ||
+    (site !== null && site !== "" && site !== "same-origin") ||
     (!attachment &&
       !eventStream &&
       request.headers.get("x-factory-board") !== "1") ||
@@ -82,40 +115,9 @@ const handle = async (request: Request): Promise<Response> => {
   ) {
     return error(403, "forbidden", "Open the Board from this app.");
   }
-  const blocked = boardOriginResponse(url, request.headers);
-  if (blocked) {
-    return blocked;
-  }
-  const session = await auth.api.getSession({
-    headers: request.headers,
-    query: { disableCookieCache: true },
-  });
-  if (!session?.user) {
-    return error(401, "unauthorized", "Sign in to open Board.");
-  }
-
-  if (!boardMembership(session.user)) {
-    return error(403, "forbidden", "This account has not been invited to the Board.");
-  }
-  const account = await boardAccount(session.user);
-  const profile = account.avatar
-    ? { name: account.handle, avatar: account.avatar }
-    : account.handle;
-  if (path === "/channels" && reading) {
-    url.searchParams.set("prefix", prefix);
-  }
-  if (path === "/events" && !url.searchParams.has("channel")) {
-    url.searchParams.set("channel", prefix);
-  }
-  const body = reading
-    ? undefined
-    : await limitedBody(
-        request,
-        path === "/attachments" ? 4 * 1024 * 1024 : 1024 * 1024
-      );
-  if (body === null) {
-    return error(413, "too_large", "This Board request is too large.");
-  }
+  return boardOriginResponse(url, request.headers);
+};
+const boardRequestHeaders = (request: Request) => {
   const headers: Record<string, string> = {};
   for (const key of [
     "accept",
@@ -129,37 +131,73 @@ const handle = async (request: Request): Promise<Response> => {
       headers[key] = value;
     }
   }
+  return headers;
+};
+
+const handle = async (request: Request): Promise<Response> => {
+  const url = new URL(request.url);
+  const path = url.pathname.slice(apiPrefix.length);
+  const reading = request.method === "GET";
+  const attachment = reading && attachmentPath.test(path);
+  const eventStream = reading && path === "/events";
+  if (reading ? !attachment && !reads.test(path) : !writes.test(path)) {
+    return error(404, "not_found", "This Board operation is unavailable.");
+  }
+  const blocked = checkOrigin(request, url, {
+    reading,
+    attachment,
+    eventStream,
+  });
+  if (blocked) {
+    return blocked;
+  }
+  const session = await auth.api.getSession({
+    headers: request.headers,
+    query: { disableCookieCache: true },
+  });
+  if (!session?.user) {
+    return error(401, "unauthorized", "Sign in to open Board.");
+  }
+
+  if (!boardMembership(session.user)) {
+    return error(
+      403,
+      "forbidden",
+      "This account has not been invited to the Board."
+    );
+  }
+  const account = await boardAccount(session.user);
+  const profile =
+    account.avatar === undefined
+      ? account.handle
+      : { name: account.handle, avatar: account.avatar };
+  if (path === "/channels" && reading) {
+    url.searchParams.set("prefix", prefix);
+  }
+  if (eventStream && !url.searchParams.has("channel")) {
+    url.searchParams.set("channel", prefix);
+  }
+  const body = reading
+    ? undefined
+    : await limitedBody(
+        request,
+        path === "/attachments" ? 4 * 1024 * 1024 : 1024 * 1024
+      );
+  if (body === null) {
+    return error(413, "too_large", "This Board request is too large.");
+  }
   try {
     const result = await scoped.request(path + url.search, {
       as: profile,
       body,
-      headers,
+      headers: boardRequestHeaders(request),
       method: request.method,
       signal: request.signal,
     });
-    const responseHeaders = new Headers(sharedHeaders);
-    for (const key of [
-      "content-type",
-      "content-disposition",
-      "accept-ranges",
-      "content-range",
-    ]) {
-      const value = result.headers.get(key);
-      if (value !== null) {
-        responseHeaders.set(key, value);
-      }
-    }
-    if (attachment && result.ok) {
-      responseHeaders.set("content-security-policy", "sandbox");
-      if (!inlineMedia.test(responseHeaders.get("content-type") ?? "")) {
-        responseHeaders.set("content-type", "application/octet-stream");
-        if (
-          !responseHeaders.get("content-disposition")?.startsWith("attachment")
-        ) {
-          responseHeaders.set("content-disposition", "attachment");
-        }
-      }
-    }
+    const responseHeaders = boardResponseHeaders(
+      result.headers,
+      attachment && result.ok
+    );
     return new Response(result.body, {
       status: result.status,
       headers: responseHeaders,
