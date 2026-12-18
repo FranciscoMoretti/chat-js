@@ -39,12 +39,16 @@ interface OpenAICompatibleGatewayOptions {
 | Field | Behavior |
 | --- | --- |
 | `id`, `title` | Match the folder ID and set the name shown in Create. The example builds `public/r/acme-gateway.json`. |
-| `baseURL` | Supply an HTTPS API root without credentials, query or fragment. Local loopback addresses also accept HTTP. Discovery appends `/models` and expects a `data` array with string IDs. |
+| `baseURL` | Supply an HTTPS API root without credentials, query or fragment. HTTP is allowed only for `localhost`, `127.0.0.1` and `[::1]`. |
 | `apiKeyEnv` | Name the server variable containing the token. The user supplies its value in the installed app. |
 | `defaultModel` | Sets all three language roles, all four workflows and the single curated model. Image and video generation are disabled. |
 | `description`, `dependencies`, `registryDependencies` | Optional summary, extra npm packages and other registry items. The builder includes the OpenAI-compatible SDK. |
 
-The builder generates `chatjs/providers/gateway.ts`. To filter a mixed catalog or enrich model names, export `mapModel(raw, model)` from `src/gateway/models.ts`. Return an `AiGatewayModel` to keep a row or `null` to skip it. See the [catalog mapping example](/gateways/build#start-with-an-openai-compatible-api).
+### Model discovery
+
+The generated adapter requests `GET /models` under `baseURL` and reads the response's `data` array. Each row needs a nonempty string `id`. The optional `created` field accepts a number or `null`, and `owned_by` accepts a string or `null`. The adapter skips invalid rows.
+
+To filter a mixed catalog or enrich model names, export `mapModel(raw, model)` from `src/gateway/models.ts`. Return an `AiGatewayModel` to keep a row or `null` to skip it. Discovery fails if a nonempty array yields no models after validation and filtering. An empty array returns an empty catalog. See the [catalog mapping example](/gateways/build#start-with-an-openai-compatible-api).
 
 ## defineGatewayItem
 

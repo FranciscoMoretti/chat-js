@@ -1,7 +1,9 @@
 import {
   mkdir,
+  mkdtemp,
   readFile,
   readdir,
+  rename,
   writeFile,
   lstat,
   rm,
@@ -194,24 +196,34 @@ export const writeRegistry = async (
       "A generated file conflicts with an existing file in public/r."
     );
   }
-  const indexContent = output.get("registry.json");
-  if (indexContent === undefined) {
+  if (!output.has("registry.json")) {
     throw new Error("Missing registry index.");
   }
-  await Promise.all(
-    [...output]
-      .filter(([file]) => file !== "registry.json")
-      .map(async ([file, content]) => {
-        await writeFile(path.join(dir, file), content);
-      })
-  );
-  await Promise.all(
-    previous
-      .filter((file) => owned.has(file.name) && !output.has(file.name))
-      .map(async (file) => {
+  const staging = await mkdtemp(path.join(root, ".chatjs-build-"));
+  try {
+    for (const [file, content] of output) {
+      // oxlint-disable-next-line no-await-in-loop -- Finish all I/O before cleaning up staging on failure.
+      await writeFile(path.join(staging, file), content);
+    }
+    // Retire old files while the old index owns them. Atomically replace
+    // the index before installing new files so a retry can always identify them.
+    for (const file of previous) {
+      if (owned.has(file.name) && !output.has(file.name)) {
+        // oxlint-disable-next-line no-await-in-loop -- Stop at the first failed removal.
         await rm(path.join(dir, file.name));
-      })
-  );
-  // Keep the previous ownership list until every obsolete item is retired.
-  await writeFile(path.join(dir, "registry.json"), indexContent);
+      }
+    }
+    const install = async (name: string) => {
+      await rename(path.join(staging, name), path.join(dir, name));
+    };
+    await install("registry.json");
+    for (const file of output.keys()) {
+      if (file !== "registry.json") {
+        // oxlint-disable-next-line no-await-in-loop -- Never race cleanup with pending renames.
+        await install(file);
+      }
+    }
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
 };
