@@ -1,3 +1,4 @@
+import { commandAppPreset } from "./create-fixtures.mts";
 import { decodeAppPreset } from "../../../packages/registry/app-preset";
 import catalogFixture from "./eve-catalog.fixture.json" with { type: "json" };
 import { parseEveCatalog } from "../../../packages/registry/eve-catalog";
@@ -642,3 +643,150 @@ for (const { tab, last, next } of [
     await expect(first).toBeInViewport({ ratio: 1 });
   });
 }
+
+test("External providers retain their addresses through sharing, export and removal", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  const url = "https://studio.example/r/registry.json";
+  const gateway = url.replace("registry.json", "openai-gateway.json");
+  const sandbox = url.replace("registry.json", "docker-sandbox.json");
+  const model = "studio-chat";
+  const items = [
+    {
+      address: gateway,
+      name: "openai-gateway",
+      title: "Studio Gateway",
+      definition: {
+        contractVersion: 1,
+        id: "openai",
+        kind: "gateway",
+        capabilities: { image: false, video: false },
+        envRequirements: [{ options: [["STUDIO_API_KEY"]] }],
+        optionalEnv: [],
+        defaults: {
+          curatedDefaults: [model],
+          disabledModels: [],
+          providerOrder: [],
+          roles: { fast: model, balanced: model, smart: model },
+          workflows: {
+            chat: model,
+            title: model,
+            pdf: model,
+            chatImageCompatible: model,
+          },
+        },
+      },
+    },
+    {
+      address: sandbox,
+      name: "docker-sandbox",
+      title: "Studio Sandbox",
+      definition: {
+        contractVersion: 1,
+        id: "docker",
+        kind: "sandbox",
+        capabilities: {
+          runtimes: [],
+          cleanup: "eve-session",
+          cancellation: "eve",
+        },
+        envRequirements: [],
+      },
+    },
+  ].map((item) => ({
+    ...item,
+    source: "Studio",
+    description: "External provider",
+    dependencies: [],
+  }));
+  await page.route("**/api/eve-catalog", async (route) => {
+    await route.fulfill({ json: parseEveCatalog(catalogFixture) });
+  });
+  await page.route("**/api/external-registry?*", async (route) => {
+    await route.fulfill({
+      json: {
+        title: "Studio",
+        chatjs: items,
+        listed: [gateway, sandbox],
+        eve: [],
+        skipped: 0,
+      },
+    });
+  });
+  await page.goto("/create?tab=agent");
+  const registries = page.getByRole("button", {
+    name: "Registries",
+    exact: true,
+  });
+  await registries.click();
+  await page
+    .getByRole("region", { name: "External registries" })
+    .getByRole("button", { name: "Add registry" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Add registry" });
+  await dialog.getByLabel("Registry index URL").fill(url);
+  await dialog
+    .getByRole("button", { name: "Add registry", exact: true })
+    .click();
+  await expect(dialog).toBeHidden();
+  await page.keyboard.press("Escape");
+  const external = page.getByRole("radio", { name: "Studio Gateway" });
+  await external.check();
+  await expect(external).toBeChecked();
+  await uiVerify.snapshot("External model gateway in Agent");
+  await expect
+    .poll(
+      () =>
+        decodeAppPreset(new URL(page.url()).searchParams.get("app") ?? "")
+          .gateway
+    )
+    .toBe(gateway);
+  const boardUrl = new URL(page.url());
+  boardUrl.searchParams.set("ui", "board");
+  await page.getByRole("tab", { name: "Setup", exact: true }).click();
+  const environment = page.getByRole("radio", { name: "Studio Sandbox" });
+  await environment.check();
+  await expect(environment).toBeChecked();
+  await uiVerify.snapshot("External sandbox in Setup");
+  await expect
+    .poll(
+      () =>
+        decodeAppPreset(new URL(page.url()).searchParams.get("app") ?? "")
+          .sandbox
+    )
+    .toBe(sandbox);
+  await page.reload();
+  await expect(environment).toBeChecked();
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  const recipe = commandAppPreset(
+    await page.getByTestId("create-command").textContent()
+  );
+  expect(recipe.gateway).toBe(gateway);
+  expect(recipe.sandbox).toBe(sandbox);
+  await page.keyboard.press("Escape");
+  await registries.click();
+  await page
+    .getByRole("button", { name: "Remove Studio", exact: true })
+    .click();
+  const removal = page.getByRole("alertdialog");
+  await expect(removal).toContainText("2 selected items");
+  await removal
+    .getByRole("button", { name: "Remove registry", exact: true })
+    .click();
+  await expect
+    .poll(() =>
+      decodeAppPreset(new URL(page.url()).searchParams.get("app") ?? "")
+    )
+    .toMatchObject({ gateway: "vercel", sandbox: "default" });
+  await page.goto(boardUrl.href);
+  await expect(external).toBeChecked();
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  const boardRecipe = commandAppPreset(
+    await page.getByTestId("create-command").textContent()
+  );
+  expect(boardRecipe.app?.kind).toBe("board");
+  expect(boardRecipe.gateway).toBe(gateway);
+  expect(boardRecipe.sandbox).toBeUndefined();
+});

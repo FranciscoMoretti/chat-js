@@ -57,6 +57,11 @@ jobs:
       - name: Verify the packed CLI in a standalone app
         if: steps.scope.outputs.run == 'true' && matrix.check == 'packed-install'
         run: bash packages/cli/scripts/test-scaffold-smoke.sh
+      - name: Build and install an external registry with the packed packages
+        if: steps.scope.outputs.run == 'true' && matrix.check == 'packed-install'
+        env:
+          CHATJS_SCAFFOLD_PREPARED: "1"
+        run: bun run --cwd packages/cli test:registry-authoring
       - name: Verify a native UI SDK scaffold
         if: steps.scope.outputs.run == 'true' && matrix.check == 'ui-sdk'
         env:

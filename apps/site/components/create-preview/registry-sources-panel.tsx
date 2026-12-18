@@ -1,5 +1,6 @@
 "use client";
 
+import { startingInstallation } from "../create-model";
 import { useState } from "react";
 import { ArrowUpRight, Database, Plus } from "lucide-react";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
@@ -129,7 +130,7 @@ export const RegistrySourcesPanel = () => {
               <DialogTitle>Add registry</DialogTitle>
               <DialogDescription>
                 Browse a public EVE registry or a shadcn registry with ChatJS
-                tools and plugins.
+                tools, plugins, gateways and sandboxes.
               </DialogDescription>
             </DialogHeader>
             <form
@@ -236,6 +237,8 @@ export const RegistrySourcesPanel = () => {
             const { hostname } = new URL(source.url);
             const title = catalog?.title ?? hostname;
             const active = new Set([
+              installation.gateway,
+              installation.sandbox,
               ...installation.tools,
               ...installation.plugins,
               ...(installation.eve ?? []),
@@ -347,6 +350,18 @@ export const RegistrySourcesPanel = () => {
                           );
                           update({
                             ...installation,
+                            ...(installation.gateway !== undefined &&
+                              removed.has(installation.gateway) && {
+                                gateway: startingInstallation.gateway,
+                                agent: installation.agent && {
+                                  ...installation.agent,
+                                  model: undefined,
+                                },
+                              }),
+                            ...(installation.sandbox !== undefined &&
+                              removed.has(installation.sandbox) && {
+                                sandbox: startingInstallation.sandbox,
+                              }),
                             tools: installation.tools.filter(
                               (id) => !removed.has(id)
                             ),

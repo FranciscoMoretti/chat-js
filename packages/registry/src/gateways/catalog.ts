@@ -1,3 +1,4 @@
+import { providerFiles } from "../../item-conventions";
 import { GATEWAY_MODEL_DEFAULTS } from "./defaults";
 import { gatewayDefinitionSchema } from "./definition";
 
@@ -43,13 +44,7 @@ export const builtInGateways = Object.entries(gatewayMetadata).map(
         `${metadata.dependency}@${metadata.version}`,
         ...schemaDependencies[id],
       ],
-      files: [
-        {
-          path: `src/gateways/${id}/gateway.ts`,
-          target: "~/chatjs/providers/gateway.ts",
-          type: "registry:file" as const,
-        },
-      ],
+      files: providerFiles("gateway", id, ["gateway.ts"]),
       meta: {
         icon: metadata.icon,
         chatjs: gatewayDefinitionSchema.parse({

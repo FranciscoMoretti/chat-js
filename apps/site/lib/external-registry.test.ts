@@ -1,3 +1,5 @@
+import { builtInGateways } from "../../../packages/registry/src/gateways/catalog";
+import { builtInSandboxes } from "../../../packages/registry/src/sandboxes/catalog";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { discoverRegistry } from "./external-registry";
@@ -150,5 +152,64 @@ void test("reports an empty index separately from an item URL or an unavailable 
       async () => await Promise.reject(new Error("unavailable"))
     ),
     { error: "unavailable" }
+  );
+});
+
+void test("provider-only registries expose validated metadata and discard runtime files", async () => {
+  const source = { url: "https://registry.example/r/registry.json" };
+  const providers = [
+    ...builtInGateways.slice(0, 1),
+    ...builtInSandboxes.slice(0, 1),
+  ];
+  await Promise.all(
+    providers.map(async (provider) => {
+      const result = await discoverRegistry(
+        source,
+        async (url) =>
+          await Promise.resolve(
+            url === source.url
+              ? { items: [{ name: provider.name, type: provider.type }] }
+              : {
+                  ...provider,
+                  files: [{ content: 'throw new Error("external source")' }],
+                }
+          )
+      );
+      assert.ok("catalog" in result);
+      assert.equal(
+        result.catalog.chatjs[0]?.definition?.kind,
+        provider.meta.chatjs.kind
+      );
+      assert.equal(
+        result.catalog.chatjs[0]?.address,
+        new URL(`${provider.name}.json`, source.url).href
+      );
+      assert.ok(!JSON.stringify(result.catalog).includes("external source"));
+    })
+  );
+});
+
+void test("mixed indexes leave file storage to the Files SDK catalog", async () => {
+  const source = { url: "https://studio.example/registry.json" };
+  const [sandbox] = builtInSandboxes;
+  const storage = {
+    name: "extra-storage",
+    type: "registry:item",
+    meta: { chatjs: { contractVersion: 1, kind: "storage", id: "extra" } },
+  };
+  const items = [sandbox, storage];
+  const result = await discoverRegistry(
+    source,
+    async (url) =>
+      await Promise.resolve(
+        url === source.url
+          ? { items }
+          : items.find((item) => url.endsWith(`/${item.name}.json`))
+      )
+  );
+  assert.ok("catalog" in result);
+  assert.deepEqual(
+    result.catalog.chatjs.map((item) => item.name),
+    [sandbox.name]
   );
 });

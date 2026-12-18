@@ -1,0 +1,128 @@
+import ts from "typescript";
+import type { RegistryItem } from "shadcn/schema";
+import { installationCatalogItem } from "../../../registry/installation-catalog";
+import { pluginRoutes } from "../../../registry/plugin-entry";
+
+export const diagnostics = (issues: readonly ts.Diagnostic[]) => {
+  if (issues.length) {
+    throw new Error(
+      ts.formatDiagnostics(issues, {
+        getCanonicalFileName: (name) => name,
+        getCurrentDirectory: () => process.cwd(),
+        getNewLine: () => "\n",
+      })
+    );
+  }
+};
+
+// Check the installed paths, including generated files, without loading any runtime entry.
+export const checkEntries = (
+  item: Readonly<RegistryItem>,
+  files: readonly { target?: string; content: string }[],
+  customModels = false
+) => {
+  const { definition } = installationCatalogItem(item);
+  const sources = new Map(
+    files.flatMap(({ target, content }) =>
+      target?.match(/\.[cm]?[jt]sx?$/u)
+        ? [
+            [
+              target,
+              ts.createSourceFile(
+                target,
+                content,
+                ts.ScriptTarget.Latest,
+                true
+              ),
+            ] as const,
+          ]
+        : []
+    )
+  );
+  const options = {
+    noLib: true,
+    allowJs: true,
+    noResolve: true,
+    types: [],
+    jsx: ts.JsxEmit.Preserve,
+  };
+  const program = ts.createProgram([...sources.keys()], options, {
+    ...ts.createCompilerHost(options),
+    getSourceFile: (file) => sources.get(file),
+  });
+  diagnostics(program.getSyntacticDiagnostics());
+  const checker = program.getTypeChecker();
+  const requireExport = (file: string, name: string) => {
+    const source = program.getSourceFile(`~/${file}`);
+    const symbol = source && checker.getSymbolAtLocation(source);
+    if (
+      !symbol ||
+      !checker
+        .getExportsOfModule(symbol)
+        .some(
+          (entry) =>
+            entry.name === name &&
+            (entry.valueDeclaration !== undefined ||
+              entry.declarations?.some(
+                (node) =>
+                  ts.isExportAssignment(node) ||
+                  (ts.isExportSpecifier(node) &&
+                    !node.isTypeOnly &&
+                    !node.parent.parent.isTypeOnly)
+              ) === true)
+        )
+    ) {
+      throw new Error(`${item.name}: expected export ${name} in ${file}`);
+    }
+  };
+  if (!definition || definition.kind === "storage") {
+    throw new Error("Missing item definition");
+  }
+  switch (definition.kind) {
+    case "gateway": {
+      requireExport("chatjs/providers/gateway.ts", "Gateway");
+      if (customModels) {
+        requireExport("chatjs/providers/gateway/models.ts", "mapModel");
+      }
+      break;
+    }
+    case "sandbox": {
+      requireExport("agent/sandbox.ts", "default");
+      requireExport("agent/sandbox.ts", "environment");
+      break;
+    }
+    case "tool": {
+      const root = `chatjs/tools/${definition.id}/`;
+      for (const tool of definition.tools) {
+        requireExport(`${root}tool.ts`, tool.toolExport);
+        if (tool.workflow) {
+          requireExport(`agent/tools/${tool.toolExport}.ts`, "default");
+        }
+        if (tool.rendererExport !== undefined) {
+          requireExport(`${root}renderer.tsx`, tool.rendererExport);
+        }
+        if (tool.definitionExport !== undefined) {
+          requireExport(`${root}definition.ts`, tool.definitionExport);
+        }
+      }
+      if (definition.availabilityExport !== undefined) {
+        requireExport(`${root}availability.ts`, definition.availabilityExport);
+      }
+      if (definition.config) {
+        requireExport(`${root}configuration-schema.ts`, "configSchema");
+      }
+      break;
+    }
+    case "plugin": {
+      for (const route of pluginRoutes(definition)) {
+        for (const name of route.exports) {
+          requireExport(`chatjs/plugins/${definition.id}/${route.file}`, name);
+        }
+      }
+      break;
+    }
+    default: {
+      throw new Error("Missing item definition");
+    }
+  }
+};

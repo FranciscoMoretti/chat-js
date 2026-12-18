@@ -3,6 +3,7 @@
 // ChatJS adaptation of upstream ProjectForm. Native dialog, field/toggle/tabs
 // structure is retained; ChatJS's existing installation selection replaces the
 // upstream framework/template choices because ChatJS owns its Next.js scaffold.
+import { catalogItemAddress } from "../../../../packages/registry/installation-catalog";
 import type { ConfigureSetup } from "./setup-guidance";
 import * as React from "react";
 import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
@@ -245,7 +246,7 @@ const SelectionSummary = ({
                     {catalog.find(
                       (item) =>
                         item.definition?.kind === kind &&
-                        item.definition.id === source
+                        catalogItemAddress(item) === source
                     )?.title ?? (kind === "sandbox" ? "Automatic" : "None")}
                   </dd>
                 </div>

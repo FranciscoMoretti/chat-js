@@ -1,0 +1,116 @@
+---
+title: Tool item
+description: "Use defineToolItem to package a native EVE tool, infer named exports, add an optional renderer and declare installation requirements."
+---
+
+Use `defineToolItem` to ship a native EVE tool with optional Chat UI. The helper ships in the next paired CLI and registry release. [Create a registry](/registry/create) and run `bunx chat-js registry add tool text-stats`.
+
+## defineToolItem
+
+```ts title="tools/text-stats/item.ts"
+import { defineToolItem } from "@chat-js/registry";
+
+export default defineToolItem({
+  id: "text-stats",
+  title: "Word counter",
+  description: "Count words in text.",
+});
+```
+
+The folder ID determines the inferred names of the exports. This definition only needs one runtime file.
+
+```ts title="tools/text-stats/src/tool.ts"
+import { defineTool } from "eve/tools";
+import { z } from "zod";
+
+export const textStatsTool = defineTool({
+  description: "Count words in text.",
+  inputSchema: z.object({ text: z.string() }),
+  execute: async ({ text }) => ({
+    words: text.trim() ? text.trim().split(/\s+/).length : 0,
+  }),
+});
+```
+
+## Options
+
+This interface shows the inferred input. Use `Parameters<typeof defineToolItem>[0]` to reference the type in your own code.
+
+```ts title="defineToolItem options"
+interface ToolItemOptions {
+  id: string;
+  title: string;
+  description?: string;
+  dependencies?: string[];
+  registryDependencies?: string[];
+  agentCategory?: "tool" | "extension";
+  requiresChatJS?: boolean;
+  channelSupport?: {
+    web: "supported" | "unverified" | "unsupported";
+    slack: "supported" | "unverified" | "unsupported";
+  };
+  publication?: {
+    contractVersion: 1;
+    format: "report";
+    executionIdentities: ("user" | "service")[];
+  };
+  config?: { key: string };
+  availabilityExport?: string;
+  envRequirements?: {
+    options: string[][];
+    description?: string;
+    runtimeAuth?: "vercel-oidc";
+  }[];
+  requiresGateway?: ("image" | "video")[];
+  requiresStorage?: true;
+  requiresNativeProcesses?: true;
+  requiresTools?: string[];
+  slot?: "generateImage" | "generateVideo";
+  uiBase?: "base" | "radix" | "ui-sdk";
+  composer?: {
+    icon: string;
+    name: string;
+    shortName: string;
+    placement?: "menu";
+  };
+  tools?: {
+    toolExport: string;
+    accounting?: "unknown" | "receipt" | "none" | { costUsd: number };
+    composer?: {
+      icon: string;
+      name: string;
+      shortName: string;
+      placement?: "menu";
+    };
+    rendererExport?: string;
+    definitionExport?: string;
+    workflow?: true;
+  }[];
+}
+```
+
+## Inferred files and exports
+
+| Source under `src/` | Inferred registration for `text-stats` |
+| --- | --- |
+| `tool.ts` | Required. Export `textStatsTool` using EVE’s `defineTool`. |
+| `renderer.tsx` | Export `TextStatsRenderer` using [`defineToolRenderer`](/tools/build#renderer). Omit this file for a server-only tool. |
+| `availability.ts` | Export `textStatsAvailability` to control availability. Override its name with `availabilityExport`. |
+| `configuration-schema.ts` | Export `configSchema`. The inferred configuration key is `textStats`. Override it with `config.key`. |
+| `definition.ts` | Supply this file when using `tools[].definitionExport`. Name the shared export explicitly. |
+
+For custom names or a bundle, set `tools` explicitly. Each entry needs a `toolExport`. Set `rendererExport` and `definitionExport` when applicable. Put `composer` on the item for an inferred tool or on individual entries for an explicit list. Use a Lucide icon export name.
+
+## Requirements and defaults
+
+- `id` must match the directory name. `title` labels the item. Set `description` for a summary, `dependencies` for npm packages and `registryDependencies` for other registry items.
+- `requiresTools` and `envRequirements` default to `[]`. Require persistent storage, native processes or gateway media support only if execution depends on them.
+- `slot` replaces an image or video generation provider. It accepts exactly one tool and excludes workflows. See [provider selections](/reference/tool-runtime#provider-selections).
+- Leave `uiBase` unset for a portable item. Specifying it selects descriptor version 2. The default is version 1.
+- Use `agentCategory`, `requiresChatJS` and `channelSupport` to describe where the tool runs. Use `publication` for the report contract and `accounting` to describe cost reporting.
+
+## Installed files
+
+The example builds `public/r/text-stats.json`. The CLI installs source under `chatjs/tools/text-stats/` and generates `chatjs.json` from the same metadata. Files under `src/agent/` install directly under `agent/`. Keep server dependencies out of the renderer.
+
+The [tool runtime API](/reference/tool-runtime) covers usage receipts, typed renderers and workflows.

@@ -340,6 +340,35 @@ test("legacy external storage keys retain their adapter's JSON values", async ()
   });
 });
 
+test("Create exports external providers for validation by the installation planner", () => {
+  const selection = {
+    gateway: "https://registry.example/r/custom-gateway.json",
+    sandbox: "https://registry.example/r/custom-sandbox.json",
+    plugins: [],
+    tools: ["generate-image"],
+    storage: { source: "vercel-blob", options: {} },
+  };
+  const command = createCommand(DEFAULT_PRESET_CONFIG, "base", selection);
+  const appPreset = command.split("--app-preset ")[1]?.split(" ")[0];
+  expect(appPreset).toBeDefined();
+  expect(readCreateInstallation({ appPreset })).toEqual(selection);
+  expect(
+    readCreateInstallation({ installation: JSON.stringify(selection) })
+  ).toEqual(selection);
+  for (const gateway of ["typo", "http://registry.example/gateway.json"]) {
+    expect(() =>
+      readCreateInstallation({
+        appPreset: encodeAppPreset({ ...selection, gateway }),
+      })
+    ).toThrow("Unknown gateway");
+  }
+  expect(() =>
+    readCreateInstallation({
+      appPreset: encodeAppPreset({ ...selection, gateway: "openrouter" }),
+    })
+  ).toThrow("image generation");
+});
+
 test("app presets retain public external item addresses for the installation planner", () => {
   const tool = "https://registry.example/r/tool.json";
   const plugin = "https://registry.example/r/plugin.json";

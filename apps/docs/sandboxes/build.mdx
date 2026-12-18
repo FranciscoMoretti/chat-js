@@ -3,13 +3,24 @@ title: Build a sandbox provider
 description: "Package an EVE sandbox environment as a ChatJS registry item, declare its runtime capabilities and verify the installed agent entry point."
 ---
 
-For one app, edit `agent/sandbox.ts` directly. To share your environment across apps, publish it as a sandbox item. Start with Bun, Node.js 24 or newer and a [test app](/quickstart).
+For one app, edit `agent/sandbox.ts` directly. To share an environment across apps, package it as a registry item. This example builds a simulated shell called `shell` with [just-bash](/sandboxes/providers).
+
+## Scaffold the provider
+
+Use Bun and Node.js 24. The commands require the next paired CLI and registry release. If you already [created a registry](/registry/create), run only the last command from its root.
+
+```bash
+bunx chat-js@beta registry init studio
+cd studio
+bun install
+bunx chat-js registry add sandbox shell
+```
 
 ## Define the environment
 
-This example packages the [just-bash environment](/sandboxes/providers) as a reusable preset called `acme-shell`. It provides a simulated shell. If you use another EVE environment, replace the factory and update the capabilities below.
+The starter exports the environment and the session factory EVE calls when opening a workspace.
 
-```ts title="sandbox.ts"
+```ts title="sandboxes/shell/src/sandbox.ts"
 import { defineSandbox } from "eve/sandbox";
 import { JustBashSandbox } from "eve/sandbox/just-bash";
 
@@ -19,61 +30,33 @@ export default defineSandbox(async () => await environment.open());
 
 EVE opens a workspace for the session and handles cancellation and cleanup. Keep credentials in runtime environment variables.
 
-## Declare the item
+## Declare capabilities
 
-Place this file next to `sandbox.ts`. Use the EVE version from your receiving app. List native runtimes only when the environment can actually execute them. This example leaves `runtimes` empty because just-bash cannot start native Python or JavaScript processes.
+Keep `runtimes` empty because just-bash cannot start native Python or JavaScript processes. Set `persistent` to indicate that the workspace survives across turns in a session.
 
-```json title="registry.json"
-{
-  "$schema": "https://ui.shadcn.com/schema/registry.json",
-  "name": "acme",
-  "homepage": "https://example.com",
-  "items": [
-    {
-      "name": "acme-shell",
-      "title": "Acme shell",
-      "description": "A simulated shell for agent sessions.",
-      "type": "registry:item",
-      "dependencies": ["eve@1.6.0"],
-      "files": [
-        {
-          "type": "registry:file",
-          "path": "sandbox.ts",
-          "target": "~/agent/sandbox.ts"
-        }
-      ],
-      "meta": {
-        "chatjs": {
-          "kind": "sandbox",
-          "contractVersion": 1,
-          "id": "acme-shell",
-          "capabilities": {
-            "persistent": true,
-            "runtimes": [],
-            "cleanup": "eve-session",
-            "cancellation": "eve"
-          },
-          "envRequirements": []
-        }
-      }
-    }
-  ]
-}
+```ts title="sandboxes/shell/item.ts"
+import { defineSandboxItem } from "@chat-js/registry";
+
+export default defineSandboxItem({
+  id: "shell",
+  title: "Shell",
+  persistent: true,
+  runtimes: [],
+});
 ```
 
-For a provider that requires a token, set `envRequirements` to `[{ "options": [["ACME_TOKEN"]] }]` and read the token in your server code.
+For another environment, change the factory and list only the runtimes it supports. Declare extra packages and any credential names in the [sandbox item options](/reference/registry/sandbox). The builder supplies the EVE dependency and installation target.
 
 ## Install and verify
 
-Run the build from the directory with both files. Change `my-app` to the name of your test app. The final installation replaces its current sandbox, so review any changes to `agent/sandbox.ts` first.
+Run these commands at the registry root to test the provider in a fresh Chat app.
 
 ```bash
-bunx shadcn@latest build
-item="$PWD/public/r/acme-shell.json"
-cd ../my-app
-bunx chat-js@beta add --sandbox-provider "$item" --replace --dry-run
-bunx chat-js@beta add --sandbox-provider "$item" --replace
+bun run check
+bun run build
+bunx chat-js create shell-demo --yes --sandbox-provider ./public/r/shell-sandbox.json
+cd shell-demo
 bun run test:types
 ```
 
-Check that `agent/sandbox.ts` contains your environment. Start the app and ask the agent to write a short file using the shell, then read it back in the same session. Test any native runtimes you advertise. [Publish your registry](/registry/publish) and share the item URL with `create --sandbox-provider`.
+Check that `agent/sandbox.ts` contains your environment. Follow the [Quickstart](/quickstart). Ask the agent to write a phrase to a file using the shell, then read it back on the next turn. Test each advertised runtime before [publishing](/registry/publish).

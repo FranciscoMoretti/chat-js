@@ -138,7 +138,11 @@ export const resolveCreateProject = (
             plugins,
           })
         : webDefaults(ui);
-    return { ...web, channels: channels.length ? channels : undefined };
+    return {
+      ...web,
+      registrySources: draft.registrySources,
+      channels: channels.length ? channels : undefined,
+    };
   };
   return {
     selection: select(),

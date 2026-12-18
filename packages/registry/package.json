@@ -20,18 +20,24 @@
     "directory": "packages/registry"
   },
   "files": [
-    "dist/r"
+    "dist/r",
+    "dist/authoring/authoring.js",
+    "dist/authoring/**/*.d.ts"
   ],
   "type": "module",
   "exports": {
-    "./r/*": "./dist/r/*.json"
+    "./r/*": "./dist/r/*.json",
+    ".": {
+      "types": "./dist/authoring/authoring.d.ts",
+      "import": "./dist/authoring/authoring.js"
+    }
   },
   "publishConfig": {
     "access": "public",
     "tag": "beta"
   },
   "scripts": {
-    "build": "bun scripts/source-index.ts && bun scripts/generate-composer-icons.ts && bun build.ts",
+    "build": "bun scripts/source-index.ts && bun scripts/generate-composer-icons.ts && bun build.ts && tsc -p tsconfig.authoring.json",
     "prepublishOnly": "bun run build",
     "test:types": "tsc --noEmit && tsc --noEmit -p scripts/tsconfig.json",
     "test:unit": "bun test src",
@@ -44,6 +50,9 @@
     "format": "oxfmt --write .",
     "demo:check": "bun scripts/source-index.ts --check && bun test test/demo-check.test.ts",
     "demo:sync": "bun scripts/demo-sync.ts"
+  },
+  "dependencies": {
+    "zod": "4.5.4"
   },
   "devDependencies": {
     "@ai-sdk/anthropic": "4.0.104",
@@ -106,7 +115,6 @@
     "typescript": "6.0.2",
     "ultracite": "8.0.0",
     "uuid": "^11.1.0",
-    "vite": "8.1.4",
-    "zod": "4.5.4"
+    "vite": "8.1.4"
   }
 }

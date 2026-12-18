@@ -5,6 +5,7 @@
   },
   "include": [
     "application-index.ts",
+    "authoring-docs.ts",
     "demo-*.ts",
     "installation-*.ts",
     "validation-*.ts",
