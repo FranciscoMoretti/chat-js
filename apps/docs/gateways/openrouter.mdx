@@ -1,62 +1,30 @@
 ---
-title: "OpenRouter Gateway"
-description: "Configure OpenRouter for a ChatJS installation, discover the models available through the adapter, and set defaults using provider-qualified IDs."
+title: OpenRouter
+description: "Connect to OpenRouter, choose provider-qualified model IDs, and understand how ChatJS interprets catalog capabilities."
 ---
 
-The OpenRouter gateway connects ChatJS to [OpenRouter](https://openrouter.ai), a unified API that routes to hundreds of models from OpenAI, Anthropic, Google, Meta, Mistral, and many others.
-
-Use it when you want to run chat through your OpenRouter account.
+Use [OpenRouter](https://openrouter.ai) to access multiple model providers through one account. Keep the provider prefix in model IDs, for example `openai/gpt-5-mini`.
 
 ## Setup
 
-1. Create an account at [OpenRouter](https://openrouter.ai)
-2. Go to [API Keys](https://openrouter.ai/keys) and create a key
-3. Add to `.env.local`:
+Choose the command for your project. For an existing app, review the [gateway replacement checklist](/gateways/overview#switch-an-existing-app).
 
-```bash
-OPENROUTER_API_KEY=sk-or-v1-...
+```bash title="New project"
+bunx chat-js@beta create my-chat --gateway openrouter
 ```
 
-4. Install the gateway source (add `--replace` when another gateway is installed):
-
-```bash
-bunx chat-js@beta add --gateway openrouter
+```bash title="Existing project, from its root"
+bunx chat-js@beta add --gateway openrouter --replace
 ```
 
-The CLI sets the gateway in `agent.config.ts`. Review any existing workflow model IDs against the new provider’s catalog. See [model configuration](/customization/models).
+Create an [OpenRouter API key](https://openrouter.ai/keys) and set `OPENROUTER_API_KEY` in `.env.local` or your deployment environment.
 
-## Authentication
+## Available models
 
-| Variable             | Description                       |
-| -------------------- | --------------------------------- |
-| `OPENROUTER_API_KEY` | Required. Your OpenRouter API key |
+The adapter reads `https://openrouter.ai/api/v1/models`. It uses the provider prefix for grouping and derives capabilities such as image input, tool use and [reasoning support](/plugins/model-picker#reasoning-variants) from each entry's modalities and supported parameters.
 
-## Available Models
+Copy the full model ID from the [OpenRouter catalog](https://openrouter.ai/models) into your [model settings](/customization/models). Send a message with the selected model to verify access.
 
-Hundreds of models from OpenAI, Anthropic, Google, Meta, Mistral, and many others. The full list is fetched at runtime and cached for 1 hour. The OpenRouter response format is automatically normalized to match the internal model schema.
+## Image generation
 
-## Model IDs
-
-Use the `provider/model` ID from the OpenRouter catalog. Examples include the following models.
-
-- `openai/gpt-4o`
-- `anthropic/claude-sonnet-4`
-- `google/gemini-2.5-flash`
-- `meta-llama/llama-4-maverick`
-
-Your existing model configuration in `agent.config.ts` works across gateways as long as the model IDs match. Check [OpenRouter Models](https://openrouter.ai/models) for the full list of available IDs.
-
-## Image Generation
-
-The current ChatJS OpenRouter adapter declares no image-generation capability. The installer rejects the built-in `generate-image` tool with this gateway. Upstream model availability alone does not establish an installed adapter capability.
-
-## Pricing
-
-OpenRouter charges per-token based on the underlying model's pricing. Check [OpenRouter Pricing](https://openrouter.ai/models) for current rates.
-
-You can set a spending limit for each API key. See [OpenRouter’s key management guide](https://openrouter.ai/docs/guides/overview/auth/management-api-keys).
-
-## Related
-
-- [Gateways Overview](/gateways/overview) for the full gateway comparison
-- [Vercel Gateway](/gateways/vercel) for the default gateway
+The adapter has no dedicated image or video factory. ChatJS rejects the built-in generation tools with this gateway, even when the upstream catalog lists models with media output.

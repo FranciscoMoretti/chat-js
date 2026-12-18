@@ -1,0 +1,38 @@
+---
+title: Channels
+description: "Connect Slack, Microsoft Teams or WhatsApp to one EVE worker, check webhook discovery and choose how Slack messages reach Board."
+---
+
+A channel lets people message your agent through a service they already use. Select channels independently of your web app. A reply goes back through the channel handling that conversation. Adding Slack does not forward every Chat or Board reply to Slack.
+
+## Create a worker with multiple channels
+
+This example creates one standalone agent. Omit any `--channel` flags you do not need. WhatsApp requires Redis for channel state.
+
+```bash
+bunx chat-js@beta create support-agent --app none \
+  --channel slack --channel teams --channel whatsapp --yes
+```
+
+Use `--app chat` or `--app board` to include a web app. The CLI writes a file for each selected channel under `agent/channels/` in the [worker directory](/core/agent#find-your-worker). To add a channel to an existing worker, see [EVE channels](https://eve.dev/docs/channels).
+
+## Connect a provider
+
+1. Open `CHANNELS.md` in the generated project. It lists setup steps and credential names for the channels you selected.
+2. Set credentials at the project root in `.env` for a standalone agent or `.env.local` for Chat and Board. On a deployed worker, use the hosting environment.
+3. [Check worker discovery](/core/agent#verify-the-worker). Match the route in the output to the public worker URL you give the provider.
+4. Restart the worker and test a message from the provider.
+
+| Channel | Public webhook path | Test |
+| --- | --- | --- |
+| Slack | `/eve/v1/slack` | Mention the app in a thread or send it a direct message. |
+| Microsoft Teams | `/eve/v1/teams` | Send the bot a personal message or mention it in a team channel. |
+| WhatsApp | `/eve/v1/whatsapp` | Complete webhook verification and send a direct message. |
+
+## Choose how Board handles Slack
+
+If you want **direct Slack conversations**, create Board with `--channel slack`. EVE handles Slack messages and replies directly. ChatJS disables Board’s Slack sync for this configuration.
+
+If you want **Slack threads mirrored into Board**, omit `--channel slack` and configure Board’s Slack sync. Board decides which posts wake the agent.
+
+Check `application.slackDelivery` in `app.config.ts` to see which path the CLI selected. Its value is `"eve"` for direct delivery or `"board"` for Board sync. The sync still needs its own Slack setup.

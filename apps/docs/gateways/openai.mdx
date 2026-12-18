@@ -1,73 +1,30 @@
 ---
-title: "OpenAI Gateway"
-description: "Connect ChatJS directly to the OpenAI API, configure the provider key, and use OpenAI model identifiers for chat and image generation."
+title: OpenAI
+description: "Connect directly to OpenAI, use bare model IDs, and limit the Chat picker to models you have verified for conversations."
 ---
 
-The OpenAI gateway connects ChatJS directly to the [OpenAI API](https://developers.openai.com/api/reference/overview) using the `@ai-sdk/openai` provider SDK. Use this when you only need OpenAI models and want the simplest setup with type-safe model IDs.
+Use the OpenAI adapter to send requests directly to OpenAI with `@ai-sdk/openai`. Model IDs are bare names such as `gpt-5-mini`. If you previously used Vercel or OpenRouter, remove the `openai/` prefix from your overrides.
 
 ## Setup
 
-1. Follow the [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart) to create an API key
-2. Add to `.env.local`:
+Choose the command for your project. For an existing app, review the [gateway replacement checklist](/gateways/overview#switch-an-existing-app).
 
-```bash
-OPENAI_API_KEY=sk-...
+```bash title="New project"
+bunx chat-js@beta create my-chat --gateway openai
 ```
 
-3. Install the gateway source (add `--replace` when another gateway is installed):
-
-```bash
-bunx chat-js@beta add --gateway openai
+```bash title="Existing project, from its root"
+bunx chat-js@beta add --gateway openai --replace
 ```
 
-In your existing `agent.config.ts`, merge the workflow values below into the `ai` block. Keep the other settings for your app.
-
-```typescript title="agent.config.ts"
-import { defineConfig } from "@/lib/config-schema";
-
-export default defineConfig({
-  ai: {
-    gateway: "openai",
-    workflows: {
-      chat: "gpt-5-mini",
-      title: "gpt-5-nano",
-    },
-  },
-});
-```
-
-## Authentication
-
-| Variable         | Description                   |
-| ---------------- | ----------------------------- |
-| `OPENAI_API_KEY` | Required. Your OpenAI API key |
-
-## Available Models
-
-The adapter reads `/v1/models` for your API key and treats each returned ID as a language model. That list can include IDs intended for other endpoints. Set the picker’s [model list](/customization/models#visibility-and-preferences) to offer only the chat models you have verified.
+Set `OPENAI_API_KEY` in `.env.local` or your deployment environment. See the [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart) for key setup.
 
 ## Model IDs
 
-Unlike the Vercel and OpenRouter gateways which use `provider/model` format, the OpenAI gateway uses bare model IDs since all models come from OpenAI:
+The installed defaults include `gpt-5-mini` for chat and `gpt-5-nano` for AI Titles. To change them, edit [model settings](/customization/models) in `agent.config.ts`. The installed SDK provides model ID suggestions. Check access with your own key.
 
-- `gpt-5-mini`
-- `gpt-5-nano`
-- `gpt-4o`
-- `o3-mini`
+The adapter reads `/v1/models` and treats every returned ID as a language model. This can include IDs intended for other endpoints. In Chat, [restrict the picker](/customization/models#visibility-and-preferences) to models you have verified by sending a message.
 
-The gateway provides **type-safe model IDs** extracted from the `@ai-sdk/openai` SDK, giving you autocomplete in `agent.config.ts`.
+## Image generation
 
-## Image Generation
-
-The OpenAI gateway supports dedicated image models through `createImageModel()`:
-
-- `gpt-image-1`
-- `gpt-image-1.5`
-- `dall-e-3`
-
-This enables the built-in [Image Generation](/tools/generate-image) feature.
-
-## Related
-
-- [Gateways Overview](/gateways/overview) for the full gateway comparison
-- [Vercel Gateway](/gateways/vercel) for multi-provider access via a single key
+The adapter provides a dedicated image model factory. Install [Image Generation](/tools/generate-image) and configure persistent storage to use it. Verify the image model separately from the conversation model.
