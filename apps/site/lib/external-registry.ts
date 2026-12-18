@@ -70,7 +70,7 @@ export interface ExternalRegistryCatalog {
 export const registryDiscoveryErrors = {
   empty: "This registry index is empty. Try another catalog URL.",
   unsupported:
-    "No supported capabilities found. Enter a public EVE or shadcn registry index with ChatJS tools or plugins.",
+    "No supported capabilities found. Enter a public EVE or shadcn registry index with ChatJS tools, plugins, gateways or sandboxes.",
   unavailable:
     "The registry could not be loaded. Check the public URL or try again.",
 } as const;
@@ -151,7 +151,7 @@ const parseEntry = (value: unknown) => {
 };
 
 const canSelect = (item: InstallationCatalogItem) =>
-  item.definition?.kind === "tool" || item.definition?.kind === "plugin";
+  item.definition !== undefined;
 
 type ItemQueue = Map<string, Entry | undefined>;
 type FetchJson = typeof fetchRegistryJson;
@@ -224,6 +224,10 @@ const collectMetadata = async (
       }
       try {
         const metadata = chatjsItem(source, title, address, item);
+        // Storage providers are selected from the Files SDK catalog, even for mixed indexes.
+        if (metadata.definition?.kind === "storage") {
+          continue;
+        }
         chatjs.set(address, metadata);
         for (const dependency of metadata.dependencies) {
           if (

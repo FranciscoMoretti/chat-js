@@ -1,0 +1,64 @@
+---
+title: Sandbox item
+description: "Declare a sandbox provider’s runtime capabilities and environment requirements, then export the native EVE environment and session factory."
+---
+
+Use `defineSandboxItem` to package a native EVE sandbox for Chat. The helper ships in the next paired CLI and registry release. [Create a registry](/registry/create) and run `bunx chat-js registry add sandbox shell`.
+
+## defineSandboxItem
+
+```ts title="sandboxes/shell/item.ts"
+import { defineSandboxItem } from "@chat-js/registry";
+
+export default defineSandboxItem({
+  id: "shell",
+  title: "Simulated shell",
+  persistent: true,
+  runtimes: [],
+});
+```
+
+## Options
+
+This interface shows the inferred input. Use `Parameters<typeof defineSandboxItem>[0]` to reference the type in your own code.
+
+```ts title="defineSandboxItem options"
+interface SandboxItemOptions {
+  id: string;
+  title: string;
+  description?: string;
+  dependencies?: string[];
+  registryDependencies?: string[];
+  envRequirements?: {
+    options: string[][];
+    description?: string;
+    runtimeAuth?: "vercel-oidc";
+  }[];
+  persistent?: boolean;
+  runtimes: ("python" | "javascript")[];
+}
+```
+
+| Field | Behavior |
+| --- | --- |
+| `id`, `title` | Match the folder ID and set the name shown under **Setup → Sandbox**. |
+| `runtimes` | Required. List the native processes your environment can run. An empty list is valid for a simulated shell. |
+| `persistent` | Declare whether the environment retains state. Omitting the field leaves persistence unspecified. |
+| `envRequirements` | Defaults to `[]`. Use `[{ options: [["SHELL_TOKEN"]] }]` to require a server variable. Never include the token value. |
+| `description`, `dependencies`, `registryDependencies` | Optional summary, extra npm packages and other registry items. The builder adds EVE. |
+
+## Native EVE entry
+
+Export the named `environment` and a default factory from `src/sandbox.ts`. EVE opens the workspace for a session and manages cancellation and cleanup.
+
+```ts title="sandboxes/shell/src/sandbox.ts"
+import { defineSandbox } from "eve/sandbox";
+import { JustBashSandbox } from "eve/sandbox/just-bash";
+
+export const environment = JustBashSandbox.environment();
+export default defineSandbox(async () => await environment.open());
+```
+
+Keep supporting modules in `src/sandbox/`. The example builds `public/r/shell-sandbox.json`. Installing it writes `agent/sandbox.ts` and places helpers in `agent/sandbox/`. The builder supplies `cleanup: "eve-session"` and `cancellation: "eve"`.
+
+[Verify the sandbox](/sandboxes/build#install-and-verify) by reading a file you created earlier in the session and testing each advertised runtime.

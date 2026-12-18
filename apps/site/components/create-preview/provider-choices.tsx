@@ -175,7 +175,7 @@ export const ProviderChoices = ({
             id={`${kind}-${choice.value}`}
             value={choice.value}
             title={choice.label}
-            caption={providerCaptions[choice.value] ?? title}
+            caption={choice.source ?? providerCaptions[choice.value] ?? title}
             icon={
               choice.icon ??
               (kind === "storage"

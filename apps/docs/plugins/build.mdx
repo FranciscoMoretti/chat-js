@@ -1,17 +1,85 @@
 ---
 title: Build a plugin
-description: "Build a reusable feature, connect it to app slots, and package its UI, server and EVE files in a shadcn registry."
+description: "Add a documentation link to Chat’s sidebar, ship it as a registry plugin and reuse typed integration points across apps."
 ---
 
-Publish a standard shadcn registry item with `meta.chatjs.kind: "plugin"`. Plugin IDs use lowercase letters, digits, and hyphens, beginning with a letter. External plugins use the same metadata and sync path as the built-ins.
+Create a plugin called `docs-link`. It adds a link to Chat’s sidebar through the same slot available to built-in plugins. The app controls where the link appears.
 
-## Prerequisites
+## Scaffold the plugin
 
-Use a working ChatJS app and [a shadcn registry](/registry/create). Read [Using plugins](/plugins/using-plugins) before packaging a new capability.
+Use Bun and Node.js 24 with the next paired CLI and registry release. If you already [created a registry](/registry/create), run only the last command from its root.
 
-## 1. Design the feature interface
+```bash
+bunx chat-js@beta registry init studio
+cd studio
+bun install
+bunx chat-js registry add plugin docs-link
+```
 
-Start with one real user action. Decide what the application knows, what the plugin can do on its own and which data has to cross between them.
+## Choose the app
+
+Set `requiresHost` to `conversation` because the component uses a Chat sidebar slot. The ID matches the directory and the UI registration. See the [plugin item API](/reference/registry/plugin) for dependencies and compatibility options.
+
+```ts title="plugins/docs-link/item.ts"
+import { definePluginItem } from "@chat-js/registry";
+
+export default definePluginItem({
+  id: "docs-link",
+  title: "Documentation link",
+  requiresHost: "conversation",
+});
+```
+
+## Add the link
+
+Edit the generated component to use the URL and text you want readers to see.
+
+```tsx title="plugins/docs-link/src/docs-link.tsx"
+"use client";
+
+import { SidebarMenuItem } from "@/components/ui/sidebar";
+
+export const DocsLink = () => (
+  <SidebarMenuItem>
+    <a href="https://www.chatjs.dev/docs">Documentation</a>
+  </SidebarMenuItem>
+);
+```
+
+The generated `app-ui.ts` binds this component to `SidebarHeaderItems`. Keep the named `appUi` export so sync can discover the entry.
+
+```ts title="plugins/docs-link/src/app-ui.ts"
+"use client";
+
+import { definePlugin, slot } from "@/chatjs/core/ui/slots";
+import { SidebarHeaderItems } from "@/components/chat-slots";
+import { DocsLink } from "./docs-link";
+
+export const appUi = definePlugin({
+  id: "docs-link",
+  slots: [slot(SidebarHeaderItems, DocsLink)],
+});
+```
+
+Keep the slot mounted when customizing the sidebar. You can move the mount into a new navigation component. See the [plugin runtime API](/reference/plugin-api) for slot props and server entry points.
+
+## Install and verify
+
+From the registry root, build the item and install it in a fresh Chat app.
+
+```bash
+bun run check
+bun run build
+bunx chat-js create link-demo --yes --plugin ./public/r/docs-link.json
+cd link-demo
+bun run test:types
+```
+
+The builder derives the file list and generates `plugin.json`. Leave that filename free in `src/`. Check the installed files under `chatjs/plugins/docs-link/`. Follow the [Quickstart](/quickstart), open the sidebar and click **Documentation**. The link should appear once and open the docs.
+
+Move the slot, run `bunx chat-js@beta sync` and verify the link follows the mount. [Remove the plugin](/cli/remove) and [reinstall it](/registry/installation#choose-the-right-command) to confirm your layout survives. Then [publish the registry](/registry/publish).
+
+## Supporting multiple apps
 
 ### Use one shared slot when apps have the same data
 
@@ -99,16 +167,6 @@ The result needs a stable `id` and a `title`. An `excerpt` is optional. The sele
 
 Use `SearchPanel` inside an existing dialog or `useSearch` for a custom layout. Both accept the same data source. Chat supplies a separate `recent` function for the empty query and opens the matching branch. Board supplies a channel picker through `filters`. Without `recent`, clearing the field makes no request. These exports use the app's TanStack Query provider.
 
-## 2. Organize the source
-
-Map implementation files into `~/chatjs/plugins/<id>/`. Map thin Next and EVE entrypoints into their required `app/` and `agent/` locations. List every distributed file explicitly. Tests and authoring metadata stay in the repository.
-
-Sync generates imports for the conventional entry files listed in each plugin’s descriptor.
-
-For a plugin that supports several app interfaces, keep the shared implementation in one registry item. Each integration declares that item in `registryDependencies`. The built-in Search integrations both depend on `@chatjs/search-ui`, which installs into `chatjs/ui/search/`. An empty starter needs only its app-owned slot.
-
-## 3. Bind to the app
-
 Board's `chatjs/plugins/search/app-ui.ts` registers the component from the example.
 
 ```ts
@@ -124,50 +182,7 @@ export const appUi = definePlugin({
 });
 ```
 
-The app must render the slot. Check the mount after customizing a layout. For example, Chat renders `SidebarHeaderItems` with the current owner and selection handler. Moving it into your own navigation component preserves that integration.
-
-### Chat server and UI entries
-
-Export a namespaced tRPC `router` from `router.ts`. For example, the MCP router groups its procedures under `mcp`. Your app merges installed routers with its own in `trpc/routers/_app.ts`.
-
-For startup instrumentation, add `instrumentation.ts` to the descriptor's `files` list and default-export an `InstrumentationRegistration` function. The app loads that entry when it runs startup hooks.
-
-Export `appUi` from `app-ui.ts` and bind its components to typed slots. Use `layout-ui.ts` with a `layoutUi` export for global layout components.
-
-```tsx
-"use client";
-
-import { ComposerExtensions, SettingsLinks } from "@/components/chat-slots";
-import { definePlugin, slot } from "@/chatjs/core/ui/slots";
-import { ConnectorsControl } from "./composer";
-import { ConnectorsSettingsLink } from "./settings";
-
-export const appUi = definePlugin({
-  id: "mcp",
-  slots: [
-    slot(ComposerExtensions, ConnectorsControl),
-    slot(SettingsLinks, ConnectorsSettingsLink),
-  ],
-});
-```
-
-Keep credentials and database imports in server modules. Edit the bound components directly, or wrap them with ordinary React components.
-
-Core keeps explicit optional fields such as `projectId`. Plugins validate them against their own storage and lifecycle behavior. A separate runtime-safe `chat-server.ts` entrypoint participates in transactional creation, history, navigation, and deletion. See [Plugin integration points](/reference/plugin-api) for signatures and lifecycle guarantees.
-
-## 4. Declare the installation
-
-For a shared slot, declare the capabilities your plugin needs in both `plugin.json` and `meta.chatjs`. The viewer plugins use this field.
-
-```json
-{
-  "requiresCapabilities": ["file-viewer-actions"]
-}
-```
-
-The app must provide every listed capability. You can publish one item at one address for all compatible apps. A new starter can opt in by listing `file-viewer-actions` in `plugins.capabilities` in its `application.mts` and mounting the typed slot inside its plugin provider. The declaration alone cannot make a button appear. Test the mount with a supported file.
-
-Use `requiresHost` for entries tied to a particular app interface. Chat provides `conversation` and Board provides `board`. If you specify both fields, both checks apply. Omitting both fields selects the conversation interface. Keep conversation-specific entries such as a Chat router in an integration that requires `conversation`.
+For a plugin that supports several app interfaces, keep the shared implementation in one registry item. Each integration declares that item in `registryDependencies`. The built-in Search integrations both depend on `@chatjs/search-ui`, which installs into `chatjs/ui/search/`. An empty starter needs only its app-owned slot.
 
 Use the same plugin ID for equivalent integrations. Each distributed item contains only the files and dependencies for its intended app.
 
@@ -178,52 +193,4 @@ Use the same plugin ID for equivalent integrations. Each distributed item contai
 
 The built-in catalog resolves `chat-js add search` using the app recorded in the project. For an external registry with distinct integrations, publish separate item addresses and give users the address for their app. The CLI validates the selected descriptor. It does not infer alternate URLs for third-party items.
 
-For example, this excerpt from the MCP descriptor shows how the file list registers the server entry point:
-
-```json
-{
-  "contractVersion": 3,
-  "uiBase": "base",
-  "id": "mcp",
-  "kind": "plugin",
-  "files": ["chatjs/plugins/mcp/router.ts", "chatjs/plugins/mcp/app-ui.ts"]
-}
-```
-
-Include a `plugin.json` descriptor at `~/chatjs/plugins/<id>/plugin.json` and declare its metadata in `meta.chatjs`. MCP declares its database schemas and credential requirements and ships a default-exported format check in `validate-env.ts`. tRPC rejects overlapping namespaces when the app composes its routers. Each UI scope checks that plugin IDs are unique. Only one installed plugin can own uploads or model visibility.
-
-Use `registryDependencies` to install another item and `requiresPlugins` to require its plugin ID in the installed selection. Declare `requiresStorage: true` for plugins requiring durable file storage.
-
-Database schema paths must belong to `chatjs/plugins/<id>/`. Sync composes them for Drizzle through `chatjs/generated/installed-database.ts`. Adding or syncing a plugin preserves migration history and does not apply SQL. Environment readers belong to the plugin and remain separate from client-visible configuration.
-
-## 5. Package the plugin
-
-Use the [registry index](/registry/create#define-the-index) as a template. Replace the entire `text-stats` item with your plugin. For a plugin named `my-plugin`, make these changes in `registry.json`.
-
-1. Set `name` to `my-plugin`, keep `type` as `registry:item`, and list your plugin's dependencies.
-2. Replace the tool files with your plugin files. Map `my-plugin/plugin.json` to `~/chatjs/plugins/my-plugin/plugin.json` and `my-plugin/app-ui.ts` to `~/chatjs/plugins/my-plugin/app-ui.ts`. Include every component imported by the UI entry point.
-3. Copy the contents of `plugin.json` into `meta.chatjs`. Use `kind: "plugin"`, set `id` to `my-plugin`, and list the installed implementation paths in `files` without the `~/` prefix.
-
-Run `bunx shadcn@latest build` in `my-registry`. The item name determines the output filename, `public/r/my-plugin.json`.
-
-## 6. Install and verify
-
-From a test app alongside `my-registry`, run the following command. Substitute your item name if you changed it.
-
-```bash
-bunx chat-js@beta add --plugin ../my-registry/public/r/my-plugin.json
-```
-
-Run `chat-js sync` after a direct shadcn installation. Sync validates descriptors, checks owned files, and generates TypeScript imports. At startup, Next.js runs the default function from each installed plugin’s `instrumentation.ts`.
-
-`chat-js add` and `sync` update generated installed-plugin lists. They preserve plugin component edits and application JSX. Move slots or add local components in the layout to change placement. Within a slot, contributions follow the installed list and declaration order.
-
-### Verification checklist
-
-1. Generate an empty project outside the monorepo. Confirm it runs without the optional source or dependencies.
-2. Install the plugin and run `bun run test:types`. Verify the entry appears once in the generated registration. Exercise a real user action and an error path.
-3. Change the layout while preserving the typed mount. Run `chat-js sync` and exercise the action again.
-4. Remove and reinstall the plugin. Check that application edits survive, other consumers retain shared files and database migrations remain intact.
-5. Repeat for each supported app. Check that browser imports cannot reach credentials and that each installation excludes unrelated server and worker entries.
-
-Then [publish the registry](/registry/publish).
+For a shared viewer, declare `requiresCapabilities: ["file-viewer-actions"]` in `definePluginItem`. Each compatible app must declare the capability and render its typed slot. When you also specify `requiresHost`, the app must satisfy both requirements. Test every supported app with a real file.

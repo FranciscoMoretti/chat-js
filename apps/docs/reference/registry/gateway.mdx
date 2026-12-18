@@ -1,0 +1,183 @@
+---
+title: Gateway item
+description: "Compare the two gateway helpers, inspect their TypeScript options and implement model discovery and model factories for Chat and Board."
+---
+
+Use `defineOpenAICompatibleGateway` for a bearer token, Chat Completions and a `GET /models` catalog. Use [`defineGatewayItem`](#definegatewayitem) when you need a custom adapter. Both work in Chat and Board.
+
+These helpers ship in the next paired CLI and registry release. [Create a registry](/registry/create) first. The interfaces below show the inferred option types. Only import the helper in `item.ts`.
+
+## defineOpenAICompatibleGateway
+
+```ts title="gateways/acme/item.ts"
+import { defineOpenAICompatibleGateway } from "@chat-js/registry";
+
+export default defineOpenAICompatibleGateway({
+  id: "acme",
+  title: "Acme",
+  baseURL: "https://api.example.com/v1",
+  apiKeyEnv: "ACME_API_KEY",
+  defaultModel: "acme-chat",
+});
+```
+
+### Options
+
+```ts title="defineOpenAICompatibleGateway options"
+interface OpenAICompatibleGatewayOptions {
+  id: string;
+  title: string;
+  description?: string;
+  dependencies?: string[];
+  registryDependencies?: string[];
+  baseURL: string;
+  apiKeyEnv: string;
+  defaultModel: string;
+}
+```
+
+| Field | Behavior |
+| --- | --- |
+| `id`, `title` | Match the folder ID and set the name shown in Create. The example builds `public/r/acme-gateway.json`. |
+| `baseURL` | Supply the API root without credentials, query or fragment. Discovery appends `/models` and expects a `data` array with string IDs. |
+| `apiKeyEnv` | Name the server variable containing the token. The user supplies its value in the installed app. |
+| `defaultModel` | Sets all three language roles, all four workflows and the single curated model. Image and video generation are disabled. |
+| `description`, `dependencies`, `registryDependencies` | Optional summary, extra npm packages and other registry items. The builder includes the OpenAI-compatible SDK. |
+
+The builder generates `chatjs/providers/gateway.ts`. To filter a mixed catalog or enrich model names, export `mapModel(raw, model)` from `src/gateway/models.ts`. Return an `AiGatewayModel` to keep a row or `null` to skip it. See the [catalog mapping example](/gateways/build#start-with-an-openai-compatible-api).
+
+## defineGatewayItem
+
+Use the [custom adapter example](#custom-adapter-example) as `gateways/acme/src/gateway.ts` with this definition. Choose one helper per item.
+
+```ts title="gateways/acme/item.ts"
+import { defineGatewayItem } from "@chat-js/registry";
+
+const model = "acme-chat";
+export default defineGatewayItem({
+  id: "acme",
+  title: "Acme",
+  dependencies: ["@ai-sdk/openai-compatible@3.0.92"],
+  capabilities: { image: false, video: false },
+  defaults: {
+    roles: { fast: model, balanced: model, smart: model },
+    workflows: {
+      chat: model,
+      chatImageCompatible: model,
+      pdf: model,
+      title: model,
+    },
+    curatedDefaults: [model],
+    disabledModels: [],
+    providerOrder: [],
+  },
+  envRequirements: [{ options: [["ACME_API_KEY"]] }],
+});
+```
+
+### Custom adapter options
+
+```ts title="defineGatewayItem options"
+interface GatewayItemOptions {
+  id: string;
+  title: string;
+  description?: string;
+  dependencies?: string[];
+  registryDependencies?: string[];
+  envRequirements: { options: string[][]; description?: string }[];
+  capabilities: { image: boolean; video: boolean };
+  defaults: {
+    curatedDefaults: string[];
+    disabledModels: string[];
+    providerOrder: string[];
+    roles: {
+      fast: string;
+      balanced: string;
+      smart: string;
+      image?: string;
+      video?: string;
+    };
+    workflows: {
+      chat: string;
+      chatImageCompatible: string;
+      pdf: string;
+      title: string;
+    };
+  };
+  optionalEnv?: string[];
+}
+```
+
+- `capabilities` describes generation. To support image or video generation, enable its flag, supply its role ID and implement the corresponding model factory.
+- `defaults` requires all language roles and workflow IDs. Set the initial model list, disabled models and provider order explicitly. Empty arrays are valid.
+- `envRequirements` requires one satisfied alternative per entry. Use `[]` for a public endpoint. `optionalEnv` defaults to `[]`. Access declared variables through `this.env`.
+
+## Custom adapter example
+
+Use this fixed catalog when the service has no model listing endpoint. Replace the URL, model and limits with your provider's values. This file replaces the generated adapter, so pair it with `defineGatewayItem`.
+
+```ts title="gateways/acme/src/gateway.ts"
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import type { GatewayProvider } from "@/chatjs/core/gateway/gateway-provider";
+import type { AiGatewayModel } from "@/chatjs/core/gateway/models";
+import { GatewayRuntime } from "@/chatjs/core/gateway/runtime";
+
+export class Gateway extends GatewayRuntime implements GatewayProvider<"acme"> {
+  readonly type = "acme";
+  readonly createImageModel = null;
+  readonly createVideoModel = null;
+
+  createLanguageModel(modelId: string) {
+    const provider = createOpenAICompatible({
+      name: this.type,
+      baseURL: "https://api.example.com/v1",
+      apiKey: this.env.ACME_API_KEY,
+    });
+    return provider(modelId);
+  }
+
+  async fetchModels(): Promise<AiGatewayModel[]> {
+    return [
+      {
+        id: "acme-chat",
+        name: "Acme Chat",
+        owned_by: "acme",
+        type: "language",
+        object: "model",
+        description: "Acme's default chat model",
+        context_window: 128000,
+        max_tokens: 8192,
+        created: 0,
+        pricing: {},
+      },
+    ];
+  }
+}
+```
+
+The generated app supplies the `@/chatjs/core` imports. Set the token limits to match your model. Return the exact IDs that `createLanguageModel` accepts. Include only the tags your service supports. ChatJS reads `vision` for image inputs, `file-input` for PDFs, `tool-use` for tool calls and `reasoning` for [Chat’s reasoning choices](/plugins/model-picker#reasoning-variants). For a live catalog, see how the [OpenAI-compatible adapter](https://github.com/FranciscoMoretti/chat-js/blob/main/packages/registry/src/gateways/openai-compatible/gateway.ts) reads `/models`. If your API also lists embedding or media models, filter those out of the chat picker.
+
+## GatewayProvider
+
+Export a named `Gateway` class from `src/gateway.ts`. Extend `GatewayRuntime` for environment, logging and fetch access. Implement the following interface from `@/chatjs/core/gateway/gateway-provider`.
+
+```ts title="GatewayProvider"
+interface GatewayProvider<TGateway extends string = string> {
+  /** Dedicated image model factory; null when this capability is unsupported. */
+  createImageModel: ((modelId: string) => ImageModel) | null;
+
+  /** Create a language model instance from a model ID like "openai/gpt-5-nano" */
+  createLanguageModel: (modelId: string) => LanguageModelV4;
+
+  /** Video model factory; null when this capability is unsupported. */
+  createVideoModel: ((modelId: string) => Experimental_VideoModelV4) | null;
+
+  /** Fetch the list of available models from the gateway's API */
+  fetchModels: () => Promise<AiGatewayModel[]>;
+  readonly type: TGateway;
+}
+```
+
+Match `type` to the registry ID. Return `null` for unsupported factory properties. Put supporting modules under `src/gateway/`. The CLI installs them under `chatjs/providers/gateway/` and writes the selected defaults to `chatjs/providers/gateway-defaults.ts`.
+
+[Build and test your gateway](/gateways/build#build-and-test-locally) with a model available to your account.

@@ -3,87 +3,53 @@ title: Create a registry
 description: "Package source and metadata in a shadcn registry, build installable JSON files and try a local item in a separate ChatJS app."
 ---
 
-A registry can live in your own repository. Start with Bun, Node.js 24 or newer and a [ChatJS app](/quickstart) for testing. This example packages the [word-count tool](/tools/build). For a complete provider example, see [Build a gateway](/gateways/build).
+Use Bun and Node.js 24 to start an independent registry. One repository can publish gateways, tools, sandboxes and plugins. Start with one item and add the others as needed.
 
-## Collect the source files
+## Start a registry
 
-Create a directory named `my-registry` beside your test app. Save the [server tool](/tools/build#native-execution), [renderer](/tools/build#renderer) and [descriptor](/tools/build#item-metadata) under `text-stats/`.
-
-```text
-my-registry/
-  registry.json
-  text-stats/
-    tool.ts
-    renderer.tsx
-    chatjs.json
-```
-
-## Define the index
-
-Save the following file at the registry root. Each entry in `items` has a unique name. Each file pairs its source `path` with an installation `target` relative to the receiving app's root.
-
-```json title="registry.json"
-{
-  "$schema": "https://ui.shadcn.com/schema/registry.json",
-  "name": "my-registry",
-  "homepage": "https://example.com",
-  "items": [
-    {
-      "name": "text-stats",
-      "type": "registry:item",
-      "title": "Word count",
-      "description": "Count words in text.",
-      "dependencies": ["zod"],
-      "files": [
-        {
-          "path": "text-stats/tool.ts",
-          "type": "registry:file",
-          "target": "~/chatjs/tools/text-stats/tool.ts"
-        },
-        {
-          "path": "text-stats/renderer.tsx",
-          "type": "registry:file",
-          "target": "~/chatjs/tools/text-stats/renderer.tsx"
-        },
-        {
-          "path": "text-stats/chatjs.json",
-          "type": "registry:file",
-          "target": "~/chatjs/tools/text-stats/chatjs.json"
-        }
-      ],
-      "meta": {
-        "chatjs": {
-          "contractVersion": 1,
-          "kind": "tool",
-          "id": "text-stats",
-          "tools": [
-            { "toolExport": "textStats", "rendererExport": "TextStatsRenderer" }
-          ],
-          "envRequirements": []
-        }
-      }
-    }
-  ]
-}
-```
-
-The CLI reads `meta.chatjs` before installation. The app reads the installed `chatjs.json` during sync. Keep them identical. For larger registries, [Quiver's registry source](https://github.com/FranciscoMoretti/quiver-registry/blob/v0.1.1/registry.ts) shows how to generate both from a single definition.
-
-List npm packages under `dependencies` and other registry items under `registryDependencies`. Use absolute item URLs for dependencies that should work without namespace setup. Keep secrets out of distributed files.
-
-## Build and install locally
-
-Run the [shadcn build](https://ui.shadcn.com/docs/registry/getting-started) from `my-registry`. Replace `my-app` with your test app's directory name.
+The authoring commands require the next paired CLI and registry release. If your CLI lacks `registry`, use the [manual shadcn workflow](/reference/registry/manual).
 
 ```bash
-bunx shadcn@latest build
-cd ../my-app
-bunx chat-js@beta add ../my-registry/public/r/text-stats.json --yes
+bunx chat-js@beta registry init studio
+cd studio
+bun install
+```
+
+Set your homepage in `registry.json`. Commit `bun.lock` so the generated GitHub Actions workflow can reproduce the build and upload the JSON as an artifact. The workflow leaves publication to you.
+
+## Add your first item
+
+If you are following a Build guide, return to it now. Otherwise, run this command from the registry root to scaffold a word counter.
+
+```bash
+bunx chat-js registry add tool text-stats
+```
+
+The word counter has two authored files. Edit `tools/text-stats/item.ts` to describe it and `tools/text-stats/src/tool.ts` to change how it runs. The builder generates the index, file targets and matching `meta.chatjs` and `chatjs.json` from that definition. The receiving app gets editable source. Only the authoring project needs `@chat-js/registry`.
+
+| Run `bunx chat-js registry add` with | Edit the definition in | Runtime entry under the item's `src/` | Authoring API |
+| --- | --- | --- | --- |
+| `gateway acme` | `gateways/acme/item.ts` | [Generated adapter or your own `gateway.ts`](/gateways/build) | [Gateway options](/reference/registry/gateway) |
+| `tool text-stats` | `tools/text-stats/item.ts` | [`tool.ts` and optional `renderer.tsx`](/tools/build) | [Tool options](/reference/registry/tool) |
+| `sandbox shell` | `sandboxes/shell/item.ts` | [Native EVE `sandbox.ts`](/sandboxes/build) | [Sandbox options](/reference/registry/sandbox) |
+| `plugin docs-link` | `plugins/docs-link/item.ts` | [`app-ui.ts` and other file conventions](/plugins/build) | [Plugin options](/reference/registry/plugin) |
+
+Omitting the ID uses your registry name. Use distinct published names. Providers add a `-gateway` or `-sandbox` suffix. For file storage, implement a [Files SDK provider](/storage/build).
+
+Keep only distributable source under each `src/`. The builder includes TypeScript, TSX, CSS and JSON, skipping hidden paths, dependencies and test, spec or visual test modules. Keep credentials outside the source tree. The CLI executes **local** `item.ts` modules during validation and builds. Run it only in a trusted checkout.
+
+## Test the word counter
+
+`bun run check` type-checks item definitions, validates metadata and checks source syntax, declared package imports and expected entry exports. It works without API keys. Verify app-specific types and behavior in a separate app.
+
+```bash
+bun run check
+bun run build
+bunx chat-js create demo --yes --tool ./public/r/text-stats.json
+cd demo
 bun run test:types
 ```
 
-Check `chatjs/generated/tools.ts` and `chatjs/generated/ui.ts` for the new registrations. Run your app and ask the agent to count the words in “one two three”. The renderer should display **3 words**.
+For quick iterations, run `bun run dev` at the registry root. The local server exposes `http://127.0.0.1:4321/r/registry.json` and individual JSON files. Use an item URL with the [CLI](/registry/installation). A failed rebuild keeps the last valid version available. Create requires a [public HTTPS index](/registry/publish).
 
-## Add another item
-
-Add another entry to the same `items` array and rebuild. Each [category](/registry#build-an-integration) defines its own metadata and targets. Providers have a single installation slot per category. Use the [installation command for that category](/registry/installation#choose-the-right-command) when testing. Once the local installation works, [publish your registry](/registry/publish).
+When the example works in your app, [publish your registry](/registry/publish).

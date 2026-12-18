@@ -353,7 +353,7 @@ export const resolveInstallationSelection = (
     } else {
       issues.push(`Unknown ${kind}: ${source}.`);
     }
-    return item?.definition;
+    return item;
   };
   for (const id of requested.plugins) {
     choose(id, "plugin");
@@ -361,11 +361,13 @@ export const resolveInstallationSelection = (
   for (const id of requested.tools) {
     choose(id, "tool");
   }
-  const gateway = choose(requested.gateway, "gateway") ?? undefined;
-  const storage = choose(requested.storage?.source, "storage") ?? undefined;
-  const sandbox = choose(requested.sandbox, "sandbox") ?? undefined;
-  if (gateway) {
-    selection.gateway = gateway.id;
+  const gatewayItem = choose(requested.gateway, "gateway");
+  const gateway = gatewayItem?.definition;
+  const storage = choose(requested.storage?.source, "storage")?.definition;
+  const sandboxItem = choose(requested.sandbox, "sandbox");
+  const sandbox = sandboxItem?.definition;
+  if (gatewayItem) {
+    selection.gateway = catalogItemAddress(gatewayItem);
   }
   if (storage?.kind === "storage" && selection.storage) {
     selection.storage.options = normalizeStorageOptions(
@@ -374,8 +376,8 @@ export const resolveInstallationSelection = (
     );
     selection.storage.source = storage.id;
   }
-  if (sandbox) {
-    selection.sandbox = sandbox.id;
+  if (sandboxItem) {
+    selection.sandbox = catalogItemAddress(sandboxItem);
   }
   const definitions = [...selected.values()].flatMap((item) =>
     item.definition ? [item.definition] : []

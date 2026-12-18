@@ -11,13 +11,13 @@ Chat and Board use a **gateway** to list available models and create the clients
 
 ## Choose a gateway
 
-| Gateway | Model IDs | Connection settings | Built-in generation tools |
-| --- | --- | --- | --- |
-| [Vercel AI Gateway](/gateways/vercel) (default) | Provider-qualified IDs | `AI_GATEWAY_API_KEY` or Vercel OIDC | Image and video |
-| [OpenRouter](/gateways/openrouter) | Provider-qualified IDs | `OPENROUTER_API_KEY` | Neither |
-| [OpenAI](/gateways/openai) | Bare OpenAI IDs | `OPENAI_API_KEY` | Image |
-| [OpenAI Compatible](/gateways/openai-compatible) | IDs returned by your endpoint | `OPENAI_COMPATIBLE_BASE_URL` and an optional key | Image if your endpoint supports it |
-| [LiteLLM](/gateways/litellm) | Proxy aliases | `LITELLM_BASE_URL` and an optional key | Neither |
+| Gateway | CLI ID | Model IDs | Connection settings | Built-in generation tools |
+| --- | --- | --- | --- | --- |
+| [Vercel AI Gateway](/gateways/vercel) (default) | `vercel` | Provider-qualified IDs | `AI_GATEWAY_API_KEY` or Vercel OIDC | Image and video |
+| [OpenRouter](/gateways/openrouter) | `openrouter` | Provider-qualified IDs | `OPENROUTER_API_KEY` | Neither |
+| [OpenAI](/gateways/openai) | `openai` | Bare OpenAI IDs | `OPENAI_API_KEY` | Image |
+| [OpenAI Compatible](/gateways/openai-compatible) | `openai-compatible` | IDs returned by your endpoint | `OPENAI_COMPATIBLE_BASE_URL` and an optional key | Image if your endpoint supports it |
+| [LiteLLM](/gateways/litellm) | `litellm` | Proxy aliases | `LITELLM_BASE_URL` and an optional key | Neither |
 
 Generation requires a compatible adapter, a default media model, the installed tool and persistent file storage. A chat model's ability to read images is separate from its ability to generate them.
 

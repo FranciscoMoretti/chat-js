@@ -5,6 +5,7 @@ import { config } from "./commands/config";
 import { create } from "./commands/create";
 import packageJson from "../package.json";
 import { remove } from "./commands/remove";
+import { registry } from "./commands/registry";
 import { sync } from "./commands/sync";
 import { setup } from "./commands/setup";
 import { sponsors } from "./commands/sponsors";
@@ -22,6 +23,7 @@ const program = new Command()
 
 program.addCommand(create, { isDefault: true });
 program.addCommand(add);
+program.addCommand(registry);
 program.addCommand(sync);
 program.addCommand(remove);
 program.addCommand(config);

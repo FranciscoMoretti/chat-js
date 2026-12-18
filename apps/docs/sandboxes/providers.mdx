@@ -7,12 +7,12 @@ Choose a provider based on where your agent runs and whether it needs native pro
 
 ## Select a provider
 
-| Builder choice | Behavior |
-| --- | --- |
-| Automatic | EVE selects Vercel on Vercel, Docker when available, or a simulated shell in development. |
-| Vercel Sandbox | Hosted sandbox with native Python and Node processes. |
-| Docker | Containers on a reachable Docker host, with native Python and Node processes. |
-| just-bash | Simulated shell and filesystem; cannot run native Python or Node processes. |
+| Builder choice | CLI ID | Behavior |
+| --- | --- | --- |
+| Automatic | `default` | EVE selects Vercel on Vercel, Docker when available, or a simulated shell in development. |
+| Vercel Sandbox | `vercel` | Hosted sandbox with native Python and Node processes. |
+| Docker | `docker` | Containers on a reachable Docker host, with native Python and Node processes. |
+| just-bash | `just-bash` | Simulated shell and filesystem; cannot run native Python or Node processes. |
 
 New agents enable native default tools, including `bash`. Selecting a sandbox chooses where those tools work; it does not install a second execution tool.
 

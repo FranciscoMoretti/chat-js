@@ -1,3 +1,4 @@
+import { providerFiles } from "../../item-conventions";
 import { sandboxDefinitionSchema } from "../../sandbox-definition";
 import registryPackage from "../../package.json";
 
@@ -31,13 +32,7 @@ export const builtInSandboxes = [
   description,
   type: "registry:item" as const,
   dependencies: [`eve@${registryPackage.devDependencies.eve}`],
-  files: [
-    {
-      path: `src/sandboxes/${id}/sandbox.ts`,
-      target: "~/agent/sandbox.ts",
-      type: "registry:file" as const,
-    },
-  ],
+  files: providerFiles("sandbox", id, ["sandbox.ts"]),
   meta: {
     chatjs: sandboxDefinitionSchema.parse({
       contractVersion: 1,

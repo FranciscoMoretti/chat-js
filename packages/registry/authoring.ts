@@ -1,0 +1,57 @@
+import type { z } from "zod";
+import type { PluginDefinition, toolDefinitionSchema } from "./metadata.js";
+import type { sandboxDefinitionSchema } from "./sandbox-definition.js";
+import type { GatewayDefinition } from "./src/gateways/definition.js";
+
+interface Item {
+  id: string;
+  title: string;
+  description?: string;
+  dependencies?: string[];
+  registryDependencies?: string[];
+}
+
+type Options<T> = Item & Omit<T, "kind" | "contractVersion" | "id">;
+type Tool = z.input<typeof toolDefinitionSchema>;
+type Sandbox = z.input<typeof sandboxDefinitionSchema>;
+
+export const defineToolItem = (
+  options: Options<Omit<Tool, "tools" | "native">> & {
+    composer?: Tool["tools"][number]["composer"];
+    tools?: Tool["tools"];
+  }
+) => ({ ...options, kind: "tool" as const });
+
+export const definePluginItem = (
+  options: Options<Omit<PluginDefinition, "files">>
+) => ({ ...options, kind: "plugin" as const });
+
+export const defineSandboxItem = (
+  options: Options<Omit<Sandbox, "capabilities">> & {
+    persistent?: boolean;
+    runtimes: Sandbox["capabilities"]["runtimes"];
+  }
+) => ({ ...options, kind: "sandbox" as const });
+
+export const defineGatewayItem = (
+  options: Options<Omit<GatewayDefinition, "optionalEnv">> & {
+    optionalEnv?: string[];
+  }
+) => ({ ...options, kind: "gateway" as const });
+
+/** Generate a language-only adapter. Optional gateway/models.ts can filter or enrich each catalog entry. */
+export const defineOpenAICompatibleGateway = (
+  options: Item & {
+    baseURL: string;
+    apiKeyEnv: string;
+    defaultModel: string;
+  }
+) => ({ ...options, kind: "openai-compatible" as const });
+
+export type AuthoredItem = ReturnType<
+  | typeof defineToolItem
+  | typeof definePluginItem
+  | typeof defineSandboxItem
+  | typeof defineGatewayItem
+  | typeof defineOpenAICompatibleGateway
+>;

@@ -50,7 +50,10 @@ import {
   startingInstallation,
 } from "../create-model";
 import type { CreateProvider } from "../create-model";
-import { resolveInstallationSelection } from "../../../../packages/registry/installation-catalog";
+import {
+  resolveInstallationSelection,
+  catalogItemAddress,
+} from "../../../../packages/registry/installation-catalog";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
 import type { InstallationSelection } from "../../../../packages/registry/installation";
 import {
@@ -377,7 +380,8 @@ export const InstallationProvider = ({
   }, [installation, current, catalog]);
   const factoryGateway = catalog.find(
     (item) =>
-      item.definition?.kind === "gateway" && item.definition.id === gatewayId
+      item.definition?.kind === "gateway" &&
+      catalogItemAddress(item) === gatewayId
   );
   const factoryGatewayDefinition =
     factoryGateway?.definition?.kind === "gateway"
@@ -410,11 +414,15 @@ export const InstallationProvider = ({
   const update = useCallback(
     (selection: InstallationSelection) => {
       const addresses = new Set([
+        selection.gateway,
+        selection.sandbox,
         ...selection.tools,
         ...selection.plugins,
         ...(selection.eve ?? []),
       ]);
       const previous = new Set([
+        installation?.gateway,
+        installation?.sandbox,
         ...(installation?.tools ?? []),
         ...(installation?.plugins ?? []),
         ...(installation?.eve ?? []),
@@ -474,7 +482,7 @@ export const InstallationProvider = ({
       setFactoryGateway: (gateway) => {
         setInvalidModel(undefined);
         const project = { ...(installation ?? startingInstallation), gateway };
-        saveInstallation(
+        update(
           boardAgent.model === undefined
             ? project
             : withBoardAgent(project, { ...boardAgent, model: undefined })

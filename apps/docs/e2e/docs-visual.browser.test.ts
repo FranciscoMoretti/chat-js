@@ -27,6 +27,14 @@ const pages = [
   { name: "home", path: "/docs" },
   { name: "registry", path: "/docs/registry" },
   { name: "registry-installation", path: "/docs/registry/installation" },
+  { name: "registry-gateway-api", path: "/docs/reference/registry/gateway" },
+  { name: "registry-tool-api", path: "/docs/reference/registry/tool" },
+  { name: "registry-sandbox-api", path: "/docs/reference/registry/sandbox" },
+  { name: "registry-plugin-api", path: "/docs/reference/registry/plugin" },
+  { name: "registry-manual", path: "/docs/reference/registry/manual" },
+  { name: "tool-runtime", path: "/docs/reference/tool-runtime" },
+  { name: "tool-overview", path: "/docs/tools/overview" },
+  { name: "install-tool", path: "/docs/tools/install" },
   { name: "registry-create", path: "/docs/registry/create" },
   { name: "storage-providers", path: "/docs/storage/providers" },
   { name: "sandbox-providers", path: "/docs/sandboxes/providers" },
@@ -116,6 +124,42 @@ const checkThemeToggle = (source: Document) => {
   toggle.click();
 };
 
+const checkIntegrationNavigation = (
+  sections: NodeListOf<HTMLDetailsElement>
+) => {
+  const order = {
+    Gateways: ["Overview", "Providers", "Build a gateway"],
+    Tools: ["Overview", "Install a tool", "Available tools", "Build a tool"],
+    Plugins: [
+      "Overview",
+      "Install a plugin",
+      "Available plugins",
+      "Build a plugin",
+    ],
+    "File Storage": ["Overview", "Providers", "Build a storage provider"],
+    Sandboxes: ["Overview", "Providers", "Build a sandbox provider"],
+    Registry: [
+      "Registry overview",
+      "Install registry items",
+      "Registry namespaces",
+      "Create a registry",
+      "Publish a registry",
+    ],
+  };
+  for (const [name, labels] of Object.entries(order)) {
+    const section = [...sections].find(
+      (node) => node.querySelector("summary")?.textContent?.trim() === name
+    );
+    const items = section?.querySelectorAll(
+      ":scope > div > ul > li > a, :scope > div > ul > li > details > summary"
+    );
+    expect(
+      Array.from(items ?? [], (item) => item.textContent?.trim()),
+      name
+    ).toEqual(labels);
+  }
+};
+
 const checkActiveSection = (source: Document, page: (typeof pages)[number]) => {
   // The active page must remain discoverable inside collapsed navigation.
   const activeLink = source.querySelector("aside a[aria-current='page']");
@@ -124,17 +168,25 @@ const checkActiveSection = (source: Document, page: (typeof pages)[number]) => {
     ?.closest("details")
     ?.querySelector("summary")
     ?.textContent?.trim();
-  if (page.path.startsWith("/docs/gateways/")) {
-    expect(section).toBe("Gateways");
+  const [category, entry] = page.path.slice("/docs/".length).split("/");
+  const isItem = !["overview", "install", "using-plugins", "build"].includes(
+    entry
+  );
+  if (
+    page.path.startsWith("/docs/reference/registry/") &&
+    page.name !== "registry-manual"
+  ) {
+    expect(section).toBe("Registry authoring API");
+  } else if (category === "gateways") {
+    expect(section).toBe(isItem ? "Providers" : "Gateways");
+  } else if (category === "tools") {
+    expect(section).toBe(isItem ? "Available tools" : "Tools");
+  } else if (category === "plugins") {
+    expect(section).toBe(isItem ? "Available plugins" : "Plugins");
   } else if (
     ["agent", "channels", "models", "reasoning", "prompts"].includes(page.name)
   ) {
     expect(section).toBe("Agent");
-  } else if (page.path.startsWith("/docs/plugins/")) {
-    const isGuide = !["plugins", "using-plugins", "plugin-authoring"].includes(
-      page.name
-    );
-    expect(section).toBe(isGuide ? "Plugin guides" : "Plugins");
   }
   let ancestor = activeLink?.parentElement;
   while (ancestor) {
@@ -208,6 +260,7 @@ for (const page of pages) {
 
     if (page.name === "home") {
       checkThemeToggle(source);
+      checkIntegrationNavigation(sections);
 
       await Promise.all(
         ["light", "dark"].map(async (theme) => {

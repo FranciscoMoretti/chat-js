@@ -1,0 +1,130 @@
+import { expect, test } from "bun:test";
+import {
+  defineOpenAICompatibleGateway,
+  defineGatewayItem,
+  definePluginItem,
+  defineToolItem,
+  defineSandboxItem,
+} from "../../../registry/authoring";
+import { compileItem } from "./compile";
+import { installationCatalogItem } from "../../../registry/installation-catalog";
+
+const base = { id: "example", title: "Example" };
+
+test("gateway defaults, environment and custom entry match installer metadata", () => {
+  const compatible = defineOpenAICompatibleGateway({
+    ...base,
+    baseURL: "https://example.org/v1/",
+    apiKeyEnv: "EXAMPLE_API_KEY",
+    defaultModel: "text",
+  });
+  const item = compileItem(compatible, new Map());
+  const { definition } = installationCatalogItem(item);
+  expect(definition).toMatchObject({
+    kind: "gateway",
+    envRequirements: [{ options: [["EXAMPLE_API_KEY"]] }],
+    defaults: { roles: { smart: "text" }, workflows: { chat: "text" } },
+  });
+  if (definition?.kind !== "gateway") {
+    throw new Error("Expected gateway");
+  }
+  const manual = defineGatewayItem({
+    ...base,
+    capabilities: definition.capabilities,
+    defaults: definition.defaults,
+    envRequirements: [],
+  });
+  expect(() =>
+    compileItem(manual, new Map([["gateway.ts", "export class Private {}"]]))
+  ).toThrow("expected export Gateway");
+  expect(() =>
+    compileItem(
+      { ...compatible, baseURL: "https://example.org?token=bad" },
+      new Map()
+    )
+  ).toThrow("credentials");
+  expect(() =>
+    compileItem({ ...compatible, apiKeyEnv: "not-a-variable" }, new Map())
+  ).toThrow();
+  expect(() =>
+    compileItem(
+      compatible,
+      new Map([["gateway/models.ts", "export const wrong = 1;"]])
+    )
+  ).toThrow("mapModel");
+});
+
+test("a tool gets one descriptor, including its optional renderer and composer", () => {
+  const tool = defineToolItem({
+    ...base,
+    id: "generate-svg",
+    composer: {
+      name: "Generate SVGs",
+      shortName: "SVG",
+      icon: "ImagePlus",
+      placement: "menu",
+    },
+    envRequirements: [{ options: [["QUIVERAI_API_KEY"]] }],
+  });
+  const files = new Map([
+    ["tool.ts", "export const generateSvgTool = {};"],
+    ["renderer.tsx", "export const GenerateSvgRenderer = () => null;"],
+  ]);
+  const item = compileItem(tool, files);
+  const descriptor = item.files?.find(
+    (file) => file.target === "~/chatjs/tools/generate-svg/chatjs.json"
+  );
+  expect(JSON.parse(descriptor?.content ?? "null")).toEqual(item.meta?.chatjs);
+  expect(item.meta?.chatjs).toMatchObject({
+    tools: [
+      {
+        toolExport: "generateSvgTool",
+        rendererExport: "GenerateSvgRenderer",
+        composer: tool.composer,
+      },
+    ],
+  });
+  files.set("renderer.tsx", "export const Wrong = () => null;");
+  expect(() => compileItem(tool, files)).toThrow("GenerateSvgRenderer");
+  files.delete("renderer.tsx");
+  files.set(
+    "tool.ts",
+    'import "missing-package"; export const generateSvgTool = {};'
+  );
+  expect(() => compileItem(tool, files)).toThrow(
+    "undeclared dependency missing-package"
+  );
+});
+
+test("validate plugin entries and detect reserved descriptor targets", () => {
+  const plugin = definePluginItem({ ...base, requiresHost: "conversation" });
+  const files = new Map([["app-ui.ts", "export const wrong = {};"]]);
+  expect(() => compileItem(plugin, files)).toThrow("appUi");
+  files.set("app-ui.ts", "export const appUi = {};");
+  const item = compileItem(plugin, files);
+  expect(item.meta?.chatjs).toMatchObject({
+    files: ["chatjs/plugins/example/app-ui.ts"],
+    contractVersion: 3,
+  });
+  files.set("plugin.json", "{}");
+  expect(() => compileItem(plugin, files)).toThrow(
+    "Duplicate installation target"
+  );
+});
+
+test("native sandbox keeps its source and cannot overwrite another agent entry", () => {
+  const sandbox = defineSandboxItem({ ...base, runtimes: ["python"] });
+  const files = new Map([
+    [
+      "sandbox.ts",
+      "export const environment = {}; export default environment;",
+    ],
+  ]);
+  const item = compileItem(sandbox, files);
+  expect(item.files?.[0]).toMatchObject({
+    target: "~/agent/sandbox.ts",
+    content: files.get("sandbox.ts"),
+  });
+  files.set("agent.ts", "export default {};");
+  expect(() => compileItem(sandbox, files)).toThrow("supporting files");
+});
