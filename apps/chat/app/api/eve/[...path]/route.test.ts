@@ -315,7 +315,6 @@ test("forwards bounded history with the owner and browser cancellation signal", 
   });
   expect(response.status).toBe(202);
   expect(mocks.bound).toHaveBeenCalledExactlyOnceWith("owner", "native");
-  // oxlint-disable unicorn/no-useless-undefined -- Preserve the five-argument mock contract, including the absent model and selected tool.
   expect(mocks.eveRequest).toHaveBeenCalledExactlyOnceWith(
     "owner",
     "/eve/v1/session/native/stream?follow=false&startIndex=3&streamControlVersion=1",
@@ -323,7 +322,6 @@ test("forwards bounded history with the owner and browser cancellation signal", 
     undefined,
     undefined
   );
-  // oxlint-enable unicorn/no-useless-undefined
   expect(mocks.prepare).not.toHaveBeenCalled();
   expect(mocks.canSpend).not.toHaveBeenCalled();
 });

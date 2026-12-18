@@ -24,9 +24,9 @@ type GenerateMcpNameIdResult =
 const generateMcpNameId = (name: string): GenerateMcpNameIdResult => {
   const nameId = name
     .toLowerCase()
-    .replace(NON_ALPHANUMERIC_REGEX, "_")
-    .replace(UNDERSCORE_COLLAPSE_REGEX, "_")
-    .replace(UNDERSCORE_TRIM_REGEX, "");
+    .replaceAll(NON_ALPHANUMERIC_REGEX, "_")
+    .replaceAll(UNDERSCORE_COLLAPSE_REGEX, "_")
+    .replaceAll(UNDERSCORE_TRIM_REGEX, "");
 
   if (!nameId) {
     return { error: "empty", ok: false };

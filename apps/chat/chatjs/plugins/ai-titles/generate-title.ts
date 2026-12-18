@@ -22,7 +22,7 @@ type EveTitleResult =
   | { source: "fallback"; title: string };
 
 const normalizeGeneratedTitle = (title: string): string =>
-  compactTitle(title.replace(surroundingQuotes, ""));
+  compactTitle(title.replaceAll(surroundingQuotes, ""));
 
 /**
  * Auxiliary title generation must never prevent a conversation from starting.

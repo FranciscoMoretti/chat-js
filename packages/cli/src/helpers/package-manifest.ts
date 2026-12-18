@@ -255,10 +255,11 @@ const normalizeTemplatePackageJson = (
 
 const packageManagerVersion = (packageManager: PackageManager): string => {
   const userAgent = process.env.npm_config_user_agent ?? "";
-  const launcherVersion = (new RegExp(
-    `^${packageManager}/([0-9]+\\.[0-9]+\\.[0-9]+)`,
-    "u"
-  ).exec(userAgent) ?? [])[USER_AGENT_VERSION_CAPTURE];
+  const launcherVersion = (
+    new RegExp(`^${packageManager}/([0-9]+\\.[0-9]+\\.[0-9]+)`, "u").exec(
+      userAgent
+    ) ?? []
+  )[USER_AGENT_VERSION_CAPTURE];
   const version =
     launcherVersion ??
     execFileSync(packageManager, ["--version"], {

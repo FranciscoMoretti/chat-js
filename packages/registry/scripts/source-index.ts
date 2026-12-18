@@ -74,9 +74,11 @@ export const syncSourceIndex = async (check = false) => {
   };
   const { code } = await format(file, JSON.stringify(index));
   const current = await readFile(file, "utf-8").catch((error: unknown) => {
-    if (
-      !(error instanceof Error && "code" in error && error.code === "ENOENT")
-    ) {
+    if (!(
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "ENOENT"
+    )) {
       throw error;
     }
   });

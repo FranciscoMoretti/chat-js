@@ -8,8 +8,7 @@ import { isPlaywrightTestEnvironment } from "@/lib/constants";
 
 const isPublicApiRoute = (pathname: string): boolean =>
   // Eve routes enforce their own gateway authentication in the worker.
-  pathname.startsWith("/eve/") ||
-  pathname.startsWith("/api/auth");
+  pathname.startsWith("/eve/") || pathname.startsWith("/api/auth");
 
 const isMetadataRoute = (pathname: string): boolean =>
   pathname === "/sitemap.xml" ||
@@ -72,14 +71,27 @@ export const proxy = async (
   const { pathname } = url;
   if (pathname === "/board" || pathname.startsWith("/board/")) {
     const blocked = boardOriginResponse(new URL(url.href), req.headers, true);
-    if (blocked) return new NextResponse(blocked.body, { status: blocked.status, headers: blocked.headers });
-    const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
-    if (session?.user) {
-      if (boardMembership(session.user)) return undefined;
-      return new NextResponse("This account has not been invited to the Board.", {
-        status: 403,
-        headers: { "cache-control": "private, no-store" },
+    if (blocked) {
+      return new NextResponse(blocked.body, {
+        status: blocked.status,
+        headers: blocked.headers,
       });
+    }
+    const session = await auth.api.getSession({
+      headers: req.headers,
+      query: { disableCookieCache: true },
+    });
+    if (session?.user) {
+      if (boardMembership(session.user)) {
+        return undefined;
+      }
+      return new NextResponse(
+        "This account has not been invited to the Board.",
+        {
+          status: 403,
+          headers: { "cache-control": "private, no-store" },
+        }
+      );
     }
     const login = new URL("/login", url);
     login.searchParams.set("returnTo", pathname + url.search);

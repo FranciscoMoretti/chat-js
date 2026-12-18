@@ -41,17 +41,36 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
 };
 
-const configure = (phase: string, context: { defaultConfig: NextConfig }) => {
+const configure = async (
+  phase: string,
+  context: { defaultConfig: NextConfig }
+) => {
   const origin = process.env.FACTORY_WORKER_ORIGIN;
-  if (application.boardHosting === "self-hosted" || (phase === PHASE_DEVELOPMENT_SERVER && origin)) {
+  if (
+    application.boardHosting === "self-hosted" ||
+    (phase === PHASE_DEVELOPMENT_SERVER &&
+      origin !== undefined &&
+      origin !== "")
+  ) {
     return {
       ...nextConfig,
-      rewrites: () => Promise.resolve({
-        beforeFiles: origin ? [{ source: `${workerApi}/:path*`, destination: `${origin}${workerApi}/:path*` }] : [],
+      rewrites: () => ({
+        beforeFiles:
+          origin !== undefined && origin !== ""
+            ? [
+                {
+                  source: `${workerApi}/:path*`,
+                  destination: `${origin}${workerApi}/:path*`,
+                },
+              ]
+            : [],
       }),
     };
   }
-  return withEve(nextConfig, { eveRoot: workerRoot, devServerTimeoutMs: 600_000 })(phase, context);
+  return await withEve(nextConfig, {
+    eveRoot: workerRoot,
+    devServerTimeoutMs: 600_000,
+  })(phase, context);
 };
 
 export default configure;

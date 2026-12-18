@@ -5,17 +5,24 @@ export const boardWriteOriginMatches = (headers: Pick<Headers, "get">) => {
   return origin !== null && headers.get("origin") === origin.origin;
 };
 
-export function boardOriginResponse(
+export const boardOriginResponse = (
   url: URL,
   headers: Pick<Headers, "get">,
-  page = false,
-): Response | undefined {
+  page = false
+): Response | undefined => {
   const origin = URL.parse(authBaseUrl);
   if (origin) {
     // Next can normalize the request URL to its listener. Compare the actual Host
     // to the configured public origin, including TLS terminated at a reverse proxy.
-    const protocol = headers.get("x-forwarded-proto") ?? url.protocol.slice(0, -1);
-    if (origin.origin === url.origin || (origin.host === headers.get("host") && origin.protocol === protocol + ":")) return;
+    const protocol =
+      headers.get("x-forwarded-proto") ?? url.protocol.slice(0, -1);
+    if (
+      origin.origin === url.origin ||
+      (origin.host === headers.get("host") &&
+        origin.protocol === `${protocol}:`)
+    ) {
+      return undefined;
+    }
   }
   if (page && origin) {
     origin.pathname = url.pathname;
@@ -26,4 +33,4 @@ export function boardOriginResponse(
     status: 403,
     headers: { "cache-control": "no-store" },
   });
-}
+};

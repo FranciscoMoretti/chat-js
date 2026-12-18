@@ -1,4 +1,8 @@
 {
+  "name": "factory-worker",
+  "version": "0.41.0",
+  "private": true,
+  "type": "module",
   "dependencies": {
     "@agent-browser/eve": "0.43.0",
     "@chat-adapter/github": "^4.45.0",
@@ -16,10 +20,6 @@
     "pg": "^8.16.3",
     "zod": "^4.6.7"
   },
-  "name": "factory-worker",
-  "version": "0.41.0",
-  "private": true,
-  "type": "module",
   "devDependencies": {
     "just-bash": "^3.6.1"
   }

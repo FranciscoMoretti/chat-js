@@ -150,14 +150,14 @@ const worker = Bun.spawn(
   { cwd, env, stdout: log, stderr: log, detached: true }
 );
 try {
-  await waitFor(
-    async () =>
-      await fetch(url).then(
-        () => true,
-        () => false
-      ),
-    "EVE startup"
-  );
+  await waitFor(async () => {
+    try {
+      await fetch(url);
+      return true;
+    } catch {
+      return false;
+    }
+  }, "EVE startup");
   const unconfigured = await fetch(url.replace("/slack", "/whatsapp"));
   assert.equal(unconfigured.status, 503);
   const invalid = await event("invalid", "1780000000.000000", timestamp, false);

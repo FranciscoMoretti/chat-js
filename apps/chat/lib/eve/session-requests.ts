@@ -15,13 +15,11 @@ export const safeStreamQuery = (
       if (!streamIndex.test(value)) {
         return null;
       }
-    } else if (
-      !(
-        ((key === "includeTailIndex" || key === "streamControlVersion") &&
-          value === "1") ||
-        (key === "follow" && value === "false")
-      )
-    ) {
+    } else if (!(
+      ((key === "includeTailIndex" || key === "streamControlVersion") &&
+        value === "1") ||
+      (key === "follow" && value === "false")
+    )) {
       return null;
     }
     result.set(key, value);

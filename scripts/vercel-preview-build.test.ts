@@ -190,7 +190,7 @@ it.each([
     );
     expect(failure).toBeInstanceOf(Error);
     if (!(failure instanceof Error)) {
-      throw new Error("Expected a build failure");
+      throw new TypeError("Expected a build failure");
     }
     expect(failure.message).toBe(
       `Maintainer build failed during ${phase} (53000).`

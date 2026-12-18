@@ -12,7 +12,7 @@ const fixture = (
   const upload = mock(
     async (name: string, body: unknown, mediaType?: string) => {
       if (!(body instanceof Uint8Array)) {
-        throw new Error("Expected snapshot bytes");
+        throw new TypeError("Expected snapshot bytes");
       }
       return await Promise.resolve({
         fileId: "file-id",

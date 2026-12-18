@@ -34,14 +34,12 @@ class SnapshotStore<TMessage extends UIMessage> {
       this.#snapshot = this.thread.getSnapshot();
       listener();
     };
-    if (
-      !(
-        throttleWaitMs !== null &&
-        throttleWaitMs !== ABSENT_VALUE &&
-        throttleWaitMs !== DISABLED_THROTTLE_WAIT_MS &&
-        !Number.isNaN(throttleWaitMs)
-      )
-    ) {
+    if (!(
+      throttleWaitMs !== null &&
+      throttleWaitMs !== ABSENT_VALUE &&
+      throttleWaitMs !== DISABLED_THROTTLE_WAIT_MS &&
+      !Number.isNaN(throttleWaitMs)
+    )) {
       return this.thread.subscribe(publish);
     }
 

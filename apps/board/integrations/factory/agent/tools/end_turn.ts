@@ -11,7 +11,7 @@ const endTurn = defineTool({
   execute: () => "Turn ended.",
 });
 
-export default defineDynamic(ctx => {
+export default defineDynamic((ctx) => {
   const mode = directReply(ctx.turn?.id);
   return mode && !mode.attached ? null : endTurn;
 });

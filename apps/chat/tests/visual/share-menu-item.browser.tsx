@@ -124,7 +124,7 @@ test("authenticated sharing keeps its menu mounted for the dialog", async () => 
     await act(async () => {
       const menuItem = item.element();
       if (!(menuItem instanceof HTMLElement)) {
-        throw new Error("Expected menu item");
+        throw new TypeError("Expected menu item");
       }
       menuItem.focus();
       await userEvent.keyboard("{Enter}");

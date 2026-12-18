@@ -12,6 +12,6 @@ export const serializeAppPreset = (
   );
   return (
     appPresetPrefix +
-    btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "")
+    btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/[=]+$/u, "")
   );
 };

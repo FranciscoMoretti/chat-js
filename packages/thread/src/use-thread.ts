@@ -167,10 +167,8 @@ type DispatcherReader<TMessage extends UIMessage> = Readonly<
 const useLatestDispatchers = <TMessage extends UIMessage>(
   callbacks: Readonly<ThreadCallbacks<TMessage>>
 ): LatestThreadDispatchers<TMessage> => {
-  const [dispatchers, setDispatchers] = useState(
-    () => new LatestThreadDispatchers(callbacks)
-  );
-  void setDispatchers;
+  // oxlint-disable-next-line react/hook-use-state -- This state holds a stable dispatcher for the hook lifetime and has no setter calls.
+  const [dispatchers] = useState(() => new LatestThreadDispatchers(callbacks));
   return dispatchers;
 };
 

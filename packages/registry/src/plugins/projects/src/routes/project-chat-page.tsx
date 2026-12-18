@@ -16,12 +16,9 @@ const ProjectChatPageRoute = async ({
   >;
 }): Promise<never> => {
   const { projectId, chatId } = await params;
-  if (
-    !(
-      z.uuid().safeParse(projectId).success &&
-      z.uuid().safeParse(chatId).success
-    )
-  ) {
+  if (!(
+    z.uuid().safeParse(projectId).success && z.uuid().safeParse(chatId).success
+  )) {
     notFound();
   }
   const session = await auth.api.getSession({ headers: await headers() });

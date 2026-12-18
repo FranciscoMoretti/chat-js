@@ -3,7 +3,10 @@ import { channel, projectName, slackChannel } from "../project.ts";
 import type { ServiceName } from "./services.ts";
 
 /** This factory's Vercel Connect connectors, named for its Vercel project: a team has one connector per name. */
-export const connectors = { github: `github/${projectName()}`, slack: `slack/${projectName()}` };
+export const connectors = {
+  github: `github/${projectName()}`,
+  slack: `slack/${projectName()}`,
+};
 
 // Which repos and Slack channels come into the board, and where. This is the file to edit, and the
 // agent edits it when you ask it to onboard a repo. This factory's channels are all under one
@@ -12,18 +15,18 @@ export const connectors = { github: `github/${projectName()}`, slack: `slack/${p
 const own = ownRepo();
 
 /** Each repo (`owner/name`, as GitHub writes it) and the board channel its PRs and issues come into: one per repo. */
-export const repoChannels: Record<string, string> = {
-  // This factory's own repo: where it changes itself.
-  ...(own ? { [own]: channel("rsi") } : {}),
-  // "acme/web": channel("web"),
-};
+export const repoChannels: Record<string, string> =
+  own !== null && own !== "" ? { [own]: channel("rsi") } : {};
 
 /** Each Slack channel (a name or an ID) and the board channel it mirrors, both ways. */
 export const slackChannels: Record<string, string> = {
   // Where the factory updates itself: its own PRs and issues, and talk about how it works. Named
   // for this factory's Vercel project, #factory-rsi for one named factory.
   [slackChannel("-rsi")]: channel("rsi"),
-  ...(process.env.FACTORY_SLACK_CHANNEL ? { [process.env.FACTORY_SLACK_CHANNEL]: channel("sparka") } : {}),
+  ...(process.env.FACTORY_SLACK_CHANNEL !== undefined &&
+  process.env.FACTORY_SLACK_CHANNEL !== ""
+    ? { [process.env.FACTORY_SLACK_CHANNEL]: channel("sparka") }
+    : {}),
   // "#web": channel("web"),
 };
 

@@ -84,7 +84,7 @@ const renderTemplate = (
   template: string,
   context: Readonly<TemplateContext>
 ): string =>
-  template.replace(TEMPLATE_PATTERN, (wrappedToken) =>
+  template.replaceAll(TEMPLATE_PATTERN, (wrappedToken) =>
     resolveTemplateToken(
       wrappedToken.slice(TEMPLATE_WRAPPER_WIDTH, -TEMPLATE_WRAPPER_WIDTH),
       context

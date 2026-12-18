@@ -6,7 +6,9 @@ import { NAME } from "../../lib/board/identity";
 
 export default defineDynamic((ctx) => {
   const thread = threadOf(ctx.session);
-  if (!thread) return null;
+  if (thread === null || thread === "") {
+    return null;
+  }
   const delivery = directReply(ctx.turn?.id)
     ? "This turn contains a direct mention. Answer in final text. Only use vb reply for an answer with an attachment."
     : "Read the thread with vb. Use vb reply if a response is useful and end_turn when finished or staying quiet. Final text is private.";

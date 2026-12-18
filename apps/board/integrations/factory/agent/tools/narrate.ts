@@ -12,7 +12,7 @@ const VOICE = "nova";
 const CLIP = "/tmp/ui-demo-line.mp3";
 
 /** Single quotes for sh, with any quote in the text closed and reopened. */
-const quoted = (text: string) => `'${text.replace(/'/g, `'\\''`)}'`;
+const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
 
 export default defineTool({
   description:
@@ -20,19 +20,36 @@ export default defineTool({
   inputSchema: z.object({ line: z.string().trim().min(1).max(200) }),
   async execute({ line }, ctx) {
     const sandbox = await ctx.getSandbox();
-    if (!sandbox) throw new Error("narrate needs the sandbox the recording runs in");
     let voice = "";
     if (usesVercelGateway) {
       try {
-        const { audio } = await generateSpeech({ model: gateway.speechModel(VOICE_MODEL), text: line, voice: VOICE, outputFormat: "mp3", abortSignal: ctx.abortSignal });
-        await sandbox.writeBinaryFile({ path: CLIP, content: audio.uint8Array });
+        const { audio } = await generateSpeech({
+          model: gateway.speechModel(VOICE_MODEL),
+          text: line,
+          voice: VOICE,
+          outputFormat: "mp3",
+          abortSignal: ctx.abortSignal,
+        });
+        await sandbox.writeBinaryFile({
+          path: CLIP,
+          content: audio.uint8Array,
+        });
         voice = ` --voice ${CLIP}`;
       } catch (error) {
-        console.warn("[factory] couldn't make the narration's voice, so this line is captioned only:", error);
+        console.warn(
+          "[factory] couldn't make the narration's voice, so this line is captioned only:",
+          error
+        );
       }
     }
-    const step = await sandbox.run({ command: `"$HOME/.agents/skills/ui-demo/scripts/ui-demo" step ${quoted(line)}${voice}` });
-    if (step.exitCode !== 0) return `not narrated: ${(step.stderr || step.stdout).trim()}`;
-    return step.stdout.trim() === "voiced" ? "said and captioned" : "captioned only";
+    const step = await sandbox.run({
+      command: `"$HOME/.agents/skills/ui-demo/scripts/ui-demo" step ${quoted(line)}${voice}`,
+    });
+    if (step.exitCode !== 0) {
+      return `not narrated: ${(step.stderr || step.stdout).trim()}`;
+    }
+    return step.stdout.trim() === "voiced"
+      ? "said and captioned"
+      : "captioned only";
   },
 });

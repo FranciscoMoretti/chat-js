@@ -28,6 +28,7 @@
     "next-env.d.ts",
     "**/*.ts",
     "**/*.mts",
+    "**/*.mjs",
     "**/*.tsx",
     ".next/types/**/*.ts",
     "next.config.js",

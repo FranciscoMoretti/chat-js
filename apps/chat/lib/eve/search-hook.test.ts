@@ -31,7 +31,7 @@ vi.mock("eve/context", () => ({
     return {
       get: () => mocks.state,
       update: (
-        update: (current: Readonly<EveSearchText[]>) => EveSearchText[]
+        update: (current: readonly EveSearchText[]) => EveSearchText[]
       ): void => {
         mocks.state = update(mocks.state);
       },

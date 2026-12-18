@@ -169,7 +169,7 @@ describe("Thread", (): void => {
 
   test("rejects sharing one state between multiple controllers", (): void => {
     const state = new RecordingThreadState([user("user-1")]);
-    void new StateBackedThread(state);
+    expect(new StateBackedThread(state)).toBeInstanceOf(StateBackedThread);
 
     expect(() => new StateBackedThread(state)).toThrow(
       "ThreadState is already attached to an AbstractThread; retain and reuse that controller"

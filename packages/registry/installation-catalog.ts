@@ -366,10 +366,7 @@ export const resolveInstallationSelection = (
   for (const id of requested.tools) {
     choose(id, "tool");
   }
-  const provider = (
-    address: string | undefined,
-    kind: "gateway" | "sandbox"
-  ) =>
+  const provider = (address: string | undefined, kind: "gateway" | "sandbox") =>
     address !== undefined && options.deferProvider?.(address) === true
       ? undefined
       : choose(address, kind);

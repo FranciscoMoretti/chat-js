@@ -37,16 +37,16 @@ const mcpConnectorFormSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, { message: "Name is required" })
+    .min(1, { error: "Name is required" })
     .max(MCP_NAME_MAX_LENGTH, {
-      message: `Name must be at most ${MCP_NAME_MAX_LENGTH} characters`,
+      error: `Name must be at most ${MCP_NAME_MAX_LENGTH} characters`,
     }),
   oauthClientId: z.string().optional(),
   oauthClientSecret: z.string().optional(),
   type: z.enum(["http", "sse"]),
   url: z
     .string()
-    .min(1, { message: "URL is required" })
+    .min(1, { error: "URL is required" })
     .check(z.url({ error: "Please enter a valid URL" })),
 });
 

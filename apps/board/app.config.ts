@@ -1,11 +1,11 @@
 import type { AppConfig } from "./lib/web-config";
 
-type ApplicationConfig = {
+interface ApplicationConfig {
   slackDelivery: "board" | "eve";
   boardBackend: "managed" | "postgres";
   boardHosting: "vercel" | "self-hosted";
   dependencies: readonly ("database" | "board")[];
-};
+}
 
 export const application: ApplicationConfig = {
   slackDelivery: "board",

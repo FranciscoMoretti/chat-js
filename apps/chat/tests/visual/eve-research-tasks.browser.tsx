@@ -82,7 +82,9 @@ test("research task progress renders its update states together", async () => {
       '[aria-label="Completed research"] button'
     );
     if (!(completedPanel instanceof HTMLButtonElement)) {
-      throw new Error("Completed research progress control was not rendered.");
+      throw new TypeError(
+        "Completed research progress control was not rendered."
+      );
     }
     await act(async () => {
       await page.elementLocator(completedPanel).click();
