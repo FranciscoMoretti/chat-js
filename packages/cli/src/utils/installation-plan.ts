@@ -200,7 +200,7 @@ export const planInstallation = async (
         options.requireToolKind === true ? "tool" : undefined
       );
     }),
-    ...selection.plugins.map(async (source): Promise<void> => {
+    ...distribution.plugins.map(async (source): Promise<void> => {
       await visit(rootItem(source), "plugin");
     }),
     ...(typeof selection.gateway === "string" && selection.gateway !== ""
@@ -219,7 +219,7 @@ export const planInstallation = async (
     picker !== undefined &&
     host.modelPicker &&
     ![...plugins.values()].some((plugin) =>
-      hasPluginEntry(plugin, "turn-models.ts")
+      hasPluginEntry(plugin, "conversation/turn-models.ts")
     )
   ) {
     await visit(rootItem(picker), "plugin");

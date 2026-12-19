@@ -1,6 +1,6 @@
 "use client";
-import { projectCreationScope } from "@/lib/eve/project-creation";
-import type { CreationScope } from "@/lib/eve/pending-create";
+import { projectCreationScope } from "@/lib/conversations/project-creation";
+import type { CreationScope } from "@/lib/conversations/pending-create";
 
 import { withTaskCleanup } from "@/components/task-cleanup";
 
@@ -25,7 +25,7 @@ import { useTurnModels } from "./use-turn-models";
 
 import { ThinkingMessage } from "@/components/thinking-message";
 import type { UiToolName } from "@/lib/ai/types";
-import { CreationRejectedError } from "@/lib/eve/creation-contract";
+import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import { draftMessage, restoreDraft } from "@/lib/eve/draft";
 import {
   finishCreation,
@@ -33,8 +33,8 @@ import {
   readCreationFollowUp,
   readCreationRequest,
   saveCreationFollowUp,
-} from "@/lib/eve/pending-create";
-import { resolveCreationRequest } from "@/lib/eve/resolve-creation-request";
+} from "@/lib/conversations/pending-create";
+import { resolveCreationRequest } from "@/lib/conversations/resolve-creation-request";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
 import type { EveComposer } from "./eve-composer";

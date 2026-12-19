@@ -1,6 +1,6 @@
 ---
 title: Config Reference
-description: "Look up the inputs accepted by agent.config.ts and app.config.ts, including model defaults, authentication, branding, and settings contributed by installed tools."
+description: "Look up agent.config.ts and app.config.ts fields for model defaults, authentication, branding and settings contributed by installed tools."
 ---
 
 In Chat and Board, use `ConfigInput` for the default export in `agent.config.ts` and `AppConfig` for the default export in `app.config.ts`. The browser reads only validated public app settings. The worker reads its model defaults and installed tool schemas through `lib/agent-config.ts`. The named `agentOptions` export supplies EVE settings such as reasoning and tool policy.

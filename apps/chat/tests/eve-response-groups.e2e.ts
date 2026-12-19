@@ -12,10 +12,9 @@ import {
   beginEveConversationDeletion,
   createEveConversation,
   getEveCreation,
+  listEveConversationBranches,
 } from "../lib/db/eve-queries";
 import {
-  getEveResponseGroup,
-  getEveResponseGroupForConversation,
   recordEveResponseGroupRejection,
   reserveEveResponseGroup,
 } from "@/chatjs/plugins/parallel-responses/response-group-queries";
@@ -367,29 +366,38 @@ test("owner-only group reads preserve order and rejection recovery without expos
     group.candidates[1].operationId,
     { code: "project_not_found", error: "Project missing" }
   );
-  const result = await getEveResponseGroup(owner, group.id);
-  expect(result?.candidates.map((candidate) => candidate.state)).toEqual([
-    "bound",
-    "rejected",
-  ]);
-  expect(result?.candidates[1]).toMatchObject({ code: "project_not_found" });
-  expect(result).not.toHaveProperty("inputHash");
-  expect(await getEveResponseGroupForConversation(owner, first.id)).toEqual(
-    result
-  );
-  expect(await getEveResponseGroup("other-owner", group.id)).toBeUndefined();
-  expect(
-    await getEveResponseGroupForConversation("other-owner", first.id)
-  ).toBeUndefined();
+  const read = async (ownerId: string) => {
+    const family = await listEveConversationBranches(ownerId, first.id);
+    return family?.promptGroups[0];
+  };
+  const result = await read(owner);
+  expect(result).toEqual({
+    id: group.id,
+    operationIds: [group.candidates[0].operationId],
+    details: {
+      kind: "parallel-responses",
+      candidates: [
+        group.candidates[0],
+        {
+          ...group.candidates[1],
+          rejection: { code: "project_not_found", error: "Project missing" },
+        },
+      ],
+    },
+  });
+  expect(await read("other-owner")).toBeUndefined();
   await recordEveResponseGroupRejection(
     owner,
     group.id,
     group.candidates[1].operationId
   );
-  const responseCandidates = await getEveResponseGroup(owner, group.id);
-  expect(responseCandidates?.candidates[1].state).toBe("waiting");
+  const retried = await read(owner);
+  expect(retried?.details).toEqual({
+    kind: "parallel-responses",
+    candidates: group.candidates,
+  });
   await beginEveConversationDeletion(owner, first.id);
-  expect(await getEveResponseGroup(owner, group.id)).toBeUndefined();
+  expect(await read(owner)).toBeUndefined();
   await expect(
     recordEveResponseGroupRejection(
       owner,

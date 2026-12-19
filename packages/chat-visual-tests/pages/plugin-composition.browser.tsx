@@ -1,6 +1,7 @@
 import { assetDataUri } from "../../registry/src/tools/_shared/visual-fonts";
-import { definePlugin, slot } from "@/chatjs/core/ui/slots";
-import { MessageResponses } from "@/components/chat-slots";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Plugins, definePlugin, slot } from "@/chatjs/core/ui/slots";
+import { MessageResponses } from "@/integrations/chat/slots";
 import type { UiPlugin } from "@/chatjs/core/ui/slots";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -8,6 +9,7 @@ import ChatPage from "@/app/(chat)/chat/[chatId]/page";
 import ChatLayout from "@/app/(chat)/layout";
 import type { ChatMessageProps } from "@/chatjs/core/chat/contracts";
 import {
+  connectorTranscripts,
   generatedImageTranscripts,
   publishedFileTranscripts,
   researchFileTranscripts,
@@ -58,6 +60,22 @@ const responseDetails = definePlugin({
       )
     ),
   ],
+});
+
+test("two providers of the same Markdown renderer fail with both plugin names", () => {
+  const math = selection.find(
+    (plugin) => plugin.streamdown?.math !== undefined
+  );
+  if (!math) {
+    throw new Error("Missing math fixture");
+  }
+  expect(() =>
+    renderToStaticMarkup(
+      <Plugins plugins={[math, { ...math, id: "alternate-math" }]}>
+        {null}
+      </Plugins>
+    )
+  ).toThrow(/Markdown math.+streamdown-math and alternate-math/u);
 });
 
 for (const installed of [true, false]) {
@@ -316,3 +334,44 @@ test("native research report is downloadable without a document editor", async (
   await expect.element(page.getByTestId("artifact")).not.toBeInTheDocument();
   await page.screenshot({ path: "__screenshots__/research-file.png" });
 });
+
+test.each([true, false])(
+  "saved connector results with renderer installed %s",
+  async (installed) => {
+    if (!installed) {
+      without("mcp");
+    }
+    await renderRoute(
+      <ChatLayout>
+        <ChatPage
+          params={Promise.resolve({ chatId: invoicesConversation.id })}
+        />
+      </ChatLayout>,
+      {
+        ...signedIn,
+        path: `/chat/${invoicesConversation.chatId}`,
+        params: { chatId: invoicesConversation.chatId },
+        server: { conversation: invoicesConversation, conversations: history },
+        transcripts: connectorTranscripts,
+        trpc: invoicesTrpc,
+      }
+    );
+    const name = installed
+      ? "inventory Completed"
+      : "warehouse__inventory Completed";
+    const result = page.getByRole("button", { name, exact: true });
+    await expect.element(result).toBeVisible();
+    if (installed) {
+      await result.click();
+    }
+    await expect
+      .element(page.getByText("Available in London", { exact: false }))
+      .toBeVisible();
+    await expect
+      .element(page.getByText("Internal inventory context", { exact: false }))
+      .not.toBeInTheDocument();
+    await page.screenshot({
+      path: `__screenshots__/connector-${installed ? "installed" : "removed"}.png`,
+    });
+  }
+);

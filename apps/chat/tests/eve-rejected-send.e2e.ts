@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../lib/db/client";
 import { eveConversation } from "../lib/db/schema";
 import { env } from "../lib/env";
-import { conversationBinding } from "../lib/eve/contracts";
+import { conversationBinding } from "../lib/conversations/contracts";
 import { assertEveTestDatabase } from "./eve-test-database";
 
 assertEveTestDatabase(env.DATABASE_URL);

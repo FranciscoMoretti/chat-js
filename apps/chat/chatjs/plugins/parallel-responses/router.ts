@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter } from "@/trpc/init";
 import { eveMutationProcedure } from "@/trpc/eve-owned-procedure";
-import { scheduleRootCreation } from "@/lib/chat-after-create";
+import { scheduleCreationEffects } from "@/lib/conversations/creation-effects";
 import { createEveResponseGroup } from "./response-group";
 import { eveResponseGroupInput } from "./response-group-input";
 import { eveResponseGroupResult } from "./response-group-contracts";
@@ -13,16 +13,7 @@ const submit = eveMutationProcedure
       const result = eveResponseGroupResult.parse(
         await createEveResponseGroup(ctx.eveOwnerId, input)
       );
-      const bound = result.candidates.find(
-        (candidate) => candidate.state === "bound"
-      );
-      if (!input.fork && bound) {
-        scheduleRootCreation({
-          ownerId: ctx.eveOwnerId,
-          branchId: bound.branchId,
-          message: input.message,
-        });
-      }
+      scheduleCreationEffects(ctx.eveOwnerId, input, result.candidates);
       return result;
     } catch {
       throw new TRPCError({

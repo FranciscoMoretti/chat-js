@@ -1,5 +1,4 @@
 import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
-import sharingChat from "@/chatjs/plugins/sharing/chat-server";
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
@@ -15,8 +14,10 @@ const installed = vi.hoisted(() => {
 vi.mock("@/chatjs/generated/installed-chat", () => ({
   installedChat: installed.plugins,
 }));
-const { getSharing, setSharing, getPublicEveConversation } =
-  await import("@/chatjs/plugins/sharing/queries");
+const { getBranchVisibility, setBranchVisibility, getPublicBranch } =
+  await import("./branch-visibility");
+const { default: sharingChat } =
+  await import("@/chatjs/plugins/sharing/conversation/lifecycle");
 const { canReadEveFile } = await import("./eve-files");
 const chat = "00000000-0000-4000-8000-000000000001";
 const conversation = "00000000-0000-4000-8000-000000000002";
@@ -45,10 +46,12 @@ afterAll(async () => {
 });
 
 test("public access requires Sharing, exact conversation ownership, and a live public flag", async () => {
-  expect(await setSharing("other", conversation, "public")).toBeUndefined();
-  expect(await getSharing("other", conversation)).toBeUndefined();
-  expect(await setSharing("owner", chat, "public")).toBeUndefined();
-  expect(await setSharing("owner", conversation, "public")).toEqual({
+  expect(
+    await setBranchVisibility("other", conversation, "public")
+  ).toBeUndefined();
+  expect(await getBranchVisibility("other", conversation)).toBeUndefined();
+  expect(await setBranchVisibility("owner", chat, "public")).toBeUndefined();
+  expect(await setBranchVisibility("owner", conversation, "public")).toEqual({
     id: conversation,
   });
   expect(await canReadEveFile("file")).toEqual({
@@ -60,25 +63,33 @@ test("public access requires Sharing, exact conversation ownership, and a live p
     managed: true,
   });
   installed.plugins.push(sharingChat);
-  expect(await getPublicEveConversation(conversation)).toMatchObject({
+  expect(
+    await getPublicBranch(conversation, sharingChat.publicReadFilter())
+  ).toMatchObject({
     id: conversation,
   });
   expect(await canReadEveFile("file")).toEqual({
     allowed: true,
     managed: true,
   });
-  await setSharing("owner", conversation, "private");
-  expect(await getPublicEveConversation(conversation)).toBeUndefined();
+  await setBranchVisibility("owner", conversation, "private");
+  expect(
+    await getPublicBranch(conversation, sharingChat.publicReadFilter())
+  ).toBeUndefined();
   expect(await canReadEveFile("file")).toEqual({
     allowed: false,
     managed: true,
   });
-  await setSharing("owner", conversation, "public");
+  await setBranchVisibility("owner", conversation, "public");
   await postgres.exec(
     `UPDATE "EveConversation" SET state='deleting' WHERE id='${conversation}'`
   );
-  expect(await setSharing("owner", conversation, "public")).toBeUndefined();
-  expect(await getPublicEveConversation(conversation)).toBeUndefined();
+  expect(
+    await setBranchVisibility("owner", conversation, "public")
+  ).toBeUndefined();
+  expect(
+    await getPublicBranch(conversation, sharingChat.publicReadFilter())
+  ).toBeUndefined();
   expect(await canReadEveFile("file")).toEqual({
     allowed: false,
     managed: true,

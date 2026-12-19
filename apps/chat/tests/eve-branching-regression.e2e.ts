@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   createConversationInput,
   conversationBinding,
-} from "../lib/eve/contracts";
+} from "../lib/conversations/contracts";
 import { assertEveTestDatabase } from "./eve-test-database";
 import type { Page, Response } from "@playwright/test";
 

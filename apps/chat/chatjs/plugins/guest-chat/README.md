@@ -6,7 +6,7 @@ Guest sessions request EVE native retention `0` on every backend. The installed 
 
 PostgreSQL World 5.1.1 implements zero-retention payload clearing when a run finishes. Vercel enforces its own retention policy. Native retention leaves run metadata, provider logs, and previously exported traces. ChatJS cleanup reports session retirement rather than verifying payload erasure.
 
-Guests keep the existing chat presentation at `/`. They get one inexpensive text model (`openai/gpt-5-nano`), with the picker locked. No tools, uploads, connectors, account APIs or account data are accessible. Server-owned policy enforces usage and rate limits plus bounded input and output. Registered authentication, billing, durable history and recovery keep their existing behavior.
+Guests keep the existing chat presentation at `/`. The picker locks to the gateway’s `defaults.roles.guest` model. Built-in gateways choose GPT-5 nano. Gateways that omit the guest role use `defaults.roles.fast`. No tools, uploads, connectors, account APIs or account data are accessible. Server-owned policy enforces usage and rate limits plus bounded input and output. Registered authentication, billing, durable history and recovery keep their existing behavior.
 
 Guest credentials are signed, expire, and authorize only their assigned session. The browser keeps the credential and conversation binding in memory; reload and New chat start fresh. Guest history does not migrate on sign-in. The guest and registered sessions use the same agent-level runtime timeout; credential expiry is a separate authorization boundary.
 
@@ -16,7 +16,7 @@ This deployment removes the old `/eve/guest/v1/*` mount and guest worker. Existi
 
 Run the guest browser suite with `bunx playwright test --config playwright.guest.config.ts` from `apps/chat`. It covers unauthenticated replies, session authorization, memory-only browser identity, reload and New chat. Policy/authentication, cleanup and registered workflow tests provide the server-side isolation checks.
 
-The policy is 5 messages per IP per minute, 5 sessions per IP per hour, a one-hour credential, 4,000 characters per message, 24,000 cumulative user-input characters and a 24,000-character serialized model prompt, and 512 output tokens. GPT-5 nano uses minimal reasoning to leave room for visible output. Admission is charged before dispatch, including failed attempts. Configure a trusted proxy IP header; missing trusted client identity fails closed.
+The policy is 5 messages per IP per minute, 5 sessions per IP per hour, a one-hour credential, 4,000 characters per message, 24,000 cumulative user-input characters and a 24,000-character serialized model prompt, and 512 output tokens. When the request supplies OpenAI provider options, the guest policy sets minimal reasoning to leave room for visible output. Admission is charged before dispatch, including failed attempts. Configure a trusted proxy IP header; missing trusted client identity fails closed.
 
 The 24-hour target applies to session retirement (plus scheduler delay and retries), not physical payload deletion. Cleanup reports `retiredCount`, with `deletedCount` zero. Local policy audit metadata (including identifiers, counters and hashed IP) remains for safe retries; rate buckets are pruned after two days. The PostgreSQL guest path no longer installs native payload/queue purge receipts or late-write fences. Account deletion still uses its separate lifecycle safeguards.
 

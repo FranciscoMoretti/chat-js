@@ -4,7 +4,7 @@ import {
   SidebarSections,
   ChatActions,
   ChatBreadcrumbs,
-} from "@/components/chat-slots";
+} from "@/integrations/chat/slots";
 import {
   ProjectsSidebar,
   ProjectChatActions,

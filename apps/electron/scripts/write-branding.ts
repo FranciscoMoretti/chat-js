@@ -3,7 +3,7 @@ import {
   ELECTRON_AUTH_CALLBACK_PATH,
   ELECTRON_AUTH_CLIENT_ID,
   ELECTRON_AUTH_COOKIE_PREFIX,
-} from "../../chat/chatjs/plugins/desktop/protocol";
+} from "../../chat/chatjs/integrations/chat/electron-protocol";
 import { writeFile } from "node:fs/promises";
 
 const { appName, appPrefix, appUrl } = config;

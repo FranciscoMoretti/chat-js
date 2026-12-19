@@ -1,7 +1,7 @@
 "use client";
 
 import { ExpandIcon } from "lucide-react";
-import type { FileViewerProps } from "@/components/file-viewer-actions";
+import type { FileViewerProps } from "@/integrations/files/slots";
 import { ViewerAction } from "@/chatjs/ui/viewer-action";
 import { ImageModal } from "./image-modal";
 

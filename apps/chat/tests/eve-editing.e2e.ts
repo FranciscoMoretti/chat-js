@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Response } from "@playwright/test";
 
 import { readLogicalChatId } from "./eve-test-chat-identity";
-import { conversationBinding } from "../lib/eve/contracts";
+import { conversationBinding } from "../lib/conversations/contracts";
 import { assertEveTestDatabase } from "./eve-test-database";
 
 assertEveTestDatabase(process.env.DATABASE_URL ?? "http://invalid");

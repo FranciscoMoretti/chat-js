@@ -6,10 +6,13 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 const postgres = new PGlite();
 vi.mock("./client", () => ({ db: drizzle(postgres) }));
 vi.mock("@/lib/env", () => ({ env: {} }));
-const { isEveRootTitlePending, replaceEveRootFallbackTitle } =
-  await import("@/chatjs/plugins/ai-titles/title-queries");
-const { settleEveRootFallbackTitle } = await import("./eve-title");
-const { runChatAfterCreate } = await import("../chat-after-create");
+const {
+  isEveRootTitlePending,
+  replaceEveRootFallbackTitle,
+  settleEveRootFallbackTitle,
+} = await import("./eve-title");
+const { runChatAfterCreate } =
+  await import("../conversations/creation-effects");
 vi.mock("@/chatjs/generated/installed-chat", () => ({
   installedChat: [],
 }));

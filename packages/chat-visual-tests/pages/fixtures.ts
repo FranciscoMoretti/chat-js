@@ -432,6 +432,33 @@ export const invoicesScrollTranscripts: Record<string, EveMessage[]> = {
 };
 
 // Exercises the shared projection through the real observer, store and transcript.
+export const connectorTranscripts = {
+  [invoicesSessionId]: [
+    {
+      id: "connector-result",
+      role: "assistant",
+      metadata: { status: "complete", turnId: "turn-connector" },
+      parts: [
+        {
+          type: "tool",
+          kind: "tool",
+          stepIndex: 0,
+          name: "warehouse__inventory",
+          label: "Warehouse inventory",
+          callId: "connector-inventory",
+          state: "completed",
+          input: { sku: "123" },
+          output: {
+            kind: "chatjs.mcp-result",
+            output: "Available in London",
+            modelOutput: { type: "text", value: "Internal inventory context" },
+          },
+        },
+      ],
+    },
+  ],
+} satisfies Record<string, EveMessage[]>;
+
 export const validatedToolTranscripts = {
   [invoicesSessionId]: [
     {

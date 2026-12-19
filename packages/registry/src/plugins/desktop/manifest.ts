@@ -6,6 +6,7 @@ export const desktopItem = definePluginItem(
     icon: "setup/electron",
     description:
       "Electron authentication, browser handoff and renderer integration",
+    registryDependencies: ["@chatjs/electron-protocol"],
     dependencies: [
       "@better-auth/electron@1.6.2",
       "better-auth@1.6.2",

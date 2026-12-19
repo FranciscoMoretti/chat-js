@@ -22,11 +22,23 @@ export const sharedItems = [
   shared("popover-button", ["ui/popover-button.tsx"], ["button", "popover"]),
   shared("image-artifacts", ["integrations/artifacts/images.ts"], [], ["zod"]),
   shared("chat-transcript", ["integrations/chat/chat-transcript.tsx"]),
+  shared("required-credentials", [
+    "integrations/setup/required-credentials.ts",
+  ]),
   shared("scoped-sessions", [
     "integrations/chat/scoped-sessions.ts",
+    "integrations/chat/session-client.ts",
+    "integrations/chat/session-operations.ts",
     "integrations/chat/session-credentials.ts",
     "integrations/chat/session-address.ts",
   ]),
+  shared(
+    "conversation-maintenance",
+    ["integrations/chat/conversation-maintenance.ts"],
+    [],
+    ["drizzle-orm"]
+  ),
+  shared("electron-protocol", ["integrations/chat/electron-protocol.ts"]),
   shared("generated-files", ["integrations/chat/generated-files.ts"]),
   shared(
     "media-generation",

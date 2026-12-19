@@ -223,7 +223,7 @@ test("explicit provider replacement preserves unrelated installations and refuse
   }
 }, 30_000);
 
-test.each(["registration", "finalization"] as const)(
+test.each(["registration", "finalization", "target"] as const)(
   "failed %s restores previous provider source, manifest, receipts and lockfiles",
   async (phase): Promise<void> => {
     const root = await fixture();
@@ -258,6 +258,8 @@ test.each(["registration", "finalization"] as const)(
       const oldBaselines = await readSourceBaselines(root);
       const oldEnv = await readFile(env, "utf-8");
       const oldConfig = await readFile(config, "utf-8");
+      const tsconfig = path.join(root, "tsconfig.json");
+      await writeFile(tsconfig, "{}");
       await rm(path.join(root, "chatjs/generated/workflow-types.ts"));
       const registrationContents = async (
         target: string
@@ -282,9 +284,22 @@ test.each(["registration", "finalization"] as const)(
             finalize: async (): Promise<void> => {
               await writeFile(manifest, "{}");
               await writeFile(lockfile, "partial dependency install");
-              throw new Error("fixture finalization failed");
+              if (phase === "finalization") {
+                throw new Error("fixture finalization failed");
+              }
             },
-            rollbackTargets: [".env.example", "agent.config.ts"],
+            commitTarget: async () => {
+              await writeFile(
+                path.join(root, "tsconfig.json"),
+                "partial target"
+              );
+              throw new Error("fixture target failed");
+            },
+            rollbackTargets: [
+              ".env.example",
+              "agent.config.ts",
+              "tsconfig.json",
+            ],
           },
           async () => {
             await writeFile(env, "MODIFIED=1\n");
@@ -308,6 +323,7 @@ test.each(["registration", "finalization"] as const)(
           return true;
         }
       );
+      expect(await readFile(tsconfig, "utf-8")).toBe("{}");
       expect(await readReceipt(root)).toEqual(oldReceipt);
       expect(await readSourceBaselines(root)).toEqual(oldBaselines);
       expect(await readFile(manifest, "utf-8")).toBe(oldManifest);

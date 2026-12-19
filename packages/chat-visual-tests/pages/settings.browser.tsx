@@ -157,6 +157,9 @@ test("connectors before any are added", async () => {
     trpc: { ...connectorsTrpc, "mcp.list": [] },
   });
   await expect.element(page.getByText("No custom connectors")).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Add custom connector" }))
+    .toBeEnabled();
 });
 
 test("connectors that could not load", async () => {

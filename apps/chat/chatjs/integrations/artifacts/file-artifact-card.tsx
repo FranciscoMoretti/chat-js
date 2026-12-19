@@ -1,8 +1,8 @@
 "use client";
 
 import { FileIcon } from "@/components/app-icons";
-import type { FileReference } from "@/components/file-viewer-actions";
-import { FileViewerActions } from "@/components/file-viewer-actions";
+import type { FileReference } from "@/integrations/files/slots";
+import { FileViewerActions } from "@/integrations/files/slots";
 import { ArtifactDownloadAction } from "./artifact-download-action";
 
 /** Published and uploaded files can share this presentation; access stays server-side. */

@@ -2,7 +2,10 @@
 
 import React, { memo } from "react";
 import type { ComponentProps } from "react";
-import { ModelSettingsLink } from "@/components/chat-slots";
+import { ChevronRight } from "@/components/app-icons";
+import { InternalLink } from "@/components/internal-link";
+import { buttonVariants } from "@/components/ui/button";
+import { ModelSettingsLink } from "@/integrations/chat/slots";
 import { LoginCtaBanner } from "@/chatjs/integrations/chat/login-cta-banner";
 import { getEnabledFeatures } from "@/chatjs/ui/features-config";
 import { useChatModels } from "@/components/chat/model-catalog";
@@ -34,7 +37,27 @@ const ConnectedModelSelector = (
       allModels={allModels}
       modelsDisabled={isAnonymous}
       enabledFeatures={enabledFeatures}
-      footer={!isAnonymous && <ModelSettingsLink surface="picker" />}
+      footer={
+        !isAnonymous && (
+          <ModelSettingsLink
+            render={({ href, label }) => (
+              <div className="border-t p-2">
+                <InternalLink
+                  href={href}
+                  className={buttonVariants({
+                    className: "w-full justify-between",
+                    size: "sm",
+                    variant: "ghost",
+                  })}
+                >
+                  Manage {label.toLowerCase()}
+                  <ChevronRight className="h-4 w-4" />
+                </InternalLink>
+              </div>
+            )}
+          />
+        )
+      }
       disabledModelsNotice={
         <LoginCtaBanner
           compact

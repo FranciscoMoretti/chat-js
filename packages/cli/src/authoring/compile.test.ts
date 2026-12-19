@@ -188,9 +188,16 @@ test("capability-only plugins cannot claim conversation entries or revive obsole
     requiresCapabilities: ["file-viewer-actions"],
   });
   expect(() =>
-    compileItem(plugin, new Map([["session-profile.ts", "export default {};"]]))
+    compileItem(
+      plugin,
+      new Map([["auth/session-profile.ts", "export default {};"]])
+    )
   ).toThrow("requires sessionAuthenticator");
-  for (const file of ["router.ts", "submit-turn.ts", "creation-handler.ts"]) {
+  for (const file of [
+    "router.ts",
+    "conversation/submit.ts",
+    "conversation/create.ts",
+  ]) {
     expect(() =>
       compileItem(plugin, new Map([[file, "export const wrong = 1;"]]))
     ).toThrow(`example: ${file} is reserved`);

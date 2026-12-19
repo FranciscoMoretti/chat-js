@@ -245,6 +245,9 @@ for (const width of [1440, 845, 390]) {
     );
     await uiVerify.snapshot("adaptive square storage dark");
     await page.screenshot({ path: testInfo.outputPath("storage.png") });
+    await page
+      .getByLabel("Storage bucket", { exact: true })
+      .fill("preview-files");
     await expect(
       page
         .getByTestId("setup-scroll")
@@ -260,6 +263,14 @@ for (const width of [1440, 845, 390]) {
       name: "Electron desktop app",
     });
     await desktop.check();
+    await expect(desktop).toBeChecked();
+    const savedApp = () => {
+      const code = new URL(page.url()).searchParams.get("app");
+      return code === null ? undefined : decodeAppPreset(code);
+    };
+    await expect.poll(() => savedApp()?.targets).toEqual(["electron"]);
+    expect(savedApp()?.plugins).not.toContain("desktop");
+    await page.reload();
     await expect(desktop).toBeChecked();
     await platforms.evaluate((element) => {
       element.scrollIntoView({ block: "start" });
@@ -312,6 +323,11 @@ for (const width of [1440, 845, 390]) {
     ).toBe(true);
     if (width === 1440) {
       await page.getByRole("button", { name: "Get Code", exact: true }).click();
+      const preset = commandAppPreset(
+        await page.getByTestId("create-command").textContent()
+      );
+      expect(preset.targets).toEqual(["electron"]);
+      expect(preset.plugins).not.toContain("desktop");
       await page
         .getByRole("dialog", { name: "Create your ChatJS app" })
         .getByText("After installation", { exact: true })

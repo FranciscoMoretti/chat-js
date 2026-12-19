@@ -1,3 +1,6 @@
+import { localImportTarget } from "../../../registry/src/ownership-imports";
+import { projectConfig } from "./project-imports";
+import { checkTargetImports } from "../authoring/target-imports";
 import { checkUpgradeDependencies } from "./installation-dependencies";
 import { planPluginRegistrations } from "./sync-plugins";
 import {
@@ -29,22 +32,12 @@ const pathKey = (file: string) => {
 
 // Check the proposed source against the actual app, including customized types,
 // aliases and re-exports. No plugin code runs and no temporary app is written.
-const pluginProgram = (cwd: string, proposed: ReadonlyMap<string, string>) => {
-  const config = ts.getParsedCommandLineOfConfigFile(
-    path.join(cwd, "tsconfig.json"),
-    { noEmit: true },
-    {
-      ...ts.sys,
-      onUnRecoverableConfigFileDiagnostic(diagnostic) {
-        throw new Error(
-          ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")
-        );
-      },
-    }
-  );
-  if (!config) {
-    throw new Error("Cannot check plugin compatibility without tsconfig.json.");
-  }
+const pluginProgram = (
+  cwd: string,
+  proposed: ReadonlyMap<string, string>,
+  importsOnly = false
+) => {
+  const config = projectConfig(cwd, !importsOnly);
   const host = ts.createCompilerHost(config.options);
   const files = new Map(
     [...proposed].map(([file, text]) => [pathKey(file), text])
@@ -75,9 +68,11 @@ const pluginProgram = (cwd: string, proposed: ReadonlyMap<string, string>) => {
 
 export const checkPluginTypes = (
   cwd: string,
-  files: ReadonlyMap<string, string>
+  files: ReadonlyMap<string, string>,
+  inspect?: (program: ts.Program, host: ts.CompilerHost) => void
 ): void => {
   const { program, host } = pluginProgram(cwd, files);
+  inspect?.(program, host);
   const diagnostics = ts.getPreEmitDiagnostics(program);
   if (diagnostics.length) {
     throw new Error(
@@ -95,19 +90,33 @@ export const checkInstalledUpgrade = (cwd: string): void => {
 type Plan = Awaited<ReturnType<typeof planInstallation>>;
 
 const checkHostBinding = (
+  cwd: string,
   checker: ts.TypeChecker,
   statement: ts.ImportDeclaration | ts.ExportDeclaration,
-  file: string
+  file: string,
+  native: ReadonlySet<string>
 ) => {
   const specifier = statement.moduleSpecifier;
-  if (
-    !specifier ||
-    !ts.isStringLiteral(specifier) ||
-    !specifier.text.startsWith("@/lib/")
-  ) {
+  if (!specifier || !ts.isStringLiteral(specifier)) {
     return;
   }
   const library = checker.getSymbolAtLocation(specifier);
+  // Resolve custom path mappings through the same program that checks ownership.
+  // A package dependency may only become available during installation.
+  if (
+    !specifier.text.startsWith("@/") &&
+    library?.declarations?.some(
+      (node) =>
+        localImportTarget(path.relative(cwd, node.getSourceFile().fileName)) !==
+        undefined
+    ) !== true
+  ) {
+    return;
+  }
+  // shadcn materializes declared UI primitives only when add runs.
+  if (!library && native.has(specifier.text)) {
+    return;
+  }
   const names = new Set(
     library
       ? checker.getExportsOfModule(library).map((symbol) => symbol.name)
@@ -129,21 +138,13 @@ const checkHostBinding = (
   }
 };
 
-// New installations can still lack package dependencies until shadcn runs.
-// Check only app-owned library imports in the proposed plugin source here.
+// New package dependencies may not exist yet. Check application exports and
+// ownership against the files add will keep, without requiring a full build.
 export const checkHostImports = async (
   cwd: string,
   plan: Plan,
   overwrite: boolean
 ): Promise<void> => {
-  if (plan.plugins.length === 0) {
-    return;
-  }
-  const owned = new Set(
-    plan.plugins
-      .flatMap(pluginSourceFiles)
-      .map((file) => pathKey(path.join(cwd, file)))
-  );
   const candidates = new Map<string, string>();
   for (const item of plan.items) {
     for (const file of item.files ?? []) {
@@ -166,27 +167,34 @@ export const checkHostImports = async (
       return [destination, local?.toString() ?? published] as const;
     })
   );
-  // A shared item may supply a library that the plugin imports. Resolve
-  // against the entire install, but inspect only the plugin's bindings.
-  const inspected = sources.filter(
-    ([file, content]) => owned.has(pathKey(file)) && content.includes("@/lib/")
-  );
-  if (inspected.length === 0) {
+  if (!sources.some(([file]) => /\.[cm]?[jt]sx?$/u.test(file))) {
     return;
   }
-  const { program } = pluginProgram(cwd, new Map(sources));
+  const { program, host } = pluginProgram(cwd, new Map(sources), true);
   const checker = program.getTypeChecker();
-  for (const [file] of inspected) {
+  const native = new Set(
+    plan.sources
+      .filter((id) => /^[a-z][a-z0-9-]*$/u.test(id))
+      .map((id) => `@/components/ui/${id}`)
+  );
+  for (const [file] of sources) {
     const source = program.getSourceFile(file);
     for (const statement of source?.statements ?? []) {
       if (
         ts.isImportDeclaration(statement) ||
         ts.isExportDeclaration(statement)
       ) {
-        checkHostBinding(checker, statement, path.relative(cwd, file));
+        checkHostBinding(
+          cwd,
+          checker,
+          statement,
+          path.relative(cwd, file),
+          native
+        );
       }
     }
   }
+  checkTargetImports(cwd, plan.resolvedItems, program, host);
 };
 
 // Ownership includes the physical file. Even two names in the same plugin
@@ -418,7 +426,9 @@ export const reviewPluginUpgrade = async (
   for (const [file, content] of registrations) {
     proposed.set(path.join(cwd, file), content);
   }
-  checkPluginTypes(cwd, proposed);
+  checkPluginTypes(cwd, proposed, (program, host) => {
+    checkTargetImports(cwd, plan.resolvedItems, program, host);
+  });
   const item = {
     name: root.item.name,
     type: "registry:item" as const,

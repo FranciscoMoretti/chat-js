@@ -4,6 +4,7 @@ const GATEWAY_CONTRACT_VERSION = 1;
 const MIN_REQUIRED_COUNT = 1;
 const model = z.string().min(MIN_REQUIRED_COUNT);
 const roles = z.object({
+  guest: model.optional(),
   fast: model,
   balanced: model,
   smart: model,

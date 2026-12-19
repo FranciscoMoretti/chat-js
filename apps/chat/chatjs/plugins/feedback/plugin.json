@@ -5,7 +5,7 @@
   "kind": "plugin",
   "files": [
     "chatjs/plugins/feedback/app-ui.ts",
-    "chatjs/plugins/feedback/chat-server.ts",
+    "chatjs/plugins/feedback/conversation/lifecycle.ts",
     "chatjs/plugins/feedback/feedback-actions.tsx",
     "chatjs/plugins/feedback/feedback-queries.ts",
     "chatjs/plugins/feedback/feedback-schema.ts",

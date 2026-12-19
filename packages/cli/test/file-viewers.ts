@@ -19,7 +19,7 @@ export const verifyFileViewers = async (
   const video = "chatjs/integrations/artifacts/video-player.tsx";
   const authored = await readMount();
   expect(authored).toContain("<FileViewerActions");
-  expect(exists("components/file-viewer-actions.tsx")).toBe(true);
+  expect(exists("integrations/files/slots.tsx")).toBe(true);
   expect(exists(action)).toBe(false);
   expect(exists(image)).toBe(false);
   expect(exists(video)).toBe(false);

@@ -1,5 +1,5 @@
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-import { auth } from "@/lib/auth";
+import { getAccountUserId } from "@/lib/account-session";
 
 export interface EvePrincipal {
   kind: "registered";
@@ -14,10 +14,6 @@ export interface EvePrincipal {
 export const resolveEvePrincipal = async (
   headers: ReadonlyNativeSurface<Headers>
 ): Promise<EvePrincipal | null> => {
-  const session = await auth.api.getSession({ headers });
-
-  if (session?.user) {
-    return { kind: "registered", ownerId: session.user.id };
-  }
-  return null;
+  const ownerId = await getAccountUserId(headers);
+  return ownerId === null ? null : { kind: "registered", ownerId };
 };

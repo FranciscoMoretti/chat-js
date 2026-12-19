@@ -14,7 +14,7 @@ import {
   moveRejectedContextCreation,
   prepareSelectedCreation,
   readCreationRequest,
-} from "./pending-create";
+} from "../conversations/pending-create";
 import { selectedEveTools } from "./selected-tools";
 import { allowRemoteTools, eveTurnTool, filterEveTools } from "./turn-tools";
 

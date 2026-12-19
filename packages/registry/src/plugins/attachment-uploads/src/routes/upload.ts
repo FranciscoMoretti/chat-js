@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { auth } from "@/lib/auth";
+import { getAccountUserId } from "@/lib/account-session";
 import { config } from "@/lib/config";
 import { uploadOwnedAttachment } from "@/lib/eve/upload-attachment";
 import { createModuleLogger } from "@/lib/logger";
@@ -115,9 +115,9 @@ export const POST = async (
   | ReturnType<typeof requestTooLarge>
   | NextResponse<Awaited<ReturnType<typeof uploadOwnedAttachment>>>
 > => {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const userId = await getAccountUserId(await headers());
 
-  if (!session) {
+  if (userId === null) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -153,7 +153,7 @@ export const POST = async (
 
     try {
       const data = await uploadOwnedAttachment(
-        session.user.id,
+        userId,
         filename,
         fileBuffer,
         file.type

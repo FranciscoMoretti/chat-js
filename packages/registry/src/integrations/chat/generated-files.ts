@@ -61,6 +61,27 @@ export const eveGeneratedFileUploader =
     );
   };
 
+/** Verify the current caller before acquiring the sandbox or opening an existing file. */
+export const authorizeConversationFileAccess = async (
+  context: Readonly<Pick<ToolContext, "abortSignal" | "session">>
+) => {
+  const { current, initiator } = context.session.auth;
+  if (
+    context.session.parent ||
+    current?.authenticator !== "chatjs-gateway" ||
+    current.principalId !== initiator?.principalId
+  ) {
+    throw new Error(
+      "File access requires the current ChatJS conversation owner's authority."
+    );
+  }
+  return await resolveEveConversationScope(
+    current.principalId,
+    context.session.id,
+    context.abortSignal
+  );
+};
+
 /** Resolve the session owner and keep the deletion fence for the entire read. */
 export const withConversationFile = async <Result>(
   context: Readonly<Pick<ToolContext, "abortSignal" | "session">>,
@@ -70,21 +91,7 @@ export const withConversationFile = async <Result>(
     readonly read: () => ReturnType<typeof downloadFile>;
   }) => Promise<Result>
 ): Promise<Result> => {
-  const { current, initiator } = context.session.auth;
-  if (
-    context.session.parent ||
-    current?.authenticator !== "chatjs-gateway" ||
-    current.principalId !== initiator?.principalId
-  ) {
-    throw new Error(
-      "File import requires the current ChatJS conversation owner's authority."
-    );
-  }
-  const { ownerId, branchId } = await resolveEveConversationScope(
-    current.principalId,
-    context.session.id,
-    context.abortSignal
-  );
+  const { ownerId, branchId } = await authorizeConversationFileAccess(context);
   return await withEveConversationFile(
     ownerId,
     branchId,

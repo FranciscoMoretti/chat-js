@@ -1,5 +1,5 @@
 import { hasText } from "@/components/text-value";
-import { projectCreationScope } from "@/lib/eve/project-creation";
+import { projectCreationScope } from "@/lib/conversations/project-creation";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import type { JSX as ReactJSX } from "react";
@@ -7,9 +7,10 @@ import { z } from "zod";
 
 import { ChatHeaderView } from "@/components/chat-header-view";
 import { getEveChatPageConversation } from "@/lib/db/eve-queries";
-import type { CreationScope } from "@/lib/eve/pending-create";
+import type { CreationScope } from "@/lib/conversations/pending-create";
 import { resolveEvePrincipal } from "@/lib/eve/principal";
 
+import { TurnModelPicker } from "@/chatjs/generated/installed-turn-models";
 import { SignedOutScreen } from "@/integrations/auth/signed-out";
 import { ConversationRecovery } from "./conversation-recovery";
 import { EveRuntimeRoute } from "./eve-runtime-provider";
@@ -41,7 +42,7 @@ export const EveChatPage = async ({
     if (!SignedOutScreen) {
       redirect("/login");
     }
-    return <SignedOutScreen />;
+    return <SignedOutScreen Picker={TurnModelPicker} />;
   }
   if (hasText(chatId) && !z.uuid().safeParse(chatId).success) {
     notFound();

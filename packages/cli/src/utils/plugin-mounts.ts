@@ -1,5 +1,6 @@
 import path from "node:path";
 import ts from "typescript";
+import { projectConfig } from "./project-imports";
 import { pluginRoutes } from "../../../registry/plugin-entry";
 import type { PluginDefinition } from "../../../registry/metadata";
 
@@ -16,14 +17,53 @@ const excluded = [
   "agent",
 ];
 const slotModule =
-  /(?:^|\/)(?<surface>(?:chat|board|account|layout)-slots|file-viewer-actions)(?:\.tsx?)?$/u;
-const moduleName = (source: string) => slotModule.exec(source)?.groups?.surface;
+  /(?:^|\/)(?<surface>integrations\/[^/]+\/slots)(?:\.tsx?)?$/u;
+const moduleName = (source: string) =>
+  source.endsWith("/chatjs/core/ui/slots")
+    ? "slots"
+    : slotModule.exec(source)?.groups?.surface;
+const slotResolver = (cwd: string) => {
+  const { options } = projectConfig(cwd);
+  const prefixes = Object.keys(options.paths ?? {})
+    .filter((key) => key !== "@/*")
+    .map((key) => key.split("*")[0]);
+  const resolve = (file: string, specifier: string) => {
+    const direct = moduleName(specifier);
+    if (
+      direct !== undefined ||
+      !prefixes.some((prefix) => specifier.startsWith(prefix))
+    ) {
+      return direct;
+    }
+    const resolved = ts.resolveModuleName(
+      specifier,
+      file,
+      options,
+      ts.sys
+    ).resolvedModule;
+    return (
+      resolved &&
+      moduleName(
+        resolved.resolvedFileName.replaceAll("\\", "/").replace(/\.tsx?$/u, "")
+      )
+    );
+  };
+  return { resolve, prefixes };
+};
+type SlotResolver = ReturnType<typeof slotResolver>;
 
-const readBindings = (file: string) => {
-  const source = ts.sys.readFile(file);
+const readBindings = (
+  file: string,
+  { resolve, prefixes }: SlotResolver,
+  proposed?: ReadonlyMap<string, string>
+) => {
+  const source = proposed?.get(file) ?? ts.sys.readFile(file);
   if (
     source === undefined ||
-    !(source.includes("-slots") || source.includes("file-viewer-actions"))
+    !(
+      source.includes("/slots") ||
+      prefixes.some((prefix) => source.includes(prefix))
+    )
   ) {
     return null;
   }
@@ -38,11 +78,7 @@ const readBindings = (file: string) => {
     ) {
       continue;
     }
-    const surface =
-      moduleName(node.moduleSpecifier.text) ??
-      (node.moduleSpecifier.text === "@/chatjs/core/ui/slots"
-        ? "slots"
-        : undefined);
+    const surface = resolve(file, node.moduleSpecifier.text);
     if (surface === undefined) {
       continue;
     }
@@ -82,7 +118,12 @@ const binding = (
   return undefined;
 };
 
-const requiredMounts = (cwd: string, plugins: readonly PluginDefinition[]) => {
+const requiredMounts = (
+  cwd: string,
+  plugins: readonly PluginDefinition[],
+  resolver: SlotResolver,
+  proposed?: ReadonlyMap<string, string>
+) => {
   const required = new Map<string, Set<string>>();
   for (const plugin of plugins) {
     for (const { file } of pluginRoutes(plugin)) {
@@ -90,7 +131,9 @@ const requiredMounts = (cwd: string, plugins: readonly PluginDefinition[]) => {
         continue;
       }
       const bindings = readBindings(
-        path.join(cwd, "chatjs/plugins", plugin.id, file)
+        path.join(cwd, "chatjs/plugins", plugin.id, file),
+        resolver,
+        proposed
       );
       if (!bindings) {
         continue;
@@ -117,8 +160,12 @@ const requiredMounts = (cwd: string, plugins: readonly PluginDefinition[]) => {
 };
 
 // Treat forwarded bindings as possible mounts. Never reject an unfamiliar layout.
-const accountForMounts = (file: string, missing: Map<string, Set<string>>) => {
-  const bindings = readBindings(file);
+const accountForMounts = (
+  file: string,
+  missing: Map<string, Set<string>>,
+  resolver: SlotResolver
+) => {
+  const bindings = readBindings(file, resolver);
   if (!bindings) {
     return;
   }
@@ -138,10 +185,9 @@ const accountForMounts = (file: string, missing: Map<string, Set<string>>) => {
       ts.isExportDeclaration(node) &&
       !node.isTypeOnly &&
       node.moduleSpecifier &&
-      ts.isStringLiteral(node.moduleSpecifier) &&
-      slotModule.test(node.moduleSpecifier.text)
+      ts.isStringLiteral(node.moduleSpecifier)
     ) {
-      const surface = moduleName(node.moduleSpecifier.text);
+      const surface = resolver.resolve(file, node.moduleSpecifier.text);
       if (surface === undefined) {
         return;
       }
@@ -183,33 +229,55 @@ const accountForMounts = (file: string, missing: Map<string, Set<string>>) => {
   visit(ast);
 };
 
-export const warnMissingPluginMounts = (
+export const inspectPluginMounts = (
   cwd: string,
   plugins: readonly PluginDefinition[],
-  app: { readonly kind: string } | undefined
+  app: { readonly kind: string } | undefined,
+  proposed?: ReadonlyMap<string, string>
 ) => {
-  if (app?.kind === "none") {
-    return;
+  if (app?.kind === "none" || !plugins.length) {
+    return [];
   }
-  const missing = requiredMounts(cwd, plugins);
-  if (!missing.size) {
-    return;
+  const resolver = slotResolver(cwd);
+  const required = requiredMounts(cwd, plugins, resolver, proposed);
+  if (!required.size) {
+    return [];
   }
+  const missing = new Map(required);
   const files = ts.sys.readDirectory(
     cwd,
     [".ts", ".tsx", ".js", ".jsx"],
     excluded
   );
   for (const file of files) {
-    accountForMounts(file, missing);
+    accountForMounts(file, missing, resolver);
     if (!missing.size) {
-      return;
+      break;
     }
   }
-  for (const [key, ids] of missing) {
-    const [surface, name] = key.split("#");
-    process.stderr.write(
-      `Warning: ${[...ids].join(", ")}: could not find <${name} /> in application code. Restore the typed mount from @/components/${surface} in your layout or verify your custom wrapper.\n`
+  return [...required].flatMap(([key, ids]) => {
+    const [surface, slot] = key.split("#");
+    return [...ids].map((plugin) => ({
+      plugin,
+      surface,
+      slot,
+      missing: missing.has(key),
+    }));
+  });
+};
+
+export const mountWarnings = (mounts: ReturnType<typeof inspectPluginMounts>) =>
+  mounts
+    .filter((mount) => mount.missing)
+    .map(
+      ({ plugin, slot, surface }) =>
+        `Warning: ${plugin}: could not find <${slot} /> in application code. Restore the typed mount from @/${surface} in your layout or verify your custom wrapper.`
     );
+
+export const warnMissingPluginMounts = (
+  ...args: Parameters<typeof inspectPluginMounts>
+) => {
+  for (const warning of mountWarnings(inspectPluginMounts(...args))) {
+    process.stderr.write(`${warning}\n`);
   }
 };

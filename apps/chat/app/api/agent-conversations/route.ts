@@ -1,10 +1,8 @@
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-import { after } from "next/server";
-import { chat } from "@/integrations/chat/server";
 import { env } from "@/lib/env";
-import { createConversationInput } from "@/lib/eve/contracts";
-import { scheduleRootCreation } from "@/lib/chat-after-create";
-import { startConversation } from "@/lib/eve/start-conversation";
+import { createConversationInput } from "@/lib/conversations/contracts";
+import { scheduleCreationEffects } from "@/lib/conversations/creation-effects";
+import { startConversation } from "@/lib/conversations/start-conversation";
 import { resolveEvePrincipal } from "@/lib/eve/principal";
 import { sameOrigin } from "@/lib/eve/request-policy";
 
@@ -31,22 +29,6 @@ export const POST = async (
     principal.ownerId,
     input.data
   );
-  if (outcome.state === "bound") {
-    if (input.data.fork) {
-      after(async () => {
-        await chat.afterBranch({
-          ownerId: principal.ownerId,
-          branchId: outcome.branchId,
-          sessionId: outcome.sessionId,
-        });
-      });
-    } else {
-      scheduleRootCreation({
-        ownerId: principal.ownerId,
-        branchId: outcome.branchId,
-        message: input.data.message,
-      });
-    }
-  }
+  scheduleCreationEffects(principal.ownerId, input.data, [outcome]);
   return response;
 };

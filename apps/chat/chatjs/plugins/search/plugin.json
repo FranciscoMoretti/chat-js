@@ -7,8 +7,8 @@
   "files": [
     "agent/hooks/search.ts",
     "chatjs/plugins/search/app-ui.ts",
-    "chatjs/plugins/search/backfill.ts",
-    "chatjs/plugins/search/chat-server.ts",
+    "chatjs/plugins/search/commands/backfill.ts",
+    "chatjs/plugins/search/conversation/lifecycle.ts",
     "chatjs/plugins/search/router.ts",
     "chatjs/plugins/search/search-backfill.ts",
     "chatjs/plugins/search/search-chats.tsx",
@@ -17,8 +17,7 @@
     "chatjs/plugins/search/search-schema.ts",
     "chatjs/plugins/search/search-surface-props.ts",
     "chatjs/plugins/search/search-surface.tsx",
-    "chatjs/plugins/search/search-text.ts",
-    "chatjs/plugins/search/sidebar-item.tsx"
+    "chatjs/plugins/search/search-text.ts"
   ],
   "databaseSchemas": ["chatjs/plugins/search/search-schema.ts"]
 }

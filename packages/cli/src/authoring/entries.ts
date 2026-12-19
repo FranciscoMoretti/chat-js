@@ -18,6 +18,49 @@ export const diagnostics = (issues: readonly ts.Diagnostic[]) => {
   }
 };
 
+export const hasValueExport = (
+  program: ts.Program,
+  source: ts.SourceFile | undefined,
+  name: string
+) => {
+  const checker = program.getTypeChecker();
+  const symbol = source && checker.getSymbolAtLocation(source);
+  const entry =
+    symbol &&
+    checker
+      .getExportsOfModule(symbol)
+      .find((candidate) => candidate.name === name);
+  if (!entry) {
+    return false;
+  }
+  if (entry.valueDeclaration !== undefined) {
+    return true;
+  }
+  return (
+    entry.declarations?.some((node) => {
+      if (ts.isExportAssignment(node)) {
+        return true;
+      }
+      if (
+        !ts.isExportSpecifier(node) ||
+        node.isTypeOnly ||
+        node.parent.parent.isTypeOnly
+      ) {
+        return false;
+      }
+      // A locally renamed type can look like a value at the final re-export.
+      const target = checker.getAliasedSymbol(entry);
+      // Isolated authoring checks have no host tree. Installed checks must
+      // resolve the re-export to a real value before accepting it.
+      return (
+        target.valueDeclaration !== undefined ||
+        (program.getCompilerOptions().noResolve === true &&
+          !target.declarations)
+      );
+    }) === true
+  );
+};
+
 const warnNearMisses = (definition: {
   readonly id: string;
   readonly files: readonly string[];
@@ -72,27 +115,9 @@ export const checkEntries = (
     getSourceFile: (file) => sources.get(file),
   });
   diagnostics(program.getSyntacticDiagnostics());
-  const checker = program.getTypeChecker();
   const requireExport = (file: string, name: string) => {
     const source = program.getSourceFile(`~/${file}`);
-    const symbol = source && checker.getSymbolAtLocation(source);
-    if (
-      !symbol ||
-      !checker
-        .getExportsOfModule(symbol)
-        .some(
-          (entry) =>
-            entry.name === name &&
-            (entry.valueDeclaration !== undefined ||
-              entry.declarations?.some(
-                (node) =>
-                  ts.isExportAssignment(node) ||
-                  (ts.isExportSpecifier(node) &&
-                    !node.isTypeOnly &&
-                    !node.parent.parent.isTypeOnly)
-              ) === true)
-        )
-    ) {
+    if (!hasValueExport(program, source, name)) {
       throw new Error(`${item.name}: expected export ${name} in ${file}`);
     }
   };

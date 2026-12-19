@@ -1,8 +1,7 @@
-import { AUTH_PROVIDERS, CORE_FEATURE_KEYS } from "#cli/types";
-import type { AuthProvider, CoreFeatureKey, Gateway } from "#cli/types";
+import { AUTH_PROVIDERS } from "#cli/types";
+import type { AuthProvider, Gateway } from "#cli/types";
 import {
   authEnvRequirements,
-  coreFeatureEnvRequirements,
   gatewayEnvRequirements,
 } from "./config-requirements";
 
@@ -22,9 +21,8 @@ interface EnvChecklistInput {
   readonly gatewayRequirements?: readonly EnvRequirement[];
   readonly storageRequirements?: readonly EnvRequirement[];
   readonly sandboxRequirements?: readonly EnvRequirement[];
-  readonly coreFeatures: Readonly<Record<CoreFeatureKey, boolean>>;
   readonly auth: Readonly<Record<AuthProvider, boolean>>;
-  readonly installableToolEnvRequirements?: readonly EnvRequirement[];
+  readonly itemRequirements?: readonly EnvRequirement[];
 }
 
 const firstRequirement = 0;
@@ -48,11 +46,6 @@ const uniqueRequirements = (
   });
 
 export const collectEnvChecklist = (input: EnvChecklistInput): EnvSection[] => {
-  const features = CORE_FEATURE_KEYS.flatMap((feature) =>
-    input.coreFeatures[feature]
-      ? (coreFeatureEnvRequirements[feature] ?? [])
-      : []
-  );
   const auth = Object.keys(authEnvRequirements)
     .filter((provider): provider is AuthProvider =>
       AUTH_PROVIDERS.some((candidate) => candidate === provider)
@@ -79,10 +72,7 @@ export const collectEnvChecklist = (input: EnvChecklistInput): EnvSection[] => {
     { title: "Sign-in", requirements: auth },
     {
       title: "Selected plugins and tools",
-      requirements: [
-        ...features,
-        ...(input.installableToolEnvRequirements ?? []),
-      ],
+      requirements: [...(input.itemRequirements ?? [])],
     },
   ];
   const seen = new Set<string>();

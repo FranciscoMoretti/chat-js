@@ -12,7 +12,7 @@ import { retainResponseGroupDraft } from "@/chatjs/plugins/parallel-responses/cr
 import {
   prepareCreation,
   prepareSelectedCreation,
-} from "@/lib/eve/pending-create";
+} from "@/lib/conversations/pending-create";
 import { eveMessageDelivery } from "@/lib/eve/message-delivery";
 import type * as InstalledToolUI from "@/integrations/tools/ui";
 
@@ -1521,6 +1521,9 @@ test("conversation with saved private feedback", async () => {
     .toHaveAttribute("aria-pressed", "true");
   await expect.element(page.getByTestId("message-upvote")).toBeDisabled();
   await expect.element(page.getByTestId("message-downvote")).toBeEnabled();
+  await expect
+    .element(page.getByRole("button", { name: "Downvote Response" }))
+    .toHaveAttribute("aria-pressed", "false");
 });
 
 test("conversation with persisted follow-up suggestions", async () => {

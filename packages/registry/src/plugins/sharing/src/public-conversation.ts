@@ -1,46 +1,21 @@
-import { getEveMessageDisplayReceipts } from "@/lib/db/message-display";
-import { readConversationSnapshot } from "@/lib/eve/conversation-snapshot";
-import { getPublicEveConversation } from "./queries";
-import { sharedEveMessages } from "@/lib/eve/shared-messages";
+import { readSharedTranscript } from "@/lib/conversations/shared-transcript";
 
 const PUBLIC_TRANSCRIPT_SNAPSHOT_TIMEOUT_MS = 15_000;
 const PUBLIC_TRANSCRIPT_TITLE_PREVIEW_MAX_LENGTH = 100;
-const TITLE_PREVIEW_START = 0;
 
-export const getPublicEveTranscript = async (
-  id: string
-): Promise<{
-  id: string;
-  ownerId: string;
-  messages: ReturnType<typeof sharedEveMessages>;
-  title: string;
-} | null> => {
-  const row = await getPublicEveConversation(id);
-  if (!row || row.sessionId === null || row.sessionId === "") {
-    return null;
-  }
-  const snapshot = await readConversationSnapshot({
-    ownerId: row.ownerId,
-    sessionId: row.sessionId,
-    timeoutMs: PUBLIC_TRANSCRIPT_SNAPSHOT_TIMEOUT_MS,
-  });
-  const receipts = await getEveMessageDisplayReceipts(
-    row.ownerId,
-    row.sessionId
+export const getPublicEveTranscript = async (id: string) => {
+  const transcript = await readSharedTranscript(
+    id,
+    PUBLIC_TRANSCRIPT_SNAPSHOT_TIMEOUT_MS
   );
-  // A revocation during a slow snapshot read must take effect before disclosure.
-  if (!(await getPublicEveConversation(id))) {
+  if (!transcript) {
     return null;
   }
+  const { firstMessage, title, ...conversation } = transcript;
   return {
-    id: row.id,
-    ownerId: row.ownerId,
-    messages: sharedEveMessages(snapshot.events, receipts),
+    ...conversation,
     title:
-      row.title ??
-      row.firstMessage.slice(
-        TITLE_PREVIEW_START,
-        PUBLIC_TRANSCRIPT_TITLE_PREVIEW_MAX_LENGTH
-      ),
+      title ??
+      firstMessage.slice(0, PUBLIC_TRANSCRIPT_TITLE_PREVIEW_MAX_LENGTH),
   };
 };

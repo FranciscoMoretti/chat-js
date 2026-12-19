@@ -74,7 +74,8 @@ it("keeps explicit plugin flags separate from the default picker", async () => {
       electron: true,
     })
   ).toEqual({
-    plugins: ["desktop", "mcp"],
+    targets: ["electron"],
+    plugins: ["mcp"],
     tools: [],
     gateway: "vercel",
     sandbox: "default",
@@ -216,7 +217,7 @@ it("rejects unsupported Board agent and desktop flags before installation", asyn
       ...board,
       plugin: ["@chatjs/desktop"],
     }),
-    /The desktop companion requires a Chat app/u
+    /requires the conversation host/u
   );
   await rejects(
     createSelectionFromFlags(project.targetDir, {
@@ -300,6 +301,7 @@ it("edits registry addresses consistently across plugin groups, platform choices
     .mockResolvedValueOnce([]);
   try {
     const initial = await createSelectionFromFlags(project.targetDir, {
+      electron: true,
       plugin: ["team-bundle", "@chatjs/mcp", "@chatjs/desktop", "@acme/mcp"],
       mcp: false,
     });
@@ -313,8 +315,9 @@ it("edits registry addresses consistently across plugin groups, platform choices
     expect(multi.mock.calls[0]?.[0].initialValues).toEqual([
       "@chatjs/team-bundle",
     ]);
-    expect(multi.mock.calls[1]?.[0].initialValues).toEqual(["desktop"]);
-    expect(setup.plugins).toEqual(["@acme/mcp"]);
+    expect(multi.mock.calls[1]?.[0].initialValues).toEqual(["electron"]);
+    expect(setup.targets).toBeUndefined();
+    expect(setup.plugins).toEqual(["@chatjs/desktop", "@acme/mcp"]);
   } finally {
     multi.mockRestore();
     select.mockRestore();

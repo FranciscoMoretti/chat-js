@@ -9,8 +9,13 @@
 
 ## Plugin architecture
 
+- Use [Conventions, Slots and APIs](apps/docs/core/composition.mdx) when designing integrations. Conventions identify the files and exports a runtime discovers. Slots are typed places where the app invokes plugin contributions. APIs are documented operations that plugins call.
+- Keep slot implementations native to their runtime. Use React bindings for UI, typed callbacks or providers on the server, and EVE hooks in the worker. Specify how many contributions a slot accepts, how they combine, and what happens on absence or failure. Keep transaction and access rules explicit.
 - Built-in plugins must use the same documented integration points available to third-party authors. Apply this rule to installation, registration, and runtime behavior.
 - When a plugin needs a new integration point, extend and document the shared contract. Avoid special cases keyed to a built-in plugin ID or imports of private app code.
+- Check both directions. Keep optional feature files, result formats and naming in their registry item. Host code consumes typed contributions without branching on plugin IDs. Plugins use documented APIs and slot context and must not import `chatjs/generated/`.
+- Bind owner, branch and transaction once when the app already knows them. Recheck mutable authorization at the write. Keep transport parsing in the integration and policy in the plugin. Registration never replaces credentials or access checks.
+- Test an empty starter and isolated install. For persistent features, verify removal and reinstall against existing data, including safe rendering of saved output. Run `bun architecture:inventory --check` and review both new dependencies and unnecessary exceptions.
 - Verify new integration points with an external registry fixture. Keep trust checks in place, including Create’s restriction on executing external code in previews.
 
 ## Agent guidance

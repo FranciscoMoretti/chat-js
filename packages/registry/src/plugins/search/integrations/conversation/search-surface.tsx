@@ -2,7 +2,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { Dialog, DialogOverlay, DialogTrigger } from "@/components/ui/dialog";
-import { SidebarMenuButton, useSidebar } from "@/components/ui/sidebar";
+import { useSidebar } from "@/components/ui/sidebar";
 import type { SearchSurfaceProps } from "./search-surface-props";
 
 export const SearchSurface = ({
@@ -14,9 +14,7 @@ export const SearchSurface = ({
   const { isMobile, openMobile } = useSidebar();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger render={<SidebarMenuButton tooltip="Search chats" />}>
-        {trigger}
-      </DialogTrigger>
+      <DialogTrigger render={trigger} />
       {/* Base omits nested backdrops; cover the parent mobile sheet as well. */}
       {open &&
         isMobile &&

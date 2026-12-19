@@ -29,7 +29,7 @@ const providers = await load("lib/eve/model-selection.ts");
 const model = await providers.resolveAuxiliaryModel("openai/gpt-5-nano");
 assert.equal(model.modelId, "openai/gpt-5-nano");
 const title = await load("chatjs/plugins/ai-titles/generate-title.ts");
-assert.equal(typeof title.generateEveConversationTitleResult, "function");
+assert.equal(typeof title.suggestTitle, "function");
 const suggestions = await load("chatjs/plugins/followup-suggestions/generate-suggestions.ts");
 assert.equal(typeof suggestions.generateEveFollowupSuggestions, "function");
 const media = await load("chatjs/integrations/media/tool-models.ts");

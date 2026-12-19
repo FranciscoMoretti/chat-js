@@ -155,16 +155,16 @@ Start with an installed plugin under `chatjs/plugins/<id>/`. Its `plugin.json` r
 | --- | --- |
 | `app-ui.ts`, `layout-ui.ts` | Named `appUi` or `layoutUi` exports targeting app-owned slots |
 | `router.ts` | Named tRPC `router` export |
-| `chat-server.ts` | Default export with conversation lifecycle handlers |
+| `conversation/lifecycle.ts` | Default export with conversation lifecycle handlers |
 | `cleanup.ts`, `instrumentation.ts` | Default cleanup task or startup function |
 | `configuration-schema.ts` | Named `configSchema` export |
-| `turn-models.ts`, `submit-turn.ts`, `creation-handler.ts` | Exclusive chat model picker, submission or creation behavior |
-| `auth-server.ts`, `auth-form.tsx`, `sign-out.ts`, `signed-out.tsx` | Authentication and signed-out behavior |
-| `navigation.ts`, `billing.ts`, `uploads.ts`, `model-visibility.ts` | Exclusive behavior for each integration |
+| `conversation/turn-models.ts`, `conversation/submit.ts`, `conversation/create.ts` | Exclusive chat model picker, submission or creation behavior |
+| `auth/provider.ts`, `auth/form.tsx`, `auth/sign-out.ts`, `auth/signed-out.tsx` | Authentication and signed-out behavior |
+| `navigation.ts`, `billing.ts`, `conversation/uploads.ts`, `conversation/model-visibility.ts` | Exclusive behavior for each integration |
 
 For example, adding `chatjs/plugins/notes/router.ts` registers the router in Chat. A nested `lib/router.ts` is a helper. Removing the local entry and syncing removes its binding. Removing a file listed by the registry makes the installation incomplete. Local additions stay untracked and protected during removal. Keep permanent app customization outside the plugin directory.
 
-Each starter selects its supported entry points. Board exposes a typed `ThreadSearch` slot through `components/board-slots.tsx`. Database retention still requires `databaseSchemas`, and `session-profile.ts` requires an explicit `sessionAuthenticator`. Next.js routes and native EVE files follow their own conventions. Run `chat-js status --files` to see paths for the selected starter.
+Each starter selects its supported entry points. Board exposes a typed `ThreadSearch` slot through `integrations/board/slots.tsx`. Database retention still requires `databaseSchemas`, and `auth/session-profile.ts` requires an explicit `sessionAuthenticator`. Next.js routes and native EVE files follow their own conventions. Run `chat-js status --files` to see paths for the selected starter.
 
 For an installed single tool named `paint`, add `renderer.tsx` exporting `PaintRenderer`, `availability.ts` exporting `paintAvailability`, or `configuration-schema.ts` exporting `configSchema`. A local `composer.json` supplies `name`, `shortName` and a Lucide `icon`. Run `chat-js sync` after changes. Existing descriptor export names take precedence. Bundles with multiple tools require explicit renderer and composer mappings.
 

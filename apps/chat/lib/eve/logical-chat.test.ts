@@ -1,3 +1,4 @@
+import { logicalResponseSlots } from "@/chatjs/plugins/parallel-responses/logical-response-slots";
 import { conversationOf } from "eve/client";
 import type { EveMessage } from "eve/client";
 import { describe, expect, it, vi } from "vitest";
@@ -430,5 +431,115 @@ it("preserves both shared prompts when a nested branch copies its parent history
   );
   expect(chat.logicalId("nested", prefix[0].id)).toBe(
     sharedPromptMessageId("cobalt")
+  );
+});
+
+it("keeps the selected comparison retry and uses the latest same-prompt retry in background slots", () => {
+  const chat = new LogicalChat("chat", "right");
+  const ids = ["left", "right"];
+  chat.setBranches(
+    [
+      branch("left"),
+      branch("right"),
+      branch("retry", {
+        parentBranchId: "left",
+        forkKind: "regenerate",
+        forkMessageId: "u1",
+      }),
+      branch("latest", {
+        createdAt: "2026-09-21",
+        parentBranchId: "retry",
+        forkKind: "regenerate",
+        forkMessageId: "u1",
+      }),
+      branch("edit", {
+        createdAt: "2026-09-22",
+        parentBranchId: "left",
+        forkKind: "edit",
+        forkMessageId: "u1",
+      }),
+      branch("later", {
+        createdAt: "2026-09-23",
+        parentBranchId: "left",
+        forkKind: "regenerate",
+        forkMessageId: "u2",
+      }),
+    ],
+    [
+      {
+        id: "group",
+        operationIds: ids,
+        details: {
+          kind: "parallel-responses",
+          candidates: ids.map((operationId) => ({
+            operationId,
+            modelId: operationId,
+          })),
+        },
+      },
+    ]
+  );
+  chat.observe("left", agent(original));
+  for (const id of ["right", "retry", "latest", "edit"]) {
+    chat.observe(id, agent(prefix));
+  }
+  chat.observe("later", agent([...seededPrefix, ...prefix]));
+  const slots = () =>
+    logicalResponseSlots(chat.getSnapshot(), sharedPromptMessageId("group"))
+      ?.slots;
+  expect(slots()?.map((slot) => slot.attempt?.branch.id)).toEqual([
+    "latest",
+    "right",
+  ]);
+  const selected = chat.logicalId("retry", "turn_0:assistant");
+  if (selected === undefined) {
+    throw new Error("Missing retry");
+  }
+  chat.selectNode(selected);
+  expect(slots()?.[0]).toMatchObject({
+    selected: true,
+    attempt: { branch: { id: "retry" } },
+  });
+});
+
+it("separates regeneration of an imported prefix from regeneration of a comparison answer", () => {
+  const chat = new LogicalChat("chat", "local");
+  chat.setBranches(
+    [
+      branch("source"),
+      branch("copy", { forkKind: "comparison", parentBranchId: "source" }),
+      branch("local", {
+        forkKind: "regenerate",
+        parentBranchId: "copy",
+        forkMessageId: "u1",
+      }),
+      branch("history", {
+        forkKind: "regenerate",
+        parentBranchId: "copy",
+        forkMessageId: "import:imported:0",
+      }),
+    ],
+    [
+      {
+        id: "group",
+        operationIds: ["copy"],
+        details: {
+          kind: "parallel-responses",
+          candidates: [{ operationId: "copy", modelId: "one" }],
+        },
+      },
+    ]
+  );
+  chat.observe("source", agent(prefix));
+  chat.observe("copy", agent([...seededPrefix, ...prefix]));
+  chat.observe("local", agent([...seededPrefix, ...prefix]));
+  chat.observe("history", agent(prefix));
+  const slots = logicalResponseSlots(
+    chat.getSnapshot(),
+    sharedPromptMessageId("group")
+  );
+  expect(slots?.slots[0].attempt?.branch.id).toBe("local");
+  expect(chat.logicalId("history", "u1")).not.toBe(
+    sharedPromptMessageId("group")
   );
 });

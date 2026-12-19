@@ -14,8 +14,8 @@ import {
   GuestChatLayout,
   GuestConversationView,
   GuestWelcomeView,
-} from "../../../chat/chatjs/plugins/guest-chat/signed-out";
-import { guestModelIdForGateway } from "../../../chat/chatjs/plugins/guest-chat/guest-policy";
+} from "../../../chat/chatjs/plugins/guest-chat/auth/signed-out";
+import { GATEWAY_MODEL_DEFAULTS } from "../../../../packages/registry/src/gateways/defaults";
 import type { ReadonlyEveMessage } from "../../../chat/lib/eve/readonly-message-types";
 
 const guestSession = { data: null, isPending: false };
@@ -43,7 +43,12 @@ export const GuestPreview = ({
   const [messages, setMessages] = useState<readonly ReadonlyEveMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const timer = useRef<number | null>(null);
-  const modelId = guestModelIdForGateway(gateway ?? "vercel");
+  // External gateway code never runs in Create. Use the preview fixture for those URLs.
+  const defaults =
+    Object.entries(GATEWAY_MODEL_DEFAULTS).find(
+      ([id]) => id === gateway
+    )?.[1] ?? GATEWAY_MODEL_DEFAULTS.vercel;
+  const modelId = defaults.roles.guest ?? defaults.roles.fast;
 
   const stop = () => {
     window.clearTimeout(timer.current ?? 0);

@@ -24,8 +24,6 @@ export const AppAccess = () => {
     return null;
   }
   const selected = installation.auth ?? defaultAuthProviders;
-  const desktop = createCatalog.electron.pluginId;
-  const { plugins } = installation;
   return (
     <>
       <section aria-label="Platforms" className="border-t p-4 text-sm">
@@ -36,13 +34,11 @@ export const AppAccess = () => {
             {createCatalog.electron.label}
             <Checkbox
               aria-label={createCatalog.electron.label}
-              checked={plugins.includes(desktop)}
+              checked={installation.targets?.includes("electron") ?? false}
               onCheckedChange={(enabled) => {
                 update({
                   ...installation,
-                  plugins: enabled
-                    ? [...plugins, desktop]
-                    : plugins.filter((id) => id !== desktop),
+                  targets: enabled ? ["electron"] : undefined,
                 });
               }}
             />

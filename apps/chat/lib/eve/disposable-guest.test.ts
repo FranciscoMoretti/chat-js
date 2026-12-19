@@ -278,3 +278,31 @@ test("cleanup retires old gateway sessions without permitting new messages or ot
     )
   ).toBeNull();
 });
+
+test("the scoped channel rejects ambiguous commands before billing and leaves valid bodies for EVE", async () => {
+  const token = issueGuestCredential(claims());
+  store.reserve.mockClear();
+  const path = "session/session-owned";
+  const invalid = [
+    request(token, `${path}/stream?follow=true`),
+    request(token, `${path}/stream?startIndex=0&startIndex=1`),
+    request(token, `${path}?modelId=other`, { message: "Hello" }),
+    request(token, `${path}/end`, { reason: "Guest retention expired" }),
+    request(token, `${path}/cancel`, { turnId: "" }),
+    request(token, path, { message: `${" ".repeat(25_000)}Hi` }),
+    request(token, path, { message: "a".repeat(4001) }),
+  ];
+  expect(
+    await Promise.all(
+      invalid.map(async (item) => await authenticateDisposableGuest(item))
+    )
+  ).toEqual(invalid.map(() => null));
+  expect(store.reserve).not.toHaveBeenCalled();
+  const body = { message: "  Hello  " };
+  const valid = request(token, path, body);
+  expect(await authenticateDisposableGuest(valid)).not.toBeNull();
+  expect(await valid.json()).toEqual(body);
+  expect(store.reserve).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ inputCharacters: 5 })
+  );
+});

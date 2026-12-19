@@ -1,6 +1,6 @@
 import { indexEveSearchText } from "@/chatjs/plugins/search/search-queries";
 
-import { readConversationSnapshot } from "@/lib/eve/conversation-snapshot";
+import { readOwnedSnapshot } from "@/lib/conversations/owned-snapshot";
 import type { EveSearchText } from "./search-text";
 import { eveEventSearchText } from "./search-text";
 
@@ -19,21 +19,24 @@ export const backfillEveSearchConversation = async (
   branchId: string,
   sessionId: string
 ): Promise<void> => {
-  const snapshot = await readConversationSnapshot({
-    ownerId,
-    sessionId,
+  const binding = { ownerId, branchId, sessionId };
+  const snapshot = await readOwnedSnapshot({
+    ...binding,
     timeoutMs: SEARCH_SNAPSHOT_TIMEOUT_MS,
   });
+  if (!snapshot) {
+    return;
+  }
   let batch: EveSearchText[] = [];
   for (const event of snapshot.events) {
     for (const entry of eveEventSearchText(event)) {
       batch.push(entry);
       if (batch.length === SEARCH_INDEX_BATCH_SIZE) {
         // oxlint-disable-next-line eslint/no-await-in-loop -- Flush SEARCH_INDEX_BATCH_SIZE text entries before continuing the snapshot so a failed batch stops later writes and buffered indexing work stays bounded.
-        await indexEveSearchText(ownerId, branchId, batch);
+        await indexEveSearchText(binding, batch);
         batch = [];
       }
     }
   }
-  await indexEveSearchText(ownerId, branchId, batch);
+  await indexEveSearchText(binding, batch);
 };

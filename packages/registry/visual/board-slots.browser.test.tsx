@@ -1,5 +1,5 @@
 import { Plugins } from "@/chatjs/core/ui/slots";
-import { ThreadSearch } from "@/components/board-slots";
+import { ThreadSearch } from "@/integrations/board/slots";
 import { renderRoot, unmountRoot } from "@/tests/visual/primitive-mount";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { takeSnapshot } from "@uiverify/vitest";

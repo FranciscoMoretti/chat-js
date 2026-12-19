@@ -17,7 +17,6 @@ export const sharingItem = definePluginItem(
     dependencies: [
       "@tanstack/react-query",
       "@trpc/server",
-      "drizzle-orm",
       "lucide-react",
       "sonner",
     ],

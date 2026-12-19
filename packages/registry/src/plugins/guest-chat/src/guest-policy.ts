@@ -1,13 +1,10 @@
-import { gatewayType } from "@/chatjs/providers/gateway-defaults";
-
-export const guestModelIdForGateway = (gateway: string): string =>
-  gateway === "openai" ? "gpt-5-nano" : "openai/gpt-5-nano";
+import { modelRoles } from "@/lib/config-models";
 
 /** Server-owned guest policy. Public constants describe limits, never authorize them. */
 export const GUEST_POLICY = {
   version: "1",
-  modelId: guestModelIdForGateway(gatewayType),
-  modelName: "GPT-5 nano",
+  modelId: modelRoles.guest,
+
   requestsPerMinute: 5,
   sessionsPerHour: 5,
   credentialDurationMs: 3_600_000,

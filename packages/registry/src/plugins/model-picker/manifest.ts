@@ -5,7 +5,10 @@ export const modelPickerItem = definePluginItem(
     name: "model-picker",
     title: "Model picker",
     description: "Choose one model for each turn in the composer.",
-    registryDependencies: ["@chatjs/chat-model-selector"],
+    registryDependencies: [
+      "@chatjs/chat-model-selector",
+      "@chatjs/model-selector-ui",
+    ],
   },
   { uiBase: "base" }
 );

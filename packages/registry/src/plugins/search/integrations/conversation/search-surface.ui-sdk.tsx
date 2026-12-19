@@ -1,7 +1,7 @@
 "use client";
 import React from "react";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
-import { SidebarMenuButton } from "@/components/ui/sidebar";
+
 import type { SearchSurfaceProps } from "./search-surface-props";
 
 export const SearchSurface = ({
@@ -11,9 +11,7 @@ export const SearchSurface = ({
   children,
 }: SearchSurfaceProps): React.JSX.Element => (
   <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogTrigger render={<SidebarMenuButton tooltip="Search chats" />}>
-      {trigger}
-    </DialogTrigger>
+    <DialogTrigger render={trigger} />
     {children}
   </Dialog>
 );

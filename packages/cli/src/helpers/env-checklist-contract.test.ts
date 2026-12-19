@@ -2,13 +2,6 @@ import { expect, test } from "bun:test";
 
 import { collectEnvChecklist, formatEnvChecklist } from "./env-checklist";
 
-const unselectedFeatures = {
-  attachments: false,
-  feedback: false,
-  mcp: false,
-  projects: false,
-} as const;
-
 test("preserves auth insertion order and skips unused requirement-description getters", () => {
   const reads: string[] = [];
   const entries = collectEnvChecklist({
@@ -26,10 +19,9 @@ test("preserves auth insertion order and skips unused requirement-description ge
         return true;
       },
     },
-    coreFeatures: unselectedFeatures,
     gateway: "vercel",
     gatewayRequirements: [],
-    installableToolEnvRequirements: [
+    itemRequirements: [
       {
         get description(): string {
           throw new Error(

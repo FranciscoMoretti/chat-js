@@ -1,9 +1,6 @@
 import { conversationOf } from "eve/client";
-import { readConversationSnapshot } from "@/lib/eve/conversation-snapshot";
-import {
-  getFeedbackConversation,
-  saveEveMessageVote,
-} from "./feedback-queries";
+import { readOwnedSnapshot } from "@/lib/conversations/owned-snapshot";
+import { saveEveMessageVote } from "./feedback-queries";
 
 const VOTE_SNAPSHOT_TIMEOUT_MS = 15_000;
 
@@ -15,21 +12,14 @@ export const voteEveMessage = async (
     readonly type: "up" | "down";
   }
 ): Promise<Awaited<ReturnType<typeof saveEveMessageVote>>> => {
-  const conversation = await getFeedbackConversation(ownerId, input.branchId);
-
-  if (
-    !conversation ||
-    typeof conversation.sessionId !== "string" ||
-    conversation.sessionId === "" ||
-    conversation.state !== "bound"
-  ) {
-    return null;
-  }
-  const snapshot = await readConversationSnapshot({
+  const snapshot = await readOwnedSnapshot({
     ownerId,
-    sessionId: conversation.sessionId,
+    branchId: input.branchId,
     timeoutMs: VOTE_SNAPSHOT_TIMEOUT_MS,
   });
+  if (!snapshot) {
+    return null;
+  }
   const { messages } = conversationOf(snapshot.events);
   if (
     !messages.some(
@@ -43,6 +33,7 @@ export const voteEveMessage = async (
     ownerId,
     input.branchId,
     input.messageId,
-    input.type === "up"
+    input.type === "up",
+    snapshot.sessionId
   );
 };

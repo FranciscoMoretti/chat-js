@@ -135,4 +135,6 @@ Server URLs, OAuth tokens, and credentials are encrypted with `MCP_ENCRYPTION_KE
 
 ## Customization
 
+The connector names and saved result schema live in `chatjs/plugins/mcp/result.ts`. The plugin contributes its [dynamic result presentation](/reference/plugin-api#dynamic-tool-results) through `app-ui.ts`. After removal, saved results keep their public output under the stored tool name. Reinstalling restores the connector presentation.
+
 Edit `chatjs/plugins/mcp/` for connector behavior, the router, and browser contributions. The plugin's `validate-env.ts` owns credential validation and is loaded only when MCP is installed. See [Build a plugin](/plugins/build) and the [Plugin API](/reference/plugin-api) for contribution contracts.

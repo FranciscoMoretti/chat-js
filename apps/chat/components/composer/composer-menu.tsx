@@ -19,7 +19,7 @@ import type { JSX as ReactJSX } from "react";
 import {
   ComposerAttachments,
   ComposerExtensions,
-} from "@/components/chat-slots";
+} from "@/integrations/chat/slots";
 import { composerControls } from "@/composer-controls";
 
 import { composerTools } from "@/integrations/tools/composer";

@@ -17,8 +17,8 @@ import { createClientSnapshot } from "@/components/client-snapshot";
 
 import type { SelectedModelValue } from "@/chatjs/core/chat/turn-model-picker";
 import type { UiToolName } from "@/lib/ai/types";
-import type { EveForkInput } from "@/lib/eve/contracts";
-import { CreationRejectedError } from "@/lib/eve/creation-contract";
+import type { EveForkInput } from "@/lib/conversations/contracts";
+import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import type { DraftAttachment } from "@/lib/eve/draft";
 import { draftMessage, restoreDraft } from "@/lib/eve/draft";
 import { eveMessageTitle } from "@/lib/eve/message-input";
@@ -29,13 +29,13 @@ import {
   prepareCreation,
   prepareSelectedCreation,
   readCreationRequest,
-} from "@/lib/eve/pending-create";
+} from "@/lib/conversations/pending-create";
 import type {
   ReadonlyEveMessage,
   ReadonlyEveMessageInput,
   ReadonlyEveMessagePart,
 } from "@/lib/eve/readonly-message-types";
-import { resolveCreationRequest } from "@/lib/eve/resolve-creation-request";
+import { resolveCreationRequest } from "@/lib/conversations/resolve-creation-request";
 import { responseModel } from "@/lib/eve/response-model";
 import { useDefaultModel } from "@/components/chat/model-preference";
 import {

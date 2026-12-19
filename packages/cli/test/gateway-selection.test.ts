@@ -335,8 +335,8 @@ it("creates a Board with Search and viewers and replays the worker and migration
   const installedFile = (file: string) => Bun.file(nodePath.join(cwd, file));
   const chatOnly = [
     "app/api/cron/cleanup/route.ts",
-    "lib/eve/single-creation.ts",
-    "lib/eve/single-turn.ts",
+    "lib/conversations/single-creation.ts",
+    "lib/conversations/single-turn.ts",
     "lib/eve/model-selection.ts",
     "lib/ai/web-chat-models.ts",
     "chatjs/generated/installed-creation.ts",
@@ -395,7 +395,9 @@ it("creates a Board with Search and viewers and replays the worker and migration
     "plugins/search/app-ui"
   );
   expect(await Bun.file(nodePath.join(cwd, chatSearch)).exists()).toBe(false);
-  expect(await installedFile("components/board-slots.tsx").exists()).toBe(true);
+  expect(await installedFile("integrations/board/slots.tsx").exists()).toBe(
+    true
+  );
   expect(
     await installedFile("chatjs/ui/search/search-results-view.tsx").exists()
   ).toBe(true);
@@ -1301,9 +1303,9 @@ for (const installAtCreation of [false, true]) {
     ).toBe(installAtCreation);
     expect(
       await Bun.file(
-        nodePath.join(cwd, "components/eve/eve-mcp-result.tsx")
+        nodePath.join(cwd, "chatjs/plugins/mcp/result.ts")
       ).exists()
-    ).toBe(true);
+    ).toBe(installAtCreation);
     expect(
       await readFile(nodePath.join(cwd, "agent.config.ts"), "utf-8")
     ).not.toMatch(/\bmcp:/u);
@@ -1355,7 +1357,7 @@ for (const installAtCreation of [false, true]) {
       nodePath.join(cwd, "mcp-setup-probe.ts"),
       `import assert from "node:assert/strict";
 import descriptor from "./chatjs/plugins/mcp/plugin.json";
-import { requireCredentials } from "./chatjs/plugins/mcp/required-credentials";
+import { requireCredentials } from "./chatjs/integrations/setup/required-credentials";
 assert.throws(() => requireCredentials("mcp", descriptor.envRequirements, {NODE_ENV: "test"}), /Missing credentials for mcp: MCP_ENCRYPTION_KEY/);
 requireCredentials("mcp", descriptor.envRequirements, {NODE_ENV: "test", MCP_ENCRYPTION_KEY: "test"});
 `

@@ -1,5 +1,6 @@
 import { BashOutput } from "@/components/eve/bash-output";
-import { McpToolResult } from "@/components/part/mcp-tool-result";
+import { ToolActivity } from "@/components/part/tool-activity";
+import { ToolInput, ToolOutput } from "@/components/part/tool-data";
 import { ReasoningPart } from "@/components/part/message-reasoning";
 import { expect, test } from "vitest";
 import { captureChatStory } from "../../../../packages/registry/src/tools/_shared/visual";
@@ -20,30 +21,27 @@ test("native traces preserve all tool states and falsy outputs", async () => {
     ...states.map((state) => ({
       label: state,
       ui: (
-        <McpToolResult
-          defaultOpen
-          part={{
-            toolName: "Lookup inventory",
-            state,
-            input: { product: "ChatJS" },
-            output: { available: true },
-            errorText: "Provider unavailable. Try again.",
-          }}
-        />
+        <ToolActivity defaultOpen title="Lookup inventory" state={state}>
+          <ToolInput input={{ product: "ChatJS" }} />
+          <ToolOutput
+            output={
+              state === "output-available" ? { available: true } : undefined
+            }
+            errorText={
+              state === "output-error"
+                ? "Provider unavailable. Try again."
+                : undefined
+            }
+          />
+        </ToolActivity>
       ),
     })),
     ...[false, 0, "", null].map((output) => ({
       label: `Output: ${JSON.stringify(output)}`,
       ui: (
-        <McpToolResult
-          defaultOpen
-          part={{
-            toolName: "Result",
-            state: "output-available",
-            output,
-            input: undefined,
-          }}
-        />
+        <ToolActivity defaultOpen title="Result" state="output-available">
+          <ToolOutput output={output} />
+        </ToolActivity>
       ),
     })),
     {

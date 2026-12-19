@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/chatjs/plugins/search/search-queries", () => ({
   indexEveSearchText: mocks.index,
 }));
-vi.mock("./conversation-snapshot", () => ({
-  readConversationSnapshot: mocks.snapshot,
+vi.mock("../conversations/owned-snapshot", () => ({
+  readOwnedSnapshot: mocks.snapshot,
 }));
 beforeEach(() => {
   vi.resetAllMocks();
@@ -56,13 +56,13 @@ it("recovers every restored entry and the latest message, and can retry after a 
       .slice(0, 3)
       .map(
         (call: Readonly<(typeof mocks.index.mock.calls)[number]>) =>
-          call[2].length
+          call[1].length
       )
   ).toEqual([100, 100, 100]);
 
   expect(
     mocks.index.mock.calls.flatMap(
-      (call: Readonly<(typeof mocks.index.mock.calls)[number]>) => call[2]
+      (call: Readonly<(typeof mocks.index.mock.calls)[number]>) => call[1]
     )
   ).toEqual([
     ...Array.from({ length: 300 }, (_, index) => ({
@@ -71,9 +71,10 @@ it("recovers every restored entry and the latest message, and can retry after a 
     })),
     { key: "delivery:latest", text: "Newest message" },
   ]);
-  expect(mocks.index).toHaveBeenLastCalledWith("owner", "branch", [
-    { key: "delivery:latest", text: "Newest message" },
-  ]);
+  expect(mocks.index).toHaveBeenLastCalledWith(
+    { ownerId: "owner", branchId: "branch", sessionId: "session" },
+    [{ key: "delivery:latest", text: "Newest message" }]
+  );
 });
 
 it("keeps a failed history read retryable without indexing an empty result", async () => {
@@ -84,8 +85,15 @@ it("keeps a failed history read retryable without indexing an empty result", asy
   ).rejects.toBe(error);
   expect(mocks.snapshot).toHaveBeenCalledExactlyOnceWith({
     ownerId: "owner",
+    branchId: "branch",
     sessionId: "session",
     timeoutMs: 30_000,
   });
+  expect(mocks.index).not.toHaveBeenCalled();
+});
+
+it("skips a stale branch binding before indexing", async () => {
+  mocks.snapshot.mockResolvedValueOnce(null);
+  await backfillEveSearchConversation("owner", "branch", "stale");
   expect(mocks.index).not.toHaveBeenCalled();
 });

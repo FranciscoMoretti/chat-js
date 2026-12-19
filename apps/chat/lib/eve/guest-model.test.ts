@@ -204,3 +204,18 @@ test("safe assistant reasoning history permits a second guest turn", async () =>
   });
   expect(mock.doGenerateCalls).toHaveLength(1);
 });
+
+test("guest limits do not inject OpenAI settings into another provider", async () => {
+  const mock = provider();
+  const model = wrapLanguageModel({
+    model: mock,
+    middleware: guestModelMiddleware,
+  });
+  await model.doGenerate({
+    prompt: [],
+    providerOptions: { studio: { mode: "small" } },
+  });
+  expect(mock.doGenerateCalls[0].providerOptions).toEqual({
+    studio: { mode: "small" },
+  });
+});

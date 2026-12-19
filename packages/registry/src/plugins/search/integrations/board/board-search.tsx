@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { ComponentProps } from "react";
-import type { ThreadSearch } from "@/components/board-slots";
+import type { ThreadSearch } from "@/integrations/board/slots";
 import type { SearchRequest } from "@/chatjs/ui/search/use-search";
 import { Search } from "@/chatjs/ui/search/search";
 import { LoaderCircle, MessageSquare, X } from "@/components/app-icons";

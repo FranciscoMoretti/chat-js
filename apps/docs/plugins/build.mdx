@@ -16,6 +16,22 @@ bun install
 bunx chat-js registry add plugin docs-link
 ```
 
+## Decide where code belongs
+
+Use [conventions, slots and APIs](/core/composition) to decide what to add.
+
+| Concept | For this plugin |
+| --- | --- |
+| Convention | Export `appUi` from `src/app-ui.ts` so the CLI can register the [entry](/reference/plugin-api#entry-points). |
+| Slot | Contribute to `SidebarActions`. The app chooses where and how to render your link. |
+| API | Call the `render` function the app passes to your component. A static link needs no server calls. |
+
+Keep optional behavior in your item. The host should work with the plugin absent. Use the context supplied by the slot and documented application APIs. Avoid importing `chatjs/generated/` or checking whether your own plugin is installed. Registration controls whether the app calls you. Keep credential validation and access checks at the point of use.
+
+If the feature writes durable results, test a conversation before installation, after removal and after reinstall. For example, [dynamic tool results](/reference/plugin-api#dynamic-tool-results) let a connector customize its presentation while Chat can still display saved output without the connector.
+
+For a server slot such as `afterCreate`, ship `src/conversation/lifecycle.ts` and use the documented [server APIs](/reference/plugin-api#host-services) for ownership and model access. Keep feature-specific queries and prompts in ordinary helper files.
+
 ## Choose the app
 
 Set `requiresHost` to `conversation` because the component uses a Chat sidebar slot. The ID matches the directory and the UI registration. See the [plugin item API](/reference/registry/plugin) for dependencies and compatibility options.
@@ -26,38 +42,33 @@ import { definePluginItem } from "@chat-js/registry";
 export default definePluginItem({
   id: "docs-link",
   title: "Documentation link",
+  dependencies: ["lucide-react"],
   requiresHost: "conversation",
 });
 ```
 
 ## Add the link
 
-Edit the generated component to use the URL and text you want readers to see.
-
-```tsx title="plugins/docs-link/src/docs-link.tsx"
-"use client";
-
-import { SidebarMenuItem } from "@/components/ui/sidebar";
-
-export const DocsLink = () => (
-  <SidebarMenuItem>
-    <a href="https://www.chatjs.dev/docs">Documentation</a>
-  </SidebarMenuItem>
-);
-```
-
-The generated `app-ui.ts` binds this component to `SidebarHeaderItems`. Keep the named `appUi` export so sync can discover the entry.
+Edit the label and destination in `app-ui.ts`. The plugin supplies a link. The application renders it with its own navigation, styling and mobile behavior. Keep the named `appUi` export.
 
 ```ts title="plugins/docs-link/src/app-ui.ts"
 "use client";
 
+import { BookOpen } from "lucide-react";
 import { definePlugin, slot } from "@/chatjs/core/ui/slots";
-import { SidebarHeaderItems } from "@/components/chat-slots";
-import { DocsLink } from "./docs-link";
+import { SidebarActions } from "@/integrations/chat/slots";
 
 export const appUi = definePlugin({
   id: "docs-link",
-  slots: [slot(SidebarHeaderItems, DocsLink)],
+  slots: [
+    slot(SidebarActions, ({ render }) =>
+      render({
+        href: "https://www.chatjs.dev/docs",
+        icon: BookOpen,
+        label: "Documentation",
+      })
+    ),
+  ],
 });
 ```
 
@@ -83,7 +94,7 @@ Move the slot, run `bunx chat-js@beta sync` and verify the link follows the moun
 
 ### Use one shared slot when apps have the same data
 
-Start with one implementation if every app can supply the same props. For example, Chat passes a generated file and Board passes an attachment. Both render `FileViewerActions` from `components/file-viewer-actions.tsx`. Each file has a name, a media type and an authorized URL. The app controls access and keeps its download link when a viewer is removed.
+Start with one implementation if every app can supply the same props. For example, Chat passes a generated file and Board passes an attachment. Both render `FileViewerActions` from `integrations/files/slots.tsx`. Each file has a name, a media type and an authorized URL. The app controls access and keeps its download link when a viewer is removed.
 
 The Image Viewer plugin registers the same component in both apps. This is its complete `app-ui.ts`.
 
@@ -91,7 +102,7 @@ The Image Viewer plugin registers the same component in both apps. This is its c
 "use client";
 
 import { definePlugin, slot } from "@/chatjs/core/ui/slots";
-import { FileViewerActions } from "@/components/file-viewer-actions";
+import { FileViewerActions } from "@/integrations/files/slots";
 import { ImageViewerAction } from "./viewer-action";
 
 export const appUi = definePlugin({
@@ -122,7 +133,7 @@ In a generated Board with Search installed, you can replace the contents of `cha
 "use client";
 
 import type { ComponentProps } from "react";
-import type { ThreadSearch } from "@/components/board-slots";
+import type { ThreadSearch } from "@/integrations/board/slots";
 import { Search } from "@/chatjs/ui/search/search";
 import type { SearchRequest } from "@/chatjs/ui/search/use-search";
 
@@ -172,7 +183,7 @@ Board's `chatjs/plugins/search/app-ui.ts` registers the component from the examp
 ```ts
 "use client";
 
-import { ThreadSearch } from "@/components/board-slots";
+import { ThreadSearch } from "@/integrations/board/slots";
 import { definePlugin, slot } from "@/chatjs/core/ui/slots";
 import { BoardSearch } from "./board-search";
 

@@ -1,5 +1,5 @@
 import { parse, unparse } from "papaparse";
-import type { FileReference } from "@/components/file-viewer-actions";
+import type { FileReference } from "@/integrations/files/slots";
 
 const MAX_BYTES = 32 * 1024 * 1024;
 const MAX_ROWS = 5000;

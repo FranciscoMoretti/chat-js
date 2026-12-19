@@ -61,7 +61,7 @@ void test("discovers native categories and ChatJS dependency metadata without lo
             id: "bad-viewer",
             contractVersion: 3,
             requiresCapabilities: ["file-viewer-actions"],
-            files: ["chatjs/plugins/bad-viewer/submit-turn.ts"],
+            files: ["chatjs/plugins/bad-viewer/conversation/submit.ts"],
           },
         },
       },

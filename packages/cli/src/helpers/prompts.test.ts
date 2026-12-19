@@ -27,15 +27,8 @@ it("uses external defaults and every environment group with --yes", () => {
     { options: [["FIRST"]] },
     { options: [["SECOND"], ["ALTERNATE"]] },
   ];
-  const coreFeatures = {
-    attachments: false,
-    feedback: false,
-    mcp: false,
-    projects: false,
-  };
   const input = {
     auth: { github: false, google: false, vercel: false },
-    coreFeatures,
     gateway: "acme",
   };
   const entries = collectEnvChecklist({

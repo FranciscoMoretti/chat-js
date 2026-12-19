@@ -34,7 +34,6 @@ import type { McpConnector } from "@/chatjs/plugins/mcp/db/mcp-schema";
 import type { McpConnectorsDialog } from "@/chatjs/plugins/mcp/search/mcp-search-params";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { Separator } from "@/components/ui/separator";
-import { installedPlugins } from "@/chatjs/generated/installed";
 import { mcpConnectorsSettingsSearchParams } from "@/chatjs/plugins/mcp/search/mcp-search-params";
 import { useTRPC } from "@/trpc/react";
 
@@ -261,10 +260,7 @@ export const ConnectorsSettings = (): React.JSX.Element => {
     isLoading,
     error,
     refetch: refetchConnectors,
-  } = useQuery({
-    ...trpc.mcp.list.queryOptions(),
-    enabled: installedPlugins.has("mcp"),
-  });
+  } = useQuery(trpc.mcp.list.queryOptions());
 
   const createOpen = qs.dialog === "config";
   const connectOpen = qs.dialog === "connect" && Boolean(qs.connectorId);
@@ -391,15 +387,6 @@ export const ConnectorsSettings = (): React.JSX.Element => {
     setDialogState({ dialog: null });
   }, [setDialogState]);
 
-  if (!installedPlugins.has("mcp")) {
-    return (
-      <SettingsPageContent className="gap-4">
-        <div className="flex flex-col items-center justify-center py-12 text-center">
-          <p className="text-sm font-medium">MCP is not enabled</p>
-        </div>
-      </SettingsPageContent>
-    );
-  }
   if (isLoading) {
     return (
       <SettingsPageContent className="gap-4">

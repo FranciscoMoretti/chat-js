@@ -5,7 +5,7 @@ import React, { Suspense } from "react";
 
 import { AuthCardSkeleton } from "@/components/auth-card-skeleton";
 import { DeviceLoginPage } from "@/chatjs/plugins/desktop/device-login-page";
-import { auth } from "@/lib/auth";
+import { getAccountUserId } from "@/lib/account-session";
 import { toSearchParamRecord } from "@/chatjs/plugins/desktop/electron-auth";
 
 const metadata: Metadata = {
@@ -38,9 +38,9 @@ const DeviceLoginContent = async ({
   const currentHref = queryString
     ? `/device-login?${queryString}`
     : "/device-login";
-  const session = await auth.api.getSession({ headers: await headers() });
+  const userId = await getAccountUserId(await headers());
 
-  if (!(session?.user || isCompletedView)) {
+  if (userId === null && !isCompletedView) {
     redirect(`/login?returnTo=${encodeURIComponent(currentHref)}`);
   }
 

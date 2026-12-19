@@ -2,134 +2,173 @@ import { pluginEntriesForHost } from "../plugin-entry";
 import type { RegistryItem } from "shadcn/schema";
 import type { OwnedFile } from "./file-ownership";
 
-// Host interfaces are named contracts. Internals beside them remain private.
-const interfaces: Readonly<Record<string, readonly string[]>> = {
-  "chatjs/generated/installed.ts": ["installedPlugins"],
-  "chatjs/generated/installed-turn-models.ts": ["TurnModelPicker"],
-  "components/auth-form-view.tsx": ["AuthFormView"],
-  "components/auth-providers.tsx": ["SocialAuthProviders"],
-  "components/chat/chat-conversation.tsx": ["ChatConversation"],
-  "components/chat/chat-welcome-view.tsx": ["ChatWelcomeView"],
-  "components/upgrade-cta/login-prompt.tsx": ["LoginPrompt"],
-  "components/chat-header-view.tsx": ["ChatHeaderView"],
-  "components/chat/chat-navigation.tsx": ["useActiveChatId"],
-  "components/composer/control.ts": ["ComposerControlProps"],
-  "components/eve/conversation-recovery.tsx": ["ConversationRecovery"],
-  "components/eve/new-conversation.tsx": ["NewConversation"],
-  "components/eve/eve-history-list.tsx": [
-    "useConversationHistory",
-    "ConversationList",
-    "ConversationPage",
-  ],
-  "components/eve/eve-composer.tsx": ["EveComposer"],
-  "components/message-action.tsx": ["MessageAction"],
-  "components/navigation-links.tsx": [
-    "BreadcrumbNavigationLink",
-    "MenuLink",
-    "SidebarLink",
-  ],
-  "components/settings/settings-navigation-link.tsx": ["SettingsLink"],
-  "components/sidebar-menus.tsx": ["SidebarActionMenu"],
-  "components/internal-link.tsx": ["InternalLink"],
-  "components/chat-loading-shell.tsx": ["ChatLoadingShell"],
-  "components/file-viewer-actions.tsx": [
-    "FileReference",
-    "FileViewerProps",
-    "FileViewerActions",
-  ],
-  "components/chat-slots.tsx": [
-    "SidebarHeaderItems",
-    "SidebarSections",
-    "ChatActions",
-    "ChatBreadcrumbs",
-    "ChatHeaderActions",
-    "MessageActions",
-    "MessageResponses",
-    "ChatSuggestions",
-    "ComposerAttachments",
-    "ComposerExtensions",
-    "SettingsLinks",
-    "ModelSettingsLink",
-    "AccountSummary",
-  ],
-  "components/chat/model-catalog.ts": ["useChatModels"],
-  "components/chat/model-preference.ts": ["useDefaultModel"],
-  "lib/eve/session-identity.ts": ["isAccountSession"],
-  "providers/session-provider.tsx": ["useSession"],
-  "lib/db/runtime-client.ts": ["createPostgresPool"],
-  "lib/eve/session-requests.ts": [
-    "endSessionOnUnload",
-    "safeStreamQuery",
-    "sessionEndpoint",
-  ],
-  "lib/eve/conversation-scope.ts": ["resolveEveConversationScope"],
-  "lib/eve/readiness.ts": ["assertAgentConfigured"],
-  "lib/eve/conversation-snapshot.ts": ["readConversationSnapshot"],
-  "lib/eve/start-conversation.ts": ["startConversation"],
-  "lib/eve/local-deletion-available.ts": ["localCleanupAvailable"],
-  "lib/chat-after-create.ts": ["scheduleRootCreation"],
-  "lib/file-storage.ts": ["FileUploader", "isFileStorageConfigured"],
-  "lib/logger.ts": ["createModuleLogger"],
-  "lib/db/message-display.ts": ["getEveMessageDisplayReceipts"],
-  "lib/eve/shared-messages.ts": ["sharedEveMessages"],
-  "lib/eve/draft.ts": ["attachmentDigest", "draftAttachment"],
-  "lib/eve/upload-attachment.ts": ["uploadOwnedAttachment"],
-  "lib/eve/turn-tools.ts": ["allowRemoteTools"],
-  "lib/db/update-owned-chat.ts": ["updateOwnedChat"],
-  "lib/db/conversation-history.ts": ["listConversationHistory"],
-  "lib/eve/project-creation.ts": ["projectCreationScope"],
-  "lib/eve/creation-contract.ts": [
-    "CreationRejectedError",
-    "CreationContribution",
-    "TurnContribution",
-    "StorageAccess",
-    "SelectedCreation",
-    "SingleCreation",
-    "Contribution",
-  ],
-  "lib/eve/contracts.ts": [
-    "EveForkKind",
-    "conversationFields",
-    "modelIdentifier",
-    "validateConversation",
-  ],
-  "lib/eve/readonly-message-types.ts": [
-    "ReadonlyEveMessage",
-    "ReadonlyEveMessageInput",
-  ],
-  "lib/eve/model-selection.ts": [
-    "resolveAuxiliaryModel",
-    "resolveEveModel",
-    "loadEveModelDefinition",
-  ],
-  "lib/eve/model-accounting.ts": ["resolveMeteredModel"],
-  "lib/eve/model-ledger.ts": ["ModelCallScope"],
-  "lib/eve/conversation-title.ts": [
-    "compactTitle",
-    "eveConversationTitleFallback",
-  ],
-  "lib/config.ts": ["config", "Config"],
-  "lib/agent-config.ts": ["agentConfig", "agentModel"],
-  "lib/constants.ts": ["appPrefix"],
-  "lib/config-requirements.ts": [
-    "EnvRequirement",
-    "getMissingRequirement",
-    "formatRequirementDescription",
-    "isRequirementSatisfied",
-  ],
-  "lib/auth.ts": ["Session", "auth"],
-  "lib/ai/app-model-id.ts": ["AppModelId"],
-  "lib/ai/model-data.ts": ["ModelData"],
-  "lib/social-auth.ts": ["SocialAuthSignInOptions"],
-  "trpc/query-client.ts": ["makeQueryClient"],
-  "trpc/react.tsx": ["useTRPC", "useTRPCClient"],
-  "trpc/routers/_app.ts": ["AppRouter"],
-  "trpc/server.tsx": ["trpc", "getQueryClient", "HydrateClient"],
-  "trpc/init.ts": ["createTRPCRouter", "protectedProcedure"],
-  "trpc/eve-owned-procedure.ts": ["eveMutationProcedure", "eveOwnedProcedure"],
-};
+// Preserve the documented behavior of these application exports. An allowed
+// dependency elsewhere in the same module does not inherit that promise.
+export const applicationContracts: Readonly<Record<string, readonly string[]>> =
+  {
+    "lib/account-session.ts": ["getAccountUserId"],
+    "lib/social-auth.ts": ["SocialAuthSignInOptions"],
+    "lib/config-models.ts": [
+      "imageModelSchema",
+      "languageModelSchema",
+      "modelRoles",
+      "videoModelSchema",
+    ],
+    "lib/eve/session-identity.ts": ["isAccountSession"],
+    "lib/eve/default-turn-models.ts": [
+      "selectedModelIds",
+      "editSelection",
+      "operationModelSelection",
+      "PendingResponseCards",
+    ],
+    "lib/conversations/start-conversation.ts": ["startConversation"],
+    "lib/conversations/project-creation.ts": ["projectCreationScope"],
+    "lib/eve/model-selection.ts": [
+      "resolveAuxiliaryModel",
+      "resolveEveModel",
+      "loadEveModelDefinition",
+    ],
+    "lib/eve/model-accounting.ts": ["resolveMeteredModel"],
+    "lib/eve/model-ledger.ts": ["ModelCallScope"],
+    "providers/session-provider.tsx": ["useSession"],
+    "trpc/react.tsx": ["useTRPC", "useTRPCClient"],
+    "trpc/eve-owned-procedure.ts": [
+      "eveMutationProcedure",
+      "eveOwnedProcedure",
+    ],
+    "trpc/server.tsx": ["trpc", "getQueryClient", "HydrateClient"],
+    "components/chat/model-catalog.ts": ["useChatModels"],
+    "components/chat/model-preference.ts": ["useDefaultModel"],
+    "components/internal-link.tsx": ["InternalLink"],
+    "components/sidebar-menus.tsx": ["SidebarActionMenu"],
+    "lib/config-requirements.ts": [
+      "EnvRequirement",
+      "getMissingRequirement",
+      "formatRequirementDescription",
+      "isRequirementSatisfied",
+    ],
+    "integrations/account/slots.tsx": ["AccountSummary"],
+    "integrations/board/slots.tsx": ["ThreadSearch"],
+    "integrations/layout/slots.tsx": ["LayoutEffects"],
+    "lib/db/owned-branches.ts": [
+      "ownedBranches",
+      "withOwnedBranch",
+      "retiredBranches",
+      "withConversationWrite",
+    ],
+    "lib/file-storage.ts": ["isFileStorageConfigured"],
+    "components/auth-form-view.tsx": ["AuthFormView"],
+    "components/auth-providers.tsx": ["SocialAuthProviders"],
+    "components/chat/chat-conversation.tsx": ["ChatConversation"],
+    "components/chat/chat-welcome-view.tsx": ["ChatWelcomeView"],
+    "components/upgrade-cta/login-prompt.tsx": ["LoginPrompt"],
+    "components/chat-header-view.tsx": ["ChatHeaderView"],
+    "components/chat/chat-navigation.tsx": ["useActiveChatId"],
+    "components/composer/control.ts": ["ComposerControlProps"],
+    "components/eve/conversation-recovery.tsx": ["ConversationRecovery"],
+    "components/eve/new-conversation.tsx": ["NewConversation"],
+    "components/eve/eve-history-list.tsx": [
+      "useConversationHistory",
+      "ConversationList",
+      "ConversationPage",
+    ],
+    "components/eve/eve-composer.tsx": ["EveComposer"],
+    "components/message-action.tsx": ["MessageAction"],
+    "components/navigation-links.tsx": [
+      "BreadcrumbNavigationLink",
+      "MenuLink",
+      "SidebarLink",
+    ],
+    "components/settings/settings-navigation-link.tsx": ["SettingsLink"],
+    "integrations/files/slots.tsx": [
+      "FileReference",
+      "FileViewerProps",
+      "FileViewerActions",
+    ],
+    "integrations/chat/slots.tsx": [
+      "SidebarActions",
+      "SidebarSections",
+      "ChatActions",
+      "ChatBreadcrumbs",
+      "ChatHeaderActions",
+      "MessageActions",
+      "MessageResponses",
+      "ChatSuggestions",
+      "ComposerAttachments",
+      "ComposerExtensions",
+      "SettingsLinks",
+      "ModelSettingsLink",
+      "MessageActionItem",
+    ],
+    "lib/eve/readiness.ts": ["assertAgentConfigured"],
+    "lib/db/branch-visibility.ts": [
+      "getBranchVisibility",
+      "setBranchVisibility",
+      "publicBranchFilter",
+    ],
+    "lib/db/owned-chats.ts": [
+      "ownedChatForRoute",
+      "ownedChats",
+      "ownedChatBranches",
+    ],
+    "lib/conversations/owned-snapshot.ts": ["readOwnedSnapshot"],
+    "lib/conversations/shared-transcript.ts": ["readSharedTranscript"],
+    "lib/eve/account-branch.ts": ["resolveAccountBranch"],
+    "lib/conversations/creation-effects.ts": ["scheduleCreationEffects"],
+    "lib/conversations/contracts.ts": [
+      "EveForkKind",
+      "multiModelCreationInput",
+      "createConversationInput",
+    ],
+    "lib/eve/draft.ts": ["attachmentDigest", "draftAttachment"],
+    "lib/eve/upload-attachment.ts": ["uploadOwnedAttachment"],
+    "lib/eve/turn-tools.ts": ["allowRemoteTools"],
+    "lib/db/update-owned-chat.ts": ["updateOwnedChat"],
+    "lib/db/conversation-history.ts": ["listConversationHistory"],
+    "lib/conversations/creation-contract.ts": [
+      "CreationRejectedError",
+      "CreationContribution",
+      "TurnContribution",
+      "StorageAccess",
+      "SelectedCreation",
+      "SingleCreation",
+      "Contribution",
+    ],
+    "lib/config.ts": ["config", "Config"],
+    "lib/agent-config.ts": ["agentConfig", "agentModel"],
+    "trpc/init.ts": ["createTRPCRouter", "protectedProcedure"],
+    "trpc/query-client.ts": ["makeQueryClient"],
+  };
+
+// Reviewed imports that can change with the app. Keep new integrations on
+// documented operations whenever the semantics match.
+const implementationDependencies: Readonly<Record<string, readonly string[]>> =
+  {
+    "components/chat-loading-shell.tsx": ["ChatLoadingShell"],
+    "lib/db/runtime-client.ts": ["createPostgresPool"],
+    "lib/eve/local-deletion-available.ts": ["localCleanupAvailable"],
+    "lib/file-storage.ts": ["FileUploader"],
+    "lib/eve/readonly-message-types.ts": ["ReadonlyEveMessage"],
+    "lib/constants.ts": ["appPrefix"],
+    "lib/ai/app-model-id.ts": ["AppModelId"],
+    "lib/ai/model-data.ts": ["ModelData"],
+    "trpc/routers/_app.ts": ["AppRouter"],
+  };
 
 const primitives: Readonly<Record<string, readonly string[]>> = {
+  "lib/logger.ts": ["createModuleLogger"],
+  "lib/readonly-native-surface.ts": ["ReadonlyNativeSurface"],
+  "components/app-icons.tsx": [
+    "ChevronRight",
+    "CopyIcon",
+    "DownloadIcon",
+    "FileIcon",
+    "LoaderCircle",
+    "LogIn",
+    "MessageSquare",
+    "VideoOff",
+    "X",
+  ],
   "lib/url.ts": ["getBaseUrl"],
   "components/auth-card-skeleton.tsx": ["AuthCardSkeleton"],
   "components/hint.tsx": ["Hint"],
@@ -149,20 +188,52 @@ const primitives: Readonly<Record<string, readonly string[]>> = {
   "lib/utils.ts": ["cn"],
 };
 
-const serverIntegrations: Readonly<
+const maintenance = "chatjs/integrations/chat/conversation-maintenance.ts";
+const command = /^chatjs\/plugins\/[^/]+\/commands\/.+\.ts$/u;
+
+// Commands are executable leaves. Check even same-item edges and re-exports,
+// which would otherwise be invisible to the ownership crossing rules.
+export const commandViolations = (
+  from: string,
+  edges: readonly { readonly to: string }[],
+  directive?: string
+): string[] => {
+  if (command.test(from)) {
+    return directive === "use client" || directive === "use server"
+      ? [`${from} must run as an operator command, outside the web runtime.`]
+      : [];
+  }
+  return edges
+    .filter(({ to }) => to === maintenance || command.test(to))
+    .map(
+      ({ to }) =>
+        `${from} imports ${to}. Only operator scripts in chatjs/plugins/<id>/commands/ can import commands or conversation maintenance.`
+    );
+};
+
+const integrationImports: Readonly<
   Partial<
     Record<
       string,
       {
         owner: string;
+        client?: boolean;
         uses: Readonly<Partial<Record<string, readonly string[]>>>;
       }
     >
   >
 > = {
+  [maintenance]: {
+    owner: "conversation-maintenance",
+    uses: {
+      "lib/db/client.ts": ["db"],
+      "lib/db/schema.ts": ["eveConversation"],
+    },
+  },
   "chatjs/integrations/chat/generated-files.ts": {
     owner: "generated-files",
     uses: {
+      "lib/eve/conversation-scope.ts": ["resolveEveConversationScope"],
       "lib/db/eve-files.ts": [
         "reserveEveGeneratedFile",
         "withEveConversationFile",
@@ -174,6 +245,17 @@ const serverIntegrations: Readonly<
         "downloadFile",
       ],
     },
+  },
+  "chatjs/integrations/chat/session-operations.ts": {
+    owner: "scoped-sessions",
+    uses: {
+      "lib/eve/session-requests.ts": ["safeStreamQuery", "sessionEndpoint"],
+    },
+  },
+  "chatjs/integrations/chat/session-client.ts": {
+    client: true,
+    owner: "scoped-sessions",
+    uses: { "lib/eve/session-requests.ts": ["sessionEndpoint"] },
   },
   "chatjs/integrations/chat/session-address.ts": {
     owner: "scoped-sessions",
@@ -216,6 +298,9 @@ const serverIntegrations: Readonly<
 };
 
 export const consumerRole = (from: Readonly<OwnedFile>) => {
+  if (command.test(from.path)) {
+    return "command";
+  }
   if (from.path.startsWith("agent/")) {
     return "agent";
   }
@@ -234,15 +319,7 @@ export const consumerRole = (from: Readonly<OwnedFile>) => {
   return "host";
 };
 
-// Approved core contract. Additions need review, not a snapshot of current imports.
-const publicCoreContracts: ReadonlySet<string> = new Set([
-  "lib/eve/mcp-result.ts",
-  "lib/readonly-native-surface.ts",
-  "components/app-icons.tsx",
-  // App-owned UI extension points. Plugin bindings depend on their typed props.
-  "components/account-slots.tsx",
-  "components/board-slots.tsx",
-  "components/layout-slots.tsx",
+const frameworkModules: ReadonlySet<string> = new Set([
   "chatjs/core/authentication/contracts.ts",
   "chatjs/core/ui/slots.tsx",
   "chatjs/core/billing/contracts.ts",
@@ -252,7 +329,6 @@ const publicCoreContracts: ReadonlySet<string> = new Set([
   "chatjs/core/chat/contracts.ts",
   "chatjs/core/installation/contracts.ts",
   "chatjs/core/tools/validate-output.ts",
-  "lib/config-models.ts",
   "chatjs/core/gateway/defaults.ts",
   "chatjs/core/gateway/gateway-provider.ts",
   "chatjs/core/gateway/models.ts",
@@ -262,6 +338,29 @@ const publicCoreContracts: ReadonlySet<string> = new Set([
 
 // These adapters bind the selected provider. Feature source has no direct
 // access to a provider implementation.
+/** Flag feature-named implementation files in an empty scaffold, including old host-owned copies. */
+export const optionalImplementationFiles = (
+  files: Iterable<string>,
+  ids: readonly string[]
+) =>
+  [...files].filter((file) => {
+    if (
+      file.startsWith("chatjs/generated/") ||
+      frameworkModules.has(file) ||
+      !/\.[cm]?[jt]sx?$/u.test(file) ||
+      /(?:^|\/)(?:tests?|__tests__)\/|\.(?:test|spec|visual|e2e)\./u.test(file)
+    ) {
+      return false;
+    }
+    if (file.startsWith("chatjs/plugins/")) {
+      return true;
+    }
+    const stem = file.replace(/\.[^.]+$/u, "");
+    return stem
+      .split("/")
+      .some((segment) => ids.some((id) => `-${segment}-`.includes(`-${id}-`)));
+  });
+
 const providerBindings = new Map([
   ["integrations/providers/storage.ts", "chatjs/providers/storage.ts"],
   ["integrations/providers/gateway.ts", "chatjs/providers/gateway.ts"],
@@ -270,7 +369,7 @@ const providerBindings = new Map([
 
 // Direct Drizzle access belongs in schema declarations and server-side queries.
 const dataModule =
-  /\/(?:[^/]+-)?(?:queries|schema|actions|backfill|chat-server)\.ts$/u;
+  /\/(?:(?:[^/]+-)?(?:queries|schema|actions)|conversation\/(?:lifecycle|projects))\.ts$/u;
 const generatedBinding = (
   items: readonly RegistryItem[],
   from: Readonly<OwnedFile>,
@@ -302,23 +401,25 @@ const generatedBinding = (
 };
 
 const databaseAccess = (from: string, to: string, symbol: string) =>
-  dataModule.test(from) &&
-  ((to === "lib/db/client.ts" && symbol === "db") ||
-    (to === "lib/db/schema.ts" &&
-      ["eveChat", "eveConversation", "eveFileReference", "user"].includes(
-        symbol
-      )));
+  ((command.test(from) || dataModule.test(from)) &&
+    to === "lib/db/client.ts" &&
+    symbol === "db") ||
+  (to === "lib/db/schema.ts" &&
+    /\/(?:[^/]+-)?schema\.ts$/u.test(from) &&
+    ["eveChat", "eveConversation", "user"].includes(symbol));
 
 export const canReadGatewaySecret = (file: Readonly<OwnedFile>) =>
   file.kind === "core" ||
   (file.path === "chatjs/integrations/chat/session-credentials.ts" &&
     file.owners.includes("scoped-sessions"));
 
+export const toolContracts: Readonly<Record<string, readonly string[]>> = {
+  "lib/eve/tool-image-context.ts": ["readToolImages"],
+  "lib/eve/tool-model-output.ts": ["toolResultToModelOutput"],
+};
+
 const toolAccess = (from: Readonly<OwnedFile>, path: string, symbol: string) =>
-  consumerRole(from) === "tool" &&
-  ((path === "lib/eve/tool-image-context.ts" && symbol === "readToolImages") ||
-    (path === "lib/eve/tool-model-output.ts" &&
-      symbol === "toolResultToModelOutput"));
+  consumerRole(from) === "tool" && toolContracts[path]?.includes(symbol);
 
 // Only the read-only transcript adapter composes Chat's list and scroll surface.
 const transcriptAccess = (
@@ -333,18 +434,27 @@ const transcriptAccess = (
     (path === "components/chat/transcript-viewport.tsx" &&
       symbol === "TranscriptViewport"));
 
-const serverIntegrationAccess = (
+const integrationAccess = (
   from: Readonly<OwnedFile>,
   path: string,
   symbol: string
 ) => {
-  const integration = serverIntegrations[from.path];
+  const integration = integrationImports[from.path];
   return (
     integration !== undefined &&
     from.owners.includes(integration.owner) &&
     (integration.uses[path]?.includes(symbol) ?? false)
   );
 };
+
+const applicationAccess = (
+  from: Readonly<OwnedFile>,
+  path: string,
+  symbol: string
+) =>
+  applicationContracts[path]?.includes(symbol) ||
+  toolAccess(from, path, symbol) ||
+  transcriptAccess(from, path, symbol);
 
 const crossingStatus = (
   from: Readonly<OwnedFile>,
@@ -355,9 +465,12 @@ const crossingStatus = (
 ):
   | "declared-dependency"
   | "generated-composition"
-  | "public-core-contract"
+  | "application-contract"
+  | "implementation-dependency"
+  | "framework-api"
   | "framework-convention"
   | "shared-primitive"
+  | "client-integration"
   | "server-integration"
   | "needs-review" => {
   if (generated && from.kind === "core") {
@@ -366,18 +479,23 @@ const crossingStatus = (
   if (providerBindings.get(from.path) === to.path) {
     return "generated-composition";
   }
-  if (
-    to.path === "chatjs/providers/gateway-defaults.ts" &&
-    symbol === "gatewayType"
-  ) {
-    return "public-core-contract";
-  }
   if (to.kind === "core") {
-    if (transcriptAccess(from, to.path, symbol)) {
-      return "public-core-contract";
+    if (
+      from.kind === "installable" &&
+      to.path.startsWith("chatjs/generated/")
+    ) {
+      return "needs-review";
     }
-    if (serverIntegrationAccess(from, to.path, symbol)) {
-      return "server-integration";
+    if (frameworkModules.has(to.path)) {
+      return "framework-api";
+    }
+    if (applicationAccess(from, to.path, symbol)) {
+      return "application-contract";
+    }
+    if (integrationAccess(from, to.path, symbol)) {
+      return integrationImports[from.path]?.client === true
+        ? "client-integration"
+        : "server-integration";
     }
     if (
       primitives[to.path]?.includes(symbol) ||
@@ -386,12 +504,10 @@ const crossingStatus = (
       return "shared-primitive";
     }
     if (
-      toolAccess(from, to.path, symbol) ||
-      interfaces[to.path]?.includes(symbol) ||
-      publicCoreContracts.has(to.path) ||
+      implementationDependencies[to.path]?.includes(symbol) ||
       databaseAccess(from.path, to.path, symbol)
     ) {
-      return "public-core-contract";
+      return "implementation-dependency";
     }
   }
   if (
@@ -411,6 +527,7 @@ const crossingStatus = (
 export { crossingStatus };
 
 const serverOnly = new Set([
+  "lib/account-session.ts",
   "lib/eve/readiness.ts",
   "lib/eve/connection-env.ts",
   "lib/eve/connection-options.ts",
@@ -421,8 +538,27 @@ const serverOnly = new Set([
   "lib/eve/tool-image-context.ts",
   "lib/eve/tool-model-output.ts",
   "lib/eve/turn-tools.ts",
+  "lib/db/client.ts",
+  "lib/db/schema.ts",
+  "lib/db/owned-branches.ts",
+  "lib/db/owned-chats.ts",
+  "lib/db/branch-visibility.ts",
+  "lib/conversations/owned-snapshot.ts",
+  "lib/conversations/shared-transcript.ts",
+  "lib/eve/conversation-snapshot.ts",
+  "lib/eve/conversation-scope.ts",
+  "lib/eve/account-branch.ts",
+  "lib/conversations/start-conversation.ts",
+  "lib/conversations/creation-effects.ts",
+  "lib/eve/model-selection.ts",
+  "lib/eve/model-accounting.ts",
+  "trpc/server.tsx",
+  "trpc/eve-owned-procedure.ts",
+  "lib/db/eve-title.ts",
   "lib/db/message-display.ts",
-  ...Object.keys(serverIntegrations),
+  ...Object.keys(integrationImports).filter(
+    (path) => integrationImports[path]?.client !== true
+  ),
 ]);
 
 /** Follow runtime dependencies across the host and plugins, stopping at server actions. */

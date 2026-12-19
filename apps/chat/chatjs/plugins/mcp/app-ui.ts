@@ -1,13 +1,17 @@
 "use client";
+import { connectorResult } from "./result-view";
 import { definePlugin, slot } from "@/chatjs/core/ui/slots";
-import { ComposerExtensions, SettingsLinks } from "@/components/chat-slots";
+import { ComposerExtensions, SettingsLinks } from "@/integrations/chat/slots";
 import { ConnectorsControl } from "./composer";
-import { ConnectorsSettingsLink } from "./settings";
+import { Plug } from "lucide-react";
 
 export const appUi = definePlugin({
   id: "mcp",
+  toolResults: [connectorResult],
   slots: [
     slot(ComposerExtensions, ConnectorsControl),
-    slot(SettingsLinks, ConnectorsSettingsLink),
+    slot(SettingsLinks, ({ render }) =>
+      render({ icon: Plug, href: "/settings/connectors", label: "Connectors" })
+    ),
   ],
 });

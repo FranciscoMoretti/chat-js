@@ -17,11 +17,13 @@ export const mcpItem = definePluginItem(
       "react-hook-form",
       "sonner",
       "superjson",
+      "zod",
     ],
     description: "MCP connectors, management pages, OAuth and composer control",
     name: "mcp",
     registryDependencies: [
       "@chatjs/settings-page",
+      "@chatjs/required-credentials",
       "badge",
       "button",
       "collapsible",

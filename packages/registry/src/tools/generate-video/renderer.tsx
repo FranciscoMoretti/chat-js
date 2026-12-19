@@ -1,7 +1,7 @@
 "use client";
 import { generateVideoInput, generateVideoResult } from "./schemas";
 import React, { useRef } from "react";
-import { FileViewerActions } from "@/components/file-viewer-actions";
+import { FileViewerActions } from "@/integrations/files/slots";
 import { ArtifactDownloadAction } from "@/chatjs/integrations/artifacts/artifact-download-action";
 import { VideoPlayer } from "@/chatjs/integrations/artifacts/video-player";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";

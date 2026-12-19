@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { userCredit } from "@/chatjs/plugins/credits/credits-schema";
 import {
-  getPublicEveConversation,
-  setSharing,
-} from "@/chatjs/plugins/sharing/queries";
+  getPublicBranch,
+  publicBranchFilter,
+  setBranchVisibility,
+} from "@/lib/db/branch-visibility";
 import { createEveTestSession } from "./eve-native-session.fixture";
 import { cleanupWorkspaceIfUnused } from "../lib/db/eve-workspace-deletion";
 import { reconcileEveWorkspaceTurn } from "../lib/eve/reconcile-workspace-turn";
@@ -482,7 +483,9 @@ test.each(["deleting", "deleted"] as const)(
       .from(eveChat)
       .where(eq(eveChat.id, creation?.chatId ?? ""));
     expect(await getEveConversation(owner, bound.id)).toBeNull();
-    expect(await getPublicEveConversation(bound.id)).toBeUndefined();
+    expect(
+      await getPublicBranch(bound.id, publicBranchFilter())
+    ).toBeUndefined();
     expect(await ownsEveSession(owner, bound.sessionId)).toBe(false);
     expect(
       Boolean(
@@ -556,9 +559,9 @@ test("deletion fences the entire owned family and is retryable", async () => {
     createEveTestSession,
     { fork: { branchId: root.id } }
   );
-  await setSharing(owner, root.id, "public");
+  await setBranchVisibility(owner, root.id, "public");
   expect(await beginEveConversationDeletion("other", root.id)).toBeNull();
-  expect(await getPublicEveConversation(root.id)).toBeDefined();
+  expect(await getPublicBranch(root.id, publicBranchFilter())).toBeDefined();
   const rootCreation = await getEveConversation(owner, root.id);
   const deletion = await beginEveConversationDeletion(
     owner,
@@ -568,7 +571,7 @@ test("deletion fences the entire owned family and is retryable", async () => {
   expect(deletion?.conversations.map((row) => row.id)).toEqual(
     [root.id, child.id].toSorted()
   );
-  expect(await getPublicEveConversation(root.id)).toBeUndefined();
+  expect(await getPublicBranch(root.id, publicBranchFilter())).toBeUndefined();
   expect(await ownsEveSession(owner, child.sessionId)).toBe(false);
   expect(
     await beginEveConversationDeletion(owner, rootCreation?.chatId ?? "missing")
@@ -677,7 +680,7 @@ test("final application deletion erases family content, preserves accounting and
     isPinned: true,
     title: "Private title",
   });
-  await setSharing(owner, root.id, "public");
+  await setBranchVisibility(owner, root.id, "public");
   await db.insert(eveUsage).values({
     chargedCents: 1,
     costUsd: "0.01",

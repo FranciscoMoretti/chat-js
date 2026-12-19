@@ -6,7 +6,6 @@ import { toast } from "sonner";
 
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { LoginPrompt } from "@/components/upgrade-cta/login-prompt";
-import { installedPlugins } from "@/chatjs/generated/installed";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { config } from "@/lib/config";
 import { useSession } from "@/providers/session-provider";
@@ -27,9 +26,6 @@ const AttachFilesControl = ({
   onAttach,
 }: AttachControlProps): React.JSX.Element | null => {
   const { data: session } = useSession();
-  if (!installedPlugins.has("attachment-uploads")) {
-    return null;
-  }
   return (
     <DropdownMenuItem
       disabled={disabled}
@@ -53,7 +49,7 @@ const TakePhotoControl = ({
 }: AttachControlProps): React.JSX.Element | null => {
   const mobile = useIsMobile();
   const { data: session } = useSession();
-  if (!installedPlugins.has("attachment-uploads") || !mobile) {
+  if (!mobile) {
     return null;
   }
   return (
@@ -73,8 +69,5 @@ const TakePhotoControl = ({
   );
 };
 
-AttachFilesControl.isAvailable = (): boolean =>
-  installedPlugins.has("attachment-uploads");
-TakePhotoControl.isAvailable = (mobile: boolean): boolean =>
-  installedPlugins.has("attachment-uploads") && mobile;
+TakePhotoControl.isAvailable = (mobile: boolean): boolean => mobile;
 export { AttachFilesControl, TakePhotoControl };

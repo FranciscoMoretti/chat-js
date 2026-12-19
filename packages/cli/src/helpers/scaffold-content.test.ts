@@ -23,7 +23,7 @@ test("the web host contains shared source and no app-owned routes or tables", as
     "app/page.tsx",
     "integrations/database.ts",
     "lib/db/schema.ts",
-    "lib/eve/single-turn.ts",
+    "lib/conversations/single-turn.ts",
     "lib/eve/model-selection.ts",
   ]) {
     expect(host.has(file)).toBe(false);

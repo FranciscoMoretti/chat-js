@@ -4,7 +4,7 @@ import {
   ChatBreadcrumbs,
   ChatActions,
   ChatHeaderActions,
-} from "@/components/chat-slots";
+} from "@/integrations/chat/slots";
 
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "@/components/app-icons";

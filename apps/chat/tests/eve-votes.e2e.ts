@@ -1,6 +1,6 @@
 import { reconcileEveWorkspaceTurn } from "../lib/eve/reconcile-workspace-turn";
 import { cleanupWorkspaceIfUnused } from "../lib/db/eve-workspace-deletion";
-import { setSharing } from "../chatjs/plugins/sharing/queries";
+import { setBranchVisibility } from "../lib/db/branch-visibility";
 import { eveVote } from "../chatjs/plugins/feedback/feedback-schema";
 
 import { eq } from "drizzle-orm";
@@ -159,7 +159,7 @@ test("native assistant feedback persists, replaces a vote and stays private when
   expect(await getEveMessageVotes(owner, row.id)).toEqual([
     { isUpvoted: false, messageId: input.messageId },
   ]);
-  await setSharing(owner, row.id, "public");
+  await setBranchVisibility(owner, row.id, "public");
   expect(await getEveMessageVotes("stranger", row.id)).toEqual([]);
   native.attach.mockClear();
   expect(await voteEveMessage("stranger", input)).toBeNull();

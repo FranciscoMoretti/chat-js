@@ -9,7 +9,8 @@ import { pluginDefinitionSchema } from "../../registry/metadata";
 import { parsePackageJson } from "../src/helpers/package-manifest";
 import { expect, it } from "bun:test";
 import { existsSync } from "node:fs";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { rejects } from "node:assert/strict";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { run } from "./run-command";
 
@@ -96,7 +97,7 @@ const verifyFeatureFiles = async (cwd: string, selection: string) => {
   }
   for (const route of [
     "chatjs/plugins/parallel-responses/parallel-response-picker.tsx",
-    "chatjs/plugins/parallel-responses/submit-turn.ts",
+    "chatjs/plugins/parallel-responses/conversation/submit.ts",
     "chatjs/plugins/parallel-responses/response-group-input.ts",
     "chatjs/plugins/parallel-responses/router.ts",
   ]) {
@@ -136,7 +137,7 @@ const verifyFeatureFiles = async (cwd: string, selection: string) => {
   );
   expect(pickerEntry).toContain(
     visiblePicker
-      ? `@/chatjs/plugins/${selection}/turn-models`
+      ? `@/chatjs/plugins/${selection}/conversation/turn-models`
       : "@/lib/eve/default-turn-models"
   );
   expect(
@@ -198,6 +199,12 @@ export const testChatPluginSelections = (
       if (!pickerPresets.has(selection)) {
         await run(cwd, ["node", cliEntry, "add", selection, "--yes"]);
       }
+      if (selection === "model-picker") {
+        // Creating the default preset skips the host import check used by add.
+        await run(cwd, ["node", cliEntry, "remove", selection, "--yes"]);
+        await run(cwd, ["node", cliEntry, "add", selection, "--yes"]);
+        await run(cwd, ["node", cliEntry, "sync", "--check"]);
+      }
       // Checking the actual tree prevents a copied reference preset from masking
       // accidental imports of an omitted plugin during compilation.
       expect(existsSync(path.join(cwd, "app/(chat)/share/[id]/page.tsx"))).toBe(
@@ -209,9 +216,7 @@ export const testChatPluginSelections = (
       expect(
         existsSync(path.join(cwd, "app/(auth)/device-login/page.tsx"))
       ).toBe(selection === "desktop");
-      expect(existsSync(path.join(cwd, "electron/package.json"))).toBe(
-        selection === "desktop"
-      );
+      expect(existsSync(path.join(cwd, "electron/package.json"))).toBe(false);
       await verifyFeatureFiles(cwd, selection);
       expect(
         [
@@ -283,6 +288,21 @@ export const testChatPluginSelections = (
       }
       if (selection === "desktop") {
         const companion = path.join(cwd, "electron");
+        const web = path.join(cwd, "chatjs/plugins/desktop/plugin.json");
+        const cli = async (...args: string[]) => {
+          await run(cwd, ["node", cliEntry, ...args]);
+        };
+        await cli("remove", "desktop", "--yes");
+        expect(existsSync(web)).toBe(false);
+        await mkdir(companion);
+        await writeFile(path.join(companion, "package.json"), "{}");
+        await rejects(cli("add", "--electron", "--yes"), /existing electron/u);
+        expect(existsSync(web)).toBe(false);
+        await rename(companion, path.join(root, "unrelated-folder"));
+        await cli("add", "--electron", "--dry-run");
+        expect(existsSync(companion)).toBe(false);
+        await run(cwd, ["node", cliEntry, "add", "--electron", "--yes"]);
+        await cli("sync", "--check");
         await run(companion, ["bun", "install"]);
         await run(companion, ["bun", "run", "build"]);
         expect(existsSync(path.join(companion, "dist/main.js"))).toBe(true);
@@ -297,7 +317,20 @@ export const testChatPluginSelections = (
           path.join(companion, "custom.txt"),
           "preserve companion changes"
         );
-        await run(cwd, ["node", cliEntry, "add", "desktop", "--yes"]);
+        await rejects(
+          cli("remove", "desktop", "--yes"),
+          /companion requires the Desktop/u
+        );
+        expect(existsSync(web)).toBe(true);
+        const saved = path.join(root, "saved-electron");
+        await rename(companion, saved);
+        await cli("remove", "desktop", "--yes");
+        expect(existsSync(web)).toBe(false);
+        await rename(saved, companion);
+        await rejects(cli("sync"), /companion requires the Desktop/u);
+        await cli("add", "--electron", "--yes");
+        await cli("sync");
+        await cli("add", "--electron", "--yes");
         expect(
           await readFile(path.join(companion, "custom.txt"), "utf-8")
         ).toBe("preserve companion changes");
@@ -309,9 +342,16 @@ export const testChatPluginSelections = (
           createdName,
           "--yes",
           "--app-preset",
-          encodeAppPreset({ ...baseSelection, plugins: ["desktop"] }),
+          encodeAppPreset({ ...baseSelection, targets: ["electron"] }),
         ]);
         const created = path.join(root, createdName);
+        const { parseAgentRecipe } =
+          await import("../src/helpers/agent-recipe");
+        const recipe = parseAgentRecipe(
+          await Bun.file(path.join(created, "chatjs/agent-recipe.json")).json()
+        );
+        expect(recipe.selection.targets).toEqual(["electron"]);
+        expect(recipe.selection.plugins).not.toContain("desktop");
         expect(existsSync(path.join(created, "electron/package.json"))).toBe(
           true
         );
@@ -323,7 +363,7 @@ export const testChatPluginSelections = (
             path.join(created, "chatjs/generated/installed-auth.ts"),
             "utf-8"
           )
-        ).toContain("@/chatjs/plugins/desktop/auth-server");
+        ).toContain("@/chatjs/plugins/desktop/auth/provider");
       }
 
       await writeFile(

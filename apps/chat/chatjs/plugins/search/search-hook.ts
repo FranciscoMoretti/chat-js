@@ -5,7 +5,7 @@ import { defineHook } from "eve/hooks";
 import { defineState } from "eve/context";
 
 import { indexEveSearchText } from "./search-queries";
-import { resolveEveConversationScope } from "@/lib/eve/conversation-scope";
+import { resolveAccountBranch } from "@/lib/eve/account-branch";
 import { backfillEveSearchConversation } from "./search-backfill";
 import { eveEventSearchText } from "./search-text";
 
@@ -67,7 +67,7 @@ export default defineHook({
         needsRecovery.update(() => true);
         // Recover from durable EVE events after binding; manual backfill is a fallback.
         console.error(
-          "Search retry buffer overflow; automatic snapshot recovery queued. Run chatjs/plugins/search/backfill.ts if retries keep failing.",
+          "Search retry buffer overflow; automatic snapshot recovery queued. Run chatjs/plugins/search/commands/backfill.ts if retries keep failing.",
           {
             omitted,
             sessionId: context.session.id,
@@ -78,11 +78,9 @@ export default defineHook({
         return;
       }
       try {
-        const scope = await resolveEveConversationScope(
-          context.session.auth.initiator?.principalId,
-          context.session.id,
-          AbortSignal.timeout(10_000),
-          context.session.auth.initiator?.attributes.chatjsReservationId
+        const scope = await resolveAccountBranch(
+          context.session,
+          AbortSignal.timeout(10_000)
         );
         if (needsRecovery.get()) {
           // Hook events are already durable, so the snapshot includes the current
@@ -95,8 +93,7 @@ export default defineHook({
           needsRecovery.update(() => false);
         } else {
           await indexEveSearchText(
-            scope.ownerId,
-            scope.branchId,
+            { ...scope, sessionId: context.session.id },
             pending.get()
           );
         }

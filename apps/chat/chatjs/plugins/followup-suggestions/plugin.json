@@ -6,8 +6,8 @@
   "files": [
     "agent/hooks/followup-suggestions.ts",
     "chatjs/plugins/followup-suggestions/app-ui.ts",
-    "chatjs/plugins/followup-suggestions/chat-server.ts",
     "chatjs/plugins/followup-suggestions/configuration-schema.ts",
+    "chatjs/plugins/followup-suggestions/conversation/lifecycle.ts",
     "chatjs/plugins/followup-suggestions/followup-completion.ts",
     "chatjs/plugins/followup-suggestions/followup-context.ts",
     "chatjs/plugins/followup-suggestions/followup-hook.ts",

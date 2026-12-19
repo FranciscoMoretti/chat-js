@@ -6,6 +6,8 @@ import {
   gatewayDefaultsSource,
   planGatewayConfiguration,
 } from "../helpers/gateway-provider";
+import { checkTargetImports } from "./target-imports";
+import { warnMissingPluginMounts } from "../utils/plugin-mounts";
 import { planInstallation } from "../utils/installation-plan";
 import { checkPluginTypes } from "../utils/plugin-upgrade";
 import { preflight } from "../utils/preflight";
@@ -93,7 +95,10 @@ export const checkTarget = async (
         proposed.set(path.join(cwd, target), text);
       }
     }
-    checkPluginTypes(cwd, proposed);
+    checkPluginTypes(cwd, proposed, (program, host) => {
+      checkTargetImports(cwd, plan.resolvedItems, program, host);
+    });
+    warnMissingPluginMounts(cwd, plan.plugins, plan.selection.app, proposed);
     return path.parse(file).name;
   } finally {
     await rm(temp, { recursive: true, force: true });

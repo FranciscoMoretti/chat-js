@@ -146,7 +146,7 @@ const install = async (root: string): Promise<void> => {
 test("plugin sync generates UI registrations without editing application composition", async () => {
   const root = await fixture();
   await initializePluginUi(root);
-  const slotsFile = path.join(root, "components/chat-slots.tsx");
+  const slotsFile = path.join(root, "integrations/chat/slots.tsx");
   const slots = `import { defineSlot } from "@/chatjs/core/ui/slots";
 const CompanySettings = () => <a href="/company">Company</a>;
 export const SettingsLinks = defineSlot({ CompanySettings });
@@ -371,7 +371,7 @@ test("core scaffold omits uploads; shadcn add registers uploads alongside MCP an
         path.join(root, "chatjs/generated/installed-uploads.ts"),
         "utf-8"
       )
-    ).toContain("@/chatjs/plugins/attachment-uploads/uploads");
+    ).toContain("@/chatjs/plugins/attachment-uploads/conversation/uploads");
     await rm(path.join(root, "app/(chat)/api/files/upload/route.ts"));
     await rejects(
       syncPlugins(root, { expected: ["attachment-uploads"] }),
@@ -599,10 +599,20 @@ test.each([
       );
       expect(visibility).toContain("import { useModelVisibility }");
       expect(visibility).toContain(
-        "@/chatjs/plugins/model-preferences/model-visibility"
+        "@/chatjs/plugins/model-preferences/conversation/model-visibility"
       );
+    } else if (item.name === "projects") {
+      expect(lifecycle).toContain("...installedProjects");
+      expect(
+        await readFile(
+          path.join(root, "chatjs/generated/installed-projects.ts"),
+          "utf-8"
+        )
+      ).toContain("@/chatjs/plugins/projects/conversation/projects");
     } else {
-      expect(lifecycle).toContain(`@/chatjs/plugins/${item.name}/chat-server`);
+      expect(lifecycle).toContain(
+        `@/chatjs/plugins/${item.name}/conversation/lifecycle`
+      );
     }
     expect(lifecycle).not.toContain("router");
     expect(lifecycle).not.toContain("routers");
@@ -635,9 +645,16 @@ test("absent model visibility preserves defaults; conflicting providers fail bef
   expect(before).not.toContain("@/chatjs/plugins/");
   await Promise.all(
     ["first", "second"].map(async (id) => {
-      await mkdir(path.join(root, "chatjs/plugins", id), { recursive: true });
+      await mkdir(path.join(root, "chatjs/plugins", id, "conversation"), {
+        recursive: true,
+      });
       await writeFile(
-        path.join(root, "chatjs/plugins", id, "model-visibility.ts"),
+        path.join(
+          root,
+          "chatjs/plugins",
+          id,
+          "conversation/model-visibility.ts"
+        ),
         ""
       );
       await writeFile(
@@ -646,7 +663,7 @@ test("absent model visibility preserves defaults; conflicting providers fail bef
           contractVersion: 3,
           id,
           kind: "plugin",
-          files: [`chatjs/plugins/${id}/model-visibility.ts`],
+          files: [`chatjs/plugins/${id}/conversation/model-visibility.ts`],
         })
       );
     })
@@ -831,13 +848,13 @@ test("cleanup reports use the IDs of the plugins that own the runners", async ()
 
 const runtimeContributions = [
   {
-    entry: "signed-out.tsx",
+    entry: "auth/signed-out.tsx",
     contribution: {},
     conflict:
       "Only one plugin may supply the signed-out screen. Both first and second provide it.",
   },
   {
-    entry: "session-profile.ts",
+    entry: "auth/session-profile.ts",
     contribution: {
       sessionAuthenticator: "same-profile",
     },
@@ -853,7 +870,7 @@ test.each(runtimeContributions)(
     await Promise.all(
       ["first", "second"].map(async (id) => {
         const directory = path.join(root, "chatjs/plugins", id);
-        await mkdir(directory, { recursive: true });
+        await mkdir(path.join(directory, "auth"), { recursive: true });
         await writeFile(path.join(directory, entry), "export {};\n");
         await writeFile(
           path.join(directory, "plugin.json"),
@@ -891,7 +908,7 @@ test.each([...runtimeContributions, { entry: "cleanup.ts", contribution: {} }])(
       );
     const before = await readRegistrations();
     const directory = path.join(root, "chatjs/plugins/fixture");
-    await mkdir(directory, { recursive: true });
+    await mkdir(path.join(directory, "auth"), { recursive: true });
     await writeFile(
       path.join(directory, "plugin.json"),
       JSON.stringify({
@@ -916,11 +933,11 @@ test.each([...runtimeContributions, { entry: "cleanup.ts", contribution: {} }])(
 test.each([
   {
     label: "authentication",
-    entry: "auth-server.ts",
+    entry: "auth/provider.ts",
   },
   {
     label: "authentication UI",
-    entry: "auth-form.tsx",
+    entry: "auth/form.tsx",
   },
   {
     label: "modified navigation",
@@ -936,7 +953,7 @@ test.each([
     await Promise.all(
       ["first", "second"].map(async (id) => {
         const directory = path.join(root, "chatjs/plugins", id);
-        await mkdir(directory, { recursive: true });
+        await mkdir(path.join(directory, "auth"), { recursive: true });
         await writeFile(path.join(directory, entry), "export {};\n");
         await writeFile(
           path.join(directory, "plugin.json"),
@@ -979,10 +996,10 @@ test("sign-out defaults to web and stays independent of auth forms and layout", 
     )
   ).toEqual({ exitCode: 0, stderr: "" });
   const directory = path.join(root, "chatjs/plugins", "auth-fixture");
-  await mkdir(directory, { recursive: true });
+  await mkdir(path.join(directory, "auth"), { recursive: true });
   await Promise.all([
     writeFile(
-      path.join(directory, "auth-form.tsx"),
+      path.join(directory, "auth/form.tsx"),
       'import "missing-form-dependency"; export default () => null;'
     ),
     writeFile(
@@ -990,7 +1007,7 @@ test("sign-out defaults to web and stays independent of auth forms and layout", 
       'import "missing-layout-dependency"; export const layoutUi = { id: "auth-fixture", slots: [] };'
     ),
     writeFile(
-      path.join(directory, "sign-out.ts"),
+      path.join(directory, "auth/sign-out.ts"),
       "export default () => Promise.resolve(true);"
     ),
     writeFile(
@@ -1001,8 +1018,8 @@ test("sign-out defaults to web and stays independent of auth forms and layout", 
         id: "auth-fixture",
         kind: "plugin",
         files: [
-          "chatjs/plugins/auth-fixture/auth-form.tsx",
-          "chatjs/plugins/auth-fixture/sign-out.ts",
+          "chatjs/plugins/auth-fixture/auth/form.tsx",
+          "chatjs/plugins/auth-fixture/auth/sign-out.ts",
           "chatjs/plugins/auth-fixture/layout-ui.ts",
         ],
       })
@@ -1113,6 +1130,27 @@ test("sync follows local entry files and ignores helpers without changing owners
   const before = await read("routers");
   expect(before).not.toContain("plugins/notes");
   expect(await read("app-ui")).not.toContain("plugins/notes");
+  const domain = path.join(directory, "conversation");
+  await mkdir(domain);
+  const lifecycle = path.join(domain, "lifecycle.ts");
+  await writeFile(lifecycle, "export default {};");
+  await syncPlugins(root);
+  const installedChat = path.join(root, "chatjs/generated/installed-chat.ts");
+  expect(await readFile(installedChat, "utf-8")).toContain(
+    "plugins/notes/conversation/lifecycle"
+  );
+  await rm(lifecycle);
+  await syncPlugins(root);
+  expect(await readFile(installedChat, "utf-8")).not.toContain(
+    "plugins/notes/"
+  );
+  const retired = path.join(directory, "chat-server.ts");
+  await writeFile(retired, "export default {};");
+  await rejects(
+    syncPlugins(root),
+    /rename chat-server.ts to conversation\/lifecycle.ts/u
+  );
+  await rm(retired);
   const entry = path.join(directory, "router.ts");
   await writeFile(
     entry,
@@ -1139,13 +1177,13 @@ test("local out-of-scope entries and conflicting lifecycle providers never chang
   const plugins = await Promise.all(
     ["first", "second"].map(async (id) => {
       const folder = path.join(root, "chatjs/plugins", id);
-      await mkdir(folder, { recursive: true });
+      await mkdir(path.join(folder, "conversation"), { recursive: true });
       const plugin = {
         contractVersion: 3 as const,
         kind: "plugin" as const,
         id,
         requiresHost: "conversation" as const,
-        files: [`chatjs/plugins/${id}/submit-turn.ts`],
+        files: [`chatjs/plugins/${id}/conversation/submit.ts`],
       };
       await writeFile(
         path.join(folder, "plugin.json"),
@@ -1157,13 +1195,13 @@ test("local out-of-scope entries and conflicting lifecycle providers never chang
         })
       );
       await writeFile(
-        path.join(folder, "submit-turn.ts"),
+        path.join(folder, "conversation/submit.ts"),
         'export const submitTurn = async () => ({status:"declined" as const});'
       );
       return plugin;
     })
   );
-  await rejects(syncPlugins(root), /submit-turn.ts is reserved/u);
+  await rejects(syncPlugins(root), /conversation\/submit.ts is reserved/u);
   await Promise.all(
     [plugins, plugins.toReversed()].map(async (ordered) => {
       await rejects(
@@ -1173,4 +1211,42 @@ test("local out-of-scope entries and conflicting lifecycle providers never chang
     })
   );
   expect(await readFile(marker, "utf-8")).toBe("original");
+});
+
+const conversationPlugin = (id: string, file: string) => ({
+  id,
+  kind: "plugin" as const,
+  contractVersion: 3 as const,
+  files: [`chatjs/plugins/${id}/conversation/${file}.ts`],
+});
+test("project selection follows its provider and registration order is independent of request order", async () => {
+  const root = await fixture();
+  const items = [
+    conversationPlugin("zulu", "lifecycle"),
+    conversationPlugin("folders", "projects"),
+    conversationPlugin("alpha", "lifecycle"),
+  ];
+  const planned = await planPluginRegistrations(root, items);
+  expect(planned.get("chatjs/generated/installed.ts")).toContain(
+    "hasProjectSelection = true"
+  );
+  expect(planned.get("chatjs/generated/installed-projects.ts")).toContain(
+    "plugins/folders/conversation/projects"
+  );
+  expect([...planned]).toEqual([
+    ...(await planPluginRegistrations(root, items.toReversed())),
+  ]);
+  await rejects(
+    planPluginRegistrations(root, [
+      ...items,
+      conversationPlugin("other", "projects"),
+    ]),
+    /Only one plugin may supply project selection/u
+  );
+  const absent = await planPluginRegistrations(root, [
+    conversationPlugin("projects", "lifecycle"),
+  ]);
+  expect(absent.get("chatjs/generated/installed.ts")).toContain(
+    "hasProjectSelection = false"
+  );
 });

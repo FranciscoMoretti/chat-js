@@ -5,7 +5,12 @@ export const searchItem = definePluginItem(
     dependencies: ["@trpc/server", "drizzle-orm", "lucide-react"],
     name: "search",
     integration: "conversation",
-    registryDependencies: ["dialog", "sidebar", "@chatjs/search-ui"],
+    registryDependencies: [
+      "dialog",
+      "sidebar",
+      "@chatjs/search-ui",
+      "@chatjs/conversation-maintenance",
+    ],
     description: "Search chat titles and conversation text",
   },
   {

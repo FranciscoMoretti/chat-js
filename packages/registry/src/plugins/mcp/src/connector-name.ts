@@ -1,4 +1,4 @@
-import { GLOBAL_NAMESPACE_PREFIX } from "@/lib/eve/mcp-result";
+import { GLOBAL_NAMESPACE_PREFIX } from "@/chatjs/plugins/mcp/result";
 
 const UNDERSCORE_COLLAPSE_REGEX = /_+/gu;
 const UNDERSCORE_TRIM_REGEX = /^_|_$/gu;

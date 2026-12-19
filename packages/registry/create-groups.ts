@@ -1,7 +1,6 @@
 import { applications, pluginIssue } from "./applications";
 import type { ApplicationId } from "./applications";
-import { isPickerPlugin } from "./installation";
-import { createCatalog } from "./create-catalog";
+import { isPickerPlugin, electronPlugin } from "./installation";
 import type { InstallationCatalogItem } from "./installation-catalog";
 
 export const appPluginGroups = [
@@ -72,7 +71,7 @@ export const groupAppPlugins = (
         item.definition?.kind === "plugin" &&
         pluginIssue(applications[ui], item.definition) === undefined &&
         !isPickerPlugin(item.definition.id) &&
-        item.definition.id !== createCatalog.electron.pluginId
+        item.definition.id !== electronPlugin
     ),
     appPluginGroups,
     "Other plugins"

@@ -2,8 +2,9 @@ import type { EveMessagePart } from "eve/client";
 import React from "react";
 import { createRoot } from "react-dom/client";
 
-import { EveMcpResult } from "../components/eve/eve-mcp-result";
-import { McpToolResult } from "../components/part/mcp-tool-result";
+import { Plugins } from "@/chatjs/core/ui/slots";
+import { connectorResult } from "@/chatjs/plugins/mcp/result-view";
+import { ToolFallback } from "@/components/eve/tool-fallback";
 
 const common = {
   input: { text: "Hello MCP" },
@@ -15,13 +16,13 @@ const common = {
   stepIndex: 0,
 } as const;
 const parts: Extract<EveMessagePart, { type: "tool" }>[] = [
-  { ...common, input: undefined, inputText: "", state: "streaming" },
+  { ...common, input: undefined, inputText: "{", state: "streaming" },
   { ...common, state: "requested" },
   {
     ...common,
     output: {
       kind: "chatjs.mcp-result",
-      modelOutput: { type: "text", value: "Hello MCP" },
+      modelOutput: { type: "text", value: "Internal model data" },
       output: { text: "Hello MCP" },
     },
     state: "completed",
@@ -40,7 +41,7 @@ const parts: Extract<EveMessagePart, { type: "tool" }>[] = [
   })),
   {
     ...common,
-    error: { code: "fixture_error", message: "private connector URL" },
+    error: { code: "fixture_error", message: "Connector unavailable" },
     state: "failed",
   },
   {
@@ -48,7 +49,16 @@ const parts: Extract<EveMessagePart, { type: "tool" }>[] = [
 
     state: "rejected",
   },
-  { ...common, output: { invalid: true }, state: "completed" },
+  {
+    ...common,
+    callId: "malformed",
+    output: {
+      kind: "chatjs.mcp-result",
+      output: "Archived output",
+      modelOutput: "Internal model data",
+    },
+    state: "completed",
+  },
 ];
 const root = document.querySelector("#fixture");
 if (!root) {
@@ -56,24 +66,25 @@ if (!root) {
 }
 createRoot(root).render(
   <main className="mx-auto max-w-3xl space-y-6 p-6">
-    <section className="space-y-6" id="native-mcp">
-      {parts.map((part) => (
-        <EveMcpResult defaultOpen key={JSON.stringify(part)} part={part} />
-      ))}
-    </section>
-    <section className="space-y-6" id="legacy-mcp">
-      {[false, 0, true, null, ""].map((output, index) => (
-        <McpToolResult
-          defaultOpen
-          key={JSON.stringify(output)}
-          part={{
-            input: {},
-            output,
-            state: "output-available",
-            toolName: `local__value_${index}`,
-          }}
-        />
-      ))}
+    <Plugins
+      plugins={[{ id: "mcp", slots: [], toolResults: [connectorResult] }]}
+    >
+      <section className="space-y-6" id="native-mcp">
+        {parts.map((part) => (
+          <ToolFallback
+            key={JSON.stringify(part)}
+            part={part}
+            compact={false}
+          />
+        ))}
+      </section>
+    </Plugins>
+    <section className="space-y-6" id="removed-mcp">
+      {parts
+        .filter((part) => part.state === "completed")
+        .map((part) => (
+          <ToolFallback key={part.callId} part={part} compact={false} />
+        ))}
     </section>
   </main>
 );
