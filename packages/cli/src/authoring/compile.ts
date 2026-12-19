@@ -39,11 +39,13 @@ const manifest = (
   const files = [...sources.keys()];
   switch (options.kind) {
     case "plugin": {
-      return pluginItem(
+      const { itemName, ...definition } = options;
+      const plugin = pluginItem(
         files.map((file) => `src/${file}`),
         { ...base, name: id },
-        options
+        definition
       );
+      return { ...plugin, name: itemName ?? id };
     }
     case "tool": {
       const { composer, tools, ...settings } = options;

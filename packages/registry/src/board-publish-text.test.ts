@@ -1,6 +1,6 @@
 import { rejects } from "node:assert/strict";
 import { expect, test } from "bun:test";
-import { publishBoardText } from "../../../apps/board/integrations/factory/agent/lib/publish-text";
+import { publishBoardText } from "../../../apps/board/agent/lib/publish-text";
 
 test("a lost response retries the same Board reply and preserves Unicode across parts", async () => {
   const attempts: { id: string; text: string }[] = [];

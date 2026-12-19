@@ -19,7 +19,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./*"],
+      "@eve-test/*": ["./node_modules/eve/*", "../../node_modules/eve/*"]
     },
     "strictNullChecks": true,
     "types": ["node"]

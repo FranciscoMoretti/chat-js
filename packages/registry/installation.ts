@@ -1,4 +1,8 @@
-import { hostingSchema, resolveInfrastructure } from "./infrastructure";
+import {
+  hostingSchema,
+  resolveInfrastructure,
+  sandboxIssue,
+} from "./infrastructure";
 import { z } from "zod";
 import { projectChannelIds } from "./project-channels";
 import {
@@ -96,6 +100,13 @@ const projectSelectionSchema = z
     const app = selection.app?.kind ?? "chat";
     const host = applications[app];
     if (host.web) {
+      const issue =
+        selection.sandbox !== undefined && selection.app
+          ? sandboxIssue(selection.app)
+          : undefined;
+      if (issue !== undefined) {
+        context.addIssue({ code: "custom", path: ["sandbox"], message: issue });
+      }
       for (const [index, source] of selection.plugins.entries()) {
         const message = requestedPluginIssue(host, source);
         if (message !== undefined) {

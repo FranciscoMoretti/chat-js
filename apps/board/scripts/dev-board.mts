@@ -1,39 +1,26 @@
 import { createRequire } from "node:module";
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { workerRoot } from "../lib/eve/worker-root.ts";
 import { workerCli } from "./worker-cli.mts";
 import {
   isLocalBoardServer,
   localBoardConnection,
   localFactoryOrigin,
   selfHostedBoard,
-} from "../integrations/factory/lib/local-board.ts";
+} from "../lib/local-board.ts";
 
 if (existsSync(".env.local")) {
   process.loadEnvFile(".env.local");
 }
 
-const build = process.argv.includes("--build");
-const production = build || process.argv.includes("--production");
+const production = process.argv.includes("--production");
 const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");
 if (production && !selfHostedBoard) {
-  throw new Error("This command requires a self-hosted Factory starter.");
+  throw new Error("This command requires a self-hosted Board starter.");
 }
-if (build) {
-  const result = spawnSync("bun", ["run", "build"], {
-    env: { ...process.env, NODE_ENV: "production" },
-    stdio: "inherit",
-  });
-  if (result.error) {
-    throw result.error;
-  }
-  process.exit(result.status ?? 1);
-}
-
 const page = production
   ? new URL(process.env.APP_URL ?? "")
   : localFactoryOrigin();
@@ -54,7 +41,7 @@ const port = production
   ? (process.env.PORT ?? (loopback && page.port ? page.port : "3000"))
   : page.port;
 const boardOrigin = production ? `http://127.0.0.1:${port}` : page.origin;
-const workerPort = process.env.FACTORY_WORKER_PORT ?? "3230";
+const workerPort = process.env.WORKER_PORT ?? "3230";
 const workerOrigin = `http://127.0.0.1:${workerPort}`;
 const devEnv: NodeJS.ProcessEnv = {
   ...process.env,
@@ -72,7 +59,7 @@ if (
 }
 if (selfHostedBoard) {
   const boardSecret = process.env.FACTORY_BOARD_SECRET;
-  const workerSecret = process.env.FACTORY_WORKER_SECRET;
+  const workerSecret = process.env.BOARD_WAKE_SECRET;
   if (
     boardSecret === undefined ||
     boardSecret === "" ||
@@ -83,7 +70,7 @@ if (selfHostedBoard) {
     boardSecret === workerSecret
   ) {
     throw new Error(
-      "Set different FACTORY_BOARD_SECRET and FACTORY_WORKER_SECRET values, at least 32 characters each."
+      "Set different FACTORY_BOARD_SECRET and BOARD_WAKE_SECRET values, at least 32 characters each."
     );
   }
   if (production && (process.env.FACTORY_OWNER_EMAIL?.trim() ?? "") === "") {
@@ -106,7 +93,7 @@ const env: NodeJS.ProcessEnv = {
         FACTORY_BOARD_ORIGIN: boardOrigin,
       }
     : localConnection),
-  FACTORY_WORKER_ORIGIN: workerOrigin,
+  WORKER_ORIGIN: workerOrigin,
 };
 const worker = spawn(
   process.execPath,
@@ -119,7 +106,7 @@ const worker = spawn(
     workerPort,
     ...(production ? [] : ["--no-ui"]),
   ],
-  { cwd: workerRoot, stdio: "inherit", env }
+  { stdio: "inherit", env }
 );
 const next = spawn(
   process.execPath,

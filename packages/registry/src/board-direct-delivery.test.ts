@@ -4,10 +4,10 @@ import {
   replyAfterAttachment,
   replyAfterDelivery,
   sendDirectAttachment,
-} from "../../../apps/board/integrations/factory/agent/lib/direct-reply";
+} from "../../../apps/board/agent/lib/direct-reply";
 
 const caller = {
-  authenticator: "factory-board",
+  authenticator: "board",
   principalId: "factory",
   principalType: "service",
 };

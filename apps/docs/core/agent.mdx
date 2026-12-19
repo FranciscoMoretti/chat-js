@@ -9,13 +9,13 @@ Every ChatJS starter runs one EVE agent. You can give it several [messaging chan
 
 Edit `agent.config.ts` at the project root for [model defaults](/customization/models), [reasoning effort](/core/reasoning) and tool policy. The worker loads that configuration from its `agent/agent.ts` entry point.
 
-| Starter | Worker directory | How the app connects |
-| --- | --- | --- |
-| Chat | Project root | Chat checks conversation access and passes the signed-in user's model selection to the worker. |
-| Board | `integrations/factory/` | Board controls thread access and decides which posts wake the worker. |
-| Agent only | Project root | EVE runs directly. You can connect messaging channels without installing a web app. |
+| Starter | How the app connects |
+| --- | --- |
+| Chat | Chat checks conversation access and passes the signed-in user's model selection to the worker. |
+| Board | Board controls thread access and decides which posts wake the worker. |
+| Agent only | EVE runs directly. You can connect messaging channels without installing a web app. |
 
-Paths below are relative to the **worker directory**. For example, a skill in Board lives under `integrations/factory/agent/skills/`. Create the directory if the starter has no skills yet.
+All starters use the project root as the worker directory. Put skills under `agent/skills/`. Create the directory if the starter has no skills yet.
 
 ## Choose where to add a capability
 

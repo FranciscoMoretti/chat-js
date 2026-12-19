@@ -5,7 +5,7 @@ import {
 } from "../../../packages/registry/app-preset";
 import { installationSelectionSchema } from "../../../packages/registry/installation";
 import { application } from "../application.mts";
-import { boardMembership } from "../integrations/factory/lib/board-membership";
+import { boardMembership } from "../lib/board-membership";
 
 const verified = (email: string) => ({ email, emailVerified: true });
 

@@ -40,8 +40,7 @@ const toolIntegrations = (value: ToolDefinition): string[] =>
     ["tools/configuration", value.config],
   ]);
 
-export const nativeEntries = (paths: readonly string[], workerRoot = ".") => {
-  const prefix = workerRoot === "." ? "" : `${workerRoot}/`;
+export const nativeEntries = (paths: readonly string[]) => {
   const nativeEntryPoints: { path: string; convention: string }[] = [];
   const frameworkFiles: string[] = [];
   for (const file of [...new Set(paths)].toSorted()) {
@@ -49,9 +48,8 @@ export const nativeEntries = (paths: readonly string[], workerRoot = ".") => {
       continue;
     }
     const next = nextEntry.exec(file);
-    const workerFile = file.startsWith(prefix) ? file.slice(prefix.length) : "";
     const eve = eveEntries
-      .map((pattern) => pattern.exec(workerFile))
+      .map((pattern) => pattern.exec(file))
       .find((match) => match !== null);
     if (next) {
       nativeEntryPoints.push({
@@ -65,7 +63,7 @@ export const nativeEntries = (paths: readonly string[], workerRoot = ".") => {
       });
     } else if (
       file.startsWith("app/") ||
-      workerFile.startsWith("agent/") ||
+      file.startsWith("agent/") ||
       file.startsWith("src/app/")
     ) {
       frameworkFiles.push(file);

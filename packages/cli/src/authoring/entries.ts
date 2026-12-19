@@ -1,7 +1,10 @@
 import ts from "typescript";
 import type { RegistryItem } from "shadcn/schema";
 import { installationCatalogItem } from "../../../registry/installation-catalog";
-import { pluginRoutes } from "../../../registry/plugin-entry";
+import {
+  pluginRoutes,
+  pluginEntriesForHost,
+} from "../../../registry/plugin-entry";
 
 export const diagnostics = (issues: readonly ts.Diagnostic[]) => {
   if (issues.length) {
@@ -12,6 +15,24 @@ export const diagnostics = (issues: readonly ts.Diagnostic[]) => {
         getNewLine: () => "\n",
       })
     );
+  }
+};
+
+const warnNearMisses = (definition: {
+  readonly id: string;
+  readonly files: readonly string[];
+}) => {
+  for (const { file } of pluginEntriesForHost(true)) {
+    const alternate = file.endsWith(".tsx") ? file.slice(0, -1) : `${file}x`;
+    const root = `chatjs/plugins/${definition.id}/`;
+    if (
+      definition.files.includes(root + alternate) &&
+      !definition.files.includes(root + file)
+    ) {
+      process.stderr.write(
+        `Warning: ${definition.id}: ${alternate} is not registered. Use ${file} for this entry or move helpers into a subdirectory.\n`
+      );
+    }
   }
 };
 
@@ -114,6 +135,7 @@ export const checkEntries = (
       break;
     }
     case "plugin": {
+      warnNearMisses(definition);
       for (const route of pluginRoutes(definition)) {
         for (const name of route.exports) {
           requireExport(`chatjs/plugins/${definition.id}/${route.file}`, name);

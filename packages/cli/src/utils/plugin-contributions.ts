@@ -1,10 +1,12 @@
 import type { PluginDefinition } from "../../../registry/metadata";
+import type { PluginEntry } from "../../../registry/plugin-entry";
 import { pluginRoutes } from "../../../registry/plugin-entry";
 
 // Planning and sync must reject the same target set, before any source is installed.
 export const validatePluginContributions = (
   plugins: readonly PluginDefinition[]
-): void => {
+) => {
+  const byFile = new Map<PluginEntry, PluginDefinition[]>();
   const owners = new Map<string, string>();
   const authenticators = new Set(["chatjs-gateway"]);
   const ids = new Set(plugins.map(({ id }) => id));
@@ -15,7 +17,10 @@ export const validatePluginContributions = (
         `${plugin.id} requires installed plugin${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}`
       );
     }
-    for (const { exclusive } of pluginRoutes(plugin)) {
+    for (const { file, exclusive } of pluginRoutes(plugin)) {
+      const contributors = byFile.get(file) ?? [];
+      contributors.push(plugin);
+      byFile.set(file, contributors);
       if (exclusive === undefined) {
         continue;
       }
@@ -36,4 +41,6 @@ export const validatePluginContributions = (
       authenticators.add(identity);
     }
   }
+  return (file: PluginEntry): readonly PluginDefinition[] =>
+    byFile.get(file) ?? [];
 };

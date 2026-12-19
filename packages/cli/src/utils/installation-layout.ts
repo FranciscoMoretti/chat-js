@@ -19,6 +19,17 @@ const exists = async (file: string): Promise<boolean> => {
 export const assertCurrentInstallationLayout = async (
   cwd: string
 ): Promise<void> => {
+  // An installed starter must have a native project at the same root as its recipe.
+  // Otherwise an adapter could be written and reported active outside EVE discovery.
+  if (await exists(path.join(cwd, "chatjs/agent-recipe.json"))) {
+    const entry = "agent/agent.ts";
+    await preflight(cwd, [entry]);
+    if (!(await exists(path.join(cwd, entry)))) {
+      throw new Error(
+        "Missing agent/agent.ts at the project root. Restore the starter's EVE entry or use a CLI matching your starter release. No files were changed."
+      );
+    }
+  }
   const legacyDirectories = await Promise.all(
     ["features", "plugins", "tools/chatjs"].map(async (directory) => {
       await preflight(cwd, [`${directory}/.layout-check`]);

@@ -7,6 +7,12 @@ Plugins own optional behavior, storage, and UI. Core owns authentication, chat i
 
 Start with [Build a plugin](/plugins/build) for a walkthrough and the [plugin item API](/reference/registry/plugin) for packaging options. Use [Customize plugin integrations](/cookbook/customize-integrations) to add app-owned chat and billing behavior that survives later installation. Installed source lives in `chatjs/plugins/<id>/`, with thin framework adapters under `app/` and `agent/`.
 
+## Release compatibility
+
+Use a CLI, registry and starter from a matched release. Descriptor version 3 describes how to read plugin metadata. A plugin’s `version` identifies a publisher release. Neither guarantees that an older app still has the imports, props or lifecycle behavior the plugin expects.
+
+Treat the documented files, exports, mounts and callback behavior as the supported surface for that release. Generated registrations belong to the CLI. Private imports and the maintainer ownership inventory carry no compatibility promise. Before supporting a different starter release, [check the item against that app](/registry/create#check-an-installed-app) and exercise it in a disposable installation.
+
 ## Customizing an installed app
 
 A customized app can accept new plugins as long as it preserves the contracts those plugins use.
@@ -42,27 +48,31 @@ Reserve database operations, credentials and worker state for server code. Use `
 
 ## Entry points
 
-Use these file names directly inside `chatjs/plugins/<id>/`. Entries use a default export unless the table specifies a named export. Keep server and browser imports separate.
+Use these file names directly inside `chatjs/plugins/<id>/`. Keep server and browser imports separate. Web entries work on Chat and Board, subject to declared capabilities. Conversation entries require the conversation host. A plugin that declares only capabilities gets web entries. A plugin that declares neither defaults to conversation.
 
-| Entry point | Contract | Contributions |
-| --- | --- | --- |
-| `router.ts` | Named `router` export from `createTRPCRouter` | tRPC routers |
-| `instrumentation.ts` | Default `InstrumentationRegistration` function | Startup hooks |
-| `chat-server.ts` | `ChatServerIntegration` | Transactional chat integration, safe for EVE and Next.js |
-| `signed-out.tsx` | React component | Optional screen for signed-out chat visitors |
-| `session-profile.ts` | `SessionProfile` | Native authenticator, bounded model, and instructions |
-| `cleanup.ts` | `CleanupTask["run"]` | Bounded cleanup with progress and pending inventory |
-| `billing.ts` | `UsageBilling` | Spending admission and transactional debits, safe for EVE and Next.js |
-| `auth-server.ts` | `AuthenticationIntegration` | Better Auth plugins, trusted origins, auth route matching |
-| `navigation.ts` | `() => boolean` | Whether core handles modified links as app navigation |
-| `auth-form.tsx`, `sign-out.ts` | `AuthenticationUi` | Authentication form wrapper and sign-out handler, imported independently |
-| `app-ui.ts`, `layout-ui.ts` | Named `appUi`, `layoutUi` | Typed slots in the app or the global layout |
-| `uploads.ts` | Named `attachmentUploads` | Attachment handling |
-| `model-visibility.ts` | Named `useModelVisibility` | Model picker visibility |
-| `configuration-schema.ts` | Named `configSchema` | Installed defaults and validation in `ai.tools` |
-| `turn-models.ts` | Named `TurnModelPicker`, `PendingResponseCards`, `editSelection`, `operationModelSelection`, `selectedModelIds` | Picker, draft restoration and pending responses |
-| `submit-turn.ts` | Named `submitTurn` of type `TurnContribution` | Optional fork behavior for a turn |
-| `creation-handler.ts` | Named `creationHandler` of type `CreationContribution` | Optional creation and saved request handling |
+Keep helpers under a subdirectory. A top-level entry outside your scope fails validation. An exclusive contribution has one provider. The authentication form and sign-out handler share one owner. `chat-js sync` warns when it can identify a missing typed UI mount. Verify custom wrappers in a running app.
+
+| Entry point | Export | Scope | Purpose |
+| --- | --- | --- | --- |
+| `app-ui.ts` | `appUi` | Web | Typed app slots |
+| `chat-server.ts` | `default` | Conversation | Transactional events (`ChatServerIntegration`) |
+| `router.ts` | `router` | Conversation | tRPC router from `createTRPCRouter` |
+| `layout-ui.ts` | `layoutUi` | Web | Global layout slots |
+| `configuration-schema.ts` | `configSchema` | Web | Defaults and validation in `ai.tools` |
+| `instrumentation.ts` | `default` | Conversation | Startup hook (`InstrumentationRegistration`) |
+| `cleanup.ts` | `default` | Conversation | Bounded cleanup (`CleanupTask["run"]`) |
+| `session-profile.ts` | `default` | Conversation | Native `SessionProfile` with a declared `sessionAuthenticator` |
+| `auth-server.ts` | `default` | Web | Better Auth configuration (`AuthenticationIntegration`) (exclusive) |
+| `auth-form.tsx` | `default` | Web | Authentication form wrapper (exclusive) |
+| `sign-out.ts` | `default` | Web | Sign-out handler (exclusive) |
+| `signed-out.tsx` | `default` | Conversation | Signed-out screen (exclusive) |
+| `navigation.ts` | `default` | Web | Whether the app handles modified navigation (exclusive) |
+| `billing.ts` | `default` | Conversation | Admission and transactional debits (`UsageBilling`) (exclusive) |
+| `model-visibility.ts` | `useModelVisibility` | Conversation | Model picker visibility (exclusive) |
+| `turn-models.ts` | `TurnModelPicker`, `PendingResponseCards`, `editSelection`, `operationModelSelection`, `selectedModelIds` | Conversation | Picker, draft restoration and pending responses (exclusive) |
+| `submit-turn.ts` | `submitTurn` | Conversation | Optional turn behavior (`TurnContribution`) (exclusive) |
+| `creation-handler.ts` | `creationHandler` | Conversation | Creation and saved requests (`CreationContribution`) (exclusive) |
+| `uploads.ts` | `attachmentUploads` | Conversation | Attachment handling (exclusive) |
 
 Keep `chat-server.ts` and `billing.ts` free of web routers and Next.js request helpers: native EVE loads this entrypoint too.
 

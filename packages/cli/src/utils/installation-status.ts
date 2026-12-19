@@ -212,18 +212,15 @@ export const installationStatus = async (
     ignoredSourceDirectories
   );
   const app = await installedApp(cwd);
-  const { workerRoot, web } = applications[app.kind];
-  const roots = [
-    path.posix.join(workerRoot, "agent"),
-    ...(web ? ["app", "src/app"] : []),
-  ];
+  const { web } = applications[app.kind];
+  const roots = ["agent", ...(web ? ["app", "src/app"] : [])];
   const nativeFiles = await Promise.all(
     roots.map(
       async (directory) =>
         await optionalDirectoryFiles(cwd, directory, ignoredSourceDirectories)
     )
   );
-  const { nativeEntryPoints } = nativeEntries(nativeFiles.flat(), workerRoot);
+  const { nativeEntryPoints } = nativeEntries(nativeFiles.flat());
   const recordCandidates = await Promise.all(
     installationRecordPaths.map(async (file) => {
       await preflight(cwd, [file]);

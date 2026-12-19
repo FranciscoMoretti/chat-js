@@ -12,7 +12,7 @@ Chat and Board resolve model IDs through the [installed gateway](/gateways/overv
 | Starter | How the model is selected |
 | --- | --- |
 | Chat | For a signed-in conversation, an eligible selection on the turn or session takes priority. Otherwise Chat prefers `webModels.model`, then `agentOptions.model`, then `ai.workflows.chat`. |
-| Board | The worker uses a nonempty `FACTORY_MODEL` environment override, then `agentOptions.model`. The CLI sets that option when creating the project. Board has no model picker. |
+| Board | The worker uses a nonempty `AGENT_MODEL` environment override, then `agentOptions.model`. The CLI sets that option when creating the project. Board has no model picker. |
 | Agent only | Edit `agentOptions.model` in `agent.config.ts`. The native EVE starter passes these options to `defineAgent` directly. |
 
 Chat uses the first configured default in that order. If it is unavailable, Chat falls back to the first eligible standard model, then the first remaining variant. [Guest Chat](/plugins/guest-chat) has a separate fixed model in `chatjs/plugins/guest-chat/guest-policy.ts`. Check it when switching gateways.

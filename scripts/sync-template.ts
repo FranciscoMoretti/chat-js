@@ -222,7 +222,7 @@ const copyTemplate = async (destination: string): Promise<void> => {
   );
   await rewriteTemplateStyles(destination);
 };
-const copyFactory = async (destination: string) => {
+const copyBoardCapabilities = async (destination: string) => {
   const root = join(rootDir, "apps/board", boardAgentRoot);
   await rm(destination, { recursive: true, force: true });
   await cp(root, destination, {
@@ -356,9 +356,9 @@ const copyAgentTemplate = async (destination: string) => {
 
 const templates = [
   {
-    label: "factory",
-    directory: join(rootDir, "packages/cli/templates/factory"),
-    copy: copyFactory,
+    label: "board-capabilities",
+    directory: join(rootDir, "packages/cli/templates/board-capabilities"),
+    copy: copyBoardCapabilities,
     enabled: app === undefined || app === "board",
   },
   {

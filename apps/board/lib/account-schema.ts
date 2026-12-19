@@ -6,7 +6,7 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 
-import { user } from "../../../lib/db/schema";
+import { user } from "./db/schema";
 
 // Drizzle creates the namespace. Board owns the tables and their migrations.
 export const factoryBoardSchema = pgSchema("factory_board");

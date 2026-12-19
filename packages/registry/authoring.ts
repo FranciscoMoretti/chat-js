@@ -23,7 +23,10 @@ export const defineToolItem = (
 ) => ({ ...options, kind: "tool" as const });
 
 export const definePluginItem = (
-  options: Options<Omit<PluginDefinition, "files">>
+  options: Options<Omit<PluginDefinition, "files">> & {
+    /** Registry folder and output name when publishing several variants of one plugin. */
+    itemName?: string;
+  }
 ) => ({ ...options, kind: "plugin" as const });
 
 export const defineSandboxItem = (

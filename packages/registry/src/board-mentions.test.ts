@@ -1,8 +1,8 @@
-import { authenticatedBoardThread } from "../../../apps/board/integrations/factory/agent/lib/board";
+import { authenticatedBoardThread } from "../../../apps/board/agent/lib/board";
 import { expect, test } from "bun:test";
-import { channel } from "../../../apps/board/integrations/factory/lib/project";
-import { directTurnRefusals } from "../../../apps/board/integrations/factory/agent/lib/vb-tool";
-import { mentionsFactory } from "../../../apps/board/integrations/factory/lib/board/mentions";
+import { channel } from "../../../apps/board/lib/project";
+import { directTurnRefusals } from "../../../apps/board/agent/lib/vb-tool";
+import { mentionsFactory } from "../../../apps/board/lib/board/mentions";
 
 test("only prose mentions of the Factory actor, its project or @agent request a reply", () => {
   const actor = "vercel:project:123";
@@ -37,7 +37,7 @@ test("only prose mentions of the Factory actor, its project or @agent request a 
 });
 
 const local = {
-  authenticator: "factory-board",
+  authenticator: "board",
   principalType: "service",
   principalId: "factory",
   attributes: { boardThread: "123" },

@@ -1,4 +1,4 @@
-import { application } from "../../../app.config";
+import { application } from "../app.config";
 import { connectors, repoChannels } from "./board/channels";
 import { boardName, factory, slackChannels } from "./board/factory";
 import { channel } from "./project.ts";

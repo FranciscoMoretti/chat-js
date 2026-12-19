@@ -1,10 +1,10 @@
 import path from "node:path";
 import { timingSafeEqual } from "node:crypto";
-import { application } from "../../../app.config.ts";
+import { application } from "../app.config.ts";
 
 export const selfHostedBoard = application.boardHosting === "self-hosted";
 export const previewBoardName = "factory-v3";
-export const factoryPrincipal = "vercel:user:local-factory-worker";
+export const workerPrincipal = "vercel:user:local-worker";
 const isDevelopment = (env: NodeJS.ProcessEnv) =>
   env.NODE_ENV !== "production" && env.VERCEL !== "1";
 export const isLocalBoard = (env = process.env) =>
@@ -38,14 +38,14 @@ export const verifyBoardWorker = (credential: string | null) =>
   usesBoardServiceAuth() &&
   matchesSecret(credential, process.env.FACTORY_BOARD_SECRET);
 
-export const factoryWorkerSecret = () =>
-  (process.env.FACTORY_WORKER_SECRET ?? "") ||
+export const boardWakeSecret = () =>
+  (process.env.BOARD_WAKE_SECRET ?? "") ||
   (!selfHostedBoard && isLocalBoardServer()
     ? process.env.FACTORY_BOARD_SECRET
     : undefined);
 
-export const verifyFactoryWake = (credential: string | null) =>
-  usesBoardServiceAuth() && matchesSecret(credential, factoryWorkerSecret());
+export const verifyBoardWake = (credential: string | null) =>
+  usesBoardServiceAuth() && matchesSecret(credential, boardWakeSecret());
 
 export const localFactoryOrigin = (env = process.env) => {
   const page = new URL(env.APP_URL ?? "http://127.0.0.1");

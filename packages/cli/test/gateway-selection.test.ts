@@ -1,3 +1,4 @@
+import { verifyBoardExtensions } from "./board-extensions";
 import { verifyFileViewers } from "./file-viewers";
 import { testFullInstallation } from "./full-installation";
 import { rejects } from "node:assert/strict";
@@ -10,7 +11,7 @@ import nodePath from "node:path";
 
 import { gatewayMetadata } from "../../registry/src/gateways/metadata";
 import { factoryProject } from "../../registry/project-templates";
-import factoryPackage from "../../../apps/board/integrations/factory/package.json";
+import boardPackage from "../../../apps/board/package.json";
 import cliPackage from "../package.json";
 import { GATEWAYS } from "../src/types";
 import { externalGatewayFixture } from "./external-gateway";
@@ -29,18 +30,14 @@ const root = await mkdtemp(
 const cliDirectory = nodePath.join(import.meta.dir, "..");
 const cliEntry = nodePath.join(root, "cli/node_modules/chat-js/dist/index.js");
 
-const expectFactoryVersions = async (directory: string) => {
-  await Promise.all(
-    ["package.json", "integrations/factory/package.json"].map(async (file) => {
-      const manifest = parsePackageJson(
-        await Bun.file(nodePath.join(directory, file)).text()
-      );
-      expect(manifest.dependencies).toMatchObject({
-        "@vercel/board": factoryPackage.dependencies["@vercel/board"],
-        eve: factoryPackage.dependencies.eve,
-      });
-    })
+const expectBoardVersions = async (directory: string) => {
+  const manifest = parsePackageJson(
+    await Bun.file(nodePath.join(directory, "package.json")).text()
   );
+  expect(manifest.dependencies).toMatchObject({
+    "@vercel/board": boardPackage.dependencies["@vercel/board"],
+    eve: boardPackage.dependencies.eve,
+  });
 };
 
 const removeFixtureFiles = async (): Promise<void> => {
@@ -278,7 +275,7 @@ afterAll(async () => {
 });
 
 const workerFile = (directory: string, file: string) =>
-  Bun.file(nodePath.join(directory, "integrations/factory/agent", file));
+  Bun.file(nodePath.join(directory, "agent", file));
 
 it("creates a Board with Search and viewers and replays the worker and migration", async () => {
   const selection = {
@@ -327,14 +324,11 @@ it("creates a Board with Search and viewers and replays the worker and migration
   const recipe = parseAgentRecipe(
     await Bun.file(nodePath.join(cwd, recipePath)).json()
   );
-  const workerTool = "integrations/factory/agent/tools/deepResearch.ts";
+  const workerTool = "agent/tools/deepResearch.ts";
   expect(await Bun.file(nodePath.join(cwd, "agent/agent.ts")).exists()).toBe(
-    false
+    true
   );
   expect(await Bun.file(nodePath.join(cwd, workerTool)).exists()).toBe(true);
-  expect(
-    await Bun.file(nodePath.join(cwd, "agent/tools/deepResearch.ts")).exists()
-  ).toBe(false);
   expect(
     recipe.eve?.some((file) => file.path === "agent/tools/deepResearch.ts")
   ).toBe(true);
@@ -348,8 +342,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
     "chatjs/generated/installed-creation.ts",
     "chatjs/generated/installed-submit-turn.ts",
     "chatjs/generated/installed-turn-models.ts",
-    "agent/agent.ts",
-    "agent/channels/slack.ts",
+    "integrations/factory/package.json",
     "lib/eve/installed-tools.test.ts",
     "app/(chat)/chat/[chatId]/page.tsx",
     "app/api/agent-conversations/route.ts",
@@ -370,12 +363,12 @@ it("creates a Board with Search and viewers and replays the worker and migration
     "app/settings/page.tsx",
     "app/board/[[...path]]/page.tsx",
     "app/api/board/[[...path]]/route.ts",
-    "integrations/factory/lib/board/board-client.ts",
-    "integrations/factory/lib/board/factory.ts",
-    "integrations/factory/lib/board/channels.ts",
-    "integrations/factory/hosting/backend.ts",
-    "integrations/factory/hosting/sync.ts",
-    "integrations/factory/agent/channels/slack.ts",
+    "lib/board/board-client.ts",
+    "lib/board/factory.ts",
+    "lib/board/channels.ts",
+    "hosting/backend.ts",
+    "hosting/sync.ts",
+    "agent/channels/slack.ts",
   ];
   expect(
     await Promise.all(
@@ -383,7 +376,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
     )
   ).toEqual(boardFiles.map(() => true));
   expect(await installedFile("integrations/database.ts").text()).toContain(
-    "integrations/factory/lib/account-schema.ts"
+    "lib/account-schema.ts"
   );
   expect(await installedFile("app.config.ts").text()).toContain(
     'slackDelivery: "eve"'
@@ -417,7 +410,18 @@ it("creates a Board with Search and viewers and replays the worker and migration
       file.content.includes('CREATE TABLE "EveChat"')
     )
   ).toBe(false);
-  await expectFactoryVersions(cwd);
+  await expectBoardVersions(cwd);
+  const sandbox = installedFile("agent/sandbox.ts");
+  const originalSandbox = await sandbox.text();
+  const rejectSandbox = async (...args: string[]) => {
+    await rejects(
+      run(cwd, ["node", cliEntry, "add", ...args, "--overwrite", "--yes"]),
+      /does not support a selectable sandbox/u
+    );
+    expect(await sandbox.text()).toBe(originalSandbox);
+  };
+  await rejectSandbox("--sandbox-provider", "docker");
+  await rejectSandbox("@chatjs/docker-sandbox");
   await run(cwd, ["bun", "run", "test:types"]);
   await run(cwd, ["bun", "run", "lint"]);
 
@@ -437,9 +441,9 @@ it("creates a Board with Search and viewers and replays the worker and migration
   }
   const replay = nodePath.join(root, replayName);
   expect(await Bun.file(nodePath.join(replay, "agent/agent.ts")).exists()).toBe(
-    false
+    true
   );
-  await expectFactoryVersions(replay);
+  await expectBoardVersions(replay);
   expect(await Bun.file(nodePath.join(replay, workerTool)).text()).toBe(
     await Bun.file(nodePath.join(cwd, workerTool)).text()
   );
@@ -500,9 +504,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
     await Bun.file(nodePath.join(minimal, "app.config.ts")).text()
   ).toContain('slackDelivery: "board"');
   expect(
-    await Bun.file(
-      nodePath.join(minimal, "integrations/factory/agent/channels/slack.ts")
-    ).exists()
+    await Bun.file(nodePath.join(minimal, "agent/channels/slack.ts")).exists()
   ).toBe(false);
   const emptyUi = await Bun.file(nodePath.join(minimal, search)).text();
   expect(emptyUi).toContain("installedAppPlugins: readonly UiPlugin[] = []");
@@ -541,6 +543,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   );
   expect(await exists(chatSearch)).toBe(false);
   await run(minimal, ["bun", "run", "test:types"]);
+  await verifyBoardExtensions(root, minimal, cliEntry);
 });
 
 const gatewaySource = (gateway: string): string => {
@@ -644,9 +647,6 @@ const toolArguments = (gateway: string): string[] => {
 };
 
 const verifyGatewayInstallation = async (cwd: string, gateway: string) => {
-  expect(
-    await Bun.file(nodePath.join(cwd, "agent/tools/deepResearch.ts")).exists()
-  ).toBe(false);
   if (gateway === "vercel") {
     const beforeGateway = await readFile(
       nodePath.join(cwd, "chatjs/providers/gateway-defaults.ts"),

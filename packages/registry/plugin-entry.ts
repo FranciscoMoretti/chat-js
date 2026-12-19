@@ -121,13 +121,14 @@ const pluginEntries = [
 
 export type PluginEntry = (typeof pluginEntries)[number]["file"];
 
-export const hasPluginEntry = (
-  plugin: Pick<PluginDefinition, "id" | "files" | "sessionAuthenticator">,
-  file: PluginEntry
-): boolean =>
-  file === "session-profile.ts"
-    ? plugin.sessionAuthenticator !== undefined
-    : plugin.files.includes(`chatjs/plugins/${plugin.id}/${file}`);
+type EntrySource = Pick<
+  PluginDefinition,
+  | "id"
+  | "files"
+  | "sessionAuthenticator"
+  | "requiresHost"
+  | "requiresCapabilities"
+>;
 
 export const pluginEntriesForHost = (conversation: boolean) =>
   pluginEntries.filter(({ web }) => conversation || web === true);
@@ -140,11 +141,46 @@ export const requiredPluginHost = (
   plugin.requiresHost ??
   ((plugin.requiresCapabilities?.length ?? 0) > 0 ? undefined : "conversation");
 
-export const pluginConventions = (plugin: PluginDefinition) =>
-  pluginEntriesForHost(requiredPluginHost(plugin) === "conversation");
+const legacyEntry = "chat-ui.ts";
 
-export const pluginRoutes = (plugin: PluginDefinition) =>
-  pluginConventions(plugin).filter(({ file }) => hasPluginEntry(plugin, file));
+export const reservedPluginFiles = [
+  ...pluginEntries.map(({ file }) => file),
+  legacyEntry,
+];
+
+export const pluginRoutes = (plugin: EntrySource) => {
+  const root = `chatjs/plugins/${plugin.id}/`;
+  const files = new Set(plugin.files);
+  if (files.has(root + legacyEntry)) {
+    throw new Error(
+      `${plugin.id}: rename chat-ui.ts (chatUi) to app-ui.ts (appUi) for this release.`
+    );
+  }
+  if (
+    files.has(`${root}session-profile.ts`) &&
+    plugin.sessionAuthenticator === undefined
+  ) {
+    throw new Error(
+      `${plugin.id}: session-profile.ts requires sessionAuthenticator. Declare the authenticator or move this helper into a subdirectory.`
+    );
+  }
+  const conversation = requiredPluginHost(plugin) === "conversation";
+  return pluginEntries.filter(({ file, web }) => {
+    const present =
+      file === "session-profile.ts"
+        ? plugin.sessionAuthenticator !== undefined
+        : files.has(root + file);
+    if (present && web !== true && !conversation) {
+      throw new Error(
+        `${plugin.id}: ${file} is reserved for plugins with requiresHost: "conversation". Move ordinary helpers into a subdirectory.`
+      );
+    }
+    return present;
+  });
+};
+
+export const hasPluginEntry = (plugin: EntrySource, file: PluginEntry) =>
+  pluginRoutes(plugin).some((route) => route.file === file);
 
 export const entryExports = (file: PluginEntry): readonly string[] => {
   const convention = pluginEntries.find((candidate) => candidate.file === file);

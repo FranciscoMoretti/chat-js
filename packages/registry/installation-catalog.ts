@@ -1,3 +1,4 @@
+import { pluginRoutes } from "./plugin-entry";
 import { resolveInfrastructure } from "./infrastructure";
 import {
   storageFields,
@@ -39,7 +40,10 @@ const parseDefinition = (input: unknown, name: string): Definition => {
     .parse(input);
   switch (kind) {
     case "plugin": {
-      return pluginDefinitionSchema.parse(input);
+      const plugin = pluginDefinitionSchema.parse(input);
+      // Reject invalid scopes while reading metadata, before Create renders an item.
+      pluginRoutes(plugin);
+      return plugin;
     }
     case "tool": {
       return toolDefinitionSchema.parse(input);

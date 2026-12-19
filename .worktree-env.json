@@ -48,7 +48,7 @@
       "exports": {
         "APP_URL": "{url}",
         "PORT": "{port}",
-        "FACTORY_WORKER_PORT": "{apps.boardWorker.port}"
+        "WORKER_PORT": "{apps.boardWorker.port}"
       }
     },
     "boardWorker": {

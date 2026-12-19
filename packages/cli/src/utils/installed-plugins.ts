@@ -1,4 +1,4 @@
-import { pluginConventions } from "../../../registry/plugin-entry";
+import { reservedPluginFiles } from "../../../registry/plugin-entry";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -47,9 +47,9 @@ export const discoverPluginEntries = async (
       names.add(path.basename(file));
     }
   }
-  const extra = pluginConventions(definition)
-    .filter(({ file }) => names.has(file) && file !== "session-profile.ts")
-    .map(({ file }) => `${root}/${file}`)
+  const extra = reservedPluginFiles
+    .filter((file) => names.has(file) && file !== "session-profile.ts")
+    .map((file) => `${root}/${file}`)
     .filter((file) => !definition.files.includes(file));
   if (extra.length === 0) {
     return definition;

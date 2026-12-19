@@ -82,7 +82,7 @@ describe("buildConfigTs", (): void => {
       expect(output).not.toContain(`\n  ${field}:`);
     }
     expect(output).not.toContain("desktopApp");
-    expect(output).toContain("parallelResponses: true");
+    expect(output).not.toContain("parallelResponses");
     expect(output).not.toContain("documents: {");
     expect(output).not.toContain("codeExecution: {");
     expect(output).not.toContain("attachments: false");

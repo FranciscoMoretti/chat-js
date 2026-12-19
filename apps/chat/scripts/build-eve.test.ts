@@ -1,5 +1,4 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { workerRoot } from "../lib/eve/worker-root";
 import { workerCli } from "./worker-cli.mts";
 
 const spawn = vi.hoisted(() => vi.fn());
@@ -47,9 +46,7 @@ it.each([
       commands.map((command) => [
         process.execPath,
         command,
-        command === compile
-          ? { stdio: "inherit", cwd: workerRoot }
-          : { stdio: "inherit" },
+        command === compile ? { stdio: "inherit" } : { stdio: "inherit" },
       ])
     );
   }

@@ -6,7 +6,8 @@ import { preflight } from "./preflight";
 
 const planToolConfig = async (
   cwd: string,
-  definitions: readonly ReadonlyInput<ToolDefinition>[]
+  definitions: readonly ReadonlyInput<ToolDefinition>[],
+  proposed?: ReadonlyMap<string, string>
 ): Promise<string> => {
   const configs = definitions.flatMap((definition) =>
     definition.config ? [{ id: definition.id, key: definition.config.key }] : []
@@ -24,7 +25,10 @@ const planToolConfig = async (
   await preflight(cwd, targets);
   await Promise.all(
     targets.map(async (target): Promise<void> => {
-      await readFile(path.join(cwd, target), "utf-8");
+      const file = path.join(cwd, target);
+      if (proposed?.has(file) !== true) {
+        await readFile(file, "utf-8");
+      }
     })
   );
   return `${configs.map(({ id }, index) => `import { configSchema as config${index} } from "@/chatjs/tools/${id}/configuration-schema";`).join("\n")}\n\nexport const installedToolConfig = {\n${configs.map(({ key }, index) => `  ${key}: config${index},`).join("\n")}\n};\n`;

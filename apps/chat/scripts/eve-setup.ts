@@ -1,6 +1,5 @@
 import { assertPostgresLifecycleCompatibility } from "@/lib/eve/lifecycle/postgres/compatibility";
 import { config } from "dotenv";
-import { workerRoot } from "../lib/eve/worker-root";
 import { statSync } from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -65,12 +64,12 @@ const prepareEveSetupContext = (): {
 } => {
   const mode = readSetupMode();
   if (
-    statSync(path.join(workerRoot, "agent", "agent.ts"), {
+    statSync(path.join("agent", "agent.ts"), {
       throwIfNoEntry: false,
     })?.isFile() !== true
   ) {
     throw new Error(
-      `ChatJS setup could not find the starter agent in ${workerRoot}.`
+      `ChatJS setup could not find the starter agent at agent/agent.ts.`
     );
   }
   const setup = resolveEveSetup(

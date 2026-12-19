@@ -1,6 +1,6 @@
 import { ownRepo } from "../github.ts";
 import { projectName } from "../project.ts";
-import { factoryWorkerSecret, usesBoardServiceAuth } from "../local-board.ts";
+import { boardWakeSecret, usesBoardServiceAuth } from "../local-board.ts";
 
 // Who the agent is on the board: this deployment, writing as itself. It has no profile of its own,
 // so the board, and Slack, show it by its Vercel project's name and not as a name "via" that project.
@@ -36,7 +36,7 @@ export const ownToken = async (): Promise<string | null> => {
 };
 
 export const wakeToken = async () =>
-  usesBoardServiceAuth() ? (factoryWorkerSecret() ?? null) : await ownToken();
+  usesBoardServiceAuth() ? (boardWakeSecret() ?? null) : await ownToken();
 
 export const boardInternalOrigin = () =>
   (process.env.FACTORY_BOARD_ORIGIN ?? "") || ORIGIN;

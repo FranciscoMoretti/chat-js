@@ -1,9 +1,9 @@
 import { vercelOidc } from "eve/channels/auth";
 import type { AuthFn } from "eve/channels/auth";
 import {
-  factoryPrincipal,
+  workerPrincipal,
   selfHostedBoard,
-  verifyFactoryWake,
+  verifyBoardWake,
 } from "../../lib/local-board";
 
 import { defaultEveAuth, eveChannel } from "eve/channels/eve";
@@ -20,16 +20,13 @@ import { authenticatedBoardThread, wakeContext } from "../lib/board";
 
 const boardService: AuthFn = (request) => {
   const auth = request.headers.get("authorization");
-  if (
-    auth?.startsWith("Bearer ") !== true ||
-    !verifyFactoryWake(auth.slice(7))
-  ) {
+  if (auth?.startsWith("Bearer ") !== true || !verifyBoardWake(auth.slice(7))) {
     return null;
   }
   return {
-    principalId: factoryPrincipal,
+    principalId: workerPrincipal,
     principalType: "service",
-    authenticator: "factory-board",
+    authenticator: "board",
     attributes: {},
   };
 };

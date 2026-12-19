@@ -73,7 +73,7 @@ const pluginProgram = (cwd: string, proposed: ReadonlyMap<string, string>) => {
   return { program, host };
 };
 
-const checkPluginTypes = (
+export const checkPluginTypes = (
   cwd: string,
   files: ReadonlyMap<string, string>
 ): void => {
@@ -81,7 +81,7 @@ const checkPluginTypes = (
   const diagnostics = ts.getPreEmitDiagnostics(program);
   if (diagnostics.length) {
     throw new Error(
-      `The proposed app does not type-check. Resolve these errors in your app or choose a compatible plugin release before upgrading.\n${ts.formatDiagnostics(diagnostics, host)}`
+      `The proposed app does not type-check. Resolve these errors in your app or choose a compatible plugin release before installing.\n${ts.formatDiagnostics(diagnostics, host)}`
     );
   }
 };

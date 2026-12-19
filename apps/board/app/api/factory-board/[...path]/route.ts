@@ -1,11 +1,11 @@
-import { factory } from "@/integrations/factory/lib/board/factory";
-import { boardAccount } from "@/integrations/factory/lib/board-account";
-import { boardMembership } from "@/integrations/factory/lib/board-membership";
+import { factory } from "@/lib/board/factory";
+import { boardAccount } from "@/lib/board-account";
+import { boardMembership } from "@/lib/board-membership";
 import {
   boardOriginResponse,
   boardWriteOriginMatches,
-} from "@/integrations/factory/lib/board-origin";
-import { channel } from "@/integrations/factory/lib/project";
+} from "@/lib/board-origin";
+import { channel } from "@/lib/project";
 import { auth } from "@/lib/auth";
 
 export const maxDuration = 300;
