@@ -10,6 +10,7 @@ import type {
 } from "../../../registry/applications";
 import { electronPlugin } from "../../../registry/installation";
 import type { PluginDefinition } from "../../../registry/metadata";
+import { localImportTarget } from "../../../registry/src/ownership-imports";
 import { pluginRoutes } from "../../../registry/plugin-entry";
 import { diagnostics, hasValueExport } from "../authoring/entries";
 import { electronInstalled } from "./electron-target";
@@ -33,7 +34,7 @@ export const planSync = async (cwd: string, app: WebApplicationId) => {
   return { files, plugins };
 };
 
-// Only parse local plugin source. A check must never load a plugin or its runtime dependencies.
+// Follow re-exports into local app source without executing any plugin code.
 const checkPluginEntries = (
   cwd: string,
   plugins: readonly PluginDefinition[]
@@ -52,30 +53,29 @@ const checkPluginEntries = (
     ...projectConfig(cwd).options,
     noEmit: true,
     noLib: true,
+    noResolve: false,
     types: [],
     allowJs: true,
   };
   const host = ts.createCompilerHost(options);
-  const root = path.join(cwd, "chatjs/plugins") + path.sep;
   const program = ts.createProgram(
     routes.map(({ file }) => path.join(cwd, file)),
     options,
     {
       ...host,
       getSourceFile: (file, ...args) =>
-        path.normalize(file).startsWith(root)
-          ? host.getSourceFile(file, ...args)
-          : undefined,
+        localImportTarget(path.relative(cwd, file)) === undefined
+          ? undefined
+          : host.getSourceFile(file, ...args),
     }
   );
-  const checker = program.getTypeChecker();
   for (const { file, names, id } of routes) {
     const source = program.getSourceFile(path.join(cwd, file));
     if (source) {
       diagnostics(program.getSyntacticDiagnostics(source));
     }
     for (const name of names) {
-      if (!hasValueExport(checker, source, name)) {
+      if (!hasValueExport(program, source, name)) {
         throw new Error(
           `${id}: restore the runtime export ${name} in ${file} before syncing.`
         );

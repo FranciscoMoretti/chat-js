@@ -457,6 +457,8 @@ The generator selects at most one contribution per entry. The composer renders `
 
 Signed-in composers import `TurnModelPicker` from `chatjs/generated/installed-turn-models.ts`. Edit the selected plugin’s `conversation/turn-models.ts` to customize it. Create offers **No picker**, **Single model**, and **Parallel Responses**. No picker submits with the app’s effective default model. The other choices use a static re-export of the installed picker.
 
+A single-model plugin can supply its own `TurnModelPicker` and re-export `selectedModelIds`, `editSelection`, `operationModelSelection` and `PendingResponseCards` from `@/lib/eve/default-turn-models`. These helpers read a single selection and the saved operation’s model. They leave edit selection unset and render no pending cards. Importing the generated picker registration from a plugin would create a cycle.
+
 Throw `CreationConflictError` from `@/chatjs/core/chat/contracts` if creation is unresolved. Keep the same operation ID for reconciliation. A definitive `CreationRejectedError` permits draft recovery.
 
 Import `TurnContribution` and `CreationContribution` from `@/lib/conversations/creation-contract`. Return `{ status: "declined" }` before doing any work to let Chat handle the operation. A turn contribution receives only the fork destination for the selected branch. After a successful fork return `{ status: "handled" }`. Steering continues directly to the running session.

@@ -199,6 +199,12 @@ export const testChatPluginSelections = (
       if (!pickerPresets.has(selection)) {
         await run(cwd, ["node", cliEntry, "add", selection, "--yes"]);
       }
+      if (selection === "model-picker") {
+        // Creating the default preset skips the host import check used by add.
+        await run(cwd, ["node", cliEntry, "remove", selection, "--yes"]);
+        await run(cwd, ["node", cliEntry, "add", selection, "--yes"]);
+        await run(cwd, ["node", cliEntry, "sync", "--check"]);
+      }
       // Checking the actual tree prevents a copied reference preset from masking
       // accidental imports of an omitted plugin during compilation.
       expect(existsSync(path.join(cwd, "app/(chat)/share/[id]/page.tsx"))).toBe(

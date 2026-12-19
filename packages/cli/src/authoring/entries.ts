@@ -19,10 +19,11 @@ export const diagnostics = (issues: readonly ts.Diagnostic[]) => {
 };
 
 export const hasValueExport = (
-  checker: ts.TypeChecker,
+  program: ts.Program,
   source: ts.SourceFile | undefined,
   name: string
 ) => {
+  const checker = program.getTypeChecker();
   const symbol = source && checker.getSymbolAtLocation(source);
   const entry =
     symbol &&
@@ -49,7 +50,13 @@ export const hasValueExport = (
       }
       // A locally renamed type can look like a value at the final re-export.
       const target = checker.getAliasedSymbol(entry);
-      return !target.declarations || target.valueDeclaration !== undefined;
+      // Isolated authoring checks have no host tree. Installed checks must
+      // resolve the re-export to a real value before accepting it.
+      return (
+        target.valueDeclaration !== undefined ||
+        (program.getCompilerOptions().noResolve === true &&
+          !target.declarations)
+      );
     }) === true
   );
 };
@@ -108,10 +115,9 @@ export const checkEntries = (
     getSourceFile: (file) => sources.get(file),
   });
   diagnostics(program.getSyntacticDiagnostics());
-  const checker = program.getTypeChecker();
   const requireExport = (file: string, name: string) => {
     const source = program.getSourceFile(`~/${file}`);
-    if (!hasValueExport(checker, source, name)) {
+    if (!hasValueExport(program, source, name)) {
       throw new Error(`${item.name}: expected export ${name} in ${file}`);
     }
   };

@@ -52,14 +52,15 @@ Use [registry check with a target](/registry/create#check-an-installed-app) agai
 
 ## Sessions and tools
 
-| Import from                                 | Named exports             |
-| ------------------------------------------- | ------------------------- |
-| `@/lib/eve/account-branch`                  | `resolveAccountBranch`    |
-| `@/lib/eve/readiness`                       | `assertAgentConfigured`   |
-| `@/lib/eve/session-identity`                | `isAccountSession`        |
-| `@/lib/eve/tool-image-context` (tools only) | `readToolImages`          |
-| `@/lib/eve/tool-model-output` (tools only)  | `toolResultToModelOutput` |
-| `@/lib/eve/turn-tools`                      | `allowRemoteTools`        |
+| Import from | Named exports |
+| --- | --- |
+| `@/lib/eve/account-branch` | `resolveAccountBranch` |
+| `@/lib/eve/default-turn-models` | `selectedModelIds`, `editSelection`, `operationModelSelection`, `PendingResponseCards` |
+| `@/lib/eve/readiness` | `assertAgentConfigured` |
+| `@/lib/eve/session-identity` | `isAccountSession` |
+| `@/lib/eve/tool-image-context` (tools only) | `readToolImages` |
+| `@/lib/eve/tool-model-output` (tools only) | `toolResultToModelOutput` |
+| `@/lib/eve/turn-tools` | `allowRemoteTools` |
 
 ## Configuration
 

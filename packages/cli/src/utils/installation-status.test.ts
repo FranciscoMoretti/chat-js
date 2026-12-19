@@ -532,6 +532,8 @@ export const appUi = [slot(action, View)];`
       { path: missing, state: "missing" },
     ]);
     expect(await snapshot(root)).toEqual(changed);
+    await put(root, stale, files.get(stale) ?? "");
+    await put(root, missing, files.get(missing) ?? "");
     await put(
       root,
       entry,
@@ -540,6 +542,12 @@ export const appUi = [slot(action, View)];`
     const invalid = await runSyncCheck(root);
     expect(invalid.exit).toBe(1);
     expect(invalid.messages).toContain(`runtime export appUi in ${entry}`);
+    await put(root, entry, 'export { view as appUi } from "./view";');
+    const unresolved = await runSyncCheck(root);
+    expect(unresolved.exit).toBe(1);
+    expect(unresolved.messages).toContain(`runtime export appUi in ${entry}`);
+    await put(root, "chatjs/plugins/alpha/view.ts", "export const view = [];");
+    expect(await runSyncCheck(root)).toMatchObject({ exit: 0 });
   },
   CLI_PROCESS_TEST_TIMEOUT_MS
 );

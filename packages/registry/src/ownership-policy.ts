@@ -15,6 +15,12 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
       "videoModelSchema",
     ],
     "lib/eve/session-identity.ts": ["isAccountSession"],
+    "lib/eve/default-turn-models.ts": [
+      "selectedModelIds",
+      "editSelection",
+      "operationModelSelection",
+      "PendingResponseCards",
+    ],
     "lib/conversations/start-conversation.ts": ["startConversation"],
     "lib/conversations/project-creation.ts": ["projectCreationScope"],
     "lib/eve/model-selection.ts": [
