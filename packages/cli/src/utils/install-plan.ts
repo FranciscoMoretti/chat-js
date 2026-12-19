@@ -180,7 +180,7 @@ const installPlan = async (
     );
     if (unprotected.length > NO_INFERRED_DESTINATIONS) {
       throw new Error(
-        `Cannot safely overwrite inferred installer destinations: ${unprotected.join(", ")}. Give these registry files explicit ~/ targets before combining them with provider installation or --overwrite. No source was installed.`
+        `Cannot safely overwrite inferred installer destinations: ${unprotected.join(", ")}. Install plugins and providers separately, or give these registry files explicit ~/ targets before combining them with provider installation or --overwrite. No source was installed.`
       );
     }
   }

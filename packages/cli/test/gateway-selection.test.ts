@@ -1,3 +1,5 @@
+import type { z } from "zod";
+import type { installationSelectionSchema } from "../../registry/installation";
 import { applicationExportProbe } from "../../registry/test/application-exports";
 import { testBoardPluginSelections } from "./board/plugin-selection";
 import {
@@ -332,6 +334,42 @@ it("creates a Board with only the Slack mirror and no direct channel", async () 
   await run(cwd, ["bun", "run", "test:types"]);
 });
 
+type BoardInput = z.input<typeof installationSelectionSchema>;
+
+const boardRegistration = "chatjs/generated/installed-app-ui.ts";
+const chatSearch = "chatjs/plugins/search/search-schema.ts";
+const uploadRoot = "chatjs/plugins/attachment-uploads";
+const picker = `${uploadRoot}/use-attachment-picker.ts`;
+
+const createBoard = async (directory: string, app: BoardInput) => {
+  await run(root, [
+    "node",
+    cliEntry,
+    "create",
+    directory,
+    "--yes",
+    "--installation",
+    JSON.stringify(app),
+    "--",
+    "--base",
+    "ui-sdk",
+  ]);
+};
+
+const createMinimalBoard = async (name: string) => {
+  await createBoard(name, {
+    app: { kind: "board", backend: "managed" },
+    hosting: { target: "vercel" },
+    storage: { source: "memory" },
+    gateway: "openai-compatible",
+    agent: { reasoning: "low", defaultTools: false },
+    channels: [],
+    eve: [],
+    plugins: [],
+  });
+  return nodePath.join(root, name);
+};
+
 it("creates a Board with Search and viewers and replays the worker and migration", async () => {
   const selection = {
     app: {
@@ -345,28 +383,14 @@ it("creates a Board with Search and viewers and replays the worker and migration
     gateway: "openai-compatible",
     storage: { source: "fs" },
     plugins: ["search", "image-viewer", "video-viewer"],
-  };
+  } satisfies BoardInput;
   const name = "board-installed";
   const replayName = "board-replayed";
   const cwd = nodePath.join(root, name);
-  const create = async (directory: string, app: typeof selection) => {
-    await run(root, [
-      "node",
-      cliEntry,
-      "create",
-      directory,
-      "--yes",
-      "--installation",
-      JSON.stringify(app),
-      "--",
-      "--base",
-      "ui-sdk",
-    ]);
-  };
   const originalEveRegistryUrl = process.env.CHATJS_EVE_REGISTRY_URL;
   process.env.CHATJS_EVE_REGISTRY_URL = `http://127.0.0.1:${registryServer.port}/eve/{name}.json`;
   try {
-    await create(name, selection);
+    await createBoard(name, selection);
   } finally {
     if (originalEveRegistryUrl === undefined) {
       delete process.env.CHATJS_EVE_REGISTRY_URL;
@@ -433,8 +457,6 @@ it("creates a Board with Search and viewers and replays the worker and migration
     "lib/account-schema.ts"
   );
   expect(await installedFile("CHANNELS.md").text()).toContain("Slack");
-  const search = "chatjs/generated/installed-app-ui.ts";
-  const chatSearch = "chatjs/plugins/search/search-schema.ts";
   expect(await Bun.file(nodePath.join(cwd, "app.config.ts")).text()).toContain(
     'boardBackend: "postgres"'
   );
@@ -443,9 +465,9 @@ it("creates a Board with Search and viewers and replays the worker and migration
   );
   const deployment = await Bun.file(nodePath.join(cwd, "vercel.json")).text();
   expect(deployment).not.toContain("experimentalTriggers");
-  expect(await Bun.file(nodePath.join(cwd, search)).text()).toContain(
-    "plugins/search/app-ui"
-  );
+  expect(
+    await Bun.file(nodePath.join(cwd, boardRegistration)).text()
+  ).toContain("plugins/search/app-ui");
   expect(await Bun.file(nodePath.join(cwd, chatSearch)).exists()).toBe(false);
   expect(await installedFile("integrations/board/slots.tsx").exists()).toBe(
     true
@@ -502,8 +524,8 @@ it("creates a Board with Search and viewers and replays the worker and migration
   expect(await Bun.file(nodePath.join(replay, workerTool)).text()).toBe(
     await Bun.file(nodePath.join(cwd, workerTool)).text()
   );
-  expect(await Bun.file(nodePath.join(replay, search)).text()).toBe(
-    await Bun.file(nodePath.join(cwd, search)).text()
+  expect(await Bun.file(nodePath.join(replay, boardRegistration)).text()).toBe(
+    await Bun.file(nodePath.join(cwd, boardRegistration)).text()
   );
   await Promise.all(
     (recipe.artifacts ?? []).map(async (artifact) => {
@@ -513,22 +535,9 @@ it("creates a Board with Search and viewers and replays the worker and migration
     })
   );
 
-  const plain = "board-without-search";
-  await create(plain, {
-    ...selection,
-    app: {
-      kind: "board",
-      backend: "managed",
-    },
-    hosting: { target: "vercel" },
-    storage: { source: "memory" },
-    channels: [],
-    eve: [],
-    plugins: [],
-  });
-  const minimal = nodePath.join(root, plain);
+  const minimal = await createMinimalBoard("board-without-search");
   const ghOnly = "board-github";
-  await create(ghOnly, {
+  await createBoard(ghOnly, {
     ...selection,
     channels: [],
     eve: ["integration/board-github"],
@@ -628,17 +637,12 @@ it("creates a Board with Search and viewers and replays the worker and migration
   expect(
     await Bun.file(nodePath.join(minimal, "agent/channels/slack.ts")).exists()
   ).toBe(false);
-  const emptyUi = await Bun.file(nodePath.join(minimal, search)).text();
+  const emptyUi = await Bun.file(
+    nodePath.join(minimal, boardRegistration)
+  ).text();
   expect(emptyUi).toContain("installedAppPlugins: readonly UiPlugin[] = []");
   expect(emptyUi).not.toContain("plugins/search");
-  await verifyDesktopLifecycle(minimal, cliEntry);
-  const uploadRoot = "chatjs/plugins/attachment-uploads";
-  const picker = `${uploadRoot}/use-attachment-picker.ts`;
   expect(await installedFile(picker).exists()).toBe(false);
-  const boardSearch = "chatjs/plugins/search/board-search.tsx";
-  const sharedSearch = "chatjs/ui/search/use-search.ts";
-  const exists = async (file: string) =>
-    await Bun.file(nodePath.join(minimal, file)).exists();
   expect(
     await installedFile("chatjs/plugins/image-viewer/image-modal.tsx").exists()
   ).toBe(true);
@@ -647,6 +651,15 @@ it("creates a Board with Search and viewers and replays the worker and migration
       "chatjs/plugins/video-viewer/viewer-action.tsx"
     ).exists()
   ).toBe(true);
+}, 300_000);
+
+it("creates a Board and verifies plugin removal, reinstall and external extensions", async () => {
+  const minimal = await createMinimalBoard("board-plugin-lifecycle");
+  await verifyDesktopLifecycle(minimal, cliEntry);
+  const boardSearch = "chatjs/plugins/search/board-search.tsx";
+  const sharedSearch = "chatjs/ui/search/use-search.ts";
+  const exists = async (file: string) =>
+    await Bun.file(nodePath.join(minimal, file)).exists();
   expect(await exists(picker)).toBe(false);
   await run(minimal, ["node", cliEntry, "add", "attachment-uploads", "--yes"]);
   expect(await exists(picker)).toBe(true);
@@ -726,7 +739,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   expect(await exists(feedbackRoute)).toBe(true);
   const markdown = async (command: "add" | "remove", id: string) => {
     await run(minimal, ["node", cliEntry, command, id, "--yes"]);
-    const ui = await Bun.file(nodePath.join(minimal, search)).text();
+    const ui = await Bun.file(nodePath.join(minimal, boardRegistration)).text();
     expect(ui.includes(`plugins/${id}/app-ui`)).toBe(command === "add");
     expect(await exists(`chatjs/plugins/${id}/app-ui.ts`)).toBe(
       command === "add"
@@ -755,9 +768,9 @@ it("creates a Board with Search and viewers and replays the worker and migration
   expect(await exists(sharedSearch)).toBe(false);
   await run(minimal, ["node", cliEntry, "add", "@chatjs/search", "--yes"]);
   await run(minimal, ["node", cliEntry, "sync"]);
-  expect(await Bun.file(nodePath.join(minimal, search)).text()).toContain(
-    "plugins/search/app-ui"
-  );
+  expect(
+    await Bun.file(nodePath.join(minimal, boardRegistration)).text()
+  ).toContain("plugins/search/app-ui");
   expect(await exists(chatSearch)).toBe(false);
   await reinstallBoardPlugins(minimal, cliEntry);
   await run(minimal, ["bun", "run", "test:types"]);
@@ -1109,19 +1122,23 @@ assert.equal(await files.exists("test.txt"), false);
       await run(cwd, ["bun", "verify-storage.ts"]);
     }
     if (gateway === "openai") {
-      // A patch to the active provider preserves the region selected at create.
-      await run(cwd, [
-        "node",
-        cliEntry,
-        "add",
-        "--plugin",
-        "model-preferences",
+      const storagePatch = [
         "--storage-provider",
         "s3",
         "--storage-config",
         '{"bucket":"updated"}',
-        "--yes",
-      ]);
+      ];
+      const add = async (...args: string[]) => {
+        await run(cwd, ["node", cliEntry, "add", ...args, "--yes"]);
+      };
+      // Provider replacement cannot overwrite inferred shadcn destinations.
+      await rejects(
+        add("--plugin", "model-preferences", ...storagePatch),
+        /Cannot safely overwrite inferred installer destinations/u
+      );
+      await add("--plugin", "model-preferences");
+      // A patch to the active provider preserves the region selected at create.
+      await add(...storagePatch);
       const options = await readFile(
         nodePath.join(cwd, "chatjs/providers/storage-options.ts"),
         "utf-8"

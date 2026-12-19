@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.24
+
+Provide Board integrations for message reactions, device notifications and Search. Keep plugin routes, data and optional UI with the features that use them. Recheck workspace access before saving uploads or generated results. Pair with `chat-js@1.0.0-beta.16`.
+
 ## 0.2.0-beta.23
 
 Share Search, uploads, file viewers, Markdown extensions, private Feedback, AI Titles, Follow-up Suggestions and Desktop across Chat and Board. Declare app integrations in registry metadata. Pair with `chat-js@1.0.0-beta.15`.

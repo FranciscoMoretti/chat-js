@@ -42,14 +42,15 @@ try {
       const db = postgres(databaseUrl);
       try {
         const failures: string[] = [];
-        const page = await browser.newPage({
+        // Playwright's request client under Bun can stall after receiving
+        // gzip response headers. Check the same payloads without compression.
+        const pageOptions = {
           baseURL: board.url,
+          extraHTTPHeaders: { "Accept-Encoding": "identity" },
           viewport: { width: 1440, height: 920 },
-        });
-        const member = await browser.newPage({
-          baseURL: board.url,
-          viewport: { width: 1440, height: 920 },
-        });
+        };
+        const page = await browser.newPage(pageOptions);
+        const member = await browser.newPage(pageOptions);
         for (const tab of [page, member]) {
           tab.setDefaultTimeout(15_000);
           // The first page after each restart includes Next's cold compilation.

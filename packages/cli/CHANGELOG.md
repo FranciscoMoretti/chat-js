@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.16
+
+Generate Board with a searchable workspace, threaded Activity, Inbox, tasks and an optional Electron companion. Chat, Board and standalone projects use a single root EVE worker. Install and remove features through documented plugin slots and APIs. Uses registry `0.2.0-beta.24`.
+
 ## 1.0.0-beta.15
 
 Create a shared Board workspace with members, channels, tasks and a thread-aware EVE agent. Choose optional plugins, desktop support and repository integrations. Board, Chat and third-party plugins use the same public app selection and slot contracts. Uses registry `0.2.0-beta.23`.
