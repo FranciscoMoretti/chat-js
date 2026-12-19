@@ -1,9 +1,9 @@
 import type { PgSelectBase, PgSelectWithout } from "drizzle-orm/pg-core";
 import type { GetSelectTableName } from "drizzle-orm/query-builders/select.types";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { updateOwnedChat } from "@/lib/db/update-owned-chat";
-import { eveChat, eveConversation } from "@/lib/db/schema";
+import { ownedChatForRoute } from "@/lib/db/owned-chats";
 import { project, eveChatProject } from "./project-schema";
 
 const hasQueryRow: (row: unknown) => boolean = Boolean;
@@ -130,6 +130,7 @@ const getEveConversationProject = async (
   typeof project.$inferSelect,
   "id" | "instructions" | "name" | "icon" | "iconColor"
 > | null> => {
+  const chat = ownedChatForRoute(ownerId, routeId, "membership");
   const [assigned] = await db
     .select({
       id: project.id,
@@ -138,34 +139,17 @@ const getEveConversationProject = async (
       instructions: project.instructions,
       name: project.name,
     })
-    .from(eveChat)
-    .leftJoin(
-      eveConversation,
-      and(
-        eq(eveConversation.chatId, eveChat.id),
-        eq(eveConversation.ownerId, eveChat.ownerId),
-        eq(eveConversation.id, routeId)
-      )
-    )
+    .from(chat)
     .innerJoin(
       eveChatProject,
       and(
-        eq(eveChatProject.chatId, eveChat.id),
-        eq(eveChatProject.ownerId, eveChat.ownerId)
+        eq(eveChatProject.chatId, chat.chatId),
+        eq(eveChatProject.ownerId, ownerId)
       )
     )
-    .innerJoin(project, eq(project.id, eveChatProject.projectId))
-    .where(
-      and(
-        eq(eveChat.ownerId, ownerId),
-        or(eq(eveChat.id, routeId), eq(eveConversation.id, routeId)),
-        sql`exists (
-          select 1 from "EveConversation" member
-          where member."chatId" = ${eveChat.id}
-            and member."ownerId" = ${ownerId}
-            and member."state" in ('creating', 'bound', 'uncertain')
-        )`
-      )
+    .innerJoin(
+      project,
+      and(eq(project.id, eveChatProject.projectId), eq(project.userId, ownerId))
     );
   return assigned ?? null;
 };

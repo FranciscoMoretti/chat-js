@@ -13,8 +13,8 @@ import {
   readCreationFollowUp,
   readCreationRequest,
   saveCreationFollowUp,
-} from "@/lib/eve/pending-create";
-import { CreationRejectedError } from "@/lib/eve/creation-contract";
+} from "@/lib/conversations/pending-create";
+import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import { mount, unmount } from "@/tests/visual/primitive-mount";
 
 import "@/tests/visual/sandbox.css";
@@ -25,7 +25,7 @@ const runtime = vi.hoisted(() => ({
   setAttachments: vi.fn(),
 }));
 afterEach(() => vi.clearAllMocks());
-vi.mock("@/lib/eve/resolve-creation-request", () => ({
+vi.mock("@/lib/conversations/resolve-creation-request", () => ({
   resolveCreationRequest: runtime.resolve,
 }));
 vi.mock(import("@/components/eve/eve-logical-context"), async (original) => ({

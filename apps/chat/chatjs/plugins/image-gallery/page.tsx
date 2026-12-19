@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { auth } from "@/lib/auth";
+import { getAccountUserId } from "@/lib/account-session";
 import { setImageFavorite } from "./favorite-actions";
 import { Gallery } from "./gallery";
 import { listImages } from "./queries";
@@ -17,8 +17,8 @@ interface GalleryPageProps {
 }
 
 const Library = async ({ searchParams }: GalleryPageProps) => {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) {
+  const userId = await getAccountUserId(await headers());
+  if (userId === null) {
     redirect("/login");
   }
   const params = await searchParams;
@@ -30,7 +30,7 @@ const Library = async ({ searchParams }: GalleryPageProps) => {
       ? params.format
       : "all";
   const group = params.group === "conversation" ? "conversation" : "date";
-  const page = await listImages(session.user.id, {
+  const page = await listImages(userId, {
     cursor: Number.isSafeInteger(cursor) && cursor > 0 ? cursor : undefined,
     order,
     favorites,

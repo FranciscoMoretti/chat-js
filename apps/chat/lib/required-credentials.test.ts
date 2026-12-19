@@ -1,7 +1,7 @@
 import {
   MissingCredentialsError,
   requireCredentials,
-} from "@/chatjs/plugins/mcp/required-credentials";
+} from "@/chatjs/integrations/setup/required-credentials";
 
 import { assert, expect, test } from "vitest";
 

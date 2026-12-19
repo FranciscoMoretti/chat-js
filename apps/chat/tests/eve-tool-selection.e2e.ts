@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { TestInfo } from "@playwright/test";
 import { z } from "zod";
 
-import { conversationBinding } from "../lib/eve/contracts";
+import { conversationBinding } from "../lib/conversations/contracts";
 import { readLogicalChatId } from "./eve-test-chat-identity";
 import { assertEveTestDatabase } from "./eve-test-database";
 

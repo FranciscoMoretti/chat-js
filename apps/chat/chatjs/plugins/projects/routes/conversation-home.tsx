@@ -1,6 +1,6 @@
 import React from "react";
 import { listConversationHistory } from "@/lib/db/conversation-history";
-import { projectCreationScope } from "@/lib/eve/project-creation";
+import { projectCreationScope } from "@/lib/conversations/project-creation";
 import { ConversationRecovery } from "@/components/eve/conversation-recovery";
 import { ConversationWorkspace } from "./conversation-workspace";
 

@@ -129,7 +129,17 @@ The CLI discovers files at sync time and generates ordinary TypeScript imports. 
 | `tools/catalog.ts` | Track installed tools and the subset users can select |
 | `providers/gateway.ts`, `providers/storage.ts` | Wrap the installed gateway and storage factories |
 
-Add local UI to `components/chat-slots.tsx` or `components/board-slots.tsx`. Plugins use `app-ui.ts` to bind to those slots. The tRPC router, startup hooks and cleanup job import their generated lists directly. Gateway and storage import the selected implementations directly. To change the agent’s execution environment, edit `agent/sandbox.ts`. [Sandbox configuration](/sandboxes)
+To restyle controls across plugins, edit the renderers at their mounts. Keep the typed slots in `integrations/<domain>/slots.tsx` and move the mounts with your layout.
+
+| To change | Edit in Chat |
+| --- | --- |
+| Sidebar buttons, shortcuts and links | `components/chat/chat-sidebar.tsx` |
+| Message action buttons | `renderMessageAction` in `components/message-action.tsx` |
+| Settings links | `renderLink` in `components/settings/settings-nav.tsx` |
+
+For example, you can replace the feedback icons with text buttons without changing the voting logic. See [Render actions and links](/reference/plugin-api#let-the-app-render-actions-and-links).
+
+Add local UI to `integrations/chat/slots.tsx` or `integrations/board/slots.tsx`. Plugins use `app-ui.ts` to bind to those slots. The tRPC router, startup hooks and cleanup job import their generated lists directly. Gateway and storage import the selected implementations directly. To change the agent’s execution environment, edit `agent/sandbox.ts`. [Sandbox configuration](/sandboxes)
 
 ### Add or wrap tools
 
@@ -159,7 +169,7 @@ This list declares metadata, not execution. Register the native tool in `integra
 
 Native EVE tools create and edit files in the session sandbox. Install `attach-workspace-file` to publish an immutable download through ChatJS storage, or import an authorized conversation file back into the sandbox with `import_file`.
 
-Chat and Board mount `FileViewerActions` from `components/file-viewer-actions.tsx`. Pass a `file` with `name`, `mediaType` and `url`. Keep authorization on the file endpoint and the download link outside the slot. You can supply `renderTrigger` to place the viewer button over a thumbnail and `onOpen` to pause a playing video. See [Build a plugin](/plugins/build#use-one-shared-slot-when-apps-have-the-same-data) for a complete registration.
+Chat and Board mount `FileViewerActions` from `integrations/files/slots.tsx`. Pass a `file` with `name`, `mediaType` and `url`. Keep authorization on the file endpoint and the download link outside the slot. You can supply `renderTrigger` to place the viewer button over a thumbnail and `onOpen` to pause a playing video. See [Build a plugin](/plugins/build#use-one-shared-slot-when-apps-have-the-same-data) for a complete registration.
 
 ### Uploads outside the composer
 

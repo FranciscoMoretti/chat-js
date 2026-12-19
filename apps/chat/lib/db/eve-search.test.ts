@@ -23,6 +23,7 @@ vi.mock(
       execute: (
         query: ReadonlyNativeSurface<SQL>
       ) => Promise<readonly unknown[]>;
+      select: ReturnType<typeof drizzle>["select"];
       transaction: ReturnType<typeof drizzle>["transaction"];
     };
   } => {
@@ -34,6 +35,7 @@ vi.mock(
     return {
       db: {
         execute: mocks.execute,
+        select: database.select.bind(database),
         transaction: database.transaction.bind(database),
       },
     };
@@ -92,6 +94,32 @@ beforeAll(async () => {
     [branch, chat, titleBranch, titleChat, otherBranch, otherChat]
   );
 }, DATABASE_SETUP_TIMEOUT_MS);
+it("maintenance pages across owners and skips unbound rows without duplicates", async () => {
+  const { scanBoundConversations } =
+    await import("@/chatjs/integrations/chat/conversation-maintenance");
+  await postgres.query(
+    `insert into "EveConversation" ("workspaceId",id,"chatId","ownerId","firstMessage","operationId","sessionId",state)
+    select $1, gen_random_uuid(), $1,'alice','',gen_random_uuid(),'scan-' || i,case when i=51 then 'deleting' else 'bound' end from generate_series(1,51) i`,
+    [chat]
+  );
+  try {
+    const rows = await Array.fromAsync(scanBoundConversations());
+    const ids = rows.map((row) => row.branchId);
+    expect(ids).toHaveLength(53);
+    expect(ids).toEqual([...new Set(ids)].toSorted());
+    expect(rows).toContainEqual({
+      branchId: otherBranch,
+      ownerId: "bob",
+      sessionId: otherBranch,
+    });
+    expect(rows.some((row) => row.sessionId === "scan-51")).toBe(false);
+  } finally {
+    await postgres.exec(
+      `delete from "EveConversation" where "sessionId" like 'scan-%'`
+    );
+  }
+});
+
 afterAll(async () => {
   await postgres.close();
 });
@@ -115,16 +143,24 @@ it("rejects malformed database rows before returning search results or cursors",
 });
 
 it("finds message-only matches, boosts titles, highlights excerpts and deduplicates chats", async () => {
-  await indexEveSearchText("alice", branch, [
-    { key: "user", text: "Try saffron in the rice." },
-    { key: "assistant", text: "Toast the saffron gently before adding broth." },
-  ]);
-  await indexEveSearchText("alice", branch, [
-    { key: "user", text: "Try saffron in the rice." },
-  ]);
-  await indexEveSearchText("bob", otherBranch, [
-    { key: "secret", text: "saffron private recipe" },
-  ]);
+  await indexEveSearchText(
+    { ownerId: "alice", branchId: branch, sessionId: branch },
+    [
+      { key: "user", text: "Try saffron in the rice." },
+      {
+        key: "assistant",
+        text: "Toast the saffron gently before adding broth.",
+      },
+    ]
+  );
+  await indexEveSearchText(
+    { ownerId: "alice", branchId: branch, sessionId: branch },
+    [{ key: "user", text: "Try saffron in the rice." }]
+  );
+  await indexEveSearchText(
+    { ownerId: "bob", branchId: otherBranch, sessionId: otherBranch },
+    [{ key: "secret", text: "saffron private recipe" }]
+  );
   const result = await searchEveConversations("alice", { search: "saffron" });
   expect(result.items.map((item) => item.id)).toEqual([titleChat, chat]);
   expect(result.items[1]).toMatchObject({ branchId: branch });
@@ -136,10 +172,22 @@ it("finds message-only matches, boosts titles, highlights excerpts and deduplica
   expect(count.rows[0].count).toBe(2);
 });
 
+it("drops a stale session batch even when the owner and branch still match", async () => {
+  await indexEveSearchText(
+    { ownerId: "alice", branchId: branch, sessionId: "replaced" },
+    [{ key: "old-session", text: "stalesessionword" }]
+  );
+  const result = await searchEveConversations("alice", {
+    search: "stalesessionword",
+  });
+  expect(result.items).toEqual([]);
+});
+
 it("rejects cross-owner indexing and handles punctuation-only searches", async () => {
-  await indexEveSearchText("bob", branch, [
-    { key: "attack", text: "leakword" },
-  ]);
+  await indexEveSearchText(
+    { ownerId: "bob", branchId: branch, sessionId: branch },
+    [{ key: "attack", text: "leakword" }]
+  );
   const denied = await searchEveConversations("alice", { search: "leakword" });
   expect(denied.items).toEqual([]);
   const punctuation = await searchEveConversations("alice", { search: "!!!" });
@@ -171,6 +219,49 @@ it.each([
   }
 );
 
+it("routes title matches to the active bound branch and falls back when it retires", async () => {
+  const active = crypto.randomUUID();
+  await postgres.query(
+    `insert into "EveConversation" ("workspaceId",id,"chatId","ownerId","firstMessage","operationId","sessionId",state)
+      values ($1,$2,$1,'alice','',$2,'active','bound')`,
+    [titleChat, active]
+  );
+  try {
+    await postgres.query(
+      `update "EveChat" set "activeBranchId"=$1 where id=$2`,
+      [active, titleChat]
+    );
+    const result = await searchEveConversations("alice", { search: "cooking" });
+    expect(result.items).toMatchObject([{ id: titleChat, branchId: active }]);
+    await postgres.query(
+      `update "EveConversation" set state='deleting' where id=$1`,
+      [active]
+    );
+    const fallback = await searchEveConversations("alice", {
+      search: "cooking",
+    });
+    expect(fallback.items).toMatchObject([
+      { id: titleChat, branchId: titleBranch },
+    ]);
+    await postgres.query(
+      `update "EveConversation" set state='deleting' where id=$1`,
+      [titleBranch]
+    );
+    const hidden = await searchEveConversations("alice", { search: "cooking" });
+    expect(hidden.items).toEqual([]);
+  } finally {
+    await postgres.query(
+      `update "EveChat" set "activeBranchId"=null where id=$1`,
+      [titleChat]
+    );
+    await postgres.query(
+      `update "EveConversation" set state='bound' where id=$1`,
+      [titleBranch]
+    );
+    await postgres.query(`delete from "EveConversation" where id=$1`, [active]);
+  }
+});
+
 it("keeps the title boost while selecting the branch and excerpt with matching text", async () => {
   const matchingBranch = "00000000-0000-4000-8000-000000000007";
   await postgres.exec(
@@ -181,9 +272,10 @@ it("keeps the title boost while selecting the branch and excerpt with matching t
      values ($2, $1::uuid, $2, 'alice', '', $1::uuid, $1::text, 'bound')`,
     [matchingBranch, titleChat]
   );
-  await indexEveSearchText("alice", matchingBranch, [
-    { key: "matching", text: "Saffron cooking with rice." },
-  ]);
+  await indexEveSearchText(
+    { ownerId: "alice", branchId: matchingBranch, sessionId: matchingBranch },
+    [{ key: "matching", text: "Saffron cooking with rice." }]
+  );
   const result = await searchEveConversations("alice", { search: "saff" });
   expect(result.items[0]).toMatchObject({
     branchId: matchingBranch,
@@ -214,8 +306,7 @@ it("shows an assistant-only Hello match even when the title also matches", async
     [titleChat]
   );
   await indexEveSearchText(
-    "alice",
-    titleBranch,
+    { ownerId: "alice", branchId: titleBranch, sessionId: titleBranch },
     eveEventSearchText({
       data: {
         partId: "hello-assistant",
@@ -246,9 +337,10 @@ it.each([
 ])(
   "uses positive operands and database case mapping for %s",
   async (search, text, excerpt) => {
-    await indexEveSearchText("alice", branch, [
-      { key: `highlight:${search}`, text },
-    ]);
+    await indexEveSearchText(
+      { ownerId: "alice", branchId: branch, sessionId: branch },
+      [{ key: `highlight:${search}`, text }]
+    );
     const result = await searchEveConversations("alice", { search });
     expect(result.items.find((item) => item.id === chat)?.excerpt).toContain(
       excerpt
@@ -289,14 +381,18 @@ it("finds a maximum-length quoted phrase crossing a chunk boundary", async () =>
   expect(phrase.length + 2).toBe(255);
   const text = "pad ".repeat(1999) + phrase;
   // Simulate the shorter chunks written by the initial preview, then backfill.
-  await indexEveSearchText("alice", branch, [
-    { key: "boundary", text: text.slice(0, 8200) },
-  ]);
+  await indexEveSearchText(
+    { ownerId: "alice", branchId: branch, sessionId: branch },
+    [{ key: "boundary", text: text.slice(0, 8200) }]
+  );
   const before = await searchEveConversations("alice", {
     search: `"${phrase}"`,
   });
   expect(before.items).toEqual([]);
-  await indexEveSearchText("alice", branch, [{ key: "boundary", text }]);
+  await indexEveSearchText(
+    { ownerId: "alice", branchId: branch, sessionId: branch },
+    [{ key: "boundary", text }]
+  );
   const result = await searchEveConversations("alice", {
     search: `"${phrase}"`,
   });
@@ -311,7 +407,10 @@ it("hides deleting chats and permanently erases text without allowing a late bac
   const visible = await searchEveConversations("alice", { search: "saffron" });
   expect(visible.items.map((item) => item.id)).toEqual([titleChat]);
   await completeEveConversationDeletion("alice", chat);
-  await indexEveSearchText("alice", branch, [{ key: "late", text: "saffron" }]);
+  await indexEveSearchText(
+    { ownerId: "alice", branchId: branch, sessionId: branch },
+    [{ key: "late", text: "saffron" }]
+  );
   const count = await postgres.query<{ count: number }>(
     `select count(*)::int as count from "EveSearchText" where "branchId" = $1`,
     [branch]
@@ -338,18 +437,20 @@ it("plugin cleanup removes one branch's index and preserves surviving branches",
       [familyId, id]
     );
     // oxlint-disable-next-line no-await-in-loop -- Seed each branch's rebuildable projection sequentially.
-    await indexEveSearchText("alice", id, [
-      { key: "same-event", text: "branchcleanupword" },
-    ]);
+    await indexEveSearchText(
+      { ownerId: "alice", branchId: id, sessionId: id },
+      [{ key: "same-event", text: "branchcleanupword" }]
+    );
   }
   await postgres.query(
     `update "EveConversation" set state='deleting' where id=$1`,
     [deletedId]
   );
   await completeEveConversationDeletion("alice", deletedId);
-  await indexEveSearchText("alice", deletedId, [
-    { key: "late-event", text: "branchcleanupword" },
-  ]);
+  await indexEveSearchText(
+    { ownerId: "alice", branchId: deletedId, sessionId: deletedId },
+    [{ key: "late-event", text: "branchcleanupword" }]
+  );
   const rows = await postgres.query(
     `select "branchId" from "EveSearchText" where "branchId" in ($1,$2)`,
     [deletedId, survivingId]

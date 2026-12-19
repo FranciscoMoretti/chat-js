@@ -30,13 +30,16 @@ export const guestModelMiddleware: LanguageModelMiddleware = {
     return {
       ...params,
       // Reserve the small guest output budget for the visible answer.
-      providerOptions: {
-        ...params.providerOptions,
-        openai: {
-          ...params.providerOptions?.openai,
-          reasoningEffort: "minimal",
-        },
-      },
+      providerOptions:
+        params.providerOptions?.openai === undefined
+          ? params.providerOptions
+          : {
+              ...params.providerOptions,
+              openai: {
+                ...params.providerOptions?.openai,
+                reasoningEffort: "minimal",
+              },
+            },
       tools: [],
       toolChoice: { type: "none" },
       maxOutputTokens: GUEST_POLICY.maxOutputTokens,

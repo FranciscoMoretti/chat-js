@@ -50,14 +50,15 @@ Pass native shadcn options after `--`. Use `--base base`, `--base radix`, or `--
 
 ## Interactive prompts
 
-If you omit the directory, the CLI asks for a project name. **Create with current settings** takes you to a final review. Open any of the same four sections as the app builder to customize the app first.
+If you omit the directory, the CLI asks for a project name. **Create with current settings** takes you to a final review. Open any of the sections below to customize the app first.
 
 | Section | Choices |
 | --- | --- |
+| **App** | Choose sign-in providers and add an optional [Electron desktop app](/deployment/desktop) to Chat. |
 | **Appearance** | Keep the current shadcn preset or enter a preset code. |
 | **Plugins** | Choose features for conversations, responses, files and connections, or access and usage. |
-| **Agent** | Choose tools, connections, channels, skills, extensions, memory, observability, and a sandbox. |
-| **Setup** | Choose the model gateway, file storage, platforms (including the [Electron desktop app](/deployment/desktop)), and sign-in providers. |
+| **Agent** | Choose the model gateway, tools, connections, channels, skills, extensions, memory, observability, and a sandbox. |
+| **Setup** | Choose hosting, database, workflow storage, and file storage where supported. |
 
 The starting configuration uses Vercel AI Gateway, Vercel Blob, the Automatic sandbox, GitHub OAuth, and no optional plugins. Flags prefill your choices. At the final review, the CLI checks the selected capabilities against their providers. For example, if you select Attachment Uploads with temporary file storage, the review sends you to **File storage** to choose a persistent provider. Once the selection is valid, choose **Create app**. The CLI prints the required environment variables after installation.
 

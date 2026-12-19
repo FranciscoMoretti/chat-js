@@ -1,5 +1,5 @@
 import type { UseEveAgentReturn } from "eve/react";
-import type { EveForkKind } from "@/lib/eve/contracts";
+import type { EveForkKind } from "@/lib/conversations/contracts";
 import type { ReadonlyEveMessageInput } from "@/lib/eve/readonly-message-types";
 import type { SessionStreamEvent } from "eve/client";
 import type { SQL } from "drizzle-orm";
@@ -17,6 +17,11 @@ export interface ChatLinks {
 }
 
 export interface ChatCreatedContext {
+  /** Bound to this creation. A manual rename or another accepted suggestion wins. */
+  readonly title: {
+    readonly isPending: () => Promise<boolean>;
+    readonly suggest: (value: string) => Promise<boolean>;
+  };
   readonly ownerId: string;
   readonly branchId: string;
   readonly message: ReadonlyEveMessageInput;
@@ -47,6 +52,12 @@ export class CreationConflictError extends Error {
     this.name = "CreationConflictError";
   }
 }
+
+/** Project selection must cover creation, visibility and membership cleanup together. */
+export type ProjectSelection = Required<
+  Pick<ChatServerIntegration, "onCreate" | "historyFilter" | "onDelete">
+> &
+  Pick<ChatServerIntegration, "links">;
 
 export interface ChatServerIntegration {
   /** Runs under the owner lock, before reservation/replay. Throw CreationConflictError for a retired operation. */
@@ -86,7 +97,8 @@ export interface ChatServerIntegration {
   /** Additional restriction ANDed with core ownership and cursor predicates. */
   readonly historyFilter?: (
     input: { readonly projectId?: string | null },
-    surface: "sidebar" | "all"
+    surface: "sidebar" | "all",
+    chat: { readonly chatId: SQL<string>; readonly ownerId: SQL<string> }
   ) => SQL | undefined;
   /** Batched links for already-authorized chat IDs. */
   readonly links?: (

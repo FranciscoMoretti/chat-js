@@ -1,39 +1,48 @@
-import { lockInstallation } from "#cli/utils/installation-files";
-import { warnMissingPluginMounts } from "#cli/utils/plugin-mounts";
-import { projectDirectory } from "#cli/helpers/project-options";
-import { assertUiCompatibility } from "#cli/utils/ui-compatibility";
-import { readInstalledPlugins } from "#cli/utils/installed-plugins";
-import { Command } from "commander";
-import { handleError } from "#cli/utils/handle-error";
 import path from "node:path";
+import { Command } from "commander";
+import { projectDirectory } from "#cli/helpers/project-options";
+import {
+  compositionMessages,
+  inspectComposition,
+  planSync,
+} from "#cli/utils/composition";
+import { handleError } from "#cli/utils/handle-error";
+import { lockInstallation } from "#cli/utils/installation-files";
 import { installedWebApp } from "#cli/utils/installed-app";
-import { planPluginRegistrations } from "#cli/utils/sync-plugins";
+import { warnMissingPluginMounts } from "#cli/utils/plugin-mounts";
 import { writeGeneratedFiles } from "#cli/utils/write-generated-files";
-import { readInstalledTools, syncTools } from "#cli/utils/sync-tools";
 
 export const sync = new Command("sync")
   .description("regenerate typed tool, plugin, and router registrations")
   .addOption(projectDirectory())
-  .action(async (options: { readonly cwd: string }) => {
-    try {
-      const cwd = path.resolve(options.cwd);
-      const app = await installedWebApp(cwd);
-      if (app === undefined) {
-        return;
+  .option("--check", "verify installed registrations without writing", false)
+  .action(
+    async (options: { readonly cwd: string; readonly check: boolean }) => {
+      try {
+        const cwd = path.resolve(options.cwd);
+        const app = await installedWebApp(cwd);
+        if (app === undefined) {
+          return;
+        }
+        if (options.check) {
+          const { warnings, errors } = compositionMessages(
+            await inspectComposition(cwd, app)
+          );
+          for (const warning of warnings) {
+            process.stderr.write(`${warning}\n`);
+          }
+          if (errors.length) {
+            throw new Error(errors.join("\n"));
+          }
+          process.stdout.write("Registrations are up to date.\n");
+          return;
+        }
+        await using _lock = await lockInstallation(cwd);
+        const { files, plugins } = await planSync(cwd, app);
+        await writeGeneratedFiles(cwd, files);
+        warnMissingPluginMounts(cwd, plugins, { kind: app });
+      } catch (error) {
+        handleError(error);
       }
-      await using _lock = await lockInstallation(cwd);
-      const plugins = await readInstalledPlugins(cwd);
-      await assertUiCompatibility(cwd, [
-        ...plugins,
-        ...(await readInstalledTools(cwd)),
-      ]);
-      const registrations = await planPluginRegistrations(cwd, plugins, {
-        app,
-      });
-      await syncTools(cwd);
-      await writeGeneratedFiles(cwd, registrations);
-      warnMissingPluginMounts(cwd, plugins, { kind: app });
-    } catch (error) {
-      handleError(error);
     }
-  });
+  );

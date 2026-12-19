@@ -1,3 +1,4 @@
+import { parseJsonObject } from "../src/helpers/json-object";
 import { rejects } from "node:assert/strict";
 import { expect } from "bun:test";
 import { link, readFile, unlink, writeFile } from "node:fs/promises";
@@ -91,6 +92,25 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
   await rejects(cli("add", source, "--yes"), /requires removedHostName/u);
   await release("0.9.1", 'import { receipt } from "@/lib/db/unavailable";\n');
   await rejects(cli("add", source, "--dry-run"), /requires receipt/u);
+  await release(
+    "0.9.2",
+    'export { missing as page } from "@/components/auth-card-skeleton";\n'
+  );
+  await rejects(cli("add", source, "--dry-run"), /requires missing/u);
+  await release("0.9.3", 'export { auth as raw } from "@/lib/auth";\n');
+  await rejects(
+    cli("add", source, "--dry-run"),
+    /imports unsupported lib\/auth.ts#auth/u
+  );
+  await release(
+    "0.9.4",
+    '"use client";\nexport { getAccountUserId } from "@/lib/account-session";\n'
+  );
+  await rejects(
+    cli("add", source, "--dry-run"),
+    /Server dependency reached from client/u
+  );
+  await release("0.9.5", 'import { receipt } from "@/lib/db/unavailable";\n');
   // A shared registry item can supply the very library a plugin needs.
   const library = path.join(path.dirname(cwd), "studio-library.json");
   await writeFile(
@@ -108,7 +128,19 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
       ],
     })
   );
-  await cli("add", source, library, "--dry-run");
+  await rejects(
+    cli("add", source, library, "--dry-run"),
+    /Declare the registry dependency/u
+  );
+  const shared = parseJsonObject(
+    await readFile(source, "utf-8"),
+    "plugin fixture"
+  );
+  await writeFile(
+    source,
+    JSON.stringify({ ...shared, registryDependencies: [library] })
+  );
+  await cli("add", source, "--dry-run");
   expect(await Bun.file(path.join(cwd, descriptor)).exists()).toBe(false);
   await release("1.0.0", "export const title = 'Notes';\n");
   await cli("add", source, "--yes");

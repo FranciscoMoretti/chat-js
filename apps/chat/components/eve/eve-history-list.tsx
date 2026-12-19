@@ -1,6 +1,6 @@
 "use client";
-import { ChatActions } from "@/components/chat-slots";
-import type { EveHistoryInput } from "@/lib/eve/history-input";
+import { ChatActions } from "@/integrations/chat/slots";
+import type { EveHistoryInput } from "@/lib/conversations/history-input";
 
 import {
   useInfiniteQuery,

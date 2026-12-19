@@ -1,5 +1,5 @@
 import { CreationConflictError } from "@/chatjs/core/chat/contracts";
-import { CreationRejectedError } from "@/lib/eve/creation-contract";
+import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import { EveWorkspaceBusyError } from "../db/eve-workspace-turns";
 import { EveForkBoundaryError } from "./fork-boundary-error";
 
@@ -8,7 +8,7 @@ import {
   EveCreationTransportError,
   requestEveCreation,
 } from "./creation-transport";
-import type { createConversationInput } from "./contracts";
+import type { createConversationInput } from "../conversations/contracts";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import type { UserContent } from "ai";
 import { createModuleLogger } from "@/lib/logger";

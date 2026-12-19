@@ -1,6 +1,7 @@
+import { lockEveFamilies } from "./eve-family-lock";
 import { eveConversation, eveFileReference, eveStoredFile } from "./schema";
 import { eveDeletionScope } from "./eve-deletion-scope";
-import { and, eq, inArray, ne, notExists, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, notExists, notInArray } from "drizzle-orm";
 
 import { db } from "./client";
 
@@ -62,9 +63,7 @@ const prepareEveFamilyFilePurge = async (
   rootId: string
 ): Promise<string[]> =>
   await db.transaction(async (tx: FilePurgeWriteTransaction) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-    );
+    await lockEveFamilies(tx, [ownerId]);
     const ids = await deletingFamilyIds(tx, ownerId, rootId);
     const survivingReference = tx
       .select({ key: eveFileReference.key })
@@ -103,9 +102,7 @@ const completeEveFilePurge = async (
     return;
   }
   await db.transaction(async (tx: FilePurgeWriteTransaction) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-    );
+    await lockEveFamilies(tx, [ownerId]);
     await tx
       .update(eveStoredFile)
       .set({ state: "deleted" })
@@ -129,9 +126,7 @@ const releaseEveFamilyFileReferences = async (
   rootId: string
 ): Promise<void> => {
   await db.transaction(async (tx: FilePurgeWriteTransaction) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-    );
+    await lockEveFamilies(tx, [ownerId]);
     const ids = await deletingFamilyIds(tx, ownerId, rootId);
     const outsideReference = tx
       .select({ key: eveFileReference.key })

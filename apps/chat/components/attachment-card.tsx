@@ -17,7 +17,7 @@ import {
   AttachmentAction,
   AttachmentActions,
 } from "@/components/ui/attachment";
-import { FileViewerActions } from "@/components/file-viewer-actions";
+import { FileViewerActions } from "@/integrations/files/slots";
 import { AttachmentCardView } from "./attachment-card-view";
 import { Spinner } from "@/components/ui/spinner";
 import { getFileImageProps } from "@/lib/file-url";

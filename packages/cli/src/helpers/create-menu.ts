@@ -202,12 +202,6 @@ const applyPluginDefaults = (
   plugins: Map<string, string>
 ) => {
   const host = applications[id];
-  if (
-    !host.desktop &&
-    plugins.has(pluginAddress(createCatalog.electron.pluginId))
-  ) {
-    throw new Error("The desktop companion requires a Chat app.");
-  }
   // Picker defaults are resolved after reading turn-model contributions.
   for (const plugin of pluginHost(host).defaults) {
     if (!isPickerPlugin(plugin) && !plugins.has(pluginAddress(plugin))) {
@@ -264,6 +258,7 @@ export const createSelectionFromFlags = async (
   return installationSelectionSchema.parse({
     ...selected,
     hosting: hostingFromFlags(flags),
+    targets: flags.electron === true ? ["electron"] : undefined,
     app,
     plugins: [...plugins.values()],
     tools: [...new Set([...(selected.tools ?? []), ...tools])],
@@ -501,12 +496,16 @@ const editApp = async (draft: Draft) => {
     draft.selection.auth = await promptAuth(draft.selection.auth, true);
   }
   if (section === "platforms") {
-    await editPluginChoices(draft, "Platforms (web is included)", [
-      {
-        value: createCatalog.electron.pluginId,
-        label: createCatalog.electron.label,
-      },
-    ]);
+    const targets = await chooseMany(
+      "Platforms (web is included)",
+      [{ value: "electron", label: createCatalog.electron.label }],
+      draft.selection.targets ?? []
+    );
+    if (targets !== undefined) {
+      draft.selection.targets = targets.includes("electron")
+        ? ["electron"]
+        : undefined;
+    }
   }
 };
 
@@ -584,7 +583,6 @@ const summarize = (
   const auth = (selection.auth ?? defaultAuthProviders).map(
     (provider) => authProviderLabels[provider]
   );
-  const desktop = pluginAddress(createCatalog.electron.pluginId);
   const plan = resolveInfrastructure(selection);
   const services = [
     plan.target,
@@ -596,10 +594,10 @@ const summarize = (
   log.info(
     [
       `Appearance  ${preset ?? (shadcnArgs.length ? "Supplied shadcn options" : "Rhea")}`,
-      `Plugins     ${catalogTitles(plugins.filter((id) => pluginAddress(id) !== desktop)) || "None selected"}`,
+      `Plugins     ${catalogTitles(plugins) || "None selected"}`,
       `Agent       ${summarizeAgent(selection)} · ${gatewayName}`,
       `Setup       ${services.join(" · ")}`,
-      `App         ${plugins.some((id) => pluginAddress(id) === desktop) ? "Web and Electron" : "Web"} · ${auth.join(", ")}`,
+      `App         ${selection.targets?.includes("electron") === true ? "Web and Electron" : "Web"} · ${auth.join(", ")}`,
     ].join("\n")
   );
 };

@@ -2,8 +2,43 @@ import path from "node:path";
 import ts from "typescript";
 import type { ImportEdge } from "./file-ownership";
 
+const pluginSubject = /plugin/iu;
+const resultKind = /^chatjs\.(?<plugin>[a-z0-9-]+)-result$/u;
+
+// Inspect plugin decisions, not content or unrelated fields named "search", "sharing", etc.
+const pluginReference = (
+  literal: ts.StringLiteralLike,
+  ids: ReadonlySet<string>
+) => {
+  const { parent, text } = literal;
+  const kind = resultKind.exec(text)?.groups?.plugin;
+  if (kind !== undefined && ids.has(kind)) {
+    return kind;
+  }
+  if (!ids.has(text)) {
+    return null;
+  }
+  if (ts.isCallExpression(parent) || ts.isElementAccessExpression(parent)) {
+    return pluginSubject.test(parent.expression.getText()) ? text : null;
+  }
+  if (ts.isCaseClause(parent)) {
+    return pluginSubject.test(parent.parent.parent.expression.getText())
+      ? text
+      : null;
+  }
+  if (ts.isBinaryExpression(parent) && pluginSubject.test(parent.getText())) {
+    return text;
+  }
+  return null;
+};
+
 /** Track the original binding even when a consumer renames or re-exports it. */
-const importBindings = (source: string, file: string) => {
+const importBindings = (
+  source: string,
+  file: string,
+  paths?: ts.MapLike<string[]>,
+  pluginIds?: ReadonlySet<string>
+) => {
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   let directive: string | undefined;
   for (const statement of ast.statements) {
@@ -18,11 +53,23 @@ const importBindings = (source: string, file: string) => {
       break;
     }
   }
+  const pluginReferences = new Set<string>();
   let referencesGatewaySecret = false;
   const imports = new Map<string, Set<string>>();
   const runtime = new Set<string>();
+  const aliases = Object.keys(paths ?? {}).map((alias) => alias.split("*"));
   const add = (specifier: string, name: string, typeOnly = false) => {
-    if (!specifier.startsWith(".") && !specifier.startsWith("@/")) {
+    if (
+      !specifier.startsWith(".") &&
+      !specifier.startsWith("@/") &&
+      !aliases.some(([prefix = "", suffix]) =>
+        suffix === undefined
+          ? prefix === specifier
+          : specifier.length >= prefix.length + suffix.length &&
+            specifier.startsWith(prefix) &&
+            specifier.endsWith(suffix)
+      )
+    ) {
       return;
     }
     const names = imports.get(specifier) ?? new Set<string>();
@@ -84,6 +131,12 @@ const importBindings = (source: string, file: string) => {
     }
   };
   const visit = (node: ts.Node): void => {
+    if (pluginIds && ts.isStringLiteralLike(node)) {
+      const reference = pluginReference(node, pluginIds);
+      if (reference !== null) {
+        pluginReferences.add(reference);
+      }
+    }
     if (
       (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) &&
       node.text === "EVE_GATEWAY_SECRET"
@@ -116,7 +169,13 @@ const importBindings = (source: string, file: string) => {
     ts.forEachChild(node, visit);
   };
   visit(ast);
-  return { imports, runtime, directive, referencesGatewaySecret };
+  return {
+    imports,
+    runtime,
+    directive,
+    referencesGatewaySecret,
+    pluginReferences,
+  };
 };
 
 const localImportTarget = (relativePath: string): string | undefined => {
@@ -134,28 +193,36 @@ const resolveImports = (
   file: string,
   source: string,
   root: string,
-  options: ts.CompilerOptions
+  options: ts.CompilerOptions,
+  host: ts.ModuleResolutionHost = ts.sys,
+  pluginIds?: ReadonlySet<string>
 ): {
   edges: ImportEdge[];
   unresolved: string[];
   directive?: string;
   referencesGatewaySecret?: boolean;
+  pluginReferences?: readonly string[];
 } => {
   const edges: ImportEdge[] = [];
   const unresolved: string[] = [];
-  const { imports, runtime, directive, referencesGatewaySecret } =
-    importBindings(source, file);
+  const {
+    imports,
+    runtime,
+    directive,
+    referencesGatewaySecret,
+    pluginReferences,
+  } = importBindings(source, file, options.paths, pluginIds);
   for (const [specifier, names] of imports) {
     const resolved = ts.resolveModuleName(
       specifier,
       path.join(root, file),
       options,
-      ts.sys
+      host
     ).resolvedModule;
     let filename = resolved?.resolvedFileName;
     if (filename === undefined && specifier.endsWith(".css")) {
       const css = path.resolve(root, path.dirname(file), specifier);
-      if (ts.sys.fileExists(css)) {
+      if (host.fileExists(css)) {
         filename = css;
       }
     }
@@ -176,6 +243,9 @@ const resolveImports = (
   return {
     edges,
     unresolved,
+    ...(pluginReferences.size
+      ? { pluginReferences: [...pluginReferences] }
+      : {}),
     ...(referencesGatewaySecret ? { referencesGatewaySecret } : {}),
     ...(directive === undefined ? {} : { directive }),
   };

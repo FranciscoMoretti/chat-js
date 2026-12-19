@@ -25,7 +25,7 @@ Guests and accounts use the same EVE agent. The plugin authenticates signed cred
 
 | Limit | Default |
 | --- | --- |
-| Model | GPT-5 nano, using the selected gateway's model ID |
+| Model | The gateway’s `defaults.roles.guest`, falling back to `roles.fast` when omitted. Built-in gateways select GPT-5 nano. |
 | Messages per IP | 5 per minute |
 | New sessions per IP | 5 per hour |
 | Credential lifetime | 1 hour |
@@ -47,9 +47,9 @@ The plugin implementation lives in `chatjs/plugins/guest-chat/`:
 
 | Module | Responsibility |
 | --- | --- |
-| `signed-out.tsx` | Guest screen and memory-only conversation binding |
+| `auth/signed-out.tsx` | Guest screen and memory-only conversation binding |
 | `routes/create-session.ts` | Same-origin bootstrap and session binding |
-| `session-profile.ts` | Native authentication, bounded model, and instructions |
+| `auth/session-profile.ts` | Native authentication, bounded model, and instructions |
 | `guest-retention.ts` | Guest-only native retention selection through trace policy |
 | `guest-policy.ts` | Model, rate, input, output, and expiry policy |
 | `guest-schema.ts`, `guest-queries.ts` | Durable admission, isolation, and cleanup inventory |

@@ -12,6 +12,9 @@ interface GatewayModelDefaults<TGateway extends GatewayProvider> {
   >[typeof MODEL_ID_PARAMETER_INDEX][];
   providerOrder: string[];
   roles: {
+    guest?: Parameters<
+      TGateway["createLanguageModel"]
+    >[typeof MODEL_ID_PARAMETER_INDEX];
     fast: Parameters<
       TGateway["createLanguageModel"]
     >[typeof MODEL_ID_PARAMETER_INDEX];

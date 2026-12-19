@@ -333,6 +333,8 @@ const scaffoldElectron = async (
       "The electron directory already exists. Keep or move it before scaffolding a new companion."
     );
   }
+  // Never merge with or clean up a directory created by someone else.
+  await mkdir(destination);
   try {
     const template = requireTemplateDir("electron");
     await cp(template, destination, {

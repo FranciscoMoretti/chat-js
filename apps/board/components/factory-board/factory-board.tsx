@@ -16,7 +16,7 @@ import type { FactoryBoardClient } from "./board-client";
 import { BoardContent } from "./board-content";
 import { boardHref, boardLocation } from "./board-location";
 import type { BoardLocation } from "./board-location";
-import { ThreadSearch } from "@/components/board-slots";
+import { ThreadSearch } from "@/integrations/board/slots";
 import { BoardSidebar } from "./board-sidebar";
 import { BoardThread } from "./board-thread";
 import { NewChannel } from "./new-channel";

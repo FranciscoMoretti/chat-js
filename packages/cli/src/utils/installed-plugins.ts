@@ -15,7 +15,7 @@ const pluginSourceFiles = (definition: PluginDefinition): string[] => [
     ...definition.files,
     ...(definition.sessionAuthenticator === undefined
       ? []
-      : [`chatjs/plugins/${definition.id}/session-profile.ts`]),
+      : [`chatjs/plugins/${definition.id}/auth/session-profile.ts`]),
   ]),
 ];
 
@@ -27,28 +27,40 @@ export const discoverPluginEntries = async (
   proposed?: ReadonlyMap<string, string>
 ): Promise<PluginDefinition> => {
   const root = `chatjs/plugins/${definition.id}`;
-  await preflight(cwd, [`${root}/plugin.json`]);
-  const names = new Set(
-    await readdir(path.join(cwd, root)).catch((error: unknown) => {
-      if (
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ENOENT"
-      ) {
-        return [];
-      }
-      throw error;
+  const directories = new Set(
+    reservedPluginFiles.map((file) => path.posix.dirname(file))
+  );
+  // Validate parents before reading them. Only inspect directories with known entries.
+  await preflight(
+    cwd,
+    [...directories].map((dir) => path.posix.join(root, dir, ".entry-check"))
+  );
+  const folder = path.join(cwd, root);
+  const proposedPaths = new Set(
+    Array.from(proposed?.keys() ?? [], (file) => path.normalize(file))
+  );
+  const files = await Promise.all(
+    [...directories].map(async (dir) => {
+      const entries = await readdir(path.join(folder, dir)).catch(
+        (error: unknown) => {
+          if (
+            error instanceof Error &&
+            "code" in error &&
+            error.code === "ENOENT"
+          ) {
+            return [];
+          }
+          throw error;
+        }
+      );
+      return entries.map((name) => path.posix.join(dir, name));
     })
   );
-  // A proposed file can have a non-canonical manifest path (e.g. ./app-ui.ts).
-  // Match the actual directory entry that discovery will see after installation.
-  for (const file of proposed?.keys() ?? []) {
-    if (path.dirname(file) === path.join(cwd, root)) {
-      names.add(path.basename(file));
-    }
-  }
+  const names = new Set(files.flat());
   const extra = reservedPluginFiles
-    .filter((file) => names.has(file) && file !== "session-profile.ts")
+    .filter(
+      (file) => names.has(file) || proposedPaths.has(path.join(folder, file))
+    )
     .map((file) => `${root}/${file}`)
     .filter((file) => !definition.files.includes(file));
   if (extra.length === 0) {

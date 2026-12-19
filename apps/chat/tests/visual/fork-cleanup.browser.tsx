@@ -5,7 +5,7 @@ import { page } from "vitest/browser";
 
 import { EveForkRecovery } from "@/components/eve/eve-fork-recovery";
 import { useEveFork } from "@/components/eve/use-eve-fork";
-import { CreationRejectedError } from "@/lib/eve/creation-contract";
+import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import { mount, unmount } from "@/tests/visual/primitive-mount";
 
 import "@/tests/visual/sandbox.css";
@@ -36,7 +36,7 @@ vi.mock("@/components/eve/eve-logical-context", () => ({
   useEveRuntime: () => mocks.openRuntime,
 }));
 
-vi.mock("@/lib/eve/resolve-creation-request", () => ({
+vi.mock("@/lib/conversations/resolve-creation-request", () => ({
   resolveCreationRequest: mocks.resolveCreationRequest,
 }));
 

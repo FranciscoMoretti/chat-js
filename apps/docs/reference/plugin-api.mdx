@@ -11,7 +11,7 @@ Start with [Build a plugin](/plugins/build) for a walkthrough and the [plugin it
 
 Use a CLI, registry and starter from a matched release. Descriptor version 3 describes how to read plugin metadata. A plugin’s `version` identifies a publisher release. Neither guarantees that an older app still has the imports, props or lifecycle behavior the plugin expects.
 
-Treat the documented files, exports, mounts and callback behavior as the supported surface for that release. Generated registrations belong to the CLI. Private imports and the maintainer ownership inventory carry no compatibility promise. Before supporting a different starter release, [check the item against that app](/registry/create#check-an-installed-app) and exercise it in a disposable installation.
+Treat the documented files, [named exports](/reference/application-apis), mounts and callback behavior as the supported surface for that release. Generated registrations belong to the CLI. Private imports and the maintainer ownership inventory carry no compatibility promise. Before supporting a different starter release, [check the item against that app](/registry/create#check-an-installed-app) and exercise it in a disposable installation.
 
 ## Customizing an installed app
 
@@ -20,8 +20,10 @@ A customized app can accept new plugins as long as it preserves the contracts th
 | Boundary | What to keep | What you can change |
 | --- | --- | --- |
 | Framework convention | The exact file and export in the entry table, Next.js routes and EVE entry files | Helpers and implementation behind each entry |
-| Chat interface | The documented import, prop types, behavior and live React mounts | Layout, styling, surrounding controls and the component that renders a mount |
+| Framework API | Documented types and helpers under `chatjs/core/` | Keep the implementation consistent with the entry contract |
+| Application contract | The documented import, prop types, behavior and live React mounts | Layout, styling, surrounding controls and the component that renders a mount |
 | Shared primitive | The component or utility API used by installed source | Implementation, theme and composition. Shared registry items install with their consumers. |
+| Implementation dependency | An import that current source uses without a compatibility guarantee, such as a core table in a specialized query | Update and test its consumers when the app changes |
 | Private implementation | No supported import contract | Change it together with any local callers. Avoid depending on it from an installable feature. |
 
 Applications own their UI and server operations. A plugin declares what it contributes. A tool owns model-facing behavior. A Chat integration can adapt a specific host service to a feature, while agent code must load in EVE without the browser or Next.js request context. For example, Guest Chat depends on `@chatjs/scoped-sessions`. Its server integration signs limited credentials and opens sessions. Keep raw gateway credentials inside the server integration.
@@ -33,9 +35,9 @@ Run `chat-js sync` after editing plugin entries. It regenerates registrations in
 | Need | Contract |
 | --- | --- |
 | Upload an attachment | Validate the request and authenticate its owner first. `uploadOwnedAttachment` from `@/lib/eve/upload-attachment` reserves a fresh key and serializes the write with cleanup. Construct the draft using `draftAttachment` and `attachmentDigest` from `@/lib/eve/draft`. |
-| Publish or import a file | Declare `@chatjs/generated-files`. Use `eveGeneratedFileUploader` or `withConversationFile` from `@/chatjs/integrations/chat/generated-files`. Finish reading inside the callback to retain the deletion lock. `isFileStorageConfigured` from `@/lib/file-storage` checks adapter requirements without exposing provider settings. |
+| Publish or import a file | Declare `@chatjs/generated-files`. Use `eveGeneratedFileUploader` or `withConversationFile` from `@/chatjs/integrations/chat/generated-files`. Before opening a sandbox to publish an existing file, call `authorizeConversationFileAccess(context)` from the same module. It checks the current caller, initiator and root branch. Finish reading inside the `withConversationFile` callback to retain the deletion lock. `isFileStorageConfigured` from `@/lib/file-storage` checks adapter requirements without exposing provider settings. |
 | Check agent configuration | Call `assertAgentConfigured()` from `@/lib/eve/readiness` before a server batch. It checks configuration locally. Snapshot requests can still fail, so handle individual errors. |
-| Display a shared transcript | Verify access first. Use the authorized owner and session when calling `getEveMessageDisplayReceipts` from `@/lib/db/message-display`. Recheck sharing after asynchronous reads and project events and receipts through `sharedEveMessages` from `@/lib/eve/shared-messages`. |
+| Display a shared transcript | Call `readSharedTranscript(branchId, timeoutMs)` from `@/lib/conversations/shared-transcript`. It checks the public grant and returns projected messages. Treat `null` as unavailable. |
 | Stream page data | `makeQueryClient` from `@/trpc/query-client` creates an isolated cache with the host’s serialization settings. Dehydrate only the queries intended for that page. |
 | Discover remote tools | Verify the session and call `allowRemoteTools()` from `@/lib/eve/turn-tools`. Discovery requires a signed-in turn with automatic tool selection. |
 | Implement an EVE tool | `readToolImages` from `@/lib/eve/tool-image-context` reads turn image references. `toolResultToModelOutput` from `@/lib/eve/tool-model-output` projects metered results without billing metadata. Both imports are reserved for tools. |
@@ -46,35 +48,63 @@ Media integrations expose `readFile(key)` for editing uploaded or generated imag
 
 Reserve database operations, credentials and worker state for server code. Use `getBaseUrl` from `@/lib/url` for the configured public origin. A public interface only covers the named exports listed for its purpose.
 
+### Server and client access
+
+Use `eveOwnedProcedure` from `@/trpc/eve-owned-procedure` for authenticated reads. Use `eveMutationProcedure` for writes that also require a matching request origin. Derive the owner from `ctx.eveOwnerId` and still check access to the resource. On the server, `trpc`, `getQueryClient` and `HydrateClient` from `@/trpc/server` prefetch and hydrate page data. In client components, use `useTRPC` and `useTRPCClient` from `@/trpc/react`.
+
+For configuration diagnostics, `@/lib/config-requirements` provides `EnvRequirement`, `getMissingRequirement`, `isRequirementSatisfied` and `formatRequirementDescription`. For an explicit server failure, declare `@chatjs/required-credentials` and call `requireCredentials(id, requirements, env)` from `@/chatjs/integrations/setup/required-credentials`. Catch `MissingCredentialsError` to describe missing variables. Keep environment values on the server.
+
+### Model execution
+
+Use `modelRoles`, `languageModelSchema`, `imageModelSchema` and `videoModelSchema` from `@/lib/config-models` for gateway defaults and input shape. A valid ID still needs a runtime catalog check. Keep prompts, budgets and output rules in the feature.
+
+| Need | Server operation |
+| --- | --- |
+| Inspect a model | `loadEveModelDefinition` from `@/lib/eve/model-selection` resolves the enabled catalog entry. |
+| Run auxiliary text generation | `resolveAuxiliaryModel` from the same module constructs the gateway model for a direct call, including reasoning extraction when required. |
+| Configure an EVE session | `resolveEveModel` from the same module returns the session model and options. Guest Chat applies its own limits. |
+| Account for a model call | `resolveMeteredModel` from `@/lib/eve/model-accounting` wraps the session model with the ledger. Supply a trusted `ModelCallScope` from `@/lib/eve/model-ledger`. Avoid wrapping a metered call twice. |
+
 ## Entry points
 
-Use these file names directly inside `chatjs/plugins/<id>/`. Keep server and browser imports separate. Web entries work on Chat and Board, subject to declared capabilities. Conversation entries require the conversation host. A plugin that declares only capabilities gets web entries. A plugin that declares neither defaults to conversation.
+Each [entry convention](/core/composition) identifies a file and its exports. One entry can contribute to several slots. For example, the default export of `conversation/lifecycle.ts` can implement both `onCreate` and `afterCreate`. Use typed callbacks for these server slots. The `slot()` helper in `@/chatjs/core/ui/slots` binds React components to [client slots](#client-slots).
 
-Keep helpers under a subdirectory. A top-level entry outside your scope fails validation. An exclusive contribution has one provider. The authentication form and sign-out handler share one owner. `chat-js sync` warns when it can identify a missing typed UI mount. Verify custom wrappers in a running app.
+Use the exact paths below relative to `chatjs/plugins/<id>/`. Place authentication entries in `auth/` and conversation operations in `conversation/`. Keep independent entries like `app-ui.ts` at the plugin root. Keep server and browser imports separate. Web entries work on Chat and Board, subject to declared capabilities. Conversation entries require the conversation host. A plugin that declares only capabilities gets web entries. A plugin that declares neither defaults to conversation.
 
-| Entry point | Export | Scope | Purpose |
-| --- | --- | --- | --- |
-| `app-ui.ts` | `appUi` | Web | Typed app slots |
-| `chat-server.ts` | `default` | Conversation | Transactional events (`ChatServerIntegration`) |
-| `router.ts` | `router` | Conversation | tRPC router from `createTRPCRouter` |
-| `layout-ui.ts` | `layoutUi` | Web | Global layout slots |
-| `configuration-schema.ts` | `configSchema` | Web | Defaults and validation in `ai.tools` |
-| `instrumentation.ts` | `default` | Conversation | Startup hook (`InstrumentationRegistration`) |
-| `cleanup.ts` | `default` | Conversation | Bounded cleanup (`CleanupTask["run"]`) |
-| `session-profile.ts` | `default` | Conversation | Native `SessionProfile` with a declared `sessionAuthenticator` |
-| `auth-server.ts` | `default` | Web | Better Auth configuration (`AuthenticationIntegration`) (exclusive) |
-| `auth-form.tsx` | `default` | Web | Authentication form wrapper (exclusive) |
-| `sign-out.ts` | `default` | Web | Sign-out handler (exclusive) |
-| `signed-out.tsx` | `default` | Conversation | Signed-out screen (exclusive) |
-| `navigation.ts` | `default` | Web | Whether the app handles modified navigation (exclusive) |
-| `billing.ts` | `default` | Conversation | Admission and transactional debits (`UsageBilling`) (exclusive) |
-| `model-visibility.ts` | `useModelVisibility` | Conversation | Model picker visibility (exclusive) |
-| `turn-models.ts` | `TurnModelPicker`, `PendingResponseCards`, `editSelection`, `operationModelSelection`, `selectedModelIds` | Conversation | Picker, draft restoration and pending responses (exclusive) |
-| `submit-turn.ts` | `submitTurn` | Conversation | Optional turn behavior (`TurnContribution`) (exclusive) |
-| `creation-handler.ts` | `creationHandler` | Conversation | Creation and saved requests (`CreationContribution`) (exclusive) |
-| `uploads.ts` | `attachmentUploads` | Conversation | Attachment handling (exclusive) |
+Retired entry names produce a rename diagnostic. Other paths are ordinary helpers. For example, `lib/conversation/lifecycle.ts` does not register a lifecycle callback. An entry outside your scope fails validation.
 
-Keep `chat-server.ts` and `billing.ts` free of web routers and Next.js request helpers: native EVE loads this entrypoint too.
+| Composition | What the app does |
+| --- | --- |
+| Contribute | Combines entries from several plugins in registration order. Each callback keeps its own authorization and transaction rules. |
+| Provide | Selects at most one implementation of a service. A second owner fails validation before installation. |
+| Override | Gives one handler the first opportunity to handle an operation. Only a decline runs the default. Navigation and sign-out decline with `false`. Creation and submission return `{ status: "declined" }`. |
+
+The authentication form and sign-out handler share one owner. `chat-js sync` warns when it can identify a missing typed UI mount. Verify custom wrappers in a running app.
+
+| Entry point | Export | Scope | Composition | Purpose |
+| --- | --- | --- | --- | --- |
+| `app-ui.ts` | `appUi` | Web | contribute | Typed app slots |
+| `conversation/projects.ts` | `default` | Conversation | provide | Project membership and history (`ProjectSelection`) |
+| `conversation/lifecycle.ts` | `default` | Conversation | contribute | Callbacks, predicates and ownership claims (`ChatServerIntegration`) |
+| `router.ts` | `router` | Conversation | contribute | tRPC router from `createTRPCRouter` |
+| `layout-ui.ts` | `layoutUi` | Web | contribute | Global layout slots |
+| `configuration-schema.ts` | `configSchema` | Web | contribute | Defaults and validation in `ai.tools` |
+| `instrumentation.ts` | `default` | Conversation | contribute | Startup hook (`InstrumentationRegistration`) |
+| `cleanup.ts` | `default` | Conversation | contribute | Bounded cleanup (`CleanupTask["run"]`) |
+| `auth/session-profile.ts` | `default` | Conversation | contribute | Native `SessionProfile` with a declared `sessionAuthenticator` |
+| `auth/provider.ts` | `default` | Web | provide | Better Auth configuration (`AuthenticationIntegration`) |
+| `auth/form.tsx` | `default` | Web | provide | Authentication form wrapper |
+| `auth/sign-out.ts` | `default` | Web | override | Sign-out handler |
+| `auth/signed-out.tsx` | `default` | Conversation | provide | Signed-out screen |
+| `navigation.ts` | `default` | Web | override | Whether the app handles modified navigation |
+| `billing.ts` | `default` | Conversation | provide | Admission and transactional debits (`UsageBilling`) |
+| `conversation/model-visibility.ts` | `useModelVisibility` | Conversation | provide | Model picker visibility |
+| `conversation/turn-models.ts` | `TurnModelPicker`, `PendingResponseCards`, `editSelection`, `operationModelSelection`, `selectedModelIds` | Conversation | provide | Picker, draft restoration and pending responses |
+| `conversation/submit.ts` | `submitTurn` | Conversation | override | Optional turn behavior (`TurnContribution`) |
+| `conversation/create.ts` | `creationHandler` | Conversation | override | Creation and saved requests (`CreationContribution`) |
+| `conversation/uploads.ts` | `attachmentUploads` | Conversation | provide | Attachment handling |
+
+Keep `conversation/lifecycle.ts` and `billing.ts` free of web routers and Next.js request helpers: native EVE loads this entrypoint too.
 
 List the entry files you ship in the descriptor. Your router owns its namespace and tRPC infers procedure types through the app’s call to `mergeRouters`. For example, this router exposes `trpc.project.list`.
 
@@ -91,9 +121,35 @@ export const router = createTRPCRouter({
 });
 ```
 
+## Slot contracts
+
+The CLI orders installed contributions by plugin ID. Chat invokes the project provider first, then the lifecycle contributions. The app can change this order in `integrations/chat/server.ts`. An absent callback does nothing. A failed transaction callback stops the operation and rolls back its writes. Keep network calls outside those transactions.
+
+| Chat callback | Composition and authority |
+| --- | --- |
+| `resolveCreationChatId` | Under the owner lock, before reservation or replay, return an existing chat ID or `undefined`. Two claims fail the request. |
+| `onCreate` | Run only for a new logical chat in the owner's reservation transaction. Verify membership before writing. |
+| `afterCreate` | Run once per request for the first bound root after the response. Recovery can repeat it. Check ownership again before writing. A manual title wins. |
+| `afterBranch` | Run for each bound fork, including comparisons. Recovery can repeat it. Leave the root title alone. |
+| `historyFilter` | Combine restrictions with AND alongside the owner and cursor checks. Return `undefined` to add no restriction. |
+| `publicReadFilter` | Combine read grants with OR. The default denies public access. Chat still checks binding and resource access. A grant never authorizes writes. |
+| `links` | Supply links for a batch of authorized chat IDs. Unclaimed chats keep their normal routes. Two claims for one ID fail. |
+| `branchGroups` | Append groups for authorized operations. Duplicate group IDs and overlapping operation IDs fail. |
+| `onFenceConversations` | Update affected rows in the deletion transaction. Finalization can repeat the fence. |
+| `onDeleteConversations` | Remove dependent rows for the supplied branch and session IDs before tombstoning in the same transaction. |
+| `onDelete` | Delete logical chat data in the caller's transaction when its last session is removed. |
+
+Both after callbacks run outside the transaction. Chat logs each failure and continues with later contributions. For an override, a thrown error stops the operation. Only an explicit decline invokes the default.
+
+React mounts render contributions in binding order. Empty slots add no UI. To append local bindings in Chat, pass `[...installedAppPlugins, localPlugin]` to `Plugins` in `providers/chat-plugins.tsx`. Duplicate plugin IDs fail. Markdown accepts one math provider and one Mermaid provider. React checks for conflicts when composing the plugins because the CLI never executes their UI.
+
+Native EVE hooks follow the event's own execution rules. [Check the session and owner](#owner-scoped-branch-data) before processing account events. Choose how to retry failed work in the hook itself.
+
 ## Projects creation and recovery
 
-Core declares optional `projectId` fields in creation and history inputs. Supplying a project when Projects is not installed fails explicitly. Forks cannot specify a new initial project because they share their source logical chat.
+A plugin with any ID can provide project selection. Default-export a `ProjectSelection` from `conversation/projects.ts` with `onCreate`, `historyFilter` and `onDelete`, plus optional `links`. The CLI rejects a second provider. Register each callback once. Use `conversation/lifecycle.ts` for additional independent contributions.
+
+Core declares optional `projectId` fields in creation and history inputs. Supplying a project without a project selection provider fails explicitly. Forks cannot specify a new initial project because they share their source logical chat.
 
 `chat.onCreate({ tx, chatId, ownerId, projectId })` runs only when core inserts a new logical chat. Projects validates ownership under a lock and inserts membership using the supplied reservation transaction. Throwing rolls back both the chat reservation and membership. Keep external calls and native dispatch out of this callback.
 
@@ -103,11 +159,84 @@ The full original request is retained for dispatch and recovery. Its browser sto
 
 These are explicit core contracts. There is no registry of arbitrary creation fields or schema-merging protocol.
 
+Use `ownedChatForRoute(ownerId, routeId, "membership")` from `@/lib/db/owned-chats` to join membership by logical chat or branch ID. A creating or uncertain branch still counts during recovery. The `"bound"` mode requires a bound branch in the family. Use `updateOwnedChat` for changes. Derive the original draft scope with `projectCreationScope` from `@/lib/conversations/project-creation`.
+
 ## After creation
 
-Use `chat.afterCreate({ ownerId, branchId, message })` for optional work after a successful root creation response. It runs outside the creation transaction through Next.js `after`, using a bound conversation from the initial chat or response group. Forks do not invoke it.
+Implement `afterCreate({ ownerId, branchId, message, title })` in `conversation/lifecycle.ts` for optional work after a successful root creation response. It runs outside the creation transaction through Next.js `after`, using a bound conversation from the initial chat or response group. Forks do not invoke it.
+
+For a fork, `chat.afterBranch({ ownerId, branchId, sessionId })` runs for each bound candidate. Waiting, rejected and unresolved candidates receive no callback. A server contribution that coordinates creation itself should call `scheduleCreationEffects(ownerId, input, outcomes)` from `@/lib/conversations/creation-effects` once for the whole result. The normal Chat route already does this.
 
 Recovery requests may invoke the callback again. Make your contribution idempotent and recheck ownership and state before writing. Core catches each contribution's failure so later contributions still run. This callback does not guarantee durable execution. [AI Titles](/plugins/ai-titles) uses it for guarded title enrichment. Chat settles any pending fallback after all contributions finish. A plugin that cannot generate a title can return without writing a fallback.
+
+Chat binds these operations to the owner, branch and original fallback title of the current creation.
+
+| Operation | Result |
+| --- | --- |
+| `await title.isPending()` | Returns `true` while this bound chat still needs a title. Check before spending tokens. |
+| `await title.suggest(text)` | Chat normalizes and limits the suggestion to 40 characters. Returns `true` only if the database accepted it. |
+
+The write rechecks ownership, branch state, fallback text and pending status. An empty suggestion leaves the title pending. A manual rename wins even if its text matches the fallback. The first accepted suggestion wins across retries and competing contributions. Neither suggesting a title nor settling the fallback changes chat recency. See [AI Titles](/plugins/ai-titles) for an example.
+
+## Owner-scoped branch data
+
+On Chat, take `ownerId` from an authenticated session or trusted lifecycle context. Use `@/lib/db/owned-branches` in server or worker code. A public link grants no access. A branch ID identifies one exact branch, even when several branches share a logical chat.
+
+For a worker hook, check `isAccountSession(session)` from `@/lib/eve/session-identity` before handling account events. `resolveAccountBranch(session, signal)` from `@/lib/eve/account-branch` verifies the persisted initiator and resolves the root branch. A child cannot claim its parent's creation reservation.
+
+For a transcript, call `readOwnedSnapshot({ ownerId, branchId, sessionId, timeoutMs })` from `@/lib/conversations/owned-snapshot`. Supply the expected session when known. The operation verifies the binding before and after worker I/O. It returns `null` for a missing or changed binding and throws on transport failure. Before saving derived data, recheck the session under the write lock.
+
+**For chat titles**, use the projections from `@/lib/db/owned-chats`. Both return `chatId`, `branchId`, `title` and `updatedAt` for the authenticated owner. Chats without a bound branch are excluded.
+
+| Operation | When to use it |
+| --- | --- |
+| `ownedChats(ownerId)` | Return one row per chat. A title match opens the active bound branch, falling back to the oldest bound branch with ID as the tie-breaker. |
+| `ownedChatBranches(ownerId)` | Return one row per bound branch. Join on `branchId` so a message match or gallery image opens the branch where it appeared. |
+
+Keep ranking, highlighting and pagination in the feature query. Import core tables only in schema files for foreign keys to `eveChat`, `eveConversation` or `user`.
+
+**For reads**, join `ownedBranches(ownerId)` in your query. It exposes only `branchId`, `chatId`, `createdAt` and nullable `sessionId`. Keep filtering, pagination and feature data in your plugin. The same projection works in a subquery for a single-statement update. For example, Feedback reads votes in one statement.
+
+```ts
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db/client";
+import { ownedBranches } from "@/lib/db/owned-branches";
+import { eveVote } from "./feedback-schema";
+
+export function readVotes(ownerId: string, branchId: string) {
+  const branches = ownedBranches(ownerId);
+  return db
+    .select({ messageId: eveVote.messageId, isUpvoted: eveVote.isUpvoted })
+    .from(eveVote)
+    .innerJoin(branches, eq(branches.branchId, eveVote.branchId))
+    .where(eq(branches.branchId, branchId));
+}
+```
+
+**For writes that require a check and a separate mutation**, use `withOwnedBranch(target, callback)`. The callback receives `{ tx, branchId, chatId, sessionId, referencedFileKeys }`. Use `tx` for every database operation in the callback. An unavailable branch returns `null` without calling it. Returning normally commits, including when you return `null`. Throw to roll back. Finish remote work outside the transaction. This operation leaves chat recency unchanged.
+
+| Target | Coordination | Example |
+| --- | --- | --- |
+| `{ ownerId, branchId, lock: "family" }` | Acquire the owner's cleanup lock before checking the branch | Save a vote after validating an assistant message |
+| `{ ownerId, branchId, lock: "share" }` | Hold a shared lock on the branch while checking related rows | Save only images whose files still belong to this branch |
+| `{ ownerId, branchId, lock: "update" }` | Lock one exact branch against concurrent writers | Index search chunks before cleanup can delete the branch |
+| `{ ownerId, sessionId, lock: "update" }` | Lock the session's branch for an exclusive claim | Insert a unique completion claim before generating suggestions |
+
+**To check file references**, call `await referencedFileKeys(keys)` inside the callback. You get a `ReadonlySet<string>` containing only the supplied keys referenced by this owner and branch. Image Gallery uses it to filter file-backed images before inserting them with `tx`. An empty input skips the query. This check does not grant download access or guarantee that a file is still active.
+
+**Before a branch exists**, use `withConversationWrite(ownerId, async (tx) => …)` for reservations or changes spanning multiple branches. It acquires the same owner lock as deletion before calling you. Returning commits and throwing rolls back. Use the supplied transaction and keep network calls outside it. The lock coordinates writes. You still need to filter plugin rows by owner and verify a fork source against `ownedBranches(ownerId)`. If a lifecycle callback already supplies a transaction under that lock, use it directly.
+
+**When replaying a saved operation**, join `retiredBranches(ownerId)` in the statement that reads or updates your feature. It exposes only `branchId` and `operationId` for deleting and deleted branches. Parallel Responses checks the source and all candidate operations, even when deletion happened while the plugin was uninstalled. Absence from this projection never proves that a branch is accessible.
+
+Keep foreign keys and feature queries in the plugin. Prefer a documented operation when the app owns the decision. The ownership checker classifies imports. It cannot authorize a caller or sandbox installed code.
+
+## Maintenance commands
+
+Place operator scripts in `chatjs/plugins/<id>/commands/*.ts`. Run them explicitly with a TypeScript runner, as in [Search backfill](/plugins/search). They have no automatic registration or web route.
+
+To enumerate Chat branches, declare `@chatjs/conversation-maintenance` in your registry dependencies and import `scanBoundConversations` from `@/chatjs/integrations/chat/conversation-maintenance` in a command. The async iterator pages through bound branches across all owners and yields `{ ownerId, branchId, sessionId }` without message content. A binding can change during the scan. Verify the exact session with `readOwnedSnapshot` and again under the write lock. Make processing safe to repeat.
+
+Run this only with trusted operator credentials. Static import checks restrict commands and the scanner to command code. Never expose them to routers, client code or worker hooks. These checks cannot isolate arbitrary code with database credentials.
 
 ## Explicit chat mutations
 
@@ -135,7 +264,7 @@ This helper is for logical-chat metadata. Conversation-specific operations that 
 
 Use `listConversationHistory(ownerId, projectId?)` from `@/lib/db/conversation-history` for the initial page. Supply the authenticated owner on the server. Projects verifies project access before loading the workspace. Keep that same owner and project scope when calling `useConversationHistory` and rendering `ConversationList` from `@/components/eve/eve-history-list`. The cursor includes pinned state, timestamp and ID.
 
-`chat.historyFilter(input, surface)` returns a Drizzle SQL restriction or `undefined`. Core combines it with ownership, search, and cursor predicates before ordering and limiting. Projects excludes assigned chats from the ordinary sidebar and filters project pages by `projectId`. Search can include all chats.
+`chat.historyFilter(input, surface, chat)` returns a Drizzle SQL restriction or `undefined`. The last argument supplies `chat.chatId` and `chat.ownerId` as typed SQL expressions for the current history row. Use both when correlating a membership subquery. They represent columns in the outer query and cannot be used as session credentials. Core combines it with ownership, search, and cursor predicates before ordering and limiting. Projects excludes assigned chats from the ordinary sidebar and filters project pages by `projectId`. Search can include all chats.
 
 `chat.links(ownerId, chatIds)` returns batched `{ href, parentHref }` entries for authorized chats. Core uses them for history links and navigation after deletion. Ordinary chats use `/chat/<id>` and `/`. Two plugins claiming navigation for the same chat throw rather than depending on installation order.
 
@@ -145,7 +274,7 @@ History predicates combine with AND. Return `undefined` when your restriction do
 
 `chat.publicReadFilter()` returns a Drizzle predicate over the core conversation table. Installed predicates combine with OR. With no contribution, the result is false. File and document readers combine this grant with ownership, bound state, and their resource-specific checks. This contribution never grants write or workspace access.
 
-[Sharing](/plugins/sharing) contributes the public visibility predicate. Its public transcript route belongs to the plugin and rechecks visibility after reading the native snapshot. Core retains the visibility column and resets it during deletion.
+[Sharing](/plugins/sharing) contributes `publicBranchFilter` from `@/lib/db/branch-visibility`. Use `getBranchVisibility(ownerId, branchId)` and `setBranchVisibility(ownerId, branchId, visibility)` from that module for the owner’s bound branch. Both return `undefined` when unavailable. The public route uses `readSharedTranscript`, which rechecks the grant, visibility, owner and session after fetching messages. Chat resets visibility during deletion.
 
 Client actions receive the logical chat `id` and, when available, the exact `branchId`. Use the latter for branch-specific sharing. Header menus omit it when there is no transcript to share. Plugin actions own their dialogs and preserve the menu while a dialog is open.
 
@@ -174,16 +303,80 @@ Keep the application’s `ChatPlugins` provider around the customized layout. Th
 
 | Feature | Required Chat mounts |
 | --- | --- |
-| Search | Render `SidebarHeaderItems` with the resolved owner and selection callback. |
-| Feedback | Render `MessageActions` on assistant messages with the branch ID, message ID and disabled state. |
+| Search | Render `SidebarActions` with the current owner, selection callback and action renderer. |
+| Feedback | Render `MessageActions` on assistant messages with the branch ID, message ID, disabled state and action renderer. |
 | Projects | Keep `SidebarSections`, `ChatActions` and `ChatBreadcrumbs` in the navigation and chat menus. |
 
 An exported slot alone produces no UI. When `add` or `sync` cannot find an expected mount, it warns and leaves your layout untouched. Restore the typed mount where it belongs, or check that your wrapper actually renders it. Static checks cannot tell whether a conditional branch renders. Verify navigation and interactions in the browser.
+
+### Dynamic tool results
+
+For a tool whose name you know at installation, use its [tool renderer](/tools/build). When a connector discovers tool names at runtime, contribute `toolResults` in your plugin's `app-ui.ts`. Give your result a distinctive tag and validate the saved shape. Declare `zod` in the item dependencies.
+
+```ts
+"use client";
+
+import { definePlugin, defineToolResult } from "@/chatjs/core/ui/slots";
+import { z } from "zod";
+
+export const appUi = definePlugin({
+  id: "docs-link",
+  slots: [],
+  toolResults: [
+    defineToolResult(
+      z.object({ kind: z.literal("docs.reference"), url: z.string() }),
+      (name, result) => ({ title: name, output: result.url })
+    ),
+  ],
+});
+```
+
+Chat gives a matching named renderer priority. For a completed result without one, Chat tries these schemas in the order supplied to `Plugins`, then in array order. The first successful parse supplies the title and display output. Keep this function synchronous and free of side effects. A failed parse lets the next contribution try. Chat renders the input, activity controls and status. Other states keep their usual approval, progress or error UI.
+
+Make saved results readable after uninstall. Reserve the top-level `modelOutput` field for the model and put the display value in `output`. When no schema matches, Chat shows the stored tool name and only the display value for such envelopes. Ordinary outputs remain readable. This display rule does not authorize sharing. Filter private data on the server before sending a transcript to a reader.
+
+### Let the app render actions and links
+
+For simple controls, call the slot’s `render` prop. A plugin can use hooks inside its contribution to decide whether a control appears and how it behaves. The application chooses the markup. This uses the same `slot` binding as a component contribution.
+
+| Mount | What the plugin supplies |
+| --- | --- |
+| `SidebarActions` | A label and icon with a link destination (`href`), command (`onSelect`), or dialog (`wrapTrigger`). Render the optional shortcut. Pass the actual button to `wrapTrigger` so the dialog can attach its keyboard and focus handlers. |
+| `MessageActions` | An ID, label, icon and `onSelect` callback. Preserve `disabled` and `pressed` in your renderer. A plugin can render more than one action. |
+| `SettingsLinks`, `ModelSettingsLink` | An icon, label and typed `href`. Use the app’s link component to preserve active and modified navigation. |
+
+For example, display message actions as text buttons in a customized toolbar.
+
+```tsx
+<MessageActions
+  branchId={branchId}
+  messageId={message.id}
+  disabled={disabled}
+  render={({ id, label, disabled, pressed, onSelect }) => (
+    <button
+      key={id}
+      type="button"
+      disabled={disabled}
+      aria-pressed={pressed}
+      onClick={onSelect}
+    >
+      {label}
+    </button>
+  )}
+/>
+```
+
+Keep components for richer contributions such as Projects sections, composer extensions and file viewers. Keep lifecycle callbacks in `conversation/lifecycle.ts`. See [Build a plugin](/plugins/build) for a sidebar example.
+
+### Application components
 
 Chat provides the following editable components and hooks.
 
 | Surface | Supported import and behavior |
 | --- | --- |
+| Account | `useSession` from `@/providers/session-provider` supplies client session state. The server authorizes requests. |
+| Models | `useChatModels` from `@/components/chat/model-catalog` reads the catalog. `useDefaultModel` from `@/components/chat/model-preference` reads and changes the preference. |
+| Links and menus | Use `InternalLink` from `@/components/internal-link` for app navigation and `SidebarActionMenu` from `@/components/sidebar-menus` for row actions. |
 | Header | `ChatHeaderView` from `@/components/chat-header-view` renders the header with the current navigation and actions. |
 | Signed-out chat | `ChatConversation` from `@/components/chat/chat-conversation` provides the outer layout. `ChatWelcomeView` from `@/components/chat/chat-welcome-view` positions the initial composer. |
 | Account access | `AuthFormView` from `@/components/auth-form-view` wraps sign-in controls. `SocialAuthProviders` from `@/components/auth-providers` renders the configured providers. Use `AuthCardSkeleton` from `@/components/auth-card-skeleton` while loading and `LoginPrompt` from `@/components/upgrade-cta/login-prompt` for account-only controls. |
@@ -192,12 +385,12 @@ Chat provides the following editable components and hooks.
 | Composer | `EveComposer` from `@/components/eve/eve-composer` owns draft controls. Bind contributions using `ComposerControlProps` from `@/components/composer/control`. |
 | Settings and actions | `SettingsLink` from `@/components/settings/settings-navigation-link` and `MessageAction` from `@/components/message-action` keep navigation, labels and disabled states consistent. |
 
-Declare a client plugin once at module scope. Import typed slot components from `@/components/chat-slots`, and `definePlugin` and `slot` from `@/chatjs/core/ui/slots`:
+Declare a client plugin once at module scope. Import typed slot components from `@/integrations/chat/slots`, and `definePlugin` and `slot` from `@/chatjs/core/ui/slots`:
 
 ```tsx
 "use client";
 
-import { ChatActions } from "@/components/chat-slots";
+import { ChatActions } from "@/integrations/chat/slots";
 import { definePlugin, slot } from "@/chatjs/core/ui/slots";
 import { ProjectChatActions } from "./ui/chat-contributions";
 
@@ -214,19 +407,19 @@ export const appUi = definePlugin({
 | `ComposerAttachments` | Attachment controls before app-owned tool controls |
 | `ComposerExtensions` | Additional composer controls after tool controls |
 | `SettingsLinks` | Additional settings navigation links |
-| `ModelSettingsLink` | Model settings shortcuts with `surface: "sidebar"`, `"settings"`, or `"picker"` |
-| `AccountSummary` | Content beneath the signed-in user name |
+| `ModelSettingsLink` | One link rendered by the sidebar, settings navigation and model picker |
+| `AccountSummary` | Content beneath the signed-in user name, from `@/integrations/account/slots` |
 | `SidebarSections` | Sidebar content |
-| `SidebarHeaderItems` | Fixed sidebar menu items with server-resolved `ownerId` |
+| `SidebarActions` | Fixed sidebar menu items with server-resolved `ownerId` |
 | `ChatActions` | Menu actions receiving `{ chat: { id, title, state, branchId? } }` |
 | `ChatHeaderActions` | Header controls receiving the same chat context |
 | `ChatBreadcrumbs` | Context receiving `{ chatId }` |
 | `MessageActions` | Assistant-message actions |
 | `MessageResponses` | Response content associated with user messages |
 | `ChatSuggestions` | Suggestions beneath the last editable message |
-| `LayoutEffects` | No-prop global layout components, from `@/components/layout-slots` |
+| `LayoutEffects` | No-prop global layout components, from `@/integrations/layout/slots` |
 
-Plugin components own fetching, mutations, loading, errors, dialogs, and appropriate menu or sidebar markup. Edit the installed component or bind an ordinary wrapper component to add providers, styling, or behavior. Put app-specific JSX beside slots in the layout. No string-based override record is required.
+Plugin components own fetching, mutations, loading, errors and dialogs. For simple actions and links, customize the renderer in the app. For larger surfaces such as Projects, the plugin supplies its own section markup. You can bind an ordinary wrapper component to add providers or behavior.
 
 `ChatPlugins` scopes installed chat components to the chat layout. `LayoutPlugins` renders a separate list for global layout behavior. A nested `Plugins` provider replaces the installed UI set for its descendants. Slots without bound components render nothing. Duplicate plugin IDs throw. Keep declarations and wrappers at module scope to preserve component identity.
 
@@ -238,17 +431,17 @@ For account summaries, bind a component to `AccountSummary`. Set query `meta: { 
 
 ### Model visibility
 
-Export `useModelVisibility` from `model-visibility.ts` and list that file in your descriptor. Sync installs one hook with the type `(defaultEnabledIds: ReadonlySet<string>) => ReadonlySet<string>`. Core calls it unconditionally from the model provider. Only one plugin can supply this contribution, so two providers fail installation before registrations change.
+Export `useModelVisibility` from `conversation/model-visibility.ts` and list that file in your descriptor. Sync installs one hook with the type `(defaultEnabledIds: ReadonlySet<string>) => ReadonlySet<string>`. Core calls it unconditionally from the model provider. Only one plugin can supply this contribution, so two providers fail installation before registrations change.
 
 Your hook owns fetching and applying user preferences. Return a stable set when its inputs are unchanged. Core filters its available catalog against the returned IDs, so an unknown ID cannot add a model. With no provider installed, the generated hook returns core defaults unchanged and performs no preference request. This contribution changes picker visibility, not authorization, capability checks, or guest session policy.
 
 ### Message actions
 
-The `MessageActions` slot receives `{ branchId, messageId, disabled }`. Core renders it for editable assistant messages; each plugin owns its queries and mutations. Feedback uses a conversation-specific write with a lock and state recheck, because voting must not change the logical chat's update timestamp.
+The `MessageActions` slot receives `{ branchId, messageId, disabled, render }`. Core renders it for editable assistant messages. Each plugin owns its queries and mutations. Feedback uses a conversation-specific write with a lock and state recheck, because voting must not change the logical chat's update timestamp.
 
 ### Response content
 
-In `app-ui.ts`, bind your component with `slot(MessageResponses, YourResponses)` in a `definePlugin` client declaration. Import `MessageResponses` from `@/components/chat-slots`. Use `ChatResponseProps` from `@/chatjs/core/chat/contracts`. The slot supplies `ownerId`, `branchId`, `messageId`, `logicalMessageId`, `snapshot`, `controller`, `disabled` and `onModelChange`.
+In `app-ui.ts`, bind your component with `slot(MessageResponses, YourResponses)` in a `definePlugin` client declaration. Import `MessageResponses` from `@/integrations/chat/slots`. Use `ChatResponseProps` from `@/chatjs/core/chat/contracts`. The slot supplies `ownerId`, `branchId`, `messageId`, `logicalMessageId`, `snapshot`, `controller`, `disabled` and `onModelChange`.
 
 Match the logical message ID against `sharedPromptMessageId(group.id)` from the same module. Read branch ancestry and paths from `ResponseSnapshot`. The slot also includes each agent’s display status. Subscribe through `controller.subscribe` and `controller.getSnapshot` while a candidate is pending. Select a known answer with `selectNode`, or use `selectBranch` with a callback to wait for the branch to become ready. Selecting a reply can call `onModelChange(modelId)` to use its model for the next turn in the open chat. The composer picker owns updates to the browser’s default model. Return `null` when your contribution does not apply to that user message. Respect `disabled` for interactions and own your fetching and recovery state.
 
@@ -262,19 +455,21 @@ Create selects the Model Picker plugin by default. Guest Chat displays the insta
 
 The generator selects at most one contribution per entry. The composer renders `<TurnModelPicker value={selection} onChange={setSelection} />` through its `modelPicker` prop. The turn module also supplies pending cards and restores the model selection when editing. Chat composes creation and submission contributions with its normal single-model behavior. Completed cards use the `MessageResponses` slot. The conversation renders the prompt and attachments in both states.
 
-Signed-in composers import `TurnModelPicker` from `chatjs/generated/installed-turn-models.ts`. Edit the selected plugin’s `turn-models.ts` to customize it. Create offers **No picker**, **Single model**, and **Parallel Responses**. No picker submits with the app’s effective default model. The other choices use a static re-export of the installed picker.
+Signed-in composers import `TurnModelPicker` from `chatjs/generated/installed-turn-models.ts`. Edit the selected plugin’s `conversation/turn-models.ts` to customize it. Create offers **No picker**, **Single model**, and **Parallel Responses**. No picker submits with the app’s effective default model. The other choices use a static re-export of the installed picker.
 
 Throw `CreationConflictError` from `@/chatjs/core/chat/contracts` if creation is unresolved. Keep the same operation ID for reconciliation. A definitive `CreationRejectedError` permits draft recovery.
 
-Import `TurnContribution` and `CreationContribution` from `@/lib/eve/creation-contract`. Return `{ status: "declined" }` before doing any work to let Chat handle the operation. A turn contribution receives only the fork destination for the selected branch. After a successful fork return `{ status: "handled" }`. Steering continues directly to the running session.
+Import `TurnContribution` and `CreationContribution` from `@/lib/conversations/creation-contract`. Return `{ status: "declined" }` before doing any work to let Chat handle the operation. A turn contribution receives only the fork destination for the selected branch. After a successful fork return `{ status: "handled" }`. Steering continues directly to the running session.
+
+Validate requests with `createConversationInput` or `multiModelCreationInput` from `@/lib/conversations/contracts`. Both validate the same message and fork fields. Narrow `EveForkKind` to the intents the feature handles. On the server, `startConversation(ownerId, input)` from `@/lib/conversations/start-conversation` returns the original response and a classified outcome for one creation. Keep the same operation ID while delivery is uncertain.
 
 Creation contributions implement `parse`, `prepare` and `resolve`. Return `{ status: "handled", value }` for a claimed result. Parallel Responses claims comparisons and leaves single requests to Chat. Preserve the saved operation ID, model order and draft when recovering a request. Throw on invalid input or uncertain delivery. A handled result or error ends that attempt. Chat never starts a second default request in either case. If the plugin is missing, restore it before retrying a saved comparison.
 
-Throw `CreationRejectedError` from `@/lib/eve/creation-contract` only for a definitive rejection, such as a project the owner cannot access. Chat can recover the draft after rejection. A conflict or timeout requires retaining the operation for reconciliation.
+Throw `CreationRejectedError` from `@/lib/conversations/creation-contract` only for a definitive rejection, such as a project the owner cannot access. Chat can recover the draft after rejection. A conflict or timeout requires retaining the operation for reconciliation.
 
 `ComposerSubmission` exposes `submit()`, `pending`, `error`, and an optional `preview` React node and `recovery` React element. `NewConversationView` places those nodes without reading saved requests. The submission controller owns operation identity, persistence, dispatch, and recovery. Retry stays inside the recovery implementation because an unconfirmed creation and an unconfirmed message delivery have different retry rules.
 
-[Parallel Responses](/plugins/parallel-responses) contributes the account comparison picker and response cards. Its `chat-server.ts` contributes three hooks to keep comparisons consistent with their branches.
+[Parallel Responses](/plugins/parallel-responses) contributes the account comparison picker and response cards. Its `conversation/lifecycle.ts` contributes three hooks to keep comparisons consistent with their branches.
 
 | Hook | When it runs |
 | --- | --- |
@@ -290,13 +485,27 @@ Follow-up Suggestions uses native EVE hooks for generation and the per-conversat
 
 ## Authentication and desktop navigation
 
-Default-export an authentication integration from `auth-server.ts`. Core adds its Better Auth `plugins` and `trustedOrigins`, and consults `isAuthRoute(url)` before redirecting page requests. Match routes narrowly: this predicate lets unauthenticated visitors reach the page and keeps signed-in users on authentication handoff pages. It does not replace endpoint authentication or authorize data access.
+In server code, import `getAccountUserId` from `@/lib/account-session`. Call it with the incoming request headers to get the signed-in account ID or `null`. Guest sessions grant no account access. Authentication failures propagate. Check resource ownership separately.
 
-Default-export the form from `auth-form.tsx` and the handler from `sign-out.ts`. Sync imports them independently, so signing out does not load the login form or layout. The form receives `mode: "login" | "register"` and the normal web form as `children`. Render the children when your integration does not apply. The asynchronous sign-out handler returns `true` after handling sign-out, `false` to use core web sign-out, and rejects on failure. Core clears cached account data and navigates only after success.
+```ts
+import { getAccountUserId } from "@/lib/account-session";
+
+export async function GET(request: Request) {
+  const userId = await getAccountUserId(request.headers);
+  if (userId === null) return new Response(null, { status: 401 });
+  return Response.json({ userId });
+}
+```
+
+For a sensitive handoff such as an OAuth callback, use `getAccountUserId(request.headers, { fresh: true })` to bypass the session cookie cache. Keep the authentication instance on the server. A custom sign-in form can use the `SocialAuthSignInOptions` type from `@/lib/social-auth` for redirect and callback options.
+
+Default-export an authentication integration from `auth/provider.ts`. Core adds its Better Auth `plugins` and `trustedOrigins`, and consults `isAuthRoute(url)` before redirecting page requests. Match routes narrowly: this predicate lets unauthenticated visitors reach the page and keeps signed-in users on authentication handoff pages. It does not replace endpoint authentication or authorize data access.
+
+Default-export the form from `auth/form.tsx` and the handler from `auth/sign-out.ts`. Sync imports them independently, so signing out does not load the login form or layout. The form receives `mode: "login" | "register"` and the normal web form as `children`. Render the children when your integration does not apply. The asynchronous sign-out handler returns `true` after handling sign-out, `false` to use core web sign-out, and rejects on failure. Core clears cached account data and navigates only after success.
 
 Default-export a function from `navigation.ts`. Return `true` when core should handle modified internal links as normal app navigation. With no contribution, core preserves browser modifier behavior. Keep this entry independent of auth UI and client declarations to avoid an import cycle through the shared link component.
 
-Each of these slots accepts one provider. Without contributions, generated registrations add no auth plugins or origins, recognize no extra auth routes, render the web form unchanged, and defer to web sign-out. [Desktop](/plugins/desktop) also uses the existing layout contribution for renderer session synchronization. It introduces no plugin database schema.
+Each slot accepts at most one implementation. Authentication and the form use providers. Sign-out and navigation use overrides. Without contributions, generated registrations add no auth plugins or origins, recognize no extra auth routes, render the web form unchanged, and defer to web sign-out. [Desktop](/plugins/desktop) also uses the existing layout contribution for renderer session synchronization. It introduces no plugin database schema.
 
 ## Native hooks and instructions
 
@@ -316,7 +525,7 @@ Declare plugin schema paths in `databaseSchemas`. Drizzle composes installed sch
   "files": [
     "chatjs/plugins/projects/router.ts",
     "chatjs/plugins/projects/app-ui.ts",
-    "chatjs/plugins/projects/chat-server.ts",
+    "chatjs/plugins/projects/conversation/lifecycle.ts",
     "chatjs/plugins/projects/db/project-schema.ts"
   ]
 }
@@ -328,17 +537,33 @@ Generated modules register routers, database schemas, instrumentation, layout, u
 
 ## Signed-out chat
 
-Default-export a no-prop component from `signed-out.tsx`. Only one plugin may own this screen. Core renders it at the signed-out chat entrypoint. Without it, core redirects to `/login`.
+Default-export a client component from `auth/signed-out.tsx`. Chat passes the selected `Picker` component as a prop. Its props follow `TurnModelPickerProps` in `@/chatjs/core/chat/turn-model-picker`. The default picker renders nothing. Only one plugin may own this screen. Core renders it at the signed-out chat entrypoint. Without it, core redirects to `/login`.
 
 The screen owns its conversation state and policy. It can reuse core presentation components without making the account model picker or account conversation APIs depend on guest behavior. `EveComposer` is text-only by default. Account callers supply the optional `capabilities` object containing attachment state, selected tool, and tool-change callback; text-only screens do not create those states or mount upload controls.
 
 ## Native session profiles
 
-Declare `sessionAuthenticator: "chatjs-disposable-guest"`. Default-export a `SessionProfile` from `session-profile.ts`, which must be safe to load in the native EVE graph. It contains `authenticator`, `authenticate(request)`, `resolveModel()`, and `instructions`. Shared `SessionAuthentication` and `SessionModel` types in `chatjs/core/session/contracts.ts` define the returned identity and model settings independently of account implementations. A profile resolves its own model without accepting an account model-selection argument.
+Declare a unique `sessionAuthenticator` in your plugin descriptor. Guest Chat uses `chatjs-disposable-guest`. Default-export a `SessionProfile` from `auth/session-profile.ts`, which must be safe to load in the native EVE graph. It contains `authenticator`, `authenticate(request)`, `resolveModel()`, and `instructions`. Shared `SessionAuthentication` and `SessionModel` types in `chatjs/core/session/contracts.ts` define the returned identity and model settings independently of account implementations. A profile resolves its own model without accepting an account model-selection argument.
 
 The channel composes installed authenticators. Model and instruction selection uses the persisted initiator's authenticator, never reconnect credentials or caller-supplied attributes. Unknown or removed profiles throw. Account hooks, tool execution, billing, and workspace access require the account authenticator explicitly. A profile does not grant those account capabilities.
 
 Authenticator names must be unique and cannot use the reserved account identity `chatjs-gateway`. Generated registration checks the runtime identity against the descriptor. Keep validation and bounds inside the profile, including at the provider call.
+
+### Scoped session operations
+
+If you accept bearer credentials for a restricted web session, declare `@chatjs/scoped-sessions` in `registryDependencies`. Wrap the policy with `defineScopedAuthenticator` from `@/chatjs/integrations/chat/session-operations` and assign it to `SessionProfile.authenticate`. The callback receives `{ credential, operation }`. Return a verified `SessionAuthentication` or `null` to decline.
+
+| `operation.kind` | Validated fields |
+| --- | --- |
+| `create` | `operationId` |
+| `stream` | `sessionId` after checking the stream query |
+| `send` | `sessionId`, trimmed text in `message`, optional `turnPolicy: "steer"` |
+| `cancel` | `sessionId`, optional `turnId` |
+| `end` | `sessionId`, optional `reason` |
+
+The adapter checks method, path, query and payload shape. It reads a clone of the request and rejects bodies over 24,000 bytes. Your policy must still verify the credential, match the operation or session ID, check the current stored policy and enforce limits. Deny unrecognized operations. Guest Chat permits cleanup credentials to recover a pending creation and watch or end a retiring session. They cannot send or cancel a turn.
+
+For browser unload, import `endSessionOnUnload` from `@/chatjs/integrations/chat/session-client`. Pass `{ sessionId, credential }`. Delivery is best effort. Keep server cleanup in place. Credential signing and session policy stay on the server.
 
 ## Scheduled cleanup
 

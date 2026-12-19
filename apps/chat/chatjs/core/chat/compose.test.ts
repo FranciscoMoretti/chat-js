@@ -15,10 +15,16 @@ test("history restrictions intersect, public grants combine, and empty compositi
     },
     {},
   ]);
-  const history = chat.historyFilter({ projectId: "project" }, "sidebar");
+  const columns = { chatId: sql<string>`c.id`, ownerId: sql<string>`c.owner` };
+  const history = chat.historyFilter(
+    { projectId: "project" },
+    "sidebar",
+    columns
+  );
   expect(firstHistory).toHaveBeenCalledWith(
     { projectId: "project" },
-    "sidebar"
+    "sidebar",
+    columns
   );
   expect(history && dialect.sqlToQuery(history)).toMatchObject({
     sql: "(project_id = $1 and archived = false)",
@@ -28,7 +34,7 @@ test("history restrictions intersect, public grants combine, and empty compositi
     "(shared = true or published = true)"
   );
   const empty = composeChat([]);
-  expect(empty.historyFilter({}, "all")).toBeUndefined();
+  expect(empty.historyFilter({}, "all", columns)).toBeUndefined();
   expect(dialect.sqlToQuery(empty.publicReadFilter()).sql).toBe("false");
   await expect(empty.links("owner", [])).resolves.toEqual(new Map());
 });

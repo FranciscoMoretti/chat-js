@@ -1,6 +1,6 @@
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 
-import { and, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { EveSearchText } from "@/chatjs/plugins/search/search-text";
@@ -8,7 +8,8 @@ import { MAX_SEARCH_QUERY_LENGTH } from "@/chatjs/plugins/search/search-text";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
 import { db } from "@/lib/db/client";
-import { eveConversation } from "@/lib/db/schema";
+import { withOwnedBranch } from "@/lib/db/owned-branches";
+import { ownedChats, ownedChatBranches } from "@/lib/db/owned-chats";
 import { eveSearchText } from "./search-schema";
 
 const SEARCH_CHUNK_LENGTH = 8000;
@@ -20,7 +21,6 @@ const FIRST_INDEX = 0;
 const LAST_ITEM_OFFSET = -1;
 const EMPTY_RESULT_COUNT = 0;
 
-type SearchTransaction = Readonly<Pick<typeof db, "select" | "insert">>;
 const splitSearchChunks = (
   entries: readonly EveSearchText[]
 ): EveSearchText[] =>
@@ -42,36 +42,12 @@ const splitSearchChunks = (
     return result;
   });
 
-/**
- * Writes search chunks only while the owner’s conversation binding is active.
- * The binding lock serializes the write with deletion, and existing keys are
- * updated when their indexed text changes.
- * @param {SearchTransaction} tx Transaction shared with the caller’s conversation update.
- * @param {string} ownerId Owner whose active conversation is being indexed.
- * @param {string} branchId Bound conversation that owns the chunks.
- * @param {readonly EveSearchText[]} entries Search keys and text chunks to persist.
- */
-const writeEveSearchText = async (
-  tx: SearchTransaction,
+const writeSearchChunks = async (
+  tx: Readonly<Pick<typeof db, "insert">>,
   ownerId: string,
   branchId: string,
   entries: readonly EveSearchText[]
 ): Promise<void> => {
-  const [conversation] = await tx
-    .select({ id: eveConversation.id })
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.id, branchId),
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.state, "bound")
-      )
-    )
-    .for("update");
-  const hasConversation = Boolean(conversation);
-  if (!hasConversation) {
-    return;
-  }
   // Bound vectors and insert batches even for unusually large pasted messages.
   const chunks = splitSearchChunks(entries);
   for (
@@ -100,14 +76,22 @@ const writeEveSearchText = async (
 };
 
 const indexEveSearchText = async (
-  ownerId: string,
-  branchId: string,
+  {
+    ownerId,
+    branchId,
+    sessionId,
+  }: Readonly<{ ownerId: string; branchId: string; sessionId: string }>,
   entries: readonly EveSearchText[]
 ): Promise<void> => {
   if (entries.length > EMPTY_RESULT_COUNT) {
-    await db.transaction(async (tx: SearchTransaction) => {
-      await writeEveSearchText(tx, ownerId, branchId, entries);
-    });
+    await withOwnedBranch(
+      { ownerId, branchId, lock: "update" },
+      async ({ tx, sessionId: current }) => {
+        if (current === sessionId) {
+          await writeSearchChunks(tx, ownerId, branchId, entries);
+        }
+      }
+    );
   }
 };
 
@@ -206,6 +190,8 @@ const searchEveConversations = async (
   items: Omit<EveSearchResult, "highlightQuery" | "highlightWords">[];
   nextCursor: { id: string; rank: number; updatedAt: string } | null;
 }> => {
+  const chats = ownedChats(ownerId);
+  const branches = ownedChatBranches(ownerId);
   const { cursor } = input;
   const query = input.search.trim();
   const prefixLastWord =
@@ -220,23 +206,17 @@ const searchEveConversations = async (
       from parsed
     ),
     matches as (
-      select chat.id, branch.id as "branchId", chat.title, chat."updatedAt",
-        2 + ts_rank_cd(to_tsvector('simple', chat.title), query.terms) as rank,
+      select ${chats.chatId} as id, ${chats.branchId} as "branchId", ${chats.title}, ${chats.updatedAt},
+        2 + ts_rank_cd(to_tsvector('simple', ${chats.title}), query.terms) as rank,
         ''::text as body
-      from "EveChat" chat cross join query
-      join lateral (
-        select id from "EveConversation"
-        where "chatId" = chat.id and "ownerId" = ${ownerId} and state = 'bound'
-        order by (id = chat."activeBranchId") desc, "createdAt", id limit 1
-      ) branch on true
-      where chat."ownerId" = ${ownerId} and to_tsvector('simple', chat.title) @@ query.terms
+      from ${chats} cross join query
+      where to_tsvector('simple', ${chats.title}) @@ query.terms
       union all
-      select chat.id, branch.id, chat.title, chat."updatedAt",
+      select ${branches.chatId}, ${branches.branchId}, ${branches.title}, ${branches.updatedAt},
         ts_rank_cd(to_tsvector('simple', content.text), query.terms) as rank,
         content.text as body
-      from "EveSearchText" content cross join query
-      join "EveConversation" branch on branch.id = content."branchId" and branch."ownerId" = ${ownerId} and branch.state = 'bound'
-      join "EveChat" chat on chat.id = branch."chatId" and chat."ownerId" = ${ownerId}
+      from ${eveSearchText} content cross join query
+      join ${branches} on ${branches.branchId} = content."branchId"
       where content."ownerId" = ${ownerId} and to_tsvector('simple', content.text) @@ query.terms
     ), best as (
       select distinct on (id) *, max(rank) over (partition by id) as "chatRank"
@@ -295,4 +275,4 @@ const searchEveConversations = async (
         : null,
   };
 };
-export { indexEveSearchText, searchEveConversations, writeEveSearchText };
+export { indexEveSearchText, searchEveConversations };

@@ -98,6 +98,7 @@ interface GatewayItemOptions {
       fast: string;
       balanced: string;
       smart: string;
+      guest?: string;
       image?: string;
       video?: string;
     };
@@ -113,7 +114,7 @@ interface GatewayItemOptions {
 ```
 
 - `capabilities` describes generation. To support image or video generation, enable its flag, supply its role ID and implement the corresponding model factory.
-- `defaults` requires all language roles and workflow IDs. Set the initial model list, disabled models and provider order explicitly. Empty arrays are valid.
+- `defaults` requires `fast`, `balanced`, `smart` and all workflow IDs. Set `defaults.roles.guest` to choose a specific model for [Guest Chat](/plugins/guest-chat). If omitted, guests use `fast`. Set the initial model list, disabled models and provider order explicitly. Empty arrays are valid.
 - `envRequirements` requires one satisfied alternative per entry. Use `[]` for a public endpoint. `optionalEnv` defaults to `[]`. Access declared variables through `this.env`.
 
 ## Custom adapter example

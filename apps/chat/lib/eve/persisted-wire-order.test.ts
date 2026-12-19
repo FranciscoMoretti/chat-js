@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
-import { createConversationInput } from "./contracts";
+import { createConversationInput } from "../conversations/contracts";
 import { createHash } from "node:crypto";
-import { eveMcpResult } from "./mcp-result";
 
 // Reordering accepted command fields changes persisted admission hashes.
 const creationWire =
@@ -13,11 +12,4 @@ it("preserves persisted creation hashes including attachment order", () => {
   const parsed = createConversationInput.parse(JSON.parse(creationWire));
   const serialized = JSON.stringify(parsed);
   expect(digest(serialized)).toBe(digest(creationWire));
-});
-
-it("preserves serialized MCP result envelopes in durable transcripts", () => {
-  const wire =
-    '{"kind":"chatjs.mcp-result","output":{"ok":true},"modelOutput":{"type":"content","value":[{"type":"text","text":"hello"},{"type":"file","mediaType":"image/png","filename":"a.png","data":{"type":"data","data":"aGk="}}]}}';
-  const parsed = eveMcpResult.parse(JSON.parse(wire));
-  expect(JSON.stringify(parsed)).toBe(wire);
 });

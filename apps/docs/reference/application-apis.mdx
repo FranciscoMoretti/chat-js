@@ -1,0 +1,115 @@
+---
+title: Application APIs
+description: "Find the documented imports for Chat plugins and tools, including conversation access, creation, models, files and shared UI slots."
+---
+
+Use this index to find a named import. Read the [plugin runtime API](/reference/plugin-api) for the authorization, transaction and failure rules that apply to it. Only the listed exports are supported. The application owns the implementation.
+
+This index covers Chat. Board has its own `integrations/board/slots` module and shares the account, files and layout slots. Keep the [slot](/core/composition#slots) mounted when you customize the layout. Declare optional shared items as registry dependencies.
+
+Use [registry check with a target](/registry/create#check-an-installed-app) against each starter release you support. A type-only import can cross the client and server boundary. Keep database, credential, worker and accounting operations on the server.
+
+## Conversation access
+
+| Import from | Named exports |
+| --- | --- |
+| `@/lib/conversations/owned-snapshot` | `readOwnedSnapshot` |
+| `@/lib/conversations/shared-transcript` | `readSharedTranscript` |
+| `@/lib/db/branch-visibility` | `getBranchVisibility`, `setBranchVisibility`, `publicBranchFilter` |
+| `@/lib/db/conversation-history` | `listConversationHistory` |
+| `@/lib/db/owned-branches` | `ownedBranches`, `withOwnedBranch`, `retiredBranches`, `withConversationWrite` |
+| `@/lib/db/owned-chats` | `ownedChatForRoute`, `ownedChats`, `ownedChatBranches` |
+| `@/lib/db/update-owned-chat` | `updateOwnedChat` |
+
+## Creation and recovery
+
+| Import from | Named exports |
+| --- | --- |
+| `@/lib/conversations/contracts` | `EveForkKind`, `multiModelCreationInput`, `createConversationInput` |
+| `@/lib/conversations/creation-contract` | `CreationRejectedError`, `CreationContribution`, `TurnContribution`, `StorageAccess`, `SelectedCreation`, `SingleCreation`, `Contribution` |
+| `@/lib/conversations/creation-effects` | `scheduleCreationEffects` |
+| `@/lib/conversations/project-creation` | `projectCreationScope` |
+| `@/lib/conversations/start-conversation` | `startConversation` |
+
+## Models and accounting
+
+| Import from | Named exports |
+| --- | --- |
+| `@/components/chat/model-catalog` | `useChatModels` |
+| `@/components/chat/model-preference` | `useDefaultModel` |
+| `@/lib/config-models` | `imageModelSchema`, `languageModelSchema`, `modelRoles`, `videoModelSchema` |
+| `@/lib/eve/model-accounting` | `resolveMeteredModel` |
+| `@/lib/eve/model-ledger` | `ModelCallScope` |
+| `@/lib/eve/model-selection` | `resolveAuxiliaryModel`, `resolveEveModel`, `loadEveModelDefinition` |
+
+## Files and attachments
+
+| Import from                   | Named exports                         |
+| ----------------------------- | ------------------------------------- |
+| `@/lib/eve/draft`             | `attachmentDigest`, `draftAttachment` |
+| `@/lib/eve/upload-attachment` | `uploadOwnedAttachment`               |
+| `@/lib/file-storage`          | `isFileStorageConfigured`             |
+
+## Sessions and tools
+
+| Import from                                 | Named exports             |
+| ------------------------------------------- | ------------------------- |
+| `@/lib/eve/account-branch`                  | `resolveAccountBranch`    |
+| `@/lib/eve/readiness`                       | `assertAgentConfigured`   |
+| `@/lib/eve/session-identity`                | `isAccountSession`        |
+| `@/lib/eve/tool-image-context` (tools only) | `readToolImages`          |
+| `@/lib/eve/tool-model-output` (tools only)  | `toolResultToModelOutput` |
+| `@/lib/eve/turn-tools`                      | `allowRemoteTools`        |
+
+## Configuration
+
+| Import from | Named exports |
+| --- | --- |
+| `@/lib/account-session` | `getAccountUserId` |
+| `@/lib/agent-config` | `agentConfig`, `agentModel` |
+| `@/lib/config-requirements` | `EnvRequirement`, `getMissingRequirement`, `formatRequirementDescription`, `isRequirementSatisfied` |
+| `@/lib/config` | `config`, `Config` |
+| `@/lib/social-auth` | `SocialAuthSignInOptions` |
+
+## Server and client requests
+
+| Import from                    | Named exports                               |
+| ------------------------------ | ------------------------------------------- |
+| `@/providers/session-provider` | `useSession`                                |
+| `@/trpc/eve-owned-procedure`   | `eveMutationProcedure`, `eveOwnedProcedure` |
+| `@/trpc/init`                  | `createTRPCRouter`, `protectedProcedure`    |
+| `@/trpc/query-client`          | `makeQueryClient`                           |
+| `@/trpc/react`                 | `useTRPC`, `useTRPCClient`                  |
+| `@/trpc/server`                | `trpc`, `getQueryClient`, `HydrateClient`   |
+
+## Navigation and components
+
+| Import from | Named exports |
+| --- | --- |
+| `@/components/auth-form-view` | `AuthFormView` |
+| `@/components/auth-providers` | `SocialAuthProviders` |
+| `@/components/chat-header-view` | `ChatHeaderView` |
+| `@/components/chat/chat-conversation` | `ChatConversation` |
+| `@/components/chat/chat-navigation` | `useActiveChatId` |
+| `@/components/chat/chat-welcome-view` | `ChatWelcomeView` |
+| `@/components/composer/control` | `ComposerControlProps` |
+| `@/components/eve/conversation-recovery` | `ConversationRecovery` |
+| `@/components/eve/eve-composer` | `EveComposer` |
+| `@/components/eve/eve-history-list` | `useConversationHistory`, `ConversationList`, `ConversationPage` |
+| `@/components/eve/new-conversation` | `NewConversation` |
+| `@/components/internal-link` | `InternalLink` |
+| `@/components/message-action` | `MessageAction` |
+| `@/components/navigation-links` | `BreadcrumbNavigationLink`, `MenuLink`, `SidebarLink` |
+| `@/components/settings/settings-navigation-link` | `SettingsLink` |
+| `@/components/sidebar-menus` | `SidebarActionMenu` |
+| `@/components/upgrade-cta/login-prompt` | `LoginPrompt` |
+
+## Slot modules
+
+| Import from | Named exports |
+| --- | --- |
+| `@/integrations/account/slots` | `AccountSummary` |
+| `@/integrations/board/slots` (Board only) | `ThreadSearch` |
+| `@/integrations/chat/slots` | `SidebarActions`, `SidebarSections`, `ChatActions`, `ChatBreadcrumbs`, `ChatHeaderActions`, `MessageActions`, `MessageResponses`, `ChatSuggestions`, `ComposerAttachments`, `ComposerExtensions`, `SettingsLinks`, `ModelSettingsLink`, `MessageActionItem` |
+| `@/integrations/files/slots` | `FileReference`, `FileViewerProps`, `FileViewerActions` |
+| `@/integrations/layout/slots` | `LayoutEffects` |

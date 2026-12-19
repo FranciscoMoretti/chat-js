@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type {
   FileReference,
   FileViewerProps,
-} from "@/components/file-viewer-actions";
+} from "@/integrations/files/slots";
 import { ArtifactDownloadAction } from "@/chatjs/integrations/artifacts/artifact-download-action";
 import { ViewerAction } from "@/chatjs/ui/viewer-action";
 import {

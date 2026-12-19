@@ -9,7 +9,7 @@ import {
   mcpConnector,
   mcpOAuthSession,
 } from "@/chatjs/plugins/mcp/db/mcp-schema";
-import { conversationBinding } from "../lib/eve/contracts";
+import { conversationBinding } from "../lib/conversations/contracts";
 import { discoverEveMcpTools } from "../chatjs/plugins/mcp/runtime/mcp-tools";
 import { assertEveTestDatabase } from "./eve-test-database";
 import { liveMcpFixtureAddress } from "./eve-mcp-fixture-address";

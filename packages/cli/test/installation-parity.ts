@@ -158,7 +158,7 @@ export const verifyInstallationParity = async (
     "HOSTING.md",
     new TextEncoder().encode(renderHostingGuide(selection))
   );
-  if (selection.plugins.includes("desktop")) {
+  if (selection.targets?.includes("electron") === true) {
     const bytes = predicted.files.get("tsconfig.json");
     if (!bytes) {
       throw new Error("Missing predicted tsconfig");

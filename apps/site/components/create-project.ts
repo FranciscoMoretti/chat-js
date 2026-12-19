@@ -107,6 +107,7 @@ export const resolveCreateProject = (
     const app = applications[id].selection.parse({ kind: id });
     return {
       ...draft,
+      targets: undefined,
       app,
       plugins,
       sandbox: applications[id].infrastructure.sandbox

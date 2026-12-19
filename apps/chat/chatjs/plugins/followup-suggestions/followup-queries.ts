@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { eveConversation } from "@/lib/db/schema";
+import { ownedBranches, withOwnedBranch } from "@/lib/db/owned-branches";
 import { eveFollowup } from "./followup-schema";
 
 /** Claim before any paid call. A crashed claim is deliberately never retried. */
@@ -10,29 +10,17 @@ export const claimEveFollowup = async (
   turnId: string,
   eventId: string
 ): Promise<string | null> =>
-  await db.transaction(async (tx) => {
-    const conversations = await tx
-      .select({ chatId: eveConversation.chatId })
-      .from(eveConversation)
-      .where(
-        and(
-          eq(eveConversation.ownerId, ownerId),
-          eq(eveConversation.sessionId, sessionId),
-          eq(eveConversation.state, "bound")
-        )
-      )
-      .for("update");
-    const conversation = conversations.at(0);
-    if (conversation === undefined) {
-      return null;
+  await withOwnedBranch(
+    { ownerId, sessionId, lock: "update" },
+    async ({ tx, chatId }) => {
+      const [claim] = await tx
+        .insert(eveFollowup)
+        .values({ chatId, ownerId, turnId, sessionId, eventId })
+        .onConflictDoNothing()
+        .returning({ chatId: eveFollowup.chatId });
+      return claim?.chatId ?? null;
     }
-    const [claim] = await tx
-      .insert(eveFollowup)
-      .values({ ...conversation, ownerId, turnId, sessionId, eventId })
-      .onConflictDoNothing()
-      .returning({ chatId: eveFollowup.chatId });
-    return claim?.chatId ?? null;
-  });
+  );
 
 export const finishEveFollowup = async (
   ownerId: string,
@@ -57,21 +45,15 @@ export const getEveFollowup = async (
   branchId: string,
   eventId: string
 ): Promise<readonly string[] | null> => {
+  const branches = ownedBranches(ownerId);
   const [row] = await db
     .select({ suggestions: eveFollowup.suggestions })
     .from(eveFollowup)
-    .innerJoin(
-      eveConversation,
-      and(
-        eq(eveFollowup.chatId, eveConversation.chatId),
-        eq(eveFollowup.ownerId, eveConversation.ownerId)
-      )
-    )
+    .innerJoin(branches, eq(eveFollowup.chatId, branches.chatId))
     .where(
       and(
-        eq(eveConversation.id, branchId),
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.state, "bound"),
+        eq(branches.branchId, branchId),
+        eq(eveFollowup.ownerId, ownerId),
         eq(eveFollowup.eventId, eventId)
       )
     );

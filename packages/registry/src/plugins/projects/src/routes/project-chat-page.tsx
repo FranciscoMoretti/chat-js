@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
-import { auth } from "@/lib/auth";
+import { getAccountUserId } from "@/lib/account-session";
 import { getEveConversationProject } from "@/chatjs/plugins/projects/db/project-queries";
 
 const ProjectChatPageRoute = async ({
@@ -21,11 +21,11 @@ const ProjectChatPageRoute = async ({
   )) {
     notFound();
   }
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) {
+  const userId = await getAccountUserId(await headers());
+  if (userId === null) {
     redirect("/login");
   }
-  const project = await getEveConversationProject(session.user.id, chatId);
+  const project = await getEveConversationProject(userId, chatId);
   if (project?.id !== projectId) {
     notFound();
   }

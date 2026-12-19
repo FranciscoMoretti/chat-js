@@ -1,6 +1,55 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "./client";
-import { eveChat, eveConversation } from "./schema";
+import { ownedBranches } from "./owned-branches";
+import { eveChat } from "./schema";
+
+// Recheck the same predicate on write. A manual rename wins even if its
+// text happens to match the fallback observed before generation.
+const pendingTitle = (
+  ownerId: string,
+  branchId: string,
+  fallbackTitle: string
+) => {
+  const branches = ownedBranches(ownerId);
+  return and(
+    eq(eveChat.ownerId, ownerId),
+    inArray(
+      eveChat.id,
+      db
+        .select({ chatId: branches.chatId })
+        .from(branches)
+        .where(eq(branches.branchId, branchId))
+    ),
+    eq(eveChat.title, fallbackTitle),
+    eq(eveChat.titleStatus, "pending")
+  );
+};
+
+export const isEveRootTitlePending = async (
+  ownerId: string,
+  branchId: string,
+  fallbackTitle: string
+): Promise<boolean> => {
+  const [row] = await db
+    .select({ id: eveChat.id })
+    .from(eveChat)
+    .where(pendingTitle(ownerId, branchId, fallbackTitle));
+  return Boolean(row);
+};
+
+export const replaceEveRootFallbackTitle = async (
+  ownerId: string,
+  branchId: string,
+  fallbackTitle: string,
+  generatedTitle: string
+): Promise<boolean> => {
+  const [row] = await db
+    .update(eveChat)
+    .set({ title: generatedTitle, titleStatus: "generated" })
+    .where(pendingTitle(ownerId, branchId, fallbackTitle))
+    .returning({ id: eveChat.id });
+  return Boolean(row);
+};
 
 export const settleEveRootFallbackTitle = async (
   ownerId: string,
@@ -10,18 +59,7 @@ export const settleEveRootFallbackTitle = async (
   const [row] = await db
     .update(eveChat)
     .set({ titleStatus: "fallback" })
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.id, branchId),
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.state, "bound"),
-        eq(eveChat.id, eveConversation.chatId),
-        eq(eveChat.ownerId, ownerId),
-        eq(eveChat.title, fallbackTitle),
-        eq(eveChat.titleStatus, "pending")
-      )
-    )
+    .where(pendingTitle(ownerId, branchId, fallbackTitle))
     .returning({ id: eveChat.id });
   return Boolean(row);
 };

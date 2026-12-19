@@ -1,50 +1,16 @@
-import { and, eq, sql } from "drizzle-orm";
-import type { PgSelectBase, PgSelectWithout } from "drizzle-orm/pg-core";
-import type { GetSelectTableName } from "drizzle-orm/query-builders/select.types";
+import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { eveConversation } from "@/lib/db/schema";
+import { ownedBranches, withOwnedBranch } from "@/lib/db/owned-branches";
 import { eveVote } from "./feedback-schema";
 
-const hasQueryRow: (row: unknown) => boolean = Boolean;
-type WriteTransaction = Readonly<
-  Pick<typeof db, "select" | "execute" | "insert" | "delete" | "update">
->;
-
-/**
- * Reads vote state for messages in one bound conversation owned by the user.
- * Public sharing does not grant access to these owner-only votes.
- * @param {string} ownerId Owner whose vote state is requested.
- * @param {string} branchId Bound conversation to read.
- * @returns {PromiseLike<Pick<typeof eveVote.$inferSelect, "isUpvoted" | "messageId">[]>} Lazy owner-filtered query. Await it or consume it with .then or .execute to read matching rows; Drizzle query methods remain available before consumption.
- */
-export const getEveMessageVotes = (
-  ownerId: string,
-  branchId: string
-): PgSelectWithout<
-  PgSelectBase<
-    GetSelectTableName<typeof eveVote>,
-    Pick<typeof eveVote, "isUpvoted" | "messageId">,
-    "partial",
-    Record<
-      | GetSelectTableName<typeof eveVote>
-      | GetSelectTableName<typeof eveConversation>,
-      "not-null"
-    >
-  >,
-  false,
-  "where"
-> =>
-  db
+export const getEveMessageVotes = (ownerId: string, branchId: string) => {
+  const branches = ownedBranches(ownerId);
+  return db
     .select({ isUpvoted: eveVote.isUpvoted, messageId: eveVote.messageId })
     .from(eveVote)
-    .innerJoin(eveConversation, eq(eveConversation.id, eveVote.branchId))
-    .where(
-      and(
-        eq(eveConversation.id, branchId),
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.state, "bound")
-      )
-    );
+    .innerJoin(branches, eq(branches.branchId, eveVote.branchId))
+    .where(eq(branches.branchId, branchId));
+};
 
 /**
  * Saves a message vote after validating the message against the native Eve snapshot.
@@ -53,64 +19,36 @@ export const getEveMessageVotes = (
  * @param {string} branchId Bound conversation containing the message.
  * @param {string} messageId Native message ID being rated.
  * @param {boolean} isUpvoted Whether the message received a positive vote.
+ * @param {string} expectedSessionId Native session whose assistant message was checked.
  * @returns {Promise<{ isUpvoted: boolean; messageId: string } | null>} The saved vote, or null when the conversation is no longer bound to the owner.
  */
 export const saveEveMessageVote = async (
   ownerId: string,
   branchId: string,
   messageId: string,
-  isUpvoted: boolean
+  isUpvoted: boolean,
+  expectedSessionId: string
 ): Promise<Pick<
   typeof eveVote.$inferSelect,
   "isUpvoted" | "messageId"
 > | null> =>
-  await db.transaction(async (tx: WriteTransaction) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-    );
-    const [conversation] = await tx
-      .select({ id: eveConversation.id })
-      .from(eveConversation)
-      .where(
-        and(
-          eq(eveConversation.id, branchId),
-          eq(eveConversation.ownerId, ownerId),
-          eq(eveConversation.state, "bound")
-        )
-      );
-    if (!hasQueryRow(conversation)) {
-      return null;
+  await withOwnedBranch(
+    { ownerId, branchId, lock: "family" },
+    async ({ tx, sessionId }) => {
+      if (sessionId !== expectedSessionId) {
+        return null;
+      }
+      const [saved] = await tx
+        .insert(eveVote)
+        .values({ branchId, isUpvoted, messageId })
+        .onConflictDoUpdate({
+          set: { isUpvoted },
+          target: [eveVote.branchId, eveVote.messageId],
+        })
+        .returning({
+          isUpvoted: eveVote.isUpvoted,
+          messageId: eveVote.messageId,
+        });
+      return saved;
     }
-    const [saved] = await tx
-      .insert(eveVote)
-      .values({ branchId, isUpvoted, messageId })
-      .onConflictDoUpdate({
-        set: { isUpvoted },
-        target: [eveVote.branchId, eveVote.messageId],
-      })
-      .returning({
-        isUpvoted: eveVote.isUpvoted,
-        messageId: eveVote.messageId,
-      });
-    return saved;
-  });
-
-export const getFeedbackConversation = async (
-  ownerId: string,
-  branchId: string
-) => {
-  const conversations = await db
-    .select({
-      sessionId: eveConversation.sessionId,
-      state: eveConversation.state,
-    })
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.id, branchId),
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.state, "bound")
-      )
-    );
-  return conversations.at(0);
-};
+  );

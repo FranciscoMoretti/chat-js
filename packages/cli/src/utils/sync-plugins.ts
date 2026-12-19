@@ -1,3 +1,4 @@
+import { checkElectronIntegration } from "./electron-target";
 import { installedWebApp } from "./installed-app";
 import {
   applications,
@@ -33,13 +34,17 @@ const pluginTitle = (id: string): string =>
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join("");
 
-const defaultEntries = (
+const modulePath = (file: PluginEntry) =>
+  file.slice(0, -path.extname(file).length);
+
+// Every single-export convention uses the same binding allocation and import path.
+const fileEntries = (
   plugins: readonly PluginDefinition[],
   file: PluginEntry,
-  suffix: string,
-  reserved: string
+  suffix?: string,
+  reserved?: string
 ) => {
-  const moduleName = path.basename(file, path.extname(file));
+  const [exported] = entryExports(file);
   const bindings = pluginBindings(
     plugins.map((plugin) => {
       const { id } = plugin;
@@ -47,42 +52,38 @@ const defaultEntries = (
       return {
         id,
         plugin,
-        preferred: title.charAt(0).toLowerCase() + title.slice(1) + suffix,
-      };
-    }),
-    [reserved]
-  );
-  return bindings.map(({ id, name, plugin }) => ({
-    plugin,
-    name,
-    source: `import ${name} from "@/chatjs/plugins/${id}/${moduleName}";`,
-  }));
-};
-
-const fileEntries = (
-  plugins: readonly PluginDefinition[],
-  file: PluginEntry,
-  suffix?: string
-) => {
-  const [exported] = entryExports(file);
-  const bindings = pluginBindings(
-    plugins.map(({ id }) => {
-      const title = pluginTitle(id);
-      return {
-        id,
         preferred:
           suffix === undefined
             ? exported
             : title.charAt(0).toLowerCase() + title.slice(1) + suffix,
       };
     }),
-    []
+    reserved === undefined ? [] : [reserved]
   );
-  return bindings.map(({ id, name }) => ({
-    name,
-    source: `import { ${exported === name ? name : `${exported} as ${name}`} } from "@/chatjs/plugins/${id}/${path.parse(file).name}";`,
-  }));
+  return bindings.map(({ id, name, plugin }) => {
+    const binding =
+      exported === "default"
+        ? name
+        : `{ ${exported === name ? name : `${exported} as ${name}`} }`;
+    return {
+      name,
+      plugin,
+      source: `import ${binding} from "@/chatjs/plugins/${id}/${modulePath(file)}";`,
+    };
+  });
 };
+
+// Keep typed arrays even for exclusive providers so absence is type-checked too.
+const typedList = (
+  entries: readonly { readonly source: string; readonly name: string }[],
+  name: string,
+  type: string,
+  source: string,
+  property = ""
+) =>
+  `${imports(entries)}
+import type { ${type} } from "${source}";
+export const ${name}: readonly ${type}${property}[] = [${entries.map((entry) => entry.name).join(", ")}];`;
 
 const renderRouters = (plugins: readonly PluginDefinition[]): string => {
   const routers = fileEntries(plugins, "router.ts", "Router");
@@ -104,16 +105,16 @@ export const installedInstrumentation: readonly InstrumentationRegistration[] = 
   .join(",\n")}];`;
 
 const composeLifecycle = (
-  file: "submit-turn.ts" | "creation-handler.ts",
+  file: "conversation/submit.ts" | "conversation/create.ts",
   plugin: PluginDefinition | undefined,
   factory: string,
   host: string
 ) => {
   const [name] = entryExports(file);
   const extension = plugin
-    ? `import { ${name} as contribution } from "@/chatjs/plugins/${plugin.id}/${path.parse(file).name}";`
+    ? `import { ${name} as contribution } from "@/chatjs/plugins/${plugin.id}/${modulePath(file)}";`
     : "";
-  return `import { ${factory} } from "@/lib/eve/${host}";
+  return `import { ${factory} } from "@/lib/conversations/${host}";
 ${extension}
 export const ${name} = ${factory}(${plugin ? "contribution" : ""});`;
 };
@@ -124,101 +125,155 @@ const renderPluginRegistrations = (
   app: WebApplicationId,
   contributors: ReturnType<typeof validatePluginContributions>
 ): Map<string, string> => {
-  const entries = (file: PluginEntry, suffix: string, reserved: string) =>
-    defaultEntries(contributors(file), file, suffix, reserved);
-  const named = (file: PluginEntry, suffix?: string) =>
-    fileEntries(contributors(file), file, suffix);
-  const config = named("configuration-schema.ts", "");
-  const layout = named("layout-ui.ts", "Layout");
-  const uploads = named("uploads.ts");
-  const modelVisibility = named("model-visibility.ts");
-  const chat = entries("chat-server.ts", "Chat", "installedChat");
-  const appUi = named("app-ui.ts", "Client");
+  const entries = (file: PluginEntry, suffix?: string, reserved?: string) =>
+    fileEntries(contributors(file), file, suffix, reserved);
+  const config = entries("configuration-schema.ts", "");
+  const layout = entries("layout-ui.ts", "Layout");
+  const uploads = entries("conversation/uploads.ts");
+  const modelVisibility = entries("conversation/model-visibility.ts");
+  const projects = entries(
+    "conversation/projects.ts",
+    "Selection",
+    "installedProjects"
+  );
+  const chat = entries("conversation/lifecycle.ts", "Chat", "installedChat");
+  const appUi = entries("app-ui.ts", "Client");
   const signedOut = entries(
-    "signed-out.tsx",
+    "auth/signed-out.tsx",
     "Screen",
     "installedSignedOutScreens"
   );
   const profiles = entries(
-    "session-profile.ts",
+    "auth/session-profile.ts",
     "Profile",
     "installedSessionProfiles"
   );
   const cleanup = entries("cleanup.ts", "Cleanup", "installedCleanupTasks");
-  const authentication = entries("auth-server.ts", "Auth", "installedAuth");
+  const authentication = entries("auth/provider.ts", "Auth", "installedAuth");
   const forms = entries(
-    "auth-form.tsx",
+    "auth/form.tsx",
     "Form",
     "installedAuthenticationForms"
   );
-  const signOut = entries("sign-out.ts", "SignOut", "installedSignOutHandlers");
+  const signOut = entries(
+    "auth/sign-out.ts",
+    "SignOut",
+    "installedSignOutHandlers"
+  );
   const navigation = entries(
     "navigation.ts",
     "Navigation",
     "installedNavigationHandlers"
   );
   const billing = entries("billing.ts", "Billing", "installedBilling");
-  const picker = contributors("turn-models.ts").at(0);
-  const creation = contributors("creation-handler.ts").at(0);
+  const picker = contributors("conversation/turn-models.ts").at(0);
+  const creation = contributors("conversation/create.ts").at(0);
   const pickerSource = picker
-    ? `@/chatjs/plugins/${picker.id}/turn-models`
+    ? `@/chatjs/plugins/${picker.id}/conversation/turn-models`
     : "@/lib/eve/default-turn-models";
-  const submitter = contributors("submit-turn.ts").at(0);
+  const submitter = contributors("conversation/submit.ts").at(0);
   const contents: Record<PluginEntry, string> = {
-    "turn-models.ts": `export { ${entryExports("turn-models.ts").join(", ")} } from "${pickerSource}";`,
-    "submit-turn.ts": composeLifecycle(
-      "submit-turn.ts",
+    "conversation/turn-models.ts": `"use client";\nexport { ${entryExports("conversation/turn-models.ts").join(", ")} } from "${pickerSource}";`,
+    "conversation/submit.ts": composeLifecycle(
+      "conversation/submit.ts",
       submitter,
       "createTurnSubmitter",
       "single-turn"
     ),
-    "creation-handler.ts": composeLifecycle(
-      "creation-handler.ts",
+    "conversation/create.ts": composeLifecycle(
+      "conversation/create.ts",
       creation,
       "createCreationHandler",
       "single-creation"
     ),
-    "signed-out.tsx": `${imports(signedOut)}
-import type { ComponentType } from "react";
-export const installedSignedOutScreens: readonly ComponentType[] = [${signedOut.map(({ name }) => name).join(", ")}];`,
-    "session-profile.ts": `${imports(profiles)}
+    "auth/signed-out.tsx": typedList(
+      signedOut,
+      "installedSignedOutScreens",
+      "SignedOutScreenComponent",
+      "@/chatjs/core/chat/turn-model-picker"
+    ),
+    "auth/session-profile.ts": `${imports(profiles)}
 import type { SessionProfile } from "@/chatjs/core/session/contracts";
 ${profiles.map(({ plugin, name }) => `if (${name}.authenticator !== ${JSON.stringify(plugin.sessionAuthenticator)}) throw new Error("Session profile identity disagrees with its descriptor.");`).join("\n")}
 export const installedSessionProfiles: readonly SessionProfile[] = [${profiles.map(({ name }) => name).join(", ")}];`,
     "cleanup.ts": `${imports(cleanup)}
 import type { CleanupTask } from "@/lib/cleanup/contracts";
 export const installedCleanupTasks: readonly CleanupTask[] = [${cleanup.map(({ plugin, name }) => `{ id: ${JSON.stringify(plugin.id)}, run: ${name} }`).join(", ")}];`,
-    "auth-server.ts": `${imports(authentication)}
-import type { AuthenticationIntegration } from "@/chatjs/core/authentication/contracts";
-export const installedAuth: readonly AuthenticationIntegration[] = [${authentication.map(({ name }) => name).join(", ")}];`,
-    "auth-form.tsx": `${imports(forms)}
-import type { AuthenticationUi } from "@/chatjs/core/authentication/contracts";
-export const installedAuthenticationForms: readonly AuthenticationUi["Form"][] = [${forms.map(({ name }) => name).join(", ")}];`,
-    "sign-out.ts": `${imports(signOut)}
-import type { AuthenticationUi } from "@/chatjs/core/authentication/contracts";
-export const installedSignOutHandlers: readonly AuthenticationUi["signOut"][] = [${signOut.map(({ name }) => name).join(", ")}];`,
+    "auth/provider.ts": typedList(
+      authentication,
+      "installedAuth",
+      "AuthenticationIntegration",
+      "@/chatjs/core/authentication/contracts"
+    ),
+    "auth/form.tsx": typedList(
+      forms,
+      "installedAuthenticationForms",
+      "AuthenticationUi",
+      "@/chatjs/core/authentication/contracts",
+      '["Form"]'
+    ),
+    "auth/sign-out.ts": typedList(
+      signOut,
+      "installedSignOutHandlers",
+      "AuthenticationUi",
+      "@/chatjs/core/authentication/contracts",
+      '["signOut"]'
+    ),
     "navigation.ts": `${imports(navigation)}
 export const installedNavigationHandlers: readonly (() => boolean)[] = [${navigation.map(({ name }) => name).join(", ")}];`,
-    "billing.ts": `${imports(billing)}
-import type { UsageBilling } from "@/chatjs/core/billing/contracts";
-export const installedBilling: readonly UsageBilling[] = [${billing.map(({ name }) => name).join(", ")}];`,
-    "model-visibility.ts": `${imports(modelVisibility)}\nimport type { ModelVisibility } from "@/chatjs/core/installation/contracts";\nexport const installedModelVisibility: readonly ModelVisibility[] = [${modelVisibility.map(({ name }) => name).join(", ")}];`,
-    "chat-server.ts": `${imports(chat)}\nimport type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";\nexport const installedChat: readonly ChatServerIntegration[] = [${chat.map(({ name }) => name).join(", ")}];`,
-    "app-ui.ts": `"use client";\n${imports(appUi)}\nimport type { UiPlugin } from "@/chatjs/core/ui/slots";\nexport const installedAppPlugins: readonly UiPlugin[] = [${appUi.map(({ name }) => name).join(", ")}];`,
+    "billing.ts": typedList(
+      billing,
+      "installedBilling",
+      "UsageBilling",
+      "@/chatjs/core/billing/contracts"
+    ),
+    "conversation/model-visibility.ts": typedList(
+      modelVisibility,
+      "installedModelVisibility",
+      "ModelVisibility",
+      "@/chatjs/core/installation/contracts"
+    ),
+    "conversation/projects.ts": typedList(
+      projects,
+      "installedProjects",
+      "ProjectSelection",
+      "@/chatjs/core/chat/contracts"
+    ),
+    "conversation/lifecycle.ts": typedList(
+      projects.length
+        ? [
+            {
+              source:
+                'import { installedProjects } from "@/chatjs/generated/installed-projects";',
+              name: "...installedProjects",
+            },
+            ...chat,
+          ]
+        : chat,
+      "installedChat",
+      "ChatServerIntegration",
+      "@/chatjs/core/chat/contracts"
+    ),
+    "app-ui.ts": `"use client";\n${typedList(appUi, "installedAppPlugins", "UiPlugin", "@/chatjs/core/ui/slots")}`,
     "configuration-schema.ts": `${imports(config)}
 export const installedPluginConfig = { ${config.map(({ name }) => name).join(", ")} };`,
     "router.ts": renderRouters(contributors("router.ts")),
     "instrumentation.ts": renderInstrumentation(
       contributors("instrumentation.ts")
     ),
-    "layout-ui.ts": `"use client";\n${imports(layout)}\nimport type { UiPlugin } from "@/chatjs/core/ui/slots";\nexport const installedLayoutPlugins: readonly UiPlugin[] = [${layout.map(({ name }) => name).join(", ")}];`,
-    "uploads.ts": `${imports(uploads)}\nimport type { AttachmentUploadIntegration } from "@/chatjs/core/installation/contracts";\nexport const installedUploads: readonly AttachmentUploadIntegration[] = [${uploads.map(({ name }) => name).join(", ")}];`,
+    "layout-ui.ts": `"use client";\n${typedList(layout, "installedLayoutPlugins", "UiPlugin", "@/chatjs/core/ui/slots")}`,
+    "conversation/uploads.ts": typedList(
+      uploads,
+      "installedUploads",
+      "AttachmentUploadIntegration",
+      "@/chatjs/core/installation/contracts"
+    ),
   };
   const host = pluginHost(applications[app]);
   const registrations: (readonly [string, string])[] = [
     [
       "installed",
-      `export const installedPlugins: ReadonlySet<string> = new Set(${plugins.length > 0 ? JSON.stringify(plugins.map((plugin) => plugin.id)) : ""});`,
+      `${host.conversation ? `export const hasProjectSelection = ${projects.length > 0};\n` : ""}export const installedPlugins: ReadonlySet<string> = new Set(${plugins.length > 0 ? JSON.stringify(plugins.map((plugin) => plugin.id)) : ""});`,
     ],
   ];
   for (const { file, registration } of pluginEntriesForHost(
@@ -255,7 +310,7 @@ const allPluginRegistrationTargets = [
 
 const planPluginRegistrations = async (
   cwd: string,
-  plugins: readonly PluginDefinition[],
+  input: readonly PluginDefinition[],
   options: {
     readonly retainedSchemas?: Readonly<Record<string, readonly string[]>>;
     readonly app?: WebApplicationId;
@@ -267,11 +322,18 @@ const planPluginRegistrations = async (
     return new Map();
   }
   await assertCurrentInstallationLayout(cwd);
+  // The target preview, add, upgrade and sync must agree even when requests arrive out of order.
+  const plugins = input.toSorted((left, right) =>
+    left.id.localeCompare(right.id, "en")
+  );
   for (const plugin of plugins) {
     const issue = pluginIssue(applications[webApp], plugin);
     if (issue !== undefined) {
       throw new Error(issue);
     }
+  }
+  if (applications[webApp].desktop) {
+    await checkElectronIntegration(cwd, plugins);
   }
   await assertUiCompatibility(cwd, plugins);
   const contributors = validatePluginContributions(plugins);

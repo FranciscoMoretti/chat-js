@@ -245,24 +245,34 @@ test("native MCP renderer covers pending, result, denial and errors", async ({
     type: "module",
   });
   const native = page.locator("#native-mcp");
+  await expect(native.getByText("Connector unavailable")).toBeVisible();
+  await expect(
+    native.getByText("Archived output", { exact: false })
+  ).toBeVisible();
+  await expect(
+    page.getByText("Internal model data", { exact: false })
+  ).toHaveCount(0);
+  await expect(
+    page.locator("#removed-mcp").getByText("Result", { exact: true })
+  ).toHaveCount(7);
+  const buttons = native.getByRole("button", {
+    name: /^(?:echo|value_\d+)\s*Completed$/u,
+  });
+  await expect(buttons).toHaveCount(6);
+  await buttons.evaluateAll((nodes) => {
+    for (const node of nodes) {
+      if (node instanceof HTMLElement) {
+        node.click();
+      }
+    }
+  });
+  await expect(native.getByText("Result", { exact: true })).toHaveCount(7);
   await expect(
     native.locator("pre:visible").filter({ hasText: "Hello MCP" }).first()
   ).toBeVisible();
   await expect(
-    native.getByText(
-      "MCP tool failed. Check the connector in settings and try again."
-    )
-  ).toHaveCount(2);
-  await expect(native.getByText("private connector URL")).toHaveCount(0);
-  await expect(native.getByText("Result", { exact: true })).toHaveCount(6);
-  await native
-    .getByRole("button", { exact: true, name: "echo Completed" })
-    .click();
-  await expect(native.getByText("Result", { exact: true })).toHaveCount(5);
-  await native
-    .getByRole("button", { exact: true, name: "echo Completed" })
-    .click();
-  await expect(native.getByText("Result", { exact: true })).toHaveCount(6);
+    page.getByText("Internal model data", { exact: false })
+  ).toHaveCount(0);
 
   await Promise.all(
     ["false", "0", "true", "null", '""'].map(async (value) => {

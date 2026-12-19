@@ -124,10 +124,10 @@ export const composeChat = (
       context.branchId
     );
   },
-  historyFilter: (input, surface) =>
+  historyFilter: (input, surface, chat) =>
     and(
       ...integrations.map((integration) =>
-        integration.historyFilter?.(input, surface)
+        integration.historyFilter?.(input, surface, chat)
       )
     ),
   publicReadFilter: () =>

@@ -1,29 +1,12 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import ts from "typescript";
-import { ignoredSourceDirectories, optionalFile } from "./installation-files";
+import { projectImports } from "./project-imports";
+import { ignoredSourceDirectories } from "./installation-files";
 import { preflight } from "./preflight";
 
 const installationBackup =
   /^chatjs\/(?:removed-plugins|replaced-[^/]+)(?:\/|$)/u;
 const sourceExtension = /\.[cm]?[jt]sx?$/u;
-
-export const sourceImports = (file: string, source: string): string[] =>
-  ts
-    .preProcessFile(source, true, true)
-    .importedFiles.flatMap(({ fileName }) => {
-      if (fileName.startsWith("@/")) {
-        return [fileName.slice(2)];
-      }
-      if (fileName.startsWith(".")) {
-        return [
-          path.posix.normalize(
-            path.posix.join(path.posix.dirname(file), fileName)
-          ),
-        ];
-      }
-      return [];
-    });
 
 /** Keep schema dependencies at their original paths; never rewrite imports. */
 export const schemaSourceClosure = async (
@@ -39,6 +22,10 @@ export const schemaSourceClosure = async (
     }
   }
   const kept = new Set<string>();
+  if (!roots.length) {
+    return kept;
+  }
+  const imports = projectImports(cwd);
   const visit = async (file: string): Promise<void> => {
     if (kept.has(file)) {
       return;
@@ -46,33 +33,21 @@ export const schemaSourceClosure = async (
     await preflight(cwd, [file]);
     const source = await readFile(path.join(cwd, file), "utf-8");
     kept.add(file);
+    const {
+      edges,
+      unresolved: [missing],
+    } = imports(file, source, `chatjs/plugins/${pluginId}`);
+    if (missing !== undefined) {
+      throw new Error(
+        `Cannot retain schema dependency ${missing} in ${file}. Resolve it before removing ${pluginId}.`
+      );
+    }
     await Promise.all(
-      sourceImports(file, source).map(async (imported) => {
-        if (!imported.startsWith(`chatjs/plugins/${pluginId}/`)) {
-          return;
-        }
-        const stem = imported.replace(/\.[cm]?js$/u, "");
-        const candidates = [
-          ...(path.posix.extname(imported) ? [imported] : []),
-          `${stem}.ts`,
-          `${stem}.tsx`,
-          `${stem}/index.ts`,
-          `${stem}/index.tsx`,
-        ];
-        for (const candidate of candidates) {
-          // oxlint-disable-next-line no-await-in-loop -- Resolve in TypeScript source order and validate before reading.
-          await preflight(cwd, [candidate]);
-          // oxlint-disable-next-line no-await-in-loop -- Try the next extension only when this candidate is absent.
-          if (await optionalFile(path.join(cwd, candidate))) {
-            // oxlint-disable-next-line no-await-in-loop -- Retain the first resolved module before returning.
-            await visit(candidate);
-            return;
-          }
-        }
-        throw new Error(
-          `Cannot retain schema dependency ${imported}. Resolve it before removing ${pluginId}.`
-        );
-      })
+      edges
+        .filter(({ to }) => to.startsWith(`chatjs/plugins/${pluginId}/`))
+        .map(async ({ to }) => {
+          await visit(to);
+        })
     );
   };
   await Promise.all(roots.map(visit));
@@ -86,9 +61,10 @@ export const findSourceReferences = async (
   excluded: ReadonlySet<string> = new Set()
 ): Promise<{ file: string; target: string }[]> => {
   const references: { file: string; target: string }[] = [];
-  const stems = new Map(
-    [...targets].map((file) => [file.replace(sourceExtension, ""), file])
-  );
+  if (!targets.size) {
+    return references;
+  }
+  const imports = projectImports(cwd);
   const visit = async (directory: string): Promise<void> => {
     for (const entry of await readdir(path.join(cwd, directory), {
       withFileTypes: true,
@@ -109,13 +85,9 @@ export const findSourceReferences = async (
       } else if (sourceExtension.test(file)) {
         // oxlint-disable-next-line no-await-in-loop -- Read one source at a time to bound memory.
         const source = await readFile(path.join(cwd, file), "utf-8");
-        for (const imported of sourceImports(file, source)) {
-          const stem = imported.replace(sourceExtension, "");
-          const target = targets.has(imported)
-            ? imported
-            : (stems.get(stem) ?? stems.get(`${stem}/index`));
-          if (target !== undefined) {
-            references.push({ file, target });
+        for (const { to } of imports(file, source).edges) {
+          if (targets.has(to)) {
+            references.push({ file, target: to });
           }
         }
       }

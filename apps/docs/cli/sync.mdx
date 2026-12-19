@@ -11,12 +11,25 @@ bunx chat-js@beta sync
 
 The command checks installed UI compatibility, then regenerates tool and plugin registrations from local descriptors. It does not fetch new source, apply database migrations, or upgrade an older application template.
 
-| Flag              | Default           | Purpose                   |
-| ----------------- | ----------------- | ------------------------- |
+| Flag | Default | Purpose |
+| --- | --- | --- |
 | `-c, --cwd <cwd>` | Current directory | Select the ChatJS project |
+| `--check` | Off | Verify registrations without writing files |
 
 ```bash
 bunx chat-js@beta sync --cwd ./my-app
 ```
+
+## Check registrations in CI
+
+Run this from your generated web app with the matching CLI version.
+
+```bash
+bunx chat-js@beta sync --check
+```
+
+The check reads local files and compares planned registrations with the files on disk. Missing or stale outputs, conflicting providers, unmet plugin dependencies and missing plugin entry exports fail the check. Fix reported issues, review any local edits to generated files and run `sync` to regenerate them. Agent-only projects have no web registrations to check.
+
+A missing UI mount produces a warning. Check whether your layout or a custom wrapper renders the named slot. Use [status](/cli/status) to inspect the application, plugin slots and local edits. Run your type checks and UI tests separately to verify signatures and behavior.
 
 Keep custom behavior in app-owned integration modules. Do not edit generated lists to install a capability. Use [add](/cli/add) to install source and sync its registrations together. See [Source Ownership](/core/source-ownership) and [Using Plugins](/plugins/using-plugins).

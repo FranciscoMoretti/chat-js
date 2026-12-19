@@ -94,6 +94,7 @@ export default defineConfig({
           collapsed: true,
           items: [
             "/core/architecture",
+            "/core/composition",
             "/core/configuration",
             "/core/source-ownership",
             "/core/conversations",
@@ -297,6 +298,7 @@ export default defineConfig({
             },
             "/reference/registry/manual",
             "/reference/plugin-api",
+            "/reference/application-apis",
             "/reference/tool-runtime",
             "/reference/env-vars",
             "/reference/routing",

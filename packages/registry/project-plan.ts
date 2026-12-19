@@ -2,6 +2,7 @@ import { resolveAgentCapabilities } from "./agent-capabilities";
 import { applications } from "./applications";
 import type { Application } from "./define-application";
 import { resolveInfrastructure } from "./infrastructure";
+import { targetPlugins } from "./installation";
 import type { InstallationSelection } from "./installation";
 import { distributeReports, threadReportTools } from "./report-capabilities";
 
@@ -10,7 +11,13 @@ import { distributeReports, threadReportTools } from "./report-capabilities";
 export const resolveProject = (selection: InstallationSelection) => {
   const id = selection.app?.kind ?? "chat";
   const descriptor: Application = applications[id];
-  const distribution = distributeReports(selection, descriptor.reports);
+  const distribution = distributeReports(
+    {
+      ...selection,
+      plugins: [...selection.plugins, ...targetPlugins(selection)],
+    },
+    descriptor.reports
+  );
   return {
     id,
     descriptor,

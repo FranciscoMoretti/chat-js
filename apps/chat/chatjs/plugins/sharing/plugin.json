@@ -6,9 +6,8 @@
   "files": [
     "app/(chat)/share/[id]/page.tsx",
     "chatjs/plugins/sharing/app-ui.ts",
-    "chatjs/plugins/sharing/chat-server.ts",
+    "chatjs/plugins/sharing/conversation/lifecycle.ts",
     "chatjs/plugins/sharing/public-conversation.ts",
-    "chatjs/plugins/sharing/queries.ts",
     "chatjs/plugins/sharing/router.ts",
     "chatjs/plugins/sharing/ui/chat-contributions.tsx",
     "chatjs/plugins/sharing/ui/dialog-button.tsx",

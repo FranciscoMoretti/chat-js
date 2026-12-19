@@ -66,7 +66,7 @@ interface FieldMetadata {
 type Field = FieldMetadata &
   (
     | { kind: "single"; schema: z.ZodType<string> }
-    | { kind: "toggle"; schema: z.ZodType<boolean>; pluginId: string }
+    | { kind: "toggle"; schema: z.ZodType<boolean>; pluginId?: string }
     | {
         kind: "multiple";
         schema: z.ZodType<readonly string[]>;
@@ -234,7 +234,7 @@ export const createCatalog = {
     label: "Electron desktop app",
     menu: { value: "platforms", label: "Platforms" },
     kind: "toggle",
-    pluginId: "desktop",
+    add: "flag",
     description: "Include the Electron desktop app.",
     schema: z.boolean(),
   },

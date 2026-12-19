@@ -1,5 +1,4 @@
-import { expect, test } from "vitest";
-import { guestModelIdForGateway } from "@/chatjs/plugins/guest-chat/guest-policy";
+import { expect, test, vi } from "vitest";
 import { isAccountSession, requireAccountSession } from "./session-identity";
 
 test("session class is pinned to the verified initiator, not current caller attributes", () => {
@@ -35,12 +34,29 @@ test("account capabilities reject missing persisted authentication", () => {
     requireAccountSession({ auth: { initiator: null } });
   }).toThrow("account session");
 });
-test("guest model stays GPT-5 nano across gateway naming conventions", () => {
-  expect(guestModelIdForGateway("openai")).toBe("gpt-5-nano");
-  expect(guestModelIdForGateway("vercel")).toBe("openai/gpt-5-nano");
-  expect(guestModelIdForGateway("openrouter")).toBe("openai/gpt-5-nano");
-});
-
+test.each([
+  [{ fast: "local/small" }, "local/small"],
+  [{ fast: "local/small", guest: "local/visitor" }, "local/visitor"],
+])(
+  "guest policy takes the installed gateway's role %j",
+  async (roles, expected) => {
+    vi.resetModules();
+    vi.doMock("@/chatjs/providers/gateway-defaults", () => ({
+      gatewayModelDefaults: {
+        roles: { balanced: "balanced", smart: "smart", ...roles },
+      },
+      gatewayCapabilities: { image: false, video: false },
+    }));
+    try {
+      const { GUEST_POLICY } =
+        await import("@/chatjs/plugins/guest-chat/guest-policy");
+      expect(GUEST_POLICY.modelId).toBe(expected);
+    } finally {
+      vi.doUnmock("@/chatjs/providers/gateway-defaults");
+      vi.resetModules();
+    }
+  }
+);
 test("account capabilities reject unknown authenticators", () => {
   expect(() => {
     requireAccountSession({

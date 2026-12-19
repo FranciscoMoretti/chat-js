@@ -18,6 +18,7 @@ const gatewayModelDefaults = {
   roles: {
     balanced: "openai/gpt-5-mini",
     fast: "google/gemini-2.5-flash-lite",
+    guest: "openai/gpt-5-nano",
     image: "google/gemini-3-pro-image",
     smart: "google/gemini-3-flash",
     video: "xai/grok-imagine-video",

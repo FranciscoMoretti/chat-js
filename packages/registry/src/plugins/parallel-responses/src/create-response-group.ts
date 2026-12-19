@@ -5,10 +5,10 @@ import type { z } from "zod";
 
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
-import { CreationRejectedError } from "@/lib/eve/creation-contract";
-import type { StorageAccess } from "@/lib/eve/creation-contract";
+import { CreationRejectedError } from "@/lib/conversations/creation-contract";
+import type { StorageAccess } from "@/lib/conversations/creation-contract";
 import { eveResponseGroupResult } from "./response-group-contracts";
-import { eveResponseGroupInput } from "@/chatjs/plugins/parallel-responses/response-group-input";
+import { eveResponseGroupInput } from "./response-group-input";
 
 // Recovery can run outside React and must use the same transport as initial submission.
 const client = createTRPCClient<typeof router>({

@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { EveLogicalGroupRecovery } from "@/chatjs/plugins/parallel-responses/eve-logical-group-recovery";
 import { createDomHarness } from "@/components/test-dom-harness";
 import { retainResponseGroupDraft } from "@/chatjs/plugins/parallel-responses/create-response-group";
-import { prepareSelectedCreation } from "@/lib/eve/pending-create";
+import { prepareSelectedCreation } from "@/lib/conversations/pending-create";
 import type { EveResponseGroupResult } from "@/chatjs/plugins/parallel-responses/response-group-contracts";
 
 const fixtures = vi.hoisted(() => ({

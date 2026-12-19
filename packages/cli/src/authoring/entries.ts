@@ -18,6 +18,42 @@ export const diagnostics = (issues: readonly ts.Diagnostic[]) => {
   }
 };
 
+export const hasValueExport = (
+  checker: ts.TypeChecker,
+  source: ts.SourceFile | undefined,
+  name: string
+) => {
+  const symbol = source && checker.getSymbolAtLocation(source);
+  const entry =
+    symbol &&
+    checker
+      .getExportsOfModule(symbol)
+      .find((candidate) => candidate.name === name);
+  if (!entry) {
+    return false;
+  }
+  if (entry.valueDeclaration !== undefined) {
+    return true;
+  }
+  return (
+    entry.declarations?.some((node) => {
+      if (ts.isExportAssignment(node)) {
+        return true;
+      }
+      if (
+        !ts.isExportSpecifier(node) ||
+        node.isTypeOnly ||
+        node.parent.parent.isTypeOnly
+      ) {
+        return false;
+      }
+      // A locally renamed type can look like a value at the final re-export.
+      const target = checker.getAliasedSymbol(entry);
+      return !target.declarations || target.valueDeclaration !== undefined;
+    }) === true
+  );
+};
+
 const warnNearMisses = (definition: {
   readonly id: string;
   readonly files: readonly string[];
@@ -75,24 +111,7 @@ export const checkEntries = (
   const checker = program.getTypeChecker();
   const requireExport = (file: string, name: string) => {
     const source = program.getSourceFile(`~/${file}`);
-    const symbol = source && checker.getSymbolAtLocation(source);
-    if (
-      !symbol ||
-      !checker
-        .getExportsOfModule(symbol)
-        .some(
-          (entry) =>
-            entry.name === name &&
-            (entry.valueDeclaration !== undefined ||
-              entry.declarations?.some(
-                (node) =>
-                  ts.isExportAssignment(node) ||
-                  (ts.isExportSpecifier(node) &&
-                    !node.isTypeOnly &&
-                    !node.parent.parent.isTypeOnly)
-              ) === true)
-        )
-    ) {
+    if (!hasValueExport(checker, source, name)) {
       throw new Error(`${item.name}: expected export ${name} in ${file}`);
     }
   };

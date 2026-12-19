@@ -10,8 +10,13 @@ export const verifyCustomizedChat = async (cwd: string, cliEntry: string) => {
     await run(cwd, ["node", cliEntry, ...args]);
   };
   const checkSync = () => {
-    const result = Bun.spawnSync(["node", cliEntry, "sync"], { cwd });
-    expect(result.exitCode).toBe(0);
+    const result = Bun.spawnSync(["node", cliEntry, "sync", "--check"], {
+      cwd,
+    });
+    expect(
+      result.exitCode,
+      result.stdout.toString() + result.stderr.toString()
+    ).toBe(0);
     return result.stderr.toString();
   };
   const read = async (name: string) =>
@@ -19,12 +24,15 @@ export const verifyCustomizedChat = async (cwd: string, cliEntry: string) => {
   const sidebar = "components/chat/chat-sidebar.tsx";
   const list = "components/chat/chat-message-list.tsx";
   const wrapper = "components/studio-actions.tsx";
+  const mount = `<Reactions {...props} render={({id,label,pressed,disabled,onSelect}) =>
+    <button type="button" key={id} aria-pressed={pressed} disabled={disabled} onClick={onSelect}>Studio {label}</button>
+  } />`;
   const studioActions = `"use client";
 import type { ComponentProps } from "react";
-import { MessageActions as Reactions } from "@/components/chat-slots";
+import { MessageActions as Reactions } from "@/integrations/chat/slots";
 
 export const StudioActions = (props: ComponentProps<typeof Reactions>) =>
-  <div role="group" aria-label="Studio actions" className="flex gap-3 rounded-xl border px-2"><Reactions {...props} /></div>;
+  <div role="group" aria-label="Studio actions" className="flex gap-3 rounded-xl border px-2">${mount}</div>;
 `;
   const [sidebarSource, listSource, headerSource] = await Promise.all([
     read(sidebar),
@@ -35,8 +43,9 @@ export const StudioActions = (props: ComponentProps<typeof Reactions>) =>
     [
       sidebar,
       sidebarSource
-        .replace("SidebarHeaderItems,", "SidebarHeaderItems as Find,")
-        .replace("<SidebarHeaderItems", "<Find")
+        .replace("SidebarActions,", "SidebarActions as Find,")
+        .replace("<SidebarActions", "<Find")
+        .replace("tooltip={label}", 'aria-label={"Studio " + label}')
         .replace(
           '<SidebarHeader className="shrink-0">',
           '<SidebarHeader className="shrink-0 bg-muted p-3"><nav aria-label="Studio navigation"><strong>Studio</strong>'
@@ -52,7 +61,7 @@ export const StudioActions = (props: ComponentProps<typeof Reactions>) =>
       list,
       listSource
         .replace(
-          'import { MessageActions } from "@/components/chat-slots";',
+          'import { MessageActions } from "@/integrations/chat/slots";',
           'import { StudioActions } from "@/components/studio-actions";'
         )
         .replace("<MessageActions", "<StudioActions"),
@@ -106,11 +115,9 @@ export const StudioActions = (props: ComponentProps<typeof Reactions>) =>
   custom.set(command, branded);
   await verify(ids);
   await browser();
-  await writeFile(
-    path.join(cwd, wrapper),
-    studioActions.replace("<Reactions {...props} />", "")
-  );
+  await writeFile(path.join(cwd, wrapper), studioActions.replace(mount, ""));
   const warning = checkSync();
+  await cli("sync");
   expect(warning).toContain("feedback: could not find <MessageActions />");
   expect(warning).toContain("Restore the typed mount");
   expect(await read(wrapper)).not.toContain("<Reactions");

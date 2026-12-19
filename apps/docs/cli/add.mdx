@@ -16,6 +16,7 @@ Run `chat-js add --dry-run` in a terminal to browse tools, plugins, and provider
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--plugin <item>` | None | Install a plugin by name or registry address. Repeat for multiple plugins |
+| `--electron` | `false` | Install the [Desktop integration](/plugins/desktop) and create an Electron companion if missing. Use `add desktop` for the web integration alone. |
 | `-y, --yes` | `false` | Skip ChatJS confirmation |
 | `-o, --overwrite` | `false` | Authorize overwriting modified or untracked source |
 | `--upgrade <id>` | None | Compare one release with its installed plugin and apply compatible changes |
@@ -34,6 +35,8 @@ npx chat-js@beta add deep-research --yes
 npx chat-js@beta add @acme/my-tool
 npx chat-js@beta add ./my-tool.json --cwd apps/chat
 ```
+
+Use `add --dry-run` to check the proposed source against your application. The CLI checks host exports, declared dependencies and client/server boundaries using the local files that installation will preserve. Declared shadcn primitives may arrive during installation. For a full type check with the dependencies installed, run your project’s type check or [check your registry item against the target app](/registry/create#check-an-installed-app).
 
 Configure namespaces in `components.json`. The former `--registry` flag is removed. shadcn installs source and packages using the project's detected package manager, then ChatJS syncs local tool descriptors into typed registrations.
 

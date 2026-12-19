@@ -5,6 +5,7 @@ import ts from "typescript";
 import { installationCatalog } from "../installation-catalog";
 import { pluginEntriesForHost } from "../plugin-entry";
 import type { PluginEntry } from "../plugin-entry";
+import { renderApplicationIndex } from "./application-api-docs";
 import { registryItems } from "../registry-items";
 
 // Keep the prose authored in Blume. Generate API types and discovery rules from source.
@@ -158,39 +159,75 @@ const purposes: Record<PluginEntry, string> = {
   "layout-ui.ts": "Global layout slots",
   "router.ts": "tRPC router from `createTRPCRouter`",
   "instrumentation.ts": "Startup hook (`InstrumentationRegistration`)",
-  "chat-server.ts": "Transactional events (`ChatServerIntegration`)",
-  "signed-out.tsx": "Signed-out screen",
-  "session-profile.ts":
+  "conversation/projects.ts":
+    "Project membership and history (`ProjectSelection`)",
+  "conversation/lifecycle.ts":
+    "Callbacks, predicates and ownership claims (`ChatServerIntegration`)",
+  "auth/signed-out.tsx": "Signed-out screen",
+  "auth/session-profile.ts":
     "Native `SessionProfile` with a declared `sessionAuthenticator`",
   "cleanup.ts": 'Bounded cleanup (`CleanupTask["run"]`)',
   "billing.ts": "Admission and transactional debits (`UsageBilling`)",
-  "auth-server.ts": "Better Auth configuration (`AuthenticationIntegration`)",
+  "auth/provider.ts": "Better Auth configuration (`AuthenticationIntegration`)",
   "navigation.ts": "Whether the app handles modified navigation",
-  "auth-form.tsx": "Authentication form wrapper",
-  "sign-out.ts": "Sign-out handler",
-  "uploads.ts": "Attachment handling",
-  "model-visibility.ts": "Model picker visibility",
+  "auth/form.tsx": "Authentication form wrapper",
+  "auth/sign-out.ts": "Sign-out handler",
+  "conversation/uploads.ts": "Attachment handling",
+  "conversation/model-visibility.ts": "Model picker visibility",
   "configuration-schema.ts": "Defaults and validation in `ai.tools`",
-  "turn-models.ts": "Picker, draft restoration and pending responses",
-  "submit-turn.ts": "Optional turn behavior (`TurnContribution`)",
-  "creation-handler.ts": "Creation and saved requests (`CreationContribution`)",
+  "conversation/turn-models.ts":
+    "Picker, draft restoration and pending responses",
+  "conversation/submit.ts": "Optional turn behavior (`TurnContribution`)",
+  "conversation/create.ts":
+    "Creation and saved requests (`CreationContribution`)",
 };
 const reference = nodePath.resolve(docs, "reference/plugin-api.mdx");
 const contents = await readFile(reference, "utf-8");
+const contractsPath = nodePath.resolve(
+  root,
+  "../../apps/chat/chatjs/core/chat/contracts.ts"
+);
+const contracts = ts.createSourceFile(
+  contractsPath,
+  await readFile(contractsPath, "utf-8"),
+  ts.ScriptTarget.Latest
+);
+const lifecycle = contracts.statements.find(
+  (statement): statement is ts.InterfaceDeclaration =>
+    ts.isInterfaceDeclaration(statement) &&
+    statement.name.text === "ChatServerIntegration"
+);
+if (!lifecycle) {
+  throw new Error("Missing ChatServerIntegration");
+}
+const slotSection =
+  contents.split("## Slot contracts")[1]?.split("\n## ")[0] ?? "";
+const documented = [...slotSection.matchAll(/^\| `(?<slot>\w+)` \|/gmu)]
+  .map((match) => match.groups?.slot ?? "")
+  .toSorted();
+const expected = lifecycle.members
+  .map((member) => member.name?.getText(contracts) ?? "")
+  .toSorted();
+if (documented.join(",") !== expected.join(",")) {
+  throw new Error(
+    `Update the slot contracts in plugin-api.mdx. Expected ${expected.join(", ")}. Found ${documented.join(", ")}.`
+  );
+}
 const rows = pluginEntriesForHost(true).map(
-  ({ file, exports: names, web, exclusive }) => {
+  ({ file, exports: names, web, composition }) => {
     const symbols = names.map((name) => `\`${name}\``).join(", ");
     return [
       `\`${file}\``,
       symbols,
       web === true ? "Web" : "Conversation",
-      `${purposes[file]}${exclusive === undefined ? "" : " (exclusive)"}`,
+      composition,
+      purposes[file],
     ].join(" | ");
   }
 );
 const table = [
-  "| Entry point | Export | Scope | Purpose |",
-  "| --- | --- | --- | --- |",
+  "| Entry point | Export | Scope | Composition | Purpose |",
+  "| --- | --- | --- | --- | --- |",
   ...rows.map((row) => `| ${row} |`),
 ].join("\n");
 const marker = /^\| Entry point \|[^\n]*(?:\n\|[^\n]*)*/mu;
@@ -198,6 +235,23 @@ if (!marker.test(contents)) {
   throw new Error("Missing plugin entry table");
 }
 const updated = contents.replace(marker, table);
+const apiPath = nodePath.resolve(docs, "reference/application-apis.mdx");
+const apiPage = await readFile(apiPath, "utf-8");
+const { code: index, errors: indexErrors } = await format(
+  apiPath,
+  renderApplicationIndex(apiPage),
+  { printWidth: 80, proseWrap: "never" }
+);
+if (indexErrors.length) {
+  throw new Error("Invalid application API reference");
+}
+if (index !== apiPage) {
+  if (process.argv.includes("--check")) {
+    stale.push("application API index");
+  } else {
+    await writeFile(apiPath, index);
+  }
+}
 if (updated !== contents) {
   if (process.argv.includes("--check")) {
     stale.push("plugin entries");

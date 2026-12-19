@@ -25,11 +25,11 @@ Revocation is checked on each managed file or document read. Transcript and docu
 
 ## Options
 
-Sharing has no additional credentials or configuration. Its menu action and header button appear through `chat.Actions` and `chat.HeaderActions`. Projects renders those same contributions without importing Sharing.
+Sharing has no additional credentials or configuration. Its menu action and header button appear through `ChatActions` and `ChatHeaderActions` from `@/integrations/chat/slots`. Projects renders those same contributions without importing Sharing.
 
 ## Customization
 
-Edit `chatjs/plugins/sharing/ui/` for the dialog and public page. `sharing.get` and `sharing.setVisibility` accept exact conversation IDs, not logical chat IDs. The plugin owns their queries and cache invalidation.
+Edit `chatjs/plugins/sharing/ui/` for the dialog and public page. `sharing.get` and `sharing.setVisibility` accept the exact branch ID. The plugin owns the router, dialog and cache invalidation. Chat checks ownership through `getBranchVisibility` and `setBranchVisibility` in `@/lib/db/branch-visibility`. The public page uses [`readSharedTranscript`](/reference/plugin-api#public-reads) to recheck visibility and the session binding after fetching messages.
 
 `chat.publicReadFilter()` supplies the public visibility predicate. Core combines installed public-read predicates with OR, then applies its own bound-state and resource checks. Without a contribution, public access is denied. Omitting Sharing removes its route, router, and UI, and existing public flags no longer grant managed-file or document access. Reinstalling it honors those stored flags again.
 

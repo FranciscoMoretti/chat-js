@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { Suspense, use } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ComponentProps } from "react";
@@ -12,6 +13,8 @@ import {
   SidebarSeparator,
   SidebarMenu,
   SidebarMenuItem,
+  SidebarMenuButton,
+  useSidebar,
   SidebarGroup,
 } from "@/components/ui/sidebar";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -19,9 +22,11 @@ import { SidebarTopRow } from "@/components/sidebar-top-row";
 import { NewChatButton } from "@/components/new-chat-button";
 import {
   SidebarSections,
-  SidebarHeaderItems,
+  SidebarActions,
   ModelSettingsLink,
-} from "@/components/chat-slots";
+} from "@/integrations/chat/slots";
+
+import { SidebarLink } from "@/components/navigation-links";
 
 type Owner = string | undefined;
 type InitialHistory = ComponentProps<typeof EveHistoryList>["initialPage"];
@@ -37,13 +42,59 @@ const HeaderItems = ({
   readonly owner: Owner | Promise<Owner>;
   readonly onChatSelect?: (id: string) => void;
 }) => {
+  const { setOpenMobile } = useSidebar();
+  const router = useRouter();
   const ownerId =
     typeof owner === "string" || owner === undefined ? owner : use(owner);
   return (
-    <SidebarHeaderItems
+    <SidebarActions
+      render={(action) => {
+        const { icon: Icon, label } = action;
+        if ("href" in action) {
+          return (
+            <SidebarMenuItem>
+              <SidebarLink
+                href={action.href}
+                onNavigate={() => {
+                  setOpenMobile(false);
+                }}
+              >
+                <Icon />
+                <span>{label}</span>
+              </SidebarLink>
+            </SidebarMenuItem>
+          );
+        }
+        const button = (
+          <SidebarMenuButton
+            tooltip={label}
+            onClick={"onSelect" in action ? action.onSelect : undefined}
+          >
+            <Icon className="size-4" />
+            <span>{label}</span>
+            {action.shortcut !== undefined && (
+              <span className="text-muted-foreground ml-auto text-xs">
+                {action.shortcut}
+              </span>
+            )}
+          </SidebarMenuButton>
+        );
+        return (
+          <SidebarMenuItem>
+            {"wrapTrigger" in action ? action.wrapTrigger(button) : button}
+          </SidebarMenuItem>
+        );
+      }}
       key={ownerId ?? "anonymous"}
       ownerId={ownerId}
-      onChatSelect={onChatSelect}
+      onChatSelect={(id) => {
+        setOpenMobile(false);
+        if (onChatSelect) {
+          onChatSelect(id);
+        } else {
+          router.push(`/chat/${id}`);
+        }
+      }}
     />
   );
 };
@@ -113,7 +164,18 @@ export const ChatSidebar = ({
         >
           <HeaderItems owner={ownerId} onChatSelect={onChatSelect} />
         </Suspense>
-        <ModelSettingsLink surface="sidebar" />
+        <ModelSettingsLink
+          render={({ href, label, icon: Icon }) => (
+            <SidebarMenuItem>
+              <SidebarLink tooltip={label} aria-label={label} href={href}>
+                <Icon className="size-4" />
+                <span className="group-data-[collapsible=icon]:hidden">
+                  {label}
+                </span>
+              </SidebarLink>
+            </SidebarMenuItem>
+          )}
+        />
       </SidebarMenu>
     </SidebarHeader>
     <SidebarSeparator className="data-horizontal:w-auto" />

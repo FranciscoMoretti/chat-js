@@ -7,8 +7,11 @@ const mocks = vi.hoisted(() => ({
   receipts: vi.fn().mockResolvedValue([]),
   project: vi.fn().mockReturnValue([]),
 }));
-vi.mock("@/chatjs/plugins/sharing/queries", () => ({
-  getPublicEveConversation: mocks.lookup,
+vi.mock("@/integrations/chat/server", () => ({
+  chat: { publicReadFilter: vi.fn() },
+}));
+vi.mock("@/lib/db/branch-visibility", () => ({
+  getPublicBranch: mocks.lookup,
 }));
 vi.mock("@/lib/db/message-display", () => ({
   getEveMessageDisplayReceipts: mocks.receipts,
@@ -45,4 +48,12 @@ test("private or missing shares never open a runtime session", async () => {
   mocks.lookup.mockResolvedValue(null);
   expect(await getPublicEveTranscript(row.id)).toBeNull();
   expect(mocks.snapshot).not.toHaveBeenCalled();
+});
+
+test("a changed binding cannot expose the old snapshot through a new share", async () => {
+  mocks.lookup
+    .mockResolvedValueOnce(row)
+    .mockResolvedValueOnce({ ...row, sessionId: "replacement" });
+  expect(await getPublicEveTranscript(row.id)).toBeNull();
+  expect(mocks.project).not.toHaveBeenCalled();
 });

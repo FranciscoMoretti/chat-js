@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { db } from "../lib/db/client";
 import { eveConversation, eveUsage, user } from "../lib/db/schema";
-import { conversationBinding } from "../lib/eve/contracts";
+import { conversationBinding } from "../lib/conversations/contracts";
 import { getEveConnectionOptions } from "../lib/eve/connection-options";
 import { insertEveConversationFixtures } from "./eve-conversation-fixture";
 import { assertEveTestDatabase } from "./eve-test-database";

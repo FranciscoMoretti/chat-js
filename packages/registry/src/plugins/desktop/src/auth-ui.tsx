@@ -11,10 +11,6 @@ import React, {
 
 import type { JSX as ReactJSX } from "react";
 
-import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-
-import type { Session } from "@/lib/auth";
-
 import { config } from "@/lib/config";
 
 import authClient from "@/chatjs/plugins/desktop/desktop-auth-client";
@@ -80,7 +76,9 @@ const ElectronTransferUser = ({
   session,
 }: {
   readonly query: Readonly<Record<string, string>>;
-  readonly session: ReadonlyNativeSurface<Session>;
+  readonly session: {
+    readonly user: { readonly name: string; readonly email: string };
+  };
 }): ReactJSX.Element => {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();

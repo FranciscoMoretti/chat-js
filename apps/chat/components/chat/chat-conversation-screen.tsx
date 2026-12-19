@@ -13,7 +13,7 @@ import { TranscriptViewport } from "./transcript-viewport";
 import type { ChatMessageListProps } from "./chat-message-list";
 import { ChatHeaderView } from "../chat-header-view";
 import { EveChatHeader } from "../eve/eve-chat-header";
-import { ChatSuggestions } from "../chat-slots";
+import { ChatSuggestions } from "@/integrations/chat/slots";
 import type { ChatSuggestionsProps } from "@/chatjs/core/chat/contracts";
 import type { ReadonlyEveMessage } from "@/lib/eve/readonly-message-types";
 

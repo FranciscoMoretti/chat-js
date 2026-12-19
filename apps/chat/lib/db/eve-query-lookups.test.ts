@@ -357,7 +357,7 @@ test("comparison fork retries use the current branch ID and message boundary", a
 test("reinstalled response groups respect branch tombstones left while the plugin was absent", async () => {
   const { createEveConversation, listEveConversationBranches } =
     await import("./eve-queries");
-  const { getEveResponseGroup, reserveEveResponseGroup } =
+  const { recordEveResponseGroupRejection, reserveEveResponseGroup } =
     await import("@/chatjs/plugins/parallel-responses/response-group-queries");
   const input = {
     operationId: crypto.randomUUID(),
@@ -396,7 +396,11 @@ test("reinstalled response groups respect branch tombstones left while the plugi
     `UPDATE "EveConversation" SET state='deleted' WHERE id=$1`,
     [branch.id]
   );
-  expect(await getEveResponseGroup("owner", group.id)).toBeUndefined();
+  const { chat } = await import("@/integrations/chat/server");
+  expect(await chat.branchGroups("owner", [first.operationId])).toEqual([]);
+  await expect(
+    recordEveResponseGroupRejection("owner", group.id, second.operationId)
+  ).rejects.toThrow("unavailable");
   await expect(reserveEveResponseGroup("owner", input)).rejects.toThrow(
     "deleted"
   );

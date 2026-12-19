@@ -2,7 +2,7 @@ import React, { act } from "react";
 import { createDomHarness } from "@/components/test-dom-harness";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CreationRejectedError } from "@/lib/eve/creation-contract";
+import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import { eveToolMetadata } from "@/lib/eve/message-tool-selection";
 import type {
   ReadonlyEveMessage as EveMessage,
@@ -38,7 +38,7 @@ vi.mock("@/components/eve/eve-logical-context", () => ({
   useEveRuntime: () => mocks.openRuntime,
 }));
 
-vi.mock("@/lib/eve/resolve-creation-request", () => ({
+vi.mock("@/lib/conversations/resolve-creation-request", () => ({
   resolveCreationRequest: mocks.resolveCreationRequest,
 }));
 

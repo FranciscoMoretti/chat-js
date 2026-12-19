@@ -11,7 +11,7 @@ import { getEvePostgresStreamPositions } from "@/lib/eve/lifecycle/postgres/eve-
 import { db } from "../lib/db/client";
 import { getEveUsageCursor } from "../lib/db/eve-billing";
 import { eveChat, eveConversation, eveUsage } from "../lib/db/schema";
-import { conversationBinding } from "../lib/eve/contracts";
+import { conversationBinding } from "../lib/conversations/contracts";
 import { env } from "../lib/env";
 import { getEveConnectionOptions } from "../lib/eve/connection-options";
 import { EVE_MESSAGE_OPERATION_HEADER } from "../lib/eve/message-delivery";

@@ -2,7 +2,7 @@ import { defineHook } from "eve/hooks";
 import type { HookEvent, HookContext } from "eve/hooks";
 import { z } from "zod";
 import { imageArtifactsSchema } from "@/chatjs/integrations/artifacts/images";
-import { resolveEveConversationScope } from "@/lib/eve/conversation-scope";
+import { resolveAccountBranch } from "@/lib/eve/account-branch";
 import { isAccountSession } from "@/lib/eve/session-identity";
 import { saveImages } from "./queries";
 
@@ -25,11 +25,9 @@ const indexImages = async (
   if (!parsed.success || parsed.data.output.imageArtifacts.length === 0) {
     return;
   }
-  const scope = await resolveEveConversationScope(
-    session.auth.initiator?.principalId,
-    session.id,
-    AbortSignal.timeout(scopeTimeout),
-    session.auth.initiator?.attributes.chatjsReservationId
+  const scope = await resolveAccountBranch(
+    session,
+    AbortSignal.timeout(scopeTimeout)
   );
   await saveImages(
     scope.ownerId,

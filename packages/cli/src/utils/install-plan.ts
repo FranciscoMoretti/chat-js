@@ -76,6 +76,23 @@ export const replacesSharedSource = (plan: ReadonlyNative<Plan>): boolean =>
       hasProviderKind(item.meta?.chatjs, "sandbox")
   );
 
+const rollbackTargets = (extra: readonly string[] = []) => [
+  "package.json",
+  ".env.example",
+  "chatjs/installed-dependencies.json",
+  receiptFile,
+  sourceBaselineFile,
+  "bun.lock",
+  "bun.lockb",
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+  ...toolRegistrationTargets,
+  ...allPluginRegistrationTargets,
+  ...extra,
+];
+
 const currentReceipt = async (
   cwd: string,
   reviewedReceipt?: Readonly<Record<string, string>>
@@ -93,7 +110,7 @@ const currentReceipt = async (
  * Validate protection before mutation; stage retired exclusive sources until registration succeeds.
  * @param {string} cwd Project whose installed source and receipts are protected.
  * @param {ReadonlyNative<Plan>} plan Resolved items and exclusive provider replacements to install.
- * @param {{ readonly overwrite?: boolean; readonly fresh?: boolean; readonly reviewedReceipt?: Readonly<Record<string, string>>; readonly managedTargets?: readonly string[]; readonly rollbackTargets?: readonly string[]; readonly finalize?: () => Promise<void>; }} options Authorization and extra paths for protection and rollback.
+ * @param {{ readonly overwrite?: boolean; readonly fresh?: boolean; readonly reviewedReceipt?: Readonly<Record<string, string>>; readonly managedTargets?: readonly string[]; readonly rollbackTargets?: readonly string[]; readonly finalize?: () => Promise<void>; readonly commitTarget?: () => Promise<void>; }} options Authorization and extra paths for protection and rollback.
  * @param {() => Promise<void>} register Registration operation awaited before retired source is removed.
  */
 const installPlan = async (
@@ -106,6 +123,7 @@ const installPlan = async (
     readonly managedTargets?: readonly string[];
     readonly rollbackTargets?: readonly string[];
     readonly finalize?: () => Promise<void>;
+    readonly commitTarget?: () => Promise<void>;
   },
   register: () => Promise<void>
 ): Promise<void> => {
@@ -117,23 +135,9 @@ const installPlan = async (
         await directoryFiles(cwd, `chatjs/tools/${previous.id}`)
     )
   );
-  const rollbackTargets = [
-    "package.json",
-    ".env.example",
-    "chatjs/installed-dependencies.json",
-    receiptFile,
-    sourceBaselineFile,
-    "bun.lock",
-    "bun.lockb",
-    "package-lock.json",
-    "npm-shrinkwrap.json",
-    "pnpm-lock.yaml",
-    "yarn.lock",
-    ...toolRegistrationTargets,
-    ...allPluginRegistrationTargets,
-    ...(options.rollbackTargets ?? []),
+  const snapshotTargets = [
+    ...new Set([...targets, ...rollbackTargets(options.rollbackTargets)]),
   ];
-  const snapshotTargets = [...new Set([...targets, ...rollbackTargets])];
   const protectedTargets = [...snapshotTargets, ...retired.flat()];
   await preflight(cwd, protectedTargets);
   const receipt = await currentReceipt(cwd, options.reviewedReceipt);
@@ -236,6 +240,9 @@ const installPlan = async (
       }),
       plan.replacements.map(({ previous }) => `chatjs/tools/${previous.id}`)
     );
+    // Commit the optional companion last. Its scaffolder owns partial directory
+    // cleanup. All web files, including the receipt, are still protected here.
+    await options.commitTarget?.();
   } catch (error) {
     // Restore old source even when shadcn or registration failed; new source may need repair.
     const restored = await Promise.allSettled([

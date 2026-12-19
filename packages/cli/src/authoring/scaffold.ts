@@ -121,26 +121,18 @@ export const ${toolNames(id).toolExport} = defineTool({
       return {
         "item.ts": item("definePluginItem", {
           requiresHost: "conversation",
+          dependencies: ["lucide-react"],
           description: "Add a link to the Chat sidebar.",
         }),
         "src/app-ui.ts": `"use client";
 import { definePlugin, slot } from "@/chatjs/core/ui/slots";
-import { SidebarHeaderItems } from "@/components/chat-slots";
-import { DocsLink } from "./docs-link";
+import { SidebarActions } from "@/integrations/chat/slots";
+import { BookOpen } from "lucide-react";
 
 export const appUi = definePlugin({
   id: "${id}",
-  slots: [slot(SidebarHeaderItems, DocsLink)],
+  slots: [slot(SidebarActions, ({render}) => render({ href: "https://chatjs.dev/docs", icon: BookOpen, label: "${title}" }))],
 });
-`,
-        "src/docs-link.tsx": `"use client";
-import { SidebarMenuItem } from "@/components/ui/sidebar";
-
-export const DocsLink = () => (
-  <SidebarMenuItem>
-    <a href="https://chatjs.dev/docs">${title}</a>
-  </SidebarMenuItem>
-);
 `,
       };
     }

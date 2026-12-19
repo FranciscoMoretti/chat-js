@@ -1,18 +1,10 @@
 import { z } from "zod";
-import {
-  conversationFields,
-  modelIdentifier,
-  validateConversation,
-} from "@/lib/eve/contracts";
+import { multiModelCreationInput } from "@/lib/conversations/contracts";
 
-export const eveResponseGroupInput = z
-  .strictObject({
-    operationId: z.uuid(),
-    modelIds: z.array(modelIdentifier).min(2),
-    ...conversationFields,
-    forkKind: z.enum(["edit", "comparison"]).optional(),
-  })
-  .superRefine(validateConversation)
+// Comparisons support editing and branching. Normalize the group identity
+// before persisting its ordered candidate list and recovery hash.
+export const eveResponseGroupInput = multiModelCreationInput
+  .safeExtend({ forkKind: z.enum(["edit", "comparison"]).optional() })
   .transform((input) => ({
     ...input,
     operationId: input.operationId.toLowerCase(),

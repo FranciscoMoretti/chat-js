@@ -15,6 +15,12 @@ chat-js status --format-source ./format-source.mjs
 
 Run these commands from the app directory with your matching CLI version. For the 1.0 beta, use `npx chat-js@beta status --files` to inspect an app without a global installation.
 
+## Inspect composition
+
+Start with the application and its targets. For example, a Chat project with an Electron companion needs the Desktop plugin. If the plugin is missing, status shows how to restore it. Each plugin lists the UI slots the CLI can identify in its entry files. Check warnings against your layout before restoring a missing mount. A custom wrapper can keep a slot active even when the CLI cannot recognize it.
+
+Use `status --json` to read `composition.app`, `targets`, `mounts`, `drift` and `issues` under the same `composition` object. Check `issues` first. If planning failed, an empty `drift` list does not establish that registrations are current. Use [sync --check](/cli/sync) for a failing exit code in CI.
+
 ## Understand the file tree
 
 Files have four lifecycle kinds. Kind describes how installation treats a file, not whether you are allowed to edit it.
@@ -117,7 +123,7 @@ If a schema is missing or its retained dependencies cannot be resolved, status r
 3. Use `--backup` when explicitly removing customized source. The backup is stored outside active application source under `chatjs/removed-plugins/`.
 4. For replacement through `add`, review modified/untracked files before explicitly passing `--overwrite`. Updates are not automatically merged.
 
-Status compares your files against the recorded installation, not the newest upstream release. It does not report available upgrades. Source reference inspection covers relative and `@/` static imports, re-exports, and literal dynamic imports. Computed imports and custom aliases require review. Core, tools and providers appear in the file inventory. Dependency and removal analysis still applies only to plugins. Files installed directly through shadcn may have no recorded baseline, and external files without a plugin claim or receipt cannot be inferred.
+Status compares your files against the recorded installation, not the newest upstream release. It does not report available upgrades. Source reference inspection follows relative imports and TypeScript path mappings, including inherited aliases, for static imports, re-exports and literal dynamic imports. Review computed imports manually. Core, tools and providers appear in the file inventory. Dependency and removal analysis still applies only to plugins. Files installed directly through shadcn may have no recorded baseline, and external files without a plugin claim or receipt cannot be inferred.
 
 See [Customize plugin integrations](/cookbook/customize-integrations) for app-owned wrappers that survive later installation, and [add](/cli/add) for replacement and removal safeguards.
 

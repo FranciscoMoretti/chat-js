@@ -31,7 +31,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { AccountSummary } from "./account-slots";
+import { AccountSummary } from "@/integrations/account/slots";
 
 import { cn } from "@/lib/utils";
 

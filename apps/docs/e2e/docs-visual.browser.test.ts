@@ -66,6 +66,7 @@ const pages = [
   { name: "canvas", path: "/docs/tools/canvas" },
   { name: "conversations", path: "/docs/core/conversations" },
   { name: "architecture", path: "/docs/core/architecture" },
+  { name: "composition", path: "/docs/core/composition" },
   { name: "configuration", path: "/docs/core/configuration" },
   { name: "source-ownership", path: "/docs/core/source-ownership" },
   { name: "execution", path: "/docs/core/execution" },
@@ -177,6 +178,8 @@ const checkActiveSection = (source: Document, page: (typeof pages)[number]) => {
     page.name !== "registry-manual"
   ) {
     expect(section).toBe("Registry authoring API");
+  } else if (page.name === "composition") {
+    expect(section).toBe("Concepts");
   } else if (category === "gateways") {
     expect(section).toBe(isItem ? "Providers" : "Gateways");
   } else if (category === "tools") {
@@ -226,6 +229,12 @@ for (const page of pages) {
 
     expect(source.querySelector("main")).not.toBeNull();
     checkHeader(source);
+
+    if (page.name === "composition") {
+      await expect
+        .poll(() => source.querySelector("main blume-mermaid svg"))
+        .not.toBeNull();
+    }
 
     if (page.name === "authentication") {
       const examples = source.querySelectorAll("main pre code");

@@ -6,9 +6,9 @@ import type { SearchRequest } from "@/chatjs/ui/search/use-search";
 import { SearchPanel } from "@/chatjs/ui/search/search";
 import { useTRPC, useTRPCClient } from "@/trpc/react";
 import { SearchIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
 import React, { useEffect, useState, useSyncExternalStore } from "react";
-import type { JSX as ReactJSX } from "react";
+import type { ComponentProps, JSX as ReactJSX } from "react";
+import type { SidebarActions } from "@/integrations/chat/slots";
 
 import {
   DialogContent,
@@ -16,7 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useSidebar } from "@/components/ui/sidebar";
 import { SearchSurface } from "@/chatjs/plugins/search/search-surface";
 
 const SearchResults = ({
@@ -82,21 +81,17 @@ const subscribePlatform = () => unsubscribePlatform;
 
 const serverShortcut = (): string => "Ctrl+K";
 
-export const EveSearchChats = ({
+export const SearchChats = ({
   ownerId,
   onChatSelect,
-}: {
-  readonly ownerId?: string;
-  readonly onChatSelect?: (id: string) => void;
-}): ReactJSX.Element => {
+  render,
+}: ComponentProps<typeof SidebarActions>) => {
   const shortcut = useSyncExternalStore(
     subscribePlatform,
     searchShortcut,
     serverShortcut
   );
   const [open, setOpen] = useState(false);
-  const router = useRouter();
-  const { setOpenMobile } = useSidebar();
   useEffect(() => {
     const down = (
       event: Readonly<
@@ -113,54 +108,42 @@ export const EveSearchChats = ({
       document.removeEventListener("keydown", down, true);
     };
   }, []);
-  return (
-    <SearchSurface
-      open={open}
-      onOpenChange={setOpen}
-      trigger={
-        <>
-          <SearchIcon className="size-4" />
-          <span>Search chats</span>
-          <span className="text-muted-foreground ml-auto text-xs">
-            {shortcut}
-          </span>
-        </>
-      }
-    >
-      <DialogContent
-        className="overflow-hidden p-0 max-md:z-[51]"
-        showCloseButton={!hasText(ownerId)}
-      >
-        <DialogHeader className="sr-only">
-          <DialogTitle>Search chats</DialogTitle>
-          <DialogDescription>
-            Search your conversation history.
-          </DialogDescription>
-        </DialogHeader>
-        {open && !hasText(ownerId) && (
-          <p className="text-muted-foreground p-4 text-sm">
-            Start a chat to see your conversation history.
-          </p>
-        )}
-        {open && hasText(ownerId) && (
-          <SearchResults
-            key={ownerId}
-            ownerId={ownerId}
-            onClose={() => {
-              setOpen(false);
-            }}
-            onSelect={(id) => {
-              setOpen(false);
-              setOpenMobile(false);
-              if (onChatSelect) {
+  return render({
+    icon: SearchIcon,
+    label: "Search chats",
+    shortcut,
+    wrapTrigger: (trigger) => (
+      <SearchSurface open={open} onOpenChange={setOpen} trigger={trigger}>
+        <DialogContent
+          className="overflow-hidden p-0 max-md:z-[51]"
+          showCloseButton={!hasText(ownerId)}
+        >
+          <DialogHeader className="sr-only">
+            <DialogTitle>Search chats</DialogTitle>
+            <DialogDescription>
+              Search your conversation history.
+            </DialogDescription>
+          </DialogHeader>
+          {open && !hasText(ownerId) && (
+            <p className="text-muted-foreground p-4 text-sm">
+              Start a chat to see your conversation history.
+            </p>
+          )}
+          {open && hasText(ownerId) && (
+            <SearchResults
+              key={ownerId}
+              ownerId={ownerId}
+              onClose={() => {
+                setOpen(false);
+              }}
+              onSelect={(id) => {
+                setOpen(false);
                 onChatSelect(id);
-              } else {
-                router.push(`/chat/${id}`);
-              }
-            }}
-          />
-        )}
-      </DialogContent>
-    </SearchSurface>
-  );
+              }}
+            />
+          )}
+        </DialogContent>
+      </SearchSurface>
+    ),
+  });
 };

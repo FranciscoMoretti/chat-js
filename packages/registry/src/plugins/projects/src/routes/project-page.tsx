@@ -16,7 +16,7 @@ import {
   ProjectRecovery,
 } from "@/chatjs/plugins/projects/routes/conversation-home";
 import { ProjectControls } from "../ui/project-controls";
-import { auth } from "@/lib/auth";
+import { getAccountUserId } from "@/lib/account-session";
 import { getProjectById } from "@/chatjs/plugins/projects/db/project-queries";
 
 const ProjectContent = async ({
@@ -32,18 +32,18 @@ const ProjectContent = async ({
   if (!z.uuid().safeParse(projectId).success) {
     notFound();
   }
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) {
+  const userId = await getAccountUserId(await headers());
+  if (userId === null) {
     redirect("/login");
   }
   const project = await getProjectById({ id: projectId });
-  if (project === undefined || project.userId !== session.user.id) {
+  if (project === undefined || project.userId !== userId) {
     return (
       <div className="space-y-4 p-4">
         <h1 className="text-xl font-semibold">Project unavailable</h1>
         <ProjectRecovery
           missingRequestMessage="This project may have been deleted, or your account may not have access."
-          ownerId={session.user.id}
+          ownerId={userId}
           input={{ projectId }}
         />
         <InternalLink
@@ -57,7 +57,7 @@ const ProjectContent = async ({
   }
   return (
     <ConversationHome
-      ownerId={session.user.id}
+      ownerId={userId}
       input={{ projectId }}
       empty={
         <Empty className="border p-6">

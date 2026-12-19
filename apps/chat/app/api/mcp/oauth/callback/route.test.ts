@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { GET } from "@/app/api/mcp/oauth/callback/route";
-import { MissingCredentialsError } from "@/chatjs/plugins/mcp/required-credentials";
+import { MissingCredentialsError } from "@/chatjs/integrations/setup/required-credentials";
 
 const HTTP_STATUS = {
   temporaryRedirect: 307,
@@ -57,6 +57,11 @@ it.each(["code=code", "error=access_denied"])(
     );
     expect(response.headers.get("location")).toContain(
       "/settings/connectors?error="
+    );
+    expect(mocks.getSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: { disableCookieCache: true },
+      })
     );
     expect(mocks.consume).not.toHaveBeenCalled();
     expect(mocks.finishAuth).not.toHaveBeenCalled();

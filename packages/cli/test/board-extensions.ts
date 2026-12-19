@@ -95,6 +95,7 @@ export const verifyBoardExtensions = async (
     })
   );
   expect(matched).toContain(true);
+  await run(cwd, ["node", cli, "sync", "--check"]);
   const status = Bun.spawnSync(["node", cli, "status"], { cwd });
   expect(status.stdout.toString()).toContain(
     "Native convention (EVE hooks): agent/hooks/pulse.ts"
