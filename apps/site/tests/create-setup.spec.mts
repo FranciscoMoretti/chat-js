@@ -80,18 +80,16 @@ for (const width of [1440, 845, 390]) {
     expect(setupNavBox?.width).toBe(agentNav?.width);
     expect(setupHeading?.x).toBe(agentHeading?.x);
     expect(setupHeading?.y).toBe(agentHeading?.y);
-    if (width <= 760) {
-      await expect(setupNav.getByLabel("Jump to category")).toBeVisible();
-      await setupNav.getByLabel("Jump to category").selectOption("database");
-    } else {
-      await setupNav
-        .getByRole("link", { name: "Database", exact: true })
-        .click();
-    }
+    const goToSection = async (title: string) => {
+      await (width <= 760
+        ? setupNav.getByLabel("Jump to category").selectOption({ label: title })
+        : setupNav.getByRole("link", { name: title, exact: true }).click());
+      await expect(
+        page.getByRole("heading", { name: title, exact: true })
+      ).toBeInViewport();
+    };
+    await goToSection("Database");
     const infrastructure = page.getByRole("region", { name: "Database" });
-    await expect(
-      infrastructure.getByRole("heading", { name: "Database" })
-    ).toBeInViewport();
     await expect(
       infrastructure.getByRole("heading", { name: "Database" })
     ).toBeVisible();
@@ -250,32 +248,21 @@ for (const width of [1440, 845, 390]) {
         .getByTestId("setup-scroll")
         .getByRole("region", { name: "Observability", exact: true })
     ).toHaveCount(0);
-    await page.getByRole("tab", { name: "App", exact: true }).click();
-    await page.getByRole("tab", { name: "Interface", exact: true }).click();
-    const platforms = page.getByRole("region", {
-      name: "Platforms",
-      exact: true,
+    await goToSection("Authentication");
+    const auth = page.getByRole("region", { name: "Authentication" });
+    await uiVerify.snapshot("Setup authentication dark");
+    await page.screenshot({
+      path: testInfo.outputPath("authentication-dark.png"),
     });
-    const desktop = platforms.getByRole("checkbox", {
-      name: "Electron desktop app",
-    });
-    await desktop.check();
-    await expect(desktop).toBeChecked();
-    await platforms.evaluate((element) => {
-      element.scrollIntoView({ block: "start" });
-    });
-    await uiVerify.snapshot("App access settings dark");
-    await page.screenshot({ path: testInfo.outputPath("features-dark.png") });
     if (width === 1440) {
       await page
         .getByRole("button", { name: "Toggle theme", exact: true })
         .click();
-      await uiVerify.snapshot("App access settings light");
+      await uiVerify.snapshot("Setup authentication light");
       await page.screenshot({
-        path: testInfo.outputPath("features-light.png"),
+        path: testInfo.outputPath("authentication-light.png"),
       });
     }
-    const auth = page.getByRole("region", { name: "Authentication" });
     const github = auth.getByRole("checkbox", { name: "GitHub OAuth" });
     const google = auth.getByRole("checkbox", { name: "Google OAuth" });
     const vercel = auth.getByRole("checkbox", { name: "Vercel OAuth" });
@@ -362,7 +349,7 @@ test("Create restores the selected tab from the URL and browser history", async 
 
   await page.goto("/create?tab=setup");
   const setup = page.getByRole("tab", { name: "Setup", exact: true });
-  const plugins = page.getByRole("tab", { name: "Plugins", exact: true });
+  const plugins = page.getByRole("tab", { name: "Features", exact: true });
   const appearance = page.getByRole("tab", { name: "Appearance", exact: true });
   await expect(setup).toHaveAttribute("aria-selected", "true");
 
@@ -428,7 +415,7 @@ for (const width of [390, 1280]) {
         .click();
     };
     await advanceTo("Appearance");
-    await advanceTo("Plugins");
+    await advanceTo("Features");
     await advanceTo("Agent");
     await expect(page.locator("#agent-model h2")).toBeInViewport();
     await expect(page.locator(".create-settings")).toBeFocused();
@@ -448,7 +435,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator("#agent-tool h2")).toBeInViewport();
     await page.getByRole("tab", { name: "App", exact: true }).click();
     await expect(
-      page.getByRole("tab", { name: "Plugins", exact: true })
+      page.getByRole("tab", { name: "Features", exact: true })
     ).toHaveAttribute("aria-selected", "true");
   });
 }
@@ -500,8 +487,8 @@ test("Short phones can reach appearance, plugins and the install action", async 
     .poll(async () => await content.evaluate((el) => el.scrollTop))
     .toBeGreaterThan(0);
   await uiVerify.snapshot("Scrollable appearance settings on a short phone");
-  await page.getByRole("tab", { name: "Plugins" }).click();
-  const search = page.getByRole("searchbox", { name: "Find a plugin" });
+  await page.getByRole("tab", { name: "Features" }).click();
+  const search = page.getByRole("searchbox", { name: "Find a feature" });
   await search.fill("Feedback");
   await expect(
     page.getByRole("checkbox", { name: "Feedback", exact: true })
@@ -558,7 +545,7 @@ test("Workspace and app tabs keep keyboard focus and selection independent", asy
   const settings = page.getByRole("tablist", { name: "App settings" });
   const app = workspace.getByRole("tab", { name: "App", exact: true });
   const agent = workspace.getByRole("tab", { name: "Agent", exact: true });
-  const plugins = settings.getByRole("tab", { name: "Plugins" });
+  const plugins = settings.getByRole("tab", { name: "Features" });
   const appearance = settings.getByRole("tab", { name: "Appearance" });
   await expect(plugins).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".create-root")).toHaveAttribute(
@@ -568,7 +555,7 @@ test("Workspace and app tabs keep keyboard focus and selection independent", asy
   await app.press("ArrowRight");
   await expect(agent).toBeFocused();
   await expect(app).toHaveAttribute("aria-selected", "true");
-  await uiVerify.snapshot("Workspace focus with App and Plugins selected");
+  await uiVerify.snapshot("Workspace focus with App and Features selected");
   await plugins.press("ArrowLeft");
   await expect(appearance).toBeFocused();
   await expect(plugins).toHaveAttribute("aria-selected", "true");

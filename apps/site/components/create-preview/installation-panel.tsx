@@ -1,9 +1,6 @@
 "use client";
 
-import {
-  applications,
-  pluginHost,
-} from "../../../../packages/registry/applications";
+import { applications } from "../../../../packages/registry/applications";
 import { validBoardModel } from "../create-board-agent";
 import { IntegrationChecklist } from "./integration-checklist";
 import {
@@ -258,14 +255,20 @@ export const InstallationPanel = ({
   const host = applications[ui];
   const choice = resolution && composerPickerChoice(resolution.selection);
   const [filter, setFilter] = useState("");
+  const query = filter.trim().toLowerCase();
   const groups = groupAppPlugins(catalog, ui)
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) =>
-        item.title.toLowerCase().includes(filter.trim().toLowerCase())
-      ),
-    }))
-    .filter((group) => group.items.length);
+    .filter(({ id }) => id !== "platforms")
+    .map(({ id, title, items }) => {
+      const matchGroup = title.toLowerCase().includes(query);
+      return {
+        id,
+        title,
+        items: matchGroup
+          ? items
+          : items.filter((item) => item.title.toLowerCase().includes(query)),
+      };
+    })
+    .filter((group) => group.items.length > 0);
   return (
     <section
       aria-label="Configure your app"
@@ -273,22 +276,20 @@ export const InstallationPanel = ({
     >
       <ScrollArea className="min-h-0 flex-1">
         <div className="create-plugins-header border-b px-4 py-4">
-          <h2 className="text-sm font-medium">Plugins</h2>
+          <h2 className="text-sm font-medium">Features</h2>
           <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
             Choose what people can do in your app.
           </p>
-          {pluginHost(host).conversation && (
-            <ChoiceSearch
-              className="mt-3"
-              type="search"
-              placeholder="Find a plugin"
-              aria-label="Find a plugin"
-              value={filter}
-              onChange={(event) => {
-                setFilter(event.target.value);
-              }}
-            />
-          )}
+          <ChoiceSearch
+            className="mt-3"
+            type="search"
+            placeholder="Find a feature"
+            aria-label="Find a feature"
+            value={filter}
+            onChange={(event) => {
+              setFilter(event.target.value);
+            }}
+          />
         </div>
         <div className="space-y-5 p-4">
           {!filter && host.modelPicker && installation && choice && (
@@ -350,12 +351,12 @@ export const InstallationPanel = ({
           )}
           {filter && !groups.length && (
             <output className="text-muted-foreground text-sm">
-              No matching plugins.
+              No matching features.
             </output>
           )}
           {!host.modelPicker || (installation && choice) ? (
-            groups.map(({ title, items }) => (
-              <section key={title} aria-label={title}>
+            groups.map(({ id, title, items }) => (
+              <section key={id} aria-label={title}>
                 <h3 className="text-muted-foreground mb-2 text-xs font-medium">
                   {title}
                 </h3>

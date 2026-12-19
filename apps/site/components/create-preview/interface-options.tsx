@@ -14,6 +14,9 @@ import {
 } from "@/vendor/shadcn-create/styles/base-nova/ui/radio-group";
 import { applicationIds } from "../../../../packages/registry/applications";
 import type { ApplicationId } from "../../../../packages/registry/applications";
+import { groupAppPlugins } from "../../../../packages/registry/create-groups";
+import { FeatureChoices } from "./installation-choices";
+import { useInstallation } from "./installation-provider";
 import { interfaceLabel } from "../create-interfaces";
 
 const interfaceDetails: Partial<
@@ -93,3 +96,20 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
     </RadioGroup>
   </>
 );
+
+export const Platforms = () => {
+  const { ui, catalog, installation } = useInstallation();
+  const platforms = groupAppPlugins(catalog, ui).find(
+    (group) => group.id === "platforms"
+  );
+  if (!installation || !platforms) {
+    return null;
+  }
+  return (
+    <section aria-label={platforms.title} className="border-t p-4 text-sm">
+      <h2 className="font-semibold">{platforms.title}</h2>
+      <p className="text-muted-foreground mt-1 text-xs">Web is included.</p>
+      <FeatureChoices items={platforms.items} descriptions />
+    </section>
+  );
+};

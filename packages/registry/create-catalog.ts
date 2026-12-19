@@ -19,7 +19,6 @@ import type { InstallationCatalogItem } from "./installation-catalog";
 import type { CreateIcon } from "./create-icons";
 
 export const createSections = [
-  { value: "app", label: "App" },
   { value: "appearance", label: "Appearance" },
   { value: "plugins", label: "Plugins" },
   { value: "agent", label: "Agent" },
@@ -59,7 +58,6 @@ interface FieldMetadata {
   remove?: string;
   icon?: CreateIcon;
   defaultValue?: string;
-  menu?: { value: string; label: string };
   help?: string;
 }
 
@@ -230,20 +228,18 @@ export const createCatalog = {
     schema: z.boolean(),
   },
   electron: {
-    section: "app",
+    section: "plugins",
     label: "Electron desktop app",
-    menu: { value: "platforms", label: "Platforms" },
     kind: "toggle",
     pluginId: "desktop",
     description: "Include the Electron desktop app.",
     schema: z.boolean(),
   },
   auth: {
-    section: "app",
+    section: "setup",
     label: "Authentication",
     kind: "multiple",
     choices: authProviders,
-    menu: { value: "auth", label: "Authentication" },
     description: "Enable a sign-in provider.",
     ...bind("auth", authSelectionSchema),
   },

@@ -392,6 +392,7 @@ const editPlugins = async (draft: Draft, cwd: string): Promise<void> => {
 
 const setupOptions = (plan: ReturnType<typeof resolveInfrastructure>) => [
   { value: "hosting", label: "Hosting" },
+  ...(plan.web ? [{ value: "auth", label: createCatalog.auth.label }] : []),
   ...(plan.app.kind === "board"
     ? [{ value: "board", label: "Board backend" }]
     : []),
@@ -432,6 +433,8 @@ const editSetup = async (draft: Draft, cwd: string): Promise<void> => {
           createCatalog.hosting.schema.parse(target)
         )
       );
+    } else if (section === "auth") {
+      draft.selection.auth = await promptAuth(draft.selection.auth, true);
     } else if (section === "database") {
       const database = await choose(
         "PostgreSQL provider",
@@ -488,29 +491,6 @@ const editSetup = async (draft: Draft, cwd: string): Promise<void> => {
       await editSandbox(draft.selection, cwd);
     }
     /* eslint-enable no-await-in-loop */
-  }
-};
-
-const editApp = async (draft: Draft) => {
-  const desktop = pluginItemFor(
-    applications[draft.selection.app?.kind ?? "chat"],
-    createCatalog.electron.pluginId
-  );
-  const section = await choose("App settings", [
-    createCatalog.auth.menu,
-    ...(desktop ? [createCatalog.electron.menu] : []),
-    back,
-  ]);
-  if (section === "auth") {
-    draft.selection.auth = await promptAuth(draft.selection.auth, true);
-  }
-  if (section === "platforms") {
-    await editPluginChoices(draft, "Platforms (web is included)", [
-      {
-        value: createCatalog.electron.pluginId,
-        label: createCatalog.electron.label,
-      },
-    ]);
   }
 };
 
@@ -588,7 +568,6 @@ const summarize = (
   const auth = (selection.auth ?? defaultAuthProviders).map(
     (provider) => authProviderLabels[provider]
   );
-  const desktop = pluginAddress(createCatalog.electron.pluginId);
   const plan = resolveInfrastructure(selection);
   const services = [
     plan.target,
@@ -600,10 +579,10 @@ const summarize = (
   log.info(
     [
       `Appearance  ${preset ?? (shadcnArgs.length ? "Supplied shadcn options" : "Rhea")}`,
-      `Plugins     ${catalogTitles(plugins.filter((id) => pluginAddress(id) !== desktop)) || "None selected"}`,
+      `Plugins     ${catalogTitles(plugins) || "None selected"}`,
       `Agent       ${summarizeAgent(selection)} · ${gatewayName}`,
       `Setup       ${services.join(" · ")}`,
-      `App         ${plugins.some((id) => pluginAddress(id) === desktop) ? "Web and Electron" : "Web"} · ${auth.join(", ")}`,
+      `Sign-in     ${auth.join(", ")}`,
     ].join("\n")
   );
 };
@@ -661,9 +640,6 @@ export const promptCreateMenu = async <Setup>(
       ...interactiveSections(selection),
     ]);
     try {
-      if (action === "app") {
-        await editApp(draft);
-      }
       if (action === "appearance") {
         await editAppearance(draft);
       }

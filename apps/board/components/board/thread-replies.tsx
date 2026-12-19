@@ -33,7 +33,7 @@ export const ThreadReplies = ({
   ...props
 }: Omit<
   ComponentProps<typeof BoardMessage>,
-  "message" | "onOpen" | "replies"
+  "message" | "onOpen" | "replies" | "replyActions"
 > & {
   root: MessageView;
   replies: MessageView[];
@@ -50,18 +50,22 @@ export const ThreadReplies = ({
     }
   };
   return replies.map((reply) => (
-    <div key={reply.id}>
-      <BoardMessage {...props} message={reply} />
-      {actions && agent?.actor === reply.by.actor && !root.deleted && (
-        <div className="flex flex-wrap items-center gap-1 ps-14">
+    <BoardMessage
+      key={reply.id}
+      {...props}
+      message={reply}
+      replyActions={
+        actions &&
+        !root.deleted &&
+        agent?.actor === reply.by.actor && (
           <AgentReplyActions
             root={root}
             reply={reply}
             onSuggest={suggest}
             preview={board.preview}
           />
-        </div>
-      )}
-    </div>
+        )
+      }
+    />
   ));
 };

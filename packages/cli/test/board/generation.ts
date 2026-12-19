@@ -41,7 +41,9 @@ export const verifyGeneration = async (
   const duplicate = await page.request.post(endpoint, { headers });
   expect(duplicate.status()).toBe(200);
   expect(await duplicate.json()).toEqual(questions);
-  await thread.getByRole("button", { name: questions[0] }).click();
+  const suggestions = page.getByRole("dialog", { name: "Suggested replies" });
+  await suggestions.getByRole("button", { name: questions[0] }).click();
+  await expect(suggestions).toBeHidden();
   await expect(draft).toHaveValue(`Existing draft\n${questions[0]}`);
   const cached = await page.request.post(endpoint, { headers });
   expect(await cached.json()).toEqual(questions);

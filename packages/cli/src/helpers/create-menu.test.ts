@@ -1,3 +1,4 @@
+import { desktopItem } from "../../../registry/src/plugins/desktop/manifest";
 import { factoryProject } from "../../../registry/project-templates";
 import { expect, it, spyOn } from "bun:test";
 import { rejects } from "node:assert/strict";
@@ -283,6 +284,7 @@ it("selects one picker across registry addresses and can remove it in the menu",
 
 it("edits registry addresses consistently across plugin groups, platform choices and flags", async () => {
   const list = spyOn(registry, "listRegistryItems").mockResolvedValue([
+    desktopItem,
     {
       name: "team-bundle",
       type: "registry:item",
@@ -293,9 +295,8 @@ it("edits registry addresses consistently across plugin groups, platform choices
   for (const answer of [
     "plugins",
     "Other plugins",
+    "Platforms",
     "back",
-    "app",
-    "platforms",
     "review",
     "create",
   ]) {
@@ -319,7 +320,7 @@ it("edits registry addresses consistently across plugin groups, platform choices
     expect(multi.mock.calls[0]?.[0].initialValues).toEqual([
       "@chatjs/team-bundle",
     ]);
-    expect(multi.mock.calls[1]?.[0].initialValues).toEqual(["desktop"]);
+    expect(multi.mock.calls[1]?.[0].initialValues).toEqual(["@chatjs/desktop"]);
     expect(setup.plugins).toEqual(["@acme/mcp"]);
   } finally {
     multi.mockRestore();
@@ -419,8 +420,9 @@ it("replays an interactive live EVE item and sign-in selection through the same 
     "agent",
     "other",
     "back",
-    "app",
+    "setup",
     "auth",
+    "back",
     "review",
     "create",
   ]) {

@@ -208,6 +208,8 @@ Mount `BoardChannelActions` in the active channel’s toolbar beside Filter when
 
 Use `slot(BoardMessageActions, Actions)` for inline actions on channel messages and thread replies. Each row supplies `message`, optional `actor`, `pending`, `canReact` and `onReact(emoji, remove)`. Disable reaction writes when pending or when the member cannot react. Board owns the mutation and refreshes the message.
 
+Use `slot(AgentReplyActions, Actions)` for compact controls on agent replies in a thread. Board mounts these beside the message actions and passes `root`, `reply`, `preview` and `onSuggest(text)`. Open longer choices in a popover. Calling `onSuggest` appends text to the editable draft without sending it.
+
 Use `slot(BoardLiveEvents, Listener)` to observe the installed app’s existing event stream. Call `subscribe(receive, controller.signal)` in an effect and abort the controller on cleanup. Validate the raw event string before using it. The slot supplies `userId`, `actor`, the member-scoped `loadThread(id, signal)` and `messageHref(message)`. Recheck access before displaying private content. Create previews have no live connection.
 
 Use `slot(BoardNotificationControls, Controls)` to let members opt into alerts in Settings. Scope the device preference to the supplied `userId`. Board shows the workspace alert preferences when a control is installed. Removing the control keeps saved preferences and Inbox subscriptions.

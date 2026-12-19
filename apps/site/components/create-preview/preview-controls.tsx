@@ -85,9 +85,10 @@ export const PluginPreviewButton = ({
 }) => {
   const { showExample, supported, ui } = usePreviewControls();
   const source = catalogItemAddress(item);
+  const example = boardExample(item);
   const available =
     ui === "board"
-      ? boardExample(item) !== undefined
+      ? example !== undefined && example !== "desktop"
       : ui === "chat" && source === galleryPlugin;
   if (!supported || !available || item.definition?.kind !== "plugin") {
     return null;

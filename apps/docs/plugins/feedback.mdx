@@ -27,7 +27,7 @@ See [plugin migrations](/plugins/using-plugins#database-migrations).
 
 ## Board
 
-Rate an agent reply in a thread. Other members cannot see or change your vote. You cannot rate a teammate’s message. The server checks workspace membership and verifies that the reply belongs to the thread and was written by the agent.
+Use the thumbs in an agent reply’s action row to rate it privately. Other members cannot see or change your vote. You cannot rate a teammate’s message. The server checks workspace membership and verifies that the reply belongs to the thread and was written by the agent.
 
 Board stores feedback in `BoardFeedback` by user, thread and message, with the revision you rated. The plugin contributes controls through `AgentReplyActions`.
 

@@ -19,8 +19,6 @@ import {
   PopoverTitle,
   PopoverDescription,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/popover";
-import { SetupTile, setupTileGrid } from "./setup-tile";
-import { SetupProviderMark } from "./setup-provider-mark";
 import { CapabilityRow } from "./capability-row";
 import { useInstallation } from "./installation-provider";
 import { setupActions } from "./setup-guidance";
@@ -101,10 +99,6 @@ const FeatureIcon = ({
   );
 };
 
-const setupCaptions: Readonly<Record<string, string>> = {
-  desktop: "Desktop app",
-};
-
 const useFeatureSelection = () => {
   const { installation, resolution, update, requestedPlugins, setPlugins } =
     useInstallation();
@@ -153,7 +147,6 @@ const useFeatureSelection = () => {
 export const FeatureChoices = ({
   items,
   className,
-  cards = false,
   compact = false,
   idPrefix = "",
   descriptions = false,
@@ -161,16 +154,18 @@ export const FeatureChoices = ({
 }: {
   readonly items: readonly InstallationCatalogItem[];
   readonly className?: string;
-  readonly cards?: boolean;
   readonly compact?: boolean;
   readonly idPrefix?: string;
   readonly descriptions?: boolean;
   readonly onConfigureSetup?: ConfigureSetup;
 }) => {
   const readSelection = useFeatureSelection();
-  const gridClass = compact ? "grid gap-3 md:grid-cols-2" : setupTileGrid;
   return (
-    <div className={className ?? (cards || compact ? gridClass : "divide-y")}>
+    <div
+      className={
+        className ?? (compact ? "grid gap-3 md:grid-cols-2" : "divide-y")
+      }
+    >
       {items.map((item) => {
         const { definition } = item;
         if (definition?.kind !== "plugin" && definition?.kind !== "tool") {
@@ -206,11 +201,7 @@ export const FeatureChoices = ({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={
-                    cards
-                      ? "text-muted-foreground absolute end-2.5 bottom-1.5 size-7"
-                      : "text-muted-foreground relative size-7"
-                  }
+                  className="text-muted-foreground relative size-7"
                 />
               }
               aria-label={`About ${item.title}`}
@@ -255,19 +246,6 @@ export const FeatureChoices = ({
             />
           );
         }
-        if (cards) {
-          return (
-            <SetupTile
-              key={item.address ?? item.name}
-              title={item.title}
-              caption={setupCaptions[id] ?? "Optional feature"}
-              controlId={control.id}
-              visual={<SetupProviderMark icon={item.icon} />}
-              control={<Checkbox {...control} />}
-              action={details}
-            />
-          );
-        }
         return (
           <div
             key={item.address ?? item.name}
@@ -282,8 +260,10 @@ export const FeatureChoices = ({
               {item.title}
             </FieldLabel>
             <span className="create-choice-controls">
-              <PluginPreviewButton item={item} checked={checked} />
-              {details}
+              <span className="flex">
+                <PluginPreviewButton item={item} checked={checked} />
+                {details}
+              </span>
               <Checkbox
                 {...control}
                 aria-describedby={

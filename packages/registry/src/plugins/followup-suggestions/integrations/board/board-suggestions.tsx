@@ -3,7 +3,13 @@ import { useMutation } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import type { AgentReplyActions } from "@/components/board-slots";
 import { FollowUpSuggestionsView } from "@/chatjs/plugins/followup-suggestions/followup-suggestions-view";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { Sparkles } from "lucide-react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { z } from "zod";
 
 const Suggestions = ({
@@ -12,7 +18,8 @@ const Suggestions = ({
   preview,
   onSuggest,
 }: ComponentProps<typeof AgentReplyActions>) => {
-  const { data, mutate, isPending, isError } = useMutation({
+  const [open, setOpen] = useState(false);
+  const { data, mutate, isIdle, isError } = useMutation({
     retry: false,
     mutationFn: async () => {
       if (preview === true) {
@@ -32,35 +39,45 @@ const Suggestions = ({
       return z.array(z.string()).parse(await response.json());
     },
   });
-  if (isError || data?.length === 0) {
-    return (
-      <output className="text-muted-foreground text-xs">
-        Suggestions unavailable
-      </output>
-    );
-  }
-  if (data) {
-    return (
-      <FollowUpSuggestionsView
-        stacked
-        className="w-full"
-        suggestions={data}
-        onSelect={onSuggest}
-      />
-    );
-  }
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      disabled={isPending}
-      onClick={() => {
-        mutate();
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next && isIdle) {
+          mutate();
+        }
       }}
     >
-      {isPending ? "Suggesting…" : "Suggest replies"}
-    </Button>
+      <PopoverTrigger
+        aria-label="Suggest replies"
+        title="Suggest replies"
+        className="text-muted-foreground hover:bg-accent hover:text-accent-foreground inline-flex size-7 items-center justify-center rounded-md"
+      >
+        <Sparkles className="size-4" aria-hidden="true" />
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label="Suggested replies"
+        side="top"
+        className="max-h-[min(22rem,60dvh)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl p-2"
+      >
+        {data && data.length > 0 ? (
+          <FollowUpSuggestionsView
+            stacked
+            className="my-0 w-full"
+            suggestions={data}
+            onSelect={(text) => {
+              onSuggest(text);
+              setOpen(false);
+            }}
+          />
+        ) : (
+          <output className="text-muted-foreground px-2 py-1 text-xs">
+            {isError || data ? "Suggestions unavailable" : "Suggesting…"}
+          </output>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 };
 export const BoardSuggestions = (

@@ -57,26 +57,47 @@ for (const id of webApplicationIds) {
     const desktop = page.getByRole("checkbox", {
       name: "Electron desktop app",
     });
+    const signIn = page.getByRole("region", { name: "Authentication" });
+    await expect(signIn).toHaveCount(0);
+    await uiVerify.snapshot(`${id} web interface and platform choices`);
     const supportsDesktop =
       pluginItemFor(applications[id], "desktop") !== undefined;
     if (supportsDesktop) {
+      await expect(
+        page
+          .getByRole("region", { name: "Platforms" })
+          .getByRole("checkbox", { name: "Electron desktop app" })
+      ).toHaveCount(1);
       await expect(desktop).not.toBeChecked();
       await desktop.check();
       await expect(desktop).toBeChecked();
       if (id === "board") {
         await expect(page.getByLabel("Desktop window preview")).toBeVisible();
       }
-      await uiVerify.snapshot(`${id} desktop platform`);
+      await desktop.scrollIntoViewIfNeeded();
+      await uiVerify.snapshot(`${id} desktop feature`);
       await page.screenshot({
         path: testInfo.outputPath("desktop-platform.png"),
       });
     } else {
       await expect(desktop).toHaveCount(0);
     }
+    await page.getByRole("tab", { name: "Features", exact: true }).click();
+    await expect(desktop).toHaveCount(0);
+    await expect(signIn).toHaveCount(0);
+    await expect(
+      page.getByRole("group", { name: "Sign-in methods" })
+    ).toHaveCount(0);
     if (!["chat", "board"].includes(id)) {
       await uiVerify.snapshot(`${id} configuration`);
       await page.screenshot({ path: testInfo.outputPath("starter.png") });
     }
+    await page.getByRole("tab", { name: "Setup", exact: true }).click();
+    await page.getByRole("link", { name: "Authentication" }).click();
+    await expect(
+      signIn.getByRole("checkbox", { name: "GitHub OAuth" })
+    ).toBeChecked();
+    await uiVerify.snapshot(`${id} authentication in Setup`);
     await page.getByRole("button", { name: "Get Code", exact: true }).click();
     const command = page.getByTestId("create-command");
     await expect(command).toContainText("--app-preset");
@@ -262,7 +283,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await expect(
     page.getByRole("tab", { name: "Appearance", exact: true })
   ).toBeVisible();
-  const pluginsTab = page.getByRole("tab", { name: "Plugins", exact: true });
+  const pluginsTab = page.getByRole("tab", { name: "Features", exact: true });
   const agentTab = page.getByRole("tab", { name: "Agent", exact: true });
   const setupTab = page.getByRole("tab", { name: "Setup", exact: true });
   await expect(pluginsTab).toBeVisible();
@@ -290,7 +311,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await page.keyboard.press("Escape");
   await expect(
     setup.getByRole("region", { name: "Authentication" })
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(
     setup.getByRole("radiogroup", { name: "Board backend" })
   ).toBeVisible();
@@ -433,7 +454,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   });
   await expect(searchButton).toHaveCount(0);
   await expect(thread).toContainText("Publishing guide");
-  await uiVerify.snapshot("Board Plugins with Search disabled");
+  await uiVerify.snapshot("Board Features with Search disabled");
   const addReaction = thread.getByRole("button", { name: "Add reaction" });
   await expect(addReaction.first()).toBeVisible();
   const disable = async (name: string) => {
@@ -496,8 +517,7 @@ test("Board Setup shares and exports the chosen backend", async ({
     name: "Bring your own Postgres",
   });
   await expect(managed).toBeChecked();
-  await page.getByRole("tab", { name: "App", exact: true }).click();
-  await page.getByRole("tab", { name: "Interface", exact: true }).click();
+  await navigation.getByRole("link", { name: "Authentication" }).click();
   const authentication = page.getByRole("region", { name: "Authentication" });
   await expect(authentication).toContainText(
     "Choose at least one sign-in provider."
@@ -514,7 +534,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   await authentication
     .getByRole("checkbox", { name: "GitHub OAuth" })
     .uncheck();
-  await setup.click();
+  await navigation.getByRole("link", { name: "Board backend" }).click();
   const storage = page.getByRole("radiogroup", {
     name: "File storage",
   });
@@ -585,7 +605,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   await expect(postgres).toBeChecked();
   await expect(r2).toBeChecked();
   await expect(bucket).toHaveValue("board-fixtures");
-  await page.getByRole("tab", { name: "App", exact: true }).click();
+  await navigation.getByRole("link", { name: "Authentication" }).click();
   await expect(
     authentication.getByRole("checkbox", { name: "Google OAuth" })
   ).toBeChecked();
@@ -1498,10 +1518,18 @@ test("Hosting follows the project while native workflows stay with the worker", 
   await expect(provider("No persistent storage")).toBeChecked();
   await tab("App");
   await provider("No web app").check();
+  await expect(page.getByRole("region", { name: "Platforms" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Features" })).toHaveCount(0);
   await expect(
     page.getByRole("region", { name: "Authentication" })
   ).toHaveCount(0);
   await tab("Setup");
+  await expect(
+    page.getByRole("region", { name: "Authentication" })
+  ).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Authentication" })).toHaveCount(
+    0
+  );
   await expect(provider("Local disk")).toBeChecked();
   await expect(provider("Neon")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "File storage" })).toHaveCount(
@@ -1644,7 +1672,7 @@ test("Board renders optional Markdown extensions independently in a thread", asy
   await page.setViewportSize({ width: 1440, height: 920 });
   await page.clock.setFixedTime(new Date(fixtures.time));
   await page.goto("/create?ui=board");
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   const preview = createPreview(page);
   const thread = preview.getByRole("region", { name: "Thread", exact: true });
   const math = page.getByRole("checkbox", {
@@ -1722,7 +1750,7 @@ test("Board Feedback rates only agent replies without contacting a server in Cre
     }
   });
   await page.goto("/create?ui=board");
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   const feedback = page.getByRole("checkbox", {
     name: "Feedback",
     exact: true,
@@ -1790,7 +1818,7 @@ test("Board AI plugins use example data in Create and preserve draft text", asyn
     }
   });
   await page.goto("/create?ui=board");
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   const preview = createPreview(page);
   const thread = preview.getByRole("region", { name: "Thread", exact: true });
   await expect(thread).toContainText("Publishing guide");
@@ -1803,16 +1831,30 @@ test("Board AI plugins use example data in Create and preserve draft text", asyn
   await page
     .getByRole("checkbox", { name: /^Follow-up suggestions$/iu })
     .check();
+  await page.getByRole("checkbox", { name: "Feedback", exact: true }).check();
   await showExample(page, "Follow-up suggestions");
   await expect(
     thread.getByRole("button", { name: "Suggest replies" })
   ).toBeInViewport();
   const draft = thread.getByRole("textbox", { name: "Reply", exact: true });
   await draft.fill("One more thing");
-  await thread.getByRole("button", { name: "Suggest replies" }).click();
-  await thread
+  const reply = thread.getByRole("article").filter({ hasText: "At 320 px" });
+  const trigger = reply.getByRole("button", { name: "Suggest replies" });
+  await expect(reply.getByTestId("message-upvote")).toBeVisible();
+  await expect(
+    reply.getByRole("button", { name: "Message actions" })
+  ).toBeVisible();
+  const suggestions = preview.getByRole("dialog", {
+    name: "Suggested replies",
+  });
+  await expect(suggestions).toBeHidden();
+  await trigger.click();
+  await expect(suggestions).toBeVisible();
+  await uiVerify.snapshot("Board suggested replies from the agent action row");
+  await suggestions
     .getByRole("button", { name: "What should I check next?" })
     .click();
+  await expect(suggestions).toBeHidden();
   await expect(draft).toHaveValue("One more thing\nWhat should I check next?");
   await uiVerify.snapshot("Board follow-up suggestions and draft");
   await page.screenshot({ path: testInfo.outputPath("board-ai.png") });
@@ -1863,6 +1905,9 @@ test("Board shows a local notification example only on request", async ({
   await notifications.uncheck();
   await notifications.check();
   await expect(sample).toHaveCount(0);
+  await uiVerify.snapshot(
+    "Board plugin controls with and without a preview action"
+  );
   await showExample(page, "Device notifications");
   await expect(sample).toBeVisible();
   await uiVerify.snapshot("Board sample notification");

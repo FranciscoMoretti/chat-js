@@ -4,6 +4,7 @@ import {
   Boxes,
   Database,
   HardDrive,
+  KeyRound,
   Server,
   Workflow,
   ListChecks,
@@ -47,7 +48,11 @@ import {
   ProviderChoices,
   StorageOptions,
 } from "./provider-choices";
-import { setupTileGrid } from "./setup-tile";
+import { SetupTile, setupTileGrid } from "./setup-tile";
+import { SetupProviderMark } from "./setup-provider-mark";
+import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
+import { createCatalog } from "../../../../packages/registry/create-catalog";
+import { authProviderLabels } from "../../../../packages/registry/installation";
 import { SandboxConfiguration } from "./sandbox-configuration";
 import { WorkerSetup } from "./worker-workspace";
 import { databaseNote } from "./setup-guidance";
@@ -87,6 +92,85 @@ const HostingTargetSetup = () => {
           : "Deploy the project on Vercel. Configure credentials in project settings."}
       </p>
     </div>
+  );
+};
+
+const authTitles = { google: "Google", github: "GitHub", vercel: "Vercel" };
+
+const AuthenticationSetup = () => {
+  const { installation, projectAuth, update } = useInstallation();
+  if (!installation) {
+    return null;
+  }
+  return (
+    <>
+      <fieldset
+        aria-label="Sign-in methods"
+        className="grid gap-3 @min-[660px]:grid-cols-3"
+      >
+        {createCatalog.auth.choices.map((provider) => {
+          const checked = projectAuth.includes(provider);
+          const id = `auth-${provider}`;
+          return (
+            <SetupTile
+              key={provider}
+              title={authTitles[provider]}
+              controlId={id}
+              visual={<SetupProviderMark icon={`setup/${provider}`} />}
+              control={
+                <Checkbox
+                  id={id}
+                  aria-label={authProviderLabels[provider]}
+                  checked={checked}
+                  disabled={checked && projectAuth.length === 1}
+                  onCheckedChange={(enabled) => {
+                    update({
+                      ...installation,
+                      auth: enabled
+                        ? [...projectAuth, provider]
+                        : projectAuth.filter((value) => value !== provider),
+                    });
+                  }}
+                />
+              }
+            />
+          );
+        })}
+      </fieldset>
+      <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+        After installation, add a client ID and secret for each provider. See
+        Requirements for the environment variables.
+      </p>
+    </>
+  );
+};
+
+const FileStorageSetup = ({
+  plan,
+}: {
+  plan: ReturnType<typeof resolveInfrastructure>;
+}) => {
+  const { storage, app } = plan;
+  if (storage === undefined) {
+    return <p>{managedBoardStorage}.</p>;
+  }
+  const board = app.kind === "board";
+  return (
+    <>
+      <ProviderChoices kind="storage" title="File storage" />
+      <StorageOptions />
+      {storage === "fs" && !board && (
+        <p className="text-muted-foreground mt-2 text-xs">
+          Use private disk for local development. Choose object storage for
+          production.
+        </p>
+      )}
+      {board && !["memory", "vercel-blob", "fs"].includes(storage) && (
+        <p className="text-muted-foreground mt-3 text-xs">
+          Board uploads up to 4 MiB per file with this provider.
+        </p>
+      )}
+    </>
   );
 };
 
@@ -239,7 +323,8 @@ const SetupRequirements = ({ web }: { web: boolean }) => (
 );
 
 export const SetupConfiguration = () => {
-  const { installation, activeSelection, update, catalog } = useInstallation();
+  const { installation, activeSelection, projectAuth, update, catalog } =
+    useInstallation();
   if (!installation || !activeSelection) {
     return <InvalidInstallation />;
   }
@@ -259,6 +344,18 @@ export const SetupConfiguration = () => {
       icon: <Server />,
       content: <HostingTargetSetup />,
     },
+    ...(web
+      ? [
+          {
+            id: "authentication",
+            title: createCatalog.auth.label,
+            icon: <KeyRound />,
+            detail: projectAuth.map((id) => authTitles[id]).join(", "),
+            description: "Choose at least one sign-in provider.",
+            content: <AuthenticationSetup />,
+          },
+        ]
+      : []),
     ...(board
       ? [
           {
@@ -338,27 +435,7 @@ export const SetupConfiguration = () => {
             icon: <HardDrive />,
             detail:
               storage === undefined ? "Included" : label("storage", storage),
-            content:
-              storage === undefined ? (
-                <p>{managedBoardStorage}.</p>
-              ) : (
-                <>
-                  <ProviderChoices kind="storage" title="File storage" />
-                  <StorageOptions />
-                  {storage === "fs" && !board && (
-                    <p className="text-muted-foreground mt-2 text-xs">
-                      Use private disk for local development. Choose object
-                      storage for production.
-                    </p>
-                  )}
-                  {board &&
-                    !["memory", "vercel-blob", "fs"].includes(storage) && (
-                      <p className="text-muted-foreground mt-3 text-xs">
-                        Board uploads up to 4 MiB per file with this provider.
-                      </p>
-                    )}
-                </>
-              ),
+            content: <FileStorageSetup plan={plan} />,
           },
         ]
       : []),

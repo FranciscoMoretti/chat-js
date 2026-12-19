@@ -8,7 +8,10 @@ import { test, expect } from "@uiverify/playwright";
 
 const setup = async (page: Page) => {
   await page.goto("/create?item=preview-02");
-  await page.getByRole("tab", { name: "Plugins", exact: true }).first().click();
+  await page
+    .getByRole("tab", { name: "Features", exact: true })
+    .first()
+    .click();
   await page.getByRole("checkbox", { name: "Feedback", exact: true }).check();
   await page.getByRole("checkbox", { name: "Projects", exact: true }).check();
   await page.getByRole("tab", { name: "Appearance", exact: true }).click();
@@ -153,7 +156,10 @@ test("native controls style the open production dialog and the browser URL resto
     "data-style",
     "lyra"
   );
-  await page.getByRole("tab", { name: "Plugins", exact: true }).first().click();
+  await page
+    .getByRole("tab", { name: "Features", exact: true })
+    .first()
+    .click();
   await expect(
     page.getByRole("checkbox", { name: "Feedback", exact: true })
   ).toBeChecked();
@@ -196,7 +202,10 @@ test("Image Gallery opens a sample Library and returns to the previous scene", a
   await expect(
     preview.getByRole("button", { name: "Send", exact: true })
   ).toBeEnabled();
-  await page.getByRole("tab", { name: "Plugins", exact: true }).first().click();
+  await page
+    .getByRole("tab", { name: "Features", exact: true })
+    .first()
+    .click();
   const toggle = page.getByRole("checkbox", {
     name: "Image Gallery",
     exact: true,
@@ -483,7 +492,7 @@ test("Credits and Search toggle live without backend calls or leaving Create", a
   await page.goto("/create?item=preview");
   const preview = page.frameLocator('iframe[title="Preview"]');
   await expect(preview.getByTestId("chat-preview")).toBeVisible();
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   await page.getByRole("checkbox", { name: "Credits", exact: true }).check();
   await page.getByRole("checkbox", { name: "Search", exact: true }).check();
   await expect(preview.locator('[data-slot="sidebar-footer"]')).toContainText(
@@ -549,7 +558,7 @@ test("plugin toggles mount real MCP, sharing and follow-up UI without backends",
   );
   const preview = page.frameLocator('iframe[title="Preview"]');
   await expect(preview.getByTestId("chat-preview")).toBeVisible();
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   await expect(
     preview.getByRole("button", { name: "Composer options" })
   ).toHaveCount(0);
@@ -805,7 +814,7 @@ test("AI Titles updates the first-message title in the header and history", asyn
     ).toBeVisible();
   };
   await expectTitle(title);
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   const toggle = page.getByRole("checkbox", { name: /ai titles/iu });
   await page.screenshot({
     path: testInfo.outputPath("fallback.png"),
@@ -865,7 +874,7 @@ test("Guest Chat switches preview identity and uses a temporary local conversati
   await expect(draft).toBeVisible();
   await draft.fill("Keep this signed-in draft");
   const before = await frame.boundingBox();
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   const plugin = page.getByRole("checkbox", {
     name: "Guest Chat",
     exact: true,
@@ -963,7 +972,7 @@ test("the sample conversation previews selected Markdown renderers independently
   await expect(
     preview.getByRole("heading", { name: "A small start. A great experience." })
   ).toBeVisible();
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   const math = page.getByRole("checkbox", {
     name: "Math equations",
     exact: true,

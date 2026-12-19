@@ -3,6 +3,7 @@
 import type { Me, MessageView } from "@vercel/board";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { BoardMessageActions } from "@/components/board-slots";
 import { MessageSquare, Plus } from "@/components/app-icons";
 import { authorName } from "../../lib/workspace/member";
@@ -42,6 +43,7 @@ const MessageActions = ({
   message,
   me,
   replies,
+  replyActions,
   onOpen,
   canReact,
   react,
@@ -54,6 +56,7 @@ const MessageActions = ({
   message: MessageView;
   me?: Me;
   replies?: number;
+  replyActions?: ReactNode;
   onOpen?: () => void;
   canReact: boolean;
   react: (emoji: string, remove: boolean) => void;
@@ -83,6 +86,7 @@ const MessageActions = ({
         onReact={react}
         pending={pending}
       />
+      {replyActions}
       <DropdownMenu>
         <DropdownMenuTrigger
           disabled={pending}
@@ -236,6 +240,7 @@ export const BoardMessage = ({
   me,
   canReact,
   replies,
+  replyActions,
   onOpen,
   onChanged,
   compact,
@@ -246,6 +251,7 @@ export const BoardMessage = ({
   me?: Me;
   canReact: boolean;
   replies?: number;
+  replyActions?: ReactNode;
   onOpen?: () => void;
   onChanged: () => void;
   compact?: boolean;
@@ -404,6 +410,7 @@ export const BoardMessage = ({
               message={message}
               me={me}
               replies={replies}
+              replyActions={replyActions}
               onOpen={onOpen}
               canReact={canReact}
               react={(emoji, remove) => {

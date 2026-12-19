@@ -24,7 +24,7 @@ export const boardSuggestionsItem = definePluginItem(
     title: "Follow-up suggestions",
     description:
       "Suggest related questions for an agent reply and add one to your draft.",
-    registryDependencies: ["button", "@chatjs/board-generation"],
+    registryDependencies: ["button", "popover", "@chatjs/board-generation"],
     dependencies: ["@tanstack/react-query", "drizzle-orm", "lucide-react"],
   },
   {

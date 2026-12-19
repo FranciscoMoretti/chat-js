@@ -54,17 +54,18 @@ For example, `chat-js create my-chat --yes --auth google --eve-item extension/ag
 
 Pass native shadcn options after `--`. Use `--base base`, `--base radix`, or `--base ui-sdk` to select Base UI, Radix UI, or UI SDK (Beta). A complete installation selection or app preset supplies the feature choices itself.
 
+In the [Create builder](https://www.chatjs.dev/create), choose **App → Interface → Platforms** for the desktop companion. Choose **Setup → Authentication** to configure providers for Chat or Board.
+
 ## Interactive prompts
 
 If you omit the directory, the CLI asks for a project name. **Create with current settings** takes you to a final review. The available sections depend on the application you choose.
 
 | Section | Choices |
 | --- | --- |
-| **App** | Select your web application, sign-in providers and [desktop companion](/deployment/desktop). |
 | **Appearance** | Keep the current shadcn preset or enter a preset code. |
-| **Plugins** | Choose features for conversations, responses, files and connections, or access and usage. |
+| **Plugins** | Choose features for conversations, responses, files, connections, and access. Select **Platforms** to include the [desktop companion](/deployment/desktop). |
 | **Agent** | Choose a gateway, tools, connections, channels, skills, extensions, memory, observability, and a sandbox. |
-| **Setup** | Choose hosting, database, file storage and the Board backend when applicable. |
+| **Setup** | Choose hosting, authentication for web apps, database, file storage and the Board backend when applicable. |
 
 Chat includes the model picker by default. Board starts with Search, Attachments, Image Viewer and Video Viewer. Flags prefill your choices. At the final review, the CLI checks the selected capabilities against their providers. For example, if you select Attachment Uploads with temporary file storage, the review sends you to **File storage** to choose a persistent provider. Once the selection is valid, choose **Create app**. The CLI prints the required environment variables after installation.
 
@@ -161,7 +162,7 @@ npm run dev
 
 `create --from-git` preserves the cloned repository's configuration, dependencies, and installed source. Combining this option with feature-selection flags causes the command to exit before cloning. Follow the cloned repository's setup instructions; use `chat-js add` for subsequent tool installations. Fresh scaffolds assemble the selected features. Direct shadcn installations require `chat-js sync` afterward.
 
-Installations determine which tools, document bundles and optional implementations exist. Chat selects [Model Picker](/plugins/model-picker) by default. Choose **No picker** under **Plugins → Model selection** to send with the effective default model. To include [Parallel Responses](/plugins/parallel-responses), pass `--plugin parallel-responses`. Set model defaults in `agent.config.ts` and attachment limits in `app.config.ts`. The maintained demo includes uploads and MCP. Agent observability uses EVE instrumentation selected in the builder’s Agent tab.
+Installations determine which tools, document bundles and optional implementations exist. Chat selects [Model Picker](/plugins/model-picker) by default. Choose **No picker** under **App → Features → Model selection** to send with the effective default model. To include [Parallel Responses](/plugins/parallel-responses), pass `--plugin parallel-responses`. Set model defaults in `agent.config.ts` and attachment limits in `app.config.ts`. The maintained demo includes uploads and MCP. Agent observability uses EVE instrumentation selected in the builder’s Agent tab.
 
 ```bash
 npx chat-js@beta create my-chat-app --yes --attachments --storage-provider vercel-blob --sandbox-provider vercel --mcp

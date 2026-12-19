@@ -16,7 +16,7 @@ export const SetupTile = ({
   action,
 }: {
   readonly title: string;
-  readonly caption: string;
+  readonly caption?: string;
   readonly controlId: string;
   readonly control: ReactNode;
   readonly visual: ReactNode;
@@ -36,9 +36,11 @@ export const SetupTile = ({
           <FieldTitle className="text-sm leading-5 break-words">
             {title}
           </FieldTitle>
-          <p className="text-muted-foreground text-[13px] leading-5 font-normal">
-            {caption}
-          </p>
+          {caption !== undefined && (
+            <p className="text-muted-foreground text-[13px] leading-5 font-normal">
+              {caption}
+            </p>
+          )}
         </div>
         <span className="create-choice-controls">{control}</span>
       </Field>
