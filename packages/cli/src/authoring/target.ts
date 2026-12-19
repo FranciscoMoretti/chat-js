@@ -1,6 +1,11 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import {
+  gatewayDefaultsPath,
+  gatewayDefaultsSource,
+  planGatewayConfiguration,
+} from "../helpers/gateway-provider";
 import { planInstallation } from "../utils/installation-plan";
 import { checkPluginTypes } from "../utils/plugin-upgrade";
 import { preflight } from "../utils/preflight";
@@ -53,6 +58,19 @@ export const checkTarget = async (
         }
         proposed.set(target, entry.content);
       }
+    }
+    const { selectedGateway, configEdit } = await planGatewayConfiguration(
+      cwd,
+      plan
+    );
+    if (selectedGateway) {
+      proposed.set(
+        path.join(cwd, gatewayDefaultsPath),
+        gatewayDefaultsSource(selectedGateway.definition)
+      );
+    }
+    if (configEdit !== undefined) {
+      proposed.set(path.join(cwd, "agent.config.ts"), configEdit);
     }
     await preflight(
       cwd,

@@ -90,3 +90,13 @@ cd "$tmp/studio"
 for name in docs-link text-stats studio-gateway shell-sandbox; do
   node node_modules/chat-js/dist/index.js registry check --target ../demo --item "$name"
 done
+
+# A replacement must type-check against its own defaults without changing the app.
+node node_modules/chat-js/dist/index.js registry add gateway replacement
+for file in agent.config.ts chatjs/providers/{gateway,gateway-defaults}.ts; do
+  cp "../demo/$file" "$tmp/$(basename "$file")"
+done
+node node_modules/chat-js/dist/index.js registry check --target ../demo --item replacement-gateway
+for file in agent.config.ts chatjs/providers/{gateway,gateway-defaults}.ts; do
+  cmp "../demo/$file" "$tmp/$(basename "$file")"
+done

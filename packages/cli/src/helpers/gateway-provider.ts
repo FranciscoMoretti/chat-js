@@ -1,5 +1,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { resolveGateway } from "#cli/registry/gateways";
 import type { GatewaySelection } from "#cli/registry/gateways";
+import type { planInstallation } from "#cli/utils/installation-plan";
+import { registryMetadataKind } from "#cli/utils/installation-requirements";
+import { gatewayConfigEdit } from "#cli/utils/provider-config";
 import type { ReadonlyInput } from "./readonly-input";
 import { generatedRegistrationSource } from "#cli/utils/generated-registration-source";
 import path from "node:path";
@@ -59,7 +63,7 @@ const gatewayEnvVariables = (
   return [...new Set([...required, ...definition.optionalEnv])];
 };
 
-const gatewayDefaultsSource = (
+export const gatewayDefaultsSource = (
   definition: ReadonlyInput<GatewaySelection["definition"]>
 ): string =>
   generatedRegistrationSource(`import type { GatewayModelDefaults } from "@/chatjs/core/gateway/defaults";
@@ -72,10 +76,41 @@ export const gatewayEnvRequirements = ${JSON.stringify(definition.envRequirement
 export const gatewayEnvVariables = ${JSON.stringify(gatewayEnvVariables(definition))};
 `);
 
+export const gatewayDefaultsPath = "chatjs/providers/gateway-defaults.ts";
 export const gatewayConfigurationTargets = [
-  "chatjs/providers/gateway-defaults.ts",
+  gatewayDefaultsPath,
   ".env.example",
 ];
+
+export const planGatewayConfiguration = async (
+  cwd: string,
+  plan: ReadonlyInput<
+    Pick<
+      Awaited<ReturnType<typeof planInstallation>>,
+      "items" | "sources" | "providerChanges"
+    >
+  >,
+  gateway?: GatewaySelection
+) => {
+  const index = plan.items.findIndex(
+    (item) => registryMetadataKind(item.meta?.chatjs) === "gateway"
+  );
+  const selectedGateway =
+    gateway ??
+    (index === -1 ? undefined : await resolveGateway(plan.sources[index], cwd));
+  const gatewayChange = plan.providerChanges.some(
+    ({ kind, previous, next }) =>
+      kind === "gateway" &&
+      typeof previous === "string" &&
+      previous !== "" &&
+      previous !== next
+  );
+  const configEdit =
+    gatewayChange && selectedGateway
+      ? await gatewayConfigEdit(cwd, selectedGateway)
+      : undefined;
+  return { selectedGateway, gatewayChange, configEdit };
+};
 
 /**
  * Wire the installed gateway; source and dependencies are installed by shadcn.
@@ -90,7 +125,7 @@ export const configureGatewayProvider = async (
   await mkdir(path.join(destination, "chatjs/providers"), { recursive: true });
   const { definition } = selection;
   await writeFile(
-    path.join(destination, "chatjs/providers/gateway-defaults.ts"),
+    path.join(destination, gatewayDefaultsPath),
     gatewayDefaultsSource(definition)
   );
   await updateEnvironmentExample(destination, "gateway-provider", [
