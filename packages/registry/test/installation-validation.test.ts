@@ -254,6 +254,7 @@ for (const scenario of combinationCases) {
   }, 60_000);
 }
 
+// This lifecycle checks four whole projects in sequence on the same CI runner.
 test("plugin removal and reinstall preserve a type-correct app with retained schemas", async () => {
   const { mkdtemp, mkdir, rm, writeFile } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
@@ -333,7 +334,7 @@ test("plugin removal and reinstall preserve a type-correct app with retained sch
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-}, 60_000);
+}, 120_000);
 
 for (const sandbox of ["default", "vercel", "docker", "just-bash"]) {
   test(`native ${sandbox} environment generates a type-correct agent`, async () => {
