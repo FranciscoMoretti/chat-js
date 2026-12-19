@@ -548,6 +548,25 @@ export const appUi = [slot(action, View)];`
     expect(unresolved.messages).toContain(`runtime export appUi in ${entry}`);
     await put(root, "chatjs/plugins/alpha/view.ts", "export const view = [];");
     expect(await runSyncCheck(root)).toMatchObject({ exit: 0 });
+    const pkg = "node_modules/@acme/chat-ui";
+    await put(
+      root,
+      `${pkg}/package.json`,
+      JSON.stringify({ main: "./index.js", types: "./index.d.ts" })
+    );
+    await put(
+      root,
+      `${pkg}/index.js`,
+      'throw new Error("must never execute");'
+    );
+    await put(root, `${pkg}/index.d.ts`, "export declare const appUi: [];");
+    await put(root, entry, 'export { appUi } from "@acme/chat-ui";');
+    expect(await runSyncCheck(root)).toMatchObject({ exit: 0 });
+    await put(root, `${pkg}/index.d.ts`, "export type appUi = [];");
+    const typeOnly = await installationStatus(root);
+    expect(typeOnly.composition.issues[0]).toContain(
+      `runtime export appUi in ${entry}`
+    );
   },
   CLI_PROCESS_TEST_TIMEOUT_MS
 );

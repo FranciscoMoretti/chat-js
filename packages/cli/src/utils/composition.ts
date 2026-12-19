@@ -10,7 +10,6 @@ import type {
 } from "../../../registry/applications";
 import { electronPlugin } from "../../../registry/installation";
 import type { PluginDefinition } from "../../../registry/metadata";
-import { localImportTarget } from "../../../registry/src/ownership-imports";
 import { pluginRoutes } from "../../../registry/plugin-entry";
 import { diagnostics, hasValueExport } from "../authoring/entries";
 import { electronInstalled } from "./electron-target";
@@ -34,7 +33,7 @@ export const planSync = async (cwd: string, app: WebApplicationId) => {
   return { files, plugins };
 };
 
-// Follow re-exports into local app source without executing any plugin code.
+// Resolve local and package re-exports through TypeScript without executing them.
 const checkPluginEntries = (
   cwd: string,
   plugins: readonly PluginDefinition[]
@@ -56,18 +55,11 @@ const checkPluginEntries = (
     noResolve: false,
     types: [],
     allowJs: true,
+    maxNodeModuleJsDepth: 1,
   };
-  const host = ts.createCompilerHost(options);
   const program = ts.createProgram(
     routes.map(({ file }) => path.join(cwd, file)),
-    options,
-    {
-      ...host,
-      getSourceFile: (file, ...args) =>
-        localImportTarget(path.relative(cwd, file)) === undefined
-          ? undefined
-          : host.getSourceFile(file, ...args),
-    }
+    options
   );
   for (const { file, names, id } of routes) {
     const source = program.getSourceFile(path.join(cwd, file));
