@@ -40,11 +40,11 @@ import {
 } from "../create-board-agent";
 import type { BoardAgentDraft } from "../create-board-agent";
 import {
-  defaultFactoryBoardBackend,
-  defaultFactoryGateway,
-  factoryBoardBackends,
+  defaultBoardBackend,
+  defaultBoardGateway,
+  boardBackends,
 } from "../create-interfaces";
-import type { FactoryBoardBackend, HostingTarget } from "../create-interfaces";
+import type { BoardBackend, HostingTarget } from "../create-interfaces";
 import {
   readInstallationSelection,
   startingInstallation,
@@ -93,18 +93,18 @@ type InstallationContextValue = Readonly<{
   applySetupPreset: (preset: SetupPreset) => void;
   boardAgent: Readonly<BoardAgentDraft>;
   boardModel: string;
-  factoryGateway: Readonly<{
+  boardGateway: Readonly<{
     id: string;
     title: string;
     requirements: readonly string[];
   }>;
-  setFactoryGateway: (id: string) => void;
-  boardBackend: FactoryBoardBackend;
+  setBoardGateway: (id: string) => void;
+  boardBackend: BoardBackend;
   hostingTarget: HostingTarget;
   setHostingTarget: (hosting: HostingTarget) => void;
   requestedPlugins: readonly string[];
   setPlugins: (plugins: string[]) => void;
-  factoryStorage: Readonly<{
+  boardStorage: Readonly<{
     selection: NonNullable<InstallationSelection["storage"]>;
     title: string;
     requirements: readonly string[];
@@ -112,7 +112,7 @@ type InstallationContextValue = Readonly<{
   projectAuth: NonNullable<InstallationSelection["auth"]>;
   projectHosting: ProjectHosting | undefined;
   setWorkflows: (value: "local" | "postgres") => void;
-  setBoardBackend: (backend: FactoryBoardBackend) => void;
+  setBoardBackend: (backend: BoardBackend) => void;
   updateBoardAgent: (options: Readonly<Partial<BoardAgentDraft>>) => void;
   setUi: (ui: ApplicationId) => void;
   catalog: readonly InstallationCatalogItem[];
@@ -181,9 +181,8 @@ export const InstallationProvider = ({
       z.partialRecord(z.enum(applicationIds), z.array(z.string()))
     ),
     workerWorkflows: parseAsStringLiteral(["local", "postgres"] as const),
-    boardBackend: parseAsStringLiteral(factoryBoardBackends).withDefault(
-      defaultFactoryBoardBackend
-    ),
+    boardBackend:
+      parseAsStringLiteral(boardBackends).withDefault(defaultBoardBackend),
     // Test-only fault injection. Excluded from the installation command.
     __previewScenario: parseAsStringLiteral([
       "ready",
@@ -378,16 +377,16 @@ export const InstallationProvider = ({
       installationIssues: resolved.issues,
     };
   }, [installation, current, catalog]);
-  const factoryGateway = catalog.find(
+  const boardGateway = catalog.find(
     (item) =>
       item.definition?.kind === "gateway" &&
       catalogItemAddress(item) === gatewayId
   );
-  const factoryGatewayDefinition =
-    factoryGateway?.definition?.kind === "gateway"
-      ? factoryGateway.definition
+  const boardGatewayDefinition =
+    boardGateway?.definition?.kind === "gateway"
+      ? boardGateway.definition
       : undefined;
-  const factoryStorage = useMemo(() => {
+  const boardStorage = useMemo(() => {
     const selection = storage;
     const provider = builtInCatalog.find(
       (item) =>
@@ -408,7 +407,7 @@ export const InstallationProvider = ({
   const boardModel =
     invalidModel ??
     boardAgent.model ??
-    factoryGatewayDefinition?.defaults.workflows.chat ??
+    boardGatewayDefinition?.defaults.workflows.chat ??
     "";
   const projectChannels = activeSelection?.channels ?? noChannels;
   const update = useCallback(
@@ -471,15 +470,15 @@ export const InstallationProvider = ({
       },
       boardAgent,
       boardModel,
-      factoryGateway: {
+      boardGateway: {
         id: gatewayId,
-        title: factoryGateway?.title ?? gatewayId,
+        title: boardGateway?.title ?? gatewayId,
         requirements:
-          factoryGatewayDefinition?.envRequirements.map((requirement) =>
+          boardGatewayDefinition?.envRequirements.map((requirement) =>
             requirement.options.map((option) => option.join(" + ")).join(" or ")
           ) ?? [],
       },
-      setFactoryGateway: (gateway) => {
+      setBoardGateway: (gateway) => {
         setInvalidModel(undefined);
         const project = { ...(installation ?? startingInstallation), gateway };
         update(
@@ -533,7 +532,7 @@ export const InstallationProvider = ({
           },
         });
       },
-      factoryStorage,
+      boardStorage,
       projectAuth: installation?.auth ?? defaultAuthProviders,
       setBoardBackend: (boardBackend) => {
         // An imported Board owns its backend. A shared web draft keeps it
@@ -580,7 +579,7 @@ export const InstallationProvider = ({
           "coding"
         );
         if (
-          gatewayId === defaultFactoryGateway &&
+          gatewayId === defaultBoardGateway &&
           project.agent &&
           project.agent.model === undefined
         ) {
@@ -718,10 +717,10 @@ export const InstallationProvider = ({
       hostingTarget,
       gatewayId,
       boardAgent,
-      factoryGateway,
-      factoryGatewayDefinition,
+      boardGateway,
+      boardGatewayDefinition,
       boardModel,
-      factoryStorage,
+      boardStorage,
       sources,
       setParams,
     ]

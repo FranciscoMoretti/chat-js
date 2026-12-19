@@ -1,16 +1,13 @@
 import { defineState } from "eve/context";
+
 import type { ToolContext } from "eve/tools";
 import { githubScope, threadRepos } from "../../lib/github";
 import { productionEnvironment } from "../sandbox";
-import {
-  connectors,
-  repoChannels,
-  serviceChannels,
-} from "../../lib/board/channels.ts";
-import { factoryClient } from "../../lib/board/board-client.ts";
+import { githubConnector, repoChannels } from "../../lib/board/channels.ts";
+import { workerClient } from "../../lib/board/board-client.ts";
 import { NAME } from "../../lib/board/identity.ts";
 import { policy } from "./policy.ts";
-import { threadServices } from "../../lib/board/services.ts";
+import { serviceChannels, threadServices } from "../../lib/board/services.ts";
 import { agentBoard } from "./vb-tool.ts";
 import { stale } from "./tokens";
 
@@ -38,22 +35,21 @@ const githubToken = async (
     );
     return null;
   }
-  const repos = threadRepos(root, Object.keys(repoChannels));
+  const repos = threadRepos(root, repoChannels);
   const scope = githubScope(repos);
   if (!scope) {
     console.warn(
-      `[factory] no repo to scope a GitHub token to for thread ${thread} (repoChannels in factory.ts), so the agent can't reach GitHub this turn`
+      `[factory] no repo to scope a GitHub token to for thread ${thread} (repoChannels in channels.ts), so the agent can't reach GitHub this turn`
     );
     return null;
   }
-  return await getToken(connectors.github, {
+  return await getToken(githubConnector, {
     subject: { type: "app" },
     validityBufferMs: GITHUB_MS,
     authorizationDetails: scope,
-  }).catch((error: unknown) => {
+  }).catch(() => {
     console.warn(
-      `[factory] no GitHub token from ${connectors.github} for ${repos.join(", ")}, so the agent can't reach GitHub this turn:`,
-      error
+      "[factory] GitHub token unavailable for the current thread. Check the connector and mapped repository permissions."
     );
     return null;
   });
@@ -76,13 +72,13 @@ export const give = async (
   }
   const sandbox = await ctx.getSandbox(productionEnvironment);
   const { getToken } = await import("@vercel/connect");
-  const read = await agentBoard(factoryClient)
+  const read = await agentBoard(workerClient)
     .thread(thread)
     .then((view) => ({ root: view.message, failed: false }))
     .catch(() => ({ root: null, failed: true }));
   const { root } = read;
   const github = await githubToken(getToken, thread, root);
-  // Other services' keys: only in the channels channels.ts gives them.
+  // Other services' keys: only in the channels services.ts gives them.
   const services = threadServices(root?.channel, serviceChannels);
   await sandbox.setNetworkPolicy(policy({ github, services }));
   const git = await sandbox.run({
@@ -92,9 +88,8 @@ export const give = async (
     throw new Error(`git config failed: ${git.stderr.slice(-300)}`);
   }
   // Without GitHub, the next turn's start asks again: the connector may be set up by then.
-  const refreshAt =
-    github !== null && github !== "" ? now + GITHUB_MS : Infinity;
+  const nextRefresh = github === null ? Infinity : now + GITHUB_MS;
   given.update(() => ({
-    until: read.failed ? now + BOARD_RETRY_MS : refreshAt,
+    until: read.failed ? now + BOARD_RETRY_MS : nextRefresh,
   }));
 };

@@ -12,27 +12,36 @@ Use the CLI ID when installing a plugin. For example, run `bunx chat-js@beta add
 | Plugin | CLI ID | What it adds |
 | --- | --- | --- |
 | [Search](/plugins/search) | `search` | Find conversations in Chat or threads in Board |
+| [Attachments](/plugins/attachments) | `attachment-uploads` | Attach files to messages, replies and tasks |
 | [Image Viewer](/tools/canvas#optional-viewers) | `image-viewer` | Open an image preview |
 | [Video Viewer](/tools/canvas#optional-viewers) | `video-viewer` | Play a video attachment |
 | [Spreadsheet Viewer](/tools/canvas#optional-viewers) | `spreadsheet-viewer` | Preview CSV, TSV and XLSX files |
+| [AI Titles](/plugins/ai-titles) | `ai-titles` | Name conversations and Board threads |
+| [Feedback](/plugins/feedback) | `feedback` | Rate agent replies privately |
+| [Follow-up Suggestions](/plugins/followup-suggestions) | `followup-suggestions` | Suggest related questions after an agent reply |
+| [Math equations](/core/syntax-highlighting) | `streamdown-math` | Typeset LaTeX equations in Markdown with KaTeX |
+| [Mermaid diagrams](/core/syntax-highlighting) | `streamdown-mermaid` | Render Mermaid code blocks as diagrams |
+| [Desktop](/plugins/desktop) | `desktop` | Connect an Electron companion through browser sign-in and session transfer |
 
-Board includes image and video previews by default. Removing a viewer keeps the attachment and its download link.
+Board includes Search, Attachments, Image Viewer and Video Viewer by default. Removing a viewer keeps the attachment and its download link.
+
+## Board
+
+Both plugins are included by default. Remove one with `bunx chat-js@beta remove <name>` or reinstall it with `bunx chat-js@beta add <name>`.
+
+| Plugin | CLI ID | What it adds |
+| --- | --- | --- |
+| Reactions | `reactions` | React to posts and replies with emoji. Removing the plugin keeps existing reactions. |
+| Device notifications | `device-notifications` | Opt in to alerts under Settings while Board is open. Each device needs permission. Following a channel in Inbox works independently. |
 
 ## Chat
 
 | Plugin | CLI ID | What it adds |
 | --- | --- | --- |
-| [AI Titles](/plugins/ai-titles) | `ai-titles` | Automatically name new chats |
-| [Attachments](/plugins/attachments) | `attachment-uploads` | Upload images and PDFs from the composer |
 | [Credits](/plugins/credits) | `credits` | Gate spending and debit user balances from recorded usage |
-| [Desktop](/plugins/desktop) | `desktop` | Connect an Electron companion through browser sign-in and session transfer |
-| [Feedback](/plugins/feedback) | `feedback` | Collect private ratings on assistant messages |
-| [Follow-up Suggestions](/plugins/followup-suggestions) | `followup-suggestions` | Generate related questions after an answer |
 | [Guest Chat](/plugins/guest-chat) | `guest-chat` | Let visitors try disposable text conversations |
 | Image Gallery | `image-gallery` | Browse, favorite and download generated images. Requires Image Viewer and a [database migration](/plugins/using-plugins#database-migrations) |
 | [MCP](/plugins/mcp) | `mcp` | Let users connect their own accounts to external tools |
-| [Math equations](/core/syntax-highlighting) | `streamdown-math` | Typeset LaTeX equations in Markdown with KaTeX |
-| [Mermaid diagrams](/core/syntax-highlighting) | `streamdown-mermaid` | Render Mermaid code blocks as diagrams |
 | [Model Picker](/plugins/model-picker) | `model-picker` | Choose one model for a turn |
 | [Model Preferences](/plugins/model-preferences) | `model-preferences` | Choose which models appear in your picker |
 | [Parallel Responses](/plugins/parallel-responses) | `parallel-responses` | Compare replies from one or more models and continue a chosen branch |

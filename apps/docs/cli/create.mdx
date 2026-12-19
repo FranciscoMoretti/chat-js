@@ -10,6 +10,8 @@ npx chat-js@beta create [directory] [options]
 npx chat-js@beta [directory] [options]
 ```
 
+Choose [Chat](/core/chat) for personal conversations, [Board](/core/board) for a shared workspace, or an agent without a web interface. Use Bun for Board. All starters need Node.js 24 or newer.
+
 ## Arguments
 
 | Argument | Description |
@@ -22,6 +24,10 @@ npx chat-js@beta [directory] [options]
 | --- | --- | --- |
 | `-y, --yes` | `false` | Skip prompts and use the supplied options or defaults. |
 | `--app <kind>` | Chat | Select `chat`, `board`, or `none` for an agent without a web application. |
+| `--board-backend <kind>` | Managed on Vercel, PostgreSQL when self-hosted | Choose `managed` or `postgres` for [Board](/core/board). |
+| `--hosting <target>` | Vercel | Choose `vercel` or `self-hosted`. |
+| `--agent-preset <name>` | None | Start with `general`, `coding` or `research` capabilities. |
+| `--project-template <name>` | None | Select `factory` for the Board coding template. |
 | `--channel <id>` | None | Install a direct EVE channel. Repeat for Slack (`slack`), Microsoft Teams (`teams`), or WhatsApp (`whatsapp`). |
 | `--sandbox-provider <provider>` | Automatic | Native EVE sandbox: `default`, `vercel`, `docker`, `just-bash`, or a registry address. Python and Node execution require a native process backend. |
 | `--video-generation-tool <item>` | Not applicable | Enable the built-in `generate-video` tool or an external registry item. |
@@ -48,19 +54,21 @@ For example, `chat-js create my-chat --yes --auth google --eve-item extension/ag
 
 Pass native shadcn options after `--`. Use `--base base`, `--base radix`, or `--base ui-sdk` to select Base UI, Radix UI, or UI SDK (Beta). A complete installation selection or app preset supplies the feature choices itself.
 
+In the [Create builder](https://www.chatjs.dev/create), choose **App → Interface → Platforms** for the desktop companion. Choose **Setup → Authentication** to configure providers for Chat or Board.
+
 ## Interactive prompts
 
-If you omit the directory, the CLI asks for a project name. **Create with current settings** takes you to a final review. Open any of the sections below to customize the app first.
+If you omit the directory, the CLI asks for a project name. **Create with current settings** takes you to a final review. The available sections depend on the application you choose.
 
 | Section | Choices |
 | --- | --- |
-| **App** | Choose sign-in providers and add an optional [Electron desktop app](/deployment/desktop) to Chat. |
+| **Platforms** | Include the [Electron companion](/deployment/desktop) for Chat or Board. |
 | **Appearance** | Keep the current shadcn preset or enter a preset code. |
-| **Plugins** | Choose features for conversations, responses, files and connections, or access and usage. |
-| **Agent** | Choose the model gateway, tools, connections, channels, skills, extensions, memory, observability, and a sandbox. |
-| **Setup** | Choose hosting, database, workflow storage, and file storage where supported. |
+| **Plugins** | Choose features for conversations, responses, files, connections, and access. |
+| **Agent** | Choose a gateway, tools, connections, channels, skills, extensions, memory, observability, and a sandbox. |
+| **Setup** | Choose hosting, authentication for web apps, workflow storage, database, file storage and the Board backend when applicable. |
 
-The starting configuration uses Vercel AI Gateway, Vercel Blob, the Automatic sandbox, GitHub OAuth, and no optional plugins. Flags prefill your choices. At the final review, the CLI checks the selected capabilities against their providers. For example, if you select Attachment Uploads with temporary file storage, the review sends you to **File storage** to choose a persistent provider. Once the selection is valid, choose **Create app**. The CLI prints the required environment variables after installation.
+Chat includes the model picker by default. Board starts with Search, Attachments, Image Viewer and Video Viewer. Flags prefill your choices. At the final review, the CLI checks the selected capabilities against their providers. For example, if you select Attachment Uploads with temporary file storage, the review sends you to **File storage** to choose a persistent provider. Once the selection is valid, choose **Create app**. The CLI prints the required environment variables after installation.
 
 Use **Back** or press **Esc** to return to the previous menu. In a text field or checklist, **Esc** discards edits to the current prompt. If you leave a storage form partway through, your previous storage selection stays in place. **Ctrl+C** quits setup.
 
@@ -81,6 +89,14 @@ Share links retain the selected tab, added sources, and selections. **Get Code**
 A fresh Chat scaffold contains the Next.js app, its native EVE agent under `agent/`, installed source under `chatjs/`, and app-owned composition in `integrations/`. The CLI writes `agent.config.ts` and `app.config.ts` for your selections and prints the environment variables they require. See [Project structure](/project-structure) for the file map.
 
 ## Examples
+
+**Create a Board workspace**
+
+```bash
+bunx chat-js@beta create my-board --app board --yes
+```
+
+Follow the [Board setup steps](/core/board#create-a-workspace) to select a backend, configure access and start the worker. Board accepts portable EVE capabilities through `--eve-item`.
 
 **Create a worker for Slack**
 
@@ -147,10 +163,10 @@ npm run dev
 
 `create --from-git` preserves the cloned repository's configuration, dependencies, and installed source. Combining this option with feature-selection flags causes the command to exit before cloning. Follow the cloned repository's setup instructions; use `chat-js add` for subsequent tool installations. Fresh scaffolds assemble the selected features. Direct shadcn installations require `chat-js sync` afterward.
 
-Installations determine which tools, document bundles and optional implementations exist. Create selects [Model Picker](/plugins/model-picker) by default. Choose **No picker** under **Plugins → Model selection** to send with the effective default model. To include [Parallel Responses](/plugins/parallel-responses), pass `--plugin parallel-responses`. Set model defaults in `agent.config.ts` and attachment limits in `app.config.ts`. The maintained demo includes uploads and MCP. Agent observability uses EVE instrumentation selected in the builder’s Agent tab.
+Installations determine which tools, document bundles and optional implementations exist. Chat selects [Model Picker](/plugins/model-picker) by default. Choose **No picker** under **App → Features → Model selection** to send with the effective default model. To include [Parallel Responses](/plugins/parallel-responses), pass `--plugin parallel-responses`. Set model defaults in `agent.config.ts` and attachment limits in `app.config.ts`. The maintained demo includes uploads and MCP. Agent observability uses EVE instrumentation selected in the builder’s Agent tab.
 
 ```bash
 npx chat-js@beta create my-chat-app --yes --attachments --storage-provider vercel-blob --sandbox-provider vercel --mcp
 ```
 
-Uploads require durable file storage. EVE owns the agent sandbox lifecycle. Historical attachment display and tool-produced files remain available when user uploads are omitted.
+Chat uploads require durable file storage. EVE owns the agent sandbox lifecycle. Historical attachment display and tool-produced files remain available when user uploads are omitted.

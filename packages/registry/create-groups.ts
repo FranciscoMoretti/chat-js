@@ -3,12 +3,20 @@ import type { ApplicationId } from "./applications";
 import { isPickerPlugin, electronPlugin } from "./installation";
 import type { InstallationCatalogItem } from "./installation-catalog";
 
-export const appPluginGroups = [
+const appPluginGroups = [
   {
+    id: "conversations",
     title: "Conversations",
-    ids: ["projects", "search", "ai-titles", "sharing"],
+    ids: [
+      "projects",
+      "search",
+      "reactions",
+      "device-notifications",
+      "ai-titles",
+    ],
   },
   {
+    id: "responses",
     title: "Responses",
     ids: [
       "feedback",
@@ -19,6 +27,7 @@ export const appPluginGroups = [
     ],
   },
   {
+    id: "files",
     title: "Files & connections",
     ids: [
       "attachment-uploads",
@@ -29,50 +38,38 @@ export const appPluginGroups = [
       "mcp",
     ],
   },
-  { title: "Access & usage", ids: ["guest-chat", "credits"] },
+  {
+    id: "access",
+    title: "Access & permissions",
+    ids: ["sharing", "guest-chat", "credits"],
+  },
 ];
-
-interface ChoiceGroup {
-  readonly title: string;
-  readonly ids: readonly string[];
-}
-
-const choicesInGroup = (
-  items: readonly InstallationCatalogItem[],
-  ids: readonly string[]
-) => ids.flatMap((id) => items.filter((item) => item.definition?.id === id));
-
-const groupChoices = (
-  items: readonly InstallationCatalogItem[],
-  groups: readonly ChoiceGroup[],
-  otherTitle: string
-) => {
-  const knownIds = new Set(groups.flatMap(({ ids }) => ids));
-  return [
-    ...groups.map(({ title, ids }) => ({
-      title,
-      items: choicesInGroup(items, ids),
-    })),
-    {
-      title: otherTitle,
-      items: items.filter((item) => !knownIds.has(item.definition?.id ?? "")),
-    },
-  ].filter((group) => group.items.length > 0);
-};
 
 export const groupAppPlugins = (
   catalog: readonly InstallationCatalogItem[],
   ui: ApplicationId = "chat"
-) =>
-  groupChoices(
-    catalog.filter(
-      (item) =>
-        item.address === undefined &&
-        item.definition?.kind === "plugin" &&
-        pluginIssue(applications[ui], item.definition) === undefined &&
-        !isPickerPlugin(item.definition.id) &&
-        item.definition.id !== electronPlugin
-    ),
-    appPluginGroups,
-    "Other plugins"
+) => {
+  const items = catalog.filter(
+    (item) =>
+      item.address === undefined &&
+      item.definition?.kind === "plugin" &&
+      pluginIssue(applications[ui], item.definition) === undefined &&
+      !isPickerPlugin(item.definition.id) &&
+      item.definition.id !== electronPlugin
   );
+  const knownIds = new Set(appPluginGroups.flatMap(({ ids }) => ids));
+  return [
+    ...appPluginGroups.map(({ id, title, ids }) => ({
+      id,
+      title,
+      items: ids.flatMap((plugin) =>
+        items.filter((item) => item.definition?.id === plugin)
+      ),
+    })),
+    {
+      id: "other",
+      title: "Other plugins",
+      items: items.filter((item) => !knownIds.has(item.definition?.id ?? "")),
+    },
+  ].filter((group) => group.items.length > 0);
+};

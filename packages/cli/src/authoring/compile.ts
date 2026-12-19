@@ -9,7 +9,10 @@ import {
   toolEntries,
   directories,
 } from "../../../registry/item-conventions";
-import { toolDefinitionSchema } from "../../../registry/metadata";
+import {
+  publicBoardPreviewSchema,
+  toolDefinitionSchema,
+} from "../../../registry/metadata";
 import { pluginItem } from "../../../registry/plugin-item";
 import { gatewayDefinitionSchema } from "../../../registry/src/gateways/definition";
 import { sandboxDefinitionSchema } from "../../../registry/sandbox-definition";
@@ -39,10 +42,14 @@ const manifest = (
   const files = [...sources.keys()];
   switch (options.kind) {
     case "plugin": {
-      const { itemName, ...definition } = options;
+      const { itemName, boardPreview, ...definition } = options;
       const plugin = pluginItem(
         files.map((file) => `src/${file}`),
-        { ...base, name: id },
+        {
+          ...base,
+          name: id,
+          boardPreview: publicBoardPreviewSchema.optional().parse(boardPreview),
+        },
         definition
       );
       return { ...plugin, name: itemName ?? id };

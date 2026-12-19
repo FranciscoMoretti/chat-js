@@ -1,8 +1,8 @@
-import { vercelOidc } from "eve/channels/auth";
+import { extractBearerToken, verifyVercelOidc } from "eve/channels/auth";
 import type { AuthFn } from "eve/channels/auth";
 import {
-  workerPrincipal,
-  selfHostedBoard,
+  boardPrincipalId,
+  usesBoardServiceAuth,
   verifyBoardWake,
 } from "../../lib/local-board";
 
@@ -14,27 +14,36 @@ import {
   directMentionHistoryId,
   replyAfterDelivery,
 } from "../lib/direct-reply";
-import { start } from "eve/workflow/api";
 import { publishBoardAnswer } from "../lib/publish-answer";
-import { authenticatedBoardThread, wakeContext } from "../lib/board";
+import {
+  authenticatedBoardThread,
+  boardRuntime,
+  wakeContext,
+} from "../lib/board";
 
-const boardService: AuthFn = (request) => {
-  const auth = request.headers.get("authorization");
-  if (auth?.startsWith("Bearer ") !== true || !verifyBoardWake(auth.slice(7))) {
-    return null;
+const workerAuth: AuthFn = async (request) => {
+  const token = extractBearerToken(request.headers.get("authorization"));
+  if (usesBoardServiceAuth()) {
+    if (!verifyBoardWake(token)) {
+      return null;
+    }
+    return {
+      principalId: boardPrincipalId,
+      principalType: "service",
+      authenticator: "board",
+      attributes: {},
+    };
   }
-  return {
-    principalId: workerPrincipal,
-    principalType: "service",
-    authenticator: "board",
-    attributes: {},
-  };
+  const verified = await verifyVercelOidc(token);
+  return verified.ok && boardRuntime(verified.sessionAuth)
+    ? verified.sessionAuth
+    : null;
 };
 
 // Where the board's watcher reaches the agent. A message that lands during a turn steers it (eve's
 // default), so a burst of replies costs no extra turns.
 export default eveChannel({
-  auth: selfHostedBoard ? [boardService] : [boardService, vercelOidc()],
+  auth: [workerAuth],
   // The thread a wake-up names is kept on the session, where the agent's tools read it.
   onMessage(ctx) {
     const auth = defaultEveAuth(ctx);
@@ -66,7 +75,7 @@ export default eveChannel({
     "delivery.consumed"({ data }, { session }) {
       const thread = authenticatedBoardThread(session);
       const auth = session.auth.current;
-      if (thread !== undefined && thread !== "" && auth) {
+      if (thread !== undefined && auth) {
         boardReplyState.update((previous) =>
           replyAfterDelivery(previous, data, auth, thread)
         );
@@ -95,14 +104,12 @@ export default eveChannel({
       if (!text.trim()) {
         return;
       }
-      await start(publishBoardAnswer, [
-        {
-          sessionId: session.id,
-          turnId: data.turnId,
-          thread: mode.thread,
-          text,
-        },
-      ]);
+      await publishBoardAnswer({
+        sessionId: session.id,
+        turnId: data.turnId,
+        thread: mode.thread,
+        text,
+      });
     },
   },
 });

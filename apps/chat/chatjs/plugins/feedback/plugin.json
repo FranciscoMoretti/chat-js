@@ -3,15 +3,16 @@
   "uiBase": "base",
   "id": "feedback",
   "kind": "plugin",
+  "requiresHost": "conversation",
   "files": [
     "chatjs/plugins/feedback/app-ui.ts",
     "chatjs/plugins/feedback/conversation/lifecycle.ts",
     "chatjs/plugins/feedback/feedback-actions.tsx",
     "chatjs/plugins/feedback/feedback-queries.ts",
     "chatjs/plugins/feedback/feedback-schema.ts",
-    "chatjs/plugins/feedback/message-vote-actions.tsx",
     "chatjs/plugins/feedback/router.ts",
-    "chatjs/plugins/feedback/vote-message.ts"
+    "chatjs/plugins/feedback/vote-message.ts",
+    "chatjs/plugins/feedback/message-vote-actions.tsx"
   ],
   "databaseSchemas": ["chatjs/plugins/feedback/feedback-schema.ts"]
 }

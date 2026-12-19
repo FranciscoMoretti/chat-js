@@ -1,10 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import type { ForgeConfig } from "@electron-forge/shared-types";
-import { MakerDMG } from "@electron-forge/maker-dmg";
-import { MakerDeb } from "@electron-forge/maker-deb";
-import { MakerRpm } from "@electron-forge/maker-rpm";
-import { MakerSquirrel } from "@electron-forge/maker-squirrel";
-import { MakerZIP } from "@electron-forge/maker-zip";
+import { makers } from "./scripts/makers";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
@@ -112,66 +109,51 @@ const createForgeConfig = (): ForgeConfig => {
           prebuildComplete = true;
         }
       },
-      prePackage: async () => {
+      packageAfterCopy: async (_config, directory) => {
+        // Electron derives the user-data directory (including session storage)
+        // from the packaged product name before the main script loads.
+        const manifest = path.join(directory, "package.json");
+        const source: unknown = JSON.parse(await readFile(manifest, "utf-8"));
+        if (source === null || typeof source !== "object") {
+          throw new Error("Missing desktop package manifest");
+        }
+        await writeFile(
+          manifest,
+          JSON.stringify({
+            ...source,
+            name: appPrefix,
+            productName: appName,
+            homepage: branding.appUrl,
+          })
+        );
+      },
+      prePackage: async (forge, platform) => {
+        // Electron Packager uses the executable name as CFBundleDisplayName.
+        // Other installers use the stable protocol slug as the binary name.
+        forge.packagerConfig.executableName =
+          platform === "darwin" ? appName : appPrefix;
+        if (branding.appUrl === "https://your-domain.com") {
+          throw new Error(
+            "Set appUrl in app.config.ts before packaging the desktop app."
+          );
+        }
         await runBunScriptAsync("build", { NODE_ENV: "production" });
       },
       preStart: async () => {
         await runBunScriptAsync("build", { NODE_ENV: "development" });
       },
     },
-    makers: [
-      new MakerZIP({}, ["darwin"]),
-      new MakerDMG(
-        {
-          name: `${appName}-mac`,
-        },
-        ["darwin"]
-      ),
-      new MakerSquirrel(
-        {
-          description: `${appName} desktop application`,
-          name: appPrefix,
-          setupExe: `${appName}-windows.exe`,
-        },
-        ["win32"]
-      ),
-      new MakerDeb(
-        {
-          options: {
-            bin: appPrefix,
-            categories: ["Utility"],
-            homepage: branding.appUrl,
-            icon: "./build/icon.png",
-          },
-        },
-        ["linux"]
-      ),
-      new MakerRpm(
-        {
-          options: {
-            bin: appPrefix,
-            homepage: branding.appUrl,
-            icon: "./build/icon.png",
-            license: "Apache-2.0",
-          },
-        },
-        ["linux"]
-      ),
-    ],
+    makers: makers(branding),
     packagerConfig: {
       appBundleId: `dev.${appPrefix}.app`,
       appCategoryType: "public.app-category.productivity",
       asar: true,
       executableName: appPrefix,
       icon: "./build/icon",
+      // Only runtime assets belong in the archive. Build scripts can reference
+      // local signing files and development credentials.
       ignore: [
-        /^\/out(?:$|\/)/u,
-        /^\/release(?:$|\/)/u,
-        /^\/src(?:$|\/)/u,
-        /^\/node_modules(?:$|\/)/u,
-        /^\/scripts(?:$|\/)/u,
-        /^\/README\.md$/u,
-        /^\/tsconfig\.json$/u,
+        /^\/(?!(?:$|package\.json$|branding\.json$|dist(?:$|\/(?:main|preload)\.js$)|build(?:$|\/icon\.png$)))/u,
       ],
       name: appName,
       protocols: [

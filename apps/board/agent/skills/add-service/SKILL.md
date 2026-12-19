@@ -5,7 +5,7 @@ description: "Reach a service besides GitHub (a payment provider, a database's A
 
 # Reach a service
 
-A service's key lives in the factory's Vercel project and never enters your sandbox: the network policy adds it to your requests on the way out. `lib/board/services.ts` lists the services, and `serviceChannels` in `lib/board/channels.ts` says which channels' threads reach each. A thread anywhere else reaches none, though its env holds the same placeholders: a 401 there means the wrong channel, so say which one to ask in.
+A service's key lives in the factory's Vercel project and never enters your sandbox: the network policy adds it to your requests on the way out. `lib/board/services.ts` lists the services. The `serviceChannels` map in that file gives each channel access to specific services. A thread anywhere else reaches none, though its env holds the same placeholders: a 401 there means the wrong channel, so say which one to ask in.
 
 ## Add one
 

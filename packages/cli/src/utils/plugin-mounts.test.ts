@@ -2,7 +2,12 @@ import { expect, test, spyOn } from "bun:test";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { warnMissingPluginMounts } from "./plugin-mounts";
+import { pluginDefinitionSchema } from "../../../registry/metadata";
+import {
+  inspectPluginMounts,
+  mountWarnings,
+  warnMissingPluginMounts,
+} from "./plugin-mounts";
 
 test.each([
   ["board", "board", "ThreadSearch", "app-ui.ts"],
@@ -65,3 +70,64 @@ test.each([
     }
   }
 );
+
+test("slot diagnostics follow value bindings across layouts and distinguish same-named exports", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "mounts-"));
+  const root = "chatjs/plugins/studio";
+  const plugin = pluginDefinitionSchema.parse({
+    id: "studio",
+    contractVersion: 3,
+    kind: "plugin",
+    files: [`${root}/layout-ui.ts`, `${root}/app-ui.ts`],
+  });
+  const warnings = () =>
+    mountWarnings(inspectPluginMounts(cwd, [plugin], { kind: "board" }));
+  try {
+    await mkdir(path.join(cwd, root), { recursive: true });
+    await writeFile(
+      path.join(cwd, root, "layout-ui.ts"),
+      `
+import * as ui from "@/chatjs/core/ui/slots";
+import * as global from "@/integrations/shell/slots";
+ui.slot(global.Actions,View);`
+    );
+    await writeFile(
+      path.join(cwd, root, "app-ui.ts"),
+      `
+import { slot as bind } from "@/chatjs/core/ui/slots";
+import { Actions as Attachment } from "@/integrations/files/slots";
+bind(Attachment,View);`
+    );
+    const file = path.join(cwd, "custom.tsx");
+    await writeFile(
+      file,
+      `
+import type {Actions} from "@/integrations/shell/slots";
+import * as Viewer from "@/integrations/files/slots";
+type Props = typeof Actions;
+Viewer.Actions.useHasContent();`
+    );
+    expect(warnings()).toHaveLength(2);
+    await writeFile(
+      file,
+      `
+export * from "@/integrations/shell/slots";
+import { Actions } from "@/integrations/files/slots";
+type Props = typeof Actions;
+Actions.useHasContent();`
+    );
+    expect(warnings()).toHaveLength(1);
+    expect(warnings()[0]).toContain("@/integrations/files/slots");
+    await writeFile(
+      file,
+      `
+import * as Shell from "./integrations/shell/slots";
+import { Actions as Controls } from "./integrations/files/slots";
+const Custom = () => <Shell.Actions />;
+export const Attachment = wrap(Controls);`
+    );
+    expect(warnings()).toEqual([]);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});

@@ -35,11 +35,9 @@ export default defineTool({
           content: audio.uint8Array,
         });
         voice = ` --voice ${CLIP}`;
-      } catch (error) {
-        console.warn(
-          "[factory] couldn't make the narration's voice, so this line is captioned only:",
-          error
-        );
+      } catch {
+        // Speech errors can include the request text and provider response.
+        console.warn("[factory] Voice generation failed. Using captions only.");
       }
     }
     const step = await sandbox.run({

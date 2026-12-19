@@ -1,22 +1,32 @@
-import { factory } from "../../../../lib/board/factory";
+import { directWebhook } from "../../../../lib/board/webhook";
+import { boardService } from "../../../../lib/board/service";
+import { sync } from "../../../../lib/board/sync";
 import {
+  agentProfile,
   selfHostedBoard,
+  usesBoardServiceAuth,
   verifyBoardWorker,
 } from "../../../../lib/local-board";
 import { channel } from "../../../../lib/project";
 
 export const maxDuration = 300;
 
-const handle = (request: Request): Promise<Response> | Response => {
-  if (!selfHostedBoard) {
-    return factory.fetch(request);
+const handle = async (request: Request): Promise<Response> => {
+  if (!usesBoardServiceAuth()) {
+    return await boardService.fetch(request);
   }
   const path = new URL(request.url).pathname;
   if (
     request.method === "POST" &&
     /^\/api\/board\/webhooks\/(?:github|slack)$/u.test(path)
   ) {
-    return factory.fetch(request);
+    if (!Object.hasOwn(sync, path.slice("/api/board/webhooks/".length))) {
+      return new Response(null, { status: 404 });
+    }
+    const webhook = await directWebhook(request);
+    return webhook instanceof Response
+      ? webhook
+      : await boardService.fetch(webhook);
   }
   const credential = request.headers
     .get("authorization")
@@ -24,16 +34,19 @@ const handle = (request: Request): Promise<Response> | Response => {
   if (!verifyBoardWorker(credential ?? null)) {
     return new Response("Unauthorized", { status: 401 });
   }
+  if (!selfHostedBoard) {
+    return await boardService.fetch(request);
+  }
   const headers = new Headers(request.headers);
   headers.set("x-board-can", `${channel()}/=read,post,react,label`);
-  headers.delete("x-board-profile");
+  headers.set("x-board-profile", agentProfile);
   const forwarded = new Request(request.url, {
     method: request.method,
     headers,
     signal: request.signal,
     ...(request.body && { body: request.body, duplex: "half" }),
   });
-  return factory.fetch(forwarded);
+  return await boardService.fetch(forwarded);
 };
 
 export const GET = handle;

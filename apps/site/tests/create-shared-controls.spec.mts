@@ -192,7 +192,10 @@ test("Parallel Responses previews the model picker and each turn's replies", asy
   await popup.screenshot({ path: info.outputPath("single-model-picker.png") });
   await page.keyboard.press("Escape");
 
-  await page.getByRole("tab", { name: "Plugins", exact: true }).first().click();
+  await page
+    .getByRole("tab", { name: "Features", exact: true })
+    .first()
+    .click();
   const mode = page.getByRole("combobox", { name: "Model selection" });
   await expect(mode).toHaveText("Single model");
   await expect(
@@ -287,7 +290,10 @@ test("Parallel Responses previews the model picker and each turn's replies", asy
     app.getByRole("heading", { name: "A small start. A great experience." })
   ).toBeVisible();
   await page.reload();
-  await page.getByRole("tab", { name: "Plugins", exact: true }).first().click();
+  await page
+    .getByRole("tab", { name: "Features", exact: true })
+    .first()
+    .click();
   await expect(mode).toHaveText("No picker");
   await expect(picker).toHaveCount(0);
   await message.fill("Use the default model");

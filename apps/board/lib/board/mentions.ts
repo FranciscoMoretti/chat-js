@@ -1,3 +1,4 @@
+import { agentProfile } from "../local-board.ts";
 import { fromMarkdown } from "mdast-util-from-markdown";
 
 interface MarkdownNode {
@@ -30,7 +31,7 @@ const outsideCode = (text: string): string => {
 };
 
 /** Board resolves known @handles to @[actor-id]. Also accept the project handle and the literal @agent alias in prose. */
-export const mentionsFactory = (
+export const mentionsAgent = (
   text: string,
   principal: string,
   project: string
@@ -44,7 +45,7 @@ export const mentionsFactory = (
   );
   for (const match of mentions) {
     const actor = match.groups?.actor;
-    if (actor === principal) {
+    if (actor === principal || actor === `${principal}+${agentProfile}`) {
       return true;
     }
     const handle = match.groups?.handle?.toLowerCase();

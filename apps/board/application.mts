@@ -1,5 +1,6 @@
 import { defineApplication } from "../../packages/registry/define-application";
 
+const gateway = "lib/gateway.ts";
 const boardBackends = ["managed", "postgres"] as const;
 export const application = defineApplication((z) => ({
   selection: z.strictObject({
@@ -11,8 +12,15 @@ export const application = defineApplication((z) => ({
   installer: "custom",
   reports: "thread",
   plugins: {
-    capabilities: ["file-viewer-actions"],
-    defaults: ["search", "image-viewer", "video-viewer"],
+    capabilities: ["file-viewer-actions", "markdown", "desktop"],
+    defaults: [
+      "search",
+      "image-viewer",
+      "video-viewer",
+      "attachment-uploads",
+      "reactions",
+      "device-notifications",
+    ],
     host: "board",
   },
   dependencies: ["database", "board"],
@@ -29,10 +37,9 @@ export const application = defineApplication((z) => ({
     },
   },
   modelPicker: false,
-  desktop: false,
   setup: [
-    "Generate a separate FACTORY_BOARD_SECRET for the local worker.",
-    "Hosted Board uses the Board backend and scheduler selected at creation.",
+    "Set BOARD_OWNER_EMAIL to your verified sign-in email.",
+    "Generate separate BOARD_SECRET and BOARD_WORKER_SECRET values with openssl rand -hex 32.",
   ],
   web: true,
   template: "board-app",
@@ -56,18 +63,22 @@ export const application = defineApplication((z) => ({
   optional: [
     {
       id: "extension/agent-browser",
+      packages: ["@agent-browser/eve"],
+      files: ["agent/extensions/browser.ts"],
       registryItem: true,
       title: "Agent Browser",
       description: "Use the browser tools in the agent sandbox.",
     },
     {
       id: "tool/narrate",
+      files: ["agent/tools/narrate.ts", gateway],
       title: "Narrate",
       description:
         "Add voice and captions to an active Agent Browser recording. Requires Chromium and FFmpeg in the sandbox.",
     },
     {
       id: "instrumentation/otel",
+      files: ["agent/instrumentation/otel.ts"],
       registryItem: true,
       title: "OpenTelemetry",
       description: "Record agent turns and outgoing requests in Agent Runs.",
@@ -124,13 +135,66 @@ export const application = defineApplication((z) => ({
       description: "Board workflow skill.",
     },
     {
+      id: "integration/board-github",
+      packages: ["@chat-adapter/github", "@vercel/connect"],
+      syncProvider: "github",
+      title: "GitHub sync",
+      description: "Sync issues and pull requests into mapped Board channels.",
+      files: [
+        "hosting/direct-github.ts",
+        "lib/board/github.ts",
+        "lib/board/channels.ts",
+      ],
+    },
+    {
+      id: "integration/board-slack",
+      packages: ["@chat-adapter/slack"],
+      syncProvider: "slack",
+      uiPlugin: "slack-delivery",
+      conflictsWith: {
+        id: "channel/slack",
+        message:
+          "Choose either Slack sync in Integrations or direct Slack in Channels.",
+      },
+      title: "Slack sync",
+      description: "Mirror mapped Slack channels and their threads in Board.",
+      files: [
+        "integrations/slack-delivery.tsx",
+        "app/api/workspace/slack-delivery/route.ts",
+        "hosting/sync.ts",
+        "lib/board/slack.ts",
+      ],
+    },
+    {
       id: "integration/board-repository",
+      packages: ["@vercel/sandbox"],
+      requires: "integration/board-github",
+      files: [
+        "FACTORY.md",
+        "app/api/launcher",
+        "lib/setup.ts",
+        "lib/launcher.ts",
+        "lib/onboard.ts",
+        "lib/github.ts",
+        "lib/board/services.ts",
+        gateway,
+        "agent/sandbox.ts",
+        "agent/lib/git",
+        "agent/lib/credentials.ts",
+        "agent/lib/tokens.ts",
+        "agent/lib/policy.ts",
+        "agent/hooks/credentials.ts",
+        "agent/tools/setup_steps.ts",
+        "agent/tools/github_issue.ts",
+        "agent/tools/read_fixture_policy.ts",
+      ],
       title: "Repository sandbox",
       description:
         "Use a development sandbox with repository permissions scoped to the Board thread.",
     },
     {
       id: "instructions/board-workflow",
+      files: ["agent/instructions/factory.ts", "agent/lib/instructions.ts"],
       requires: "integration/board-repository",
       title: "Board workflow",
       description:

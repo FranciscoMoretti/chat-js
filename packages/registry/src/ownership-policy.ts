@@ -2,6 +2,23 @@ import { pluginEntriesForHost } from "../plugin-entry";
 import type { RegistryItem } from "shadcn/schema";
 import type { OwnedFile } from "./file-ownership";
 
+export const boardContracts: Readonly<Record<string, readonly string[]>> = {
+  "lib/workspace/access.ts": ["authorizeBoard"],
+  "lib/workspace/body.ts": ["readBoardJson"],
+  "lib/workspace/thread.ts": ["readBoardThread"],
+  "integrations/board/slots.tsx": [
+    "ThreadSearch",
+    "BoardThreadTitle",
+    "AgentReplyActions",
+    "BoardDeliveryControls",
+    "BoardAttachmentControls",
+    "BoardChannelActions",
+    "BoardMessageActions",
+    "BoardNotificationControls",
+    "BoardLiveEvents",
+  ],
+};
+
 // Preserve the documented behavior of these application exports. An allowed
 // dependency elsewhere in the same module does not inherit that promise.
 export const applicationContracts: Readonly<Record<string, readonly string[]>> =
@@ -48,7 +65,6 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
       "isRequirementSatisfied",
     ],
     "integrations/account/slots.tsx": ["AccountSummary"],
-    "integrations/board/slots.tsx": ["ThreadSearch"],
     "integrations/layout/slots.tsx": ["LayoutEffects"],
     "lib/db/owned-branches.ts": [
       "ownedBranches",
@@ -159,6 +175,11 @@ const primitives: Readonly<Record<string, readonly string[]>> = {
   "lib/logger.ts": ["createModuleLogger"],
   "lib/readonly-native-surface.ts": ["ReadonlyNativeSurface"],
   "components/app-icons.tsx": [
+    "CircleDot",
+    "Clock",
+    "ListTodo",
+    "Paperclip",
+    "SmilePlus",
     "ChevronRight",
     "CopyIcon",
     "DownloadIcon",
@@ -272,6 +293,12 @@ const integrationImports: Readonly<
       "lib/eve/worker-dispatch.ts": ["workerDispatch"],
       "lib/eve/request-policy.ts": ["sameOrigin"],
       "lib/env.ts": ["env"],
+    },
+  },
+  "chatjs/integrations/board/generation-queries.ts": {
+    owner: "board-generation",
+    uses: {
+      "lib/eve/resolve-model.ts": ["resolveConfiguredModel"],
     },
   },
   "chatjs/integrations/media/tool-models.ts": {
@@ -453,6 +480,7 @@ const applicationAccess = (
   symbol: string
 ) =>
   applicationContracts[path]?.includes(symbol) ||
+  boardContracts[path]?.includes(symbol) ||
   toolAccess(from, path, symbol) ||
   transcriptAccess(from, path, symbol);
 
@@ -540,6 +568,9 @@ const serverOnly = new Set([
   "lib/eve/turn-tools.ts",
   "lib/db/client.ts",
   "lib/db/schema.ts",
+  "lib/workspace/access.ts",
+  "lib/workspace/body.ts",
+  "lib/workspace/thread.ts",
   "lib/db/owned-branches.ts",
   "lib/db/owned-chats.ts",
   "lib/db/branch-visibility.ts",

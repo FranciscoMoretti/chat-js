@@ -12,6 +12,7 @@ import {
   applications,
   hasAppPlugins,
   pluginHost,
+  supportsDesktop,
 } from "../../../registry/applications";
 import type { ApplicationId } from "../../../registry/applications";
 import { decodePreset } from "shadcn/preset";
@@ -386,6 +387,7 @@ const editPlugins = async (draft: Draft, cwd: string): Promise<void> => {
 
 const setupOptions = (plan: ReturnType<typeof resolveInfrastructure>) => [
   { value: "hosting", label: "Hosting" },
+  ...(plan.web ? [{ value: "auth", label: createCatalog.auth.label }] : []),
   ...(plan.app.kind === "board"
     ? [{ value: "board", label: "Board backend" }]
     : []),
@@ -426,6 +428,8 @@ const editSetup = async (draft: Draft, cwd: string): Promise<void> => {
           createCatalog.hosting.schema.parse(target)
         )
       );
+    } else if (section === "auth") {
+      draft.selection.auth = await promptAuth(draft.selection.auth, true);
     } else if (section === "database") {
       const database = await choose(
         "PostgreSQL provider",
@@ -482,30 +486,6 @@ const editSetup = async (draft: Draft, cwd: string): Promise<void> => {
       await editSandbox(draft.selection, cwd);
     }
     /* eslint-enable no-await-in-loop */
-  }
-};
-
-const editApp = async (draft: Draft) => {
-  const { desktop } = applications[draft.selection.app?.kind ?? "chat"];
-  const section = await choose("App settings", [
-    createCatalog.auth.menu,
-    ...(desktop ? [createCatalog.electron.menu] : []),
-    back,
-  ]);
-  if (section === "auth") {
-    draft.selection.auth = await promptAuth(draft.selection.auth, true);
-  }
-  if (section === "platforms") {
-    const targets = await chooseMany(
-      "Platforms (web is included)",
-      [{ value: "electron", label: createCatalog.electron.label }],
-      draft.selection.targets ?? []
-    );
-    if (targets !== undefined) {
-      draft.selection.targets = targets.includes("electron")
-        ? ["electron"]
-        : undefined;
-    }
   }
 };
 
@@ -597,7 +577,8 @@ const summarize = (
       `Plugins     ${catalogTitles(plugins) || "None selected"}`,
       `Agent       ${summarizeAgent(selection)} · ${gatewayName}`,
       `Setup       ${services.join(" · ")}`,
-      `App         ${selection.targets?.includes("electron") === true ? "Web and Electron" : "Web"} · ${auth.join(", ")}`,
+      `Platforms   ${selection.targets?.includes("electron") === true ? "Web and Electron" : "Web"}`,
+      `Sign-in     ${auth.join(", ")}`,
     ].join("\n")
   );
 };
@@ -605,6 +586,9 @@ const summarize = (
 const interactiveSections = (selection: InstallationSelection) => {
   const host = applications[selection.app?.kind ?? "chat"];
   return createSections.filter((section) => {
+    if (section.value === "platforms") {
+      return supportsDesktop(host);
+    }
     if (section.value === "plugins") {
       return hasAppPlugins(host);
     }
@@ -655,8 +639,17 @@ export const promptCreateMenu = async <Setup>(
       ...interactiveSections(selection),
     ]);
     try {
-      if (action === "app") {
-        await editApp(draft);
+      if (action === "platforms") {
+        const targets = await chooseMany(
+          "Platforms (web is included)",
+          [{ value: "electron", label: createCatalog.electron.label }],
+          draft.selection.targets ?? []
+        );
+        if (targets !== undefined) {
+          draft.selection.targets = targets.includes("electron")
+            ? ["electron"]
+            : undefined;
+        }
       }
       if (action === "appearance") {
         await editAppearance(draft);

@@ -25,10 +25,14 @@ export const boardRequiredCapabilities = applications.board.required;
 const isBoardItem = (id: string) =>
   applications.board.optional.some((item) => item.id === id);
 const boardPolicy = capabilityPolicy("board");
-export const boardItemsFor = (items: readonly string[]) =>
+export const boardItemsFor = (
+  items: readonly string[],
+  channels?: readonly string[]
+) =>
   items.filter(
     (id) =>
-      isBoardItem(id) && boardPolicy.dependencyIssue(id, items) === undefined
+      isBoardItem(id) &&
+      boardPolicy.dependencyIssue(id, items, channels) === undefined
   );
 
 // A Board option can also be a registry entry supported by every agent.
@@ -78,7 +82,7 @@ export const boardAgentView = (
   capabilities: [
     ...new Set([
       ...resolveAgentCapabilities("board", project).selected,
-      ...boardItemsFor(boardItems),
+      ...boardItemsFor(boardItems, project.channels),
     ]),
   ],
 });

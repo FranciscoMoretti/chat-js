@@ -3,6 +3,7 @@
   "uiBase": "base",
   "id": "desktop",
   "kind": "plugin",
+  "requiresCapabilities": ["desktop"],
   "files": [
     "app/(auth)/device-login/page.tsx",
     "chatjs/plugins/desktop/auth-handler.tsx",

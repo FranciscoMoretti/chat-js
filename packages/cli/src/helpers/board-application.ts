@@ -36,17 +36,14 @@ const renderBoardAgentOptions = (
 
 export const renderBoardApplication = (
   app: ReadonlyInput<BoardAppSelection>,
-  directSlack: boolean,
   target: HostingTarget = "vercel"
 ): string => `interface ApplicationConfig {
-  slackDelivery: "board" | "eve";
   boardBackend: "managed" | "postgres";
   boardHosting: "vercel" | "self-hosted";
   dependencies: readonly ("database" | "board")[];
 }
 
 export const application: ApplicationConfig = {
-  slackDelivery: "${directSlack ? "eve" : "board"}",
   boardBackend: "${app.backend}",
   boardHosting: "${target}",
   dependencies: [${applications.board.dependencies.map((name) => JSON.stringify(name)).join(", ")}],
@@ -58,7 +55,8 @@ const configureBoardApplication = async (
   app: ReadonlyInput<BoardAppSelection>,
   target: HostingTarget,
   recipe?: AgentRecipe,
-  directSlack = false
+  mirrorSlack = false,
+  github = false
 ): Promise<void> => {
   if (!recipe) {
     await runNativeShadcn(cwd, ["add", "--yes", "--overwrite", "context-menu"]);
@@ -70,12 +68,12 @@ const configureBoardApplication = async (
     "Package manifest"
   );
   const scripts = requireJsonObject(manifest.scripts, "Scripts");
-  scripts.dev = "node scripts/dev-board.mts";
+  scripts.dev = "node scripts/run-board.mts";
   if (target === "self-hosted") {
-    scripts.start = "node scripts/dev-board.mts --production";
+    scripts["board:build"] = "node scripts/run-board.mts --build";
+    scripts.start = "node scripts/run-board.mts --production";
   }
-  scripts["factory:seed"] =
-    "node --env-file=.env.local scripts/seed-factory-board.ts";
+  scripts["board:seed"] = "node --env-file=.env.local scripts/seed-board.ts";
 
   const deployment = parseJsonObject(
     await readFile(deployPath, "utf-8"),
@@ -87,7 +85,7 @@ const configureBoardApplication = async (
         experimentalTriggers: [
           {
             type: "queue/v2beta",
-            topic: "factory-board",
+            topic: "board-events",
             retryAfterSeconds: 30,
           },
         ],
@@ -102,40 +100,44 @@ const configureBoardApplication = async (
       path.join(cwd, ".env.example"),
       [
         "",
-        "# Factory Board",
+        "# Board",
         "# Verified ChatJS account emails allowed into this Board.",
-        "FACTORY_OWNER_EMAIL=",
-        "FACTORY_MEMBER_EMAILS=",
+        "BOARD_OWNER_EMAIL=",
+        "BOARD_MEMBER_EMAILS=",
         "# Separate service secrets (use openssl rand -hex 32 for each).",
-        "FACTORY_BOARD_SECRET=",
-        "BOARD_WAKE_SECRET=",
+        "BOARD_SECRET=",
+        "BOARD_WORKER_SECRET=",
         ...(target === "self-hosted"
           ? [
-              "# Self-hosted requires a persistent Node host and Docker.",
-              "# FACTORY_OWN_REPO=",
+              "# Self-hosted requires a persistent Node host.",
               "# HOSTNAME_BIND=127.0.0.1",
               "# PORT=3000",
-              "# Optional direct GitHub App for this Factory:",
-              "# FACTORY_GITHUB_APP_ID=",
-              "# FACTORY_GITHUB_INSTALLATION_ID=",
-              "# FACTORY_GITHUB_PRIVATE_KEY=",
-              "# FACTORY_GITHUB_WEBHOOK_SECRET=",
-              "# FACTORY_GITHUB_APP_SLUG=",
-              ...(directSlack
-                ? []
-                : [
+              ...(github
+                ? [
+                    "# GitHub sync",
+                    "# BOARD_OWN_REPO=",
+                    "# BOARD_GITHUB_APP_ID=",
+                    "# BOARD_GITHUB_INSTALLATION_ID=",
+                    "# BOARD_GITHUB_PRIVATE_KEY=",
+                    "# BOARD_GITHUB_WEBHOOK_SECRET=",
+                    "# BOARD_GITHUB_APP_SLUG=",
+                  ]
+                : []),
+              ...(mirrorSlack
+                ? [
                     "# Optional Slack app for the Board mirror:",
-                    "# FACTORY_SLACK_BOT_TOKEN=",
-                    "# FACTORY_SLACK_SIGNING_SECRET=",
-                  ]),
+                    "# BOARD_SLACK_BOT_TOKEN=",
+                    "# BOARD_SLACK_SIGNING_SECRET=",
+                  ]
+                : []),
             ]
           : []),
-        "WORKER_PORT=3230",
+        "WORKER_PORT=3001",
         "# Optional override for a separate Board Postgres database.",
-        "# FACTORY_BOARD_DATABASE_URL=",
+        "# BOARD_DATABASE_URL=",
         "# AGENT_MODEL=",
         "# AGENT_MODEL_CONTEXT_WINDOW_TOKENS=",
-        `FACTORY_LOCAL_BOARD=${app.backend === "postgres" ? "0" : "1"}`,
+        `BOARD_LOCAL=${app.backend === "postgres" ? "0" : "1"}`,
         "",
       ].join("\n")
     ),
@@ -143,35 +145,26 @@ const configureBoardApplication = async (
 };
 
 const boardModules = (selected: readonly string[]) => {
-  const files: Record<string, string[]> = {
-    "integration/board-repository": [
-      "sandbox.ts",
-      "lib/git",
-      "lib/credentials.ts",
-      "lib/tokens.ts",
-      "lib/policy.ts",
-      "hooks/credentials.ts",
-      "tools/setup_steps.ts",
-      "tools/github_issue.ts",
-      "tools/read_fixture_policy.ts",
-      ...(selected.includes("tool/bash") ? ["tools/bash.ts"] : []),
-    ],
-    "instructions/board-workflow": [
-      "instructions/factory.ts",
-      "lib/instructions.ts",
-    ],
-    "tool/narrate": ["tools/narrate.ts"],
-    "instrumentation/otel": ["instrumentation/otel.ts"],
-    "extension/agent-browser": ["extensions/browser.ts"],
-  };
-  return applications.board.optional.flatMap(({ id }) => {
-    if (!selected.includes(id)) {
-      return [];
+  const files = new Set<string>();
+  for (const item of applications.board.optional) {
+    if (!selected.includes(item.id)) {
+      continue;
     }
-    return id.startsWith("skill/")
-      ? [id.replace("skill/", "skills/")]
-      : files[id];
-  });
+    if ("files" in item) {
+      for (const file of item.files) {
+        files.add(file);
+      }
+    } else if (item.id.startsWith("skill/")) {
+      files.add(`agent/${item.id.replace("skill/", "skills/")}`);
+    }
+  }
+  if (
+    selected.includes("integration/board-repository") &&
+    selected.includes("tool/bash")
+  ) {
+    files.add(`agent/tools/bash.ts`);
+  }
+  return [...files];
 };
 
 const configureBoardDependencies = async (
@@ -184,17 +177,74 @@ const configureBoardDependencies = async (
     "Board manifest"
   );
   const deps = requireJsonObject(manifest.dependencies, "Board dependencies");
-  if (!selected.includes("integration/board-repository")) {
-    if (!selected.includes("extension/agent-browser")) {
-      delete deps["@agent-browser/eve"];
+  const optional = new Set<string>();
+  const enabled = new Set<string>();
+  for (const item of applications.board.optional) {
+    if ("packages" in item) {
+      for (const dependency of item.packages) {
+        optional.add(dependency);
+        if (selected.includes(item.id)) {
+          enabled.add(dependency);
+        }
+      }
     }
-    delete deps["@vercel/sandbox"];
+  }
+  manifest.dependencies = Object.fromEntries(
+    Object.entries(deps).filter(
+      ([key]) => !optional.has(key) || enabled.has(key)
+    )
+  );
+  if (!selected.includes("integration/board-repository")) {
     delete requireJsonObject(
       manifest.devDependencies,
       "Board dev dependencies"
     )["just-bash"];
   }
   await writeJson(manifestPath, manifest);
+};
+
+const renderBoardUi = (selected: readonly string[]) => {
+  const views = applications.board.optional.flatMap((item) =>
+    "uiPlugin" in item && selected.includes(item.id) ? [item.uiPlugin] : []
+  );
+  return [
+    ...views.map((name, i) => `import { appUi as view${i} } from "./${name}";`),
+    `export const boardUi = [${views.map((_, i) => `view${i}`).join(", ")}] as const;`,
+    "",
+  ].join("\n");
+};
+
+const renderBoardSync = (selected: readonly string[]) => {
+  const providers = applications.board.optional.flatMap((item) =>
+    "syncProvider" in item && selected.includes(item.id)
+      ? [item.syncProvider]
+      : []
+  );
+  if (!providers.length) {
+    return "export const sync = {};\n";
+  }
+  const lines = [
+    'import { isLocalBoardServer, selfHostedBoard } from "../local-board.ts";',
+    ...providers.map((name) => `import { ${name}Sync } from "./${name}.ts";`),
+  ];
+  if (selected.includes("integration/board-repository")) {
+    lines.push(
+      "",
+      providers.includes("slack")
+        ? 'export { slackMirror } from "./slack.ts";'
+        : "export const slackMirror = null;"
+    );
+  }
+  return [
+    ...lines,
+    "",
+    'const hostedMode = isLocalBoardServer() ? "preview" : "managed";',
+    'const mode = selfHostedBoard ? "self-hosted" : hostedMode;',
+    "export const sync = {",
+    ...providers.map((name) => `  ...${name}Sync(mode),`),
+    "};",
+    "",
+  ].join("\n");
 };
 
 const prepareBoardWorker = async (
@@ -208,9 +258,17 @@ const prepareBoardWorker = async (
   if (!recipe) {
     await configureBoardDependencies(cwd, selected);
   }
+  await writeFile(
+    path.join(cwd, "lib/board/sync.ts"),
+    renderBoardSync(selected)
+  );
+  await writeFile(
+    path.join(cwd, "integrations/board-ui.ts"),
+    renderBoardUi(selected)
+  );
   const files = boardModules(selected);
   if (reportTools.length) {
-    files.push("lib/report-hook.ts", "lib/report.ts");
+    files.push(`agent/lib/report-hook.ts`, `agent/lib/report.ts`);
     const hooks = path.join(cwd, "agent", "hooks");
     await mkdir(hooks, { recursive: true });
     await writeFile(
@@ -221,10 +279,10 @@ const prepareBoardWorker = async (
   if (!files.length) {
     return;
   }
-  const overlay = requireTemplateDir("board-capabilities");
+  const overlay = requireTemplateDir("board-integrations");
   await Promise.all(
     files.map(async (file) => {
-      const target = path.join(cwd, "agent", file);
+      const target = path.join(cwd, file);
       await mkdir(path.dirname(target), { recursive: true });
       await cp(path.join(overlay, file), target, { recursive: true });
     })
@@ -258,11 +316,10 @@ export const assembly: Assembly<"board"> = {
       if (selection.app?.kind !== "board") {
         throw new Error("Missing Board backend selection.");
       }
-      const direct = selection.channels?.includes("slack") ?? false;
       const { target } = resolveInfrastructure(selection);
       await writeFile(
         path.join(cwd, "app.config.ts"),
-        `${app}\n${renderBoardApplication(selection.app, direct, target)}\n`
+        `${app}\n${renderBoardApplication(selection.app, target)}\n`
       );
       const options = renderBoardAgentOptions(selection.agent, defaultModel);
       await writeFile(
@@ -274,7 +331,8 @@ export const assembly: Assembly<"board"> = {
         selection.app,
         target,
         recipe,
-        direct
+        selection.eve?.includes("integration/board-slack"),
+        selection.eve?.includes("integration/board-github")
       );
     },
   },

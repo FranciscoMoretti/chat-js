@@ -32,8 +32,8 @@ const databaseTest = (
     const second = postgres(databaseUrl, options);
     try {
       await admin`create schema ${admin(schema)}`;
-      await admin`create table ${admin(schema)}."FactoryWakeReceipt" ("board" text, "thread" text, "cursor" text, primary key ("board","thread","cursor"))`;
-      await admin`create table ${admin(schema)}."FactoryWakeLease" ("board" text, "thread" text, "owner" text not null, "expiresAt" timestamptz not null, primary key ("board","thread"))`;
+      await admin`create table ${admin(schema)}."BoardWakeReceipt" ("board" text, "thread" text, "cursor" text, "post" text, "sessionId" text, "deliveryId" text, primary key ("board","thread","cursor"))`;
+      await admin`create table ${admin(schema)}."BoardWakeLease" ("board" text, "thread" text, "owner" text not null, "expiresAt" timestamptz not null, primary key ("board","thread"))`;
       await run(admin, first, second, schema);
     } finally {
       await Promise.all([
@@ -124,7 +124,7 @@ databaseTest(
       if NEW.cursor = 'blocked' then perform pg_sleep(20); end if;
       return NEW;
     end $$`;
-    await first`create trigger stall before insert on "FactoryWakeReceipt" for each row execute function stall_receipt()`;
+    await first`create trigger stall before insert on "BoardWakeReceipt" for each row execute function stall_receipt()`;
     const deliveries: string[] = [];
     const wake = dispatchBoardWake(() => first, "board", recorder(deliveries));
     const abort = new AbortController();
@@ -150,12 +150,12 @@ databaseTest(
       await rejects(attempt, { name: "AbortError" });
     }
     // The remote accepted "blocked" but its local receipt never committed.
-    await first`update "FactoryWakeLease" set "expiresAt" = clock_timestamp()`;
+    await first`update "BoardWakeLease" set "expiresAt" = clock_timestamp()`;
     await wake({ ...message, key: "next" }, AbortSignal.timeout(1000));
     expect(deliveries).toEqual(["blocked", "next"]);
-    expect(
-      await first`select "cursor" from "FactoryWakeReceipt"`
-    ).toMatchObject([{ cursor: "next" }]);
+    expect(await first`select "cursor" from "BoardWakeReceipt"`).toMatchObject([
+      { cursor: "next" },
+    ]);
   }
 );
 
@@ -177,12 +177,12 @@ databaseTest(
     const attempt = stalled(message, abort.signal);
     try {
       await started.promise;
-      const leases = await first`select "owner" from "FactoryWakeLease"`;
+      const leases = await first`select "owner" from "BoardWakeLease"`;
       expect(leases.length).toBe(1);
       abort.abort();
       await rejects(attempt, { name: "AbortError" });
       const deliveries: string[] = [];
-      await first`update "FactoryWakeLease" set "expiresAt" = clock_timestamp()`;
+      await first`update "BoardWakeLease" set "expiresAt" = clock_timestamp()`;
       const retry = dispatchBoardWake(
         () => first,
         "board",
@@ -217,7 +217,7 @@ databaseTest(
     );
     const oldAttempt = old(message, AbortSignal.timeout(2500));
     await entered.promise;
-    await first`update "FactoryWakeLease" set "expiresAt" = clock_timestamp()`;
+    await first`update "BoardWakeLease" set "expiresAt" = clock_timestamp()`;
     const replaced = Promise.withResolvers<null>();
     const releaseNew = Promise.withResolvers<null>();
     const fresh = dispatchBoardWake(
@@ -236,19 +236,19 @@ databaseTest(
       await replaced.promise;
       releaseOld.resolve(null);
       await rejects(oldAttempt, /lease was reclaimed/u);
+      expect(await first`select "cursor" from "BoardWakeReceipt"`).toHaveLength(
+        0
+      );
       expect(
-        await first`select "cursor" from "FactoryWakeReceipt"`
-      ).toHaveLength(0);
-      expect(
-        await first`select "board", "thread" from "FactoryWakeLease"`
+        await first`select "board", "thread" from "BoardWakeLease"`
       ).toMatchObject([{ board: family, thread: message.thread }]);
     } finally {
       releaseOld.resolve(null);
       releaseNew.resolve(null);
       await newAttempt;
     }
-    expect(
-      await first`select "cursor" from "FactoryWakeReceipt"`
-    ).toMatchObject([{ cursor: "replacement" }]);
+    expect(await first`select "cursor" from "BoardWakeReceipt"`).toMatchObject([
+      { cursor: "replacement" },
+    ]);
   }
 );

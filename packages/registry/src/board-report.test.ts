@@ -17,7 +17,7 @@ const identity = {
   authenticator: "board",
   principalType: "service",
   principalId: "factory",
-  attributes: { boardThread: "t1" },
+  attributes: { boardThread: "123" },
 };
 const session = { id: "s1", auth: { current: identity, initiator: identity } };
 const origin = () => {
@@ -80,7 +80,7 @@ test("progress, questions, failures and changed destinations never open the sand
     },
   };
   const other = { ...identity, principalId: "other" };
-  const moved = { ...identity, attributes: { boardThread: "t2" } };
+  const moved = { ...identity, attributes: { boardThread: "456" } };
   const ignored = [
     { outcome: "failed" },
     { output: researchResult({ format: "progress" }) },
@@ -139,7 +139,7 @@ test("replaying a partially posted report reuses the same keyed parts, including
     await publishBoardText({
       ...report,
       reply: async (thread, message) => {
-        expect(thread).toBe("t1");
+        expect(thread).toBe("123");
         calls.push(message.id);
         if (blocked && replies.size === 1) {
           throw new Error("offline");

@@ -109,6 +109,7 @@
 }
 
 :root {
+  --choice-contour-opacity: 0.09;
   --background: hsl(0 0% 97%);
   --foreground: hsl(0 0% 12%);
   --card: hsl(0 0% 100%);

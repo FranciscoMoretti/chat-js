@@ -1,8 +1,6 @@
 import { ThumbsDown, ThumbsUp } from "lucide-react";
-import type { ComponentProps } from "react";
+import type { ReactElement } from "react";
 import { toast } from "sonner";
-
-import type { MessageActions } from "@/integrations/chat/slots";
 
 export const MessageVoteActions = ({
   vote,
@@ -10,7 +8,14 @@ export const MessageVoteActions = ({
   disabled = false,
   onVote,
 }: {
-  readonly render: ComponentProps<typeof MessageActions>["render"];
+  readonly render: (action: {
+    id: string;
+    icon: typeof ThumbsUp;
+    label: string;
+    pressed: boolean;
+    disabled: boolean;
+    onSelect: () => void;
+  }) => ReactElement | null;
   readonly vote?: { readonly isUpvoted: boolean };
   readonly disabled?: boolean;
   readonly onVote: (type: "up" | "down") => Promise<unknown>;

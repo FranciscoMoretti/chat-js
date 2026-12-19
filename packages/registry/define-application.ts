@@ -7,6 +7,7 @@ interface CapabilityInfo {
   /** This app supplies its own implementation of a public EVE item. */
   registryItem?: boolean;
   requires?: string;
+  conflictsWith?: { id: string; message: string };
 }
 export interface ApplicationPolicy {
   optional: readonly CapabilityInfo[];
@@ -41,7 +42,6 @@ export interface Application extends ApplicationPolicy {
     };
   };
   modelPicker: boolean;
-  desktop: boolean;
   web: boolean;
   setup: readonly string[];
   template: string;
@@ -64,7 +64,6 @@ export const defineWebApplication = <
         | "plugins"
         | "reports"
         | "modelPicker"
-        | "desktop"
         | "setup"
         | "packages"
         | "interactiveApproval"
@@ -79,7 +78,6 @@ export const defineWebApplication = <
   defineApplication((schema) => ({
     ...options,
     modelPicker: options.modelPicker ?? false,
-    desktop: options.desktop ?? false,
     setup: options.setup ?? [],
     interactiveApproval: options.interactiveApproval ?? true,
     required: options.required ?? [],

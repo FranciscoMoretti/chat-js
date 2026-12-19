@@ -1,15 +1,12 @@
 import { RadioGroup } from "@/vendor/shadcn-create/styles/base-nova/ui/radio-group";
-import {
-  factoryBoardBackendChoices,
-  factoryBoardBackends,
-} from "../create-interfaces";
+import { boardBackendChoices, boardBackends } from "../create-interfaces";
 import { useInstallation } from "./installation-provider";
 import { ProviderTile } from "./provider-choices";
 import { setupTileGrid } from "./setup-tile";
 
 export const BoardInfrastructure = () => {
   const { boardBackend, setBoardBackend, hostingTarget } = useInstallation();
-  const selected = factoryBoardBackendChoices[boardBackend];
+  const selected = boardBackendChoices[boardBackend];
   return (
     <div>
       <RadioGroup
@@ -17,14 +14,14 @@ export const BoardInfrastructure = () => {
         value={boardBackend}
         className={setupTileGrid}
         onValueChange={(value) => {
-          const choice = factoryBoardBackends.find((id) => id === value);
+          const choice = boardBackends.find((id) => id === value);
           if (choice) {
             setBoardBackend(choice);
           }
         }}
       >
-        {factoryBoardBackends.map((value) => {
-          const { label, caption, icon } = factoryBoardBackendChoices[value];
+        {boardBackends.map((value) => {
+          const { label, caption, icon } = boardBackendChoices[value];
           return (
             <ProviderTile
               key={value}

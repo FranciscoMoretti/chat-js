@@ -4,16 +4,16 @@
   "type": "module",
   "scripts": {
     "host:sync": "bun ../../scripts/sync-web-app.ts",
-    "dev": "bun run host:sync && node scripts/dev-board.mts",
+    "dev": "bun run host:sync && node scripts/run-board.mts",
     "build": "bun run host:sync && tsx lib/db/migrate.ts --deployment && bun run eve:build --next-host && next build",
     "start": "next start",
-    "factory:seed": "node --env-file-if-exists=.env.local scripts/seed-factory-board.ts",
+    "board:seed": "node --env-file-if-exists=.env.local scripts/seed-board.ts",
     "db:generate": "drizzle-kit generate --config=drizzle.generate.config.ts",
     "db:migrate": "bunx tsx lib/db/migrate.ts",
     "setup": "bun run host:sync && tsx scripts/eve-setup.ts --validate && bun run db:migrate && tsx scripts/eve-setup.ts",
     "eve:build": "tsx scripts/build-eve.ts",
-    "test:types": "bun run host:sync && next typegen . && tsc --noEmit",
-    "test:unit": "bun run host:sync && bun test ./tests"
+    "test:types": "(test -n \"$TURBO_HASH\" || bun run host:sync) && next typegen . && tsc --noEmit",
+    "test:unit": "(test -n \"$TURBO_HASH\" || bun run host:sync) && bun test ./tests"
   },
   "dependencies": {
     "@agent-browser/eve": "0.43.0",

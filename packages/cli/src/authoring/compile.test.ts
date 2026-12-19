@@ -140,6 +140,22 @@ test("validate plugin entries and detect reserved descriptor targets", () => {
   );
 });
 
+test("Board preview hints reach Create without changing the installed descriptor", () => {
+  const plugin = definePluginItem({
+    ...base,
+    itemName: "example-board",
+    requiresHost: "board",
+    boardPreview: "agent-reply",
+  });
+  const item = compileItem(
+    plugin,
+    new Map([["app-ui.ts", "export const appUi = {};"]])
+  );
+  expect(item.name).toBe("example-board");
+  expect(installationCatalogItem(item).boardPreview).toBe("agent-reply");
+  expect(item.meta?.chatjs).not.toHaveProperty("boardPreview");
+});
+
 test("plugin adapters reach Next and EVE discovery paths and remain owned", () => {
   const plugin = definePluginItem(base);
   const sources = new Map([

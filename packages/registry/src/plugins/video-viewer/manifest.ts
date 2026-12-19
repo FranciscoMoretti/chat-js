@@ -8,6 +8,7 @@ export const videoViewerItem = definePluginItem(
       "@chatjs/artifact-download",
     ],
     name: "video-viewer",
+    boardPreview: "video",
     title: "Video viewer",
     description: "Open attached and generated videos in a larger player.",
     dependencies: ["lucide-react"],

@@ -1,20 +1,28 @@
+import { config } from "@/lib/config";
 import { Suspense } from "react";
-import { boardLocation } from "@/components/factory-board/board-location";
+import { boardLocation } from "@/components/board/location";
+import { directUploads } from "@/lib/board-storage";
 import { channel } from "@/lib/project";
 import { InstalledBoard } from "./installed-board";
 
 interface Props {
   params: Promise<{ path?: string[] }>;
-  searchParams: Promise<{ thread?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 const BoardPage = async ({ params, searchParams }: Props) => {
-  const [{ path = [] }, { thread }] = await Promise.all([params, searchParams]);
+  const [{ path = [] }, query] = await Promise.all([params, searchParams]);
   return (
     <InstalledBoard
+      name={config.appName}
+      directUploads={directUploads}
       initialLocation={boardLocation(
         path,
-        typeof thread === "string" ? thread : undefined
+        new URLSearchParams(
+          Object.entries(query).flatMap(([key, value]) =>
+            typeof value === "string" ? [[key, value]] : []
+          )
+        )
       )}
       channelPrefix={`${channel()}/`}
     />

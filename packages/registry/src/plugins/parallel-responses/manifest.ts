@@ -3,6 +3,7 @@ import { definePluginItem } from "../define-item";
 export const parallelResponsesItem = definePluginItem(
   {
     name: "parallel-responses",
+    preview: "sample",
     title: "Parallel Responses",
     description:
       "Compare independent replies from one or more models and continue from any response.",

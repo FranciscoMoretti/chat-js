@@ -12,8 +12,17 @@ import {
   RadioGroup,
   RadioGroupItem,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/radio-group";
-import { applicationIds } from "../../../../packages/registry/applications";
+import {
+  applicationIds,
+  applications,
+  supportsDesktop,
+} from "../../../../packages/registry/applications";
 import type { ApplicationId } from "../../../../packages/registry/applications";
+import { createCatalog } from "../../../../packages/registry/create-catalog";
+import { Checkbox } from "@/vendor/shadcn-create/styles/base-nova/ui/checkbox";
+import { SetupProviderMark } from "./setup-provider-mark";
+import { SetupTile } from "./setup-tile";
+import { useInstallation } from "./installation-provider";
 import { interfaceLabel } from "../create-interfaces";
 
 const interfaceDetails: Partial<
@@ -60,7 +69,7 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
           >
             <Field
               orientation="horizontal"
-              className="min-h-16 items-center gap-3"
+              className="min-h-16 items-start gap-3"
             >
               <span
                 aria-hidden="true"
@@ -76,14 +85,16 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
                   {caption}
                 </FieldDescription>
               </FieldContent>
-              <RadioGroupItem
-                id={id}
-                value={value}
-                aria-label={
-                  value === "none" ? "No web app" : interfaceLabel(value)
-                }
-                aria-describedby={`${id}-description`}
-              />
+              <span className="create-choice-controls">
+                <RadioGroupItem
+                  id={id}
+                  value={value}
+                  aria-label={
+                    value === "none" ? "No web app" : interfaceLabel(value)
+                  }
+                  aria-describedby={`${id}-description`}
+                />
+              </span>
             </Field>
           </FieldLabel>
         );
@@ -91,3 +102,38 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
     </RadioGroup>
   </>
 );
+
+export const Platforms = () => {
+  const { ui, installation, update } = useInstallation();
+  if (!installation || !supportsDesktop(applications[ui])) {
+    return null;
+  }
+  const { label } = createCatalog.electron;
+  return (
+    <section aria-label="Platforms" className="border-t p-4 text-sm">
+      <h2 className="font-semibold">Platforms</h2>
+      <p className="text-muted-foreground mt-1 mb-3 text-xs">
+        Web is included.
+      </p>
+      <SetupTile
+        title={label}
+        controlId="electron-target"
+        caption="Open your app in a desktop window and sign in through your browser."
+        visual={<SetupProviderMark icon="setup/electron" />}
+        control={
+          <Checkbox
+            id="electron-target"
+            aria-label={label}
+            checked={installation.targets?.includes("electron") ?? false}
+            onCheckedChange={(enabled) => {
+              update({
+                ...installation,
+                targets: enabled ? ["electron"] : undefined,
+              });
+            }}
+          />
+        }
+      />
+    </section>
+  );
+};

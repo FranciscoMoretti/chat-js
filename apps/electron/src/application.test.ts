@@ -37,7 +37,7 @@ beforeAll(async () => {
   application = new Script(await result.outputs[0].text());
 });
 
-const launch = async () => {
+const launch = async (argv: string[] = [], restore = false) => {
   // Electron emitters use EventEmitter's API.
   // oxlint-disable-next-line unicorn/prefer-event-target
   const app = Object.assign(new EventEmitter(), {
@@ -60,7 +60,8 @@ const launch = async () => {
     mainFrame: frame,
     openDevTools: () => {},
     send: () => {},
-    session: { cookies },
+    // oxlint-disable-next-line unicorn/prefer-event-target -- Electron sessions use event emitters.
+    session: Object.assign(new EventEmitter(), { cookies }),
     setWindowOpenHandler: mock(
       (
         _handler: (details: { readonly url: string }) => { action: string }
@@ -73,7 +74,7 @@ const launch = async () => {
     hide: mock(() => {}),
     isDestroyed: () => false,
     isMinimized: mock(() => false),
-    loadURL: async () => {},
+    loadURL: mock(async (_url: string) => {}),
     removeMenu: () => {},
     restore: mock(() => {}),
     show: mock(() => {}),
@@ -121,7 +122,7 @@ const launch = async () => {
     console,
     module: { exports: {} },
     performance,
-    process: { env: {}, platform: "win32" },
+    process: { argv, env: {}, platform: "win32" },
     require(id: string): unknown {
       switch (id) {
         case "electron": {
@@ -132,11 +133,16 @@ const launch = async () => {
             APP_NAME: "Test Chat",
             APP_SCHEME: "chatjs",
             APP_URL: appUrl,
+            ELECTRON_AUTH_CALLBACK_PATH: "/auth/callback",
             ELECTRON_AUTH_COOKIE_PREFIX: "chatjs",
           };
         }
         case "./lib/auth-client": {
-          return { electronAuthClient: authClient };
+          return {
+            electronAuthClient: authClient,
+            canRestoreSession: () => restore,
+            rememberSession: mock(() => {}),
+          };
         }
         default: {
           return nodeRequire(id);
@@ -370,4 +376,98 @@ test("an ordinary second launch restores a minimized or tray-hidden window", asy
   expect(win.restore).toHaveBeenCalledTimes(1);
   expect(win.show).toHaveBeenCalledTimes(2);
   expect(win.focus).toHaveBeenCalledTimes(2);
+});
+
+test("launch and reopen route a link to the configured app, preserving thread state", async () => {
+  const { app, win } = await launch([
+    "app",
+    "chatjs://open/board/c/docs?thread=thread1",
+  ]);
+  expect(win.loadURL).toHaveBeenCalledWith(
+    `${appUrl}/board/c/docs?thread=thread1`
+  );
+  const preventDefault = mock(() => {});
+  app.emit("open-url", { preventDefault }, "chatjs://open/board/tasks");
+  expect(preventDefault).toHaveBeenCalled();
+  expect(win.loadURL).toHaveBeenLastCalledWith(`${appUrl}/board/tasks`);
+  app.emit("second-instance", {}, ["app", "chatjs://open/chat/c-123#turn-1"]);
+  expect(win.loadURL).toHaveBeenLastCalledWith(`${appUrl}/chat/c-123#turn-1`);
+  expect(win.show).toHaveBeenCalledTimes(2);
+});
+
+test("foreign schemes, credentials and fake callback URLs cannot navigate or authorize", async () => {
+  const { app, win, authClient, invoke } = await launch();
+  await invoke("better-auth:requestAuth");
+  for (const link of [
+    "https://auth/callback#token=bad",
+    "wrong://open/board",
+    "chatjs://untrusted/callback#token=bad",
+    "chatjs://auth/wrong#token=bad",
+    "chatjs://fake@auth/callback#token=bad",
+    "chatjs://open//other.test",
+    "chatjs://open/../api/dev-login",
+    "chatjs://open/device-login",
+    "chatjs://open/board/../device-login",
+    "chatjs://open/board/..\\device-login",
+    "chatjs://open/%61pi/dev-login",
+    "chatjs://open:123/board",
+    "chatjs://user@open/board",
+  ]) {
+    app.emit("open-url", { preventDefault() {} }, link);
+  }
+  await setImmediate();
+  expect(win.loadURL).toHaveBeenCalledTimes(1);
+  expect(authClient.authenticate).not.toHaveBeenCalled();
+});
+
+test("downloads require the active renderer and an unbroken same-origin URL chain", async () => {
+  const { contents } = await launch();
+  const preventDefault = mock(() => {});
+  const download = (chain: string[], sender: unknown = contents) => {
+    contents.session.emit(
+      "will-download",
+      { preventDefault },
+      { getURLChain: () => chain },
+      sender
+    );
+  };
+  const file = `${appUrl}/api/workspace/board/attachments/test`;
+  download([file]);
+  download([`blob:${appUrl}/file`]);
+  expect(preventDefault).not.toHaveBeenCalled();
+  download([file, "https://elsewhere.example/file"]);
+  download(["file:///etc/private"]);
+  download([file], {});
+  download([]);
+  expect(preventDefault).toHaveBeenCalledTimes(4);
+});
+
+test("auth failures never forward token-bearing provider errors to the renderer", async () => {
+  const { app, authClient, invoke } = await launch();
+  authClient.authenticate.mockImplementationOnce(async () => {
+    await setImmediate();
+    throw new Error("sensitive-test-token");
+  });
+  await invoke("better-auth:requestAuth");
+  const link = "chatjs://auth/callback#token=example";
+  app.emit("open-url", { preventDefault() {} }, link);
+  app.emit("open-url", { preventDefault() {} }, link);
+  await setImmediate();
+  await setImmediate();
+  expect(authClient.authenticate).toHaveBeenCalledTimes(1);
+  const state = await invoke("chatjs:get-auth-state");
+  expect(state).toMatchObject({ status: "error" });
+  expect(JSON.stringify(state)).not.toContain("sensitive-test-token");
+});
+
+test("a returning user restores the HttpOnly cookie before opening their first thread", async () => {
+  const { cookies, win } = await launch(
+    ["app", "chatjs://open/board/tasks"],
+    true
+  );
+  expect(cookies.set).toHaveBeenCalled();
+  expect(win.loadURL).toHaveBeenCalledWith(`${appUrl}/board/tasks`);
+  expect(cookies.set.mock.invocationCallOrder[0]).toBeLessThan(
+    win.loadURL.mock.invocationCallOrder[0]
+  );
 });

@@ -2,6 +2,9 @@ import { expect, test } from "vitest";
 import { takeSnapshot } from "@uiverify/vitest";
 
 const pages = [
+  { name: "app-chat", path: "/docs/core/chat" },
+  { name: "app-board", path: "/docs/core/board" },
+  { name: "board-operations", path: "/docs/deployment/board" },
   { name: "agent", path: "/docs/core/agent" },
   { name: "channels", path: "/docs/core/channels" },
   { name: "using-plugins", path: "/docs/plugins/using-plugins" },
@@ -129,6 +132,7 @@ const checkIntegrationNavigation = (
   sections: NodeListOf<HTMLDetailsElement>
 ) => {
   const order = {
+    Applications: ["Chat", "Board"],
     Gateways: ["Overview", "Providers", "Build a gateway"],
     Tools: ["Overview", "Install a tool", "Available tools", "Build a tool"],
     Plugins: [
@@ -178,6 +182,10 @@ const checkActiveSection = (source: Document, page: (typeof pages)[number]) => {
     page.name !== "registry-manual"
   ) {
     expect(section).toBe("Registry authoring API");
+  } else if (page.name.startsWith("app-")) {
+    expect(section).toBe("Applications");
+  } else if (page.name === "board-operations") {
+    expect(section).toBe("Deployment");
   } else if (page.name === "composition") {
     expect(section).toBe("Concepts");
   } else if (category === "gateways") {
@@ -253,6 +261,7 @@ for (const page of pages) {
       )
     ).toEqual([
       "Get Started",
+      "Applications",
       "Concepts",
       "Agent",
       "Gateways",

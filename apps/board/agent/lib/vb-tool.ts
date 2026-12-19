@@ -2,34 +2,30 @@ import { createHash } from "node:crypto";
 import type { Board } from "@vercel/board";
 import { vb } from "@vercel/board/cli";
 import { z } from "zod";
+import { agentProfile } from "../../lib/local-board.ts";
 import { channel } from "../../lib/project.ts";
 
-// The vb tool: vb's board commands, run in the function on the factory's own board handle, as this
-// deployment itself, without starting `vb` in the sandbox, so typing and reads reach Slack through
-// the board's sync. Files (--attach, download) are the sandbox's.
+// Run vb as the agent profile in the function so Board can sync typing and reads to Slack.
+// Attachment and download paths refer to the sandbox.
 
 export const inputSchema = z.object({
   args: z
     .array(z.string())
     .describe(
-      'vb\'s arguments, one per item, as you\'d type them after vb: ["read", "42"], ["reply", "42", "on it", "--attach", "~/shot.png"], ["label", "42", "kind=bug"], ["channels", "project-factory"].'
+      'vb\'s arguments, one per item, as you\'d type them after vb: ["read", "42"], ["reply", "42", "on it", "--attach", "~/shot.png"], ["label", "42", "kind=bug"], ["channels", "workspace"].'
     ),
 });
 
-/** What the agent may do on the board, and where: read, post, react and label in this factory's channels. */
+/** The agent can read, post, react and label in this workspace's channels. */
 export const AGENT_CAN = {
   [`${channel()}/`]: ["read", "post", "react", "label"],
 } as const;
 
 /**
- * The agent on `board`: this deployment itself, held to its own channels. The deployment may do
- * more (it runs the board's sync, and reads every channel its team lets it), and the board holds
- * this handle to `AGENT_CAN` on every call: the rest of the board, sync's raw events, its sources
- * and its grants are refused there, not here. `null` says no profile, whatever `BOARD_PROFILE`
- * names in the environment: under a profile its own replies would read as someone else's, and wake it.
+ * Give the agent an assignable identity with narrower permissions than the deployment.
  */
 export const agentBoard = (board: Board): Board =>
-  board.as(null, { can: AGENT_CAN });
+  board.as(agentProfile, { can: AGENT_CAN });
 
 /** Only a canonical post to a channel in our namespace starts a thread unambiguously. */
 export const directTurnRefusals = (args: readonly string[]) =>
@@ -55,7 +51,7 @@ export interface SandboxFiles {
 
 /**
  * Runs a vb command as the agent, and says what it printed, as bash would: stdout, then stderr, then
- * a failure's exit code. Nothing is refused here: the board refuses what the handle may not do, and
+ * a failure's exit code. The board enforces handle permissions and
  * vb() itself answers `tail` and `wait`, which stream, with a usage error when it's given no signal.
  * Each call runs on a handle of its own, maybe on another instance, so the task claims it takes carry
  * a token derived from `holder`, the board thread the session works on: the call that settles one
@@ -70,7 +66,9 @@ export const runVb = async (
   refuse?: string[]
 ): Promise<{ ok: boolean; text: string }> => {
   const { code, stdout, stderr } = await vb(board, args, {
-    refuse,
+    // Hosted Board does not guarantee per-profile edit/delete isolation.
+    // Message changes go through the app's author check, never model commands.
+    refuse: ["edit", "delete", ...(refuse ?? [])],
     claimToken: createHash("sha256").update(holder).digest("base64url"),
     readFile: async (path) => {
       const sandbox = await files();

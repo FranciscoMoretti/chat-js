@@ -1,3 +1,4 @@
+import { pluginSelector } from "./plugin-integrations";
 import { pluginRoutes } from "./plugin-entry";
 import { resolveInfrastructure } from "./infrastructure";
 import {
@@ -19,6 +20,7 @@ import { gatewayDefinitionSchema } from "./src/gateways/definition";
 import { sandboxDefinitionSchema } from "./sandbox-definition";
 import {
   pluginDefinitionSchema,
+  publicBoardPreviewSchema,
   storageDefinitionSchema,
   toolDefinitionSchema,
 } from "./metadata";
@@ -67,6 +69,20 @@ const parseDefinition = (input: unknown, name: string): Definition => {
   }
 };
 
+export const boardPreviewSchema = z.enum([
+  "image",
+  "video",
+  "spreadsheet",
+  ...publicBoardPreviewSchema.options,
+  "math",
+  "diagram",
+  "title",
+  "notification",
+]);
+export type BoardPreviewExample = z.infer<typeof boardPreviewSchema>;
+
+const previewMode = z.enum(["sample", "installed", "guest"]);
+
 export interface InstallationCatalogItem {
   name: string;
   address?: string;
@@ -77,6 +93,8 @@ export interface InstallationCatalogItem {
   description: string;
   dependencies: string[];
   icon?: CreateIcon;
+  preview?: z.infer<typeof previewMode>;
+  boardPreview?: BoardPreviewExample;
   definition?: Definition;
 }
 
@@ -88,6 +106,8 @@ export const installationCatalogItem = (
   >
 ): InstallationCatalogItem => ({
   ...(isCreateIcon(item.meta?.icon) ? { icon: item.meta.icon } : {}),
+  preview: previewMode.safeParse(item.meta?.preview).data,
+  boardPreview: boardPreviewSchema.safeParse(item.meta?.boardPreview).data,
   name: item.name,
   title:
     item.title ??
@@ -107,7 +127,10 @@ export const installationCatalogItem = (
 
 export const installationCatalog = (
   items: readonly RegistryItem[]
-): InstallationCatalogItem[] => items.map(installationCatalogItem);
+): InstallationCatalogItem[] =>
+  items
+    .filter((item) => !pluginSelector(item.meta?.chatjs))
+    .map(installationCatalogItem);
 
 export const catalogItemAddress = (item: InstallationCatalogItem): string =>
   item.address ?? item.definition?.id ?? item.name;

@@ -7,9 +7,9 @@ Use Desktop to connect your web app to an Electron companion. The plugin owns br
 
 ## Installation
 
-For a new Chat app, select **App → Interface → Platforms → Electron desktop app** in Create or run `bunx chat-js@beta create my-chat --electron`. The saved selection records `targets: ["electron"]`. Web is always included.
+For Chat or Board, select **App → Interface → Platforms → Electron desktop app** in Create or run `bunx chat-js@beta create my-chat --electron`. The saved selection records `targets: ["electron"]`. Web is always included.
 
-To add the companion to an existing Chat app, run this command in the app directory.
+To add the companion to an existing Chat or Board app, run this command in the app directory.
 
 ```bash
 bunx chat-js@beta add --electron
@@ -19,7 +19,7 @@ The Electron target installs the Desktop plugin, its `/device-login` route, and 
 
 If you supply your own desktop client, use `bunx chat-js@beta add desktop` to install just the web integration. Desktop adds no database tables or migrations.
 
-Start your web app, then launch the companion in another terminal:
+Start your web app, then launch the companion in another terminal.
 
 ```bash
 cd electron
@@ -27,13 +27,17 @@ bun install
 bun run dev
 ```
 
-The companion loads `http://localhost:3000` in development. Set `ELECTRON_APP_URL` when your web app runs at another address. See [Desktop Distribution](/deployment/desktop) for icons, installers, signing, and releases.
+The companion loads `http://localhost:3000` in development. Set `ELECTRON_APP_URL` when your local app runs at another address. Packaged builds use the embedded app origin. See [Desktop Distribution](/deployment/desktop) for icons, installers, signing, and releases.
 
 ## Authentication
+
+Board enforces the same verified email and membership checks for desktop and web requests. Completing browser sign-in does not grant access to a Board.
 
 The native login and registration pages open your default browser. The browser performs the ordinary social sign-in and hands the session back through Better Auth's Electron integration with PKCE. If you are already signed in in the browser, you can continue with that account.
 
 The plugin allows `/device-login` and login or registration requests carrying its `client_id` through the app's login redirect. Better Auth still validates the transfer and exchange. The server accepts only the exact synthetic origin for your configured desktop protocol.
+
+Packaged builds restore the session for the configured origin before opening a link when the operating system provides secure storage. On Linux, use a keyring such as GNOME Keyring or KWallet. With [Electron’s basic text fallback](https://www.electronjs.org/docs/latest/api/safe-storage), unavailable encryption, or a development build, sessions stay in memory and you sign in again after quitting.
 
 Native sign-out runs through the preload bridge. A failed native sign-out leaves the current page in place and reports the failure. Successful sign-out clears the app's caches and navigates to login. A later session-refresh failure does not undo a completed sign-out.
 
@@ -44,6 +48,18 @@ Set `appName`, `appPrefix`, and `appUrl` in `app.config.ts`. `appPrefix` is your
 The companion's prebuild reads those values and `chatjs/integrations/chat/electron-protocol.ts`, then writes `electron/branding.json`. The native runtime reads that generated file. Rebuild the companion after changing the app identity or protocol settings.
 
 Desktop is enabled by installation. There is no `desktopApp.enabled` flag.
+
+## Open a page from a link
+
+Use `<appPrefix>://open/<path>` to bring the installed app to the foreground. For a build with `appPrefix: "team"`, `team://open/board/tasks` opens Tasks and `team://open/board/c/workspace/docs?thread=42` opens a Board thread. Copy the path and query from your own web app. The companion uses its configured web origin and leaves access checks to the server. Sign-in callbacks use a separate address and require a pending sign-in.
+
+## Board on desktop
+
+Sign in with a verified, invited account. With Board’s default `device-notifications` plugin installed, open **Settings** and enable notifications on this device to receive alerts while the app runs in the background. You can change the categories for mentions, replies and tasks. Closing the window hides it in the tray. Quit the app to stop background activity.
+
+File downloads use your signed-in session. The companion accepts downloads from its own renderer and origin, including blobs created by the app. An external redirect during download is blocked. Keep authenticated attachments behind your app's download endpoint.
+
+To test the reference build or package your own, see [Desktop Distribution](/deployment/desktop).
 
 ## File ownership
 
@@ -64,7 +80,11 @@ Desktop is enabled by installation. There is no `desktopApp.enabled` flag.
 
 Desktop provides server authentication, an authentication form wrapper and sign-out handler, modified-link navigation, and a layout component. These are explicit contracts in the [Plugin API](/reference/plugin-api). Each authentication or navigation slot accepts one provider. The layout placement is shared with other plugins.
 
-Navigation and sign-out import renderer detection from the dependency-free bridge module. The form and sign-out handler have separate generated imports; neither navigation nor sign-out imports the layout declaration, login form, or session overlay. The global slot binding lives in `layout-ui.ts`. Core retains its regular web authentication and form presentation.
+Navigation and sign-out import renderer detection from the dependency-free bridge module. The form and sign-out handler have separate generated imports. Neither navigation nor sign-out imports the layout declaration, login form, or session overlay. The global slot binding lives in `layout-ui.ts`. Core retains its regular web authentication and form presentation.
+
+### Providing a desktop integration
+
+A web starter advertises `desktop` in `plugins.capabilities` when it supplies the shared authentication, navigation and layout mounts. Plugins may require this capability. Only an explicit Electron target creates a native companion. Installing an external plugin does not select that target.
 
 ## Keeping the companion connected
 

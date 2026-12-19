@@ -1,0 +1,366 @@
+"use client";
+
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { compileAccess } from "@vercel/board/access";
+import type { MessageView } from "@vercel/board";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useState,
+  useImperativeHandle,
+  useRef,
+} from "react";
+import type { ComponentProps, Ref } from "react";
+import type { AccountMenu } from "@/components/account-menu";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { makeBoardClient } from "./client";
+import type { BoardClient } from "./client";
+import { useBoardEvents, messageHref } from "./use-board-events";
+import { destinations, Jump } from "./jump";
+import { BoardDrafts, clearBoardDrafts } from "./drafts";
+import { BoardContent } from "./content";
+import { boardHref, boardLocation } from "./location";
+import type { BoardLocation, Navigate } from "./location";
+import { channelLabel } from "../../lib/workspace/channel";
+import { BoardLiveEvents, ThreadSearch } from "@/integrations/board/slots";
+import { BoardSidebar } from "./sidebar";
+import { BoardThread } from "./thread";
+import { ChannelDetails } from "./channel-details";
+import { NewChannel } from "./new-channel";
+import { queryRoot, useBoardView } from "./use-board-view";
+
+interface BoardProps {
+  name: string;
+  account: ComponentProps<typeof AccountMenu>;
+  initialLocation: BoardLocation;
+  navigationRef?: Ref<Navigate>;
+  channelPrefix: string;
+  fixture?: BoardClient;
+  directUploads?: boolean;
+  userId?: string;
+}
+
+const BoardPanel = ({
+  board,
+  name,
+  account,
+  initialLocation,
+  navigationRef,
+  channelPrefix,
+  installed,
+  userId,
+}: Omit<BoardProps, "fixture" | "directUploads"> & {
+  board: BoardClient;
+  installed: boolean;
+}) => {
+  const hasSearch = ThreadSearch.useHasContent();
+  const cache = useQueryClient();
+  const [location, setLocation] = useState(initialLocation);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [jump, setJump] = useState(false);
+  const live = useBoardEvents(installed);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (location.thread !== undefined) {
+      return;
+    }
+    returnFocus.current?.focus({ preventScroll: true });
+    returnFocus.current = null;
+  }, [location.thread]);
+  const [detailsPath, setDetailsPath] = useState<string>();
+  const [newChannelOpen, setNewChannelOpen] = useState(false);
+  const data = useBoardView(board, location, channelPrefix);
+  const detailsChannel = data.channels.find(
+    (item) => item.path === detailsPath
+  );
+  const access = data.me ? compileAccess(data.me.can) : undefined;
+
+  const refresh = () => {
+    startTransition(async () => {
+      await cache.invalidateQueries({ queryKey: queryRoot });
+    });
+  };
+  const navigate = useCallback(
+    (next: BoardLocation, replace = false) => {
+      if (
+        Boolean(next.thread) &&
+        location.thread === undefined &&
+        document.activeElement instanceof HTMLElement
+      ) {
+        returnFocus.current = document.activeElement;
+      }
+      setJump(false);
+      setDetailsPath(undefined);
+      setSearchOpen(false);
+      setLocation(next);
+      if (installed) {
+        window.history[replace ? "replaceState" : "pushState"](
+          null,
+          "",
+          boardHref(next)
+        );
+      }
+    },
+    [installed, location.thread]
+  );
+  useImperativeHandle(navigationRef, () => navigate, [navigate]);
+  const openMessage = (
+    message: Pick<MessageView, "id" | "channel"> & {
+      re?: string | null;
+      target?: string;
+    }
+  ) => {
+    navigate({
+      ...(searchOpen
+        ? { view: "channel" as const, channel: message.channel }
+        : location),
+      thread: message.re ?? message.id,
+      message:
+        message.target ??
+        (message.re === null || message.re === undefined
+          ? undefined
+          : message.id),
+    });
+  };
+  useEffect(() => {
+    if (!installed) {
+      return () => {
+        /* There is no history listener in preview. */
+      };
+    }
+    const onPop = () => {
+      const path = window.location.pathname
+        .split("/")
+        .slice(2)
+        .map(decodeURIComponent);
+      setLocation(
+        boardLocation(path, new URLSearchParams(window.location.search))
+      );
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+    };
+  }, [installed]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.repeat) {
+        return;
+      }
+      if (
+        event.key === "Escape" &&
+        location.thread !== undefined &&
+        !document.querySelector(
+          '[role="dialog"], [role="menu"], [role="alertdialog"]'
+        )
+      ) {
+        event.preventDefault();
+        navigate({
+          ...location,
+          thread: undefined,
+          message: undefined,
+          item: undefined,
+        });
+      }
+    };
+    // Handle app search before a containing preview forwards unclaimed shortcuts.
+    const onSearch = (event: KeyboardEvent) => {
+      if (
+        !event.defaultPrevented &&
+        !event.isComposing &&
+        !event.repeat &&
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === "k"
+      ) {
+        event.preventDefault();
+        setSearchOpen(false);
+        setJump(false);
+        if (!hasSearch || event.shiftKey) {
+          setJump(true);
+        } else {
+          setSearchOpen(true);
+        }
+      }
+    };
+    document.addEventListener("keydown", onSearch, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onSearch, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [hasSearch, location, navigate]);
+  return (
+    <SidebarProvider
+      className="h-dvh min-h-0 overflow-hidden [--sidebar-width:13rem]"
+      data-testid="board"
+    >
+      {live.subscribe && userId !== undefined && data.me && (
+        <BoardLiveEvents
+          subscribe={live.subscribe}
+          userId={userId}
+          actor={data.me.actor}
+          loadThread={board.thread}
+          messageHref={messageHref}
+        />
+      )}
+      <BoardSidebar
+        board={board}
+        refresh={refresh}
+        onDetails={setDetailsPath}
+        name={name}
+        account={{
+          ...account,
+          onSignOut: () => {
+            clearBoardDrafts();
+            account.onSignOut();
+          },
+        }}
+        count={data.openTasks}
+        moreTasks={data.moreTasks}
+        onJump={() => {
+          setJump(true);
+        }}
+        channels={data.channels}
+        unread={data.unread}
+        hasScheduledMessages={data.hasScheduledMessages}
+        location={location}
+        navigate={navigate}
+        loading={data.channelLoading}
+        onSearch={
+          hasSearch
+            ? () => {
+                setSearchOpen(true);
+              }
+            : undefined
+        }
+        onCreateChannel={
+          access?.can("post", `${channelPrefix}new`) === true
+            ? () => {
+                setNewChannelOpen(true);
+              }
+            : undefined
+        }
+      />
+      <BoardDrafts
+        key={data.me?.actor}
+        actor={installed ? data.me?.actor : undefined}
+      >
+        <SidebarInset className="min-h-0 min-w-0">
+          <div className="bg-background flex h-full min-h-0 min-w-0 overflow-hidden">
+            <BoardContent
+              onDetails={setDetailsPath}
+              board={board}
+              location={location}
+              data={data}
+              navigate={navigate}
+              live={live.connected}
+              onOpen={openMessage}
+              refresh={refresh}
+              access={access}
+            />
+            {location.thread !== undefined && (
+              <BoardThread
+                key={location.thread}
+                id={location.thread}
+                location={location}
+                navigate={navigate}
+                link={installed ? boardHref(location) : undefined}
+                board={board}
+                me={data.me}
+                access={access}
+                refresh={refresh}
+                onClose={() => {
+                  navigate({
+                    ...location,
+                    thread: undefined,
+                    message: undefined,
+                    item: undefined,
+                  });
+                }}
+              />
+            )}
+          </div>
+        </SidebarInset>
+      </BoardDrafts>
+      {jump && (
+        <Jump
+          channels={data.channels}
+          navigate={navigate}
+          close={() => {
+            setJump(false);
+          }}
+        />
+      )}
+      {hasSearch && searchOpen && (
+        <ThreadSearch
+          channelPrefix={channelPrefix}
+          queryRoot={[...queryRoot, data.me?.actor ?? ""]}
+          findReply={board.findReply}
+          shortcuts={destinations(data.channels).map(
+            ({ id, title, location: destination }) => ({
+              id,
+              title,
+              open: () => {
+                navigate(destination);
+              },
+            })
+          )}
+          loadThreads={board.threads}
+          channels={data.channels.map(({ path, details }) => ({
+            path,
+            label: channelLabel(path, details),
+          }))}
+          selected={data.channel}
+          onSelect={openMessage}
+          onClose={() => {
+            setSearchOpen(false);
+          }}
+        />
+      )}
+      {detailsChannel && (
+        <ChannelDetails
+          key={detailsChannel.path}
+          channel={detailsChannel}
+          board={board}
+          onClose={() => {
+            setDetailsPath(undefined);
+          }}
+        />
+      )}
+      {newChannelOpen && (
+        <NewChannel
+          board={board}
+          prefix={channelPrefix}
+          onClose={() => {
+            setNewChannelOpen(false);
+          }}
+          onChanged={refresh}
+          onCreate={(path) => {
+            setNewChannelOpen(false);
+            navigate({ view: "channel", channel: path });
+          }}
+        />
+      )}
+    </SidebarProvider>
+  );
+};
+
+export const Board = ({ fixture, directUploads, ...props }: BoardProps) => {
+  // Installed Boards own their client. Preview scenes share their fixture client.
+  // oxlint-disable-next-line react/hook-use-state
+  const [client] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  );
+  // oxlint-disable-next-line react/hook-use-state
+  const [board] = useState(() => fixture ?? makeBoardClient({ directUploads }));
+  return (
+    <QueryClientProvider client={client}>
+      <BoardPanel {...props} board={board} installed={fixture === undefined} />
+    </QueryClientProvider>
+  );
+};

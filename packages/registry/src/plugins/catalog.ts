@@ -1,3 +1,5 @@
+import { boardReactionsItem } from "./reactions/manifest";
+import { boardDeviceNotificationsItem } from "./device-notifications/manifest";
 import { streamdownMathItem } from "./streamdown-math/manifest";
 import { streamdownMermaidItem } from "./streamdown-mermaid/manifest";
 import { spreadsheetViewerItem } from "./spreadsheet-viewer/manifest";
@@ -11,13 +13,19 @@ import { parallelResponsesItem } from "./parallel-responses/manifest";
 import { modelPickerItem } from "./model-picker/manifest";
 import { modelPreferencesItem } from "./model-preferences/manifest";
 import { sharingItem } from "./sharing/manifest";
-import { aiTitlesItem } from "./ai-titles/manifest";
+import { aiTitlesItem, boardTitlesItem } from "./ai-titles/manifest";
 import { searchItem, boardSearchItem } from "./search/manifest";
-import { followupSuggestionsItem } from "./followup-suggestions/manifest";
-import { feedbackItem } from "./feedback/manifest";
+import {
+  followupSuggestionsItem,
+  boardSuggestionsItem,
+} from "./followup-suggestions/manifest";
+import { feedbackItem, boardFeedbackItem } from "./feedback/manifest";
 import { projectsItem } from "./projects/manifest";
 import { mcpItem } from "./mcp/manifest";
-import { attachmentUploadsItem } from "./attachment-uploads/manifest";
+import {
+  boardAttachmentUploadsItem,
+  attachmentUploadsItem,
+} from "./attachment-uploads/manifest";
 
 export const pluginItems = [
   imageViewerItem,
@@ -28,9 +36,13 @@ export const pluginItems = [
   videoViewerItem,
   projectsItem,
   feedbackItem,
+  boardFeedbackItem,
   followupSuggestionsItem,
+  boardSuggestionsItem,
   searchItem,
   boardSearchItem,
+  boardReactionsItem,
+  boardDeviceNotificationsItem,
   desktopItem,
   creditsItem,
   guestChatItem,
@@ -38,7 +50,9 @@ export const pluginItems = [
   modelPickerItem,
   parallelResponsesItem,
   aiTitlesItem,
+  boardTitlesItem,
   sharingItem,
   mcpItem,
   attachmentUploadsItem,
+  boardAttachmentUploadsItem,
 ];

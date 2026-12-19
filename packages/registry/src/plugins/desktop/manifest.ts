@@ -15,6 +15,7 @@ export const desktopItem = definePluginItem(
     ],
   },
   {
+    requiresCapabilities: ["desktop"],
     uiBase: "base",
   }
 );

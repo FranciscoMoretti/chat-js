@@ -127,7 +127,7 @@ Use a function when the app already provides a data operation. Add server or wor
 
 ### Example with Board
 
-In a generated Board with Search installed, you can replace the contents of `chatjs/plugins/search/board-search.tsx` with this smaller integration if you only need the current channel. It uses the existing `ThreadSearch` slot's props and the shared `Search` dialog.
+Board ships its own results list with matched replies and channel filters. If your integration only needs the current channel, declare `@chatjs/search-ui` in its `registryDependencies` to install the shared dialog. Here is how to bind that dialog to Board’s `ThreadSearch` slot.
 
 ```tsx
 "use client";
@@ -176,9 +176,9 @@ export function BoardSearch({
 
 The result needs a stable `id` and a `title`. An `excerpt` is optional. The selected item keeps extra fields such as `channel`. Pass the abort signal to the transport, preserve the backend's cursor type, and return a null or absent `nextCursor` when there are no more pages. Start `scope` with the query key your app invalidates when data changes. This refreshes open results. Include every data boundary that can change within the same query client, such as the channel or owner. The server still checks access.
 
-Use `SearchPanel` inside an existing dialog or `useSearch` for a custom layout. Both accept the same data source. Chat supplies a separate `recent` function for the empty query and opens the matching branch. Board supplies a channel picker through `filters`. Without `recent`, clearing the field makes no request. These exports use the app's TanStack Query provider.
+Use `SearchPanel` inside an existing dialog or `useSearch` for a custom layout. Both accept the same data source. Chat supplies a separate `recent` function for the empty query and opens the matching branch. Board uses `useSearch` and renders its own channel picker. Each channel has a stable `path` for queries and a `label` for display. Renaming a channel changes its label and preserves the path. Without `recent`, clearing the field makes no request. These exports use the app's TanStack Query provider.
 
-Board's `chatjs/plugins/search/app-ui.ts` registers the component from the example.
+Register the component in `app-ui.ts` alongside `board-search.tsx`.
 
 ```ts
 "use client";
@@ -193,7 +193,7 @@ export const appUi = definePlugin({
 });
 ```
 
-For a plugin that supports several app interfaces, keep the shared implementation in one registry item. Each integration declares that item in `registryDependencies`. The built-in Search integrations both depend on `@chatjs/search-ui`, which installs into `chatjs/ui/search/`. An empty starter needs only its app-owned slot.
+For a plugin that supports several app interfaces, keep the shared implementation in one registry item. Each integration declares that item in `registryDependencies`. Board uses the hook and keyboard controls in `@chatjs/search-core`. Chat uses `@chatjs/search-ui`, which depends on that same core and adds the dialog and results panel. Both items install into `chatjs/ui/search/`. An empty starter needs only its app-owned slot.
 
 Use the same plugin ID for equivalent integrations. Each distributed item contains only the files and dependencies for its intended app.
 
@@ -202,6 +202,85 @@ Use the same plugin ID for equivalent integrations. Each distributed item contai
 | Chat | Sidebar UI, router, schema, indexing hook, backfill and cleanup |
 | Board | Thread search UI that calls the existing Board client |
 
-The built-in catalog resolves `chat-js add search` using the app recorded in the project. For an external registry with distinct integrations, use one runtime ID and [set `itemName`](/reference/registry/plugin#options) for each additional address. For example, publish `plugins/find/item.ts` with `id: "find"` and `requiresHost: "conversation"`. In `plugins/find-board/item.ts`, keep `id: "find"` and set `itemName: "find-board"` and `requiresHost: "board"`. Give users the address for their app. The CLI validates the selected descriptor. It does not infer alternate URLs for third-party items.
+### Give every app the same install command
 
-For a shared viewer, declare `requiresCapabilities: ["file-viewer-actions"]` in `definePluginItem`. Each compatible app must declare the capability and render its typed slot. When you also specify `requiresHost`, the app must satisfy both requirements. Test every supported app with a real file.
+To offer one address for different implementations, publish a metadata-only `registry:item` alongside the concrete items in your shadcn registry. This is the selector that powers `chat-js add search`.
+
+```json
+{
+  "name": "search",
+  "type": "registry:item",
+  "meta": {
+    "chatjs": {
+      "kind": "plugin",
+      "id": "search",
+      "integrations": {
+        "conversation": "search-conversation",
+        "board": "search-board"
+      }
+    }
+  }
+}
+```
+
+Each key is the host interface the app exposes. Each value is a sibling item name in the same registry. Use lowercase IDs starting with a letter. Keep paths, URLs, files and dependencies out of the selector.
+
+For example, with `@studio` configured in `components.json`, `chat-js add @studio/search` resolves to `@studio/search-conversation` in Chat and `@studio/search-board` in Board. You can also provide an HTTPS URL ending in `/search.json`. The CLI reads the sibling JSON file in that directory. A local file path works for an individual implementation.
+
+Both implementations declare `id: "search"`, `kind: "plugin"`, `contractVersion: 3` and an explicit `requiresHost` matching their key. Put each implementation's own `files`, `plugin.json` and dependencies on that item. The CLI checks the selected ID and host before installation. It pins the concrete payload for recipe replay. List the concrete items in your registry index for Create to discover their metadata. Create does not run third-party code in its preview.
+
+### Describe a concrete item
+
+With [`definePluginItem`](/reference/registry/plugin#options), give each implementation a distinct `itemName` and the same `id`. For example, set `itemName: "search-board"`, `id: "search"` and `requiresHost: "board"` in `plugins/search-board/item.ts`. The builder generates the descriptor and metadata for that implementation.
+
+This excerpt from the MCP descriptor shows how the file list registers the server entry point.
+
+```json
+{
+  "contractVersion": 3,
+  "uiBase": "base",
+  "id": "mcp",
+  "kind": "plugin",
+  "files": ["chatjs/plugins/mcp/router.ts", "chatjs/plugins/mcp/app-ui.ts"]
+}
+```
+
+If you package the item manually, include a `plugin.json` descriptor at `~/chatjs/plugins/<id>/plugin.json` and declare its metadata in `meta.chatjs`. MCP declares its database schemas and credential requirements and ships a default-exported format check in `validate-env.ts`. tRPC rejects overlapping namespaces when the app composes its routers. Each UI scope checks that plugin IDs are unique. Only one installed plugin can own uploads or model visibility.
+
+Use `registryDependencies` to install another item and `requiresPlugins` to require its plugin ID in the installed selection. Declare `requiresStorage: true` for plugins requiring durable file storage.
+
+Database schema paths must belong to `chatjs/plugins/<id>/`. Sync composes them for Drizzle through `chatjs/generated/installed-database.ts`. Adding or syncing a plugin preserves migration history and does not apply SQL. Environment readers belong to the plugin and remain separate from client-visible configuration.
+
+## Package a plugin manually
+
+If you use the registry builder, skip to the [verification checklist](#verification-checklist). For a hand-authored shadcn registry, use the [manual registry index](/reference/registry/manual#define-the-index) as a template. Replace the entire `text-stats` item with your plugin. For a plugin named `my-plugin`, make these changes in `registry.json`.
+
+1. Set `name` to `my-plugin`, keep `type` as `registry:item`, and list your plugin's dependencies.
+2. Replace the tool files with your plugin files. Map `my-plugin/plugin.json` to `~/chatjs/plugins/my-plugin/plugin.json` and `my-plugin/app-ui.ts` to `~/chatjs/plugins/my-plugin/app-ui.ts`. Include every component imported by the UI entry point.
+3. Copy the contents of `plugin.json` into `meta.chatjs`. Use `kind: "plugin"`, set `id` to `my-plugin`, and list the installed implementation paths in `files` without the `~/` prefix.
+
+Run `bunx shadcn@latest build` in `my-registry`. The item name determines the output filename, `public/r/my-plugin.json`.
+
+### Install the manually packaged item
+
+From a test app alongside `my-registry`, run the following command. Substitute your item name if you changed it.
+
+```bash
+bunx chat-js@beta add --plugin ../my-registry/public/r/my-plugin.json
+```
+
+Run `chat-js sync` after a direct shadcn installation. Sync validates descriptors, checks owned files, and generates TypeScript imports. At startup, Next.js runs the default function from each installed plugin’s `instrumentation.ts`.
+
+`chat-js add` and `sync` update generated installed-plugin lists. They preserve plugin component edits and application JSX. Move slots or add local components in the layout to change placement. Within a slot, contributions follow the installed list and declaration order.
+
+## Verification checklist
+
+1. Generate an empty project outside the monorepo. Confirm it runs without the optional source or dependencies.
+2. Install the plugin and run `bun run test:types`. Verify the entry appears once in the generated registration. Exercise a real user action and an error path.
+3. Change the layout while preserving the typed mount. Run `chat-js sync` and exercise the action again.
+4. Temporarily remove the JSX mount while keeping its export. Run `chat-js sync` and check that the warning identifies the plugin, slot and import path. Restore the mount and check the warning disappears.
+5. Publish a new version. With a configured registry, run `chat-js add @studio/my-plugin --upgrade my-plugin --dry-run`, review the proposal, then repeat without `--dry-run`. Use the same public address you installed and the stable plugin ID.
+6. Remove and reinstall the plugin. Check that application edits survive, other consumers retain shared files and database migrations remain intact.
+7. Repeat for each supported app. Check that browser imports cannot reach credentials and that each installation excludes unrelated server and worker entries.
+
+Then [publish the registry](/registry/publish).

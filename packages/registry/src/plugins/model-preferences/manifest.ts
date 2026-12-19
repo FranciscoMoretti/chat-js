@@ -3,6 +3,7 @@ import { definePluginItem } from "../define-item";
 export const modelPreferencesItem = definePluginItem(
   {
     name: "model-preferences",
+    preview: "sample",
     registryDependencies: [
       "button",
       "input",

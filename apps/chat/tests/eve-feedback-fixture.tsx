@@ -1,7 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 
-import { renderMessageAction } from "../components/message-action";
+import { renderMessageAction } from "../integrations/chat/message-action";
 import { MessageVoteActions } from "../chatjs/plugins/feedback/message-vote-actions";
 
 const states: {

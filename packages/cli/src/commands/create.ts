@@ -359,6 +359,7 @@ const writeConfiguration = async (
       `${JSON.stringify(packageJson, null, JSON_INDENT)}\n`
     );
     const { app, agent } = buildConfigTs({
+      product: web.product,
       appName: project.appName,
       appPrefix: project.appPrefix,
       appUrl: project.appUrl,
@@ -485,9 +486,9 @@ const printNextSteps = (
   logger.info("Fill in .env.local");
   logger.break();
   logger.log(formatEnvChecklist(envEntries));
-  for (const instruction of applications[
-    setup.plan.selection.app?.kind ?? "chat"
-  ].setup) {
+  const kind = setup.plan.selection.app?.kind ?? "chat";
+  const application = applications[kind];
+  for (const instruction of application.setup) {
     logger.log(`  ${instruction}`);
   }
   if ((setup.plan.selection.channels?.length ?? 0) > 0) {
@@ -514,7 +515,7 @@ const printNextSteps = (
   }
   logger.break();
   logger.info("Setup guide");
-  logger.log("  https://www.chatjs.dev/docs/quickstart");
+  logger.log(`  https://www.chatjs.dev/docs/core/${kind}`);
   logger.break();
 };
 
@@ -667,10 +668,7 @@ export const create = selectionCommand("create")
     "--agent-preset <name>",
     "Start with general, coding or research capabilities"
   )
-  .option(
-    "--project-template <name>",
-    "Start with the Factory Board project (factory)"
-  )
+  .option("--project-template <name>", "Start with the Board project (factory)")
   .option("--app-preset <code>", "App preset code; bypasses feature defaults")
   .option(
     "--recipe <path>",

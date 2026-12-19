@@ -1,5 +1,5 @@
 import React, { act, useState } from "react";
-import { useAttachmentPicker } from "@/chatjs/core/uploads/use-attachment-picker";
+import { useAttachmentPicker } from "@/chatjs/plugins/attachment-uploads/use-attachment-picker";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -26,9 +26,14 @@ test.each([false, true])(
       await Promise.resolve();
     });
     const Picker = () => {
-      const picker = useAttachmentPicker({ disabled, onFiles });
+      const element = React.useRef<HTMLDivElement>(null);
+      const picker = useAttachmentPicker({
+        target: element,
+        disabled,
+        onFiles,
+      });
       return (
-        <div {...picker.rootProps} data-testid="drop-target">
+        <div ref={element} data-testid="drop-target">
           <input {...picker.inputProps} />
           {disabled ? "Uploads disabled" : "Drop files here"}
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Funnel, Heart, Images, LayoutGrid } from "lucide-react";
-import Image from "next/image";
+import { GalleryTile } from "@/chatjs/plugins/image-gallery/gallery-tile";
 import { useRouter } from "next/navigation";
 import React, { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -72,37 +72,6 @@ const groupsFor = (items: readonly GalleryImage[], group: GalleryGroup) => {
   }
   return groups;
 };
-
-const ImageTile = ({
-  asset,
-  image: { url, extension },
-  onOpen,
-}: {
-  readonly asset: GalleryImage;
-  readonly image: ReturnType<typeof galleryPreview>;
-  readonly onOpen: () => void;
-}): React.JSX.Element => (
-  <button type="button" className="image-library-tile" onClick={onOpen}>
-    <span className="image-library-art" data-vector={extension === "svg"}>
-      <Image
-        src={url}
-        alt=""
-        unoptimized
-        fill
-        sizes="(max-width: 650px) 50vw, 25vw"
-      />
-      {asset.favorite && (
-        <span className="image-library-favorite" aria-label="Favorite">
-          <Heart fill="currentColor" size={12} />
-        </span>
-      )}
-    </span>
-    <span className="image-library-caption">
-      <span>{asset.name}</span>
-      <span className="text-muted-foreground uppercase">{extension}</span>
-    </span>
-  </button>
-);
 
 export const Gallery = ({
   items,
@@ -276,14 +245,28 @@ export const Gallery = ({
             <h2>{label}</h2>
             <div className="image-library-grid">
               {images.map((asset) => (
-                <ImageTile
+                <button
+                  type="button"
+                  className="image-library-tile"
                   key={asset.id}
-                  asset={asset}
-                  image={galleryPreview(asset.source, fileUrl)}
-                  onOpen={() => {
+                  onClick={() => {
                     setSelected(asset);
                   }}
-                />
+                >
+                  <GalleryTile
+                    name={asset.name}
+                    {...galleryPreview(asset.source, fileUrl)}
+                  >
+                    {asset.favorite && (
+                      <span
+                        className="image-library-favorite"
+                        aria-label="Favorite"
+                      >
+                        <Heart fill="currentColor" size={12} />
+                      </span>
+                    )}
+                  </GalleryTile>
+                </button>
               ))}
             </div>
           </section>

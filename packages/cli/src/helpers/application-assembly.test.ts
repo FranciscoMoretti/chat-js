@@ -100,7 +100,18 @@ test("Board can run a native worker without Factory while retaining its channel 
 test("repository permissions are never inferred from a workflow or a portable preset", () => {
   const board = { app: { kind: "board" } };
   const repository = "integration/board-repository";
+  const github = "integration/board-github";
+  expect(() =>
+    installationSelectionSchema.parse({ ...board, eve: [repository] })
+  ).toThrow("requires GitHub sync");
   const workflow = "instructions/board-workflow";
+  expect(agentCapability("chat", github).kind).toBe("unavailable");
+  expect(
+    resolveAgentCapabilities("board", {
+      eve: [repository, workflow],
+      agent: { defaultTools: false },
+    }).selected
+  ).toEqual([]);
   expect(() =>
     installationSelectionSchema.parse({ ...board, eve: [workflow] })
   ).toThrow("requires Repository sandbox");
@@ -113,13 +124,36 @@ test("repository permissions are never inferred from a workflow or a portable pr
   const project = installationSelectionSchema.parse({
     ...board,
     agent: { defaultTools: false },
-    eve: [repository, workflow],
+    eve: [github, repository, workflow],
   });
   expect(planApplication(project, "bun").capabilities.selected).toEqual([
+    github,
     repository,
     workflow,
   ]);
   expect(agentCapability("chat", "extension/agent-browser").kind).toBe(
     "native"
   );
+});
+
+test("Board Slack mirroring and direct EVE Slack are mutually exclusive", () => {
+  const app = { kind: "board" };
+  const mirror = "integration/board-slack";
+  for (const selection of [
+    { app, channels: ["slack"], eve: [mirror] },
+    { app, eve: [mirror, "channel/slack"] },
+  ]) {
+    expect(() => installationSelectionSchema.parse(selection)).toThrow(
+      "Slack sync"
+    );
+  }
+  const project = installationSelectionSchema.parse({
+    app,
+    eve: [mirror, "integration/board-github", "integration/board-repository"],
+    channels: ["teams"],
+  });
+  expect(planApplication(project, "bun").capabilities.selected).toContain(
+    mirror
+  );
+  expect(agentCapability("chat", mirror).kind).toBe("unavailable");
 });

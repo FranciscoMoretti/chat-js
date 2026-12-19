@@ -1,3 +1,4 @@
+import { desktopItem } from "../../../registry/src/plugins/desktop/manifest";
 import { factoryProject } from "../../../registry/project-templates";
 import { expect, it, spyOn } from "bun:test";
 import { rejects } from "node:assert/strict";
@@ -83,14 +84,21 @@ it("keeps explicit plugin flags separate from the default picker", async () => {
   });
 });
 
-it("configures the Factory worker through Board flags and the interactive tool picker", async () => {
+it("configures the Board worker through Board flags and the interactive tool picker", async () => {
   const initial = await createSelectionFromFlags(project.targetDir, {
     app: "board",
     disabledDefaultTool: ["tool/web_fetch"],
     eveItem: ["@chatjs/deep-research"],
   });
   expect(initial.agent?.disabledDefaultTools).toEqual(["tool/web_fetch"]);
-  expect(initial.plugins).toEqual(["search", "image-viewer", "video-viewer"]);
+  expect(initial.plugins).toEqual([
+    "search",
+    "image-viewer",
+    "video-viewer",
+    "attachment-uploads",
+    "reactions",
+    "device-notifications",
+  ]);
   expect(initial.app).toMatchObject({
     kind: "board",
     backend: "managed",
@@ -201,24 +209,24 @@ it("expands presets without a runtime mode or automatic repository access", asyn
   );
 });
 
-it("rejects unsupported Board agent and desktop flags before installation", async () => {
+it("resolves Board desktop flags and rejects unsupported agent settings", async () => {
   const board = { app: "board" } as const;
   const selection = await createSelectionFromFlags(project.targetDir, {
     ...board,
     agentConfig: { reasoning: "low", defaultTools: true, approval: "never" },
   });
   expect(selection.agent?.reasoning).toBe("low");
-  await rejects(
-    createSelectionFromFlags(project.targetDir, { ...board, electron: true }),
-    /The desktop companion requires a Chat app/u
-  );
-  await rejects(
-    createSelectionFromFlags(project.targetDir, {
-      ...board,
-      plugin: ["@chatjs/desktop"],
-    }),
-    /requires the conversation host/u
-  );
+  const electron = await createSelectionFromFlags(project.targetDir, {
+    ...board,
+    electron: true,
+  });
+  const explicit = await createSelectionFromFlags(project.targetDir, {
+    ...board,
+    plugin: ["@chatjs/desktop"],
+  });
+  expect(electron.plugins).not.toContain("desktop");
+  expect(electron.targets).toEqual(["electron"]);
+  expect(explicit.plugins).toContain("@chatjs/desktop");
   await rejects(
     createSelectionFromFlags(project.targetDir, {
       ...board,
@@ -278,6 +286,7 @@ it("selects one picker across registry addresses and can remove it in the menu",
 
 it("edits registry addresses consistently across plugin groups, platform choices and flags", async () => {
   const list = spyOn(registry, "listRegistryItems").mockResolvedValue([
+    desktopItem,
     {
       name: "team-bundle",
       type: "registry:item",
@@ -289,7 +298,6 @@ it("edits registry addresses consistently across plugin groups, platform choices
     "plugins",
     "Other plugins",
     "back",
-    "app",
     "platforms",
     "review",
     "create",
@@ -416,8 +424,9 @@ it("replays an interactive live EVE item and sign-in selection through the same 
     "agent",
     "other",
     "back",
-    "app",
+    "setup",
     "auth",
+    "back",
     "review",
     "create",
   ]) {
@@ -462,7 +471,7 @@ it("rejects mismatched app plugins from flags before staging", async () => {
   await rejects(
     createSelectionFromFlags(project.targetDir, {
       app: "board",
-      plugin: ["image-gallery"],
+      plugin: ["sharing"],
     }),
     /conversation host/u
   );

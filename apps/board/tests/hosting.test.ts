@@ -5,15 +5,15 @@ import {
 } from "../../../packages/registry/app-preset";
 import { installationSelectionSchema } from "../../../packages/registry/installation";
 import { application } from "../application.mts";
-import { boardMembership } from "../lib/board-membership";
+import { boardMembership } from "../lib/workspace/policy";
 
 const verified = (email: string) => ({ email, emailVerified: true });
 
-describe("Factory Board membership", () => {
+describe("Board membership", () => {
   const env: NodeJS.ProcessEnv = {
     NODE_ENV: "production",
-    FACTORY_OWNER_EMAIL: "owner@example.com",
-    FACTORY_MEMBER_EMAILS: " member@example.com, invited@example.com ",
+    BOARD_OWNER_EMAIL: "owner@example.com",
+    BOARD_MEMBER_EMAILS: " member@example.com, invited@example.com ",
   };
 
   test("requires an invitation or ownership and a verified email", () => {
@@ -22,6 +22,25 @@ describe("Factory Board membership", () => {
     expect(boardMembership(verified("outsider@example.com"), env)).toBeNull();
     expect(
       boardMembership({ email: "owner@example.com", emailVerified: false }, env)
+    ).toBeNull();
+  });
+
+  test("live decisions require verification, override seeds and preserve the owner", () => {
+    expect(
+      boardMembership(verified("member@example.com"), env, false)
+    ).toBeNull();
+    expect(boardMembership(verified("owner@example.com"), env, false)).toBe(
+      "owner"
+    );
+    expect(boardMembership(verified("invitation@example.com"), env, true)).toBe(
+      "member"
+    );
+    expect(
+      boardMembership(
+        { email: "invitation@example.com", emailVerified: false },
+        env,
+        true
+      )
     ).toBeNull();
   });
 

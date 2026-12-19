@@ -53,7 +53,7 @@ const editLocalCapabilities = async (selection: InstallationSelection) => {
   if (capabilities !== undefined) {
     const policy = capabilityPolicy(app);
     const missing = capabilities.flatMap(
-      (id) => policy.dependencyIssue(id, capabilities) ?? []
+      (id) => policy.dependencyIssue(id, capabilities, selection.channels) ?? []
     );
     if (missing.length) {
       log.warn(missing.join(" "));
@@ -414,6 +414,16 @@ export const editAgent = async (
         selection.channels ?? []
       );
       if (channels !== undefined) {
+        const policy = capabilityPolicy(selection.app?.kind ?? "chat");
+        const conflicts = channels.flatMap(
+          (channel) =>
+            policy.dependencyIssue(`channel/${channel}`, selection.eve ?? []) ??
+            []
+        );
+        if (conflicts.length) {
+          log.warn(conflicts.join(" "));
+          continue;
+        }
         selection.channels = projectChannelIds.filter((channel) =>
           channels.includes(channel)
         );

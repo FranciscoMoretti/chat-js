@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 
 import { db } from "./db/client";
-import { factoryBoardAccount } from "./account-schema";
+import { boardAccounts } from "./account-schema";
 
 interface Account {
   id: string;
@@ -30,26 +30,26 @@ const newHandle = (account: Account): string => {
 export const boardAccount = async (account: Account) => {
   const find = async () => {
     const rows = await db
-      .select({ handle: factoryBoardAccount.handle })
-      .from(factoryBoardAccount)
-      .where(eq(factoryBoardAccount.userId, account.id))
-      .limit(1);
+      .select({ handle: boardAccounts.handle })
+      .from(boardAccounts)
+      .where(eq(boardAccounts.userId, account.id));
     return rows.at(0);
   };
   let identity = await find();
   if (!identity) {
     await db
-      .insert(factoryBoardAccount)
+      .insert(boardAccounts)
       .values({ userId: account.id, handle: newHandle(account) })
-      .onConflictDoNothing({ target: factoryBoardAccount.userId });
+      // Concurrent first requests can conflict on either the user ID or its derived handle.
+      .onConflictDoNothing();
     identity = await find();
     if (!identity) {
       throw new Error("Could not bind the Board account.");
     }
   }
   const image =
-    account.image !== null &&
     account.image !== undefined &&
+    account.image !== null &&
     account.image !== ""
       ? URL.parse(account.image)
       : null;

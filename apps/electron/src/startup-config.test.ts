@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beforeAll, expect, mock, test } from "bun:test";
 import path from "node:path";
 import { Script } from "node:vm";
@@ -15,10 +16,14 @@ const branding = {
 const devUrl = "http://localhost:3000";
 const overrideUrl = "https://override.example.test";
 let startup: Script;
+let config: Script;
 
 beforeAll(async () => {
   const result = await Bun.build({
-    entrypoints: [path.join(import.meta.dir, "lib/auth-client.ts")],
+    entrypoints: [
+      path.join(import.meta.dir, "lib/auth-client.ts"),
+      path.join(import.meta.dir, "config.ts"),
+    ],
     external: [
       "@better-auth/electron/client",
       "@better-auth/electron/storage",
@@ -41,7 +46,86 @@ beforeAll(async () => {
   });
   expect(result.success).toBe(true);
   startup = new Script(await result.outputs[0].text());
+  config = new Script(await result.outputs[1].text());
 });
+
+const runStartup = ({
+  isPackaged,
+  nodeEnv,
+  configuredUrl,
+  encryption = true,
+  backend = "unknown",
+  platform = "darwin",
+}: Readonly<{
+  isPackaged: boolean;
+  nodeEnv?: string;
+  configuredUrl?: string;
+  encryption?: boolean;
+  backend?: string;
+  platform?: string;
+}>) => {
+  const stored = new Map<string, unknown>();
+  const protectedStorage = {
+    getItem: mock((key: string) => stored.get(key) ?? null),
+    setItem: mock((key: string, value: unknown) => stored.set(key, value)),
+  };
+  const storage = mock(() => protectedStorage);
+  const safeStorage = {
+    isEncryptionAvailable: mock(() => encryption),
+    getSelectedStorageBackend: mock(() => backend),
+  };
+  const createAuthClient = mock(
+    (_options: Readonly<{ baseURL: string }>) => ({})
+  );
+  const electronClient = mock(
+    (
+      options: Readonly<{
+        signInURL: string;
+        storage: Readonly<{
+          getItem: (key: string) => unknown;
+          setItem: (key: string, value: unknown) => void;
+        }>;
+      }>
+    ) => options
+  );
+  const modules = new Map<string, unknown>([
+    ["node:crypto", { createHash }],
+    ["../branding.json", branding],
+    ["better-auth/client", { createAuthClient }],
+    ["@better-auth/electron/client", { electronClient }],
+    ["@better-auth/electron/storage", { storage }],
+    ["electron", { app: { isPackaged }, safeStorage }],
+  ]);
+
+  const missing = (_signedIn?: boolean): boolean => {
+    throw new Error(`Missing session helper on ${platform}`);
+  };
+  const runtime = {
+    exports: { canRestoreSession: missing, rememberSession: missing },
+  };
+  startup.runInNewContext({
+    module: runtime,
+    process: {
+      platform,
+      env: { ELECTRON_APP_URL: configuredUrl, NODE_ENV: nodeEnv },
+    },
+    require: (request: string) => {
+      if (!modules.has(request)) {
+        throw new Error(`Unexpected startup dependency: ${request}`);
+      }
+      return modules.get(request);
+    },
+  });
+
+  return {
+    createAuthClient,
+    electronClient,
+    protectedStorage,
+    storage,
+    safeStorage,
+    runtime,
+  };
+};
 
 test.each([
   {
@@ -66,11 +150,11 @@ test.each([
     expectedUrl: devUrl,
   },
   {
-    name: "packaged launch honors the configured URL",
+    name: "packaged launch ignores the developer URL override",
     isPackaged: true,
     nodeEnv: "development",
     configuredUrl: overrideUrl,
-    expectedUrl: overrideUrl,
+    expectedUrl: branding.appUrl,
   },
   {
     name: "unpackaged launch honors the configured URL",
@@ -80,42 +164,17 @@ test.each([
     expectedUrl: overrideUrl,
   },
 ])("$name", ({ isPackaged, nodeEnv, configuredUrl, expectedUrl }) => {
-  const protectedStorage = { getItem: mock(() => null), setItem: mock() };
-  const storage = mock(() => protectedStorage);
-  const safeStorage = { isEncryptionAvailable: () => true };
-  const createAuthClient = mock(
-    (_options: Readonly<{ baseURL: string }>) => ({})
-  );
-  const electronClient = mock(
-    (
-      options: Readonly<{
-        signInURL: string;
-        storage: Readonly<{
-          getItem: (key: string) => unknown;
-          setItem: (key: string, value: unknown) => void;
-        }>;
-      }>
-    ) => options
-  );
-  const modules = new Map<string, unknown>([
-    ["../branding.json", branding],
-    ["better-auth/client", { createAuthClient }],
-    ["@better-auth/electron/client", { electronClient }],
-    ["@better-auth/electron/storage", { storage }],
-    ["electron", { app: { isPackaged }, safeStorage }],
-  ]);
-
-  startup.runInNewContext({
-    module: { exports: {} },
-    process: { env: { ELECTRON_APP_URL: configuredUrl, NODE_ENV: nodeEnv } },
-    require: (request: string) => {
-      if (!modules.has(request)) {
-        throw new Error(`Unexpected startup dependency: ${request}`);
-      }
-      return modules.get(request);
-    },
+  const {
+    createAuthClient,
+    electronClient,
+    storage,
+    safeStorage,
+    protectedStorage,
+  } = runStartup({
+    isPackaged,
+    nodeEnv,
+    configuredUrl,
   });
-
   const [[{ baseURL }]] = createAuthClient.mock.calls;
   const [[plugin]] = electronClient.mock.calls;
   expect(baseURL).toBe(expectedUrl);
@@ -123,7 +182,15 @@ test.each([
   expect(safeStorage.isEncryptionAvailable()).toBe(isPackaged);
   if (isPackaged) {
     expect(storage).toHaveBeenCalledTimes(1);
-    expect(plugin.storage).toBe(protectedStorage);
+    expect(storage).toHaveBeenCalledWith({
+      configName: `session-${createHash("sha256").update(expectedUrl).digest("hex")}`,
+    });
+    plugin.storage.setItem("session", "encrypted");
+    expect(protectedStorage.setItem).toHaveBeenCalledWith(
+      "session",
+      "encrypted"
+    );
+    expect(safeStorage.getSelectedStorageBackend).not.toHaveBeenCalled();
   } else {
     expect(storage).not.toHaveBeenCalled();
     expect(plugin.storage.getItem("session")).toBeNull();
@@ -131,3 +198,91 @@ test.each([
     expect(plugin.storage.getItem("session")).toBe("local-session");
   }
 });
+
+test.each([
+  {
+    platform: "linux",
+    backend: "basic_text",
+    encryption: true,
+    persistent: false,
+  },
+  {
+    platform: "linux",
+    backend: "unknown",
+    encryption: true,
+    persistent: false,
+  },
+  {
+    platform: "linux",
+    backend: "gnome_libsecret",
+    encryption: true,
+    persistent: true,
+  },
+  {
+    platform: "linux",
+    backend: "kwallet6",
+    encryption: true,
+    persistent: true,
+  },
+  {
+    platform: "linux",
+    backend: "gnome_libsecret",
+    encryption: false,
+    persistent: false,
+  },
+  {
+    platform: "win32",
+    backend: "unknown",
+    encryption: false,
+    persistent: false,
+  },
+])(
+  "packaged $platform $backend encryption=$encryption keeps credentials on disk=$persistent",
+  ({ platform, backend, encryption, persistent }) => {
+    const { electronClient, protectedStorage, safeStorage, runtime } =
+      runStartup({ platform, backend, encryption, isPackaged: true });
+    const [[plugin]] = electronClient.mock.calls;
+    const { canRestoreSession, rememberSession } = runtime.exports;
+    expect(canRestoreSession()).toBe(false);
+    expect(safeStorage.isEncryptionAvailable).not.toHaveBeenCalled();
+    protectedStorage.setItem("session", "prior");
+    expect(plugin.storage.getItem("session")).toBe(persistent ? "prior" : null);
+    plugin.storage.setItem("session", "current");
+    rememberSession(true);
+    expect(canRestoreSession()).toBe(persistent);
+    expect(plugin.storage.getItem("session")).toBe("current");
+    expect(protectedStorage.getItem("session")).toBe(
+      persistent ? "current" : "prior"
+    );
+    rememberSession(false);
+    expect(canRestoreSession()).toBe(false);
+  }
+);
+
+test.each([
+  { platform: "darwin", isPackaged: true, allowed: true },
+  { platform: "win32", isPackaged: true, allowed: true },
+  { platform: "linux", isPackaged: true, allowed: false },
+  { platform: "win32", isPackaged: false, allowed: false },
+])(
+  "updater checks for $platform packaged=$isPackaged require an explicit release feed",
+  ({ platform, isPackaged, allowed }) => {
+    const configured = (updateRepository?: string) => {
+      const loaded: { exports: Record<string, unknown> } = { exports: {} };
+      config.runInNewContext({
+        module: loaded,
+        process: {
+          platform,
+          env: { DESKTOP_UPDATE_REPOSITORY: "evil/launch-override" },
+        },
+        require: (id: string) =>
+          id === "electron"
+            ? { app: { isPackaged } }
+            : { ...branding, updateRepository },
+      });
+      return loaded.exports.UPDATE_REPOSITORY;
+    };
+    expect(configured()).toBeUndefined();
+    expect(configured("team/board")).toBe(allowed ? "team/board" : undefined);
+  }
+);

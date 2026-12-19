@@ -9,7 +9,7 @@ export default defineTool({
     "In the loopback Factory demonstration, read the safe test repository's README.md.",
   inputSchema: z.object({}),
   async execute() {
-    const fixture = process.env.FACTORY_FIXTURE_REPO;
+    const fixture = process.env.BOARD_FIXTURE_REPO;
     if (!isLocalBoardServer() || fixture === undefined || fixture === "") {
       return "The local policy fixture is unavailable.";
     }

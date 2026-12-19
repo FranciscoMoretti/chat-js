@@ -5,7 +5,13 @@ description: "Create a ChatJS app with the beta CLI, connect PostgreSQL and a mo
 
 Use the `beta` CLI tag for ChatJS 1.0. APIs and generated source can change during the beta.
 
-## 1. Create the app
+## Choose your starting point
+
+- **[Chat](/core/chat)** gives each user a private conversation history. Follow the steps below for your first saved chat.
+- **[Board](/core/board)** gives a team one shared workspace. Follow the [Board quickstart](/core/board#create-a-workspace) for Bun, backend selection, workspace access and your first agent mention.
+- **[Agent only](/cli/create#examples)** runs EVE without a web application. Choose this for a bot that works through a messaging channel.
+
+## 1. Create Chat
 
 Install Node.js 24 or newer. This walkthrough uses npm. Have a PostgreSQL database ready, with a direct or session connection for local workflows. You will also need access to your chosen AI gateway and credentials for at least one OAuth provider.
 
@@ -15,7 +21,7 @@ cd my-app
 cp .env.example .env.local
 ```
 
-Choose **Create with current settings** to review the defaults. Menu sections match the [app builder](https://www.chatjs.dev/create). Open **Setup** to change the model gateway, file storage, or sign-in providers. The defaults include Vercel Blob, so you can choose temporary file storage in Setup if you do not need persistent files.
+Choose **Create with current settings** to review the defaults. In the [app builder](https://www.chatjs.dev/create), choose your gateway in **Agent**, sign-in providers in **Setup → Authentication**, and hosting and file storage in **Setup**. The defaults include Vercel Blob, so you can choose temporary file storage in Setup if you do not need persistent files.
 
 ## 2. Configure your services
 

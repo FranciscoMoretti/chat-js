@@ -2,8 +2,10 @@
   "contractVersion": 3,
   "id": "ai-titles",
   "kind": "plugin",
+  "requiresHost": "conversation",
   "files": [
     "chatjs/plugins/ai-titles/conversation/lifecycle.ts",
-    "chatjs/plugins/ai-titles/generate-title.ts"
+    "chatjs/plugins/ai-titles/generate-title.ts",
+    "chatjs/plugins/ai-titles/title-model.ts"
   ]
 }

@@ -3,32 +3,34 @@ title: Desktop Distribution
 description: "Package the Electron companion for your hosted ChatJS app, apply your branding, and prepare platform-specific installers and automatic updates."
 ---
 
-Install and configure the [Desktop plugin](/plugins/desktop) before packaging. The Electron companion loads your hosted ChatJS app. Set the deployed app URL and use matching app identity and protocol settings in both builds.
+Add the [Electron companion](/plugins/desktop) with `bunx chat-js@beta add --electron` in Chat or Board and deploy the web app first. The companion loads your hosted app. It needs a reachable server for authentication, messages, files and agent replies.
 
-The [ChatJS release history](https://github.com/FranciscoMoretti/chat-js/releases) contains reference-app installers. The instructions below package your own application.
+## Board beta builds
+
+For the reference Board, open **Actions → Publish Desktop Artifacts → Run workflow** in the ChatJS repository. Choose **board** and supply the HTTPS origin of your deployed Board. For example, use `https://board.example.com` without a login or thread path. The hosted app must include Desktop and use the reference `board` protocol prefix.
+
+Download the `board-unsigned-*` artifacts from the workflow run. The workflow builds macOS universal, Windows x64 and Linux x64 packages for testing. It skips release tags, publication and automatic updates for Board. A successful build alone does not establish that the app has been signed or tested on each OS.
+
+If you changed the app name or protocol prefix, package your own companion using the steps below. Chat reference releases and your Board installation have separate app identities and sign-in schemes.
 
 ## Auto-Updates
 
-The desktop integration uses `update-electron-app` with a public GitHub repository. Before packaging, set `repository.url` in `electron/package.json` to your own public release repository, replacing the scaffold's placeholder owner and repository:
+Automatic updates are off by default. To opt in, set `DESKTOP_UPDATE_REPOSITORY` at build time to the exact public GitHub repository you control for this app. Use a dedicated repository for each app and update channel. An app distributed under one identity should never consume another app's releases.
 
-```json title="electron/package.json"
-{
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/your-org/your-app.git"
-  }
-}
+```bash
+cd electron
+DESKTOP_UPDATE_REPOSITORY=your-org/board-desktop bun run make:mac
 ```
 
-Packaged macOS and Windows builds use that repository for update discovery. Before building each release, increment `version` in `electron/package.json` and match the release tag to that packaged version. For example, set `version` to `1.2.3`, then build and publish under `v1.2.3`. Publish the required update artifacts alongside your installers, following the [update service's asset naming conventions](https://github.com/electron/update.electronjs.org#asset-naming-convention). The service skips drafts, prereleases, and package-scoped tags such as `@chat-js/electron@0.3.2`.
+The companion embeds the repository at build time. Changing the launch environment cannot redirect an installed build to a different feed. Before each release, increment `version` in `electron/package.json` and match the release tag to that packaged version. For example, use `v1.2.3` for version `1.2.3`. Follow the [update service's asset naming conventions](https://github.com/electron/update.electronjs.org#asset-naming-convention). ChatJS package-scoped release tags are unsuitable for this feed.
 
-macOS builds must be signed for automatic updates. On Windows, install the app through the Squirrel.Windows installer produced by `bun run make:win`. Running the output of `bun run package` directly does not provide the Squirrel installation required for updates. Linux has no built-in support for this updater. Distribute Linux updates through a package repository or have users install the new `.deb` or `.rpm` manually. See [Electron's platform requirements](https://www.electronjs.org/docs/latest/api/auto-updater).
+macOS updates require a signed app. On Windows, test the installation produced by the Squirrel.Windows installer. Linux updates use your package repository or a new `.deb` or `.rpm`. See [Electron's platform requirements](https://www.electronjs.org/docs/latest/api/auto-updater).
 
 ## Customization
 
 ### App icon
 
-Replace `electron/icon.png` with your own 512x512 PNG, then regenerate the platform-specific assets:
+Replace `electron/icon.png` with your own 512×512 PNG, then regenerate the platform-specific assets.
 
 ```bash
 cd electron
@@ -37,17 +39,19 @@ bun run generate-icons
 
 ### App name, scheme, and production URL
 
-Edit `app.config.ts` in your project root:
+Set these fields in the default export of your root `app.config.ts`. Keep your other configuration, including the Board application export.
 
 ```ts
-const config = {
+export default {
   appName: "My App",
   appPrefix: "myapp",
   appUrl: "https://my-app.vercel.app",
 };
 ```
 
-Before each build, the Electron prebuild step writes a `branding.json` file from those values and the plugin's `protocol.ts`. The native runtime imports this generated configuration instead of web-app modules. Rebuild after changing these settings.
+Choose a unique name for the local app profile and a lowercase protocol prefix. Use a bare HTTPS origin. Loopback HTTP is available for local testing. The prebuild writes `electron/branding.json` from these values and the plugin's `protocol.ts`. Rebuild after changing them.
+
+CI can set `DESKTOP_APP_NAME`, `DESKTOP_APP_PREFIX` and `DESKTOP_ORIGIN` before the build. Match the values to the web deployment. The development override `ELECTRON_APP_URL` has no effect on an installed build. The packaged archive includes the bundled scripts, icon, branding and package manifest. Keep credentials out of these files.
 
 Set `author` in `electron/package.json` to supply the Windows installer author and Debian package maintainer. Use `electron/forge.config.ts` for packaging-specific settings. Keep the app identity and URL in `app.config.ts` so protocol registration, authentication callbacks, and packaged builds use the same values.
 
@@ -79,7 +83,7 @@ Produces the `.exe` installer and update artifacts.
 
 ### Linux
 
-Use a Linux host. The [Debian maker](https://js.electronforge.io/modules/_electron-forge_maker-deb.html) requires `fakeroot` and `dpkg`. The [RPM maker](https://js.electronforge.io/modules/_electron-forge_maker-rpm.html) requires `rpm` or `rpm-build`. On Debian or Ubuntu:
+Use a Linux host. The [Debian maker](https://js.electronforge.io/modules/_electron-forge_maker-deb.html) requires `fakeroot` and `dpkg`. The [RPM maker](https://js.electronforge.io/modules/_electron-forge_maker-rpm.html) requires `rpm` or `rpm-build`. Install the dependencies on Debian or Ubuntu before running the Linux maker.
 
 ```bash
 sudo apt-get install fakeroot dpkg rpm
@@ -89,22 +93,16 @@ bun run make:linux
 
 Produces `.deb` and `.rpm` packages.
 
-To test the packaged app without an installer, use:
+To test a local package without an installer, run the following command from `electron/`.
 
 ```bash
 bun run package
 ```
 
-## macOS Distribution Notes
+## Public release checklist
 
-For public macOS distribution outside the App Store, you will usually want:
-
-- code signing
-- notarization
-- a stable bundle identifier and install path
-
-The scaffold includes a starter `electron/entitlements.mac.plist`. Configure signing in `electron/forge.config.ts` to use that file. Signing and notarization also require your Apple Developer credentials and CI setup.
-
-## Release automation
-
-Configure publishing for your repository and distribution targets. If you use the default update service, publish SemVer tags such as `v1.2.3` and verify that an older installation discovers the new release.
+- Sign and notarize the macOS app with your release identity. Configure `electron/forge.config.ts` and review the starter entitlements in `electron/entitlements.mac.plist`.
+- Sign your Windows installer and executable. Verify the publisher on a clean machine. See [Forge code signing](https://www.electronforge.io/guides/code-signing).
+- Verify Linux package provenance and test the registered link handler after installing each package.
+- On each supported platform, test installation, browser sign-in, opening a thread from a link, a private download, sign-out, relaunch and uninstall. For Board, also revoke membership and confirm the desktop session loses access.
+- If you enable updates, install an older signed version and verify it discovers and installs the intended release before distributing publicly.

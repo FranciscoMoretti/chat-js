@@ -1,3 +1,4 @@
+import { pluginSelector } from "../../../packages/registry/plugin-integrations";
 import { z } from "zod";
 import {
   eveCompositionIssue,
@@ -173,6 +174,22 @@ const fetchItemMetadata = async (
   }
 };
 
+const queueDependencies = (
+  metadata: InstallationCatalogItem,
+  visited: Set<string>,
+  queued: ItemQueue
+) => {
+  for (const dependency of metadata.dependencies) {
+    if (
+      dependency.startsWith("https://") &&
+      !visited.has(dependency) &&
+      !queued.has(dependency)
+    ) {
+      queued.set(dependency, undefined);
+    }
+  }
+};
+
 const collectMetadata = async (
   source: RegistrySource,
   title: string,
@@ -223,21 +240,17 @@ const collectMetadata = async (
         continue;
       }
       try {
+        // The index lists the concrete descriptors Create can display per app.
+        if (pluginSelector(item.meta?.chatjs)) {
+          continue;
+        }
         const metadata = chatjsItem(source, title, address, item);
         // Storage providers are selected from the Files SDK catalog, even for mixed indexes.
         if (metadata.definition?.kind === "storage") {
           continue;
         }
         chatjs.set(address, metadata);
-        for (const dependency of metadata.dependencies) {
-          if (
-            dependency.startsWith("https://") &&
-            !visited.has(dependency) &&
-            !queued.has(dependency)
-          ) {
-            queued.set(dependency, undefined);
-          }
-        }
+        queueDependencies(metadata, visited, queued);
       } catch {
         skipped += 1;
       }

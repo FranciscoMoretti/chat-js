@@ -4,6 +4,7 @@ export {
   ArrowRight,
   ArrowUp,
   ArrowUpIcon,
+  Bell,
   BookOpen,
   Braces,
   Brain,

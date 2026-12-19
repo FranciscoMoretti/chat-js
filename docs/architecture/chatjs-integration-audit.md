@@ -1,5 +1,23 @@
 # ChatJS integration audit
 
+## Board launch integration with main, 19 December 2026
+
+After integrating `f8c258c12`, the [ownership check](../../packages/registry/scripts/ownership.ts) reported the following import pairs. Each row describes a separate installation.
+
+| Profile | Core to installed | Installed to core | Between installed items | Private pairs / symbols |
+| --- | --: | --: | --: | --: |
+| Chat reference app | 63 | 497 | 71 | 0 / 0 |
+| Board reference app | 10 | 45 | 7 | 0 / 0 |
+| Board with all 13 compatible plugins | 22 | 102 | 15 | 0 / 0 |
+
+The first two profiles run in `bun architecture:inventory --check`. For the third, a one-off check overlaid the registry generator’s output on a temporary copy of Board, included the shared UI primitives, and ran the same import classification. All three had zero unresolved files, unclassified imports and stale exceptions.
+
+**Boundary changes.** The expanded profile initially flagged seven imports. Feedback moved database access into its [query module](../../packages/registry/src/plugins/feedback/integrations/board/board-queries.ts). The [Board server API](../../apps/docs/reference/plugin-api.mdx#board-slots) now documents membership, body parsing and thread reads. Only the shared [generation integration](../../packages/registry/src/integrations/board/generation-queries.ts) gets the Board model resolver. [Policy tests](../../packages/registry/src/file-ownership.test.ts) check that an ordinary plugin route cannot import that resolver or the raw database and that browser code cannot reach the Board server APIs.
+
+**Runtime evidence.** The [packed Board test](../../packages/cli/test/board/run.ts) removed Feedback, AI Titles and Follow-up Suggestions, rendered the existing thread, then reinstalled them against the same database. The saved vote and suggestions returned without another suggestion request to the fixture model. Revoking membership during generation returned 403 and prevented publication. Separate [isolated installs](../../packages/cli/test/board/plugin-selection.ts) exercised those three plugins and Desktop from empty Board projects. The desktop lifecycle also checked that reinstallation preserves edited Electron files.
+
+**Limits.** The expanded profile checks imports in one combination. The packed tests use a local registry, development sessions, PostgreSQL and a model fixture. Live services and signed native packages remain separate [release checks](../maintainers/board-release.md).
+
 ## Optional behavior in both directions, 19 December 2026
 
 The baseline below is the shared working tree at the start of this pass. Other work had already changed it since the file-reference checkpoint. The comparison counts a pair once per importing file and target module, and a binding once per target module and symbol.

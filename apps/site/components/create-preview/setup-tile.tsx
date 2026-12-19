@@ -6,8 +6,6 @@ import {
 } from "@/vendor/shadcn-create/styles/base-nova/ui/field";
 
 export const setupTileGrid = "create-choices grid gap-3";
-export const setupTileControl =
-  "absolute! end-4 top-4 size-4! max-w-4! min-w-4!";
 
 export const SetupTile = ({
   title,
@@ -18,7 +16,7 @@ export const SetupTile = ({
   action,
 }: {
   readonly title: string;
-  readonly caption: string;
+  readonly caption?: string;
   readonly controlId: string;
   readonly control: ReactNode;
   readonly visual: ReactNode;
@@ -33,16 +31,18 @@ export const SetupTile = ({
         orientation="horizontal"
         className="relative h-full min-w-0 items-start gap-3"
       >
-        {control}
         {visual}
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1">
           <FieldTitle className="text-sm leading-5 break-words">
             {title}
           </FieldTitle>
-          <p className="text-muted-foreground text-[13px] leading-5 font-normal">
-            {caption}
-          </p>
+          {caption !== undefined && (
+            <p className="text-muted-foreground text-[13px] leading-5 font-normal">
+              {caption}
+            </p>
+          )}
         </div>
+        <span className="create-choice-controls">{control}</span>
       </Field>
     </FieldLabel>
     {action}

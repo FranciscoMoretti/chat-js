@@ -277,10 +277,10 @@ try {
   await presetDialog.getByRole("button", { name: "Open", exact: true }).click();
   await waitForPreset(beforeShuffle);
 
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   const panel = page.getByRole("region", { name: "Configure your app" });
   await panel
-    .getByRole("checkbox", { name: "Attachment Uploads", exact: true })
+    .getByRole("checkbox", { name: "Attachment uploads", exact: true })
     .check();
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await page

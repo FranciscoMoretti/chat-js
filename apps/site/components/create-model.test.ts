@@ -118,7 +118,14 @@ void test("Board exports the backend and optional Search as one app preset", () 
   assert.equal(managed.app?.kind, "board");
   assert.equal(managed.app.backend, "managed");
   assert.equal(managed.gateway, "vercel");
-  assert.deepEqual(managed.plugins, ["search", "image-viewer", "video-viewer"]);
+  assert.deepEqual(managed.plugins, [
+    "search",
+    "image-viewer",
+    "video-viewer",
+    "attachment-uploads",
+    "reactions",
+    "device-notifications",
+  ]);
   assert.equal(postgres.app?.kind, "board");
   assert.equal(postgres.app.backend, "postgres");
   assert.equal(postgres.gateway, "openai-compatible");

@@ -102,11 +102,8 @@ const configureWebAppScripts = (scripts: ScriptMap): void => {
   scripts.dev = "tsx scripts/check-env.ts && next dev";
   scripts["dev:supervise"] =
     "tsx --env-file-if-exists=.env.local scripts/dev-supervisor.mts";
-  scripts["dev:inspect"] = "tsx scripts/check-env.ts && next dev --inspect";
   scripts.build =
     "tsx lib/db/migrate.ts --deployment && tsx scripts/build-eve.ts --next-host && next build";
-  scripts.prod =
-    "tsx scripts/check-env.ts && tsx lib/db/migrate.ts && tsx scripts/build-eve.ts --next-host && next build && next start";
   scripts.lint =
     "next typegen . && ultracite check . --type-aware --report-unused-disable-directives-severity error";
   scripts.format = "oxfmt --write .";
@@ -117,6 +114,9 @@ const configureWebAppScripts = (scripts: ScriptMap): void => {
 
 const normalizeChatAppScripts = (scripts: ScriptMap): void => {
   configureWebAppScripts(scripts);
+  scripts["dev:inspect"] = "tsx scripts/check-env.ts && next dev --inspect";
+  scripts.prod =
+    "tsx scripts/check-env.ts && tsx lib/db/migrate.ts && tsx scripts/build-eve.ts --next-host && next build && next start";
   for (const name of Object.keys(scripts)) {
     if (
       name.startsWith("db:branch:") ||

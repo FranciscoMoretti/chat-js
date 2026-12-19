@@ -11,7 +11,8 @@ const SUCCESS_EXIT_CODE = 0;
 export const run = async (
   cwd: string,
   command: readonly string[],
-  timeoutMs = DEFAULT_TIMEOUT_MS
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  env = process.env
 ): Promise<void> => {
   const { promise, resolve, reject } = Promise.withResolvers<undefined>();
   const started = Date.now();
@@ -26,6 +27,7 @@ export const run = async (
     {
       cwd,
       detached: grouped,
+      env,
       stdio: ["ignore", "pipe", "pipe"],
     }
   );

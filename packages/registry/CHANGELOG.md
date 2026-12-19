@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.23
+
+Share Search, uploads, file viewers, Markdown extensions, private Feedback, AI Titles, Follow-up Suggestions and Desktop across Chat and Board. Declare app integrations in registry metadata. Pair with `chat-js@1.0.0-beta.15`.
+
 ## 0.2.0-beta.22
 
 Declare starter infrastructure and channel requirements and publish a versioned Markdown report contract for Deep Research. Pair with `chat-js@1.0.0-beta.14`.

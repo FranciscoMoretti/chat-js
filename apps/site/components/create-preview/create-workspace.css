@@ -748,7 +748,7 @@
   pointer-events: none;
   z-index: -1;
   background: var(--foreground);
-  opacity: 0.26;
+  opacity: var(--choice-contour-opacity);
   mask:
     linear-gradient(to left, #000, transparent),
     url("/home/blocks/contours.webp") top right / 100% auto no-repeat;
@@ -756,6 +756,17 @@
 }
 :is(.create-root, .create-agent-search) .create-choice:hover {
   border-color: var(--choice-ink);
+}
+/* Center controls on the first line, even when the title or description wraps. */
+.create-choice-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 1.25rem;
+  gap: 6px;
+}
+.create-choice-controls :is([role="radio"], [role="checkbox"]) {
+  margin-block: 0;
 }
 .create-choice [role="checkbox"] {
   border-radius: 2px;
@@ -772,14 +783,15 @@
   .create-choices
   .create-choice
   > [data-slot="field"] {
-  padding: 16px 44px 16px 16px;
+  padding: 16px;
   align-items: flex-start;
   min-height: 78px;
 }
 .create-root .create-plugin-choice {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 6px;
   padding: 13px 12px;
   margin-top: 9px;
 }
@@ -787,10 +799,12 @@
   cursor: pointer;
 }
 .create-plugin-description {
+  grid-column: 1 / -1;
   color: var(--carbon-muted);
   font-size: 12px;
   line-height: 1.5;
-  margin: 4px 0 0 24px;
+  margin: 4px 0 0;
+  margin-inline-start: 24px;
 }
 @container (max-width:660px) {
   .create-editor-body {
@@ -947,10 +961,6 @@
 .create-editor-body .builder-worker-settings {
   align-content: start;
   gap: 16px;
-}
-.create-root .create-plugin-choice [role="checkbox"] {
-  position: relative;
-  top: 2px;
 }
 @media (width < 520px), (max-width: 760px) and (height > 600px) {
   .create-stage .create-fold {

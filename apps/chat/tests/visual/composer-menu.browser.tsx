@@ -60,6 +60,11 @@ vi.mock("@/integrations/chat/uploads", async () => {
   };
   return {
     attachmentUploads: {
+      get usePicker() {
+        return state.uploadsInstalled
+          ? attachmentUploads.usePicker
+          : () => null;
+      },
       useUploads: useFixtureUploads,
     },
   };

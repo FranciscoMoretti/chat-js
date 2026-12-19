@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   APP_SCHEME,
   APP_URL,
@@ -30,7 +31,44 @@ const memoryStorage = (): {
   };
 };
 
-const electronAuthStorage = app.isPackaged ? storage() : memoryStorage();
+// Two deployments can share an app name. Never transfer their native cookies.
+const originKey = createHash("sha256").update(APP_URL).digest("hex");
+const sessionFile = app.isPackaged
+  ? storage({ configName: `session-${originKey}` })
+  : undefined;
+const volatileSession = memoryStorage();
+
+// Electron can report encryption available with a hardcoded password on Linux.
+// Check lazily: before app readiness the selected backend is still unknown.
+const protectedSession = (): ReturnType<typeof storage> | undefined => {
+  if (!sessionFile || !safeStorage.isEncryptionAvailable()) {
+    return undefined;
+  }
+  if (process.platform === "linux") {
+    const backend = safeStorage.getSelectedStorageBackend();
+    if (backend === "unknown" || backend === "basic_text") {
+      return undefined;
+    }
+  }
+  return sessionFile;
+};
+const electronAuthStorage = {
+  getItem: (key: string): unknown =>
+    (protectedSession() ?? volatileSession).getItem(key),
+  setItem: (key: string, value: unknown): void => {
+    (protectedSession() ?? volatileSession).setItem(key, value);
+  },
+};
+
+// Read the marker first so signed-out launches never prompt for keychain access.
+export const canRestoreSession = () =>
+  sessionFile?.getItem("signedIn") === true && protectedSession() !== undefined;
+export const rememberSession = (signedIn: boolean) => {
+  sessionFile?.setItem(
+    "signedIn",
+    signedIn && protectedSession() !== undefined
+  );
+};
 
 const electronAuthClient = createAuthClient({
   baseURL: APP_URL,

@@ -1,6 +1,5 @@
 import { defineState } from "eve/context";
 import { defineHook } from "eve/hooks";
-import { start } from "eve/workflow/api";
 import { publishBoardAnswer } from "./publish-answer";
 import { boardReport, reportDestination } from "./report";
 
@@ -49,7 +48,7 @@ export const reportHook = (producers: readonly string[]) =>
             getSandbox: async () => await ctx.getSandbox(),
           });
           if (answer) {
-            await start(publishBoardAnswer, [answer]);
+            await publishBoardAnswer(answer);
           }
         } catch {
           // A report is an optional additional reply. Failing this hook would

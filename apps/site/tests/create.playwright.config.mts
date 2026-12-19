@@ -10,7 +10,7 @@ export default defineConfig({
   testMatch: [
     "create-agent.spec.mts",
     "create-interfaces.spec.mts",
-    "factory-behavior.spec.mts",
+    "board-behavior.spec.mts",
     "create-activity.spec.mts",
     "create-features.spec.mts",
     "create-setup.spec.mts",

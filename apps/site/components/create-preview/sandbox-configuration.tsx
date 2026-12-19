@@ -69,7 +69,6 @@ export const SandboxConfiguration = () => {
                   id={controlId}
                   value={id}
                   aria-label={item.label}
-                  className="absolute! end-3 top-4 shrink-0"
                 />
               }
             />

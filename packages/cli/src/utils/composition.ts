@@ -1,6 +1,7 @@
 import path from "node:path";
 import ts from "typescript";
 import {
+  supportsDesktop,
   applications,
   webApplicationIds,
 } from "../../../registry/applications";
@@ -106,7 +107,10 @@ export const inspectComposition = async (cwd: string, app: ApplicationId) => {
   if (web) {
     targets.push({ id: "web", requires: [] });
     try {
-      if (applications[web].desktop && (await electronInstalled(cwd))) {
+      if (
+        supportsDesktop(applications[web]) &&
+        (await electronInstalled(cwd))
+      ) {
         targets.push({ id: "electron", requires: [electronPlugin] });
       }
       const { files, plugins } = await planSync(cwd, web);

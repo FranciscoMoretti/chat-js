@@ -16,16 +16,19 @@ export const FollowUpSuggestionsView = ({
   className,
   onSelect,
   disabled = false,
+  stacked = false,
 }: {
   readonly suggestions: readonly string[];
   readonly className?: string;
   readonly onSelect: (suggestion: string) => void;
   readonly disabled?: boolean;
+  readonly stacked?: boolean;
 }): ReactJSX.Element | null => {
   if (suggestions.length === 0) {
     return null;
   }
 
+  const List = stacked ? "div" : Suggestions;
   return (
     <fieldset
       aria-label="Related questions"
@@ -34,7 +37,7 @@ export const FollowUpSuggestionsView = ({
       <legend className="text-muted-foreground text-xs font-medium">
         Related
       </legend>
-      <Suggestions className="gap-1.5">
+      <List className={stacked ? "flex flex-col gap-1" : "gap-1.5"}>
         {(() => {
           const seen = new Map<string, number>();
           return suggestions.map((suggestion) => {
@@ -43,7 +46,11 @@ export const FollowUpSuggestionsView = ({
             const key = count === 0 ? suggestion : `${suggestion}-${count}`;
             return (
               <Suggestion
-                className="text-muted-foreground hover:text-foreground h-7"
+                className={cn(
+                  "text-muted-foreground hover:text-foreground h-7",
+                  stacked &&
+                    "h-auto justify-between gap-3 py-1.5 text-start [overflow-wrap:anywhere] whitespace-normal"
+                )}
                 disabled={disabled}
                 key={key}
                 onClick={onSelect}
@@ -58,7 +65,7 @@ export const FollowUpSuggestionsView = ({
             );
           });
         })()}
-      </Suggestions>
+      </List>
     </fieldset>
   );
 };

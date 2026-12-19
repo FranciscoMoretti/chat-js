@@ -48,7 +48,7 @@ export const verifyBoardExtensions = async (
     ]);
   };
   const registration = path.join(cwd, "chatjs/generated/installed-app-ui.ts");
-  const ui = path.join(cwd, "components/factory-board/factory-board.tsx");
+  const ui = path.join(cwd, "components/board/board.tsx");
   const original = await readFile(ui, "utf-8");
   const sync = () => {
     const result = Bun.spawnSync(["node", cli, "sync"], { cwd });
@@ -58,7 +58,7 @@ export const verifyBoardExtensions = async (
   await writeFile(ui, original.replace(/<ThreadSearch[\s\S]*?\/>/u, "null"));
   expect(sync()).toContain("search: could not find <ThreadSearch />");
   const customized = original
-    .replace("import { ThreadSearch }", "import { ThreadSearch as Find }")
+    .replace("ThreadSearch } from", "ThreadSearch as Find } from")
     .replace("ThreadSearch.useHasContent", "Find.useHasContent")
     .replace("<ThreadSearch", "<Find");
   await writeFile(ui, customized);

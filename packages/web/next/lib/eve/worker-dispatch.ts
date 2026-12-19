@@ -7,6 +7,8 @@ const openedSession = z.object({
   deliveryId: z.string().min(1).optional(),
 });
 
+const acceptedDelivery = z.object({ deliveryId: z.string().min(1) });
+
 const sessionError = z.object({ code: z.string().optional() });
 
 /** Server-side EVE v1 operations. The injected request supplies origin and identity. */
@@ -54,12 +56,21 @@ export const workerDispatch = (
         signal
       );
       if (response.ok) {
-        return { ok: true, status: response.status, code: undefined };
+        return {
+          ok: true as const,
+          sessionId,
+          code: undefined,
+          ...acceptedDelivery.parse(await response.json()),
+        };
       }
       const problem = sessionError.safeParse(
         await response.json().catch(() => null)
       );
-      return { ok: false, status: response.status, code: problem.data?.code };
+      return {
+        ok: false as const,
+        status: response.status,
+        code: problem.data?.code,
+      };
     };
     let sessionId = await openSession();
     let result = await send(sessionId);
@@ -81,6 +92,7 @@ export const workerDispatch = (
         `EVE delivery failed (HTTP ${result.status}${result.code === undefined ? "" : `, ${result.code}`}).`
       );
     }
+    return { sessionId: result.sessionId, deliveryId: result.deliveryId };
   };
   return { open, deliver };
 };

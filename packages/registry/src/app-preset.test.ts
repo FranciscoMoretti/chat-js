@@ -87,7 +87,7 @@ test("Research exports portable intent while Chat installs a single account tool
 
 test("presets cannot smuggle a plugin into an incompatible host", () => {
   const app = { kind: "board", backend: "postgres" } as const;
-  for (const id of ["feedback", "image-gallery"]) {
+  for (const id of ["projects", "sharing"]) {
     expect(() =>
       readInstallationInput(JSON.stringify({ app, plugins: [`@chatjs/${id}`] }))
     ).toThrow("conversation host");
@@ -102,6 +102,9 @@ test("presets cannot smuggle a plugin into an incompatible host", () => {
       "image-viewer",
       "@chatjs/video-viewer",
       "spreadsheet-viewer",
+      "feedback",
+      "streamdown-math",
+      "@chatjs/streamdown-mermaid",
     ],
     tools: [],
   };
@@ -130,6 +133,13 @@ test("a new web starter opts into its own slot contract without an installer all
   expect(requestedPluginIssue(starter, "image-viewer")).toContain(
     "file-viewer-actions"
   );
+  for (const id of ["streamdown-math", "@chatjs/streamdown-mermaid"]) {
+    expect(requestedPluginIssue(starter, id)).toContain("markdown");
+    for (const app of [applications.chat, applications.board]) {
+      expect(requestedPluginIssue(app, id)).toBeUndefined();
+      expect(app.plugins.defaults).not.toContain(id.split("/").at(-1));
+    }
+  }
   const files = {
     ...starter,
     plugins: { host: "notebook", capabilities: ["file-viewer-actions"] },
@@ -180,13 +190,17 @@ test("Electron requires Desktop without changing the editable plugin selection",
   expect(web.selection.targets).toBeUndefined();
 });
 
-test("Electron is unavailable to Board and agent-only installs", () => {
-  for (const app of [
-    { kind: "board", backend: "postgres" },
-    { kind: "none" },
-  ]) {
-    expect(() =>
-      installationSelectionSchema.parse({ app, targets: ["electron"] })
-    ).toThrow("The desktop companion requires a Chat app");
-  }
+test("Electron is available on Board and unavailable to standalone agents", () => {
+  expect(
+    installationSelectionSchema.parse({
+      app: { kind: "board", backend: "postgres" },
+      targets: ["electron"],
+    }).targets
+  ).toEqual(["electron"]);
+  expect(() =>
+    installationSelectionSchema.parse({
+      app: { kind: "none" },
+      targets: ["electron"],
+    })
+  ).toThrow("does not support the Electron desktop companion");
 });

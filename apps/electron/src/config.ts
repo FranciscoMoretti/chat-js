@@ -10,12 +10,16 @@ const APP_NAME = branding.appName;
 const APP_SCHEME = branding.appPrefix;
 
 const DEFAULT_DEV_APP_URL = "http://localhost:3000";
-const defaultAppUrl = app.isPackaged ? branding.appUrl : DEFAULT_DEV_APP_URL;
-const configuredAppUrl = process.env.ELECTRON_APP_URL;
-const APP_URL =
-  configuredAppUrl !== undefined && configuredAppUrl !== ""
-    ? configuredAppUrl
-    : defaultAppUrl;
+const APP_URL = app.isPackaged
+  ? branding.appUrl
+  : (process.env.ELECTRON_APP_URL ?? DEFAULT_DEV_APP_URL);
+const UPDATE_REPOSITORY =
+  app.isPackaged &&
+  (process.platform === "darwin" || process.platform === "win32") &&
+  "updateRepository" in branding &&
+  typeof branding.updateRepository === "string"
+    ? branding.updateRepository
+    : undefined;
 
 const WINDOW_DEFAULTS = {
   height: 800,
@@ -28,6 +32,7 @@ export {
   APP_SCHEME,
   APP_URL,
   WINDOW_DEFAULTS,
+  UPDATE_REPOSITORY,
   ELECTRON_AUTH_CLIENT_ID,
   ELECTRON_AUTH_CALLBACK_PATH,
   ELECTRON_AUTH_COOKIE_PREFIX,

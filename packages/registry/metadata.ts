@@ -3,6 +3,13 @@ import { composerIconNames } from "./composer-icons.generated";
 import { z } from "zod";
 import { uiBases } from "./ui-bases";
 
+// Untrusted registries can only direct Create to existing local scenes.
+export const publicBoardPreviewSchema = z.enum([
+  "channel",
+  "thread",
+  "agent-reply",
+]);
+
 const CONTRACT_VERSION = 1;
 const REQUIRED_ITEM_COUNT = 1;
 const PROVIDER_TOOL_COUNT = 1;

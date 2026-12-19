@@ -18,13 +18,13 @@ interface Delivery {
   history?: readonly { id?: string }[];
 }
 export const boardReplyState = defineState<DirectReply | null>(
-  "factory.direct-reply",
+  "board.direct-reply",
   () => null
 );
 
 export const directMentionHistoryId = (auth: Identity, thread: string) =>
   JSON.stringify([
-    "factory.direct-mention",
+    "board.direct-mention",
     auth.authenticator,
     auth.principalType,
     auth.principalId,
@@ -84,7 +84,7 @@ export const sendDirectAttachment = async (input: {
   const digest = createHash("sha256")
     .update(JSON.stringify([input.sessionId, turnId, deliveryId, thread]))
     .digest("hex");
-  const key = `factory-attachment-${digest}`;
+  const key = `board-attachment-${digest}`;
   const alreadySent =
     "An attachment answer has already been posted for this delivery.";
   const posted = async () => {

@@ -3,7 +3,7 @@
 import React from "react";
 import type { ChatSuggestionsProps } from "@/chatjs/core/chat/contracts";
 import { useEveFollowups } from "./use-followups";
-import { FollowUpSuggestionsView } from "./followup-suggestions-view";
+import { FollowUpSuggestionsView } from "@/chatjs/plugins/followup-suggestions/followup-suggestions-view";
 
 export const FollowupSuggestions = ({
   branchId,

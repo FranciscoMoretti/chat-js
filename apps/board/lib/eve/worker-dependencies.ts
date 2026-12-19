@@ -4,8 +4,10 @@ let pending: Promise<void> | undefined;
 
 const checkBoard = async (signal: AbortSignal): Promise<void> => {
   pending ??= (async () => {
-    const { factory } = await import("@/lib/board/factory");
-    const response = await factory.request("/channels?limit=1", { signal });
+    const { boardService } = await import("@/lib/board/service");
+    const response = await boardService.request("/channels?limit=1", {
+      signal,
+    });
     if (!response.ok) {
       throw new Error("Board unavailable");
     }

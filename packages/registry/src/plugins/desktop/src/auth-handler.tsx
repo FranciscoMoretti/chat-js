@@ -4,8 +4,6 @@ import type {
   ElectronRendererAuthState,
 } from "./bridge";
 
-import { nonEmptyText } from "@/components/text-value";
-
 import { AlertCircle, LoaderCircle } from "lucide-react";
 import React, { useEffect, useState } from "react";
 
@@ -74,11 +72,8 @@ const ElectronAuthOverlay = ({
                   startEventAction(async () => {
                     try {
                       await window.electronAPI?.cancelAuthFlow?.();
-                    } catch (error) {
-                      console.error(
-                        "Failed to cancel Electron auth flow",
-                        error
-                      );
+                    } catch {
+                      console.error("Failed to cancel Electron auth flow");
                     }
                   });
                 }}
@@ -154,8 +149,8 @@ export const ElectronAuthHandler = (): ReactJSX.Element | null => {
         if (state) {
           setAuthState(state);
         }
-      } catch (error) {
-        console.error("Failed to read Electron auth state", error);
+      } catch {
+        console.error("Failed to read Electron auth state");
       }
     };
     void loadAuthState();
@@ -167,11 +162,8 @@ export const ElectronAuthHandler = (): ReactJSX.Element | null => {
     const syncAuthenticatedSession = async (): Promise<void> => {
       try {
         await syncAndRefresh();
-      } catch (error) {
-        console.error(
-          "Failed to sync auth session after authentication",
-          error
-        );
+      } catch {
+        console.error("Failed to sync auth session after authentication");
       }
     };
     const unsubscribeAuthenticated = window.onAuthenticated(() => {
@@ -180,8 +172,8 @@ export const ElectronAuthHandler = (): ReactJSX.Element | null => {
     const syncUpdatedUser = async (): Promise<void> => {
       try {
         await syncAndRefresh();
-      } catch (error) {
-        console.error("Failed to sync auth session after user update", error);
+      } catch {
+        console.error("Failed to sync auth session after user update");
       }
     };
     const unsubscribeUserUpdated = window.onUserUpdated(() => {
@@ -189,7 +181,11 @@ export const ElectronAuthHandler = (): ReactJSX.Element | null => {
     });
     const unsubscribeAuthError = window.onAuthError(
       (ctx: Readonly<ElectronAuthErrorContext>) => {
-        toast.error(nonEmptyText(ctx.message) ?? "Authentication failed");
+        toast.error(
+          typeof ctx.message === "string" && ctx.message !== ""
+            ? ctx.message
+            : "Authentication failed"
+        );
       }
     );
     const unsubscribeAuthState = window.electronAPI.onAuthStateChanged(

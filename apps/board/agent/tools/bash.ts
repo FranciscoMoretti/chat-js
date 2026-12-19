@@ -1,6 +1,6 @@
 import { defineTool } from "eve/tools";
 import { bash } from "eve/tools/bash";
-import { threadOf } from "../lib/board";
+import { authenticatedBoardThread } from "../lib/board";
 import { isLocalBoardServer } from "../../lib/local-board";
 import { give } from "../lib/credentials";
 
@@ -8,11 +8,11 @@ import { give } from "../lib/credentials";
 export default defineTool({
   ...bash,
   async *execute(input, ctx) {
-    const thread = threadOf(ctx.session);
+    const thread = authenticatedBoardThread(ctx.session);
     if (
-      thread !== null &&
+      thread !== undefined &&
       thread !== "" &&
-      (!isLocalBoardServer() || process.env.FACTORY_LOCAL_SANDBOX === "1")
+      (!isLocalBoardServer() || process.env.BOARD_LOCAL_SANDBOX === "1")
     ) {
       await give(ctx, thread);
     }

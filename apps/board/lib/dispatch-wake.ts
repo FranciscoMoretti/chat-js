@@ -8,11 +8,16 @@ export interface AgentMessage {
   key: string;
   text: string;
   directMention?: boolean;
+  post?: string;
+}
+interface Receipt {
+  sessionId: string;
+  deliveryId: string;
 }
 export type Deliver = (
   message: AgentMessage,
   signal: AbortSignal
-) => Promise<void>;
+) => Promise<void> | Promise<Receipt>;
 
 const attemptTimeoutMs = 30_000;
 // Allow time for an on-time owner to write its receipt before a replacement can start.
@@ -40,16 +45,16 @@ export const dispatchBoardWake =
     const cursor = escapeLiteral(message.key);
     const lease = `"board" = ${scope} AND "thread" = ${thread}`;
     const ownsLease = `${lease} AND "owner" = ${owner}`;
-    const receipt = `SELECT 1 FROM "FactoryWakeReceipt" WHERE ${lease} AND "cursor" = ${cursor}`;
-    const release = `DELETE FROM "FactoryWakeLease" WHERE ${ownsLease} RETURNING "board", "thread"`;
+    const receipt = `SELECT 1 FROM "BoardWakeReceipt" WHERE ${lease} AND "cursor" = ${cursor}`;
+    const release = `DELETE FROM "BoardWakeLease" WHERE ${ownsLease} RETURNING "board", "thread"`;
 
     const interrupted = Promise.withResolvers<never>();
-    let pending: { cancel: () => void | Promise<void> } | undefined;
+    let pending: { cancel: () => Promise<void> | void } | undefined;
     const abort = () => {
       // Removes a queued query, or sends PostgreSQL a cancellation for one already executing.
       if (pending) {
-        void Promise.resolve(pending.cancel()).catch(() => {
-          // Cancellation is best effort. The interruption below already rejects the caller.
+        Promise.resolve(pending.cancel()).catch(() => {
+          // Cancellation may race completion of the database request.
         });
       }
       interrupted.reject(signal.reason);
@@ -83,26 +88,39 @@ export const dispatchBoardWake =
       if (await hasRows(receipt)) {
         return;
       }
-      const claim = `INSERT INTO "FactoryWakeLease" ("board", "thread", "owner", "expiresAt")
+      const claim = `INSERT INTO "BoardWakeLease" ("board", "thread", "owner", "expiresAt")
       VALUES (${scope}, ${thread}, ${owner}, clock_timestamp() + interval '${leaseMs} milliseconds')
       ON CONFLICT ("board", "thread") DO UPDATE SET
         "owner" = EXCLUDED."owner", "expiresAt" = EXCLUDED."expiresAt"
-      WHERE "FactoryWakeLease"."expiresAt" <= clock_timestamp() RETURNING 1`;
-      // oxlint-disable-next-line no-await-in-loop -- Claim the lease before dispatching this event.
+      WHERE "BoardWakeLease"."expiresAt" <= clock_timestamp() RETURNING 1`;
+      // eslint-disable-next-line no-await-in-loop -- Wait for the current lease owner to finish.
       while (!(await hasRows(claim))) {
-        // oxlint-disable-next-line no-await-in-loop -- Wait between failed lease attempts.
+        // eslint-disable-next-line no-await-in-loop -- Space out lease checks.
         await delay(200, undefined, { signal });
       }
       try {
+        let accepted: Receipt | undefined;
         // A previous owner may have committed while this event waited for the lease.
         if (!(await hasRows(receipt))) {
           checkDeadline();
-          await Promise.race([deliver(message, signal), interrupted.promise]);
+          const result = await Promise.race([
+            deliver(message, signal),
+            interrupted.promise,
+          ]);
+          accepted = result ?? undefined;
         }
+        const direct =
+          message.directMention === true &&
+          message.post !== undefined &&
+          accepted
+            ? [message.post, accepted.sessionId, accepted.deliveryId]
+                .map(escapeLiteral)
+                .join(", ")
+            : "NULL, NULL, NULL";
         const completed =
           await hasRows(`WITH released AS (${release}), accepted AS (
-        INSERT INTO "FactoryWakeReceipt" ("board", "thread", "cursor")
-        SELECT "board", "thread", ${cursor} FROM released ON CONFLICT DO NOTHING
+        INSERT INTO "BoardWakeReceipt" ("board", "thread", "cursor", "post", "sessionId", "deliveryId")
+        SELECT "board", "thread", ${cursor}, ${direct} FROM released ON CONFLICT DO NOTHING
       ) SELECT 1 FROM released`);
         if (!completed) {
           throw new Error("Board dispatch lease was reclaimed");

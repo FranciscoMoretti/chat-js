@@ -1,3 +1,4 @@
+import type { InstallationCatalogItem } from "./installation-catalog";
 import type { CreateIcon } from "./create-icons";
 import type { RegistryItem } from "shadcn/schema";
 import { pluginDefinitionSchema } from "./metadata";
@@ -5,13 +6,15 @@ import type { PluginDefinition } from "./metadata";
 
 type PluginItem = Omit<RegistryItem, "type" | "meta" | "files" | "name"> & {
   icon?: CreateIcon;
+  preview?: InstallationCatalogItem["preview"];
+  boardPreview?: InstallationCatalogItem["boardPreview"];
   integration?: string;
   name: string;
 };
 
 export const pluginItem = (
   paths: readonly string[],
-  { icon, integration, ...item }: PluginItem,
+  { icon, integration, preview, boardPreview, ...item }: PluginItem,
   options: Omit<
     PluginDefinition,
     "id" | "kind" | "contractVersion" | "files"
@@ -66,14 +69,13 @@ export const pluginItem = (
   }
   return {
     ...item,
-    name:
-      integration !== undefined && integration !== "conversation"
-        ? `${item.name}-${integration}`
-        : item.name,
+    name: integration === undefined ? item.name : `${item.name}-${integration}`,
     files,
     type: "registry:item" as const,
     meta: {
       ...(icon && { icon }),
+      ...(preview && { preview }),
+      ...(boardPreview && { boardPreview }),
       chatjs: pluginDefinitionSchema.parse({
         ...options,
         ...(integration !== undefined && { requiresHost: integration }),

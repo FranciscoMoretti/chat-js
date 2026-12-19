@@ -8,9 +8,9 @@ interface MigrationIdentity {
 /** Tables from fresh app baselines and retired ChatJS tables. */
 const KNOWN_CHATJS_TABLE_NAMES = [
   "account",
-  "FactoryBoardAccount",
-  "FactoryWakeLease",
-  "FactoryWakeReceipt",
+  "BoardAccount",
+  "BoardWakeLease",
+  "BoardWakeReceipt",
   "EveChat",
   "EveChatProject",
   "EveCodeSandbox",

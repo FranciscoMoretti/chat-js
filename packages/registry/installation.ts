@@ -6,6 +6,7 @@ import {
 import { z } from "zod";
 import { projectChannelIds } from "./project-channels";
 import {
+  supportsDesktop,
   appSelectionSchema,
   applications,
   approvalIssue,
@@ -101,11 +102,15 @@ const projectSelectionSchema = z
     }
     const app = selection.app?.kind ?? "chat";
     const host = applications[app];
-    if (selection.targets?.includes("electron") === true && !host.desktop) {
+    if (
+      selection.targets?.includes("electron") === true &&
+      !supportsDesktop(host)
+    ) {
       context.addIssue({
         code: "custom",
         path: ["targets"],
-        message: "The desktop companion requires a Chat app.",
+        message:
+          "This application does not support the Electron desktop companion.",
       });
     }
     if (host.web) {
@@ -144,7 +149,8 @@ const projectSelectionSchema = z
       const capability = policy.classify(id);
       const { kind } = capability;
       const issue =
-        capability.issue ?? policy.dependencyIssue(id, selection.eve ?? []);
+        capability.issue ??
+        policy.dependencyIssue(id, selection.eve ?? [], selection.channels);
       if (kind === "manual" || issue === undefined) {
         continue;
       }

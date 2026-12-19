@@ -1,5 +1,9 @@
 import type { z } from "zod";
-import type { PluginDefinition, toolDefinitionSchema } from "./metadata.js";
+import type {
+  PluginDefinition,
+  publicBoardPreviewSchema,
+  toolDefinitionSchema,
+} from "./metadata.js";
 import type { sandboxDefinitionSchema } from "./sandbox-definition.js";
 import type { GatewayDefinition } from "./src/gateways/definition.js";
 
@@ -26,6 +30,8 @@ export const definePluginItem = (
   options: Options<Omit<PluginDefinition, "files">> & {
     /** Registry folder and output name when publishing several variants of one plugin. */
     itemName?: string;
+    /** A built-in Create example. No external plugin code runs in the preview. */
+    boardPreview?: z.input<typeof publicBoardPreviewSchema>;
   }
 ) => ({ ...options, kind: "plugin" as const });
 

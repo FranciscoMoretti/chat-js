@@ -1,19 +1,22 @@
 import { createHash } from "node:crypto";
 
+export interface BoardAnswer {
+  sessionId: string;
+  turnId: string;
+  thread: string;
+  text: string;
+  label?: "Report";
+}
+
 const boardPartSize = 9000;
 type BoardReply = (
   thread: string,
   message: { id: string; text: string }
 ) => Promise<unknown>;
 
-export const publishBoardText = async (input: {
-  sessionId: string;
-  turnId: string;
-  thread: string;
-  text: string;
-  label?: "Report";
-  reply: BoardReply;
-}) => {
+export const publishBoardText = async (
+  input: BoardAnswer & { reply: BoardReply }
+) => {
   const key = createHash("sha256")
     .update(JSON.stringify([input.sessionId, input.turnId]))
     .digest("hex");
@@ -35,7 +38,7 @@ export const publishBoardText = async (input: {
         : content;
     const message = { id: `board-answer-${key}-${part}`, text };
     try {
-      // oxlint-disable-next-line no-await-in-loop -- Board displays message parts in write order.
+      // eslint-disable-next-line no-await-in-loop -- Publish each part in order, including retries.
       await input.reply(input.thread, message);
     } catch (error) {
       // A lost HTTP response may follow a successful write. Reuse the exact reply ID and bytes.
@@ -49,10 +52,20 @@ export const publishBoardText = async (input: {
       )) {
         throw error;
       }
-      // oxlint-disable-next-line no-await-in-loop -- Retry the same part before advancing the reply cursor.
+      // eslint-disable-next-line no-await-in-loop -- Publish each part in order, including retries.
       await input.reply(input.thread, message);
     }
     offset = end;
     part += 1;
   }
+};
+
+export const writeAnswer = async (answer: BoardAnswer) => {
+  const { workerClient } = await import("../../lib/board/board-client");
+  const { agentBoard } = await import("./vb-tool");
+  const board = agentBoard(workerClient);
+  await publishBoardText({
+    ...answer,
+    reply: async (thread, message) => await board.reply(thread, message),
+  });
 };

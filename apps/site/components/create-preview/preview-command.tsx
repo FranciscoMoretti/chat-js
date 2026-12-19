@@ -17,3 +17,25 @@ export const CommandItem = previewPrimitive<
 export const CommandList = previewPrimitive<
   Pick<ComponentProps<"div">, "aria-busy" | "children" | "className">
 >(base.CommandList, base.CommandList, sdk.CommandList);
+
+export const CommandDialog = previewPrimitive<{
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  children: React.ReactNode;
+}>(base.CommandDialog, base.CommandDialog, sdk.CommandDialog);
+export const CommandInput = previewPrimitive<{ placeholder: string }>(
+  base.CommandInput,
+  base.CommandInput,
+  sdk.CommandInput
+);
+export const CommandEmpty = previewPrimitive<{ children: React.ReactNode }>(
+  base.CommandEmpty,
+  base.CommandEmpty,
+  sdk.CommandEmpty
+);
+export const Command = previewPrimitive<{ children: React.ReactNode }>(
+  base.Command,
+  base.Command,
+  sdk.Command
+);

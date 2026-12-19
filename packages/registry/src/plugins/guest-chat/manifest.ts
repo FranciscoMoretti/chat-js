@@ -7,6 +7,7 @@ export const guestChatItem = definePluginItem(
       "@chatjs/scoped-sessions",
     ],
     name: "guest-chat",
+    preview: "guest",
     description:
       "Disposable text chat for visitors with isolated sessions and bounded cleanup",
     dependencies: ["ai", "drizzle-orm", "zod"],

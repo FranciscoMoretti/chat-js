@@ -1,32 +1,38 @@
 import { expect, test } from "bun:test";
-import { createBoardSync } from "./sync";
+import { createGitHubSync } from "./direct-github";
+import { createSlackSync } from "./sync";
 
-const settings = {
-  connectors: { github: "github/test", slack: "slack/test" },
-  repositories: () => ({}),
-  githubLogin: async () => await Promise.resolve(null),
-  slackChannels: {},
-  fixtureSlack: () => {
-    throw new Error("Direct Slack must not start the Board fixture");
-  },
-} as const;
+test("previews and empty channel maps never open a Slack mirror", () => {
+  expect(
+    createSlackSync({
+      mode: "managed",
+      connector: "slack/test",
+      slackChannels: {},
+    })
+  ).toEqual({});
+  expect(
+    createSlackSync({
+      mode: "preview",
+      connector: "slack/test",
+      slackChannels: { "#team": "workspace/team" },
+    })
+  ).toEqual({});
+});
 
-test("direct Slack leaves managed GitHub active and bypasses every Board Slack provider", () => {
-  for (const mode of ["preview", "self-hosted", "managed"] as const) {
-    const providers = createBoardSync({
-      ...settings,
-      slackDelivery: "eve",
-      mode,
-    });
-    expect(Object.hasOwn(providers, "slack")).toBe(false);
-    if (mode === "managed") {
-      expect(Object.hasOwn(providers, "github")).toBe(true);
-    }
-  }
-  const managed = createBoardSync({
-    ...settings,
+test("GitHub and Slack sync work independently and compose on managed Board", () => {
+  const github = {
+    connector: "github/test",
+    repositories: () => ({}),
+    githubLogin: async () => await Promise.resolve(null),
+  };
+  expect(createGitHubSync({ ...github, mode: "preview" })).toEqual({});
+  const managed = createGitHubSync({ ...github, mode: "managed" });
+  const mirror = createSlackSync({
     mode: "managed",
-    slackDelivery: "board",
+    connector: "slack/test",
+    slackChannels: { "#team": "workspace/team" },
   });
-  expect(Object.keys(managed).toSorted()).toEqual(["github", "slack"]);
+  expect(Object.keys(managed)).toEqual(["github"]);
+  expect(Object.keys(mirror)).toEqual(["slack"]);
+  expect(Object.keys({ ...managed, ...mirror })).toEqual(["github", "slack"]);
 });

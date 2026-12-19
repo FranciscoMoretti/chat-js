@@ -20,7 +20,7 @@
     "paths": {
       "@/*": ["./*", "../chat/*"],
       "@/integrations/board/slots": ["../board/integrations/board/slots.tsx"],
-      "@/components/factory-board/*": ["../board/components/factory-board/*"],
+      "@/components/board/*": ["../board/components/board/*"],
       "@/components/app-icons": [
         "./components/create-preview/application-icons.generated.tsx"
       ],
@@ -28,13 +28,13 @@
         "./components/create-preview/ui/base/context-menu.tsx"
       ],
       "@/components/ui/button": [
-        "./components/create-preview/factory-preview-button.tsx"
+        "./components/create-preview/board-preview-button.tsx"
       ],
       "@/components/ui/sidebar": [
         "./components/create-preview/preview-sidebar.tsx"
       ],
       "@/components/ui/dropdown-menu": [
-        "./components/create-preview/factory-preview-menus.tsx"
+        "./components/create-preview/board-preview-menus.tsx"
       ],
       "@/components/ui/tooltip": [
         "./components/create-preview/ui/base/tooltip.tsx"
@@ -79,6 +79,9 @@
       ],
       "@/chatjs/ui/search/search-command": [
         "./components/create-preview/preview-search.tsx"
+      ],
+      "@/chatjs/integrations/board/generation-client": [
+        "../../packages/registry/src/integrations/board/generation-client.ts"
       ],
       "@/chatjs/plugins/search/search-surface": [
         "./components/create-preview/preview-search.tsx"

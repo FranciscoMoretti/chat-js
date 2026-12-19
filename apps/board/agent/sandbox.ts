@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { installAgentBrowser } from "@agent-browser/eve/sandbox";
+import nodePath from "node:path";
 import { defineSandbox } from "eve/sandbox";
 import {
   DEFAULT_EVE_GIT_SANDBOX_IMAGE,
@@ -37,10 +36,10 @@ sudo ln -sf /usr/local/lib/factory/git /usr/local/bin/git
 
 /** A file of agent/lib/git, read from the checkout: prepare runs at build, in the project. */
 const gitFile = async (name: string) =>
-  await readFile(path.join(process.cwd(), "agent/lib/git", name), "utf-8");
+  await readFile(nodePath.join(process.cwd(), "agent/lib/git", name), "utf-8");
 
 const localFixture =
-  isLocalBoardServer() && process.env.FACTORY_LOCAL_SANDBOX !== "1";
+  isLocalBoardServer() && process.env.BOARD_LOCAL_SANDBOX !== "1";
 export const productionEnvironment =
   localFixture || selfHostedBoard
     ? undefined
@@ -87,24 +86,17 @@ export const productionEnvironment =
               `sandbox git setup failed: ${git.stderr.slice(-500)}`
             );
           }
-          // The browser (agent/extensions/browser.ts) and Chromium. Optional too: the extension installs on first use otherwise.
-          await installAgentBrowser(sandbox).catch((error: unknown) => {
-            console.warn(
-              "[factory] agent-browser didn't install; it will on first use:",
-              error
-            );
-          });
         },
       });
 
 // Credentials are placeholders: lib/credentials.ts puts the real ones in the network policy, never in the sandbox.
 const fixtureEnvironment = JustBashSandbox.environment({
   async prepare(sandbox) {
-    const fixture = process.env.FACTORY_FIXTURE_REPO;
+    const fixture = process.env.BOARD_FIXTURE_REPO;
     if (fixture === undefined || fixture === "") {
       return;
     }
-    const readme = await readFile(path.join(fixture, "README.md"), "utf-8");
+    const readme = await readFile(nodePath.join(fixture, "README.md"), "utf-8");
     await sandbox.writeTextFile({
       path: "/workspace/safe-test-repo/README.md",
       content: readme,
@@ -127,9 +119,6 @@ const dockerEnvironment = selfHostedBoard
             result.stderr.slice(-500)
           );
         }
-        await installAgentBrowser(sandbox).catch((error: unknown) => {
-          console.warn("[factory] browser setup:", error);
-        });
       },
     })
   : undefined;

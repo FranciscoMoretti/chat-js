@@ -3,6 +3,8 @@ import { definePluginItem } from "../define-item";
 export const imageGalleryItem = definePluginItem(
   {
     name: "image-gallery",
+    preview: "sample",
+    integration: "conversation",
     title: "Image Gallery",
     description:
       "Browse, favorite, and download generated images from your chats.",

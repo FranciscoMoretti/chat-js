@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { boardMembership } from "./lib/board-membership";
-import { boardOriginResponse } from "./lib/board-origin";
+import { workspaceRole } from "./lib/workspace/access";
+import { boardOriginResponse } from "./lib/workspace/origin";
 
 import { auth } from "@/lib/auth";
 import { authentication } from "@/integrations/auth/server";
@@ -69,7 +69,11 @@ export const proxy = async (
 ): Promise<NextResponse | undefined> => {
   const url = req.nextUrl;
   const { pathname } = url;
-  if (pathname === "/board" || pathname.startsWith("/board/")) {
+  if (
+    pathname === "/board" ||
+    pathname.startsWith("/board/") ||
+    pathname === "/settings"
+  ) {
     const blocked = boardOriginResponse(new URL(url.href), req.headers, true);
     if (blocked) {
       return new NextResponse(blocked.body, {
@@ -82,7 +86,7 @@ export const proxy = async (
       query: { disableCookieCache: true },
     });
     if (session?.user) {
-      if (boardMembership(session.user)) {
+      if (await workspaceRole(session.user)) {
         return undefined;
       }
       return new NextResponse(
@@ -98,7 +102,6 @@ export const proxy = async (
     return NextResponse.redirect(login, 303);
   }
   if (
-    pathname === "/" ||
     isPublicApiRoute(pathname) ||
     isMetadataRoute(pathname) ||
     isPlaywrightTestEnvironment

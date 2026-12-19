@@ -10,9 +10,9 @@ const signOutDesktop = async (): Promise<boolean> => {
   await window.signOut();
   try {
     await window.electronAPI?.syncAuthSession?.();
-  } catch (error) {
+  } catch {
     // A refresh failure cannot undo a completed native sign-out.
-    console.error("Failed to refresh the signed-out desktop session", error);
+    console.error("Failed to refresh the signed-out desktop session");
   }
   return true;
 };

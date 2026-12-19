@@ -1,19 +1,23 @@
-import { authenticatedBoardThread } from "../../../apps/board/agent/lib/board";
+import {
+  authenticatedBoardThread,
+  boardRuntime,
+  wakeContext,
+} from "../../../apps/board/agent/lib/board";
 import { expect, test } from "bun:test";
 import { channel } from "../../../apps/board/lib/project";
 import { directTurnRefusals } from "../../../apps/board/agent/lib/vb-tool";
-import { mentionsFactory } from "../../../apps/board/lib/board/mentions";
+import { mentionsAgent } from "../../../apps/board/lib/board/mentions";
 
-test("only prose mentions of the Factory actor, its project or @agent request a reply", () => {
+test("only prose mentions of the Board agent, its project or @agent request a reply", () => {
   const actor = "vercel:project:123";
-  const matches = (text: string) => mentionsFactory(text, actor, "factory-v2");
+  const matches = (text: string) => mentionsAgent(text, actor, "my-project");
   for (const text of [
     "cc @[vercel:project:123]",
     "~~~ts\n@other\n~~~~\n@agent",
     "Before ``a `nested` example`` and then @agent",
     "An unmatched `` delimiter leaves @agent in prose",
     "Hey @agent!",
-    "@Factory-V2, help",
+    "@My-Project, help",
   ]) {
     expect(matches(text)).toBe(true);
   }
@@ -29,7 +33,7 @@ test("only prose mentions of the Factory actor, its project or @agent request a 
     "````md\n```\n@agent\n````",
     "~~~md\n```\n@[vercel:project:123]\n```\n~~~",
     "> ~~~~\n> ~~~\n> @agent",
-    "~~~unclosed\n@factory-v2",
+    "~~~unclosed\n@my-project",
     "```\n@[vercel:project:123]\n```",
   ]) {
     expect(matches(text)).toBe(false);
@@ -39,12 +43,52 @@ test("only prose mentions of the Factory actor, its project or @agent request a 
 const local = {
   authenticator: "board",
   principalType: "service",
-  principalId: "factory",
+  principalId: "board",
   attributes: { boardThread: "123" },
 };
 const runtime = { ...local, authenticator: "oidc", principalType: "runtime" };
 
-test("only a root Factory worker binds Board publication to its authenticated thread", () => {
+test("Board accepts hosted runtime credentials only, and rejects untrusted thread attributes", () => {
+  expect(boardRuntime(runtime)).toBe(true);
+  for (const auth of [
+    { ...runtime, principalType: "user" },
+    { ...runtime, principalType: "service" },
+    { ...runtime, authenticator: "another-channel" },
+    { ...local, authenticator: "another-channel" },
+  ]) {
+    expect(boardRuntime(auth)).toBe(false);
+    expect(
+      authenticatedBoardThread({ auth: { current: auth, initiator: auth } })
+    ).toBeUndefined();
+  }
+  const threadId = "msg_A7-x9_1";
+  const managed = { ...runtime, attributes: { boardThread: threadId } };
+  expect(wakeContext.safeParse({ board: { thread: threadId } }).success).toBe(
+    true
+  );
+  expect(
+    authenticatedBoardThread({ auth: { current: managed, initiator: managed } })
+  ).toBe(threadId);
+  for (const thread of [
+    "msg_",
+    "msg_123/other",
+    "0",
+    "",
+    "123/other",
+    "../123",
+    "not-a-thread",
+    "001",
+    ["123"],
+  ]) {
+    expect(wakeContext.safeParse({ board: { thread } }).success).toBe(false);
+    const auth = { ...runtime, attributes: { boardThread: thread } };
+    expect(
+      authenticatedBoardThread({ auth: { current: auth, initiator: auth } })
+    ).toBeUndefined();
+  }
+});
+
+test("only a root Board worker binds Board publication to its authenticated thread", () => {
   for (const identity of [local, runtime]) {
     expect(
       authenticatedBoardThread({

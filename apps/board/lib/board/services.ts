@@ -1,6 +1,6 @@
 // Services besides GitHub that the agent reaches with a key a person puts in the Vercel project's
 // env. Like GitHub's token, a key never enters the sandbox: the network policy adds it to requests
-// on the way out, and only in the threads of the channels `serviceChannels` (in channels.ts) gives
+// on the way out, and only in the threads of the channels `serviceChannels` gives
 // the service. The sandbox's env holds a placeholder under the same name, so a CLI finds one.
 // Only HTTP goes through the policy: a database's connection string would sit in the sandbox.
 
@@ -75,8 +75,8 @@ export const serviceRules = (
     { transform: { headers: Record<string, string> }[] }[]
   > = {};
   for (const name of names) {
-    const service = Object.hasOwn(all, name) ? all[name] : undefined;
-    if (!service) {
+    const service = all[name];
+    if (!Object.hasOwn(all, name)) {
       continue;
     }
     const key = env[service.env];
@@ -91,4 +91,14 @@ export const serviceRules = (
     }
   }
   return rules;
+};
+
+/**
+ * Each board channel and the services (lib/board/services.ts) its threads reach, with the keys in
+ * the Vercel project's env. A thread anywhere else reaches none. Every thread in the channel does,
+ * a PR's or an issue's included: give a channel whose repo is public only what a stranger's issue
+ * may use.
+ */
+export const serviceChannels: Record<string, readonly ServiceName[]> = {
+  // ["my-project/web"]: ["stripe"],
 };

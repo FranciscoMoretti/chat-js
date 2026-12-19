@@ -103,19 +103,19 @@ test("Create sections share selections, dependencies and the install command", a
   await expect(
     page.getByRole("tablist", { name: "Create workspace" }).getByRole("tab")
   ).toHaveText(["App", "Agent", "Setup"]);
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   const panel = page.getByRole("region", { name: "Configure your app" });
   await expect(panel.getByRole("heading", { level: 3 })).toHaveText([
     "Conversations",
     "Responses",
     "Files & connections",
-    "Access & usage",
+    "Access & permissions",
   ]);
   await expect(panel.getByRole("checkbox", { name: "Langfuse" })).toHaveCount(
     0
   );
   await panel
-    .getByRole("checkbox", { name: "Attachment Uploads", exact: true })
+    .getByRole("checkbox", { name: "Attachment uploads", exact: true })
     .check();
   await uiVerify.snapshot("design features");
   await page.screenshot({ path: testInfo.outputPath("features-desktop.png") });
@@ -138,6 +138,7 @@ test("Create sections share selections, dependencies and the install command", a
     .getByRole("link");
   const sections = [
     "Hosting",
+    "Authentication",
     "Workflows",
     "Database",
     "File storage",
@@ -203,13 +204,13 @@ test("Create sections share selections, dependencies and the install command", a
   await uiVerify.snapshot("square setup provider tiles light");
   await page.screenshot({ path: testInfo.outputPath("stack-desktop.png") });
   await page.getByRole("tab", { name: "App", exact: true }).click();
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   expect(
     await originalDocument?.evaluate((element) => element.isConnected)
   ).toBe(true);
   await expect(draft).toHaveValue("Keep this while configuring my setup");
   await expect(
-    panel.getByRole("checkbox", { name: "Attachment Uploads", exact: true })
+    panel.getByRole("checkbox", { name: "Attachment uploads", exact: true })
   ).toBeChecked();
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await expect(
@@ -257,7 +258,7 @@ test("invalid links block export and retain a recovery action in both views", as
 }) => {
   uiVerify.disableAutoSnapshot();
   await page.goto("/create?app=broken");
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   await expect(
     page.getByRole("link", { name: "Start a new setup" })
   ).toBeVisible();
@@ -282,7 +283,7 @@ test("namespaced selections and missing providers remain editable", async ({
   await page.goto(
     `/create?app=${encodeAppPreset(installationSelectionSchema.parse({ plugins: ["@chatjs/feedback"], tools: [] }))}`
   );
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   const feedback = page.getByRole("checkbox", {
     name: "Feedback",
     exact: true,
@@ -382,7 +383,7 @@ for (const width of [1440, 390]) {
       animations: "disabled",
     });
     await page.getByRole("tab", { name: "App", exact: true }).click();
-    await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+    await page.getByRole("tab", { name: "Features", exact: true }).click();
     await unchangedFrame();
     const feedback = page.getByRole("checkbox", {
       name: "Feedback",
@@ -442,9 +443,7 @@ for (const width of [1440, 390]) {
     });
     await desktop.scrollIntoViewIfNeeded();
     await expect(desktop).toBeInViewport();
-    await uiVerify.snapshot("platform plugins");
-    await page.getByRole("tab", { name: "App", exact: true }).click();
-    await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+    await uiVerify.snapshot("Desktop in Interface");
     await unchangedFrame();
     await page.getByRole("tab", { name: "Appearance", exact: true }).click();
     await unchangedFrame();
@@ -1089,7 +1088,7 @@ for (const width of [390, 740]) {
     expect(composer.y + composer.height).toBeLessThanOrEqual(
       viewportBox.y + viewportBox.height + 1
     );
-    await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+    await page.getByRole("tab", { name: "Features", exact: true }).click();
     await page.getByRole("checkbox", { name: "Feedback", exact: true }).check();
     await expect(preview.getByTestId("message-upvote")).toBeVisible();
     await page.getByRole("tab", { name: "Appearance", exact: true }).click();
@@ -1112,12 +1111,12 @@ test("phone landscape keeps the preview and plugin controls in view", async ({
   uiVerify.disableAutoSnapshot();
   await page.setViewportSize({ width: 667, height: 375 });
   await page.goto("/create");
-  await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
   await expect(
     page.getByText("Loading preview…", { exact: true })
   ).toBeHidden();
   const preview = page.getByTestId("preview-viewport");
-  const plugins = page.getByRole("tabpanel", { name: "Plugins", exact: true });
+  const plugins = page.getByRole("tabpanel", { name: "Features", exact: true });
   await expect(preview).toBeInViewport();
   await expect(plugins).toBeInViewport();
   const scenes = page.getByRole("tablist", {
@@ -1197,7 +1196,7 @@ for (const media of ["image", "video"]) {
       await uiVerify.snapshot(`${media} generation in native Tools category`);
       await page.screenshot({ path: testInfo.outputPath(`${media}-tool.png`) });
       await page.getByRole("tab", { name: "App", exact: true }).click();
-      await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+      await page.getByRole("tab", { name: "Features", exact: true }).click();
       const viewer = page.getByRole("checkbox", {
         name: `${title} viewer`,
         exact: true,

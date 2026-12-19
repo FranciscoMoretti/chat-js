@@ -346,7 +346,10 @@ const checkBuild = async (page: Page) => {
   assert.equal(new Set(panned.visible).size, panned.visible.length);
   await build.click();
   await page.waitForURL("**/create?**");
-  await page.getByRole("tab", { name: "Plugins", exact: true }).first().click();
+  await page
+    .getByRole("tab", { name: "Features", exact: true })
+    .first()
+    .click();
   assert.equal(
     await page
       .getByRole("checkbox", { name: "Projects", exact: true })

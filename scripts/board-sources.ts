@@ -1,3 +1,4 @@
+import { applications } from "../packages/registry/applications";
 // The local reference app and the distributed starter install the same external adapters.
 const adapters = [
   "backend.ts",
@@ -15,6 +16,12 @@ export const boardSources = new Map<string, URL>(
   )
 );
 
+export const boardOptionalFiles = new Set<string>(
+  applications.board.optional.flatMap((item) =>
+    "files" in item ? [...item.files] : []
+  )
+);
+
 // Only these modules form the Board channel. All other reference worker
 // modules are staged only for explicitly selected Board capabilities.
 export const boardAgentRoot = "agent";
@@ -25,6 +32,7 @@ const channelFiles = new Set([
   "lib/board.ts",
   "lib/direct-reply.ts",
   "lib/publish-answer.ts",
+  "lib/publish-workflow.ts",
   "lib/publish-text.ts",
   "lib/vb-tool.ts",
   "tools/agent.ts",

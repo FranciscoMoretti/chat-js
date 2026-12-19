@@ -163,7 +163,7 @@ export const CategoryNavigation = ({
             },
           }
         : {
-            title: "Plugins",
+            title: "Features",
             handleClick: () => {
               open("plugins");
             },

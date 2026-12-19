@@ -1,14 +1,26 @@
 {
   "plugins": {
-    "ai-titles": ["src/conversation/lifecycle.ts", "src/generate-title.ts"],
+    "ai-titles": [
+      "integrations/board/adapters/app/api/board-ai/titles/[root]/route.ts",
+      "integrations/board/app-ui.ts",
+      "integrations/board/board-schema.ts",
+      "integrations/board/thread-title.tsx",
+      "integrations/conversation/conversation/lifecycle.ts",
+      "integrations/conversation/generate-title.ts",
+      "src/title-model.ts"
+    ],
     "attachment-uploads": [
-      "adapters/app/(chat)/api/files/upload/route.ts",
-      "src/app-ui.ts",
-      "src/controls.tsx",
-      "src/conversation/uploads.ts",
-      "src/routes/upload.ts",
-      "src/upload-prep.ts",
-      "src/upload.ts"
+      "integrations/board/app-ui.ts",
+      "integrations/board/attach-files.tsx",
+      "integrations/conversation/adapters/app/(chat)/api/files/upload/route.ts",
+      "integrations/conversation/app-ui.ts",
+      "integrations/conversation/controls.tsx",
+      "integrations/conversation/conversation/uploads.ts",
+      "integrations/conversation/routes/upload.ts",
+      "integrations/conversation/upload-prep.ts",
+      "integrations/conversation/upload.ts",
+      "src/file-batch.ts",
+      "src/use-attachment-picker.ts"
     ],
     "credits": [
       "src/app-ui.ts",
@@ -34,33 +46,48 @@
       "src/layout-ui.ts",
       "src/navigation.ts"
     ],
+    "device-notifications": [
+      "integrations/board/app-ui.ts",
+      "integrations/board/device-notifications.tsx",
+      "integrations/board/notifications.ts"
+    ],
     "feedback": [
-      "src/app-ui.ts",
-      "src/conversation/lifecycle.ts",
-      "src/feedback-actions.tsx",
-      "src/feedback-queries.ts",
-      "src/feedback-schema.ts",
-      "src/message-vote-actions.tsx",
-      "src/router.ts",
-      "src/vote-message.ts"
+      "integrations/board/adapters/app/api/feedback/route.ts",
+      "integrations/board/app-ui.ts",
+      "integrations/board/board-queries.ts",
+      "integrations/board/board-schema.ts",
+      "integrations/board/feedback-actions.tsx",
+      "integrations/conversation/app-ui.ts",
+      "integrations/conversation/conversation/lifecycle.ts",
+      "integrations/conversation/feedback-actions.tsx",
+      "integrations/conversation/feedback-queries.ts",
+      "integrations/conversation/feedback-schema.ts",
+      "integrations/conversation/router.ts",
+      "integrations/conversation/vote-message.ts",
+      "src/message-vote-actions.tsx"
     ],
     "followup-suggestions": [
-      "adapters/agent/hooks/followup-suggestions.ts",
-      "src/app-ui.ts",
+      "integrations/board/adapters/app/api/board-ai/suggestions/[root]/[reply]/route.ts",
+      "integrations/board/app-ui.ts",
+      "integrations/board/board-schema.ts",
+      "integrations/board/board-suggestions.tsx",
+      "integrations/conversation/adapters/agent/hooks/followup-suggestions.ts",
+      "integrations/conversation/app-ui.ts",
+      "integrations/conversation/conversation/lifecycle.ts",
+      "integrations/conversation/followup-completion.ts",
+      "integrations/conversation/followup-context.ts",
+      "integrations/conversation/followup-hook.ts",
+      "integrations/conversation/followup-queries.ts",
+      "integrations/conversation/followup-schema.ts",
+      "integrations/conversation/generate-suggestions.ts",
+      "integrations/conversation/router.ts",
+      "integrations/conversation/suggestions.tsx",
+      "integrations/conversation/use-followups.ts",
       "src/configuration-schema.ts",
-      "src/conversation/lifecycle.ts",
-      "src/followup-completion.ts",
-      "src/followup-context.ts",
-      "src/followup-hook.ts",
-      "src/followup-queries.ts",
-      "src/followup-schema.ts",
       "src/followup-suggestions-view.tsx",
-      "src/generate-suggestions.ts",
-      "src/router.ts",
+      "src/suggestion-model.ts",
       "src/suggestion-output.ts",
-      "src/suggestion.tsx",
-      "src/suggestions.tsx",
-      "src/use-followups.ts"
+      "src/suggestion.tsx"
     ],
     "guest-chat": [
       "adapters/agent/instrumentation/guest-retention.ts",
@@ -82,19 +109,21 @@
       "src/routes/create-session.ts"
     ],
     "image-gallery": [
-      "adapters/agent/hooks/image-gallery.ts",
-      "adapters/app/(chat)/gallery/page.tsx",
-      "src/app-ui.ts",
-      "src/conversation/lifecycle.ts",
-      "src/favorite-actions.ts",
-      "src/gallery-types.ts",
-      "src/gallery-viewer.tsx",
-      "src/gallery.css",
-      "src/gallery.tsx",
-      "src/hook.ts",
-      "src/image-gallery-schema.ts",
-      "src/page.tsx",
-      "src/queries.ts"
+      "integrations/conversation/adapters/agent/hooks/image-gallery.ts",
+      "integrations/conversation/adapters/app/(chat)/gallery/page.tsx",
+      "integrations/conversation/app-ui.ts",
+      "integrations/conversation/conversation/lifecycle.ts",
+      "integrations/conversation/favorite-actions.ts",
+      "integrations/conversation/gallery-types.ts",
+      "integrations/conversation/gallery-viewer.tsx",
+      "integrations/conversation/gallery.css",
+      "integrations/conversation/gallery.tsx",
+      "integrations/conversation/hook.ts",
+      "integrations/conversation/image-gallery-schema.ts",
+      "integrations/conversation/page.tsx",
+      "integrations/conversation/queries.ts",
+      "src/gallery-tile.css",
+      "src/gallery-tile.tsx"
     ],
     "image-viewer": ["src/app-ui.ts", "src/image-modal.tsx", "src/viewer-action.tsx"],
     "mcp": [
@@ -214,6 +243,7 @@
       "src/ui/sidebar-projects.tsx",
       "src/use-projects.ts"
     ],
+    "reactions": ["integrations/board/app-ui.ts", "integrations/board/reactions.tsx"],
     "search": [
       "integrations/board/app-ui.ts",
       "integrations/board/board-search.tsx",

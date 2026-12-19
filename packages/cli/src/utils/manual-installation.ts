@@ -6,9 +6,9 @@ import { installationActivation } from "./installation-activation";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { readItem } from "#cli/registry/shadcn";
+import { readAppItem } from "#cli/registry/app-item";
 
-type RegistryItem = Awaited<ReturnType<typeof readItem>>;
+type RegistryItem = Awaited<ReturnType<typeof readAppItem>>;
 
 // Resolve source without consulting installed registrations: this is also the
 // escape hatch for legacy layouts, duplicate providers and edited indexes.
@@ -20,7 +20,7 @@ const resolveManualItems = async (cwd: string, sources: readonly string[]) => {
       return;
     }
     visited.add(source);
-    const item = await readItem(source, cwd);
+    const item = await readAppItem(source, cwd);
     items.set(source, item);
     await Promise.all((item.registryDependencies ?? []).map(visit));
   };

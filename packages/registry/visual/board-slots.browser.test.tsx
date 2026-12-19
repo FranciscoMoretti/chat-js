@@ -10,12 +10,25 @@ import { expect, test, vi } from "vitest";
 import { appUi } from "../src/plugins/search/integrations/board/app-ui";
 import "../../../apps/chat/tests/visual/sandbox.css";
 
+const flush = async () => {
+  await act(async () => {
+    await vi.runOnlyPendingTimersAsync();
+  });
+};
+
 const dialog = () => document.querySelector('[role="dialog"]');
 const Search = ({ onLoad }: { readonly onLoad: () => void }) =>
   ThreadSearch.useHasContent() ? (
     <ThreadSearch
+      channelPrefix="workspace/"
+      selected="docs"
       queryRoot={["board"]}
-      channels={[{ path: "docs" }, { path: "web" }]}
+      shortcuts={[{ id: "inbox", title: "Inbox", open: () => {} }]}
+      findReply={async () => await Promise.resolve(null)}
+      channels={[
+        { path: "docs", label: "Documentation" },
+        { path: "web", label: "web" },
+      ]}
       loadThreads={async ({ channel, text }) => {
         onLoad();
         if (text === undefined || text === "") {
@@ -54,22 +67,28 @@ test("Board mounts the registered search dialog and clears it on removal", async
     expect(dialog()).toBeNull();
     await render(true);
     await expect.poll(() => dialog()?.textContent).toContain("Search Board");
-    expect(dialog()?.textContent).toContain("#docs");
+    expect(dialog()?.textContent).toContain("#Documentation");
     await takeSnapshot("board-thread-search");
     const input = page.getByRole("combobox", { name: "Search Board messages" });
+    // Advance the query debounce and TanStack notifications inside React's test boundary.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await act(async () => {
       await input.fill("guide");
     });
+    await flush();
+    await flush();
     const more = page.getByRole("button", { name: "Search older threads" });
     await expect.element(more).toBeVisible();
     onLoad.mockClear();
     await act(async () => {
       await client.invalidateQueries({ queryKey: ["board"] });
     });
+    await flush();
     expect(onLoad).toHaveBeenCalledOnce();
     await act(async () => {
       await page.getByLabelText("Channel").selectOptions("web");
     });
+    await flush();
     await expect.element(more).not.toBeInTheDocument();
     await expect
       .element(page.getByText("No matching messages on these pages."))
@@ -78,6 +97,7 @@ test("Board mounts the registered search dialog and clears it on removal", async
     await render(false);
     await expect.poll(dialog).toBeNull();
   } finally {
+    vi.useRealTimers();
     await unmountRoot(root);
     client.clear();
     container.remove();

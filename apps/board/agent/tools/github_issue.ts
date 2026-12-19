@@ -1,20 +1,17 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { repoChannels } from "../../lib/board/channels";
-import {
-  directGitHubConfig,
-  directGitHubToken,
-} from "../../hosting/direct-github";
-import { threadRepos } from "../../lib/github";
+import { directGitHubConfig } from "../../hosting/direct-github";
+import { directGitHubToken, threadRepos } from "../../lib/github";
 import { selfHostedBoard } from "../../lib/local-board";
 import { repoName } from "../../lib/onboard";
-import { factoryClient } from "../../lib/board/board-client";
-import { threadOf } from "../lib/board";
+import { workerClient } from "../../lib/board/board-client";
+import { authenticatedBoardThread } from "../lib/board";
 import { agentBoard } from "../lib/vb-tool";
 
 const repo = z.string().transform((name, ctx) => {
   const parsed = repoName(name);
-  if (parsed !== null && parsed !== "") {
+  if (parsed !== null) {
     return parsed;
   }
   ctx.addIssue({
@@ -51,15 +48,15 @@ export default defineTool({
     if (!config) {
       return "Configure the Factory GitHub App before using this tool.";
     }
-    const thread = threadOf(ctx.session);
-    if (thread === null || thread === "") {
+    const thread = authenticatedBoardThread(ctx.session);
+    if (thread === undefined) {
       return "A Board thread is required for GitHub access.";
     }
-    const { message } = await agentBoard(factoryClient).thread(thread);
-    const target = threadRepos(message, Object.keys(repoChannels)).find(
+    const { message } = await agentBoard(workerClient).thread(thread);
+    const target = threadRepos(message, repoChannels).find(
       (allowed) => allowed.toLowerCase() === input.repo.toLowerCase()
     );
-    if (target === undefined || target === "") {
+    if (target === undefined) {
       return "That repository is outside this thread’s GitHub scope.";
     }
     const read = input.action === "read";
@@ -76,7 +73,8 @@ export default defineTool({
     let body;
     if (input.action === "create") {
       body = { title: input.title, body: input.body };
-    } else if (input.action === "comment") {
+    }
+    if (input.action === "comment") {
       body = { body: input.body };
     }
     const response = await fetch(url, {

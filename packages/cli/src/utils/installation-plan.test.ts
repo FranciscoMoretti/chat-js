@@ -327,7 +327,7 @@ test("add checks plugins against the recipe even when the request omits the app"
     })
   );
   await rejects(
-    planInstallation(root, { plugins: ["feedback"], tools: [] }),
+    planInstallation(root, { plugins: ["projects"], tools: [] }),
     /conversation host/u
   );
 });
@@ -368,5 +368,42 @@ test("an installed picker blocks a second owner during planning, including with 
         /Only one plugin may supply the turn model picker/u
       );
     })
+  );
+});
+
+test("an external desktop integration does not select a native target", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "chatjs-external-desktop-"));
+  roots.push(root);
+  const plugin = {
+    id: "team-desktop",
+    kind: "plugin",
+    contractVersion: 3,
+    requiresCapabilities: ["desktop"],
+    files: ["chatjs/plugins/team-desktop/auth/provider.ts"],
+  };
+  using server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () =>
+      Response.json({
+        meta: { chatjs: plugin },
+        name: plugin.id,
+        type: "registry:item",
+      }),
+  });
+  const source = `http://127.0.0.1:${server.port}/team-desktop.json`;
+  await Promise.all(
+    ([{ kind: "board", backend: "postgres" }, { kind: "chat" }] as const).map(
+      async (app) => {
+        const plan = await planInstallation(
+          root,
+          { app, plugins: [source], tools: [] },
+          { fresh: true }
+        );
+        expect(plan.selection.targets).toBeUndefined();
+        expect(plan.plugins.map(({ id }) => id)).toContain(plugin.id);
+        expect(plan.selection.plugins).toEqual([source]);
+      }
+    )
   );
 });

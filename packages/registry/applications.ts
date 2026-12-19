@@ -38,6 +38,9 @@ export const pluginHost = (app: Application) => ({
   defaults: app.plugins?.defaults ?? [],
 });
 
+export const supportsDesktop = (app: Application) =>
+  app.plugins?.capabilities?.includes("desktop") === true;
+
 export const hasAppPlugins = (app: Application) => app.plugins !== undefined;
 
 export const pluginIssue = (
@@ -56,19 +59,12 @@ export const pluginIssue = (
     : `Plugin ${plugin.id} requires the ${missing} capability, unavailable in ${app.label}.`;
 };
 
-// Public plugin IDs remain stable across integrations. Resolve only built-in
-// addresses, leaving explicit third-party registry sources intact.
+// In-memory starter selection uses the authored concrete descriptors.
 export const pluginItemFor = (app: Application, id: string) =>
   pluginItems.find(
     ({ meta }) =>
       meta.chatjs.id === id && pluginIssue(app, meta.chatjs) === undefined
   );
-
-export const resolvePluginSource = (app: Application, source: string) => {
-  const id = source.replace(/^@chatjs\//u, "");
-  const item = pluginItemFor(app, id);
-  return item ? `@chatjs/${item.name}` : source;
-};
 
 // Third-party descriptors become available only after resolution.
 export const requestedPluginIssue = (app: Application, source: string) => {

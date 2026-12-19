@@ -23,11 +23,10 @@ export const hostingChoices = {
   },
 } as const;
 
-export const factoryBoardBackends = applications.board.backends;
-export type FactoryBoardBackend = (typeof factoryBoardBackends)[number];
-export const defaultFactoryBoardBackend =
-  "managed" satisfies FactoryBoardBackend;
-export const factoryBoardBackendChoices = {
+export const boardBackends = applications.board.backends;
+export type BoardBackend = (typeof boardBackends)[number];
+export const defaultBoardBackend = "managed" satisfies BoardBackend;
+export const boardBackendChoices = {
   managed: {
     label: "Vercel-managed",
     caption: "Team Board",
@@ -43,7 +42,7 @@ export const factoryBoardBackendChoices = {
   },
 } as const satisfies Readonly<
   Record<
-    FactoryBoardBackend,
+    BoardBackend,
     {
       label: string;
       caption: string;
@@ -53,13 +52,13 @@ export const factoryBoardBackendChoices = {
   >
 >;
 export const managedBoardStorage = "Included with Vercel Board";
-export const defaultFactoryGateway = createCatalog.gateway.defaultValue;
+export const defaultBoardGateway = createCatalog.gateway.defaultValue;
 
 export const boardInstallation = ({
   gateway,
   auth = defaultAuthProviders,
   storage,
-  backend = defaultFactoryBoardBackend,
+  backend = defaultBoardBackend,
   hosting,
   agent,
   projectAgent,
@@ -68,7 +67,7 @@ export const boardInstallation = ({
   gateway: string;
   auth?: NonNullable<InstallationSelection["auth"]>;
   storage?: InstallationSelection["storage"];
-  backend?: FactoryBoardBackend;
+  backend?: BoardBackend;
   hosting?: ProjectHosting;
   agent?: BoardAgentDraft;
   projectAgent?: InstallationSelection["agent"];

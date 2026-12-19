@@ -2,8 +2,10 @@ import {
   APP_NAME,
   APP_SCHEME,
   APP_URL,
+  UPDATE_REPOSITORY,
   WINDOW_DEFAULTS,
   ELECTRON_AUTH_COOKIE_PREFIX,
+  ELECTRON_AUTH_CALLBACK_PATH,
 } from "./config";
 import {
   BrowserWindow,
@@ -20,7 +22,11 @@ import {
   isSessionTokenCookieName,
 } from "./lib/auth-cookies";
 import type { IpcMainInvokeEvent, MenuItemConstructorOptions } from "electron";
-import { electronAuthClient } from "./lib/auth-client";
+import {
+  electronAuthClient,
+  canRestoreSession,
+  rememberSession,
+} from "./lib/auth-client";
 import { parseAuthRequestOptions } from "./auth-request-options";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -118,16 +124,12 @@ const registerProtocolClient = (): void => {
   app.setAsDefaultProtocolClient(APP_SCHEME);
 };
 
-const getAuthErrorDetail = (error: unknown): string => {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return String(error);
-};
-
 const parseWebUrl = (url: string): URL | null => {
   const parsed = URL.parse(url);
-  return parsed?.protocol === "https:" || parsed?.protocol === "http:"
+  return parsed &&
+    !parsed.username &&
+    !parsed.password &&
+    (parsed.protocol === "https:" || parsed.protocol === "http:")
     ? parsed
     : null;
 };
@@ -139,8 +141,8 @@ const openInBrowser = async (url: string): Promise<void> => {
   }
   try {
     await shell.openExternal(destination.href);
-  } catch (error) {
-    console.warn("[electron-main] failed to open link in browser", error);
+  } catch {
+    console.warn("[electron-main] failed to open link in browser");
   }
 };
 
@@ -265,11 +267,8 @@ const setAuthOverlay = async (
         void (async (): Promise<void> => {
           try {
             await win.webContents.executeJavaScript(script);
-          } catch (error) {
-            console.warn(
-              "[electron-main] failed to update auth overlay",
-              error
-            );
+          } catch {
+            console.warn("[electron-main] failed to update auth overlay");
           }
         })();
       });
@@ -277,8 +276,8 @@ const setAuthOverlay = async (
     }
 
     await win.webContents.executeJavaScript(script);
-  } catch (error) {
-    console.warn("[electron-main] failed to update auth overlay", error);
+  } catch {
+    console.warn("[electron-main] failed to update auth overlay");
   }
 };
 
@@ -358,14 +357,13 @@ ipcMain.handle(
 
     try {
       await electronAuthClient.requestAuth(parseAuthRequestOptions(options));
-    } catch (error) {
+    } catch {
       isAuthFlowInProgress = false;
       await setAuthState({
-        detail: getAuthErrorDetail(error),
         message: "Couldn't open the browser sign-in flow.",
         status: "error",
       });
-      throw error;
+      throw new Error("Could not start browser sign-in.");
     }
   }
 );
@@ -400,6 +398,7 @@ const syncAuthSessionCookies = async (
   );
 
   const cookieHeader = electronAuthClient.getCookie();
+  rememberSession(hasSessionCookie(cookieHeader));
 
   if (!cookieHeader) {
     return;
@@ -443,6 +442,7 @@ const syncAuthSessionCookies = async (
 
 ipcMain.handle("better-auth:signOut", async (event: IpcMainInvokeEvent) => {
   assertAppAuthSender(event);
+  await resetAuthFlow();
   const result = await electronAuthClient.signOut();
   await syncAuthSessionCookies();
   return result;
@@ -460,19 +460,25 @@ ipcMain.handle("better-auth:getUser", async (event: IpcMainInvokeEvent) => {
 const getAppAssetPath = (...segments: readonly string[]): string =>
   path.join(app.getAppPath(), ...segments);
 
-const authenticateFromDeepLink = async (url: string): Promise<boolean> => {
+const authenticateFromDeepLink = async (parsed: URL): Promise<boolean> => {
   try {
-    if (!isAuthFlowInProgress) {
+    if (
+      !isAuthFlowInProgress ||
+      currentAuthState.status !== "awaiting-browser"
+    ) {
       return false;
     }
 
-    const parsed = new URL(url);
-    if (!parsed.hash.startsWith("#token=")) {
+    if (
+      `/${parsed.hostname}${parsed.pathname}` !== ELECTRON_AUTH_CALLBACK_PATH ||
+      parsed.search !== "" ||
+      !parsed.hash.startsWith("#token=")
+    ) {
       return false;
     }
 
     const token = parsed.hash.slice("#token=".length);
-    if (token === "") {
+    if (!/^[a-zA-Z0-9_-]+(?:(?:%3D|=){1,2})?$/iu.test(token)) {
       return false;
     }
 
@@ -482,11 +488,10 @@ const authenticateFromDeepLink = async (url: string): Promise<boolean> => {
     });
     await electronAuthClient.authenticate({ token });
     return true;
-  } catch (error) {
-    console.error("[electron-main] deep link authentication failed", error);
+  } catch {
+    console.error("[electron-main] deep link authentication failed");
     isAuthFlowInProgress = false;
     await setAuthState({
-      detail: getAuthErrorDetail(error),
       message: "We couldn't finish sign-in automatically.",
       status: "error",
     });
@@ -516,11 +521,11 @@ const waitForElectronSession = async (
       if (hasCookie && hasUser && performance.now() < deadline) {
         return true;
       }
-    } catch (error) {
+    } catch {
       if (signal.aborted) {
         return false;
       }
-      console.warn("[electron-main] session check failed while waiting", error);
+      console.warn("[electron-main] session check failed while waiting");
     }
 
     const remainingMs = deadline - performance.now();
@@ -578,14 +583,13 @@ const scheduleAuthRefresh = (): void => {
           message: null,
           status: "idle",
         });
-      } catch (error) {
+      } catch {
         if (authFlowId !== currentAuthFlowId) {
           return;
         }
-        console.error("[electron-main] auth refresh failed", error);
+        console.error("[electron-main] auth refresh failed");
         isAuthFlowInProgress = false;
         await setAuthState({
-          detail: getAuthErrorDetail(error),
           message: "Sign-in refresh failed.",
           status: "error",
         });
@@ -595,6 +599,76 @@ const scheduleAuthRefresh = (): void => {
   }, AUTH_REFRESH_DELAY_MS);
 };
 
+// macOS can deliver open-url before ready. Windows and Linux put the first
+// link in argv and subsequent links in second-instance.
+const commandLink = (argv: readonly string[]) =>
+  argv.find((value) => value.startsWith(`${APP_SCHEME}://`));
+
+const parseLink = (value: string): URL | undefined => {
+  const link = URL.parse(value);
+  if (
+    !link ||
+    link.protocol !== `${APP_SCHEME}:` ||
+    link.username ||
+    link.password ||
+    link.port
+  ) {
+    return undefined;
+  }
+  return link;
+};
+
+const appDestination = (link: URL): string | undefined => {
+  if (link.hostname !== "open" || !link.pathname.startsWith("/")) {
+    return undefined;
+  }
+  // The installed HTTP origin can normalize paths differently from the
+  // custom scheme. Check the exact pathname that the renderer will load.
+  const target = new URL(APP_URL);
+  target.pathname = link.pathname;
+  if (
+    target.pathname.split("/")[1].includes("%") ||
+    /^\/(?:[/\\]|api(?:\/|$)|_next(?:\/|$)|device-login(?:\/|$))/iu.test(
+      target.pathname
+    )
+  ) {
+    return undefined;
+  }
+  target.search = link.search;
+  target.hash = link.hash;
+  return target.href;
+};
+
+const initialLink = parseLink(commandLink(process.argv) ?? "");
+let pendingDestination = initialLink && appDestination(initialLink);
+
+const openDeepLink = async (value: string): Promise<void> => {
+  const link = parseLink(value);
+  if (!link) {
+    return;
+  }
+  if (link.hostname !== "open") {
+    if (await authenticateFromDeepLink(link)) {
+      scheduleAuthRefresh();
+    }
+    return;
+  }
+  const destination = appDestination(link);
+  if (destination === undefined) {
+    return;
+  }
+  if (!mainWindow) {
+    pendingDestination = destination;
+    return;
+  }
+  showMainWindow();
+  try {
+    await mainWindow.loadURL(destination);
+  } catch {
+    console.warn("[electron-main] Could not open the requested page");
+  }
+};
+
 const createWindow = (): BrowserWindow => {
   const win = new BrowserWindow({
     ...WINDOW_DEFAULTS,
@@ -602,6 +676,7 @@ const createWindow = (): BrowserWindow => {
       ? { titleBarStyle: "default" as const }
       : { titleBarOverlay: true, titleBarStyle: "hidden" as const }),
     webPreferences: {
+      sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
       preload: getAppAssetPath("dist", "preload.js"),
@@ -629,10 +704,22 @@ const createWindow = (): BrowserWindow => {
     }
   });
 
-  // Avoid touching encrypted auth storage on app launch. On macOS this can
-  // trigger an immediate Keychain prompt before the window even loads, which
-  // feels like a crash. Session sync still runs after explicit auth events.
-  void win.loadURL(APP_URL);
+  const initialPage = pendingDestination ?? APP_URL;
+  void (async () => {
+    try {
+      if (canRestoreSession()) {
+        await syncAuthSessionCookies(win);
+      }
+    } catch {
+      console.warn("[electron-main] Could not restore the previous session");
+    }
+    try {
+      await win.loadURL(initialPage);
+    } catch {
+      console.warn("[electron-main] Could not load the configured app");
+    }
+  })();
+  pendingDestination = undefined;
 
   win.webContents.on("did-finish-load", (): void => {
     const overlayMessage = currentAuthOverlayMessage;
@@ -753,8 +840,12 @@ const setupApplicationMenu = (): void => {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 };
 
+const quiet = () => {
+  // Suppress raw feed URLs and diagnostics from the updater.
+};
+
 const setupAutoUpdater = async (): Promise<void> => {
-  if (!app.isPackaged) {
+  if (UPDATE_REPOSITORY === undefined) {
     return;
   }
 
@@ -767,17 +858,30 @@ const setupAutoUpdater = async (): Promise<void> => {
       // the update check; the window and tray have already started normally.
       await sleep(SQUIRREL_FIRST_RUN_DELAY_MS);
     }
-    const { updateElectronApp } = await import("update-electron-app");
+    const { UpdateSourceType, updateElectronApp } =
+      await import("update-electron-app");
 
     updateElectronApp({
-      logger: console,
+      updateSource: {
+        type: UpdateSourceType.ElectronPublicUpdateService,
+        repo: UPDATE_REPOSITORY,
+      },
+      logger: {
+        log: quiet,
+        info: quiet,
+        warn: () => {
+          console.warn("[electron-main] Update warning");
+        },
+        error: () => {
+          console.error("[electron-main] Update unavailable");
+        },
+      },
       notifyUser: true,
       updateInterval: "1 hour",
     });
-  } catch (error) {
+  } catch {
     console.warn(
-      "[electron-main] update-electron-app is unavailable; automatic updates are disabled.",
-      error
+      "[electron-main] update-electron-app is unavailable; automatic updates are disabled."
     );
   }
 };
@@ -799,6 +903,22 @@ void (async (): Promise<void> => {
   app.setName(APP_NAME);
   setupApplicationMenu();
   mainWindow = createWindow();
+  mainWindow.webContents.session.on("will-download", (event, item, sender) => {
+    const chain = item.getURLChain();
+    if (
+      sender !== mainWindow?.webContents ||
+      chain.length === 0 ||
+      !chain.every((entry) => {
+        const target = URL.parse(entry);
+        return (
+          isAppUrl(entry) ||
+          (target?.protocol === "blob:" && target.origin === APP_ORIGIN)
+        );
+      })
+    ) {
+      event.preventDefault();
+    }
+  });
   tray = createTray();
   void setupAutoUpdater();
 
@@ -811,33 +931,20 @@ void (async (): Promise<void> => {
   });
 })();
 
-app.on("open-url", (_event: unknown, url): void => {
-  void (async (): Promise<void> => {
-    const didAuthenticate = await authenticateFromDeepLink(url);
-    if (didAuthenticate) {
-      scheduleAuthRefresh();
-    }
-  })();
+app.on("open-url", (event, url): void => {
+  event.preventDefault();
+  void openDeepLink(url);
 });
 
 app.on(
   "second-instance",
   (_event: unknown, commandLine: readonly string[]): void => {
-    const deepLinkUrl = commandLine.find((value): boolean =>
-      value.startsWith(`${APP_SCHEME}://`)
-    );
-
-    if (deepLinkUrl === undefined) {
+    const link = commandLink(commandLine);
+    if (link === undefined) {
       showMainWindow();
-      return;
+    } else {
+      void openDeepLink(link);
     }
-
-    void (async (): Promise<void> => {
-      const didAuthenticate = await authenticateFromDeepLink(deepLinkUrl);
-      if (didAuthenticate) {
-        scheduleAuthRefresh();
-      }
-    })();
   }
 );
 app.on("before-quit", (): void => {

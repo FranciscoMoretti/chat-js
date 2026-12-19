@@ -1,5 +1,7 @@
 import {
   ArrowRight,
+  Bell,
+  SmilePlus,
   FileText,
   Folder,
   Folders,
@@ -24,6 +26,8 @@ export const pluginIcons: Readonly<Partial<Record<string, LucideIcon>>> = {
   "image-gallery": Folders,
   "video-viewer": Video,
   search: Search,
+  reactions: SmilePlus,
+  "device-notifications": Bell,
   "ai-titles": TextCursorInput,
   sharing: Link2,
   feedback: ThumbsUp,

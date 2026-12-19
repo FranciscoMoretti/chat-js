@@ -460,6 +460,57 @@ test("a supported operation does not publish its module or the underlying table"
   ).toHaveLength(1);
 });
 
+test("Board exposes bound thread access while keeping model construction and raw data private", () => {
+  const [route] = inventoryFiles(
+    [],
+    [{ owner: "example", source: "src", target: "app/api/example/route.ts" }]
+  );
+  const [generation] = inventoryFiles(
+    [],
+    [
+      {
+        owner: "board-generation",
+        source: "src",
+        target: "chatjs/integrations/board/generation-queries.ts",
+      },
+    ]
+  );
+  const [model] = inventoryFiles(["lib/eve/resolve-model.ts"], []);
+  const [db] = inventoryFiles(["lib/db/client.ts"], []);
+  for (const [file, name] of [
+    ["access", "authorizeBoard"],
+    ["thread", "readBoardThread"],
+    ["body", "readBoardJson"],
+  ] as const) {
+    const [api] = inventoryFiles([`lib/workspace/${file}.ts`], []);
+    expect(crossingStatus(route, api, false, [], name)).toBe(
+      "application-contract"
+    );
+    expect(crossingStatus(route, api, false, [], "workspaceRole")).toBe(
+      "needs-review"
+    );
+    expect(
+      browserViolations(["client"], new Map([["client", [api.path]]]))
+    ).toHaveLength(1);
+  }
+  expect(crossingStatus(route, db, false, [], "db")).toBe("needs-review");
+  expect(
+    crossingStatus(route, model, false, [], "resolveConfiguredModel")
+  ).toBe("needs-review");
+  expect(
+    crossingStatus(generation, model, false, [], "resolveConfiguredModel")
+  ).toBe("server-integration");
+  expect(
+    crossingStatus(
+      { ...generation, owners: ["example"] },
+      model,
+      false,
+      [],
+      "resolveConfiguredModel"
+    )
+  ).toBe("needs-review");
+});
+
 test("type-only dependencies do not put server settings in the browser", () => {
   const client = importBindings(
     '// header\n"use client"; import type { Config } from "./agent"; import { render } from "./view";',

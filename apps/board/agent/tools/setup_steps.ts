@@ -1,3 +1,4 @@
+import { authenticatedBoardThread } from "../lib/board";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { boardInternalOrigin, ownToken } from "../../lib/board/identity.ts";
@@ -13,7 +14,10 @@ export default defineTool({
         "A repo to ask about, as owner/name: whether it's onboarded, or whether the GitHub app is on it."
       ),
   }),
-  async execute({ repo }) {
+  async execute({ repo }, ctx) {
+    if (authenticatedBoardThread(ctx.session) === undefined) {
+      return "Setup checks require an authenticated Board thread.";
+    }
     // This deployment's own setup-check endpoint. Its OIDC token gets the call through
     // Deployment Protection, which trusts a project's calls to its own environment.
     const token = await ownToken();
@@ -27,12 +31,11 @@ export default defineTool({
                 "x-vercel-trusted-oidc-idp-token": token,
               }
             : {},
+        redirect: "error",
         signal: AbortSignal.timeout(30_000),
       }
     );
     const body = await response.text();
-    return response.ok
-      ? body
-      : `The setup checks answered ${response.status}: ${body.slice(0, 300)}`;
+    return response.ok ? body : `The setup checks answered ${response.status}.`;
   },
 });

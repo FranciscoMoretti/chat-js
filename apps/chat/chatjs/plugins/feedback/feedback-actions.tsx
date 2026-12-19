@@ -4,7 +4,7 @@ import React from "react";
 import type { ComponentProps } from "react";
 
 import type { MessageActions } from "@/integrations/chat/slots";
-import { MessageVoteActions } from "./message-vote-actions";
+import { MessageVoteActions } from "@/chatjs/plugins/feedback/message-vote-actions";
 import { useTRPC } from "@/trpc/react";
 
 export const FeedbackActions = ({

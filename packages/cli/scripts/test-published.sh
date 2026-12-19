@@ -124,7 +124,18 @@ for kind in board none; do
   fi
   test -f "$kind/HOSTING.md"
   if [ "$kind" = board ]; then
-    bun run --cwd "$kind" test:types
+    (
+      cd "$kind"
+      test -f chatjs/plugins/search/board-search.tsx
+      test -f chatjs/plugins/attachment-uploads/app-ui.ts
+      test ! -e agent/hooks/credentials.ts
+      bunx "chat-js@$cli_version" remove search --yes
+      test ! -e chatjs/plugins/search/board-search.tsx
+      bunx "chat-js@$cli_version" add search --yes
+      bunx "chat-js@$cli_version" sync
+      test -f chatjs/plugins/search/board-search.tsx
+      bun run test:types
+    )
   else
     bun run --cwd "$kind" agent:info > agent-info.json
     node -e 'const info = require("./agent-info.json"); if (info.status !== "ready" || info.diagnostics.errors) process.exit(1)'

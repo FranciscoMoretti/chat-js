@@ -138,7 +138,14 @@
     "docs:links": {
       "cache": false
     },
+    "@chatjs/board#host:sync": {
+      "cache": false
+    },
+    "@chatjs/board#test:unit": {
+      "dependsOn": ["host:sync"]
+    },
     "@chatjs/board#test:types": {
+      "dependsOn": ["host:sync"],
       "cache": false
     },
     "@chatjs/chat#test:e2e": {
@@ -252,7 +259,7 @@
       ]
     },
     "@chat-js/registry#test:unit": {
-      "dependsOn": ["^test:unit", "demo:check"],
+      "dependsOn": ["@chatjs/board#host:sync", "^test:unit", "demo:check"],
       "inputs": [
         "$TURBO_ROOT$/packages/hosting/{runtime,adapters}/**",
         "$TURBO_ROOT$/apps/*/application.mts",
@@ -271,7 +278,7 @@
       ]
     },
     "@chat-js/registry#test:types": {
-      "dependsOn": ["^test:types"],
+      "dependsOn": ["@chatjs/board#host:sync", "^test:types"],
       "inputs": [
         "$TURBO_ROOT$/packages/hosting/{runtime,adapters}/**",
         "$TURBO_ROOT$/apps/*/application.mts",
@@ -292,7 +299,7 @@
       ]
     },
     "chat-js#test:types": {
-      "dependsOn": ["^test:types"],
+      "dependsOn": ["@chatjs/board#host:sync", "^test:types"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/*/**",

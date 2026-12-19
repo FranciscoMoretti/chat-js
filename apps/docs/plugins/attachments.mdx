@@ -1,11 +1,23 @@
 ---
 title: Attachments
-description: "Add uploads to the chat composer, configure durable storage and a persistent sandbox, and set the file types and sizes users can attach."
+description: "Add file uploads to Chat or Board. Learn how each app handles picking, dropping, pasting, storing and sending files."
 ---
 
-Attachments adds a file picker, mobile camera capture, and paste/drop handling to the composer. Uploaded files use your configured [file storage provider](/storage).
+Use `attachment-uploads` in either web app to pick, paste or drop files into the composer. The CLI selects the integration for your app. Removing this plugin leaves existing attachment downloads and file viewers available.
 
-## Installation
+## Board
+
+Board enables uploads by default. If you started without them, run this command from the project directory.
+
+```bash
+bunx chat-js@beta add attachment-uploads
+```
+
+Choose **Attach files** in a channel or thread, or drop or paste files into that composer. You can attach up to 10 files per message. Each file must be nonempty. Inline uploads accept up to 4 MiB per file. Managed Board and storage adapters that support direct signed uploads and metadata checks accept up to 100 MiB. See [Board operations](/deployment/board#protect-files-and-traffic). Board keeps the original files in the local draft until you send, schedule or create a task. Switching channels or threads keeps each draft separate while the Board stays open.
+
+Board uses its authenticated attachment API. If a send fails, retry the unchanged draft to reuse uploaded files. Read-only composers do not offer upload controls. In a mirrored channel or thread, click the sync destination to keep a message and all its attachments on Board only.
+
+## Chat
 
 ### Add the plugin
 
@@ -19,7 +31,7 @@ Supply the credentials for both providers in `.env.local`. If you are replacing 
 
 The plugin adds the upload endpoint and composer controls. It adds no database tables and has no `features.attachments` enable flag.
 
-## Usage
+### Usage
 
 Sign in and choose **Attach files** from the composer menu. On mobile, **Take photo** opens the camera. You can also paste or drop supported files into the composer.
 
@@ -45,7 +57,7 @@ Sign in and choose **Attach files** from the composer menu. On mobile, **Take ph
 
 Choose a model that supports the attached file types. The composer blocks sending an image or PDF when the selected model does not support that input.
 
-## Options
+### Options
 
 Set limits and accepted types under `attachments` in `app.config.ts`:
 
@@ -67,8 +79,8 @@ export default {
 
 `maxBytes` limits the uploaded size after compression. `maxDimension` limits image width and height when compressing JPEG or PNG files that exceed `maxBytes`. Images already within the byte limit are uploaded unchanged, even if their dimensions are larger.
 
-## Storage and customization
+### Storage and customization
 
-Files are uploaded through the configured provider and represented by provider-independent ChatJS URLs. Historical attachments and tool-produced files remain available in core when new uploads are omitted.
+Files are uploaded through the configured [file storage provider](/storage) and represented by provider-independent ChatJS URLs. Historical attachments and tool-produced files remain available in core when new uploads are omitted.
 
 Edit `chatjs/plugins/attachment-uploads/` to customize upload behavior. Only one installed plugin can provide the uploads contribution. See the [Plugin API](/reference/plugin-api#client-slots).

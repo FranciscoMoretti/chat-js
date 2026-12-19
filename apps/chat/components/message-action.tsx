@@ -1,6 +1,6 @@
 "use client";
-import type { MessageActionItem } from "@/integrations/chat/slots";
 
+import { cn } from "@/lib/utils";
 import { Hint } from "@/components/hint";
 import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
@@ -9,12 +9,18 @@ import { Button } from "@/components/ui/button";
 export const MessageAction = ({
   tooltip,
   children,
+  className,
+  disabled = false,
+  onClick,
   ...props
 }: ComponentProps<typeof Button> & { readonly tooltip: string }) => (
   <Hint
     trigger={
       <Button
         aria-label={tooltip}
+        aria-disabled={disabled}
+        className={cn("aria-disabled:opacity-50", className)}
+        onClick={disabled ? undefined : onClick}
         size="icon-sm"
         type="button"
         variant="ghost"
@@ -26,25 +32,4 @@ export const MessageAction = ({
   >
     {tooltip}
   </Hint>
-);
-
-export const renderMessageAction = ({
-  id,
-  icon: Icon,
-  label,
-  disabled,
-  pressed,
-  onSelect,
-}: MessageActionItem) => (
-  <MessageAction
-    key={id}
-    aria-pressed={pressed}
-    className="text-muted-foreground hover:bg-accent hover:text-accent-foreground pointer-events-auto! h-7 w-7 p-0"
-    data-testid={`message-${id}`}
-    disabled={disabled}
-    onClick={onSelect}
-    tooltip={label}
-  >
-    <Icon size={14} />
-  </MessageAction>
 );

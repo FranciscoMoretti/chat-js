@@ -80,3 +80,36 @@ body:has(.create-chat-preview) {
 /* Preview scenes import shared app components and registry features directly. */
 @source "../../../../*/{components,chatjs}/**/*.{js,jsx,ts,tsx}";
 @source "../../../../../packages/registry/src";
+
+/* Leave room for the actions below a targeted reply in the phone preview. */
+@media (height < 400px) {
+  [data-message-id] {
+    scroll-margin-block-end: 100dvh;
+  }
+}
+
+[data-preview-highlight] {
+  border-radius: 0.375rem;
+  --highlight-fill: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --highlight-ring: 0 0 0 2px
+    color-mix(in srgb, var(--foreground) 65%, transparent);
+  background-color: var(--highlight-fill);
+  box-shadow: var(--highlight-ring);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-preview-highlight] {
+    animation: preview-highlight 1.5s ease-out forwards;
+  }
+}
+
+@keyframes preview-highlight {
+  55% {
+    background-color: var(--highlight-fill);
+    box-shadow: var(--highlight-ring);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 2px transparent;
+  }
+}

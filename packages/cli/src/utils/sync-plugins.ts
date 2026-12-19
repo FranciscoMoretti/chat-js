@@ -1,6 +1,7 @@
 import { checkElectronIntegration } from "./electron-target";
 import { installedWebApp } from "./installed-app";
 import {
+  supportsDesktop,
   applications,
   pluginHost,
   pluginIssue,
@@ -332,7 +333,7 @@ const planPluginRegistrations = async (
       throw new Error(issue);
     }
   }
-  if (applications[webApp].desktop) {
+  if (supportsDesktop(applications[webApp])) {
     await checkElectronIntegration(cwd, plugins);
   }
   await assertUiCompatibility(cwd, plugins);

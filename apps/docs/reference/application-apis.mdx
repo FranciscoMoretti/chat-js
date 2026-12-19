@@ -5,9 +5,11 @@ description: "Find the documented imports for Chat plugins and tools, including 
 
 Use this index to find a named import. Read the [plugin runtime API](/reference/plugin-api) for the authorization, transaction and failure rules that apply to it. Only the listed exports are supported. The application owns the implementation.
 
-This index covers Chat. Board has its own `integrations/board/slots` module and shares the account, files and layout slots. Keep the [slot](/core/composition#slots) mounted when you customize the layout. Declare optional shared items as registry dependencies.
+Chat and Board expose different application APIs. Board has its own `integrations/board/slots` module and shares the account, files and layout slots. Keep the [slot](/core/composition#slots) mounted when you customize the layout. Declare optional shared items as registry dependencies.
 
 Use [registry check with a target](/registry/create#check-an-installed-app) against each starter release you support. A type-only import can cross the client and server boundary. Keep database, credential, worker and accounting operations on the server.
+
+Call `authorizeBoard(request)` before reading any workspace data. Return a denial response unchanged. Pass the resulting member to `readBoardThread(member, rootId)`. Only the server can establish the member, current thread and agent identity. For a delayed write call `await member.revalidate()` and return any denial. Read the thread again to check the current revision. This check does not consume a second write allowance.
 
 ## Conversation access
 
@@ -62,6 +64,14 @@ Use [registry check with a target](/registry/create#check-an-installed-app) agai
 | `@/lib/eve/tool-model-output` (tools only) | `toolResultToModelOutput` |
 | `@/lib/eve/turn-tools` | `allowRemoteTools` |
 
+## Board server access
+
+| Import from                           | Named exports     |
+| ------------------------------------- | ----------------- |
+| `@/lib/workspace/access` (Board only) | `authorizeBoard`  |
+| `@/lib/workspace/body` (Board only)   | `readBoardJson`   |
+| `@/lib/workspace/thread` (Board only) | `readBoardThread` |
+
 ## Configuration
 
 | Import from | Named exports |
@@ -110,7 +120,7 @@ Use [registry check with a target](/registry/create#check-an-installed-app) agai
 | Import from | Named exports |
 | --- | --- |
 | `@/integrations/account/slots` | `AccountSummary` |
-| `@/integrations/board/slots` (Board only) | `ThreadSearch` |
+| `@/integrations/board/slots` (Board only) | `ThreadSearch`, `BoardThreadTitle`, `AgentReplyActions`, `BoardDeliveryControls`, `BoardAttachmentControls`, `BoardChannelActions`, `BoardMessageActions`, `BoardNotificationControls`, `BoardLiveEvents` |
 | `@/integrations/chat/slots` | `SidebarActions`, `SidebarSections`, `ChatActions`, `ChatBreadcrumbs`, `ChatHeaderActions`, `MessageActions`, `MessageResponses`, `ChatSuggestions`, `ComposerAttachments`, `ComposerExtensions`, `SettingsLinks`, `ModelSettingsLink`, `MessageActionItem` |
 | `@/integrations/files/slots` | `FileReference`, `FileViewerProps`, `FileViewerActions` |
 | `@/integrations/layout/slots` | `LayoutEffects` |

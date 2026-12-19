@@ -36,10 +36,15 @@ const {
   options: { app: { type: "string" }, check: { type: "boolean" } },
 });
 await syncApplicationIndex(rootDir, check === true);
-const { applications, applicationIds, webApplicationIds } =
+const { applications, applicationIds, webApplicationIds, pluginItemFor } =
   await import("../packages/registry/applications");
-const { boardSources, boardAgentRoot, isBoardChannelFile, isBoardChannelPath } =
-  await import("./board-sources");
+const {
+  boardSources,
+  boardOptionalFiles,
+  boardAgentRoot,
+  isBoardChannelFile,
+  isBoardChannelPath,
+} = await import("./board-sources");
 const {
   normalizeScaffoldContent,
   shouldCopyProductFile,
@@ -222,10 +227,25 @@ const copyTemplate = async (destination: string): Promise<void> => {
   );
   await rewriteTemplateStyles(destination);
 };
-const copyBoardCapabilities = async (destination: string) => {
+const copyBoardIntegrations = async (destination: string) => {
   const root = join(rootDir, "apps/board", boardAgentRoot);
   await rm(destination, { recursive: true, force: true });
-  await cp(root, destination, {
+  await mkdir(join(destination, boardAgentRoot), { recursive: true });
+  await Promise.all(
+    [...boardOptionalFiles].map(async (file) => {
+      if (file.startsWith(`${boardAgentRoot}/`)) {
+        return;
+      }
+      const target = join(destination, file);
+      await mkdir(path.dirname(target), { recursive: true });
+      await cp(
+        boardSources.get(file) ?? join(rootDir, "apps/board", file),
+        target,
+        { recursive: true }
+      );
+    })
+  );
+  await cp(root, join(destination, boardAgentRoot), {
     recursive: true,
     filter: (file) => {
       const name = relative(root, file).split(path.sep).join("/");
@@ -249,6 +269,12 @@ const copyProduct =
         if (!shouldCopyProductFile(product, name, host)) {
           return false;
         }
+        if (
+          product === "board" &&
+          (boardOptionalFiles.has(name) || name === "lib/board/sync.ts")
+        ) {
+          return false;
+        }
         if (product !== "board" || !name.startsWith(`${boardAgentRoot}/`)) {
           return true;
         }
@@ -266,6 +292,9 @@ const copyProduct =
     if (product === "board") {
       await Promise.all(
         [...boardSources].map(async ([file, source]) => {
+          if (boardOptionalFiles.has(file)) {
+            return;
+          }
           if (host.has(file)) {
             throw new Error(`Shared host overlaps Board source: ${file}`);
           }
@@ -356,9 +385,9 @@ const copyAgentTemplate = async (destination: string) => {
 
 const templates = [
   {
-    label: "board-capabilities",
-    directory: join(rootDir, "packages/cli/templates/board-capabilities"),
-    copy: copyBoardCapabilities,
+    label: "board-integrations",
+    directory: join(rootDir, "packages/cli/templates/board-integrations"),
+    copy: copyBoardIntegrations,
     enabled: app === undefined || app === "board",
   },
   {
@@ -389,12 +418,17 @@ const templates = [
     label: "electron",
     directory: electronTemplateDir,
     copy: copyElectronTemplate,
-    enabled: app === undefined || app === "chat",
+    enabled:
+      app === undefined ||
+      webApplicationIds.some(
+        (id) =>
+          id === app && pluginItemFor(applications[id], "desktop") !== undefined
+      ),
   },
 ];
-// npm packs the entire generated directory, including retired starters.
+// npm packs the entire generated directory, including retired integrations.
 if (app === undefined) {
-  const generated = new Bun.Glob("packages/cli/templates/*-app");
+  const generated = new Bun.Glob("packages/cli/templates/*");
   const retired = [
     ...generated.scanSync({ cwd: rootDir, onlyFiles: false }),
   ].filter(

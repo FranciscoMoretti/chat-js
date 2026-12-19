@@ -6,6 +6,11 @@ import { workerApi } from "./lib/eve/worker-endpoint";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  devIndicators: false,
+  redirects: async () =>
+    await Promise.resolve([
+      { source: "/", destination: "/board", permanent: false },
+    ]),
   experimental: {
     optimizePackageImports: ["react-tweet", "lucide-react"],
     staleTimes: {

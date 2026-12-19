@@ -1,9 +1,6 @@
 "use client";
 
-import {
-  applications,
-  hasAppPlugins,
-} from "../../../../packages/registry/applications";
+import { applications } from "../../../../packages/registry/applications";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowUpRight,
@@ -27,9 +24,13 @@ import {
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useMounted } from "@/vendor/shadcn-create/hooks/use-mounted";
 import { Brand } from "@/components/brand";
+import { PreviewControlsProvider } from "./preview-controls";
 import { CreateSurface } from "./create-surface";
 import { EveCatalog } from "@/components/create-preview/eve-catalog";
-import { InterfacePicker } from "@/components/create-preview/interface-options";
+import {
+  InterfacePicker,
+  Platforms,
+} from "@/components/create-preview/interface-options";
 import {
   WorkspaceFooter,
   WorkspaceNavigation,
@@ -39,7 +40,6 @@ import type { View } from "./workspace-navigation";
 import { RegistryCapabilityForm } from "./registry-capability-form";
 import { RegistrySourcesPanel } from "./registry-sources-panel";
 import { Separator } from "@/vendor/shadcn-create/styles/base-nova/ui/separator";
-import { AppAccess } from "./app-access";
 import { ConfigurationSection } from "./configuration-section";
 import { useInstallation } from "@/components/create-preview/installation-provider";
 import { AgentConfiguration } from "@/components/create-preview/agent-configuration";
@@ -97,7 +97,7 @@ const parser = parseAsStringLiteral(views)
 const allAppSections = [
   { id: "app", label: "Interface", Icon: LayoutGrid },
   { id: "appearance", label: "Appearance", Icon: Palette },
-  { id: "plugins", label: "Plugins", Icon: Puzzle },
+  { id: "plugins", label: "Features", Icon: Puzzle },
 ] as const;
 
 const WorkspaceTabList = ({
@@ -143,8 +143,8 @@ const AppOverview = ({ open, configure, view }: WorkspaceProps) => {
       <section className="flex flex-col gap-3 p-4">
         <InterfacePicker ui={ui} setUi={setUi} />
       </section>
+      <Platforms />
       <SelectedChannels onEdit={manageChannels} />
-      <AppAccess />
       {ui === "none" && (
         <div className="space-y-2 border-t p-4 text-sm">
           <h2 className="font-medium">Add a web interface later</h2>
@@ -209,10 +209,7 @@ const SettingsWorkspace = ({ view, configure }: WorkspaceProps) => {
 const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
   const { ui } = useInstallation();
   const appSections = allAppSections.filter(
-    ({ id }) =>
-      id === "app" ||
-      (applications[ui].web &&
-        (id !== "plugins" || hasAppPlugins(applications[ui])))
+    ({ id }) => id === "app" || applications[ui].web
   );
   const index = appSections.findIndex((item) => item.id === view);
   const step = (position: number) => {
@@ -304,8 +301,7 @@ export const CreateWorkspace = () => {
     focusPanel?: boolean;
   }>();
   const view =
-    (tab === "appearance" && !applications[ui].web) ||
-    (tab === "plugins" && !hasAppPlugins(applications[ui]))
+    (tab === "appearance" || tab === "plugins") && !applications[ui].web
       ? "app"
       : tab;
   const section = parentSection[view];
@@ -484,11 +480,13 @@ export const CreateWorkspace = () => {
               section === "app" ? "flex min-h-0 flex-1 flex-col" : "hidden"
             }
           >
-            <AppWorkspace
-              view={section === "app" ? view : "app"}
-              open={open}
-              configure={configure}
-            />
+            <PreviewControlsProvider>
+              <AppWorkspace
+                view={section === "app" ? view : "app"}
+                open={open}
+                configure={configure}
+              />
+            </PreviewControlsProvider>
           </TabsContent>
           {section !== "app" && (
             <TabsContent
