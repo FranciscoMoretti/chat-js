@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.23
+
+Export typed builders for external gateways, sandbox providers, plugins and tools, including `defineOpenAICompatibleGateway`. Pair with `chat-js@1.0.0-beta.15`.
+
 ## 0.2.0-beta.22
 
 Declare starter infrastructure and channel requirements and publish a versioned Markdown report contract for Deep Research. Pair with `chat-js@1.0.0-beta.14`.

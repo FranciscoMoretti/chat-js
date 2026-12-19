@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.15
+
+Create, check and build external registries with the new `registry` commands. Uses registry `0.2.0-beta.23`.
+
 ## 1.0.0-beta.14
 
 Share the Chat application with Create and install report publication for the selected starter. Include Board skill files in local scaffolds. Uses registry `0.2.0-beta.22`.
