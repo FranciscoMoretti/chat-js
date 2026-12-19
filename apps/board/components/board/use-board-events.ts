@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ComponentProps } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { BoardLiveEvents } from "@/components/board-slots";
+import type { BoardLiveEvents } from "@/integrations/board/slots";
 import { boardApi } from "./client";
 import { boardHref } from "./location";
 import { boardRefresh } from "./refresh";

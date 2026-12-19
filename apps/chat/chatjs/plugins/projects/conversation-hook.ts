@@ -4,7 +4,7 @@ import { defineHook } from "eve/hooks";
 
 import { getEveConversationProject } from "./db/project-queries";
 import { projectInstructions } from "./instructions-state";
-import { resolveEveConversationScope } from "@/lib/eve/conversation-scope";
+import { resolveAccountBranch } from "@/lib/eve/account-branch";
 
 const conversationScopeTimeoutMilliseconds = 10_000;
 
@@ -22,15 +22,9 @@ export default defineHook({
         return;
       }
       projectInstructions.update(() => ({ content: null }));
-      const scope = await resolveEveConversationScope(
-        context.session.auth.initiator?.principalId,
-        context.session.parent?.rootSessionId ?? context.session.id,
-        AbortSignal.timeout(conversationScopeTimeoutMilliseconds),
-        // Native lineage identifies the existing root binding. An inherited
-        // reservation attribute never authorizes a child to claim that binding.
-        context.session.parent
-          ? undefined
-          : context.session.auth.initiator?.attributes.chatjsReservationId
+      const scope = await resolveAccountBranch(
+        context.session,
+        AbortSignal.timeout(conversationScopeTimeoutMilliseconds)
       );
       const project = await getEveConversationProject(
         scope.ownerId,

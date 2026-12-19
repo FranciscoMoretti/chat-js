@@ -5,12 +5,13 @@ const mocks = vi.hoisted(() => ({
   after: vi.fn<(callback: () => void | Promise<void>) => void>(),
   create: vi.fn(),
   afterCreate: vi.fn(),
+  afterBranch: vi.fn(),
   principal: vi.fn(),
 }));
 vi.mock("next/server", () => ({ after: mocks.after }));
 vi.mock("next/headers", () => ({ headers: () => new Headers() }));
 vi.mock("@/integrations/chat/server", () => ({
-  chat: { afterCreate: mocks.afterCreate },
+  chat: { afterCreate: mocks.afterCreate, afterBranch: mocks.afterBranch },
 }));
 vi.mock("@/lib/auth", () => ({ auth: {} }));
 vi.mock("@/lib/eve/principal", () => ({
@@ -71,7 +72,7 @@ test("rejects invalid input and preserves ambiguous creation as a conflict", asy
   });
   expect(mocks.after).not.toHaveBeenCalled();
 });
-test("schedules one plugin work for an initial comparison chat", async () => {
+test("schedules one root callback for an initial comparison chat", async () => {
   mocks.create.mockResolvedValue({
     candidates: [
       {
@@ -96,14 +97,16 @@ test("schedules one plugin work for an initial comparison chat", async () => {
   expect(mocks.after).toHaveBeenCalledOnce();
   const [[afterResponseCallback]] = mocks.after.mock.calls;
   await afterResponseCallback();
-  expect(mocks.afterCreate).toHaveBeenCalledWith({
-    branchId: "00000000-0000-4000-8000-000000000002",
-    message: "Compare",
-    ownerId: "owner",
-  });
+  expect(mocks.afterCreate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      branchId: "00000000-0000-4000-8000-000000000002",
+      message: "Compare",
+      ownerId: "owner",
+    })
+  );
 });
 
-test("does not retitle a forked comparison chat", async () => {
+test("schedules each bound fork and skips pending candidates without retitling", async () => {
   mocks.create.mockResolvedValue({
     candidates: [
       {
@@ -113,16 +116,46 @@ test("does not retitle a forked comparison chat", async () => {
         sessionId: "session-a",
         state: "bound",
       },
+      {
+        modelId: "b",
+        operationId: "00000000-0000-4000-8000-000000000003",
+        state: "waiting",
+      },
+      {
+        modelId: "c",
+        operationId: "00000000-0000-4000-8000-000000000004",
+        state: "bound",
+        branchId: "00000000-0000-4000-8000-000000000006",
+        sessionId: "session-c",
+      },
     ],
     id: input.operationId,
   });
   await caller().parallelResponses.submit({
     ...input,
+    modelIds: ["a", "b", "c"],
     fork: {
       beforeMessageId: "turn_0",
       branchId: "00000000-0000-4000-8000-000000000005",
     },
     forkKind: "comparison",
   });
-  expect(mocks.after).not.toHaveBeenCalled();
+  expect(mocks.after).toHaveBeenCalledTimes(2);
+  await Promise.all(
+    mocks.after.mock.calls.map(async ([runEffects]) => {
+      await runEffects();
+    })
+  );
+  expect(mocks.afterBranch).toHaveBeenCalledTimes(2);
+  expect(mocks.afterBranch).toHaveBeenCalledWith({
+    ownerId: "owner",
+    branchId: "00000000-0000-4000-8000-000000000006",
+    sessionId: "session-c",
+  });
+  expect(mocks.afterBranch).toHaveBeenCalledWith({
+    ownerId: "owner",
+    branchId: "00000000-0000-4000-8000-000000000002",
+    sessionId: "session-a",
+  });
+  expect(mocks.afterCreate).not.toHaveBeenCalled();
 });

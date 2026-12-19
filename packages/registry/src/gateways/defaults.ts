@@ -28,6 +28,7 @@ const vercelDefaults = {
   disabledModels: [],
   providerOrder: ["openai", "google", "anthropic"],
   roles: {
+    guest: "openai/gpt-5-nano",
     fast: "google/gemini-2.5-flash-lite",
     balanced: "openai/gpt-5-mini",
     smart: "google/gemini-3-flash",
@@ -58,6 +59,7 @@ const openrouterDefaults = {
   disabledModels: [],
   providerOrder: ["openai", "google", "anthropic"],
   roles: {
+    guest: "openai/gpt-5-nano",
     fast: "google/gemini-2.5-flash-lite",
     balanced: "openai/gpt-5-mini",
     smart: "google/gemini-3-flash",
@@ -80,6 +82,7 @@ const openaiDefaults = {
   disabledModels: [],
   providerOrder: ["openai"],
   roles: {
+    guest: "gpt-5-nano",
     fast: "gpt-5-nano",
     balanced: "gpt-5-mini",
     smart: "gpt-5-mini",
@@ -107,6 +110,7 @@ const litellmDefaults = {
   disabledModels: [],
   providerOrder: ["openai"],
   roles: {
+    guest: "openai/gpt-5-nano",
     fast: "openai/gpt-4o-mini",
     balanced: "openai/gpt-4o-mini",
     smart: "openai/gpt-4o",

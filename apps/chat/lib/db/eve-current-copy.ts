@@ -1,7 +1,8 @@
+import { lockEveFamilies } from "./eve-family-lock";
 import { reconcileEveWorkspaceTurn } from "@/lib/eve/reconcile-workspace-turn";
 import { EveWorkspaceBusyError, lockEveWorkspace } from "./eve-workspace-turns";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "./client";
 import { eveConversation, eveDispatch, eveFileReference } from "./schema";
 import { getEveMessageDisplayReceipts } from "./message-display";
@@ -15,9 +16,7 @@ export const initializeEveCurrentCopy = async (
 ): Promise<void> => {
   await reconcileEveWorkspaceTurn(ownerId, branchId);
   await db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-    );
+    await lockEveFamilies(tx, [ownerId]);
     const [membership] = await tx
       .select({ workspaceId: eveConversation.workspaceId })
       .from(eveConversation)

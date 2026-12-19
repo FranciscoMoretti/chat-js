@@ -9,7 +9,7 @@ test("separates declared composition, native entry points and ordinary framework
       kind: "plugin",
       files: [
         "chatjs/plugins/projects/router.ts",
-        "chatjs/plugins/projects/chat-server.ts",
+        "chatjs/plugins/projects/conversation/lifecycle.ts",
       ],
       databaseSchemas: ["chatjs/plugins/projects/schema.ts"],
     },
@@ -93,9 +93,9 @@ test("plugin filenames report real generated targets and only existing customiza
       files: [
         "app-ui.ts",
         "layout-ui.ts",
-        "turn-models.ts",
-        "submit-turn.ts",
-        "creation-handler.ts",
+        "conversation/turn-models.ts",
+        "conversation/submit.ts",
+        "conversation/create.ts",
         "lib/router.ts",
       ].map((file) => `chatjs/plugins/example/${file}`),
     },
@@ -123,7 +123,7 @@ test("Board search only reports registrations supported by its host", () => {
       files: [
         "chatjs/plugins/search/board-search.tsx",
         "chatjs/plugins/search/app-ui.ts",
-        "chatjs/plugins/search/helpers/chat-server.ts",
+        "chatjs/plugins/search/helpers/conversation/lifecycle.ts",
       ],
     },
     []

@@ -17,7 +17,6 @@
 /chatjs/
 /components.json
 /components/*.tsx
-!/components/board-slots.tsx
 /components/ai-elements/
 /components/composer/
 /components/ui/
@@ -25,11 +24,15 @@
 /drizzle.generate.config.ts
 /hooks/
 /integrations/auth/
+/integrations/account/
+/integrations/files/
+/integrations/layout/
 /hosting/
 /integrations/layout.ts
 /integrations/navigation.ts
 /integrations/providers/
 /integrations/tools/
+/lib/account-session.ts
 /lib/agent-config.ts
 /lib/ai-config.ts
 /lib/auth-client.ts

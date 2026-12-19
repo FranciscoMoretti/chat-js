@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { ComponentProps } from "react";
-import type { ThreadSearch } from "@/components/board-slots";
+import type { ThreadSearch } from "@/integrations/board/slots";
 import { useSearch } from "@/chatjs/ui/search/use-search";
 import { SearchCommand } from "@/chatjs/ui/search/search-command";
 import {

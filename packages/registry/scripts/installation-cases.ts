@@ -35,7 +35,7 @@ for (const plugin of chatPlugins) {
   const points = [
     ...((plugin.databaseSchemas?.length ?? 0) > 0 ? ["databaseSchemas"] : []),
     ...pluginRoutes(plugin)
-      .filter(({ exclusive }) => exclusive === undefined)
+      .filter(({ composition }) => composition === "contribute")
       .map(({ file }) => file),
   ];
   for (const point of points) {

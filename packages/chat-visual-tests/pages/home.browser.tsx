@@ -13,7 +13,7 @@ import { SessionContext } from "@/providers/session-context";
 import {
   readCreationFollowUp,
   saveCreationFollowUp,
-} from "@/lib/eve/pending-create";
+} from "@/lib/conversations/pending-create";
 
 import {
   history,
@@ -378,11 +378,10 @@ test("signed-in composer options expose uploads with the native menu", async () 
     (item) => item.textContent
   );
   expect(items[0]).toContain("Attach files");
-  const picker = document.querySelector(
-    'input[type="file"][aria-label="Attach files"]'
+  expect(items.filter((item) => item?.includes("Attach files"))).toHaveLength(
+    1
   );
-  expect(picker).toBeInstanceOf(HTMLInputElement);
-  expect(picker?.closest('[aria-label="Message composer"]')).not.toBeNull();
+  expect(items).not.toContain("Take photo");
   await page.screenshot({ path: "__screenshots__/home-upload-menu.png" });
 });
 

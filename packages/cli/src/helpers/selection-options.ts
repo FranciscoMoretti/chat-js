@@ -59,7 +59,9 @@ export const selectionCommand = (name: keyof typeof selectionKeys): Command => {
     const help = name === "remove" ? createCatalog.plugin.remove : description;
     if (field.kind === "toggle") {
       command.option(flag, help);
-      command.option(`--no-${flag.slice(2)}`, `Omit ${field.label}.`);
+      if (name === "create") {
+        command.option(`--no-${flag.slice(2)}`, `Omit ${field.label}.`);
+      }
     } else if (field.kind === "multiple") {
       command.option(
         `${flag} <${name === "remove" ? "id" : "item"}>`,

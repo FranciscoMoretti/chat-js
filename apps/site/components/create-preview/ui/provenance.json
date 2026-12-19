@@ -142,8 +142,8 @@
     },
     "base/search-surface.tsx": {
       "source": "packages/registry/src/plugins/search/integrations/conversation/search-surface.tsx",
-      "sha256": "ae0dc9541500c74e639616752dc44788f28cf2d30a24219e6c712bbe94e64daa",
-      "adaptedSha256": "1c62c6cb02475a779826dcbd4622378f651dc8f0d833d4655dde38c37f3c4996"
+      "sha256": "b72a4393c66f78f4a0b36191d64b746251d1c1987bb2fdf5418813fdf71ef422",
+      "adaptedSha256": "a371848cbb40d2c20623d4c13cf25605b69f6961e467ac191450c46a7dc30347"
     },
     "base/select.tsx": {
       "source": "registry/bases/base/ui/select.tsx",
@@ -292,8 +292,8 @@
     },
     "radix/search-surface.tsx": {
       "source": "packages/registry/src/plugins/search/integrations/conversation/search-surface.radix.tsx",
-      "sha256": "f1575cdf9b620972e62d3c95acab17d8f7713d812e941947b8f86756f86d8ef8",
-      "adaptedSha256": "41d228fa8f9db00fbfacab7fe634950400e0fb0fef50df21a2145949c9fd770d"
+      "sha256": "cdc79f40959df9945d819ef6286c71d3d6399bf45046bbc961c2e6dc1577367e",
+      "adaptedSha256": "7aceb949db8734a164d33af4f2aaabf5fb989e0082b452fa23c58a0bfb740162"
     },
     "radix/separator.tsx": {
       "source": "registry/bases/radix/ui/separator.tsx",
@@ -445,8 +445,8 @@
     },
     "ui-sdk/search-surface.tsx": {
       "source": "packages/registry/src/plugins/search/integrations/conversation/search-surface.ui-sdk.tsx",
-      "sha256": "76c5a3bd2cb2ce35ed9b96aa6458cc47e10973d895da7dcec530877502a4ad2b",
-      "adaptedSha256": "451f8f7eaffa53860a570cc5ce6adf356c4a5cd0bad5d15cd81447a3fa963a9f"
+      "sha256": "7586f18cd1517a3d626b0fd9a0e15ec2af31adb4737f1c2ea0c47f7bbda45a80",
+      "adaptedSha256": "d8839ab3fc39de705b792cc08c0771813d22e1be467908beb152c4162ff9b595"
     },
     "ui-sdk/separator.tsx": {
       "source": "registry/bases/ui-sdk/ui/separator.tsx",

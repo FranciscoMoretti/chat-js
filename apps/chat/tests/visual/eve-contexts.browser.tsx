@@ -8,7 +8,7 @@ import { EveRuntimeRoute } from "@/components/eve/eve-runtime-provider";
 import { NewConversation } from "@/components/eve/new-conversation";
 import { mountNative } from "@/tests/visual/native-eve-fixture";
 import { unmount } from "@/tests/visual/primitive-mount";
-import { SidebarSections } from "@/components/chat-slots";
+import { SidebarSections } from "@/integrations/chat/slots";
 
 const registrationState = vi.hoisted(() => ({ present: true }));
 vi.mock("@/providers/session-provider", async (importOriginal) => ({

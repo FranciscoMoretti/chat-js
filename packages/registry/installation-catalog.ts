@@ -25,7 +25,7 @@ import {
   toolDefinitionSchema,
 } from "./metadata";
 import { applications, pluginIssue } from "./applications";
-import { installationSelectionSchema } from "./installation";
+import { installationSelectionSchema, targetPlugins } from "./installation";
 import type { InstallationSelection } from "./installation";
 
 type Definition =
@@ -78,7 +78,6 @@ export const boardPreviewSchema = z.enum([
   "diagram",
   "title",
   "notification",
-  "desktop",
 ]);
 export type BoardPreviewExample = z.infer<typeof boardPreviewSchema>;
 
@@ -391,6 +390,9 @@ export const resolveInstallationSelection = (
   for (const id of requested.plugins) {
     choose(id, "plugin");
   }
+  const targetOnly = new Set(
+    targetPlugins(requested).map((id) => choose(id, "plugin"))
+  );
   for (const id of requested.tools) {
     choose(id, "tool");
   }
@@ -434,8 +436,11 @@ export const resolveInstallationSelection = (
     }
     installedIds.set(id, item);
   }
+  // Persist the user's choices. Target dependencies are derived on every plan.
   selection.plugins = capabilities
-    .filter((item) => item.definition?.kind === "plugin")
+    .filter(
+      (item) => item.definition?.kind === "plugin" && !targetOnly.has(item)
+    )
     .map(catalogItemAddress);
   selection.tools = capabilities
     .filter((item) => item.definition?.kind === "tool")

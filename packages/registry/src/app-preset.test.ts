@@ -171,3 +171,36 @@ test("a new web starter opts into its own slot contract without an installer all
   expect(hasAppPlugins(plain)).toBe(false);
   expect(requestedPluginIssue(plain, "@custom/index")).toBeDefined();
 });
+
+test("Electron requires Desktop without changing the editable plugin selection", () => {
+  for (const plugins of [[], ["desktop"], ["@chatjs/desktop"]]) {
+    const selection = installationSelectionSchema.parse({
+      plugins,
+      targets: ["electron"],
+    });
+    const plan = resolveProject(decodeAppPreset(encodeAppPreset(selection)));
+    expect(plan.selection).toEqual(selection);
+    expect(plan.distribution.plugins).toEqual(
+      plugins.length ? plugins : ["desktop"]
+    );
+  }
+  const web = resolveProject(
+    installationSelectionSchema.parse({ plugins: ["desktop"] })
+  );
+  expect(web.selection.targets).toBeUndefined();
+});
+
+test("Electron is available on Board and unavailable to standalone agents", () => {
+  expect(
+    installationSelectionSchema.parse({
+      app: { kind: "board", backend: "postgres" },
+      targets: ["electron"],
+    }).targets
+  ).toEqual(["electron"]);
+  expect(() =>
+    installationSelectionSchema.parse({
+      app: { kind: "none" },
+      targets: ["electron"],
+    })
+  ).toThrow("does not support the Electron desktop companion");
+});

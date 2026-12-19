@@ -4,7 +4,6 @@ export const aiTitlesItem = definePluginItem({
   name: "ai-titles",
   preview: "sample",
   integration: "conversation",
-  dependencies: ["drizzle-orm"],
   description: "Automatically name new chats with AI",
 });
 

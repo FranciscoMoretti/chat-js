@@ -11,14 +11,14 @@ const shared = "chatjs/ui/studio-label.ts";
 const integrations = {
   conversation: {
     name: "studio-sidebar",
-    slot: "SidebarHeaderItems",
-    from: "chat-slots",
+    slot: "SidebarSections",
+    from: "chat",
     mount: "components/chat/chat-sidebar.tsx",
   },
   board: {
     name: "studio-threads",
     slot: "ThreadSearch",
-    from: "board-slots",
+    from: "board",
     mount: "components/board/board.tsx",
   },
 };
@@ -97,7 +97,7 @@ export const readSettings = async (request: Request) => {
           appUi,
           `"use client";
 import { definePlugin, slot as bind } from "@/chatjs/core/ui/slots";
-import { ${slot} as Location ${controls ? ", BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions, BoardThreadTitle, AgentReplyActions" : ""} } from "@/components/${from}";
+import { ${slot} as Location ${controls ? ", BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions, BoardThreadTitle, AgentReplyActions" : ""} } from "@/integrations/${from}/slots";
 import { Studio ${controls ? ", WorkspaceSearch" : ""} } from "./${name}";
 export const appUi = definePlugin({ id:"${id}", slots:[bind(Location,${controls ? "WorkspaceSearch" : "Studio"})${controls ? ",bind(BoardLiveEvents,Studio),bind(BoardNotificationControls,Studio),bind(BoardMessageActions,Studio),bind(BoardDeliveryControls,Studio),bind(BoardAttachmentControls,Studio),bind(BoardChannelActions,Studio),bind(BoardThreadTitle,Studio),bind(AgentReplyActions,Studio)" : ""}] });
 `
@@ -109,7 +109,7 @@ export const Studio = () => label + " ${host} ${version}";
 ${
   controls
     ? `import type { ComponentProps } from "react";
-import type { ThreadSearch } from "@/components/board-slots";
+import type { ThreadSearch } from "@/integrations/board/slots";
 export const WorkspaceSearch = ({ channelPrefix }: ComponentProps<typeof ThreadSearch>) => Studio() + channelPrefix;`
     : ""
 }
@@ -179,7 +179,7 @@ const exercisePlugin = async (
     expect(moved).toContain("<StudioMount");
     const authored = `"use client";
 import type { ComponentProps } from "react";
-import { ${slot} as Place } from "./${from}";
+import { ${slot} as Place } from "@/integrations/${from}/slots";
 export const StudioMount = (props: ComponentProps<typeof Place>) =>
   <nav aria-label="Studio"><Place {...props} /></nav>;
 `;
@@ -200,7 +200,7 @@ export const StudioMount = (props: ComponentProps<typeof Place>) =>
       const threadSlots =
         host === "board"
           ? `
-import { BoardThreadTitle, AgentReplyActions, BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions } from "./components/board-slots";
+import { BoardThreadTitle, AgentReplyActions, BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions } from "@/integrations/board/slots";
 for (const Mount of [BoardThreadTitle, AgentReplyActions, BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions]) {
   strictEqual(renderToStaticMarkup(h(Plugins,{plugins:installedAppPlugins},h(Mount))), '${output}');
 }`
@@ -229,7 +229,7 @@ strictEqual(renderToStaticMarkup(h(Plugins,{plugins:installedAppPlugins},h(Studi
     const broken = authored.replace("<Place {...props} />", "");
     await write(wrapper, broken);
     expect(sync()).toContain(
-      `${id}: could not find <${slot} /> in application code. Restore the typed mount from @/components/${from}`
+      `${id}: could not find <${slot} /> in application code. Restore the typed mount from @/integrations/${from}/slots`
     );
     expect(await read(wrapper)).toBe(broken);
     await write(wrapper, authored);

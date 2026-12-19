@@ -5,7 +5,7 @@ import type { eveRequest } from "./server";
 import type { createEveConversation } from "../db/eve-queries";
 
 import { CreationConflictError } from "@/chatjs/core/chat/contracts";
-import { CreationRejectedError } from "@/lib/eve/creation-contract";
+import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 
 import { createEveConversationOperation } from "./create-conversation-operation";
 import { EveUsageReconciliationBusyError } from "./usage-reconciliation-busy";

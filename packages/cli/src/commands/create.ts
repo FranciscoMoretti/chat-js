@@ -33,17 +33,13 @@ import { resolveInfrastructure } from "../../../registry/infrastructure";
 import { writeProjectHosting } from "#cli/helpers/project-hosting";
 import { resolveStorage } from "#cli/registry/storage";
 import type { InstallationSelection } from "../../../registry/installation";
-import type { AuthProvider, CoreFeatureKey, PackageManager } from "#cli/types";
+import type { AuthProvider, PackageManager } from "#cli/types";
 import { configureSandboxProvider } from "#cli/helpers/sandbox-provider";
 import { resolveSandbox } from "#cli/registry/sandboxes";
 import { installPlan, plannedSourceTargets } from "#cli/utils/install-plan";
 import { intro, outro } from "@clack/prompts";
 import { choose, promptAuth, promptProjectName } from "#cli/helpers/prompts";
 import { readFile, writeFile } from "node:fs/promises";
-import {
-  desktopCompanionTargets,
-  needsDesktopCompanion,
-} from "#cli/helpers/desktop-companion";
 import { scaffoldElectron, scaffoldFromGit } from "#cli/helpers/scaffold";
 import type { Command } from "commander";
 import type { ReadonlyInput } from "#cli/helpers/readonly-input";
@@ -134,7 +130,6 @@ type CreateOptions = z.infer<typeof createOptionsSchema> & CreateSelectionFlags;
 
 interface CreateSetup {
   auth: Record<AuthProvider, boolean>;
-  coreFeatures: Record<CoreFeatureKey, boolean>;
   gateway: Awaited<ReturnType<typeof resolveGateway>>["definition"]["id"];
   gatewaySelection: Awaited<ReturnType<typeof resolveGateway>>;
   plan: Awaited<ReturnType<typeof planInstallation>>;
@@ -219,7 +214,6 @@ const prepareCreateSetup = async (
     selection.gateway ?? "vercel",
     targetDir
   );
-  const plugins = new Set(plan.plugins.map((plugin) => plugin.id));
   const providers: readonly AuthProvider[] =
     selection.auth ?? defaultAuthProviders;
   return {
@@ -227,12 +221,6 @@ const prepareCreateSetup = async (
       github: providers.includes("github"),
       google: providers.includes("google"),
       vercel: providers.includes("vercel"),
-    },
-    coreFeatures: {
-      attachments: plugins.has("attachment-uploads"),
-      feedback: plugins.has("feedback"),
-      mcp: plugins.has("mcp"),
-      projects: plugins.has("projects"),
     },
     gateway: gatewaySelection.definition.id,
     gatewaySelection,
@@ -242,7 +230,7 @@ const prepareCreateSetup = async (
       selection.sandbox === undefined
         ? undefined
         : await resolveSandbox(selection.sandbox, targetDir),
-    withElectron: needsDesktopCompanion(plan.plugins),
+    withElectron: selection.targets?.includes("electron") ?? false,
   };
 };
 
@@ -454,9 +442,6 @@ const installRegistryItems = async (
     );
     await recordInstalledSource(project.targetDir, [
       ...plannedSourceTargets(plan),
-      ...(needsDesktopCompanion(plan.plugins)
-        ? await desktopCompanionTargets(packageManager)
-        : []),
       ...(await optionalDirectoryFiles(project.targetDir, "chatjs/core")),
       ...(await optionalDirectoryFiles(project.targetDir, "chatjs/providers")),
       "app.config.ts",
@@ -482,12 +467,11 @@ const printNextSteps = (
 ): void => {
   const envEntries = collectEnvChecklist({
     auth: setup.auth,
-    coreFeatures: setup.coreFeatures,
     gateway: setup.gateway,
     gatewayRequirements: setup.gatewaySelection.definition.envRequirements,
     storageRequirements: setup.storage.definition.envRequirements,
     sandboxRequirements: setup.sandbox?.definition.envRequirements,
-    installableToolEnvRequirements: [
+    itemRequirements: [
       ...installedTools.flatMap((tool) => tool.envRequirements),
       ...setup.plan.plugins.flatMap((plugin) => plugin.envRequirements ?? []),
     ],

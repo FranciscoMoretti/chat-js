@@ -2,10 +2,10 @@ import { eveResponseGroupInput } from "@/chatjs/plugins/parallel-responses/respo
 import { logicalResponseSlots } from "@/chatjs/plugins/parallel-responses/logical-response-slots";
 import { LogicalChat } from "./logical-chat";
 import { sharedPromptMessageId } from "@/chatjs/core/chat/contracts";
-import { createCreationHandler } from "./single-creation";
+import { createCreationHandler } from "../conversations/single-creation";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { CreationRejectedError } from "./creation-contract";
+import { CreationRejectedError } from "../conversations/creation-contract";
 import {
   advanceWaitingResponseGroup,
   canAutomaticallyProgressResponseGroup,
@@ -18,8 +18,8 @@ import {
   prepareCreation,
   prepareSelectedCreation,
   readCreationRequest,
-} from "./pending-create";
-import { resolveCreationRequest } from "./resolve-creation-request";
+} from "../conversations/pending-create";
+import { resolveCreationRequest } from "../conversations/resolve-creation-request";
 import type { EveResponseGroupResult } from "@/chatjs/plugins/parallel-responses/response-group-contracts";
 
 const single = createCreationHandler();
@@ -327,7 +327,7 @@ test("preserves persisted comparison hashes for current-conversation copies", ()
 test("comparisons reject an unavailable project installation", async () => {
   vi.resetModules();
   vi.doMock("@/chatjs/generated/installed", () => ({
-    installedPlugins: new Set(),
+    hasProjectSelection: false,
   }));
   try {
     const { eveResponseGroupInput: schema } =
@@ -338,7 +338,7 @@ test("comparisons reject an unavailable project installation", async () => {
         fork: undefined,
         projectId: crypto.randomUUID(),
       })
-    ).toThrow("Projects plugin is not installed");
+    ).toThrow("Project selection is unavailable");
   } finally {
     vi.doUnmock("@/chatjs/generated/installed");
     vi.resetModules();
@@ -370,7 +370,7 @@ test("only comparison groups produce model slots, and older branches can have an
 });
 
 test("submission only falls back on decline and never retries a failed fork", async () => {
-  const { createTurnSubmitter } = await import("./single-turn");
+  const { createTurnSubmitter } = await import("../conversations/single-turn");
   const { submitTurn } =
     await import("@/chatjs/generated/installed-submit-turn");
   const destinations = { sendToSession: vi.fn(), forkFromHere: vi.fn() };

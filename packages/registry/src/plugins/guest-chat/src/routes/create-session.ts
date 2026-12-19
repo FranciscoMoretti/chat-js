@@ -1,4 +1,4 @@
-import { readGuestBody } from "@/chatjs/plugins/guest-chat/guest-body";
+import { readSessionBody } from "@/chatjs/integrations/chat/session-operations";
 import {
   createGuestRuntimeSession,
   bindGuestRuntimeSession,
@@ -35,7 +35,7 @@ export const POST = async (
   if (session === "forbidden") {
     return new Response(null, { status: 403 });
   }
-  const value = input.safeParse(await readGuestBody(request));
+  const value = input.safeParse(await readSessionBody(request));
   if (!value.success || value.data.modelId !== GUEST_POLICY.modelId) {
     return Response.json(
       { error: "Choose an available guest model." },

@@ -1,21 +1,21 @@
-import { applications, pluginItemFor } from "../applications";
+import { pluginItemFor } from "../applications";
 import { descriptorTarget } from "../descriptor-target";
 import type { RegistryItem } from "shadcn/schema";
 import { targetPath } from "./file-ownership";
 import type { FileClaim } from "./file-ownership";
+import { resolveProject } from "../project-plan";
 import type { InstallationSelection } from "../installation";
 
 const installationItems = (
   catalog: readonly RegistryItem[],
   selection: Readonly<InstallationSelection>
 ): RegistryItem[] => {
+  const { descriptor, distribution } = resolveProject(selection);
   const pending = [
-    ...selection.plugins.map(
-      (id) =>
-        pluginItemFor(applications[selection.app?.kind ?? "chat"], id)?.name ??
-        id
+    ...distribution.plugins.map(
+      (id) => pluginItemFor(descriptor, id)?.name ?? id
     ),
-    ...selection.tools,
+    ...distribution.tools,
     ...(typeof selection.gateway === "string" && selection.gateway !== ""
       ? [`${selection.gateway}-gateway`]
       : []),

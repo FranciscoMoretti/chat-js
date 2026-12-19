@@ -1,7 +1,7 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
-import type { AgentReplyActions } from "@/components/board-slots";
+import type { AgentReplyActions } from "@/integrations/board/slots";
 import { FollowUpSuggestionsView } from "@/chatjs/plugins/followup-suggestions/followup-suggestions-view";
 import { useState } from "react";
 import { Sparkles } from "lucide-react";

@@ -27,7 +27,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { LogicalChat } from "@/lib/eve/logical-chat";
 import { eveMessageTitle } from "@/lib/eve/message-input";
 import { projectEveMessageDisplay } from "@/lib/eve/message-display";
-import { hasPendingCreation } from "@/lib/eve/pending-create";
+import { hasPendingCreation } from "@/lib/conversations/pending-create";
 import { followEveConversation } from "@/lib/eve/follow-conversation";
 import { pendingEveMetadataMutations } from "@/lib/eve/optimistic-metadata";
 import type { ReadonlyReactNode } from "@/lib/readonly-react-node";

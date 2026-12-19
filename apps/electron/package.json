@@ -53,5 +53,8 @@
     "supports-color": "^7.2.0",
     "typescript": "5.8.3",
     "update-electron-app": "^3.1.2"
+  },
+  "chatjs": {
+    "target": "electron"
   }
 }

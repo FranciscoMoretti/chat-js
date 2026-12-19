@@ -1,7 +1,8 @@
+import { lockEveFamilies } from "./eve-family-lock";
 import { chat } from "@/integrations/chat/server";
 import { checkDeletedWorkspaceMemberships } from "@/lib/db/eve-workspace-deletion";
 import { eveDeletionScope } from "./eve-deletion-scope";
-import { and, eq, exists, inArray, or, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, or } from "drizzle-orm";
 import type { QueryPromise } from "drizzle-orm/query-promise";
 
 import { db } from "./client";
@@ -165,9 +166,7 @@ const completeEveConversationDeletion = async (
   routeId: string
 ): Promise<void> => {
   await db.transaction(async (tx: DeletionTransaction) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-    );
+    await lockEveFamilies(tx, [ownerId]);
     const [queriedIdentity] = await readOwnedEveDeletionIdentity(
       tx,
       ownerId,

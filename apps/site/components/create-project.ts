@@ -1,4 +1,5 @@
 import {
+  supportsDesktop,
   applications,
   pluginHost,
 } from "../../../packages/registry/applications";
@@ -140,6 +141,7 @@ export const resolveCreateProject = (
         : webDefaults(ui);
     return {
       ...web,
+      targets: supportsDesktop(applications[ui]) ? draft.targets : undefined,
       registrySources: draft.registrySources,
       channels: channels.length ? channels : undefined,
     };

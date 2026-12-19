@@ -36,15 +36,33 @@ const defaultPlugins = (desktop: boolean) => [
   "streamdown-math",
   "streamdown-mermaid",
   "spreadsheet-viewer",
-  ...(desktop ? ["desktop"] : []),
 ];
+
+const packedCli = (root: string) =>
+  pathModule.join(root, "cli/node_modules/chat-js/dist/index.js");
+
+const serveRegistry = () =>
+  Bun.serve({
+    hostname: host,
+    port: 0,
+    fetch(request) {
+      const path = new URL(request.url).pathname;
+      if (
+        !/^\/(?:base\/|radix\/|ui-sdk\/|eve\/)?[a-z0-9-]+\.json$/u.test(path)
+      ) {
+        return new Response(null, { status: 404 });
+      }
+      return new Response(Bun.file(pathModule.join(registry, "dist/r", path)));
+    },
+  });
 
 const install = async (
   root: string,
   env: NodeJS.ProcessEnv,
   plugins: readonly string[],
   postgres: boolean,
-  eve: readonly string[]
+  eve: readonly string[],
+  desktop: boolean
 ) => {
   await run(registry, ["bun", "run", "build"]);
   await run(cli, ["bun", "run", "build"]);
@@ -61,19 +79,6 @@ const install = async (
     })
   );
   await run(dir, ["bun", "install"], undefined, env);
-  const server = Bun.serve({
-    hostname: host,
-    port: 0,
-    fetch(request) {
-      const path = new URL(request.url).pathname;
-      if (
-        !/^\/(?:base\/|radix\/|ui-sdk\/|eve\/)?[a-z0-9-]+\.json$/u.test(path)
-      ) {
-        return new Response(null, { status: 404 });
-      }
-      return new Response(Bun.file(pathModule.join(registry, "dist/r", path)));
-    },
-  });
   const installation = {
     app: { kind: "board", backend: postgres ? "postgres" : "managed" },
     ...(postgres && {
@@ -83,33 +88,26 @@ const install = async (
     agent: { defaultTools: false },
     ...(eve.length > 0 && { eve }),
     gateway: "openai-compatible",
+    ...(desktop && { targets: ["electron"] }),
     plugins,
   };
-  try {
-    await run(
-      root,
-      [
-        "node",
-        pathModule.join(dir, "node_modules/chat-js/dist/index.js"),
-        "create",
-        "app",
-        "--yes",
-        "--installation",
-        JSON.stringify(installation),
-        "--",
-        "--base",
-        "ui-sdk",
-      ],
-      300_000,
-      {
-        ...env,
-        CHATJS_REGISTRY_URL: `${server.url}{name}.json`,
-        CHATJS_EVE_REGISTRY_URL: `${server.url}eve/{name}.json`,
-      }
-    );
-  } finally {
-    await server.stop(true);
-  }
+  await run(
+    root,
+    [
+      "node",
+      packedCli(root),
+      "create",
+      "app",
+      "--yes",
+      "--installation",
+      JSON.stringify(installation),
+      "--",
+      "--base",
+      "ui-sdk",
+    ],
+    300_000,
+    env
+  );
 };
 
 export const database = async (root: string, env: NodeJS.ProcessEnv) => {
@@ -259,7 +257,10 @@ export interface InstalledBoard {
   cwd: string;
   url: string;
   env: NodeJS.ProcessEnv;
-  restart: (mode?: "development" | "production") => Promise<void>;
+  restart: (
+    mode?: "development" | "production",
+    change?: { command: "add" | "remove"; plugins: string[] }
+  ) => Promise<void>;
 }
 
 export const withBoard = async (
@@ -288,8 +289,15 @@ export const withBoard = async (
     TMPDIR: process.env.TMPDIR,
     NEXT_TELEMETRY_DISABLED: "1",
   };
+  // The generated app saves this address for subsequent installs.
+  const server = serveRegistry();
+  const registryEnv = {
+    ...base,
+    CHATJS_REGISTRY_URL: `${server.url}{name}.json`,
+    CHATJS_EVE_REGISTRY_URL: `${server.url}eve/{name}.json`,
+  };
   try {
-    await install(root, base, plugins, postgres, eve);
+    await install(root, registryEnv, plugins, postgres, eve, desktop);
     const pg = await database(root, base);
     try {
       const url = `http://${host}:${await freePort()}`;
@@ -326,9 +334,19 @@ export const withBoard = async (
           cwd,
           url,
           env,
-          async restart(mode = "development") {
+          async restart(mode, change) {
             await app.stop();
-            const nextEnv = { ...env, NODE_ENV: mode };
+            if (change) {
+              const cliArgs = ["node", packedCli(root)];
+              await run(
+                cwd,
+                [...cliArgs, change.command, ...change.plugins, "--yes"],
+                undefined,
+                registryEnv
+              );
+              await run(cwd, [...cliArgs, "sync"], undefined, registryEnv);
+            }
+            const nextEnv = { ...env, NODE_ENV: mode ?? "development" };
             if (mode === "production") {
               await run(cwd, ["bun", "run", "board:build"], 480_000, nextEnv);
             }
@@ -343,6 +361,7 @@ export const withBoard = async (
       await pg.stop();
     }
   } finally {
+    await server.stop(true);
     // Use Node for large Next build trees. Bun's recursive rm can raise EFAULT
     // on macOS after shutdown and mask a failing browser assertion.
     await run(tmpdir(), [

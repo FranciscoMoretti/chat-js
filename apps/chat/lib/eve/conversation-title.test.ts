@@ -1,9 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-import {
-  generateEveConversationTitleResult,
-  persistGeneratedEveConversationTitle,
-} from "@/chatjs/plugins/ai-titles/generate-title";
+import aiTitles from "@/chatjs/plugins/ai-titles/conversation/lifecycle";
+import { runChatAfterCreate } from "../conversations/creation-effects";
 import {
   EVE_TITLE_MAX_LENGTH,
   eveConversationTitleFallback,
@@ -17,6 +15,9 @@ const mocks = vi.hoisted(() => ({
   settle: vi.fn(),
 }));
 
+vi.mock("@/chatjs/generated/installed-chat", () => ({
+  installedChat: [aiTitles],
+}));
 vi.mock("ai", () => ({ generateText: mocks.generate }));
 vi.mock("@/lib/eve/model-selection", () => ({
   resolveAuxiliaryModel: mocks.model,
@@ -24,11 +25,9 @@ vi.mock("@/lib/eve/model-selection", () => ({
 vi.mock("@/lib/agent-config", () => ({
   agentConfig: { workflows: { title: "openai/gpt-5-nano" } },
 }));
-vi.mock("@/chatjs/plugins/ai-titles/title-queries", () => ({
+vi.mock("@/lib/db/eve-title", () => ({
   isEveRootTitlePending: mocks.pending,
   replaceEveRootFallbackTitle: mocks.replace,
-}));
-vi.mock("@/lib/db/eve-title", () => ({
   settleEveRootFallbackTitle: mocks.settle,
 }));
 vi.mock("@/lib/logger", () => ({
@@ -41,106 +40,57 @@ beforeEach(() => {
   mocks.pending.mockResolvedValue(true);
 });
 
-it("uses the configured ChatJS title model for a concise title", async () => {
-  mocks.generate.mockResolvedValue({ text: "Plan A Weekend In Lisbon" });
+const run = async (message = "Hello") => {
+  await runChatAfterCreate({ ownerId: "owner", branchId: "branch", message });
+};
 
-  await expect(
-    generateEveConversationTitleResult(
-      "Plan a weekend trip to Lisbon with food"
-    )
-  ).resolves.toEqual({
-    source: "generated",
-    title: "Plan A Weekend In Lisbon",
-  });
-  expect(mocks.model).toHaveBeenCalledWith("openai/gpt-5-nano");
-  expect(mocks.generate).toHaveBeenCalledWith(
-    expect.objectContaining({
-      maxRetries: 0,
-      model: "title-model",
-    })
-  );
-});
-it("keeps a compact fallback when the provider is unavailable", async () => {
-  mocks.generate.mockRejectedValue(new Error("provider unavailable"));
-  const message =
-    "Explain the practical differences between server actions and route handlers in a production Next.js app";
-
-  await expect(generateEveConversationTitleResult(message)).resolves.toEqual({
-    source: "fallback",
-    title: eveConversationTitleFallback(message),
-  });
-  expect(eveConversationTitleFallback(message).length).toBeLessThanOrEqual(
-    EVE_TITLE_MAX_LENGTH
-  );
-  await expect(generateEveConversationTitleResult(message)).resolves.toEqual({
-    source: "fallback",
-    title: eveConversationTitleFallback(message),
-  });
-});
-it("normalizes overlong provider output before persisting it", async () => {
+it("uses the configured title model and suggests a compact title for this creation", async () => {
   mocks.generate.mockResolvedValue({
     text: '"A Very Long Generated Title That Cannot Fit In The Conversation List"',
   });
-
-  const { title } = await generateEveConversationTitleResult("message");
-
-  expect(title.length).toBeLessThanOrEqual(EVE_TITLE_MAX_LENGTH);
-  expect(title).not.toMatch(/["']|[,:;.?!]$/u);
-});
-it("writes only a successful generated title through the canonical root update", async () => {
-  mocks.generate.mockResolvedValue({ text: "Compare Server Rendering" });
-
-  await expect(
-    persistGeneratedEveConversationTitle({
-      branchId: "conversation-id",
-      message: "Compare server rendering strategies",
-      ownerId: "owner-id",
-    })
-  ).resolves.toEqual({
-    source: "generated",
-    title: "Compare Server Rendering",
-  });
+  await run();
+  expect(mocks.model).toHaveBeenCalledWith("openai/gpt-5-nano");
+  expect(mocks.generate).toHaveBeenCalledWith(
+    expect.objectContaining({ maxRetries: 0, model: "title-model" })
+  );
+  expect(mocks.pending).toHaveBeenCalledWith("owner", "branch", "Hello");
   expect(mocks.replace).toHaveBeenCalledWith(
-    "owner-id",
-    "conversation-id",
-    "Compare server rendering strategies",
-    "Compare Server Rendering"
+    "owner",
+    "branch",
+    "Hello",
+    "A Very Long Generated Title That Cannot"
   );
 });
-it("does not mark a fallback as generated when the provider fails", async () => {
-  mocks.generate.mockRejectedValue(new Error("provider unavailable"));
-
-  await persistGeneratedEveConversationTitle({
-    branchId: "conversation-id",
-    message: "A message that stays a fallback title",
-    ownerId: "owner-id",
-  });
-
-  expect(mocks.replace).not.toHaveBeenCalled();
-  expect(mocks.settle).not.toHaveBeenCalled();
-});
-it("contains persistence failures after a title has been generated", async () => {
-  mocks.generate.mockResolvedValue({ text: "Generated Title" });
-  mocks.replace.mockRejectedValue(new Error("database unavailable"));
-
-  await expect(
-    persistGeneratedEveConversationTitle({
-      branchId: "conversation-id",
-      message: "message",
-      ownerId: "owner-id",
-    })
-  ).resolves.toEqual({ source: "generated", title: "Generated Title" });
-});
-it("does not spend a title generation after the canonical title settles", async () => {
+it("skips generation when a title has settled", async () => {
   mocks.pending.mockResolvedValue(false);
-
-  await persistGeneratedEveConversationTitle({
-    branchId: "conversation-id",
-    message: "message",
-    ownerId: "owner-id",
-  });
-
+  await run();
   expect(mocks.generate).not.toHaveBeenCalled();
   expect(mocks.replace).not.toHaveBeenCalled();
-  expect(mocks.settle).not.toHaveBeenCalled();
 });
+it("leaves an empty suggestion pending for fallback settlement", async () => {
+  mocks.generate.mockResolvedValue({ text: '   "..." ' });
+  await run();
+  expect(mocks.replace).not.toHaveBeenCalled();
+  expect(mocks.settle).toHaveBeenCalledWith("owner", "branch", "Hello");
+});
+it.each(["pending", "provider", "write"])(
+  "settles the original fallback after a %s failure",
+  async (stage) => {
+    const message =
+      "Explain the practical differences between server actions and route handlers";
+    const fallback = eveConversationTitleFallback(message);
+    mocks.generate.mockResolvedValue({ text: "New title" });
+    const failure = {
+      pending: mocks.pending,
+      provider: mocks.generate,
+      write: mocks.replace,
+    }[stage];
+    failure?.mockRejectedValue(new Error("unavailable"));
+    await run(message);
+    expect(fallback.length).toBeLessThanOrEqual(EVE_TITLE_MAX_LENGTH);
+    expect(mocks.settle).toHaveBeenCalledWith("owner", "branch", fallback);
+    if (stage !== "write") {
+      expect(mocks.replace).not.toHaveBeenCalled();
+    }
+  }
+);

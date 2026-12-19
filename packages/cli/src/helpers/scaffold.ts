@@ -22,7 +22,7 @@ import { initializePluginUi } from "#cli/utils/sync-plugins";
 import pathModule from "node:path";
 import { optionalFile } from "#cli/utils/installation-files";
 import { registryUrl } from "#cli/registry/shadcn";
-import { copyDesktopCompanion } from "./desktop-companion";
+import { shouldCopyElectronFile } from "./scaffold-content";
 import { runCommand } from "#cli/utils/run-command";
 import { toolRegistrationTargets, syncTools } from "#cli/utils/sync-tools";
 
@@ -302,7 +302,6 @@ const scaffoldFromTemplate = async (
 };
 
 interface ElectronScaffoldOptions {
-  readonly reuseDirectory?: boolean;
   readonly projectName: string;
   readonly packageManager?: PackageManager;
 }
@@ -329,14 +328,20 @@ const scaffoldElectron = async (
     electronOptions.tsxVersion = rootPackageJson.devDependencies.tsx;
   }
   const destination = pathModule.join(projectDir, "electron");
-  const existing = existsSync(destination);
-  if (existing && opts.reuseDirectory !== true) {
+  if (existsSync(destination)) {
     throw new Error(
       "The electron directory already exists. Keep or move it before scaffolding a new companion."
     );
   }
+  // Never merge with or clean up a directory created by someone else.
+  await mkdir(destination);
   try {
-    await copyDesktopCompanion(projectDir);
+    const template = requireTemplateDir("electron");
+    await cp(template, destination, {
+      filter: (file) =>
+        shouldCopyElectronFile(pathModule.relative(template, file)),
+      recursive: true,
+    });
     const packageJsonPath = pathModule.join(destination, "package.json");
     const packageJsonSource = await readFile(packageJsonPath, "utf-8");
     const packageJson = normalizeScaffoldedPackageJson(
@@ -355,9 +360,7 @@ const scaffoldElectron = async (
     await normalizeElectronFiles(destination, packageManager);
     await excludeElectronFromRootTypecheck(projectDir);
   } catch (error) {
-    if (!existing) {
-      await rm(destination, { recursive: true, force: true });
-    }
+    await rm(destination, { recursive: true, force: true });
     throw error;
   }
 };

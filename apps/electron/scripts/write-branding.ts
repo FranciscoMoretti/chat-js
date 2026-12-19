@@ -4,7 +4,7 @@ import {
   ELECTRON_AUTH_CALLBACK_PATH,
   ELECTRON_AUTH_CLIENT_ID,
   ELECTRON_AUTH_COOKIE_PREFIX,
-} from "../../chat/app/(auth)/device-login/protocol";
+} from "../../chat/chatjs/integrations/chat/electron-protocol";
 import { writeFile } from "node:fs/promises";
 
 const identity = distribution(config, process.env);

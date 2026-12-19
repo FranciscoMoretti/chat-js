@@ -19,6 +19,7 @@ import type { InstallationCatalogItem } from "./installation-catalog";
 import type { CreateIcon } from "./create-icons";
 
 export const createSections = [
+  { value: "platforms", label: "Platforms" },
   { value: "appearance", label: "Appearance" },
   { value: "plugins", label: "Plugins" },
   { value: "agent", label: "Agent" },
@@ -64,7 +65,7 @@ interface FieldMetadata {
 type Field = FieldMetadata &
   (
     | { kind: "single"; schema: z.ZodType<string> }
-    | { kind: "toggle"; schema: z.ZodType<boolean>; pluginId: string }
+    | { kind: "toggle"; schema: z.ZodType<boolean>; pluginId?: string }
     | {
         kind: "multiple";
         schema: z.ZodType<readonly string[]>;
@@ -228,10 +229,10 @@ export const createCatalog = {
     schema: z.boolean(),
   },
   electron: {
-    section: "plugins",
+    section: "platforms",
     label: "Electron desktop app",
     kind: "toggle",
-    pluginId: "desktop",
+    add: "flag",
     description: "Include the Electron desktop app.",
     schema: z.boolean(),
   },

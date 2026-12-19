@@ -6,7 +6,7 @@ import { isNonEmptyString } from "@/lib/is-non-empty-string";
 import type { EveMessage } from "eve/client";
 import type { UseEveAgentReturn } from "eve/react";
 
-import type { EveForkKind } from "./contracts";
+import type { EveForkKind } from "../conversations/contracts";
 
 interface EveBranchReference {
   forkKind?: EveForkKind | null;

@@ -3,10 +3,11 @@
 import type { EveMessage } from "eve/client";
 import React, { useState } from "react";
 
+import { TurnModelPicker } from "@/chatjs/generated/installed-turn-models";
 import { ChatHeaderView } from "@/components/chat-header-view";
 import GuestChatScreen, {
   GuestConversationView,
-} from "@/chatjs/plugins/guest-chat/signed-out";
+} from "@/chatjs/plugins/guest-chat/auth/signed-out";
 import type { AppModelDefinition } from "@/lib/ai/app-models";
 import { GUEST_POLICY } from "@/chatjs/plugins/guest-chat/guest-policy";
 import { ChatModelsProvider } from "@/providers/chat-models-provider";
@@ -71,11 +72,12 @@ export const GuestVisualFixture = (): React.JSX.Element => {
           className="bg-background flex h-[680px] min-h-0 flex-col overflow-hidden"
         >
           {state === "welcome" ? (
-            <GuestChatScreen />
+            <GuestChatScreen Picker={TurnModelPicker} />
           ) : (
             <>
               <ChatHeaderView breadcrumb={null} />
               <GuestConversationView
+                Picker={TurnModelPicker}
                 messages={messages}
                 modelId={modelId}
                 busy={false}

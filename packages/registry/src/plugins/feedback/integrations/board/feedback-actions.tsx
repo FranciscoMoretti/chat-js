@@ -5,7 +5,7 @@ import { z } from "zod";
 import { RefreshCw } from "lucide-react";
 import type { ComponentProps } from "react";
 import { startTransition } from "react";
-import type { AgentReplyActions } from "@/components/board-slots";
+import type { AgentReplyActions } from "@/integrations/board/slots";
 import { MessageAction } from "@/components/message-action";
 import { MessageVoteActions } from "@/chatjs/plugins/feedback/message-vote-actions";
 
@@ -85,6 +85,17 @@ export const FeedbackActions = ({
   }
   return (
     <MessageVoteActions
+      render={({ id, icon: Icon, label, disabled, pressed, onSelect }) => (
+        <MessageAction
+          data-testid={`message-${id}`}
+          tooltip={label}
+          disabled={disabled}
+          aria-pressed={pressed}
+          onClick={onSelect}
+        >
+          <Icon size={14} />
+        </MessageAction>
+      )}
       disabled={votes.isPending || mutation.isPending}
       vote={votes.data?.find(
         ({ messageId, revision }) =>

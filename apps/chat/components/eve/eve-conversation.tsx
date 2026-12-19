@@ -12,7 +12,7 @@ import type { Answer, SessionView } from "eve/events";
 
 import { useEveDeliveryReceipt } from "./use-eve-delivery-receipt";
 
-import { MessageResponses } from "@/components/chat-slots";
+import { MessageResponses } from "@/integrations/chat/slots";
 import { submitTurn } from "@/chatjs/generated/installed-submit-turn";
 import {
   TurnModelPicker,

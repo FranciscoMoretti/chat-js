@@ -1,9 +1,9 @@
-import signOutDesktop from "@/chatjs/plugins/desktop/sign-out";
+import signOutDesktop from "@/chatjs/plugins/desktop/auth/sign-out";
 import {
   ELECTRON_AUTH_CALLBACK_PATH,
   ELECTRON_AUTH_CLIENT_ID,
   ELECTRON_AUTH_COOKIE_PREFIX,
-} from "@/app/(auth)/device-login/protocol";
+} from "@/chatjs/integrations/chat/electron-protocol";
 import {
   ELECTRON_APP_SCHEME,
   ELECTRON_TRUSTED_ORIGINS,
@@ -15,7 +15,7 @@ import { betterAuth } from "better-auth";
 import { createHash } from "node:crypto";
 import desktopAuth, {
   electronAuthPlugin,
-} from "@/chatjs/plugins/desktop/auth-server";
+} from "@/chatjs/plugins/desktop/auth/provider";
 import { z } from "zod";
 
 vi.mock("@/lib/config", () => ({

@@ -3,7 +3,7 @@ import type {
   DiscoveryResult,
 } from "@/chatjs/plugins/mcp/oauth/cache";
 import { MCP_NAME_MAX_LENGTH, generateMcpNameId } from "./connector-name";
-import { MissingCredentialsError } from "@/chatjs/plugins/mcp/required-credentials";
+import { MissingCredentialsError } from "@/chatjs/integrations/setup/required-credentials";
 import { TRPCError } from "@trpc/server";
 import { assertUrlIsSafeToFetch } from "guarded-fetch";
 import { z } from "zod";
@@ -18,7 +18,6 @@ import {
   removeMcpClient,
 } from "@/chatjs/plugins/mcp/oauth/mcp-client-manager";
 import { createModuleLogger } from "@/lib/logger";
-import { installedPlugins } from "@/chatjs/generated/installed";
 import {
   createMcpConnector,
   deleteMcpConnector,
@@ -63,12 +62,6 @@ type McpPromptReader = Readonly<{
 const log = createModuleLogger("mcp.router");
 
 const assertMcpReady = (): void => {
-  if (!installedPlugins.has("mcp")) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "MCP is not installed",
-    });
-  }
   try {
     requireMcpCredentials();
   } catch (error) {

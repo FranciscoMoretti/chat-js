@@ -20,7 +20,7 @@ const verifySelection = async (
   await Promise.all(
     pluginRoutes(plugin).map(async ({ file, registration }) => {
       const text = await generated(registration);
-      const entry = `@/chatjs/plugins/${plugin.id}/${path.parse(file).name}`;
+      const entry = `@/chatjs/plugins/${plugin.id}/${file.slice(0, -path.extname(file).length)}`;
       expect(text.split(JSON.stringify(entry))).toHaveLength(active ? 2 : 1);
     })
   );

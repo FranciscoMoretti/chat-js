@@ -27,7 +27,7 @@ import { BoardContent } from "./content";
 import { boardHref, boardLocation } from "./location";
 import type { BoardLocation, Navigate } from "./location";
 import { channelLabel } from "../../lib/workspace/channel";
-import { BoardLiveEvents, ThreadSearch } from "@/components/board-slots";
+import { BoardLiveEvents, ThreadSearch } from "@/integrations/board/slots";
 import { BoardSidebar } from "./sidebar";
 import { BoardThread } from "./thread";
 import { ChannelDetails } from "./channel-details";

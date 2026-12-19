@@ -38,6 +38,9 @@ export const pluginHost = (app: Application) => ({
   defaults: app.plugins?.defaults ?? [],
 });
 
+export const supportsDesktop = (app: Application) =>
+  app.plugins?.capabilities?.includes("desktop") === true;
+
 export const hasAppPlugins = (app: Application) => app.plugins !== undefined;
 
 export const pluginIssue = (

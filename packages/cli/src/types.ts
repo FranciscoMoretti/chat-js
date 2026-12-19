@@ -19,15 +19,6 @@ type Gateway = string;
 
 type AuthProvider = (typeof authProviders)[number];
 
-const CORE_FEATURE_KEYS = [
-  "attachments",
-  "mcp",
-  "projects",
-  "feedback",
-] as const;
-
-type CoreFeatureKey = (typeof CORE_FEATURE_KEYS)[number];
-
 export { authProviders as AUTH_PROVIDERS } from "../../registry/installation";
-export { CORE_FEATURE_KEYS, GATEWAYS };
-export type { AuthProvider, CoreFeatureKey, Gateway, PackageManager };
+export { GATEWAYS };
+export type { AuthProvider, Gateway, PackageManager };

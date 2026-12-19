@@ -11,7 +11,7 @@ import { useBoardMentions } from "./mentions";
 import {
   BoardAttachmentControls,
   BoardDeliveryControls,
-} from "@/components/board-slots";
+} from "@/integrations/board/slots";
 import { useBoardDraft } from "./drafts";
 import { Composer } from "@/components/composer/composer";
 import { Button } from "@/components/ui/button";

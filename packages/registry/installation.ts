@@ -6,6 +6,7 @@ import {
 import { z } from "zod";
 import { projectChannelIds } from "./project-channels";
 import {
+  supportsDesktop,
   appSelectionSchema,
   applications,
   approvalIssue,
@@ -76,6 +77,8 @@ export const isPickerPlugin = (id: string) =>
 const projectSelectionSchema = z
   .strictObject({
     app: appSelectionSchema.optional(),
+    // Web is intrinsic to a web starter. Targets select additional clients.
+    targets: z.array(z.literal("electron")).max(1).optional(),
     hosting: hostingSchema.optional(),
     agent: agentConfigurationSchema.optional(),
     channels: z.array(z.enum(projectChannelIds)).optional(),
@@ -99,6 +102,17 @@ const projectSelectionSchema = z
     }
     const app = selection.app?.kind ?? "chat";
     const host = applications[app];
+    if (
+      selection.targets?.includes("electron") === true &&
+      !supportsDesktop(host)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["targets"],
+        message:
+          "This application does not support the Electron desktop companion.",
+      });
+    }
     if (host.web) {
       const issue =
         selection.sandbox !== undefined && selection.app
@@ -263,6 +277,15 @@ const installationSelectionSchema = projectSelectionSchema.transform(
 );
 
 type InstallationSelection = z.infer<typeof installationSelectionSchema>;
+
+// A target can require an ordinary web plugin. Installing the plugin never
+// selects the target, including when another registry uses the same plugin ID.
+export const electronPlugin = "desktop";
+export const targetPlugins = (selection: Readonly<InstallationSelection>) =>
+  selection.targets?.includes("electron") === true &&
+  !selection.plugins.some((id) => localPluginId(id) === electronPlugin)
+    ? [electronPlugin]
+    : [];
 
 export const composerPickerChoice = (
   selection: Readonly<InstallationSelection>

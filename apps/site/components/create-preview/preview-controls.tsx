@@ -88,7 +88,7 @@ export const PluginPreviewButton = ({
   const example = boardExample(item);
   const available =
     ui === "board"
-      ? example !== undefined && example !== "desktop"
+      ? example !== undefined
       : ui === "chat" && source === galleryPlugin;
   if (!supported || !available || item.definition?.kind !== "plugin") {
     return null;

@@ -1,3 +1,4 @@
+import { eveMcpResult } from "@/chatjs/plugins/mcp/result";
 import { z } from "zod";
 import type {
   ApprovalPolicy,
@@ -24,7 +25,6 @@ const mocks = vi.hoisted(() => ({
   close: vi.fn<() => Promise<void>>(),
   configure: vi.fn(),
   connect: vi.fn<() => Promise<void>>(),
-  enabled: { enabled: true },
   get: vi.fn(),
   list: vi.fn(),
   requireCredentials: vi.fn(),
@@ -32,10 +32,6 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/chatjs/plugins/mcp/setup", () => ({
   requireMcpCredentials: mocks.requireCredentials,
-}));
-
-vi.mock("@/chatjs/generated/installed", () => ({
-  installedPlugins: { has: (): boolean => mocks.enabled.enabled },
 }));
 
 vi.mock("@/chatjs/plugins/mcp/db/mcp-queries", () => ({
@@ -118,7 +114,6 @@ const definition = tool({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.enabled.enabled = true;
   mocks.requireCredentials.mockReset();
   mocks.list.mockResolvedValue([connector]);
   mocks.get.mockResolvedValue(connector);
@@ -494,15 +489,6 @@ it("isolates a remote billing-shaped payload inside the MCP result namespace", a
   expect(hasEveToolReceipt(result)).toBe(false);
 });
 
-it("does not discover or execute when the MCP registration is absent", async () => {
-  mocks.enabled.enabled = false;
-  expect(await discoverEveMcpTools("owner", context.abortSignal)).toEqual([]);
-  expect(mocks.list).not.toHaveBeenCalled();
-  await expect(
-    executeEveMcpTool("connector", "echo", { text: "test" }, context, [])
-  ).rejects.toThrow("unavailable");
-  expect(mocks.connect).not.toHaveBeenCalled();
-});
 it("reports missing credentials even before an installed MCP feature has connectors", async () => {
   mocks.list.mockResolvedValue([]);
   mocks.requireCredentials.mockImplementation(() => {
@@ -712,4 +698,11 @@ it("rechecks the connection policy when approval is enabled after request evalua
     )
   ).rejects.toThrow("owner approval receipt");
   expect(execute).not.toHaveBeenCalled();
+});
+
+it("preserves serialized MCP result envelopes in durable transcripts", () => {
+  const wire =
+    '{"kind":"chatjs.mcp-result","output":{"ok":true},"modelOutput":{"type":"content","value":[{"type":"text","text":"hello"},{"type":"file","mediaType":"image/png","filename":"a.png","data":{"type":"data","data":"aGk="}}]}}';
+  const parsed = eveMcpResult.parse(JSON.parse(wire));
+  expect(JSON.stringify(parsed)).toBe(wire);
 });

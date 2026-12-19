@@ -1,7 +1,7 @@
 import { mentionedActors } from "@vercel/board/schemas";
 import { z } from "zod";
 import type { ComponentProps } from "react";
-import type { BoardLiveEvents } from "@/components/board-slots";
+import type { BoardLiveEvents } from "@/integrations/board/slots";
 
 type Events = ComponentProps<typeof BoardLiveEvents>;
 

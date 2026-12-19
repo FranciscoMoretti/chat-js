@@ -20,8 +20,10 @@ const videoModelSchema = z.custom<GatewayVideoModelIdMap[GatewayType]>(
   (value) => gatewayCapabilities.video && isNonEmptyString(value)
 );
 const { roles } = gatewayModelDefaults;
+const fast = languageModelSchema.parse(roles.fast);
 const modelRoles = {
-  fast: languageModelSchema.parse(roles.fast),
+  guest: "guest" in roles ? languageModelSchema.parse(roles.guest) : fast,
+  fast,
   balanced: languageModelSchema.parse(roles.balanced),
   smart: languageModelSchema.parse(roles.smart),
   image: "image" in roles ? imageModelSchema.parse(roles.image) : undefined,

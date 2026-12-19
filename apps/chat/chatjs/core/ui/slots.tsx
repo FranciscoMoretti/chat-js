@@ -7,6 +7,28 @@ import type { PluginConfig } from "streamdown";
 
 type MarkdownPlugins = Pick<PluginConfig, "math" | "mermaid">;
 
+interface ToolResultView {
+  readonly title: string;
+  readonly output: unknown;
+}
+
+type ToolResult = (name: string, value: unknown) => ToolResultView | undefined;
+
+/** Project a validated dynamic tool result into the application's activity view. */
+export const defineToolResult =
+  <Output,>(
+    schema: {
+      readonly safeParse: (
+        value: unknown
+      ) => { success: true; data: Output } | { success: false };
+    },
+    present: (name: string, result: Output) => ToolResultView
+  ): ToolResult =>
+  (name, value) => {
+    const result = schema.safeParse(value);
+    return result.success ? present(name, result.data) : undefined;
+  };
+
 interface SlotBinding {
   readonly slot: object;
   readonly View: ComponentType;
@@ -14,6 +36,7 @@ interface SlotBinding {
 export interface UiPlugin {
   readonly id: string;
   readonly streamdown?: MarkdownPlugins;
+  readonly toolResults?: readonly ToolResult[];
   readonly slots: readonly SlotBinding[];
 }
 interface InstalledSlotBinding extends SlotBinding {
@@ -22,8 +45,10 @@ interface InstalledSlotBinding extends SlotBinding {
 const Bindings = createContext<{
   readonly slots: ReadonlyMap<object, readonly InstalledSlotBinding[]>;
   readonly streamdown: MarkdownPlugins;
-}>({ slots: new Map(), streamdown: {} });
+  readonly toolResults: readonly ToolResult[];
+}>({ slots: new Map(), streamdown: {}, toolResults: [] });
 
+export const useToolResults = () => useContext(Bindings).toolResults;
 export const useMarkdownPlugins = () => useContext(Bindings).streamdown;
 
 /** App-owned items render after installed contributions, even without a provider. */
@@ -79,20 +104,37 @@ export const Plugins = ({
   const registry = useMemo(() => {
     const resolved = new Map<object, InstalledSlotBinding[]>();
     const streamdown: MarkdownPlugins = {};
+    const owners = new Map<keyof MarkdownPlugins, string>();
     const seen = new Set<string>();
     for (const plugin of plugins) {
       if (seen.has(plugin.id)) {
         throw new Error(`Duplicate UI plugin: ${plugin.id}`);
       }
       seen.add(plugin.id);
-      Object.assign(streamdown, plugin.streamdown);
+      for (const kind of ["math", "mermaid"] as const) {
+        if (plugin.streamdown?.[kind] === undefined) {
+          continue;
+        }
+        const previous = owners.get(kind);
+        if (previous !== undefined) {
+          throw new Error(
+            `Only one Markdown ${kind} provider is allowed. Both ${previous} and ${plugin.id} supply it.`
+          );
+        }
+        owners.set(kind, plugin.id);
+        Object.assign(streamdown, { [kind]: plugin.streamdown[kind] });
+      }
       for (const [index, binding] of plugin.slots.entries()) {
         const entries = resolved.get(binding.slot) ?? [];
         entries.push({ ...binding, key: `${plugin.id}:${index}` });
         resolved.set(binding.slot, entries);
       }
     }
-    return { slots: resolved, streamdown };
+    return {
+      slots: resolved,
+      streamdown,
+      toolResults: plugins.flatMap((plugin) => plugin.toolResults ?? []),
+    };
   }, [plugins]);
   return <Bindings value={registry}>{children}</Bindings>;
 };

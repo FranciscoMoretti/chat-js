@@ -11,6 +11,7 @@ export const searchItem = definePluginItem(
       "sidebar",
       "@chatjs/search-core",
       "@chatjs/search-ui",
+      "@chatjs/conversation-maintenance",
     ],
     description: "Search chat titles and conversation text",
   },

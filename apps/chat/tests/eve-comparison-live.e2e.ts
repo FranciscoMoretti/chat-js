@@ -3,7 +3,7 @@ import type { Response } from "@playwright/test";
 import { z } from "zod";
 
 import { env } from "../lib/env";
-import { conversationBinding } from "../lib/eve/contracts";
+import { conversationBinding } from "../lib/conversations/contracts";
 import { requestBoundComparison } from "./eve-bound-comparison";
 import { readLogicalChatId } from "./eve-test-chat-identity";
 import { assertEveTestDatabase } from "./eve-test-database";

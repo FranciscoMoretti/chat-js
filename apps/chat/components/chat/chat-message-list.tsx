@@ -23,7 +23,8 @@ import type { ReadonlyReactNode } from "@/lib/readonly-react-node";
 
 import { EveAttachment } from "../eve/eve-attachment";
 import { EveMessageContent } from "../eve/eve-message-content";
-import { MessageActions } from "@/components/chat-slots";
+import { renderMessageAction } from "@/integrations/chat/message-action";
+import { MessageActions } from "@/integrations/chat/slots";
 
 const messagePartIdentity = (part: ReadonlyEveMessagePart): string => {
   switch (part.type) {
@@ -119,6 +120,7 @@ const AssistantFeedback = ({
   <>
     {hasText(branchId) && (
       <MessageActions
+        render={renderMessageAction}
         branchId={branchId}
         disabled={disabled}
         messageId={message.id}

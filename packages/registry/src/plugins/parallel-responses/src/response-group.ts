@@ -6,7 +6,7 @@ import {
 } from "./response-group-queries";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
-import { startConversation } from "@/lib/eve/start-conversation";
+import { startConversation } from "@/lib/conversations/start-conversation";
 import type { EveResponseGroupResult } from "./response-group-contracts";
 import { eveResponseGroupInput } from "./response-group-input";
 

@@ -12,7 +12,7 @@ export const questions = [
 ];
 export const title = "Flower Review";
 interface GatewayOptions {
-  record?: (kind: "title" | "suggestions") => void;
+  record?: (kind: "title" | "suggestions") => Promise<void>;
   intercept?: (body: string) => Promise<Response | null>;
   script?: (
     messages: string,
@@ -77,12 +77,12 @@ export const model = ({ record, intercept, script }: GatewayOptions = {}) =>
         if (
           JSON.stringify(messages).includes("What question should I ask next?")
         ) {
-          record?.("suggestions");
+          await record?.("suggestions");
           // Keep the provider call in flight while a second browser request joins it.
           await Bun.sleep(350);
           content = JSON.stringify({ suggestions: questions });
         } else {
-          record?.("title");
+          await record?.("title");
           content = title;
         }
       }

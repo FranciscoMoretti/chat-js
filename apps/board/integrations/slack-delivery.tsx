@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { z } from "zod";
 import { definePlugin, slot } from "@/chatjs/core/ui/slots";
-import { BoardDeliveryControls } from "@/components/board-slots";
+import { BoardDeliveryControls } from "@/integrations/board/slots";
 import { Button } from "@/components/ui/button";
 
 type Delivery = ComponentProps<typeof BoardDeliveryControls>;

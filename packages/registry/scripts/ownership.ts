@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
 import { demoInstallation } from "../installation";
+import { pluginItems } from "../src/plugins/catalog";
 import { registry } from "../registry";
 import { classifyImport, inventoryFiles } from "../src/file-ownership";
 import { installationItems, itemClaims } from "../src/installation-ownership";
@@ -10,6 +11,7 @@ import { resolveImports } from "../src/ownership-imports";
 import { shouldCopyChatAppFile } from "../../cli/src/helpers/scaffold-content";
 import {
   canReadGatewaySecret,
+  commandViolations,
   consumerRole,
   crossingStatus,
   browserViolations,
@@ -21,6 +23,7 @@ import type { WebApplicationId } from "../applications";
 import { z } from "zod";
 import exceptions from "../src/private-imports.json";
 
+const pluginIds = new Set(pluginItems.map((item) => item.meta.chatjs.id));
 const previous = new Set<string>(exceptions);
 const remaining = new Set(previous);
 const indent = 2;
@@ -108,7 +111,7 @@ const inspect = async (app: WebApplicationId) => {
   };
   const graph = new Map<string, readonly string[]>();
   const clientRoots: string[] = [];
-  const secretViolations: string[] = [];
+  const sourceViolations: string[] = [];
   const files = await Promise.all(
     inventory.map(async (file) => {
       const present = await Bun.file(path.join(root, file.path)).exists();
@@ -121,21 +124,51 @@ const inspect = async (app: WebApplicationId) => {
         (app !== "chat" ||
           shouldCopyChatAppFile(file.path.split("/").join(path.sep))) &&
         !file.path.startsWith("lib/db/migrations/");
+      // Mirrored UI, agent and web sources are authored core too. Only sync owns registration.
+      const inspectCore =
+        file.kind === "core" && !file.path.startsWith("chatjs/generated/");
       const imports: ReturnType<typeof resolveImports> =
         present &&
         role !== "test" &&
         (included || file.kind === "installable") &&
         source !== ""
-          ? resolveImports(file.path, source, root, options)
+          ? resolveImports(
+              file.path,
+              source,
+              root,
+              options,
+              ts.sys,
+              inspectCore ? pluginIds : undefined
+            )
           : { edges: [], unresolved: [] };
+      if (
+        inspectCore &&
+        imports.edges.some(
+          (edge) =>
+            edge.to === "chatjs/generated/installed.ts" &&
+            edge.names.some((name) => name !== "hasProjectSelection")
+        )
+      ) {
+        sourceViolations.push(
+          `${file.path} reads a generated plugin list. Use a slot or a typed capability instead.`
+        );
+      }
+      for (const id of imports.pluginReferences ?? []) {
+        sourceViolations.push(
+          `${file.path} checks optional plugin "${id}" in core. Use its slot or a capability supplied by the app.`
+        );
+      }
       if (
         imports.referencesGatewaySecret === true &&
         !canReadGatewaySecret(file)
       ) {
-        secretViolations.push(
+        sourceViolations.push(
           `${file.path} must use scoped sessions instead of accessing EVE_GATEWAY_SECRET`
         );
       }
+      sourceViolations.push(
+        ...commandViolations(file.path, imports.edges, imports.directive)
+      );
       if (imports.directive === "use client") {
         clientRoots.push(file.path);
       }
@@ -177,16 +210,22 @@ const inspect = async (app: WebApplicationId) => {
       };
     })
   );
+  const coreBindings = new Map<string, Set<string>>();
   const privatePairs = new Set<string>();
   const privateByRole = new Map<string, Set<string>>();
   const violations = [
-    ...secretViolations.toSorted(),
+    ...sourceViolations.toSorted(),
     ...browserViolations(clientRoots, graph),
   ];
   const findings = new Set<string>();
   for (const file of files) {
     for (const edge of file.crossings) {
       for (const binding of edge.bindings) {
+        if (edge.rule === "installable-to-core") {
+          const names = coreBindings.get(binding.status) ?? new Set<string>();
+          names.add(`${edge.to}#${binding.name}`);
+          coreBindings.set(binding.status, names);
+        }
         if (binding.status !== "needs-review") {
           continue;
         }
@@ -212,6 +251,9 @@ const inspect = async (app: WebApplicationId) => {
   const summary = {
     app,
     files: files.length,
+    distinctCoreBindings: Object.fromEntries(
+      [...coreBindings].map(([status, names]) => [status, names.size])
+    ),
     privateImports: privatePairs.size,
     privateSymbols: findings.size,
     privateByRole: Object.fromEntries(

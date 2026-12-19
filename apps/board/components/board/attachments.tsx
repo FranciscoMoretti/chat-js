@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Download, FileText, Video, X } from "@/components/app-icons";
-import { FileViewerActions } from "@/components/file-viewer-actions";
+import { FileViewerActions } from "@/integrations/files/slots";
 import { useImageLoadError } from "@/hooks/use-image-load-error";
 import { AttachmentCardView } from "@/components/attachment-card-view";
 import {

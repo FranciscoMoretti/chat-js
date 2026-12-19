@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { collectEnvChecklist, formatEnvChecklist } from "./env-checklist";
-import { coreFeatureEnvRequirements } from "./config-requirements";
+import { mcpDefinition } from "../../../registry/src/plugins/mcp/manifest";
 
 const requiredMcpEncryptionKeyCount = 1;
 const names = (sections: ReturnType<typeof collectEnvChecklist>): string[] =>
@@ -17,14 +17,8 @@ describe("collectEnvChecklist", () => {
         google: false,
         vercel: false,
       },
-      coreFeatures: {
-        attachments: false,
-        feedback: false,
-        mcp: false,
-        projects: false,
-      },
       gateway: "litellm",
-      installableToolEnvRequirements: [],
+      itemRequirements: [],
     });
 
     expect(names(entries)).toContain("LITELLM_BASE_URL");
@@ -38,14 +32,8 @@ describe("collectEnvChecklist", () => {
         google: false,
         vercel: false,
       },
-      coreFeatures: {
-        attachments: false,
-        feedback: false,
-        mcp: false,
-        projects: false,
-      },
       gateway: "vercel",
-      installableToolEnvRequirements: [
+      itemRequirements: [
         {
           description: "PAGE_TOKEN",
           options: [["PAGE_TOKEN"]],
@@ -66,13 +54,8 @@ describe("collectEnvChecklist", () => {
         google: false,
         vercel: false,
       },
-      coreFeatures: {
-        attachments: false,
-        feedback: false,
-        mcp: true,
-        projects: false,
-      },
       gateway: "litellm",
+      itemRequirements: mcpDefinition.envRequirements,
     });
 
     expect(
@@ -99,16 +82,8 @@ describe("collectEnvChecklist", () => {
   it("keeps installable requirements with an empty description", () => {
     const entries = collectEnvChecklist({
       auth: { github: false, google: false, vercel: false },
-      coreFeatures: {
-        attachments: false,
-        feedback: false,
-        mcp: false,
-        projects: false,
-      },
       gateway: "vercel",
-      installableToolEnvRequirements: [
-        { description: "", options: [["CUSTOM_TOKEN"]] },
-      ],
+      itemRequirements: [{ description: "", options: [["CUSTOM_TOKEN"]] }],
     });
 
     expect(names(entries)).toContain("CUSTOM_TOKEN");
@@ -116,51 +91,32 @@ describe("collectEnvChecklist", () => {
 });
 
 it("includes every installed MCP requirement and preserves combined and alternative groups", () => {
-  const previous = coreFeatureEnvRequirements.mcp;
-  coreFeatureEnvRequirements.mcp = [
-    { description: "First", options: [["MCP_ENCRYPTION_KEY"]] },
-    { description: "Second", options: [["TEAM", "TOKEN"], ["OIDC_TOKEN"]] },
-  ];
-  try {
-    const entries = collectEnvChecklist({
-      auth: { github: false, google: false, vercel: false },
-      coreFeatures: {
-        attachments: false,
-        feedback: false,
-        mcp: true,
-        projects: false,
+  const entries = collectEnvChecklist({
+    auth: { github: false, google: false, vercel: false },
+    gateway: "openai",
+    gatewayRequirements: [],
+    itemRequirements: [
+      ...(mcpDefinition.envRequirements ?? []),
+      { description: "Second", options: [["TEAM", "TOKEN"], ["OIDC_TOKEN"]] },
+      { description: "Registry label", options: [["MCP_ENCRYPTION_KEY"]] },
+      {
+        description: "Reordered alternatives",
+        options: [["OIDC_TOKEN"], ["TOKEN", "TEAM"]],
       },
-      gateway: "openai",
-      gatewayRequirements: [],
-      installableToolEnvRequirements: [
-        { description: "Registry label", options: [["MCP_ENCRYPTION_KEY"]] },
-        {
-          description: "Reordered alternatives",
-          options: [["OIDC_TOKEN"], ["TOKEN", "TEAM"]],
-        },
-      ],
-    });
-    const featureRequirements = entries.find(
-      ({ title }) => title === "Selected plugins and tools"
-    )?.requirements;
-    expect(featureRequirements?.map(({ options }) => options)).toEqual([
-      [["MCP_ENCRYPTION_KEY"]],
-      [["TEAM", "TOKEN"], ["OIDC_TOKEN"]],
-    ]);
-  } finally {
-    coreFeatureEnvRequirements.mcp = previous;
-  }
+    ],
+  });
+  const featureRequirements = entries.find(
+    ({ title }) => title === "Selected plugins and tools"
+  )?.requirements;
+  expect(featureRequirements?.map(({ options }) => options)).toEqual([
+    [["MCP_ENCRYPTION_KEY"]],
+    [["TEAM", "TOKEN"], ["OIDC_TOKEN"]],
+  ]);
 });
 
 it("keeps each credential set together and puts secret generation under App secrets", () => {
   const sections = collectEnvChecklist({
     auth: { github: true, google: false, vercel: false },
-    coreFeatures: {
-      attachments: false,
-      feedback: false,
-      mcp: false,
-      projects: false,
-    },
     gateway: "vercel",
     storageRequirements: [
       {

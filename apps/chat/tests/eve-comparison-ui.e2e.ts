@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page, Response, TestInfo } from "@playwright/test";
 
-import { conversationBinding } from "@/lib/eve/contracts";
+import { conversationBinding } from "@/lib/conversations/contracts";
 import type { EveResponseGroupResult } from "@/chatjs/plugins/parallel-responses/response-group-contracts";
 import {
   comparisonResult,

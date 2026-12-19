@@ -99,7 +99,7 @@ test("removal checks generated files it will not regenerate and ignores inactive
   const root = await fixture();
   await install(root, projectsItem);
   const source =
-    'export { projectsChat } from "@/chatjs/plugins/projects/chat-server";\n';
+    'export { projectsChat } from "@/chatjs/plugins/projects/conversation/projects";\n';
   const generated = path.join(root, "chatjs/generated/tools.ts");
   await writeFile(generated, source);
   await rejects(
@@ -111,7 +111,9 @@ test("removal checks generated files it will not regenerate and ignores inactive
   await mkdir(path.dirname(backup), { recursive: true });
   await writeFile(backup, source);
   const plan = await removePlugins(root, ["projects"], { dryRun: true });
-  expect(plan.files).toContain("chatjs/plugins/projects/chat-server.ts");
+  expect(plan.files).toContain(
+    "chatjs/plugins/projects/conversation/projects.ts"
+  );
 });
 
 test("later installation, removal and sync preserve every app-owned integration", async () => {
@@ -170,8 +172,8 @@ export const billing = { ...selected, canSpend: (ownerId: string) => selected.ca
     path.join(root, "chatjs/generated/installed-chat.ts"),
     "utf-8"
   );
-  expect(chat).toContain("@/chatjs/plugins/sharing/chat-server");
-  expect(chat).not.toContain("@/chatjs/plugins/projects/chat-server");
+  expect(chat).toContain("@/chatjs/plugins/sharing/conversation/lifecycle");
+  expect(chat).not.toContain("@/chatjs/plugins/projects/conversation/projects");
   expect(
     await readFile(
       path.join(root, "chatjs/generated/installed-billing.ts"),
@@ -383,7 +385,7 @@ test("a confirmed removal cannot delete a newer clean release with the same ID",
   await install(root, projectsItem);
   const ids = ["projects"];
   const reviewed = await planPluginRemoval(root, ids);
-  const file = "chatjs/plugins/projects/chat-server.ts";
+  const file = "chatjs/plugins/projects/conversation/projects.ts";
   const replacement = `${await readFile(path.join(root, file), "utf-8")}\n// New release\n`;
   await writeFile(path.join(root, file), replacement);
   await recordInstalledSource(root, [file]);

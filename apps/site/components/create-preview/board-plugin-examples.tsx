@@ -3,7 +3,7 @@
 import { Bell, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { z } from "zod";
-import { FileViewerActions } from "@/components/file-viewer-actions";
+import { FileViewerActions } from "@/integrations/files/slots";
 import type { BoardLocation } from "@/components/board/location";
 import { boardPreviewSchema } from "../../../../packages/registry/installation-catalog";
 import type { BoardPreviewExample } from "../../../../packages/registry/installation-catalog";

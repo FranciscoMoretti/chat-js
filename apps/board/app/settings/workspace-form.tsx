@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { WorkspaceSettings } from "@/lib/workspace/settings";
-import { BoardNotificationControls } from "@/components/board-slots";
+import { BoardNotificationControls } from "@/integrations/board/slots";
 
 const settingsSchema = z.object({
   profile: z.object({

@@ -1,6 +1,7 @@
+import { lockEveFamilies } from "./eve-family-lock";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 import { isDeepStrictEqual } from "node:util";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "./client";
 import { eveConversation, eveDispatch, eveWorkspace } from "./schema";
 import {
@@ -137,9 +138,7 @@ export const dispatchEveOnce = async (
   const intent: unknown = JSON.parse(JSON.stringify(input.intent));
   const [claimed] = await db.transaction(async (tx) => {
     // Copy capture holds this same lock while reading the native transcript and documents.
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${input.ownerId}`}, 0))`
-    );
+    await lockEveFamilies(tx, [input.ownerId]);
     const workspace = await lockEveWorkspace(
       tx,
       input.ownerId,
@@ -363,8 +362,6 @@ export const withEveCopyCaptureFence = async <Result>(
   action: () => Promise<Result>
 ): Promise<Result> =>
   await db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-    );
+    await lockEveFamilies(tx, [ownerId]);
     return await action();
   });

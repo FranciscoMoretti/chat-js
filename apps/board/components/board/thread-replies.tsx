@@ -2,7 +2,10 @@
 
 import type { ComponentProps } from "react";
 import type { MessageView } from "@vercel/board";
-import { AgentReplyActions, BoardThreadTitle } from "@/components/board-slots";
+import {
+  AgentReplyActions,
+  BoardThreadTitle,
+} from "@/integrations/board/slots";
 import { BoardMessage } from "./message";
 import { useBoardDraft } from "./drafts";
 import { useBoardMembers } from "./use-board-view";

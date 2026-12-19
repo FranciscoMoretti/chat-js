@@ -1,3 +1,4 @@
+import { lockEveFamilies } from "./eve-family-lock";
 import { chat } from "@/integrations/chat/server";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
@@ -102,9 +103,7 @@ const writeEveUpload = async <Result>(
   write: () => Promise<Result>
 ): Promise<Result> =>
   await db.transaction(async (tx: FileLockTransaction) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-    );
+    await lockEveFamilies(tx, [ownerId]);
     const fileRows = await tx
       .select({ key: eveStoredFile.key })
       .from(eveStoredFile)
@@ -167,9 +166,7 @@ const referenceEveFiles = async (
   }
   await db.transaction(async (tx: FileWriteTransaction) => {
     // Serializes with deletion and fork reservation, before observing state.
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-    );
+    await lockEveFamilies(tx, [ownerId]);
     const conversationRows = await tx
       .select()
       .from(eveConversation)
@@ -258,9 +255,7 @@ const reserveEveGeneratedFile = async (
     throw new Error("Invalid storage key.");
   }
   await db.transaction(async (tx: FileWriteTransaction) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-    );
+    await lockEveFamilies(tx, [ownerId]);
     const conversationRows = await tx
       .select({ id: eveConversation.id })
       .from(eveConversation)
@@ -316,9 +311,7 @@ const withEveConversationFile = async <Result>(
   access: () => Promise<Result>
 ): Promise<Result> =>
   await db.transaction(async (tx: FileLockTransaction) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-    );
+    await lockEveFamilies(tx, [ownerId]);
     const referenceRows = await tx
       .select({ key: eveFileReference.key })
       .from(eveFileReference)

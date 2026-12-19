@@ -1,7 +1,6 @@
-import type { AuthProvider, CoreFeatureKey } from "#cli/types";
+import type { AuthProvider } from "#cli/types";
 import type { ReadonlyInput } from "./readonly-input";
 import { builtInGateways } from "#cli/registry/gateways";
-import { mcpDefinition } from "../../../registry/src/plugins/mcp/manifest";
 import { authProviderEnv } from "../../../registry/installation";
 
 type EnvVarName = string;
@@ -28,23 +27,6 @@ const gatewayEnvRequirements: Record<string, EnvRequirement[]> =
     )
   );
 
-const coreFeatureEnvRequirements: Partial<
-  Record<CoreFeatureKey, EnvRequirement[]>
-> = {
-  mcp: (mcpDefinition.envRequirements ?? []).map(
-    (
-      requirement: ReadonlyInput<
-        NonNullable<typeof mcpDefinition.envRequirements>[number]
-      >
-    ) => ({
-      ...requirement,
-      description:
-        requirement.description ??
-        requirement.options.map((group) => group.join(" + ")).join(" or "),
-    })
-  ),
-};
-
 const authEnvRequirements: Record<AuthProvider, EnvRequirement> = {
   github: {
     description: authProviderEnv.github.join(" + "),
@@ -60,9 +42,5 @@ const authEnvRequirements: Record<AuthProvider, EnvRequirement> = {
   },
 };
 
-export {
-  authEnvRequirements,
-  coreFeatureEnvRequirements,
-  gatewayEnvRequirements,
-};
+export { authEnvRequirements, gatewayEnvRequirements };
 export type { EnvRequirement };

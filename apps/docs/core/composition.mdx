@@ -1,0 +1,50 @@
+---
+title: "Conventions, Slots and APIs"
+description: "See how Chat and the AI Titles plugin work together to name a conversation without overwriting a title you chose."
+---
+
+When you add a plugin, **conventions** tell ChatJS where to find it. At runtime, your application calls the plugin through **slots**, and the plugin calls your application through **APIs**.
+
+```mermaid
+flowchart TD
+    accTitle: How an application and a plugin interact
+    accDescr: The application exposes APIs and calls slots. The plugin calls those APIs and contributes to those slots.
+    app[Application] ---|exposes| apis[APIs]
+    app ---|calls| slots[Slots]
+    apis ---|calls| plugin[Plugin]
+    slots ---|contributes to| plugin
+```
+
+For example, [AI Titles](/plugins/ai-titles) suggests a title when you start a chat. Chat decides **when** to ask for a suggestion and **whether** it can still save the result. The plugin decides **how** to generate the title.
+
+## Conventions
+
+**Where does my code go?** A convention specifies the file and export that a tool or runtime discovers. In an installed Chat app, the CLI looks for the default export of `chatjs/plugins/ai-titles/conversation/lifecycle.ts`. The plugin imports its title generator from an ordinary helper file. You can move that helper if you update its imports.
+
+Next.js discovers routes under `app/`. EVE discovers native hooks under `agent/hooks/`. For [plugin entries](/reference/plugin-api#entry-points), the CLI writes the imports in `chatjs/generated/` during installation and sync. Keep your changes in the [authored source](/core/source-ownership).
+
+## Slots
+
+**When does the application call my code?** A slot is a named, typed extension point. The application supplies the context and decides how to combine contributions. Each runtime uses its own implementation.
+
+| Where | Slot | How you contribute |
+| --- | --- | --- |
+| React | `SidebarActions` | Bind a component with `slot()` in `app-ui.ts`. Pass a label, icon and action to the app’s renderer. |
+| Chat server | `afterCreate` | Supply a callback in `conversation/lifecycle.ts`. Chat calls it after a successful root creation. |
+| EVE worker | A native event such as `content.completed` | Register an event handler with EVE’s `defineHook` in `agent/hooks/`. |
+
+Check the slot’s [composition rules](/reference/plugin-api#slot-contracts). Several plugins can contribute sidebar actions. Only one can provide the turn model picker. A submission override can decline a request so Chat handles it.
+
+Timing matters too. Projects uses `onCreate` to save membership in the same transaction as the chat. If that write fails, the transaction rolls back. AI Titles uses `afterCreate` so a failed model call leaves the chat available with its fallback title.
+
+## APIs
+
+**What can my plugin call?** Use a [documented application export](/reference/application-apis) for an operation like resolving a model. When the app has already checked which resource you're working on, it can pass a narrower API through a slot.
+
+For example, Chat gives [AI Titles](/plugins/ai-titles) a `title` object in [`afterCreate`](/reference/plugin-api#after-creation).
+
+1. The plugin checks `await title.isPending()` before spending tokens.
+2. It asks the model for a suggestion.
+3. It calls `await title.suggest(text)`. Chat checks ownership and title state again as it writes. If you renamed the chat while the model was working, your title wins.
+
+When you [build a plugin](/plugins/build), start with the slot you need. Find its entry convention, then use the APIs available in that runtime. Declare optional shared code as a [registry dependency](/reference/registry/plugin#options) so it installs with its consumers.

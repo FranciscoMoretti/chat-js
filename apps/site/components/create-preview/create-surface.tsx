@@ -12,7 +12,6 @@ import { useInstallation } from "./installation-provider";
 import { interfaceLabel } from "@/components/create-interfaces";
 import { WorkerPreview } from "./worker-workspace";
 import {
-  boardExamples,
   galleryPreviewScene,
   galleryPlugin,
   hasVisualPreview,
@@ -151,7 +150,7 @@ const library = { name: galleryPreviewScene, title: "Library" };
 
 export const CreateSurface = () => {
   const [params, setParams] = useDesignSystemSearchParams();
-  const { resolution, ui, catalog } = useInstallation();
+  const { resolution, ui, activeSelection } = useInstallation();
   const { folded, setFolded, guest, setGuest, guestEnabled, supported } =
     usePreviewControls();
   const plugins = resolution?.selection.plugins;
@@ -197,9 +196,7 @@ export const CreateSurface = () => {
   const desktop =
     ui === "board" &&
     params.size <= 100 &&
-    boardExamples(catalog, plugins ?? []).some(
-      ({ example }) => example === "desktop"
-    );
+    activeSelection?.targets?.includes("electron") === true;
   const scenes = previewScenes[ui];
   const items = galleryEnabled ? [...scenes, library] : scenes;
   const item = items.find(({ name }) => name === params.item) ?? scenes[0];

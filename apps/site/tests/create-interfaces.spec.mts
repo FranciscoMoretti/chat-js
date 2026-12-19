@@ -1,6 +1,6 @@
 import {
   applicationIds,
-  pluginItemFor,
+  supportsDesktop,
   webApplicationIds,
   applications,
 } from "../../../packages/registry/applications";
@@ -60,9 +60,8 @@ for (const id of webApplicationIds) {
     const signIn = page.getByRole("region", { name: "Authentication" });
     await expect(signIn).toHaveCount(0);
     await uiVerify.snapshot(`${id} web interface and platform choices`);
-    const supportsDesktop =
-      pluginItemFor(applications[id], "desktop") !== undefined;
-    if (supportsDesktop) {
+    const canUseDesktop = supportsDesktop(applications[id]);
+    if (canUseDesktop) {
       await expect(
         page
           .getByRole("region", { name: "Platforms" })
@@ -103,7 +102,8 @@ for (const id of webApplicationIds) {
     await expect(command).toContainText("--app-preset");
     const selection = commandSelection(await command.textContent());
     expect(selection.app?.kind ?? "chat").toBe(id);
-    expect(selection.plugins.includes("desktop")).toBe(supportsDesktop);
+    expect(selection.targets).toEqual(canUseDesktop ? ["electron"] : undefined);
+    expect(selection.plugins).not.toContain("desktop");
   });
 }
 

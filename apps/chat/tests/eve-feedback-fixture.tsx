@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 
+import { renderMessageAction } from "../integrations/chat/message-action";
 import { MessageVoteActions } from "../chatjs/plugins/feedback/message-vote-actions";
 
 const states: {
@@ -33,6 +34,7 @@ createRoot(root).render(
           <h2>{state.label}</h2>
           <div className="flex items-center gap-1">
             <MessageVoteActions
+              render={renderMessageAction}
               disabled={state.disabled}
               onVote={async () => {
                 /* This static fixture does not submit a vote. */

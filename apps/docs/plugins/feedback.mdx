@@ -43,10 +43,10 @@ Your message actions share one cached ratings query per conversation. A successf
 
 You store ratings in the plugin-owned `EveVote` table, keyed by conversation and native assistant-message ID. When you delete a conversation, you remove only its votes, even when other branches keep the logical chat alive.
 
-Before saving your rating, the plugin validates the message against an EVE snapshot and rechecks ownership and bound state under the conversation-family lock.
+Before saving your rating, the plugin validates the assistant message with [`readOwnedSnapshot`](/reference/plugin-api#owner-scoped-branch-data). It checks ownership and the exact session again under the conversation-family lock.
 
 ### Customization
 
 Edit `chatjs/plugins/feedback/` to change the rating UI, queries, or validation. The `MessageActions` placement receives `branchId`, `messageId`, and `disabled`.
 
-When you delete conversations, cleanup uses `onDeleteConversations` inside the core deletion transaction. Feedback does not use `updateOwnedChat`, because voting must not update chat recency. See the [Plugin API](/reference/plugin-api).
+When you delete conversations, cleanup uses `onDeleteConversations` inside the core deletion transaction. Feedback joins `ownedBranches` when reading votes and uses `withOwnedBranch` with the family lock when saving them. Voting leaves chat recency unchanged. See the [Plugin API](/reference/plugin-api).

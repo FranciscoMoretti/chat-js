@@ -55,11 +55,36 @@ export const boardGeneration = async (request: Request, rootId: string) => {
   }
 
   const { message } = result.thread;
+  const revalidate = async (reply?: { id: string; revision: number }) => {
+    const denied = await member.revalidate();
+    if (denied) {
+      return denied;
+    }
+    const current = await readBoardThread(member, rootId);
+    if (current instanceof Response) {
+      return current;
+    }
+    if (
+      current.thread.message.revision !== message.revision ||
+      (reply &&
+        !current.thread.replies.some(
+          (item) =>
+            item.id === reply.id &&
+            item.revision === reply.revision &&
+            !item.deleted &&
+            item.by.actor === current.agentActor
+        ))
+    ) {
+      return new Response(null, { status: 404 });
+    }
+    return null;
+  };
   const generate = async (
     table: OutputTable,
     modelId: string,
     source: readonly string[],
-    run: (model: SessionModel) => Promise<string[]>
+    run: (model: SessionModel) => Promise<string[]>,
+    reply?: { id: string; revision: number }
   ) => {
     // Durable claim before provider access. A failed or interrupted call leaves
     // the fallback in place until the source changes, including after a restart.
@@ -81,16 +106,24 @@ export const boardGeneration = async (request: Request, rootId: string) => {
       .onConflictDoNothing()
       .returning({ key: table.key });
     if (claims.length === 0) {
-      return await readClaim(table, key, request.signal);
+      const cached = await readClaim(table, key, request.signal);
+      return (await revalidate(reply)) ?? cached;
     }
+    let output: string[] | undefined;
     try {
-      const output = await run(await resolveConfiguredModel(modelId));
-      await db.update(table).set({ output }).where(eq(table.key, key));
-      return Response.json(output);
+      output = await run(await resolveConfiguredModel(modelId));
     } catch {
-      await db.update(table).set({ output: [] }).where(eq(table.key, key));
-      return Response.json([], { status: 503 });
+      // Keep a terminal fallback for a failed provider call.
     }
+    const denied = await revalidate(reply);
+    if (denied) {
+      return denied;
+    }
+    await db
+      .update(table)
+      .set({ output: output ?? [] })
+      .where(eq(table.key, key));
+    return Response.json(output ?? [], { status: output ? 200 : 503 });
   };
   return { ...result, generate };
 };

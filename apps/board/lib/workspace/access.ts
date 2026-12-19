@@ -28,6 +28,21 @@ const denied = (status: keyof typeof codes, message: string) =>
     { status, headers: { "cache-control": "private, no-store" } }
   );
 
+const currentMember = async (request: Request) => {
+  const session = await auth.api.getSession({
+    headers: request.headers,
+    query: { disableCookieCache: true },
+  });
+  if (!session?.user) {
+    return denied(401, "Sign in to open Board.");
+  }
+  const role = await workspaceRole(session.user);
+  if (!role) {
+    return denied(403, "This account has not been invited to the Board.");
+  }
+  return { user: session.user, role };
+};
+
 // All Board-owned endpoints check the session and the current invitation.
 // A signed-in browser does not retain access after the owner revokes it.
 export const authorizeBoard = async (
@@ -46,26 +61,30 @@ export const authorizeBoard = async (
   if (blocked) {
     return blocked;
   }
-  const session = await auth.api.getSession({
-    headers: request.headers,
-    query: { disableCookieCache: true },
-  });
-  if (!session?.user) {
-    return denied(401, "Sign in to open Board.");
-  }
-  const role = await workspaceRole(session.user);
-  if (!role) {
-    return denied(403, "This account has not been invited to the Board.");
+  const member = await currentMember(request);
+  if (member instanceof Response) {
+    return member;
   }
   if (
     request.method !== "GET" &&
-    !(await allowBoardWrite(db.$client, session.user.id, action))
+    !(await allowBoardWrite(db.$client, member.user.id, action))
   ) {
     const response = denied(429, "Too many requests. Try again in a minute.");
     response.headers.set("retry-after", "60");
     return response;
   }
-  return { user: session.user, role };
+  // A slow body or model call can outlive a session or an invitation. Check
+  // again without consuming a second write allowance.
+  const revalidate = async () => {
+    const current = await currentMember(request);
+    if (current instanceof Response) {
+      return current;
+    }
+    return current.user.id === member.user.id
+      ? null
+      : denied(403, "The signed-in account has changed.");
+  };
+  return { ...member, revalidate };
 };
 
 export type BoardAccess = Exclude<

@@ -1,6 +1,6 @@
 "use client";
 import { ImageActions } from "@/chatjs/integrations/artifacts/image-actions";
-import { FileViewerActions } from "@/components/file-viewer-actions";
+import { FileViewerActions } from "@/integrations/files/slots";
 import React from "react";
 import { generateImageInput, generateImageResult } from "./schemas";
 import Image from "next/image";

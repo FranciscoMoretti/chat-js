@@ -9,11 +9,9 @@ import {
   beginEveConversationDeletion,
   createEveConversation,
   getEveCreation,
+  listEveConversationBranches,
 } from "../lib/db/eve-queries";
-import {
-  getEveResponseGroup,
-  reserveEveResponseGroup,
-} from "@/chatjs/plugins/parallel-responses/response-group-queries";
+import { reserveEveResponseGroup } from "@/chatjs/plugins/parallel-responses/response-group-queries";
 import {
   eveChat,
   eveConversation,
@@ -267,11 +265,9 @@ test.each(["retry", "delete"])(
     if (!reservation) {
       throw new Error("Missing busy reservation");
     }
-    const waitingGroup = await getEveResponseGroup(ownerId, group.id);
-    expect(waitingGroup?.candidates[0]).toMatchObject({
-      operationId,
-      state: "waiting",
-    });
+    expect(reservation.sessionId).toBeNull();
+    const pending = await listEveConversationBranches(ownerId, source.id);
+    expect(pending?.promptGroups).toEqual([]);
     expect(
       await db
         .select()
@@ -310,12 +306,17 @@ test.each(["retry", "delete"])(
         }
       );
       expect(result.id).toBe(reservation.id);
-      const boundGroup = await getEveResponseGroup(ownerId, group.id);
-      expect(boundGroup?.candidates[0]).toMatchObject({
-        operationId,
-        state: "bound",
-        branchId: reservation.id,
-      });
+      const family = await listEveConversationBranches(ownerId, result.id);
+      expect(family?.branches).toContainEqual(
+        expect.objectContaining({
+          operationId,
+          id: reservation.id,
+          sessionId: result.sessionId,
+        })
+      );
+      expect(family?.promptGroups).toMatchObject([
+        { id: group.id, operationIds: [operationId] },
+      ]);
       expect(dispatch).toHaveBeenCalledOnce();
     } else {
       const deletion = await beginEveConversationDeletion(

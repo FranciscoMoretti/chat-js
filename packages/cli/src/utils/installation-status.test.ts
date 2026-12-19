@@ -10,6 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { planSync } from "./composition";
 import { directoryFiles } from "./installation-files";
 import {
   installationStatus,
@@ -51,45 +52,6 @@ const snapshot = async (root: string) => {
     )
   );
 };
-
-test("status and removal agree on the scaffolded companion of a custom desktop provider", async () => {
-  const root = await fixture();
-  const descriptor = "chatjs/plugins/alpha/plugin.json";
-  const protocol = "app/(auth)/device-login/protocol.ts";
-  const script = "electron/scripts/write-branding.ts";
-  await put(
-    root,
-    descriptor,
-    JSON.stringify({
-      contractVersion: 3,
-      kind: "plugin",
-      id: "alpha",
-      requiresCapabilities: ["desktop"],
-      files: [protocol],
-    })
-  );
-  await put(root, protocol, 'export const id = "alpha";');
-  await put(
-    root,
-    script,
-    'import { id } from "../../app/(auth)/device-login/protocol";'
-  );
-  await put(root, "electron/custom.ts", "export const local = true;");
-  await recordInstalledSource(root, [descriptor, protocol, script]);
-  const report = await installationStatus(root);
-  const [provider] = report.plugins;
-  expect(provider.removalReferences).toEqual([]);
-  expect(provider.files.map((file) => file.path)).toEqual([
-    protocol,
-    descriptor,
-    script,
-  ]);
-  const removal = await removePlugins(root, ["alpha"]);
-  expect(removal.files).toEqual([protocol, descriptor, script]);
-  expect(await readFile(path.join(root, "electron/custom.ts"), "utf-8")).toBe(
-    "export const local = true;"
-  );
-});
 
 const checkStatusInventory = async (): Promise<void> => {
   const root = await fixture();
@@ -142,6 +104,7 @@ const checkStatusInventory = async (): Promise<void> => {
   );
   const before = await snapshot(root);
   const report = await installationStatus(root);
+  expect(report.summary.modified).toBe(1);
   const alpha = report.plugins.find((plugin) => plugin.id === "alpha");
   expect(alpha?.files.find((file) => file.path === files[0])).toMatchObject({
     state: "modified",
@@ -454,3 +417,314 @@ test("status finds native Board entries without descending into the worker depen
   await symlink("./helper.ts", path.join(root, "agent/lib/link.ts"));
   await rejects(installationStatus(root), /symlink/u);
 });
+
+const runSyncCheck = async (root: string) => {
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      path.resolve(import.meta.dir, "../index.ts"),
+      "sync",
+      "--check",
+      "--cwd",
+      root,
+    ],
+    { stdout: "pipe", stderr: "pipe" }
+  );
+  const [output, error, exit] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  return { output, messages: output + error, exit };
+};
+
+test(
+  "sync --check and status agree on drift, aliased mounts and runtime exports without executing or changing source",
+  async () => {
+    const root = await fixture();
+    const entry = "chatjs/plugins/alpha/app-ui.ts";
+    await put(
+      root,
+      "chatjs/plugins/alpha/plugin.json",
+      JSON.stringify({
+        contractVersion: 3,
+        kind: "plugin",
+        id: "alpha",
+        files: [entry],
+      })
+    );
+    await put(
+      root,
+      entry,
+      `import { slot } from "@/chatjs/core/ui/slots";
+import { SidebarActions as action } from "@/integrations/chat/slots";
+throw new Error("must never execute");
+export const appUi = [slot(action, View)];`
+    );
+    await put(
+      root,
+      "tsconfig.json",
+      JSON.stringify({ extends: "./base.json" })
+    );
+    await put(
+      root,
+      "base.json",
+      JSON.stringify({
+        compilerOptions: {
+          paths: { "@/*": ["./*"], "#mount": ["./integrations/chat/slots"] },
+        },
+      })
+    );
+    await put(
+      root,
+      "integrations/chat/slots.ts",
+      "export const SidebarActions = View;"
+    );
+    await put(
+      root,
+      "custom/navigation.tsx",
+      'import { SidebarActions as Custom } from "#mount";export const Sidebar=()=> <Custom/>;'
+    );
+    const { files } = await planSync(root, "chat");
+    await Promise.all(
+      [...files].map(async ([file, content]) => {
+        await put(root, file, content);
+      })
+    );
+    const before = await snapshot(root);
+    const report = await installationStatus(root);
+    expect(report.composition).toMatchObject({
+      app: "chat",
+      issues: [],
+      drift: [],
+      mounts: [{ plugin: "alpha", slot: "SidebarActions", missing: false }],
+    });
+    expect(formatInstallationStatus(report, false)).toContain(
+      "UI slots: SidebarActions"
+    );
+    expect(await runSyncCheck(root)).toMatchObject({
+      exit: 0,
+      output: "Registrations are up to date.\n",
+    });
+    expect(await snapshot(root)).toEqual(before);
+    await put(
+      root,
+      "custom/navigation.tsx",
+      "export const Sidebar = () => null;"
+    );
+    const advisory = await runSyncCheck(root);
+    expect(advisory.exit).toBe(0);
+    expect(advisory.messages).toContain(
+      "alpha: could not find <SidebarActions />"
+    );
+    const stale = "chatjs/generated/installed-app-ui.ts";
+    const missing = "chatjs/generated/installed-config.ts";
+    await put(root, stale, "// custom edits");
+    await rm(path.join(root, missing));
+    const changed = await snapshot(root);
+    const drift = await runSyncCheck(root);
+    expect(drift.exit).toBe(1);
+    expect(drift.messages).toContain(stale);
+    expect(drift.messages).toContain(missing);
+    const updated = await installationStatus(root);
+    expect(updated.composition.drift).toEqual([
+      { path: stale, state: "stale" },
+      { path: missing, state: "missing" },
+    ]);
+    expect(await snapshot(root)).toEqual(changed);
+    await put(root, stale, files.get(stale) ?? "");
+    await put(root, missing, files.get(missing) ?? "");
+    await put(
+      root,
+      entry,
+      "type Internal = never; export { Internal as appUi };"
+    );
+    const invalid = await runSyncCheck(root);
+    expect(invalid.exit).toBe(1);
+    expect(invalid.messages).toContain(`runtime export appUi in ${entry}`);
+    await put(root, entry, 'export { view as appUi } from "./view";');
+    const unresolved = await runSyncCheck(root);
+    expect(unresolved.exit).toBe(1);
+    expect(unresolved.messages).toContain(`runtime export appUi in ${entry}`);
+    await put(root, "chatjs/plugins/alpha/view.ts", "export const view = [];");
+    expect(await runSyncCheck(root)).toMatchObject({ exit: 0 });
+    const pkg = "node_modules/@acme/chat-ui";
+    await put(
+      root,
+      `${pkg}/package.json`,
+      JSON.stringify({ main: "./index.js", types: "./index.d.ts" })
+    );
+    await put(
+      root,
+      `${pkg}/index.js`,
+      'throw new Error("must never execute");'
+    );
+    await put(root, `${pkg}/index.d.ts`, "export declare const appUi: [];");
+    await put(root, entry, 'export { appUi } from "@acme/chat-ui";');
+    expect(await runSyncCheck(root)).toMatchObject({ exit: 0 });
+    await put(root, `${pkg}/index.d.ts`, "export type appUi = [];");
+    const typeOnly = await installationStatus(root);
+    expect(typeOnly.composition.issues[0]).toContain(
+      `runtime export appUi in ${entry}`
+    );
+  },
+  CLI_PROCESS_TEST_TIMEOUT_MS
+);
+
+test(
+  "status and check report the companion dependency even without its web plugin",
+  async () => {
+    const root = await fixture();
+    await rm(path.join(root, "chatjs/plugins/alpha"), { recursive: true });
+    await put(
+      root,
+      "electron/package.json",
+      JSON.stringify({
+        chatjs: { target: "electron" },
+        main: "index.js",
+        scripts: { dev: "electron ." },
+      })
+    );
+    const before = await snapshot(root);
+    const report = await installationStatus(root);
+    expect(report.composition.targets).toContainEqual({
+      id: "electron",
+      requires: ["desktop"],
+    });
+    expect(report.composition.issues[0]).toContain("chat-js add --electron");
+    const check = await runSyncCheck(root);
+    expect(check.exit).toBe(1);
+    expect(check.messages).toContain("chat-js add --electron");
+    expect(await snapshot(root)).toEqual(before);
+  },
+  CLI_PROCESS_TEST_TIMEOUT_MS
+);
+
+test("inherited paths protect plugin consumers and transitive schema dependencies during removal", async () => {
+  const root = await fixture();
+  const plugin = "chatjs/plugins/alpha";
+  const schema = `${plugin}/schema.ts`;
+  const helper = `${plugin}/local.ts`;
+  const view = `${plugin}/view.ts`;
+  await put(
+    root,
+    "base.json",
+    JSON.stringify({
+      compilerOptions: {
+        paths: { "#feature/*": ["./chatjs/plugins/alpha/*"] },
+      },
+    })
+  );
+  await put(root, "tsconfig.json", JSON.stringify({ extends: "./base.json" }));
+  await put(
+    root,
+    `${plugin}/plugin.json`,
+    JSON.stringify({
+      contractVersion: 3,
+      kind: "plugin",
+      id: "alpha",
+      files: [schema, helper, view],
+      databaseSchemas: [schema],
+    })
+  );
+  await put(root, schema, 'export {column} from "#feature/local";');
+  const incomplete = await installationStatus(root);
+  expect(incomplete.plugins[0].removalIssue).toContain("#feature/local");
+  await put(root, helper, "export const column = 1;");
+  await put(root, view, "export const view = true;");
+  await recordInstalledSource(root, [
+    schema,
+    helper,
+    view,
+    `${plugin}/plugin.json`,
+  ]);
+  await put(
+    root,
+    "custom.ts",
+    'export const render=()=>import("#feature/view");'
+  );
+  const report = await installationStatus(root);
+  expect(report.plugins[0].removalReferences).toContainEqual({
+    file: "custom.ts",
+    target: view,
+  });
+  expect(
+    report.plugins[0].files.find((file) => file.path === helper)
+      ?.retainedOnRemoval
+  ).toBe(true);
+  await rejects(
+    removePlugins(root, ["alpha"]),
+    /custom.ts imports removed source/u
+  );
+  await rm(path.join(root, "custom.ts"));
+  await removePlugins(root, ["alpha"]);
+  expect(await readFile(path.join(root, helper), "utf-8")).toContain("column");
+  const removed = await installationStatus(root);
+  expect(removed.summary.retainedSchemas).toBe(1);
+});
+
+test(
+  "check blocks missing plugins and competing submit providers before any write",
+  async () => {
+    const root = await fixture();
+    const provider = async (id: string, requiresPlugins: string[] = []) => {
+      const entry = `chatjs/plugins/${id}/conversation/submit.ts`;
+      await put(
+        root,
+        `chatjs/plugins/${id}/plugin.json`,
+        JSON.stringify({
+          kind: "plugin",
+          id,
+          contractVersion: 3,
+          requiresHost: "conversation",
+          requiresPlugins,
+          files: [entry],
+        })
+      );
+      await put(
+        root,
+        entry,
+        'export const submitTurn = async () => ({ status: "declined" });'
+      );
+    };
+    await provider("alpha", ["beta"]);
+    const missing = await runSyncCheck(root);
+    expect(missing.exit).toBe(1);
+    expect(missing.messages).toContain("alpha requires installed plugin: beta");
+    await provider("beta");
+    const before = await snapshot(root);
+    const conflict = await runSyncCheck(root);
+    expect(conflict.exit).toBe(1);
+    expect(conflict.messages).toContain(
+      "Only one plugin may supply turn submission"
+    );
+    expect(await snapshot(root)).toEqual(before);
+  },
+  CLI_PROCESS_TEST_TIMEOUT_MS
+);
+
+test(
+  "standalone agent projects skip web registration checks",
+  async () => {
+    const root = await fixture();
+    await rm(path.join(root, "chatjs/plugins/alpha"), { recursive: true });
+    await put(root, "agent/agent.ts", "export default {};");
+    await put(
+      root,
+      "chatjs/agent-recipe.json",
+      JSON.stringify({ selection: { app: { kind: "none" } } })
+    );
+    const before = await snapshot(root);
+    const report = await installationStatus(root);
+    expect(report.composition).toEqual({
+      app: "none",
+      targets: [],
+      mounts: [],
+      drift: [],
+      issues: [],
+    });
+    expect(await runSyncCheck(root)).toMatchObject({ exit: 0, messages: "" });
+    expect(await snapshot(root)).toEqual(before);
+  },
+  CLI_PROCESS_TEST_TIMEOUT_MS
+);

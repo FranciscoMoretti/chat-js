@@ -26,17 +26,17 @@ await withBoard(
         BOARD_TEST_SECRET: env.BOARD_SECRET,
       }
     );
-    // A fresh installation must be removable even after a real Forge build.
     const cli = path.resolve(cwd, "../cli/node_modules/chat-js/dist/index.js");
-    await run(cwd, ["node", cli, "remove", "desktop", "--yes"]);
-    assert.equal(
-      existsSync(path.join(companion, "scripts/write-branding.ts")),
-      false
+    await assert.rejects(
+      run(cwd, ["node", cli, "remove", "desktop", "--yes"]),
+      /companion requires the Desktop/u
     );
-    assert.equal(existsSync(path.join(companion, "package.json")), false);
+    assert.equal(existsSync(path.join(companion, "package.json")), true);
     assert.equal(
-      existsSync(path.join(cwd, "app/(auth)/device-login/protocol.ts")),
-      false
+      existsSync(
+        path.join(cwd, "chatjs/integrations/chat/electron-protocol.ts")
+      ),
+      true
     );
     assert.equal(existsSync(path.join(companion, "out")), true);
     assert.equal(existsSync(path.join(companion, "node_modules")), true);

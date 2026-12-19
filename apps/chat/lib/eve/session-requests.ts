@@ -26,25 +26,3 @@ export const safeStreamQuery = (
   }
   return result;
 };
-
-export const endSessionOnUnload = async (binding: {
-  readonly sessionId: string;
-  readonly credential: string;
-}): Promise<void> => {
-  try {
-    await fetch(
-      `${sessionEndpoint}/${encodeURIComponent(binding.sessionId)}/end`,
-      {
-        body: "{}",
-        headers: {
-          authorization: `Bearer ${binding.credential}`,
-          "content-type": "application/json",
-        },
-        keepalive: true,
-        method: "POST",
-      }
-    );
-  } catch {
-    // Unload delivery is best effort. The server handles abandoned sessions.
-  }
-};

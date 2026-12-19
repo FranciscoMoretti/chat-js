@@ -1,7 +1,6 @@
 import { applications, pluginIssue } from "./applications";
 import type { ApplicationId } from "./applications";
-import { isPickerPlugin } from "./installation";
-import { createCatalog } from "./create-catalog";
+import { isPickerPlugin, electronPlugin } from "./installation";
 import type { InstallationCatalogItem } from "./installation-catalog";
 
 const appPluginGroups = [
@@ -44,11 +43,6 @@ const appPluginGroups = [
     title: "Access & permissions",
     ids: ["sharing", "guest-chat", "credits"],
   },
-  {
-    id: "platforms",
-    title: "Platforms",
-    ids: [createCatalog.electron.pluginId],
-  },
 ];
 
 export const groupAppPlugins = (
@@ -60,7 +54,8 @@ export const groupAppPlugins = (
       item.address === undefined &&
       item.definition?.kind === "plugin" &&
       pluginIssue(applications[ui], item.definition) === undefined &&
-      !isPickerPlugin(item.definition.id)
+      !isPickerPlugin(item.definition.id) &&
+      item.definition.id !== electronPlugin
   );
   const knownIds = new Set(appPluginGroups.flatMap(({ ids }) => ids));
   return [

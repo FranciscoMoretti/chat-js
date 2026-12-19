@@ -552,16 +552,10 @@ const validateToolInstallation = (
   }
   validateToolDependencies(definitions);
 };
-const syncTools = async (
+export const planToolRegistrations = async (
   cwd: string,
-  options: {
-    readonly checkOnly?: boolean;
-    readonly expected?: readonly ReadonlyInput<ToolDefinition>[];
-  } = {}
-): Promise<ToolDefinition[]> => {
-  const definitions = await readInstalledTools(cwd);
-  await assertUiCompatibility(cwd, definitions);
-  validateExpected(definitions, options.expected ?? []);
+  definitions: readonly ToolDefinition[]
+) => {
   validateToolInstallation(definitions);
   const configSource = await planToolConfig(cwd, definitions);
   const definitionFiles = definitions
@@ -576,13 +570,22 @@ const syncTools = async (
     })
   );
 
-  if (options.checkOnly === true) {
-    return definitions;
+  return renderToolRegistrations(definitions, configSource);
+};
+const syncTools = async (
+  cwd: string,
+  options: {
+    readonly checkOnly?: boolean;
+    readonly expected?: readonly ReadonlyInput<ToolDefinition>[];
+  } = {}
+): Promise<ToolDefinition[]> => {
+  const definitions = await readInstalledTools(cwd);
+  await assertUiCompatibility(cwd, definitions);
+  validateExpected(definitions, options.expected ?? []);
+  const files = await planToolRegistrations(cwd, definitions);
+  if (options.checkOnly !== true) {
+    await writeGeneratedFiles(cwd, files);
   }
-  await writeGeneratedFiles(
-    cwd,
-    renderToolRegistrations(definitions, configSource)
-  );
   return definitions;
 };
 

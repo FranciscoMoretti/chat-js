@@ -2,7 +2,7 @@
 
 import { DownloadIcon } from "@/components/app-icons";
 import { toast } from "sonner";
-import type { FileReference } from "@/components/file-viewer-actions";
+import type { FileReference } from "@/integrations/files/slots";
 import { Button } from "@/components/ui/button";
 
 const extensions: Readonly<Record<string, string>> = {

@@ -15,15 +15,19 @@ import postgres from "postgres";
 import { exerciseBoard } from "../../../../apps/site/tests/board-journey.mts";
 import { withBoard } from "./runtime";
 import { workerScenario } from "./worker";
-import { model } from "./model";
+import { model, questions } from "./model";
 import { seed, signIn } from "./seed";
 
 const selfHosted = process.argv.includes("--postgres");
 const scenario = workerScenario();
 const calls = { title: 0, suggestions: 0 };
+let revokeDuringGeneration: (() => Promise<void>) | undefined;
 const gateway = model({
-  record: (kind) => {
+  record: async (kind) => {
     calls[kind] += 1;
+    if (kind === "suggestions") {
+      await revokeDuringGeneration?.();
+    }
   },
   intercept: scenario.intercept,
 });
@@ -129,6 +133,7 @@ try {
         await publish(page);
         await verifyFeedback(page, member);
         const suggestions = await verifyGeneration(page, calls);
+        const savedThread = page.url();
         await verifyInbox(page, member);
         await scenario.verify(page, member);
         console.log(
@@ -139,7 +144,32 @@ try {
           page.goto("about:blank"),
           member.goto("about:blank"),
         ]);
-        await board.restart();
+        const plugins = ["feedback", "ai-titles", "followup-suggestions"];
+        await board.restart("development", { command: "remove", plugins });
+        await page.goto(savedThread);
+        const savedReply = page.getByRole("region", {
+          name: "Thread",
+          exact: true,
+        });
+        await expect(
+          savedReply.getByText("Agent finished", { exact: true })
+        ).toBeVisible({ timeout: 15_000 });
+        await expect(savedReply.getByTestId("message-downvote")).toHaveCount(0);
+        await page.goto("about:blank");
+        await board.restart("development", { command: "add", plugins });
+        await page.goto(savedThread);
+        await expect(
+          savedReply.getByTestId("message-downvote")
+        ).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
+        const restored = await page.request.post(suggestions, {
+          headers: { origin: board.url },
+        });
+        expect(await restored.json()).toEqual(questions);
+        expect(calls.suggestions).toBe(1);
+        console.log(
+          "Restored votes and suggestions after removal and reinstall"
+        );
+        await page.goto("about:blank");
         await findAttachments(member);
         await expect(
           member.getByText("Agent finished", { exact: true })
@@ -161,14 +191,24 @@ try {
         await page.goto("/board");
         await verifyWorkspace(page, member);
         await verifyBoardLimits(page.request, db, board.url);
-        await db`update "user" set email_verified=false where email='member@example.com'`;
+        revokeDuringGeneration = async () => {
+          await db`update "user" set email_verified=false where email='member@example.com'`;
+        };
+        const interrupted = await member.request.post(suggestions, {
+          headers: { origin: board.url },
+        });
+        expect(calls.suggestions).toBe(2);
+        expect(interrupted.status()).toBe(403);
+        const published =
+          await db`select output from "BoardReplySuggestions" where output is not null`;
+        expect(published).toHaveLength(1);
         const unverified = await member.request.get(me, { headers });
         expect(unverified.status()).toBe(403);
         const denied = await member.request.post(suggestions, {
           headers: { origin: board.url },
         });
         expect(denied.status()).toBe(403);
-        expect(calls.suggestions).toBe(1);
+        expect(calls.suggestions).toBe(2);
         console.log(
           "Recovered the thread and all three attachments after restart"
         );

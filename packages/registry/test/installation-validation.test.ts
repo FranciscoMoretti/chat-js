@@ -1,3 +1,8 @@
+import {
+  applicationContracts,
+  toolContracts,
+  optionalImplementationFiles,
+} from "../src/ownership-policy";
 import { generateInstallation } from "../scripts/installation-generator";
 import { parsePackageJson } from "../../cli/src/helpers/package-manifest";
 import {
@@ -29,6 +34,30 @@ for (const gateway of GATEWAYS) {
       plugins: [],
       tools: [],
     });
+    // Every supported import must survive a minimal install, including symbols that
+    // no built-in plugin currently uses. This probe never ships in the starter.
+    if (gateway === "vercel") {
+      expect(
+        optionalImplementationFiles(
+          files.keys(),
+          chatPlugins.map((plugin) => plugin.id)
+        )
+      ).toEqual([]);
+      const probe = Object.entries({
+        ...applicationContracts,
+        ...toolContracts,
+      })
+        .filter(([file]) => !file.startsWith("integrations/board/"))
+        .map(
+          ([file, names], index) =>
+            `export type { ${names.map((name) => `${name} as Checked${index}_${name}`).join(", ")} } from "@/${file.replace(/\.tsx?$/u, "")}";`
+        )
+        .join("\n");
+      files.set(
+        "check-application-exports.ts",
+        new TextEncoder().encode(probe)
+      );
+    }
     expect(files.has("components/ui/command.tsx")).toBe(false);
     expect(
       [...files.keys()].filter((file) => file.startsWith("chatjs/plugins/"))
@@ -153,6 +182,10 @@ test("Search installs only its Board slot and shared search UI", async () => {
   expect(files.has("chatjs/ui/search/search-results-view.tsx")).toBe(false);
   expect(files.has("chatjs/ui/search/search-command.tsx")).toBe(true);
   expect(files.has("chatjs/ui/search/use-search.ts")).toBe(true);
+  expect(
+    files.has("chatjs/integrations/chat/conversation-maintenance.ts")
+  ).toBe(false);
+  expect(files.has("chatjs/plugins/search/commands/backfill.ts")).toBe(false);
   expect(files.has("chatjs/plugins/search/router.ts")).toBe(false);
   expect(files.has("chatjs/plugins/search/search-schema.ts")).toBe(false);
   expect(files.has("chatjs/plugins/search/board-search.tsx")).toBe(true);
@@ -201,6 +234,12 @@ for (const plugin of chatPlugins) {
       typecheckProject(output.files, validationDependencyFixtures).diagnostics
     ).toEqual([]);
     if (plugin.id === "search") {
+      expect(
+        output.files.has("chatjs/plugins/search/commands/backfill.ts")
+      ).toBe(true);
+      expect(
+        output.files.has("chatjs/integrations/chat/conversation-maintenance.ts")
+      ).toBe(true);
       expect(output.files.has("chatjs/plugins/search/board-search.tsx")).toBe(
         false
       );
@@ -284,12 +323,17 @@ test("plugin removal and reinstall preserve a type-correct app with retained sch
     await recordInstalledSource(root, [...output.files.keys()]);
     const transcript = "chatjs/integrations/chat/chat-transcript.tsx";
     const sessions = "chatjs/integrations/chat/scoped-sessions.ts";
+    const renderer = "chatjs/plugins/mcp/result-view.ts";
+    const operations = "chatjs/integrations/chat/session-operations.ts";
+    expect(output.files.has(renderer)).toBe(true);
+    expect(output.files.has(operations)).toBe(true);
     const withoutGuest = await removePlugins(root, ["guest-chat"]);
     expect(withoutGuest.files).toContain(sessions);
     expect(withoutGuest.files).not.toContain(transcript);
     const withSharing = await readProjectFiles(root);
     expect(withSharing.has(transcript)).toBe(true);
     expect(withSharing.has(sessions)).toBe(false);
+    expect(withSharing.has(operations)).toBe(false);
     expect(
       typecheckProject(withSharing, validationDependencyFixtures).diagnostics
     ).toEqual([]);
@@ -305,6 +349,9 @@ test("plugin removal and reinstall preserve a type-correct app with retained sch
     const removed = await readProjectFiles(root);
     expect(removed.has(transcript)).toBe(false);
     expect(removed.has(sessions)).toBe(false);
+    expect(removed.has(renderer)).toBe(false);
+    expect(removed.has("chatjs/plugins/mcp/result.ts")).toBe(false);
+    expect(removed.has("agent/tools/mcp.ts")).toBe(false);
     expect(
       typecheckProject(removed, validationDependencyFixtures).diagnostics
     ).toEqual([]);

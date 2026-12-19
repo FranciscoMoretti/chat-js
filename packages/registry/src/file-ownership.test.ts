@@ -14,7 +14,9 @@ import { demoInstallation } from "../installation";
 import { registry } from "../registry";
 import { shouldCopyChatAppFile } from "../../cli/src/helpers/scaffold-content";
 import {
+  optionalImplementationFiles,
   browserViolations,
+  commandViolations,
   canReadGatewaySecret,
   crossingStatus,
 } from "./ownership-policy";
@@ -176,7 +178,7 @@ test("crossings preserve direction and distinguish another installable", () => {
       [],
       "isAccountSession"
     )
-  ).toBe("public-core-contract");
+  ).toBe("application-contract");
 });
 
 test("static, type-only, re-export and lazy dependencies are inspected without parsing comments", () => {
@@ -231,10 +233,14 @@ test("resolver emits inventory-compatible edges and excludes outside modules", a
       `
       import { value } from "./core";
       import "./theme.css";
+      export type { Contract as Renamed } from "@host/core/types";
       import { value as outside } from "../../outside";
     `,
       root,
-      { moduleResolution: ts.ModuleResolutionKind.Bundler }
+      {
+        moduleResolution: ts.ModuleResolutionKind.Bundler,
+        paths: { "@host/*/types": [path.join(root, "lib", "*")] },
+      }
     );
     expect(result).toEqual({
       edges: [
@@ -249,6 +255,12 @@ test("resolver emits inventory-compatible edges and excludes outside modules", a
           to: "lib/theme.css",
           names: ["*"],
           runtime: true,
+        },
+        {
+          from: "lib/entry.ts",
+          to: "lib/core.ts",
+          names: ["Contract"],
+          runtime: false,
         },
       ],
       unresolved: [],
@@ -278,20 +290,20 @@ test("a public primitive does not grant access to application tables or services
       "MessageActions"
     );
   expect(status("components/ui/button.tsx")).toBe("shared-primitive");
-  expect(status("components/chat-slots.tsx")).toBe("public-core-contract");
+  expect(status("integrations/chat/slots.tsx")).toBe("application-contract");
   expect(status("components/chat/chat-sidebar.tsx")).toBe("needs-review");
   expect(status("lib/db/schema.ts")).toBe("needs-review");
   expect(status("lib/db/client.ts")).toBe("needs-review");
   const [schema] = inventoryFiles(["lib/db/schema.ts"], []);
   expect(
     crossingStatus(
-      { ...feature, path: "chatjs/plugins/sample/sample-queries.ts" },
+      { ...feature, path: "chatjs/plugins/sample/sample-schema.ts" },
       schema,
       false,
       [],
       "eveChat"
     )
-  ).toBe("public-core-contract");
+  ).toBe("implementation-dependency");
   expect(status("lib/private.ts")).toBe("needs-review");
 });
 
@@ -314,8 +326,8 @@ test("an interface never exposes sibling exports, including renamed or indirect 
   const status = (name: string) =>
     crossingStatus(feature, history, false, [], name);
   expect([...(imports.get("./history") ?? [])].map(status)).toEqual([
-    "public-core-contract",
-    "public-core-contract",
+    "application-contract",
+    "application-contract",
     "needs-review",
     "needs-review",
     "needs-review",
@@ -367,6 +379,136 @@ test("only the designated scoped session integration may import gateway signing 
     )
   ).toBe("needs-review");
   expect(crossingStatus(signer, env, false, [], "*")).toBe("needs-review");
+});
+
+test("a supported operation does not publish its module or the underlying table", () => {
+  const feature = {
+    path: "chatjs/plugins/sample/queries.ts",
+    kind: "installable" as const,
+    owners: ["sample"],
+    sources: [],
+  };
+  const status = (file: string, symbol: string) =>
+    crossingStatus(feature, inventoryFiles([file], [])[0], false, [], symbol);
+  expect(
+    status("lib/conversations/owned-snapshot.ts", "readOwnedSnapshot")
+  ).toBe("application-contract");
+  expect(
+    status("lib/eve/conversation-snapshot.ts", "readConversationSnapshot")
+  ).toBe("needs-review");
+  expect(status("lib/db/branch-visibility.ts", "getPublicBranch")).toBe(
+    "needs-review"
+  );
+  expect(
+    status("lib/conversations/shared-transcript.ts", "readSharedTranscript")
+  ).toBe("application-contract");
+  expect(status("lib/conversations/contracts.ts", "conversationFields")).toBe(
+    "needs-review"
+  );
+  expect(
+    status("lib/conversations/contracts.ts", "multiModelCreationInput")
+  ).toBe("application-contract");
+  expect(status("lib/db/owned-branches.ts", "ownedBranches")).toBe(
+    "application-contract"
+  );
+  expect(status("lib/db/owned-branches.ts", "withOwnedBranch")).toBe(
+    "application-contract"
+  );
+  expect(status("lib/db/eve-title.ts", "replaceEveRootFallbackTitle")).toBe(
+    "needs-review"
+  );
+  expect(status("chatjs/generated/installed.ts", "installedPlugins")).toBe(
+    "needs-review"
+  );
+  expect(
+    status("chatjs/generated/installed-turn-models.ts", "TurnModelPicker")
+  ).toBe("needs-review");
+  expect(status("lib/db/eve-title.ts", "settleEveRootFallbackTitle")).toBe(
+    "needs-review"
+  );
+  expect(status("lib/db/owned-branches.ts", "*")).toBe("needs-review");
+  for (const name of [
+    "eveChat",
+    "eveConversation",
+    "eveFileReference",
+    "user",
+  ]) {
+    expect(status("lib/db/schema.ts", name)).toBe("needs-review");
+  }
+  for (const name of ["ownedChats", "ownedChatBranches"]) {
+    expect(status("lib/db/owned-chats.ts", name)).toBe("application-contract");
+  }
+  for (const name of ["withConversationWrite", "retiredBranches"]) {
+    expect(status("lib/db/owned-branches.ts", name)).toBe(
+      "application-contract"
+    );
+  }
+  expect(status("lib/file-storage.ts", "isFileStorageConfigured")).toBe(
+    "application-contract"
+  );
+  expect(status("lib/file-storage.ts", "FileUploader")).toBe(
+    "implementation-dependency"
+  );
+  expect(
+    browserViolations(
+      ["ui"],
+      new Map([
+        ["ui", [feature.path]],
+        [feature.path, ["lib/db/owned-branches.ts"]],
+      ])
+    )
+  ).toHaveLength(1);
+});
+
+test("Board exposes bound thread access while keeping model construction and raw data private", () => {
+  const [route] = inventoryFiles(
+    [],
+    [{ owner: "example", source: "src", target: "app/api/example/route.ts" }]
+  );
+  const [generation] = inventoryFiles(
+    [],
+    [
+      {
+        owner: "board-generation",
+        source: "src",
+        target: "chatjs/integrations/board/generation-queries.ts",
+      },
+    ]
+  );
+  const [model] = inventoryFiles(["lib/eve/resolve-model.ts"], []);
+  const [db] = inventoryFiles(["lib/db/client.ts"], []);
+  for (const [file, name] of [
+    ["access", "authorizeBoard"],
+    ["thread", "readBoardThread"],
+    ["body", "readBoardJson"],
+  ] as const) {
+    const [api] = inventoryFiles([`lib/workspace/${file}.ts`], []);
+    expect(crossingStatus(route, api, false, [], name)).toBe(
+      "application-contract"
+    );
+    expect(crossingStatus(route, api, false, [], "workspaceRole")).toBe(
+      "needs-review"
+    );
+    expect(
+      browserViolations(["client"], new Map([["client", [api.path]]]))
+    ).toHaveLength(1);
+  }
+  expect(crossingStatus(route, db, false, [], "db")).toBe("needs-review");
+  expect(
+    crossingStatus(route, model, false, [], "resolveConfiguredModel")
+  ).toBe("needs-review");
+  expect(
+    crossingStatus(generation, model, false, [], "resolveConfiguredModel")
+  ).toBe("server-integration");
+  expect(
+    crossingStatus(
+      { ...generation, owners: ["example"] },
+      model,
+      false,
+      [],
+      "resolveConfiguredModel"
+    )
+  ).toBe("needs-review");
 });
 
 test("type-only dependencies do not put server settings in the browser", () => {
@@ -425,8 +567,15 @@ test("tools can read image inputs without receiving mutable state or raw storage
       },
     ]
   );
+  const [scope] = inventoryFiles(["lib/eve/conversation-scope.ts"], []);
+  expect(
+    crossingStatus(tool, scope, false, [], "resolveEveConversationScope")
+  ).toBe("needs-review");
+  expect(
+    crossingStatus(adapter, scope, false, [], "resolveEveConversationScope")
+  ).toBe("server-integration");
   expect(crossingStatus(tool, state, false, [], "readToolImages")).toBe(
-    "public-core-contract"
+    "application-contract"
   );
   expect(crossingStatus(tool, state, false, [], "eveToolImageContext")).toBe(
     "needs-review"
@@ -479,7 +628,7 @@ test("only the transcript adapter can compose the chat message list and viewport
   ]) {
     const [component] = inventoryFiles([file], []);
     expect(crossingStatus(transcript, component, false, [], symbol)).toBe(
-      "public-core-contract"
+      "application-contract"
     );
     expect(crossingStatus(transcript, component, false, [], "other")).toBe(
       "needs-review"
@@ -494,4 +643,67 @@ test("only the transcript adapter can compose the chat message list and viewport
       )
     ).toBe("needs-review");
   }
+});
+
+test("cross-owner enumeration stays in operator scripts, including same-item imports", () => {
+  const scan = "chatjs/integrations/chat/conversation-maintenance.ts";
+  const command = "chatjs/plugins/fixture/commands/reindex.ts";
+  expect(commandViolations(command, [{ to: scan }])).toEqual([]);
+  for (const directive of ["use client", "use server"]) {
+    expect(commandViolations(command, [{ to: scan }], directive)).toHaveLength(
+      1
+    );
+  }
+  for (const from of [
+    "chatjs/plugins/fixture/router.ts",
+    "chatjs/plugins/fixture/app-ui.ts",
+    "agent/hooks/events.ts",
+    "app/api/data/route.ts",
+    "chatjs/plugins/fixture/helpers.ts",
+  ]) {
+    expect(
+      commandViolations(from, [{ to: scan }, { to: command }])
+    ).toHaveLength(2);
+  }
+});
+
+test("core cannot select optional plugins or know their persisted result tags", () => {
+  const { pluginReferences } = importBindings(
+    `
+    if (params.has("search")) run();
+    if (installedPlugins.has("notes") || plugin.id === "labels") run();
+    switch (pluginId) { case "docs": break; }
+    const kind = "chatjs.connector-result";
+    const hint = "search";
+  `,
+    "activity.ts",
+    undefined,
+    new Set(["notes", "labels", "docs", "connector", "search"])
+  );
+  expect([...pluginReferences]).toEqual([
+    "notes",
+    "labels",
+    "docs",
+    "connector",
+  ]);
+});
+test("empty installs keep typed contracts and exclude feature implementations", () => {
+  expect(
+    optionalImplementationFiles(
+      [
+        "components/eve/eve-notes-result.tsx",
+        "chatjs/core/chat/turn-model-picker.ts",
+        "chatjs/generated/installed-notes.ts",
+        "lib/notes.test.ts",
+        "lib/paper-notesheet.ts",
+        "chatjs/plugins/other/picker.tsx",
+        "lib/notes/read.ts",
+      ],
+      ["notes", "model-picker"]
+    )
+  ).toEqual([
+    "components/eve/eve-notes-result.tsx",
+    "chatjs/plugins/other/picker.tsx",
+    "lib/notes/read.ts",
+  ]);
 });

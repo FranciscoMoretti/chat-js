@@ -2,7 +2,7 @@ import {
   ELECTRON_AUTH_CALLBACK_PATH,
   ELECTRON_AUTH_CLIENT_ID,
   ELECTRON_AUTH_COOKIE_PREFIX,
-} from "@/app/(auth)/device-login/protocol";
+} from "@/chatjs/integrations/chat/electron-protocol";
 import { ELECTRON_APP_SCHEME } from "./electron-auth";
 import { createAuthClient } from "better-auth/react";
 import { electronProxyClient } from "@better-auth/electron/proxy";

@@ -50,7 +50,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/integrations/chat/uploads", async () => {
   const { attachmentUploads } =
-    await import("@/chatjs/plugins/attachment-uploads/uploads");
+    await import("@/chatjs/plugins/attachment-uploads/conversation/uploads");
   const useFixtureUploads = (files: AttachmentUploadInput) => {
     const behavior = attachmentUploads.useUploads(files);
     if (state.uploadsInstalled) {
@@ -60,6 +60,11 @@ vi.mock("@/integrations/chat/uploads", async () => {
   };
   return {
     attachmentUploads: {
+      get usePicker() {
+        return state.uploadsInstalled
+          ? attachmentUploads.usePicker
+          : () => null;
+      },
       useUploads: useFixtureUploads,
     },
   };
@@ -104,14 +109,6 @@ vi.mock("@/lib/config", () => ({
       maxBytes: 1_048_576,
       maxDimension: 2048,
     },
-  },
-}));
-
-vi.mock("@/chatjs/generated/installed", () => ({
-  installedPlugins: {
-    has: (id: string) =>
-      state.featuresEnabled &&
-      (id !== "attachment-uploads" || state.uploadsInstalled),
   },
 }));
 

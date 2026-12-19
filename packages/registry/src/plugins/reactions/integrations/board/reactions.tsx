@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import type { BoardMessageActions } from "@/components/board-slots";
+import type { BoardMessageActions } from "@/integrations/board/slots";
 import { SmilePlus } from "@/components/app-icons";
 import { Button } from "@/components/ui/button";
 import {

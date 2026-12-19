@@ -39,14 +39,17 @@ afterAll(async () => {
 });
 
 test("votes keep exact conversation identity and never reorder the logical chat", async () => {
+  expect(
+    await saveEveMessageVote("owner", branchId, "stale", true, "root")
+  ).toBeNull();
   const before = await postgres.query('SELECT "updatedAt" FROM "EveChat"');
   expect(
-    await saveEveMessageVote("owner", chatId, "same-message", true)
+    await saveEveMessageVote("owner", chatId, "same-message", true, "root")
   ).toEqual({
     messageId: "same-message",
     isUpvoted: true,
   });
-  await saveEveMessageVote("owner", branchId, "same-message", false);
+  await saveEveMessageVote("owner", branchId, "same-message", false, "branch");
   expect(await getEveMessageVotes("owner", chatId)).toEqual([
     { messageId: "same-message", isUpvoted: true },
   ]);
@@ -59,14 +62,20 @@ test("votes keep exact conversation identity and never reorder the logical chat"
 });
 test("reads and writes require the owner and a currently bound conversation", async () => {
   expect(
-    await saveEveMessageVote("foreign", branchId, "same-message", true)
+    await saveEveMessageVote(
+      "foreign",
+      branchId,
+      "same-message",
+      true,
+      "branch"
+    )
   ).toBeNull();
   expect(await getEveMessageVotes("foreign", branchId)).toEqual([]);
   await postgres.exec(
     `UPDATE "EveConversation" SET state='deleting' WHERE id='${branchId}'`
   );
   expect(
-    await saveEveMessageVote("owner", branchId, "same-message", true)
+    await saveEveMessageVote("owner", branchId, "same-message", true, "branch")
   ).toBeNull();
   expect(await getEveMessageVotes("owner", branchId)).toEqual([]);
 });

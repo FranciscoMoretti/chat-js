@@ -1,6 +1,6 @@
 "use client";
 import { definePlugin, slot } from "@/chatjs/core/ui/slots";
-import { FileViewerActions } from "@/components/file-viewer-actions";
+import { FileViewerActions } from "@/integrations/files/slots";
 import { ImageViewerAction } from "./viewer-action";
 
 export const appUi = definePlugin({

@@ -1,5 +1,6 @@
 import path from "node:path";
 import ts from "typescript";
+import { projectConfig } from "./project-imports";
 import { pluginRoutes } from "../../../registry/plugin-entry";
 import type { PluginDefinition } from "../../../registry/metadata";
 
@@ -15,31 +16,59 @@ const excluded = [
   "chatjs",
   "agent",
 ];
-
-const modulePath = (cwd: string, file: string, specifier: string) => {
-  if (!specifier.startsWith(".") && !specifier.startsWith("@/")) {
-    return null;
-  }
-  const local = specifier.startsWith(".")
-    ? path.relative(cwd, path.resolve(path.dirname(file), specifier))
-    : specifier.slice(2);
-  return local.startsWith("..")
-    ? null
-    : `@/${local.replaceAll(path.sep, "/").replace(/\.[jt]sx?$/u, "")}`;
+const slotModule =
+  /(?:^|\/)(?<surface>integrations\/[^/]+\/slots)(?:\.tsx?)?$/u;
+const moduleName = (source: string) =>
+  source.endsWith("/chatjs/core/ui/slots")
+    ? "slots"
+    : slotModule.exec(source)?.groups?.surface;
+const slotResolver = (cwd: string) => {
+  const { options } = projectConfig(cwd);
+  const prefixes = Object.keys(options.paths ?? {})
+    .filter((key) => key !== "@/*")
+    .map((key) => key.split("*")[0]);
+  const resolve = (file: string, specifier: string) => {
+    const direct = moduleName(specifier);
+    if (
+      direct !== undefined ||
+      !prefixes.some((prefix) => specifier.startsWith(prefix))
+    ) {
+      return direct;
+    }
+    const resolved = ts.resolveModuleName(
+      specifier,
+      file,
+      options,
+      ts.sys
+    ).resolvedModule;
+    return (
+      resolved &&
+      moduleName(
+        resolved.resolvedFileName.replaceAll("\\", "/").replace(/\.tsx?$/u, "")
+      )
+    );
+  };
+  return { resolve, prefixes };
 };
+type SlotResolver = ReturnType<typeof slotResolver>;
 
-interface Binding {
-  specifier: string;
-  name: string;
-}
-
-const readBindings = (cwd: string, file: string, hints: readonly string[]) => {
-  const source = ts.sys.readFile(file);
-  if (source === undefined || !hints.some((hint) => source.includes(hint))) {
+const readBindings = (
+  file: string,
+  { resolve, prefixes }: SlotResolver,
+  proposed?: ReadonlyMap<string, string>
+) => {
+  const source = proposed?.get(file) ?? ts.sys.readFile(file);
+  if (
+    source === undefined ||
+    !(
+      source.includes("/slots") ||
+      prefixes.some((prefix) => source.includes(prefix))
+    )
+  ) {
     return null;
   }
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
-  const local = new Map<string, Binding>();
+  const local = new Map<string, string>();
   const namespaces = new Map<string, string>();
   for (const node of ast.statements) {
     if (
@@ -49,79 +78,82 @@ const readBindings = (cwd: string, file: string, hints: readonly string[]) => {
     ) {
       continue;
     }
-    const specifier = modulePath(cwd, file, node.moduleSpecifier.text);
+    const surface = resolve(file, node.moduleSpecifier.text);
+    if (surface === undefined) {
+      continue;
+    }
     const bindings = node.importClause?.namedBindings;
-    if (specifier === null || !bindings) {
+    if (!bindings) {
       continue;
     }
     if (ts.isNamespaceImport(bindings)) {
-      namespaces.set(bindings.name.text, specifier);
+      namespaces.set(bindings.name.text, surface);
     } else {
       for (const item of bindings.elements) {
         if (!item.isTypeOnly) {
-          local.set(item.name.text, {
-            specifier,
-            name: (item.propertyName ?? item.name).text,
-          });
+          local.set(
+            item.name.text,
+            `${surface}#${(item.propertyName ?? item.name).text}`
+          );
         }
       }
     }
   }
-  const resolve = (node?: ts.Node) => {
-    if (node && ts.isIdentifier(node)) {
-      return local.get(node.text);
-    }
-    if (
-      node &&
-      ts.isPropertyAccessExpression(node) &&
-      ts.isIdentifier(node.expression)
-    ) {
-      const specifier = namespaces.get(node.expression.text);
-      if (specifier !== undefined) {
-        return { specifier, name: node.name.text };
-      }
-    }
-    return null;
-  };
-  return { ast, resolve, namespaces };
+  return { ast, local, namespaces };
 };
 
-const requiredMounts = (cwd: string, plugins: readonly PluginDefinition[]) => {
-  const required = new Map<string, Map<string, Set<string>>>();
+const binding = (
+  node: ts.Expression,
+  { local, namespaces }: NonNullable<ReturnType<typeof readBindings>>
+): string | undefined => {
+  if (ts.isIdentifier(node)) {
+    return local.get(node.text);
+  }
+  if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
+    const surface = namespaces.get(node.expression.text);
+    if (surface !== undefined) {
+      return `${surface}#${node.name.text}`;
+    }
+  }
+  return undefined;
+};
+
+const requiredMounts = (
+  cwd: string,
+  plugins: readonly PluginDefinition[],
+  resolver: SlotResolver,
+  proposed?: ReadonlyMap<string, string>
+) => {
+  const required = new Map<string, Set<string>>();
   for (const plugin of plugins) {
-    for (const { file: entry } of pluginRoutes(plugin)) {
-      if (entry !== "app-ui.ts" && entry !== "layout-ui.ts") {
+    for (const { file } of pluginRoutes(plugin)) {
+      if (file !== "app-ui.ts" && file !== "layout-ui.ts") {
         continue;
       }
       const bindings = readBindings(
-        cwd,
-        path.join(cwd, "chatjs/plugins", plugin.id, entry),
-        ["slots"]
+        path.join(cwd, "chatjs/plugins", plugin.id, file),
+        resolver,
+        proposed
       );
       if (!bindings) {
         continue;
       }
-      const { ast, resolve } = bindings;
       const visit = (node: ts.Node): void => {
-        if (ts.isCallExpression(node)) {
-          const fn = resolve(node.expression);
-          const target = resolve(node.arguments.at(0));
-          if (
-            fn?.specifier === "@/chatjs/core/ui/slots" &&
-            fn.name === "slot" &&
-            target
-          ) {
-            const exports =
-              required.get(target.specifier) ?? new Map<string, Set<string>>();
-            const ids = exports.get(target.name) ?? new Set<string>();
-            ids.add(plugin.id);
-            exports.set(target.name, ids);
-            required.set(target.specifier, exports);
+        if (
+          ts.isCallExpression(node) &&
+          binding(node.expression, bindings) === "slots#slot"
+        ) {
+          const target = node.arguments.at(0);
+          const name = target && binding(target, bindings);
+          if (name !== undefined && !name.startsWith("slots#")) {
+            const consumers = required.get(name) ?? new Set<string>();
+            consumers.add(plugin.id);
+            required.set(name, consumers);
           }
         }
         ts.forEachChild(node, visit);
       };
-      visit(ast);
+      visit(bindings.ast);
     }
   }
   return required;
@@ -129,32 +161,19 @@ const requiredMounts = (cwd: string, plugins: readonly PluginDefinition[]) => {
 
 // Treat forwarded bindings as possible mounts. Never reject an unfamiliar layout.
 const accountForMounts = (
-  cwd: string,
   file: string,
-  hints: readonly string[],
-  missing: ReturnType<typeof requiredMounts>
+  missing: Map<string, Set<string>>,
+  resolver: SlotResolver
 ) => {
-  const bindings = readBindings(cwd, file, hints);
+  const bindings = readBindings(file, resolver);
   if (!bindings) {
     return;
   }
-  const { ast, resolve, namespaces } = bindings;
-  const forward = (node: ts.ExportDeclaration) => {
-    if (
-      !node.isTypeOnly &&
-      node.moduleSpecifier &&
-      ts.isStringLiteral(node.moduleSpecifier)
-    ) {
-      const specifier = modulePath(cwd, file, node.moduleSpecifier.text);
-      const names = specifier === null ? undefined : missing.get(specifier);
-      if (!node.exportClause || !ts.isNamedExports(node.exportClause)) {
-        names?.clear();
-      } else {
-        for (const item of node.exportClause.elements) {
-          if (!item.isTypeOnly) {
-            names?.delete((item.propertyName ?? item.name).text);
-          }
-        }
+  const { ast, local, namespaces } = bindings;
+  const forwarded = (surface: string) => {
+    for (const key of missing.keys()) {
+      if (key.startsWith(`${surface}#`)) {
+        missing.delete(key);
       }
     }
   };
@@ -162,8 +181,27 @@ const accountForMounts = (
     if (ts.isImportDeclaration(node) || ts.isTypeNode(node)) {
       return;
     }
-    if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
-      forward(node);
+    if (
+      ts.isExportDeclaration(node) &&
+      !node.isTypeOnly &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      const surface = resolver.resolve(file, node.moduleSpecifier.text);
+      if (surface === undefined) {
+        return;
+      }
+      if (!node.exportClause || !ts.isNamedExports(node.exportClause)) {
+        forwarded(surface);
+      } else {
+        for (const item of node.exportClause.elements) {
+          if (!item.isTypeOnly) {
+            missing.delete(
+              `${surface}#${(item.propertyName ?? item.name).text}`
+            );
+          }
+        }
+      }
       return;
     }
     if (
@@ -172,15 +210,18 @@ const accountForMounts = (
     ) {
       return;
     }
-    const target = resolve(node);
-    if (target) {
-      missing.get(target.specifier)?.delete(target.name);
-      return;
-    }
     if (ts.isIdentifier(node)) {
-      const specifier = namespaces.get(node.text);
-      if (specifier !== undefined) {
-        missing.get(specifier)?.clear();
+      const name = local.get(node.text);
+      if (name !== undefined) {
+        missing.delete(name);
+      }
+      const surface = namespaces.get(node.text);
+      if (surface !== undefined) {
+        if (ts.isPropertyAccessExpression(node.parent)) {
+          missing.delete(`${surface}#${node.parent.name.text}`);
+        } else {
+          forwarded(surface);
+        }
       }
     }
     ts.forEachChild(node, visit);
@@ -188,44 +229,55 @@ const accountForMounts = (
   visit(ast);
 };
 
-export const missingPluginMounts = (
+export const inspectPluginMounts = (
   cwd: string,
-  plugins: readonly PluginDefinition[]
+  plugins: readonly PluginDefinition[],
+  app: { readonly kind: string } | undefined,
+  proposed?: ReadonlyMap<string, string>
 ) => {
-  const missing = requiredMounts(cwd, plugins);
-  if (!missing.size) {
+  if (app?.kind === "none" || !plugins.length) {
     return [];
   }
-  const hints = [...missing.keys()].map((specifier) =>
-    path.basename(specifier)
-  );
-  for (const file of ts.sys.readDirectory(
+  const resolver = slotResolver(cwd);
+  const required = requiredMounts(cwd, plugins, resolver, proposed);
+  if (!required.size) {
+    return [];
+  }
+  const missing = new Map(required);
+  const files = ts.sys.readDirectory(
     cwd,
     [".ts", ".tsx", ".js", ".jsx"],
     excluded
-  )) {
-    accountForMounts(cwd, file, hints, missing);
-    if ([...missing.values()].every((names) => !names.size)) {
-      return [];
+  );
+  for (const file of files) {
+    accountForMounts(file, missing, resolver);
+    if (!missing.size) {
+      break;
     }
   }
-  return [...missing].flatMap(([specifier, names]) =>
-    [...names].map(
-      ([name, ids]) =>
-        `${[...ids].join(", ")}: could not find <${name} /> in application code. Restore the typed mount from ${specifier} in your layout or verify your custom wrapper.`
-    )
-  );
+  return [...required].flatMap(([key, ids]) => {
+    const [surface, slot] = key.split("#");
+    return [...ids].map((plugin) => ({
+      plugin,
+      surface,
+      slot,
+      missing: missing.has(key),
+    }));
+  });
 };
 
+export const mountWarnings = (mounts: ReturnType<typeof inspectPluginMounts>) =>
+  mounts
+    .filter((mount) => mount.missing)
+    .map(
+      ({ plugin, slot, surface }) =>
+        `Warning: ${plugin}: could not find <${slot} /> in application code. Restore the typed mount from @/${surface} in your layout or verify your custom wrapper.`
+    );
+
 export const warnMissingPluginMounts = (
-  cwd: string,
-  plugins: readonly PluginDefinition[],
-  app: { readonly kind: string } | undefined
+  ...args: Parameters<typeof inspectPluginMounts>
 ) => {
-  if (app?.kind === "none") {
-    return;
-  }
-  for (const warning of missingPluginMounts(cwd, plugins)) {
-    process.stderr.write(`Warning: ${warning}\n`);
+  for (const warning of mountWarnings(inspectPluginMounts(...args))) {
+    process.stderr.write(`${warning}\n`);
   }
 };

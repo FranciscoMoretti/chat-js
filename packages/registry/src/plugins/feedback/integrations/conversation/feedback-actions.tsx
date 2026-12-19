@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import React from "react";
-import type { JSX as ReactJSX } from "react";
+import type { ComponentProps } from "react";
 
-import { MessageAction } from "@/components/message-action";
+import type { MessageActions } from "@/integrations/chat/slots";
 import { MessageVoteActions } from "@/chatjs/plugins/feedback/message-vote-actions";
 import { useTRPC } from "@/trpc/react";
 
@@ -11,11 +11,8 @@ export const FeedbackActions = ({
   branchId,
   messageId,
   disabled,
-}: {
-  readonly branchId: string;
-  readonly messageId: string;
-  readonly disabled: boolean;
-}): ReactJSX.Element => {
+  render,
+}: ComponentProps<typeof MessageActions>) => {
   const [, startEventAction] = React.useTransition();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -41,23 +38,21 @@ export const FeedbackActions = ({
     })
   );
   if (votes.isError) {
-    return (
-      <MessageAction
-        disabled={votes.isFetching}
-
-        onClick={() => {
-          startEventAction(async () => {
-            await votes.refetch();
-          });
-        }}
-        tooltip="Retry loading feedback"
-      >
-        <RefreshCw size={14} />
-      </MessageAction>
-    );
+    return render({
+      id: "retry-feedback",
+      label: "Retry loading feedback",
+      icon: RefreshCw,
+      disabled: votes.isFetching,
+      onSelect: () => {
+        startEventAction(async () => {
+          await votes.refetch();
+        });
+      },
+    });
   }
   return (
     <MessageVoteActions
+      render={render}
       disabled={disabled || votes.isPending || mutation.isPending}
       onVote={async (type) =>
         await mutation.mutateAsync({ branchId, messageId, type })

@@ -38,10 +38,10 @@ Deploy the updated app after applying the migration so its integrated EVE runtim
 New messages are indexed as you chat. To make older conversation text searchable, run the backfill from your app directory with your database and EVE environment configured.
 
 ```bash
-npx tsx --env-file=.env.local chatjs/plugins/search/backfill.ts
+npx tsx --env-file=.env.local chatjs/plugins/search/commands/backfill.ts
 ```
 
-You can rerun the command safely. It reads durable EVE snapshots in batches, updates existing entries, and reports failures for you to retry. Chat titles are searchable without a backfill.
+This [maintenance command](/reference/plugin-api#maintenance-commands) scans bound conversations across all accounts. Run it with trusted operator credentials. You can rerun the command safely. It reads durable EVE snapshots in batches, updates existing entries, and reports failures for you to retry. Chat titles are searchable without a backfill.
 
 ### Usage
 
@@ -53,7 +53,7 @@ You see one result per logical chat, with a highlighted excerpt when message tex
 
 Your `EveSearchText` table stores rebuildable text chunks keyed by conversation and event identity. The plugin indexes visible user and assistant text, including restored history. EVE remains your transcript source of truth.
 
-Writes recheck ownership and lock the active conversation binding. The `onDeleteConversations` callback removes index rows inside the same transaction that completes conversation deletion, preserving surviving branches.
+The backfill reads events through [`readOwnedSnapshot`](/reference/plugin-api#owner-scoped-branch-data). Each batch locks the branch and verifies its owner and session before indexing. The `onDeleteConversations` callback removes index rows inside the same transaction that completes conversation deletion, preserving surviving branches.
 
 Indexing failures do not fail your chat turn. The hook retains a bounded retry buffer and recovers overflow from durable snapshots. If retries keep failing, fix your database or EVE connection and rerun the backfill.
 
@@ -63,4 +63,4 @@ Both integrations use `chatjs/ui/search/` for the dialog controls, query state a
 
 In Chat, edit `chatjs/plugins/search/` to customize your dialog, query behavior, indexing or backfill. The installed `agent/hooks/search.ts` is a thin native EVE adapter.
 
-The `SidebarHeaderItems` slot receives the server-resolved `ownerId`. The `search.query` procedure checks it against your authenticated principal. Your ordinary chat history stays in core and remains available without this plugin. See the [Plugin API](/reference/plugin-api).
+The `SidebarActions` slot receives the server-resolved `ownerId`. The `search.query` procedure checks it against your authenticated principal. Your ordinary chat history stays in core and remains available without this plugin. See the [Plugin API](/reference/plugin-api).

@@ -8,7 +8,6 @@ import { tmpdir } from "node:os";
 import { registryResolution } from "#cli/registry/resolution-context";
 import { toolDefinitionSchema } from "../../../registry/metadata";
 
-import { needsDesktopCompanion } from "../helpers/desktop-companion";
 import { planInstallation } from "./installation-plan";
 
 const roots: string[] = [];
@@ -75,7 +74,7 @@ test("a picker supplied by registry URL or local file takes precedence over the 
         id: "team-picker",
         kind: "plugin",
         contractVersion: 3,
-        files: ["chatjs/plugins/team-picker/turn-models.ts"],
+        files: ["chatjs/plugins/team-picker/conversation/turn-models.ts"],
       },
     },
   };
@@ -115,7 +114,7 @@ test("records the default picker in the installation plan when requested", async
         id: "model-picker",
         kind: "plugin",
         contractVersion: 3,
-        files: ["chatjs/plugins/model-picker/turn-models.ts"],
+        files: ["chatjs/plugins/model-picker/conversation/turn-models.ts"],
       },
     },
   };
@@ -337,19 +336,22 @@ const pickerDefinition = (id: string) => ({
   id,
   contractVersion: 3,
   kind: "plugin",
-  files: [`chatjs/plugins/${id}/turn-models.ts`],
+  files: [`chatjs/plugins/${id}/conversation/turn-models.ts`],
 });
 
 test("an installed picker blocks a second owner during planning, including with --replace", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-picker-conflict-"));
   roots.push(root);
   const directory = path.join(root, "chatjs/plugins/model-picker");
-  await mkdir(directory, { recursive: true });
+  await mkdir(path.join(directory, "conversation"), { recursive: true });
   await writeFile(
     path.join(directory, "plugin.json"),
     JSON.stringify(pickerDefinition("model-picker"))
   );
-  await writeFile(path.join(directory, "turn-models.ts"), "export {};");
+  await writeFile(
+    path.join(directory, "conversation/turn-models.ts"),
+    "export {};"
+  );
   const item = path.join(root, "parallel-responses.json");
   await writeFile(
     item,
@@ -369,7 +371,7 @@ test("an installed picker blocks a second owner during planning, including with 
   );
 });
 
-test("an external desktop protocol installs the companion on both web apps", async () => {
+test("an external desktop integration does not select a native target", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-external-desktop-"));
   roots.push(root);
   const plugin = {
@@ -377,10 +379,7 @@ test("an external desktop protocol installs the companion on both web apps", asy
     kind: "plugin",
     contractVersion: 3,
     requiresCapabilities: ["desktop"],
-    files: [
-      "chatjs/plugins/team-desktop/auth-server.ts",
-      "app/(auth)/device-login/protocol.ts",
-    ],
+    files: ["chatjs/plugins/team-desktop/auth/provider.ts"],
   };
   using server = Bun.serve({
     hostname: "127.0.0.1",
@@ -401,13 +400,10 @@ test("an external desktop protocol installs the companion on both web apps", asy
           { app, plugins: [source], tools: [] },
           { fresh: true }
         );
-        expect(needsDesktopCompanion(plan.plugins)).toBe(true);
+        expect(plan.selection.targets).toBeUndefined();
+        expect(plan.plugins.map(({ id }) => id)).toContain(plugin.id);
         expect(plan.selection.plugins).toEqual([source]);
       }
     )
-  );
-  expect(needsDesktopCompanion([{ ...plugin, files: [] }])).toBe(false);
-  expect(needsDesktopCompanion([{ ...plugin, requiresCapabilities: [] }])).toBe(
-    false
   );
 });

@@ -9,7 +9,7 @@ import {
   listEveConversations,
   updateEveConversationMetadata,
 } from "@/lib/db/eve-queries";
-import { eveHistoryInput } from "@/lib/eve/history-input";
+import { eveHistoryInput } from "@/lib/conversations/history-input";
 
 import { restoreMessageAttachments } from "@/lib/eve/restore-message-attachments";
 

@@ -1,5 +1,5 @@
-import { auth } from "@/lib/auth";
-import { MissingCredentialsError } from "@/chatjs/plugins/mcp/required-credentials";
+import { getAccountUserId } from "@/lib/account-session";
+import { MissingCredentialsError } from "@/chatjs/integrations/setup/required-credentials";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
@@ -93,11 +93,7 @@ export const GET = async (
 
   // Desktop opens the system browser. Both sessions must authenticate as
   // the same connector owner, even when they have different cookie jars.
-  const login = await auth.api.getSession({
-    headers: request.headers,
-    query: { disableCookieCache: true },
-  });
-  const userId = login?.user.id;
+  const userId = await getAccountUserId(request.headers, { fresh: true });
   if (!hasNonEmptyValue(userId)) {
     return redirectToConnector({
       errorMessage:

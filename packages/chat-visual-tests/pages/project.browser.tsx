@@ -3,7 +3,7 @@ import { page } from "vitest/browser";
 
 import ChatLayout from "@/app/(chat)/layout";
 import ProjectPage from "@/app/(chat)/project/[projectId]/page";
-import { prepareCreation } from "@/lib/eve/pending-create";
+import { prepareCreation } from "@/lib/conversations/pending-create";
 
 import {
   chatsIn,

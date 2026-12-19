@@ -81,9 +81,9 @@ export default defineConfig({
   plugins: [uiverifyPlugin()],
   resolve: {
     alias: {
-      "@/components/board-slots": fileURLToPath(
+      "@/integrations/board/slots": fileURLToPath(
         new URL(
-          "../../../apps/board/components/board-slots.tsx",
+          "../../../apps/board/integrations/board/slots.tsx",
           import.meta.url
         )
       ),

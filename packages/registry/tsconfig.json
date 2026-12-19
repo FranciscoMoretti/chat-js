@@ -4,11 +4,14 @@
     "types": ["node", "next", "bun"],
     "allowImportingTsExtensions": true,
     "paths": {
-      "@/components/board-slots": [
-        "../../apps/board/components/board-slots.tsx"
+      "@/integrations/board/slots": [
+        "../../apps/board/integrations/board/slots.tsx"
       ],
       "@/lib/workspace/*": ["../../apps/board/lib/workspace/*"],
       "@/chatjs/integrations/board/*": ["./src/integrations/board/*"],
+      "@/chatjs/plugins/*/board-queries": [
+        "./src/plugins/*/integrations/board/board-queries.ts"
+      ],
       "@/chatjs/plugins/*/board-schema": [
         "./src/plugins/*/integrations/board/board-schema.ts"
       ],

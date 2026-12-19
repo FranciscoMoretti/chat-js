@@ -1,6 +1,6 @@
 import { rejects } from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readFile, writeFile, readdir } from "node:fs/promises";
+import { readFile, writeFile, rename } from "node:fs/promises";
 import { expect } from "bun:test";
 import path from "node:path";
 import { run } from "../run-command";
@@ -24,41 +24,41 @@ export const verifyDesktopLifecycle = async (cwd: string, cli: string) => {
   expect(existsSync(manifest)).toBe(false);
   expect(existsSync(route)).toBe(false);
   await command("add", "desktop", "--yes");
+  expect(existsSync(manifest)).toBe(false);
+  expect(existsSync(route)).toBe(true);
+  await command("add", "--electron", "--yes");
   expect(existsSync(manifest)).toBe(true);
   expect(existsSync(route)).toBe(true);
   expect(await readFile(auth, "utf-8")).toContain(
-    "@/chatjs/plugins/desktop/auth-server"
+    "@/chatjs/plugins/desktop/auth/provider"
   );
   const companion = file("electron/src/config.ts");
   const defaults = await readFile(companion, "utf-8");
   const local = defaults.replace("width: 1280", "width: 1380");
   expect(local).not.toBe(defaults);
   await writeFile(companion, local);
-  await rejects(command("remove", "desktop", "--yes"), /--backup/u);
+  await rejects(
+    command("remove", "desktop", "--yes"),
+    /companion requires the Desktop/u
+  );
   expect(existsSync(route)).toBe(true);
   expect(await readFile(companion, "utf-8")).toBe(local);
-  const output = file("electron/branding.json");
-  await writeFile(output, "{}");
-  await command("remove", "desktop", "--backup", "--yes");
-  expect(existsSync(manifest)).toBe(false);
-  expect(existsSync(companion)).toBe(false);
-  const backups = await readdir(file("chatjs/removed-plugins"));
-  const saved = backups
-    .map((id) =>
-      file(`chatjs/removed-plugins/${id}/electron/src/config.ts.bak`)
-    )
-    .find((target) => existsSync(target));
-  expect(await readFile(saved ?? "", "utf-8")).toBe(local);
-  expect(await readFile(output, "utf-8")).toBe("{}");
+  const saved = file("../saved-electron");
+  await rename(file("electron"), saved);
+  await command("remove", "desktop", "--yes");
   expect(existsSync(route)).toBe(false);
   expect(await readFile(auth, "utf-8")).not.toContain("plugins/desktop");
-  await command("add", "@chatjs/desktop", "--yes");
+  await rename(saved, file("electron"));
+  await rejects(command("sync"), /companion requires the Desktop/u);
+  await command("add", "--electron", "--yes");
   await command("sync");
-  expect(await readFile(companion, "utf-8")).toBe(defaults);
+  expect(await readFile(companion, "utf-8")).toBe(local);
   expect(await readFile(host, "utf-8")).toBe(customization);
   expect(existsSync(route)).toBe(true);
   const registered = await readFile(auth, "utf-8");
-  expect(registered.match(/plugins\/desktop\/auth-server/gu)).toHaveLength(1);
+  expect(registered.match(/plugins\/desktop\/auth\/provider/gu)).toHaveLength(
+    1
+  );
 };
 
 export const reinstallBoardPlugins = async (cwd: string, cli: string) => {

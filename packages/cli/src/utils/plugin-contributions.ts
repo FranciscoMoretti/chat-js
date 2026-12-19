@@ -17,11 +17,11 @@ export const validatePluginContributions = (
         `${plugin.id} requires installed plugin${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}`
       );
     }
-    for (const { file, exclusive } of pluginRoutes(plugin)) {
+    for (const { file, composition, exclusive } of pluginRoutes(plugin)) {
       const contributors = byFile.get(file) ?? [];
       contributors.push(plugin);
       byFile.set(file, contributors);
-      if (exclusive === undefined) {
+      if (composition === "contribute") {
         continue;
       }
       // A single provider may own both the auth form and sign-out.

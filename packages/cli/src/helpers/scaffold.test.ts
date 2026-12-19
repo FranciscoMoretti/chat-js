@@ -728,15 +728,18 @@ describe("scaffoldElectron", (): void => {
         appUrl: "http://localhost:3000",
       };`
       );
-      await mkdir(pathModule.join(projectDir, "app/(auth)/device-login"), {
+      await mkdir(pathModule.join(projectDir, "chatjs/integrations/chat"), {
         recursive: true,
       });
       await cp(
         pathModule.resolve(
           getCliPackageRoot(),
-          "../registry/src/plugins/desktop/adapters/app/(auth)/device-login/protocol.ts"
+          "../registry/src/integrations/chat/electron-protocol.ts"
         ),
-        pathModule.join(projectDir, "app/(auth)/device-login/protocol.ts")
+        pathModule.join(
+          projectDir,
+          "chatjs/integrations/chat/electron-protocol.ts"
+        )
       );
       const result = Bun.spawnSync(
         ["npm", "--loglevel=error", "run", "prebuild"],

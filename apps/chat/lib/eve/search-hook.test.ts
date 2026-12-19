@@ -111,9 +111,10 @@ it("defers inherited history until binding and retains it if indexing fails", as
   await expect(dispatch(restored)).resolves.toBeUndefined();
   expect(console.error).toHaveBeenCalled();
   await dispatch(started);
-  expect(mocks.index).toHaveBeenLastCalledWith("owner", "branch", [
-    { key: "import:history:0", text: "inherited text" },
-  ]);
+  expect(mocks.index).toHaveBeenLastCalledWith(
+    { ownerId: "owner", branchId: "branch", sessionId: "session" },
+    [{ key: "import:history:0", text: "inherited text" }]
+  );
   expect(mocks.state).toEqual([]);
 });
 it("retries imported history at settlement after an early binding miss", async () => {
@@ -123,9 +124,10 @@ it("retries imported history at settlement after an early binding miss", async (
     type: "turn.settled",
     data: { turnId: "turn_1", outcome: "completed" },
   });
-  expect(mocks.index).toHaveBeenCalledExactlyOnceWith("owner", "branch", [
-    { key: "import:history:0", text: "inherited text" },
-  ]);
+  expect(mocks.index).toHaveBeenCalledExactlyOnceWith(
+    { ownerId: "owner", branchId: "branch", sessionId: "session" },
+    [{ key: "import:history:0", text: "inherited text" }]
+  );
   expect(mocks.state).toEqual([]);
 });
 it("never indexes subagent-private text into the parent chat", async () => {
@@ -163,9 +165,10 @@ it("retains newly received text when scope resolution fails and retries it", asy
   ).resolves.toBeUndefined();
   expect(mocks.state).toEqual([{ key: "delivery:received", text: "new text" }]);
   await dispatch(started);
-  expect(mocks.index).toHaveBeenLastCalledWith("owner", "branch", [
-    { key: "delivery:received", text: "new text" },
-  ]);
+  expect(mocks.index).toHaveBeenLastCalledWith(
+    { ownerId: "owner", branchId: "branch", sessionId: "session" },
+    [{ key: "delivery:received", text: "new text" }]
+  );
   expect(mocks.state).toEqual([]);
 });
 it("bounds failed retries by entry count and records how omitted events can be recovered", async () => {

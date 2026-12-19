@@ -30,6 +30,7 @@ export const POST = async (
     boardSuggestions,
     config.default,
     [reply, String(message.revision), user, assistant],
-    async (model) => await generateSuggestions(model, { user, assistant })
+    async (model) => await generateSuggestions(model, { user, assistant }),
+    message
   );
 };

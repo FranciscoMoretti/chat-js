@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { draftMessage } from "./draft";
-import { prepareCreation, readCreation } from "./pending-create";
+import { prepareCreation, readCreation } from "../conversations/pending-create";
 
 describe("multipart draft recovery", () => {
   it("retains file-only creation requests across reload and retry", () => {

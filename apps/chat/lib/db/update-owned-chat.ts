@@ -1,5 +1,7 @@
-import { and, eq, or, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "./client";
+import { lockEveFamilies } from "./eve-family-lock";
+import { ownedChatForRoute } from "./owned-chats";
 import { eveChat } from "./schema";
 
 /**
@@ -18,32 +20,9 @@ export const updateOwnedChat = async <Result>(
 ): Promise<Result | null> =>
   await db.transaction(async (tx) => {
     const { ownerId, chatId: routeId } = identity;
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-    );
-    const [chat] = await tx
-      .select({ id: eveChat.id })
-      .from(eveChat)
-      .where(
-        and(
-          eq(eveChat.ownerId, ownerId),
-          or(
-            eq(eveChat.id, routeId),
-            sql`exists (
-              select 1 from "EveConversation" route_member
-              where route_member."chatId" = ${eveChat.id}
-                and route_member."ownerId" = ${ownerId}
-                and route_member."id" = ${routeId}
-            )`
-          ),
-          sql`exists (
-            select 1 from "EveConversation" member
-            where member."chatId" = ${eveChat.id}
-              and member."ownerId" = ${ownerId}
-              and member."state" = 'bound'
-          )`
-        )
-      );
+    await lockEveFamilies(tx, [ownerId]);
+    const chats = ownedChatForRoute(ownerId, routeId, "bound");
+    const [chat] = await tx.select({ id: chats.chatId }).from(chats);
     if (chat === undefined) {
       return null;
     }

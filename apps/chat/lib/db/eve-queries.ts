@@ -1,9 +1,10 @@
+import { lockEveFamilies } from "./eve-family-lock";
 import {
   projectCreationInput,
   projectSelectionAvailable,
-} from "@/lib/eve/project-creation";
+} from "@/lib/conversations/project-creation";
 import { CreationConflictError } from "@/chatjs/core/chat/contracts";
-import { CreationRejectedError } from "@/lib/eve/creation-contract";
+import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import { chat } from "@/integrations/chat/server";
 import { reserveConversationWorkspace } from "./eve-workspaces";
 import { eveDeletionScope } from "./eve-deletion-scope";
@@ -24,8 +25,8 @@ import {
 
 import { db } from "@/lib/db/client";
 import { eveChat, eveConversation, eveDispatch } from "@/lib/db/schema";
-import type { EveForkInput } from "@/lib/eve/contracts";
-import type { EveHistoryInput } from "@/lib/eve/history-input";
+import type { EveForkInput } from "@/lib/conversations/contracts";
+import type { EveHistoryInput } from "@/lib/conversations/history-input";
 import { EveSessionMappingError } from "@/lib/eve/session-mapping-error";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
@@ -222,7 +223,10 @@ const listEveConversations = async (
             and member."ownerId" = ${ownerId}
             and member."state" in ('creating', 'bound', 'uncertain', 'deleting')
         )`,
-        chat.historyFilter(input ?? {}, surface),
+        chat.historyFilter(input ?? {}, surface, {
+          chatId: sql<string>`${eveChat.id}`,
+          ownerId: sql<string>`${eveChat.ownerId}`,
+        }),
         search ? ilike(title, `%${escapedSearch}%`) : undefined,
         beforeCursor
       )
@@ -477,9 +481,7 @@ const reserveEveConversation = async (
 ): Promise<ConversationRow[]> =>
   await db.transaction(async (tx: CreationTransactionView) => {
     // Shared with deletion: a new fork cannot appear behind its family fence.
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${value.ownerId}`}, 0))`
-    );
+    await lockEveFamilies(tx, [value.ownerId]);
     const creationChatId = await chat.resolveCreationChatId(
       tx,
       value.ownerId,
@@ -545,7 +547,7 @@ const reserveEveConversation = async (
       );
       if (!projectSelectionAvailable(projectId)) {
         throw new CreationRejectedError(
-          "Projects plugin is not installed.",
+          "Project selection is unavailable.",
           "projects_unavailable"
         );
       }
@@ -578,9 +580,7 @@ const beginEveConversationDeletion = async (
     async (
       tx: CreationTransactionView
     ): ReturnType<typeof beginEveConversationDeletion> => {
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-      );
+      await lockEveFamilies(tx, [ownerId]);
       const [source] = await tx
         .select({ chatId: eveChat.id })
         .from(eveChat)

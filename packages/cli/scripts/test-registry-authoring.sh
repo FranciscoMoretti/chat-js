@@ -26,18 +26,123 @@ for (const file of fs.readdirSync("..").filter(name => name.endsWith(".tgz"))) {
 fs.writeFileSync("package.json", JSON.stringify(pkg));
 JS
 bun install --ignore-scripts
-for item in "gateway studio" "sandbox shell" "tool text-stats" "plugin docs-link"; do
+for item in "gateway studio" "sandbox shell" "tool text-stats" "plugin docs-link" "plugin desktop"; do
   node node_modules/chat-js/dist/index.js registry add $item
 done
+mkdir -p plugins/docs-link/src/{conversation,commands}
+node --input-type=module <<'JS'
+import fs from "node:fs";
+const tool = "tools/text-stats/item.ts";
+fs.writeFileSync(tool, fs.readFileSync(tool, "utf8").replace('"description":', '"registryDependencies": ["@chatjs/generated-files"], "description":'));
+const item = "plugins/docs-link/item.ts";
+fs.writeFileSync(item, fs.readFileSync(item, "utf8").replace('"dependencies":', '"registryDependencies": ["@chatjs/required-credentials","@chatjs/conversation-maintenance","@chatjs/scoped-sessions"], "dependencies":').replace('"lucide-react"', '"lucide-react", "drizzle-orm", "zod"'));
+const ui = "plugins/docs-link/src/app-ui.ts";
+fs.writeFileSync(ui, fs.readFileSync(ui,"utf8")
+.replace("import { definePlugin,", 'import { z } from "zod";\nimport { defineToolResult, definePlugin,')
+.replace("slots: [", `toolResults: [defineToolResult(
+  z.object({ kind: z.literal("docs.reference"), url: z.string() }),
+  (name, data) => ({ title: name, output: data.url })
+)], slots: [`));
+JS
+cat > plugins/docs-link/src/authenticate.ts <<'TS'
+import { defineScopedAuthenticator } from "@/chatjs/integrations/chat/session-operations";
+export const authenticate = defineScopedAuthenticator(async ({ operation }) => {
+  if (operation.kind === "send" && operation.message.length > 500) return null;
+  // Fixture has no credentials. Never grant access.
+  return null;
+});
+TS
+cat > plugins/docs-link/src/commands/check.ts <<'TS'
+import { scanBoundConversations } from "@/chatjs/integrations/chat/conversation-maintenance";
+import { retiredBranches, withConversationWrite } from "@/lib/db/owned-branches";
+import { ownedChats, ownedChatBranches } from "@/lib/db/owned-chats";
+import { eq } from "drizzle-orm";
+export async function checkBindings() {
+  for await (const { ownerId } of scanBoundConversations()) {
+    await withConversationWrite(ownerId, async tx => {
+      const chats = ownedChats(ownerId);
+      const branches = ownedChatBranches(ownerId);
+      await tx.select({ title: chats.title, branchId: branches.branchId }).from(chats)
+        .innerJoin(branches, eq(chats.chatId, branches.chatId)).limit(1);
+      const retired = retiredBranches(ownerId);
+      await tx.select({ id: retired.branchId }).from(retired).limit(1);
+    });
+  }
+}
+TS
+cat > plugins/docs-link/src/conversation/lifecycle.ts <<'TS'
+import { eq } from "drizzle-orm";
+import { getBranchVisibility } from "@/lib/db/branch-visibility";
+import { readOwnedSnapshot } from "@/lib/conversations/owned-snapshot";
+import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
+import { ownedBranches, withOwnedBranch } from "@/lib/db/owned-branches";
+export default {
+  async afterBranch(binding) {
+    if (await getBranchVisibility(binding.ownerId, binding.branchId)) {
+      await readOwnedSnapshot({ ...binding, timeoutMs: 10_000 });
+    }
+  },
+  async afterCreate({ ownerId, branchId, title }) {
+    const chat = await withOwnedBranch({ ownerId, branchId, lock: "share" }, async ({ tx, referencedFileKeys }) => {
+      const files: ReadonlySet<string> = await referencedFileKeys(["cover"]);
+      if (files.has("cover")) return;
+      const branches = ownedBranches(ownerId);
+      const [row] = await tx.select({ id: branches.chatId }).from(branches).where(eq(branches.branchId, branchId));
+      return row;
+    });
+    if (chat && await title.isPending()) {
+      await title.suggest("Documentation");
+    }
+  }
+} satisfies ChatServerIntegration;
+TS
+# Project selection is provided by a third-party item with a different ID.
+cat > plugins/docs-link/src/conversation/projects.ts <<'TS'
+import type { ProjectSelection } from "@/chatjs/core/chat/contracts";
+import { sql } from "drizzle-orm";
+export default {
+  async onCreate({projectId}) {
+    if (projectId !== undefined) throw new Error("Fixture projects are read-only");
+  },
+  historyFilter: ({projectId}, surface, {chatId, ownerId}) =>
+    projectId ? sql`false` : surface === "sidebar" ? sql`${chatId} is not null and ${ownerId} is not null` : undefined,
+  async onDelete() {},
+} satisfies ProjectSelection;
+TS
 mkdir -p plugins/docs-link/src/adapters/{app/api/docs-link,agent/hooks}
 echo 'export const label = "Docs";' > plugins/docs-link/src/label.js
 echo 'throw new Error("test only");' > plugins/docs-link/src/label.test.js
 cat > plugins/docs-link/src/adapters/app/api/docs-link/route.ts <<'TS'
-export const GET = () => Response.json({ url: "https://chatjs.dev/docs" });
+import { requireCredentials } from "@/chatjs/integrations/setup/required-credentials";
+import { getAccountUserId } from "@/lib/account-session";
+export const GET = async (request: Request) => {
+  if (await getAccountUserId(request.headers) === null) return new Response(null, { status: 401 });
+  requireCredentials("docs-link", [{ options: [["DOCS_URL"]] }], process.env);
+  return Response.json({ url: process.env.DOCS_URL });
+};
 TS
 cat > plugins/docs-link/src/adapters/agent/hooks/docs-link.ts <<'TS'
 import { defineHook } from "eve/hooks";
-export default defineHook({ events: { "content.completed": () => {} } });
+import { resolveAccountBranch } from "@/lib/eve/account-branch";
+import { isAccountSession } from "@/lib/eve/session-identity";
+export default defineHook({ events: { "content.completed": async (_event, context) => {
+  if (isAccountSession(context.session)) {
+    await resolveAccountBranch(context.session, AbortSignal.timeout(10_000));
+  }
+} } });
+TS
+cat >tools/text-stats/src/tool.ts <<'TS'
+import { defineTool } from "eve/tools";
+import { z } from "zod";
+import { authorizeConversationFileAccess } from "@/chatjs/integrations/chat/generated-files";
+export const textStatsTool = defineTool({
+  description: "Count words for the current conversation.",
+  inputSchema: z.object({ text: z.string() }),
+  async execute({text}, context) {
+    await authorizeConversationFileAccess(context);
+    return { words: text.trim() ? text.trim().split(/\s+/).length : 0 };
+  },
+});
 TS
 mkdir gateways/studio/src/gateway
 cat >gateways/studio/src/gateway/models.ts <<'TS'
@@ -53,13 +158,25 @@ export npm_config_user_agent="bun/$(bun --version)"
 cd ..
 r="$tmp/studio/public/r"
 node studio/node_modules/chat-js/dist/index.js create demo --yes --no-electron --no-attachments --no-mcp --no-projects \
-  --tool "$r/text-stats.json" --plugin "$r/docs-link.json" \
+  --tool "$r/text-stats.json" --plugin "$r/docs-link.json" --plugin "$r/desktop.json" \
   --gateway "$r/studio-gateway.json" --sandbox-provider "$r/shell-sandbox.json"
 cd demo
+# A third-party plugin named desktop has no authority to add an application target.
+test -f chatjs/plugins/desktop/plugin.json
+test ! -e electron
+test ! -e "app/(auth)/device-login/page.tsx"
+if node ../studio/node_modules/chat-js/dist/index.js add --electron --dry-run >"$tmp/target-conflict" 2>&1; then
+  echo "Unrelated plugin accepted as the Electron web integration."
+  exit 1
+fi
+grep -q 'does not provide desktop authentication' "$tmp/target-conflict"
 test -f chatjs/plugins/docs-link/plugin.json
+grep -q "docs.reference" chatjs/plugins/docs-link/app-ui.ts
+grep -q "plugins/docs-link/conversation/lifecycle" chatjs/generated/installed-chat.ts
 test -f chatjs/plugins/docs-link/label.js
 test ! -e chatjs/plugins/docs-link/label.test.js
 test -f app/api/docs-link/route.ts
+test -f chatjs/integrations/setup/required-credentials.ts
 test -f agent/hooks/docs-link.ts
 test -f chatjs/tools/text-stats/chatjs.json
 test -f agent/sandbox.ts
@@ -68,6 +185,11 @@ bun run test:types
 bun -e '
   import assert from "node:assert/strict";
   import { Gateway } from "./chatjs/providers/gateway";
+  import { modelRoles } from "./lib/config-models";
+  import { hasProjectSelection, installedPlugins } from "./chatjs/generated/installed";
+  assert.equal(installedPlugins.has("projects"), false);
+  assert.equal(hasProjectSelection, true);
+  assert.equal(modelRoles.guest, "example-model");
   const adapter = new Gateway({
     env: { STUDIO_API_KEY: "fixture" },
     fetch: async (url, init) => {
@@ -100,3 +222,33 @@ node node_modules/chat-js/dist/index.js registry check --target ../demo --item r
 for file in agent.config.ts chatjs/providers/{gateway,gateway-defaults}.ts; do
   cmp "../demo/$file" "$tmp/$(basename "$file")"
 done
+
+# Proposed source must be inspected even when the previously installed copy is valid.
+cat > plugins/docs-link/src/probe.ts <<'TS'
+"use client";
+export { getAccountUserId } from "@/lib/account-session";
+export { auth } from "@/lib/auth";
+export { scanBoundConversations } from "@/chatjs/integrations/chat/conversation-maintenance";
+export { checkBindings } from "./commands/check";
+export { installedPlugins as hiddenSelection } from "@/chatjs/generated/installed";
+export { compactTitle } from "@/lib/eve/conversation-title";
+export { getOwnedBranchSession as hidden } from "@/lib/db/owned-branches";
+export { readOwnedSnapshot } from "@/lib/conversations/owned-snapshot";
+export { authorizeConversationFileAccess } from "@/chatjs/integrations/chat/generated-files";
+TS
+if node node_modules/chat-js/dist/index.js registry check --target ../demo --item docs-link >"$tmp/issues" 2>&1; then
+  echo "Target check missed private API, server import and undeclared dependency."
+  exit 1
+fi
+cat "$tmp/issues"
+grep -q 'imports unsupported lib/auth.ts#auth' "$tmp/issues"
+grep -q 'Server dependency reached from client: .*account-session.ts' "$tmp/issues"
+grep -q 'imports chatjs/integrations/chat/conversation-maintenance.ts. Only operator scripts' "$tmp/issues"
+grep -q 'imports chatjs/plugins/docs-link/commands/check.ts. Only operator scripts' "$tmp/issues"
+grep -q 'generated/installed.ts#installedPlugins' "$tmp/issues"
+grep -q 'conversation-title.ts#compactTitle' "$tmp/issues"
+grep -q 'owned-branches.ts#getOwnedBranchSession' "$tmp/issues"
+grep -q 'Server dependency reached from client' "$tmp/issues"
+grep -q 'Declare the registry dependency' "$tmp/issues"
+test ! -e ../demo/chatjs/plugins/docs-link/probe.ts
+rm plugins/docs-link/src/probe.ts

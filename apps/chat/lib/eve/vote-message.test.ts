@@ -10,8 +10,10 @@ const calls = vi.hoisted(() => ({
   replay: vi.fn(),
 }));
 vi.mock("@/chatjs/plugins/feedback/feedback-queries", () => ({
-  getFeedbackConversation: calls.lookup,
   saveEveMessageVote: calls.save,
+}));
+vi.mock("../db/owned-branches", () => ({
+  getOwnedBranchSession: calls.lookup,
 }));
 vi.mock("./connection-env", () => ({
   getEveEnv: () => ({
@@ -37,10 +39,7 @@ const vote: Parameters<typeof voteEveMessage>[1] = {
 };
 beforeEach(() => {
   vi.resetAllMocks();
-  calls.lookup.mockResolvedValue({
-    state: "bound",
-    sessionId: "native-session",
-  });
+  calls.lookup.mockResolvedValue("native-session");
   calls.attach.mockReturnValue({ snapshot: calls.snapshot });
   calls.snapshot.mockResolvedValue({ events: ["native-event"] });
   calls.replay.mockReturnValue({
@@ -56,7 +55,7 @@ test("reads the owner's bound session before voting on its assistant reply", asy
   const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(signal);
   try {
     await voteEveMessage("owner", vote);
-    expect(calls.lookup).toHaveBeenCalledExactlyOnceWith("owner", "branch");
+    expect(calls.lookup).toHaveBeenCalledWith("owner", "branch");
     expect(calls.connect).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         baseUrl: "https://worker.example",
@@ -73,7 +72,8 @@ test("reads the owner's bound session before voting on its assistant reply", asy
       "owner",
       "branch",
       "reply",
-      true
+      true,
+      "native-session"
     );
   } finally {
     timeout.mockRestore();
@@ -87,5 +87,13 @@ test("missing access prevents a worker read and non-assistant messages cannot re
   expect(
     await voteEveMessage("owner", { ...vote, messageId: "prompt" })
   ).toBeNull();
+  expect(calls.save).not.toHaveBeenCalled();
+});
+
+test("a replacement session during worker I/O invalidates the vote", async () => {
+  calls.lookup
+    .mockResolvedValueOnce("native-session")
+    .mockResolvedValueOnce("replacement");
+  expect(await voteEveMessage("owner", vote)).toBeNull();
   expect(calls.save).not.toHaveBeenCalled();
 });

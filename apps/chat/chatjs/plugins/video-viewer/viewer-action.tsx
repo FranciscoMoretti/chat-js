@@ -1,7 +1,7 @@
 "use client";
 
 import { ExpandIcon } from "lucide-react";
-import type { FileViewerProps } from "@/components/file-viewer-actions";
+import type { FileViewerProps } from "@/integrations/files/slots";
 import { ArtifactDownloadAction } from "@/chatjs/integrations/artifacts/artifact-download-action";
 import { VideoPlayer } from "@/chatjs/integrations/artifacts/video-player";
 import { ViewerAction } from "@/chatjs/ui/viewer-action";

@@ -257,7 +257,6 @@ export const InstallationPanel = ({
   const [filter, setFilter] = useState("");
   const query = filter.trim().toLowerCase();
   const groups = groupAppPlugins(catalog, ui)
-    .filter(({ id }) => id !== "platforms")
     .map(({ id, title, items }) => {
       const matchGroup = title.toLowerCase().includes(query);
       return {

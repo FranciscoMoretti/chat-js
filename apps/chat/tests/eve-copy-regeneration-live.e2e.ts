@@ -9,7 +9,7 @@ import { env } from "../lib/env";
 import {
   conversationBinding,
   createConversationInput,
-} from "../lib/eve/contracts";
+} from "../lib/conversations/contracts";
 import { readLogicalChatId } from "./eve-test-chat-identity";
 import { assertEveTestDatabase } from "./eve-test-database";
 

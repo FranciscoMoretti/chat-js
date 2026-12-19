@@ -1,5 +1,5 @@
 "use client";
-import { projectCreationScope } from "@/lib/eve/project-creation";
+import { projectCreationScope } from "@/lib/conversations/project-creation";
 
 import { withTaskCleanup } from "@/components/task-cleanup";
 
@@ -11,16 +11,16 @@ import React, { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createClientSnapshot } from "@/components/client-snapshot";
 
 import { Button } from "@/components/ui/button";
-import { CreationRejectedError } from "@/lib/eve/creation-contract";
+import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import { eveMessageTitle } from "@/lib/eve/message-input";
 import {
   moveRejectedContextCreation,
   readCreationFollowUp,
   readCreationRequest,
   saveCreationFollowUp,
-} from "@/lib/eve/pending-create";
-import type { CreationScope } from "@/lib/eve/pending-create";
-import { resolveCreationRequest } from "@/lib/eve/resolve-creation-request";
+} from "@/lib/conversations/pending-create";
+import type { CreationScope } from "@/lib/conversations/pending-create";
+import { resolveCreationRequest } from "@/lib/conversations/resolve-creation-request";
 import { useEveRuntime } from "./eve-logical-context";
 
 const recoveryStatus = (

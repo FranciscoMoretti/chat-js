@@ -12,7 +12,7 @@ import {
   applications,
   hasAppPlugins,
   pluginHost,
-  pluginItemFor,
+  supportsDesktop,
 } from "../../../registry/applications";
 import type { ApplicationId } from "../../../registry/applications";
 import { decodePreset } from "shadcn/preset";
@@ -203,12 +203,6 @@ const applyPluginDefaults = (
   plugins: Map<string, string>
 ) => {
   const host = applications[id];
-  if (
-    !pluginItemFor(host, createCatalog.electron.pluginId) &&
-    plugins.has(pluginAddress(createCatalog.electron.pluginId))
-  ) {
-    throw new Error("This app does not support the desktop companion.");
-  }
   // Picker defaults are resolved after reading turn-model contributions.
   for (const plugin of pluginHost(host).defaults) {
     if (!isPickerPlugin(plugin) && !plugins.has(pluginAddress(plugin))) {
@@ -265,6 +259,7 @@ export const createSelectionFromFlags = async (
   return installationSelectionSchema.parse({
     ...selected,
     hosting: hostingFromFlags(flags),
+    targets: flags.electron === true ? ["electron"] : undefined,
     app,
     plugins: [...plugins.values()],
     tools: [...new Set([...(selected.tools ?? []), ...tools])],
@@ -582,6 +577,7 @@ const summarize = (
       `Plugins     ${catalogTitles(plugins) || "None selected"}`,
       `Agent       ${summarizeAgent(selection)} · ${gatewayName}`,
       `Setup       ${services.join(" · ")}`,
+      `Platforms   ${selection.targets?.includes("electron") === true ? "Web and Electron" : "Web"}`,
       `Sign-in     ${auth.join(", ")}`,
     ].join("\n")
   );
@@ -590,6 +586,9 @@ const summarize = (
 const interactiveSections = (selection: InstallationSelection) => {
   const host = applications[selection.app?.kind ?? "chat"];
   return createSections.filter((section) => {
+    if (section.value === "platforms") {
+      return supportsDesktop(host);
+    }
     if (section.value === "plugins") {
       return hasAppPlugins(host);
     }
@@ -640,6 +639,18 @@ export const promptCreateMenu = async <Setup>(
       ...interactiveSections(selection),
     ]);
     try {
+      if (action === "platforms") {
+        const targets = await chooseMany(
+          "Platforms (web is included)",
+          [{ value: "electron", label: createCatalog.electron.label }],
+          draft.selection.targets ?? []
+        );
+        if (targets !== undefined) {
+          draft.selection.targets = targets.includes("electron")
+            ? ["electron"]
+            : undefined;
+        }
+      }
       if (action === "appearance") {
         await editAppearance(draft);
       }

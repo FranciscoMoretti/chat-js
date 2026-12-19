@@ -62,10 +62,11 @@ If you omit the directory, the CLI asks for a project name. **Create with curren
 
 | Section | Choices |
 | --- | --- |
+| **Platforms** | Include the [Electron companion](/deployment/desktop) for Chat or Board. |
 | **Appearance** | Keep the current shadcn preset or enter a preset code. |
-| **Plugins** | Choose features for conversations, responses, files, connections, and access. Select **Platforms** to include the [desktop companion](/deployment/desktop). |
+| **Plugins** | Choose features for conversations, responses, files, connections, and access. |
 | **Agent** | Choose a gateway, tools, connections, channels, skills, extensions, memory, observability, and a sandbox. |
-| **Setup** | Choose hosting, authentication for web apps, database, file storage and the Board backend when applicable. |
+| **Setup** | Choose hosting, authentication for web apps, workflow storage, database, file storage and the Board backend when applicable. |
 
 Chat includes the model picker by default. Board starts with Search, Attachments, Image Viewer and Video Viewer. Flags prefill your choices. At the final review, the CLI checks the selected capabilities against their providers. For example, if you select Attachment Uploads with temporary file storage, the review sends you to **File storage** to choose a persistent provider. Once the selection is valid, choose **Create app**. The CLI prints the required environment variables after installation.
 

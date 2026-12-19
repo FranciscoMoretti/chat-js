@@ -1,7 +1,7 @@
 import type { SocialAuthSignInOptions } from "@/lib/social-auth";
 import { config } from "@/lib/config";
 
-import { ELECTRON_AUTH_CLIENT_ID } from "@/app/(auth)/device-login/protocol";
+import { ELECTRON_AUTH_CLIENT_ID } from "@/chatjs/integrations/chat/electron-protocol";
 
 const ELECTRON_APP_SCHEME = config.appPrefix;
 

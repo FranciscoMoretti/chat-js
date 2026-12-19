@@ -1,50 +1,53 @@
 import { ThumbsDown, ThumbsUp } from "lucide-react";
-import React from "react";
+import type { ReactElement } from "react";
 import { toast } from "sonner";
-
-import { MessageAction } from "@/components/message-action";
 
 export const MessageVoteActions = ({
   vote,
+  render,
   disabled = false,
   onVote,
 }: {
+  readonly render: (action: {
+    id: string;
+    icon: typeof ThumbsUp;
+    label: string;
+    pressed: boolean;
+    disabled: boolean;
+    onSelect: () => void;
+  }) => ReactElement | null;
   readonly vote?: { readonly isUpvoted: boolean };
   readonly disabled?: boolean;
   readonly onVote: (type: "up" | "down") => Promise<unknown>;
-}): React.JSX.Element => (
+}) => (
   <>
-    <MessageAction
-      aria-pressed={vote ? !vote.isUpvoted : false}
-      className="text-muted-foreground hover:bg-accent hover:text-accent-foreground pointer-events-auto! h-7 w-7 p-0"
-      data-testid="message-downvote"
-      disabled={disabled || vote?.isUpvoted === false}
-      onClick={() => {
+    {render({
+      id: "downvote",
+      icon: ThumbsDown,
+      label: "Downvote Response",
+      pressed: vote?.isUpvoted === false,
+      disabled: disabled || vote?.isUpvoted === false,
+      onSelect: () => {
         toast.promise(onVote("down"), {
           error: "Failed to downvote response.",
           loading: "Downvoting Response...",
           success: "Downvoted Response!",
         });
-      }}
-      tooltip="Downvote Response"
-    >
-      <ThumbsDown size={14} />
-    </MessageAction>
-    <MessageAction
-      aria-pressed={vote?.isUpvoted ?? false}
-      className="text-muted-foreground hover:bg-accent hover:text-accent-foreground pointer-events-auto! h-7 w-7 p-0"
-      data-testid="message-upvote"
-      disabled={disabled || vote?.isUpvoted === true}
-      onClick={() => {
+      },
+    })}
+    {render({
+      id: "upvote",
+      icon: ThumbsUp,
+      label: "Upvote Response",
+      pressed: vote?.isUpvoted ?? false,
+      disabled: disabled || vote?.isUpvoted === true,
+      onSelect: () => {
         toast.promise(onVote("up"), {
           error: "Failed to upvote response.",
           loading: "Upvoting Response...",
           success: "Upvoted Response!",
         });
-      }}
-      tooltip="Upvote Response"
-    >
-      <ThumbsUp size={14} />
-    </MessageAction>
+      },
+    })}
   </>
 );

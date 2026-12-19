@@ -1,4 +1,3 @@
-import { preflight } from "#cli/utils/preflight";
 import { lockInstallation } from "#cli/utils/installation-files";
 import {
   checkHostImports,
@@ -19,11 +18,7 @@ import {
   addProviderKeys,
   createCatalog,
 } from "../../../registry/create-catalog";
-import { existsSync } from "node:fs";
-import {
-  desktopCompanionTargets,
-  needsDesktopCompanion,
-} from "#cli/helpers/desktop-companion";
+import { planElectron } from "#cli/utils/electron-target";
 import { scaffoldElectron } from "#cli/helpers/scaffold";
 import { assertUiCompatibility } from "#cli/utils/ui-compatibility";
 import { readInstalledPlugins } from "#cli/utils/installed-plugins";
@@ -93,6 +88,7 @@ interface AddOperationOptions {
 type AddCommandOptions = AddOptions & AddOperationOptions;
 
 interface AddSetup {
+  electron?: "create" | "keep";
   reviewedReceipt?: Readonly<Record<string, string>>;
   verifyOwnership?: () => Promise<void>;
   configEdit: string | undefined;
@@ -149,6 +145,7 @@ const validateAddSelection = (
   if (
     items.length === EMPTY_SELECTION_COUNT &&
     (options.plugin?.length ?? 0) === 0 &&
+    options.electron !== true &&
     providerSources(options).length === 0
   ) {
     throw new Error(
@@ -182,6 +179,7 @@ const prepareAdd = async (
     cwd,
     {
       plugins: options.plugin ?? [],
+      targets: options.electron === true ? ["electron"] : undefined,
       gateway: gateway?.source,
       sandbox: sandbox?.source,
       storage: storage
@@ -214,6 +212,7 @@ const prepareAdd = async (
   }
   return {
     ...(await planGatewayConfiguration(cwd, plan, gateway)),
+    electron: options.electron === true ? await planElectron(cwd) : undefined,
     keepStorageOptions,
     plan,
     selectedSandbox,
@@ -257,51 +256,6 @@ const printSetupRequirements = (setup: ReadonlyNative<AddSetup>): void => {
       "Database schema added. Run your db:generate script and review the SQL before running setup or db:migrate."
     );
   }
-};
-
-const prepareDesktopCompanion = async (
-  cwd: string,
-  plugins: readonly PluginInput[]
-) => {
-  const enabled = needsDesktopCompanion(plugins);
-  const manager = inferPackageManager(cwd);
-  const manifest = "electron/package.json";
-  if (enabled) {
-    await preflight(cwd, [manifest]);
-  }
-  const targets =
-    enabled && !existsSync(path.join(cwd, manifest))
-      ? await desktopCompanionTargets(manager)
-      : [];
-  if (targets.length) {
-    await preflight(cwd, targets);
-  }
-  const collision = targets.find((file) => existsSync(path.join(cwd, file)));
-  if (collision !== undefined) {
-    throw new Error(
-      `Cannot scaffold Electron over existing ${collision}. Move it before adding Desktop.`
-    );
-  }
-  return {
-    targets,
-    print: () => {
-      if (enabled) {
-        log.info(
-          `Run the web app first, then: cd electron && ${manager} install && ${manager} run dev`
-        );
-      }
-    },
-    rollbackTargets: targets.length ? ["tsconfig.json"] : [],
-    install: async () => {
-      if (targets.length) {
-        await scaffoldElectron(cwd, {
-          packageManager: manager,
-          projectName: path.basename(cwd),
-          reuseDirectory: true,
-        });
-      }
-    },
-  };
 };
 
 const exportAddSelection = async (
@@ -395,6 +349,11 @@ const validateAddOptions = (
   input: readonly string[],
   flags: AddSelectionFlags
 ): void => {
+  if (raw.filesOnly && flags.electron === true) {
+    throw new Error(
+      "Use add desktop --files-only to export the web integration. Adding the Electron companion requires a normal installation."
+    );
+  }
   if (raw.filesOnly && raw.dryRun) {
     throw new Error("Choose --files-only or --dry-run.");
   }
@@ -441,6 +400,121 @@ const reviewAdd = async (
   }
   return true;
 };
+const logAddPlan = (setup: AddSetup) => {
+  const { plan } = setup;
+  if (setup.electron) {
+    log.info(
+      setup.electron === "keep"
+        ? "Keep the existing electron/ directory."
+        : "Create the Electron companion in electron/."
+    );
+  }
+  logReplacementPlan(setup);
+  logInstallationActivation(plan.items);
+};
+
+const applyAdd = async (
+  cwd: string,
+  setup: AddSetup,
+  options: AddCommandOptions
+) => {
+  const {
+    plan,
+    selectedGateway,
+    selectedSandbox,
+    selectedStorage,
+    configEdit,
+    keepStorageOptions,
+  } = setup;
+  await using _lock = await lockInstallation(cwd);
+  await setup.verifyOwnership?.();
+  if (setup.electron && (await planElectron(cwd)) !== setup.electron) {
+    throw new Error(
+      "The Electron companion changed during review. Run add again."
+    );
+  }
+  await installPlan(
+    cwd,
+    plan,
+    {
+      commitTarget:
+        setup.electron === "create"
+          ? async () => {
+              await scaffoldElectron(cwd, {
+                packageManager: inferPackageManager(cwd),
+                projectName: path.basename(cwd),
+              });
+            }
+          : undefined,
+      finalize: async (): Promise<void> => {
+        if (options.upgrade !== undefined) {
+          checkInstalledUpgrade(cwd);
+          return;
+        }
+        const manager = inferPackageManager(cwd);
+        await runCommand(manager, ["install"], cwd);
+        const formatter = {
+          bun: ["run"],
+          npm: ["exec", "--"],
+          pnpm: ["exec"],
+          yarn: ["run"],
+        }[manager];
+        await runCommand(
+          manager,
+          [
+            ...formatter,
+            "oxfmt",
+            "--write",
+            "package.json",
+            "chatjs/installed-dependencies.json",
+            ...(selectedSandbox ? ["agent/sandbox.ts"] : []),
+          ],
+          cwd
+        );
+      },
+      managedTargets: [
+        ...(selectedGateway ? ["chatjs/providers/gateway-defaults.ts"] : []),
+        ...(selectedStorage && !keepStorageOptions
+          ? ["chatjs/providers/storage-options.ts"]
+          : []),
+      ],
+      overwrite: options.overwrite,
+      reviewedReceipt: setup.reviewedReceipt,
+      rollbackTargets: [
+        ...(setup.electron === "create" ? ["tsconfig.json"] : []),
+        ...(hasNonEmptyValue(configEdit) ? ["agent.config.ts"] : []),
+        ...(selectedGateway || selectedStorage || selectedSandbox
+          ? [".env.example"]
+          : []),
+      ],
+    },
+    async (): Promise<void> => {
+      if (selectedSandbox) {
+        await configureSandboxProvider(cwd, selectedSandbox);
+      }
+      if (selectedGateway) {
+        await configureGatewayProvider(cwd, selectedGateway);
+      }
+      if (selectedStorage && !keepStorageOptions) {
+        await configureStorageProvider(cwd, selectedStorage);
+      }
+      if (hasNonEmptyValue(configEdit)) {
+        await writeFile(path.join(cwd, "agent.config.ts"), configEdit);
+      }
+      await syncTools(cwd, { expected: plan.expected });
+      await syncPlugins(cwd, {
+        expected: plan.plugins.map((plugin) => plugin.id),
+      });
+    }
+  );
+  if (setup.electron) {
+    const manager = inferPackageManager(cwd);
+    log.info(
+      `Run the web app first, then: cd electron && ${manager} install && ${manager} run dev`
+    );
+  }
+};
+
 export const add = selectionCommand("add")
   .description(
     "install registry tools/plugins/providers and compose their ChatJS registrations"
@@ -503,16 +577,8 @@ export const add = selectionCommand("add")
         if (!(await reviewAdd(cwd, setup, options))) {
           return;
         }
-        const {
-          plan,
-          selectedGateway,
-          selectedSandbox,
-          selectedStorage,
-          configEdit,
-          keepStorageOptions,
-        } = setup;
-        logReplacementPlan(setup);
-        logInstallationActivation(plan.items);
+        const { plan } = setup;
+        logAddPlan(setup);
         if (options.dryRun) {
           return;
         }
@@ -524,79 +590,7 @@ export const add = selectionCommand("add")
             return;
           }
         }
-        await using _lock = await lockInstallation(cwd);
-        await setup.verifyOwnership?.();
-        const companion = await prepareDesktopCompanion(cwd, plan.plugins);
-        await installPlan(
-          cwd,
-          plan,
-          {
-            finalize: async (): Promise<void> => {
-              if (options.upgrade !== undefined) {
-                checkInstalledUpgrade(cwd);
-                return;
-              }
-              const manager = inferPackageManager(cwd);
-              await runCommand(manager, ["install"], cwd);
-              const formatter = {
-                bun: ["run"],
-                npm: ["exec", "--"],
-                pnpm: ["exec"],
-                yarn: ["run"],
-              }[manager];
-              await runCommand(
-                manager,
-                [
-                  ...formatter,
-                  "oxfmt",
-                  "--write",
-                  "package.json",
-                  "chatjs/installed-dependencies.json",
-                  ...(selectedSandbox ? ["agent/sandbox.ts"] : []),
-                ],
-                cwd
-              );
-            },
-            managedTargets: [
-              ...companion.targets,
-              ...(selectedGateway
-                ? ["chatjs/providers/gateway-defaults.ts"]
-                : []),
-              ...(selectedStorage && !keepStorageOptions
-                ? ["chatjs/providers/storage-options.ts"]
-                : []),
-            ],
-            overwrite: options.overwrite,
-            reviewedReceipt: setup.reviewedReceipt,
-            rollbackTargets: [
-              ...companion.rollbackTargets,
-              ...(hasNonEmptyValue(configEdit) ? ["agent.config.ts"] : []),
-              ...(selectedGateway || selectedStorage || selectedSandbox
-                ? [".env.example"]
-                : []),
-            ],
-          },
-          async (): Promise<void> => {
-            await companion.install();
-            if (selectedSandbox) {
-              await configureSandboxProvider(cwd, selectedSandbox);
-            }
-            if (selectedGateway) {
-              await configureGatewayProvider(cwd, selectedGateway);
-            }
-            if (selectedStorage && !keepStorageOptions) {
-              await configureStorageProvider(cwd, selectedStorage);
-            }
-            if (hasNonEmptyValue(configEdit)) {
-              await writeFile(path.join(cwd, "agent.config.ts"), configEdit);
-            }
-            await syncTools(cwd, { expected: plan.expected });
-            await syncPlugins(cwd, {
-              expected: plan.plugins.map((plugin) => plugin.id),
-            });
-          }
-        );
-        companion.print();
+        await applyAdd(cwd, setup, options);
         warnMissingPluginMounts(cwd, plan.plugins, plan.selection.app);
         printSetupRequirements(setup);
         log.success(

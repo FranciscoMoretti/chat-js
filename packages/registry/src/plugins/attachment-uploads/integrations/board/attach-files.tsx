@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import type { BoardAttachmentControls } from "@/components/board-slots";
+import type { BoardAttachmentControls } from "@/integrations/board/slots";
 import { Paperclip } from "@/components/app-icons";
 import { Button } from "@/components/ui/button";
 import { useAttachmentPicker } from "@/chatjs/plugins/attachment-uploads/use-attachment-picker";

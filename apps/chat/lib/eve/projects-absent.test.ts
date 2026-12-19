@@ -1,10 +1,10 @@
 import { expect, test, vi } from "vitest";
 
 vi.mock("@/chatjs/generated/installed", () => ({
-  installedPlugins: new Set(),
+  hasProjectSelection: false,
 }));
-const { createConversationInput } = await import("./contracts");
-const { eveHistoryInput } = await import("./history-input");
+const { createConversationInput } = await import("../conversations/contracts");
+const { eveHistoryInput } = await import("../conversations/history-input");
 
 test("project selection fails clearly without the plugin while ordinary requests work", () => {
   const request = { operationId: crypto.randomUUID(), message: "Hello" };
@@ -12,8 +12,8 @@ test("project selection fails clearly without the plugin while ordinary requests
   expect(createConversationInput.safeParse(request).success).toBe(true);
   expect(() =>
     createConversationInput.parse({ ...request, projectId })
-  ).toThrow("Projects plugin is not installed");
+  ).toThrow("Project selection is unavailable");
   expect(() => eveHistoryInput.parse({ projectId })).toThrow(
-    "Projects plugin is not installed"
+    "Project selection is unavailable"
   );
 });

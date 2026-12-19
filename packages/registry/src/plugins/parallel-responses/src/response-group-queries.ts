@@ -1,44 +1,26 @@
-import {
-  and,
-  eq,
-  getTableColumns,
-  inArray,
-  isNull,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, eq, exists, inArray, or, sql } from "drizzle-orm";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { createHash } from "node:crypto";
 
 import { eveResponseGroupCandidates } from "./response-group-candidates";
-import { eveResponseGroupInput } from "@/chatjs/plugins/parallel-responses/response-group-input";
-import { eveResponseGroupResult } from "./response-group-contracts";
-import { resolveEveResponseGroupLineage } from "./response-group-lineage";
-
+import { eveResponseGroupInput } from "./response-group-input";
+import {
+  ownedBranches,
+  retiredBranches,
+  withConversationWrite,
+} from "@/lib/db/owned-branches";
 import { db } from "@/lib/db/client";
-import { eveConversation } from "@/lib/db/schema";
 import { eveResponseGroup } from "./response-group-schema";
 import type { z } from "zod";
-
-const hasQueryRow: (row: unknown) => boolean = Boolean;
 
 const isNonemptyString = (value: string | null | undefined): value is string =>
   typeof value === "string" && value !== "";
 
-const FIRST_PARAMETER_INDEX = 0;
-const EMPTY_FAMILY_SIZE = 0;
-
-type ResponseGroupTransaction = Parameters<
-  Parameters<typeof db.transaction>[typeof FIRST_PARAMETER_INDEX]
->[typeof FIRST_PARAMETER_INDEX];
-type ResponseGroupTombstoneTransaction = Readonly<
-  Pick<ResponseGroupTransaction, "update">
->;
+type ResponseGroupTombstoneTransaction = Readonly<Pick<typeof db, "update">>;
 type ResponseGroupWriteTransaction = Readonly<
-  Pick<ResponseGroupTransaction, "select" | "execute" | "insert" | "update">
+  Pick<typeof db, "select" | "insert" | "update">
 >;
 type ResponseGroupRow = typeof eveResponseGroup.$inferSelect;
-type ConversationRow = typeof eveConversation.$inferSelect;
 type ReservedResponseGroup = ReadonlyNativeSurface<
   Omit<ResponseGroupRow, "candidates" | "inputHash"> & {
     candidates: NonNullable<ResponseGroupRow["candidates"]>;
@@ -53,13 +35,20 @@ const hash = (request: GroupInput): string =>
 
 // Core retains branch tombstones across plugin removal. A family deleted while
 // this plugin was absent must stay retired when it is installed again.
-const hasRetiredGroupMember = sql<boolean>`exists (
-  select 1 from ${eveConversation}
-  where ${eveConversation.ownerId} = ${eveResponseGroup.ownerId}
-    and ${eveConversation.state} in ('deleting', 'deleted')
-    and (${eveConversation.id} = ${eveResponseGroup.sourceBranchId}
-      or ${eveConversation.operationId} = ANY(${eveResponseGroup.candidateOperationIds}))
-)`;
+const hasRetiredGroupMember = (ownerId: string) => {
+  const retired = retiredBranches(ownerId);
+  return sql<boolean>`${exists(
+    db
+      .select({ id: retired.branchId })
+      .from(retired)
+      .where(
+        or(
+          eq(retired.branchId, eveResponseGroup.sourceBranchId),
+          sql`${retired.operationId} = ANY(${eveResponseGroup.candidateOperationIds})`
+        )
+      )
+  )}`;
+};
 
 const reserveGroupRow = async (
   tx: ResponseGroupWriteTransaction,
@@ -68,9 +57,6 @@ const reserveGroupRow = async (
 ): Promise<ResponseGroupRow | undefined> => {
   const input = eveResponseGroupInput.parse(value);
   const inputHash = hash({ ...input, projectId: undefined });
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-  );
   const condition = and(
     eq(eveResponseGroup.ownerId, ownerId),
     eq(eveResponseGroup.operationId, input.operationId)
@@ -78,7 +64,7 @@ const reserveGroupRow = async (
   const [record] = await tx
     .select({
       group: eveResponseGroup,
-      retired: hasRetiredGroupMember,
+      retired: hasRetiredGroupMember(ownerId),
     })
     .from(eveResponseGroup)
     .where(condition);
@@ -86,32 +72,24 @@ const reserveGroupRow = async (
   if (existing?.deleted || record?.retired) {
     throw new Error("This response group has been deleted.");
   }
-  if (hasQueryRow(existing) && existing.inputHash !== inputHash) {
+  if (existing !== undefined && existing.inputHash !== inputHash) {
     throw new Error(
       "This response group already has a different message, model order, tool selection, or source."
     );
   }
 
   const sourceId = input.fork?.branchId ?? null;
-  const [source] =
-    typeof sourceId === "string" && sourceId !== ""
-      ? await tx
-          .select()
-          .from(eveConversation)
-          .where(
-            and(
-              eq(eveConversation.id, sourceId),
-              eq(eveConversation.ownerId, ownerId)
-            )
-          )
-      : [];
-  if (typeof sourceId === "string" && sourceId !== "" && !hasQueryRow(source)) {
-    throw new Error("Source conversation not found.");
+  if (sourceId !== null) {
+    const branches = ownedBranches(ownerId);
+    const [source] = await tx
+      .select({ id: branches.branchId })
+      .from(branches)
+      .where(eq(branches.branchId, sourceId));
+    if (source === undefined) {
+      throw new Error("Source conversation not found or unavailable.");
+    }
   }
-  if (hasQueryRow(source) && source.state !== "bound") {
-    return undefined;
-  }
-  if (hasQueryRow(existing)) {
+  if (existing !== undefined) {
     return existing;
   }
   const candidates = eveResponseGroupCandidates(
@@ -161,9 +139,9 @@ const reserveEveResponseGroup = async (
   ownerId: string,
   value: GroupInput
 ): Promise<ReservedResponseGroup> => {
-  const result = await db.transaction(
-    async (tx: ResponseGroupWriteTransaction) =>
-      await reserveGroupRow(tx, ownerId, value)
+  const result = await withConversationWrite(
+    ownerId,
+    async (tx) => await reserveGroupRow(tx, ownerId, value)
   );
   return requireGroup(result);
 };
@@ -219,15 +197,12 @@ const recordEveResponseGroupRejection = async (
     readonly code?: string;
   }
 ): Promise<void> => {
-  await db.transaction(async (tx: ResponseGroupWriteTransaction) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${ownerId}`}, 0))`
-    );
+  await withConversationWrite(ownerId, async (tx) => {
     const condition = and(
       eq(eveResponseGroup.ownerId, ownerId),
       eq(eveResponseGroup.id, groupId),
       eq(eveResponseGroup.deleted, false),
-      sql`not ${hasRetiredGroupMember}`
+      sql`not ${hasRetiredGroupMember(ownerId)}`
     );
     const [group] = await tx.select().from(eveResponseGroup).where(condition);
     if (
@@ -258,285 +233,8 @@ const recordEveResponseGroupRejection = async (
   });
 };
 
-/**
- * Owner-only ordered bindings; transcript content remains in native sessions.
- * @param {string} ownerId Owner used to authorize group and conversation lookups.
- * @param {string} id Live response group whose original candidate order is preserved.
- * @returns {Promise<z.output<typeof eveResponseGroupResult> | undefined>} Parsed candidate binding or rejection states, or no result for missing or deleting groups.
- */
-const getEveResponseGroup = async (
-  ownerId: string,
-  id: string
-): Promise<z.output<typeof eveResponseGroupResult> | undefined> => {
-  const [group] = await db
-    .select()
-    .from(eveResponseGroup)
-    .where(
-      and(
-        eq(eveResponseGroup.id, id),
-        eq(eveResponseGroup.ownerId, ownerId),
-        eq(eveResponseGroup.deleted, false),
-        sql`not ${hasRetiredGroupMember}`
-      )
-    );
-  if (!group?.candidates) {
-    return undefined;
-  }
-  const conversations = await db
-    .select({
-      ...getTableColumns(eveConversation),
-      dispatched: sql<boolean>`exists (
-      select 1 from "EveDispatch" dispatch where dispatch."branchId" = ${eveConversation.id}
-        and dispatch."ownerId" = ${ownerId}
-    )`,
-    })
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.ownerId, ownerId),
-        inArray(eveConversation.operationId, group.candidateOperationIds)
-      )
-    );
-  if (
-    conversations.some(
-      (row: Readonly<Pick<ConversationRow, "state">>) =>
-        row.state === "deleting" || row.state === "deleted"
-    )
-  ) {
-    return undefined;
-  }
-  return eveResponseGroupResult.parse({
-    candidates: group.candidates.map(
-      (
-        candidate: ReadonlyNativeSurface<
-          NonNullable<ResponseGroupRow["candidates"]>[number]
-        >
-      ) => {
-        const identity = {
-          modelId: candidate.modelId,
-          operationId: candidate.operationId,
-        };
-        const row = conversations.find(
-          (conversation: Readonly<Pick<ConversationRow, "operationId">>) =>
-            conversation.operationId === candidate.operationId
-        );
-        if (row?.state === "bound" && isNonemptyString(row.sessionId)) {
-          return {
-            ...identity,
-            branchId: row.id,
-            sessionId: row.sessionId,
-            state: "bound",
-          };
-        }
-        if (row) {
-          return {
-            ...identity,
-            state:
-              row.state === "creating" &&
-              row.sessionId === null &&
-              !row.dispatched
-                ? "waiting"
-                : "unresolved",
-          };
-        }
-
-        if (candidate.rejection) {
-          return { ...identity, state: "rejected", ...candidate.rejection };
-        }
-        return { ...identity, state: "waiting" };
-      }
-    ),
-    id: group.id,
-  });
-};
-
-const getEveResponseGroupForConversation = async (
-  ownerId: string,
-  branchId: string
-): Promise<z.output<typeof eveResponseGroupResult> | undefined> => {
-  const [conversation] = await db
-    .select({
-      id: eveConversation.id,
-      rootBranchId: eveConversation.rootBranchId,
-    })
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.id, branchId),
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.state, "bound")
-      )
-    );
-  if (!hasQueryRow(conversation)) {
-    return undefined;
-  }
-  const rootId = conversation.rootBranchId ?? conversation.id;
-  const family = await db
-    .select({
-      createdAt: eveConversation.createdAt,
-      forkKind: eveConversation.forkKind,
-      forkMessageId: eveConversation.forkMessageId,
-      forkTurnId: eveConversation.forkTurnId,
-      id: eveConversation.id,
-      operationId: eveConversation.operationId,
-      parentBranchId: eveConversation.parentBranchId,
-      sessionId: eveConversation.sessionId,
-    })
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.state, "bound"),
-        or(
-          eq(eveConversation.id, rootId),
-          eq(eveConversation.rootBranchId, rootId)
-        )
-      )
-    );
-  const boundFamily = family.flatMap(
-    (member: ReadonlyNativeSurface<(typeof family)[number]>) => {
-      if (isNonemptyString(member.sessionId)) {
-        return [{ ...member, sessionId: member.sessionId }];
-      }
-      return [];
-    }
-  );
-  if (boundFamily.length === EMPTY_FAMILY_SIZE) {
-    return undefined;
-  }
-  const operationIds = sql`ARRAY[${sql.join(
-    boundFamily.map(
-      (member: ReadonlyNativeSurface<(typeof boundFamily)[number]>) =>
-        sql`${member.operationId}::uuid`
-    ),
-    sql`, `
-  )}]`;
-  const groups = await db
-    .select({
-      candidateOperationIds: eveResponseGroup.candidateOperationIds,
-      id: eveResponseGroup.id,
-    })
-    .from(eveResponseGroup)
-    .where(
-      and(
-        eq(eveResponseGroup.ownerId, ownerId),
-        eq(eveResponseGroup.deleted, false),
-        sql`not ${hasRetiredGroupMember}`,
-        sql`${eveResponseGroup.candidateOperationIds} && ${operationIds}`,
-        or(
-          isNull(eveResponseGroup.sourceBranchId),
-          inArray(
-            eveResponseGroup.sourceBranchId,
-            boundFamily.map(
-              (member: ReadonlyNativeSurface<(typeof boundFamily)[number]>) =>
-                member.id
-            )
-          )
-        )
-      )
-    );
-  const lineage = resolveEveResponseGroupLineage(branchId, boundFamily, groups);
-  if (!lineage) {
-    return undefined;
-  }
-  const lineageGroup = groups.find(
-    (group: ReadonlyNativeSurface<(typeof groups)[number]>) =>
-      group.id === lineage.groupId
-  );
-  if (!lineageGroup) {
-    return undefined;
-  }
-  const candidateConversations = await db
-    .select({
-      id: eveConversation.id,
-      rootBranchId: eveConversation.rootBranchId,
-    })
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.state, "bound"),
-        inArray(eveConversation.operationId, lineageGroup.candidateOperationIds)
-      )
-    );
-  const candidateRootIds = [
-    ...new Set(
-      candidateConversations.map(
-        (candidate: Readonly<(typeof candidateConversations)[number]>) =>
-          candidate.rootBranchId ?? candidate.id
-      )
-    ),
-  ];
-  if (candidateRootIds.length === EMPTY_FAMILY_SIZE) {
-    return undefined;
-  }
-  const groupFamilies = await db
-    .select({
-      createdAt: eveConversation.createdAt,
-      forkKind: eveConversation.forkKind,
-      forkMessageId: eveConversation.forkMessageId,
-      forkTurnId: eveConversation.forkTurnId,
-      id: eveConversation.id,
-      operationId: eveConversation.operationId,
-      parentBranchId: eveConversation.parentBranchId,
-      sessionId: eveConversation.sessionId,
-    })
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.state, "bound"),
-        or(
-          inArray(eveConversation.id, candidateRootIds),
-          inArray(eveConversation.rootBranchId, candidateRootIds)
-        )
-      )
-    );
-  const boundGroupFamilies = groupFamilies.flatMap(
-    (member: ReadonlyNativeSurface<(typeof groupFamilies)[number]>) => {
-      if (isNonemptyString(member.sessionId)) {
-        return [{ ...member, sessionId: member.sessionId }];
-      }
-      return [];
-    }
-  );
-  const groupLineage = resolveEveResponseGroupLineage(
-    branchId,
-    boundGroupFamilies,
-    [lineageGroup]
-  );
-  if (!groupLineage) {
-    return undefined;
-  }
-  const group = await getEveResponseGroup(ownerId, lineage.groupId);
-  if (!group) {
-    return undefined;
-  }
-  return eveResponseGroupResult.parse({
-    ...group,
-    candidates: group.candidates.map(
-      (
-        candidate: ReadonlyNativeSurface<
-          z.output<typeof eveResponseGroupResult>["candidates"][number]
-        >
-      ) => {
-        const replacement = groupLineage.replacements.get(
-          candidate.operationId
-        );
-
-        if (candidate.state === "bound" && replacement) {
-          return { ...candidate, ...replacement };
-        }
-        return candidate;
-      }
-    ),
-  });
-};
-
 export {
   hasRetiredGroupMember,
-  getEveResponseGroup,
-  getEveResponseGroupForConversation,
   recordEveResponseGroupRejection,
   reserveEveResponseGroup,
   tombstoneEveResponseGroups,

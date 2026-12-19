@@ -4,7 +4,7 @@ import type { Me, MessageView } from "@vercel/board";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { BoardMessageActions } from "@/components/board-slots";
+import { BoardMessageActions } from "@/integrations/board/slots";
 import { MessageSquare, Plus } from "@/components/app-icons";
 import { authorName } from "../../lib/workspace/member";
 import { readableMentions } from "../../lib/workspace/mentions";

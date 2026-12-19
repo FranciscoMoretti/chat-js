@@ -7,7 +7,7 @@ import {
   BoardChannelActions,
   BoardMessageActions,
   BoardThreadTitle,
-} from "@/components/board-slots";
+} from "@/integrations/board/slots";
 import type { BoardExampleRequest } from "./board-plugin-examples";
 
 const inlineSlots = new Set<object>([

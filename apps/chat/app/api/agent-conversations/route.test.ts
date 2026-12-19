@@ -90,11 +90,13 @@ test("defers root plugin work until after the creation response", async () => {
   expect(mocks.after).toHaveBeenCalledOnce();
   const [[afterResponseCallback]] = mocks.after.mock.calls;
   await afterResponseCallback();
-  expect(mocks.afterCreate).toHaveBeenCalledWith({
-    branchId: "00000000-0000-4000-8000-000000000002",
-    message: "hello",
-    ownerId: "account",
-  });
+  expect(mocks.afterCreate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      branchId: "00000000-0000-4000-8000-000000000002",
+      message: "hello",
+      ownerId: "account",
+    })
+  );
 });
 
 test("runs the branch callback after returning the bound session", async () => {

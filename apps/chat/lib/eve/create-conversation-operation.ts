@@ -6,7 +6,7 @@ import { getEveCreation } from "@/lib/db/eve-queries";
 import { createModuleLogger } from "@/lib/logger";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
-import type { createConversationInput } from "./contracts";
+import type { createConversationInput } from "../conversations/contracts";
 import { EveCreationRecoveryError } from "./creation-recovery-error";
 import { executeEveConversationCreation } from "./execute-conversation-creation";
 import { eveMessageFileKeys } from "./file-references";

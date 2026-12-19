@@ -6,7 +6,7 @@ import { definePlugin, slot } from "@/chatjs/core/ui/slots";
 import {
   BoardLiveEvents,
   BoardNotificationControls,
-} from "@/components/board-slots";
+} from "@/integrations/board/slots";
 import { DeviceNotifications } from "./device-notifications";
 import { notifyBoardEvent } from "./notifications";
 

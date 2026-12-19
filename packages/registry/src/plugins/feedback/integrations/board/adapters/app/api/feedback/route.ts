@@ -1,7 +1,5 @@
-import { and, eq } from "drizzle-orm";
+import { threadVotes } from "@/chatjs/plugins/feedback/board-queries";
 import { z } from "zod";
-import { boardFeedback } from "@/chatjs/plugins/feedback/board-schema";
-import { db } from "@/lib/db/client";
 import { authorizeBoard } from "@/lib/workspace/access";
 import { readBoardJson } from "@/lib/workspace/body";
 import { readBoardThread } from "@/lib/workspace/thread";
@@ -18,6 +16,22 @@ const feedback = async (request: Request) => {
     return member;
   }
   const rootId = new URL(request.url).searchParams.get("thread") ?? "";
+  let change: z.infer<typeof vote> | undefined;
+  if (request.method === "POST") {
+    const body = await readBoardJson(request);
+    if (body instanceof Response) {
+      return body;
+    }
+    const input = vote.safeParse(body);
+    if (!input.success) {
+      return new Response(null, { status: 400 });
+    }
+    change = input.data;
+    const denied = await member.revalidate();
+    if (denied) {
+      return denied;
+    }
+  }
   const result = await readBoardThread(member, rootId);
   if (result instanceof Response) {
     return result;
@@ -28,43 +42,10 @@ const feedback = async (request: Request) => {
       .filter((reply) => !reply.deleted && reply.by.actor === agentActor)
       .map((reply) => [reply.id, reply.revision])
   );
-  const userId = member.user.id;
-  if (request.method === "POST") {
-    const body = await readBoardJson(request);
-    if (body instanceof Response) {
-      return body;
-    }
-    const input = vote.safeParse(body);
-    if (!input.success) {
-      return new Response(null, { status: 400 });
-    }
-    const { messageId, revision, type } = input.data;
-    if (revisions.get(messageId) !== revision) {
-      return new Response(null, { status: 404 });
-    }
-    const value = { revision, isUpvoted: type === "up" };
-    await db
-      .insert(boardFeedback)
-      .values({ userId, rootId, messageId, ...value })
-      .onConflictDoUpdate({
-        target: [
-          boardFeedback.userId,
-          boardFeedback.rootId,
-          boardFeedback.messageId,
-        ],
-        set: value,
-      });
+  if (change && revisions.get(change.messageId) !== change.revision) {
+    return new Response(null, { status: 404 });
   }
-  const votes = await db
-    .select({
-      messageId: boardFeedback.messageId,
-      revision: boardFeedback.revision,
-      isUpvoted: boardFeedback.isUpvoted,
-    })
-    .from(boardFeedback)
-    .where(
-      and(eq(boardFeedback.userId, userId), eq(boardFeedback.rootId, rootId))
-    );
+  const votes = await threadVotes(member.user.id, rootId, change);
   return Response.json(
     votes.filter(
       ({ messageId, revision }) => revisions.get(messageId) === revision

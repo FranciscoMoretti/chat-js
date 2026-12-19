@@ -1,4 +1,4 @@
-import { installedDesktopSources } from "#cli/helpers/desktop-companion";
+import { compositionMessages, inspectComposition } from "./composition";
 import { applications } from "../../../registry/applications";
 import { installedApp } from "./installed-app";
 import {
@@ -64,7 +64,6 @@ export const installationStatus = async (
         ...new Set([
           `chatjs/plugins/${plugin.id}/plugin.json`,
           ...pluginSourceFiles(plugin),
-          ...installedDesktopSources([plugin], receipt),
           ...(await directoryFiles(cwd, `chatjs/plugins/${plugin.id}`)),
         ]),
       ].toSorted();
@@ -248,6 +247,16 @@ export const installationStatus = async (
     });
   return {
     project: path.resolve(cwd),
+    composition: await inspectComposition(cwd, app.kind),
+    summary: {
+      modified: files.filter(
+        (file) => "state" in file && file.state === "modified"
+      ).length,
+      retainedSchemas: retainedPlugins.reduce(
+        (count, plugin) => count + plugin.schemas.length,
+        0
+      ),
+    },
     files,
     plugins: items,
     nativeEntryPoints,
@@ -255,7 +264,7 @@ export const installationStatus = async (
     limitations: [
       "Source states compare against the last recorded installation, not the latest registry release.",
       "Formatting-only is advisory; replacement and removal still protect every byte change. Old receipts without source content use exact comparison.",
-      "Removal references cover relative and @/ static imports, re-exports, and literal dynamic imports; computed imports and custom aliases need review.",
+      "Removal references use project path mappings for static imports, re-exports and literal dynamic imports. Review computed imports manually.",
       "Native entries are path-convention matches; exports and framework configuration determine activation. Schema registration does not apply migrations.",
       "Core, tools, and providers are inventoried from their source directories and existing receipts. Removal dependency analysis applies to plugins only. Application files outside integrations/ and recorded paths are not enumerated.",
     ],
@@ -281,11 +290,32 @@ const formatOtherFiles = (
     );
 };
 
+const formatComposition = (
+  composition: Awaited<ReturnType<typeof inspectComposition>>
+) => {
+  const { warnings, errors } = compositionMessages(composition);
+  return [
+    `Application: ${composition.app === "none" ? "agent only" : composition.app}`,
+    ...composition.targets.map(
+      ({ id, requires }) =>
+        `  Target: ${id}${requires.length ? ` (requires ${requires.join(", ")})` : ""}`
+    ),
+    ...(composition.targets.length && !errors.length
+      ? ["Registrations are up to date."]
+      : []),
+    ...errors,
+    ...warnings,
+    "",
+  ];
+};
+
 export const formatInstallationStatus = (
   status: Awaited<ReturnType<typeof installationStatus>>,
   allFiles: boolean
 ): string => {
   const lines = [
+    ...formatComposition(status.composition),
+    `Modified source files: ${status.summary.modified}. Retained plugin schemas: ${status.summary.retainedSchemas}.`,
     "ChatJS file ownership",
     "  application  Your application; installation preserves its composition.",
     "  source       Installed source; local edits are tracked, not automatically merged.",
@@ -317,6 +347,12 @@ export const formatInstallationStatus = (
       `  Descriptor: ${plugin.descriptor}`,
       formatActivation(plugin.activation)
     );
+    const slots = status.composition.mounts.filter(
+      (mount) => mount.plugin === plugin.id
+    );
+    if (slots.length) {
+      lines.push(`  UI slots: ${slots.map((mount) => mount.slot).join(", ")}`);
+    }
     for (const file of plugin.files) {
       if (
         allFiles ||

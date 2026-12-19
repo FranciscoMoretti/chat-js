@@ -43,7 +43,9 @@ test("the customized installed app composes Search, Projects and Feedback", asyn
   await expect
     .element(page.getByRole("link", { name: launchProject.name, exact: true }))
     .toHaveAttribute("href", `/project/${launchProject.id}`);
-  await userEvent.click(page.getByRole("button", { name: /Search chats/u }));
+  await userEvent.click(
+    page.getByRole("button", { name: "Studio Search chats" })
+  );
   await userEvent.fill(page.getByRole("combobox"), "invoice");
   await expect
     .element(page.getByText("Add an index to speed up your", { exact: false }))
@@ -51,7 +53,7 @@ test("the customized installed app composes Search, Projects and Feedback", asyn
   await userEvent.click(page.getByRole("button", { name: "Close search" }));
   const upvote = page
     .getByRole("group", { name: "Studio actions" })
-    .getByTestId("message-upvote");
+    .getByRole("button", { name: "Studio Upvote Response" });
   await userEvent.click(upvote);
   await expect.element(upvote).toHaveAttribute("aria-pressed", "true");
   expect(vote).toHaveBeenCalledOnce();

@@ -9,12 +9,11 @@ import type { ToolContext } from "eve/tools";
 import { requireMcpCredentials } from "@/chatjs/plugins/mcp/setup";
 import { MCPClient } from "@/chatjs/plugins/mcp/oauth/mcp-client";
 import { createModuleLogger } from "@/lib/logger";
-import { installedPlugins } from "@/chatjs/generated/installed";
 import {
   getMcpConnectorById,
   getMcpConnectorsByUserId,
 } from "@/chatjs/plugins/mcp/db/mcp-queries";
-import { createToolId, eveMcpResult } from "@/lib/eve/mcp-result";
+import { createToolId, eveMcpResult } from "@/chatjs/plugins/mcp/result";
 
 // Read-only native session/approval metadata and cancellation used by MCP adapters.
 type McpToolContext = Readonly<{
@@ -106,7 +105,6 @@ const assertConnector = (
   >
 > => {
   if (!(
-    installedPlugins.has("mcp") &&
     connector?.enabled === true &&
     (connector.userId === ownerId || connector.userId === null)
   )) {
@@ -192,11 +190,7 @@ const discoverEveMcpTools = async (
     remoteName: string;
   })[]
 > => {
-  if (!(
-    typeof ownerId === "string" &&
-    ownerId !== "" &&
-    installedPlugins.has("mcp")
-  )) {
+  if (!(typeof ownerId === "string" && ownerId !== "")) {
     return [];
   }
   requireMcpCredentials();

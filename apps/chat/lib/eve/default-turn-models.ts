@@ -2,7 +2,7 @@ import type {
   TurnModelPickerProps,
   SelectedModelValue,
 } from "@/chatjs/core/chat/turn-model-picker";
-import type { SelectedCreation } from "@/lib/eve/creation-contract";
+import type { SelectedCreation } from "@/lib/conversations/creation-contract";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import type { LogicalChatSnapshot } from "@/lib/eve/logical-chat";
 

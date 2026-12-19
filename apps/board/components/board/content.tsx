@@ -21,7 +21,7 @@ import type { Access } from "@vercel/board/access";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
-import { BoardChannelActions } from "@/components/board-slots";
+import { BoardChannelActions } from "@/integrations/board/slots";
 import { queryRoot } from "./use-board-view";
 import { BoardComposer } from "./composer";
 import { ActivityList } from "./activity-list";
