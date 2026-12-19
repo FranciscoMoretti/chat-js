@@ -550,6 +550,29 @@ test("generated registration only accepts the conventional entry export", () => 
   );
 });
 
+test("only tools can use the metered execution API directly", () => {
+  const [tool] = inventoryFiles(
+    [],
+    [{ owner: "custom", source: "src", target: "chatjs/tools/custom/tool.ts" }]
+  );
+  const [usage] = inventoryFiles(["lib/eve/tool-usage.ts"], []);
+  expect(crossingStatus(tool, usage, false, [], "executeWithToolUsage")).toBe(
+    "application-contract"
+  );
+  expect(crossingStatus(tool, usage, false, [], "createToolUsage")).toBe(
+    "needs-review"
+  );
+  expect(
+    crossingStatus(
+      { ...tool, path: "chatjs/plugins/custom/tool.ts" },
+      usage,
+      false,
+      [],
+      "executeWithToolUsage"
+    )
+  ).toBe("needs-review");
+});
+
 test("tools can read image inputs without receiving mutable state or raw storage writes", () => {
   const [tool] = inventoryFiles(
     [],

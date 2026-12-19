@@ -443,6 +443,7 @@ export const canReadGatewaySecret = (file: Readonly<OwnedFile>) =>
 export const toolContracts: Readonly<Record<string, readonly string[]>> = {
   "lib/eve/tool-image-context.ts": ["readToolImages"],
   "lib/eve/tool-model-output.ts": ["toolResultToModelOutput"],
+  "lib/eve/tool-usage.ts": ["executeWithToolUsage"],
 };
 
 const toolAccess = (from: Readonly<OwnedFile>, path: string, symbol: string) =>
@@ -565,6 +566,7 @@ const serverOnly = new Set([
   "lib/eve/upload-attachment.ts",
   "lib/eve/tool-image-context.ts",
   "lib/eve/tool-model-output.ts",
+  "lib/eve/tool-usage.ts",
   "lib/eve/turn-tools.ts",
   "lib/db/client.ts",
   "lib/db/schema.ts",

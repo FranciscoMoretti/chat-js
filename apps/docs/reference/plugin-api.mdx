@@ -40,7 +40,7 @@ Run `chat-js sync` after editing plugin entries. It regenerates registrations in
 | Display a shared transcript | Call `readSharedTranscript(branchId, timeoutMs)` from `@/lib/conversations/shared-transcript`. It checks the public grant and returns projected messages. Treat `null` as unavailable. |
 | Stream page data | `makeQueryClient` from `@/trpc/query-client` creates an isolated cache with the host’s serialization settings. Dehydrate only the queries intended for that page. |
 | Discover remote tools | Verify the session and call `allowRemoteTools()` from `@/lib/eve/turn-tools`. Discovery requires a signed-in turn with automatic tool selection. |
-| Implement an EVE tool | `readToolImages` from `@/lib/eve/tool-image-context` reads turn image references. `toolResultToModelOutput` from `@/lib/eve/tool-model-output` projects metered results without billing metadata. Both imports are reserved for tools. |
+| Implement an EVE tool | `readToolImages` from `@/lib/eve/tool-image-context` reads turn image references. `toolResultToModelOutput` from `@/lib/eve/tool-model-output` projects metered results without billing metadata. `executeWithToolUsage` from `@/lib/eve/tool-usage` records tool costs and produces a receipt. These imports are reserved for tools. |
 
 Guest Chat and Sharing declare `@chatjs/chat-transcript` and render `ChatTranscript` with messages authorized for the viewer. Its adapter alone composes `ChatMessageList` from `@/components/chat/chat-message-list` in read-only mode and `TranscriptViewport` from `@/components/chat/transcript-viewport`. When customizing those components, preserve the scrolling container, message order, model labels, action visibility and trailing content such as the guest response indicator.
 

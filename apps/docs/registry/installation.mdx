@@ -38,6 +38,8 @@ bunx chat-js@beta create my-app \
 
 Review [model overrides](/gateways/build#switch-an-existing-app) when switching gateways. For storage, supply any required `--storage-config` options and [migrate existing objects](/storage#changing-providers) before switching production traffic.
 
+If a plugin depends on UI files whose destinations shadcn infers, run separate `add` commands for the plugin and provider. The CLI rejects a combined update when it cannot protect those files from being overwritten.
+
 ## Browse a registry in Create
 
 Open [ChatJS Create](https://www.chatjs.dev/create?tab=agent), choose **Registries → Add registry** and paste the public index URL. Select an item and check **Get Code** for the generated command. Create looks for item files beside the index unless you [configure installation addresses](/cli/create#external-registries-in-create).
