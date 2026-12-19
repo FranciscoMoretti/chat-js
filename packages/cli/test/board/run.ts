@@ -52,6 +52,8 @@ try {
         });
         for (const tab of [page, member]) {
           tab.setDefaultTimeout(15_000);
+          // The first page after each restart includes Next's cold compilation.
+          tab.setDefaultNavigationTimeout(60_000);
           tab.on("pageerror", ({ message }) => failures.push(message));
           tab.on("response", (response) => {
             if (response.status() >= 500) {
