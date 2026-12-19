@@ -16,6 +16,7 @@
         "./src/plugins/*/integrations/board/board-schema.ts"
       ],
       "@/*": ["../../apps/chat/*"],
+      "chat": ["../../apps/board/node_modules/chat"],
       "drizzle-orm": ["../../apps/chat/node_modules/drizzle-orm"],
       "drizzle-orm/*": ["../../apps/chat/node_modules/drizzle-orm/*"]
     }
