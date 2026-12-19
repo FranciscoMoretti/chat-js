@@ -8,6 +8,8 @@ export const verifyInbox = async (owner: Page, member: Page) => {
   const choices = owner.getByRole("group", { name: "Mention a member" });
   await choices.getByRole("button", { name: /Team Member/u }).click();
   await expect(message).toHaveValue("Notes for @team-member ");
+  await owner.reload();
+  await expect(message).toHaveValue("Notes for @team-member ");
   await owner.getByRole("button", { name: "Send", exact: true }).click();
   await expect(
     owner.getByText("Notes for @team-member", { exact: true })
@@ -24,4 +26,26 @@ export const verifyInbox = async (owner: Page, member: Page) => {
   await member.reload();
   await expect(row).toBeVisible();
   await expect(row).not.toContainText("1 unread");
+  await member.getByRole("button", { name: "Close thread" }).click();
+  await inbox.getByRole("button", { name: "read", exact: true }).click();
+  await expect(row).toBeVisible();
+  const actions = row.locator("..").getByLabel("Inbox actions");
+  await actions.selectOption("1");
+  await expect(row).toHaveCount(0);
+  await inbox.getByRole("button", { name: "snoozed", exact: true }).click();
+  await expect(row).toBeVisible();
+  await member.reload();
+  await expect(row).toContainText("Until");
+  const isolated = await owner.request.get(
+    "/api/workspace/board/me/inbox?snoozed=true",
+    { headers: { "x-chatjs-board": "1" } }
+  );
+  expect(isolated.ok()).toBe(true);
+  expect(await isolated.text()).not.toContain("Notes for");
+  await actions.selectOption("wake");
+  await expect(row).toHaveCount(0);
+  await inbox.getByRole("button", { name: "all", exact: true }).click();
+  await expect(row).toBeVisible();
+  await actions.selectOption("remove");
+  await expect(row).toHaveCount(0);
 };

@@ -125,6 +125,8 @@ void test("Board exports the backend and optional Search as one app preset", () 
     "image-viewer",
     "video-viewer",
     "attachment-uploads",
+    "reactions",
+    "device-notifications",
   ]);
   assert.equal(postgres.app?.kind, "board");
   assert.equal(postgres.app.backend, "postgres");

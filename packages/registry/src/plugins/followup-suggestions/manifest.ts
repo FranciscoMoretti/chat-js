@@ -6,6 +6,7 @@ export const followupSuggestionsItem = definePluginItem(
     registryDependencies: ["button"],
     dependencies: ["@tanstack/react-query", "drizzle-orm", "lucide-react"],
     name: "followup-suggestions",
+    title: "Follow-up suggestions",
     description: "Durable follow-up suggestions for completed answers",
   },
   {
@@ -18,6 +19,8 @@ export const boardSuggestionsItem = definePluginItem(
   {
     name: "followup-suggestions",
     integration: "board",
+    boardPreview: "agent-reply",
+    preview: "sample",
     title: "Follow-up suggestions",
     description:
       "Suggest related questions for an agent reply and add one to your draft.",

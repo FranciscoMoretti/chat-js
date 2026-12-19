@@ -18,7 +18,7 @@ Board works without GitHub or Slack credentials. In Create, open **Agent** to ch
 Board and Factory start with Slack off. Choose one delivery path in **Agent** so one event triggers one reply.
 
 - **Channels → Slack** sends mentions and direct messages to EVE. Follow `CHANNELS.md` in the generated project.
-- **Integrations → Slack sync** (`integration/board-slack`) mirrors selected channels and their threads in Board. The Board watcher handles agent replies. In `integrations/worker/lib/board/slack.ts`, add mappings to `configuredChannels`, for example `"#web": "web"` to mirror the Slack channel `#web` to Board’s `web` channel. An empty mapping mirrors nothing. On Vercel, attach the named Slack connector. On your own host, set `BOARD_SLACK_BOT_TOKEN` and `BOARD_SLACK_SIGNING_SECRET` and send events to `/api/board/webhooks/slack`. Invite the Slack app to each mapped channel and test a reply in both directions.
+- **Integrations → Slack sync** (`integration/board-slack`) mirrors selected channels and their threads in Board. The composer shows the Slack destination for mapped channels and synced threads. Click it to keep that draft on Board only. The Board watcher handles agent replies. In `integrations/worker/lib/board/slack.ts`, add mappings to `configuredChannels`, for example `"#web": "web"` to mirror the Slack channel `#web` to Board’s `web` channel. An empty mapping mirrors nothing. On Vercel, attach the named Slack connector. On your own host, set `BOARD_SLACK_BOT_TOKEN` and `BOARD_SLACK_SIGNING_SECRET` and send events to `/api/board/webhooks/slack`. Invite the Slack app to each mapped channel and test a reply in both directions.
 
 ## Inventory the data
 

@@ -212,6 +212,11 @@ test("Image Gallery opens a sample Library and returns to the previous scene", a
     name: "Library",
     exact: true,
   });
+  await expect(libraryScene).toHaveAttribute("aria-selected", "false");
+  await expect(draft).toHaveValue("Keep this draft");
+  await page
+    .getByRole("button", { name: "Show Image Gallery in preview" })
+    .click();
   await expect(libraryScene).toHaveAttribute("aria-selected", "true");
   await expect(draft).toBeHidden();
   await expect(
@@ -606,7 +611,7 @@ test("plugin toggles mount real MCP, sharing and follow-up UI without backends",
     preview.getByRole("button", { name: "Share chat", exact: true })
   ).toHaveCount(0);
   await page
-    .getByRole("checkbox", { name: "Followup Suggestions", exact: true })
+    .getByRole("checkbox", { name: "Follow-up suggestions", exact: true })
     .check();
   const suggestion = preview
     .getByRole("group", { name: "Related questions" })
@@ -621,7 +626,7 @@ test("plugin toggles mount real MCP, sharing and follow-up UI without backends",
     "What should I build first?"
   );
   await page
-    .getByRole("checkbox", { name: "Followup Suggestions", exact: true })
+    .getByRole("checkbox", { name: "Follow-up suggestions", exact: true })
     .uncheck();
   await expect(suggestion).toHaveCount(0);
   expect(backendRequests).toEqual([]);

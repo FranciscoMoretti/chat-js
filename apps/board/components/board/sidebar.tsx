@@ -2,15 +2,25 @@
 
 import { channelLabel } from "../../lib/workspace/channel";
 import type { WorkspaceChannel } from "../../lib/workspace/channel";
+import { useState } from "react";
 import type { ComponentProps } from "react";
+import { ChannelMenuItems } from "./channel-details";
+import type { BoardClient } from "./client";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+} from "@/components/ui/dropdown-menu";
 import { AccountMenu } from "@/components/account-menu";
 import {
+  Ellipsis,
   CircleDot,
   ListFilter,
   Braces,
   ListTodo,
   Plus,
   Pin,
+  Clock,
   Search,
 } from "@/components/app-icons";
 import {
@@ -22,6 +32,7 @@ import {
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
+  SidebarMenuAction,
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -31,9 +42,16 @@ import { ChannelGlyph } from "./channel-glyph";
 
 export const BoardSidebar = ({
   name,
+  board,
+  refresh,
+  onDetails,
   account,
   channels,
   unread,
+  hasScheduledMessages,
+  count,
+  moreTasks,
+  onJump,
   location,
   navigate,
   onSearch,
@@ -41,9 +59,16 @@ export const BoardSidebar = ({
   loading,
 }: {
   name: string;
+  board: BoardClient;
+  refresh: () => void;
+  onDetails: (channel: string) => void;
   account: ComponentProps<typeof AccountMenu>;
   channels: WorkspaceChannel[];
   unread: number;
+  hasScheduledMessages: boolean;
+  count?: number;
+  moreTasks: boolean;
+  onJump: () => void;
   location: BoardLocation;
   navigate: (location: BoardLocation) => void;
   onSearch?: () => void;
@@ -56,20 +81,57 @@ export const BoardSidebar = ({
     setOpenMobile(false);
   };
   const hidden = channels.filter(({ position }) => position === "hidden");
-  const renderChannel = ({ path, details, position }: WorkspaceChannel) => (
-    <SidebarMenuItem key={path}>
-      <SidebarMenuButton
-        isActive={location.view === "channel" && location.channel === path}
-        onClick={() => {
-          open({ view: "channel", channel: path });
-        }}
-        title={path}
-      >
-        {position === "pinned" ? <Pin /> : <ChannelGlyph />}
-        <span>{channelLabel(path, details)}</span>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  );
+  const [menu, setMenu] = useState<string>();
+  const renderChannel = (channel: WorkspaceChannel) => {
+    const { path, details, position } = channel;
+    return (
+      <SidebarMenuItem key={path}>
+        <SidebarMenuButton
+          isActive={location.view === "channel" && location.channel === path}
+          onClick={() => {
+            open({ view: "channel", channel: path });
+          }}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setMenu(path);
+          }}
+          title={path}
+        >
+          {position === "pinned" ? <Pin /> : <ChannelGlyph />}
+          <span className="truncate">{channelLabel(path, details)}</span>
+          {path.split("/").length > 2 && (
+            <span className="text-muted-foreground ms-auto truncate text-xs">
+              {path.split("/").slice(1, -1).join("/")}
+            </span>
+          )}
+        </SidebarMenuButton>
+        <DropdownMenu
+          open={menu === path}
+          onOpenChange={(next) => {
+            setMenu(next ? path : undefined);
+          }}
+        >
+          <DropdownMenuTrigger
+            render={<SidebarMenuAction showOnHover />}
+            aria-label={`Actions for #${channelLabel(path, details)}`}
+          >
+            <Ellipsis />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-52" align="start">
+            <ChannelMenuItems
+              channel={channel}
+              board={board}
+              refresh={refresh}
+              onDetails={() => {
+                setOpenMobile(false);
+                onDetails(path);
+              }}
+            />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    );
+  };
   return (
     <Sidebar variant="sidebar" collapsible="offcanvas">
       <SidebarHeader className="gap-3 border-b p-3">
@@ -84,20 +146,21 @@ export const BoardSidebar = ({
             )}
           </div>
         </div>
-        {onSearch && (
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                className="bg-sidebar-accent"
-                onClick={onSearch}
-                disabled={!channels.length}
-              >
-                <Search />
-                <span>Search Board</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        )}
+
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              className="bg-sidebar-accent"
+              onClick={() => {
+                setOpenMobile(false);
+                (onSearch ?? onJump)();
+              }}
+            >
+              <Search />
+              <span>{onSearch ? "Search Board" : "Jump to…"}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
@@ -141,8 +204,30 @@ export const BoardSidebar = ({
               >
                 <ListTodo />
                 <span>Tasks</span>
+                {count !== undefined && count > 0 && (
+                  <span
+                    aria-hidden
+                    className="text-muted-foreground ms-auto text-xs tabular-nums"
+                  >
+                    {count}
+                    {moreTasks ? "+" : ""}
+                  </span>
+                )}
               </SidebarMenuButton>
             </SidebarMenuItem>
+            {hasScheduledMessages && (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={location.view === "schedules"}
+                  onClick={() => {
+                    open({ view: "schedules" });
+                  }}
+                >
+                  <Clock />
+                  <span>Scheduled</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
           </SidebarMenu>
         </SidebarGroup>
         <SidebarGroup>

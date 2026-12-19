@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import {
   notificationTopic,
   recordNotice,
-} from "../lib/workspace/notifications";
+} from "./integrations/board/notifications";
 
 const message = {
   id: "42",

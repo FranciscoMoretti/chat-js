@@ -60,7 +60,7 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
           >
             <Field
               orientation="horizontal"
-              className="min-h-16 items-center gap-3"
+              className="min-h-16 items-start gap-3"
             >
               <span
                 aria-hidden="true"
@@ -76,14 +76,16 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
                   {caption}
                 </FieldDescription>
               </FieldContent>
-              <RadioGroupItem
-                id={id}
-                value={value}
-                aria-label={
-                  value === "none" ? "No web app" : interfaceLabel(value)
-                }
-                aria-describedby={`${id}-description`}
-              />
+              <span className="create-choice-controls">
+                <RadioGroupItem
+                  id={id}
+                  value={value}
+                  aria-label={
+                    value === "none" ? "No web app" : interfaceLabel(value)
+                  }
+                  aria-describedby={`${id}-description`}
+                />
+              </span>
             </Field>
           </FieldLabel>
         );

@@ -96,6 +96,24 @@ export const verifyTasks = async (owner: Page, member: Page) => {
   const needs = task.getByLabel("Depends on");
   await needs.selectOption(prerequisite);
   await expect(task.getByText("waiting", { exact: true })).toBeVisible();
+  await owner.goto("/board/tasks?state=waiting&channel=workspace%2Fdocs");
+  const queue = owner.getByRole("region", { name: "Tasks", exact: true });
+  await queue.getByRole("button", { name: /Publish after review/u }).click();
+  await owner.reload();
+  await panel(owner)
+    .getByRole("button", { name: /Review a change/u })
+    .click();
+  await expect(
+    thread(owner).getByRole("article").getByText("Review a change")
+  ).toBeVisible();
+  await owner.goBack();
+  await expect(
+    panel(owner).getByText("waiting", { exact: true })
+  ).toBeVisible();
+  await button(thread(owner), "Close thread").click();
+  await expect(owner).toHaveURL(
+    /board\/tasks\?state=waiting&channel=workspace%2Fdocs$/u
+  );
   await open(member, id);
   await expect(button(panel(member), "Claim")).toHaveCount(0);
   const forbidden = await member.request.post(
@@ -130,7 +148,9 @@ export const verifyTasks = async (owner: Page, member: Page) => {
   await button(panel(owner), "Reopen").click();
   await button(panel(member), "Claim").click();
   await button(panel(member), "Renew").click();
+  await panel(member).getByLabel("Task result").fill("Approved by reviewer");
   await button(panel(member), "Complete").click();
+  await expect(task.getByText("Approved by reviewer")).toBeVisible();
   await expect(task.getByText("completed", { exact: true })).toBeVisible();
   await button(task, "Task details").click();
   await expect(

@@ -13,6 +13,12 @@
       "RiArrowRightLine"
     ],
     "ArrowUp": ["IconArrowUp", "ArrowUp02Icon", "ArrowUpIcon", "RiArrowUpLine"],
+    "Bell": [
+      "IconBell",
+      "Notification01Icon",
+      "BellIcon",
+      "RiNotification3Line"
+    ],
     "BookOpen": [
       "IconBook",
       "BookOpen01Icon",

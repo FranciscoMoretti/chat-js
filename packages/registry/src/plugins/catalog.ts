@@ -1,11 +1,10 @@
+import { boardReactionsItem } from "./reactions/manifest";
+import { boardDeviceNotificationsItem } from "./device-notifications/manifest";
 import { streamdownMathItem } from "./streamdown-math/manifest";
 import { streamdownMermaidItem } from "./streamdown-mermaid/manifest";
 import { spreadsheetViewerItem } from "./spreadsheet-viewer/manifest";
 import { videoViewerItem } from "./video-viewer/manifest";
-import {
-  imageGalleryItem,
-  boardImageGalleryItem,
-} from "./image-gallery/manifest";
+import { imageGalleryItem } from "./image-gallery/manifest";
 import { imageViewerItem } from "./image-viewer/manifest";
 import { guestChatItem } from "./guest-chat/manifest";
 import { desktopItem } from "./desktop/manifest";
@@ -31,7 +30,6 @@ import {
 export const pluginItems = [
   imageViewerItem,
   imageGalleryItem,
-  boardImageGalleryItem,
   streamdownMathItem,
   streamdownMermaidItem,
   spreadsheetViewerItem,
@@ -43,6 +41,8 @@ export const pluginItems = [
   boardSuggestionsItem,
   searchItem,
   boardSearchItem,
+  boardReactionsItem,
+  boardDeviceNotificationsItem,
   desktopItem,
   creditsItem,
   guestChatItem,

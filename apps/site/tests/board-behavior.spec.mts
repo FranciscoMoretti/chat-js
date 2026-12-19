@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 import { exerciseBoard } from "./board-journey.mts";
 import { expect, test } from "@uiverify/playwright";
 import { board } from "@vercel/board";
@@ -166,7 +164,7 @@ test("Optional Board Search pages results in the selected channel", async ({
 }) => {
   uiVerify.disableAutoSnapshot();
   await page.setViewportSize({ width: 1440, height: 920 });
-  await page.goto(`${boardChannel}&board-fixture=without-search`);
+  await page.goto(`${boardChannel}&board-fixture=without-plugins`);
   await expect(page.getByTestId("board")).toBeVisible();
   await expect(page.getByRole("button", { name: "Search Board" })).toHaveCount(
     0
@@ -174,11 +172,17 @@ test("Optional Board Search pages results in the selected channel", async ({
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Search Board" });
   await expect(dialog).toHaveCount(0);
-  await uiVerify.snapshot("Board with Search omitted");
+  await expect(
+    page.getByText("Publishing guide", { exact: true }).first()
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add reaction" })).toHaveCount(
+    0
+  );
+  await uiVerify.snapshot("Board without plugins");
 
   await page.goto(`${boardChannel}&board-fixture=search-pages`);
   await page.getByRole("button", { name: "Search Board" }).click();
-  const channel = dialog.getByLabel("Channel");
+  const channel = dialog.getByLabel("Channel", { exact: true });
   await channel.selectOption("workspace/web");
   const search = dialog.getByRole("combobox", {
     name: "Search Board messages",
@@ -271,11 +275,36 @@ test("Board keeps channel and thread drafts separate across navigation", async (
   const thread = page.getByRole("region", { name: "Thread", exact: true });
   await message.fill("A draft for everyone in docs");
   await reply.fill("A private work in progress");
-  await thread.getByRole("button", { name: "Board only" }).click();
+  await expect(
+    page.getByRole("button", { name: /Syncing to|Board only/u })
+  ).toHaveCount(0);
+  await page.evaluate(() => {
+    window.postMessage(
+      {
+        type: "chatjs:create-installation",
+        installation: {
+          app: { kind: "board", backend: "managed" },
+          gateway: "vercel",
+          plugins: [
+            "search",
+            "attachment-uploads",
+            "image-viewer",
+            "video-viewer",
+          ],
+          eve: ["integration/board-slack"],
+        },
+      },
+      window.location.origin
+    );
+  });
+  await thread.getByRole("button", { name: "Syncing to #engineering" }).click();
   await page.keyboard.press("Escape");
   await expect(thread).toHaveCount(0);
   await page.getByRole("button", { name: "rsi", exact: true }).click();
   await expect(message).toHaveValue("");
+  await expect(
+    page.getByRole("button", { name: /Syncing to|Board only/u })
+  ).toHaveCount(0);
   await message.fill("A separate draft");
   await page.getByRole("button", { name: "docs", exact: true }).click();
   await expect(message).toHaveValue("A draft for everyone in docs");
@@ -291,13 +320,28 @@ test("Board keeps channel and thread drafts separate across navigation", async (
   await expect(
     page
       .getByTestId("channel-composer")
-      .getByRole("button", { name: "Board only" })
+      .getByRole("button", { name: "Syncing to #engineering" })
   ).toHaveAttribute("aria-pressed", "false");
   await uiVerify.snapshot("Board restored drafts");
   await page.screenshot({ path: testInfo.outputPath("board-drafts.png") });
   await thread.getByRole("button", { name: "Send", exact: true }).click();
   await expect(reply).toHaveValue("");
+  await expect(
+    thread.getByRole("button", { name: "Syncing to #engineering" })
+  ).toBeVisible();
   await expect(message).toHaveValue("A draft for everyone in docs");
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("article")
+    .filter({ hasText: "Document social image defaults" })
+    .getByRole("button", { name: "Reply", exact: true })
+    .click();
+  await expect(
+    thread.getByRole("textbox", { name: "Reply", exact: true })
+  ).toBeVisible();
+  await expect(
+    thread.getByRole("button", { name: /Syncing to|Board only/u })
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "rsi", exact: true }).click();
   await expect(message).toHaveValue("A separate draft");
 });
@@ -392,102 +436,13 @@ test("Board attachment input is optional and isolates paste, drop and limits by 
   await expect(reply.getByText("notes.txt")).toHaveCount(0);
   await expect(editor).toHaveValue("A draft with a pasted file");
   await message.fill("Here are the costs");
-  await channel.getByRole("button", { name: "Board only" }).click();
+  await expect(
+    channel.getByRole("button", { name: /Syncing to|Board only/u })
+  ).toHaveCount(0);
   await channel.getByRole("button", { name: "Send", exact: true }).click();
   await expect(
     page.getByRole("link", { name: "Download costs.csv" })
   ).toBeVisible();
-});
-
-test("Board image gallery scopes images and replies to the active channel with or without Image Viewer", async ({
-  page,
-  uiVerify,
-}, testInfo) => {
-  uiVerify.disableAutoSnapshot();
-  await page.setViewportSize({ width: 1440, height: 920 });
-  await page.clock.setFixedTime(new Date(fixtures.time));
-  await page.goto(boardChannel);
-  await expect(
-    page.getByText("Publishing guide", { exact: true })
-  ).toBeVisible();
-  const select = async (plugins: string[]) => {
-    await page.evaluate((selected) => {
-      window.postMessage(
-        {
-          type: "chatjs:create-installation",
-          installation: {
-            app: { kind: "board", backend: "managed" },
-            gateway: "vercel",
-            plugins: selected,
-          },
-        },
-        window.location.origin
-      );
-    }, plugins);
-  };
-  const button = page.getByRole("button", { name: "Channel images" });
-  const gallery = page.getByRole("dialog", { name: "Channel images" });
-  await expect(button).toHaveCount(0);
-  await select(["image-gallery"]);
-  await button.click();
-  const download = gallery.getByRole("link", {
-    name: "Download Social card.jpg",
-  });
-  await expect(download).toBeVisible();
-  await expect(gallery.getByRole("link")).toHaveCount(1);
-  await expect(gallery.getByRole("button", { name: /Preview/u })).toHaveCount(
-    0
-  );
-  const downloading = page.waitForEvent("download");
-  await download.click();
-  const saved = await downloading;
-  expect(saved.suggestedFilename()).toBe("Social card.jpg");
-  const original = new URL(
-    "../public/create/samples/flowers.jpg",
-    import.meta.url
-  );
-  const downloaded = await readFile(await saved.path());
-  expect(downloaded.equals(await readFile(original))).toBe(true);
-  await gallery
-    .getByRole("button", { name: "Open thread for Social card.jpg" })
-    .click();
-  const reply = page.getByTestId("reply-composer");
-  await expect(reply).toBeVisible();
-  await select(["image-gallery", "image-viewer", "attachment-uploads"]);
-  await reply
-    .locator('input[type="file"]')
-    .setInputFiles(fileURLToPath(original));
-  await reply
-    .getByRole("textbox", { name: "Reply", exact: true })
-    .fill("One more photo");
-  await reply.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.getByText("One more photo")).toBeVisible();
-  await button.click();
-  await expect(
-    gallery.getByRole("link", { name: "Download flowers.jpg" })
-  ).toBeVisible();
-  await expect(download).toBeVisible();
-  await uiVerify.snapshot("Board channel images");
-  await page.screenshot({ path: testInfo.outputPath("board-gallery.png") });
-  await gallery
-    .getByRole("button", { name: "Preview Social card.jpg" })
-    .click();
-  const viewer = page.getByRole("dialog", { name: "Social card.jpg" });
-  await expect(
-    viewer.getByRole("img", { name: "Social card.jpg" })
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(viewer).not.toBeVisible();
-  await expect(gallery).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(gallery).not.toBeVisible();
-  await expect(reply).toBeVisible();
-  await page.getByRole("button", { name: "rsi", exact: true }).click();
-  await button.click();
-  await expect(
-    gallery.getByText("No images in this channel yet.")
-  ).toBeVisible();
-  await expect(gallery.getByRole("link")).toHaveCount(0);
 });
 
 test("Board completes mentions in the current editor and keeps the thread open on Escape", async ({
@@ -586,15 +541,28 @@ test("Board keeps stable links and lets owners organize channel details", async 
   uiVerify,
 }, testInfo) => {
   await page.goto(boardChannel);
-  const settings = page.getByRole("button", { name: "Channel settings" });
-  await settings.click();
-  const dialog = page.getByRole("dialog", { name: "Channel settings" });
-  await dialog.getByLabel("Display name").fill("Documentation");
-  await dialog.getByLabel("Topic").fill("Publishing guides and release notes");
-  await dialog.getByLabel("In my sidebar").selectOption("pinned");
-  await uiVerify.snapshot("Board channel settings");
+  const details = page.getByRole("button", { name: /^Channel details for #/u });
+  await details.click();
+  const dialog = page.getByRole("dialog", { name: /^# /u });
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await expect(dialog.getByText("No topic yet")).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: /pin|sidebar|follow/iu })
+  ).toHaveCount(0);
+  await uiVerify.snapshot("Board channel details");
   await page.screenshot({ path: testInfo.outputPath("board-channel.png") });
-  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await dialog.getByRole("button", { name: "Edit channel name" }).click();
+  await dialog.getByLabel("Channel name").fill("Documentation");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("heading")).toContainText("Documentation");
+  await dialog.getByRole("button", { name: "Edit topic" }).click();
+  await dialog.getByLabel("Topic").fill("Publishing guides and release notes");
+  await uiVerify.snapshot("Board edits one channel field");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(
+    dialog.getByText("Publishing guides and release notes")
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(
     page.getByRole("heading", { name: "Documentation", exact: true })
   ).toBeVisible();
@@ -605,7 +573,7 @@ test("Board keeps stable links and lets owners organize channel details", async 
   await page.getByRole("button", { name: "Search Board" }).click();
   const filter = page
     .getByRole("dialog", { name: "Search Board" })
-    .getByLabel("Channel");
+    .getByLabel("Channel", { exact: true });
   await expect(filter).toHaveValue("workspace/docs");
   await expect(filter.locator("option:checked")).toHaveText("#Documentation");
   await uiVerify.snapshot("Search in a renamed Board channel");
@@ -613,11 +581,345 @@ test("Board keeps stable links and lets owners organize channel details", async 
     path: testInfo.outputPath("board-channel-search.png"),
   });
   await page.keyboard.press("Escape");
-  await settings.click();
-  await dialog.getByLabel("In my sidebar").selectOption("hidden");
-  await dialog.getByRole("button", { name: "Save changes" }).click();
   const link = page.getByRole("button", { name: "Documentation", exact: true });
+  const actions = page.getByRole("button", {
+    name: "Actions for #Documentation",
+  });
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Pin to top", exact: true }).click();
+  await expect(link.locator("svg")).toBeVisible();
+  await link.click({ button: "right" });
+  await expect(
+    page.getByRole("menuitem", { name: "Unpin from top" })
+  ).toBeVisible();
+  await uiVerify.snapshot("Board sidebar channel actions");
+  await page.getByRole("menuitem", { name: "Hide from sidebar" }).click();
   await expect(link).not.toBeVisible();
   await page.getByText("Hidden channels (1)").click();
   await expect(link).toBeVisible();
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Show in sidebar" }).click();
+  await expect(page.getByText("Hidden channels (1)")).toHaveCount(0);
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Follow in Inbox" }).click();
+  await expect(
+    page.getByRole("button", { name: "Following", exact: true })
+  ).toBeVisible();
+  await actions.click();
+  await page.getByRole("menuitem", { name: "View channel details" }).click();
+  await expect(
+    dialog.getByText("Publishing guides and release notes")
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await dialog.getByRole("button", { name: "Edit topic" }).click();
+  await dialog.getByLabel("Topic").fill("Discard me");
+  await uiVerify.snapshot("Board mobile channel edit");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(
+    dialog.getByText("Publishing guides and release notes")
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Following", exact: true })
+  ).toBeVisible();
+});
+
+test("Board queue filters, creation and dependency navigation work on a phone", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/create/preview?item=preview-board-tasks");
+  const queue = page.getByRole("region", { name: "Tasks", exact: true });
+  await queue.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Status", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^waiting$/iu }).click();
+  await queue.getByRole("button", { name: "New task" }).click();
+  const dialog = page.getByRole("dialog", { name: "New task" });
+  await dialog.getByLabel("Task prerequisite").selectOption("4");
+  await dialog.getByLabel("Task assignee").selectOption({ index: 1 });
+  await dialog.getByLabel("Task title").fill("Review launch draft");
+  await dialog
+    .getByLabel("Task description")
+    .fill("Confirm the final headline");
+  await expect(dialog.getByLabel("Task prerequisite")).toBeInViewport({
+    ratio: 0.95,
+  });
+  await page.screenshot({
+    animations: "disabled",
+    path: testInfo.outputPath("mobile-dialog.png"),
+  });
+  await uiVerify.snapshot("Board mobile task creation");
+  await dialog
+    .getByRole("button", { name: "Create task", exact: true })
+    .click();
+  const row = queue.getByRole("button", { name: /Review launch draft/u });
+  await expect(row).toContainText("Needs #4");
+  await page.screenshot({
+    animations: "disabled",
+    path: testInfo.outputPath("mobile-list.png"),
+  });
+  await uiVerify.snapshot("Board mobile waiting tasks and creation");
+  await row.click();
+  const panel = page.getByRole("region", { name: "Thread", exact: true });
+  const dependency = panel.getByRole("button", {
+    name: /Choose a title wrapping rule/u,
+  });
+  await expect(dependency).toContainText("blocked");
+  await dependency.click();
+  await expect(
+    panel.getByRole("group", { name: "Task", exact: true })
+  ).toContainText("blocked");
+  await uiVerify.snapshot("Board mobile blocked task");
+  await panel.getByRole("button", { name: "Close thread" }).click();
+  await expect(
+    queue.getByRole("button", { name: "Remove Status filter" })
+  ).toHaveText(/waiting/iu);
+});
+
+test("Board jump works without plugins and Inbox wakes snoozed messages", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.goto(`${boardChannel}&board-fixture=without-plugins`);
+  await page.getByRole("button", { name: /Jump to/u }).click();
+  await page.getByRole("option", { name: "Inbox", exact: true }).click();
+  const list = page.getByRole("region", { name: "Inbox", exact: true });
+  await list.getByRole("button", { name: "unread", exact: true }).click();
+  const row = list.getByRole("button", { name: /Choose a title/u });
+  await expect(row).toBeVisible();
+  await page.clock.install();
+  await list.getByLabel("Inbox actions").selectOption("1");
+  await expect(row).toHaveCount(0);
+  await list.getByRole("button", { name: "snoozed", exact: true }).click();
+  await expect(row).toContainText("Until");
+  await page.clock.fastForward(3_601_000);
+  await list.getByRole("button", { name: "all", exact: true }).click();
+  await expect(row).toContainText("1 unread");
+  await row.click();
+  await page.getByRole("button", { name: "Keep unread" }).click();
+  await expect(row).toContainText("1 unread");
+});
+
+test("Board search targets the matching reply and follows stay scoped", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.goto(boardChannel);
+  const follow = page.getByRole("button", { name: "Follow", exact: true });
+  await expect(follow).toHaveAccessibleDescription(/channel.*Inbox/u);
+  await follow.click();
+  await expect(
+    page.getByRole("button", { name: "Following", exact: true })
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({
+    path: testInfo.outputPath("following.png"),
+    animations: "disabled",
+  });
+  await page.getByRole("button", { name: "Search Board" }).click();
+  const dialog = page.getByRole("dialog", { name: "Search Board" });
+  await expect(dialog.getByText("Jump to", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Channels", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Recent threads")).toHaveCount(0);
+  const input = dialog.getByRole("combobox", { name: "Search Board messages" });
+  await expect(input).toBeFocused();
+  await input.fill("new template");
+  await expect(dialog.locator("mark")).toHaveText("new template");
+  await dialog
+    .getByLabel("Channel", { exact: true })
+    .selectOption("workspace/");
+  await input.fill("guide");
+  await expect(dialog.locator("mark")).toHaveCount(2);
+  await uiVerify.snapshot("Board highlighted message matches");
+  await page.screenshot({
+    path: testInfo.outputPath("search.png"),
+    animations: "disabled",
+  });
+  await dialog.getByRole("button", { name: "Clear" }).click();
+  await expect(input).toBeFocused();
+  await input.fill("WITHOUT A COVER");
+  const result = page.getByRole("option", { name: /Publishing guide/u });
+  await expect(result.locator("mark")).toHaveText("without a cover");
+  await expect(result).toContainText("Reply in #docs");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await uiVerify.snapshot("Board mobile reply search");
+  await page.screenshot({
+    path: testInfo.outputPath("search-mobile.png"),
+    animations: "disabled",
+  });
+  await input.press("Enter");
+  await page.setViewportSize({ width: 1440, height: 920 });
+  const reader = page.getByRole("region", { name: "Thread", exact: true });
+  await expect(reader.locator("article.bg-accent")).toContainText(
+    "without a cover"
+  );
+  await expect(
+    reader.getByRole("button", { name: "Follow", exact: true })
+  ).toBeEnabled();
+  await uiVerify.snapshot("Board matched reply and channel follow");
+});
+
+test("Scheduled overview cancels a recurring post and message actions edit labels", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.goto(boardChannel);
+  const draft = page.getByRole("textbox", { name: "Message", exact: true });
+  const scheduled = page.getByRole("button", {
+    name: "Scheduled",
+    exact: true,
+  });
+  await expect(draft).toBeVisible();
+  await expect(scheduled).toHaveCount(0);
+  await draft.fill("Review daily notes");
+  await page.getByRole("button", { name: "Schedule message" }).click();
+  await page.getByRole("button", { name: "In 1 hour", exact: true }).click();
+  await page.getByLabel("Repeat").selectOption("24h");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Scheduled messages (1)")).toBeVisible();
+  await scheduled.click();
+  await expect(page.getByText("Review daily notes")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByText("No scheduled messages.")).toBeVisible();
+  await expect(scheduled).toHaveCount(0);
+  await page.getByRole("button", { name: "Show history" }).click();
+  await expect(page.getByText("Review daily notes")).toBeVisible();
+  await expect(scheduled).toHaveCount(0);
+  await uiVerify.snapshot("Board scheduled history without pending messages");
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await draft.fill("Update release notes");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  const post = page
+    .getByRole("article")
+    .filter({ hasText: "Update release notes" });
+  await post.getByRole("button", { name: "Message actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit labels" }).click();
+  await post.getByLabel("Labels").fill("team=docs");
+  await post.getByRole("button", { name: "Save labels" }).click();
+  await expect(post.getByText("team=docs")).toBeVisible();
+});
+
+test("Board anchors older channel pages and jumps back to the latest post", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1250, height: 760 });
+  await page.goto(`${boardChannel}&board-fixture=long-channel`);
+  const latest = page.getByText("Channel update 50", { exact: true });
+  const anchor = page.getByText("Channel update 11", { exact: true });
+  await expect(latest).toBeInViewport();
+  await expect(anchor).not.toBeInViewport();
+  const earlier = page.getByRole("button", { name: "Load earlier threads" });
+  await earlier.scrollIntoViewIfNeeded();
+  const jump = page.getByRole("button", { name: "Jump to latest" });
+  await expect(jump).toBeVisible();
+  const offset = async () =>
+    await anchor.evaluate((node) => node.getBoundingClientRect().top);
+  const before = await offset();
+  await earlier.click();
+  await expect(
+    page.getByText("Channel update 1", { exact: true })
+  ).toBeAttached();
+  await expect
+    .poll(async () => Math.abs((await offset()) - before))
+    .toBeLessThan(2);
+  await expect(latest).not.toBeInViewport();
+  await jump.click();
+  await expect(latest).toBeInViewport();
+  await expect(jump).toBeHidden();
+});
+
+test("Tasks keeps one draft while changing channels and filters by status", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 1024, height: 810 });
+  await page.goto("/create/preview?item=preview-board-tasks");
+  const queue = page.getByRole("region", { name: "Tasks", exact: true });
+  const task = queue.getByRole("button", {
+    name: /Choose a title wrapping rule/u,
+  });
+  await expect(task).toBeVisible();
+  await expect(queue.getByRole("textbox")).toHaveCount(0);
+  await page.screenshot({
+    animations: "disabled",
+    path: testInfo.outputPath("desktop-queue.png"),
+  });
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: "New task" });
+  const title = dialog.getByLabel("Task title");
+  await title.fill("Check launch docs");
+  await dialog.getByLabel("Destination channel").selectOption("workspace/web");
+  await expect(title).toHaveValue("Check launch docs");
+  await page.keyboard.press("Escape");
+  await queue.getByRole("button", { name: "New task" }).click();
+  await expect(title).toHaveValue("Check launch docs");
+  await expect(dialog.getByLabel("Destination channel")).toHaveValue(
+    "workspace/web"
+  );
+  await page.screenshot({
+    animations: "disabled",
+    path: testInfo.outputPath("desktop-dialog.png"),
+  });
+  await uiVerify.snapshot("Board new task with a restored draft");
+  await title.press("Control+Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    queue.getByRole("button", { name: /Check launch docs/u })
+  ).toBeVisible();
+  await queue.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Status", exact: true }).hover();
+  const blocked = page.getByRole("menuitem", { name: /^blocked$/iu });
+  await expect(blocked).toBeVisible();
+  await page.screenshot({
+    animations: "disabled",
+    path: testInfo.outputPath("desktop-filter.png"),
+  });
+  await uiVerify.snapshot("Board task status filter");
+  await blocked.click();
+  await expect(task).toBeVisible();
+  await expect(queue.getByText("Check launch docs")).toHaveCount(0);
+  await queue.getByRole("button", { name: "Remove Status filter" }).click();
+  await expect(queue.getByText("Check launch docs")).toBeVisible();
+});
+test("Activity opens the channel thread and keeps replies in the side pane", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(boardChannel);
+  await page.getByRole("button", { name: "Activity", exact: true }).click();
+  const feed = page.getByRole("region", { name: "Activity", exact: true });
+  const row = feed.getByRole("button", { name: /Publishing guide/u });
+  await expect(row).toBeVisible();
+  await expect(feed.getByRole("textbox")).toHaveCount(0);
+  await expect(feed.getByLabel("Destination channel")).toHaveCount(0);
+  await row.click();
+  const thread = page.getByRole("region", { name: "Thread", exact: true });
+  const reply = thread.getByRole("textbox", { name: "Reply", exact: true });
+  await reply.fill("Use the fallback cover");
+  await expect(feed).toBeVisible();
+  await page.screenshot({
+    animations: "disabled",
+    path: testInfo.outputPath("activity.png"),
+  });
+  await uiVerify.snapshot("Board activity beside the shared thread");
+  await thread.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(feed.getByText("Use the fallback cover")).toBeVisible();
+  await thread.getByRole("button", { name: "Close thread" }).click();
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  const post = page
+    .getByRole("article")
+    .filter({ hasText: "Publishing guide" });
+  await post.getByRole("button", { name: /replies/u }).click();
+  await expect(thread.getByText("Use the fallback cover")).toBeVisible();
 });

@@ -2,7 +2,7 @@ import { mayChangeBoardItem } from "@/lib/workspace/ownership";
 import { workspaceEvents } from "@/lib/workspace/live-events";
 import { changeChannel, describeChannels } from "@/lib/workspace/channels";
 import { limitedBody } from "@/lib/workspace/body";
-import { requestBoard } from "@/lib/workspace/board";
+import { memberActor, requestBoard } from "@/lib/workspace/board";
 import { workspaceDirectory } from "@/lib/workspace/directory";
 import { authorizeBoard } from "@/lib/workspace/access";
 import { channel } from "@/integrations/worker/lib/project";
@@ -15,9 +15,9 @@ const attachmentPath = /^\/attachments\/[a-zA-Z0-9_-]+$/u;
 const inlineMedia =
   /^(?:image\/(?:avif|gif|jpeg|png|webp)|video\/(?:mp4|webm)|text\/plain)(?:;|$)/iu;
 const reads =
-  /^(?:\/(?:me|me\/inbox|members|channels|threads|tasks|events|schedules)|\/messages\/\d+)$/u;
+  /^(?:\/(?:me|me\/inbox(?:\/follows)?|members|channels|threads|tasks|events|schedules)|\/messages\/(?:\d+|msg_[a-zA-Z0-9_-]+))$/u;
 const writes =
-  /^(?:\/(?:me\/inbox\/read|channel-settings|channels|messages|tasks|schedules|attachments)|\/messages\/\d+\/(?:edit|delete|reactions)|\/tasks\/\d+\/(?:claim|renew|release|complete|cancel|fail|reopen|block|unblock|assign|needs)|\/schedules\/[a-zA-Z0-9_-]+\/cancel|\/attachments\/uploads(?:\/[a-zA-Z0-9_-]+)?)$/u;
+  /^(?:\/(?:me\/inbox(?:\/(?:read|remove|follow|unfollow|snooze))?|channel-settings|channels|messages|tasks|schedules|attachments)|\/messages\/(?:\d+|msg_[a-zA-Z0-9_-]+)\/(?:edit|delete|reactions|labels)|\/tasks\/(?:\d+|msg_[a-zA-Z0-9_-]+)\/(?:claim|renew|release|complete|cancel|fail|reopen|block|unblock|assign|needs)|\/schedules\/[a-zA-Z0-9_-]+\/cancel|\/attachments\/uploads(?:\/[a-zA-Z0-9_-]+)?)$/u;
 const sharedHeaders = {
   "cache-control": "private, no-store",
   "x-content-type-options": "nosniff",
@@ -54,7 +54,7 @@ const handle = async (request: Request): Promise<Response> => {
   }
   const member = await authorizeBoard(
     request,
-    path.startsWith("/attachments") ? "upload" : "change",
+    path.startsWith("/attachments") ? "upload" : "change"
   );
   if (member instanceof Response) {
     return member;
@@ -70,6 +70,9 @@ const handle = async (request: Request): Promise<Response> => {
   }
   if (path === "/events" && !url.searchParams.has("channel")) {
     url.searchParams.set("channel", prefix);
+  }
+  if (reading && path === "/schedules") {
+    url.searchParams.set("by", await memberActor(member));
   }
   const body = reading
     ? undefined
@@ -111,9 +114,8 @@ const handle = async (request: Request): Promise<Response> => {
         }
       }
     }
-    const stream = eventStream && result.ok && result.body
-      ? workspaceEvents(request, result.body)
-      : result.body;
+    const stream =
+      eventStream && result.ok && result.body ? workspaceEvents(request, result.body) : result.body;
     return new Response(stream, {
       status: result.status,
       headers: responseHeaders,

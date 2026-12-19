@@ -93,13 +93,6 @@ export const findAttachments = async (page: Page) => {
   if (href === null) {
     throw new Error("Missing image download");
   }
-  await page.getByRole("button", { name: "Channel images" }).click();
-  const gallery = page.getByRole("dialog", { name: "Channel images" });
-  await expect(
-    gallery.getByRole("link", { name: "Download flowers.jpg" })
-  ).toHaveAttribute("href", href);
-  await expect(gallery.getByRole("link", { name: /mp4|csv/u })).toHaveCount(0);
-  await page.keyboard.press("Escape");
   const url = new URL(href, page.url());
   const anonymous = await fetch(url);
   expect(anonymous.status).toBe(401);

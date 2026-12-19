@@ -324,6 +324,13 @@ it("creates a Board with only the Slack mirror and no direct channel", async () 
   expect(adapter).not.toContain("sparka");
   const sync = await file("integrations/worker/lib/board/sync.ts").text();
   expect(sync).toContain("slackSync");
+  expect(await file("integrations/board-ui.ts").text()).toContain(
+    "./slack-delivery"
+  );
+  expect(await file("integrations/slack-delivery.tsx").exists()).toBe(true);
+  expect(await file("app/api/workspace/slack-delivery/route.ts").exists()).toBe(
+    true
+  );
   expect(sync).not.toContain("githubSync");
   const env = await file(".env.example").text();
   expect(env).toContain("BOARD_SLACK_BOT_TOKEN");
@@ -568,6 +575,12 @@ it("creates a Board with Search and viewers and replays the worker and migration
       ).text();
       expect(providers.includes("githubSync")).toBe(sync);
       expect(providers).not.toContain("slackSync");
+      expect(await file("integrations/slack-delivery.tsx").exists()).toBe(
+        false
+      );
+      expect(
+        await file("app/api/workspace/slack-delivery/route.ts").exists()
+      ).toBe(false);
       expect(manifest.dependencies?.["@chat-adapter/slack"]).toBeUndefined();
       expect(env).not.toContain("BOARD_SLACK_");
       expect(await file("integrations/worker/hosting/sync.ts").exists()).toBe(
@@ -650,20 +663,11 @@ it("creates a Board with Search and viewers and replays the worker and migration
     "--yes",
   ]);
   expect(await exists(picker)).toBe(false);
-  const gallery = "chatjs/plugins/image-gallery";
-  expect(await exists(`${gallery}/gallery-tile.tsx`)).toBe(false);
-  await run(minimal, ["node", cliEntry, "add", "image-gallery", "--yes"]);
-  expect(await exists(`${gallery}/gallery-tile.tsx`)).toBe(true);
-  expect(await exists(`${gallery}/channel-gallery.tsx`)).toBe(true);
-  expect(await exists(`${gallery}/image-gallery-schema.ts`)).toBe(false);
-  expect(await exists("app/(chat)/gallery/page.tsx")).toBe(false);
-  expect(await exists("chatjs/plugins/image-viewer/image-modal.tsx")).toBe(
-    false
+  await rejects(
+    run(minimal, ["node", cliEntry, "add", "image-gallery", "--yes"]),
+    /image-gallery has no integration for Board/u
   );
-  await run(minimal, ["bun", "run", "test:types"]);
-  await run(minimal, ["node", cliEntry, "remove", "image-gallery", "--yes"]);
-  expect(await exists(`${gallery}/gallery-tile.tsx`)).toBe(false);
-  expect(await exists(`${gallery}/gallery-tile.css`)).toBe(false);
+  expect(await exists("chatjs/plugins/image-gallery/app-ui.ts")).toBe(false);
   await verifyFileViewers(
     minimal,
     cliEntry,

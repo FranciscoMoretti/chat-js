@@ -48,6 +48,11 @@
       "src/navigation.ts",
       "src/sign-out.ts"
     ],
+    "device-notifications": [
+      "integrations/board/app-ui.ts",
+      "integrations/board/device-notifications.tsx",
+      "integrations/board/notifications.ts"
+    ],
     "feedback": [
       "integrations/board/adapters/app/api/feedback/route.ts",
       "integrations/board/app-ui.ts",
@@ -106,9 +111,6 @@
       "src/signed-out.tsx"
     ],
     "image-gallery": [
-      "integrations/board/app-ui.ts",
-      "integrations/board/channel-gallery.tsx",
-      "integrations/board/channel-images.ts",
       "integrations/conversation/adapters/agent/hooks/image-gallery.ts",
       "integrations/conversation/adapters/app/(chat)/gallery/page.tsx",
       "integrations/conversation/app-ui.ts",
@@ -246,6 +248,7 @@
       "src/ui/sidebar-projects.tsx",
       "src/use-projects.ts"
     ],
+    "reactions": ["integrations/board/app-ui.ts", "integrations/board/reactions.tsx"],
     "search": [
       "integrations/board/app-ui.ts",
       "integrations/board/board-search.tsx",

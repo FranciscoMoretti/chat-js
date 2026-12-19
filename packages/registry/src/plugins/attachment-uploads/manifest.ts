@@ -11,6 +11,7 @@ export const attachmentUploadsItem = definePluginItem(
     description:
       "User attachment picker, camera, paste/drop, preprocessing and upload endpoint",
     name: "attachment-uploads",
+    preview: "sample",
     title: "Attachment uploads",
     integration: "conversation",
   },
@@ -23,8 +24,10 @@ export const attachmentUploadsItem = definePluginItem(
 export const boardAttachmentUploadsItem = definePluginItem(
   {
     name: "attachment-uploads",
+    preview: "sample",
     title: "Attachment uploads",
     integration: "board",
+    boardPreview: "thread",
     description: "Pick, paste or drop files into Board channels and threads.",
     registryDependencies: ["button"],
   },

@@ -1,8 +1,9 @@
 import { mentionedActors } from "@vercel/board/schemas";
 import { z } from "zod";
-import type { WorkspaceSettings } from "./settings";
-import type { BoardClient } from "@/components/board/client";
-import { boardHref } from "@/components/board/location";
+import type { ComponentProps } from "react";
+import type { BoardLiveEvents } from "@/components/board-slots";
+
+type Events = ComponentProps<typeof BoardLiveEvents>;
 
 export const notificationKey = (userId: string) =>
   `board.notifications.enabled:${userId}`;
@@ -35,7 +36,7 @@ const eventSchema = z.object({
 });
 
 type BoardEvent = z.infer<typeof eventSchema>;
-type Preferences = WorkspaceSettings["profile"]["notifications"];
+type Preferences = z.infer<typeof settings>["profile"]["notifications"];
 
 const titles = {
   mentions: "You were mentioned",
@@ -79,7 +80,12 @@ export const recordNotice = (stored: string | null, cursor: string) => {
     ? null
     : JSON.stringify([cursor, ...seen].slice(0, recentLimit));
 };
-const deliver = (event: BoardEvent, userId: string, title: string) => {
+const deliver = (
+  event: BoardEvent,
+  userId: string,
+  title: string,
+  messageHref: Events["messageHref"]
+) => {
   if (document.hasFocus() || !deviceNotificationsEnabled(userId)) {
     return;
   }
@@ -96,18 +102,13 @@ const deliver = (event: BoardEvent, userId: string, title: string) => {
   notification.addEventListener("click", () => {
     notification.close();
     window.focus();
-    const { channel, re, id } = event.message;
-    window.location.assign(
-      boardHref({ view: "channel", channel, thread: re ?? id })
-    );
+    window.location.assign(messageHref(event.message));
   });
 };
 
 export const notifyBoardEvent = async (
   data: string,
-  userId: string,
-  actor: string,
-  board: Pick<BoardClient, "thread">,
+  { userId, actor, loadThread, messageHref }: Omit<Events, "subscribe">,
   signal: AbortSignal
 ) => {
   if (document.hasFocus() || !deviceNotificationsEnabled(userId)) {
@@ -136,7 +137,7 @@ export const notifyBoardEvent = async (
     }
     const { message } = event;
     if (topic === "replies" && message.re !== null) {
-      const thread = await board.thread(message.re, signal);
+      const thread = await loadThread(message.re, signal);
       if (
         thread.message.by.actor !== actor &&
         !thread.replies.some(
@@ -148,7 +149,7 @@ export const notifyBoardEvent = async (
     }
     const send = () => {
       if (!signal.aborted) {
-        deliver(event, userId, titles[topic]);
+        deliver(event, userId, titles[topic], messageHref);
       }
     };
     if ("locks" in navigator) {

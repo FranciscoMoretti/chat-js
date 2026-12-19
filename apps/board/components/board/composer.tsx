@@ -1,11 +1,17 @@
 "use client";
 
+import { TaskOptions } from "./task-options";
+import { parseLabels } from "./labels";
+import { selectStyle } from "./filters";
 import { BoardSchedules } from "./schedules";
 import { startTransition, useRef } from "react";
 import { Clock, ListTodo } from "@/components/app-icons";
 import { expandMentions } from "../../lib/workspace/mentions";
 import { useBoardMentions } from "./mentions";
-import { BoardAttachmentControls } from "@/components/board-slots";
+import {
+  BoardAttachmentControls,
+  BoardDeliveryControls,
+} from "@/components/board-slots";
 import { useBoardDraft } from "./drafts";
 import { Composer } from "@/components/composer/composer";
 import { Button } from "@/components/ui/button";
@@ -38,113 +44,72 @@ const ComposerStatus = ({
   );
 };
 
-export const BoardComposer = ({
+const ComposerOptions = ({
+  draft,
+  edit,
+  task,
   board,
-  channel,
-  channelName,
+  update,
+  send,
   thread,
-  readOnly,
-  onSent,
 }: {
   board: BoardClient;
-  channel: string;
-  channelName?: string;
+  task: boolean;
   thread?: string;
-  readOnly: boolean;
-  onSent: () => void;
-}) => {
-  const { draft, edit, update } = useBoardDraft(channel, thread);
-  const { files, busy, task, scheduling, sendAt, boardOnly } = draft;
-  const target = useRef<HTMLDivElement>(null);
-
-  const mentions = useBoardMentions(
-    board,
-    draft.text,
-    draft.mentions,
-    (text, selected) => {
-      edit({ text, mentions: selected ?? draft.mentions });
-    }
-  );
-  const send = async () => {
-    if (busy || readOnly) {
-      return;
-    }
-    const attempt = draft.attempt ?? {
-      id: crypto.randomUUID(),
-      uploaded: new Map<File, string>(),
-    };
-    update({ attempt, error: undefined, busy: true });
-    try {
-      const { id, uploaded } = attempt;
-      const results = await Promise.allSettled(
-        files.map(async (file) => {
-          const existing = uploaded.get(file);
-          if (existing !== undefined) {
-            return existing;
-          }
-          const attachment = await board.upload(file);
-          uploaded.set(file, attachment.id);
-          return attachment.id;
-        })
-      );
-      const attachments = results.map((result) => {
-        if (result.status === "rejected") {
-          if (result.reason instanceof Error) {
-            throw result.reason;
-          }
-          throw new Error("Board could not upload this attachment.");
-        }
-        return result.value;
-      });
-      const destination = thread === undefined ? { channel } : { re: thread };
-      const input = {
-        id,
-        text: expandMentions(draft.text.trim(), draft.mentions),
-        attachments,
-        noSync: boardOnly,
-      };
-      if (scheduling) {
-        await board.schedule(destination, input, {
-          at: new Date(sendAt).toISOString(),
-        });
-      } else if (task) {
-        await board.createTask(destination, input);
-      } else {
-        await board.post(destination, input);
-      }
-      update();
-      onSent();
-    } catch (error) {
-      update({
-        busy: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Board could not send this message.",
-      });
-    }
-  };
-
+  send: () => Promise<void>;
+} & ReturnType<typeof useBoardDraft>) => {
+  const { busy, scheduling, sendAt } = draft;
   return (
-    <div
-      ref={target}
-      className="relative shrink-0 px-4 pt-2 pb-4"
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          mentions.close();
-        }
-      }}
-      data-testid={thread === undefined ? "channel-composer" : "reply-composer"}
-    >
-      {!readOnly && (
-        <BoardSchedules
-          board={board}
-          channel={channel}
-          thread={thread}
-          onChanged={onSent}
+    <>
+      {task && (
+        <fieldset
+          disabled={busy}
+          className="mb-2 flex min-w-0 flex-wrap items-center gap-2 text-xs"
+        >
+          <span className="font-medium">Task</span>
+          <TaskOptions
+            board={board}
+            fields={draft.fields ?? {}}
+            change={(fields) => {
+              edit({ fields });
+            }}
+          />
+        </fieldset>
+      )}
+      {draft.labels !== undefined && (
+        <Input
+          className="mb-2"
+          aria-label="Message labels"
+          disabled={busy}
+          placeholder="priority=high, team=design"
+          value={draft.labels}
+          onChange={(event) => {
+            edit({ labels: event.target.value });
+          }}
         />
       )}
-      {mentions.menu}
+      {Boolean(draft.error) && draft.attempt && (
+        <div className="flex items-center gap-2 text-xs">
+          Unsent · {draft.attempt.uploaded.size} uploaded
+          <Button
+            size="sm"
+            onClick={() => {
+              startTransition(send);
+            }}
+          >
+            Retry
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              update();
+            }}
+          >
+            Discard
+          </Button>
+        </div>
+      )}
       {scheduling && (
         <div className="mb-2 space-y-1">
           <div className="flex items-center gap-2 text-sm">
@@ -158,6 +123,58 @@ export const BoardComposer = ({
                 edit({ sendAt: event.target.value });
               }}
             />
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {[1, 24].map((hours) => (
+              <Button
+                key={hours}
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const date = new Date(Date.now() + hours * 3_600_000);
+                  edit({
+                    sendAt: new Date(
+                      date.getTime() - date.getTimezoneOffset() * 60_000
+                    )
+                      .toISOString()
+                      .slice(0, 16),
+                  });
+                }}
+              >
+                In {hours === 1 ? "1 hour" : "24 hours"}
+              </Button>
+            ))}
+            <select
+              aria-label="Repeat"
+              className={selectStyle}
+              value={draft.every ?? ""}
+              onChange={(event) => {
+                edit({ every: event.target.value || undefined, times: 3 });
+              }}
+            >
+              <option value="">Once</option>
+              <option value="24h">Every 24 hours</option>
+              <option value="168h">Every week</option>
+            </select>
+            {draft.every !== undefined && (
+              <label>
+                <input
+                  className="w-14 rounded border p-1"
+                  type="number"
+                  min="2"
+                  max="52"
+                  value={draft.times}
+                  onChange={(event) => {
+                    edit({ times: Number(event.target.value) });
+                  }}
+                />
+                sends
+              </label>
+            )}
+            <span>
+              {sendAt && `Next send ${new Date(sendAt).toLocaleString()} · `}
+              {new Intl.DateTimeFormat().resolvedOptions().timeZone}
+            </span>
           </div>
           {thread !== undefined && (
             <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
@@ -184,14 +201,297 @@ export const BoardComposer = ({
           )}
         </div>
       )}
+    </>
+  );
+};
+const LabelsButton = ({
+  draft,
+  edit,
+}: Pick<ReturnType<typeof useBoardDraft>, "draft" | "edit">) => (
+  <Button
+    type="button"
+    size="icon-sm"
+    aria-label="Add labels"
+    variant={draft.labels === undefined ? "ghost" : "secondary"}
+    disabled={draft.busy}
+    onClick={() => {
+      edit({ labels: draft.labels === undefined ? "" : undefined });
+    }}
+  >
+    #
+  </Button>
+);
+const ComposeMode = ({
+  draft,
+  edit,
+  task,
+  canToggle,
+}: { task: boolean; canToggle: boolean } & Pick<
+  ReturnType<typeof useBoardDraft>,
+  "draft" | "edit"
+>) => {
+  const { busy, scheduling } = draft;
+  return (
+    <>
+      {canToggle && (
+        <Button
+          type="button"
+          variant={task ? "secondary" : "ghost"}
+          size="icon-sm"
+          aria-label="Create task"
+          aria-pressed={task}
+          disabled={busy || scheduling}
+          onClick={() => {
+            edit({ task: !task });
+          }}
+        >
+          <ListTodo />
+        </Button>
+      )}
+      <Button
+        type="button"
+        variant={scheduling ? "secondary" : "ghost"}
+        size="icon-sm"
+        aria-label="Schedule message"
+        aria-pressed={scheduling}
+        disabled={busy || task}
+        onClick={() => {
+          edit({ scheduling: !scheduling });
+        }}
+      >
+        <Clock />
+      </Button>
+    </>
+  );
+};
+export const useComposition = ({
+  board,
+  channel,
+  thread,
+  readOnly,
+  onSent,
+  state,
+  queue = false,
+}: {
+  board: BoardClient;
+  channel: string;
+  thread?: string;
+  readOnly: boolean;
+  onSent: () => void;
+  state: ReturnType<typeof useBoardDraft>;
+  queue?: boolean;
+}) => {
+  const { draft, edit, update } = state;
+  const { files, busy, scheduling, sendAt, boardOnly } = draft;
+  const task = queue || draft.task;
+  const body = queue
+    ? [draft.title?.trim(), draft.text.trim()].filter(Boolean).join("\n\n")
+    : draft.text.trim();
+  const disabled =
+    busy ||
+    readOnly ||
+    (queue && ((draft.title?.trim() ?? "") === "" || body.length > 10_000));
+  const sending = useRef(false);
+  const target = useRef<HTMLDivElement>(null);
+
+  const mentions = useBoardMentions(
+    board,
+    draft.text,
+    draft.mentions,
+    (text, selected) => {
+      edit({ text, mentions: selected ?? draft.mentions });
+    }
+  );
+  const send = async () => {
+    if (disabled || sending.current) {
+      return;
+    }
+    sending.current = true;
+    const attempt = draft.attempt ?? {
+      id: crypto.randomUUID(),
+      uploaded: new Map<File, string>(),
+    };
+    update({ attempt, error: undefined, busy: true });
+    try {
+      const labels = parseLabels(draft.labels);
+      const { id, uploaded } = attempt;
+      const results = await Promise.allSettled(
+        files.map(async (file) => {
+          const existing = uploaded.get(file);
+          if (existing !== undefined) {
+            return existing;
+          }
+          const attachment = await board.upload(file);
+          uploaded.set(file, attachment.id);
+          return attachment.id;
+        })
+      );
+      const attachments = results.map((result) => {
+        if (result.status === "rejected") {
+          if (result.reason instanceof Error) {
+            throw result.reason;
+          }
+          throw new Error("Board could not upload this attachment.");
+        }
+        return result.value;
+      });
+      const destination = thread === undefined ? { channel } : { re: thread };
+      const input = {
+        id,
+        text: expandMentions(body, draft.mentions),
+        attachments,
+        noSync: boardOnly,
+        labels,
+      };
+      if (scheduling) {
+        await board.schedule(destination, input, {
+          at: new Date(sendAt).toISOString(),
+          every: draft.every,
+          times: draft.every === undefined ? undefined : draft.times,
+        });
+      } else if (task) {
+        await board.createTask(destination, input, draft.fields);
+      } else {
+        await board.post(destination, input);
+      }
+      update();
+      onSent();
+    } catch (error) {
+      update({
+        busy: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Board could not send this message.",
+      });
+    }
+    sending.current = false;
+  };
+
+  const options = (
+    <>
+      {" "}
+      <ComposerOptions
+        board={board}
+        draft={draft}
+        edit={edit}
+        update={update}
+        task={task && !queue}
+        send={send}
+        thread={thread}
+      />
       <ComposerStatus readOnly={readOnly} error={draft.error} />
+    </>
+  );
+  const attachments = files.length > 0 && (
+    <div className="flex flex-wrap gap-2 px-2">
+      {files.map((file, index) => (
+        <DraftBoardAttachment
+          key={`${file.name}-${file.size}-${index}`}
+          file={file}
+          onRemove={() => {
+            if (busy) {
+              return;
+            }
+            edit({ files: files.filter((_, i) => i !== index) });
+          }}
+        />
+      ))}
+    </div>
+  );
+  const tools = !readOnly && (
+    <div className="flex min-w-0 items-center gap-1">
+      <BoardAttachmentControls
+        target={target}
+        disabled={busy}
+        count={files.length}
+        maxFiles={boardFileCount}
+        maxBytes={board.fileLimit}
+        onFiles={(added, error) => {
+          if (added.length === 0) {
+            update({ error });
+            return;
+          }
+          edit({ files: [...files, ...added], error });
+        }}
+      />
+      <LabelsButton draft={draft} edit={edit} />
+      {!queue && (
+        <ComposeMode
+          draft={draft}
+          edit={edit}
+          task={task}
+          canToggle={thread === undefined}
+        />
+      )}
+      <BoardDeliveryControls
+        channel={channel}
+        thread={thread}
+        disabled={busy}
+        boardOnly={boardOnly}
+        onBoardOnlyChange={(value) => {
+          edit({ boardOnly: value });
+        }}
+      />
+    </div>
+  );
+  return {
+    target,
+    mentions,
+    options,
+    send,
+    attachments,
+    tools,
+    disabled,
+    tooLong: body.length > 10_000,
+  };
+};
+export const BoardComposer = ({
+  board,
+  channel,
+  channelName,
+  thread,
+  readOnly,
+  onSent,
+}: {
+  board: BoardClient;
+  channel: string;
+  channelName?: string;
+  thread?: string;
+  readOnly: boolean;
+  onSent: () => void;
+}) => {
+  const state = useBoardDraft(channel, thread);
+  const { draft } = state;
+  const { files, busy, scheduling, sendAt } = draft;
+  const placeholder =
+    channelName === undefined ? "Reply to thread…" : `Message #${channelName}…`;
+  const { target, mentions, options, send, attachments, tools } =
+    useComposition({ board, channel, thread, readOnly, onSent, state });
+  return (
+    <div
+      ref={target}
+      className="relative shrink-0 px-4 pt-2 pb-4"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          mentions.close();
+        }
+      }}
+      data-testid={thread === undefined ? "channel-composer" : "reply-composer"}
+    >
+      {!readOnly && (
+        <BoardSchedules
+          board={board}
+          channel={channel}
+          thread={thread}
+          onChanged={onSent}
+        />
+      )}
+      {mentions.menu}
+      {options}
       <Composer
         label={thread === undefined ? "Message" : "Reply"}
-        placeholder={
-          channelName === undefined
-            ? "Reply to thread…"
-            : `Message #${channelName}…`
-        }
+        placeholder={draft.task ? "Describe the task…" : placeholder}
         draft={draft.text}
         editorRef={mentions.editor}
         onEditorKeyDown={mentions.handleEditorKeyDown}
@@ -204,84 +504,8 @@ export const BoardComposer = ({
         maxLength={10_000}
         readOnly={readOnly}
         hasAttachments={files.length > 0}
-        attachments={
-          files.length > 0 && (
-            <div className="flex flex-wrap gap-2 px-2">
-              {files.map((file, index) => (
-                <DraftBoardAttachment
-                  key={`${file.name}-${file.size}-${index}`}
-                  file={file}
-                  onRemove={() => {
-                    if (busy) {
-                      return;
-                    }
-                    edit({ files: files.filter((_, i) => i !== index) });
-                  }}
-                />
-              ))}
-            </div>
-          )
-        }
-        tools={
-          !readOnly && (
-            <div className="flex items-center gap-1">
-              <BoardAttachmentControls
-                target={target}
-                disabled={busy}
-                count={files.length}
-                maxFiles={boardFileCount}
-                maxBytes={board.fileLimit}
-                onFiles={(added, error) => {
-                  if (added.length === 0) {
-                    update({ error });
-                    return;
-                  }
-                  edit({ files: [...files, ...added], error });
-                }}
-              />
-              {thread === undefined && (
-                <Button
-                  type="button"
-                  variant={task ? "secondary" : "ghost"}
-                  size="icon-sm"
-                  aria-label="Create task"
-                  aria-pressed={task}
-                  disabled={busy || scheduling}
-                  onClick={() => {
-                    edit({ task: !task });
-                  }}
-                >
-                  <ListTodo />
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant={scheduling ? "secondary" : "ghost"}
-                size="icon-sm"
-                aria-label="Schedule message"
-                aria-pressed={scheduling}
-                disabled={busy || task}
-                onClick={() => {
-                  edit({ scheduling: !scheduling });
-                }}
-              >
-                <Clock />
-              </Button>
-              <Button
-                type="button"
-                variant={boardOnly ? "secondary" : "ghost"}
-                size="sm"
-                aria-pressed={boardOnly}
-                disabled={busy}
-                onClick={() => {
-                  edit({ boardOnly: !boardOnly });
-                }}
-              >
-                Board only
-              </Button>
-            </div>
-          )
-        }
+        attachments={attachments}
+        tools={tools}
       />
     </div>
   );

@@ -4,18 +4,39 @@ import type { Page } from "playwright/test";
 const path = "workspace/docs";
 const url = `/board/c/${path}`;
 export const channelTitle = "Developer guides";
-const settings = (page: Page) =>
-  page.getByRole("button", { name: "Channel settings" });
-const dialog = (page: Page) =>
-  page.getByRole("dialog", { name: "Channel settings" });
+const details = (page: Page) =>
+  page.getByRole("button", { name: /^Channel details for #/u });
+const dialog = (page: Page) => page.getByRole("dialog", { name: /^# /u });
 
 export const verifyChannels = async (owner: Page, member: Page) => {
   await owner.goto(url);
-  await settings(owner).click();
-  await dialog(owner).getByLabel("Display name").fill(channelTitle);
+  await details(owner).click();
+  await dialog(owner)
+    .getByRole("button", { name: "Edit channel name" })
+    .click();
+  await dialog(owner).getByLabel("Channel name").fill(channelTitle);
+  await dialog(owner).getByRole("button", { name: "Save" }).click();
+  await dialog(owner).getByRole("button", { name: "Edit topic" }).click();
   await dialog(owner).getByLabel("Topic").fill("Writing and reviewing docs");
-  await dialog(owner).getByLabel("In my sidebar").selectOption("pinned");
-  await dialog(owner).getByRole("button", { name: "Save changes" }).click();
+  await dialog(owner).getByRole("button", { name: "Save" }).click();
+  await expect(
+    dialog(owner).getByText("Writing and reviewing docs")
+  ).toBeVisible();
+  await expect(
+    dialog(owner).getByRole("button", { name: "Copy channel link" })
+  ).toBeVisible();
+  await owner.keyboard.press("Escape");
+  const actions = (page: Page) =>
+    page.getByRole("button", { name: `Actions for #${channelTitle}` });
+  await actions(owner).click();
+  await owner
+    .getByRole("menuitem", { name: "Pin to top", exact: true })
+    .click();
+  await expect(
+    owner
+      .getByRole("button", { name: channelTitle, exact: true })
+      .locator("svg")
+  ).toBeVisible();
   await expect(
     owner.getByRole("heading", { name: channelTitle })
   ).toBeVisible();
@@ -31,17 +52,26 @@ export const verifyChannels = async (owner: Page, member: Page) => {
   await member.getByRole("button", { name: "Search Board" }).click();
   const filter = member
     .getByRole("dialog", { name: "Search Board" })
-    .getByLabel("Channel");
+    .getByLabel("Channel", { exact: true });
   await expect(filter).toHaveValue(path);
   await expect(filter.locator("option:checked")).toHaveText(`#${channelTitle}`);
+  await filter.selectOption({ label: "All channels" });
+  const search = member.getByRole("dialog", { name: "Search Board" });
+  await search
+    .getByRole("combobox", { name: "Search Board messages" })
+    .fill("Publishing guide");
+  await expect(search.locator("mark").first()).toHaveText(/Publishing guide/iu);
   await member.keyboard.press("Escape");
-  await settings(member).click();
-  await expect(dialog(member).getByLabel("Display name")).toHaveCount(0);
-  await expect(dialog(member).getByLabel("In my sidebar")).toHaveValue(
-    "normal"
-  );
-  await dialog(member).getByLabel("In my sidebar").selectOption("hidden");
-  await dialog(member).getByRole("button", { name: "Save changes" }).click();
+  await details(member).click();
+  await expect(
+    dialog(member).getByRole("button", { name: /^Edit/u })
+  ).toHaveCount(0);
+  await member.keyboard.press("Escape");
+  await actions(member).click();
+  await expect(
+    member.getByRole("menuitem", { name: "Pin to top", exact: true })
+  ).toBeVisible();
+  await member.getByRole("menuitem", { name: "Hide from sidebar" }).click();
   await expect(member.getByText("Hidden channels (1)")).toBeVisible();
   await member.reload();
   await expect(member.getByText("Hidden channels (1)")).toBeVisible();
@@ -76,7 +106,9 @@ export const verifyChannels = async (owner: Page, member: Page) => {
   await expect(
     owner.getByRole("button", { name: channelTitle, exact: true })
   ).toBeVisible();
-  await settings(owner).click();
-  await expect(dialog(owner).getByLabel("In my sidebar")).toHaveValue("pinned");
+  await actions(owner).click();
+  await expect(
+    owner.getByRole("menuitem", { name: "Unpin from top" })
+  ).toBeVisible();
   await owner.keyboard.press("Escape");
 };

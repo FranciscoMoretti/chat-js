@@ -3,6 +3,7 @@ import { definePluginItem } from "../define-item";
 export const desktopItem = definePluginItem(
   {
     name: "desktop",
+    boardPreview: "desktop",
     icon: "setup/electron",
     description:
       "Electron authentication, browser handoff and renderer integration",

@@ -12,7 +12,7 @@ const change = z.discriminatedUnion("action", [
       mentions: z.boolean(),
       replies: z.boolean(),
       tasks: z.boolean(),
-    }),
+    }).optional(),
   }),
   z.strictObject({
     action: z.enum(["invite", "revoke"]),

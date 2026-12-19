@@ -1,3 +1,4 @@
+import { matchesLabel } from "../../../board/components/board/labels";
 import { channelChange } from "../../../board/lib/workspace/channel";
 import type { ChannelChange } from "../../../board/lib/workspace/channel";
 import type {
@@ -270,40 +271,54 @@ const updateHeldTask = ({
   }
 };
 
-const matching = (query: URLSearchParams, message: MessageView) => {
+const matching = (
+  query: URLSearchParams,
+  message: MessageView,
+  root?: MessageView
+) => {
   const channel = query.get("channel");
   const text = query.get("text")?.toLowerCase();
-  const from = query.get("from");
+  const from = query.get("by") ?? query.get("from");
   return (
-    (channel === null || channel === message.channel) &&
+    (channel === null ||
+      channel === message.channel ||
+      (channel.endsWith("/") && message.channel.startsWith(channel))) &&
     (text === undefined || message.text.toLowerCase().includes(text)) &&
     (from === null ||
       message.by.actor === from ||
       message.author?.handle === from) &&
-    query.getAll("label").every((label) => {
-      const [key, value] = label.split("=");
-      return (
-        key !== undefined &&
-        Object.hasOwn(message.labels, key) &&
-        (value === undefined || message.labels[key] === value)
-      );
-    })
+    query
+      .getAll("label")
+      .every((label) => matchesLabel(label, message.labels, root?.labels))
   );
 };
 
+const directory = () =>
+  Response.json(
+    fixtures.actors.map(({ id, name, handle }) =>
+      handle === "agent"
+        ? { actor: id, name: "Agent", handle: "agent", kind: "agent" }
+        : { actor: id, name, handle, kind: "person" }
+    )
+  );
 export const createBoardFixtureTransport = ({
   readOnly,
   rejectReplies,
+  historySize = 0,
   searchPageSize,
 }: Readonly<{
   readOnly: boolean;
   rejectReplies: boolean;
+  historySize?: number;
   searchPageSize?: number;
 }>) => {
   const identity: Me = readOnly
     ? { ...fixtures.identity, can: { "workspace/": ["read"] } }
     : fixtures.identity;
-  let unread = 1;
+  const inbox = new Map<string, { unread: number; snoozed: string | null }>([
+    [fixtures.decision, { unread: 1, snoozed: null }],
+  ]);
+  const follows = new Map<string, { channel: string } | { thread: string }>();
   const messages = new Map(
     fixtures.messages.map((message) => [message.id, message])
   );
@@ -415,6 +430,10 @@ export const createBoardFixtureTransport = ({
     return message;
   };
 
+  for (let n = 1; n <= historySize; n += 1) {
+    writeMessage(postInput.parse({ text: `Channel update ${n}` }), identity);
+  }
+
   const readEvents = (request: Request, params: URLSearchParams) => {
     if (request.headers.get("accept") !== "text/event-stream") {
       const after = Number(params.get("after") ?? 0);
@@ -494,6 +513,8 @@ export const createBoardFixtureTransport = ({
         const current = message.task?.state;
         return (
           current !== undefined &&
+          (!params.has("owner") || params.get("owner") === message.task?.by) &&
+          (!params.has("for") || params.get("for") === message.task?.for) &&
           Number(message.id) > after &&
           matching(params, message) &&
           (state === "all" ||
@@ -517,7 +538,7 @@ export const createBoardFixtureTransport = ({
         all.some(
           (one) =>
             (one.id === message.id || one.re === message.id) &&
-            matching(params, one)
+            matching(params, one, message)
         )
       )
       // The SDK pages by the most recent post in each thread, including replies.
@@ -541,36 +562,43 @@ export const createBoardFixtureTransport = ({
     };
   };
 
-  const readInbox = (all: MessageView[]) => {
-    const first = messages.get(fixtures.decision);
-    if (!first || first.deleted) {
-      return Response.json({
-        items: [],
-        older: null,
-        cursor: "0",
-        unread: 0,
-      });
-    }
-    const last =
-      all.findLast((message) => message.re === first.id && !message.deleted) ??
-      first;
-    const item = {
-      first,
-      last,
-      thread: first.id,
-      reader: identity.actor,
-      message: null,
-      unread,
-      reasons: ["thread"],
-      snoozed: null,
-      at: last.createdAt,
-      version: last.version,
-    };
+  const readInbox = (all: MessageView[], params: URLSearchParams) => {
+    const entries = [...inbox].flatMap(([id, state]) => {
+      const first = messages.get(id);
+      if (!first || first.deleted) {
+        return [];
+      }
+      if (state.snoozed !== null && Date.parse(state.snoozed) <= Date.now()) {
+        state.snoozed = null;
+      }
+      const last =
+        all.findLast((message) => message.re === id && !message.deleted) ??
+        first;
+      return [
+        {
+          first,
+          last,
+          thread: first.re ?? id,
+          reader: identity.actor,
+          message: first.re === null ? null : id,
+          ...state,
+          reasons: ["thread"],
+          at: last.createdAt,
+          version: last.version,
+        },
+      ];
+    });
     return Response.json({
-      items: [item],
+      items: entries.filter(
+        (item) =>
+          (item.snoozed !== null) === params.has("snoozed") &&
+          (!params.has("unread") || item.unread > 0) &&
+          (!params.has("read") || !item.unread)
+      ),
       older: null,
       cursor: String(cursor),
-      unread,
+      unread: entries.filter((item) => item.snoozed === null && item.unread > 0)
+        .length,
     });
   };
 
@@ -587,8 +615,10 @@ export const createBoardFixtureTransport = ({
     }
     const all = [...messages.values()];
     const roots = all.filter(({ re, deleted }) => re === null && !deleted);
-    const thread = /^\/messages\/(?<id>\d+)$/u.exec(key)?.groups?.id;
-    const root = messages.get(thread ?? "");
+    const thread = key.slice("/messages/".length);
+    const root = key.startsWith("/messages/")
+      ? messages.get(thread)
+      : undefined;
     if (root) {
       return Response.json({
         message: root,
@@ -601,19 +631,16 @@ export const createBoardFixtureTransport = ({
         return Response.json(fixtures.discovery);
       }
       case "/me/inbox": {
-        return readInbox(all);
+        return readInbox(all, params);
+      }
+      case "/me/inbox/follows": {
+        return Response.json({ follows: [...follows.values()], older: null });
       }
       case "/me": {
         return Response.json(identity);
       }
       case "/members": {
-        return Response.json(
-          fixtures.actors.map(({ id, name, handle }) =>
-            handle === "agent"
-              ? { actor: id, name: "Agent", handle: "agent", kind: "agent" }
-              : { actor: id, name, handle, kind: "person" }
-          )
-        );
+        return directory();
       }
       case "/actors": {
         return Response.json({ actors: fixtures.actors });
@@ -626,7 +653,9 @@ export const createBoardFixtureTransport = ({
       }
       case "/messages": {
         return Response.json({
-          messages: all.filter((one) => matching(params, one)),
+          messages: all.filter((one) =>
+            matching(params, one, messages.get(one.re ?? ""))
+          ),
           cursor: String(cursor),
         });
       }
@@ -966,20 +995,62 @@ export const createBoardFixtureTransport = ({
     return Response.json({ message }, { status: 201 });
   };
 
+  const changeInbox = async (request: Request, key: string) => {
+    if (key === "/me/inbox/follow" || key === "/me/inbox/unfollow") {
+      const target = await parseRequest(
+        request,
+        z.union([
+          z.object({ channel: z.string() }),
+          z.object({ thread: z.string() }),
+        ])
+      );
+      if (key.endsWith("/follow")) {
+        follows.set(JSON.stringify(target), target);
+      } else {
+        follows.delete(JSON.stringify(target));
+      }
+      return Response.json({});
+    }
+    {
+      const change = await parseRequest(
+        request,
+        z.object({
+          id: z.string(),
+          unread: z.boolean().optional(),
+          until: z.string().nullable().optional(),
+        })
+      );
+      const state = inbox.get(change.id) ?? { unread: 1, snoozed: null };
+      if (change.unread !== undefined) {
+        state.unread = Number(change.unread);
+      }
+      if (change.until !== undefined) {
+        state.snoozed = change.until;
+      }
+      if (key.endsWith("/remove")) {
+        inbox.delete(change.id);
+      } else {
+        inbox.set(change.id, state);
+      }
+      return Response.json({});
+    }
+  };
   const write = async (request: Request, key: string): Promise<Response> => {
     const by = identity;
     if (key === "/channel-settings") {
       const change = channelChange.parse(await request.json());
-      preferences.set(change.path, change);
+      const previous = preferences.get(change.path);
+      preferences.set(change.path, {
+        ...previous,
+        ...change,
+        details: change.details
+          ? { name: "", topic: "", ...previous?.details, ...change.details }
+          : previous?.details,
+      });
       return Response.json({ saved: true });
     }
-    if (key === "/me/inbox/read") {
-      const change = await parseRequest(
-        request,
-        z.object({ unread: z.boolean() })
-      );
-      unread = change.unread ? 1 : 0;
-      return Response.json({});
+    if (key.startsWith("/me/inbox")) {
+      return await changeInbox(request, key);
     }
     if (key.endsWith("/typing")) {
       return Response.json({ targets: [] });
@@ -1085,6 +1156,18 @@ export const createBoardFixtureTransport = ({
   };
   return {
     request,
+    sampleThread: (text: string) => {
+      const author = fixtures.actors.find(({ handle }) => handle === "ada");
+      if (!author) {
+        throw new Error("Missing Board sample author");
+      }
+      return writeMessage(postInput.parse({ id: `sample:${text}`, text }), {
+        ...identity,
+        ...author,
+        actor: author.id,
+        principal: author.id,
+      }).id;
+    },
     fileUrl: (id: string) => {
       const blob = uploaded.get(id);
       if (!blob) {

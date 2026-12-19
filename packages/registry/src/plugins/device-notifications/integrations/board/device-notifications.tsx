@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore, useTransition } from "react";
-import { deviceNotificationsEnabled, notificationKey } from "@/lib/workspace/notifications";
+import { deviceNotificationsEnabled, notificationKey } from "./notifications";
 import { Button } from "@/components/ui/button";
 
 const listen = (refresh: () => void) => {
@@ -18,12 +18,14 @@ export const DeviceNotifications = ({ userId }: { userId: string }) => {
   const enabled = useSyncExternalStore(
     listen,
     () => deviceNotificationsEnabled(userId),
-    () => false,
+    () => false
   );
   const toggle = async () => {
     try {
       if (!enabled && (await Notification.requestPermission()) !== "granted") {
-        setError("Allow notifications for this site in your browser or system settings.");
+        setError(
+          "Allow notifications for this site in your browser or system settings."
+        );
         return;
       }
       localStorage.setItem(key, String(!enabled));

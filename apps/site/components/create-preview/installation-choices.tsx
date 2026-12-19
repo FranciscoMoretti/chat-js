@@ -1,6 +1,6 @@
 "use client";
 
-import { Info, Puzzle } from "lucide-react";
+import { CircleAlert, Info, Puzzle } from "lucide-react";
 import { pluginIcons } from "./plugin-icons";
 import {
   catalogItemAddress,
@@ -19,12 +19,13 @@ import {
   PopoverTitle,
   PopoverDescription,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/popover";
-import { SetupTile, setupTileGrid, setupTileControl } from "./setup-tile";
+import { SetupTile, setupTileGrid } from "./setup-tile";
 import { SetupProviderMark } from "./setup-provider-mark";
 import { CapabilityRow } from "./capability-row";
 import { useInstallation } from "./installation-provider";
 import { setupActions } from "./setup-guidance";
 import type { ConfigureSetup } from "./setup-guidance";
+import { PluginPreviewButton } from "./preview-controls";
 import { pluginPreviewLabel } from "./preview-capabilities";
 
 const requiresChatjs = (
@@ -94,10 +95,9 @@ const FeatureIcon = ({
       ? (pluginIcons[definition.id] ?? Puzzle)
       : undefined;
   return Icon === undefined ? null : (
-    <Icon
-      aria-hidden="true"
-      className="text-muted-foreground size-4 shrink-0"
-    />
+    <span className="create-choice-controls">
+      <Icon aria-hidden="true" className="text-muted-foreground size-4" />
+    </span>
   );
 };
 
@@ -215,7 +215,11 @@ export const FeatureChoices = ({
               }
               aria-label={`About ${item.title}`}
             >
-              <Info className="size-3.5" />
+              {actions.length > 0 ? (
+                <CircleAlert className="size-3.5 text-amber-700 dark:text-amber-400" />
+              ) : (
+                <Info className="size-3.5" />
+              )}
             </PopoverTrigger>
             <PopoverContent side="right" className="w-64">
               <PopoverHeader>
@@ -224,6 +228,20 @@ export const FeatureChoices = ({
               </PopoverHeader>
               {dependency !== null && <p className="text-xs">{dependency}</p>}
               <p className="text-muted-foreground text-xs">{previewLabel}</p>
+              {onConfigureSetup &&
+                actions.map((action) => (
+                  <Button
+                    key={action.destination}
+                    variant="link"
+                    size="sm"
+                    className="h-auto justify-start p-0 text-xs"
+                    onClick={() => {
+                      onConfigureSetup(action.destination);
+                    }}
+                  >
+                    {action.label}
+                  </Button>
+                ))}
             </PopoverContent>
           </Popover>
         );
@@ -245,7 +263,7 @@ export const FeatureChoices = ({
               caption={setupCaptions[id] ?? "Optional feature"}
               controlId={control.id}
               visual={<SetupProviderMark icon={item.icon} />}
-              control={<Checkbox {...control} className={setupTileControl} />}
+              control={<Checkbox {...control} />}
               action={details}
             />
           );
@@ -256,43 +274,30 @@ export const FeatureChoices = ({
             className="create-choice create-plugin-choice"
             data-selected={checked}
           >
-            <div className="min-w-0 flex-1">
-              <FieldLabel
-                htmlFor={control.id}
-                className="items-center text-sm font-medium after:absolute after:inset-0 after:cursor-pointer"
-              >
-                {icon}
-                {item.title}
-              </FieldLabel>
-              <p
-                hidden={!descriptions}
-                className="create-plugin-description"
-                id={`${control.id}-description`}
-              >
-                {description}
-              </p>
-              {onConfigureSetup &&
-                actions.map((action) => (
-                  <Button
-                    key={action.destination}
-                    variant="link"
-                    size="sm"
-                    className="relative h-auto justify-start p-0 text-xs"
-                    onClick={() => {
-                      onConfigureSetup(action.destination);
-                    }}
-                  >
-                    {action.label}
-                  </Button>
-                ))}
-            </div>
-            {details}
-            <Checkbox
-              {...control}
-              aria-describedby={
-                descriptions ? `${control.id}-description` : undefined
-              }
-            />
+            <FieldLabel
+              htmlFor={control.id}
+              className="min-w-0 items-start text-sm leading-5 font-medium after:absolute after:inset-0 after:cursor-pointer"
+            >
+              {icon}
+              {item.title}
+            </FieldLabel>
+            <span className="create-choice-controls">
+              <PluginPreviewButton item={item} checked={checked} />
+              {details}
+              <Checkbox
+                {...control}
+                aria-describedby={
+                  descriptions ? `${control.id}-description` : undefined
+                }
+              />
+            </span>
+            <p
+              hidden={!descriptions}
+              className="create-plugin-description"
+              id={`${control.id}-description`}
+            >
+              {description}
+            </p>
           </div>
         );
       })}

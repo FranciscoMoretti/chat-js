@@ -1,9 +1,8 @@
 "use client";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { usePreviewControls } from "./preview-controls";
 import { Monitor, Smartphone, ChevronDown, ChevronUp } from "lucide-react";
 import { useIsMobile } from "../../../chat/hooks/use-mobile";
-import { isUiBase } from "../../../../packages/registry/ui-bases";
 import { Preview } from "@/vendor/shadcn-create/components/preview";
 import { HistoryButtons } from "@/vendor/shadcn-create/components/history-buttons";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
@@ -13,7 +12,9 @@ import { useInstallation } from "./installation-provider";
 import { interfaceLabel } from "@/components/create-interfaces";
 import { WorkerPreview } from "./worker-workspace";
 import {
+  boardExamples,
   galleryPreviewScene,
+  galleryPlugin,
   hasVisualPreview,
   previewScenes,
 } from "./preview-capabilities";
@@ -150,18 +151,12 @@ const library = { name: galleryPreviewScene, title: "Library" };
 
 export const CreateSurface = () => {
   const [params, setParams] = useDesignSystemSearchParams();
-  const { resolution, ui } = useInstallation();
-  const [folded, setFolded] = useState(false);
-  const [guest, setGuest] = useState(false);
-  const supported = isUiBase(params.base) && params.template === "next";
+  const { resolution, ui, catalog } = useInstallation();
+  const { folded, setFolded, guest, setGuest, guestEnabled, supported } =
+    usePreviewControls();
   const plugins = resolution?.selection.plugins;
-  const guestEnabled =
-    supported && ui === "chat" && plugins?.includes("guest-chat") === true;
   const galleryEnabled =
-    ui === "chat" && plugins?.includes("image-gallery") === true;
-  if (guest && !guestEnabled) {
-    setGuest(false);
-  }
+    ui === "chat" && plugins?.includes(galleryPlugin) === true;
   const stage = {
     className: "builder-stage create-stage",
     "data-folded": folded,
@@ -199,6 +194,12 @@ export const CreateSurface = () => {
       </main>
     );
   }
+  const desktop =
+    ui === "board" &&
+    params.size <= 100 &&
+    boardExamples(catalog, plugins ?? []).some(
+      ({ example }) => example === "desktop"
+    );
   const scenes = previewScenes[ui];
   const items = galleryEnabled ? [...scenes, library] : scenes;
   const item = items.find(({ name }) => name === params.item) ?? scenes[0];
@@ -237,13 +238,29 @@ export const CreateSurface = () => {
           ))}
         </TabsList>
       </PreviewToolbar>
-      <TabsContent value={item.name} className="builder-surface">
+      <TabsContent
+        value={item.name}
+        className="builder-surface data-[desktop=true]:flex-col"
+        data-desktop={desktop}
+      >
+        {desktop && (
+          <header
+            aria-label="Desktop window preview"
+            className="bg-muted relative flex h-9 shrink-0 items-center justify-center border-b text-xs font-medium"
+          >
+            <span aria-hidden="true" className="absolute start-3 flex gap-1.5">
+              <span className="size-2.5 rounded-full bg-[#fc625d]" />
+              <span className="size-2.5 rounded-full bg-[#fdbc40]" />
+              <span className="size-2.5 rounded-full bg-[#34c749]" />
+            </span>
+            Board
+          </header>
+        )}
         <Preview
           ui={ui}
           item={item.name}
           galleryEnabled={galleryEnabled}
           guest={guest}
-          onGuestChange={setGuest}
         />
       </TabsContent>
     </Tabs>

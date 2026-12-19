@@ -63,7 +63,7 @@ export const CapabilityRow = ({
   >
     <label
       htmlFor={controlId}
-      className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md py-4 ps-4 pe-11 [-webkit-tap-highlight-color:transparent] has-[:disabled]:cursor-default"
+      className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md p-4 [-webkit-tap-highlight-color:transparent] has-[:disabled]:cursor-default"
     >
       <CapabilityVisual id={visualId} category={category} />
       <span className="min-w-0 flex-1">
@@ -110,17 +110,18 @@ export const CapabilityRow = ({
           </span>
         )}
       </span>
-      {control ?? (
-        <Checkbox
-          id={controlId}
-          nativeButton
-          render={<button aria-label={controlLabel} type="button" />}
-          className="absolute! end-4 top-4 shrink-0"
-          checked={checked}
-          disabled={disabled}
-          onCheckedChange={onCheckedChange}
-        />
-      )}
+      <span className="create-choice-controls">
+        {control ?? (
+          <Checkbox
+            id={controlId}
+            nativeButton
+            render={<button aria-label={controlLabel} type="button" />}
+            checked={checked}
+            disabled={disabled}
+            onCheckedChange={onCheckedChange}
+          />
+        )}
+      </span>
     </label>
     <Popover>
       <PopoverTrigger

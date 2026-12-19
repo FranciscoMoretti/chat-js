@@ -97,15 +97,22 @@ export const readSettings = async (request: Request) => {
           appUi,
           `"use client";
 import { definePlugin, slot as bind } from "@/chatjs/core/ui/slots";
-import { ${slot} as Location ${controls ? ", BoardAttachmentControls, BoardChannelActions, BoardThreadTitle, AgentReplyActions" : ""} } from "@/components/${from}";
-import { Studio } from "./${name}";
-export const appUi = definePlugin({ id:"${id}", slots:[bind(Location,Studio)${controls ? ",bind(BoardAttachmentControls,Studio),bind(BoardChannelActions,Studio),bind(BoardThreadTitle,Studio),bind(AgentReplyActions,Studio)" : ""}] });
+import { ${slot} as Location ${controls ? ", BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions, BoardThreadTitle, AgentReplyActions" : ""} } from "@/components/${from}";
+import { Studio ${controls ? ", WorkspaceSearch" : ""} } from "./${name}";
+export const appUi = definePlugin({ id:"${id}", slots:[bind(Location,${controls ? "WorkspaceSearch" : "Studio"})${controls ? ",bind(BoardLiveEvents,Studio),bind(BoardNotificationControls,Studio),bind(BoardMessageActions,Studio),bind(BoardDeliveryControls,Studio),bind(BoardAttachmentControls,Studio),bind(BoardChannelActions,Studio),bind(BoardThreadTitle,Studio),bind(AgentReplyActions,Studio)" : ""}] });
 `
         ),
         source(
           view,
           `import { label } from "@/chatjs/ui/studio-label";
 export const Studio = () => label + " ${host} ${version}";
+${
+  controls
+    ? `import type { ComponentProps } from "react";
+import type { ThreadSearch } from "@/components/board-slots";
+export const WorkspaceSearch = ({ channelPrefix }: ComponentProps<typeof ThreadSearch>) => Studio() + channelPrefix;`
+    : ""
+}
 `
         ),
       ],
@@ -193,8 +200,8 @@ export const StudioMount = (props: ComponentProps<typeof Place>) =>
       const threadSlots =
         host === "board"
           ? `
-import { BoardThreadTitle, AgentReplyActions, BoardAttachmentControls, BoardChannelActions } from "./components/board-slots";
-for (const Mount of [BoardThreadTitle, AgentReplyActions, BoardAttachmentControls, BoardChannelActions]) {
+import { BoardThreadTitle, AgentReplyActions, BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions } from "./components/board-slots";
+for (const Mount of [BoardThreadTitle, AgentReplyActions, BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions]) {
   strictEqual(renderToStaticMarkup(h(Plugins,{plugins:installedAppPlugins},h(Mount))), '${output}');
 }`
           : "";
@@ -209,7 +216,7 @@ import { StudioMount } from "./components/studio-mount";
 import { createElement as h } from "react";
 import { strictEqual } from "node:assert";
 ${threadSlots}
-strictEqual(renderToStaticMarkup(h(Plugins,{plugins:installedAppPlugins},h(StudioMount))), '<nav aria-label="Studio">${output}</nav>');
+strictEqual(renderToStaticMarkup(h(Plugins,{plugins:installedAppPlugins},h(StudioMount,{channelPrefix:"workspace/"}))), '<nav aria-label="Studio">${output}${host === "board" && version !== undefined ? "workspace/" : ""}</nav>');
 `,
       ]);
     };

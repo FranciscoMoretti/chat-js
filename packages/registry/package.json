@@ -72,6 +72,7 @@
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@vercel/blob": "2.4.0",
+    "@vercel/board": "0.67.0",
     "@vercel/oidc": "3.2.0",
     "ai": "7.0.172",
     "ajv": "8.18.0",

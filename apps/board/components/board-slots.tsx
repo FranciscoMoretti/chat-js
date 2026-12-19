@@ -6,12 +6,21 @@ import { defineSlot } from "@/chatjs/core/ui/slots";
 import type { BoardClient } from "./board/client";
 
 export const ThreadSearch = defineSlot<{
+  readonly channelPrefix: string;
   readonly queryRoot: readonly string[];
   readonly channels: readonly { path: string; label: string }[];
   readonly selected?: string;
+  readonly findReply: BoardClient["findReply"];
+  readonly shortcuts: readonly {
+    id: string;
+    title: string;
+    open: () => void;
+  }[];
   readonly loadThreads: BoardClient["threads"];
   readonly onClose: () => void;
-  readonly onSelect: (message: Pick<MessageView, "id" | "channel">) => void;
+  readonly onSelect: (
+    message: Pick<MessageView, "id" | "channel"> & { target?: string }
+  ) => void;
 }>();
 
 export const BoardThreadTitle = defineSlot<{
@@ -24,6 +33,14 @@ export const AgentReplyActions = defineSlot<{
   readonly reply: MessageView;
   readonly preview?: boolean;
   readonly onSuggest: (text: string) => void;
+}>();
+
+export const BoardDeliveryControls = defineSlot<{
+  readonly channel: string;
+  readonly thread?: string;
+  readonly disabled: boolean;
+  readonly boardOnly: boolean;
+  readonly onBoardOnlyChange: (value: boolean) => void;
 }>();
 
 export const BoardAttachmentControls = defineSlot<{
@@ -42,4 +59,29 @@ export const BoardChannelActions = defineSlot<{
   readonly loadThread: BoardClient["thread"];
   readonly attachmentUrl: BoardClient["attachmentUrl"];
   readonly onOpen: (message: MessageView) => void;
+}>();
+
+export const BoardMessageActions = defineSlot<{
+  readonly message: MessageView;
+  readonly actor?: string;
+  readonly pending: boolean;
+  readonly canReact: boolean;
+  readonly onReact: (emoji: string, remove: boolean) => void;
+}>();
+
+export const BoardNotificationControls = defineSlot<{
+  readonly userId: string;
+}>();
+
+export const BoardLiveEvents = defineSlot<{
+  readonly userId: string;
+  readonly actor: string;
+  readonly subscribe: (
+    receive: (data: string) => void,
+    signal: AbortSignal
+  ) => void;
+  readonly loadThread: BoardClient["thread"];
+  readonly messageHref: (
+    message: Pick<MessageView, "channel" | "id" | "re">
+  ) => string;
 }>();

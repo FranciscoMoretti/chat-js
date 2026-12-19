@@ -81,6 +81,10 @@ export const NewChannel = ({
             placeholder="release-notes"
             maxLength={90}
           />
+          <p className="text-muted-foreground text-sm break-all">
+            #{channel} · Shared with all workspace members. Hiding a channel
+            only changes your sidebar.
+          </p>
           {mutationError !== undefined && (
             <p className="text-destructive text-sm" role="alert">
               {mutationError}

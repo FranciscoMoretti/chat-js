@@ -1,3 +1,4 @@
+import { activityPage } from "../../../board/components/board/activity-page";
 import { expect, test } from "bun:test";
 import { z } from "zod";
 import { makeBoardClient } from "@/components/board/client";
@@ -167,4 +168,75 @@ test("relative and recurring schedules share the fixture clock", async () => {
       times: 3,
     },
   });
+});
+
+test("activity merges all managed channel cursors and never bypasses a denied read", async () => {
+  const paths = Array.from(
+    { length: 9 },
+    (_, index) => `workspace/ch${String(index)}`
+  );
+  const transport = makeBoardClient({
+    request: async (request) => {
+      const params = new URL(request.url).searchParams;
+      const channel = params.get("channel") ?? "";
+      if (channel === "workspace/") {
+        return await Promise.resolve(Response.json({}, { status: 501 }));
+      }
+      if (channel === "denied") {
+        return Response.json(
+          { error: { message: "Access denied" } },
+          { status: 403 }
+        );
+      }
+      const page = Number(params.get("before") ?? 0);
+      const count = channel === paths[8] ? 50 : 1;
+      const end = Math.max(0, count - page * 10);
+      const threads = Array.from({ length: Math.min(10, end) }, (_, i) => {
+        const seq = end - Math.min(10, end) + i;
+        return {
+          message: {
+            ...fixtures.messages[0],
+            id: `${channel}-${String(seq)}`,
+            channel,
+            createdAt: new Date(
+              1000 * seq + paths.indexOf(channel)
+            ).toISOString(),
+          },
+          replies: 0,
+          last: null,
+        };
+      });
+      return Response.json({
+        threads,
+        older: end > 10 ? String(page + 1) : null,
+        cursor: "end",
+      });
+    },
+  });
+  const { signal } = new AbortController();
+  const first = await activityPage(
+    transport,
+    paths,
+    {},
+    "workspace/",
+    null,
+    signal
+  );
+  const second = await activityPage(
+    transport,
+    paths,
+    {},
+    "workspace/",
+    first.older ?? null,
+    signal
+  );
+  expect(first.threads.at(-1)?.message.id).toBe("workspace/ch8-49");
+  expect(first.threads).toHaveLength(40);
+  expect(
+    new Set([...first.threads, ...second.threads].map((t) => t.message.id)).size
+  ).toBe(58);
+  expect(second.older).toBeNull();
+  expect(
+    activityPage(transport, paths, {}, "denied", null, signal)
+  ).rejects.toThrow("Access denied");
 });

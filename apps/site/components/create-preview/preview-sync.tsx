@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import type { RefObject } from "react";
+import { boardExamples } from "./preview-capabilities";
 import { useInstallation } from "./installation-provider";
 
 export const ChatPreviewSync = ({
@@ -11,15 +12,20 @@ export const ChatPreviewSync = ({
   iframeRef: RefObject<HTMLIFrameElement | null>;
   guest: boolean;
 }>) => {
-  const { resolution, scenario } = useInstallation();
+  const { resolution, scenario, catalog } = useInstallation();
   const installation = resolution?.selection ?? null;
   useEffect(() => {
     const iframe = iframeRef.current;
+    const examples =
+      installation?.app?.kind === "board"
+        ? boardExamples(catalog, installation.plugins)
+        : undefined;
     const send = () =>
       iframe?.contentWindow?.postMessage(
         {
           type: "chatjs:create-installation",
           installation,
+          examples,
           guest,
           scenario,
         },
@@ -41,6 +47,6 @@ export const ChatPreviewSync = ({
       iframe?.removeEventListener("load", send);
       window.removeEventListener("message", ready);
     };
-  }, [iframeRef, installation, guest, scenario]);
+  }, [iframeRef, installation, guest, scenario, catalog]);
   return null;
 };

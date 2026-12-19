@@ -26,6 +26,12 @@ import fixtures from "../components/create-preview/board-preview-fixtures.mts";
 const createPreview = (page: Page) =>
   page.frameLocator('iframe[title="Preview"]');
 
+const showExample = async (page: Page, title: string) => {
+  await page
+    .getByRole("button", { name: `Show ${title} in preview`, exact: true })
+    .click();
+};
+
 const commandSelection = (command: string | null) =>
   decodeAppPreset(
     /--app-preset (?<code>agent1_[A-Za-z0-9_-]+)/u.exec(command ?? "")?.groups
@@ -57,6 +63,9 @@ for (const id of webApplicationIds) {
       await expect(desktop).not.toBeChecked();
       await desktop.check();
       await expect(desktop).toBeChecked();
+      if (id === "board") {
+        await expect(page.getByLabel("Desktop window preview")).toBeVisible();
+      }
       await uiVerify.snapshot(`${id} desktop platform`);
       await page.screenshot({
         path: testInfo.outputPath("desktop-platform.png"),
@@ -214,9 +223,10 @@ test("Board preserves UI SDK through preview, search, and export", async ({
   const input = search.getByRole("combobox", { name: "Search Board messages" });
   await expect(input).toBeFocused();
   await input.fill("Publishing");
-  await expect(
-    search.getByRole("option", { name: "Publishing guide" })
-  ).toBeVisible();
+  const hits = search.getByRole("option", { name: /publishing guide/iu });
+  await expect(hits).toHaveCount(2);
+  await expect(hits.locator("mark")).toHaveText(["Publishing", "publishing"]);
+  await expect(hits.last()).toContainText("Add the fallback rules");
   await uiVerify.snapshot("Board search in UI SDK");
   await input.press("Escape");
   await expect(search).toBeHidden();
@@ -303,7 +313,14 @@ test("Create selects one primary UI and exports the matching setup", async ({
   );
   expect(commandSelection(await command.textContent())).toMatchObject({
     app: { kind: "board", backend: "managed" },
-    plugins: ["search", "image-viewer", "video-viewer", "attachment-uploads"],
+    plugins: [
+      "search",
+      "image-viewer",
+      "video-viewer",
+      "attachment-uploads",
+      "reactions",
+      "device-notifications",
+    ],
   });
   await uiVerify.snapshot("Board-only install command");
   await page.keyboard.press("Escape");
@@ -335,9 +352,18 @@ test("Create selects one primary UI and exports the matching setup", async ({
     name: "Spreadsheet viewer",
     exact: true,
   });
+  await expect(
+    page.getByRole("checkbox", { name: "Image Gallery", exact: true })
+  ).toHaveCount(0);
   await expect(imageViewer).toBeChecked();
   await expect(videoViewer).toBeChecked();
   await expect(spreadsheet).not.toBeChecked();
+  const theme = page.getByRole("button", { name: "Toggle theme", exact: true });
+  await theme.click();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/u);
+  await uiVerify.snapshot("Board plugin choices in dark mode");
+  await theme.click();
+  await expect(page.locator("html")).toHaveClass(/\blight\b/u);
   const image = thread.getByRole("button", { name: "Preview Social card.jpg" });
   const video = thread.getByRole("button", {
     name: "Preview Example video.mp4",
@@ -375,14 +401,29 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await expect(
     thread.getByRole("link", { name: "Download Example video.mp4" })
   ).toBeVisible();
+  await imageViewer.check();
+  await expect(imageDialog).toBeHidden();
+  await showExample(page, "Image viewer");
+  await expect(imageDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(imageDialog).toBeHidden();
+  await showExample(page, "Image viewer");
+  await expect(imageDialog).toBeVisible();
+  await imageViewer.uncheck();
+  await expect(imageDialog).toBeHidden();
+  await videoViewer.check();
+  await expect(videoDialog).toBeHidden();
+  await showExample(page, "Video viewer");
+  await expect(videoDialog).toBeVisible();
+  await videoViewer.uncheck();
+  await expect(videoDialog).toBeHidden();
   await spreadsheet.check();
-  await thread
-    .getByRole("button", { name: "Preview Launch budget.csv" })
-    .click();
+  await showExample(page, "Spreadsheet viewer");
   const grid = preview.getByRole("dialog", { name: "Launch budget.csv" });
   await expect(grid.getByRole("grid")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await uiVerify.snapshot("Board spreadsheet example");
   await spreadsheet.uncheck();
+  await expect(grid).toBeHidden();
   const search = page.getByRole("checkbox", { name: "Search", exact: true });
   await expect(search).toBeChecked();
   await search.click();
@@ -393,8 +434,19 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await expect(searchButton).toHaveCount(0);
   await expect(thread).toContainText("Publishing guide");
   await uiVerify.snapshot("Board Plugins with Search disabled");
-  const sharedWithoutSearch = await configurationUrl(page, "pluginDrafts=");
-  await page.goto(sharedWithoutSearch);
+  const addReaction = thread.getByRole("button", { name: "Add reaction" });
+  await expect(addReaction.first()).toBeVisible();
+  const disable = async (name: string) => {
+    await page.getByRole("checkbox", { name, exact: true }).uncheck();
+  };
+  await disable("Message reactions");
+  await disable("Device notifications");
+  await disable("Attachment uploads");
+  await expect(addReaction).toHaveCount(0);
+  const sharedWithoutPlugins = await configurationUrl(page, "pluginDrafts=");
+  await page.goto(sharedWithoutPlugins);
+  await expect(thread).toContainText("Publishing guide");
+  await expect(addReaction).toHaveCount(0);
   await expect(search).not.toBeChecked();
   await expect(searchButton).toHaveCount(0);
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
@@ -1047,10 +1099,9 @@ test("Board mobile preview keeps task and thread navigation reachable", async ({
     .click();
   await uiVerify.snapshot("Board mobile sidebar");
   await preview.getByRole("button", { name: "Tasks", exact: true }).click();
-  const task = preview
-    .getByRole("article")
-    .filter({ hasText: "Choose a title wrapping rule" });
-  await task.getByRole("button", { name: /reply|replies/iu }).click();
+  await preview
+    .getByRole("button", { name: /Choose a title wrapping rule/u })
+    .click();
   await expect(
     thread.getByRole("textbox", { name: "Reply", exact: true })
   ).toBeVisible();
@@ -1629,9 +1680,20 @@ test("Board renders optional Markdown extensions independently in a thread", asy
   await expect(equation).toHaveCount(0);
   await expect(graph).toHaveCount(0);
   await math.check();
+  await expect(thread).toContainText("Publishing guide");
+  await showExample(page, "Math equations");
+  await expect(thread).toContainText("Release health");
   await expect(equation).toBeVisible();
   await expect(graph).toHaveCount(0);
+  await uiVerify.snapshot("Board equation example");
   await mermaid.check();
+  await expect(thread).toContainText("Release health");
+  await showExample(page, "Mermaid diagrams");
+  await expect(thread).toContainText("Publishing workflow");
+  await expect(graph).toContainText("Publish");
+  await uiVerify.snapshot("Board diagram example");
+  await preview.getByRole("button", { name: "2 replies", exact: true }).click();
+  await expect(equation).toBeVisible();
   await thread
     .getByRole("button", { name: "Download diagram" })
     .scrollIntoViewIfNeeded();
@@ -1665,7 +1727,6 @@ test("Board Feedback rates only agent replies without contacting a server in Cre
     name: "Feedback",
     exact: true,
   });
-  await feedback.check();
   const preview = createPreview(page);
   const up = preview.getByTestId("message-upvote");
   await expect(
@@ -1674,15 +1735,44 @@ test("Board Feedback rates only agent replies without contacting a server in Cre
     })
   ).toBeVisible();
   await expect(up).toHaveCount(0);
-  await preview.getByRole("button", { name: "web", exact: true }).click();
-  await preview.getByRole("button", { name: "1 reply", exact: true }).click();
-  await expect(up).toHaveCount(1);
+  const draft = preview.getByRole("textbox", { name: "Reply", exact: true });
+  await draft.fill("Keep this draft");
+  const cardPositions = async () =>
+    await page.locator(".create-plugin-choice").evaluateAll((cards) =>
+      cards.map((card) => {
+        const { top, height } = card.getBoundingClientRect();
+        return [top, height];
+      })
+    );
+  const before = await cardPositions();
+  await feedback.check();
+  await expect(
+    page.getByRole("button", { name: "Show Feedback in preview" })
+  ).toBeVisible();
+  expect(await cardPositions()).toEqual(before);
+  await expect(draft).toHaveValue("Keep this draft");
+  await expect(up).toHaveCount(0);
+  await uiVerify.snapshot("Board Feedback enabled before opening the example");
+  const highlighted = preview.locator("[data-preview-highlight]");
+  await expect(highlighted).toHaveCount(0);
+  await showExample(page, "Feedback");
+  await expect(highlighted.getByTestId("message-upvote")).toBeInViewport();
+  await uiVerify.snapshot("Show Feedback highlights both rating controls");
+  await expect(highlighted).toHaveCount(0);
+  await showExample(page, "Feedback");
+  await expect(highlighted.getByTestId("message-downvote")).toBeInViewport();
   await up.click();
   await expect(up).toHaveAttribute("aria-pressed", "true");
+  await expect(highlighted).toHaveCount(0);
   await uiVerify.snapshot("Board Feedback on an agent reply");
   await page.screenshot({ path: testInfo.outputPath("board-feedback.png") });
   await feedback.uncheck();
+  expect(await cardPositions()).toEqual(before);
   await expect(up).toHaveCount(0);
+  await expect(preview.getByText(/At 320 px/u).first()).toBeVisible();
+  await page.getByRole("tab", { name: "Channel", exact: true }).click();
+  await preview.getByRole("button", { name: "1 reply", exact: true }).click();
+  await expect(draft).toHaveValue("Keep this draft");
   expect(requests).toEqual([]);
 });
 
@@ -1701,17 +1791,22 @@ test("Board AI plugins use example data in Create and preserve draft text", asyn
   });
   await page.goto("/create?ui=board");
   await page.getByRole("tab", { name: "Plugins", exact: true }).click();
+  const preview = createPreview(page);
+  const thread = preview.getByRole("region", { name: "Thread", exact: true });
+  await expect(thread).toContainText("Publishing guide");
   await page.getByRole("checkbox", { name: /^AI titles$/iu }).check();
+  await showExample(page, "AI titles");
+  await expect(
+    thread.getByText("Social Card Rollout", { exact: true })
+  ).toBeVisible();
+  await uiVerify.snapshot("Board generated thread title");
   await page
     .getByRole("checkbox", { name: /^Follow-up suggestions$/iu })
     .check();
-  const preview = createPreview(page);
-  const thread = preview.getByRole("region", { name: "Thread", exact: true });
+  await showExample(page, "Follow-up suggestions");
   await expect(
-    thread.getByText("Publishing Guide", { exact: true })
-  ).toBeVisible();
-  await preview.getByRole("button", { name: "web", exact: true }).click();
-  await preview.getByRole("button", { name: "1 reply", exact: true }).click();
+    thread.getByRole("button", { name: "Suggest replies" })
+  ).toBeInViewport();
   const draft = thread.getByRole("textbox", { name: "Reply", exact: true });
   await draft.fill("One more thing");
   await thread.getByRole("button", { name: "Suggest replies" }).click();
@@ -1722,4 +1817,67 @@ test("Board AI plugins use example data in Create and preserve draft text", asyn
   await uiVerify.snapshot("Board follow-up suggestions and draft");
   await page.screenshot({ path: testInfo.outputPath("board-ai.png") });
   expect(requests).toEqual([]);
+});
+
+test("Show in preview expands a folded Board and reveals the reply actions", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto("/create?ui=board&tab=plugins&item=preview-board-tasks");
+  const preview = createPreview(page);
+  await expect(preview.getByRole("heading", { name: "Tasks" })).toBeVisible();
+  await page.getByRole("button", { name: "Collapse preview" }).click();
+  await page.getByRole("checkbox", { name: "Feedback", exact: true }).check();
+  await expect(page.getByTestId("preview-viewport")).toBeHidden();
+  await showExample(page, "Feedback");
+  await expect(page.getByTestId("preview-viewport")).toBeVisible();
+  await expect(
+    page.getByRole("tab", { name: "Thread", exact: true })
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(preview.getByTestId("message-upvote")).toBeInViewport({
+    ratio: 1,
+  });
+  await uiVerify.snapshot("Board Feedback example on a phone");
+});
+
+test("Board shows a local notification example only on request", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto("/create?ui=board&tab=plugins");
+  const preview = createPreview(page);
+  const notifications = page.getByRole("checkbox", {
+    name: "Device notifications",
+  });
+  const sample = preview.getByRole("status", { name: "Sample notification" });
+  await expect(
+    preview.getByText("Publishing guide", { exact: true }).first()
+  ).toBeVisible();
+  await expect(sample).toHaveCount(0);
+  await notifications.uncheck();
+  await notifications.check();
+  await expect(sample).toHaveCount(0);
+  await showExample(page, "Device notifications");
+  await expect(sample).toBeVisible();
+  await uiVerify.snapshot("Board sample notification");
+  await page.getByRole("tab", { name: "Tasks", exact: true }).click();
+  await expect(sample).toHaveCount(0);
+  await notifications.uncheck();
+  await notifications.check();
+  await expect(sample).toHaveCount(0);
+  await showExample(page, "Device notifications");
+  await sample.getByText("Thread reply").click();
+  await expect(sample).toHaveCount(0);
+  await expect(
+    page.getByRole("tab", { name: "Thread", exact: true })
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    preview.getByRole("region", { name: "Thread", exact: true })
+  ).toContainText("At 320 px");
 });

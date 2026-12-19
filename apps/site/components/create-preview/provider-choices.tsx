@@ -9,7 +9,7 @@ import {
   commonStorageIds,
   isCommonStorage,
 } from "../../../../packages/registry/create-catalog";
-import { SetupTile, setupTileGrid, setupTileControl } from "./setup-tile";
+import { SetupTile, setupTileGrid } from "./setup-tile";
 import { SetupProviderMark } from "./setup-provider-mark";
 import { useState } from "react";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
@@ -63,7 +63,6 @@ export const ProviderTile = ({
         disabled={disabled}
         value={value}
         aria-label={title}
-        className={setupTileControl}
       />
     }
   />

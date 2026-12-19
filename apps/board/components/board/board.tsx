@@ -11,23 +11,26 @@ import {
   startTransition,
   useCallback,
   useEffect,
-  useEffectEvent,
   useState,
+  useImperativeHandle,
+  useRef,
 } from "react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, Ref } from "react";
 import type { AccountMenu } from "@/components/account-menu";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { boardApi, makeBoardClient } from "./client";
+import { makeBoardClient } from "./client";
 import type { BoardClient } from "./client";
-import { boardRefresh } from "./refresh";
-import { BoardDrafts } from "./drafts";
+import { useBoardEvents, messageHref } from "./use-board-events";
+import { destinations, Jump } from "./jump";
+import { BoardDrafts, clearBoardDrafts } from "./drafts";
 import { BoardContent } from "./content";
 import { boardHref, boardLocation } from "./location";
-import type { BoardLocation } from "./location";
+import type { BoardLocation, Navigate } from "./location";
 import { channelLabel } from "../../lib/workspace/channel";
-import { ThreadSearch } from "@/components/board-slots";
+import { BoardLiveEvents, ThreadSearch } from "@/components/board-slots";
 import { BoardSidebar } from "./sidebar";
 import { BoardThread } from "./thread";
+import { ChannelDetails } from "./channel-details";
 import { NewChannel } from "./new-channel";
 import { queryRoot, useBoardView } from "./use-board-view";
 
@@ -35,15 +38,11 @@ interface BoardProps {
   name: string;
   account: ComponentProps<typeof AccountMenu>;
   initialLocation: BoardLocation;
+  navigationRef?: Ref<Navigate>;
   channelPrefix: string;
   fixture?: BoardClient;
   directUploads?: boolean;
-  onBoardEvent?: (
-    data: string,
-    actor: string,
-    board: BoardClient,
-    signal: AbortSignal
-  ) => void;
+  userId?: string;
 }
 
 const BoardPanel = ({
@@ -51,9 +50,10 @@ const BoardPanel = ({
   name,
   account,
   initialLocation,
+  navigationRef,
   channelPrefix,
   installed,
-  onBoardEvent,
+  userId,
 }: Omit<BoardProps, "fixture" | "directUploads"> & {
   board: BoardClient;
   installed: boolean;
@@ -62,12 +62,22 @@ const BoardPanel = ({
   const cache = useQueryClient();
   const [location, setLocation] = useState(initialLocation);
   const [searchOpen, setSearchOpen] = useState(false);
-  if (!hasSearch && searchOpen) {
-    setSearchOpen(false);
-  }
+  const [jump, setJump] = useState(false);
+  const live = useBoardEvents(installed);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (location.thread !== undefined) {
+      return;
+    }
+    returnFocus.current?.focus({ preventScroll: true });
+    returnFocus.current = null;
+  }, [location.thread]);
+  const [detailsPath, setDetailsPath] = useState<string>();
   const [newChannelOpen, setNewChannelOpen] = useState(false);
-  const [tasksState, setTasksState] = useState("open");
-  const data = useBoardView(board, location, tasksState);
+  const data = useBoardView(board, location, channelPrefix);
+  const detailsChannel = data.channels.find(
+    (item) => item.path === detailsPath
+  );
   const access = data.me ? compileAccess(data.me.can) : undefined;
 
   const refresh = () => {
@@ -76,23 +86,45 @@ const BoardPanel = ({
     });
   };
   const navigate = useCallback(
-    (next: BoardLocation) => {
+    (next: BoardLocation, replace = false) => {
+      if (
+        Boolean(next.thread) &&
+        location.thread === undefined &&
+        document.activeElement instanceof HTMLElement
+      ) {
+        returnFocus.current = document.activeElement;
+      }
+      setJump(false);
+      setDetailsPath(undefined);
+      setSearchOpen(false);
       setLocation(next);
       if (installed) {
-        window.history.pushState(null, "", boardHref(next));
+        window.history[replace ? "replaceState" : "pushState"](
+          null,
+          "",
+          boardHref(next)
+        );
       }
     },
-    [installed]
+    [installed, location.thread]
   );
-  const openMessage = (message: Pick<MessageView, "id" | "channel">) => {
-    setSearchOpen(false);
+  useImperativeHandle(navigationRef, () => navigate, [navigate]);
+  const openMessage = (
+    message: Pick<MessageView, "id" | "channel"> & {
+      re?: string | null;
+      target?: string;
+    }
+  ) => {
     navigate({
-      view:
-        (location.view === "tasks" || location.view === "inbox") && !searchOpen
-          ? location.view
-          : "channel",
-      channel: message.channel,
-      thread: message.id,
+      ...(searchOpen
+        ? { view: "channel" as const, channel: message.channel }
+        : location),
+      thread: message.re ?? message.id,
+      message:
+        message.target ??
+        (message.re === null || message.re === undefined
+          ? undefined
+          : message.id),
     });
   };
   useEffect(() => {
@@ -106,9 +138,9 @@ const BoardPanel = ({
         .split("/")
         .slice(2)
         .map(decodeURIComponent);
-      const thread =
-        new URLSearchParams(window.location.search).get("thread") ?? undefined;
-      setLocation(boardLocation(path, thread));
+      setLocation(
+        boardLocation(path, new URLSearchParams(window.location.search))
+      );
     };
     window.addEventListener("popstate", onPop);
     return () => {
@@ -128,7 +160,12 @@ const BoardPanel = ({
         )
       ) {
         event.preventDefault();
-        navigate({ ...location, thread: undefined });
+        navigate({
+          ...location,
+          thread: undefined,
+          message: undefined,
+          item: undefined,
+        });
       }
     };
     // Handle app search before a containing preview forwards unclaimed shortcuts.
@@ -137,12 +174,17 @@ const BoardPanel = ({
         !event.defaultPrevented &&
         !event.isComposing &&
         !event.repeat &&
-        hasSearch &&
         (event.metaKey || event.ctrlKey) &&
         event.key.toLowerCase() === "k"
       ) {
         event.preventDefault();
-        setSearchOpen(true);
+        setSearchOpen(false);
+        setJump(false);
+        if (!hasSearch || event.shiftKey) {
+          setJump(true);
+        } else {
+          setSearchOpen(true);
+        }
       }
     };
     document.addEventListener("keydown", onSearch, true);
@@ -152,44 +194,40 @@ const BoardPanel = ({
       window.removeEventListener("keydown", onKey);
     };
   }, [hasSearch, location, navigate]);
-  const receive = useEffectEvent(
-    (event: MessageEvent<string>, signal: AbortSignal) => {
-      if (data.me) {
-        onBoardEvent?.(event.data, data.me.actor, board, signal);
-      }
-    }
-  );
-  useEffect(() => {
-    if (!installed) {
-      return () => {
-        /* Fixture writes already refresh the Board. */
-      };
-    }
-    const events = new EventSource(`${boardApi}/events`);
-    const controller = new AbortController();
-    const refreshOnEvent = boardRefresh(controller.signal, async () => {
-      await cache.invalidateQueries({ queryKey: queryRoot });
-    });
-    events.addEventListener("board", (event: MessageEvent<string>) => {
-      refreshOnEvent();
-      receive(event, controller.signal);
-    });
-    events.addEventListener("open", refreshOnEvent);
-    return () => {
-      controller.abort();
-      events.close();
-    };
-  }, [cache, installed]);
   return (
     <SidebarProvider
       className="h-dvh min-h-0 overflow-hidden [--sidebar-width:13rem]"
       data-testid="board"
     >
+      {live.subscribe && userId !== undefined && data.me && (
+        <BoardLiveEvents
+          subscribe={live.subscribe}
+          userId={userId}
+          actor={data.me.actor}
+          loadThread={board.thread}
+          messageHref={messageHref}
+        />
+      )}
       <BoardSidebar
+        board={board}
+        refresh={refresh}
+        onDetails={setDetailsPath}
         name={name}
-        account={account}
+        account={{
+          ...account,
+          onSignOut: () => {
+            clearBoardDrafts();
+            account.onSignOut();
+          },
+        }}
+        count={data.openTasks}
+        moreTasks={data.moreTasks}
+        onJump={() => {
+          setJump(true);
+        }}
         channels={data.channels}
         unread={data.unread}
+        hasScheduledMessages={data.hasScheduledMessages}
         location={location}
         navigate={navigate}
         loading={data.channelLoading}
@@ -208,15 +246,19 @@ const BoardPanel = ({
             : undefined
         }
       />
-      <BoardDrafts key={data.me?.actor}>
+      <BoardDrafts
+        key={data.me?.actor}
+        actor={installed ? data.me?.actor : undefined}
+      >
         <SidebarInset className="min-h-0 min-w-0">
           <div className="bg-background flex h-full min-h-0 min-w-0 overflow-hidden">
             <BoardContent
+              onDetails={setDetailsPath}
               board={board}
               location={location}
               data={data}
-              tasksState={tasksState}
-              onTaskFilter={setTasksState}
+              navigate={navigate}
+              live={live.connected}
               onOpen={openMessage}
               refresh={refresh}
               access={access}
@@ -225,22 +267,49 @@ const BoardPanel = ({
               <BoardThread
                 key={location.thread}
                 id={location.thread}
+                location={location}
+                navigate={navigate}
                 link={installed ? boardHref(location) : undefined}
                 board={board}
                 me={data.me}
                 access={access}
                 refresh={refresh}
                 onClose={() => {
-                  navigate({ ...location, thread: undefined });
+                  navigate({
+                    ...location,
+                    thread: undefined,
+                    message: undefined,
+                    item: undefined,
+                  });
                 }}
               />
             )}
           </div>
         </SidebarInset>
       </BoardDrafts>
+      {jump && (
+        <Jump
+          channels={data.channels}
+          navigate={navigate}
+          close={() => {
+            setJump(false);
+          }}
+        />
+      )}
       {hasSearch && searchOpen && (
         <ThreadSearch
-          queryRoot={queryRoot}
+          channelPrefix={channelPrefix}
+          queryRoot={[...queryRoot, data.me?.actor ?? ""]}
+          findReply={board.findReply}
+          shortcuts={destinations(data.channels).map(
+            ({ id, title, location: destination }) => ({
+              id,
+              title,
+              open: () => {
+                navigate(destination);
+              },
+            })
+          )}
           loadThreads={board.threads}
           channels={data.channels.map(({ path, details }) => ({
             path,
@@ -250,6 +319,16 @@ const BoardPanel = ({
           onSelect={openMessage}
           onClose={() => {
             setSearchOpen(false);
+          }}
+        />
+      )}
+      {detailsChannel && (
+        <ChannelDetails
+          key={detailsChannel.path}
+          channel={detailsChannel}
+          board={board}
+          onClose={() => {
+            setDetailsPath(undefined);
           }}
         />
       )}

@@ -15,7 +15,14 @@ export const application = defineApplication((z) => ({
   reports: "thread",
   plugins: {
     capabilities: ["file-viewer-actions", "markdown", "desktop"],
-    defaults: ["search", "image-viewer", "video-viewer", "attachment-uploads"],
+    defaults: [
+      "search",
+      "image-viewer",
+      "video-viewer",
+      "attachment-uploads",
+      "reactions",
+      "device-notifications",
+    ],
     host: "board",
   },
   dependencies: ["database", "board"],
@@ -133,6 +140,7 @@ export const application = defineApplication((z) => ({
       id: "integration/board-slack",
       workerDependencies: ["@chat-adapter/slack"],
       syncProvider: "slack",
+      uiPlugin: "slack-delivery",
       conflictsWith: {
         id: "channel/slack",
         message:
@@ -141,6 +149,8 @@ export const application = defineApplication((z) => ({
       title: "Slack sync",
       description: "Mirror mapped Slack channels and their threads in Board.",
       files: [
+        "integrations/slack-delivery.tsx",
+        "app/api/workspace/slack-delivery/route.ts",
         `${workerRoot}/hosting/sync.ts`,
         `${workerRoot}/lib/board/slack.ts`,
       ],

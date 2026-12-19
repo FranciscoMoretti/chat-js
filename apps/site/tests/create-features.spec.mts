@@ -115,7 +115,7 @@ test("Create sections share selections, dependencies and the install command", a
     0
   );
   await panel
-    .getByRole("checkbox", { name: "Attachment Uploads", exact: true })
+    .getByRole("checkbox", { name: "Attachment uploads", exact: true })
     .check();
   await uiVerify.snapshot("design features");
   await page.screenshot({ path: testInfo.outputPath("features-desktop.png") });
@@ -209,7 +209,7 @@ test("Create sections share selections, dependencies and the install command", a
   ).toBe(true);
   await expect(draft).toHaveValue("Keep this while configuring my setup");
   await expect(
-    panel.getByRole("checkbox", { name: "Attachment Uploads", exact: true })
+    panel.getByRole("checkbox", { name: "Attachment uploads", exact: true })
   ).toBeChecked();
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await expect(

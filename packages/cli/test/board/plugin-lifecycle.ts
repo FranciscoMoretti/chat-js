@@ -62,7 +62,7 @@ export const verifyDesktopLifecycle = async (cwd: string, cli: string) => {
 };
 
 export const reinstallBoardPlugins = async (cwd: string, cli: string) => {
-  const plugins = ["image-gallery", "attachment-uploads", "ai-titles"];
+  const plugins = ["attachment-uploads", "ai-titles"];
   await run(cwd, ["node", cli, "add", ...plugins, "--yes"]);
   await run(cwd, ["node", cli, "sync"]);
   const installed = await Bun.file(

@@ -11,6 +11,7 @@ export const feedbackItem = definePluginItem(
     ],
     name: "feedback",
     integration: "conversation",
+    title: "Feedback",
     description: "Private feedback on assistant messages",
   },
   {
@@ -30,6 +31,7 @@ export const boardFeedbackItem = definePluginItem(
     ],
     name: "feedback",
     integration: "board",
+    boardPreview: "agent-reply",
     title: "Feedback",
     description: "Privately rate agent replies in Board threads.",
   },

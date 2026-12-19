@@ -1,3 +1,4 @@
+import { matchesLabel } from "./labels";
 import type {
   ChannelChange,
   WorkspaceChannel,
@@ -15,9 +16,13 @@ import type {
   TasksPage,
   ThreadsPage,
   ThreadView,
+  ThreadSummaryView,
   UploadTicket,
 } from "@vercel/board";
 
+export class UnsupportedReadError extends Error {
+  override name = "UnsupportedReadError";
+}
 export const boardApi = "/api/workspace/board";
 const directLimit = 100 * 1024 * 1024;
 export const boardFileCount = 10;
@@ -34,7 +39,32 @@ type WorkspacePage = Omit<ChannelsPage, "channels"> & {
   channels: WorkspaceChannel[];
 };
 
-interface ReadOptions {
+export interface Filters {
+  channel?: string;
+  owner?: string;
+  for?: string;
+  label?: string;
+  from?: string;
+  text?: string;
+}
+const queryFilters = ({
+  channel,
+  for: assignee,
+  label,
+  from,
+  text,
+}: Filters) => ({
+  ...(channel === undefined ? {} : { channel }),
+  ...(assignee === undefined ? {} : { for: assignee }),
+  ...(label === undefined ? {} : { label }),
+  ...(from === undefined ? {} : { by: from }),
+  ...(text === undefined ? {} : { text }),
+});
+export interface TaskFields {
+  for?: string;
+  needs?: string[];
+}
+interface ReadOptions extends Filters {
   channel: string;
   before?: string;
   limit?: number;
@@ -45,6 +75,7 @@ interface MessageInput {
   id: string;
   attachments: string[];
   noSync?: boolean;
+  labels?: Record<string, string>;
 }
 export type TaskAction =
   | { action: "claim" | "renew" | "release" | "unblock" | "reopen" }
@@ -126,7 +157,8 @@ export const makeBoardClient = ({
       }
       const value: unknown = await response.json().catch(() => null);
       const description = boardError.safeParse(value);
-      throw new Error(
+      const Failure = response.status === 501 ? UnsupportedReadError : Error;
+      throw new Failure(
         description.data?.error.message ??
           "Board could not complete this request."
       );
@@ -142,14 +174,81 @@ export const makeBoardClient = ({
       headers: jsonHeaders,
       body: JSON.stringify(data),
     });
+  const thread = async (id: string, signal: AbortSignal) =>
+    await call<ThreadView>(`/messages/${encodeURIComponent(id)}`, { signal });
+  // A thread search may only return the root and newest reply. Resolve older
+  // matches on demand. Never infer a reply target from a root-only result.
+  const findReply = async (
+    { message, replies, last }: ThreadSummaryView,
+    filters: Filters,
+    signal: AbortSignal
+  ) => {
+    const matches = (post: MessageView) =>
+      !post.deleted &&
+      (filters.text === undefined ||
+        post.text.toLowerCase().includes(filters.text.toLowerCase())) &&
+      (filters.from === undefined || post.by.actor === filters.from) &&
+      (filters.label === undefined ||
+        matchesLabel(filters.label, post.labels, message.labels));
+    if (!replies || matches(message)) {
+      return null;
+    }
+    if (last && matches(last)) {
+      return last;
+    }
+    const detail = await thread(message.id, signal);
+    return detail.replies.findLast(matches) ?? null;
+  };
   return {
     preview: request !== fetch,
-    inbox: async (before: string, signal: AbortSignal) =>
+    inbox: async (before: string, signal: AbortSignal, show = "all") =>
       await call<InboxPage>(
         "/me/inbox",
         { signal },
-        before === "" ? {} : { before }
+        {
+          ...(before === "" ? {} : { before }),
+          ...(show === "all" ? {} : { [show]: "true" }),
+        }
       ),
+    addInbox: async (id: string) => await write("/me/inbox", { id }),
+    removeInbox: async (id: string) => await write("/me/inbox/remove", { id }),
+    snoozeInbox: async (id: string, until: string | null) =>
+      await write("/me/inbox/snooze", { id, until }),
+    follows: async (signal: AbortSignal) => {
+      const entries = new Set<string>();
+      let before: string | null = null;
+      do {
+        // Only the preceding response can identify the next page.
+        const page: {
+          follows: { channel?: string; thread?: string }[];
+          older: string | null;
+          // oxlint-disable-next-line eslint/no-await-in-loop
+        } = await call(
+          "/me/inbox/follows",
+          { signal },
+          { limit: "200", ...(before === null ? {} : { before }) }
+        );
+        for (const entry of page.follows) {
+          entries.add(
+            JSON.stringify(
+              entry.thread === undefined
+                ? { channel: entry.channel }
+                : { thread: entry.thread }
+            )
+          );
+        }
+        if (before !== null && page.older === before) {
+          throw new Error("Repeated follows page.");
+        }
+        before = page.older;
+      } while (before !== null);
+      return entries;
+    },
+    follow: async (
+      target: { channel: string } | { thread: string },
+      enable: boolean
+    ) =>
+      await write(enable ? "/me/inbox/follow" : "/me/inbox/unfollow", target),
     markInbox: async (id: string, unread: boolean) =>
       await write("/me/inbox/read", { id, unread }),
     fileLimit,
@@ -178,67 +277,102 @@ export const makeBoardClient = ({
       return channels;
     },
     threads: async (
-      { channel, before, text, limit = 40 }: ReadOptions,
+      { before, limit = 40, ...filters }: ReadOptions,
       signal: AbortSignal
     ) =>
       await call<ThreadsPage>(
         "/threads",
         { signal },
         {
-          channel,
+          ...queryFilters(filters),
           limit: String(limit),
           ...(before === undefined ? {} : { before }),
-          ...(text === undefined ? {} : { text }),
         }
       ),
-    thread: async (id: string, signal: AbortSignal) =>
-      await call<ThreadView>(`/messages/${encodeURIComponent(id)}`, { signal }),
-    tasks: async (state: string, after: string, signal: AbortSignal) =>
-      await call<TasksPage>(
-        "/tasks",
-        { signal },
-        {
-          state,
-          limit: String(boardTaskPageSize),
-          ...(after === "" ? {} : { after }),
+    thread,
+    findReply,
+    tasks: async (
+      state: string,
+      after: string,
+      signal: AbortSignal,
+      filters: Filters = {}
+    ) => {
+      // SDK owner is the deployment principal. The workspace owner of a task
+      // is the profile that created or converted it, which can differ from the author.
+      const { owner, ...rest } = filters;
+      const tasks: TasksPage["tasks"] = [];
+      let cursor = after;
+      do {
+        const limit = boardTaskPageSize - tasks.length;
+        // Continue through sparse pages using the server's cursor.
+        // oxlint-disable-next-line eslint/no-await-in-loop
+        const page = await call<TasksPage>(
+          "/tasks",
+          { signal },
+          {
+            ...queryFilters(rest),
+            state,
+            limit: String(limit),
+            ...(cursor === "" ? {} : { after: cursor }),
+          }
+        );
+        tasks.push(
+          ...page.tasks.filter(
+            (entry) => owner === undefined || entry.message.task?.by === owner
+          )
+        );
+        if (page.cursor === cursor || page.tasks.length < limit) {
+          return { tasks, cursor: page.cursor };
         }
-      ),
+        ({ cursor } = page);
+      } while (tasks.length < boardTaskPageSize);
+      return { tasks, cursor };
+    },
     createChannel: async (path: string) => await write("/channels", { path }),
     post: async (destination: Destination, input: MessageInput) =>
       await write<{ message: MessageView }>("/messages", {
         ...destination,
         ...input,
       }),
-    createTask: async (destination: Destination, input?: MessageInput) =>
+    createTask: async (
+      destination: Destination,
+      input?: MessageInput,
+      fields?: TaskFields
+    ) =>
       await write<{ task: MessageView }>("/tasks", {
+        ...fields,
         ...destination,
         ...input,
       }),
     schedule: async (
       destination: Destination,
       input: Omit<MessageInput, "id">,
-      timing: { at: string }
+      timing: { at: string; every?: string; times?: number }
     ) =>
       await write("/schedules", {
         ...destination,
         text: input.text,
         attachments: input.attachments,
         noSync: input.noSync,
+        labels: input.labels,
         ...timing,
       }),
-    schedules: async (channel: string, actor: string, signal: AbortSignal) => {
-      const { schedules } = await call<{ schedules: ScheduleView[] }>(
+    personalSchedules: async (
+      actor: string,
+      all: boolean,
+      signal: AbortSignal
+    ) => {
+      const page = await call<{ schedules: ScheduleView[] }>(
         "/schedules",
         { signal },
-        { channel, by: actor }
+        { by: actor, all: String(all) }
       );
-      return schedules.filter(
-        (schedule) =>
-          schedule.state === "pending" &&
-          schedule.by.actor === actor &&
-          schedule.channel === channel
+      return page.schedules.filter(
+        (s) => s.by.actor === actor && (all || s.state === "pending")
       );
     },
+    labels: async (id: string, set: Record<string, string>, unset: string[]) =>
+      await write(`/messages/${id}/labels`, { set, unset }),
     cancelSchedule: async (id: string) =>
       await write(`/schedules/${encodeURIComponent(id)}/cancel`, {}),
     taskEvents: async (id: string, after: string, signal: AbortSignal) =>

@@ -13,19 +13,24 @@ Install the same plugin by name in either project. The CLI selects the files and
 | --- | --- | --- |
 | [Search](/plugins/search) | Find your conversations | Search messages in a channel and open the thread |
 | [Attachments](/plugins/attachments) | Upload images and PDFs | Add files to a post, reply or task |
-| Image Gallery | Browse generated images and favorites | Browse images from a channel and its replies, download files or jump to the source |
 | [Feedback](/plugins/feedback) | Rate assistant messages privately | Keep a personal vote on each agent reply |
 | [AI Titles](/plugins/ai-titles) | Name new conversations | Name threads |
 | [Follow-up Suggestions](/plugins/followup-suggestions) | Generate related questions | Add a suggested question to your draft |
 | Math and Mermaid | Render formulas and diagrams | Render formulas and diagrams in discussions |
 | [Desktop](/plugins/desktop) | Open your chats in a desktop window | Connect to your workspace and follow deep links |
 
-To add the gallery, run `bunx chat-js@beta add image-gallery`. In Board, choose **Images** in the channel header. Add `image-viewer` to open full-size previews.
+## Board
+
+Board installs `reactions` and `device-notifications` by default. You can remove or reinstall either with `bunx chat-js@beta remove <name>` or `bunx chat-js@beta add <name>`.
+
+- **Reactions** displays emoji and lets members add or remove them on messages and replies. Removing the plugin leaves existing reactions in Board.
+- **Device notifications** adds an opt-in under Settings for alerts while Board is open. Each device needs permission. Following a channel in Inbox works independently of device alerts.
 
 ## Chat
 
 | Plugin | What it adds |
 | --- | --- |
+| Image Gallery | Browse generated images and favorites with `bunx chat-js@beta add image-gallery` |
 | [Projects](/plugins/projects) | Organize conversations and share instructions across related chats |
 | [Model Preferences](/plugins/model-preferences) | Choose which models appear in your picker |
 | [Sharing](/plugins/sharing) | Publish read-only conversations with revocable access |

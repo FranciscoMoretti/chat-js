@@ -231,6 +231,17 @@ const configureWorkerDependencies = async (
   await writeJson(manifestPath, manifest);
 };
 
+const renderBoardUi = (selected: readonly string[]) => {
+  const views = applications.board.optional.flatMap((item) =>
+    "uiPlugin" in item && selected.includes(item.id) ? [item.uiPlugin] : []
+  );
+  return [
+    ...views.map((name, i) => `import { appUi as view${i} } from "./${name}";`),
+    `export const boardUi = [${views.map((_, i) => `view${i}`).join(", ")}] as const;`,
+    "",
+  ].join("\n");
+};
+
 const renderBoardSync = (selected: readonly string[]) => {
   const providers = applications.board.optional.flatMap((item) =>
     "syncProvider" in item && selected.includes(item.id)
@@ -286,6 +297,10 @@ const prepareBoardWorker = async (
   await writeFile(
     path.join(worker, "lib/board/sync.ts"),
     renderBoardSync(selected)
+  );
+  await writeFile(
+    path.join(cwd, "integrations/board-ui.ts"),
+    renderBoardUi(selected)
   );
   const files = boardModules(selected);
   if (reportTools.length) {

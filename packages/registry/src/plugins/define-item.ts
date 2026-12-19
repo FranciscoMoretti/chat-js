@@ -1,3 +1,4 @@
+import type { InstallationCatalogItem } from "../../installation-catalog";
 import type { CreateIcon } from "../../create-icons";
 import type { RegistryItem } from "shadcn/schema";
 import { pluginDefinitionSchema } from "../../metadata";
@@ -6,12 +7,14 @@ import sources from "../source-files.generated.json" with { type: "json" };
 
 type PluginItem = Omit<RegistryItem, "type" | "meta" | "files" | "name"> & {
   icon?: CreateIcon;
+  preview?: InstallationCatalogItem["preview"];
+  boardPreview?: InstallationCatalogItem["boardPreview"];
   integration?: string;
   name: keyof typeof sources.plugins;
 };
 
 export const definePluginItem = (
-  { icon, integration, ...item }: PluginItem,
+  { icon, integration, preview, boardPreview, ...item }: PluginItem,
   options: Omit<
     PluginDefinition,
     "id" | "kind" | "contractVersion" | "files"
@@ -62,6 +65,8 @@ export const definePluginItem = (
     type: "registry:item" as const,
     meta: {
       ...(icon && { icon }),
+      ...(preview && { preview }),
+      ...(boardPreview && { boardPreview }),
       chatjs: pluginDefinitionSchema.parse({
         ...options,
         ...(integration !== undefined && { requiresHost: integration }),

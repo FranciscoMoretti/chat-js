@@ -40,12 +40,21 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
   expect(invalid.status()).toBe(400);
   await owner.goto("/settings");
   await expect(
+    owner.getByRole("heading", { name: "Workspace health" })
+  ).toBeVisible();
+  await expect(
     owner.getByRole("heading", { name: "Workspace settings" })
   ).toBeVisible();
   await owner.getByLabel("Display name").fill("Team Owner");
   await owner.getByLabel("Task assignments").uncheck();
   await owner.getByRole("button", { name: "Save changes" }).click();
   await expect(owner.getByText("Settings saved")).toBeVisible();
+  // A profile save after removing notification controls must preserve the opt-out.
+  const profileOnly = await owner.request.post(settings, {
+    headers,
+    data: { action: "profile", name: "Team Owner" },
+  });
+  expect(profileOnly.status()).toBe(200);
   await owner.reload();
   await expect(owner.getByLabel("Display name")).toHaveValue("Team Owner");
   await expect(owner.getByLabel("Task assignments")).not.toBeChecked();
@@ -56,6 +65,9 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
   await expect(member.getByLabel("Display name")).toBeVisible();
   await expect(member.getByRole("heading", { name: "Members" })).toHaveCount(0);
   await expect(member.getByLabel("Task assignments")).toBeChecked();
+  await expect(
+    member.getByRole("heading", { name: "Workspace health" })
+  ).toHaveCount(0);
   const personal = await member.request.get(settings);
   expect(await personal.json()).toMatchObject({
     role: "member",

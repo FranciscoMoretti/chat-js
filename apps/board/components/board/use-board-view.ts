@@ -1,27 +1,17 @@
 "use client";
 
-import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
-import type { ChannelView, ThreadSummaryView } from "@vercel/board";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import type { ThreadSummaryView } from "@vercel/board";
 import type { BoardLocation } from "./location";
 import { boardTaskPageSize } from "./client";
-import type { BoardClient } from "./client";
+import type { BoardClient, Filters } from "./client";
 import { channelPage, channelPageSize } from "./channel-page";
+import { activityPage } from "./activity-page";
+import type { ActivityCursor } from "./activity-page";
 import type { ChannelCursor } from "./channel-page";
 
 export const queryRoot = ["board"] as const;
 const pollMs = 15_000;
-
-const activeThreads = (entries: ThreadSummaryView[]) =>
-  entries
-    .toSorted(
-      (a, b) => (b.last ?? b.message).version - (a.last ?? a.message).version
-    )
-    .slice(0, 35);
-
-const activeChannels = (channels: ChannelView[]) =>
-  channels
-    .toSorted((a, b) => (b.lastIndex ?? 0) - (a.lastIndex ?? 0))
-    .slice(0, 8);
 
 const uniqueThreads = (summaries: ThreadSummaryView[]) => [
   ...new Map(
@@ -32,10 +22,11 @@ const uniqueThreads = (summaries: ThreadSummaryView[]) => [
 const useChannelThreads = (
   board: BoardClient,
   channel: string | undefined,
-  enabled: boolean
+  enabled: boolean,
+  filters: Filters
 ) =>
   useInfiniteQuery({
-    queryKey: [...queryRoot, "channel", channel],
+    queryKey: [...queryRoot, "channel", channel, filters],
     queryFn: async ({
       signal,
       pageParam,
@@ -47,7 +38,12 @@ const useChannelThreads = (
         async (before) =>
           // Look one post ahead so a managed page usually needs just one read.
           await board.threads(
-            { channel: channel ?? "", before, limit: channelPageSize + 1 },
+            {
+              ...filters,
+              channel: channel ?? "",
+              before,
+              limit: channelPageSize + 1,
+            },
             signal
           ),
         pageParam
@@ -58,31 +54,16 @@ const useChannelThreads = (
     refetchInterval: pollMs,
   });
 
-const useBoardActivity = (
-  board: BoardClient,
-  channels: ChannelView[],
-  enabled: boolean
-) => {
-  const recentChannels = enabled ? activeChannels(channels) : [];
-  return useQueries({
-    queries: recentChannels.map(({ path }) => ({
-      queryKey: [...queryRoot, "activity", path],
-      queryFn: async ({ signal }: { signal: AbortSignal }) =>
-        await board.threads({ channel: path }, signal),
-      refetchInterval: pollMs,
-    })),
-  });
-};
-
 export const useBoardTasks = (
   board: BoardClient,
   state: string,
-  enabled = true
+  enabled = true,
+  filters: Filters = {}
 ) =>
   useInfiniteQuery({
-    queryKey: [...queryRoot, "tasks", state],
+    queryKey: [...queryRoot, "tasks", state, filters],
     queryFn: async ({ pageParam, signal }) =>
-      await board.tasks(state, pageParam, signal),
+      await board.tasks(state, pageParam, signal, filters),
     initialPageParam: "",
     getNextPageParam: (page, _pages, after) =>
       page.tasks.length === boardTaskPageSize && page.cursor !== after
@@ -92,11 +73,11 @@ export const useBoardTasks = (
     refetchInterval: pollMs,
   });
 
-const useInbox = (board: BoardClient) => {
+const useInbox = (board: BoardClient, show = "all") => {
   const inbox = useInfiniteQuery({
-    queryKey: [...queryRoot, "inbox"],
+    queryKey: [...queryRoot, "inbox", show],
     queryFn: async ({ pageParam, signal }) =>
-      await board.inbox(pageParam, signal),
+      await board.inbox(pageParam, signal, show),
     initialPageParam: "",
     getNextPageParam: (page) => page.older,
     refetchInterval: pollMs,
@@ -112,10 +93,24 @@ const useInbox = (board: BoardClient) => {
   };
 };
 
+export const usePersonalSchedules = (
+  board: BoardClient,
+  actor: string | undefined,
+  all = false
+) =>
+  useQuery({
+    queryKey: [...queryRoot, "personal", actor, all],
+    enabled: actor !== undefined,
+    queryFn: async ({ signal }) =>
+      await board.personalSchedules(actor ?? "", all, signal),
+    staleTime: pollMs,
+    refetchInterval: pollMs,
+  });
+
 export const useBoardView = (
   board: BoardClient,
   location: BoardLocation,
-  tasksState: string
+  prefix: string
 ) => {
   const me = useQuery({
     queryKey: [...queryRoot, "me"],
@@ -127,83 +122,92 @@ export const useBoardView = (
     refetchInterval: pollMs,
   });
   const channels = channelList.data ?? [];
-  const channel = location.channel ?? channels[0]?.path;
-  const { view } = location;
-  const threads = useChannelThreads(board, channel, view === "channel");
-  const tasks = useBoardTasks(board, tasksState, view === "tasks");
-  const activity = useBoardActivity(board, channels, view === "activity");
-  const inbox = useInbox(board);
-  const statusError = me.error ?? channelList.error;
-  const channelLoading = channelList.isPending;
+  const { view, channel, owner, for: assignee, label, from, text } = location;
+  const filters = { label, from, text };
+  const threads = useChannelThreads(
+    board,
+    channel,
+    view === "channel",
+    filters
+  );
+  const paths = channels.map((c) => c.path);
+  const activity = useInfiniteQuery({
+    queryKey: [...queryRoot, "activity", channel, filters, paths],
+    queryFn: async ({
+      pageParam,
+      signal,
+    }: {
+      pageParam: ActivityCursor;
+      signal: AbortSignal;
+    }) =>
+      await activityPage(
+        board,
+        paths,
+        { ...filters, channel },
+        prefix,
+        pageParam,
+        signal
+      ),
+    enabled: view === "activity" && channelList.isSuccess,
+    initialPageParam: null,
+    getNextPageParam: (page) => page.older,
+    refetchInterval: pollMs,
+  });
+  const tasks = useBoardTasks(
+    board,
+    location.state ?? "open",
+    view === "tasks",
+    { owner, for: assignee, label, channel }
+  );
+  const open = useBoardTasks(board, "open");
+  const inbox = useInbox(board, location.show);
+  const schedules = usePersonalSchedules(board, me.data?.actor);
   const base = {
-    items: undefined,
-    unread: inbox.unread,
     me: me.data,
     channels,
     channel,
-    channelLoading,
+    channelLoading: channelList.isPending,
+    unread: inbox.unread,
+    hasScheduledMessages: (schedules.data?.length ?? 0) > 0,
+    openTasks: open.data?.pages.reduce((sum, p) => sum + p.tasks.length, 0),
+    moreTasks: open.hasNextPage,
+    summaries: [] as ThreadSummaryView[],
+    items: undefined,
+    more: undefined,
   };
-  const status = (error: Error | null | undefined, isPending: boolean) => ({
-    error: statusError ?? error,
-    loading: channelLoading || isPending,
+  const status = (error: Error | null, pending: boolean) => ({
+    error: me.error ?? channelList.error ?? error,
+    loading: channelList.isPending || me.isPending || pending,
   });
-  switch (view) {
-    case "inbox": {
-      return {
-        ...base,
-        items: inbox.items,
-        summaries: [],
-        ...status(inbox.error, inbox.isPending),
-        more: inbox.more,
-      };
-    }
-    case "tasks": {
-      return {
-        ...base,
-        summaries: uniqueThreads(
-          tasks.data?.pages.flatMap((page) => page.tasks) ?? []
-        ),
-        ...status(tasks.error, tasks.isPending),
-        more: tasks.hasNextPage
-          ? {
-              fetch: tasks.fetchNextPage,
-              pending: tasks.isFetchingNextPage,
-            }
-          : undefined,
-      };
-    }
-    case "channel": {
-      const summaries =
-        threads.data?.pages.toReversed().flatMap((page) => page.threads) ?? [];
-      return {
-        ...base,
-        summaries: uniqueThreads(summaries),
-        ...status(threads.error, channel !== undefined && threads.isPending),
-        more: threads.hasNextPage
-          ? {
-              fetch: threads.fetchNextPage,
-              pending: threads.isFetchingNextPage,
-            }
-          : undefined,
-      };
-    }
-    case "activity": {
-      return {
-        ...base,
-        summaries: activeThreads(
-          activity.flatMap((query) => query.data?.threads ?? [])
-        ),
-        ...status(
-          activity.find((entry) => entry.isError)?.error,
-          activity.some((query) => query.isPending)
-        ),
-        more: undefined,
-      };
-    }
-    default: {
-      throw new Error("Unknown Board view.");
-    }
+  if (view === "inbox") {
+    return {
+      ...base,
+      ...status(inbox.error, inbox.isPending),
+      items: inbox.items,
+      more: inbox.more,
+    };
   }
+  if (view === "missing" || view === "schedules") {
+    return { ...base, ...status(null, false) };
+  }
+  const list = { channel: threads, activity, tasks }[view];
+  const entries = () => {
+    if (view === "tasks") {
+      return tasks.data?.pages.flatMap((page) => page.tasks);
+    }
+    if (view === "activity") {
+      return activity.data?.pages.flatMap((page) => page.threads.toReversed());
+    }
+    return threads.data?.pages.toReversed().flatMap((page) => page.threads);
+  };
+  return {
+    ...base,
+    ...status(list.error, list.isPending),
+    summaries: uniqueThreads(entries() ?? []),
+    more: list.hasNextPage
+      ? { fetch: list.fetchNextPage, pending: list.isFetchingNextPage }
+      : undefined,
+  };
 };
 
 export const useBoardThread = (board: BoardClient, id: string) =>

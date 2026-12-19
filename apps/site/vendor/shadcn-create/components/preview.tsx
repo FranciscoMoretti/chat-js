@@ -5,6 +5,7 @@ import * as React from "react"
 import { CMD_K_FORWARD_TYPE } from "@/vendor/shadcn-create/components/action-menu"
 import type { PreviewApplication } from "@/components/create-preview/preview-capabilities"
 import { galleryPreviewScene, previewScenes } from "@/components/create-preview/preview-capabilities"
+import { usePreviewControls } from "@/components/create-preview/preview-controls"
 import { ChatPreviewSync } from "@/components/create-preview/preview-sync"
 import { PreviewRecovery } from "@/components/create-preview/preview-recovery"
 import {
@@ -38,38 +39,29 @@ function isSameParams(
   )
 }
 
-export function Preview({ ui, galleryEnabled, item, guest, onGuestChange }: {
+export function Preview({ ui, galleryEnabled, item, guest }: {
   readonly ui: PreviewApplication
   readonly galleryEnabled: boolean
   readonly item: string
   readonly guest: boolean
-  readonly onGuestChange: (guest: boolean) => void
 }) {
   const [params, setParams] = useDesignSystemSearchParams()
   const override = usePreviewOverrideValue()
   const scenes = previewScenes[ui]
-  const iframeRef = React.useRef<HTMLIFrameElement>(null)
+  const { iframeRef } = usePreviewControls()
   const lastSentParamsRef = React.useRef<typeof params | null>(null)
   const lastChatScene = React.useRef("preview-02")
-  const wasGalleryEnabled = React.useRef(galleryEnabled)
 
   React.useEffect(() => {
     if (ui !== "chat") return
-    const enabledNow = galleryEnabled && !wasGalleryEnabled.current
-    wasGalleryEnabled.current = galleryEnabled
-
     if (params.item !== galleryPreviewScene) {
       if (previewScenes.chat.some((scene) => scene.name === params.item)) {
         lastChatScene.current = params.item
       }
-      if (enabledNow) {
-        onGuestChange(false)
-        void setParams({ item: galleryPreviewScene }, { history: "replace" })
-      }
     } else if (!galleryEnabled) {
       void setParams({ item: lastChatScene.current }, { history: "replace" })
     }
-  }, [galleryEnabled, onGuestChange, params.item, setParams, ui])
+  }, [galleryEnabled, params.item, setParams, ui])
 
   // Hover previews overlay the committed params without touching the URL —
   // clearing the override re-sends the committed params, reverting the preview.
@@ -107,7 +99,7 @@ export function Preview({ ui, galleryEnabled, item, guest, onGuestChange }: {
     return () => {
       iframe.removeEventListener("load", sendParams)
     }
-  }, [mergedParams])
+  }, [iframeRef, mergedParams])
 
   React.useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -207,7 +199,7 @@ export function Preview({ ui, galleryEnabled, item, guest, onGuestChange }: {
     return () => {
       window.removeEventListener("message", handleMessage)
     }
-  }, [galleryEnabled, scenes, setParams])
+  }, [galleryEnabled, iframeRef, scenes, setParams])
 
   const iframeSrc = React.useMemo(() => {
     // The iframe src needs to include the serialized design system params

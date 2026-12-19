@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { BoardMember } from "../../lib/workspace/member";
 import type { BoardClient, TaskAction } from "./client";
-import { queryRoot, useBoardTasks } from "./use-board-view";
+import { useBoardThread, queryRoot, useBoardTasks } from "./use-board-view";
 
 interface TaskProps {
   board: BoardClient;
@@ -289,7 +289,88 @@ const TaskActions = ({
     </Button>
   ));
 
+const Dependency = ({
+  board,
+  id,
+  open,
+}: {
+  board: BoardClient;
+  id: string;
+  open: (id: string) => void;
+}) => {
+  const query = useBoardThread(board, id);
+  const post = query.data?.message;
+  return (
+    <button
+      type="button"
+      className="max-w-full truncate underline underline-offset-2"
+      onClick={() => {
+        open(id);
+      }}
+    >
+      #{id} · {post?.task?.state ?? (query.error ? "Unavailable" : "Loading…")}{" "}
+      {post?.text}
+    </button>
+  );
+};
+const TaskSummary = ({
+  board,
+  task,
+  members,
+  openDependency,
+  actor,
+  claimed,
+}: {
+  board: BoardClient;
+  task: TaskView;
+  members: BoardMember[];
+  openDependency: (id: string) => void;
+  actor: string;
+  claimed: boolean;
+}) => (
+  <>
+    {" "}
+    {members.some(
+      (member) => member.actor === task.for && member.kind === "agent"
+    ) && (
+      <p className="text-muted-foreground">
+        Mention @agent in a reply to start work. Assignment alone doesn’t start
+        a run.
+      </p>
+    )}
+    {task.claim && (
+      <p>
+        Claimed by {nameOf(members, task.claim.actor)} until{" "}
+        {task.claim.until.slice(11, 16)} UTC
+      </p>
+    )}
+    {task.needs.length > 0 && (
+      <div className="flex flex-wrap gap-2">
+        Needs{" "}
+        {task.needs.map((need) => (
+          <Dependency
+            key={need}
+            board={board}
+            id={need}
+            open={openDependency}
+          />
+        ))}
+      </div>
+    )}
+    <p className="text-muted-foreground">
+      Owner · {nameOf(members, task.by)}
+      {task.state === "ready" &&
+        task.for !== null &&
+        task.for !== actor &&
+        " · Only the assignee can claim this task."}
+      {task.claim?.actor === actor &&
+        !claimed &&
+        " · Manage the claim from the tab that claimed it."}
+    </p>
+  </>
+);
 export const TaskControls = ({
+  openDependency,
   id,
   task,
   cursor,
@@ -298,10 +379,12 @@ export const TaskControls = ({
   onChanged,
 }: TaskProps & {
   cursor?: string;
+  openDependency: (id: string) => void;
   actor: string;
   onChanged: () => void;
 }) => {
   const [reason, setReason] = useState<Reason>();
+  const [result, setResult] = useState("");
   const [expanded, setExpanded] = useState(false);
   const directory = useQuery({
     queryKey: [...queryRoot, "members"],
@@ -321,7 +404,13 @@ export const TaskControls = ({
     },
     onSettled: onChanged,
   });
-  const send = update.mutate;
+  const send = (input: TaskAction) => {
+    update.mutate(
+      input.action === "complete" && result.trim()
+        ? { ...input, result: result.trim() }
+        : input
+    );
+  };
   return (
     <fieldset
       aria-label="Task"
@@ -347,22 +436,24 @@ export const TaskControls = ({
           Task details
         </Button>
       </div>
-      {members.some(
-        (member) => member.actor === task.for && member.kind === "agent"
-      ) && (
-        <p className="text-muted-foreground">
-          Mention @agent in a reply to start work. Assignment alone doesn’t
-          start a run.
-        </p>
-      )}
-      {task.claim && (
-        <p>
-          Claimed by {nameOf(members, task.claim.actor)} until{" "}
-          {task.claim.until.slice(11, 16)} UTC
-        </p>
-      )}
-      {task.needs.length > 0 && (
-        <p>Needs {task.needs.map((need) => `#${need}`).join(", ")}</p>
+      <TaskSummary
+        board={board}
+        task={task}
+        members={members}
+        openDependency={openDependency}
+        actor={actor}
+        claimed={claimed}
+      />{" "}
+      {claimed && (
+        <Input
+          placeholder="Result (optional)"
+          aria-label="Task result"
+          maxLength={1000}
+          value={result}
+          onChange={(e) => {
+            setResult(e.target.value);
+          }}
+        />
       )}
       <p className="empty:hidden">
         {task.blocked?.reason ?? task.reason ?? task.result}

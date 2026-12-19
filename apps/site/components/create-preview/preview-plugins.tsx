@@ -7,10 +7,10 @@ import { createTRPCClient } from "@trpc/client";
 import type { AppRouter } from "../../../chat/trpc/routers/_app";
 import { TRPCProvider } from "../../../chat/trpc/context";
 import { SessionContext } from "../../../chat/providers/session-context";
-import { Plugins } from "../../../chat/chatjs/core/ui/slots";
+import { PreviewAppPlugins } from "./preview-app-plugins";
 import { SharingEnvironmentContext } from "../../../chat/chatjs/plugins/sharing/ui/share-button";
 import { createFixtureTransport } from "./fixture-transport";
-import { previewClients } from "./preview-clients.generated";
+import { previewClients } from "./chat-clients.generated";
 
 const FixtureContext = createContext<ReturnType<
   typeof createFixtureTransport
@@ -22,28 +22,6 @@ export const usePreviewFixtures = () => {
   }
   return fixture;
 };
-
-export const PreviewAppPlugins = ({
-  app,
-  enabled,
-  children,
-}: {
-  readonly app: string;
-  readonly enabled: readonly string[];
-  readonly children: ReactNode;
-}) => (
-  <Plugins
-    plugins={previewClients
-      .filter(
-        ({ apps, plugin: { id } }) =>
-          apps.includes(app) &&
-          (enabled.includes(id) || enabled.includes(`@chatjs/${id}`))
-      )
-      .map(({ plugin }) => plugin)}
-  >
-    {children}
-  </Plugins>
-);
 
 // A copied preview link opens Create, never an unpublished production /share route.
 const previewSharingEnvironment = {
@@ -115,7 +93,7 @@ export const PreviewPlugins = ({
         <SessionContext value={previewSession}>
           <FixtureContext value={runtime.fixtures}>
             <SharingEnvironmentContext value={previewSharingEnvironment}>
-              <PreviewAppPlugins app="chat" enabled={enabled}>
+              <PreviewAppPlugins clients={previewClients} enabled={enabled}>
                 {children}
               </PreviewAppPlugins>
             </SharingEnvironmentContext>

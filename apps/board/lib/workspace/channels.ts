@@ -84,8 +84,11 @@ export const changeChannel = async (request: Request, member: BoardAccess) => {
     if (details) {
       await tx
         .insert(channelDetails)
-        .values({ path, ...details })
+        .values({ path, name: "", topic: "", ...details })
         .onConflictDoUpdate({ target: channelDetails.path, set: details });
+    }
+    if (position === undefined) {
+      return;
     }
     if (position === "normal") {
       await tx

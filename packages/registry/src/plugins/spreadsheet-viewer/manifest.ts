@@ -4,6 +4,7 @@ import registryPackage from "../../../package.json" with { type: "json" };
 export const spreadsheetViewerItem = definePluginItem(
   {
     name: "spreadsheet-viewer",
+    boardPreview: "spreadsheet",
     title: "Spreadsheet viewer",
     description:
       "Preview CSV, TSV and XLSX files in a read-only grid, with worksheet selection.",

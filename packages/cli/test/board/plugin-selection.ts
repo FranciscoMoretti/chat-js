@@ -63,10 +63,16 @@ export const testBoardPluginSelections = (root: string, cli: string) => {
         "ui-sdk",
       ]);
       expect(await readInstalledPlugins(cwd)).toEqual([]);
+      const entry = path.join(cwd, "chatjs", "plugins", id, "app-ui.ts");
+      expect(await Bun.file(entry).exists()).toBe(false);
+      await run(cwd, ["bun", "run", "test:types"]);
       const change = async (command: "add" | "remove", source: string) => {
         await run(cwd, ["node", cli, command, source, "--yes"]);
         await run(cwd, ["node", cli, "sync"]);
         await verifySelection(cwd, plugin, command === "add");
+        if (plugin.files.includes(`chatjs/plugins/${id}/app-ui.ts`)) {
+          expect(await Bun.file(entry).exists()).toBe(command === "add");
+        }
       };
       await change("add", id);
       await change("remove", id);

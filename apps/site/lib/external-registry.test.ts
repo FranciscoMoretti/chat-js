@@ -168,6 +168,7 @@ void test("external selectors expose only the concrete host descriptors in Creat
       name,
       type: "registry:item",
       meta: {
+        boardPreview: requiresHost === "board" ? "agent-reply" : undefined,
         chatjs: {
           kind: "plugin",
           id: "finder",
@@ -196,6 +197,10 @@ void test("external selectors expose only the concrete host descriptors in Creat
       "https://registry.example/sidebar.json",
       "https://registry.example/threads.json",
     ]
+  );
+  assert.deepEqual(
+    result.catalog.chatjs.map((item) => item.boardPreview),
+    [undefined, "agent-reply"]
   );
   assert.ok(!JSON.stringify(result.catalog).includes("Must never run"));
 });

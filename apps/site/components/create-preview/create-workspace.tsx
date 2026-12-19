@@ -27,6 +27,7 @@ import {
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useMounted } from "@/vendor/shadcn-create/hooks/use-mounted";
 import { Brand } from "@/components/brand";
+import { PreviewControlsProvider } from "./preview-controls";
 import { CreateSurface } from "./create-surface";
 import { EveCatalog } from "@/components/create-preview/eve-catalog";
 import { InterfacePicker } from "@/components/create-preview/interface-options";
@@ -484,11 +485,13 @@ export const CreateWorkspace = () => {
               section === "app" ? "flex min-h-0 flex-1 flex-col" : "hidden"
             }
           >
-            <AppWorkspace
-              view={section === "app" ? view : "app"}
-              open={open}
-              configure={configure}
-            />
+            <PreviewControlsProvider>
+              <AppWorkspace
+                view={section === "app" ? view : "app"}
+                open={open}
+                configure={configure}
+              />
+            </PreviewControlsProvider>
           </TabsContent>
           {section !== "app" && (
             <TabsContent

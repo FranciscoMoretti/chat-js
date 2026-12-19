@@ -30,7 +30,9 @@ export const ThreadTitle = ({
   });
   const fallback = root.text.split("\n")[0].replaceAll("**", "");
   if (preview === true) {
-    return fallback
+    const subject =
+      /\*\*(?<subject>[^*]+)\*\*/u.exec(root.text)?.groups?.subject ?? fallback;
+    return subject
       .slice(0, 40)
       .replaceAll(/\b\w/gu, (letter) => letter.toUpperCase());
   }

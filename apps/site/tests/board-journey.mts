@@ -39,10 +39,12 @@ export const exerciseBoard = async (
     .getAttribute("data-message-id");
   expect(sentId).toBeTruthy();
   const sent = main.locator(`[data-message-id="${sentId}"]`);
-  await sent.getByRole("button", { name: "Edit message" }).click();
+  await sent.getByRole("button", { name: "Message actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit message" }).click();
   const draft = sent.getByRole("textbox", { name: "Edit message" });
   await draft.fill("Keep this edit while reacting");
-  await sent.getByRole("button", { name: "Add thumbs-up" }).click();
+  await sent.getByRole("button", { name: "Add reaction" }).click();
+  await page.getByRole("menuitem", { name: /thumbs up/u }).click();
   await expect(sent.getByRole("button", { name: /React with/u })).toBeVisible();
   await expect(draft).toHaveValue("Keep this edit while reacting");
   await sent.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -110,16 +112,13 @@ export const exerciseBoard = async (
   await main.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByRole("button", { name: "Tasks", exact: true }).click();
   const tasks = page.getByRole("region", { name: "Tasks", exact: true });
-  const task = tasks.getByRole("article").filter({
-    hasText: "Check the Board interface",
+  const openTask = tasks.getByRole("button", {
+    name: /Check the Board interface/u,
   });
-  await expect(
-    task.getByText("Check the Board interface", { exact: true })
-  ).toBeVisible();
+  await expect(openTask).toBeVisible();
   if (!installed) {
     await snapshot("Board task list");
   }
-  const openTask = task.getByRole("button", { name: "Reply", exact: true });
   await openTask.click();
   await thread.getByRole("button", { name: "Claim", exact: true }).click();
   const complete = thread.getByRole("button", {
@@ -133,7 +132,9 @@ export const exerciseBoard = async (
     await page.reload();
   }
   await expect(complete).toBeEnabled();
+  await thread.getByLabel("Task result").fill("Checked on desktop and mobile");
   await complete.click();
+  await expect(thread.getByText("Checked on desktop and mobile")).toBeVisible();
   await expect(
     thread.getByRole("article").getByText("completed", { exact: true })
   ).toBeVisible();

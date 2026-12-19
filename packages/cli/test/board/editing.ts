@@ -62,7 +62,8 @@ export const verifyEditing = async (owner: Page, member: Page) => {
   const original = main.getByRole("article").filter({ hasText: before });
   await expect(original).toHaveCount(1);
   await search(member, before, true);
-  await original.getByRole("button", { name: "Edit message" }).click();
+  await original.getByRole("button", { name: "Message actions" }).click();
+  await owner.getByRole("menuitem", { name: "Edit message" }).click();
   await original.getByRole("textbox", { name: "Edit message" }).fill(after);
   await main.getByRole("button", { name: "Save", exact: true }).click();
   const updated = main.getByRole("article").filter({ hasText: after });
@@ -70,7 +71,8 @@ export const verifyEditing = async (owner: Page, member: Page) => {
   await expect(member.getByText(after, { exact: true })).toBeVisible();
   await search(member, before, false);
   await search(member, after, true);
-  await updated.getByRole("button", { name: "Delete message" }).click();
+  await updated.getByRole("button", { name: "Message actions" }).click();
+  await owner.getByRole("menuitem", { name: "Delete message" }).click();
   await owner
     .getByRole("dialog")
     .getByRole("button", { name: "Delete", exact: true })

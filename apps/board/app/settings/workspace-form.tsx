@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { WorkspaceSettings } from "@/lib/workspace/settings";
-import { DeviceNotifications } from "./device-notifications";
+import { BoardNotificationControls } from "@/components/board-slots";
 
 const topics = [
   ["mentions", "Mentions"],
@@ -100,6 +100,7 @@ const Members = ({
 };
 
 export const WorkspaceForm = ({ initial }: { initial: WorkspaceSettings }) => {
+  const showNotifications = BoardNotificationControls.useHasContent();
   const [settings, setSettings] = useState(initial);
   const [pending, start] = useTransition();
   const { profile, role, invitations } = settings;
@@ -133,7 +134,9 @@ export const WorkspaceForm = ({ initial }: { initial: WorkspaceSettings }) => {
           save({
             action: "profile",
             name: data.get("name"),
-            notifications: Object.fromEntries(topics.map(([key]) => [key, data.has(key)])),
+            notifications: showNotifications
+              ? Object.fromEntries(topics.map(([key]) => [key, data.has(key)]))
+              : undefined,
           });
         }}
       >
@@ -149,23 +152,25 @@ export const WorkspaceForm = ({ initial }: { initial: WorkspaceSettings }) => {
             <Input name="name" required maxLength={80} defaultValue={profile.name} />
           </label>
         </section>
-        <fieldset className="space-y-4 border-t pt-6">
-          <h2 className="font-semibold">Notifications</h2>
-          <DeviceNotifications userId={profile.userId} />
-          <div className="flex flex-wrap gap-4">
-            {topics.map(([key, label]) => (
-              <label key={key} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  name={key}
-                  defaultChecked={profile.notifications[key]}
-                  className="accent-primary size-4"
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        {showNotifications && (
+          <fieldset className="space-y-4 border-t pt-6">
+            <h2 className="font-semibold">Notifications</h2>
+            <BoardNotificationControls userId={profile.userId} />
+            <div className="flex flex-wrap gap-4">
+              {topics.map(([key, label]) => (
+                <label key={key} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    name={key}
+                    defaultChecked={profile.notifications[key]}
+                    className="accent-primary size-4"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <Button type="submit" disabled={pending}>
           Save changes
         </Button>

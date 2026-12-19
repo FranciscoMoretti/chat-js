@@ -46,10 +46,13 @@ export type WorkspaceSettings = Awaited<ReturnType<typeof workspaceSettings>>;
 export const saveProfile = async (
   id: string,
   name: string,
-  notifications: WorkspaceSettings["profile"]["notifications"]
+  notifications?: WorkspaceSettings["profile"]["notifications"]
 ) => {
   await db.transaction(async (tx) => {
     await tx.update(user).set({ name }).where(eq(user.id, id));
+    if (!notifications) {
+      return;
+    }
     await tx
       .insert(preferences)
       .values({ userId: id, ...notifications })

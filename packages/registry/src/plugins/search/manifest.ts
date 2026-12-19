@@ -21,7 +21,13 @@ export const boardSearchItem = definePluginItem(
     integration: "board",
     title: "Search",
     description: "Find messages and open threads in Board channels.",
-    registryDependencies: ["dialog", "@chatjs/search-ui"],
+    registryDependencies: [
+      "avatar",
+      "button",
+      "command",
+      "dialog",
+      "@chatjs/search-ui",
+    ],
   },
   { uiBase: "base" }
 );

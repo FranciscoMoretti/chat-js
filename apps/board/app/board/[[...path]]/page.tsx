@@ -7,18 +7,22 @@ import { InstalledBoard } from "./installed-board";
 
 interface Props {
   params: Promise<{ path?: string[] }>;
-  searchParams: Promise<{ thread?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 const BoardPage = async ({ params, searchParams }: Props) => {
-  const [{ path = [] }, { thread }] = await Promise.all([params, searchParams]);
+  const [{ path = [] }, query] = await Promise.all([params, searchParams]);
   return (
     <InstalledBoard
       name={config.appName}
       directUploads={directUploads}
       initialLocation={boardLocation(
         path,
-        typeof thread === "string" ? thread : undefined
+        new URLSearchParams(
+          Object.entries(query).flatMap(([key, value]) =>
+            typeof value === "string" ? [[key, value]] : []
+          )
+        )
       )}
       channelPrefix={`${channel()}/`}
     />
@@ -27,11 +31,7 @@ const BoardPage = async ({ params, searchParams }: Props) => {
 
 export default function Page(props: Props) {
   return (
-    <Suspense
-      fallback={
-        <p className="text-muted-foreground p-6 text-sm">Loading Board…</p>
-      }
-    >
+    <Suspense fallback={<p className="text-muted-foreground p-6 text-sm">Loading Board…</p>}>
       <BoardPage {...props} />
     </Suspense>
   );
