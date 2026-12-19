@@ -51,6 +51,7 @@ import type { AiGatewayModel } from "@/chatjs/core/gateway/models";
 import { GatewayRuntime } from "@/chatjs/core/gateway/runtime";
 ${customModels ? 'import { mapModel } from "./gateway/models";\n' : ""}
 const baseURL = ${JSON.stringify(endpoint.href.replace(/\/+$/u, ""))};
+const apiKeyEnv = ${key};
 const entry = z.looseObject({
   id: z.string().min(1),
   owned_by: z.string().nullish(),
@@ -63,8 +64,10 @@ export class Gateway extends GatewayRuntime implements GatewayProvider<${id}> {
   readonly createVideoModel = null;
 
   private apiKey() {
-    const key = this.env[${key}];
-    if (!key) throw new Error(${key} + " is not configured");
+    const key = this.env[apiKeyEnv];
+    if (key === undefined || key === "") {
+      throw new Error(\`\${apiKeyEnv} is not configured\`);
+    }
     return key;
   }
 
@@ -73,25 +76,29 @@ export class Gateway extends GatewayRuntime implements GatewayProvider<${id}> {
   }
 
   async fetchModels(): Promise<AiGatewayModel[]> {
-    const response = await this.fetch(baseURL + "/models", {
-      headers: { Authorization: "Bearer " + this.apiKey() },
+    const response = await this.fetch(\`\${baseURL}/models\`, {
+      headers: { Authorization: \`Bearer \${this.apiKey()}\` },
       signal: AbortSignal.timeout(10_000),
     });
-    if (!response.ok) throw new Error("Model discovery failed, HTTP " + response.status);
+    if (!response.ok) {
+      throw new Error(\`Model discovery failed, HTTP \${response.status}\`);
+    }
     const { data } = z.object({ data: z.array(z.unknown()) }).parse(await response.json());
     const models: AiGatewayModel[] = [];
     for (const value of data) {
       const parsed = entry.safeParse(value);
-      if (!parsed.success) continue;
+      if (!parsed.success) { continue; }
       const raw = parsed.data;
       const model: AiGatewayModel = {
         id: raw.id, name: raw.id, type: "language", object: "model",
         created: raw.created ?? 0, owned_by: raw.owned_by ?? "unknown",
         description: "", pricing: {}, context_window: 0, max_tokens: 0,
       };
-      ${customModels ? "const mapped = mapModel(raw, model);\n      if (mapped) models.push(mapped);" : "models.push(model);"}
+      ${customModels ? "const mapped = mapModel(raw, model);\n      if (mapped) { models.push(mapped); }" : "models.push(model);"}
     }
-    if (data.length && !models.length) throw new Error("No valid language models in catalog");
+    if (data.length && !models.length) {
+      throw new Error("No valid language models in catalog");
+    }
     return models;
   }
 }

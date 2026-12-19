@@ -42,9 +42,9 @@ TS
 mkdir gateways/studio/src/gateway
 cat >gateways/studio/src/gateway/models.ts <<'TS'
 import type { AiGatewayModel } from "@/chatjs/core/gateway/models";
-export function mapModel(raw: Record<string, unknown>, model: AiGatewayModel) {
-  return raw.endpoint === "/v1/chat/completions" ? { ...model, context_window: 8192 } : null;
-}
+
+export const mapModel = (raw: Record<string, unknown>, model: AiGatewayModel) =>
+  raw.endpoint === "/v1/chat/completions" ? { ...model, context_window: 8192 } : null;
 TS
 bun run check
 bun run build
@@ -65,6 +65,7 @@ test -f chatjs/tools/text-stats/chatjs.json
 test -f agent/sandbox.ts
 if grep -q '"@chat-js/registry"' package.json; then exit 1; fi
 bun run test:types
+bun run oxlint --type-aware chatjs/providers/gateway.ts chatjs/providers/gateway/models.ts
 bun -e '
   import assert from "node:assert/strict";
   import { Gateway } from "./chatjs/providers/gateway";
