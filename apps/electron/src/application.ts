@@ -619,20 +619,21 @@ const parseLink = (value: string): URL | undefined => {
 };
 
 const appDestination = (link: URL): string | undefined => {
+  if (link.hostname !== "open" || !link.pathname.startsWith("/")) {
+    return undefined;
+  }
+  // The installed HTTP origin can normalize paths differently from the
+  // custom scheme. Check the exact pathname that the renderer will load.
+  const target = new URL(APP_URL);
+  target.pathname = link.pathname;
   if (
-    link.hostname !== "open" ||
-    !link.pathname.startsWith("/") ||
-    link.pathname.split("/")[1].includes("%") ||
+    target.pathname.split("/")[1].includes("%") ||
     /^\/(?:[/\\]|api(?:\/|$)|_next(?:\/|$)|device-login(?:\/|$))/iu.test(
-      link.pathname
+      target.pathname
     )
   ) {
     return undefined;
   }
-  // Assign URL components rather than resolving a caller-supplied URL. The
-  // renderer must keep the installed origin and its normal access checks.
-  const target = new URL(APP_URL);
-  target.pathname = link.pathname;
   target.search = link.search;
   target.hash = link.hash;
   return target.href;

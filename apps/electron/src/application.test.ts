@@ -407,6 +407,8 @@ test("foreign schemes, credentials and fake callback URLs cannot navigate or aut
     "chatjs://open//other.test",
     "chatjs://open/../api/dev-login",
     "chatjs://open/device-login",
+    "chatjs://open/board/../device-login",
+    "chatjs://open/board/..\\device-login",
     "chatjs://open/%61pi/dev-login",
     "chatjs://open:123/board",
     "chatjs://user@open/board",
