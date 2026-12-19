@@ -21,9 +21,12 @@ const shared = (
 export const sharedItems = [
   shared(
     "board-generation",
-    ["integrations/board/generation-queries.ts"],
+    [
+      "integrations/board/generation-queries.ts",
+      "integrations/board/generation-client.ts",
+    ],
     [],
-    ["drizzle-orm"]
+    ["drizzle-orm", "zod"]
   ),
   shared("popover-button", ["ui/popover-button.tsx"], ["button", "popover"]),
   shared("image-artifacts", ["integrations/artifacts/images.ts"], [], ["zod"]),

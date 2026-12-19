@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const threadId = z.string().regex(/^[1-9]\d*$/u);
+const threadId = z.string().regex(/^(?:[1-9]\d*|msg_[a-zA-Z0-9_-]+)$/u);
 
 export const wakeContext = z.object({
   board: z.object({ thread: threadId, directMention: z.boolean().optional() }),

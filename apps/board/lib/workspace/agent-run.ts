@@ -157,6 +157,10 @@ export const agentRun = async (
   if (command.sequence !== run.sequence || command.action !== control) {
     return new Response(null, { status: 409 });
   }
+  const denied = await member.revalidate();
+  if (denied) {
+    return denied;
+  }
   if (command.action === "cancel") {
     if (!current.cancel) {
       return new Response(null, { status: 409 });

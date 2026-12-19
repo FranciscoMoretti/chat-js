@@ -80,7 +80,7 @@ export const authorizeBoard = async (
     if (current instanceof Response) {
       return current;
     }
-    return current.user.id === member.user.id
+    return current.user.id === member.user.id && current.role === member.role
       ? null
       : denied(403, "The signed-in account has changed.");
   };

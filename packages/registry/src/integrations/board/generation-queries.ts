@@ -40,7 +40,9 @@ const readClaim = async (
     // oxlint-disable-next-line no-await-in-loop
     output = await read();
   }
-  return Response.json(output ?? []);
+  return output === null
+    ? new Response(null, { status: 202 })
+    : Response.json(output ?? []);
 };
 
 // Read fresh permissions and server-owned text before any cache lookup or generation.

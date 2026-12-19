@@ -10,7 +10,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { z } from "zod";
+import { requestBoardGeneration } from "@/chatjs/integrations/board/generation-client";
 
 const Suggestions = ({
   root,
@@ -29,14 +29,9 @@ const Suggestions = ({
           "Who should review this?",
         ];
       }
-      const response = await fetch(
-        `/api/board-ai/suggestions/${root.id}/${reply.id}`,
-        { method: "POST" }
+      return await requestBoardGeneration(
+        `/api/board-ai/suggestions/${root.id}/${reply.id}`
       );
-      if (!response.ok) {
-        throw new Error("Could not generate suggestions");
-      }
-      return z.array(z.string()).parse(await response.json());
     },
   });
   return (

@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
-import { z } from "zod";
+import { requestBoardGeneration } from "@/chatjs/integrations/board/generation-client";
 import type { BoardThreadTitle } from "@/integrations/board/slots";
 
 export const ThreadTitle = ({
@@ -13,19 +13,12 @@ export const ThreadTitle = ({
     enabled: preview !== true && !root.deleted && root.text.trim().length > 0,
     staleTime: Infinity,
     retry: false,
-    queryFn: async () => {
-      const response = await fetch(`/api/board-ai/titles/${root.id}`, {
-        method: "POST",
-      });
-      if (!response.ok) {
-        return null;
-      }
-      return (
-        z
-          .array(z.string())
-          .parse(await response.json())
-          .at(0) ?? null
+    queryFn: async ({ signal }) => {
+      const [title] = await requestBoardGeneration(
+        `/api/board-ai/titles/${root.id}`,
+        signal
       );
+      return title ?? null;
     },
   });
   const fallback = root.text.split("\n")[0].replaceAll("**", "");

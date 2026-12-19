@@ -3,7 +3,7 @@ import type { BoardAccess } from "./access";
 import { agentActor, requestBoard } from "./board";
 
 export const readBoardThread = async (member: BoardAccess, rootId: string) => {
-  if (!/^\d+$/u.test(rootId)) {
+  if (!/^(?:[1-9]\d*|msg_[a-zA-Z0-9_-]+)$/u.test(rootId)) {
     return new Response(null, { status: 400 });
   }
   const response = await requestBoard(member, `/messages/${rootId}`);

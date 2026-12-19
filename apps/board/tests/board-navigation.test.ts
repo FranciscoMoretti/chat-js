@@ -27,6 +27,18 @@ test("task and inbox links preserve filters and selection independently", () => 
     boardLocation(["inbox"], new URLSearchParams("show=untrusted&item=1")).item
   ).toBeUndefined();
 });
+test("channel links round-trip Unicode names without accepting path separators", () => {
+  const channel = "workspace/café";
+  const href = boardHref({ view: "channel", channel });
+  expect(href).toBe("/board/c/workspace/caf%C3%A9");
+  expect(
+    boardLocation(href.split("/").slice(2).map(decodeURIComponent))
+  ).toMatchObject({ view: "channel", channel });
+  for (const part of ["..", "docs/web", ""]) {
+    expect(boardLocation(["c", "workspace", part]).view).toBe("missing");
+  }
+});
+
 test("label values can include equals and reserved keys cannot be submitted", () => {
   expect(parseLabels("priority=high, value=a=b")).toEqual({
     priority: "high",

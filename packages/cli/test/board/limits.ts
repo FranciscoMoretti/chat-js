@@ -60,3 +60,51 @@ export const verifyBoardLimits = async (
     await database`DELETE FROM "BoardWriteWindow" WHERE "userId"=(SELECT id FROM "user" WHERE email='dev@localhost') AND action='change'`;
   }
 };
+
+// Pause an authenticated upload after the write budget proves that the server
+// accepted the session. A revoked member must not finish the delayed write.
+export const verifyRevokedUpload = async (
+  request: APIRequestContext,
+  db: Sql,
+  origin: string
+) => {
+  const { cookies } = await request.storageState();
+  const cookie = cookies
+    .map(({ name, value }) => `${name}=${value}`)
+    .join("; ");
+  await db`DELETE FROM "BoardWriteWindow" WHERE action='upload' AND "userId"=(SELECT id FROM "user" WHERE email='member@example.com')`;
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const upload = writable.getWriter();
+  const result = fetch(new URL("/api/workspace/board/attachments", origin), {
+    method: "POST",
+    headers: {
+      cookie,
+      origin,
+      "x-chatjs-board": "1",
+      "content-type": "text/plain",
+      "x-board-filename": "delayed.txt",
+    },
+    body: readable,
+    signal: AbortSignal.timeout(30_000),
+  });
+  try {
+    await upload.write(Buffer.from("a"));
+    await expect
+      .poll(
+        async () => {
+          const rows =
+            await db`SELECT 1 FROM "BoardWriteWindow" WHERE action='upload' AND "userId"=(SELECT id FROM "user" WHERE email='member@example.com')`;
+          return rows.length;
+        },
+        { timeout: 15_000 }
+      )
+      .toBe(1);
+    await db`UPDATE "user" SET email_verified=false WHERE email='member@example.com'`;
+    await upload.close();
+    const response = await result;
+    expect(response.status).toBe(403);
+  } finally {
+    await upload.abort();
+    await db`UPDATE "user" SET email_verified=true WHERE email='member@example.com'`;
+  }
+};

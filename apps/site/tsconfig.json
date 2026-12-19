@@ -80,6 +80,9 @@
       "@/chatjs/ui/search/search-command": [
         "./components/create-preview/preview-search.tsx"
       ],
+      "@/chatjs/integrations/board/generation-client": [
+        "../../packages/registry/src/integrations/board/generation-client.ts"
+      ],
       "@/chatjs/plugins/search/search-surface": [
         "./components/create-preview/preview-search.tsx"
       ],

@@ -61,7 +61,17 @@ test("Board accepts hosted runtime credentials only, and rejects untrusted threa
       authenticatedBoardThread({ auth: { current: auth, initiator: auth } })
     ).toBeUndefined();
   }
+  const threadId = "msg_A7-x9_1";
+  const managed = { ...runtime, attributes: { boardThread: threadId } };
+  expect(wakeContext.safeParse({ board: { thread: threadId } }).success).toBe(
+    true
+  );
+  expect(
+    authenticatedBoardThread({ auth: { current: managed, initiator: managed } })
+  ).toBe(threadId);
   for (const thread of [
+    "msg_",
+    "msg_123/other",
     "0",
     "",
     "123/other",

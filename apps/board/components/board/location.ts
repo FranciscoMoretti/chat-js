@@ -52,7 +52,7 @@ export const boardLocation = (
   if (
     path[0] === "c" &&
     path.length > 1 &&
-    path.slice(1).every((part) => /^[\w-]+$/u.test(part))
+    path.slice(1).every((part) => /^[\p{L}\p{M}\p{N}_-]+$/u.test(part))
   ) {
     return {
       view: "channel",

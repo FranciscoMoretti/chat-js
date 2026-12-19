@@ -43,6 +43,12 @@ export const requestBoard = async (
   if (!/^\/[a-z0-9/_-]+(?:\?.*)?$/iu.test(path) || path.startsWith("//")) {
     throw new Error("Expected a Board API path.");
   }
+  if (init.method !== undefined && init.method !== "GET") {
+    const denied = await member.revalidate();
+    if (denied) {
+      return denied;
+    }
+  }
   const account = await boardAccount(member.user);
   const supplied = new Headers(init.headers);
   const headers = new Headers();

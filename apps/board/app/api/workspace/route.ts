@@ -53,6 +53,10 @@ export const POST = async (request: Request) => {
   if (!input.success) {
     return reply({ error: "Check the name or email address." }, 400);
   }
+  const denied = await member.revalidate();
+  if (denied) {
+    return denied;
+  }
   const { data } = input;
   if (data.action === "profile") {
     await saveProfile(member.user.id, data.name, data.notifications);

@@ -4,7 +4,7 @@ import { verifyEditing } from "./editing";
 import { verifyChannels } from "./channels";
 import { verifyInbox } from "./inbox";
 import { verifyGeneration } from "./generation";
-import { verifyBoardLimits } from "./limits";
+import { verifyBoardLimits, verifyRevokedUpload } from "./limits";
 import { verifyFeedback } from "./feedback";
 import { verifyTasks } from "./tasks";
 import { verifyWorkspace } from "./workspace";
@@ -193,6 +193,7 @@ try {
         await page.goto("/board");
         await verifyWorkspace(page, member);
         await verifyBoardLimits(page.request, db, board.url);
+        await verifyRevokedUpload(member.request, db, board.url);
         revokeDuringGeneration = async () => {
           await db`update "user" set email_verified=false where email='member@example.com'`;
         };

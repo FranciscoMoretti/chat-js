@@ -79,6 +79,10 @@ export const changeChannel = async (request: Request, member: BoardAccess) => {
   if (page.channels[0]?.path !== path) {
     return error(404, "Channel not found.");
   }
+  const denied = await member.revalidate();
+  if (denied) {
+    return denied;
+  }
   const userId = member.user.id;
   await db.transaction(async (tx) => {
     if (details) {
