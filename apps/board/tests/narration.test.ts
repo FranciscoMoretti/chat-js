@@ -12,8 +12,8 @@ test("speech provider errors fall back to captions without logging upstream deta
         gateway: { speechModel: () => ({}) },
         generateSpeech: () => { throw new Error("private-upstream"); },
       }));
-      mock.module("./integrations/worker/lib/gateway.ts", () => ({ usesVercelGateway: true }));
-      const {default: narrate} = await import("./integrations/worker/agent/tools/narrate.ts");
+      mock.module("./lib/gateway.ts", () => ({ usesVercelGateway: true }));
+      const {default: narrate} = await import("./agent/tools/narrate.ts");
       const result = await narrate.execute(
         {line:"private-caption"},
         {getSandbox: () => ({run: () => ({exitCode: 0, stdout: ""})})}

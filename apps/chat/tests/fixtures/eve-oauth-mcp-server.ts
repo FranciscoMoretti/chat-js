@@ -250,14 +250,12 @@ export const startEveOAuthMcpServer = async (
     response: ServerResponse
   ): Promise<void> => {
     const token = request.headers.authorization?.replace(BEARER_PREFIX, "");
-    if (
-      !(
-        token !== undefined &&
-        token !== null &&
-        token !== "" &&
-        accessTokens.has(token)
-      )
-    ) {
+    if (!(
+      token !== undefined &&
+      token !== null &&
+      token !== "" &&
+      accessTokens.has(token)
+    )) {
       rejectUnauthorizedRequest(response);
       return;
     }

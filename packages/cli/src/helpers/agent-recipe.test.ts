@@ -3,7 +3,6 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { assemblies, installMigrations } from "./application-assembly";
-import { applications } from "../../../registry/applications";
 import { parseAgentRecipe, recipePath, writeAgentRecipe } from "./agent-recipe";
 
 const nativeFiles = [
@@ -70,16 +69,11 @@ test("recipes retain exact native source and reject changed payloads, missing lo
   }
 });
 
-test("only Board replays its worker dependencies and database migrations", async () => {
+test("only Board replays its database migrations", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "chatjs-board-recipe-"));
   try {
-    const worker = applications.board.workerRoot;
     const migration = "lib/db/migrations/0000_init.sql";
-    const artifacts = [
-      `${worker}/bun.lock`,
-      `${worker}/package.json`,
-      migration,
-    ];
+    const artifacts = [migration];
     await writeFixture(directory, artifacts);
     await writeAgentRecipe(directory, {
       selection: {
@@ -101,9 +95,6 @@ test("only Board replays its worker dependencies and database migrations", async
     expect(await readFile(path.join(replay, migration), "utf-8")).toBe(
       `original ${migration}`
     );
-    expect(await Bun.file(path.join(replay, worker, "bun.lock")).exists()).toBe(
-      false
-    );
     expect(() =>
       parseAgentRecipe({ ...recipe, selection: { app: { kind: "chat" } } })
     ).toThrow("cannot contain application artifacts");
@@ -113,14 +104,14 @@ test("only Board replays its worker dependencies and database migrations", async
           ...recipe,
           artifacts: recipe.artifacts?.filter((item) => item.path !== file),
         })
-      ).toThrow("missing the Board worker lock or Board migration");
+      ).toThrow("missing the Board migration");
     }
     expect(() =>
       parseAgentRecipe({
         ...recipe,
         artifacts: [
           ...(recipe.artifacts ?? []),
-          { ...recipe.native[0], path: `${worker}/agent/agent.ts` },
+          { ...recipe.native[0], path: "agent/agent.ts" },
         ],
       })
     ).toThrow("Invalid Board artifact path");

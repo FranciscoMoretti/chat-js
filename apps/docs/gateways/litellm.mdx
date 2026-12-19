@@ -1,5 +1,5 @@
 ---
-title: "LiteLLM Gateway"
+title: LiteLLM
 description: "Connect ChatJS to a LiteLLM proxy, use its model aliases for chat and titles, and verify model discovery from a generated app."
 ---
 
@@ -17,14 +17,14 @@ model_list:
       api_key: os.environ/OPENAI_API_KEY
 ```
 
-2. Select LiteLLM during app creation, or switch the gateway in an existing app. Run the command that matches your starting point.
+2. Choose the command for your project. Before switching an existing app, review the [gateway replacement checklist](/gateways/overview#switch-an-existing-app).
 
-```bash
-# New app
-npx chat-js@beta create my-chat --gateway litellm
+```bash title="New project"
+bunx chat-js@beta create my-chat --gateway litellm
+```
 
-# Existing app, from its root
-npx chat-js@beta add --gateway litellm --replace
+```bash title="Existing project, from its root"
+bunx chat-js@beta add --gateway litellm --replace
 ```
 
 3. Set the API base URL in the app’s `.env.local`. For a proxy serving chat completions at `/v1/chat/completions`, include `/v1`. If the proxy requires authentication, also set `LITELLM_API_KEY` to a valid proxy key.
@@ -33,12 +33,12 @@ npx chat-js@beta add --gateway litellm --replace
 LITELLM_BASE_URL=http://localhost:4000/v1
 ```
 
-4. In the existing `ai.workflows` block of `agent.config.ts`, set `chat` and `title` to `"chat-main"`. Use your own proxy aliases for any other workflow overrides. If you restrict the web picker, include an available alias in its [model list](/customization/models#visibility-and-preferences).
+4. In the `ai.workflows` block of `agent.config.ts`, set `chat` and `title` to `"chat-main"`. Use your proxy aliases for any other workflow overrides. Check [which model answers](/customization/models#which-model-answers) for agent and Board overrides. If you restrict the web picker, include an available alias in its [model list](/customization/models#visibility-and-preferences).
 
 ## Verify discovery and chat
 
-With the proxy running, start the app, open the model picker, select `chat-main`, and send a message. Discovery requests `/v1/models`. Chat requests append `/chat/completions` to the configured base URL. If discovery succeeds but chat returns 404, compare that resulting chat path with the proxy route.
+Start the proxy and the app. Send a message using `chat-main`. Discovery adds `/v1` if necessary before appending `/models`. Chat requests append `/chat/completions` directly to the configured base URL. If discovery succeeds but chat returns 404, compare that resulting chat path with the proxy route.
 
-## Image Generation
+## Image generation
 
 The stock LiteLLM gateway has no default image model in its registry metadata. The CLI therefore rejects the built-in `generate-image` tool with this gateway, even if the proxy exposes an image endpoint. To use that endpoint, install an [external image tool](/tools/generate-image#external-implementations) that calls it, or package a [custom gateway](/gateways/build) with image capability and an image model in `defaults.roles.image`.

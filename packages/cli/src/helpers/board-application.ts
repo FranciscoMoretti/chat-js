@@ -5,7 +5,7 @@ import { requireTemplateDir } from "./template-directory";
 import { writeDisabledTools } from "./agent-configuration";
 import { appendFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { z } from "zod";
+import type { z } from "zod";
 
 import type { AgentConfiguration } from "../../../registry/agent-configuration";
 import { optionalDirectoryFiles } from "#cli/utils/installation-files";
@@ -16,25 +16,8 @@ import type { AgentRecipe } from "./agent-recipe";
 import type { ReadonlyInput } from "./readonly-input";
 
 type BoardAppSelection = z.infer<typeof applications.board.selection>;
-const boardWorkerPath = applications.board.workerRoot;
-
-const boardWorkerFiles = [
-  `${boardWorkerPath}/package.json`,
-  `${boardWorkerPath}/bun.lock`,
-] as const;
-
 const writeJson = async (file: string, value: unknown) => {
   await writeFile(file, `${JSON.stringify(value, null, 2)}\n`);
-};
-
-const readWorkerDependencies = async (cwd: string) => {
-  const manifest = parseJsonObject(
-    await readFile(path.join(cwd, boardWorkerFiles[0]), "utf-8"),
-    "Board worker package manifest"
-  );
-  return z
-    .object({ "@vercel/board": z.string(), eve: z.string() })
-    .parse(manifest.dependencies);
 };
 
 const renderBoardAgentOptions = (
@@ -54,11 +37,11 @@ const renderBoardAgentOptions = (
 export const renderBoardApplication = (
   app: ReadonlyInput<BoardAppSelection>,
   target: HostingTarget = "vercel"
-): string => `type ApplicationConfig = {
+): string => `interface ApplicationConfig {
   boardBackend: "managed" | "postgres";
   boardHosting: "vercel" | "self-hosted";
   dependencies: readonly ("database" | "board")[];
-};
+}
 
 export const application: ApplicationConfig = {
   boardBackend: "${app.backend}",
@@ -84,15 +67,6 @@ const configureBoardApplication = async (
     await readFile(manifestPath, "utf-8"),
     "Package manifest"
   );
-  if (!recipe) {
-    const dependencies = requireJsonObject(
-      manifest.dependencies,
-      "Dependencies"
-    );
-    const workerDependencies = await readWorkerDependencies(cwd);
-    dependencies["@vercel/board"] = workerDependencies["@vercel/board"];
-    dependencies.eve = workerDependencies.eve;
-  }
   const scripts = requireJsonObject(manifest.scripts, "Scripts");
   scripts.dev = "node scripts/run-board.mts";
   if (target === "self-hosted") {
@@ -158,11 +132,11 @@ const configureBoardApplication = async (
                 : []),
             ]
           : []),
-        "BOARD_WORKER_PORT=3001",
+        "WORKER_PORT=3001",
         "# Optional override for a separate Board Postgres database.",
         "# BOARD_DATABASE_URL=",
-        "# BOARD_MODEL=",
-        "# BOARD_MODEL_CONTEXT_WINDOW_TOKENS=",
+        "# AGENT_MODEL=",
+        "# AGENT_MODEL_CONTEXT_WINDOW_TOKENS=",
         `BOARD_LOCAL=${app.backend === "postgres" ? "0" : "1"}`,
         "",
       ].join("\n")
@@ -181,35 +155,33 @@ const boardModules = (selected: readonly string[]) => {
         files.add(file);
       }
     } else if (item.id.startsWith("skill/")) {
-      files.add(
-        `${boardWorkerPath}/agent/${item.id.replace("skill/", "skills/")}`
-      );
+      files.add(`agent/${item.id.replace("skill/", "skills/")}`);
     }
   }
   if (
     selected.includes("integration/board-repository") &&
     selected.includes("tool/bash")
   ) {
-    files.add(`${boardWorkerPath}/agent/tools/bash.ts`);
+    files.add(`agent/tools/bash.ts`);
   }
   return [...files];
 };
 
-const configureWorkerDependencies = async (
-  worker: string,
+const configureBoardDependencies = async (
+  cwd: string,
   selected: readonly string[]
 ) => {
-  const manifestPath = path.join(worker, "package.json");
+  const manifestPath = path.join(cwd, "package.json");
   const manifest = parseJsonObject(
     await readFile(manifestPath, "utf-8"),
-    "Worker manifest"
+    "Board manifest"
   );
-  const deps = requireJsonObject(manifest.dependencies, "Worker dependencies");
+  const deps = requireJsonObject(manifest.dependencies, "Board dependencies");
   const optional = new Set<string>();
   const enabled = new Set<string>();
   for (const item of applications.board.optional) {
-    if ("workerDependencies" in item) {
-      for (const dependency of item.workerDependencies) {
+    if ("packages" in item) {
+      for (const dependency of item.packages) {
         optional.add(dependency);
         if (selected.includes(item.id)) {
           enabled.add(dependency);
@@ -225,7 +197,7 @@ const configureWorkerDependencies = async (
   if (!selected.includes("integration/board-repository")) {
     delete requireJsonObject(
       manifest.devDependencies,
-      "Worker dev dependencies"
+      "Board dev dependencies"
     )["just-bash"];
   }
   await writeJson(manifestPath, manifest);
@@ -257,6 +229,7 @@ const renderBoardSync = (selected: readonly string[]) => {
   ];
   if (selected.includes("integration/board-repository")) {
     lines.push(
+      "",
       providers.includes("slack")
         ? 'export { slackMirror } from "./slack.ts";'
         : "export const slackMirror = null;"
@@ -265,7 +238,8 @@ const renderBoardSync = (selected: readonly string[]) => {
   return [
     ...lines,
     "",
-    'const mode = selfHostedBoard ? "self-hosted" : isLocalBoardServer() ? "preview" : "managed";',
+    'const hostedMode = isLocalBoardServer() ? "preview" : "managed";',
+    'const mode = selfHostedBoard ? "self-hosted" : hostedMode;',
     "export const sync = {",
     ...providers.map((name) => `  ...${name}Sync(mode),`),
     "};",
@@ -280,22 +254,12 @@ const prepareBoardWorker = async (
   agent: ReadonlyInput<AgentConfiguration> | undefined,
   recipe?: AgentRecipe
 ) => {
-  const worker = path.join(cwd, boardWorkerPath);
-  if (recipe?.artifacts) {
-    await Promise.all(
-      recipe.artifacts
-        .filter((file) => file.path.startsWith(`${boardWorkerPath}/`))
-        .map(async (file) => {
-          await writeFile(path.join(cwd, file.path), file.content);
-        })
-    );
-  }
-  await writeDisabledTools(worker, agent?.disabledDefaultTools);
+  await writeDisabledTools(cwd, agent?.disabledDefaultTools);
   if (!recipe) {
-    await configureWorkerDependencies(worker, selected);
+    await configureBoardDependencies(cwd, selected);
   }
   await writeFile(
-    path.join(worker, "lib/board/sync.ts"),
+    path.join(cwd, "lib/board/sync.ts"),
     renderBoardSync(selected)
   );
   await writeFile(
@@ -304,15 +268,12 @@ const prepareBoardWorker = async (
   );
   const files = boardModules(selected);
   if (reportTools.length) {
-    files.push(
-      `${boardWorkerPath}/agent/lib/report-hook.ts`,
-      `${boardWorkerPath}/agent/lib/report.ts`
-    );
-    const hooks = path.join(worker, "agent", "hooks");
+    files.push(`agent/lib/report-hook.ts`, `agent/lib/report.ts`);
+    const hooks = path.join(cwd, "agent", "hooks");
     await mkdir(hooks, { recursive: true });
     await writeFile(
       path.join(hooks, "reports.ts"),
-      `import { reportHook } from "../lib/report-hook";\nexport default reportHook(${JSON.stringify(reportTools)});\n`
+      `import { reportHook } from "../lib/report-hook";\n\nexport default reportHook(${JSON.stringify(reportTools)});\n`
     );
   }
   if (!files.length) {
@@ -331,15 +292,11 @@ const prepareBoardWorker = async (
 export const assembly: Assembly<"board"> = {
   artifacts: {
     async paths(cwd) {
-      return [
-        ...boardWorkerFiles,
-        ...(await optionalDirectoryFiles(cwd, "lib/db/migrations")),
-      ];
+      return await optionalDirectoryFiles(cwd, "lib/db/migrations");
     },
     validate(paths) {
       for (const file of paths) {
         if (
-          !boardWorkerFiles.some((workerFile) => file === workerFile) &&
           !/^lib\/db\/migrations\/(?:[a-zA-Z0-9_-]+\.sql|meta\/[a-zA-Z0-9_-]+\.json)$/u.test(
             file
           )
@@ -347,20 +304,14 @@ export const assembly: Assembly<"board"> = {
           throw new Error(`Invalid Board artifact path: ${file}`);
         }
       }
-      if (
-        !boardWorkerFiles.every((workerFile) => paths.has(workerFile)) ||
-        ![...paths].some((file) => file.endsWith(".sql"))
-      ) {
-        throw new Error(
-          "Recipe is missing the Board worker lock or Board migration."
-        );
+      if (![...paths].some((file) => file.endsWith(".sql"))) {
+        throw new Error("Recipe is missing the Board migration.");
       }
     },
   },
   web: {
     product: "board",
-    migrations: (artifacts) =>
-      artifacts.filter((file) => file.path.startsWith("lib/db/migrations/")),
+    migrations: (artifacts) => artifacts,
     async configure({ cwd, selection, app, agent, defaultModel, recipe }) {
       if (selection.app?.kind !== "board") {
         throw new Error("Missing Board backend selection.");

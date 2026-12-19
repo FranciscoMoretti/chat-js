@@ -51,20 +51,18 @@ const main = async (): Promise<void> => {
         if (app.pid !== undefined) {
           processes = trackDemoProcesses(app);
         }
-        {
-          app?.once("error", (error) => {
-            console.error(error);
-            process.exitCode = 1;
+        app.once("error", (error) => {
+          console.error(error);
+          process.exitCode = 1;
+          shutdown.abort();
+        });
+        app.once("close", (code) => {
+          if (!shutdown.signal.aborted) {
+            process.exitCode = code ?? 1;
             shutdown.abort();
-          });
-          app?.once("close", (code) => {
-            if (!shutdown.signal.aborted) {
-              process.exitCode = code ?? 1;
-              shutdown.abort();
-            }
-            closed.resolve(true);
-          });
-        }
+          }
+          closed.resolve(true);
+        });
       },
     });
   } finally {
@@ -74,13 +72,11 @@ const main = async (): Promise<void> => {
         try {
           process.kill(-pid, signal);
         } catch (error) {
-          if (
-            !(
-              error instanceof Error &&
-              "code" in error &&
-              error.code === "ESRCH"
-            )
-          ) {
+          if (!(
+            error instanceof Error &&
+            "code" in error &&
+            error.code === "ESRCH"
+          )) {
             throw error;
           }
         }

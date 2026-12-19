@@ -65,12 +65,10 @@ const parseSessionRequest = (
     return null;
   }
   const action = groups.operation;
-  if (
-    !(
-      (method === "GET" && action === "stream") ||
-      (method === "POST" && (typeof action !== "string" || action === "cancel"))
-    )
-  ) {
+  if (!(
+    (method === "GET" && action === "stream") ||
+    (method === "POST" && (typeof action !== "string" || action === "cancel"))
+  )) {
     return null;
   }
   return {

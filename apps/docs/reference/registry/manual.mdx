@@ -1,0 +1,112 @@
+---
+title: Manual shadcn packaging
+description: "Maintain an existing shadcn registry and publish a ChatJS tool by mapping its source, installation targets and descriptor yourself."
+---
+
+Use this workflow if you already maintain a shadcn registry or your CLI lacks `registry`. For a new [ChatJS registry](/registry/create), the builder generates the targets and descriptor. Adding a second descriptor to `src/` creates a duplicate installation target.
+
+## Collect the source files
+
+Create a directory named `my-registry` beside your test app. Save the [server tool](/tools/build#native-execution), [renderer](/tools/build#renderer) and the descriptor below under `text-stats/`.
+
+```text
+my-registry/
+  registry.json
+  text-stats/
+    tool.ts
+    renderer.tsx
+    chatjs.json
+```
+
+```json title="chatjs.json"
+{
+  "contractVersion": 1,
+  "kind": "tool",
+  "id": "text-stats",
+  "tools": [
+    { "toolExport": "textStatsTool", "rendererExport": "TextStatsRenderer" }
+  ],
+  "envRequirements": []
+}
+```
+
+## Define the index
+
+Save the following file at the registry root. Each entry in `items` has a unique name. Each file pairs its source `path` with an installation `target` relative to the receiving app's root.
+
+```json title="registry.json"
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "my-registry",
+  "homepage": "https://example.com",
+  "items": [
+    {
+      "name": "text-stats",
+      "type": "registry:item",
+      "title": "Word count",
+      "description": "Count words in text.",
+      "dependencies": ["zod"],
+      "files": [
+        {
+          "path": "text-stats/tool.ts",
+          "type": "registry:file",
+          "target": "~/chatjs/tools/text-stats/tool.ts"
+        },
+        {
+          "path": "text-stats/renderer.tsx",
+          "type": "registry:file",
+          "target": "~/chatjs/tools/text-stats/renderer.tsx"
+        },
+        {
+          "path": "text-stats/chatjs.json",
+          "type": "registry:file",
+          "target": "~/chatjs/tools/text-stats/chatjs.json"
+        }
+      ],
+      "meta": {
+        "chatjs": {
+          "contractVersion": 1,
+          "kind": "tool",
+          "id": "text-stats",
+          "tools": [
+            {
+              "toolExport": "textStatsTool",
+              "rendererExport": "TextStatsRenderer"
+            }
+          ],
+          "envRequirements": []
+        }
+      }
+    }
+  ]
+}
+```
+
+The CLI reads `meta.chatjs` before installation. The app reads the installed `chatjs.json` during sync. Keep them identical. For larger registries, [Quiver's registry source](https://github.com/FranciscoMoretti/quiver-registry/blob/v0.1.1/registry.ts) shows how to generate both from a single definition.
+
+List npm packages under `dependencies` and other registry items under `registryDependencies`. Use absolute item URLs for dependencies that should work without namespace setup. Keep secrets out of distributed files.
+
+## Build and install locally
+
+Run the [shadcn build](https://ui.shadcn.com/docs/registry/getting-started) from `my-registry`. Replace `my-app` with your test app's directory name.
+
+```bash
+bunx shadcn@latest build
+cd ../my-app
+bunx chat-js@beta add ../my-registry/public/r/text-stats.json --yes
+bun run test:types
+```
+
+Check `chatjs/generated/tools.ts` and `chatjs/generated/ui.ts` for the new registrations. Run your app and ask the agent to count the words in “one two three”. The renderer should display **3 words**.
+
+## Add another item
+
+Add another entry to the same `items` array and rebuild. Each [category](/registry#build-an-integration) defines its own metadata and targets. Providers have a single installation slot per category. Use the [installation command for that category](/registry/installation#choose-the-right-command) when testing. Once the local installation works, [publish your registry](/registry/publish).
+
+## Other item types
+
+- For a plugin, install `plugin.json` alongside its implementation under `~/chatjs/plugins/<id>/`. Set `kind` to `plugin` and `contractVersion` to `3`. List the installed implementation paths without `~/` in `files`. Keep the descriptor identical to `meta.chatjs`. Follow the [plugin runtime conventions](/reference/plugin-api#entry-points).
+- For a gateway, target `~/chatjs/providers/gateway.ts`. Set `kind` to `gateway`, `contractVersion` to `1` and supply the [gateway ID, defaults, capabilities and environment requirements](/reference/registry/gateway#custom-adapter-options). The ID must match the adapter's `type`.
+- For a sandbox, target `~/agent/sandbox.ts`. Set `kind` to `sandbox`, `contractVersion` to `1` and supply `id`, `envRequirements` and `capabilities`. Group `persistent`, `runtimes`, `cleanup: "eve-session"` and `cancellation: "eve"` under `capabilities`. See the [native EVE entry](/reference/registry/sandbox#native-eve-entry).
+
+For each provider, put this metadata in `meta.chatjs` and declare the packages imported by the runtime file in the item's `dependencies`.

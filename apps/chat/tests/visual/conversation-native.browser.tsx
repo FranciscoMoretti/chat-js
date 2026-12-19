@@ -68,7 +68,7 @@ test("native transcript follows streaming, releases manual scroll, and preserves
       '[data-slot="message-scroller-viewport"]'
     );
     if (!(viewport instanceof HTMLElement)) {
-      throw new Error("Missing transcript viewport");
+      throw new TypeError("Missing transcript viewport");
     }
     const atEnd = () =>
       Math.abs(
@@ -120,7 +120,7 @@ test("native transcript follows streaming, releases manual scroll, and preserves
       '[data-message-id="message-1"]'
     );
     if (!(existing instanceof HTMLElement)) {
-      throw new Error("Missing history anchor");
+      throw new TypeError("Missing history anchor");
     }
     const anchorTop = existing.getBoundingClientRect().top;
     await renderRoot(
@@ -240,7 +240,7 @@ test("native attachment states keep keyboard removal separate from preview and o
   try {
     const preview = fixture.container.querySelector('img[alt="broken.png"]');
     if (!(preview instanceof HTMLImageElement)) {
-      throw new Error("Missing attachment image");
+      throw new TypeError("Missing attachment image");
     }
     act(() => {
       preview.dispatchEvent(new Event("error"));

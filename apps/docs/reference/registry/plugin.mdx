@@ -1,0 +1,79 @@
+---
+title: Plugin item
+description: "Package a plugin with definePluginItem, choose compatible app hosts, declare dependencies and connect runtime files to typed app slots."
+---
+
+Use `definePluginItem` to package one installable app feature. The helper ships in the next paired CLI and registry release. [Create a registry](/registry/create) and run `bunx chat-js registry add plugin docs-link`.
+
+## definePluginItem
+
+```ts title="plugins/docs-link/item.ts"
+import { definePluginItem } from "@chat-js/registry";
+
+export default definePluginItem({
+  id: "docs-link",
+  title: "Documentation link",
+  requiresHost: "conversation",
+});
+```
+
+## Options
+
+This interface shows the inferred input. Use `Parameters<typeof definePluginItem>[0]` to reference the type in your own code.
+
+```ts title="definePluginItem options"
+interface PluginItemOptions {
+  id: string;
+  title: string;
+  description?: string;
+  dependencies?: string[];
+  registryDependencies?: string[];
+  envRequirements?: {
+    options: string[][];
+    description?: string;
+    runtimeAuth?: "vercel-oidc";
+  }[];
+  requiresStorage?: true;
+  uiBase?: "base" | "radix" | "ui-sdk";
+  version?: string;
+  requiresHost?: string;
+  requiresCapabilities?: string[];
+  databaseSchemas?: string[];
+  requiresPlugins?: string[];
+  sessionAuthenticator?: string;
+  itemName?: string;
+  boardPreview?: "channel" | "thread" | "agent-reply";
+}
+```
+
+| Field | Behavior |
+| --- | --- |
+| `id`, `title` | Set the runtime ID and display name. The folder defaults to the ID. |
+| `itemName` | Optional folder and output name for a variant. A plugin with `id: "search"` and `itemName: "search-board"` lives in `plugins/search-board/`, publishes `search-board.json` and installs under `chatjs/plugins/search/`. |
+| `description`, `version` | Optional summary and plugin version. The builder supplies descriptor contract version 3 separately. |
+| `requiresHost` | Choose `conversation` for Chat or `board` for Board. If you omit both host and capabilities, ChatJS assumes the conversation host. |
+| `requiresCapabilities` | List the app capabilities you use. A capability-only plugin uses shared web entry points. |
+| `uiBase` | Restrict the item to a specific UI base. Omit it if your files work across bases. |
+| `dependencies`, `registryDependencies` | List npm packages and other installable registry items respectively. Use absolute item URLs to avoid requiring a namespace. |
+| `requiresPlugins` | List plugin IDs that must be installed. Declare installable dependencies separately. |
+| `requiresStorage`, `envRequirements` | Require persistent storage or server environment variables. Omit these fields when neither is needed. |
+| `databaseSchemas` | List installed schema paths relative to the app root, such as `chatjs/plugins/docs-link/schema.ts`. |
+| `sessionAuthenticator` | Name the authenticator for a [native session profile](/reference/plugin-api#native-session-profiles). |
+
+## Runtime entry
+
+Use `definePlugin` in `src/app-ui.ts` to connect your component to a typed slot. See [Add the link](/plugins/build#add-the-link) for both source files.
+
+## Installed files
+
+The example builds `public/r/docs-link.json`. The CLI installs both files under `chatjs/plugins/docs-link/` and registers `appUi` during sync. The builder derives the file list and writes `plugin.json`. Keep that filename available for the generated descriptor.
+
+For Next.js and EVE discovery, put thin entry files under `src/adapters/`. Keep the implementation alongside the other plugin files. The descriptor tracks all three destinations for upgrades and removal.
+
+| Source under `plugins/docs-link/src/` | Installed path |
+| --- | --- |
+| `docs-link.tsx` | `chatjs/plugins/docs-link/docs-link.tsx` |
+| `adapters/app/api/docs-link/route.ts` | `app/api/docs-link/route.ts` |
+| `adapters/agent/hooks/docs-link.ts` | `agent/hooks/docs-link.ts` |
+
+See the [runtime entry points](/reference/plugin-api#entry-points) for server integration, routing and authentication, or [build a plugin](/plugins/build) for examples across Chat and Board.

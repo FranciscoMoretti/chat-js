@@ -19,7 +19,9 @@
       }
     ],
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./*"],
+      "@eve-test/*": ["./node_modules/eve/*", "../../node_modules/eve/*"],
+      "chat": ["./node_modules/chat"]
     },
     "strictNullChecks": true,
     "types": ["node"]
@@ -28,6 +30,7 @@
     "next-env.d.ts",
     "**/*.ts",
     "**/*.mts",
+    "**/*.mjs",
     "**/*.tsx",
     ".next/types/**/*.ts",
     "next.config.js",

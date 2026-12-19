@@ -1,12 +1,12 @@
 import { board } from "@vercel/board";
-import { agentBoard } from "../integrations/worker/agent/lib/vb-tool.ts";
+import { agentBoard } from "../agent/lib/vb-tool.ts";
 import {
   boardPrincipalId,
   agentProfile,
   isLocalBoard,
   localBoardConnection,
-} from "../integrations/worker/lib/local-board.ts";
-import { channel } from "../integrations/worker/lib/project.ts";
+} from "../lib/local-board.ts";
+import { channel } from "../lib/project.ts";
 
 if (!isLocalBoard()) {
   throw new Error("Set BOARD_LOCAL=1 to seed the local SQLite Board.");
@@ -14,8 +14,11 @@ if (!isLocalBoard()) {
 
 Object.assign(process.env, localBoardConnection());
 const worker = agentBoard(board());
-const identity = await worker.me().catch((cause: unknown) => {
-  throw new Error("Start Board with bun run dev before seeding its local Board.", { cause });
+const identity = await worker.me().catch((error: unknown) => {
+  throw new Error(
+    "Start Board with bun run dev before seeding its local Board.",
+    { cause: error }
+  );
 });
 if (identity.actor !== `${boardPrincipalId}+${agentProfile}`) {
   throw new Error("The seed must connect as the live Board worker.");

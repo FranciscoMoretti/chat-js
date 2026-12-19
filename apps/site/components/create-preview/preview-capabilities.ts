@@ -1,3 +1,4 @@
+import { publicBoardPreviewSchema } from "../../../../packages/registry/metadata";
 import { matchesCatalogItem } from "../../../../packages/registry/installation-catalog";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
 import { hasPluginEntry } from "../../../../packages/registry/plugin-entry";
@@ -76,10 +77,9 @@ export const pluginPreviewLabel = ({
 // A registry can point at a local example. Never load code or assets from its metadata.
 export const boardExample = (item: InstallationCatalogItem) => {
   const example = item.boardPreview;
-  return item.address === undefined ||
-    (example && ["channel", "thread", "agent-reply"].includes(example))
+  return item.address === undefined
     ? example
-    : undefined;
+    : publicBoardPreviewSchema.safeParse(example).data;
 };
 
 export const boardExamples = (

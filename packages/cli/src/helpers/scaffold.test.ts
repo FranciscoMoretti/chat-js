@@ -83,7 +83,7 @@ describe("buildConfigTs", (): void => {
       expect(output).not.toContain(`\n  ${field}:`);
     }
     expect(output).not.toContain("desktopApp");
-    expect(output).toContain("parallelResponses: true");
+    expect(output).not.toContain("parallelResponses");
     expect(output).not.toContain("documents: {");
     expect(output).not.toContain("codeExecution: {");
     expect(output).not.toContain("attachments: false");
@@ -360,7 +360,7 @@ describe("scaffoldFromTemplate", (): void => {
       await readFile(pathModule.join(destination, "package.json"), "utf-8")
     );
     expect(lintManifest).toMatchObject({
-      devDependencies: { "oxlint-tsgolint": "7.0.2004" },
+      devDependencies: { "oxlint-tsgolint": "7.1.2000" },
       scripts: {
         lint: "next typegen . && ultracite check . --type-aware --report-unused-disable-directives-severity error",
       },

@@ -1,4 +1,5 @@
 "use client";
+import { catalogItemAddress } from "../../../../packages/registry/installation-catalog";
 import {
   Boxes,
   Database,
@@ -168,7 +169,7 @@ const SetupPresets = ({
         : (catalog.find(
             (item) =>
               item.definition?.kind === "storage" &&
-              item.definition.id === value.storage
+              catalogItemAddress(item) === value.storage
           )?.title ?? value.storage),
   });
   return (
@@ -247,7 +248,8 @@ export const SetupConfiguration = () => {
   const board = plan.app.kind === "board" ? plan.app.backend : undefined;
   const label = (kind: "storage" | "sandbox", id: string) =>
     catalog.find(
-      (item) => item.definition?.kind === kind && item.definition.id === id
+      (item) =>
+        item.definition?.kind === kind && catalogItemAddress(item) === id
     )?.title ?? id;
   const sections = [
     {

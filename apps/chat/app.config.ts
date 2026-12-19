@@ -31,7 +31,4 @@ export default {
     // Requires VERCEL_APP_CLIENT_ID + VERCEL_APP_CLIENT_SECRET
     vercel: true,
   },
-  features: {
-    parallelResponses: true,
-  },
 } satisfies AppConfig;

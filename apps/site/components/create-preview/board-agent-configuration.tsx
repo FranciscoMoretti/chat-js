@@ -59,7 +59,7 @@ export const BoardAgentConfiguration = () => {
               />
               <FieldDescription id="board-model-description">
                 {modelValid
-                  ? `Use a model ID from ${boardGateway.title}. Board runs on EVE ${boardEveVersion} and accepts BOARD_MODEL at deployment.`
+                  ? `Use a model ID from ${boardGateway.title}. Board runs on EVE ${boardEveVersion} and accepts AGENT_MODEL at deployment.`
                   : boardModelIssue}
               </FieldDescription>
             </Field>

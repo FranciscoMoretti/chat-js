@@ -94,6 +94,8 @@ it("configures the Board worker through Board flags and the interactive tool pic
     "image-viewer",
     "video-viewer",
     "attachment-uploads",
+    "reactions",
+    "device-notifications",
   ]);
   expect(initial.app).toMatchObject({
     kind: "board",

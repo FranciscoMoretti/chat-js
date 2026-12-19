@@ -32,7 +32,7 @@ export const sync = new Command("sync")
       });
       await syncTools(cwd);
       await writeGeneratedFiles(cwd, registrations);
-      warnMissingPluginMounts(cwd, plugins);
+      warnMissingPluginMounts(cwd, plugins, { kind: app });
     } catch (error) {
       handleError(error);
     }

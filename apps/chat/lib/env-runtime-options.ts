@@ -11,7 +11,7 @@ const httpUrl = z.url().refine(
     const { protocol } = new URL(value);
     return protocol === "http:" || protocol === "https:";
   },
-  { message: "Must use an http:// or https:// URL" }
+  { error: "Must use an http:// or https:// URL" }
 );
 const ipv4Loopback = /^127\.\d+\.\d+\.\d+$/u;
 const postgresUrl = z.url().refine(
@@ -22,7 +22,7 @@ const postgresUrl = z.url().refine(
     const { protocol } = new URL(value);
     return protocol === "postgres:" || protocol === "postgresql:";
   },
-  { message: "Must use a postgres:// or postgresql:// URL" }
+  { error: "Must use a postgres:// or postgresql:// URL" }
 );
 
 const EVE_GATEWAY_SECRET_MIN_LENGTH = 32;
@@ -49,7 +49,7 @@ const createEveInternalOriginSchema = (): z.ZodURL =>
         );
       },
       {
-        message: "EVE_INTERNAL_ORIGIN must use HTTPS, or HTTP on loopback only",
+        error: "EVE_INTERNAL_ORIGIN must use HTTPS, or HTTP on loopback only",
       }
     )
     .refine(
@@ -67,7 +67,7 @@ const createEveInternalOriginSchema = (): z.ZodURL =>
         );
       },
       {
-        message:
+        error:
           "EVE_INTERNAL_ORIGIN must be an origin without a path, query, or credentials",
       }
     )
@@ -93,7 +93,7 @@ const createWorkflowPostgresUrlSchema = (
             }
           },
           {
-            message:
+            error:
               "EVE needs a direct or session PostgreSQL connection; set WORKFLOW_POSTGRES_URL to a runtime connection instead of a transaction pooler",
           }
         )

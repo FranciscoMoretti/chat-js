@@ -48,9 +48,11 @@ export const run = async (
         child.kill(value);
       }
     } catch (error) {
-      if (
-        !(error instanceof Error && "code" in error && error.code === "ESRCH")
-      ) {
+      if (!(
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ESRCH"
+      )) {
         reject(error);
       }
     }

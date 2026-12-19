@@ -1,6 +1,6 @@
 import path from "node:path";
 import ts from "typescript";
-import { hasPluginEntry } from "../../../registry/plugin-entry";
+import { pluginRoutes } from "../../../registry/plugin-entry";
 import type { PluginDefinition } from "../../../registry/metadata";
 
 const excluded = [
@@ -89,8 +89,8 @@ const readBindings = (cwd: string, file: string, hints: readonly string[]) => {
 const requiredMounts = (cwd: string, plugins: readonly PluginDefinition[]) => {
   const required = new Map<string, Map<string, Set<string>>>();
   for (const plugin of plugins) {
-    for (const entry of ["app-ui.ts", "layout-ui.ts"] as const) {
-      if (!hasPluginEntry(plugin, entry)) {
+    for (const { file: entry } of pluginRoutes(plugin)) {
+      if (entry !== "app-ui.ts" && entry !== "layout-ui.ts") {
         continue;
       }
       const bindings = readBindings(
@@ -219,8 +219,12 @@ export const missingPluginMounts = (
 
 export const warnMissingPluginMounts = (
   cwd: string,
-  plugins: readonly PluginDefinition[]
+  plugins: readonly PluginDefinition[],
+  app: { readonly kind: string } | undefined
 ) => {
+  if (app?.kind === "none") {
+    return;
+  }
   for (const warning of missingPluginMounts(cwd, plugins)) {
     process.stderr.write(`Warning: ${warning}\n`);
   }

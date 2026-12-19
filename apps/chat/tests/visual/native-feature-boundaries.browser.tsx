@@ -35,7 +35,7 @@ test("native message surfaces retain editable, disabled and readonly DOM", async
       .getByRole("button", { name: "Editable message", exact: true })
       .element();
     if (!(editable instanceof HTMLElement)) {
-      throw new Error("Missing editable bubble");
+      throw new TypeError("Missing editable bubble");
     }
     editable.focus();
     await userEvent.keyboard("{Enter}");
@@ -79,7 +79,7 @@ test.each(["pointer", "keyboard"] as const)(
         } else {
           const element = item.element();
           if (!(element instanceof HTMLElement)) {
-            throw new Error("Missing menu action");
+            throw new TypeError("Missing menu action");
           }
           element.focus();
           await userEvent.keyboard("{Enter}");
@@ -116,7 +116,7 @@ test("guest share opens its sign-in hint while retaining the parent menu", async
       .getByRole("menuitem", { name: "Share", exact: true })
       .element();
     if (!(item instanceof HTMLElement)) {
-      throw new Error("Missing share action");
+      throw new TypeError("Missing share action");
     }
     item.focus();
     await userEvent.keyboard("{Enter}");

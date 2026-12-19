@@ -1,5 +1,4 @@
 import boardPackage from "../../board/package.json";
-import workerPackage from "../../board/integrations/worker/package.json";
 import sitePackage from "../package.json";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -95,7 +94,6 @@ const commandSelection = (command: string) =>
 void test("Board preview and starter use the same Board version", () => {
   const version = boardPackage.dependencies["@vercel/board"];
   assert.equal(sitePackage.dependencies["@vercel/board"], version);
-  assert.equal(workerPackage.dependencies["@vercel/board"], version);
 });
 
 void test("Board exports the backend and optional Search as one app preset", () => {

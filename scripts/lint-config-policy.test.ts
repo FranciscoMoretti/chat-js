@@ -18,6 +18,13 @@ const fixtureEnv = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))
 );
 const presetNames = ["core", "react", "next", "tanstack"] as const;
+const boardToolFiles = [
+  "edit_file",
+  "end_turn",
+  "github_issue",
+  "read_fixture_policy",
+  "setup_steps",
+].map((id) => `agent/tools/${id}.ts`);
 const toolFiles = ["agent/tools/deepResearch.ts", "agent/tools/otherTool.ts"];
 const compliantImports =
   'import { Zulu, alpha } from "members";\nimport Zebra from "zebra";\nimport apple from "apple";\nexport const chosen = [Zulu, alpha, Zebra, apple];\n';
@@ -682,15 +689,14 @@ test.each(["oxlint.config.ts", "apps/chat/oxlint.config.ts"])(
       await writeConfig(temporary, source);
       const actual = await readEffectiveConfig(temporary, "oxlint.config.ts");
       expect(actual.rules, source).toEqual(reference.rules);
-      if (source === "oxlint.config.ts") {
-        expect(actual.overrides).toEqual(reference.overrides);
-      } else {
-        expect(actual.overrides.slice(0, -1)).toEqual(reference.overrides);
-        expect(actual.overrides.at(-1)).toMatchObject({
-          files: toolFiles.slice(0, -1),
-          rules: { "unicorn/filename-case": "allow" },
-        });
-      }
+      expect(actual.overrides.slice(0, -1)).toEqual(reference.overrides);
+      expect(actual.overrides.at(-1)).toMatchObject({
+        files:
+          source === "oxlint.config.ts"
+            ? boardToolFiles.map((file) => `apps/board/${file}`)
+            : toolFiles.slice(0, -1),
+        rules: { "unicorn/filename-case": "allow" },
+      });
     } finally {
       await rm(temporary, { force: true, recursive: true });
     }
@@ -732,6 +738,9 @@ test.each(["", "apps/chat/"])(
     ];
     const checked = [
       "components/authored.ts",
+      ...(sourcePrefix === ""
+        ? ["../board/app/page.tsx", "../board/agent/tools/other_tool.ts"]
+        : []),
       "components/ui/extra/wrapper.ts",
       "components/ai-elements/extra/mcp-tool-header.ts",
       "components/ui/extra/nested/wrapper.ts",
@@ -772,7 +781,9 @@ test.each(["", "apps/chat/"])(
         expect(lint.output).not.toContain(`${file}:`);
       }
       for (const file of checked) {
-        expect(lint.output).toContain(`${file}:`);
+        expect(lint.output).toContain(
+          `${path.normalize(path.join(fixturePrefix, file))}:`
+        );
       }
       const format = await runNative(temporary, "oxfmt", ["--write", "."]);
       expect(format.exitCode).toBe(0);

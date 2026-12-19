@@ -38,9 +38,13 @@ export const SandboxConfiguration = () => {
               key={id}
               title={item.label}
               description={item.hint}
-              visualId={sandboxVisualIds[id] ?? `sandbox/${id}`}
+              visualId={
+                item.source === undefined
+                  ? (sandboxVisualIds[id] ?? `sandbox/${id}`)
+                  : "sandbox/default"
+              }
               category="sandbox"
-              source="EVE"
+              source={item.source ?? "EVE"}
               docs={
                 id === "default"
                   ? "https://eve.dev/docs/sandbox/default"

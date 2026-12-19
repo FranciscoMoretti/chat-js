@@ -1,48 +1,57 @@
 ---
 title: Build a tool
-description: "Define a native EVE tool, share schemas with its ChatJS renderer, declare registry metadata, and register its server and client implementations."
+description: "Create a native EVE word counter, render the result in Chat and test the generated registry item in a fresh app."
 ---
 
-Use an [app-owned tool](#native-services-and-custom-tools) to add behavior to a single project. To distribute the tool, package the same execution code with a descriptor and an optional renderer. This guide builds a word counter. Save the three files below to [create a registry](/registry/create) with it.
+Build a word counter that returns structured data and displays the count in Chat. If you only need it in one project, you can [register an app-owned tool](/reference/tool-runtime#native-services-and-custom-tools).
+
+## Scaffold the tool
+
+Use Bun and Node.js 24 with the next paired CLI and registry release. If you already [created a registry](/registry/create), run only the last command from its root. Skip it if you already added `text-stats`.
+
+```bash
+bunx chat-js@beta registry init studio
+cd studio
+bun install
+bunx chat-js registry add tool text-stats
+```
 
 ## Native execution
 
-Every installed or custom tool uses EVE's `defineTool()`. EVE owns input validation, execution, approvals, and model-output policies. Use the shared receipt helper when your tool reports costs:
+Set a display title in the generated definition. The folder name `text-stats` determines both export names. See the [tool item API](/reference/registry/tool) to override them.
 
-```ts title="tool.ts"
-import { defineTool } from "eve/tools";
-import { z } from "zod";
+```ts title="tools/text-stats/item.ts"
+import { defineToolItem } from "@chat-js/registry";
 
-import { toolResultToModelOutput } from "@/lib/eve/tool-model-output";
-import { executeWithToolUsage } from "@/lib/eve/tool-usage";
-
-export const textStats = defineTool({
-  description: "Count words in text",
-  inputSchema: z.object({ text: z.string() }),
-  execute: ({ text }, context) =>
-    executeWithToolUsage(context, (usage) => {
-      usage.addCostUsd(0);
-      return { words: text.trim() ? text.trim().split(/\s+/).length : 0 };
-    }),
-  toModelOutput: toolResultToModelOutput,
+export default defineToolItem({
+  id: "text-stats",
+  title: "Word counter",
+  description: "Count words in text.",
 });
 ```
 
-`executeWithToolUsage` accepts JSON-compatible outputs. A result explicitly has `status: "success"` and a typed `output`, or `status: "error"`, a sanitized error, and `output: null`. The common `toolResultToModelOutput` projection keeps usage and progress out of model context. Renderers receive the visible output after receipt validation.
+The starter exports a native EVE tool. Keep the generated implementation to count words separated by whitespace.
 
-Call `usage.addCostUsd()` for known provider costs in US dollars. Report `0` for explicitly free work. An omitted report leaves the cost unknown. Call `usage.markUnknown()` when any part of the total cannot be determined, even if you already reported a known subtotal. Unexpected exceptions propagate unchanged to EVE, including authorization signals. Cancellation also propagates. Pass EVE's `context.abortSignal` to provider calls so they can cooperate with cancellation.
+```ts title="tools/text-stats/src/tool.ts"
+import { defineTool } from "eve/tools";
+import { z } from "zod";
 
-Use `return usage.fail()` only for an expected domain failure that should produce a sanitized error receipt with reported costs—for example, storage failing after a paid generation. This is a returned application result, so EVE records a completed action. Throwing instead produces EVE's native failed action and does not produce a final cost receipt. Do not wrap an entire tool or native authorization calls in `.catch(usage.fail)`.
+export const textStatsTool = defineTool({
+  description: "Count words in text.",
+  inputSchema: z.object({ text: z.string() }),
+  execute: async ({ text }) => ({
+    words: text.trim() ? text.trim().split(/\s+/).length : 0,
+  }),
+});
+```
 
-`executeWithToolProgress` uses the same receipts and accumulator for streaming executions. Its callback can publish intermediate output and JSON progress. The native research workflow yields durable phase/topic snapshots with the same receipt shape. Research schemas are kept outside the generic receipt contract.
-
-EVE may interrupt execution before a final receipt settles. These helpers do not guarantee accounting for every external request or prevent duplicate provider work. Use provider idempotency and reconciliation where required. Workflow tools require their own integration with durable workflow steps.
+EVE validates the input before calling `execute`. The empty string returns zero. For a tool that calls a paid service, see [usage receipts](/reference/tool-runtime#native-execution).
 
 ## Renderer
 
-Export a renderer built with `defineToolRenderer`. It validates persisted input and output against your schemas before calling your component. Renderer props are inferred from those schemas, without importing the server tool:
+Add this optional client file to display the count. The renderer validates saved input and output before calling `render`. It keeps execution code out of the browser.
 
-```tsx title="renderer.tsx"
+```tsx title="tools/text-stats/src/renderer.tsx"
 "use client";
 
 import { z } from "zod";
@@ -60,137 +69,20 @@ export const TextStatsRenderer = defineToolRenderer({
 });
 ```
 
-Keep shared schemas in `schemas.ts`. For a separate view component, use `ToolRendererProps<typeof inputSchema, typeof outputSchema>` from the same helper module. The validated renderer handles malformed results, approvals, denied requests, and errors.
-
-### Preliminary results
-
-An EVE tool with an async generator executor yields progress snapshots before its final result. Pass `preliminarySchema` to `defineToolRenderer` to render those snapshots. Reuse your output schema when both use the same shape. For separate shapes, pass the preliminary schema as the third type argument to `ToolRendererProps`.
-
-The view receives each valid snapshot as `tool.state === "output-available"` with `tool.preliminary === true`. Each snapshot replaces the previous one for the same call. Use the preliminary flag to decide which actions to expose while the call is running. A malformed snapshot shows the waiting state. ChatJS validates the settled result using `outputSchema`.
-
-### Result placement
-
-Tool results appear in the activity section by default. Set `placement: "message"` on a renderer to show its result directly in the assistant message. With `preliminarySchema`, the first draft appears there and updates in place through completion.
-
-## Shared definitions
-
-You can share schemas, description and display metadata through a pure module:
-
-```ts title="definition.ts"
-import { z } from "zod";
-import type { ToolDefinition } from "@/chatjs/core/tools/tool-definition";
-
-export const toolDefinition = {
-  name: "textStats",
-  description: "Count words in text",
-  inputSchema: z.object({ text: z.string() }),
-  outputSchema: z.object({ words: z.number() }),
-  display: { name: "Word count", shortName: "Word count" },
-  selectable: true,
-} as const satisfies ToolDefinition;
-```
-
-Use `toolDefinition.description` and `.inputSchema` in `defineTool`, and `.inputSchema` and `.outputSchema` in `defineToolRenderer`. Keep EVE execution and receipt policy in `tool.ts`. This definition is metadata, not another tool execution API.
-
-Add `"definitionExport": "toolDefinition"` beside the registration's `toolExport` in its descriptor and include `definition.ts` in its file list. The CLI emits a typed static import. The definition name must match the registration name, including a provider slot when selected. Imports are not executed by the installer. App composition rejects duplicate definition names.
-
-`selectable: true` exposes the name to the composer selection contract. Display metadata supplies labels with a default icon. Descriptor `composer` metadata can supply a specific icon and takes precedence. Set `composer.placement` to `"menu"` to add the standard checkbox to the composer. For a custom control via `ComposerExtensions`, omit `placement` so the menu shows only your custom entry. Existing tools without a shared definition continue using descriptor metadata. Historical messages preserve removed tool names so that their selection can be shown as unavailable instead of becoming automatic.
-
-## Image Gallery
-
-The optional `image-gallery` plugin indexes completed images from successful tool receipts. Add an `imageArtifacts` array to the receipt output. Give each ready image a stable ID within its tool call and a display name. Use a stored file key and raster MIME type for a file owned by the active chat branch, or inline SVG markup for a vector image.
-
-A streaming tool can publish an entry in the same snapshot that finishes the image. Publish each completed batch member as it becomes available so Stop preserves the outputs already shown. The gallery deduplicates replays by branch, call, and image ID.
-
-## Files and viewers
-
-Use EVE's native sandbox tools for document creation and editing. Install `attach-workspace-file` to deliver immutable snapshots through ChatJS storage. A tool can offer a rich result renderer without requiring a viewer plugin. File cards dispatch to optional viewers by media type, with download as the fallback. See [Documents & Files](/tools/canvas).
-
-## Item metadata
-
-Declare the tool’s source files, targets and package dependencies in its registry item. This JSON shows the ChatJS metadata for the word-count tool.
-
-```json title="chatjs.json"
-{
-  "contractVersion": 1,
-  "kind": "tool",
-  "id": "text-stats",
-  "tools": [
-    { "toolExport": "textStats", "rendererExport": "TextStatsRenderer" }
-  ],
-  "envRequirements": []
-}
-```
-
-Use `contractVersion: 1` for a UI-independent descriptor. Version 2 additionally declares `uiBase: "base"` or `"radix"` for UI compatibility. Neither selects an execution implementation. The same metadata is emitted as `meta.chatjs` in the registry item and as an installed `chatjs/tools/text-stats/chatjs.json` descriptor.
-
-A registry item can register several native tools through its `tools` array. Each export comes from the item’s `tool.ts`, and optional renderers come from `renderer.tsx`. Registration names must be unique across all installed items. Provider slots register exactly one tool.
-
-Items target files under `~/chatjs/tools/<id>/`. Declare npm packages in `dependencies` or `devDependencies`, and shared registry items in `registryDependencies`. EVE and the ChatJS receipt/renderer helpers are supplied by the host app.
-
-Keep credential reads and format validation in a server-only module owned by your tool, such as `my-tool-env.ts`. Read credentials when the tool runs. Do not add tool credentials to the core `lib/env-schema.ts` or import them into configuration schemas used by client code. Two tools can read the same environment variable independently.
-
-For the shared installation checklist and `check-env` command, declare credential alternatives in the typed metadata:
-
-```ts
-const envRequirements = [{ options: [["MY_TOOL_API_KEY"]] }];
-```
-
-Every outer requirement must be satisfied. Within a requirement, `options` lists alternatives, and each alternative lists variables needed together. The app validates these requirements without evaluating remote source.
-
-## Configuration
-
-A tool can declare `"config": { "key": "myTool" }` in its descriptor and install `configuration-schema.ts` alongside `tool.ts`. Export a Zod schema named `configSchema`. Its input becomes `ai.tools.myTool` in the project's `agent.config.ts`, and its output becomes the parsed runtime configuration. Supply defaults for omitted fields and for the omitted object:
-
-```ts title="configuration-schema.ts"
-import { z } from "zod";
-import { languageModelSchema, modelRoles } from "@/lib/config-models";
-
-const configSchema = z
-  .strictObject({
-    model: languageModelSchema.default(modelRoles.balanced),
-  })
-  .prefault({});
-
-export { configSchema };
-```
-
-Use `modelRoles.smart`, `.balanced` or `.fast` for language models. Image and video roles are optional and require the corresponding gateway capability. These modules must be pure and safe to import in the browser: do not import runtime `config`, credentials, server SDKs or the tool implementation. The CLI generates typed imports without executing the module during installation. It rejects duplicate keys and the reserved core key `followupSuggestions`.
-
-## Provider selections
-
-An optional `slot` selects a product feature independently of the execution contract. Supported values are `generateImage` and `generateVideo`. The CLI registers that item under the selected feature name and applies its existing feature toggle. Only one item can occupy each selection.
-
-A slot does not impose an input schema, output schema, or renderer. A renderer is optional.
-
-Deep research uses EVE agent copies to access the parent's installed tools and connections. EVE owns discovery, validation, approvals, authentication, and cancellation. Native copies inherit the parent's model setup and optional application billing hooks; research adds no orchestration charge.
-
-## Installable workflows
-
-`chat-js add deep-research` installs native workflow files under `agent/tools` and `agent/lib/research`, plus optional ChatJS progress presentation. It does not install a search adapter, storage provider, or document editor. Use native EVE connections and model settings; workflow-specific bounds live in `agent/lib/research/configuration.ts`. Research returns a sandbox path, and the calling agent handles file delivery separately.
-
-Workflow registrations declare `workflow: true` alongside their `toolExport` and optional `rendererExport`. The bundle installs an ordinary EVE default export at `agent/tools/<toolExport>.ts`; its `tool.ts` re-exports that definition by name for type inference. The CLI keeps workflows out of the dynamic tool set and generates type-only registrations for their UI. EVE discovers and executes the static entry point itself.
-
-A bundle can declare `availabilityExport`, naming a predicate in `availability.ts`. The generated availability registry filters model exposure. Keep an execution guard in the workflow's preparation step as well. An unavailable tool must not rely on model filtering alone for authorization.
-
-To remove research, delete `chatjs/tools/deep-research`, `agent/tools/deepResearch.ts`, and `agent/lib/research`, then run `chat-js sync`.
-
-Renderers can declare an `updateSchema` and `renderProgress` component. ChatJS validates receipt updates before rendering them and retains valid progress when the receipt reports an error.
-
-## Native services and custom tools
-
-Tools receive EVE's native context. Import only the ChatJS services your implementation needs: authorized file upload, model access and pricing, or image context. The media and file-publication sources show these integrations. Services are not supplied through a second optional execution-context object.
-
-Keep provider credentials and SDK dependencies in the installed integration. Tools accessing private user data must authorize that access using the native session identity. Both official and third-party tools use the same registration and accounting contract.
-
-For local custom tools, add native definitions to `integrations/tools/execution.ts` with `defineToolSet` from `@/lib/eve/tool-types`. This checks each definition without widening its concrete input/output types. Add renderers in `integrations/tools/ui.ts`, and shared metadata in the client-safe `integrations/tools/definitions.ts`. Retain the installed spreads and native workflow-name guard. App-owned composition may explicitly replace installed tools; installed descriptors cannot duplicate each other.
-
 ## Build and verify
 
-Save the word counter as `tool.ts`, its renderer as `renderer.tsx` and its metadata as `chatjs.json`. Follow [Create a registry](/registry/create) to package these files and test them in a separate app. Ask the agent to count the words in a short sentence. Check the rendered result, then [publish the registry](/registry/publish).
+From the registry root, build the item and install it in a fresh Chat app.
 
-## Related
+```bash
+bun run check
+bun run build
+bunx chat-js create stats-demo --yes --tool ./public/r/text-stats.json
+cd stats-demo
+bun run test:types
+```
 
-- [Tool Registry](/tools/overview) for ownership and namespaces
-- [Adding Tools](/tools/install) for installation and sync
-- [Tool Part](/cookbook/tool-part) for rendering tool results
+The builder includes `chatjs.json` in the item. Leave that filename free in `src/`. Check `chatjs/tools/text-stats/chatjs.json` in the app for `textStatsTool` and `TextStatsRenderer`. Sync registers them in `chatjs/generated/tools.ts` and `chatjs/generated/ui.ts`.
+
+Follow the [Quickstart](/quickstart). Ask the agent to use `textStatsTool` to count the words in “one two three”. Expand the tool result and check for **3 words**. Once it works, [publish your registry](/registry/publish).
+
+For streaming results, configuration and workflows, see the [tool runtime API](/reference/tool-runtime).

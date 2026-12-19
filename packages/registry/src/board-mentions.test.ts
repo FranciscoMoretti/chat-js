@@ -2,11 +2,11 @@ import {
   authenticatedBoardThread,
   boardRuntime,
   wakeContext,
-} from "../../../apps/board/integrations/worker/agent/lib/board";
+} from "../../../apps/board/agent/lib/board";
 import { expect, test } from "bun:test";
-import { channel } from "../../../apps/board/integrations/worker/lib/project";
-import { directTurnRefusals } from "../../../apps/board/integrations/worker/agent/lib/vb-tool";
-import { mentionsAgent } from "../../../apps/board/integrations/worker/lib/board/mentions";
+import { channel } from "../../../apps/board/lib/project";
+import { directTurnRefusals } from "../../../apps/board/agent/lib/vb-tool";
+import { mentionsAgent } from "../../../apps/board/lib/board/mentions";
 
 test("only prose mentions of the Board agent, its project or @agent request a reply", () => {
   const actor = "vercel:project:123";

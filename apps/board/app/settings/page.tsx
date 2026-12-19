@@ -10,15 +10,27 @@ import { workspaceSettings } from "@/lib/workspace/settings";
 import { workerDependencies } from "@/lib/eve/worker-dependencies";
 import { checkReadiness } from "@/lib/readiness";
 import { checkWorker } from "@/lib/eve/health";
-import { sync } from "@/integrations/worker/lib/board/sync";
+import { sync } from "@/lib/board/sync";
 import { BoardPlugins } from "@/components/board/plugins";
 import { WorkspaceForm } from "./workspace-form";
 
 const OwnerHealth = async () => {
   const checks = [
-    ["Database", workerDependencies.database, "Check the database connection and migrations."],
-    ["Board", workerDependencies.board, "Check the Board backend and workspace configuration."],
-    ["Agent worker", checkWorker, "Check the worker process and workflow connection."],
+    [
+      "Database",
+      workerDependencies.database,
+      "Check the database connection and migrations.",
+    ],
+    [
+      "Board",
+      workerDependencies.board,
+      "Check the Board backend and workspace configuration.",
+    ],
+    [
+      "Agent worker",
+      checkWorker,
+      "Check the worker process and workflow connection.",
+    ],
   ] as const;
   const results = await Promise.all(
     checks.map(async ([name, check, help]) => ({
@@ -35,7 +47,9 @@ const OwnerHealth = async () => {
         <div key={name}>
           <div className="flex justify-between gap-2">
             {name}
-            <span className={ready ? "text-muted-foreground" : "text-destructive"}>
+            <span
+              className={ready ? "text-muted-foreground" : "text-destructive"}
+            >
               {ready ? "Ready" : "Unavailable"}
             </span>
           </div>
@@ -44,13 +58,13 @@ const OwnerHealth = async () => {
       ))}
       <p>Configured mirrors · {mirrors.join(", ") || "None"}</p>
       <p className="text-muted-foreground">
-        These checks do not run a model or send a message. To test delivery, create a Board-only
-        task in{" "}
+        These checks do not run a model or send a message. To test delivery,
+        create a Board-only task in{" "}
         <Link href="/board/tasks" className="underline">
           Tasks
         </Link>
-        , then mention @agent in a Board-only reply and ask it to summarize the task. Check the run
-        in the thread.
+        , then mention @agent in a Board-only reply and ask it to summarize the
+        task. Check the run in the thread.
       </p>
     </section>
   );
@@ -68,9 +82,9 @@ const Settings = async () => {
   return (
     <>
       <p className="text-muted-foreground text-sm">
-        All members can read and post in every workspace channel. Hiding a channel changes only your
-        sidebar. Inbox, follows and scheduled messages are personal. Owners manage membership and
-        shared channel details.{" "}
+        All members can read and post in every workspace channel. Hiding a
+        channel changes only your sidebar. Inbox, follows and scheduled messages
+        are personal. Owners manage membership and shared channel details.{" "}
         <Link href="/board/schedules?show=all" className="underline">
           View scheduled message history
         </Link>
@@ -96,8 +110,14 @@ export default function SettingsPage() {
       >
         <ChevronLeft className="size-4" /> {config.appName}
       </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">Workspace settings</h1>
-      <Suspense fallback={<p className="text-muted-foreground text-sm">Loading settings…</p>}>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        Workspace settings
+      </h1>
+      <Suspense
+        fallback={
+          <p className="text-muted-foreground text-sm">Loading settings…</p>
+        }
+      >
         <Settings />
       </Suspense>
     </main>

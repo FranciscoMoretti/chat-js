@@ -63,7 +63,6 @@ test("a web starter is discovered by directory, and removing it invalidates the 
       webApplications: {
         "help-desk": {
           label: "Help Desk",
-          workerRoot: ".",
           template: "help-desk-app",
           dependencies: ["database"],
         },

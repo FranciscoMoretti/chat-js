@@ -1,11 +1,11 @@
-import { boardService } from "@/integrations/worker/lib/board/service";
-import { boardAccount } from "@/integrations/worker/lib/board-account";
+import { boardService } from "../board/service";
+import { boardAccount } from "../board-account";
 import {
   agentProfile,
   boardPrincipalId,
   usesBoardServiceAuth,
-} from "@/integrations/worker/lib/local-board";
-import { channel } from "@/integrations/worker/lib/project";
+} from "../local-board";
+import { channel } from "../project";
 import type { BoardAccess } from "./access";
 
 const prefix = `${channel()}/`;

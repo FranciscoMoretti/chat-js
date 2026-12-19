@@ -4,7 +4,7 @@
 
 Create a shared Board workspace with members, channels, tasks and a thread-aware EVE agent. Choose optional plugins, desktop support and repository integrations. Board, Chat and third-party plugins use the same public app selection and slot contracts. Uses registry `0.2.0-beta.23`.
 
-Generated Board projects use `integrations/worker`, `/api/workspace/board` and `BOARD_*` settings. Start from a new scaffold and follow the Board operations guide before moving existing data.
+Generated Board projects use the root EVE entry at `agent/agent.ts`, `/api/workspace/board` and `BOARD_*` settings. Start from a new scaffold and follow the Board operations guide before moving existing data.
 
 ## 1.0.0-beta.14
 

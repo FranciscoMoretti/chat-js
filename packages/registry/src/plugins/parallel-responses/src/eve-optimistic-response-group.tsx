@@ -35,8 +35,8 @@ const EveOptimisticResponseGroup = ({
     <div data-testid="optimistic-response-group">
       <EveResponseGroupCards
         candidates={candidates}
-        onSelect={(operationId) => {
-          void operationId;
+        onSelect={() => {
+          // Pending responses cannot be selected yet.
         }}
         selectedOperationId={null}
       />

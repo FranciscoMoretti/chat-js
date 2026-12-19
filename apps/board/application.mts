@@ -1,8 +1,6 @@
 import { defineApplication } from "../../packages/registry/define-application";
 
-const workerRoot = "integrations/worker";
-const agent = `${workerRoot}/agent`;
-const gateway = `${workerRoot}/lib/gateway.ts`;
+const gateway = "lib/gateway.ts";
 const boardBackends = ["managed", "postgres"] as const;
 export const application = defineApplication((z) => ({
   selection: z.strictObject({
@@ -45,30 +43,42 @@ export const application = defineApplication((z) => ({
   ],
   web: true,
   template: "board-app",
-  workerRoot,
-  chatSdk: "4.45.0",
+  packages: [
+    "@agent-browser/eve",
+    "@ai-sdk/gateway",
+    "@chat-adapter/github",
+    "@chat-adapter/slack",
+    "@types/pg",
+    "@vercel/blob",
+    "@vercel/board",
+    "@vercel/connect",
+    "@vercel/queue",
+    "@vercel/sandbox",
+    "chat",
+    "just-bash",
+    "mdast-util-from-markdown",
+    "pg",
+  ],
   interactiveApproval: false,
-  requiresBun: true,
   optional: [
     {
       id: "extension/agent-browser",
-      workerDependencies: ["@agent-browser/eve"],
-      files: [`${agent}/extensions/browser.ts`],
+      packages: ["@agent-browser/eve"],
+      files: ["agent/extensions/browser.ts"],
       registryItem: true,
       title: "Agent Browser",
       description: "Use the browser tools in the agent sandbox.",
     },
     {
       id: "tool/narrate",
-      workerDependencies: ["ai"],
-      files: [`${agent}/tools/narrate.ts`, gateway],
+      files: ["agent/tools/narrate.ts", gateway],
       title: "Narrate",
       description:
         "Add voice and captions to an active Agent Browser recording. Requires Chromium and FFmpeg in the sandbox.",
     },
     {
       id: "instrumentation/otel",
-      files: [`${agent}/instrumentation/otel.ts`],
+      files: ["agent/instrumentation/otel.ts"],
       registryItem: true,
       title: "OpenTelemetry",
       description: "Record agent turns and outgoing requests in Agent Runs.",
@@ -126,19 +136,19 @@ export const application = defineApplication((z) => ({
     },
     {
       id: "integration/board-github",
-      workerDependencies: ["@chat-adapter/github", "@vercel/connect"],
+      packages: ["@chat-adapter/github", "@vercel/connect"],
       syncProvider: "github",
       title: "GitHub sync",
       description: "Sync issues and pull requests into mapped Board channels.",
       files: [
-        `${workerRoot}/hosting/direct-github.ts`,
-        `${workerRoot}/lib/board/github.ts`,
-        `${workerRoot}/lib/board/channels.ts`,
+        "hosting/direct-github.ts",
+        "lib/board/github.ts",
+        "lib/board/channels.ts",
       ],
     },
     {
       id: "integration/board-slack",
-      workerDependencies: ["@chat-adapter/slack"],
+      packages: ["@chat-adapter/slack"],
       syncProvider: "slack",
       uiPlugin: "slack-delivery",
       conflictsWith: {
@@ -151,32 +161,32 @@ export const application = defineApplication((z) => ({
       files: [
         "integrations/slack-delivery.tsx",
         "app/api/workspace/slack-delivery/route.ts",
-        `${workerRoot}/hosting/sync.ts`,
-        `${workerRoot}/lib/board/slack.ts`,
+        "hosting/sync.ts",
+        "lib/board/slack.ts",
       ],
     },
     {
       id: "integration/board-repository",
-      workerDependencies: ["@vercel/sandbox"],
+      packages: ["@vercel/sandbox"],
       requires: "integration/board-github",
       files: [
         "FACTORY.md",
         "app/api/launcher",
-        `${workerRoot}/lib/setup.ts`,
-        `${workerRoot}/lib/launcher.ts`,
-        `${workerRoot}/lib/onboard.ts`,
-        `${workerRoot}/lib/github.ts`,
-        `${workerRoot}/lib/board/services.ts`,
+        "lib/setup.ts",
+        "lib/launcher.ts",
+        "lib/onboard.ts",
+        "lib/github.ts",
+        "lib/board/services.ts",
         gateway,
-        `${agent}/sandbox.ts`,
-        `${agent}/lib/git`,
-        `${agent}/lib/credentials.ts`,
-        `${agent}/lib/tokens.ts`,
-        `${agent}/lib/policy.ts`,
-        `${agent}/hooks/credentials.ts`,
-        `${agent}/tools/setup_steps.ts`,
-        `${agent}/tools/github_issue.ts`,
-        `${agent}/tools/read_fixture_policy.ts`,
+        "agent/sandbox.ts",
+        "agent/lib/git",
+        "agent/lib/credentials.ts",
+        "agent/lib/tokens.ts",
+        "agent/lib/policy.ts",
+        "agent/hooks/credentials.ts",
+        "agent/tools/setup_steps.ts",
+        "agent/tools/github_issue.ts",
+        "agent/tools/read_fixture_policy.ts",
       ],
       title: "Repository sandbox",
       description:
@@ -184,10 +194,7 @@ export const application = defineApplication((z) => ({
     },
     {
       id: "instructions/board-workflow",
-      files: [
-        `${agent}/instructions/factory.ts`,
-        `${agent}/lib/instructions.ts`,
-      ],
+      files: ["agent/instructions/factory.ts", "agent/lib/instructions.ts"],
       requires: "integration/board-repository",
       title: "Board workflow",
       description:

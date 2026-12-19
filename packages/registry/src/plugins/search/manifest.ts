@@ -6,7 +6,12 @@ export const searchItem = definePluginItem(
     name: "search",
     integration: "conversation",
     title: "Search",
-    registryDependencies: ["dialog", "sidebar", "@chatjs/search-ui"],
+    registryDependencies: [
+      "dialog",
+      "sidebar",
+      "@chatjs/search-core",
+      "@chatjs/search-ui",
+    ],
     description: "Search chat titles and conversation text",
   },
   {
@@ -26,7 +31,7 @@ export const boardSearchItem = definePluginItem(
       "button",
       "command",
       "dialog",
-      "@chatjs/search-ui",
+      "@chatjs/search-core",
     ],
   },
   { uiBase: "base" }

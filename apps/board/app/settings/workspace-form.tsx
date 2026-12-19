@@ -1,11 +1,27 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { z } from "zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { WorkspaceSettings } from "@/lib/workspace/settings";
 import { BoardNotificationControls } from "@/components/board-slots";
+
+const settingsSchema = z.object({
+  profile: z.object({
+    userId: z.string(),
+    name: z.string(),
+    email: z.string(),
+    notifications: z.object({
+      mentions: z.boolean(),
+      replies: z.boolean(),
+      tasks: z.boolean(),
+    }),
+  }),
+  role: z.enum(["owner", "member"]),
+  invitations: z.array(z.string()),
+});
 
 const topics = [
   ["mentions", "Mentions"],
@@ -28,8 +44,8 @@ const Members = ({
       <div className="space-y-1">
         <h2 className="font-semibold">Members</h2>
         <p className="text-muted-foreground text-sm">
-          Grant access to every channel. Share the Board address with each person. They must sign in
-          with the verified email you add here.
+          Grant access to every channel. Share the Board address with each
+          person. They must sign in with the verified email you add here.
         </p>
       </div>
       <form
@@ -37,7 +53,10 @@ const Members = ({
         onSubmit={(event) => {
           event.preventDefault();
           const form = event.currentTarget;
-          const email = String(new FormData(form).get("email"));
+          const email = new FormData(form).get("email");
+          if (typeof email !== "string") {
+            return;
+          }
           save({ action: "invite", email });
           form.reset();
         }}
@@ -56,7 +75,10 @@ const Members = ({
       </form>
       <ul className="divide-y">
         {invitations.map((email) => (
-          <li key={email} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+          <li
+            key={email}
+            className="flex flex-wrap items-center gap-2 py-2 text-sm"
+          >
             <span className="min-w-0 flex-1 truncate">{email}</span>
             {confirm === email ? (
               <>
@@ -113,10 +135,12 @@ export const WorkspaceForm = ({ initial }: { initial: WorkspaceSettings }) => {
           body: JSON.stringify(change),
         });
         if (!response.ok) {
-          toast.error("Could not save settings. Check the details and your access.");
+          toast.error(
+            "Could not save settings. Check the details and your access."
+          );
           return;
         }
-        const updated: WorkspaceSettings = await response.json();
+        const updated = settingsSchema.parse(await response.json());
         setSettings(updated);
         toast.success("Settings saved");
       } catch {
@@ -149,7 +173,12 @@ export const WorkspaceForm = ({ initial }: { initial: WorkspaceSettings }) => {
           </div>
           <label className="grid gap-2 text-sm">
             Display name
-            <Input name="name" required maxLength={80} defaultValue={profile.name} />
+            <Input
+              name="name"
+              required
+              maxLength={80}
+              defaultValue={profile.name}
+            />
           </label>
         </section>
         {showNotifications && (
@@ -175,7 +204,9 @@ export const WorkspaceForm = ({ initial }: { initial: WorkspaceSettings }) => {
           Save changes
         </Button>
       </form>
-      {role === "owner" && <Members invitations={invitations} pending={pending} save={save} />}
+      {role === "owner" && (
+        <Members invitations={invitations} pending={pending} save={save} />
+      )}
     </>
   );
 };

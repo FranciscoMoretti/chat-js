@@ -2,17 +2,23 @@ import { readBoardJson } from "@/lib/workspace/body";
 import { z } from "zod";
 import { authorizeBoard } from "@/lib/workspace/access";
 import { emailKey, ownerEmail } from "@/lib/workspace/policy";
-import { saveProfile, setInvitation, workspaceSettings } from "@/lib/workspace/settings";
+import {
+  saveProfile,
+  setInvitation,
+  workspaceSettings,
+} from "@/lib/workspace/settings";
 
 const change = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("profile"),
     name: z.string().trim().min(1).max(80),
-    notifications: z.strictObject({
-      mentions: z.boolean(),
-      replies: z.boolean(),
-      tasks: z.boolean(),
-    }).optional(),
+    notifications: z
+      .strictObject({
+        mentions: z.boolean(),
+        replies: z.boolean(),
+        tasks: z.boolean(),
+      })
+      .optional(),
   }),
   z.strictObject({
     action: z.enum(["invite", "revoke"]),
@@ -50,7 +56,9 @@ export const POST = async (request: Request) => {
   const { data } = input;
   if (data.action === "profile") {
     await saveProfile(member.user.id, data.name, data.notifications);
-    return reply(await workspaceSettings({ ...member.user, name: data.name }, member.role));
+    return reply(
+      await workspaceSettings({ ...member.user, name: data.name }, member.role)
+    );
   }
   if (member.role !== "owner" || data.email === ownerEmail()) {
     return reply({ error: "Only the owner can change member access." }, 403);

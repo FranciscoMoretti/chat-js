@@ -1,3 +1,4 @@
+import agentPackage from "../../../agent/package.json";
 import type { ApplicationId } from "../../../registry/applications";
 import { applications } from "../../../registry/applications";
 import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
@@ -41,8 +42,7 @@ export const installProjectChannels = async (
   if (channels.length === 0) {
     return;
   }
-  const workerDir = path.join(projectRoot, applications[starter].workerRoot);
-  const mounts = path.join(workerDir, "agent", "channels");
+  const mounts = path.join(projectRoot, "agent", "channels");
   await mkdir(mounts, { recursive: true });
   const sources = path.join(agentTemplate(), "channels");
   await Promise.all(
@@ -54,7 +54,7 @@ export const installProjectChannels = async (
     })
   );
   if (channels.includes("whatsapp")) {
-    const file = path.join(workerDir, "package.json");
+    const file = path.join(projectRoot, "package.json");
     const manifest = parseJsonObject(
       await readFile(file, "utf-8"),
       "Worker package manifest"
@@ -63,7 +63,7 @@ export const installProjectChannels = async (
       manifest.dependencies,
       "Worker dependencies"
     );
-    const version = applications[starter].chatSdk;
+    const version = agentPackage.devDependencies.chat;
     for (const name of [
       "chat",
       "@chat-adapter/whatsapp",
@@ -94,7 +94,6 @@ export const installProjectChannels = async (
     pnpm: "pnpm exec",
     yarn: "yarn",
   }[packageManager];
-  const relativeWorker = applications[starter].workerRoot;
   const envName = applications[starter].web ? ".env.local" : ".env";
   const sections = channels.map((id) =>
     [
@@ -112,7 +111,7 @@ export const installProjectChannels = async (
     path.join(projectRoot, "CHANNELS.md"),
     [
       "# Messaging channels",
-      `From worker directory \`${relativeWorker}\`, run \`${run} eve info --json\` to check discovery. Set credentials in \`${envName}\` at the project root or in the hosting environment, then restart the worker. Confirm each connection with a message from that provider.`,
+      `From the project root, run \`${run} eve info --json\` to check discovery. Set credentials in \`${envName}\` at the project root or in the hosting environment, then restart the worker. Confirm each connection with a message from that provider.`,
       ...sections,
       "",
     ].join("\n\n")

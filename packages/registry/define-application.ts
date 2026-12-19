@@ -45,10 +45,7 @@ export interface Application extends ApplicationPolicy {
   web: boolean;
   setup: readonly string[];
   template: string;
-  workerRoot: string;
-  chatSdk: string;
   interactiveApproval: boolean;
-  requiresBun: boolean;
   selection: z.ZodObject;
 }
 
@@ -69,9 +66,7 @@ export const defineWebApplication = <
         | "modelPicker"
         | "setup"
         | "packages"
-        | "chatSdk"
         | "interactiveApproval"
-        | "requiresBun"
         | "required"
         | "unavailable"
       >
@@ -84,9 +79,7 @@ export const defineWebApplication = <
     ...options,
     modelPicker: options.modelPicker ?? false,
     setup: options.setup ?? [],
-    chatSdk: options.chatSdk ?? "4.44.0",
     interactiveApproval: options.interactiveApproval ?? true,
-    requiresBun: options.requiresBun ?? false,
     required: options.required ?? [],
     unavailable: options.unavailable ?? {},
     selection: schema.strictObject({ kind: schema.literal(id) }),
@@ -94,6 +87,5 @@ export const defineWebApplication = <
     infrastructure: { database: true, files: true, sandbox: true },
     web: true,
     template: `${id}-app`,
-    workerRoot: ".",
     optional: [],
   }));

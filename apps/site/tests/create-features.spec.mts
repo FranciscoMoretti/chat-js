@@ -1230,7 +1230,7 @@ for (const media of ["image", "video"]) {
         expect(file.suggestedFilename()).toMatch(/\.mp4$/u);
         await preview.locator("video").evaluate(async (video) => {
           if (!(video instanceof HTMLVideoElement)) {
-            throw new Error("Expected video player");
+            throw new TypeError("Expected video player");
           }
           await video.play();
         });
@@ -1252,14 +1252,14 @@ for (const media of ["image", "video"]) {
         await expect(dialog.locator("video")).toBeVisible();
         await dialog.locator("video").evaluate(async (video) => {
           if (!(video instanceof HTMLVideoElement)) {
-            throw new Error("Expected video player");
+            throw new TypeError("Expected video player");
           }
           await video.play();
         });
         await expect(dialog.locator("video")).toHaveJSProperty("paused", false);
         await dialog.locator("video").evaluate((video) => {
           if (!(video instanceof HTMLVideoElement)) {
-            throw new Error("Expected video player");
+            throw new TypeError("Expected video player");
           }
           video.pause();
           video.currentTime = 0;

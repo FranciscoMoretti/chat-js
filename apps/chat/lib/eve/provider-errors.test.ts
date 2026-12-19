@@ -16,6 +16,15 @@ const failure = new APICallError({
   statusCode: 429,
   isRetryable: true,
 });
+const expectFailure = async (operation: PromiseLike<unknown>) => {
+  try {
+    await operation;
+  } catch (error) {
+    checkFailure(error);
+    return;
+  }
+  expect.fail("Expected the provider to reject");
+};
 const checkFailure = (error: unknown) => {
   expect(APICallError.isInstance(error)).toBe(true);
   expect(error).toMatchObject({ statusCode: 429, isRetryable: true });
@@ -29,10 +38,8 @@ it("keeps HTTP status and retryability without any raw provider error or nested 
       doStream: vi.fn().mockRejectedValue(failure),
     }),
   });
-  await model
-    .doGenerate({ prompt: [] })
-    .then(() => expect.fail(), checkFailure);
-  await model.doStream({ prompt: [] }).then(() => expect.fail(), checkFailure);
+  await expectFailure(model.doGenerate({ prompt: [] }));
+  await expectFailure(model.doStream({ prompt: [] }));
 });
 it("sanitizes error parts and stream rejections, without blocking earlier content", async () => {
   const stream = new ReadableStream<LanguageModelV4StreamPart>({
@@ -60,7 +67,7 @@ it("sanitizes error parts and stream rejections, without blocking earlier conten
     throw new Error("Missing provider error");
   }
   checkFailure(part.value.error);
-  await reader.read().then(() => expect.fail(), checkFailure);
+  await expectFailure(reader.read());
 });
 it("preserves cancellation without serializing the original reason", async () => {
   const cancel = vi.fn();

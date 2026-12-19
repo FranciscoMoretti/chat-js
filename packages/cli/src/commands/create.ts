@@ -511,11 +511,7 @@ const printNextSteps = (
     logger.log("  Follow CHANNELS.md to connect your messaging providers.");
   }
   if (hasEveSetup) {
-    const { workerRoot } = application;
-    const setupFile =
-      workerRoot === "."
-        ? "chatjs/eve-setup.md"
-        : `${workerRoot}/chatjs/eve-setup.md`;
+    const setupFile = "chatjs/eve-setup.md";
     logger.log(
       `  Follow ${setupFile} to connect the selected EVE capabilities.`
     );

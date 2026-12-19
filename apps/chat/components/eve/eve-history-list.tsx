@@ -117,7 +117,6 @@ export const ConversationList = ({
     )
   );
   const hadPendingTitle = useRef(false);
-  // oxlint-disable-next-line unicorn/no-useless-undefined -- React requires an initial ref value; undefined represents the uninitialized state.
   const titlePollStartedAt = useRef<number | undefined>(undefined);
   const hasPendingTitle = conversations.some(
     (conversation: {

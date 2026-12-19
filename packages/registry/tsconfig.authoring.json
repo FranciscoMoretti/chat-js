@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "es2022",
+    "skipLibCheck": true,
+    "types": [],
+    "declaration": true,
+    "rootDir": ".",
+    "outDir": "dist/authoring"
+  },
+  "files": ["authoring.ts"]
+}

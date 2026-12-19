@@ -2,12 +2,9 @@ import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { Client } from "eve/client";
 import type { SessionStreamEvent } from "eve/client";
 import { db } from "@/lib/db/client";
-import { boardWakeReceipt as receipt } from "@/integrations/worker/lib/account-schema";
-import { sendWake, wakeScope } from "@/integrations/worker/lib/board/service";
-import {
-  wakeConnection,
-  wakePrompt,
-} from "@/integrations/worker/lib/board/wake";
+import { boardWakeReceipt as receipt } from "@/lib/account-schema";
+import { sendWake, wakeScope } from "@/lib/board/service";
+import { wakeConnection, wakePrompt } from "@/lib/board/wake";
 import type { BoardAccess } from "./access";
 import { memberActor } from "./board";
 import { readBoardThread } from "./thread";

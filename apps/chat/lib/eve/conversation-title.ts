@@ -9,7 +9,7 @@ const whitespace = /\s+/gu;
 const trailingPunctuation = /[,:;.?!]+$/u;
 
 const compactTitle = (value: string): string => {
-  const normalized = value.replace(whitespace, " ").trim();
+  const normalized = value.replaceAll(whitespace, " ").trim();
   if (normalized.length <= EVE_TITLE_MAX_LENGTH) {
     return normalized.replace(trailingPunctuation, "").trim();
   }

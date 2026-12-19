@@ -51,7 +51,8 @@ test.each([{ timing: "simultaneous" }, { timing: "after-save" }])(
   "SSE $timing 401 responses share one complete OAuth refresh",
   async ({ timing }) => {
     let streamController:
-      ReadableStreamDefaultController<Uint8Array> | undefined;
+      | ReadableStreamDefaultController<Uint8Array>
+      | undefined;
     let tokens: OAuthTokens = {
       access_token: "access-old",
       refresh_token: "refresh-stable",

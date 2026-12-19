@@ -50,7 +50,7 @@ const getFiles = (): Files => {
 
 const sanitizeFilename = (filename: string): string => {
   const basename = filename.split(PATH_SEPARATOR).pop() ?? "";
-  const withoutControlCharacters = basename.replace(
+  const withoutControlCharacters = basename.replaceAll(
     ASCII_CONTROL_CHARACTERS,
     ""
   );

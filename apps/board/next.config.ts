@@ -3,13 +3,14 @@ import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import { withEve } from "eve/next";
 import { application } from "./app.config";
 import { workerApi } from "./lib/eve/worker-endpoint";
-import { workerRoot } from "./lib/eve/worker-root";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
   devIndicators: false,
-  redirects: () =>
-    Promise.resolve([{ source: "/", destination: "/board", permanent: false }]),
+  redirects: async () =>
+    await Promise.resolve([
+      { source: "/", destination: "/board", permanent: false },
+    ]),
   experimental: {
     optimizePackageImports: ["react-tweet", "lucide-react"],
     staleTimes: {
@@ -44,17 +45,36 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
 };
 
-const configure = (phase: string, context: { defaultConfig: NextConfig }) => {
-  const origin = process.env.BOARD_WORKER_ORIGIN;
-  if (application.boardHosting === "self-hosted" || (phase === PHASE_DEVELOPMENT_SERVER && origin)) {
+const configure = async (
+  phase: string,
+  context: { defaultConfig: NextConfig }
+) => {
+  const origin = process.env.WORKER_ORIGIN;
+  if (
+    application.boardHosting === "self-hosted" ||
+    (phase === PHASE_DEVELOPMENT_SERVER &&
+      origin !== undefined &&
+      origin !== "")
+  ) {
     return {
       ...nextConfig,
-      rewrites: () => Promise.resolve({
-        beforeFiles: origin ? [{ source: `${workerApi}/:path*`, destination: `${origin}${workerApi}/:path*` }] : [],
+      rewrites: () => ({
+        beforeFiles:
+          origin !== undefined && origin !== ""
+            ? [
+                {
+                  source: `${workerApi}/:path*`,
+                  destination: `${origin}${workerApi}/:path*`,
+                },
+              ]
+            : [],
       }),
     };
   }
-  return withEve(nextConfig, { eveRoot: workerRoot, devServerTimeoutMs: 600_000 })(phase, context);
+  return await withEve(nextConfig, {
+    eveRoot: ".",
+    devServerTimeoutMs: 600_000,
+  })(phase, context);
 };
 
 export default configure;

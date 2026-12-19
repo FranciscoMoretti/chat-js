@@ -1,6 +1,5 @@
 import { applications } from "../packages/registry/applications";
 // The local reference app and the distributed starter install the same external adapters.
-const worker = applications.board.workerRoot;
 const adapters = [
   "backend.ts",
   "direct-github.ts",
@@ -11,7 +10,7 @@ export const boardSources = new Map<string, URL>(
   adapters.map(
     (name) =>
       [
-        `${worker}/hosting/${name}`,
+        `hosting/${name}`,
         new URL(`../packages/hosting/board/${name}`, import.meta.url),
       ] as const
   )
@@ -25,7 +24,7 @@ export const boardOptionalFiles = new Set<string>(
 
 // Only these modules form the Board channel. All other reference worker
 // modules are staged only for explicitly selected Board capabilities.
-export const boardAgentRoot = `${worker}/agent`;
+export const boardAgentRoot = "agent";
 const channelFiles = new Set([
   "agent.ts",
   "channels/eve.ts",

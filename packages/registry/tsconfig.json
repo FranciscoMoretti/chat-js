@@ -8,7 +8,6 @@
         "../../apps/board/components/board-slots.tsx"
       ],
       "@/lib/workspace/*": ["../../apps/board/lib/workspace/*"],
-      "@/integrations/worker/*": ["../../apps/board/integrations/worker/*"],
       "@/chatjs/integrations/board/*": ["./src/integrations/board/*"],
       "@/chatjs/plugins/*/board-schema": [
         "./src/plugins/*/integrations/board/board-schema.ts"

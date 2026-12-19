@@ -68,7 +68,8 @@ export const readCreateInstallation = (input: CreateInstallationInput) => {
         (address): boolean => !isExternalItem(address)
       ),
     },
-    installationCatalog(registry.items)
+    installationCatalog(registry.items),
+    { deferProvider: isExternalItem }
   );
   if (resolution.issues.length) {
     throw new Error(resolution.issues.join("\n"));

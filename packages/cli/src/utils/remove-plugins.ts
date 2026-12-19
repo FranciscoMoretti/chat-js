@@ -309,13 +309,11 @@ export const removePlugins = async (
   )) {
     // oxlint-disable-next-line no-await-in-loop -- Children must be empty before their parents can be removed.
     await rmdir(path.join(cwd, directory)).catch((error: unknown) => {
-      if (
-        !(
-          error instanceof Error &&
-          "code" in error &&
-          ["ENOENT", "ENOTEMPTY"].includes(String(error.code))
-        )
-      ) {
+      if (!(
+        error instanceof Error &&
+        "code" in error &&
+        ["ENOENT", "ENOTEMPTY"].includes(String(error.code))
+      )) {
         throw error;
       }
     });

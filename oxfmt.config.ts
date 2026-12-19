@@ -13,12 +13,6 @@ export default defineConfig({
     "apps/chat/hooks/use-highlighted-code.ts",
     "apps/chat/lib/highlighter.tsx",
     "examples/**",
-    // Keep the installed Factory sources in their original form during the move.
-    "apps/board/app/**",
-    "apps/board/integrations/worker/**",
-    "apps/board/lib/eve/worker-dependencies.ts",
-    "apps/board/{app.config,next.config,proxy}.ts",
-    "apps/board/scripts/{run-board.mts,seed-board.ts}",
     "apps/site/components/create-preview/ui/**",
     "apps/site/components/create-preview/application-icons.generated.tsx",
     // Vendored MIT shadcn Create source; preserve upstream formatting and patterns.

@@ -1,9 +1,9 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { agentProfile } from "@/integrations/worker/lib/local-board";
+import { agentProfile } from "@/lib/local-board";
 import { boardPrincipal } from "./board";
 import { db } from "@/lib/db/client";
 import { user } from "@/lib/db/auth-schema";
-import { boardAccounts } from "@/integrations/worker/lib/account-schema";
+import { boardAccounts } from "@/lib/account-schema";
 import { invitedEmails } from "./settings";
 import { ownerEmail } from "./policy";
 import type { BoardMember } from "./member";

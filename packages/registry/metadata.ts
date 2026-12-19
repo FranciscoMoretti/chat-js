@@ -3,6 +3,13 @@ import { composerIconNames } from "./composer-icons.generated";
 import { z } from "zod";
 import { uiBases } from "./ui-bases";
 
+// Untrusted registries can only direct Create to existing local scenes.
+export const publicBoardPreviewSchema = z.enum([
+  "channel",
+  "thread",
+  "agent-reply",
+]);
+
 const CONTRACT_VERSION = 1;
 const REQUIRED_ITEM_COUNT = 1;
 const PROVIDER_TOOL_COUNT = 1;
@@ -108,7 +115,7 @@ const toolDefinitionSchema = toolDefinitionBase
         ? item.uiBase !== undefined
         : item.uiBase === undefined,
     {
-      message:
+      error:
         "UI-specific tools require contractVersion 2 and an explicit uiBase",
     }
   )
@@ -121,12 +128,12 @@ const toolDefinitionSchema = toolDefinitionBase
     ) =>
       (item.slot ?? "") === "" ||
       item.tools.every((tool) => tool.workflow !== true),
-    { message: "Provider slots require ordinary native tools" }
+    { error: "Provider slots require ordinary native tools" }
   )
   .refine(
     (item: Readonly<{ slot?: string; tools: readonly unknown[] }>) =>
       (item.slot ?? "") === "" || item.tools.length === PROVIDER_TOOL_COUNT,
-    { message: "A provider slot must register exactly one tool" }
+    { error: "A provider slot must register exactly one tool" }
   );
 
 type ToolDefinition = z.infer<typeof toolDefinitionSchema>;

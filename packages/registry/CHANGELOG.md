@@ -2,7 +2,7 @@
 
 ## 0.2.0-beta.23
 
-Share Search, uploads, file viewers, a channel gallery, Markdown extensions, private Feedback, AI Titles, Follow-up Suggestions and Desktop across Chat and Board. Declare app integrations in registry metadata. Pair with `chat-js@1.0.0-beta.15`.
+Share Search, uploads, file viewers, Markdown extensions, private Feedback, AI Titles, Follow-up Suggestions and Desktop across Chat and Board. Declare app integrations in registry metadata. Pair with `chat-js@1.0.0-beta.15`.
 
 ## 0.2.0-beta.22
 

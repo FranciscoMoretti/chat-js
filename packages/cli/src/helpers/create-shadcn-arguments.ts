@@ -30,12 +30,10 @@ export const createShadcnArguments = (
     argumentOwner = argumentOwner.parent;
   }
   const rawArgs: unknown = Reflect.get(argumentOwner, "rawArgs");
-  if (
-    !(
-      Array.isArray(rawArgs) &&
-      rawArgs.every((arg): arg is string => typeof arg === "string")
-    )
-  ) {
+  if (!(
+    Array.isArray(rawArgs) &&
+    rawArgs.every((arg): arg is string => typeof arg === "string")
+  )) {
     throw new Error("Could not read the original create arguments.");
   }
   const boundary = rawArgs.indexOf("--");

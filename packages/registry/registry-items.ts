@@ -12,7 +12,7 @@ import { pluginItems } from "./src/plugins/catalog";
 import { researchItem } from "./src/tools/research";
 import { toolDefinitionSchema } from "./metadata";
 import { attachWorkspaceFileItem } from "./attach-workspace-file";
-import { searchUiItem } from "./src/ui/search/manifest";
+import { searchCoreItem, searchUiItem } from "./src/ui/search/manifest";
 
 import { singleTool, toolFiles } from "./src/tools/conventions";
 
@@ -90,6 +90,7 @@ const registryItems: RegistryItem[] = (
     modelLogoItem,
     modelSelectorUiItem,
     chatModelSelectorItem,
+    searchCoreItem,
     searchUiItem,
     researchItem,
   ] satisfies RegistryItem[]

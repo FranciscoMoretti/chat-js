@@ -194,7 +194,7 @@ const start = (cwd: string, env: NodeJS.ProcessEnv) => {
         while (!deadline.aborted) {
           try {
             const health = await fetch(
-              `http://${host}:${env.BOARD_WORKER_PORT}/eve/v1/health`,
+              `http://${host}:${env.WORKER_PORT}/eve/v1/health`,
               { signal: AbortSignal.timeout(3000) }
             );
             const me = await fetch(`${env.APP_URL}/api/board/me`, {
@@ -231,7 +231,7 @@ const start = (cwd: string, env: NodeJS.ProcessEnv) => {
           throw new Error("Board did not exit after SIGTERM");
         }
         await Promise.all(
-          [env.APP_URL, `http://${host}:${env.BOARD_WORKER_PORT}`].map(
+          [env.APP_URL, `http://${host}:${env.WORKER_PORT}`].map(
             async (origin) => {
               if (origin === undefined) {
                 throw new Error("Missing server origin");
@@ -303,11 +303,11 @@ export const withBoard = async (
         DATABASE_URL: pg.url,
         WORKFLOW_POSTGRES_URL: pg.url,
         APP_URL: url,
-        BOARD_WORKER_PORT: String(await freePort()),
+        WORKER_PORT: String(await freePort()),
         BOARD_LOCAL: postgres ? "0" : "1",
         BOARD_OWNER_EMAIL: "dev@localhost",
         BOARD_MEMBER_EMAILS: "member@example.com",
-        BOARD_MODEL: "gpt-5-mini",
+        AGENT_MODEL: "gpt-5-mini",
         OPENAI_COMPATIBLE_BASE_URL: modelURL,
         OPENAI_COMPATIBLE_API_KEY: "fixture",
       };

@@ -1,6 +1,5 @@
 import chatTests from "./chat-starter-tests.json";
 import type { WebApplicationId } from "../../../registry/applications";
-import { applications } from "../../../registry/applications";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -121,7 +120,7 @@ const webDevelopmentFiles = [
   "tests",
   "chatjs",
   "lib/db/migrations",
-  `${applications.board.workerRoot}/hosting`,
+  "hosting",
 ];
 export const shouldCopyProductFile = (
   app: WebApplicationId,
@@ -134,9 +133,6 @@ export const shouldCopyProductFile = (
   }
   if (app === "chat") {
     return shouldCopyChatAppFile(relativePath);
-  }
-  if (app === "board" && file === `${applications.board.workerRoot}/bun.lock`) {
-    return true;
   }
   return (
     shouldCopyAppFile(relativePath) &&
@@ -248,7 +244,6 @@ const normalizePackageManifest = async (packagePath: string): Promise<void> => {
     "@types/papaparse",
     "@electric-sql/pglite",
     "pg",
-    "@types/pg",
     "evalite",
     "better-sqlite3",
   ]) {

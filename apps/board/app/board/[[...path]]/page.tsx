@@ -1,8 +1,8 @@
 import { config } from "@/lib/config";
 import { Suspense } from "react";
 import { boardLocation } from "@/components/board/location";
-import { directUploads } from "@/integrations/worker/lib/board-storage";
-import { channel } from "@/integrations/worker/lib/project";
+import { directUploads } from "@/lib/board-storage";
+import { channel } from "@/lib/project";
 import { InstalledBoard } from "./installed-board";
 
 interface Props {
@@ -31,7 +31,11 @@ const BoardPage = async ({ params, searchParams }: Props) => {
 
 export default function Page(props: Props) {
   return (
-    <Suspense fallback={<p className="text-muted-foreground p-6 text-sm">Loading Board…</p>}>
+    <Suspense
+      fallback={
+        <p className="text-muted-foreground p-6 text-sm">Loading Board…</p>
+      }
+    >
       <BoardPage {...props} />
     </Suspense>
   );

@@ -1,7 +1,6 @@
 import { resolveWorkflowWorld } from "@/lib/eve/world-config";
 import { config } from "dotenv";
 import { spawnSync } from "node:child_process";
-import { workerRoot } from "../lib/eve/worker-root";
 import { workerCli } from "./worker-cli.mts";
 
 const PROCESS_SUCCESS_STATUS = 0;
@@ -32,7 +31,6 @@ const vercelBuildsWorker =
 
 if (!vercelBuildsWorker) {
   const result = spawnSync(process.execPath, [workerCli, "build"], {
-    cwd: workerRoot,
     stdio: "inherit",
   });
   if (result.status !== PROCESS_SUCCESS_STATUS) {

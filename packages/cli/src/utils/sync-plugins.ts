@@ -11,7 +11,6 @@ import type { PluginEntry } from "../../../registry/plugin-entry";
 import {
   entryExports,
   pluginEntriesForHost,
-  hasPluginEntry,
 } from "../../../registry/plugin-entry";
 import { assertUiCompatibility } from "./ui-compatibility";
 import { writeGeneratedFiles } from "./write-generated-files";
@@ -41,9 +40,8 @@ const defaultEntries = (
   reserved: string
 ) => {
   const moduleName = path.basename(file, path.extname(file));
-  const entries = plugins.filter((plugin) => hasPluginEntry(plugin, file));
   const bindings = pluginBindings(
-    entries.map((plugin) => {
+    plugins.map((plugin) => {
       const { id } = plugin;
       const title = pluginTitle(id);
       return {
@@ -68,18 +66,16 @@ const fileEntries = (
 ) => {
   const [exported] = entryExports(file);
   const bindings = pluginBindings(
-    plugins
-      .filter((plugin) => hasPluginEntry(plugin, file))
-      .map(({ id }) => {
-        const title = pluginTitle(id);
-        return {
-          id,
-          preferred:
-            suffix === undefined
-              ? exported
-              : title.charAt(0).toLowerCase() + title.slice(1) + suffix,
-        };
-      }),
+    plugins.map(({ id }) => {
+      const title = pluginTitle(id);
+      return {
+        id,
+        preferred:
+          suffix === undefined
+            ? exported
+            : title.charAt(0).toLowerCase() + title.slice(1) + suffix,
+      };
+    }),
     []
   );
   return bindings.map(({ id, name }) => ({
@@ -96,21 +92,16 @@ export const installedRouters = [${routers.map(({ name }) => name).join(", ")}] 
 
 const renderInstrumentation = (
   plugins: readonly PluginDefinition[]
-): string => {
-  const entries = plugins.filter((plugin) =>
-    hasPluginEntry(plugin, "instrumentation.ts")
-  );
-  return `import type { InstrumentationRegistration } from "@/chatjs/core/installation/contracts";
+): string => `import type { InstrumentationRegistration } from "@/chatjs/core/installation/contracts";
 
-export const installedInstrumentation: readonly InstrumentationRegistration[] = [${entries
-    .map(
-      ({ id }) => `async () => {
+export const installedInstrumentation: readonly InstrumentationRegistration[] = [${plugins
+  .map(
+    ({ id }) => `async () => {
   const { default: register${pluginTitle(id)} } = await import("@/chatjs/plugins/${id}/instrumentation");
   await register${pluginTitle(id)}();
 }`
-    )
-    .join(",\n")}];`;
-};
+  )
+  .join(",\n")}];`;
 
 const composeLifecycle = (
   file: "submit-turn.ts" | "creation-handler.ts",
@@ -130,16 +121,19 @@ export const ${name} = ${factory}(${plugin ? "contribution" : ""});`;
 const renderPluginRegistrations = (
   plugins: readonly PluginDefinition[],
   databaseSchemas: string,
-  app: WebApplicationId
+  app: WebApplicationId,
+  contributors: ReturnType<typeof validatePluginContributions>
 ): Map<string, string> => {
   const entries = (file: PluginEntry, suffix: string, reserved: string) =>
-    defaultEntries(plugins, file, suffix, reserved);
-  const config = fileEntries(plugins, "configuration-schema.ts", "");
-  const layout = fileEntries(plugins, "layout-ui.ts", "Layout");
-  const uploads = fileEntries(plugins, "uploads.ts");
-  const modelVisibility = fileEntries(plugins, "model-visibility.ts");
+    defaultEntries(contributors(file), file, suffix, reserved);
+  const named = (file: PluginEntry, suffix?: string) =>
+    fileEntries(contributors(file), file, suffix);
+  const config = named("configuration-schema.ts", "");
+  const layout = named("layout-ui.ts", "Layout");
+  const uploads = named("uploads.ts");
+  const modelVisibility = named("model-visibility.ts");
   const chat = entries("chat-server.ts", "Chat", "installedChat");
-  const appUi = fileEntries(plugins, "app-ui.ts", "Client");
+  const appUi = named("app-ui.ts", "Client");
   const signedOut = entries(
     "signed-out.tsx",
     "Screen",
@@ -164,18 +158,12 @@ const renderPluginRegistrations = (
     "installedNavigationHandlers"
   );
   const billing = entries("billing.ts", "Billing", "installedBilling");
-  const picker = plugins.find((plugin) =>
-    hasPluginEntry(plugin, "turn-models.ts")
-  );
-  const creation = plugins.find((plugin) =>
-    hasPluginEntry(plugin, "creation-handler.ts")
-  );
+  const picker = contributors("turn-models.ts").at(0);
+  const creation = contributors("creation-handler.ts").at(0);
   const pickerSource = picker
     ? `@/chatjs/plugins/${picker.id}/turn-models`
     : "@/lib/eve/default-turn-models";
-  const submitter = plugins.find((plugin) =>
-    hasPluginEntry(plugin, "submit-turn.ts")
-  );
+  const submitter = contributors("submit-turn.ts").at(0);
   const contents: Record<PluginEntry, string> = {
     "turn-models.ts": `export { ${entryExports("turn-models.ts").join(", ")} } from "${pickerSource}";`,
     "submit-turn.ts": composeLifecycle(
@@ -219,8 +207,10 @@ export const installedBilling: readonly UsageBilling[] = [${billing.map(({ name 
     "app-ui.ts": `"use client";\n${imports(appUi)}\nimport type { UiPlugin } from "@/chatjs/core/ui/slots";\nexport const installedAppPlugins: readonly UiPlugin[] = [${appUi.map(({ name }) => name).join(", ")}];`,
     "configuration-schema.ts": `${imports(config)}
 export const installedPluginConfig = { ${config.map(({ name }) => name).join(", ")} };`,
-    "router.ts": renderRouters(plugins),
-    "instrumentation.ts": renderInstrumentation(plugins),
+    "router.ts": renderRouters(contributors("router.ts")),
+    "instrumentation.ts": renderInstrumentation(
+      contributors("instrumentation.ts")
+    ),
     "layout-ui.ts": `"use client";\n${imports(layout)}\nimport type { UiPlugin } from "@/chatjs/core/ui/slots";\nexport const installedLayoutPlugins: readonly UiPlugin[] = [${layout.map(({ name }) => name).join(", ")}];`,
     "uploads.ts": `${imports(uploads)}\nimport type { AttachmentUploadIntegration } from "@/chatjs/core/installation/contracts";\nexport const installedUploads: readonly AttachmentUploadIntegration[] = [${uploads.map(({ name }) => name).join(", ")}];`,
   };
@@ -250,7 +240,12 @@ export const installedPluginConfig = { ${config.map(({ name }) => name).join(", 
   ]);
 };
 const pluginRegistrationTargets = (app: WebApplicationId) => [
-  ...renderPluginRegistrations([], "", app).keys(),
+  ...renderPluginRegistrations(
+    [],
+    "",
+    app,
+    validatePluginContributions([])
+  ).keys(),
 ];
 
 // Source reference checks and installation snapshots cover every generated path.
@@ -279,14 +274,19 @@ const planPluginRegistrations = async (
     }
   }
   await assertUiCompatibility(cwd, plugins);
-  validatePluginContributions(plugins);
+  const contributors = validatePluginContributions(plugins);
   const databaseSchemas = await planDatabaseSchemas(
     cwd,
     plugins,
     options.retainedSchemas,
     options.proposedFiles
   );
-  return renderPluginRegistrations(plugins, databaseSchemas, webApp);
+  return renderPluginRegistrations(
+    plugins,
+    databaseSchemas,
+    webApp,
+    contributors
+  );
 };
 
 const syncPlugins = async (

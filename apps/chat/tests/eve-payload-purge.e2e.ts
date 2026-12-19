@@ -38,8 +38,8 @@ afterAll(async () => {
     // Drain the six independent payload deletes before run deletion or pool closure.
     const deletions = await Promise.allSettled(
       tables.map(
-        (table) =>
-          query`delete from ${query(`workflow.${table}`)} where run_id in ${query(runIds)}`
+        async (table) =>
+          await query`delete from ${query(`workflow.${table}`)} where run_id in ${query(runIds)}`
       )
     );
     const failed = deletions.find((result) => result.status === "rejected");

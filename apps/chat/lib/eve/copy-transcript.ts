@@ -107,7 +107,7 @@ const transformFileReferences = (
   text: string,
   replace: (key: string) => string
 ): string =>
-  text.replace(RESOURCE_TOKEN, (token) => {
+  text.replaceAll(RESOURCE_TOKEN, (token) => {
     const candidate = token.replace(SENTENCE_END, "");
     if (!candidate.includes(FILES_PATH)) {
       return token;

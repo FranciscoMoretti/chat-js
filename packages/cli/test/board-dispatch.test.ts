@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import postgres from "postgres";
-import { dispatchBoardWake } from "../../../apps/board/integrations/worker/lib/dispatch-wake";
+import { dispatchBoardWake } from "../../../apps/board/lib/dispatch-wake";
 
 const databaseUrl = process.env.CHATJS_DISPATCH_TEST_DATABASE_URL;
 

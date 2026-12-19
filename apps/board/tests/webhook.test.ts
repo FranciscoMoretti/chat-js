@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { expect, test } from "bun:test";
 import { createGitHubAdapter } from "@chat-adapter/github";
 import { verifySlackRequest } from "@chat-adapter/slack/webhook";
-import { directWebhook } from "../integrations/worker/lib/board/webhook";
+import { directWebhook } from "../lib/board/webhook";
 
 const secret = "fixture-signing-secret";
 const digest = (text: string) =>
@@ -66,7 +66,7 @@ test("the Slack adapter rejects a signed stale request and direct webhook bodies
       now: () => (timestamp + seconds) * 1000,
     });
   expect(await verify(0)).toBe(body);
-  expect(verify(301)).rejects.toThrow("too old");
+  await expect(verify(301)).rejects.toThrow("too old");
   expect(
     await directWebhook(request("slack", headers, "x".repeat(1024 * 1024 + 1)))
   ).toMatchObject({ status: 413 });

@@ -56,12 +56,7 @@ export const planApplication = (
   packageManager: PackageManager
 ) => {
   const project = resolveProject(selection);
-  const { id, descriptor, capabilities } = project;
-  if (descriptor.requiresBun && packageManager !== "bun") {
-    throw new Error(
-      `Create a ${descriptor.label} with Bun so its worker lockfile is honored.`
-    );
-  }
+  const { id, capabilities } = project;
   if (capabilities.excluded.length) {
     throw new Error(
       capabilities.excluded
@@ -96,9 +91,9 @@ export const installMigrations = async (
   );
 };
 
-const workerRuntime = async (worker: string) => {
+const workerRuntime = async (cwd: string) => {
   const pkg = parseJsonObject(
-    await readFile(path.join(worker, "package.json"), "utf-8"),
+    await readFile(path.join(cwd, "package.json"), "utf-8"),
     "Worker manifest"
   );
   const { eve } = requireJsonObject(pkg.dependencies, "Worker dependencies");
@@ -122,12 +117,7 @@ export const prepareWorker = async (
   );
   await Promise.all(
     modules.map(async (item) => {
-      const file = path.join(
-        cwd,
-        plan.descriptor.workerRoot,
-        "agent",
-        item.path
-      );
+      const file = path.join(cwd, "agent", item.path);
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, item.source, { flag: "wx" });
     })
@@ -151,19 +141,17 @@ export const installWorker = async (
   recipe?: AgentRecipe
 ) => {
   const { descriptor, capabilities, selection, packageManager } = plan;
-  const worker = path.join(cwd, descriptor.workerRoot);
-  const separate = descriptor.workerRoot !== ".";
-  if (separate || !descriptor.web) {
+  if (!descriptor.web) {
     const frozen = recipe !== undefined;
     await runCommand(
       packageManager,
       frozen ? ["install", "--frozen-lockfile"] : ["install"],
-      worker
+      cwd
     );
   }
-  const runtime = await workerRuntime(worker);
+  const runtime = await workerRuntime(cwd);
   const sources = await installEveIntegrations(
-    worker,
+    cwd,
     capabilities.native,
     packageManager,
     recipe?.eve,
@@ -173,7 +161,7 @@ export const installWorker = async (
   if (
     !recipe &&
     capabilities.native.length &&
-    (await workerRuntime(worker)) !== runtime
+    (await workerRuntime(cwd)) !== runtime
   ) {
     await runCommand(
       packageManager,
@@ -182,7 +170,7 @@ export const installWorker = async (
         packageManager === "npm" ? "--save-exact" : "--exact",
         `eve@${runtime}`,
       ],
-      worker
+      cwd
     );
   }
   return sources;

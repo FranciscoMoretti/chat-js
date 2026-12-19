@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import { takeSnapshot } from "@uiverify/vitest";
 
 const pages = [
+  { name: "agent", path: "/docs/core/agent" },
+  { name: "channels", path: "/docs/core/channels" },
   { name: "using-plugins", path: "/docs/plugins/using-plugins" },
   { name: "plugin-authoring", path: "/docs/plugins/build" },
   { name: "model-picker", path: "/docs/plugins/model-picker" },
@@ -25,10 +27,25 @@ const pages = [
   { name: "home", path: "/docs" },
   { name: "registry", path: "/docs/registry" },
   { name: "registry-installation", path: "/docs/registry/installation" },
+  { name: "registry-gateway-api", path: "/docs/reference/registry/gateway" },
+  { name: "registry-tool-api", path: "/docs/reference/registry/tool" },
+  { name: "registry-sandbox-api", path: "/docs/reference/registry/sandbox" },
+  { name: "registry-plugin-api", path: "/docs/reference/registry/plugin" },
+  { name: "registry-manual", path: "/docs/reference/registry/manual" },
+  { name: "tool-runtime", path: "/docs/reference/tool-runtime" },
+  { name: "tool-overview", path: "/docs/tools/overview" },
+  { name: "install-tool", path: "/docs/tools/install" },
   { name: "registry-create", path: "/docs/registry/create" },
   { name: "storage-providers", path: "/docs/storage/providers" },
   { name: "sandbox-providers", path: "/docs/sandboxes/providers" },
   { name: "sandbox-build", path: "/docs/sandboxes/build" },
+  { name: "gateways", path: "/docs/gateways/overview" },
+  { name: "vercel-gateway", path: "/docs/gateways/vercel" },
+  { name: "openai-gateway", path: "/docs/gateways/openai" },
+  { name: "openrouter-gateway", path: "/docs/gateways/openrouter" },
+  { name: "compatible-gateway", path: "/docs/gateways/openai-compatible" },
+  { name: "litellm-gateway", path: "/docs/gateways/litellm" },
+  { name: "prompts", path: "/docs/customization/prompts" },
   { name: "custom-gateway", path: "/docs/gateways/build" },
   { name: "tools", path: "/docs/tools/build" },
   { name: "namespaces", path: "/docs/registry/namespaces" },
@@ -107,6 +124,79 @@ const checkThemeToggle = (source: Document) => {
   toggle.click();
 };
 
+const checkIntegrationNavigation = (
+  sections: NodeListOf<HTMLDetailsElement>
+) => {
+  const order = {
+    Gateways: ["Overview", "Providers", "Build a gateway"],
+    Tools: ["Overview", "Install a tool", "Available tools", "Build a tool"],
+    Plugins: [
+      "Overview",
+      "Install a plugin",
+      "Available plugins",
+      "Build a plugin",
+    ],
+    "File Storage": ["Overview", "Providers", "Build a storage provider"],
+    Sandboxes: ["Overview", "Providers", "Build a sandbox provider"],
+    Registry: [
+      "Registry overview",
+      "Install registry items",
+      "Registry namespaces",
+      "Create a registry",
+      "Publish a registry",
+    ],
+  };
+  for (const [name, labels] of Object.entries(order)) {
+    const section = [...sections].find(
+      (node) => node.querySelector("summary")?.textContent?.trim() === name
+    );
+    const items = section?.querySelectorAll(
+      ":scope > div > ul > li > a, :scope > div > ul > li > details > summary"
+    );
+    expect(
+      Array.from(items ?? [], (item) => item.textContent?.trim()),
+      name
+    ).toEqual(labels);
+  }
+};
+
+const checkActiveSection = (source: Document, page: (typeof pages)[number]) => {
+  // The active page must remain discoverable inside collapsed navigation.
+  const activeLink = source.querySelector("aside a[aria-current='page']");
+  expect(activeLink).not.toBeNull();
+  const section = activeLink
+    ?.closest("details")
+    ?.querySelector("summary")
+    ?.textContent?.trim();
+  const [category, entry] = page.path.slice("/docs/".length).split("/");
+  const isItem = !["overview", "install", "using-plugins", "build"].includes(
+    entry
+  );
+  if (
+    page.path.startsWith("/docs/reference/registry/") &&
+    page.name !== "registry-manual"
+  ) {
+    expect(section).toBe("Registry authoring API");
+  } else if (category === "gateways") {
+    expect(section).toBe(isItem ? "Providers" : "Gateways");
+  } else if (category === "tools") {
+    expect(section).toBe(isItem ? "Available tools" : "Tools");
+  } else if (category === "plugins") {
+    expect(section).toBe(isItem ? "Available plugins" : "Plugins");
+  } else if (
+    ["agent", "channels", "models", "reasoning", "prompts"].includes(page.name)
+  ) {
+    expect(section).toBe("Agent");
+  }
+  let ancestor = activeLink?.parentElement;
+  while (ancestor) {
+    if (ancestor.tagName === "DETAILS") {
+      expect(ancestor.hasAttribute("open")).toBe(true);
+    }
+    ancestor = ancestor.parentElement;
+  }
+};
+
 for (const page of pages) {
   test(`docs ${page.name}`, async () => {
     document.head.replaceChildren();
@@ -155,7 +245,8 @@ for (const page of pages) {
     ).toEqual([
       "Get Started",
       "Concepts",
-      "Models & Gateways",
+      "Agent",
+      "Gateways",
       "Tools",
       "Plugins",
       "File Storage",
@@ -169,6 +260,7 @@ for (const page of pages) {
 
     if (page.name === "home") {
       checkThemeToggle(source);
+      checkIntegrationNavigation(sections);
 
       await Promise.all(
         ["light", "dark"].map(async (theme) => {
@@ -199,16 +291,7 @@ for (const page of pages) {
       expect(deployment?.open).toBe(false);
     }
 
-    // The active page must remain discoverable inside collapsed navigation.
-    const activeLink = source.querySelector("aside a[aria-current='page']");
-    expect(activeLink).not.toBeNull();
-    let ancestor = activeLink?.parentElement;
-    while (ancestor) {
-      if (ancestor.tagName === "DETAILS") {
-        expect(ancestor.hasAttribute("open")).toBe(true);
-      }
-      ancestor = ancestor.parentElement;
-    }
+    checkActiveSection(source, page);
 
     for (const attribute of source.documentElement.attributes) {
       document.documentElement.setAttribute(attribute.name, attribute.value);

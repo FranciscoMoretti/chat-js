@@ -1,32 +1,64 @@
-import { repoChannels } from "@/integrations/worker/lib/board/channels";
+import { repoChannels } from "@/lib/board/channels";
 import { verifyVercelOidc } from "eve/channels/auth";
 import { auth } from "@/lib/auth";
 import { boardMembership } from "@/lib/workspace/policy";
-import { directGitHubConfig } from "@/integrations/worker/hosting/direct-github";
-import { selfHostedBoard, verifyBoardWorker } from "@/integrations/worker/lib/local-board";
-import { check, slackChannels } from "@/integrations/worker/lib/launcher";
-import { repoName } from "@/integrations/worker/lib/onboard";
-import { selfHostedSteps, stepsView } from "@/integrations/worker/lib/setup";
+import { directGitHubConfig } from "@/hosting/direct-github";
+import { selfHostedBoard, verifyBoardWorker } from "@/lib/local-board";
+import { check, slackChannels } from "@/lib/launcher";
+import { repoName } from "@/lib/onboard";
+import { selfHostedSteps, stepsView } from "@/lib/setup";
 
 // Live deployment checks for setup_steps, optionally scoped to one repository.
 
-export async function GET(request: Request): Promise<Response> {
-  const credential = request.headers.get("authorization")?.match(/^Bearer (.+)$/iu)?.[1] ?? null;
-  const session = await auth.api.getSession({ headers: request.headers, query: { disableCookieCache: true } });
-  const vercel = !selfHostedBoard && credential && !verifyBoardWorker(credential)
-    ? await verifyVercelOidc(credential)
-    : null;
-  const worker = verifyBoardWorker(credential) ||
-    (vercel?.ok && vercel.sessionAuth.principalType === "runtime");
-  if (!worker && (!session?.user || boardMembership(session.user) !== "owner")) {
-    return Response.json({ error: { code: "forbidden", message: "Factory owner access is required." } }, { status: 403 });
+export const GET = async (request: Request): Promise<Response> => {
+  const credential =
+    request.headers.get("authorization")?.match(/^Bearer (?<token>.+)$/iu)
+      ?.groups?.token ?? null;
+  const session = await auth.api.getSession({
+    headers: request.headers,
+    query: { disableCookieCache: true },
+  });
+  const vercel =
+    !selfHostedBoard && credential !== null && !verifyBoardWorker(credential)
+      ? await verifyVercelOidc(credential)
+      : null;
+  const worker =
+    verifyBoardWorker(credential) ||
+    (vercel?.ok === true && vercel.sessionAuth.principalType === "runtime");
+  if (
+    !worker &&
+    (!session?.user || boardMembership(session.user) !== "owner")
+  ) {
+    return Response.json(
+      {
+        error: {
+          code: "forbidden",
+          message: "Factory owner access is required.",
+        },
+      },
+      { status: 403 }
+    );
   }
   const asked = new URL(request.url).searchParams.get("repo");
   const repo = asked === null ? null : repoName(asked);
-  if (asked !== null && !repo) return Response.json({ error: { code: "bad_repo", message: "name a repo as GitHub writes it: owner/repo" } }, { status: 400 });
+  if (asked !== null && repo === null) {
+    return Response.json(
+      {
+        error: {
+          code: "bad_repo",
+          message: "name a repo as GitHub writes it: owner/repo",
+        },
+      },
+      { status: 400 }
+    );
+  }
   if (selfHostedBoard) {
-    return Response.json(selfHostedSteps(repoChannels, repo, Boolean(directGitHubConfig())));
+    return Response.json(
+      selfHostedSteps(repoChannels, repo, Boolean(directGitHubConfig()))
+    );
   }
   const result = await check();
-  return Response.json(stepsView(result, { repoChannels, slackChannels }, repo));
-}
+  return Response.json(
+    stepsView(result, { repoChannels, slackChannels }, repo)
+  );
+};

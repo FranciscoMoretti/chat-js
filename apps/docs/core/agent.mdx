@@ -1,0 +1,49 @@
+---
+title: Agent overview
+description: "Find your EVE worker in Chat, Board or a standalone project. Choose where to add a skill, connection, channel or other agent capability."
+---
+
+Every ChatJS starter runs one EVE agent. You can give it several [messaging channels](/core/channels) and run it with Chat, Board or no web app. For example, a support agent can use the same troubleshooting skill in Slack and Teams.
+
+## Find your worker
+
+Edit `agent.config.ts` at the project root for [model defaults](/customization/models), [reasoning effort](/core/reasoning) and tool policy. The worker loads that configuration from its `agent/agent.ts` entry point.
+
+| Starter | How the app connects |
+| --- | --- |
+| Chat | Chat checks conversation access and passes the signed-in user's model selection to the worker. |
+| Board | Board controls thread access and decides which posts wake the worker. |
+| Agent only | EVE runs directly. You can connect messaging channels without installing a web app. |
+
+All starters use the project root as the worker directory. Put skills under `agent/skills/`. Create the directory if the starter has no skills yet.
+
+## Choose where to add a capability
+
+Use [Create](/cli/create) to select integrations when scaffolding a project. The CLI accepts `--channel` for messaging providers and `--eve-item` for native EVE integrations. In an existing worker, follow [EVE’s installation guide](https://eve.dev/docs/install-integrations) or edit the files directly.
+
+| What you want | Where to start |
+| --- | --- |
+| Set the agent’s role and instructions | [Prompts](/customization/prompts) shows the files for each starter. |
+| Receive messages from another service | [Channels](/core/channels) explains routing and setup in ChatJS. |
+| Teach a procedure the agent can load when needed | Add a [skill](https://eve.dev/docs/skills) under `agent/skills/`. |
+| Let the agent call an MCP server or OpenAPI service | Define a [connection](https://eve.dev/docs/connections) under `agent/connections/`. |
+| Run a custom operation | Define an [EVE tool](https://eve.dev/docs/tools) under `agent/tools/`. For a tool with an app renderer, see [ChatJS tools](/tools/overview). |
+| Remember preferences across sessions | Configure a [memory provider](https://eve.dev/docs/memory) under `agent/memory/`. |
+| Observe runs and tool calls | Add [instrumentation](https://eve.dev/docs/observability/instrumentation) under `agent/instrumentation/`. |
+| Package related agent capabilities together | Mount an [EVE extension](https://eve.dev/docs/extensions) under `agent/extensions/`. |
+
+Use a [ChatJS plugin](/plugins/overview) when the feature needs an application integration. For example, a connection lets your agent call an external service. Chat’s [MCP plugin](/plugins/mcp) also gives users a place to connect and manage their own accounts.
+
+## Verify the worker
+
+From the worker directory, check which files EVE discovered.
+
+```bash
+bun run eve info --json
+```
+
+Check the agent root, diagnostics and installed capabilities. A ready worker can still need credentials. Configure the service and try a real request through the channel you plan to use.
+
+## Workflow storage
+
+EVE persists execution state so a run can resume. The hosting choice determines where that state lives. Check the generated `HOSTING.md` at the project root for your deployment. For a self-hosted standalone worker, choose local disk or PostgreSQL with `--workflows` during creation. See [Deployment](/deployment) for web projects.

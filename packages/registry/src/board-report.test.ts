@@ -3,8 +3,8 @@ import { rejects } from "node:assert/strict";
 import {
   boardReport,
   reportDestination,
-} from "../../../apps/board/integrations/worker/agent/lib/report";
-import { publishBoardText } from "../../../apps/board/integrations/worker/agent/lib/publish-text";
+} from "../../../apps/board/agent/lib/report";
+import { publishBoardText } from "../../../apps/board/agent/lib/publish-text";
 import { resolveProject } from "../project-plan";
 import {
   distributeReports,

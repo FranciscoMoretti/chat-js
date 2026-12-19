@@ -8,8 +8,10 @@ import {
 
 /** Registry authors choose names; the package that tests the registry pins their versions. */
 export const versionedRegistryItem = (item: RegistryItem): RegistryItem => {
-  const versions: Readonly<Record<string, string>> =
-    registryPackage.devDependencies;
+  const versions: Readonly<Record<string, string>> = {
+    ...registryPackage.dependencies,
+    ...registryPackage.devDependencies,
+  };
   const version = (spec: string): string => {
     const name = dependencyName(spec);
     if (name !== spec) {

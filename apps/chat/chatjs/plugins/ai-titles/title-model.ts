@@ -27,5 +27,5 @@ Rules (strictly follow all):
     ...modelOptions,
     prompt,
   });
-  return text.replace(surroundingQuotes, "").replaceAll(/\s+/gu, " ").trim();
+  return text.replaceAll(surroundingQuotes, "").replaceAll(/\s+/gu, " ").trim();
 };

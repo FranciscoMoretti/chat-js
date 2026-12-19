@@ -73,6 +73,8 @@ test.each(["new-york", "radix-rhea", "aria-rhea", undefined])(
             environmentVariables: [],
             expected: [],
             plugins: [plugin],
+            targetPlugins: [plugin],
+            targetTools: [],
             items: [],
             providerChanges: [],
             replacements: [],

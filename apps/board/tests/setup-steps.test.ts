@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { repoName } from "../integrations/worker/lib/onboard";
-import { selfHostedSteps, stepsView } from "../integrations/worker/lib/setup";
+import { repoName } from "../lib/onboard";
+import { selfHostedSteps, stepsView } from "../lib/setup";
 
 const repoChannels = { "team/app": "rsi" };
 const repo = repoName("https://github.com/team/app.git");

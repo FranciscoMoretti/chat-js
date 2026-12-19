@@ -396,7 +396,7 @@ test("one ordered menu selects and clears tools, attaches files, and toggles con
       .getByRole("menuitemcheckbox", { name: "Documentation" })
       .element();
     if (!(connector instanceof HTMLElement)) {
-      throw new Error("Missing connector item");
+      throw new TypeError("Missing connector item");
     }
     connector.focus();
     await userEvent.keyboard("{Enter}");
@@ -432,7 +432,7 @@ test.each([
       } else {
         const element = item.element();
         if (!(element instanceof HTMLElement)) {
-          throw new Error("Expected upload menu item");
+          throw new TypeError("Expected upload menu item");
         }
         element.focus();
         await userEvent.keyboard("{Enter}");
@@ -501,7 +501,7 @@ test("mobile camera and guest controls respect the same order; disabled composer
         .getByRole("button", { name: "Composer options" })
         .element();
       if (!(trigger instanceof HTMLButtonElement)) {
-        throw new Error("Expected the composer button");
+        throw new TypeError("Expected the composer button");
       }
       trigger.click();
     });

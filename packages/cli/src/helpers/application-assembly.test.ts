@@ -9,7 +9,6 @@ import { planApplication } from "./application-assembly";
 import preset from "../../../agent/presets/capabilities.json";
 import chatPackage from "../../../../apps/chat/package.json";
 import boardPackage from "../../../../apps/board/package.json";
-import workerPackage from "../../../../apps/board/integrations/worker/package.json";
 import standalone from "../../../agent/scaffold/package.json";
 import registry from "../../../registry/package.json";
 import root from "../../../../package.json";
@@ -21,7 +20,6 @@ test("starters and generated registry items target the same EVE version", () => 
     preset.runtime,
     chatPackage.dependencies.eve,
     boardPackage.dependencies.eve,
-    workerPackage.dependencies.eve,
     standalone.dependencies.eve,
   ];
   expect(new Set(versions).size).toBe(1);

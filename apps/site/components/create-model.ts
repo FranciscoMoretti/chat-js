@@ -1,3 +1,4 @@
+import { publicRegistryUrlSchema } from "../../../packages/registry/registry-source";
 import { applications } from "../../../packages/registry/applications";
 import { normalizeStorageOptions } from "../../../packages/registry/storage-fields";
 import type { StorageField } from "../../../packages/registry/storage-fields";
@@ -118,7 +119,8 @@ export const readInstallationSelection = (
     );
     if (
       selection.gateway !== undefined &&
-      !gateways.some((item) => item.id === selection.gateway)
+      !gateways.some((item) => item.id === selection.gateway) &&
+      !publicRegistryUrlSchema.safeParse(selection.gateway).success
     ) {
       return null;
     }

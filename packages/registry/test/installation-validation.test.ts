@@ -150,7 +150,8 @@ test("Search installs only its Board slot and shared search UI", async () => {
     plugins: ["search"],
     tools: [],
   });
-  expect(files.has("chatjs/ui/search/search-results-view.tsx")).toBe(true);
+  expect(files.has("chatjs/ui/search/search-results-view.tsx")).toBe(false);
+  expect(files.has("chatjs/ui/search/search-command.tsx")).toBe(true);
   expect(files.has("chatjs/ui/search/use-search.ts")).toBe(true);
   expect(files.has("chatjs/plugins/search/router.ts")).toBe(false);
   expect(files.has("chatjs/plugins/search/search-schema.ts")).toBe(false);

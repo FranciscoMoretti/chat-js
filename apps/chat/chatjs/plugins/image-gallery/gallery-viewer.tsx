@@ -25,7 +25,7 @@ export const GalleryViewer = ({
 }): React.JSX.Element => {
   const [showSource, setShowSource] = useState(false);
   const markup = asset.source.kind === "svg" ? asset.source.markup : undefined;
-  const filename = `${asset.name.toLowerCase().replace(unsafeFilename, "-").slice(0, 72)}.${extension}`;
+  const filename = `${asset.name.toLowerCase().replaceAll(unsafeFilename, "-").slice(0, 72)}.${extension}`;
   const downloadUrl = url.startsWith(`${FILES_PATH}/`)
     ? `${url}${url.includes("?") ? "&" : "?"}download=${encodeURIComponent(filename)}`
     : url;

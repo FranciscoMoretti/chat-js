@@ -270,14 +270,12 @@ export const ConnectorsSettings = (): React.JSX.Element => {
   const connectOpen = qs.dialog === "connect" && Boolean(qs.connectorId);
 
   const connectConnector = useMemo(() => {
-    if (
-      !(
-        connectOpen &&
-        typeof qs.connectorId === "string" &&
-        qs.connectorId !== "" &&
-        connectors
-      )
-    ) {
+    if (!(
+      connectOpen &&
+      typeof qs.connectorId === "string" &&
+      qs.connectorId !== "" &&
+      connectors
+    )) {
       return null;
     }
     return (

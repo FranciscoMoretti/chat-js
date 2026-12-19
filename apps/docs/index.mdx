@@ -49,7 +49,7 @@ Explore the [live demo](https://www.demo.chatjs.dev) to try the chat interface, 
 
 ## Start building
 
-Use the [app builder](https://www.chatjs.dev/create) to preview Chat and Board, or start in your terminal. Next.js serves the selected web app. EVE runs the agent and its tools.
+The default Chat starter includes sign-in, saved conversations and streaming responses. You can also choose Board or run a [standalone agent](/core/agent) with [messaging channels](/core/channels).
 
 ```bash
 npx chat-js@beta create my-app
@@ -95,7 +95,8 @@ Use [Deployment](/deployment) for Vercel setup, self-hosting requirements, and t
 | Section | What you can do |
 | --- | --- |
 | [Concepts](/core/architecture) | Understand conversations, configuration, authentication, and extension mechanisms |
-| [Models & Gateways](/gateways/overview) | Choose inference providers and configure model behavior |
+| [Agent](/core/agent) | Connect [channels](/core/channels), choose a [model](/customization/models) and add skills or memory to your EVE worker |
+| [Gateways](/gateways/overview) | Connect Chat or Board to a model API or publish your own adapter |
 | [Tools](/tools/overview) | Add search, research, code execution, generation, and document tools |
 | [Plugins](/plugins/overview) | Add optional app capabilities such as projects, sharing, and credits |
 | [File Storage](/storage) | Store uploads and generated files or build a storage provider |

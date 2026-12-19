@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { sync } from "@/integrations/worker/lib/board/sync";
-import { slackMirror } from "@/integrations/worker/lib/board/slack";
-import { channel } from "@/integrations/worker/lib/project";
+import { sync } from "@/lib/board/sync";
+import { slackMirror } from "@/lib/board/slack";
+import { channel } from "@/lib/project";
 import { authorizeBoard } from "@/lib/workspace/access";
 import { requestBoard } from "@/lib/workspace/board";
 

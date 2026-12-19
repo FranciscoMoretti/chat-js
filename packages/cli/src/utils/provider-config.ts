@@ -129,7 +129,7 @@ const activeProperty = (
   object: ReadonlyNative<ts.ObjectLiteralExpression>,
   name: string
 ): ts.PropertyAssignment | undefined => {
-  let selected: ts.PropertyAssignment | undefined = undefined;
+  let selected: ts.PropertyAssignment | undefined;
   for (const property of object.properties) {
     if (
       ts.isSpreadAssignment(property) ||
@@ -309,11 +309,11 @@ const gatewayConfigEdit = async (
     }
     return resolve(initializer);
   };
-  let expression: ts.Expression | undefined = undefined;
+  let expression: ts.Expression | undefined;
   if (exported !== undefined) {
     expression = resolve(exported.expression);
   }
-  let configArgument: ts.Expression | undefined = undefined;
+  let configArgument: ts.Expression | undefined;
   if (
     expression !== undefined &&
     ts.isCallExpression(expression) &&
@@ -322,7 +322,7 @@ const gatewayConfigEdit = async (
   ) {
     configArgument = expression.arguments[CONFIG_ARGUMENT_INDEX];
   }
-  let resolvedConfigArgument: ts.Expression | undefined = undefined;
+  let resolvedConfigArgument: ts.Expression | undefined;
   if (configArgument !== undefined) {
     resolvedConfigArgument = resolve(configArgument);
   }
@@ -330,15 +330,15 @@ const gatewayConfigEdit = async (
   if (expression !== undefined && ts.isCallExpression(expression)) {
     config = resolvedConfigArgument;
   }
-  let aiProperty: ts.PropertyAssignment | undefined = undefined;
+  let aiProperty: ts.PropertyAssignment | undefined;
   if (config !== undefined && ts.isObjectLiteralExpression(config)) {
     aiProperty = activeProperty(config, "ai");
   }
-  let ai: ts.Expression | undefined = undefined;
+  let ai: ts.Expression | undefined;
   if (aiProperty !== undefined) {
     ai = unwrap(aiProperty.initializer);
   }
-  let gateway: ts.PropertyAssignment | undefined = undefined;
+  let gateway: ts.PropertyAssignment | undefined;
   if (ai !== undefined && ts.isObjectLiteralExpression(ai)) {
     gateway = activeProperty(ai, "gateway");
   }

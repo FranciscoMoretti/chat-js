@@ -1,58 +1,53 @@
 ---
 title: Plugin catalog
-description: "Browse optional ChatJS plugins for accounts and conversations, including uploads, projects, search, sharing, credits, and external tool connections."
+description: "Find plugins for Chat and Board, including search, file previews, conversation tools and account features. Check which apps each plugin supports."
 ---
 
-Choose a plugin to see its installation steps, usage, configuration, and storage requirements. New to plugins? Start with [Using plugins](/plugins/using-plugins).
+Choose a plugin for your web app, then follow [Install a plugin](/plugins/using-plugins). If you are building a standalone agent, see [EVE capabilities](/core/agent#choose-where-to-add-a-capability).
+
+Use the CLI ID when installing a plugin. For example, run `bunx chat-js@beta add --plugin search`. The installer selects the Search integration for your app.
 
 ## Chat and Board
 
-Install the same plugin by name in either project. The CLI selects the files and integration points for [Chat](/core/chat) or [Board](/core/board).
-
-| Plugin | Chat | Board |
+| Plugin | CLI ID | What it adds |
 | --- | --- | --- |
-| [Search](/plugins/search) | Find your conversations | Search messages in a channel and open the thread |
-| [Attachments](/plugins/attachments) | Upload images and PDFs | Add files to a post, reply or task |
-| [Feedback](/plugins/feedback) | Rate assistant messages privately | Keep a personal vote on each agent reply |
-| [AI Titles](/plugins/ai-titles) | Name new conversations | Name threads |
-| [Follow-up Suggestions](/plugins/followup-suggestions) | Generate related questions | Add a suggested question to your draft |
-| Math and Mermaid | Render formulas and diagrams | Render formulas and diagrams in discussions |
-| [Desktop](/plugins/desktop) | Open your chats in a desktop window | Connect to your workspace and follow deep links |
+| [Search](/plugins/search) | `search` | Find conversations in Chat or threads in Board |
+| [Attachments](/plugins/attachments) | `attachment-uploads` | Attach files to messages, replies and tasks |
+| [Image Viewer](/tools/canvas#optional-viewers) | `image-viewer` | Open an image preview |
+| [Video Viewer](/tools/canvas#optional-viewers) | `video-viewer` | Play a video attachment |
+| [Spreadsheet Viewer](/tools/canvas#optional-viewers) | `spreadsheet-viewer` | Preview CSV, TSV and XLSX files |
+| [AI Titles](/plugins/ai-titles) | `ai-titles` | Name conversations and Board threads |
+| [Feedback](/plugins/feedback) | `feedback` | Rate agent replies privately |
+| [Follow-up Suggestions](/plugins/followup-suggestions) | `followup-suggestions` | Suggest related questions after an agent reply |
+| [Math equations](/core/syntax-highlighting) | `streamdown-math` | Typeset LaTeX equations in Markdown with KaTeX |
+| [Mermaid diagrams](/core/syntax-highlighting) | `streamdown-mermaid` | Render Mermaid code blocks as diagrams |
+| [Desktop](/plugins/desktop) | `desktop` | Connect an Electron companion through browser sign-in and session transfer |
+
+Board includes Search, Attachments, Image Viewer and Video Viewer by default. Removing a viewer keeps the attachment and its download link.
 
 ## Board
 
-Board installs `reactions` and `device-notifications` by default. You can remove or reinstall either with `bunx chat-js@beta remove <name>` or `bunx chat-js@beta add <name>`.
+Both plugins are included by default. Remove one with `bunx chat-js@beta remove <name>` or reinstall it with `bunx chat-js@beta add <name>`.
 
-- **Reactions** displays emoji and lets members add or remove them on messages and replies. Removing the plugin leaves existing reactions in Board.
-- **Device notifications** adds an opt-in under Settings for alerts while Board is open. Each device needs permission. Following a channel in Inbox works independently of device alerts.
+| Plugin | CLI ID | What it adds |
+| --- | --- | --- |
+| Reactions | `reactions` | React to posts and replies with emoji. Removing the plugin keeps existing reactions. |
+| Device notifications | `device-notifications` | Opt in to alerts under Settings while Board is open. Each device needs permission. Following a channel in Inbox works independently. |
 
 ## Chat
 
-| Plugin | What it adds |
-| --- | --- |
-| Image Gallery | Browse generated images and favorites with `bunx chat-js@beta add image-gallery` |
-| [Projects](/plugins/projects) | Organize conversations and share instructions across related chats |
-| [Model Preferences](/plugins/model-preferences) | Choose which models appear in your picker |
-| [Sharing](/plugins/sharing) | Publish read-only conversations with revocable access |
-| [Guest Chat](/plugins/guest-chat) | Let visitors try disposable text conversations |
-| [Credits](/plugins/credits) | Gate spending and debit user balances from recorded usage |
-| [Model Picker](/plugins/model-picker) | Choose one model for a turn |
-| [Parallel Responses](/plugins/parallel-responses) | Compare replies from one or more models and continue a chosen branch |
-
-## File viewers
-
-Chat and Board share `image-viewer`, `video-viewer`, and `spreadsheet-viewer`. Board includes image and video previews by default. You can turn each viewer on or off independently. Removing a viewer keeps Board's attachments and download links in place.
-
-To preview a CSV, TSV or XLSX attachment in either app, run `bunx chat-js@beta add spreadsheet-viewer`. See [Documents & Files](/tools/canvas#optional-viewers) for supported formats and limits.
-
-## Integrations
-
-| Plugin | What it adds |
-| --- | --- |
-| [MCP](/plugins/mcp) | Connect external tools with connector settings and OAuth |
-
-Agent observability uses EVE's native instrumentation. Select an integration in the builder's **Agent → Observability** category.
+| Plugin | CLI ID | What it adds |
+| --- | --- | --- |
+| [Credits](/plugins/credits) | `credits` | Gate spending and debit user balances from recorded usage |
+| [Guest Chat](/plugins/guest-chat) | `guest-chat` | Let visitors try disposable text conversations |
+| Image Gallery | `image-gallery` | Browse, favorite and download generated images. Requires Image Viewer and a [database migration](/plugins/using-plugins#database-migrations) |
+| [MCP](/plugins/mcp) | `mcp` | Let users connect their own accounts to external tools |
+| [Model Picker](/plugins/model-picker) | `model-picker` | Choose one model for a turn |
+| [Model Preferences](/plugins/model-preferences) | `model-preferences` | Choose which models appear in your picker |
+| [Parallel Responses](/plugins/parallel-responses) | `parallel-responses` | Compare replies from one or more models and continue a chosen branch |
+| [Projects](/plugins/projects) | `projects` | Organize conversations and share instructions across related chats |
+| [Sharing](/plugins/sharing) | `sharing` | Publish read-only conversations with revocable access |
 
 ## Build your own
 
-Follow [Build a plugin](/plugins/build) for an authoring walkthrough and the [Plugin API](/reference/plugin-api) for contribution contracts.
+Follow [Build a plugin](/plugins/build) to add a sidebar link. See the [plugin item API](/reference/registry/plugin) for packaging and the [plugin runtime API](/reference/plugin-api) for the app integration points.

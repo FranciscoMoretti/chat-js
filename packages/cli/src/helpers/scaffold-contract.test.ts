@@ -47,7 +47,7 @@ describe("scaffold contracts", () => {
       }
       expect(output).not.toContain("maxSearchQueries:");
       expect(output).not.toContain("followupSuggestions");
-      expect(app).toContain("parallelResponses: true");
+      expect(app).not.toContain("parallelResponses");
     }
 
     const openaiCompatible = buildConfigFor("openai-compatible").agent;

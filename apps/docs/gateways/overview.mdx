@@ -1,43 +1,61 @@
 ---
-title: "AI gateways"
-description: "Compare the built-in ChatJS gateways by endpoint, credentials, and media support. Select a provider and verify it in a new or existing app."
+title: Gateway overview
+description: "Choose a model backend for Chat or Board, switch providers without losing your settings, and verify discovery and inference."
 ---
 
-ChatJS uses a **gateway** to discover models and route chat requests through the selected backend. Built-in media tools use the gateway when it supports them. Install a gateway with the CLI to select its source, model defaults and credentials. `ai.gateway` must match the installed provider.
+Chat and Board use a **gateway** to list available models and create the clients that send requests. You install one gateway per web project. Your [agent settings](/customization/models) determine which model answers.
+
+- **Using your own API endpoint?** Start with [OpenAI Compatible](/gateways/openai-compatible) if it serves model listing and chat completions under one base URL.
+- **Publishing a provider integration?** [Build a gateway](/gateways/build) to ship your endpoint, credential requirements and model defaults in one installable item. You can host it in your own repository.
+- **Building an agent without a web app?** The standalone starter passes `agentOptions` directly to EVE. Set its model in `agent.config.ts`.
 
 ## Choose a gateway
 
-| Gateway | Where models come from | Connection settings | Built-in media tools |
-| --- | --- | --- | --- |
-| [Vercel AI Gateway](/gateways/vercel) (default) | Vercel's multi-provider catalog | `AI_GATEWAY_API_KEY` or Vercel OIDC | Image and video |
-| [OpenRouter](/gateways/openrouter) | OpenRouter's multi-provider catalog | `OPENROUTER_API_KEY` | No image or video tool |
-| [OpenAI](/gateways/openai) | Your OpenAI account | `OPENAI_API_KEY` | Image |
-| [LiteLLM](/gateways/litellm) | Models configured on your proxy | `LITELLM_BASE_URL` and a key if required | No built-in image or video tool |
-| [OpenAI Compatible](/gateways/openai-compatible) | Models exposed by your compatible endpoint | `OPENAI_COMPATIBLE_BASE_URL` and a key if required | Image, if supported by the endpoint |
+| Gateway | CLI ID | Model IDs | Connection settings | Built-in generation tools |
+| --- | --- | --- | --- | --- |
+| [Vercel AI Gateway](/gateways/vercel) (default) | `vercel` | Provider-qualified IDs | `AI_GATEWAY_API_KEY` or Vercel OIDC | Image and video |
+| [OpenRouter](/gateways/openrouter) | `openrouter` | Provider-qualified IDs | `OPENROUTER_API_KEY` | Neither |
+| [OpenAI](/gateways/openai) | `openai` | Bare OpenAI IDs | `OPENAI_API_KEY` | Image |
+| [OpenAI Compatible](/gateways/openai-compatible) | `openai-compatible` | IDs returned by your endpoint | `OPENAI_COMPATIBLE_BASE_URL` and an optional key | Image if your endpoint supports it |
+| [LiteLLM](/gateways/litellm) | `litellm` | Proxy aliases | `LITELLM_BASE_URL` and an optional key | Neither |
 
-Media generation also requires installing the tool and configuring durable storage. To package a different backend, see [Build a gateway](/gateways/build).
+Generation requires a compatible adapter, a default media model, the installed tool and persistent file storage. A chat model's ability to read images is separate from its ability to generate them.
 
 ## Configuration
 
-Select the gateway when creating an app.
+Choose a gateway when creating a project. This example uses OpenRouter with Chat. Add `--app board` for Board.
 
 ```bash
 bunx chat-js@beta create my-chat --gateway openrouter
 ```
 
-To switch an existing app, run this from its root.
+The CLI installs the adapter in `chatjs/providers/gateway.ts` and writes its defaults to `chatjs/providers/gateway-defaults.ts`. Keep credentials in `.env.local` or your deployment environment. Editing `ai.gateway` alone cannot switch adapters.
+
+## Switch an existing app
+
+From the project root, preview the replacement.
 
 ```bash
-bunx chat-js@beta add --gateway openrouter --replace
+bunx chat-js@beta add --gateway openai --replace --dry-run
 ```
 
-Replacement preserves runtime overrides. Review model IDs for the new provider and its supported media capabilities. Editing only `ai.gateway` cannot install a new implementation. See [Configuration](/core/configuration).
+Review the changes, then apply the replacement.
+
+```bash
+bunx chat-js@beta add --gateway openai --replace
+```
+
+**Replacement preserves existing model IDs.** For example, switching from Vercel to OpenAI can leave `openai/gpt-5-mini` in a field that now expects `gpt-5-mini`. A successful install can still leave type errors or an unavailable model.
+
+1. Set the new credentials in `.env.local`. Check the gateway section of `.env.example` for the required names.
+2. In `agent.config.ts`, remove obsolete `ai.workflows`, `ai.curatedDefaults`, `ai.disabledModels` and `ai.providerOrder` overrides to inherit the new defaults, or replace them with valid values. If you want all gateway defaults, the OpenAI example needs only `ai: { gateway: "openai" }`. Preserve any tool settings you still need and check their model IDs.
+3. Check `agentOptions.model` and any [starter-specific overrides](/customization/models#which-model-answers). A Chat allowlist containing only the old IDs can leave the picker empty.
+4. Run `bun run test:types` and `bun run check-env`. Restart the app and worker, then test a real request.
 
 ## Model discovery
 
-The installed adapter queries the gateway at runtime. ChatJS caches the returned catalog for one hour. After switching providers, start your app, open the model picker, and send a message with a model served by the new gateway. See [model discovery and picker settings](/customization/models#model-discovery).
+The installed adapter returns a catalog through `fetchModels()`. It can fetch a live list or return a fixed one. Both web starters check the requested model against the catalog. An explicit model ID still requires a successful lookup.
 
-## Related
-
-- [Models](/customization/models) for model configuration and visibility
-- [Build a gateway](/gateways/build) for implementing your own gateway
+1. Check the worker logs for discovery errors. The worker caches the catalog in memory for one hour. Chat also caches its picker catalog separately for one hour, so the lists can briefly differ.
+2. Check the exact ID, language model type and `ai.disabledModels`. For Chat, also check the [web allowlist](/customization/models#visibility-and-preferences).
+3. Send a message in Chat or mention the agent in a Board thread. A model can appear in a public catalog even when your credentials cannot use it. A reply confirms inference works.

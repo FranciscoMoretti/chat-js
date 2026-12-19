@@ -46,8 +46,10 @@ import {
   canPickItems,
   promptAddSelection,
 } from "#cli/helpers/project-selection";
-import { configureGatewayProvider } from "#cli/helpers/gateway-provider";
-import { gatewayConfigEdit } from "#cli/utils/provider-config";
+import {
+  configureGatewayProvider,
+  planGatewayConfiguration,
+} from "#cli/helpers/gateway-provider";
 import { handleError } from "#cli/utils/handle-error";
 import { inferPackageManager } from "#cli/utils/get-package-manager";
 import { installPlan, replacesSharedSource } from "#cli/utils/install-plan";
@@ -190,27 +192,15 @@ const prepareAdd = async (
     { items, replace: options.replace, upgrade: options.upgrade }
   );
   // Provider registry URLs supplied positionally still receive normal ChatJS configuration.
-  const gatewayItem = plan.items.find((item: RegistryItemInput): boolean =>
-    hasProviderKind(item.meta?.chatjs, "gateway")
-  );
   const storageItem = plan.items.find((item: RegistryItemInput): boolean =>
     hasProviderKind(item.meta?.chatjs, "storage")
   );
   const selectedSandbox = await selectedSandboxForPlan(cwd, plan, sandbox);
-  const selectedGateway =
-    gateway ??
-    (gatewayItem
-      ? await resolveGateway(plan.sources[plan.items.indexOf(gatewayItem)], cwd)
-      : undefined);
   const selectedStorage =
     storage ??
     (storageItem
       ? await resolveStorage(plan.sources[plan.items.indexOf(storageItem)], cwd)
       : undefined);
-  const gatewayChange = plan.providerChanges.some(
-    ({ kind, previous, next }: ProviderChangeInput) =>
-      kind === "gateway" && hasNonEmptyValue(previous) && previous !== next
-  );
   const sameStorage = plan.providerChanges.some(
     ({ kind, previous, next }: ProviderChangeInput) =>
       kind === "storage" && previous === next
@@ -222,17 +212,10 @@ const prepareAdd = async (
       ...options.storageConfig,
     });
   }
-  const configEdit =
-    gatewayChange && selectedGateway
-      ? await gatewayConfigEdit(cwd, selectedGateway)
-      : undefined;
-
   return {
-    configEdit,
-    gatewayChange,
+    ...(await planGatewayConfiguration(cwd, plan, gateway)),
     keepStorageOptions,
     plan,
-    selectedGateway,
     selectedSandbox,
     selectedStorage,
   };
@@ -614,7 +597,7 @@ export const add = selectionCommand("add")
           }
         );
         companion.print();
-        warnMissingPluginMounts(cwd, plan.plugins);
+        warnMissingPluginMounts(cwd, plan.plugins, plan.selection.app);
         printSetupRequirements(setup);
         log.success(
           "Installed and registered. Review .env.local, then run setup."

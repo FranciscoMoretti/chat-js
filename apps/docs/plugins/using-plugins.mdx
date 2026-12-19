@@ -1,13 +1,13 @@
 ---
-title: Using Plugins
+title: Install a plugin
 description: "Install a ChatJS plugin, apply any required database migrations, and find its server, browser, and agent contributions in your generated app."
 ---
 
 Plugins add capabilities such as project organization, message feedback, connectors, and analytics. Each plugin installs source into your app and registers its server, browser, or native EVE contributions. Browse the [plugin catalog](/plugins/overview) to choose what you need.
 
-## Using a plugin
+## Install in an existing app
 
-Run the install command from your ChatJS app:
+Run the install command from your app directory. For example, add Projects to Chat with this command.
 
 ```bash
 bunx chat-js@beta add projects
@@ -19,7 +19,7 @@ You can select plugins during `chat-js create`. Each plugin's guide lists its se
 
 ### Database migrations
 
-For a plugin that declares database tables, generate and review a migration after installation:
+If a plugin declares database tables, generate and review a migration after installation.
 
 ```bash
 bun run db:generate
@@ -46,7 +46,7 @@ The CLI updates generated plugin lists. Edit the installed plugin components dir
 
 Plugins can provide web server contributions, browser UI, and chat lifecycle callbacks. These use separate entrypoints so browser bundles do not load credentials and native EVE does not load Next.js request helpers. See the [Plugin API](/reference/plugin-api) for the contracts.
 
-After a direct shadcn installation or changes to a descriptor, regenerate composition:
+After a direct shadcn installation or changes to a descriptor, regenerate the registrations.
 
 ```bash
 bunx chat-js@beta sync

@@ -28,10 +28,7 @@ export const webApplicationIds = applicationIds.filter(
   (id): id is WebApplicationId => applications[id].web
 );
 
-export const approvalIssue = (
-  app: ApplicationId,
-  agent?: AgentConfiguration
-) =>
+export const approvalIssue = (app: ApplicationId, agent?: AgentConfiguration) =>
   agent && !applications[app].interactiveApproval && agent.approval !== "never"
     ? `${applications[app].label} runs unattended and cannot prompt for tool approval. Select the never approval policy.`
     : undefined;

@@ -1,10 +1,10 @@
 import type { AppConfig } from "./lib/web-config";
 
-type ApplicationConfig = {
+interface ApplicationConfig {
   boardBackend: "managed" | "postgres";
   boardHosting: "vercel" | "self-hosted";
   dependencies: readonly ("database" | "board")[];
-};
+}
 
 export const application: ApplicationConfig = {
   boardBackend: "managed",

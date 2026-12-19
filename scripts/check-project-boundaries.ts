@@ -22,7 +22,7 @@ const adapterModules = layerModules("hosting/adapters");
 const adapterRoot = /^packages\/hosting\/adapters\/[^/]+\//u;
 
 const injected =
-  /^(?:chatjs\/(?:generated|providers)\/|(?:app\.config|agent\.config|integrations\/database|lib\/db\/schema|lib\/eve\/worker-(?:root|dependencies))$)/u;
+  /^(?:chatjs\/(?:generated|providers)\/|(?:app\.config|agent\.config|integrations\/database|lib\/db\/schema|lib\/eve\/worker-dependencies)$)/u;
 const scan = new Bun.Glob("**/*.{ts,tsx,mts,js,mjs,cjs}");
 const product = new RegExp(
   `^(?:apps|@chat-?js)/(?:${webApplicationIds.join("|")})(?:/|$)`,
@@ -51,11 +51,11 @@ const crossesHostBoundary = (directory: string, key: string) =>
 
 const crossesBoardBoundary = (file: string, target: string) => {
   const local = target.replace(/^(?:@|apps\/board)\//u, "");
-  const domain = file.startsWith("integrations/worker/lib/board/");
-  const worker = file.startsWith("integrations/worker/agent/");
+  const domain = file.startsWith("lib/board/");
+  const worker = file.startsWith("agent/");
   return (
     ((domain || worker) && /(?:^|\/)app\/api\//u.test(local)) ||
-    (domain && local.startsWith("integrations/worker/agent/"))
+    (domain && local.startsWith("agent/"))
   );
 };
 

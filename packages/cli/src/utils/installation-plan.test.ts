@@ -319,6 +319,8 @@ test("add checks plugins against the recipe even when the request omits the app"
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-add-board-"));
   roots.push(root);
   await mkdir(path.join(root, "chatjs"));
+  await mkdir(path.join(root, "agent"));
+  await writeFile(path.join(root, "agent/agent.ts"), "export {};");
   await writeFile(
     path.join(root, "chatjs/agent-recipe.json"),
     JSON.stringify({

@@ -315,11 +315,15 @@ export const registryChoices = (
   kind: RegistryKind,
   value: "id" | "address" = "id"
 ) =>
-  catalog.flatMap(({ definition, name, title, description, icon }) =>
+  catalog.flatMap(({ definition, name, title, description, icon, address }) =>
     definition?.kind === kind
       ? [
           {
-            value: value === "id" ? definition.id : `@chatjs/${name}`,
+            value:
+              address ?? (value === "id" ? definition.id : `@chatjs/${name}`),
+            ...(address !== undefined && {
+              source: URL.parse(address)?.hostname,
+            }),
             label: title,
             hint: description,
             icon,

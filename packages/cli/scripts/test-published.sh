@@ -128,7 +128,7 @@ for kind in board none; do
       cd "$kind"
       test -f chatjs/plugins/search/board-search.tsx
       test -f chatjs/plugins/attachment-uploads/app-ui.ts
-      test ! -e integrations/worker/agent/hooks/credentials.ts
+      test ! -e agent/hooks/credentials.ts
       bunx "chat-js@$cli_version" remove search --yes
       test ! -e chatjs/plugins/search/board-search.tsx
       bunx "chat-js@$cli_version" add search --yes

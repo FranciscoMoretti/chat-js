@@ -25,14 +25,14 @@ const FileSchema = z.object({
       (file: Readonly<Pick<Blob, "size">>): boolean =>
         file.size <= config.attachments.maxBytes,
       {
-        message: "File exceeds the upload size limit",
+        error: "File exceeds the upload size limit",
       }
     )
     .refine(
       (file: Readonly<Pick<Blob, "type">>): boolean =>
         Object.hasOwn(config.attachments.acceptedTypes, file.type),
       {
-        message: "Unsupported file type",
+        error: "Unsupported file type",
       }
     ),
 });

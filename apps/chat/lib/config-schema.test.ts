@@ -93,7 +93,10 @@ test("the browser config validates public settings without agent or credential f
   expect(config).not.toHaveProperty("ai");
   const defaults = webConfigSchema.parse({});
   expect(defaults.appName).toBe("My AI Chat");
-  expect(defaults.features.parallelResponses).toBe(true);
+  expect(defaults.features).toBeUndefined();
+  expect(
+    webConfigSchema.safeParse({ features: { parallelResponses: "on" } }).success
+  ).toBe(false);
   const attachments = { ...defaults.attachments, maxBytes: 128 };
   const publicValues = webConfigSchema.parse({
     appName: "Studio",
@@ -115,17 +118,17 @@ test("the browser config validates public settings without agent or credential f
   expect(webConfigSchema.safeParse({ appName: "  " }).success).toBe(false);
 });
 
-test("a web preference cannot enable a missing plugin or load worker settings", async () => {
+test("web preferences do not load plugin registrations or worker settings", async () => {
   vi.resetModules();
-  vi.doMock("@/chatjs/generated/installed", () => ({
-    installedPlugins: new Set(),
-  }));
+  vi.doMock("@/chatjs/generated/installed", () => {
+    throw new Error("Web preferences should not load plugin registrations");
+  });
   vi.doMock("@/agent.config", () => {
     throw new Error("Worker settings reached the browser config");
   });
   try {
     const { config } = await import("./config");
-    expect(config.features.parallelResponses).toBe(false);
+    expect(config.features).toBeUndefined();
   } finally {
     vi.doUnmock("@/chatjs/generated/installed");
     vi.doUnmock("@/agent.config");

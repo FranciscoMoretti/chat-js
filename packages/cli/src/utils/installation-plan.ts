@@ -1,4 +1,5 @@
 import { validatePluginContributions } from "./plugin-contributions";
+import { sandboxIssue } from "../../../registry/infrastructure";
 import { resolveProject } from "../../../registry/project-plan";
 import { pluginIssue, pluginHost } from "../../../registry/applications";
 import { installedApp } from "./installed-app";
@@ -159,6 +160,10 @@ export const planInstallation = async (
         break;
       }
       case "sandbox": {
+        const issue = sandboxIssue(app ?? { kind: "chat" });
+        if (issue !== undefined) {
+          throw new Error(issue);
+        }
         sandbox = sandboxDefinitionSchema.parse(metadata);
         selectProvider(sandbox);
         break;
@@ -253,7 +258,7 @@ export const planInstallation = async (
       return [{ next, previous }];
     }
   );
-  const target = () => [
+  const targetTools = [
     ...new Map([
       ...installed
         .filter(
@@ -272,7 +277,7 @@ export const planInstallation = async (
       ...expected.entries(),
     ]).values(),
   ];
-  validateToolInstallation(target());
+  validateToolInstallation(targetTools);
   const installedPlugins =
     options.fresh === true
       ? []
@@ -302,11 +307,13 @@ export const planInstallation = async (
     gateway,
     storage: providers.get("storage"),
     sandboxRuntimes: sandbox?.capabilities.runtimes,
-    tools: target(),
+    tools: targetTools,
   });
   const plan = {
+    targetPlugins,
+    targetTools,
     environmentVariables: [
-      ...target().flatMap(
+      ...targetTools.flatMap(
         (tool: ReadonlyNative<ToolDefinition>) => tool.envRequirements
       ),
       ...targetPlugins.flatMap(

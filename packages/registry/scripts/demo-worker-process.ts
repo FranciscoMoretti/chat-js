@@ -19,9 +19,11 @@ export const runDemoWorker = async (
       try {
         process.kill(-worker.pid, "SIGKILL");
       } catch (error) {
-        if (
-          !(error instanceof Error && "code" in error && error.code === "ESRCH")
-        ) {
+        if (!(
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "ESRCH"
+        )) {
           completed.reject(error);
         }
       }

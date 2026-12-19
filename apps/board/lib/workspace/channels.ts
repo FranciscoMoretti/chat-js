@@ -1,6 +1,6 @@
 import type { ChannelsPage } from "@vercel/board";
 import { and, eq, inArray } from "drizzle-orm";
-import { channel } from "@/integrations/worker/lib/project";
+import { channel } from "@/lib/project";
 import { db } from "@/lib/db/client";
 import type { BoardAccess } from "./access";
 import { requestBoard } from "./board";

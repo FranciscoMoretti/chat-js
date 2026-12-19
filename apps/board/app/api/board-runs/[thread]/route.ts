@@ -12,7 +12,8 @@ const handle = async (
     return member;
   }
   const { thread } = await context.params;
-  const body = request.method === "POST" ? await readBoardJson(request) : undefined;
+  const body =
+    request.method === "POST" ? await readBoardJson(request) : undefined;
   if (body instanceof Response) {
     return body;
   }

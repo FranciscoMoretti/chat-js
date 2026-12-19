@@ -271,8 +271,7 @@ const copyProduct =
         }
         if (
           product === "board" &&
-          (boardOptionalFiles.has(name) ||
-            name === `${applications.board.workerRoot}/lib/board/sync.ts`)
+          (boardOptionalFiles.has(name) || name === "lib/board/sync.ts")
         ) {
           return false;
         }

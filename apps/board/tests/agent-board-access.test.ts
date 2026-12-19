@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { board } from "@vercel/board";
-import { runVb } from "../integrations/worker/agent/lib/vb-tool";
+import { runVb } from "../agent/lib/vb-tool";
 
 const files = () => {
   throw new Error("Unexpected sandbox access");
