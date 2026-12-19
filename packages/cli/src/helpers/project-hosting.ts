@@ -18,7 +18,7 @@ export const renderHostingGuide = (selection: InstallationSelection) => {
       : "Deploy the project to Vercel. Set production environment variables in project settings.",
     board &&
       plan.selfHosted &&
-      "For Board use bun run factory:build before bun run start. See FACTORY.md for the worker and scheduler.",
+      "For Board use bun run build before bun run start. See FACTORY.md for the worker and scheduler.",
     plan.storage === "fs" &&
       !board &&
       "The Files SDK disk adapter is intended for development on a single host. Choose private object storage for production.",

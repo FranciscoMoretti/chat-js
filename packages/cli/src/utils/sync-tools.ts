@@ -588,6 +588,7 @@ const syncTools = async (
 
 export {
   readInstalledTools,
+  renderToolRegistrations,
   syncTools,
   toolRegistrationTargets,
   validateToolInstallation,

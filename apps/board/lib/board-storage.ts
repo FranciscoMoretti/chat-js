@@ -1,10 +1,10 @@
 import path from "node:path";
 import { Files } from "files-sdk";
-import { createStorageAdapter } from "../../../chatjs/providers/storage.ts";
+import { createStorageAdapter } from "../chatjs/providers/storage.ts";
 import {
   storageId,
   storageOptions,
-} from "../../../chatjs/providers/storage-options.ts";
+} from "../chatjs/providers/storage-options.ts";
 import { createBoardStorage } from "../hosting/storage.ts";
 import { selfHostedBoard } from "./local-board.ts";
 

@@ -132,7 +132,8 @@ export const buildRegistry = async (root: string) => {
         })
         .parse(loaded);
       if (
-        item?.id !== id ||
+        (item.kind === "plugin" ? (item.itemName ?? item.id) : item.id) !==
+          id ||
         (item.kind === "openai-compatible" ? "gateway" : item.kind) !== kind
       ) {
         throw new Error(`Expected ${kind} "${id}" in ${file}`);

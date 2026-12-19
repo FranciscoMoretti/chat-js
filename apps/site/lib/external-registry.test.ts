@@ -47,7 +47,23 @@ void test("discovers native categories and ChatJS dependency metadata without lo
           { name: "draw", type: "registry:item" },
           { name: "draw", type: "registry:item" },
           { name: "button", type: "registry:ui" },
+          { name: "bad-viewer", type: "registry:item" },
         ],
+      },
+    ],
+    [
+      "https://registry.example/items/bad-viewer.json",
+      {
+        name: "bad-viewer",
+        meta: {
+          chatjs: {
+            kind: "plugin",
+            id: "bad-viewer",
+            contractVersion: 3,
+            requiresCapabilities: ["file-viewer-actions"],
+            files: ["chatjs/plugins/bad-viewer/submit-turn.ts"],
+          },
+        },
       },
     ],
     [
@@ -85,7 +101,7 @@ void test("discovers native categories and ChatJS dependency metadata without lo
   assert.ok("catalog" in result);
   const { catalog } = result;
   assert.equal(catalog.title, "Acme Studio");
-  assert.equal(catalog.skipped, 0);
+  assert.equal(catalog.skipped, 1);
   assert.deepEqual(
     catalog.eve.map(({ id, category, source: registry, docs }) => [
       id,

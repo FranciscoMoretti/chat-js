@@ -34,6 +34,7 @@ import { planInstallation } from "./installation-plan";
 
 import {
   initializePluginUi,
+  planPluginRegistrations,
   pluginRegistrationTargets,
   syncPlugins,
 } from "./sync-plugins";
@@ -1065,6 +1066,8 @@ test("Board only mounts its web and search registrations, including on subsequen
   await syncPlugins(root, { app: "board" });
   expect(await registration("app-ui")).toBe(true);
   expect(await registration("turn-models")).toBe(false);
+  await mkdir(path.join(root, "agent"));
+  await writeFile(path.join(root, "agent/agent.ts"), "export {};");
   await writeFile(
     path.join(root, "chatjs/agent-recipe.json"),
     JSON.stringify({ selection: { app: { kind: "board" } } })
@@ -1126,4 +1129,48 @@ test("sync follows local entry files and ignores helpers without changing owners
   await rm(entry);
   await syncPlugins(root);
   expect(await read("routers")).toBe(before);
+});
+
+test("local out-of-scope entries and conflicting lifecycle providers never change registrations", async () => {
+  const root = await fixture();
+  const marker = path.join(root, "chatjs/generated/installed-submit-turn.ts");
+  await mkdir(path.dirname(marker), { recursive: true });
+  await writeFile(marker, "original");
+  const plugins = await Promise.all(
+    ["first", "second"].map(async (id) => {
+      const folder = path.join(root, "chatjs/plugins", id);
+      await mkdir(folder, { recursive: true });
+      const plugin = {
+        contractVersion: 3 as const,
+        kind: "plugin" as const,
+        id,
+        requiresHost: "conversation" as const,
+        files: [`chatjs/plugins/${id}/submit-turn.ts`],
+      };
+      await writeFile(
+        path.join(folder, "plugin.json"),
+        JSON.stringify({
+          ...plugin,
+          requiresHost: undefined,
+          requiresCapabilities: ["file-viewer-actions"],
+          files: [],
+        })
+      );
+      await writeFile(
+        path.join(folder, "submit-turn.ts"),
+        'export const submitTurn = async () => ({status:"declined" as const});'
+      );
+      return plugin;
+    })
+  );
+  await rejects(syncPlugins(root), /submit-turn.ts is reserved/u);
+  await Promise.all(
+    [plugins, plugins.toReversed()].map(async (ordered) => {
+      await rejects(
+        planPluginRegistrations(root, ordered),
+        /Only one plugin may supply turn submission/u
+      );
+    })
+  );
+  expect(await readFile(marker, "utf-8")).toBe("original");
 });

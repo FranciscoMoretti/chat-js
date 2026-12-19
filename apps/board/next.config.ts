@@ -3,7 +3,6 @@ import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import { withEve } from "eve/next";
 import { application } from "./app.config";
 import { workerApi } from "./lib/eve/worker-endpoint";
-import { workerRoot } from "./lib/eve/worker-root";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -45,7 +44,7 @@ const configure = async (
   phase: string,
   context: { defaultConfig: NextConfig }
 ) => {
-  const origin = process.env.FACTORY_WORKER_ORIGIN;
+  const origin = process.env.WORKER_ORIGIN;
   if (
     application.boardHosting === "self-hosted" ||
     (phase === PHASE_DEVELOPMENT_SERVER &&
@@ -68,7 +67,7 @@ const configure = async (
     };
   }
   return await withEve(nextConfig, {
-    eveRoot: workerRoot,
+    eveRoot: ".",
     devServerTimeoutMs: 600_000,
   })(phase, context);
 };

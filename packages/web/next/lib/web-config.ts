@@ -36,21 +36,8 @@ const ATTACHMENTS_DEFAULTS = {
 const attachmentsConfigSchema =
   attachmentsConfigObjectSchema.default(ATTACHMENTS_DEFAULTS);
 
-const featuresConfigObjectSchema = z.strictObject({
-  parallelResponses: z
-    .boolean()
-    .default(true)
-    .describe(
-      "Show multi-response selection when Parallel Responses is installed"
-    ),
-});
-
-const FEATURES_DEFAULTS = {
-  parallelResponses: true,
-};
-
-const featuresConfigSchema =
-  featuresConfigObjectSchema.default(FEATURES_DEFAULTS);
+// Preferences are public booleans. Each plugin owns its defaults and behavior.
+const featuresConfigSchema = z.record(z.string(), z.boolean()).optional();
 
 const authenticationConfigObjectSchema = z.object({
   github: z
@@ -87,13 +74,12 @@ const webDescriptionSchema = z.object({
   appUrl: z.url().default("https://your-domain.com"),
   attachments: attachmentsConfigObjectSchema,
   authentication: authenticationConfigObjectSchema,
-  features: featuresConfigObjectSchema,
+  features: featuresConfigSchema,
 });
 
 const webConfigSchema = webDescriptionSchema.extend({
   attachments: attachmentsConfigSchema,
   authentication: authenticationConfigSchema,
-  features: featuresConfigSchema,
 });
 
 export type AuthenticationConfig = z.infer<typeof authenticationConfigSchema>;

@@ -54,7 +54,7 @@ export default {
 } satisfies AppConfig;
 ```
 
-Read validated public settings from `config` in `@/lib/config`. Its values come from `app.config.ts`. For example, UI code can read `config.appName`, `config.attachments` and `config.features`. Check `installedPlugins.has("parallel-responses")` from `@/chatjs/generated/installed` for plugin presence. A feature toggle only controls an installed feature.
+Read validated public settings from `config` in `@/lib/config`. Its values come from `app.config.ts`. For example, UI code can read `config.appName`, `config.attachments` and `config.features`. Check `installedPlugins.has("parallel-responses")` from `@/chatjs/generated/installed` for plugin presence. The optional `features` object accepts public boolean preferences. Each installed plugin supplies its own defaults. Adding a preference cannot install or enable an absent plugin.
 
 In Chat and Board, server and worker code read model policy from `agentConfig` in `@/lib/agent-config`. Keep provider credentials in server environment readers. Never import `agent.config.ts` into client code. Standalone EVE reads its native agent options directly.
 

@@ -41,12 +41,14 @@ interface PluginItemOptions {
   databaseSchemas?: string[];
   requiresPlugins?: string[];
   sessionAuthenticator?: string;
+  itemName?: string;
 }
 ```
 
 | Field | Behavior |
 | --- | --- |
-| `id`, `title` | Match the folder ID and set the display name. Use the same ID in the runtime declaration. |
+| `id`, `title` | Set the runtime ID and display name. The folder defaults to the ID. |
+| `itemName` | Optional folder and output name for a variant. A plugin with `id: "search"` and `itemName: "search-board"` lives in `plugins/search-board/`, publishes `search-board.json` and installs under `chatjs/plugins/search/`. |
 | `description`, `version` | Optional summary and plugin version. The builder supplies descriptor contract version 3 separately. |
 | `requiresHost` | Choose `conversation` for Chat or `board` for Board. If you omit both host and capabilities, ChatJS assumes the conversation host. |
 | `requiresCapabilities` | List the app capabilities you use. A capability-only plugin uses shared web entry points. |

@@ -4,10 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const helper = path.resolve(
-  import.meta.dir,
-  "../integrations/factory/agent/lib/git/git-push.mjs"
-);
+const helper = path.resolve(import.meta.dir, "../agent/lib/git/git-push.mjs");
 
 test("a signed Board push uses the new parent SHA and publishes only the final commit", async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), "board-push-"));

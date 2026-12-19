@@ -125,7 +125,7 @@ export const factoryRequirements = (
         : "Use Node.js 24 or newer and Bun. Generate a separate Board secret. Run bun run setup, then bun run dev. For a SQLite demo, set FACTORY_LOCAL_BOARD=1 and run bun run factory:seed to add sample data.",
     variables:
       hosting?.target === "self-hosted"
-        ? ["FACTORY_BOARD_SECRET", "FACTORY_WORKER_SECRET"]
+        ? ["FACTORY_BOARD_SECRET", "BOARD_WAKE_SECRET"]
         : ["FACTORY_BOARD_SECRET"],
   },
   {
@@ -141,11 +141,11 @@ export const factoryRequirements = (
     title: "Hosted access",
     note:
       hosting?.target === "self-hosted"
-        ? "Set your public HTTPS URL. Generate two distinct service secrets, then run bun run setup, bun run factory:build, and bun run start on a persistent host with Docker."
+        ? "Set your public HTTPS URL. Generate two distinct service secrets, then run bun run setup, bun run build, and bun run start on a persistent host with Docker."
         : "Use your production URL and register it with your sign-in providers. If you enable Vercel Deployment Protection, enable Trusted Sources for worker callbacks.",
     variables:
       hosting?.target === "self-hosted"
-        ? ["APP_URL", "FACTORY_BOARD_SECRET", "FACTORY_WORKER_SECRET"]
+        ? ["APP_URL", "FACTORY_BOARD_SECRET", "BOARD_WAKE_SECRET"]
         : ["APP_URL"],
   },
   ...(hosting?.target === "self-hosted"

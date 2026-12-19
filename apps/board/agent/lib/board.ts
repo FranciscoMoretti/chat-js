@@ -48,8 +48,7 @@ export const authenticatedBoardThread = (session: {
     return undefined;
   }
   const local =
-    current.authenticator === "factory-board" &&
-    current.principalType === "service";
+    current.authenticator === "board" && current.principalType === "service";
   const hosted =
     current.authenticator === "oidc" && current.principalType === "runtime";
   const thread = current.attributes.boardThread;

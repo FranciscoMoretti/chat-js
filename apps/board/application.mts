@@ -36,10 +36,23 @@ export const application = defineApplication((z) => ({
   ],
   web: true,
   template: "board-app",
-  workerRoot: "integrations/factory",
-  chatSdk: "4.45.0",
+  packages: [
+    "@agent-browser/eve",
+    "@ai-sdk/gateway",
+    "@chat-adapter/github",
+    "@chat-adapter/slack",
+    "@types/pg",
+    "@vercel/blob",
+    "@vercel/board",
+    "@vercel/connect",
+    "@vercel/queue",
+    "@vercel/sandbox",
+    "chat",
+    "just-bash",
+    "mdast-util-from-markdown",
+    "pg",
+  ],
   interactiveApproval: false,
-  requiresBun: true,
   optional: [
     {
       id: "extension/agent-browser",
@@ -126,7 +139,7 @@ export const application = defineApplication((z) => ({
   ],
   required: [
     {
-      id: "channel/factory-board",
+      id: "channel/board",
       title: "Board tools and triggers",
       description:
         "Read tasks, reply in Board threads and schedule follow-ups.",

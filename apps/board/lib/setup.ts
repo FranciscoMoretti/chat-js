@@ -1,6 +1,6 @@
 import nodePath from "node:path";
 import { z } from "zod";
-import { application } from "../../../app.config.ts";
+import { application } from "../app.config.ts";
 import { usesVercelGateway } from "./gateway.ts";
 import type { Board, ChannelsPage, MessageView } from "@vercel/board";
 import { byAgent } from "./board/identity.ts";
@@ -200,8 +200,8 @@ export const isLocal = (env: Env) =>
   env.VERCEL_ENV === "development";
 
 /** The files a person edits, from the project's root: the repos and Slack channels the board syncs, and beside them its connectors. */
-export const CHANNELS_FILE = "integrations/factory/lib/board/channels.ts";
-export const FACTORY_FILE = "integrations/factory/lib/board/factory.ts";
+export const CHANNELS_FILE = "lib/board/channels.ts";
+export const FACTORY_FILE = "lib/board/factory.ts";
 
 /**
  * One of those files in this factory's own repo on GitHub, on the branch it was deployed from, opened

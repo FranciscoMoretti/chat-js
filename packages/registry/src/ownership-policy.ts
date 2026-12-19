@@ -265,7 +265,7 @@ const publicCoreContracts: ReadonlySet<string> = new Set([
 const providerBindings = new Map([
   ["integrations/providers/storage.ts", "chatjs/providers/storage.ts"],
   ["integrations/providers/gateway.ts", "chatjs/providers/gateway.ts"],
-  ["integrations/factory/lib/board-storage.ts", "chatjs/providers/storage.ts"],
+  ["lib/board-storage.ts", "chatjs/providers/storage.ts"],
 ]);
 
 // Direct Drizzle access belongs in schema declarations and server-side queries.

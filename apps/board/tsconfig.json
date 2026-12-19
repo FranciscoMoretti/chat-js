@@ -19,7 +19,9 @@
       }
     ],
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./*"],
+      "@eve-test/*": ["./node_modules/eve/*", "../../node_modules/eve/*"],
+      "chat": ["./node_modules/chat"]
     },
     "strictNullChecks": true,
     "types": ["node"]

@@ -53,3 +53,15 @@ bun run test:types
 For quick iterations, run `bun run dev` at the registry root. The local server exposes `http://127.0.0.1:4321/r/registry.json` and individual JSON files. Use an item URL with the [CLI](/registry/installation). A failed rebuild keeps the last valid version available. Create requires a [public HTTPS index](/registry/publish).
 
 When the example works in your app, [publish your registry](/registry/publish).
+
+## Check an installed app
+
+Use a generated app with its dependencies installed. From your registry root, pass the app directory and the published item name. Omit `--item` for a single-item registry.
+
+```bash
+bunx chat-js registry check --target ../my-chat --item text-stats
+```
+
+This runs the installation planner and TypeScript against the app’s own configuration, proposed source and regenerated bindings in memory. The check allows provider replacement for comparison. It leaves the app untouched and does not install packages. Missing packages and existing app type errors can fail the check. Resolve those in a disposable app and try again.
+
+A successful type check cannot prove that a component renders or a hook runs. Install the JSON in a disposable project, run `chat-js sync`, inspect `chat-js status`, then exercise the route, slot or EVE capability. Check removal and reinstallation after customizing the app.

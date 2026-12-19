@@ -191,6 +191,6 @@ Use the same plugin ID for equivalent integrations. Each distributed item contai
 | Chat | Sidebar UI, router, schema, indexing hook, backfill and cleanup |
 | Board | Thread search UI that calls the existing Board client |
 
-The built-in catalog resolves `chat-js add search` using the app recorded in the project. For an external registry with distinct integrations, publish separate item addresses and give users the address for their app. The CLI validates the selected descriptor. It does not infer alternate URLs for third-party items.
+The built-in catalog resolves `chat-js add search` using the app recorded in the project. For an external registry with distinct integrations, use one runtime ID and [set `itemName`](/reference/registry/plugin#options) for each additional address. For example, publish `plugins/find/item.ts` with `id: "find"` and `requiresHost: "conversation"`. In `plugins/find-board/item.ts`, keep `id: "find"` and set `itemName: "find-board"` and `requiresHost: "board"`. Give users the address for their app. The CLI validates the selected descriptor. It does not infer alternate URLs for third-party items.
 
 For a shared viewer, declare `requiresCapabilities: ["file-viewer-actions"]` in `definePluginItem`. Each compatible app must declare the capability and render its typed slot. When you also specify `requiresHost`, the app must satisfy both requirements. Test every supported app with a real file.

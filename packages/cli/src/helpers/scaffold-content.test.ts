@@ -158,8 +158,7 @@ test("Board distributes new product modules and keeps local state and mirrored U
   for (const file of [
     "app/calendar/page.tsx",
     "lib/new-feature.ts",
-    "integrations/factory/bun.lock",
-    "integrations/factory/agent/lib/git/git",
+    "agent/lib/git/git",
   ]) {
     expect(include(file)).toBe(true);
   }
@@ -170,10 +169,10 @@ test("Board distributes new product modules and keeps local state and mirrored U
     "tests/config.ts",
     "lib/db/migrations/0000.sql",
     ".board/store.sqlite",
-    "integrations/factory/.env.local",
-    "integrations/factory/.eve/build/index.js",
+    ".env.local",
+    ".eve/build/index.js",
     "chatjs/generated/installed.ts",
-    "integrations/factory/hosting/backend.ts",
+    "hosting/backend.ts",
   ]) {
     expect(include(file)).toBe(false);
   }

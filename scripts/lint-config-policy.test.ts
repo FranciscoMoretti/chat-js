@@ -24,7 +24,7 @@ const boardToolFiles = [
   "github_issue",
   "read_fixture_policy",
   "setup_steps",
-].map((id) => `integrations/factory/agent/tools/${id}.ts`);
+].map((id) => `agent/tools/${id}.ts`);
 const toolFiles = ["agent/tools/deepResearch.ts", "agent/tools/otherTool.ts"];
 const compliantImports =
   'import { Zulu, alpha } from "members";\nimport Zebra from "zebra";\nimport apple from "apple";\nexport const chosen = [Zulu, alpha, Zebra, apple];\n';
@@ -739,10 +739,7 @@ test.each(["", "apps/chat/"])(
     const checked = [
       "components/authored.ts",
       ...(sourcePrefix === ""
-        ? [
-            "../board/app/page.tsx",
-            "../board/integrations/factory/agent/tools/other_tool.ts",
-          ]
+        ? ["../board/app/page.tsx", "../board/agent/tools/other_tool.ts"]
         : []),
       "components/ui/extra/wrapper.ts",
       "components/ai-elements/extra/mcp-tool-header.ts",

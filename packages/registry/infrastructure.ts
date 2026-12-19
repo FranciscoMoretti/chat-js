@@ -40,6 +40,13 @@ export type ProjectHosting = z.infer<typeof hostingSchema>;
 // Consumers declare their needs. A target supplies defaults without changing
 // a compatible explicit provider or adding a web server to a native worker.
 type App = z.infer<typeof appSelectionSchema>;
+export const sandboxIssue = (app: App) => {
+  const host = applications[app.kind];
+  return host.infrastructure.sandbox
+    ? undefined
+    : `${host.label} does not support a selectable sandbox.`;
+};
+
 const servicesFor = (app: App) => {
   const { infrastructure } = applications[app.kind];
   const managed =

@@ -1326,11 +1326,7 @@ for (const [ui, width] of [
     const checklist = page.getByRole("group", { name: "Integration setup" });
     await expect(checklist).toContainText("BRAINTRUST_API_KEY");
     await expect(checklist).toContainText("WHATSAPP_ACCESS_TOKEN");
-    await expect(checklist).toContainText(
-      ui === "board"
-        ? "integrations/factory/chatjs/eve-setup.md"
-        : "chatjs/eve-setup.md"
-    );
+    await expect(checklist).toContainText("chatjs/eve-setup.md");
     await checklist.scrollIntoViewIfNeeded();
     if (ui === "chat") {
       await uiVerify.snapshot("Integration requirements in Setup");

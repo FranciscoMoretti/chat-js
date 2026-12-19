@@ -3,8 +3,8 @@ import { rejects } from "node:assert/strict";
 import {
   boardReport,
   reportDestination,
-} from "../../../apps/board/integrations/factory/agent/lib/report";
-import { publishBoardText } from "../../../apps/board/integrations/factory/agent/lib/publish-text";
+} from "../../../apps/board/agent/lib/report";
+import { publishBoardText } from "../../../apps/board/agent/lib/publish-text";
 import { resolveProject } from "../project-plan";
 import {
   distributeReports,
@@ -14,7 +14,7 @@ import {
 import { researchResult } from "./tools/deep-research/agent/lib/research/schemas";
 
 const identity = {
-  authenticator: "factory-board",
+  authenticator: "board",
   principalType: "service",
   principalId: "factory",
   attributes: { boardThread: "t1" },

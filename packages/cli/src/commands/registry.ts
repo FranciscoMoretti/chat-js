@@ -1,3 +1,4 @@
+import { checkTarget } from "../authoring/target";
 import { Command, Argument } from "commander";
 import { directories } from "../../../registry/item-conventions";
 import { watch } from "node:fs";
@@ -44,17 +45,35 @@ registry
   });
 
 for (const command of ["check", "build"]) {
-  registry
+  const action = registry
     .command(command)
     .description(
       command === "check"
         ? "Check definitions, entries and dependencies"
         : "Validate and emit public/r"
-    )
-    .action(async () => {
+    );
+  if (command === "check") {
+    action
+      .option("--target <app>", "Type-check against an installed app")
+      .option("--item <name>", "Select the distributed item for --target");
+  }
+  action.action(
+    async ({
+      target,
+      item,
+    }: {
+      readonly target?: string;
+      readonly item?: string;
+    }) => {
       await run(async () => {
         const root = process.cwd();
         const output = await buildRegistry(root);
+        if (target !== undefined) {
+          const name = await checkTarget(target, output, item);
+          console.log(`Type-checked ${name} against ${target}.`);
+        } else if (item !== undefined) {
+          throw new Error("Use --item with --target <app>.");
+        }
         if (command === "build") {
           await writeRegistry(root, output);
         }
@@ -66,7 +85,8 @@ for (const command of ["check", "build"]) {
           `${command === "build" ? "Built public/r" : "Validated registry"}\n${[...output.keys()].join("\n")}`
         );
       });
-    });
+    }
+  );
 }
 
 registry

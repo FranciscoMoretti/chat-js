@@ -1,11 +1,11 @@
 import { board } from "@vercel/board";
-import { agentBoard } from "../integrations/factory/agent/lib/vb-tool.ts";
+import { agentBoard } from "../agent/lib/vb-tool.ts";
 import {
-  factoryPrincipal,
+  workerPrincipal,
   isLocalBoard,
   localBoardConnection,
-} from "../integrations/factory/lib/local-board.ts";
-import { channel } from "../integrations/factory/lib/project.ts";
+} from "../lib/local-board.ts";
+import { channel } from "../lib/project.ts";
 
 if (!isLocalBoard()) {
   throw new Error("Set FACTORY_LOCAL_BOARD=1 to seed the local SQLite Board.");
@@ -19,7 +19,7 @@ const identity = await worker.me().catch((error: unknown) => {
     { cause: error }
   );
 });
-if (identity.actor !== factoryPrincipal) {
+if (identity.actor !== workerPrincipal) {
   throw new Error("The seed must connect as the live Factory worker.");
 }
 

@@ -1,5 +1,5 @@
 import { lockInstallation } from "#cli/utils/installation-files";
-import { warnMissingChatMounts } from "#cli/utils/plugin-mounts";
+import { warnMissingPluginMounts } from "#cli/utils/plugin-mounts";
 import { projectDirectory } from "#cli/helpers/project-options";
 import { assertUiCompatibility } from "#cli/utils/ui-compatibility";
 import { readInstalledPlugins } from "#cli/utils/installed-plugins";
@@ -32,7 +32,7 @@ export const sync = new Command("sync")
       });
       await syncTools(cwd);
       await writeGeneratedFiles(cwd, registrations);
-      warnMissingChatMounts(cwd, plugins, { kind: app });
+      warnMissingPluginMounts(cwd, plugins, { kind: app });
     } catch (error) {
       handleError(error);
     }

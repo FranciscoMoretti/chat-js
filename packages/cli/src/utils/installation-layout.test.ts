@@ -113,3 +113,28 @@ test("an application plugins directory without installation descriptors remains 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("an installed starter without a root EVE entry fails before wiring native adapters", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "chatjs-missing-entry-"));
+  try {
+    await mkdir(path.join(root, "chatjs"));
+    const recipe = path.join(root, "chatjs/agent-recipe.json");
+    const source = JSON.stringify({ selection: { app: { kind: "board" } } });
+    await writeFile(recipe, source);
+    await rejects(
+      planInstallation(root, { plugins: ["search"], tools: [] }),
+      /Missing agent\/agent.ts at the project root/u
+    );
+    await rejects(
+      syncPlugins(root),
+      /use a CLI matching your starter release/u
+    );
+    expect(await readFile(recipe, "utf-8")).toBe(source);
+    await rejects(
+      readFile(path.join(root, "chatjs/generated/installed-app-ui.ts")),
+      { code: "ENOENT" }
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

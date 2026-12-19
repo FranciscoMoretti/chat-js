@@ -5,7 +5,7 @@ import type { BoardOptions } from "@vercel/board";
 import { fixtureSlack } from "../fixture-slack.ts";
 import { boardStorage } from "../board-storage.ts";
 import {
-  factoryPrincipal,
+  workerPrincipal,
   isLocalBoard,
   isLocalBoardServer,
   selfHostedBoard,
@@ -14,9 +14,9 @@ import {
   previewBoardOptions,
   verifyBoardWorker,
 } from "../local-board.ts";
-import { application } from "../../../../app.config.ts";
+import { application } from "../../app.config.ts";
 import { WATCHER } from "./identity.ts";
-import { runtimeDatabase } from "../../../../lib/db/runtime-client.ts";
+import { runtimeDatabase } from "../db/runtime-client.ts";
 import { dispatchBoardWake } from "../dispatch-wake.ts";
 import { deliverWake, wakeAgent } from "./wake.ts";
 import { channel } from "../project.ts";
@@ -74,7 +74,7 @@ const options = {
         authenticate: ({ credential }: { credential: string | null }) =>
           verifyBoardWorker(credential)
             ? {
-                id: factoryPrincipal,
+                id: workerPrincipal,
                 kind: "person" as const,
                 handle: "factory",
               }

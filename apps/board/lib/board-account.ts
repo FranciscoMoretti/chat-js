@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 
-import { db } from "../../../lib/db/client";
+import { db } from "./db/client";
 import { factoryBoardAccount } from "./account-schema";
 
 interface Account {

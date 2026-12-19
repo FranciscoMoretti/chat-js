@@ -181,3 +181,27 @@ test("native sandbox keeps its source and cannot overwrite another agent entry",
   files.set("agent.ts", "export default {};");
   expect(() => compileItem(sandbox, files)).toThrow("supporting files");
 });
+
+test("capability-only plugins cannot claim conversation entries or revive obsolete files", () => {
+  const plugin = definePluginItem({
+    ...base,
+    requiresCapabilities: ["file-viewer-actions"],
+  });
+  expect(() =>
+    compileItem(plugin, new Map([["session-profile.ts", "export default {};"]]))
+  ).toThrow("requires sessionAuthenticator");
+  for (const file of ["router.ts", "submit-turn.ts", "creation-handler.ts"]) {
+    expect(() =>
+      compileItem(plugin, new Map([[file, "export const wrong = 1;"]]))
+    ).toThrow(`example: ${file} is reserved`);
+  }
+  expect(() =>
+    compileItem(plugin, new Map([["chat-ui.ts", "export const chatUi = {};"]]))
+  ).toThrow("app-ui.ts (appUi)");
+  expect(() =>
+    compileItem(
+      plugin,
+      new Map([["lib/router.ts", "export const helper = 1;"]])
+    )
+  ).not.toThrow();
+});

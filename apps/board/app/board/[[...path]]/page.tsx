@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { boardLocation } from "@/components/factory-board/board-location";
-import { channel } from "@/integrations/factory/lib/project";
+import { channel } from "@/lib/project";
 import { InstalledBoard } from "./installed-board";
 
 interface Props {

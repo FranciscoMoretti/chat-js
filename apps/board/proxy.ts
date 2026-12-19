@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { boardMembership } from "./integrations/factory/lib/board-membership";
-import { boardOriginResponse } from "./integrations/factory/lib/board-origin";
+import { boardMembership } from "./lib/board-membership";
+import { boardOriginResponse } from "./lib/board-origin";
 
 import { auth } from "@/lib/auth";
 import { authentication } from "@/integrations/auth/server";

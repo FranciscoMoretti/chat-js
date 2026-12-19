@@ -4,7 +4,7 @@ Chat and Board each own one EVE worker. A worker can expose several channels and
 
 ## Resolution
 
-Each starter ships an internal `lib/eve/worker-root.ts` used by Next, setup and the worker launch scripts. Chat’s EVE project lives at the app root. Board’s lives in `integrations/factory`, where the CLI installs its selected capabilities. Both use EVE’s single-project integration. The public application config contains app choices such as Board’s backend and its dependency checks.
+Every starter places its EVE entry at `agent/agent.ts` and uses the project root for setup, Next, deployment, native adapters and worker processes. The project owns one package manifest and one lockfile. A preset can add capabilities under `agent/`. It cannot select another worker. Board owns thread authorization, backend selection and dependency checks.
 
 | Consumer | Behavior |
 | --- | --- |

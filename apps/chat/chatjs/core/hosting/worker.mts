@@ -3,8 +3,8 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 
-export const resolveWorkerCli = (workerRoot: string): string => {
-  const fromWorker = createRequire(path.resolve(workerRoot, "package.json"));
+export const resolveWorkerCli = (): string => {
+  const fromWorker = createRequire(path.resolve("package.json"));
   return path.join(
     path.dirname(fromWorker.resolve("eve/package.json")),
     "bin/eve.js"
@@ -12,19 +12,15 @@ export const resolveWorkerCli = (workerRoot: string): string => {
 };
 
 /** Run the web starter's private worker with the project environment. */
-export const startWorker = (
-  workerRoot: string,
-  args: readonly string[]
-): void => {
+export const startWorker = (args: readonly string[]): void => {
   if (existsSync(".env.local")) {
     process.loadEnvFile(".env.local");
   }
 
   const child = spawn(
     process.execPath,
-    [resolveWorkerCli(workerRoot), "start", "--host", "127.0.0.1", ...args],
+    [resolveWorkerCli(), "start", "--host", "127.0.0.1", ...args],
     {
-      cwd: workerRoot,
       stdio: "inherit",
     }
   );

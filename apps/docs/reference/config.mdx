@@ -58,7 +58,7 @@ Search, retrieval, execution, media and research availability come from installe
 
 | Input | Meaning |
 | --- | --- |
-| `features.parallelResponses` | Show multi-response selection when [Parallel Responses](/plugins/parallel-responses) is installed. The preference defaults to `true`. The resolved flag is `false` without the plugin. |
+| `features.parallelResponses` | Optional preference for the [Parallel Responses](/plugins/parallel-responses) picker. The plugin defaults to `true` when you omit it. The preference is preserved even when the plugin is absent. Check `installedPlugins.has("parallel-responses")` from `@/chatjs/generated/installed` for installation status. |
 | `authentication.github`, `.google`, `.vercel` | OAuth provider toggles. The schema enables GitHub by default. The starter can override this selection. |
 | `attachments.maxBytes`, `.maxDimension`, `.acceptedTypes` | Positive integer limits default to 1 MiB and 2048 pixels. Accepted types default to PDF, JPEG and PNG. |
 | `appName`, `appTitle`, `appPrefix`, `appDescription`, `appUrl` | Product identity and URLs. The schema defaults to `My AI Chat`, prefix `chatjs` and `https://your-domain.com`. The name must be nonempty and the URL must be valid. |

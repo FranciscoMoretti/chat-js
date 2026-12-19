@@ -1,10 +1,10 @@
 import type { AgentMessage, Deliver } from "../dispatch-wake.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import type { WatcherContext } from "@vercel/board";
-import { workerDispatch } from "../../../../lib/eve/worker-dispatch.ts";
+import { workerDispatch } from "../eve/worker-dispatch.ts";
 import { byAgent, NAME, ORIGIN, wakeToken } from "./identity.ts";
 import { mentionsFactory } from "./mentions.ts";
-import { factoryPrincipal, usesBoardServiceAuth } from "../local-board.ts";
+import { workerPrincipal, usesBoardServiceAuth } from "../local-board.ts";
 
 // All the board sees of the agent: its watcher hands over every message posted where it tails, and
 // reactions to the agent's own messages. The agent reads the thread and decides what each needs.
@@ -34,7 +34,7 @@ export const wakeAgent = async (
     // Its own messages don't wake it, except the reminders it schedules for itself.
     const actor = await own(board);
     const self =
-      byAgent(message.by, actor) || byAgent(message.by, factoryPrincipal);
+      byAgent(message.by, actor) || byAgent(message.by, workerPrincipal);
     if (self && message.schedule === undefined) {
       return;
     }
@@ -43,7 +43,7 @@ export const wakeAgent = async (
       !message.schedule &&
       mentionsFactory(
         message.text,
-        usesBoardServiceAuth() ? factoryPrincipal : actor,
+        usesBoardServiceAuth() ? workerPrincipal : actor,
         NAME
       );
     const summary =
@@ -58,9 +58,9 @@ export const wakeAgent = async (
   } else if (event.type === "reaction.added") {
     const me = await own(board);
     const authoredByFactory =
-      message.by.principal === factoryPrincipal || byAgent(message.by, me);
+      message.by.principal === workerPrincipal || byAgent(message.by, me);
     const selfReaction =
-      event.payload.by.principal === factoryPrincipal ||
+      event.payload.by.principal === workerPrincipal ||
       byAgent(event.payload.by, me);
     if (!authoredByFactory || selfReaction) {
       return;
@@ -139,7 +139,7 @@ export const deliverWake: Deliver = async (
   signal
 ) => {
   const token = await wakeToken();
-  const origin = process.env.FACTORY_WORKER_ORIGIN ?? ORIGIN;
+  const origin = process.env.WORKER_ORIGIN ?? ORIGIN;
   const worker = workerDispatch(
     async (path, init) =>
       await fetch(new URL(path, origin), {

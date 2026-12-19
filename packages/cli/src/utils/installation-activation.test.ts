@@ -123,7 +123,7 @@ test("Board search only reports registrations supported by its host", () => {
       files: [
         "chatjs/plugins/search/board-search.tsx",
         "chatjs/plugins/search/app-ui.ts",
-        "chatjs/plugins/search/chat-server.ts",
+        "chatjs/plugins/search/helpers/chat-server.ts",
       ],
     },
     []

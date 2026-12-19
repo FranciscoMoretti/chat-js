@@ -5,7 +5,7 @@ import { requireTemplateDir } from "./template-directory";
 import { writeDisabledTools } from "./agent-configuration";
 import { appendFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { z } from "zod";
+import type { z } from "zod";
 
 import type { AgentConfiguration } from "../../../registry/agent-configuration";
 import { optionalDirectoryFiles } from "#cli/utils/installation-files";
@@ -16,25 +16,8 @@ import type { AgentRecipe } from "./agent-recipe";
 import type { ReadonlyInput } from "./readonly-input";
 
 type BoardAppSelection = z.infer<typeof applications.board.selection>;
-const boardWorkerPath = applications.board.workerRoot;
-
-const boardWorkerFiles = [
-  `${boardWorkerPath}/package.json`,
-  `${boardWorkerPath}/bun.lock`,
-] as const;
-
 const writeJson = async (file: string, value: unknown) => {
   await writeFile(file, `${JSON.stringify(value, null, 2)}\n`);
-};
-
-const readWorkerDependencies = async (cwd: string) => {
-  const manifest = parseJsonObject(
-    await readFile(path.join(cwd, boardWorkerFiles[0]), "utf-8"),
-    "Board worker package manifest"
-  );
-  return z
-    .object({ "@vercel/board": z.string(), eve: z.string() })
-    .parse(manifest.dependencies);
 };
 
 const renderBoardAgentOptions = (
@@ -86,20 +69,10 @@ const configureBoardApplication = async (
     await readFile(manifestPath, "utf-8"),
     "Package manifest"
   );
-  if (!recipe) {
-    const dependencies = requireJsonObject(
-      manifest.dependencies,
-      "Dependencies"
-    );
-    const workerDependencies = await readWorkerDependencies(cwd);
-    dependencies["@vercel/board"] = workerDependencies["@vercel/board"];
-    dependencies.eve = workerDependencies.eve;
-  }
   const scripts = requireJsonObject(manifest.scripts, "Scripts");
-  scripts.dev = "node scripts/dev-factory.mts";
+  scripts.dev = "node scripts/dev-board.mts";
   if (target === "self-hosted") {
-    scripts["factory:build"] = "node scripts/dev-factory.mts --build";
-    scripts.start = "node scripts/dev-factory.mts --production";
+    scripts.start = "node scripts/dev-board.mts --production";
   }
   scripts["factory:seed"] =
     "node --env-file=.env.local scripts/seed-factory-board.ts";
@@ -135,7 +108,7 @@ const configureBoardApplication = async (
         "FACTORY_MEMBER_EMAILS=",
         "# Separate service secrets (use openssl rand -hex 32 for each).",
         "FACTORY_BOARD_SECRET=",
-        "FACTORY_WORKER_SECRET=",
+        "BOARD_WAKE_SECRET=",
         ...(target === "self-hosted"
           ? [
               "# Self-hosted requires a persistent Node host and Docker.",
@@ -157,11 +130,11 @@ const configureBoardApplication = async (
                   ]),
             ]
           : []),
-        "FACTORY_WORKER_PORT=3001",
+        "WORKER_PORT=3230",
         "# Optional override for a separate Board Postgres database.",
         "# FACTORY_BOARD_DATABASE_URL=",
-        "# FACTORY_MODEL=",
-        "# FACTORY_MODEL_CONTEXT_WINDOW_TOKENS=",
+        "# AGENT_MODEL=",
+        "# AGENT_MODEL_CONTEXT_WINDOW_TOKENS=",
         `FACTORY_LOCAL_BOARD=${app.backend === "postgres" ? "0" : "1"}`,
         "",
       ].join("\n")
@@ -201,16 +174,16 @@ const boardModules = (selected: readonly string[]) => {
   });
 };
 
-const configureWorkerDependencies = async (
-  worker: string,
+const configureBoardDependencies = async (
+  cwd: string,
   selected: readonly string[]
 ) => {
-  const manifestPath = path.join(worker, "package.json");
+  const manifestPath = path.join(cwd, "package.json");
   const manifest = parseJsonObject(
     await readFile(manifestPath, "utf-8"),
-    "Worker manifest"
+    "Board manifest"
   );
-  const deps = requireJsonObject(manifest.dependencies, "Worker dependencies");
+  const deps = requireJsonObject(manifest.dependencies, "Board dependencies");
   if (!selected.includes("integration/board-repository")) {
     if (!selected.includes("extension/agent-browser")) {
       delete deps["@agent-browser/eve"];
@@ -218,7 +191,7 @@ const configureWorkerDependencies = async (
     delete deps["@vercel/sandbox"];
     delete requireJsonObject(
       manifest.devDependencies,
-      "Worker dev dependencies"
+      "Board dev dependencies"
     )["just-bash"];
   }
   await writeJson(manifestPath, manifest);
@@ -231,24 +204,14 @@ const prepareBoardWorker = async (
   agent: ReadonlyInput<AgentConfiguration> | undefined,
   recipe?: AgentRecipe
 ) => {
-  const worker = path.join(cwd, boardWorkerPath);
-  if (recipe?.artifacts) {
-    await Promise.all(
-      recipe.artifacts
-        .filter((file) => file.path.startsWith(`${boardWorkerPath}/`))
-        .map(async (file) => {
-          await writeFile(path.join(cwd, file.path), file.content);
-        })
-    );
-  }
-  await writeDisabledTools(worker, agent?.disabledDefaultTools);
+  await writeDisabledTools(cwd, agent?.disabledDefaultTools);
   if (!recipe) {
-    await configureWorkerDependencies(worker, selected);
+    await configureBoardDependencies(cwd, selected);
   }
   const files = boardModules(selected);
   if (reportTools.length) {
     files.push("lib/report-hook.ts", "lib/report.ts");
-    const hooks = path.join(worker, "agent", "hooks");
+    const hooks = path.join(cwd, "agent", "hooks");
     await mkdir(hooks, { recursive: true });
     await writeFile(
       path.join(hooks, "reports.ts"),
@@ -258,10 +221,10 @@ const prepareBoardWorker = async (
   if (!files.length) {
     return;
   }
-  const overlay = requireTemplateDir("factory");
+  const overlay = requireTemplateDir("board-capabilities");
   await Promise.all(
     files.map(async (file) => {
-      const target = path.join(worker, "agent", file);
+      const target = path.join(cwd, "agent", file);
       await mkdir(path.dirname(target), { recursive: true });
       await cp(path.join(overlay, file), target, { recursive: true });
     })
@@ -271,15 +234,11 @@ const prepareBoardWorker = async (
 export const assembly: Assembly<"board"> = {
   artifacts: {
     async paths(cwd) {
-      return [
-        ...boardWorkerFiles,
-        ...(await optionalDirectoryFiles(cwd, "lib/db/migrations")),
-      ];
+      return await optionalDirectoryFiles(cwd, "lib/db/migrations");
     },
     validate(paths) {
       for (const file of paths) {
         if (
-          !boardWorkerFiles.some((workerFile) => file === workerFile) &&
           !/^lib\/db\/migrations\/(?:[a-zA-Z0-9_-]+\.sql|meta\/[a-zA-Z0-9_-]+\.json)$/u.test(
             file
           )
@@ -287,20 +246,14 @@ export const assembly: Assembly<"board"> = {
           throw new Error(`Invalid Board artifact path: ${file}`);
         }
       }
-      if (
-        !boardWorkerFiles.every((workerFile) => paths.has(workerFile)) ||
-        ![...paths].some((file) => file.endsWith(".sql"))
-      ) {
-        throw new Error(
-          "Recipe is missing the Factory worker lock or Board migration."
-        );
+      if (![...paths].some((file) => file.endsWith(".sql"))) {
+        throw new Error("Recipe is missing the Board migration.");
       }
     },
   },
   web: {
     product: "board",
-    migrations: (artifacts) =>
-      artifacts.filter((file) => file.path.startsWith("lib/db/migrations/")),
+    migrations: (artifacts) => artifacts,
     async configure({ cwd, selection, app, agent, defaultModel, recipe }) {
       if (selection.app?.kind !== "board") {
         throw new Error("Missing Board backend selection.");
