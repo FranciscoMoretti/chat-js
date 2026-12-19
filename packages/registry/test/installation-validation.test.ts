@@ -1,8 +1,5 @@
-import {
-  applicationContracts,
-  toolContracts,
-  optionalImplementationFiles,
-} from "../src/ownership-policy";
+import { optionalImplementationFiles } from "../src/ownership-policy";
+import { applicationExportProbe } from "./application-exports";
 import { generateInstallation } from "../scripts/installation-generator";
 import { parsePackageJson } from "../../cli/src/helpers/package-manifest";
 import {
@@ -43,19 +40,9 @@ for (const gateway of GATEWAYS) {
           chatPlugins.map((plugin) => plugin.id)
         )
       ).toEqual([]);
-      const probe = Object.entries({
-        ...applicationContracts,
-        ...toolContracts,
-      })
-        .filter(([file]) => !file.startsWith("integrations/board/"))
-        .map(
-          ([file, names], index) =>
-            `export type { ${names.map((name) => `${name} as Checked${index}_${name}`).join(", ")} } from "@/${file.replace(/\.tsx?$/u, "")}";`
-        )
-        .join("\n");
       files.set(
         "check-application-exports.ts",
-        new TextEncoder().encode(probe)
+        new TextEncoder().encode(applicationExportProbe("chat"))
       );
     }
     expect(files.has("components/ui/command.tsx")).toBe(false);

@@ -1,4 +1,8 @@
-import { applicationContracts, toolContracts } from "../src/ownership-policy";
+import {
+  applicationContracts,
+  boardContracts,
+  toolContracts,
+} from "../src/ownership-policy";
 
 // Assign each supported import to one place in the reference. Keep help text
 // in the docs and avoid a second list of supported symbols.
@@ -21,6 +25,7 @@ export const renderApplicationIndex = (page: string) => {
   const rows = new Map<string, string[]>();
   for (const [file, names] of Object.entries({
     ...applicationContracts,
+    ...boardContracts,
     ...toolContracts,
   }).toSorted(([a], [b]) => a.localeCompare(b, "en"))) {
     const section = sections.find(([, pattern]) => pattern.test(file))?.[0];
@@ -32,7 +37,7 @@ export const renderApplicationIndex = (page: string) => {
     let access = "";
     if (Object.hasOwn(toolContracts, file)) {
       access = " (tools only)";
-    } else if (file.startsWith("integrations/board/")) {
+    } else if (Object.hasOwn(boardContracts, file)) {
       access = " (Board only)";
     }
     entries.push(

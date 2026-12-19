@@ -2,6 +2,23 @@ import { pluginEntriesForHost } from "../plugin-entry";
 import type { RegistryItem } from "shadcn/schema";
 import type { OwnedFile } from "./file-ownership";
 
+export const boardContracts: Readonly<Record<string, readonly string[]>> = {
+  "lib/workspace/access.ts": ["authorizeBoard"],
+  "lib/workspace/body.ts": ["readBoardJson"],
+  "lib/workspace/thread.ts": ["readBoardThread"],
+  "integrations/board/slots.tsx": [
+    "ThreadSearch",
+    "BoardThreadTitle",
+    "AgentReplyActions",
+    "BoardDeliveryControls",
+    "BoardAttachmentControls",
+    "BoardChannelActions",
+    "BoardMessageActions",
+    "BoardNotificationControls",
+    "BoardLiveEvents",
+  ],
+};
+
 // Preserve the documented behavior of these application exports. An allowed
 // dependency elsewhere in the same module does not inherit that promise.
 export const applicationContracts: Readonly<Record<string, readonly string[]>> =
@@ -48,20 +65,6 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
       "isRequirementSatisfied",
     ],
     "integrations/account/slots.tsx": ["AccountSummary"],
-    "lib/workspace/access.ts": ["authorizeBoard"],
-    "lib/workspace/body.ts": ["readBoardJson"],
-    "lib/workspace/thread.ts": ["readBoardThread"],
-    "integrations/board/slots.tsx": [
-      "ThreadSearch",
-      "BoardThreadTitle",
-      "AgentReplyActions",
-      "BoardDeliveryControls",
-      "BoardAttachmentControls",
-      "BoardChannelActions",
-      "BoardMessageActions",
-      "BoardNotificationControls",
-      "BoardLiveEvents",
-    ],
     "integrations/layout/slots.tsx": ["LayoutEffects"],
     "lib/db/owned-branches.ts": [
       "ownedBranches",
@@ -477,6 +480,7 @@ const applicationAccess = (
   symbol: string
 ) =>
   applicationContracts[path]?.includes(symbol) ||
+  boardContracts[path]?.includes(symbol) ||
   toolAccess(from, path, symbol) ||
   transcriptAccess(from, path, symbol);
 

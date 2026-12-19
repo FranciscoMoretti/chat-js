@@ -1,3 +1,4 @@
+import { applicationExportProbe } from "../../registry/test/application-exports";
 import { testBoardPluginSelections } from "./board/plugin-selection";
 import {
   verifyDesktopLifecycle,
@@ -620,7 +621,10 @@ it("creates a Board with Search and viewers and replays the worker and migration
     parseAgentRecipe(await Bun.file(nodePath.join(minimal, recipePath)).json())
       .selection.agent?.defaultTools
   ).toBe(false);
+  const probe = nodePath.join(minimal, "check-application-exports.ts");
+  await writeFile(probe, applicationExportProbe("board"));
   await run(minimal, ["bun", "run", "test:types"]);
+  await rm(probe);
   expect(
     await Bun.file(nodePath.join(minimal, "agent/channels/slack.ts")).exists()
   ).toBe(false);
