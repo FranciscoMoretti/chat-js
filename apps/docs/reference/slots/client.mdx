@@ -236,7 +236,7 @@ Throw `CreationRejectedError` from `@/lib/conversations/creation-contract` only 
 
 When you contribute to `ChatSuggestions`, it receives `sessionId`, `branchId`, native `events`, `lastMessage?: { role, metadata?: { turnId?: string } }`, `disabled`, and `onSelect`. It renders beneath the last editable message when transcript actions are available. Handle a missing `lastMessage`, `metadata`, or `turnId` without assuming completion identity. Your plugin owns completion matching, storage reads, and polling. The callback returns the selected text to core's existing send/compare flow.
 
-Follow-up Suggestions uses native EVE hooks for generation and the per-conversation cleanup callback for session-owned records. Its claim-before-generation rule and core usage accounting survive extraction; no new event bus or generic mutation wrapper is involved.
+Follow-up Suggestions uses native EVE hooks for generation and the per-conversation cleanup callback for session-owned records. The plugin claims each request before generation. Core records usage.
 
 ## Authentication and desktop navigation
 
@@ -252,4 +252,4 @@ Each slot accepts at most one implementation. The form uses a provider. Sign-out
 
 Default-export a client component from `auth/signed-out.tsx`. Chat passes the selected `Picker` component as a prop. Its props follow `TurnModelPickerProps` in `@/chatjs/core/chat/turn-model-picker`. The default picker renders nothing. Only one plugin may own this screen. Core renders it at the signed-out chat entrypoint. Without it, core redirects to `/login`.
 
-The screen owns its conversation state and policy. It can reuse core presentation components without making the account model picker or account conversation APIs depend on guest behavior. `EveComposer` is text-only by default. Account callers supply the optional `capabilities` object containing attachment state, selected tool, and tool-change callback; text-only screens do not create those states or mount upload controls.
+The screen owns its conversation state and policy. It can reuse core presentation components without making the account model picker or account conversation APIs depend on guest behavior. `EveComposer` is text-only by default. Account callers supply the optional `capabilities` object containing attachment state, selected tool, and tool-change callback. Text-only screens do not create those states or mount upload controls.
