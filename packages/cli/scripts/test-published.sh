@@ -159,3 +159,26 @@ for kind in board none; do
   '
 done
 echo "Published chat-js@$cli_version: Board and standalone self-hosted exports passed."
+
+# Run the authoring quickstart against the published pair in a consumer project.
+cd "$fixture_root"
+bunx "chat-js@$cli_version" registry init studio
+cd studio
+bun install --ignore-scripts
+REGISTRY_VERSION="$registry_version" node --input-type=module -e '
+  import assert from "node:assert/strict";
+  import { readFile } from "node:fs/promises";
+  const { devDependencies } = JSON.parse(await readFile("package.json", "utf8"));
+  assert.equal(devDependencies["@chat-js/registry"], process.env.REGISTRY_VERSION);
+  const registry = await import("@chat-js/registry");
+  for (const name of ["defineGatewayItem", "defineOpenAICompatibleGateway", "definePluginItem", "defineSandboxItem", "defineToolItem"]) {
+    assert.equal(typeof registry[name], "function", name);
+  }
+'
+bunx chat-js registry add gateway acme
+bunx chat-js registry add tool text-stats
+bunx chat-js registry add plugin docs-link
+bunx chat-js registry add sandbox shell
+bun run check
+bun run build
+echo "Published chat-js@$cli_version: registry authoring examples passed."

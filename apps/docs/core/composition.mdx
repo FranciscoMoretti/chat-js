@@ -31,7 +31,7 @@ Next.js discovers routes under `app/`. EVE discovers native hooks under `agent/h
 | Server | The app calls a typed callback at a defined point, such as after saving a record. |
 | EVE worker | A native hook handles an event in the agent’s execution. EVE discovers the hook in `agent/hooks/`. |
 
-When you design a slot, define its [composition rules](/reference/plugin-api#slot-contracts) and what the application does when no plugin is installed.
+When you design a slot, define its [composition rules](/reference/slots/server#slot-contracts) and what the application does when no plugin is installed.
 
 - **Contribute.** Several extensions can add behavior. Specify the order and what happens if one fails.
 - **Provide.** One extension supplies an implementation. Define the default when the slot is empty.
@@ -50,7 +50,7 @@ When you [build a plugin](/plugins/build), start with the slot you need. Find it
 [AI Titles](/plugins/ai-titles) suggests a title when you start a chat. The plugin decides how to generate the title. Chat decides when to ask for one and whether to save it.
 
 1. **Convention.** The CLI discovers the default export of `chatjs/plugins/ai-titles/conversation/lifecycle.ts` and registers the plugin’s callbacks.
-2. **Slot.** Once the chat is saved, Chat invokes [`afterCreate`](/reference/plugin-api#after-creation) with a `title` object for that conversation.
+2. **Slot.** Once the chat is saved, Chat invokes [`afterCreate`](/reference/slots/server#after-creation) with a `title` object for that conversation.
 3. **API.** The plugin checks `await title.isPending()` before asking the model for a suggestion. It then calls `await title.suggest(text)`. Chat checks ownership and title state again before writing. If you renamed the chat while the model was working, your title wins.
 
 The same plugin uses a different slot in [Board](/plugins/ai-titles#board-threads). Opening a thread renders the plugin’s `BoardThreadTitle` contribution. Board checks membership before the plugin generates a heading for that member. The original post stays unchanged.

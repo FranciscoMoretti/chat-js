@@ -5,6 +5,12 @@ description: "Look up ChatJS usage receipts, rendering, configuration, shared de
 
 Start with [Build a tool](/tools/build) for a working example and the [tool item API](/reference/registry/tool) for packaging options. For a single project, use [app-owned registrations](#native-services-and-custom-tools).
 
+| Runtime | Responsibility |
+| --- | --- |
+| EVE worker | Run the tool and enforce its approvals and model output policy. |
+| Application server | Validate access to files, record usage and resolve configured providers. |
+| Chat client | Display the validated result with an optional [custom renderer](/tools/rendering). |
+
 ## Native execution
 
 Every installed or custom tool uses EVE's `defineTool()`. EVE owns input validation, execution, approvals, and model-output policies. Use the shared receipt helper when your tool reports costs:

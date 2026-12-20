@@ -14,7 +14,7 @@ const pages = [
   { name: "project-structure", path: "/docs/project-structure" },
   {
     name: "file-conventions",
-    section: "Reference",
+    section: "Framework",
     path: "/docs/reference/file-conventions",
   },
   { name: "config-reference", path: "/docs/reference/config" },
@@ -42,14 +42,14 @@ const pages = [
   { name: "search-plugin", path: "/docs/plugins/search" },
   { name: "feedback-plugin", path: "/docs/plugins/feedback" },
   { name: "projects-plugin", path: "/docs/plugins/projects" },
-  { name: "threads", path: "/docs/threads" },
+  { name: "threads", section: "Packages", path: "/docs/threads" },
   { name: "database", path: "/docs/reference/database" },
   {
     name: "environment",
-    section: "Reference",
+    section: "Framework",
     path: "/docs/reference/env-vars",
   },
-  { name: "routing", section: "Reference", path: "/docs/reference/routing" },
+  { name: "routing", section: "Framework", path: "/docs/reference/routing" },
   { name: "storage", path: "/docs/storage" },
   { name: "custom-storage", path: "/docs/storage/build" },
   { name: "home", path: "/docs" },
@@ -59,7 +59,11 @@ const pages = [
   { name: "registry-tool-api", path: "/docs/reference/registry/tool" },
   { name: "registry-sandbox-api", path: "/docs/reference/registry/sandbox" },
   { name: "registry-plugin-api", path: "/docs/reference/registry/plugin" },
-  { name: "registry-manual", path: "/docs/reference/registry/manual" },
+  {
+    name: "registry-manual",
+    section: "Registry",
+    path: "/docs/registry/manual",
+  },
   { name: "tool-runtime", path: "/docs/reference/tool-runtime" },
   { name: "tool-overview", path: "/docs/tools/overview" },
   { name: "install-tool", path: "/docs/tools/install" },
@@ -86,7 +90,55 @@ const pages = [
   { name: "cli-add", path: "/docs/cli/add" },
   { name: "cli-setup", path: "/docs/cli/setup" },
   { name: "changelog", path: "/docs/changelog" },
-  { name: "cookbook", path: "/docs/cookbook" },
+  {
+    name: "testing",
+    section: "Development",
+    path: "/docs/development/testing",
+  },
+  {
+    name: "local-sign-in",
+    section: "Development",
+    path: "/docs/development/local-sign-in",
+  },
+  {
+    name: "tool-selection",
+    section: "Chat",
+    path: "/docs/core/tool-selection",
+  },
+  { name: "evaluations", section: "Agent", path: "/docs/core/evaluations" },
+  { name: "tool-rendering", section: "Tools", path: "/docs/tools/rendering" },
+  {
+    name: "chat-layout",
+    section: "Customization",
+    path: "/docs/customization/chat-layout",
+  },
+  {
+    name: "component-registries",
+    section: "Customization",
+    path: "/docs/customization/component-registries",
+  },
+  {
+    name: "integrations",
+    section: "Customization",
+    path: "/docs/customization/integrations",
+  },
+  { name: "cli-status", section: "CLI", path: "/docs/cli/status" },
+  { name: "cli-config", section: "CLI", path: "/docs/cli/config" },
+  {
+    name: "client-slots",
+    section: "Extension contracts",
+    path: "/docs/reference/slots/client",
+  },
+  {
+    name: "server-slots",
+    section: "Extension contracts",
+    path: "/docs/reference/slots/server",
+  },
+  {
+    name: "worker-slots",
+    section: "Extension contracts",
+    path: "/docs/reference/slots/worker",
+  },
   { name: "deployment", path: "/docs/deployment" },
   {
     name: "vercel-hosting",
@@ -189,7 +241,13 @@ const checkIntegrationNavigation = (
     ],
     Applications: ["Chat", "Board"],
     Gateways: ["Overview", "Providers", "Build a gateway"],
-    Tools: ["Overview", "Install a tool", "Available tools", "Build a tool"],
+    Tools: [
+      "Overview",
+      "Install a tool",
+      "Available tools",
+      "Custom Tool Rendering",
+      "Build a tool",
+    ],
     Plugins: [
       "Overview",
       "Install a plugin",
@@ -204,7 +262,16 @@ const checkIntegrationNavigation = (
       "Registry namespaces",
       "Create a registry",
       "Publish a registry",
+      "Manual shadcn packaging",
     ],
+    Development: ["Testing", "Local Sign-in"],
+    Reference: [
+      "CLI",
+      "Framework",
+      "Extension contracts",
+      "Registry authoring API",
+    ],
+    Packages: ["@chat-js/thread"],
   };
   for (const [name, labels] of Object.entries(order)) {
     const section = [...sections].find(
@@ -232,10 +299,7 @@ const checkActiveSection = (source: Document, page: (typeof pages)[number]) => {
   const isItem = !["overview", "install", "using-plugins", "build"].includes(
     entry
   );
-  if (
-    page.path.startsWith("/docs/reference/registry/") &&
-    page.name !== "registry-manual"
-  ) {
+  if (page.path.startsWith("/docs/reference/registry/")) {
     expect(section).toBe("Registry authoring API");
   } else if ("section" in page) {
     expect(section).toBe(page.section);
@@ -321,8 +385,9 @@ for (const page of pages) {
       "Registry",
       "Customization",
       "Deployment",
-      "Guides",
+      "Development",
       "Reference",
+      "Packages",
     ]);
 
     if (page.name === "home") {

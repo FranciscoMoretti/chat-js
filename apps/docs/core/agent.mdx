@@ -46,6 +46,8 @@ Check the agent root, diagnostics and installed capabilities. A ready worker can
 
 [Execution and approvals](/core/tool-calls) explains why an installed tool can be unavailable in a particular session and what happens when a call needs permission.
 
+For a repeatable check of the response, [write an evaluation](/core/evaluations).
+
 ## Workflow storage
 
 EVE persists execution state so a run can resume. The hosting choice determines where that state lives. Check the generated `HOSTING.md` at the project root for your deployment. For a self-hosted standalone worker, choose local disk or PostgreSQL with `--workflows` during creation. See [Deployment](/deployment) for web projects.

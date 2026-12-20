@@ -1,21 +1,29 @@
 ---
 title: setup
-description: "Check which installed ChatJS tools and plugins have the configuration they need, list missing requirements, and read the results as JSON."
+description: "Check configuration requirements for installed tools and plugins in Chat and Board, or inspect native EVE diagnostics in an agent-only project."
 ---
 
-From a generated app, run the CLI with Bun available on your path. The command invokes the app's `scripts/agent-status.ts` and reads its local environment.
+Run the command from a generated project with Bun on your path. It invokes the project's `scripts/agent-status.ts`.
 
 ```bash
-npx chat-js@beta setup
+npx chat-js@beta setup --json
 ```
 
-For each installed tool or plugin it inspects, the command reports whether required configuration is present and lists missing requirements. It exits with status 1 if any entry has incomplete configuration.
+| Option            | Purpose                                |
+| ----------------- | -------------------------------------- |
+| `-c, --cwd <cwd>` | Inspect a project in another directory |
+| `--json`          | Print the starter's report as JSON     |
 
-| Option            | Purpose                                  |
-| ----------------- | ---------------------------------------- |
-| `-c, --cwd <cwd>` | Inspect the app in another directory     |
-| `--json`          | Print the tool and plugin states as JSON |
+## Chat and Board
 
-A configured item can still need a connection or a live test. The JSON reports those states separately as `connection: "not-checked"` and `verification: "not-run"`.
+The report contains `tools` and `plugins` arrays. Each entry lists missing configuration. Exit status 1 indicates a failed check. The fields `connection: "not-checked"` and `verification: "not-run"` mean you still need to try the service.
 
-For full application environment validation, run `npm run check-env`. To apply migrations and prepare the EVE workflow database, run the app's `npm run setup` script. See the [Quickstart](/quickstart).
+If a Board project has no `scripts/agent-status.ts`, use `bun run check-env` for application validation. This includes the installed integrations and the app's database and authentication settings.
+
+## Agent only
+
+The starter runs `eve info` and forwards `--json`. Read the worker's `status` and `diagnostics` to check discovery. A ready worker can still need channel credentials.
+
+## Prepare a web app
+
+Use `bun run setup` to apply migrations and prepare the workflow database. The CLI inspection command leaves the database unchanged. See the [Quickstart](/quickstart).

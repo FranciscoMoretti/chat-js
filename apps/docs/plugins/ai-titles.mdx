@@ -55,9 +55,9 @@ Use a model ID supported by your installed gateway. Your gateway supplies the de
 
 ## Customization
 
-Edit `chatjs/plugins/ai-titles/title-model.ts` to change the shared prompt or timeout. The default timeout is 15 seconds with no retries. The plugin checks `title.isPending()` and passes the model response to `title.suggest(text)`. Chat owns [normalization and the guarded update](/reference/plugin-api#after-creation). Generating a title does not change chat recency.
+Edit `chatjs/plugins/ai-titles/title-model.ts` to change the shared prompt or timeout. The default timeout is 15 seconds with no retries. The plugin checks `title.isPending()` and passes the model response to `title.suggest(text)`. Chat owns [normalization and the guarded update](/reference/slots/server#after-creation). Generating a title does not change chat recency.
 
-Chat owns fallback titles, manual rename, and title status. Without this plugin, your chats retain their fallback titles until you rename them. The callback runs as best-effort work after a response. See the [Plugin API](/reference/plugin-api).
+Chat owns fallback titles, manual rename, and title status. Without this plugin, your chats retain their fallback titles until you rename them. The callback runs as best-effort work after a response. See the [after-creation callbacks](/reference/slots/server#after-creation).
 
 ## Debug a title generation locally
 

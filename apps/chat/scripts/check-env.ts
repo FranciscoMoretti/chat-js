@@ -18,15 +18,13 @@ import {
 import { agentConfig } from "@/lib/agent-config";
 import { config } from "@/lib/config";
 import { databaseEnvOptions } from "@/lib/db/connection";
-import fs from "node:fs/promises";
 import { gatewayEnvRequirements } from "@/chatjs/providers/gateway-defaults";
 import { getEveRuntimeEnvOptions } from "@/lib/env-runtime-options";
 import { isPlaywrightTestEnvironment } from "@/lib/playwright-test-environment";
 import { config as loadEnvConfig } from "dotenv";
-import path from "node:path";
 import { resolveEveEnvironment } from "@/lib/eve/environment";
 import { z } from "zod";
-import { validatePluginEnvironment } from "./installed-environment-validation";
+import { inspectInstalledItems } from "./installed-environment-validation";
 
 loadEnvConfig({ path: ".env.local" });
 loadEnvConfig();
@@ -39,25 +37,7 @@ interface ValidationError {
 }
 
 const VALIDATION_FAILURE_EXIT_STATUS = 1;
-const MINIMUM_NONEMPTY_OPTION_COUNT = 1;
 const EMPTY_MISSING_REQUIREMENT_COUNT = 0;
-
-const projectRoot = path.resolve(import.meta.dirname, "..");
-const nonEmptyEnvironmentOptionSchema = z
-  .array(z.string())
-  .min(MINIMUM_NONEMPTY_OPTION_COUNT);
-const toolEnvironmentRequirementSchema = z.object({
-  description: z.string().optional(),
-  options: z
-    .array(nonEmptyEnvironmentOptionSchema)
-    .min(MINIMUM_NONEMPTY_OPTION_COUNT),
-  runtimeAuth: z.literal("vercel-oidc").optional(),
-});
-const toolEnvironmentSchema = z.object({
-  envRequirements: z.array(toolEnvironmentRequirementSchema).default([]),
-  requiresStorage: z.literal(true).optional(),
-  files: z.array(z.string()).default([]),
-});
 
 const validateGatewayKey = (
   env: Readonly<NodeJS.ProcessEnv>
@@ -126,94 +106,6 @@ const validateAuthentication = (
   }
 
   return errors;
-};
-
-const readInstalledItems = async (
-  directory: "chatjs/tools" | "chatjs/plugins"
-) => {
-  const toolsDir = path.join(projectRoot, directory);
-  const entries = await fs
-    .readdir(toolsDir, { withFileTypes: true })
-    .catch((error: unknown) => {
-      if (
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ENOENT"
-      ) {
-        return [];
-      }
-      throw error;
-    });
-  const items = await Promise.all(
-    entries.map(async (entry: Readonly<(typeof entries)[number]>) => {
-      if (!entry.isDirectory() || entry.name.startsWith("_")) {
-        return [];
-      }
-
-      const toolPath = path.join(
-        toolsDir,
-        entry.name,
-        directory === "chatjs/plugins" ? "plugin.json" : "chatjs.json"
-      );
-      try {
-        await fs.access(toolPath);
-      } catch {
-        return [];
-      }
-
-      const toolSource = await fs.readFile(toolPath, "utf-8");
-      const descriptor: unknown = JSON.parse(toolSource);
-      return [
-        {
-          name: entry.name,
-          directory,
-          definition: toolEnvironmentSchema.parse(descriptor),
-        },
-      ];
-    })
-  );
-  return items.flat();
-};
-
-const validateInstalledItem = async (
-  {
-    name,
-    directory,
-    definition,
-  }: Awaited<ReturnType<typeof readInstalledItems>>[number],
-  env: Readonly<NodeJS.ProcessEnv>
-): Promise<ValidationError[]> => {
-  const missingRequirements = definition.envRequirements.flatMap(
-    (toolEnvVar: RequirementInput) => {
-      const missing = getMissingRequirement(toolEnvVar, env);
-
-      if (typeof missing !== "string" || missing === "") {
-        return [];
-      }
-      return [
-        {
-          feature: `${directory === "chatjs/tools" ? "tools" : "plugins"}.${name}`,
-          missing: [missing],
-        },
-      ];
-    }
-  );
-  if (missingRequirements.length > 0 || directory === "chatjs/tools") {
-    return missingRequirements;
-  }
-  const invalid = await validatePluginEnvironment(
-    path.join(projectRoot, directory, name),
-    definition.files,
-    env
-  );
-  return invalid.length > 0
-    ? [
-        {
-          feature: `plugins.${name}`,
-          missing: invalid,
-        },
-      ]
-    : [];
 };
 
 const validateBaseUrl = (
@@ -298,25 +190,28 @@ const checkEnv = async (): Promise<void> => {
   }
 
   const configuredErrors = validateConfiguredEnvironment(env);
-  const groups = await Promise.all([
-    readInstalledItems("chatjs/tools"),
-    readInstalledItems("chatjs/plugins"),
+  const [tools, plugins] = await Promise.all([
+    inspectInstalledItems("chatjs/tools", env),
+    inspectInstalledItems("chatjs/plugins", env),
   ]);
-  const items = groups.flat();
-  const storageError = items.some(
-    ({ definition }) => definition.requiresStorage === true
+  const storageError = [...tools, ...plugins].some(
+    (item) => item.requiresStorage
   )
     ? validateStorage(env)
     : null;
-  const itemErrors = await Promise.all(
-    items.map(async (item) => await validateInstalledItem(item, env))
-  );
   const errors = [
     ...configuredErrors,
     ...validateAuthentication(env),
     ...(storageError ? [storageError] : []),
-    ...itemErrors.flat(),
-  ];
+    ...tools.map(({ name, missing }) => ({
+      feature: `tools.${name}`,
+      missing,
+    })),
+    ...plugins.map(({ name, missing }) => ({
+      feature: `plugins.${name}`,
+      missing,
+    })),
+  ].filter(({ missing }) => missing.length > 0);
 
   if (reportEnvironmentFailure(errors)) {
     process.exit(VALIDATION_FAILURE_EXIT_STATUS);

@@ -15,7 +15,7 @@ Run this command in your ChatJS app:
 bunx chat-js@beta add projects
 ```
 
-The CLI registers the server router, sidebar UI, project routes, and native EVE hooks. Projects provides [project selection](/reference/plugin-api#projects-creation-and-recovery) through `conversation/projects.ts`.
+The CLI registers the server router, sidebar UI, project routes, and native EVE hooks. Projects provides [project selection](/reference/slots/server#projects-creation-and-recovery) through `conversation/projects.ts`.
 
 ### Migrate the database
 
@@ -65,4 +65,4 @@ Creation validates ownership and inserts membership in the same transaction as t
 
 Edit `chatjs/plugins/projects/` for the implementation. Route adapters live in `app/(chat)/project/`, with native adapters in `agent/hooks/` and `agent/instructions/`.
 
-The plugin contributes the `project` tRPC router, history filtering, navigation links, sidebar content, chat actions, and breadcrumbs. See the [Plugin API](/reference/plugin-api) for lifecycle and UI contracts.
+The plugin contributes the `project` tRPC router, history filtering, navigation links, sidebar content, chat actions, and breadcrumbs. See [server slots](/reference/slots/server) and [client slots](/reference/slots/client).

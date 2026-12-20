@@ -7,7 +7,7 @@ Create a plugin called `docs-link`. It adds a link to Chat’s sidebar through t
 
 ## Scaffold the plugin
 
-Use Bun and Node.js 24 with the next paired CLI and registry release. If you already [created a registry](/registry/create), run only the last command from its root.
+Use Bun and Node.js 24. If you already [created a registry](/registry/create), run only the last command from its root.
 
 ```bash
 bunx chat-js@beta registry init studio
@@ -28,9 +28,9 @@ Use [conventions, slots and APIs](/core/composition) to decide what to add.
 
 Keep optional behavior in your item. The host should work with the plugin absent. Use the context supplied by the slot and documented application APIs. Avoid importing `chatjs/generated/` or checking whether your own plugin is installed. Registration controls whether the app calls you. Keep credential validation and access checks at the point of use.
 
-If the feature writes durable results, test a conversation before installation, after removal and after reinstall. For example, [dynamic tool results](/reference/plugin-api#dynamic-tool-results) let a connector customize its presentation while Chat can still display saved output without the connector.
+If the feature writes durable results, test a conversation before installation, after removal and after reinstall. For example, [dynamic tool results](/reference/slots/client#dynamic-tool-results) let a connector customize its presentation while Chat can still display saved output without the connector.
 
-For a server slot such as `afterCreate`, ship `src/conversation/lifecycle.ts` and use the documented [server APIs](/reference/plugin-api#host-services) for ownership and model access. Keep feature-specific queries and prompts in ordinary helper files.
+For a server slot such as `afterCreate`, ship `src/conversation/lifecycle.ts` and use the documented [server APIs](/reference/slots/server#host-services) for ownership and model access. Keep feature-specific queries and prompts in ordinary helper files.
 
 ## Choose the app
 
@@ -72,7 +72,7 @@ export const appUi = definePlugin({
 });
 ```
 
-Keep the slot mounted when customizing the sidebar. You can move the mount into a new navigation component. See the [plugin runtime API](/reference/plugin-api) for slot props and server entry points.
+Keep the slot mounted when customizing the sidebar. You can move the mount into a new navigation component. See the [client slots](/reference/slots/client) for slot props and server entry points.
 
 ## Install and verify
 
@@ -253,7 +253,7 @@ Database schema paths must belong to `chatjs/plugins/<id>/`. Sync composes them 
 
 ## Package a plugin manually
 
-If you use the registry builder, skip to the [verification checklist](#verification-checklist). For a hand-authored shadcn registry, use the [manual registry index](/reference/registry/manual#define-the-index) as a template. Replace the entire `text-stats` item with your plugin. For a plugin named `my-plugin`, make these changes in `registry.json`.
+If you use the registry builder, skip to the [verification checklist](#verification-checklist). For a hand-authored shadcn registry, use the [manual registry index](/registry/manual#define-the-index) as a template. Replace the entire `text-stats` item with your plugin. For a plugin named `my-plugin`, make these changes in `registry.json`.
 
 1. Set `name` to `my-plugin`, keep `type` as `registry:item`, and list your plugin's dependencies.
 2. Replace the tool files with your plugin files. Map `my-plugin/plugin.json` to `~/chatjs/plugins/my-plugin/plugin.json` and `my-plugin/app-ui.ts` to `~/chatjs/plugins/my-plugin/app-ui.ts`. Include every component imported by the UI entry point.

@@ -12,7 +12,9 @@ These instructions apply to `apps/docs/`.
 ## Information architecture
 
 - `core/`: user-facing concepts, behavior, expectations, and configuration.
-- `cookbook/`: implementation and modification recipes with concrete code paths.
+- Put task guides next to the feature they teach. Use `development/` for local workflows shared across starters. Separate independent packages from framework contracts.
+- Use the generated starter as the source of truth for commands and test scripts. Label starter-specific behavior. Keep maintainer workflows and copied application implementations out of user guides.
+- Describe available features from the released CLI and registry. Avoid relative release promises. Check CLI flags, plugin entries and authoring examples against their source before publishing.
 - `reference/`: exhaustive lookup material such as variables, schemas, and defaults.
 - Keep pages single-purpose and cross-link concepts, recipes, and references when readers need both.
 - Apply the third-app test to every page in the **Concepts** sidebar group. A developer building a different application with no optional plugins installed should be able to use the main explanation. Teach the shared decisions, contracts and defaults first. Keep starter comparisons and examples short and clearly labeled.

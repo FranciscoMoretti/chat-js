@@ -23,6 +23,12 @@ npx chat-js@beta create my-app
 
 Creation detects npm from its default `npm/` user-agent prefix. If you override npm's `user-agent` setting, preserve that prefix. An unrecognized launcher falls back to Bun and requires Bun to be installed.
 
+| Project | Common commands |
+| --- | --- |
+| All starters | `create`, `config`, `status` and [`setup`](/cli/setup) |
+| Chat and Board | `add` for web integrations, `remove` for plugins and `sync` for generated registrations |
+| Registry authors | [`registry`](/registry/create) to create, check and build items |
+
 <CardGroup cols={2}>
   <Card title="create" icon="rocket" href="/cli/create">
     Scaffold a new ChatJS application. Walks you through gateway, plugins, and
@@ -38,7 +44,7 @@ Creation detects npm from its default `npm/` user-agent prefix. If you override 
     Inspect plugin-owned files, local edits, and removal dependencies.
   </Card>
   <Card title="setup" icon="settings" href="/cli/setup">
-    Check the configuration of installed tools and plugins.
+    Inspect web integrations or run native EVE diagnostics.
   </Card>
   <Card title="sync" icon="refresh-cw" href="/cli/sync">
     Regenerate registrations after descriptor or direct shadcn changes.
@@ -51,4 +57,4 @@ Creation detects npm from its default `npm/` user-agent prefix. If you override 
   </Card>
 </CardGroup>
 
-The next CLI release adds `chat-js sponsors` to show the people and companies supporting ChatJS.
+Run `chat-js sponsors` to see the people and companies supporting ChatJS.

@@ -1,9 +1,5 @@
 #!/usr/bin/env bun
-import { readdir, readFile } from "node:fs/promises";
-import path from "node:path";
-import { z } from "zod";
-import { getMissingRequirement } from "../lib/config-requirements";
-import { validatePluginEnvironment } from "./installed-environment-validation";
+import { inspectInstalledItems } from "./installed-environment-validation";
 import { config as loadEnv } from "dotenv";
 import { toolRequirements } from "../chatjs/generated/tool-requirements";
 import { missingToolConfiguration } from "../lib/eve/tool-configuration";
@@ -11,81 +7,25 @@ import { missingToolConfiguration } from "../lib/eve/tool-configuration";
 loadEnv({ path: ".env.local", quiet: true });
 loadEnv({ quiet: true });
 
-const tools = Object.entries(toolRequirements).map(([name, definition]) => {
-  const missing = missingToolConfiguration(name);
-  return {
-    name,
-    capability: definition.id,
-    installation: "installed",
-    configuration: missing.length > 0 ? "incomplete" : "present",
-    connection: "not-checked",
-    verification: "not-run",
-    missing,
-  };
+const status = (name: string, missing: readonly string[]) => ({
+  name,
+  installation: "installed",
+  configuration: missing.length > 0 ? "incomplete" : "present",
+  connection: "not-checked",
+  verification: "not-run",
+  missing,
 });
-const descriptor = z.object({
-  id: z.string(),
-  envRequirements: z
-    .array(
-      z.object({
-        options: z.array(z.array(z.string())),
-        runtimeAuth: z.literal("vercel-oidc").optional(),
-      })
-    )
-    .default([]),
-  files: z.array(z.string()).default([]),
-});
-const directory = path.resolve(import.meta.dirname, "../chatjs/plugins");
-const entries = await readdir(directory, { withFileTypes: true });
-const pluginGroups = await Promise.all(
-  entries.map(async (entry) => {
-    if (!entry.isDirectory() || entry.name.startsWith("_")) {
-      return [];
-    }
-    const itemDirectory = path.join(directory, entry.name);
-    const source = await readFile(
-      path.join(itemDirectory, "plugin.json"),
-      "utf-8"
-    ).catch((error: unknown) => {
-      if (
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ENOENT"
-      ) {
-        return null;
-      }
-      throw error;
-    });
-    if (source === null) {
-      return [];
-    }
-    const definition = descriptor.parse(JSON.parse(source));
-    const missing = definition.envRequirements.flatMap((requirement) => {
-      const result = getMissingRequirement(requirement, process.env);
-      return result === null ? [] : [result];
-    });
-    if (missing.length === 0) {
-      missing.push(
-        ...(await validatePluginEnvironment(
-          itemDirectory,
-          definition.files,
-          process.env
-        ))
-      );
-    }
-    return [
-      {
-        name: definition.id,
-        installation: "installed",
-        configuration: missing.length > 0 ? "incomplete" : "present",
-        connection: "not-checked",
-        verification: "not-run",
-        missing,
-      },
-    ];
-  })
+const tools = Object.entries(toolRequirements).map(([name, definition]) => ({
+  ...status(name, missingToolConfiguration(name)),
+  capability: definition.id,
+}));
+const installedPlugins = await inspectInstalledItems(
+  "chatjs/plugins",
+  process.env
 );
-const plugins = pluginGroups.flat();
+const plugins = installedPlugins.map(({ name, missing }) =>
+  status(name, missing)
+);
 if (process.argv.includes("--json")) {
   console.log(JSON.stringify({ tools, plugins }, null, 2));
 } else {

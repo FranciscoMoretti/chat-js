@@ -68,4 +68,4 @@ To remove the plugin from an existing deployment, stop guest admission and drain
 
 The reference repository's migration 0022 removes the obsolete account-shaped guest tables. It refuses to run while those tables still own undeleted conversations. Purge those conversations using the previous release before upgrading. Current disposable guest tables and sessions retain their names and data.
 
-See the [Plugin API](/reference/plugin-api) for the signed-out screen, session profile, and cleanup contracts.
+See the contracts for the [signed-out screen](/reference/slots/client#signed-out-chat), [session profile](/reference/slots/worker#native-session-profiles) and [cleanup](/reference/slots/server#scheduled-cleanup).

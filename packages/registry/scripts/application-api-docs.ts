@@ -1,3 +1,4 @@
+import { nextHost } from "../../web/next-host";
 import {
   applicationContracts,
   boardContracts,
@@ -21,7 +22,8 @@ const sections = [
   ["Navigation and components", /^components\//u],
   ["Slot modules", /^integrations\//u],
 ] as const;
-export const renderApplicationIndex = (page: string) => {
+export const renderApplicationIndex = async (page: string) => {
+  const shared = await nextHost();
   const rows = new Map<string, string[]>();
   for (const [file, names] of Object.entries({
     ...applicationContracts,
@@ -34,14 +36,14 @@ export const renderApplicationIndex = (page: string) => {
     }
     const entries = rows.get(section) ?? [];
     const modulePath = file.replace(/\.tsx?$/u, "");
-    let access = "";
+    let access = shared.has(file) ? "Chat and Board" : "Chat";
     if (Object.hasOwn(toolContracts, file)) {
-      access = " (tools only)";
+      access = "Chat tools";
     } else if (Object.hasOwn(boardContracts, file)) {
-      access = " (Board only)";
+      access = "Board";
     }
     entries.push(
-      `| \`@/${modulePath}\`${access} | ${names.map((name) => `\`${name}\``).join(", ")} |`
+      `| \`@/${modulePath}\` | ${access} | ${names.map((name) => `\`${name}\``).join(", ")} |`
     );
     rows.set(section, entries);
   }
@@ -56,8 +58,8 @@ export const renderApplicationIndex = (page: string) => {
         [
           `## ${heading}`,
           "",
-          "| Import from | Named exports |",
-          "| --- | --- |",
+          "| Import from | Starter | Named exports |",
+          "| --- | --- | --- |",
           ...(rows.get(heading) ?? []),
         ].join("\n")
       )

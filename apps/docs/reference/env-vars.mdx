@@ -7,6 +7,14 @@ This reference covers the web starters. For an agent-only project, follow the ge
 
 In Chat and Board, start with the generated `.env.example` and copy local settings to `.env.local`. Core settings live in `lib/env-schema.ts`. Installed providers, tools, and plugins declare additional requirements. Run `npm run check-env` from your app to validate the combination.
 
+| Scope | Check |
+| --- | --- |
+| Chat and Board | [Core secrets](#required), [authentication](#authentication) and the selected [gateway](#ai-gateways) |
+| Board workspace | [Owner, backend and worker settings](/deployment/board) |
+| Chat with Guest Chat | [Trusted proxy settings](/plugins/guest-chat) when self-hosting behind a reverse proxy |
+| Chat with scheduled cleanup | [Cron authentication](#cron-job-secret) |
+| Installed capabilities | [Feature credentials](#features) and [local checks](/cli/setup) |
+
 <Callout type="note">
   Missing required variables will cause the build to fail immediately. Variables
   that are required only when a feature or gateway is enabled are validated
@@ -156,6 +164,14 @@ Installed registrations determine availability. You must configure `MCP_ENCRYPTI
 openssl rand -base64 32
 ```
 
+| Scope | Check |
+| --- | --- |
+| Chat and Board | [Core secrets](#required), [authentication](#authentication) and the selected [gateway](#ai-gateways) |
+| Board workspace | [Owner, backend and worker settings](/deployment/board) |
+| Chat with Guest Chat | [Trusted proxy settings](/plugins/guest-chat) when self-hosting behind a reverse proxy |
+| Chat with scheduled cleanup | [Cron authentication](#cron-job-secret) |
+| Installed capabilities | [Feature credentials](#features) and [local checks](/cli/setup) |
+
 <Callout type="note">
   The key must be exactly 44 characters (32 bytes encoded as base64). Changing
   this key after deployment will invalidate all stored MCP connector
@@ -191,6 +207,14 @@ The following credentials apply when choosing Vercel Sandbox:
 | `VERCEL_PROJECT_ID` | Self-hosted only | Your Vercel project ID (`prj_...`) |
 | `VERCEL_TOKEN` | Self-hosted only | Vercel API token with sandbox permissions |
 
+| Scope | Check |
+| --- | --- |
+| Chat and Board | [Core secrets](#required), [authentication](#authentication) and the selected [gateway](#ai-gateways) |
+| Board workspace | [Owner, backend and worker settings](/deployment/board) |
+| Chat with Guest Chat | [Trusted proxy settings](/plugins/guest-chat) when self-hosting behind a reverse proxy |
+| Chat with scheduled cleanup | [Cron authentication](#cron-job-secret) |
+| Installed capabilities | [Feature credentials](#features) and [local checks](/cli/setup) |
+
 <Callout type="note">
   On Vercel deployments, sandbox authentication happens automatically via OIDC,
   so no additional variables are needed. Set `VERCEL_TEAM_ID`,
@@ -205,7 +229,7 @@ The following credentials apply when choosing Vercel Sandbox:
 | Variable | Description |
 | --- | --- |
 | `EVE_GATEWAY_SECRET` | **Required.** Private credential used between ChatJS and EVE. Generate independently from `AUTH_SECRET` with `openssl rand -base64 32`. Rotating `AUTH_SECRET` does not rotate this credential. |
-| `WORKFLOW_POSTGRES_URL` | **Local/self-hosted only.** Optional direct/session Postgres connection for registered-chat workflows. Defaults to `DATABASE_URL`. Never uses `DATABASE_MIGRATION_URL`. Unused on Vercel deployments. |
+| `WORKFLOW_POSTGRES_URL` | **Local/self-hosted only.** Optional direct/session Postgres connection for local EVE workflows. Defaults to `DATABASE_URL`. Never uses `DATABASE_MIGRATION_URL`. Unused on Vercel deployments. |
 | `EVE_INTERNAL_ORIGIN` | Optional application gateway origin serving `/eve/v1/*`. Defaults to `https://${VERCEL_URL}`, then the origin of `APP_URL` or `PLAYWRIGHT_TEST_BASE_URL`, then `http://localhost:${PORT}` (port 3000 by default). |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | Server-only deployment-protection bypass credential for calls to this Vercel project. Required when protection blocks internal EVE requests. |
 | `TRUSTED_CLIENT_IP_HEADER` | Optional self-hosted reverse-proxy header that contains one verified client IP. The proxy must overwrite any caller-provided value. Vercel uses its native trusted header. |

@@ -45,6 +45,18 @@ npx chat-js@beta config
 }
 ```
 
+An agent-only project returns a smaller object. For example, a worker using the default reasoning policy might print the following.
+
+```json
+{
+  "agentOptions": {
+    "model": "openai/gpt-5-mini",
+    "reasoning": "provider-default",
+    "defaultTools": true
+  }
+}
+```
+
 Run from a different directory:
 
 ```bash

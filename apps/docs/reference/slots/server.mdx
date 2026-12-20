@@ -1,0 +1,243 @@
+---
+title: Server Slots
+description: "Check callback order, transaction boundaries, authorization, recovery and failure behavior for Chat lifecycle slots and web services."
+---
+
+Chat calls lifecycle contributions from `conversation/lifecycle.ts`. The callbacks below belong to Chat. Board plugins use the [Board server APIs](/reference/application-apis#board-server-access) for workspace access. The [entry table](/reference/plugin-api#entry-points) marks shared web entries.
+
+## Slot contracts
+
+The CLI orders installed contributions by plugin ID. Chat invokes the project provider first, then the lifecycle contributions. The app can change this order in `integrations/chat/server.ts`. An absent callback does nothing. A failed transaction callback stops the operation and rolls back its writes. Keep network calls outside those transactions.
+
+| Chat callback | Composition and authority |
+| --- | --- |
+| `resolveCreationChatId` | Under the owner lock, before reservation or replay, return an existing chat ID or `undefined`. Two claims fail the request. |
+| `onCreate` | Run only for a new logical chat in the owner's reservation transaction. Verify membership before writing. |
+| `afterCreate` | Run once per request for the first bound root after the response. Recovery can repeat it. Check ownership again before writing. A manual title wins. |
+| `afterBranch` | Run for each bound fork, including comparisons. Recovery can repeat it. Leave the root title alone. |
+| `historyFilter` | Combine restrictions with AND alongside the owner and cursor checks. Return `undefined` to add no restriction. |
+| `publicReadFilter` | Combine read grants with OR. The default denies public access. Chat still checks binding and resource access. A grant never authorizes writes. |
+| `links` | Supply links for a batch of authorized chat IDs. Unclaimed chats keep their normal routes. Two claims for one ID fail. |
+| `branchGroups` | Append groups for authorized operations. Duplicate group IDs and overlapping operation IDs fail. |
+| `onFenceConversations` | Update affected rows in the deletion transaction. Finalization can repeat the fence. |
+| `onDeleteConversations` | Remove dependent rows for the supplied branch and session IDs before tombstoning in the same transaction. |
+| `onDelete` | Delete logical chat data in the caller's transaction when its last session is removed. |
+
+Both after callbacks run outside the transaction. Chat logs each failure and continues with later contributions. For an override, a thrown error stops the operation. Only an explicit decline invokes the default.
+
+## Projects creation and recovery
+
+A plugin with any ID can provide project selection. Default-export a `ProjectSelection` from `conversation/projects.ts` with `onCreate`, `historyFilter` and `onDelete`, plus optional `links`. The CLI rejects a second provider. Register each callback once. Use `conversation/lifecycle.ts` for additional independent contributions.
+
+Core declares optional `projectId` fields in creation and history inputs. Supplying a project without a project selection provider fails explicitly. Forks cannot specify a new initial project because they share their source logical chat.
+
+`chat.onCreate({ tx, chatId, ownerId, projectId })` runs only when core inserts a new logical chat. Projects validates ownership under a lock and inserts membership using the supplied reservation transaction. Throwing rolls back both the chat reservation and membership. Keep external calls and native dispatch out of this callback.
+
+A retry checks the original message, attachments, model, tool selection, and source. It ignores a changed initial project choice and does not invoke the creation callback again. Moving a chat uses an explicit assignment mutation. Multiple model responses share their logical chat's membership.
+
+The full original request is retained for dispatch and recovery. Its browser storage scope contains only a key and label. Projects uses `project:<id>` to preserve existing saved drafts. Current membership is never used to reconstruct a pending request. Recovering a definitively rejected project request into New Chat preserves the message, tools, and models under a fresh operation ID without the rejected project selection.
+
+These are explicit core contracts. There is no registry of arbitrary creation fields or schema-merging protocol.
+
+Use `ownedChatForRoute(ownerId, routeId, "membership")` from `@/lib/db/owned-chats` to join membership by logical chat or branch ID. A creating or uncertain branch still counts during recovery. The `"bound"` mode requires a bound branch in the family. Use `updateOwnedChat` for changes. Derive the original draft scope with `projectCreationScope` from `@/lib/conversations/project-creation`.
+
+## After creation
+
+Implement `afterCreate({ ownerId, branchId, message, title })` in `conversation/lifecycle.ts` for optional work after a successful root creation response. It runs outside the creation transaction through Next.js `after`, using a bound conversation from the initial chat or response group. Forks do not invoke it.
+
+For a fork, `chat.afterBranch({ ownerId, branchId, sessionId })` runs for each bound candidate. Waiting, rejected and unresolved candidates receive no callback. A server contribution that coordinates creation itself should call `scheduleCreationEffects(ownerId, input, outcomes)` from `@/lib/conversations/creation-effects` once for the whole result. The normal Chat route already does this.
+
+Recovery requests may invoke the callback again. Make your contribution idempotent and recheck ownership and state before writing. Core catches each contribution's failure so later contributions still run. This callback does not guarantee durable execution. [AI Titles](/plugins/ai-titles) uses it for guarded title enrichment. Chat settles any pending fallback after all contributions finish. A plugin that cannot generate a title can return without writing a fallback.
+
+Chat binds these operations to the owner, branch and original fallback title of the current creation.
+
+| Operation | Result |
+| --- | --- |
+| `await title.isPending()` | Returns `true` while this bound chat still needs a title. Check before spending tokens. |
+| `await title.suggest(text)` | Chat normalizes and limits the suggestion to 40 characters. Returns `true` only if the database accepted it. |
+
+The write rechecks ownership, branch state, fallback text and pending status. An empty suggestion leaves the title pending. A manual rename wins even if its text matches the fallback. The first accepted suggestion wins across retries and competing contributions. Neither suggesting a title nor settling the fallback changes chat recency. See [AI Titles](/plugins/ai-titles) for an example.
+
+## Owner-scoped branch data
+
+On Chat, take `ownerId` from an authenticated session or trusted lifecycle context. Use `@/lib/db/owned-branches` in server or worker code. A public link grants no access. A branch ID identifies one exact branch, even when several branches share a logical chat.
+
+For a worker hook, check `isAccountSession(session)` from `@/lib/eve/session-identity` before handling account events. `resolveAccountBranch(session, signal)` from `@/lib/eve/account-branch` verifies the persisted initiator and resolves the root branch. A child cannot claim its parent's creation reservation.
+
+For a transcript, call `readOwnedSnapshot({ ownerId, branchId, sessionId, timeoutMs })` from `@/lib/conversations/owned-snapshot`. Supply the expected session when known. The operation verifies the binding before and after worker I/O. It returns `null` for a missing or changed binding and throws on transport failure. Before saving derived data, recheck the session under the write lock.
+
+**For chat titles**, use the projections from `@/lib/db/owned-chats`. Both return `chatId`, `branchId`, `title` and `updatedAt` for the authenticated owner. Chats without a bound branch are excluded.
+
+| Operation | When to use it |
+| --- | --- |
+| `ownedChats(ownerId)` | Return one row per chat. A title match opens the active bound branch, falling back to the oldest bound branch with ID as the tie-breaker. |
+| `ownedChatBranches(ownerId)` | Return one row per bound branch. Join on `branchId` so a message match or gallery image opens the branch where it appeared. |
+
+Keep ranking, highlighting and pagination in the feature query. Import core tables only in schema files for foreign keys to `eveChat`, `eveConversation` or `user`.
+
+**For reads**, join `ownedBranches(ownerId)` in your query. It exposes only `branchId`, `chatId`, `createdAt` and nullable `sessionId`. Keep filtering, pagination and feature data in your plugin. The same projection works in a subquery for a single-statement update. For example, Feedback reads votes in one statement.
+
+```ts
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db/client";
+import { ownedBranches } from "@/lib/db/owned-branches";
+import { eveVote } from "./feedback-schema";
+
+export function readVotes(ownerId: string, branchId: string) {
+  const branches = ownedBranches(ownerId);
+  return db
+    .select({ messageId: eveVote.messageId, isUpvoted: eveVote.isUpvoted })
+    .from(eveVote)
+    .innerJoin(branches, eq(branches.branchId, eveVote.branchId))
+    .where(eq(branches.branchId, branchId));
+}
+```
+
+**For writes that require a check and a separate mutation**, use `withOwnedBranch(target, callback)`. The callback receives `{ tx, branchId, chatId, sessionId, referencedFileKeys }`. Use `tx` for every database operation in the callback. An unavailable branch returns `null` without calling it. Returning normally commits, including when you return `null`. Throw to roll back. Finish remote work outside the transaction. This operation leaves chat recency unchanged.
+
+| Target | Coordination | Example |
+| --- | --- | --- |
+| `{ ownerId, branchId, lock: "family" }` | Acquire the owner's cleanup lock before checking the branch | Save a vote after validating an assistant message |
+| `{ ownerId, branchId, lock: "share" }` | Hold a shared lock on the branch while checking related rows | Save only images whose files still belong to this branch |
+| `{ ownerId, branchId, lock: "update" }` | Lock one exact branch against concurrent writers | Index search chunks before cleanup can delete the branch |
+| `{ ownerId, sessionId, lock: "update" }` | Lock the session's branch for an exclusive claim | Insert a unique completion claim before generating suggestions |
+
+**To check file references**, call `await referencedFileKeys(keys)` inside the callback. You get a `ReadonlySet<string>` containing only the supplied keys referenced by this owner and branch. Image Gallery uses it to filter file-backed images before inserting them with `tx`. An empty input skips the query. This check does not grant download access or guarantee that a file is still active.
+
+**Before a branch exists**, use `withConversationWrite(ownerId, async (tx) => …)` for reservations or changes spanning multiple branches. It acquires the same owner lock as deletion before calling you. Returning commits and throwing rolls back. Use the supplied transaction and keep network calls outside it. The lock coordinates writes. You still need to filter plugin rows by owner and verify a fork source against `ownedBranches(ownerId)`. If a lifecycle callback already supplies a transaction under that lock, use it directly.
+
+**When replaying a saved operation**, join `retiredBranches(ownerId)` in the statement that reads or updates your feature. It exposes only `branchId` and `operationId` for deleting and deleted branches. Parallel Responses checks the source and all candidate operations, even when deletion happened while the plugin was uninstalled. Absence from this projection never proves that a branch is accessible.
+
+Keep foreign keys and feature queries in the plugin. Prefer a documented operation when the app owns the decision. The ownership checker classifies imports. It cannot authorize a caller or sandbox installed code.
+
+## Maintenance commands
+
+Place operator scripts in `chatjs/plugins/<id>/commands/*.ts`. Run them explicitly with a TypeScript runner, as in [Search backfill](/plugins/search). They have no automatic registration or web route.
+
+To enumerate Chat branches, declare `@chatjs/conversation-maintenance` in your registry dependencies and import `scanBoundConversations` from `@/chatjs/integrations/chat/conversation-maintenance` in a command. The async iterator pages through bound branches across all owners and yields `{ ownerId, branchId, sessionId }` without message content. A binding can change during the scan. Verify the exact session with `readOwnedSnapshot` and again under the write lock. Make processing safe to repeat.
+
+Run this only with trusted operator credentials. Static import checks restrict commands and the scanner to command code. Never expose them to routers, client code or worker hooks. These checks cannot isolate arbitrary code with database credentials.
+
+## Explicit chat mutations
+
+Use `updateOwnedChat` from `@/lib/db/update-owned-chat` for existing-chat metadata changes. Core resolves a logical chat or legacy conversation ID, verifies ownership and a bound session, and holds the family lock used by deletion. Unavailable chats return `null` before the callback runs.
+
+```ts
+import { eq } from "drizzle-orm";
+import { updateOwnedChat } from "@/lib/db/update-owned-chat";
+import { eveChatProject as membership } from "@/chatjs/plugins/projects/db/project-schema";
+
+// Call from a protected procedure with the authenticated user's ID.
+export function clearProject(ownerId: string, chatId: string) {
+  return updateOwnedChat({ ownerId, chatId }, async ({ tx, chatId }) => {
+    await tx.delete(membership).where(eq(membership.chatId, chatId));
+    return { chatId };
+  });
+}
+```
+
+Use the supplied transaction for plugin validation and writes. A successful result updates the chat timestamp. Return `null` before writing when validation rejects the mutation. Throw on failure to roll back the transaction. Projects owns the project validation and membership writes.
+
+This helper is for logical-chat metadata. Conversation-specific operations that must not touch the chat timestamp need their own appropriate access contract.
+
+## History and navigation
+
+Use `listConversationHistory(ownerId, projectId?)` from `@/lib/db/conversation-history` for the initial page. Supply the authenticated owner on the server. Projects verifies project access before loading the workspace. Keep that same owner and project scope when calling `useConversationHistory` and rendering `ConversationList` from `@/components/eve/eve-history-list`. The cursor includes pinned state, timestamp and ID.
+
+`chat.historyFilter(input, surface, chat)` returns a Drizzle SQL restriction or `undefined`. The last argument supplies `chat.chatId` and `chat.ownerId` as typed SQL expressions for the current history row. Use both when correlating a membership subquery. They represent columns in the outer query and cannot be used as session credentials. Core combines it with ownership, search, and cursor predicates before ordering and limiting. Projects excludes assigned chats from the ordinary sidebar and filters project pages by `projectId`. Search can include all chats.
+
+`chat.links(ownerId, chatIds)` returns batched `{ href, parentHref }` entries for authorized chats. Core uses them for history links and navigation after deletion. Ordinary chats use `/chat/<id>` and `/`. Two plugins claiming navigation for the same chat throw rather than depending on installation order.
+
+History predicates combine with AND. Return `undefined` when your restriction does not apply. Filtering an already-fetched page breaks pagination.
+
+## Public reads
+
+`chat.publicReadFilter()` returns a Drizzle predicate over the core conversation table. Installed predicates combine with OR. With no contribution, the result is false. File and document readers combine this grant with ownership, bound state, and their resource-specific checks. This contribution never grants write or workspace access.
+
+[Sharing](/plugins/sharing) contributes `publicBranchFilter` from `@/lib/db/branch-visibility`. Use `getBranchVisibility(ownerId, branchId)` and `setBranchVisibility(ownerId, branchId, visibility)` from that module for the owner’s bound branch. Both return `undefined` when unavailable. The public route uses `readSharedTranscript`, which rechecks the grant, visibility, owner and session after fetching messages. Chat resets visibility during deletion.
+
+Client actions receive the logical chat `id` and, when available, the exact `branchId`. Use the latter for branch-specific sharing. Header menus omit it when there is no transcript to share. Plugin actions own their dialogs and preserve the menu while a dialog is open.
+
+## Deletion
+
+| Callback | When it runs | Typical data |
+| --- | --- | --- |
+| `onDeleteConversations(tx, { branchIds, sessionIds })` | Before selected conversations are tombstoned | Feedback votes and session-owned suggestions |
+| `onDelete(tx, chatId)` | When the final session of a logical chat is deleted | Project membership |
+
+Both callbacks run inside the core deletion transaction under its lifecycle lock. A failure rolls back database cleanup. Use the supplied transaction. Removing a project detaches its chats without deleting their sessions.
+
+## Usage billing
+
+Default-export a `UsageBilling` object from `billing.ts`. Sync allows at most one billing contributor. The generated `installed-billing.ts` contains only the typed `installedBilling` adapter list. App-owned `integrations/billing.ts` selects the policy with `composeBilling`. Callers use `billing.canSpend(ownerId)` and the optional `billing.debit`. Without an adapter, admission resolves to `true`, debit is absent, and core leaves receipts uncharged.
+
+`canSpend(ownerId)` checks admission; it does not reserve funds. `debit(tx, { ownerId, cents })` applies a positive whole-cent debit using the supplied transaction. Core has already locked the registered owner, deduplicated evidence, and calculated the unpaid rounded turn total. A failure rolls back the receipt, debit, and settlement marker together. Do not open another transaction or call external services from `debit`.
+
+Core owns durable usage evidence, per-turn rounding, `chargedCents`, and reconciliation. The plugin owns balance storage and spending policy. Guest Chat sessions do not enter account usage billing. Locking the core user row keeps receipt ingestion serialized even when no billing table exists.
+
+The [Credits plugin](/plugins/credits) uses this contract. Native EVE imports the billing entry directly; keep routers and Next.js request helpers in the server entry. Billing installation does not backfill old usage automatically; newly reconciled receipts can still settle an existing turn's unpaid total.
+
+## Scheduled cleanup
+
+Default-export a function matching `CleanupTask["run"]` from your plugin’s `cleanup.ts` and include the file in `plugin.json`. Sync registers the function under your plugin ID. For example, a sweep from Guest Chat appears as `guest-chat` in the cleanup report.
+
+A task returns `{ deletedCount, retiredCount?, pendingCount?, skipped }` for one bounded sweep. `deletedCount` reports payload deletion; optional `retiredCount` reports ended or expired sessions whose payloads remain under provider retention. Retirement is not proof of erasure. Counts must be nonnegative safe integers. Omit `pendingCount` only when the sweep has no remaining work. Skipped tasks, pending work, invalid counts, and errors make the job unsuccessful. Independent tasks still run, and responses contain safe error messages.
+
+The authenticated cron endpoint and hosted draining script consume this common result. Plugins own inventory and retry policy. Core retains the native deletion fences and purge verification for providers that support purge. Managed guest retention uses terminal-session evidence instead. The Vercel cron drains progressing batches within a time and batch budget; incomplete work remains retryable. The cleanup contribution does not add a scheduler framework.
+
+Default-export a zero-argument startup function from the plugin's `instrumentation.ts`. Next.js starts every installed registration even if another throws, and propagates failures. Guest Chat uses its startup function for development-only cleanup. Agent observability uses native EVE instrumentation under `agent/instrumentation/`.
+
+## Authentication provider
+
+Chat and Board accept one authentication provider. Without it, the app adds no auth plugins, origins or extra routes. See [client authentication](/reference/slots/client#authentication-and-desktop-navigation) for the form and sign-out handlers.
+
+In server code, import `getAccountUserId` from `@/lib/account-session`. Call it with the incoming request headers to get the signed-in account ID or `null`. Guest sessions grant no account access. Authentication failures propagate. Check resource ownership separately.
+
+```ts
+import { getAccountUserId } from "@/lib/account-session";
+
+export async function GET(request: Request) {
+  const userId = await getAccountUserId(request.headers);
+  if (userId === null) return new Response(null, { status: 401 });
+  return Response.json({ userId });
+}
+```
+
+For a sensitive handoff such as an OAuth callback, use `getAccountUserId(request.headers, { fresh: true })` to bypass the session cookie cache. Keep the authentication instance on the server.
+
+Default-export an authentication integration from `auth/provider.ts`. Core adds its Better Auth `plugins` and `trustedOrigins`, and consults `isAuthRoute(url)` before redirecting page requests. Match routes narrowly. This predicate lets unauthenticated visitors reach the page and keeps signed-in users on authentication handoff pages. It does not replace endpoint authentication or authorize data access.
+
+## Host services
+
+| Need | Contract |
+| --- | --- |
+| Upload an attachment | Validate the request and authenticate its owner first. `uploadOwnedAttachment` from `@/lib/eve/upload-attachment` reserves a fresh key and serializes the write with cleanup. Construct the draft using `draftAttachment` and `attachmentDigest` from `@/lib/eve/draft`. |
+| Publish or import a file | Declare `@chatjs/generated-files`. Use `eveGeneratedFileUploader` or `withConversationFile` from `@/chatjs/integrations/chat/generated-files`. Before opening a sandbox to publish an existing file, call `authorizeConversationFileAccess(context)` from the same module. It checks the current caller, initiator and root branch. Finish reading inside the `withConversationFile` callback to retain the deletion lock. `isFileStorageConfigured` from `@/lib/file-storage` checks adapter requirements without exposing provider settings. |
+| Check agent configuration | Call `assertAgentConfigured()` from `@/lib/eve/readiness` before a server batch. It checks configuration locally. Snapshot requests can still fail, so handle individual errors. |
+| Display a shared transcript | Call `readSharedTranscript(branchId, timeoutMs)` from `@/lib/conversations/shared-transcript`. It checks the public grant and returns projected messages. Treat `null` as unavailable. |
+| Stream page data | `makeQueryClient` from `@/trpc/query-client` creates an isolated cache with the host’s serialization settings. Dehydrate only the queries intended for that page. |
+| Discover remote tools | Verify the session and call `allowRemoteTools()` from `@/lib/eve/turn-tools`. Discovery requires a signed-in turn with automatic tool selection. |
+| Implement an EVE tool | `readToolImages` from `@/lib/eve/tool-image-context` reads turn image references. `toolResultToModelOutput` from `@/lib/eve/tool-model-output` projects metered results without billing metadata. `executeWithToolUsage` from `@/lib/eve/tool-usage` records tool costs and produces a receipt. These imports are reserved for tools. |
+
+Guest Chat and Sharing declare `@chatjs/chat-transcript` and render `ChatTranscript` with messages authorized for the viewer. Its adapter alone composes `ChatMessageList` from `@/components/chat/chat-message-list` in read-only mode and `TranscriptViewport` from `@/components/chat/transcript-viewport`. When customizing those components, preserve the scrolling container, message order, model labels, action visibility and trailing content such as the guest response indicator.
+
+Media integrations expose `readFile(key)` for editing uploaded or generated images. The server checks the current principal, session owner and active conversation reference before reading bytes. The tool must still validate the source URL.
+
+Reserve database operations, credentials and worker state for server code. Use `getBaseUrl` from `@/lib/url` for the configured public origin. A public interface only covers the named exports listed for its purpose.
+
+### Server and client access
+
+Use `eveOwnedProcedure` from `@/trpc/eve-owned-procedure` for authenticated reads. Use `eveMutationProcedure` for writes that also require a matching request origin. Derive the owner from `ctx.eveOwnerId` and still check access to the resource. On the server, `trpc`, `getQueryClient` and `HydrateClient` from `@/trpc/server` prefetch and hydrate page data. In client components, use `useTRPC` and `useTRPCClient` from `@/trpc/react`.
+
+For configuration diagnostics, `@/lib/config-requirements` provides `EnvRequirement`, `getMissingRequirement`, `isRequirementSatisfied` and `formatRequirementDescription`. For an explicit server failure, declare `@chatjs/required-credentials` and call `requireCredentials(id, requirements, env)` from `@/chatjs/integrations/setup/required-credentials`. Catch `MissingCredentialsError` to describe missing variables. Keep environment values on the server.
+
+### Model execution
+
+Use `modelRoles`, `languageModelSchema`, `imageModelSchema` and `videoModelSchema` from `@/lib/config-models` for gateway defaults and input shape. A valid ID still needs a runtime catalog check. Keep prompts, budgets and output rules in the feature.
+
+| Need | Server operation |
+| --- | --- |
+| Inspect a model | `loadEveModelDefinition` from `@/lib/eve/model-selection` resolves the enabled catalog entry. |
+| Run auxiliary text generation | `resolveAuxiliaryModel` from the same module constructs the gateway model for a direct call, including reasoning extraction when required. |
+| Configure an EVE session | `resolveEveModel` from the same module returns the session model and options. Guest Chat applies its own limits. |
+| Account for a model call | `resolveMeteredModel` from `@/lib/eve/model-accounting` wraps the session model with the ledger. Supply a trusted `ModelCallScope` from `@/lib/eve/model-ledger`. Avoid wrapping a metered call twice. |
