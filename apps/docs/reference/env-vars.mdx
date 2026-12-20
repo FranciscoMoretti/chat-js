@@ -3,7 +3,9 @@ title: Environment Variables
 description: "Look up the environment variables for application data, authentication, EVE workflows, and the gateway, storage, and plugins installed in your app."
 ---
 
-Use the generated `.env.example` for your installation. Core settings live in `lib/env-schema.ts`. Installed providers, tools, and plugins declare additional requirements. Run `npm run check-env` from your app to validate the combination.
+This reference covers the web starters. For an agent-only project, follow the generated `HOSTING.md` and use `.env` for local development.
+
+In Chat and Board, start with the generated `.env.example` and copy local settings to `.env.local`. Core settings live in `lib/env-schema.ts`. Installed providers, tools, and plugins declare additional requirements. Run `npm run check-env` from your app to validate the combination.
 
 <Callout type="note">
   Missing required variables will cause the build to fail immediately. Variables
@@ -13,7 +15,7 @@ Use the generated `.env.example` for your installation. Core settings live in `l
 
 ## Required
 
-These variables must be set for the EVE-backed application.
+Chat and Board require the following variables. For the additional workspace, backend and worker credentials in Board, see [Board operations](/deployment/board#deploy-and-check-readiness).
 
 | Variable | Description | How to get it |
 | --- | --- | --- |
@@ -208,7 +210,7 @@ The following credentials apply when choosing Vercel Sandbox:
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | Server-only deployment-protection bypass credential for calls to this Vercel project. Required when protection blocks internal EVE requests. |
 | `TRUSTED_CLIENT_IP_HEADER` | Optional self-hosted reverse-proxy header that contains one verified client IP. The proxy must overwrite any caller-provided value. Vercel uses its native trusted header. |
 
-`DATABASE_URL` stores application identity and metadata everywhere. Vercel Preview and Production use managed Workflow for EVE execution and transcripts. Local/self-hosted registered chats use `WORKFLOW_POSTGRES_URL` and require both schemas to be initialized. Disposable guest chats keep their isolated local backend during development. See the [database setup guide](/reference/database#eve-workflow-database).
+In Chat and Board, `DATABASE_URL` points to the database for accounts and application metadata. Vercel Preview and Production use managed Workflow for EVE execution and transcripts. Local/self-hosted registered chats use `WORKFLOW_POSTGRES_URL` and require both schemas to be initialized. See the [database setup guide](/reference/database#eve-workflow-database).
 
 Leave `EVE_INTERNAL_ORIGIN` unset for the integrated gateway. On Vercel it follows the exact deployment URL, even when OAuth uses a stable branch alias or `APP_URL`. Derived app/test URLs discard paths, queries, and fragments, but reject credentials and non-HTTP(S) schemes. Use HTTPS for remote gateways, including private-network workers. HTTP is allowed only for loopback hosts (`localhost`, `127.0.0.0/8`, and `[::1]`). If you previously used an internal HTTP worker, configure a TLS endpoint or a loopback gateway. An override must serve the `/eve/v1/*` mount and contain no path, query, or credentials. On protected Vercel deployments, the server forwards `VERCEL_AUTOMATION_BYPASS_SECRET` only when this origin exactly matches `https://${VERCEL_URL}` or `https://${VERCEL_BRANCH_URL}`. It does not forward the credential to other origins, including arbitrary custom domains. The EVE bearer credential and owner identity are still required.
 
@@ -216,7 +218,7 @@ Leave `EVE_INTERNAL_ORIGIN` unset for the integrated gateway. On Vercel it follo
 
 ### Cron Job Secret
 
-The scheduler calls `/api/cron/cleanup` with this secret. The job removes orphaned managed files and runs cleanup tasks contributed by installed plugins, including [guest session cleanup](/plugins/guest-chat).
+In Chat, the scheduler calls `/api/cron/cleanup` with this secret. The job removes orphaned managed files and runs cleanup tasks contributed by installed plugins, including [guest session cleanup](/plugins/guest-chat).
 
 | Variable      | Description                                                 |
 | ------------- | ----------------------------------------------------------- |

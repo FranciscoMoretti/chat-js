@@ -5,13 +5,15 @@ description: "Configure PostgreSQL connections for application data and EVE work
 
 ## Overview
 
-ChatJS uses **PostgreSQL** with **Drizzle ORM** for type-safe, schema-first database access. In your app, `lib/db/schema.ts` defines the core tables. Drizzle also reads the schemas contributed through `integrations/database.ts`, including tables owned by installed plugins.
+Chat and Board use **PostgreSQL** with **Drizzle ORM** for application data. A standalone agent has no application database. Its [workflow storage](/core/agent#workflow-storage) depends on your hosting selection.
+
+In your app, `lib/db/schema.ts` defines the core tables. Drizzle also reads the schemas contributed through `integrations/database.ts`, including tables owned by installed plugins.
 
 ---
 
 ## Set up your database
 
-The CLI installs the same Drizzle and Postgres.js code for every Postgres host. You do not select a database host during installation. Create your database with your host, then put its connection strings in `.env.local` at your generated app's root (or `apps/chat` when working in this repository).
+Selecting a [database provider](/cli/create#options) tailors the generated setup instructions. The web starters use the same Drizzle and Postgres.js code across providers. Create the database with your host and put its connection strings in `.env.local` at the root of your web app.
 
 | Host | Where to get the connection | Settings |
 | --- | --- | --- |
@@ -53,7 +55,7 @@ For [Supabase transaction pooling](https://supabase.com/docs/guides/database/pos
 
 ## EVE workflow database
 
-ChatJS uses `DATABASE_URL` for application records everywhere. Vercel deployments use managed Workflow automatically. Local/self-hosted registered chats use `WORKFLOW_POSTGRES_URL` when set, otherwise `DATABASE_URL`. `DATABASE_MIGRATION_URL` is never selected automatically for workflow runtime or setup. Application and workflow schemas can share one database. EVE requires a direct or session connection for its queue and `LISTEN` sessions; validation rejects known transaction-pooler endpoints. If the app uses transaction pooling, supply a direct/session connection with runtime credentials through `WORKFLOW_POSTGRES_URL`. Application pooling settings do not configure EVE's connection.
+The web starters use `DATABASE_URL` for application records. Vercel deployments use managed Workflow automatically. Local and self-hosted web apps use `WORKFLOW_POSTGRES_URL` when set, otherwise `DATABASE_URL`. `DATABASE_MIGRATION_URL` is never selected automatically for workflow runtime or setup. Application and workflow schemas can share one database. EVE requires a direct or session connection for its queue and `LISTEN` sessions; validation rejects known transaction-pooler endpoints. If the app uses transaction pooling, supply a direct/session connection with runtime credentials through `WORKFLOW_POSTGRES_URL`. Application pooling settings do not configure EVE's connection.
 
 ### Local workflow database
 
@@ -178,7 +180,7 @@ For a database from before the EVE-only baseline, back it up and provision a fre
 
 ### Guest balance removal in migration 0021
 
-If your app's migration history includes `0021_glorious_chameleon`, it removes four guest balance columns still used by older app and worker versions. An existing database that has not applied it requires a coordinated rollout. The migration runner blocks pending migrations until you explicitly pass `--coordinated`. An empty database can initialize normally, and the flag is unnecessary after 0021 has been applied.
+If your Chat project’s migration history includes `0021_glorious_chameleon`, it removes four guest balance columns still used by older app and worker versions. An existing database that has not applied it requires a coordinated rollout. The migration runner blocks pending migrations until you explicitly pass `--coordinated`. An empty database can initialize normally, and the flag is unnecessary after 0021 has been applied.
 
 Before applying 0021 to an existing database:
 

@@ -13,13 +13,19 @@ Choose **Chat** in the [app builder](https://www.chatjs.dev/create?ui=chat) or p
 2. Reload and open the conversation from the sidebar. Your messages and the answer should still be there.
 3. Edit your question or regenerate an answer. Switch between the alternatives to see how branches work. See [Conversations](/core/conversations).
 
+## Conversation ownership
+
+Chat links a signed-in account to its conversations. Each branch belongs to that account and has its own EVE session. When you follow a [conversation URL](/reference/routing), Chat checks your access to the selected branch before loading it. Copying the address from your browser does not grant another account access.
+
+The [Sharing plugin](/plugins/sharing) lets the owner publish a read-only view of a branch. [Guest Chat](/plugins/guest-chat) lets signed-out visitors start a separate, temporary conversation. Neither feature gives visitors access to your account history.
+
 ## Choose what users can do
 
 | If you want users to… | Choose |
 | --- | --- |
 | Find a previous answer or organize related work | [Search](/plugins/search), [Projects](/plugins/projects) and [AI Titles](/plugins/ai-titles) |
-| Choose a model or compare answers side by side | [Model Picker](/plugins/model-picker) or [Parallel Responses](/plugins/parallel-responses) |
-| Upload a PDF and ask questions about it | [Attachments](/plugins/attachments), durable file storage and a compatible model |
+| Choose a model or compare answers side by side | [Model selection](/core/model-selection) with a single picker or parallel responses |
+| Upload a PDF and ask questions about it | [Attachments](/plugins/attachments#chat), durable storage, a sandbox with persistent files and a compatible model |
 | Ask the agent to find sources | [Web Search](/tools/web-search) or [Deep Research](/tools/deep-research) |
 | Show someone a read-only conversation | [Sharing](/plugins/sharing) |
 | Use a desktop window with the same account | [Desktop](/plugins/desktop) |
@@ -28,6 +34,6 @@ Choose **Chat** in the [app builder](https://www.chatjs.dev/create?ui=chat) or p
 
 ## Customize your app
 
-The Next.js app owns navigation, the composer and the transcript. Edit the ordinary components in your project. Keep the [typed plugin mounts](/reference/plugin-api) in the layouts where you want future plugins to appear. For a walkthrough, see [Customize the chat layout](/cookbook/chat-layout).
+The Next.js app owns navigation, the composer and transcript rendering. EVE stores the messages. Edit the ordinary components in your project. Keep the [typed plugin mounts](/reference/plugin-api) in the layouts where you want future plugins to appear. For a walkthrough, see [Customize the chat layout](/cookbook/chat-layout).
 
-Use `app.config.ts` for app behavior and `agent.config.ts` for model choices. Your EVE agent runs tools and manages execution. [Execution and recovery](/core/execution) explains what happens when a browser disconnects before a turn finishes.
+Use `app.config.ts` for app behavior and `agent.config.ts` for model choices. Your EVE agent runs tools and manages execution. [Streaming and recovery](/core/execution) explains what happens when a browser disconnects before a turn finishes.

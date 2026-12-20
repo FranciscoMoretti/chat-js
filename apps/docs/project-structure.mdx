@@ -3,23 +3,32 @@ title: Project Structure
 description: "Find the source files for chat UI, agent behavior, routes, providers, and plugins. See which files to edit and which registrations the CLI generates."
 ---
 
-Paths on this page start at the root of your generated app. In the ChatJS repository, the reference app lives in `apps/chat/`.
+Paths start at the root of your generated project. Chat and Board include a Next.js app and one EVE worker. A standalone agent has the worker without the web app. In the monorepo the reference apps live in `apps/chat/` and `apps/board/`.
+
+Use [File conventions](/reference/file-conventions) to check which filenames and exports must stay in place. Use [Source ownership](/core/source-ownership) to decide where to keep your edits.
 
 ## Where to make a change
+
+Start with `agent/agent.ts` and `agent.config.ts` in any starter. For [instructions](/customization/prompts), check `agent/instructions.md` in a standalone project or `agent/instructions/` in a web project. The rest of this table covers web apps.
 
 | If you want to… | Start here |
 | --- | --- |
 | Change branding or OAuth providers | `app.config.ts` |
 | Change model defaults or agent behavior | `agent.config.ts`. See [Configuration](/core/configuration). |
 | Change tool approvals or worker wiring | `agent.config.ts` for policy and `agent/agent.ts` for wiring. EVE loads the channels, instructions, hooks, and tools under `agent/`. |
-| Change instructions for signed-in chats | `lib/ai/prompts.ts`, loaded by `agent/instructions/chat.ts`. See [Prompts](/customization/prompts). |
-| Adjust the transcript or composer layout | `components/chat/chat-conversation-screen.tsx`. See [Chat layout](/cookbook/chat-layout). |
+| Change instructions for signed-in chats | `lib/ai/prompts.ts`, loaded by `agent/instructions/chat.ts`. See [Instructions](/customization/prompts). |
+| Adjust the Chat transcript or composer layout | `components/chat/chat-conversation-screen.tsx`. See [Chat layout](/cookbook/chat-layout). |
+| Change Board threads and task controls | `components/board/thread.tsx` and `components/board/task.tsx` |
+| Change Board membership checks | `lib/workspace/access.ts` |
+| Change how Board events reach the agent | `lib/board/wake.ts` and `agent/channels/eve.ts` |
 | Change sign-in or session handling | `lib/auth.ts` on the server and `lib/auth-client.ts` in the browser. See [Authentication](/customization/authentication). |
 | Change an installed plugin or tool | `chatjs/plugins/<id>/` or `chatjs/tools/<id>/`. Put app-specific composition in `integrations/`. See [Source ownership](/core/source-ownership). |
 
 ## Routes and data
 
-The Next.js App Router keeps sign-in pages under `app/(auth)/` and the chat interface under `app/(chat)/`. Plugins can add routes to either the app or the API. See [URL routing](/reference/routing) for the public paths and their identifiers.
+Board serves the workspace under `app/board/`. See [Board operations](/deployment/board) for backend choices and worker setup.
+
+In Chat, the Next.js App Router keeps sign-in pages under `app/(auth)/` and the chat interface under `app/(chat)/`. Plugins can add routes to either the app or the API. See [URL routing](/reference/routing) for the public paths and their identifiers.
 
 | Directory | Responsibility |
 | --- | --- |
@@ -27,10 +36,11 @@ The Next.js App Router keeps sign-in pages under `app/(auth)/` and the chat inte
 | `app/api/agent-conversations/` | Manage application-owned conversation metadata |
 | `app/api/trpc/[trpc]/`, `trpc/` | Serve the composed tRPC routers |
 | `lib/db/` | Define the Drizzle schema, migrations, and queries for application data |
+| `lib/conversations/` | Handle conversation inputs, drafts, creation, recovery and authorized reads |
 | `lib/eve/` | Connect ChatJS ownership, branches, and lifecycle operations to native EVE sessions |
 | `lib/ai/` | Resolve the installed gateway and discover its models |
 
-EVE stores the transcript and execution state. ChatJS stores the identity and ownership records that let a signed-in user find and reopen a chat. See [Architecture](/core/architecture) for the request flow.
+EVE stores the transcript and execution state. ChatJS stores the identity and ownership records that let a signed-in user find and reopen a chat. See [Streaming and recovery](/core/execution) for the request flow.
 
 ## Installed and generated files
 
@@ -42,4 +52,4 @@ EVE stores the transcript and execution state. ChatJS stores the identity and ow
 | `chatjs/generated/` | Change the source descriptors and run [sync](/cli/sync) to regenerate registrations. |
 | `chatjs/installed-source.json` | Commit the receipt so the CLI can identify locally edited files on subsequent installs. |
 
-Use [status](/cli/status) to see which plugin owns a file.
+Use [status](/cli/status) to see which plugin owns a file. For example, Chat composes server contributions in `integrations/chat/server.ts`. The CLI writes the imports to `chatjs/generated/installed-chat.ts`. Edit the app module to change how it uses those contributions.

@@ -1,14 +1,14 @@
 ---
 title: Self-Hosted
-description: "Plan a self-hosted ChatJS deployment with PostgreSQL, file storage, and worker supervision, and review which lifecycle checks still need verification."
+description: "Plan a self-hosted Chat deployment with PostgreSQL, file storage and worker supervision. Review which lifecycle checks still need verification."
 ---
 
-ChatJS needs a Node 24+ Next.js server, EVE execution, PostgreSQL and persistent files for installed uploads/media. A platform supporting Next.js alone does not establish a working ChatJS deployment.
+This guide covers **Chat**. You need a Node.js 24+ Next.js server, an EVE worker and PostgreSQL. Add persistent storage for uploads or generated media. For other starters, see [Board operations](/deployment/board#deploy-and-check-readiness) or [standalone workflow storage](/core/agent#workflow-storage).
 
 <Callout type="warning">
   The profiles below are acceptance targets. Hosted deletion, guest retention,
-  restart/resume and provider resource cleanup need lifecycle evidence before a
-  profile is certified. Generated-app typechecks do not provide that evidence.
+  restart recovery and provider resource cleanup need lifecycle evidence before
+  a profile is certified. Generated-app typechecks do not provide that evidence.
 </Callout>
 
 ## Reference and candidate profiles
@@ -45,7 +45,7 @@ The repository’s [Render blueprint](https://github.com/FranciscoMoretti/chat-j
 
 ## Evidence required before certification
 
-Record the exact commit, dependency versions, generated selection, setup commands and environment variable names without secrets. For each representative profile, verify fresh installation and startup, OAuth, streaming/cancel/reload/resume, ownership isolation, selected tools and file access, deletion with retry/late-write fencing, guest expiration, and restart recovery.
+Record the exact commit, dependency versions, generated selection, setup commands and environment variable names without secrets. For each representative profile, verify fresh installation and startup, OAuth, streaming/cancel/reload/resume, ownership isolation, selected tools and file access, deletion with retry/late-write fencing, [guest expiration](/plugins/guest-chat) if installed, and restart recovery.
 
 Search must be replaceable in both directions for direct chat and research. Sandbox replacement must also work for native code execution and prove provider-owned cleanup. A hosted non-Vercel app that still calls Vercel Sandbox does not demonstrate an independent sandbox provider.
 

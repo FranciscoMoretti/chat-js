@@ -1,30 +1,35 @@
 ---
-title: Tool Calls & Approvals
-description: "Follow a tool call from availability and input validation through approval, execution, and rendering of the result in the chat transcript."
+title: Execution and Approvals
+description: "Follow an EVE tool call from discovery to authorization and learn how Chat presents approvals and completed results."
 ---
 
-Tools let a conversation perform operations such as search, document editing, and code execution. EVE runs the native tool definitions and records their results. ChatJS composes the available definitions and their client renderers.
+The EVE worker runs the tools available to a session. A user interface can present a request for approval, render progress or display a result. The agent can also use tools in a project with no web UI.
 
 ## Installation and availability
 
-Installing a tool adds its source and registration. Runtime availability also depends on its declared requirements, the session, and the selected model's capabilities. Installation alone does not make every tool available to every conversation. Guest Chat uses a fixed model without tools or files.
+Consider a tool that looks up an order. There are four separate questions.
 
-Tools have their own catalog and installation contract. [MCP](/plugins/mcp) is a plugin that connects external tools. Gateways, storage, and sandboxes provide infrastructure used by tools and the runtime.
+| Question | Where to check |
+| --- | --- |
+| Did the worker discover the tool? | Inspect the [native files and registrations](/reference/file-conventions) and run [EVE discovery](/core/agent#verify-the-worker). |
+| Can this turn use it? | Check the configuration, credentials, model capabilities and session policy. A tool may be available in one session and disabled in another. |
+| Does this call need approval? | The tool or connection policy can require a decision before execution. |
+| Can this caller read this order? | Validate the input and check the caller's current access to the requested record when the tool runs. |
 
-## Execution and rendering
-
-A tool call has validated input, execution, and a result. Server implementation stays separate from browser rendering so provider credentials do not enter the client bundle. Tool renderers display execution state and output in the conversation.
-
-See [Build a tool](/tools/build) for native definitions and renderers, or [Custom Tool Part](/cookbook/tool-part) for a rendering walkthrough.
+A model can select a tool and supply arguments. The application or service that owns the record still decides whether to disclose it.
 
 ## Approval
 
-A tool can require native approval before execution. The interface presents the request and sends the user's decision back to EVE. A chat message saying “yes” is not a substitute for the tool's approval receipt.
+EVE tracks the pending call and continuation. In Chat, the user makes a decision in the approval UI. A message saying “yes” does not create the approval receipt. [MCP](/plugins/mcp) applies each connector's approval policy to its external tools.
 
-EVE owns approval policies and continuation. MCP applies its connector approval policy to external tools. Application tools must recheck access to ChatJS-managed resources when execution resumes.
+Before requiring interactive approval, check how your client or channel will deliver a request and return the decision. [Board runs unattended](/core/board-tasks#what-the-agent-can-use), so it cannot prompt a user for approval.
 
-Approval does not replace authorization or input validation. The tool still checks the caller and the current resource when executing.
+Permissions can change while a call is waiting. If a user loses access to an order after requesting the lookup, the tool must recheck authorization when execution resumes.
 
-## Choose and extend tools
+## Execution and rendering
 
-Use [Installing Tools](/tools/install) to add a capability and [Explicit Tool Selection](/cookbook/explicit-tool-selection) to customize selection. See [Execution & Recovery](/core/execution) for cancellation and reconnecting.
+EVE records the tool result in the session. Chat can render a progress indicator, a file or a custom result using a separate client component. Keep provider credentials and protected data in the server implementation. A tool's result should be safe for its intended audience.
+
+A Board thread has its own [publication rules](/core/board-tasks#when-the-agent-replies). A tool completing in the agent session does not automatically post its output to the team.
+
+For a native tool, start with [Agent overview](/core/agent). For a ChatJS tool with an application renderer, see [Build a tool](/tools/build) and [Custom tool part](/cookbook/tool-part). See [Streaming and recovery](/core/execution) for what happens when the browser disconnects.

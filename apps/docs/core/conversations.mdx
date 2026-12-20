@@ -3,7 +3,7 @@ title: Conversations
 description: "Edit and regenerate messages, compare model replies across branches, and steer an active turn while its answer is streaming."
 ---
 
-A chat is the item you reopen from the sidebar. Within it, each branch has its own message history and native EVE session. The branches of an account chat share a workspace, including its sandbox files. [URL routing](/reference/routing) explains how ChatJS identifies the chat, branch, and session.
+In [Chat](/core/chat), a conversation is the item you reopen from the sidebar. Each branch has its own message history and native EVE session. The branches of an account chat share a workspace, including its sandbox files. [URL routing](/reference/routing) explains how Chat identifies the chat, branch and session. In [Board](/core/board-threads), each thread has its own session.
 
 ## Branching
 
@@ -38,6 +38,6 @@ Each model call records its own usage. The optional [Credits plugin](/plugins/cr
 
 ## Follow up while a reply is running
 
-In an account chat, send a clarification while the selected response is streaming to steer the active turn. ChatJS sends the follow-up to that branch using its active model. To compare models on a new turn, wait for the current turn to finish. See [Execution & Recovery](/core/execution) for interrupted sends and cancellation.
+In an account chat, send a clarification while the selected response is streaming to steer the active turn. ChatJS sends the follow-up to that branch using its active model. To compare models on a new turn, wait for the current turn to finish. See [Streaming and recovery](/core/execution) for interrupted sends and cancellation.
 
 For a separate AI SDK app that needs a message tree and concurrent runs, see the [standalone thread package](/threads).

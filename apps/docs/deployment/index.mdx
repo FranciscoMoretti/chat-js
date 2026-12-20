@@ -3,9 +3,15 @@ title: Deployment
 description: "Choose a hosting profile for ChatJS and configure application data, workflow execution, durable file storage, and the agent sandbox for that environment."
 ---
 
-Deploying ChatJS means running the web app and EVE conversation runtime with the services your installation needs. Start with a hosting guide, then configure the database, file storage, and sandboxes for that environment.
+Every project runs an EVE worker and needs somewhere to persist workflow state. Start with the generated `HOSTING.md`. It lists the services required by your starter, hosting target and installed capabilities.
 
-For a [Board workspace](/core/board), follow [Board operations](/deployment/board) alongside the hosting guide. Check the Board backend, private file storage, worker, scheduler and workspace owner before inviting teammates.
+## Choose your deployment
+
+| Starter | What to run |
+| --- | --- |
+| [Agent only](/core/agent#workflow-storage) | The worker and its channels. A self-hosted worker can use persistent local disk with one instance or PostgreSQL for workflows. |
+| [Chat](/core/chat) | The worker, Next.js app and PostgreSQL for accounts and conversation records. Follow a hosting guide below. |
+| [Board](/deployment/board) | The worker, Next.js app, PostgreSQL and the selected Board backend. Follow Board operations for worker credentials, scheduling and file storage. |
 
 ## Hosting
 
@@ -18,7 +24,7 @@ For a [Board workspace](/core/board), follow [Board operations](/deployment/boar
 
 | Service | What it provides | Setup |
 | --- | --- | --- |
-| Database | Application data and, for local or self-hosted execution, PostgreSQL workflow storage | [Database](/reference/database) |
+| Database | Web application data and workflow storage when you use PostgreSQL | [Database](/reference/database) |
 | File storage | Durable uploads and generated media for installed capabilities that need files | [File storage](/storage) |
 | Sandboxes | Code execution and persistent EVE session files when supported by the selected provider | [Sandboxes](/sandboxes) |
 
@@ -26,10 +32,10 @@ Choose these services independently of your hosting platform where their adapter
 
 ## Configure the environment
 
-Use the generated `.env.example` and installed descriptors to find the credentials required by your selections. Configure secrets in your hosting platform, check database connectivity, and apply reviewed migrations before serving traffic.
+Use the generated `.env.example` and installed descriptors to find the credentials required by your selections. Configure secrets on the host. If your project uses a database, verify connectivity and apply reviewed migrations before serving traffic.
 
 See [Environment variables](/reference/env-vars) for configuration details and your hosting guide for startup and operational requirements.
 
 ## AI services and optional capabilities
 
-Choose your [agent model](/customization/models). For Chat or Board, configure credentials for the installed [gateway](/gateways/overview). Install search and other model-facing capabilities from [Tools](/tools/overview), and app integrations from [Plugins](/plugins/overview). Their guides link to the runtime services they require.
+Choose your [agent model](/customization/models). For Chat or Board, configure credentials for the installed [gateway](/gateways/overview). For operations the model can call, see [Tools](/tools/overview). For web app features such as conversation search, see [Plugins](/plugins/overview). Their guides link to the runtime services they require.

@@ -1,25 +1,23 @@
 ---
 title: "Conventions, Slots and APIs"
-description: "See how Chat and the AI Titles plugin work together to name a conversation without overwriting a title you chose."
+description: "Understand how ChatJS discovers extensions, how applications invoke them, and how extensions interact with the application."
 ---
 
-When you add a plugin, **conventions** tell ChatJS where to find it. At runtime, your application calls the plugin through **slots**, and the plugin calls your application through **APIs**.
+**Conventions** define where code lives. **Slots** define where extensions contribute. **APIs** define what extensions can call.
 
 ```mermaid
 flowchart TD
     accTitle: How an application and a plugin interact
     accDescr: The application exposes APIs and calls slots. The plugin calls those APIs and contributes to those slots.
     app[Application] ---|exposes| apis[APIs]
-    app ---|calls| slots[Slots]
-    apis ---|calls| plugin[Plugin]
-    slots ---|contributes to| plugin
+    app ---|invokes| slots[Slots]
+    apis ---|called by| plugin[Plugin]
+    slots ---|filled by| plugin
 ```
-
-For example, [AI Titles](/plugins/ai-titles) suggests a title when you start a chat. Chat decides **when** to ask for a suggestion and **whether** it can still save the result. The plugin decides **how** to generate the title.
 
 ## Conventions
 
-**Where does my code go?** A convention specifies the file and export that a tool or runtime discovers. In an installed Chat app, the CLI looks for the default export of `chatjs/plugins/ai-titles/conversation/lifecycle.ts`. The plugin imports its title generator from an ordinary helper file. You can move that helper if you update its imports.
+**Where does my code go?** A convention specifies the file and export that a tool or runtime discovers. Keep the entry at its [documented path](/reference/file-conventions). You can move the helpers it imports if you update those imports.
 
 Next.js discovers routes under `app/`. EVE discovers native hooks under `agent/hooks/`. For [plugin entries](/reference/plugin-api#entry-points), the CLI writes the imports in `chatjs/generated/` during installation and sync. Keep your changes in the [authored source](/core/source-ownership).
 
@@ -27,24 +25,32 @@ Next.js discovers routes under `app/`. EVE discovers native hooks under `agent/h
 
 **When does the application call my code?** A slot is a named, typed extension point. The application supplies the context and decides how to combine contributions. Each runtime uses its own implementation.
 
-| Where | Slot | How you contribute |
-| --- | --- | --- |
-| React | `SidebarActions` | Bind a component with `slot()` in `app-ui.ts`. Pass a label, icon and action to the app’s renderer. |
-| Chat server | `afterCreate` | Supply a callback in `conversation/lifecycle.ts`. Chat calls it after a successful root creation. |
-| EVE worker | A native event such as `content.completed` | Register an event handler with EVE’s `defineHook` in `agent/hooks/`. |
+| Runtime | How a slot works |
+| --- | --- |
+| React | The app renders a slot in its layout. Plugins bind actions or components to it. The app controls how actions appear. |
+| Server | The app calls a typed callback at a defined point, such as after saving a record. |
+| EVE worker | A native hook handles an event in the agent’s execution. EVE discovers the hook in `agent/hooks/`. |
 
-Check the slot’s [composition rules](/reference/plugin-api#slot-contracts). Several plugins can contribute sidebar actions. Only one can provide the turn model picker. A submission override can decline a request so Chat handles it.
+When you design a slot, define its [composition rules](/reference/plugin-api#slot-contracts) and what the application does when no plugin is installed.
 
-Timing matters too. Projects uses `onCreate` to save membership in the same transaction as the chat. If that write fails, the transaction rolls back. AI Titles uses `afterCreate` so a failed model call leaves the chat available with its fallback title.
+- **Contribute.** Several extensions can add behavior. Specify the order and what happens if one fails.
+- **Provide.** One extension supplies an implementation. Define the default when the slot is empty.
+- **Override.** An extension can take over an operation. For a conditional override, run the application’s default only when the extension is absent or explicitly declines.
+
+For writes, state whether the callback runs inside a transaction or after it commits. That determines whether a failure can roll back the original change.
 
 ## APIs
 
 **What can my plugin call?** Use a [documented application export](/reference/application-apis) for an operation like resolving a model. When the app has already checked which resource you're working on, it can pass a narrower API through a slot.
 
-For example, Chat gives [AI Titles](/plugins/ai-titles) a `title` object in [`afterCreate`](/reference/plugin-api#after-creation).
-
-1. The plugin checks `await title.isPending()` before spending tokens.
-2. It asks the model for a suggestion.
-3. It calls `await title.suggest(text)`. Chat checks ownership and title state again as it writes. If you renamed the chat while the model was working, your title wins.
-
 When you [build a plugin](/plugins/build), start with the slot you need. Find its entry convention, then use the APIs available in that runtime. Declare optional shared code as a [registry dependency](/reference/registry/plugin#options) so it installs with its consumers.
+
+## Example
+
+[AI Titles](/plugins/ai-titles) suggests a title when you start a chat. The plugin decides how to generate the title. Chat decides when to ask for one and whether to save it.
+
+1. **Convention.** The CLI discovers the default export of `chatjs/plugins/ai-titles/conversation/lifecycle.ts` and registers the plugin’s callbacks.
+2. **Slot.** Once the chat is saved, Chat invokes [`afterCreate`](/reference/plugin-api#after-creation) with a `title` object for that conversation.
+3. **API.** The plugin checks `await title.isPending()` before asking the model for a suggestion. It then calls `await title.suggest(text)`. Chat checks ownership and title state again before writing. If you renamed the chat while the model was working, your title wins.
+
+The same plugin uses a different slot in [Board](/plugins/ai-titles#board-threads). Opening a thread renders the plugin’s `BoardThreadTitle` contribution. Board checks membership before the plugin generates a heading for that member. The original post stays unchanged.

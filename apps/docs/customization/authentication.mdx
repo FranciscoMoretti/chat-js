@@ -3,11 +3,19 @@ title: Authentication
 description: "Enable GitHub, Google, or Vercel sign-in for your ChatJS app, configure the provider credentials, and register the matching OAuth callback URLs."
 ---
 
-Account sign-in uses Better Auth. Configure the providers you want to offer, then supply their credentials. See [Identity & Access](/core/authentication) for sessions, ownership, and optional guest access.
+Chat and Board use Better Auth for account sign-in. Configure the providers you want to offer, then supply their credentials. See [Identity & Access](/core/authentication) for how sign-in relates to authorization.
+
+## Session lifecycle
+
+When you choose a sign-in provider, the app redirects you to that provider. After you approve access, the provider redirects back to `/api/auth/callback/[provider]`. Better Auth exchanges the authorization code, creates or updates your account in PostgreSQL and sets a signed HttpOnly session cookie.
+
+Outside development, the web starters can cache session data in a cookie for five minutes. In development they check the database and scope the cookie to the app origin and database so local checkouts can use separate sessions.
+
+The app still checks [conversation ownership](/core/chat#conversation-ownership) or [workspace membership](/core/board#workspace-membership). For temporary conversations without sign-in, see [Guest Chat](/plugins/guest-chat).
 
 ## Enabling Providers
 
-Toggle providers in `app.config.ts` under the `authentication` key:
+Update the `authentication` key in the existing default export of `app.config.ts`. Keep your other settings and the named `application` export.
 
 ```ts title="app.config.ts"
 import type { AppConfig } from "@/lib/web-config";

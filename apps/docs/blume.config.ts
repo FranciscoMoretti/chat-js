@@ -89,24 +89,43 @@ export default defineConfig({
           items: ["/", "/quickstart", "/project-structure", "/changelog"],
         },
         {
-          label: "Applications",
-          icon: "layout-grid",
-          collapsed: false,
-          items: ["/core/chat", "/core/board"],
-        },
-        {
           label: "Concepts",
           icon: "book-open",
           collapsed: true,
           items: [
             "/core/architecture",
+            "/core/applications-and-agents",
             "/core/composition",
             "/core/configuration",
             "/core/source-ownership",
-            "/core/conversations",
-            "/core/execution",
-            "/core/tool-calls",
+            "/core/data-and-persistence",
             "/core/authentication",
+          ],
+        },
+        {
+          label: "Applications",
+          icon: "layout-grid",
+          collapsed: false,
+          items: [
+            {
+              label: "Chat",
+              collapsed: true,
+              items: [
+                { label: "Overview", root: "/core/chat" },
+                "/core/conversations",
+                "/core/execution",
+                "/core/model-selection",
+              ],
+            },
+            {
+              label: "Board",
+              collapsed: true,
+              items: [
+                { label: "Overview", root: "/core/board" },
+                "/core/board-threads",
+                "/core/board-tasks",
+              ],
+            },
           ],
         },
         {
@@ -119,6 +138,7 @@ export default defineConfig({
             "/customization/models",
             "/core/reasoning",
             "/customization/prompts",
+            "/core/tool-calls",
           ],
         },
         {
@@ -292,6 +312,7 @@ export default defineConfig({
                 "/cli/remove",
               ],
             },
+            "/reference/file-conventions",
             "/reference/config",
             {
               label: "Registry authoring API",

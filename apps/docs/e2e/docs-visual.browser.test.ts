@@ -2,11 +2,30 @@ import { expect, test } from "vitest";
 import { takeSnapshot } from "@uiverify/vitest";
 
 const pages = [
-  { name: "app-chat", path: "/docs/core/chat" },
-  { name: "app-board", path: "/docs/core/board" },
-  { name: "board-operations", path: "/docs/deployment/board" },
-  { name: "agent", path: "/docs/core/agent" },
-  { name: "channels", path: "/docs/core/channels" },
+  { name: "app-chat", section: "Chat", path: "/docs/core/chat" },
+  { name: "app-board", section: "Board", path: "/docs/core/board" },
+  { name: "board-threads", section: "Board", path: "/docs/core/board-threads" },
+  { name: "board-tasks", section: "Board", path: "/docs/core/board-tasks" },
+  {
+    name: "model-selection",
+    section: "Chat",
+    path: "/docs/core/model-selection",
+  },
+  { name: "project-structure", path: "/docs/project-structure" },
+  {
+    name: "file-conventions",
+    section: "Reference",
+    path: "/docs/reference/file-conventions",
+  },
+  { name: "config-reference", path: "/docs/reference/config" },
+  { name: "application-apis", path: "/docs/reference/application-apis" },
+  {
+    name: "board-operations",
+    section: "Deployment",
+    path: "/docs/deployment/board",
+  },
+  { name: "agent", section: "Agent", path: "/docs/core/agent" },
+  { name: "channels", section: "Agent", path: "/docs/core/channels" },
   { name: "using-plugins", path: "/docs/plugins/using-plugins" },
   { name: "plugin-authoring", path: "/docs/plugins/build" },
   { name: "model-picker", path: "/docs/plugins/model-picker" },
@@ -25,6 +44,12 @@ const pages = [
   { name: "projects-plugin", path: "/docs/plugins/projects" },
   { name: "threads", path: "/docs/threads" },
   { name: "database", path: "/docs/reference/database" },
+  {
+    name: "environment",
+    section: "Reference",
+    path: "/docs/reference/env-vars",
+  },
+  { name: "routing", section: "Reference", path: "/docs/reference/routing" },
   { name: "storage", path: "/docs/storage" },
   { name: "custom-storage", path: "/docs/storage/build" },
   { name: "home", path: "/docs" },
@@ -48,7 +73,7 @@ const pages = [
   { name: "openrouter-gateway", path: "/docs/gateways/openrouter" },
   { name: "compatible-gateway", path: "/docs/gateways/openai-compatible" },
   { name: "litellm-gateway", path: "/docs/gateways/litellm" },
-  { name: "prompts", path: "/docs/customization/prompts" },
+  { name: "prompts", section: "Agent", path: "/docs/customization/prompts" },
   { name: "custom-gateway", path: "/docs/gateways/build" },
   { name: "tools", path: "/docs/tools/build" },
   { name: "namespaces", path: "/docs/registry/namespaces" },
@@ -57,31 +82,52 @@ const pages = [
   { name: "generate-video", path: "/docs/tools/generate-video" },
   { name: "quickstart", path: "/docs/quickstart" },
   { name: "cli", path: "/docs/cli" },
+  { name: "cli-create", path: "/docs/cli/create" },
   { name: "cli-add", path: "/docs/cli/add" },
   { name: "cli-setup", path: "/docs/cli/setup" },
   { name: "changelog", path: "/docs/changelog" },
   { name: "cookbook", path: "/docs/cookbook" },
   { name: "deployment", path: "/docs/deployment" },
+  {
+    name: "vercel-hosting",
+    section: "Hosting",
+    path: "/docs/deployment/vercel",
+  },
+  {
+    name: "docker-hosting",
+    section: "Hosting",
+    path: "/docs/deployment/docker",
+  },
+  {
+    name: "self-hosted",
+    section: "Hosting",
+    path: "/docs/deployment/self-hosted",
+  },
   { name: "sandboxes", path: "/docs/sandboxes" },
   { name: "web-search", path: "/docs/tools/web-search" },
   { name: "deep-research", path: "/docs/tools/deep-research" },
   { name: "code-execution", path: "/docs/tools/code-execution" },
   { name: "canvas", path: "/docs/tools/canvas" },
-  { name: "conversations", path: "/docs/core/conversations" },
+  { name: "conversations", section: "Chat", path: "/docs/core/conversations" },
   { name: "architecture", path: "/docs/core/architecture" },
+  {
+    name: "applications-and-agents",
+    path: "/docs/core/applications-and-agents",
+  },
+  { name: "data-and-persistence", path: "/docs/core/data-and-persistence" },
   { name: "composition", path: "/docs/core/composition" },
   { name: "configuration", path: "/docs/core/configuration" },
   { name: "source-ownership", path: "/docs/core/source-ownership" },
-  { name: "execution", path: "/docs/core/execution" },
-  { name: "tool-calls", path: "/docs/core/tool-calls" },
+  { name: "execution", section: "Chat", path: "/docs/core/execution" },
+  { name: "tool-calls", section: "Agent", path: "/docs/core/tool-calls" },
   { name: "identity", path: "/docs/core/authentication" },
   { name: "authentication", path: "/docs/customization/authentication" },
-  { name: "models", path: "/docs/customization/models" },
+  { name: "models", section: "Agent", path: "/docs/customization/models" },
   { name: "credits", path: "/docs/plugins/credits" },
   { name: "desktop-distribution", path: "/docs/deployment/desktop" },
   { name: "cli-sync", path: "/docs/cli/sync" },
   { name: "cli-remove", path: "/docs/cli/remove" },
-  { name: "reasoning", path: "/docs/core/reasoning" },
+  { name: "reasoning", section: "Agent", path: "/docs/core/reasoning" },
 ] as const;
 
 const capturePage = async (name: string) => {
@@ -132,6 +178,15 @@ const checkIntegrationNavigation = (
   sections: NodeListOf<HTMLDetailsElement>
 ) => {
   const order = {
+    Concepts: [
+      "Architecture",
+      "Applications and Agents",
+      "Conventions, Slots and APIs",
+      "Installation and Configuration",
+      "Source Ownership",
+      "Data and Persistence",
+      "Identity & Access",
+    ],
     Applications: ["Chat", "Board"],
     Gateways: ["Overview", "Providers", "Build a gateway"],
     Tools: ["Overview", "Install a tool", "Available tools", "Build a tool"],
@@ -182,22 +237,16 @@ const checkActiveSection = (source: Document, page: (typeof pages)[number]) => {
     page.name !== "registry-manual"
   ) {
     expect(section).toBe("Registry authoring API");
-  } else if (page.name.startsWith("app-")) {
-    expect(section).toBe("Applications");
-  } else if (page.name === "board-operations") {
-    expect(section).toBe("Deployment");
-  } else if (page.name === "composition") {
-    expect(section).toBe("Concepts");
+  } else if ("section" in page) {
+    expect(section).toBe(page.section);
   } else if (category === "gateways") {
     expect(section).toBe(isItem ? "Providers" : "Gateways");
   } else if (category === "tools") {
     expect(section).toBe(isItem ? "Available tools" : "Tools");
   } else if (category === "plugins") {
     expect(section).toBe(isItem ? "Available plugins" : "Plugins");
-  } else if (
-    ["agent", "channels", "models", "reasoning", "prompts"].includes(page.name)
-  ) {
-    expect(section).toBe("Agent");
+  } else if (category === "core") {
+    expect(section).toBe("Concepts");
   }
   let ancestor = activeLink?.parentElement;
   while (ancestor) {
@@ -238,10 +287,10 @@ for (const page of pages) {
     expect(source.querySelector("main")).not.toBeNull();
     checkHeader(source);
 
-    if (page.name === "composition") {
+    if (["architecture", "composition", "execution"].includes(page.name)) {
       await expect
-        .poll(() => source.querySelector("main blume-mermaid svg"))
-        .not.toBeNull();
+        .poll(() => source.querySelectorAll("main blume-mermaid svg").length)
+        .toBe(1);
     }
 
     if (page.name === "authentication") {
@@ -261,8 +310,8 @@ for (const page of pages) {
       )
     ).toEqual([
       "Get Started",
-      "Applications",
       "Concepts",
+      "Applications",
       "Agent",
       "Gateways",
       "Tools",

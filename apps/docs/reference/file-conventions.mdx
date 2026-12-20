@@ -1,0 +1,73 @@
+---
+title: File Conventions
+description: "Find the paths and exports Next.js, EVE and the ChatJS CLI discover, which files you can move and what to check after a rename."
+---
+
+Paths start at the root of your generated project. **Identify the reader before you rename a file.** Next.js reads the web routes, EVE reads the worker entries and the ChatJS CLI reads installed descriptors. Each has a different discovery step.
+
+## Next.js routes
+
+Chat and Board use the App Router. Agent-only projects have no Next.js routes.
+
+| Path | What Next.js reads |
+| --- | --- |
+| `app/layout.tsx` | The default export wraps pages in the root layout. |
+| `app/**/page.tsx` | The default export renders a page. Folders in parentheses group routes without adding URL segments. |
+| `app/api/**/route.ts` | Named HTTP handlers such as `GET` and `POST` serve the route. |
+
+For example, Chat renders `/chat/:chatId` from `app/(chat)/chat/[chatId]/page.tsx`. Board renders its workspace from `app/board/[[...path]]/page.tsx`. Changing a route folder can change public URLs. Extract a helper or component into a new file and import it from the route to keep the URL stable.
+
+## EVE worker
+
+All starters use the project root as the worker directory. The exact files present depend on what you selected.
+
+| Path | What belongs there |
+| --- | --- |
+| `agent/agent.ts` | Default export of the EVE agent definition. It imports `agentOptions` from the root `agent.config.ts`. |
+| `agent/channels/eve.ts` | The default export configures the EVE HTTP channel under `/eve/v1`. Chat authenticates its gateway, Board authenticates watcher requests and the standalone starter accepts Vercel OIDC or local development authentication. |
+| `agent/channels/<name>.ts` | A messaging channel definition, such as the default export in `agent/channels/slack.ts`. |
+| `agent/instructions.md` or `agent/instructions/*.ts` | Static instructions or instruction modules. See [Instructions](/customization/prompts) for starter-specific files. |
+| `agent/hooks/*.ts` | Native hook definitions such as a default export from `defineHook`. |
+| `agent/tools/*.ts` | Native tools, workflows or dynamic definitions. Chat's `installed.ts` loads eligible tools for the session. |
+| `agent/skills/<name>/SKILL.md` | Instructions for a skill the agent can load on demand. |
+| `agent/sandbox.ts` | The selected sandbox definition when installed. |
+
+Run `bun run eve info --json` from the project root after moving native entries. Verify the discovered worker, tools and channels. See [Agent overview](/core/agent#choose-where-to-add-a-capability) for connections, extensions, memory and instrumentation.
+
+## ChatJS plugin entries
+
+In a web app, `chatjs/plugins/<id>/plugin.json` describes the installed plugin and its files. The CLI selects entries from that descriptor and the application's supported conventions. A file with a familiar name in an arbitrary subfolder does not register a contribution.
+
+| Path relative to the plugin | Required export | Use |
+| --- | --- | --- |
+| `app-ui.ts` | `appUi` | Contribute to app UI slots. |
+| `layout-ui.ts` | `layoutUi` | Contribute to the global layout. |
+| `configuration-schema.ts` | `configSchema` | Validate this plugin's settings. |
+| `conversation/lifecycle.ts` | `default` | Register Chat lifecycle callbacks. |
+| `conversation/turn-models.ts` | `TurnModelPicker`, `PendingResponseCards`, `editSelection`, `operationModelSelection`, `selectedModelIds` | Provide Chat's model picker. |
+| `router.ts` | `router` | Contribute a Chat tRPC router. |
+
+See [all plugin entries](/reference/plugin-api#entry-points) for exact exports, application support, ordering and exclusive contributions. A plugin can also install a Next.js route or EVE hook. Its location determines who loads it. Its descriptor records which plugin supplied it.
+
+## ChatJS tool entries
+
+The CLI reads `chatjs/tools/<id>/chatjs.json`. Here the descriptor names the exports. For example, `toolExport` names a server export in `tool.ts` and `rendererExport` names an optional browser export in `renderer.tsx`. A workflow can also have a native entry under `agent/tools/`.
+
+Keep the execution code separate from the renderer. See [Tool runtime](/reference/tool-runtime) and [Build a tool](/tools/build).
+
+## Imports and generated files
+
+| Path | How it connects |
+| --- | --- |
+| `app.config.ts` and `agent.config.ts` | Starter modules import these settings. Preserve the named and default exports your starter uses. |
+| `integrations/chat/slots.tsx` and `integrations/board/slots.tsx` | Application code imports and renders the slots. Plugins bind contributions to the same slot definitions. |
+| `chatjs/providers/` | The CLI installs selected provider implementations that the web project imports. |
+| `chatjs/generated/` | The CLI writes typed registrations. Edit their inputs, then run [sync](/cli/sync). |
+
+For example, you can move a sidebar into a different component. Keep the imported slot mounted in that component. If you move a plugin helper, update its imports and any source inventory that lists it. If you move the entry itself, restore the documented path and export so the CLI can find it.
+
+## Check a change
+
+1. For native worker files, run `bun run eve info --json`. In a web app, also run [`chat-js status`](/cli/status) to inspect ownership, local edits and possible missing mounts.
+2. Run [`chat-js sync --check`](/cli/sync#check-registrations-in-ci) in a web app to compare registrations without writing files. Review any drift before running `chat-js sync`.
+3. Type-check the project and exercise the feature. A registration check cannot establish that a custom component is visible, that a webhook has valid credentials or that a user may access a resource.

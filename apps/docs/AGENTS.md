@@ -15,6 +15,9 @@ These instructions apply to `apps/docs/`.
 - `cookbook/`: implementation and modification recipes with concrete code paths.
 - `reference/`: exhaustive lookup material such as variables, schemas, and defaults.
 - Keep pages single-purpose and cross-link concepts, recipes, and references when readers need both.
+- Apply the third-app test to every page in the **Concepts** sidebar group. A developer building a different application with no optional plugins installed should be able to use the main explanation. Teach the shared decisions, contracts and defaults first. Keep starter comparisons and examples short and clearly labeled.
+- Throughout the docs, put application behavior under Applications, optional feature behavior on the plugin or tool page, provider setup in the relevant guide and exact contracts in Reference. Link to those pages instead of repeating their implementation details. Identify the scope of a requirement before presenting it as a default.
+- On concept and overview pages, use the subtitle to describe the subject and define it before introducing a particular app, plugin, file or command. Put worked examples after the concepts they illustrate. Hands-on guides can open with what the reader will build.
 - Update `blume.config.ts` and relevant overview pages when adding, moving, or removing pages.
 
 ## Writing
