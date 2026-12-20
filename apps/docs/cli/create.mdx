@@ -40,7 +40,7 @@ Choose [Chat](/core/chat) for personal conversations, [Board](/core/board) for a
 | `--projects` / `--no-projects` | Off | Include or omit project pages, organization, and project instructions. |
 | `--electron` / `--no-electron` | Off | Include or omit the desktop companion. |
 | `--mcp` / `--no-mcp` | Off | Install or omit MCP connectors. |
-| `--attachments` / `--no-attachments` | Off in Chat, on in Board | Toggle attachment uploads in Chat. Board currently reapplies its upload default even with `--no-attachments`. |
+| `--attachments` / `--no-attachments` | Off in Chat, on in Board | Include or omit attachment uploads in Chat or Board. |
 | `--gateway <name-or-address>` | Vercel for web apps | Select a built-in or external registry gateway for Chat or Board. |
 | `--from-git <url>` | Not applicable | Clone from a git repository instead of the built-in template. |
 | `--storage-provider <provider>` | Vercel Blob on Vercel, `fs` when self-hosted | Select file storage for Chat or PostgreSQL Board. Managed Board includes its own store. |
@@ -165,7 +165,7 @@ npm run setup
 npm run dev
 ```
 
-`create --from-git` preserves the cloned repository's configuration, dependencies, and installed source. Combining this option with feature-selection flags causes the command to exit before cloning. Follow the cloned repository's setup instructions; use `chat-js add` for subsequent tool installations. Fresh scaffolds assemble the selected features. Direct shadcn installations require `chat-js sync` afterward.
+`create --from-git` preserves the cloned repository's configuration, dependencies, and installed source. Combining this option with feature-selection flags causes the command to exit before cloning. Follow the cloned repository's setup instructions. Use `chat-js add` for subsequent tool installations. Fresh scaffolds assemble the selected features. Direct shadcn installations require `chat-js sync` afterward.
 
 Installations determine which tools, document bundles and optional implementations exist. Chat selects [Model Picker](/plugins/model-picker) by default. Choose **No picker** under **App → Features → Model selection** to send with the effective default model. To include [Parallel Responses](/plugins/parallel-responses), pass `--plugin parallel-responses`. Set model defaults in `agent.config.ts` and attachment limits in `app.config.ts`. The maintained demo includes uploads and MCP. Agent observability uses EVE instrumentation selected in the builder’s Agent tab.
 

@@ -52,7 +52,7 @@ Run `bun architecture:inventory --check` after syncing the reference apps. Use `
 
 ### Change a plugin contract
 
-1. For a discovery change, edit [plugin-entry.ts](plugin-entry.ts) and its purpose in [authoring-docs.ts](scripts/authoring-docs.ts). Keep the React, server or EVE implementation in its own runtime. Document the [slot rules](../../apps/docs/reference/plugin-api.mdx#slot-contracts), including conflicts, retries and permissions.
+1. For a discovery change, edit [plugin-entry.ts](plugin-entry.ts) and its purpose in [authoring-docs.ts](scripts/authoring-docs.ts). Keep the React, server or EVE implementation in its own runtime. Document the [slot rules](../../apps/docs/reference/slots/server.mdx#slot-contracts), including conflicts, retries and permissions.
 2. When exposing an operation, add its exact export to the appropriate contract in [ownership-policy.ts](src/ownership-policy.ts). Explain when to call it in the runtime reference. Run `bun docs:authoring` at the repository root and review the generated [API index](../../apps/docs/reference/application-apis.mdx). A reviewed implementation dependency carries no release guarantee.
 3. Run `bun run --cwd packages/cli test:registry-authoring` and `bun run --cwd packages/registry test:installation`. Test a published item against each supported starter with `chat-js registry check --target <app> --item <name>`. Verify behavior in a customized app, including removal and reinstall. A passing metadata check alone cannot establish compatibility.
 
@@ -83,11 +83,11 @@ An installed `conversation/create.ts` resolves the saved request. Save any remai
 
 ### Operator commands
 
-Place executable scripts under the plugin's `commands/` directory. Import the [optional maintenance iterator](src/integrations/chat/conversation-maintenance.ts) only from a command and declare `@chatjs/conversation-maintenance` in the relevant Chat item. Keep shared per-branch work separate so worker hooks can use it without importing cross-owner enumeration. See [maintenance commands](../../apps/docs/reference/plugin-api.mdx#maintenance-commands).
+Place executable scripts under the plugin's `commands/` directory. Import the [optional maintenance iterator](src/integrations/chat/conversation-maintenance.ts) only from a command and declare `@chatjs/conversation-maintenance` in the relevant Chat item. Keep shared per-branch work separate so worker hooks can use it without importing cross-owner enumeration. See [maintenance commands](../../apps/docs/reference/slots/server.mdx#maintenance-commands).
 
 ### Settings and connectors
 
-Render settings inside the app's `SettingsPage` components. Use `HydrateQuery` for a page that streams after the layout and needs a separate query cache. MCP validates credentials in `chatjs/plugins/mcp/setup.ts` using `@chatjs/required-credentials` at `chatjs/integrations/setup/required-credentials.ts`. The PostgreSQL adapter's `createPostgresPool` supports an independent connection limit for waiters whose callback uses the main pool. MCP owns its advisory key, timeout, cancellation and refresh policy. MCP owns tool identifiers and result envelopes in `chatjs/plugins/mcp/result.ts`. Its `app-ui.ts` contributes a validated [dynamic tool result](../../apps/docs/reference/plugin-api.mdx#dynamic-tool-results). Chat's fallback displays the public output of a saved envelope after uninstall.
+Render settings inside the app's `SettingsPage` components. Use `HydrateQuery` for a page that streams after the layout and needs a separate query cache. MCP validates credentials in `chatjs/plugins/mcp/setup.ts` using `@chatjs/required-credentials` at `chatjs/integrations/setup/required-credentials.ts`. The PostgreSQL adapter's `createPostgresPool` supports an independent connection limit for waiters whose callback uses the main pool. MCP owns its advisory key, timeout, cancellation and refresh policy. MCP owns tool identifiers and result envelopes in `chatjs/plugins/mcp/result.ts`. Its `app-ui.ts` contributes a validated [dynamic tool result](../../apps/docs/reference/slots/client.mdx#dynamic-tool-results). Chat's fallback displays the public output of a saved envelope after uninstall.
 
 ### Create previews
 

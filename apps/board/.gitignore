@@ -67,6 +67,7 @@
 !/lib/eve/worker-dependencies.ts
 /postcss.config.mjs
 /providers/
+/scripts/agent-status.ts
 /scripts/build-eve.ts
 /scripts/check-workflow-backend.ts
 /scripts/eve-setup*.ts

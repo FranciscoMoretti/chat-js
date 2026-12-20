@@ -1,0 +1,36 @@
+---
+title: Worker Slots
+description: "Use native EVE hooks and instructions and check the identity and authorization rules for Chat session profiles."
+---
+
+EVE discovers hooks and instructions through its [worker file conventions](/reference/file-conventions#eve-worker). A standalone worker can use these directly. Chat also accepts plugin contributions for session profiles.
+
+Native EVE hooks follow the event's own execution rules. [Check the session and owner](/reference/slots/server#owner-scoped-branch-data) before processing account events. Choose how to retry failed work in the hook itself.
+
+## Native hooks and instructions
+
+Use the existing EVE hooks, tools, and instruction adapters under `agent/`. Projects resolves the authorized conversation before reading membership and preparing instructions. Lookup failure stops the turn rather than silently omitting instructions. The instruction resolver reads the prepared state.
+
+## Native session profiles
+
+Declare a unique `sessionAuthenticator` in your plugin descriptor. Guest Chat uses `chatjs-disposable-guest`. Default-export a `SessionProfile` from `auth/session-profile.ts`, which must be safe to load in the native EVE graph. It contains `authenticator`, `authenticate(request)`, `resolveModel()`, and `instructions`. Shared `SessionAuthentication` and `SessionModel` types in `chatjs/core/session/contracts.ts` define the returned identity and model settings independently of account implementations. A profile resolves its own model without accepting an account model-selection argument.
+
+The channel composes installed authenticators. Model and instruction selection uses the persisted initiator's authenticator, never reconnect credentials or caller-supplied attributes. Unknown or removed profiles throw. Account hooks, tool execution, billing, and workspace access require the account authenticator explicitly. A profile does not grant those account capabilities.
+
+Authenticator names must be unique and cannot use the reserved account identity `chatjs-gateway`. Generated registration checks the runtime identity against the descriptor. Keep validation and bounds inside the profile, including at the provider call.
+
+### Scoped session operations
+
+If you accept bearer credentials for a restricted web session, declare `@chatjs/scoped-sessions` in `registryDependencies`. Wrap the policy with `defineScopedAuthenticator` from `@/chatjs/integrations/chat/session-operations` and assign it to `SessionProfile.authenticate`. The callback receives `{ credential, operation }`. Return a verified `SessionAuthentication` or `null` to decline.
+
+| `operation.kind` | Validated fields |
+| --- | --- |
+| `create` | `operationId` |
+| `stream` | `sessionId` after checking the stream query |
+| `send` | `sessionId`, trimmed text in `message`, optional `turnPolicy: "steer"` |
+| `cancel` | `sessionId`, optional `turnId` |
+| `end` | `sessionId`, optional `reason` |
+
+The adapter checks method, path, query and payload shape. It reads a clone of the request and rejects bodies over 24,000 bytes. Your policy must still verify the credential, match the operation or session ID, check the current stored policy and enforce limits. Deny unrecognized operations. Guest Chat permits cleanup credentials to recover a pending creation and watch or end a retiring session. They cannot send or cancel a turn.
+
+For browser unload, import `endSessionOnUnload` from `@/chatjs/integrations/chat/session-client`. Pass `{ sessionId, credential }`. Delivery is best effort. Keep server cleanup in place. Credential signing and session policy stay on the server.

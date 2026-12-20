@@ -5,6 +5,8 @@ description: "Change the width of the chat transcript and composer together, and
 
 The chat screen has two layouts. An empty chat shows the welcome view with its composer. Once it has a transcript, the messages scroll above a footer containing notices and the composer. Both layouts are composed in `components/chat/chat-conversation-screen.tsx`.
 
+For reusable controls and styles, see [Component registries](/customization/component-registries).
+
 ## Widen the conversation
 
 Change both width limits to keep the messages and input aligned.
@@ -26,6 +28,6 @@ The welcome composer lives in `ChatWelcomeView`. Edit `components/chat/chat-welc
 | `trailing` | Inside the scroller, after the transcript and thinking indicator |
 | `notices` | Above the composer in the conversation footer and below the composer in the welcome view |
 
-Keep the supplied composer and recovery controls connected when changing their placement. For an action that belongs to a single message or tool result, use the [plugin slots](/reference/plugin-api) or a [tool renderer](/cookbook/tool-part).
+Keep the supplied composer and recovery controls connected when changing their placement. For an action that belongs to a single message or tool result, use the [client slots](/reference/slots/client) or a [tool renderer](/tools/rendering).
 
 For a draggable split between the chat and a second panel, run `bunx shadcn add resizable` in your app to install the primitive and its panel dependency.

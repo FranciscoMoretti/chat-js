@@ -1,0 +1,42 @@
+---
+title: Testing
+description: "Choose a check for your generated Chat, Board or agent-only project and verify that your test runner discovers the cases you add."
+---
+
+Run commands from the root of your generated project after installing dependencies. Each starter ships its own scripts. You can list them with `bun run`.
+
+| Starter    | First check          | What it covers                     |
+| ---------- | -------------------- | ---------------------------------- |
+| Chat       | `bun run test:types` | Next.js route types and TypeScript |
+| Board      | `bun run test:types` | Next.js route types and TypeScript |
+| Agent only | `bun run agent:info` | EVE discovery and diagnostics      |
+
+To test the behavior of an agent, [write an EVE evaluation](/core/evaluations). To check local registrations in a web app, run [`chat-js sync --check`](/cli/sync).
+
+## Chat
+
+Run the unit suite with Vitest. To narrow it to one file, pass the path after the command.
+
+```bash
+bun run test:unit
+```
+
+For browser tests, [configure the app and database](/quickstart) first. Install Chromium once. List the discovered tests before running the suite.
+
+```bash
+bunx playwright install chromium
+bunx playwright test --list
+bun run test:e2e
+```
+
+Playwright reads `.env.local`. The default configuration starts the development server on `PORT` or port 3000 and can reuse a running local server. Check each project's `testMatch` if a scenario is missing. For an authenticated browser session, see [Local sign-in](/development/local-sign-in).
+
+## Board
+
+The generated project includes a type check. Add your own test runner for unit or browser tests. For a workspace change, exercise both a permitted member and a denied request. Verify that a new channel message appears in the expected position after reload.
+
+The ChatJS repository runs additional Board tests against the reference app and packed installations. These suites stay in the repository.
+
+## Agent only
+
+Use the diagnostics to verify that EVE discovered the intended channels, tools and hooks. The starter has no web test suite. Check a real channel separately once you have configured its credentials.

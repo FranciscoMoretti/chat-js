@@ -104,11 +104,11 @@ export async function formatSource({ path, source }) {
 }
 ```
 
-The CLI does not install or bundle a formatter. The hook receives the project-relative destination path and source text. Return formatted text or `null` when unsupported. Format in memory without writing files, running lint fixes, sorting imports or changing source meaning. Explicitly selecting a module executes trusted local code, including its imports; registry metadata cannot select the hook.
+The CLI does not install or bundle a formatter. The hook receives the project-relative destination path and source text. Return formatted text or `null` when unsupported. Format in memory without writing files, running lint fixes, sorting imports or changing source meaning. Explicitly selecting a module executes trusted local code, including its imports. Registry metadata cannot select the hook.
 
-Both versions use the same current hook, so changing formatter settings does not require resetting the installation baseline. Newly recorded installations retain their original bytes alongside their hashes. Keep both receipts in version control. Older hash-only receipts remain valid but cannot classify formatting-only changes; status reports `baseline-unavailable` and never adopts your current edits as a baseline.
+Both versions use the same current hook, so changing formatter settings does not require resetting the installation baseline. Newly recorded installations retain their original bytes alongside their hashes. Keep both receipts in version control. Older hash-only receipts remain valid but cannot classify formatting-only changes. In that case, `status` reports `baseline-unavailable` and never adopts your current edits as a baseline.
 
-Hook failures, invalid return values and unsupported files remain `modified`, with a `formatting` reason in the report. Non-UTF-8 source uses exact comparison. A module that cannot load or lacks the named export fails the command. Formatting-only classification does not relax replacement or removal protection: those operations still protect every byte change.
+Hook failures, invalid return values and unsupported files remain `modified`, with a `formatting` reason in the report. Non-UTF-8 source uses exact comparison. A module that cannot load or lacks the named export fails the command. Replacement and removal still protect every byte change, including formatting edits.
 
 By default, output includes state counts, changed/missing/untracked files, and plugin-owned files outside the plugin directory. `--files` also lists unchanged plugin files. `--json` includes a flat `files` inventory with `kind` and source state, plus plugin dependency and removal details. Core, provider and tool directories and recorded external paths are included. Application files outside `integrations/` and recorded paths are not enumerated.
 
@@ -125,7 +125,7 @@ If a schema is missing or its retained dependencies cannot be resolved, status r
 
 Status compares your files against the recorded installation, not the newest upstream release. It does not report available upgrades. Source reference inspection follows relative imports and TypeScript path mappings, including inherited aliases, for static imports, re-exports and literal dynamic imports. Review computed imports manually. Core, tools and providers appear in the file inventory. Dependency and removal analysis still applies only to plugins. Files installed directly through shadcn may have no recorded baseline, and external files without a plugin claim or receipt cannot be inferred.
 
-See [Customize plugin integrations](/cookbook/customize-integrations) for app-owned wrappers that survive later installation, and [add](/cli/add) for replacement and removal safeguards.
+See [Customize plugin integrations](/customization/integrations) for app-owned wrappers that survive later installation, and [add](/cli/add) for replacement and removal safeguards.
 
 ## Existing layouts
 

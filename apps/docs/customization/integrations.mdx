@@ -110,7 +110,7 @@ Sync writes static installation lists and maps under `chatjs/generated/`. It doe
 
 Prefer importing the generated lists when your composition should follow installation automatically. If you directly import a plugin implementation to wrap it, your app now depends on that plugin. Removal detects supported static imports and requires you to resolve that dependency first. See [Build a plugin](/plugins/build) for packaging and installation metadata.
 
-Keep chat lifecycle and billing modules safe for Next.js server code and native EVE. Do not import React, route handlers, or Next.js request helpers into them. Browser UI retains its separate [typed slot interface](/reference/plugin-api#client-slots).
+Keep chat lifecycle and billing modules safe for Next.js server code and native EVE. Do not import React, route handlers, or Next.js request helpers into them. Browser UI retains its separate [typed slot interface](/reference/slots/client#mounting-contributions).
 
 ## Integration points
 
@@ -137,13 +137,13 @@ To restyle controls across plugins, edit the renderers at their mounts. Keep the
 | Message action buttons | `renderMessageAction` in `components/message-action.tsx` |
 | Settings links | `renderLink` in `components/settings/settings-nav.tsx` |
 
-For example, you can replace the feedback icons with text buttons without changing the voting logic. See [Render actions and links](/reference/plugin-api#let-the-app-render-actions-and-links).
+For example, you can replace the feedback icons with text buttons without changing the voting logic. See [Render actions and links](/reference/slots/client#let-the-app-render-actions-and-links).
 
 Add local UI to `integrations/chat/slots.tsx` or `integrations/board/slots.tsx`. Plugins use `app-ui.ts` to bind to those slots. The tRPC router, startup hooks and cleanup job import their generated lists directly. Gateway and storage import the selected implementations directly. To change the agent’s execution environment, edit `agent/sandbox.ts`. [Sandbox configuration](/sandboxes)
 
 ### Add or wrap tools
 
-Add a native EVE definition to the object in `integrations/tools/execution.ts`, retaining the installed inputs and workflow-name guard. Add its renderer to `integrations/tools/ui.ts`. An explicit object property after a spread can replace an installed definition or wrap an installed renderer. Installed descriptors still reject duplicate names; dynamic tools cannot shadow native workflow names.
+Add a native EVE definition to the object in `integrations/tools/execution.ts`, retaining the installed inputs and workflow-name guard. Add its renderer to `integrations/tools/ui.ts`. An explicit object property after a spread can replace an installed definition or wrap an installed renderer. Installed descriptors still reject duplicate names. Dynamic tools cannot shadow native workflow names.
 
 Add its shared definition to `integrations/tools/definitions.ts` for catalog membership, selection (`selectable: true`), and display metadata. Use `tools/composer.ts` when you need a custom icon. Keep these modules browser-safe. The catalog cannot import the server tool map to infer names: that would pull provider implementations and credentials into the client graph. There is no automatic discovery of arbitrary app-owned tools.
 
@@ -235,15 +235,15 @@ export const ui = {
 };
 ```
 
-This example requires Attach Workspace File to be installed. Tool renderers must use `defineToolRenderer`: a plain React wrapper lacks the validation marker and is intentionally rejected when rendering persisted messages. A wrapper that imports a concrete plugin directly makes removal depend on updating that import. Keep shadcn primitives in `components/ui/` close to upstream; compose application UI above them.
+This example requires Attach Workspace File to be installed. Use `defineToolRenderer` to mark your renderer as validated. Chat rejects plain React wrappers when rendering persisted messages. A wrapper that imports a concrete plugin directly makes removal depend on updating that import. Keep shadcn primitives in `components/ui/` close to upstream. Compose application UI above them.
 
-Exclusive integrations reject multiple selections. Hook implementations are selected at module scope, never by looping through hooks during rendering. Session profiles must have unique authenticator identities; cleanup tasks must have unique IDs, including core tasks.
+Exclusive integrations reject multiple selections. Hook implementations are selected at module scope, never by looping through hooks during rendering. Session profiles must have unique authenticator identities. Cleanup tasks must have unique IDs, including core tasks.
 
 ## Native entry points and migration
 
 Next.js routes, EVE entry files and database migrations keep their native file conventions. Installing those files can activate behavior without a composition list. `chat-js add --dry-run`, `chat-js status`, and `chat-js remove --dry-run` distinguish declared integration modules from native entry paths and ordinary framework source. The inventory matches known file conventions without executing source. Exports and framework configuration still determine actual activation. Integration modules do not intercept framework discovery. Removing a plugin retains its database schema history.
 
-Apps with the older generated exports or `composition/custom/` files must explicitly adopt the new modules and update callers before sync. Move local tool and renderer registrations into `integrations/tools/execution.ts` and `integrations/tools/ui.ts`; preserve their behavior rather than overwriting them with scaffold defaults. After updating consumers, remove the obsolete generated behavior files named by the layout error, then run sync and app checks. Preserve receipts and user source. Sync does not rewrite arbitrary user source.
+Apps with the older generated exports or `composition/custom/` files must explicitly adopt the new modules and update callers before sync. Move local tool and renderer registrations into `integrations/tools/execution.ts` and `integrations/tools/ui.ts`. Keep your local behavior intact. After updating consumers, remove the obsolete generated behavior files named by the layout error, then run sync and app checks. Preserve receipts and user source. Sync does not rewrite arbitrary user source.
 
 When automatic installation conflicts, `chat-js add <item> --files-only` exports raw source and connection metadata into a temporary review directory. Review and copy selected files, adapt aliases/dependencies, and connect them through these app-owned modules. The export does not install or activate the plugin. See [add](/cli/add).
 

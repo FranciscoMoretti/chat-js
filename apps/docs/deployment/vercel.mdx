@@ -46,7 +46,7 @@ After deploying, sign in, send a message, and reload the chat. If you installed 
 
 The schedule in `vercel.json` calls `/api/cron/cleanup` daily at 02:00 UTC. Set `CRON_SECRET` in Production so the scheduler can authenticate. The route returns 401 for a missing or incorrect bearer token and 503 when cleanup is incomplete. Check the deployment logs for that route if scheduled cleanup fails.
 
-To extend cleanup, add to the app's task list in `lib/cleanup/job.ts` or contribute a task from a plugin. [Plugin cleanup tasks](/reference/plugin-api)
+To extend cleanup, add to the app's task list in `lib/cleanup/job.ts` or contribute a task from a plugin. [Plugin cleanup tasks](/reference/slots/server#scheduled-cleanup)
 
 ## Production controls
 

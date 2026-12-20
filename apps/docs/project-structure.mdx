@@ -17,7 +17,7 @@ Start with `agent/agent.ts` and `agent.config.ts` in any starter. For [instructi
 | Change model defaults or agent behavior | `agent.config.ts`. See [Configuration](/core/configuration). |
 | Change tool approvals or worker wiring | `agent.config.ts` for policy and `agent/agent.ts` for wiring. EVE loads the channels, instructions, hooks, and tools under `agent/`. |
 | Change instructions for signed-in chats | `lib/ai/prompts.ts`, loaded by `agent/instructions/chat.ts`. See [Instructions](/customization/prompts). |
-| Adjust the Chat transcript or composer layout | `components/chat/chat-conversation-screen.tsx`. See [Chat layout](/cookbook/chat-layout). |
+| Adjust the Chat transcript or composer layout | `components/chat/chat-conversation-screen.tsx`. See [Chat layout](/customization/chat-layout). |
 | Change Board threads and task controls | `components/board/thread.tsx` and `components/board/task.tsx` |
 | Change Board membership checks | `lib/workspace/access.ts` |
 | Change how Board events reach the agent | `lib/board/wake.ts` and `agent/channels/eve.ts` |

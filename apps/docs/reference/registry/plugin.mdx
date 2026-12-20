@@ -3,7 +3,7 @@ title: Plugin item
 description: "Package a plugin with definePluginItem, choose compatible app hosts, declare dependencies and connect runtime files to typed app slots."
 ---
 
-Use `definePluginItem` to package one installable app feature. The helper ships in the next paired CLI and registry release. [Create a registry](/registry/create) and run `bunx chat-js registry add plugin docs-link`.
+Use `definePluginItem` to package one installable app feature. [Create a registry](/registry/create) and run `bunx chat-js registry add plugin docs-link`.
 
 ## definePluginItem
 
@@ -58,7 +58,7 @@ interface PluginItemOptions {
 | `requiresPlugins` | List plugin IDs that must be installed. Declare installable dependencies separately. |
 | `requiresStorage`, `envRequirements` | Require persistent storage or server environment variables. Omit these fields when neither is needed. |
 | `databaseSchemas` | List installed schema paths relative to the app root, such as `chatjs/plugins/docs-link/schema.ts`. |
-| `sessionAuthenticator` | Name the authenticator for a [native session profile](/reference/plugin-api#native-session-profiles). |
+| `sessionAuthenticator` | Name the authenticator for a [native session profile](/reference/slots/worker#native-session-profiles). |
 
 ## Runtime entry
 

@@ -84,6 +84,15 @@ it("keeps explicit plugin flags separate from the default picker", async () => {
   });
 });
 
+it("honors explicit opt-outs after resolving Board defaults", async () => {
+  const selection = await createSelectionFromFlags(project.targetDir, {
+    app: "board",
+    attachments: false,
+  });
+  expect(selection.plugins).not.toContain("attachment-uploads");
+  expect(selection.plugins).toContain("search");
+});
+
 it("configures the Board worker through Board flags and the interactive tool picker", async () => {
   const initial = await createSelectionFromFlags(project.targetDir, {
     app: "board",

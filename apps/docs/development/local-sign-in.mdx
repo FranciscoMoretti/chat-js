@@ -1,0 +1,20 @@
+---
+title: Local Sign-in
+description: "Start an authenticated browser session in a local Chat or Board development server and verify that the account has access."
+---
+
+Chat and Board provide a development-only sign-in route for local testing. It creates a session for `dev@localhost` without an OAuth round trip. Use a local database with test data and keep the development server private. Anyone who can reach this route can sign in as the development user.
+
+## Start a session
+
+1. [Configure the app](/quickstart) and start its development server with `bun run dev`.
+2. Open `/api/dev-login` on that server in the browser you want to test. For example, use `http://localhost:3000/api/dev-login` on port 3000.
+3. Follow the redirect to `/` and check the signed-in account. For automation, keep the same browser context when you open a protected route.
+
+The server creates the development account if needed and sets a session cookie. Outside development the route returns HTTP 404. Agent-only projects have no web sign-in route.
+
+## Check Board access
+
+Board checks [workspace membership](/core/board#workspace-membership) separately. In local development outside Vercel, Board uses `dev@localhost` as the owner when `BOARD_OWNER_EMAIL` is unset. If you configured a different owner, grant the development account access to the test workspace before testing member actions.
+
+Use a separate browser context for signed-out behavior. To test a real OAuth callback, use the [configured sign-in provider](/customization/authentication).

@@ -39,6 +39,20 @@ const root = await mkdtemp(
 const cliDirectory = nodePath.join(import.meta.dir, "..");
 const cliEntry = nodePath.join(root, "cli/node_modules/chat-js/dist/index.js");
 
+const checkStarterCommands = async (
+  cwd: string,
+  app: "board" | "chat" | "none"
+) => {
+  const manifest = parsePackageJson(
+    await Bun.file(nodePath.join(cwd, "package.json")).text()
+  );
+  const scripts = Object.keys(manifest.scripts ?? {});
+  expect(scripts.includes("test:unit")).toBe(app === "chat");
+  expect(scripts.includes("test:e2e")).toBe(app === "chat");
+  expect(scripts.includes("test:types")).toBe(app !== "none");
+  await run(cwd, ["node", cliEntry, "setup", "--json"]);
+};
+
 const expectBoardVersions = async (directory: string) => {
   const manifest = parsePackageJson(
     await Bun.file(nodePath.join(directory, "package.json")).text()
@@ -536,6 +550,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   );
 
   const minimal = await createMinimalBoard("board-without-search");
+  await checkStarterCommands(minimal, "board");
   const ghOnly = "board-github";
   await createBoard(ghOnly, {
     ...selection,
@@ -879,6 +894,28 @@ const toolArguments = (gateway: string): string[] => {
 
 const verifyGatewayInstallation = async (cwd: string, gateway: string) => {
   if (gateway === "vercel") {
+    const report = await Bun.$`node ${cliEntry} setup --json`
+      .cwd(cwd)
+      .env({
+        ...process.env,
+        BLOB_READ_WRITE_TOKEN: "",
+        BLOB_STORE_ID: "",
+        VERCEL_OIDC_TOKEN: "",
+      })
+      .quiet()
+      .nothrow();
+    expect(report.exitCode).toBe(1);
+    const { plugins } = requireJsonObject(report.json(), "setup report");
+    expect(plugins).toContainEqual(
+      expect.objectContaining({
+        name: "attachment-uploads",
+        configuration: "incomplete",
+        missing: [
+          "Vercel Blob credentials (BLOB_READ_WRITE_TOKEN or VERCEL_OIDC_TOKEN + BLOB_STORE_ID)",
+        ],
+      })
+    );
+
     const beforeGateway = await readFile(
       nodePath.join(cwd, "chatjs/providers/gateway-defaults.ts"),
       "utf-8"
@@ -1451,6 +1488,7 @@ it("Coding installs ordinary EVE files without Board access in Chat and standalo
         "--agent-preset",
         "coding",
       ]);
+      await checkStarterCommands(cwd, app);
       const file = (name: string) =>
         Bun.file(nodePath.join(cwd, "agent", name));
       expect(await file("tools/bash.ts").text()).toContain("eve/tools/bash");

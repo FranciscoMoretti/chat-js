@@ -3,7 +3,9 @@ title: Config Reference
 description: "Look up model, authentication and branding settings in agent.config.ts and app.config.ts for Chat and Board, including plugin defaults."
 ---
 
-In Chat and Board, use `ConfigInput` for the default export in `agent.config.ts` and `AppConfig` for the default export in `app.config.ts`. The browser reads only validated public app settings. The worker reads its model defaults and installed tool schemas through `lib/agent-config.ts`. The named `agentOptions` export supplies EVE settings such as reasoning and tool policy.
+For an agent-only project, configure the named `agentOptions` export in `agent.config.ts` and inspect it with [`chat-js config`](/cli/config). The following web configuration applies to Chat and Board.
+
+Use `ConfigInput` for the default export in `agent.config.ts` and `AppConfig` for the default export in `app.config.ts`. The browser reads only validated public app settings. The worker reads its model defaults and installed tool schemas through `lib/agent-config.ts`. The named `agentOptions` export supplies EVE settings such as reasoning and tool policy.
 
 ```typescript title="config-types.ts"
 import type { agentConfig } from "@/lib/agent-config";

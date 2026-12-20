@@ -237,6 +237,7 @@ export const createSelectionFromFlags = async (
   const plugins = new Map(
     flags.plugin?.map((source) => [pluginAddress(source), source])
   );
+  applyPluginDefaults(app?.kind ?? "chat", plugins);
   for (const key of createFieldKeys) {
     const field = createCatalog[key];
     const value = flags[key];
@@ -253,7 +254,6 @@ export const createSelectionFromFlags = async (
       }
     }
   }
-  applyPluginDefaults(app?.kind ?? "chat", plugins);
   const providers = providerSelection(flags, app, selected);
   configureStartingAgent(flags, selected, providers.gateway);
   return installationSelectionSchema.parse({

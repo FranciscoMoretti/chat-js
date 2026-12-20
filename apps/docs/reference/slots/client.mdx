@@ -1,0 +1,255 @@
+---
+title: Client Slots
+description: "Look up React mounts, actions, composer extensions, model controls and navigation handlers for Chat and Board."
+---
+
+Applications render UI contributions through typed React mounts. Chat and Board share account, file and layout slots. Each app defines its own additional slots. Use the [entry table](/reference/plugin-api#entry-points) to check which files an app accepts.
+
+React mounts render contributions in binding order. Empty slots add no UI. To append local bindings in Chat, pass `[...installedAppPlugins, localPlugin]` to `Plugins` in `providers/chat-plugins.tsx`. Duplicate plugin IDs fail. Markdown accepts one math provider and one Mermaid provider. React checks for conflicts when composing the plugins because the CLI never executes their UI.
+
+## Mounting contributions
+
+Keep the app’s plugin provider around the customized layout. Chat uses `ChatPlugins`. The same slot can move into a wrapper or another file. Keep its props connected to the current owner, chat and branch.
+
+| Feature | Required Chat mounts |
+| --- | --- |
+| Search | Render `SidebarActions` with the current owner, selection callback and action renderer. |
+| Feedback | Render `MessageActions` on assistant messages with the branch ID, message ID, disabled state and action renderer. |
+| Projects | Keep `SidebarSections`, `ChatActions` and `ChatBreadcrumbs` in the navigation and chat menus. |
+
+For Create, a registry item can set `meta.preview` to `sample` for fixture data, `guest` for guest sessions or `installed` when the feature needs a running app. Installed-only entries are excluded from preview bundles. These labels do not authorize third-party code to run in Create.
+
+### Board examples in Create
+
+Set `meta.boardPreview` on the registry item next to `meta.chatjs`. The `definePluginItem` helper takes `boardPreview` in its first argument. For example, a plugin that acts on an agent reply can declare the following metadata.
+
+```json
+{ "meta": { "boardPreview": "agent-reply" } }
+```
+
+Enable a plugin, then select the eye icon (**Show in preview**) beside its title to open the sample. Create briefly outlines inline controls from the plugin’s Board slots. Dialogs and notifications appear without an extra highlight. Changing the selection preserves the current conversation and its draft. Disabling a viewer closes its open sample. A plugin that already appears in the current view can omit the example.
+
+| Example | What Create shows |
+| --- | --- |
+| `channel`, `thread`, `agent-reply` | A local channel, discussion or agent reply |
+| `image`, `video`, `spreadsheet` | A sample attachment in its registered viewer |
+| `math`, `diagram`, `title` | A sample thread for the selected renderer |
+| `notification` | An in-page alert without a device permission request |
+
+Third-party registries can point to the local `channel`, `thread` and `agent-reply` examples. Create does not import their code, render their UI or load registry-supplied URLs. The other examples require a trusted preview integration. The notification example runs independently of the installed device listener.
+
+### Board slots
+
+Each Board UI slot accepts multiple contributions in registration order. An empty slot renders nothing. Keep essential actions like sending a message and downloading an attachment outside the slot. Guard network failures in your contribution and keep drafts usable. A failed render follows the nearest React error boundary.
+
+Import Board slots from `@/integrations/board/slots`. A `ThreadSearch` contribution receives `channelPrefix`, `channels`, `selected`, `queryRoot`, `loadThreads`, `findReply`, `shortcuts`, `onSelect` and `onClose`. For a text search across readable channels, pass `channelPrefix` as the `channel` to `loadThreads`. Use the exact channel path to narrow the search. Show the supplied `shortcuts` for an empty query and call the selected shortcut’s `open()` method. For a message result, pass the root `id` and `channel` to `onSelect`. To target a reply, call `findReply(summary, { text: query }, signal)` and include its `id` as `target` when available. Pass the search request’s abort signal to both loaders. The host owns navigation and the current member’s access. See [Build a plugin](/plugins/build) for a simpler channel-only example. For attachment controls, pass the composer element ref as `target`, `disabled`, `count`, `maxFiles`, `maxBytes` and `onFiles(files, error?)`. Return the selected files to the draft through that callback. Board owns delivery, authorization and retry IDs.
+
+Mount `BoardChannelActions` in the active channel’s toolbar beside Filter when the member has read access. Pass the full `channel` path, a member-scoped `queryRoot`, the authenticated client’s `loadThreads(options, signal)`, `loadThread(id, signal)` and `attachmentUrl(id)`, and `onOpen(rootMessage)` to navigate to a thread. Include the channel in query keys and pass the abort signal through to each read.
+
+Use `slot(BoardMessageActions, Actions)` for inline actions on channel messages and thread replies. Each row supplies `message`, optional `actor`, `pending`, `canReact` and `onReact(emoji, remove)`. Disable reaction writes when pending or when the member cannot react. Board owns the mutation and refreshes the message.
+
+Use `slot(AgentReplyActions, Actions)` for compact controls on agent replies in a thread. Board mounts these beside the message actions and passes `root`, `reply`, `preview` and `onSuggest(text)`. Open longer choices in a popover. Calling `onSuggest` appends text to the editable draft without sending it.
+
+Use `slot(BoardLiveEvents, Listener)` to observe the installed app’s existing event stream. Call `subscribe(receive, controller.signal)` in an effect and abort the controller on cleanup. Validate the raw event string before using it. The slot supplies `userId`, `actor`, the member-scoped `loadThread(id, signal)` and `messageHref(message)`. Recheck access before displaying private content. Create previews have no live connection.
+
+Use `slot(BoardNotificationControls, Controls)` to let members opt into alerts in Settings. Scope the device preference to the supplied `userId`. Board shows the workspace alert preferences when a control is installed. Removing the control keeps saved preferences and Inbox subscriptions.
+
+Use `slot(BoardDeliveryControls, DeliveryControl)` in an app UI plugin to offer delivery preferences for writable messages, replies, scheduled posts and new tasks. The slot receives `channel`, optional root ID `thread`, `disabled`, `boardOnly` and `onBoardOnlyChange(boolean)`. Resolve outbound destinations for the current member on the server. A thread can have different destinations from its channel. Render nothing for an unmapped draft. Honor `disabled` during submission. The preference applies to **all** mirrors for that draft, including attachments. Board owns draft persistence, retries and the `noSync` flag.
+
+For a Board server route call `authorizeBoard(request)` from `@/lib/workspace/access` first. Return a `Response` result unchanged. It handles membership checks, the browser origin and write limits. Use `readBoardJson(request, byteLimit)` from `@/lib/workspace/body` for small writes. The limit defaults to 4096 bytes, including streamed data. Return its 413 `Response` on overflow and validate other results against your schema. Invalid JSON yields `null`.
+
+Both apps expose `FileViewerActions` from `@/integrations/files/slots`.
+
+An exported slot alone produces no UI. The CLI reads direct `slot(Target, Component)` calls in `app-ui.ts` and `layout-ui.ts`, including aliased imports. It looks for value references to that slot in application code. A type reference or `Target.useHasContent()` alone does not render it. When `add` or `sync` cannot find an expected mount, it warns and leaves your layout untouched. Restore the typed mount where it belongs, or check that your wrapper actually renders it. Static checks cannot tell whether a conditional branch renders. Verify navigation and interactions in the browser.
+
+### Dynamic tool results
+
+For a tool whose name you know at installation, use its [tool renderer](/tools/build). When a connector discovers tool names at runtime, contribute `toolResults` in your plugin's `app-ui.ts`. Give your result a distinctive tag and validate the saved shape. Declare `zod` in the item dependencies.
+
+```ts
+"use client";
+
+import { definePlugin, defineToolResult } from "@/chatjs/core/ui/slots";
+import { z } from "zod";
+
+export const appUi = definePlugin({
+  id: "docs-link",
+  slots: [],
+  toolResults: [
+    defineToolResult(
+      z.object({ kind: z.literal("docs.reference"), url: z.string() }),
+      (name, result) => ({ title: name, output: result.url })
+    ),
+  ],
+});
+```
+
+Chat gives a matching named renderer priority. For a completed result without one, Chat tries these schemas in the order supplied to `Plugins`, then in array order. The first successful parse supplies the title and display output. Keep this function synchronous and free of side effects. A failed parse lets the next contribution try. Chat renders the input, activity controls and status. Other states keep their usual approval, progress or error UI.
+
+Make saved results readable after uninstall. Reserve the top-level `modelOutput` field for the model and put the display value in `output`. When no schema matches, Chat shows the stored tool name and only the display value for such envelopes. Ordinary outputs remain readable. This display rule does not authorize sharing. Filter private data on the server before sending a transcript to a reader.
+
+### Let the app render actions and links
+
+For simple controls, call the slot’s `render` prop. A plugin can use hooks inside its contribution to decide whether a control appears and how it behaves. The application chooses the markup. This uses the same `slot` binding as a component contribution.
+
+| Mount | What the plugin supplies |
+| --- | --- |
+| `SidebarActions` | A label and icon with a link destination (`href`), command (`onSelect`), or dialog (`wrapTrigger`). Render the optional shortcut. Pass the actual button to `wrapTrigger` so the dialog can attach its keyboard and focus handlers. |
+| `MessageActions` | An ID, label, icon and `onSelect` callback. Preserve `disabled` and `pressed` in your renderer. A plugin can render more than one action. |
+| `SettingsLinks`, `ModelSettingsLink` | An icon, label and typed `href`. Use the app’s link component to preserve active and modified navigation. |
+
+For example, display message actions as text buttons in a customized toolbar.
+
+```tsx
+<MessageActions
+  branchId={branchId}
+  messageId={message.id}
+  disabled={disabled}
+  render={({ id, label, disabled, pressed, onSelect }) => (
+    <button
+      key={id}
+      type="button"
+      disabled={disabled}
+      aria-pressed={pressed}
+      onClick={onSelect}
+    >
+      {label}
+    </button>
+  )}
+/>
+```
+
+Keep components for richer contributions such as Projects sections, composer extensions and file viewers. Keep lifecycle callbacks in `conversation/lifecycle.ts`. See [Build a plugin](/plugins/build) for a sidebar example.
+
+### Application components
+
+Chat provides the following editable components and hooks.
+
+| Surface | Supported import and behavior |
+| --- | --- |
+| Account | `useSession` from `@/providers/session-provider` supplies client session state. The server authorizes requests. |
+| Models | `useChatModels` from `@/components/chat/model-catalog` reads the catalog. `useDefaultModel` from `@/components/chat/model-preference` reads and changes the preference. |
+| Links and menus | Use `InternalLink` from `@/components/internal-link` for app navigation and `SidebarActionMenu` from `@/components/sidebar-menus` for row actions. |
+| Header | `ChatHeaderView` from `@/components/chat-header-view` renders the header with the current navigation and actions. |
+| Signed-out chat | `ChatConversation` from `@/components/chat/chat-conversation` provides the outer layout. `ChatWelcomeView` from `@/components/chat/chat-welcome-view` positions the initial composer. |
+| Account access | `AuthFormView` from `@/components/auth-form-view` wraps sign-in controls. `SocialAuthProviders` from `@/components/auth-providers` renders the configured providers. Use `AuthCardSkeleton` from `@/components/auth-card-skeleton` while loading and `LoginPrompt` from `@/components/upgrade-cta/login-prompt` for account-only controls. |
+| Navigation | `useActiveChatId` from `@/components/chat/chat-navigation` reads the active chat. Use `SidebarLink`, `MenuLink` and `BreadcrumbNavigationLink` from `@/components/navigation-links` to preserve navigation behavior. |
+| Creation | Use `NewConversation` from `@/components/eve/new-conversation` and `ConversationRecovery` from `@/components/eve/conversation-recovery` with the same owner and creation scope. |
+| Composer | `EveComposer` from `@/components/eve/eve-composer` owns draft controls. Bind contributions using `ComposerControlProps` from `@/components/composer/control`. |
+| Settings and actions | `SettingsLink` from `@/components/settings/settings-navigation-link` and `MessageAction` from `@/components/message-action` keep navigation, labels and disabled states consistent. |
+
+Declare a client plugin once at module scope. Import typed slot components from `@/integrations/chat/slots`, and `definePlugin` and `slot` from `@/chatjs/core/ui/slots`:
+
+```tsx
+"use client";
+
+import { ChatActions } from "@/integrations/chat/slots";
+import { definePlugin, slot } from "@/chatjs/core/ui/slots";
+import { ProjectChatActions } from "./ui/chat-contributions";
+
+export const appUi = definePlugin({
+  id: "projects",
+  slots: [slot(ChatActions, ProjectChatActions)],
+});
+```
+
+`slot(SlotComponent, PluginComponent)` creates a binding without changing the slot or rendering the component. The slot reference carries its prop type. A component with incompatible props fails type checking. The application renders `<ChatActions chat={chat} />` where those actions belong. Generated client lists contain references to installed declarations, without invoking factories or patching application JSX.
+
+| Slot | Purpose |
+| --- | --- |
+| `ComposerAttachments` | Attachment controls before app-owned tool controls |
+| `ComposerExtensions` | Additional composer controls after tool controls |
+| `SettingsLinks` | Additional settings navigation links |
+| `ModelSettingsLink` | One link rendered by the sidebar, settings navigation and model picker |
+| `AccountSummary` | Content beneath the signed-in user name, from `@/integrations/account/slots` |
+| `SidebarSections` | Sidebar content |
+| `SidebarActions` | Fixed sidebar menu items with server-resolved `ownerId` |
+| `ChatActions` | Menu actions receiving `{ chat: { id, title, state, branchId? } }` |
+| `ChatHeaderActions` | Header controls receiving the same chat context |
+| `ChatBreadcrumbs` | Context receiving `{ chatId }` |
+| `MessageActions` | Assistant-message actions |
+| `MessageResponses` | Response content associated with user messages |
+| `ChatSuggestions` | Suggestions beneath the last editable message |
+| `LayoutEffects` | No-prop global layout components, from `@/integrations/layout/slots` |
+
+Plugin components own fetching, mutations, loading, errors and dialogs. For simple actions and links, customize the renderer in the app. For larger surfaces such as Projects, the plugin supplies its own section markup. You can bind an ordinary wrapper component to add providers or behavior.
+
+`ChatPlugins` scopes installed chat components to the chat layout. `LayoutPlugins` renders a separate list for global layout behavior. A nested `Plugins` provider replaces the installed UI set for its descendants. Slots without bound components render nothing. Duplicate plugin IDs throw. Keep declarations and wrappers at module scope to preserve component identity.
+
+Lazy components work with `React.lazy` and normal Suspense boundaries. The declaration is imported eagerly, but a dynamic component loader runs when that component renders. Keep expensive dialog content behind its trigger. Client declarations must not import server implementations. Server-rendered children can pass through a client provider, but the slot registry itself is a client API.
+
+Use `app-ui.ts` for the app scope and `layout-ui.ts` for the application shell. A plugin can ship both files. Each scope imports only its own entry.
+
+For account summaries, bind a component to `AccountSummary`. Set query `meta: { refreshOnTurnEnd: true }` to refresh when a turn completes, fails, or is cancelled. With no bound component, the sidebar renders only the user name.
+
+### Model visibility
+
+Export `useModelVisibility` from `conversation/model-visibility.ts` and list that file in your descriptor. Sync installs one hook with the type `(defaultEnabledIds: ReadonlySet<string>) => ReadonlySet<string>`. Core calls it unconditionally from the model provider. Only one plugin can supply this contribution, so two providers fail installation before registrations change.
+
+Your hook owns fetching and applying user preferences. Return a stable set when its inputs are unchanged. Core filters its available catalog against the returned IDs, so an unknown ID cannot add a model. With no provider installed, the generated hook returns core defaults unchanged and performs no preference request. This contribution changes picker visibility, not authorization, capability checks, or guest session policy.
+
+### Message actions
+
+The `MessageActions` slot receives `{ branchId, messageId, disabled, render }`. Core renders it for editable assistant messages. Each plugin owns its queries and mutations. Feedback uses a conversation-specific write with a lock and state recheck, because voting must not change the logical chat's update timestamp.
+
+### Response content
+
+In `app-ui.ts`, bind your component with `slot(MessageResponses, YourResponses)` in a `definePlugin` client declaration. Import `MessageResponses` from `@/integrations/chat/slots`. Use `ChatResponseProps` from `@/chatjs/core/chat/contracts`. The slot supplies `ownerId`, `branchId`, `messageId`, `logicalMessageId`, `snapshot`, `controller`, `disabled` and `onModelChange`.
+
+Match the logical message ID against `sharedPromptMessageId(group.id)` from the same module. Read branch ancestry and paths from `ResponseSnapshot`. The slot also includes each agent’s display status. Subscribe through `controller.subscribe` and `controller.getSnapshot` while a candidate is pending. Select a known answer with `selectNode`, or use `selectBranch` with a callback to wait for the branch to become ready. Selecting a reply can call `onModelChange(modelId)` to use its model for the next turn in the open chat. The composer picker owns updates to the browser’s default model. Return `null` when your contribution does not apply to that user message. Respect `disabled` for interactions and own your fetching and recovery state.
+
+`providers/chat-plugins.tsx` composes installed plugin declarations in display order using the shared `Plugins` provider. Each is additive. Ordinary version navigation and assistant action buttons remain separate placements. Use the slot props for account transcript state so the host can change its internal context. Public sharing and guest transcripts do not mount this placement.
+
+### Composer and submission composition
+
+`EveComposer` accepts a `modelPicker` React node. Omit it to leave the slot empty. The slot inherits the composer's disabled, read-only, and upload locks. Supply `modelIds` alongside a custom picker so attachment validation checks every selected model. Selection state and model counts belong to the caller. `ComposerAttachments` and `ComposerExtensions` contribute to the Add menu and do not replace the picker.
+
+Create selects the Model Picker plugin by default. Guest Chat displays the installed picker with its fixed model and disables changes. Choosing No picker leaves the slot empty in both guest and account chats. Installing Parallel Responses adds multi-response selection to account creation, edits, and follow-up messages. The plugin respects `config.features.parallelResponses`.
+
+The generator selects at most one contribution per entry. The composer renders `<TurnModelPicker value={selection} onChange={setSelection} />` through its `modelPicker` prop. The turn module also supplies pending cards and restores the model selection when editing. Chat composes creation and submission contributions with its normal single-model behavior. Completed cards use the `MessageResponses` slot. The conversation renders the prompt and attachments in both states.
+
+Signed-in composers import `TurnModelPicker` from `chatjs/generated/installed-turn-models.ts`. Edit the selected plugin’s `conversation/turn-models.ts` to customize it. Create offers **No picker**, **Single model**, and **Parallel Responses**. No picker submits with the app’s effective default model. The other choices use a static re-export of the installed picker.
+
+A single-model plugin can supply its own `TurnModelPicker` and re-export `selectedModelIds`, `editSelection`, `operationModelSelection` and `PendingResponseCards` from `@/lib/eve/default-turn-models`. These helpers read a single selection and the saved operation’s model. They leave edit selection unset and render no pending cards. Importing the generated picker registration from a plugin would create a cycle.
+
+Throw `CreationConflictError` from `@/chatjs/core/chat/contracts` if creation is unresolved. Keep the same operation ID for reconciliation. A definitive `CreationRejectedError` permits draft recovery.
+
+Import `TurnContribution` and `CreationContribution` from `@/lib/conversations/creation-contract`. Return `{ status: "declined" }` before doing any work to let Chat handle the operation. A turn contribution receives only the fork destination for the selected branch. After a successful fork return `{ status: "handled" }`. Steering continues directly to the running session.
+
+Validate requests with `createConversationInput` or `multiModelCreationInput` from `@/lib/conversations/contracts`. Both validate the same message and fork fields. Narrow `EveForkKind` to the intents the feature handles. On the server, `startConversation(ownerId, input)` from `@/lib/conversations/start-conversation` returns the original response and a classified outcome for one creation. Keep the same operation ID while delivery is uncertain.
+
+Creation contributions implement `parse`, `prepare` and `resolve`. Return `{ status: "handled", value }` for a claimed result. Parallel Responses claims comparisons and leaves single requests to Chat. Preserve the saved operation ID, model order and draft when recovering a request. Throw on invalid input or uncertain delivery. A handled result or error ends that attempt. Chat never starts a second default request in either case. If the plugin is missing, restore it before retrying a saved comparison.
+
+Throw `CreationRejectedError` from `@/lib/conversations/creation-contract` only for a definitive rejection, such as a project the owner cannot access. Chat can recover the draft after rejection. A conflict or timeout requires retaining the operation for reconciliation.
+
+`ComposerSubmission` exposes `submit()`, `pending`, `error`, and an optional `preview` React node and `recovery` React element. `NewConversationView` places those nodes without reading saved requests. The submission controller owns operation identity, persistence, dispatch, and recovery. Retry stays inside the recovery implementation because an unconfirmed creation and an unconfirmed message delivery have different retry rules.
+
+[Parallel Responses](/plugins/parallel-responses) contributes the account comparison picker and response cards. Its `conversation/lifecycle.ts` contributes three hooks to keep comparisons consistent with their branches.
+
+| Hook | When it runs |
+| --- | --- |
+| `resolveCreationChatId` | Under the owner lock, before reserving or replaying a creation. Return the shared chat ID for a root comparison. |
+| `branchGroups` | When loading authorized branches, return each shared prompt’s ID and its branch operation IDs in display order. Optional serializable `details` travel once per group. The contributing integration interprets them. Parallel Responses uses them for model choices and candidate rejection reasons. |
+| `onFenceConversations` | Inside the deletion transaction. Mark affected groups retired so retries cannot recreate deleted chats. This hook may run again during finalization. |
+
+### Suggestions
+
+When you contribute to `ChatSuggestions`, it receives `sessionId`, `branchId`, native `events`, `lastMessage?: { role, metadata?: { turnId?: string } }`, `disabled`, and `onSelect`. It renders beneath the last editable message when transcript actions are available. Handle a missing `lastMessage`, `metadata`, or `turnId` without assuming completion identity. Your plugin owns completion matching, storage reads, and polling. The callback returns the selected text to core's existing send/compare flow.
+
+Follow-up Suggestions uses native EVE hooks for generation and the per-conversation cleanup callback for session-owned records. The plugin claims each request before generation. Core records usage.
+
+## Authentication and desktop navigation
+
+Configure the [authentication provider](/reference/slots/server#authentication-provider) on the server. A custom sign-in form can use the `SocialAuthSignInOptions` type from `@/lib/social-auth` for redirect and callback options.
+
+Default-export the form from `auth/form.tsx` and the handler from `auth/sign-out.ts`. Sync imports them independently, so signing out does not load the login form or layout. The form receives `mode: "login" | "register"` and the normal web form as `children`. Render the children when your integration does not apply. The asynchronous sign-out handler returns `true` after handling sign-out, `false` to use core web sign-out, and rejects on failure. Core clears cached account data and navigates only after success.
+
+Default-export a function from `navigation.ts`. Return `true` when core should handle modified internal links as normal app navigation. With no contribution, core preserves browser modifier behavior. Keep this entry independent of auth UI and client declarations to avoid an import cycle through the shared link component.
+
+Each slot accepts at most one implementation. The form uses a provider. Sign-out and navigation use overrides. Without contributions, the application renders the usual web form and uses web sign-out. [Desktop](/plugins/desktop) also uses the existing layout contribution for renderer session synchronization. It introduces no plugin database schema.
+
+## Signed-out chat
+
+Default-export a client component from `auth/signed-out.tsx`. Chat passes the selected `Picker` component as a prop. Its props follow `TurnModelPickerProps` in `@/chatjs/core/chat/turn-model-picker`. The default picker renders nothing. Only one plugin may own this screen. Core renders it at the signed-out chat entrypoint. Without it, core redirects to `/login`.
+
+The screen owns its conversation state and policy. It can reuse core presentation components without making the account model picker or account conversation APIs depend on guest behavior. `EveComposer` is text-only by default. Account callers supply the optional `capabilities` object containing attachment state, selected tool, and tool-change callback. Text-only screens do not create those states or mount upload controls.

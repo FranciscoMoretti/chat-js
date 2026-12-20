@@ -1,9 +1,9 @@
 ---
-title: Custom Tool Part
+title: Custom Tool Rendering
 description: "Connect a native EVE tool result to a chat component, share input and output schemas with the renderer, and register it in the client UI."
 ---
 
-A registry tool can include a client renderer for its loading and result states. Put the implementation in `chatjs/tools/<id>/tool.ts`, shared schemas in `schemas.ts`, and the renderer in `renderer.tsx`.
+In Chat, a registry tool can include a client renderer for its loading and result states. Put the implementation in `chatjs/tools/<id>/tool.ts`, shared schemas in `schemas.ts`, and the renderer in `renderer.tsx`.
 
 Define the server tool with EVE's `defineTool()`. Export a renderer with `defineToolRenderer` and reference its export in `chatjs.json`. The CLI generates the server and renderer registrations when you install or sync the item.
 

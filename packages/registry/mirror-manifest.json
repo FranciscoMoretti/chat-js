@@ -523,6 +523,7 @@
     "providers/ui-direction.radix.tsx",
     "providers/ui-direction.tsx",
     "providers/ui-direction.ui-sdk.tsx",
+    "scripts/agent-status.ts",
     "scripts/app-icon-catalog.json",
     "scripts/build-eve.ts",
     "scripts/check-db.ts",

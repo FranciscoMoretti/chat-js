@@ -200,8 +200,12 @@ const lifecycle = contracts.statements.find(
 if (!lifecycle) {
   throw new Error("Missing ChatServerIntegration");
 }
+const serverSlots = await readFile(
+  nodePath.resolve(docs, "reference/slots/server.mdx"),
+  "utf-8"
+);
 const slotSection =
-  contents.split("## Slot contracts")[1]?.split("\n## ")[0] ?? "";
+  serverSlots.split("## Slot contracts")[1]?.split("\n## ")[0] ?? "";
 const documented = [...slotSection.matchAll(/^\| `(?<slot>\w+)` \|/gmu)]
   .map((match) => match.groups?.slot ?? "")
   .toSorted();
@@ -210,7 +214,7 @@ const expected = lifecycle.members
   .toSorted();
 if (documented.join(",") !== expected.join(",")) {
   throw new Error(
-    `Update the slot contracts in plugin-api.mdx. Expected ${expected.join(", ")}. Found ${documented.join(", ")}.`
+    `Update the slot contracts in reference/slots/server.mdx. Expected ${expected.join(", ")}. Found ${documented.join(", ")}.`
   );
 }
 const rows = pluginEntriesForHost(true).map(
@@ -239,7 +243,7 @@ const apiPath = nodePath.resolve(docs, "reference/application-apis.mdx");
 const apiPage = await readFile(apiPath, "utf-8");
 const { code: index, errors: indexErrors } = await format(
   apiPath,
-  renderApplicationIndex(apiPage),
+  await renderApplicationIndex(apiPage),
   { printWidth: 80, proseWrap: "never" }
 );
 if (indexErrors.length) {
