@@ -54,7 +54,7 @@ flowchart LR
 
 Both new-conversation and follow-up-message admission call `canStartPaidTurn` in `lib/eve/spending-admission.ts`. It reconciles usage before reading the balance. Reconciliation failures propagate to the request's recovery response. A positive balance check does not reserve a concurrent budget for work already running.
 
-The installed billing policy commits debits in the same transaction as usage evidence and settlement markers. See [Architecture](/core/architecture#usage-evidence) for the behavior that remains without Credits.
+The installed billing policy commits debits in the same transaction as usage evidence and settlement markers. See [Usage and retries](/core/execution#usage-and-retries) for the behavior that remains without Credits.
 
 ## Storage
 

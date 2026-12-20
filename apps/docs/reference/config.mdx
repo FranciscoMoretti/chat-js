@@ -17,7 +17,43 @@ export type AgentConfigurationInput = ConfigInput;
 export type AiConfiguration = typeof agentConfig;
 ```
 
-Use `config` from `@/lib/config` for public settings and `agentConfig` from `@/lib/agent-config` on the server or worker. See [Configuration](/core/configuration) for a complete input example.
+Use `config` from `@/lib/config` for public settings and `agentConfig` from `@/lib/agent-config` on the server or worker. See [Installation and configuration](/core/configuration) for when these settings take effect.
+
+## Chat example
+
+This example uses Chat with the Vercel gateway and the Follow-up Suggestions plugin.
+
+```typescript title="agent.config.ts"
+import { defineConfig } from "@/lib/config-schema";
+
+export const agentOptions = {
+  reasoning: "provider-default",
+  defaultTools: true,
+} as const;
+
+export default defineConfig({
+  ai: {
+    gateway: "vercel",
+    tools: {
+      followupSuggestions: { enabled: true, default: "openai/gpt-5-nano" },
+    },
+  },
+});
+```
+
+```typescript title="app.config.ts"
+import type { AppConfig } from "@/lib/web-config";
+
+export const application = { dependencies: ["database"] as const };
+
+export default {
+  appName: "Your App Name",
+  appPrefix: "your-app",
+  authentication: { google: false, github: true, vercel: false },
+} satisfies AppConfig;
+```
+
+Keep your application dependencies and agent options when adapting this example. Installed tools and plugins supply their own schemas. The app combines them under `ai.tools` in `integrations/tools/configuration.ts` and rejects duplicate keys. Remove obsolete overrides when uninstalling a feature.
 
 ## Installation contract
 

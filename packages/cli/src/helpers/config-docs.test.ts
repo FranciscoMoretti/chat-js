@@ -4,7 +4,6 @@ import { readFile } from "node:fs/promises";
 
 import ts from "typescript";
 
-const minimumDocumentationSnippetCount = 0;
 const documentationTypecheckTimeoutMs = 30_000;
 
 test(
@@ -22,9 +21,16 @@ test(
     for (const [pageIndex, page] of pages.entries()) {
       const markdown = markdownPages[pageIndex] ?? "";
       const snippets = [
-        ...markdown.matchAll(/```typescript[^\n]*\n(?<source>[\s\S]*?)```/gu),
+        ...markdown.matchAll(
+          /```typescript(?: title="(?<title>[^"]+)")?[^\n]*\n(?<source>[\s\S]*?)```/gu
+        ),
       ];
-      expect(snippets.length).toBeGreaterThan(minimumDocumentationSnippetCount);
+      if (page === "reference/config") {
+        const titles = snippets.map(({ groups }) => groups?.title);
+        expect(titles).toContain("config-types.ts");
+        expect(titles).toContain("agent.config.ts");
+        expect(titles).toContain("app.config.ts");
+      }
       for (const [index, match] of snippets.entries()) {
         const { source = "" } = match.groups ?? {};
         sources.set(

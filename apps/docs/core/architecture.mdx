@@ -1,63 +1,55 @@
 ---
-title: "Architecture"
-description: "Follow a message from the browser through ChatJS to EVE and the model provider. See where transcripts, application metadata, and usage are stored."
+title: Architecture
+description: "Learn how ChatJS combines an EVE agent, optional web UI, messaging channels and hosting, and decide where to add a new capability."
 ---
 
-A ChatJS project runs [one EVE worker](/core/agent). Choose its [channels](/core/channels) independently of the optional Chat or Board application. For example, a Slack-only project contains an EVE worker and the Slack channel. It runs without Next.js or either application’s database migrations.
+Every ChatJS project starts with **one EVE worker**. You can run it on its own, connect it to messaging services, or give it a web application. The CLI assembles the selected source files in your project. You own the result.
+
+## How a request reaches the agent
 
 ```mermaid
-flowchart LR
-    Slack[Slack or Teams] --> Worker[EVE worker]
-    Web[Chat browser] --> Chat[Chat application] --> Worker
-    Board[Board thread] --> Watch[Board watcher] --> Worker
+flowchart TD
+    accTitle: Two ways to reach the same agent
+    accDescr: An application server reaches the worker through the EVE HTTP channel. A messaging service reaches the same worker through its own channel.
+    App[App server] --> HTTP[EVE HTTP channel]
+    Service[Messaging service] --> Channel[Service channel]
+    HTTP --> Worker[EVE worker]
+    Channel --> Worker
     Worker --> Model[Model provider]
+    Worker --> Tools[Available tools]
 ```
 
-EVE’s HTTP and web channel exposes the worker’s session and event-stream API under `/eve/v1`. A custom web client can use that channel directly. The Chat application adds conversation permissions and branch history. Board owns thread membership and decides which posts wake its worker. Board offers two optional Slack paths. The direct channel delivers mentions and messages to EVE. Slack sync mirrors mapped channels in Board, where the watcher can wake the worker. Select one path or leave both off.
+Your application server can check access and send requests through the [EVE HTTP channel](/reference/file-conventions#eve-worker). The app decides which session to use and what the user sees.
 
-Each installed channel supplies its own credential requirements. Hosting runs the worker and any web server and supplies the resources the selection needs. For example, the WhatsApp adapter uses Redis for its channel state.
+Messaging services can reach the same worker independently. Each [channel](/core/channels) handles replies to its own conversations. Adding a channel does not broadcast the agent’s other replies to that service.
 
-## Inside the Chat application
+## Where to make a change
 
-The Chat starter uses the following modules.
+| Part | What it controls | Example |
+| --- | --- | --- |
+| [UI](/customization/theming) | Components, styles and interactions | Change how a search result looks. |
+| [Application](/core/applications-and-agents) | Product behavior, navigation, data access and what users see | Decide which orders a workspace member can open. |
+| [Agent](/core/agent) | Instructions, model calls and tool execution | Ask for an order number before looking up a shipment. |
+| [Channel](/core/channels) | How a service delivers messages and receives replies | Reply in the Slack thread that started the request. |
+| [Extensions](/core/composition) | Capabilities installed into the app or worker | Add a search dialog with a plugin or an order lookup with a tool. |
+| [Hosting](/deployment) | Processes, workflow persistence and connections to services | Run the worker and web server and supply database credentials. |
 
-- **Next.js App Router** for the frontend and API routes
-- **EVE** for conversation execution, message persistence, tool calls, and stream recovery
-- **PostgreSQL** (via [Drizzle ORM](https://orm.drizzle.team)) for application-owned metadata such as users, ownership, projects, sharing, files, documents, and billing evidence
-- **AI SDK** to connect to multiple AI providers through a [gateway abstraction](/gateways/overview)
-- **Files SDK** through a configured [file storage provider](/storage) for attachments and generated media
-- **tRPC** for end-to-end type-safe API routes between client and server
+For example, a support team can use one order lookup tool from both Slack and Board. Slack handles direct questions. Board gives the team a place to discuss orders and assign follow-up tasks. Each entry point still has to establish who can see the order.
 
-## EVE conversation flow
+## What the CLI assembles
 
-When a user sends a message:
+[Create](/cli/create) resolves compatible source, providers and dependencies. In web apps, the CLI also writes ordinary TypeScript imports for the selected integrations. Next.js discovers routes and EVE discovers the agent's native files. At runtime, your app calls the installed contributions through [typed slots](/core/composition#slots).
 
-```mermaid
-sequenceDiagram
-    participant UI as Browser UI
-    participant Gateway as ChatJS gateway
-    participant Eve as EVE
-    participant DB as ChatJS metadata DB
-    participant AI as Model provider
-    UI->>Gateway: Authenticated EVE request
-    Gateway->>Eve: Forward authorized command
-    Eve->>DB: Update application data through hooks
-    Eve->>AI: Run selected model or tool
-    AI-->>Eve: Stream result
-    Eve-->>Gateway: Stream response
-    Gateway-->>UI: Display response
-```
+To change the layout, edit your application and keep the slots you want to use. [Installation and configuration](/core/configuration) explains which changes require new source files and which you can make in settings. For an exact filename or export, see [File conventions](/reference/file-conventions).
 
-EVE runs conversations and persists their messages and execution state. ChatJS manages authentication, chat organization, sharing, files, documents, and billing.
+## What needs hosting
 
-## Core and optional extensions
+Every starter needs a worker and workflow storage. If you build a web app, plan for its server and application data as well. Additional services depend on the channels and capabilities you choose. Check the generated `HOSTING.md` for the requirements of your selection.
 
-Core owns account authentication, conversation ownership, EVE execution, model resolution, and usage evidence. Installed plugins add capabilities such as Projects, Sharing, Model Preferences, and Credits. Tools and providers have separate installation contracts.
+See [Data and persistence](/core/data-and-persistence) for where state lives and [Deployment](/deployment) for provisioning and startup.
 
-See [Conventions, Slots and APIs](/core/composition) for how the application and plugins call each other, [Configuration & Extensions](/core/configuration) for what you can install and [Source Ownership](/core/source-ownership) for where to make changes.
+## Follow a request in your app
 
-## Usage evidence
-
-Core records model usage under unique accounting-wrapper attempt IDs and supported tool usage under session/call IDs. It reconciles tool receipts against the authoritative EVE stream. Replaying evidence with the same identity does not duplicate recorded usage. This recording and reconciliation also runs without Credits installed, without creating or debiting balances. Reconciliation failures can prevent new work.
-
-[Credits](/plugins/credits) owns balance checks and charging policy. Its page explains how recorded usage becomes a debit when the plugin is installed.
+- In [Chat](/core/execution), follow a message from the browser to the worker and see how the browser reconnects after an interruption.
+- In [Board](/core/board-tasks), see how a thread can wake the agent without publishing every response to the team.
+- For a [standalone agent](/core/channels), choose which service receives replies and how to connect it.

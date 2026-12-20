@@ -23,7 +23,7 @@ Use [Create](/cli/create) to select integrations when scaffolding a project. The
 
 | What you want | Where to start |
 | --- | --- |
-| Set the agent’s role and instructions | [Prompts](/customization/prompts) shows the files for each starter. |
+| Set the agent’s role and instructions | [Instructions](/customization/prompts) shows the files for each starter. |
 | Receive messages from another service | [Channels](/core/channels) explains routing and setup in ChatJS. |
 | Teach a procedure the agent can load when needed | Add a [skill](https://eve.dev/docs/skills) under `agent/skills/`. |
 | Let the agent call an MCP server or OpenAPI service | Define a [connection](https://eve.dev/docs/connections) under `agent/connections/`. |
@@ -43,6 +43,8 @@ bun run eve info --json
 ```
 
 Check the agent root, diagnostics and installed capabilities. A ready worker can still need credentials. Configure the service and try a real request through the channel you plan to use.
+
+[Execution and approvals](/core/tool-calls) explains why an installed tool can be unavailable in a particular session and what happens when a call needs permission.
 
 ## Workflow storage
 

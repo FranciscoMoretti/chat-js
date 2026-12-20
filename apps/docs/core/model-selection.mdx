@@ -1,0 +1,31 @@
+---
+title: Model Selection
+description: "Choose how people select and compare models in Chat and trace a missing choice back to the catalog, app policy or preferences."
+---
+
+In Chat, the picker controls what a signed-in user can choose for a turn. The [gateway](/gateways/overview) supplies the model catalog. Your Chat settings and installed plugins decide which choices appear.
+
+## Choose a picker
+
+| Experience | What to install |
+| --- | --- |
+| Use the configured default without asking | Leave the picker slot empty. |
+| Select one model at a time | [Model Picker](/plugins/model-picker), the default Chat selection. |
+| Compare several answers to one prompt | [Parallel Responses](/plugins/parallel-responses), which provides its own picker. |
+
+Only one plugin can provide the picker. Both pickers use Chat's model list. [Model Preferences](/plugins/model-preferences) lets a signed-in user hide choices without changing which models the server permits.
+
+## Which model answers?
+
+An eligible turn or session selection takes precedence. Otherwise Chat looks at `webModels.model`, `agentOptions.model` and `ai.workflows.chat` in that order. If the configured default is unavailable, Chat falls back to an eligible model. [Guest Chat](/plugins/guest-chat) uses a fixed model.
+
+For example, if you change the agent default and an existing chat still uses the same model, check the selection on that conversation before changing the gateway. See [Models](/customization/models#which-model-answers) for the exact fallback order and the different rules for Board and agent-only projects.
+
+## Why is a model missing?
+
+1. Check that the gateway returns the model as a language model. Use the provider's catalog ID when configuring it.
+2. Check [visibility rules](/customization/models#visibility-and-preferences), including disabled IDs and the web allowlist.
+3. Check whether the user hid the model in preferences. For a second entry with the same base model, check [reasoning variants](/plugins/model-picker#reasoning-variants).
+4. To compare answers, check that Parallel Responses supplies the picker and `features.parallelResponses` allows comparisons. Wait for the current turn to finish before starting a new comparison.
+
+See [Conversations](/core/conversations#parallel-responses) for how the resulting branches share workspace files.

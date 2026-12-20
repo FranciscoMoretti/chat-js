@@ -3,7 +3,9 @@ title: Sandbox overview
 description: "Choose a native EVE sandbox for your agent, configure its credentials, and publish workspace files that users should be able to download later."
 ---
 
-The agent's `agent/sandbox.ts` selects a native EVE sandbox environment. EVE owns its files, processes, resume and cleanup. ChatJS assembles the selected file and keeps authorization on application-owned uploads and published files.
+A **sandbox** is the workspace where your agent can run commands and work with files. EVE manages the workspace, running processes and cleanup. Your app controls who can access uploads and published files.
+
+ChatJS installs the provider you select in `agent/sandbox.ts`.
 
 ## Select a provider
 

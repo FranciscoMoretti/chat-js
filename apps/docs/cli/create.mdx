@@ -26,6 +26,8 @@ Choose [Chat](/core/chat) for personal conversations, [Board](/core/board) for a
 | `--app <kind>` | Chat | Select `chat`, `board`, or `none` for an agent without a web application. |
 | `--board-backend <kind>` | Managed on Vercel, PostgreSQL when self-hosted | Choose `managed` or `postgres` for [Board](/core/board). |
 | `--hosting <target>` | Vercel | Choose `vercel` or `self-hosted`. |
+| `--database <provider>` | `postgres` when required | Choose `postgres`, `neon`, `supabase` or `railway` for Chat, Board or a standalone worker using PostgreSQL workflows. |
+| `--workflows <kind>` | `local` for a self-hosted standalone worker | With `--app none --hosting self-hosted`, choose `local` or `postgres`. Self-hosted web apps use PostgreSQL for workflows. |
 | `--agent-preset <name>` | None | Start with `general`, `coding` or `research` capabilities. |
 | `--project-template <name>` | None | Select `factory` for the Board coding template. |
 | `--channel <id>` | None | Install a direct EVE channel. Repeat for Slack (`slack`), Microsoft Teams (`teams`), or WhatsApp (`whatsapp`). |
@@ -38,10 +40,10 @@ Choose [Chat](/core/chat) for personal conversations, [Board](/core/board) for a
 | `--projects` / `--no-projects` | Off | Include or omit project pages, organization, and project instructions. |
 | `--electron` / `--no-electron` | Off | Include or omit the desktop companion. |
 | `--mcp` / `--no-mcp` | Off | Install or omit MCP connectors. |
-| `--attachments` / `--no-attachments` | Off | Install or omit picker, camera, paste/drop and the upload endpoint. |
-| `--gateway <name-or-address>` | Vercel | Select a built-in or external registry gateway. |
+| `--attachments` / `--no-attachments` | Off in Chat, on in Board | Toggle attachment uploads in Chat. Board currently reapplies its upload default even with `--no-attachments`. |
+| `--gateway <name-or-address>` | Vercel for web apps | Select a built-in or external registry gateway for Chat or Board. |
 | `--from-git <url>` | Not applicable | Clone from a git repository instead of the built-in template. |
-| `--storage-provider <provider>` | Vercel Blob | Select a built-in storage provider or an external registry item address. Use `memory` for temporary files. |
+| `--storage-provider <provider>` | Vercel Blob on Vercel, `fs` when self-hosted | Select file storage for Chat or PostgreSQL Board. Managed Board includes its own store. |
 | `--storage-config <json>` | Not applicable | Pass non-secret JSON options to the selected adapter. Credentials use env vars. |
 | `--auth <provider>` | GitHub | Enable a sign-in provider. Repeat for each of `github`, `google`, or `vercel` you want to enable. |
 | `--plugin <item>` / `--tool <item>` | None | Install a ChatJS plugin or tool by name or registry address. Repeat to select several. |
@@ -68,7 +70,9 @@ If you omit the directory, the CLI asks for a project name. **Create with curren
 | **Agent** | Choose a gateway, tools, connections, channels, skills, extensions, memory, observability, and a sandbox. |
 | **Setup** | Choose hosting, authentication for web apps, workflow storage, database, file storage and the Board backend when applicable. |
 
-Chat includes the model picker by default. Board starts with Search, Attachments, Image Viewer and Video Viewer. Flags prefill your choices. At the final review, the CLI checks the selected capabilities against their providers. For example, if you select Attachment Uploads with temporary file storage, the review sends you to **File storage** to choose a persistent provider. Once the selection is valid, choose **Create app**. The CLI prints the required environment variables after installation.
+Chat includes the [Model Picker](/plugins/model-picker) by default. See [Board's default plugins](/core/board#add-plugins) for the workspace selection. Flags prefill your choices.
+
+At the final review, the CLI checks the selected capabilities against their providers. For example, if you select Chat uploads with temporary file storage, the review sends you to **File storage** to choose a persistent provider. Once the selection is valid, choose **Create app**. The CLI prints the required environment variables after installation.
 
 Use **Back** or press **Esc** to return to the previous menu. In a text field or checklist, **Esc** discards edits to the current prompt. If you leave a storage form partway through, your previous storage selection stays in place. **Ctrl+C** quits setup.
 

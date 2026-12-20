@@ -1,27 +1,33 @@
 ---
 title: Source Ownership
-description: "Find out which files your app owns, which files came from an installed item, and how to customize behavior that should survive plugin removal."
+description: "Learn which files the CLI manages, where to keep your own changes and how to preserve them when you install or remove a feature."
 ---
 
-There are four file kinds: application, installed source, generated, and installation record. Application code is preserved during installation. Installed source can be customized, with local changes tracked for replacement/removal. Generated files are rebuilt from inputs, and records retain installation history. These kinds describe lifecycle, not editing permissions.
+**Source ownership** determines which files the CLI can update, regenerate or remove. You can edit your application and installed source. Put changes that should survive the removal of a feature in application code.
 
-Reusable helpers and contracts live in `chatjs/core/`. Selected provider implementations and configuration live in `chatjs/providers/`. Your composition remains in `integrations/`. Built-in plugin route and agent adapters carry a short source header because their framework paths do not show ownership. External plugins may omit that header. The plugin descriptor declares ownership of installed files.
+## Where files live
 
-Run `chat-js status` to inspect the ownership and local-edit state of installed plugin files. See [status](/cli/status) for the file tree, source states, and migration from older layouts.
+In a generated web project, the CLI distinguishes four kinds of files.
 
-| Location | Owner | What belongs here |
+| Kind | Purpose | How to edit |
 | --- | --- | --- |
-| `lib/conversations/` | Chat application | Conversation inputs, drafts, creation, recovery and authorized reads |
-| `lib/eve/` | Chat application | EVE sessions, model execution and dispatch |
-| `chatjs/plugins/<id>/conversation/lifecycle.ts`, `chatjs/plugins/<id>/billing.ts` | Installed plugin source, editable in your app | Plugin implementations |
-| `chatjs/generated/installed-chat.ts`, `chatjs/generated/installed-billing.ts` | Installer | Static imports and typed adapter lists |
-| `integrations/chat/server.ts`, `integrations/billing.ts` | Your app | Selection, ordering, wrappers, and local adapters |
-| `chatjs/core/chat/compose.ts`, `chatjs/core/billing/compose.ts` | Installed source | Shared composition rules and defaults |
-| Application-owned routes, queries, and runtime consumers | Your app | Calls to the composed integration |
-| Route and agent adapters declared by a plugin | Installed plugin source | Framework entry points that activate the plugin |
+| Application | Your routes, layouts and integration code | Edit directly. Keep the [slots](/core/composition#slots) you want future extensions to use. |
+| Installed source | Implementations, shared helpers and descriptors supplied by an item | Edit directly. Review local changes before replacing or removing the item. |
+| Generated | Imports and registrations derived from installed source | Edit the inputs, then run [sync](/cli/sync). |
+| Record | The CLI’s inventory of installed files, hashes and dependencies | Keep it in version control so the CLI can recognize your changes. |
 
-Keep local application modules outside `chatjs/plugins/<id>/` when they should survive removal of that plugin. Generated lists do not contain callbacks, default policies, or application behavior.
+A file’s location tells you how a runtime discovers it. Its owner determines what happens during installation or removal. For example, a route under `app/` can belong to your application or to an installed plugin.
+
+Use [Project structure](/project-structure) to find a file and [File conventions](/reference/file-conventions) to see which names and exports must stay in place. Run [`chat-js status --files`](/cli/status#understand-the-file-tree) to check ownership and local edits.
 
 ## Customize composition
 
-Use [Customizing Integrations](/cookbook/customize-integrations) to wrap an installed adapter, add a local tool, or customize a UI slot. See [Using Plugins](/plugins/using-plugins) for installation and database migrations.
+Keep your layout, access rules and integration decisions in the app. An extension should own the behavior that disappears when you remove it. If a change should survive swapping providers or plugins, make it where the application calls the integration.
+
+See [Customizing integrations](/cookbook/customize-integrations) for examples of wrapping an adapter, adding a local tool and customizing a UI slot.
+
+## Remove and reinstall a feature
+
+Preview the [removal](/cli/remove). Look for locally edited files, dependencies another item still uses and database schemas you want to retain. [Data and persistence](/core/data-and-persistence) explains what remains outside the source tree.
+
+For example, suppose you redesign a sidebar and move its action slot into a new component. Removing a plugin removes its action. Your layout and the other actions stay in place. When you reinstall the plugin, its action can appear in the new location because your component still renders the slot.

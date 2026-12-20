@@ -3,11 +3,11 @@ title: Reasoning
 description: "Set the default reasoning effort in Chat, Board or a standalone EVE agent and understand when a conversation can display a summary."
 ---
 
-Set `agentOptions.reasoning` in `agent.config.ts` to control how much effort the agent requests from the model. All three starters use `"provider-default"` unless you choose another level.
+**Reasoning effort** tells a model how much work to put into solving a task before answering. The model and provider determine which levels are available and whether the response includes a reasoning summary.
 
 ## Choose an effort level
 
-For example, to request high effort, change the existing `reasoning` field to `"high"`. Keep the model ID and the rest of your agent settings unchanged.
+Set `agentOptions.reasoning` in `agent.config.ts`. All three starters use `"provider-default"` unless you choose another level.
 
 | Value | What you request |
 | --- | --- |
@@ -15,7 +15,7 @@ For example, to request high effort, change the existing `reasoning` field to `"
 | `"none"` | Disable reasoning where the model allows it. |
 | `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"` | Request a specific effort level. |
 
-The model and provider determine which levels work. Test the same task at two settings and compare answer quality, latency and usage. See [EVE reasoning effort](https://eve.dev/docs/agent-config#reasoning-effort) for how dynamic model selections can override the agent setting.
+Test the same task at two settings and compare answer quality, latency and usage. See [EVE reasoning effort](https://eve.dev/docs/agent-config#reasoning-effort) for how dynamic model selections can override the agent setting.
 
 ## Reasoning in Chat
 

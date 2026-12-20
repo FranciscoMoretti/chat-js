@@ -31,8 +31,9 @@ Use `--app chat` or `--app board` to include a web app. The CLI writes a file fo
 
 ## Choose how Board handles Slack
 
-If you want **direct Slack conversations**, create Board with `--channel slack`. EVE handles Slack messages and replies directly. ChatJS disables Board’s Slack sync for this configuration.
+Board starts with Slack off. Choose one path when creating the project.
 
-If you want **Slack threads mirrored into Board**, omit `--channel slack` and configure Board’s Slack sync. Board decides which posts wake the agent.
+- **Direct conversations**. Select **Channels → Slack** or pass `--channel slack`. EVE handles mentions and direct messages.
+- **Mirrored threads**. Select **Integrations → Slack sync** or pass `--eve-item integration/board-slack`. Configure the [channel mappings and credentials](/deployment/board#choose-how-slack-reaches-the-agent). The Board watcher handles agent replies.
 
-Check `application.slackDelivery` in `app.config.ts` to see which path the CLI selected. Its value is `"eve"` for direct delivery or `"board"` for Board sync. The sync still needs its own Slack setup.
+The CLI rejects a selection that includes both paths. In an existing Board app, check `agent/channels/slack.ts` for the direct channel and `lib/board/sync.ts` for the registered sync providers.

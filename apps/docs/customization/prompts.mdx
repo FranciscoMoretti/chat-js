@@ -1,14 +1,16 @@
 ---
-title: Prompts
+title: Instructions
 description: "Find the instructions for Chat, Board or a standalone agent. Customize the base prompt and see when project or guest instructions apply."
 ---
+
+**Instructions** tell the agent what role to take, how to approach a task and how to respond. Use a base prompt for guidance that applies across conversations. Add more specific instructions when the agent needs context from a project or session.
 
 ## Find the instructions for your starter
 
 | Starter | Start here |
 | --- | --- |
 | Chat | `lib/ai/prompts.ts` supplies the base prompt for signed-in conversations. |
-| Board | `agent/instructions/board.ts` sets thread and reply behavior. The optional Factory preset adds project guidance in `agent/instructions/factory.ts`. |
+| Board | `agent/instructions/board.ts` sets thread and reply behavior. The optional Factory template adds project guidance in `agent/instructions/factory.ts`. |
 | Agent only | Edit `agent/instructions.md` in the native EVE project. |
 
 ## Change the signed-in Chat prompt

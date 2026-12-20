@@ -3,7 +3,11 @@ title: Tool overview
 description: "Explore the ChatJS tool catalog, see what gets installed for each tool, and connect tools from your own or a third-party shadcn registry."
 ---
 
-The ChatJS registry distributes editable source code using shadcn. A tool includes server logic, dependencies, and a declarative registration descriptor. Tools can include their own client renderer. Media generation and workspace attachments include renderers for their output. Installed tools become part of your app's typed tool system. All installed and custom tools use native EVE definitions. Registry tools declare their exports and any UI compatibility requirements in a [versioned descriptor](/reference/registry/tool#installed-files). Custom tools are registered directly in `integrations/tools/execution.ts` without a descriptor.
+A **tool** is an operation the agent can call during a conversation. EVE runs the tool on the server. A web app can also provide a renderer to show progress and results.
+
+You can install an editable tool from a registry or write one in your app. Both use native EVE definitions. Registry tools declare their exports and UI requirements in a [versioned descriptor](/reference/registry/tool#installed-files). Register an app-owned tool directly in `integrations/tools/execution.ts`.
+
+For example, to install [Deep Research](/tools/deep-research), run the following command in your app.
 
 ```bash
 npx chat-js@beta add deep-research

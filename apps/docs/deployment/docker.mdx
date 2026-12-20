@@ -1,9 +1,9 @@
 ---
 title: "Docker"
-description: "Review the Node.js, EVE build output, database connections, and worker lifecycle a containerized ChatJS deployment needs."
+description: "Review the Node.js runtime, EVE build output, database connections and worker lifecycle required to run Chat in a container."
 ---
 
-ChatJS does not currently publish or validate a Docker deployment layout for the EVE-only application. Do not treat a generic Next.js standalone image as a working ChatJS deployment.
+This checklist covers the **Chat** web app and its EVE worker. A Next.js standalone image alone omits the worker build. For other starters, check [Board operations](/deployment/board) or the [standalone worker requirements](/core/agent#workflow-storage).
 
 <Callout type="warning">
   Hosted provider deletion and guest-hosting validation remain release gates.
@@ -24,7 +24,7 @@ An EVE-aware container deployment needs all of the following:
 
 Run `npm run setup` with your application and workflow database connections before the application starts. It supports PostgreSQL service hostnames as well as loopback URLs. Provider schema setup alone does not establish hosted deletion coverage. See [database setup](/reference/database#eve-workflow-database).
 
-For self-hosted guest access, terminate traffic at a trusted proxy. Configure `TRUSTED_CLIENT_IP_HEADER` only when that proxy overwrites the caller-provided header with one verified client IP. Vercel uses its own trusted header.
+If you install [Guest Chat](/plugins/guest-chat#installation), configure its trusted proxy header and cleanup schedule before accepting guest traffic.
 
 ## Current support boundary
 

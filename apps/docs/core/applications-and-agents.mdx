@@ -1,0 +1,37 @@
+---
+title: Applications and Agents
+description: "Decide which messages share context, when the agent should run and who can see its answers as you design an application."
+---
+
+An **application** decides who can act on a conversation and what other people can see. The **agent** decides how to respond using its instructions, model and tools. A **channel** carries messages between a service and the agent.
+
+## Choose the conversation boundary
+
+An EVE session holds the agent’s working history. To decide how your application maps records to sessions, ask which messages should share context. Two messages in the same workspace might concern different customers. Two messages from different people might belong to the same case.
+
+Choose a stable identifier for the conversation and store its relationship to the session. On every request, [check access](/core/authentication) before using that mapping. A new browser connection can then resume the same work without starting another session.
+
+## Follow a message
+
+1. **Receive.** Identify the sender and the record they want to update.
+2. **Dispatch.** Decide whether the message should wake the agent. If it should, send it to the appropriate session. Keep enough information to recognize a retry.
+3. **Execute.** The worker runs the agent with the instructions, model and tools available to that session.
+4. **Publish.** Decide which parts of the result to show, to whom and where. A completed turn can produce a public answer, a private draft or no visible reply.
+
+A channel can handle these steps directly when you run an agent without a web app.
+
+## How the starters differ
+
+| Starter | Session scope | Visible results |
+| --- | --- | --- |
+| [Chat](/core/conversations) | One session per branch | The selected branch’s messages and streaming answer |
+| [Board](/core/board-tasks#when-the-agent-replies) | One session per active thread | Published posts and replies, even when the agent runs silently in the background |
+| [Agent only](/core/channels) | The configured channel or client identifies a conversation | Replies delivered by that channel or client |
+
+## Build another interface
+
+For a support inbox, you might use one session per ticket. A new customer message wakes the agent. A staff note stays in the ticket without waking it. The agent drafts an answer that a teammate must approve before it reaches the customer.
+
+You can start with [an agent-only project](/core/agent) and connect your server to its [HTTP channel](/reference/file-conventions#eve-worker). Configure the worker to authenticate your server. Keep ticket permissions, the session mapping and the review step in your application.
+
+The CLI offers Chat and Board as web starters. Connecting your own interface does not automatically give it their [plugin slots and APIs](/core/composition). If you need those integrations, consider [customizing an existing starter](/project-structure).

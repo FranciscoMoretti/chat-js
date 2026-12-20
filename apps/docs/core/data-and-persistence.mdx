@@ -1,0 +1,40 @@
+---
+title: Data and Persistence
+description: "Decide which state your application, agent and storage providers need to keep so users can return to their work after a restart."
+---
+
+**Persistence** determines what you can recover after a restart. EVE saves the agent’s conversation and execution state. Your application decides which records people can reopen, how those records connect to sessions and who can see the results.
+
+## Where state lives
+
+| State | Owner | What you recover |
+| --- | --- | --- |
+| Conversation history, tool results, approvals and execution progress | EVE through workflow storage | What the agent saw and where execution can resume |
+| Accounts, permissions and application records | Your application or identity service | Who can open a record and what they can do with it |
+| Links between records and sessions | Your application or channel | Which conversation to continue when a request arrives |
+| Working files | The agent’s [sandbox](/sandboxes), when configured | Files still available in the workspace |
+| Published files | Your [file store](/storage) or delivery service | The contents you made available to recipients |
+
+Several of these can share one database. Each still has its own lifetime. A standalone worker needs workflow storage even if it has no application database. See [Deployment](/deployment) and the generated `HOSTING.md` for your project.
+
+## Reopen a conversation
+
+When a user returns, check [access](/core/authentication) to the record, look up the associated EVE session and load the state appropriate for that user. Decide which events become visible in your app. An agent’s working history may include information that was never published to the conversation.
+
+For example, [Chat](/core/conversations) reopens an individual branch. [Board](/core/board-threads) reloads a shared discussion. A support inbox could restore a ticket and its published replies while keeping draft responses private.
+
+## Follow a file
+
+A file in the agent’s workspace can change or disappear as the workspace changes. If a user needs a stable download, publish the intended version through a durable store or a channel that supports delivery. Keep a reference to the published file and a way to check access when someone requests it.
+
+## What survives a change?
+
+- **Reload the browser.** You can restore saved records. If drafts need to survive a reload, decide where to save them and who can retrieve them.
+- **Remove an extension.** Removing source and deleting stored data are separate operations. Check the [removal plan](/cli/remove) and review any database migration before applying it.
+- **Change a provider.** A new adapter changes where the app looks for files. [Move existing objects](/storage#changing-providers) and preserve their references before switching.
+
+## Plan a restore
+
+Keep the application database, workflow state and file store consistent. Restoring a record without its session leaves a conversation you cannot resume. Restoring files without the corresponding permissions leaves the app unable to tell who can read them.
+
+Test a restore by reopening an existing record, continuing the conversation and retrieving a published file. Check that a different account without access still cannot open it.

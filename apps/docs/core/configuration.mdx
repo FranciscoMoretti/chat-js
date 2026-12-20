@@ -1,109 +1,65 @@
 ---
-title: Configuration & Extensions
-description: "Choose the tools, plugins, and providers to install, then configure model defaults, authentication, and other runtime settings."
+title: Installation and Configuration
+description: "Learn when to install an extension, when to change a setting, and why an installed feature might be unavailable to a user."
 ---
 
-ChatJS separates **installed source**, **runtime policy**, and **deployment infrastructure**. The CLI installs plugins, tools, and selected gateway, storage, and sandbox providers. Use `agent.config.ts` for model defaults and EVE options. Web projects also have `app.config.ts` for branding, authentication, attachments, and application services. Environment variables supply credentials and deployment connections.
+**Installation** adds the code and dependencies for a feature to your project. **Configuration** controls how that feature behaves. At **runtime**, the app or worker checks whether the current user or session can use it.
+
+## What changes when you install?
+
+| Stage | What happens | What you can inspect |
+| --- | --- | --- |
+| Select | You choose a starter and features. Create or the CLI identifies the required dependencies and compatible providers. | [Create options](/cli/create) or the proposed changes from [add](/cli/add) |
+| Install | The CLI writes the selected source. For web apps it generates typed registrations from local descriptors. | [Source ownership](/core/source-ownership) and [file conventions](/reference/file-conventions) |
+| Set up | You provision services, supply credentials and apply any required migrations after review. | The generated setup instructions and [deployment requirements](/deployment) |
+| Run | The app and worker read their settings and evaluate what the current session may use. | [Execution and approvals](/core/tool-calls) and [identity checks](/core/authentication) |
+
+For a web project, `chat-js status` shows what is installed and where files have changed. [`chat-js sync --check`](/cli/sync#check-registrations-in-ci) compares registrations with local source. Neither command verifies a live provider connection.
 
 ## Extension types
 
-| Type | What you select | Documentation |
-| --- | --- | --- |
-| Core | App behavior such as conversations and authentication | [Architecture](/core/architecture) |
-| Plugins | Optional app integrations such as Projects, Parallel Responses, Credits, and MCP | [Plugins](/plugins/overview) |
-| Tools | Model-facing operations such as search, image generation, and file publication | [Tools](/tools/overview) |
-| Gateway | Inference and model discovery | [Gateways](/gateways/overview) |
-| Storage | Files SDK adapter for durable files | [File Storage](/storage) |
-| Sandbox | Execution infrastructure and persistent EVE session files where supported | [Sandboxes](/sandboxes) |
+Choose the smallest integration that supplies the behavior you need.
 
-Runtime settings configure the source you installed. They do not install missing capabilities. See [Source Ownership](/core/source-ownership) before customizing that source.
-
-## Runtime configuration
-
-In Chat and Board, edit the default export in each file and keep the named exports for your starter. Agent-only projects have just `agent.config.ts` with the native EVE `agentOptions` export.
-
-This example uses Chat with the Vercel gateway and the Follow-up Suggestions plugin.
-
-```typescript title="agent.config.ts"
-import { defineConfig } from "@/lib/config-schema";
-
-export const agentOptions = {
-  reasoning: "provider-default",
-  defaultTools: true,
-} as const;
-
-export default defineConfig({
-  ai: {
-    gateway: "vercel",
-    tools: {
-      followupSuggestions: { enabled: true, default: "openai/gpt-5-nano" },
-    },
-  },
-});
-```
-
-```typescript title="app.config.ts"
-import type { AppConfig } from "@/lib/web-config";
-
-export const application = { dependencies: ["database"] as const };
-
-export default {
-  appName: "Your App Name",
-  appPrefix: "your-app",
-  authentication: { google: false, github: true, vercel: false },
-} satisfies AppConfig;
-```
-
-Read validated public settings from `config` in `@/lib/config`. Its values come from `app.config.ts`. For example, UI code can read `config.appName`, `config.attachments` and `config.features`. Check `installedPlugins.has("parallel-responses")` from `@/chatjs/generated/installed` for plugin presence. The optional `features` object accepts public boolean preferences. Each installed plugin supplies its own defaults. Adding a preference cannot install or enable an absent plugin.
-
-In Chat and Board, server and worker code read model policy from `agentConfig` in `@/lib/agent-config`. Keep provider credentials in server environment readers. Never import `agent.config.ts` into client code. Standalone EVE reads its native agent options directly.
-
-Tools contribute schemas through `chatjs/generated/installed-config.ts`. Plugins export `configSchema` from `configuration-schema.ts`, registered in `chatjs/generated/installed-plugin-config.ts`. The authored `integrations/tools/configuration.ts` combines them under `ai.tools` and rejects duplicate keys. Each extension’s options appear in the inferred input type only while it is installed. Remove its overrides when removing a tool.
-
-Model settings do not install their tools. Follow-up suggestions retain an `enabled` runtime setting. Search, retrieval, code execution, image/video generation and deep research do not have `enabled` configuration fields.
+| Goal | Choose |
+| --- | --- |
+| Let people contact the worker from another service | A [channel](/core/channels) |
+| Add a search dialog or a settings page | An application [plugin](/plugins/overview) |
+| Give the model an operation it can call | A [tool](/tools/overview) or a [native EVE integration](/core/agent) |
+| Connect a web project to a model API | A [gateway](/gateways/overview) |
+| Keep uploaded or generated files | [File storage](/storage) |
+| Run commands in an isolated environment | A [sandbox](/sandboxes) |
 
 ## Install capabilities
 
-Run commands inside your generated app, using the CLI version appropriate to your installation:
+Check [plugin support](/plugins/overview), [tool requirements](/tools/install) and the [installation plan](/cli/add) before adding a feature. For a standalone project, use [EVE's native files](/core/agent#choose-where-to-add-a-capability).
 
-```bash
-bunx chat-js@beta add deep-research
-bunx chat-js@beta add attach-workspace-file spreadsheet-viewer --storage-provider vercel-blob
-bunx chat-js@beta add attachment-uploads --storage-provider vercel-blob --sandbox-provider vercel
-bunx chat-js@beta add mcp
-```
+Check the services a feature needs as well as its code. A tool may need a model that supports a particular operation, a credential for an external service or a place to store its output.
 
-| Installation | Requirements |
-| --- | --- |
-| `deep-research` | Uses the parent agent’s model and available tools/connections. Returns a sandbox report path. Install `attach-workspace-file` separately for web downloads. |
-| `generate-image` / `generate-video` | Compatible gateway capability, a default media model and persistent storage. Only the built-in Vercel gateway declares video support. |
-| `attachment-uploads` | Persistent storage and a sandbox with persistent-file support. Configure limits separately under `attachments`. |
-| `mcp` | `MCP_ENCRYPTION_KEY`, including installations with no connectors yet. |
+## Runtime configuration
 
-Planning resolves transitive registry dependencies and validates the resulting selection before installation. Memory storage is appropriate only when no installed feature needs persistent files. An external adapter's metadata is a declaration, not proof of live provider behavior.
+Keep public settings separate from the model and tool policy that the worker enforces. Supply credentials through the deployment environment. In generated projects, the settings are split across these locations.
+
+- **`app.config.ts`** controls public behavior in the web starters, including branding and sign-in choices.
+- **`agent.config.ts`** supplies model defaults, tool settings and EVE options. Keep worker policy on the server.
+- **Environment variables** supply credentials and service connections. Keep secrets out of both config files and `--storage-config`.
+
+Agent-only projects use the named `agentOptions` export from `agent.config.ts` directly. They have no `app.config.ts`. See [Models](/customization/models) and [Config reference](/reference/config) for examples and defaults.
 
 ## Replace providers
 
-Gateway selection installs `chatjs/providers/gateway.ts` and its typed defaults. Changing only `ai.gateway` cannot switch providers:
-
-```bash
-bunx chat-js@beta add --gateway openai --replace
-```
-
-Replacement requires `--replace`. Modified or untracked provider source requires review and explicit `--overwrite`. Keep a version-control checkpoint before replacing customized source. The CLI preserves runtime model overrides, so review their IDs for the selected gateway and run `bun run check-env` after supplying credentials. Registry addresses can select external providers too. The CLI removes unused dependency entries that its installation receipt owns, and refreshes its marked environment-example sections. It preserves pre-existing dependencies, user-changed versions, dependencies referenced by remaining source and environment entries outside those sections. ChatJS supports new installations rather than upgrades from older templates.
-
-Configure [web search connections](/tools/web-search) through EVE. Code execution uses native EVE `bash` in the agent sandbox. EVE owns session files and lifecycle; ChatJS keeps authorization on application resources. See [Sandboxes](/sandboxes) for the native environment choices.
-
-A minimal scaffold can omit optional integrations:
-
-```bash
-bunx chat-js@beta create minimal-chat --yes --no-mcp --no-attachments --no-electron
-```
+The installed adapter implements the connection. Editing `ai.gateway` alone cannot replace it. Use [provider replacement](/cli/add#replace-providers), then review the model IDs and credentials before sending a test request.
 
 ## Runtime policy and credentials
 
-Authentication booleans enable GitHub, Google or Vercel OAuth and require the corresponding credentials. Install [Guest Chat](/plugins/guest-chat) for disposable visitor sessions. Its server-owned policy controls the model, input size, expiry, and IP limits. Guests have no credit balance. Retention additionally needs an operational cleanup schedule and lifecycle support.
+If a feature is present on disk but missing in the app, check these in order.
 
-Set `features.parallelResponses` to `false` to hide multi-response selection after installing [Parallel Responses](/plugins/parallel-responses). Configure installed upload limits with `attachments.acceptedTypes`, `maxBytes` and `maxDimension`.
+1. **Discovery.** Did the runtime or CLI find the [entry](/reference/file-conventions)? For a UI contribution, did you keep its slot mounted?
+2. **Configuration.** Does the installed schema accept your settings? Check the project's environment instructions and required migrations.
+3. **Eligibility.** Does the model support the operation? Does the session permit it?
+4. **Authorization.** Can this user access the specific resource at the time of the request?
 
-Read installed descriptors and `.env.example` for credentials, then run `bun run check-env`. Never put secrets in either configuration file or `--storage-config`. See [Config reference](/reference/config) and [Gateway overview](/gateways/overview).
+Use [status](/cli/status) for local issues and [Deployment](/deployment) for service setup.
+
+## Example
+
+In Chat, installing [Parallel Responses](/plugins/parallel-responses) adds the ability to compare several answers. You can hide the comparison option in settings while keeping the plugin installed. If you remove the plugin, changing that setting alone cannot bring the feature back.

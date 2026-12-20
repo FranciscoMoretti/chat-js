@@ -1,0 +1,36 @@
+---
+title: Tasks and Agent Participation
+description: "Turn a Board thread into a task, assign it to a teammate and learn how the agent decides whether to reply in the thread."
+---
+
+Use a thread for discussion and a task for work that needs an outcome. For a release draft, you might ask the agent to flag unsupported claims, then assign a teammate to verify them before publication.
+
+## Assign and claim work
+
+Open the thread and choose **Make task**, or create a task directly. Assign it to someone if only that person should claim it. Add a prerequisite when another task has to finish first.
+
+Open **Tasks** to see what is ready. A task waiting on a prerequisite is different from one a teammate has explicitly blocked. Open its details to inspect prerequisites and history.
+
+| Situation | Who can act |
+| --- | --- |
+| Ready to start | Any member can claim unassigned work. An assigned task is reserved for its assignee. |
+| Already claimed | The person holding the claim can renew it, release it or complete the work. The task shows when the claim expires. |
+| Blocked | The person holding the claim can block work with a reason. The creator can also block ready or waiting work and unblock a blocked task. |
+| Failed | The creator can reopen the task. |
+
+## When the agent replies
+
+Each thread that wakes the agent has its own EVE session. The Board watcher routes eligible events to that session. A wake and a published reply are separate events.
+
+- **Direct mention.** Ask `@agent Which claims need a source?` Board publishes the final reply text when the turn completes successfully. If the agent already answered with an attachment, Board skips the automatic text reply.
+- **Background turn.** A message without a mention can still wake the agent. The agent can explicitly post a helpful reply or stay quiet. If the turn contains no direct mention, its final text stays private.
+
+Several messages can arrive during one turn. A direct mention during that turn can make the answer public even if the first message contained no mention.
+
+Check the run status before retrying a request. You can stop an active request from the thread. A published answer and a task's completion are separate actions.
+
+## What the agent can use
+
+Board runs unattended. Create and the CLI require the agent approval setting to be `never` for Board. A mention requests a reply. It cannot grant access to a repository or approve a tool call. See [Execution and approvals](/core/tool-calls#approval).
+
+The Research preset can publish a completed report as Markdown in the thread. The Factory template adds coding capabilities, with repository access scoped to the channel or source discussion. See [Board operations](/deployment/board) for the required integrations and credentials.
