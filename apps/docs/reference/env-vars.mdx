@@ -164,14 +164,6 @@ Installed registrations determine availability. You must configure `MCP_ENCRYPTI
 openssl rand -base64 32
 ```
 
-| Scope | Check |
-| --- | --- |
-| Chat and Board | [Core secrets](#required), [authentication](#authentication) and the selected [gateway](#ai-gateways) |
-| Board workspace | [Owner, backend and worker settings](/deployment/board) |
-| Chat with Guest Chat | [Trusted proxy settings](/plugins/guest-chat) when self-hosting behind a reverse proxy |
-| Chat with scheduled cleanup | [Cron authentication](#cron-job-secret) |
-| Installed capabilities | [Feature credentials](#features) and [local checks](/cli/setup) |
-
 <Callout type="note">
   The key must be exactly 44 characters (32 bytes encoded as base64). Changing
   this key after deployment will invalidate all stored MCP connector
@@ -206,14 +198,6 @@ The following credentials apply when choosing Vercel Sandbox:
 | `VERCEL_TEAM_ID` | Self-hosted only | Your Vercel team ID (`team_...`) |
 | `VERCEL_PROJECT_ID` | Self-hosted only | Your Vercel project ID (`prj_...`) |
 | `VERCEL_TOKEN` | Self-hosted only | Vercel API token with sandbox permissions |
-
-| Scope | Check |
-| --- | --- |
-| Chat and Board | [Core secrets](#required), [authentication](#authentication) and the selected [gateway](#ai-gateways) |
-| Board workspace | [Owner, backend and worker settings](/deployment/board) |
-| Chat with Guest Chat | [Trusted proxy settings](/plugins/guest-chat) when self-hosting behind a reverse proxy |
-| Chat with scheduled cleanup | [Cron authentication](#cron-job-secret) |
-| Installed capabilities | [Feature credentials](#features) and [local checks](/cli/setup) |
 
 <Callout type="note">
   On Vercel deployments, sandbox authentication happens automatically via OIDC,
