@@ -10,11 +10,6 @@ import {
   isRequirementSatisfied,
 } from "@/lib/config-requirements";
 import { reportEnvironmentFailure } from "./environment-validation-report";
-import {
-  storageEnvRequirements,
-  storageId,
-} from "@/chatjs/providers/storage-options";
-
 import { agentConfig } from "@/lib/agent-config";
 import { config } from "@/lib/config";
 import { databaseEnvOptions } from "@/lib/db/connection";
@@ -24,7 +19,10 @@ import { isPlaywrightTestEnvironment } from "@/lib/playwright-test-environment";
 import { config as loadEnvConfig } from "dotenv";
 import { resolveEveEnvironment } from "@/lib/eve/environment";
 import { z } from "zod";
-import { inspectInstalledItems } from "./installed-environment-validation";
+import {
+  inspectInstalledItems,
+  validateStorage,
+} from "./installed-environment-validation";
 
 loadEnvConfig({ path: ".env.local" });
 loadEnvConfig();
@@ -55,21 +53,6 @@ const validateGatewayKey = (
     feature: `aiGateway (${gateway})`,
     missing,
   };
-};
-
-const validateStorage = (
-  env: Readonly<NodeJS.ProcessEnv>
-): ValidationError | null => {
-  const missing = storageEnvRequirements
-    .map((requirement: RequirementInput) =>
-      getMissingRequirement(requirement, env)
-    )
-    .filter((value) => value !== null);
-
-  if (missing.length > EMPTY_MISSING_REQUIREMENT_COUNT) {
-    return { feature: `fileStorage (${storageId})`, missing };
-  }
-  return null;
 };
 
 const validateAuthentication = (

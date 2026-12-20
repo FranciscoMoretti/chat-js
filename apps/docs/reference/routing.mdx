@@ -18,7 +18,9 @@ Chat and Board define their own [Next.js routes](/reference/file-conventions#nex
 | `/board/c/:channel` | Board | Channel and optional thread |
 | `/board/tasks`, `/board/inbox`, `/board/schedules` | Board | Tasks, inbox and schedules |
 
-See [Reading the active chat](/core/chat#reading-the-active-chat) for navigation and identity.
+## Reading the active chat
+
+The `[chatId]` route parameter identifies a saved conversation. Use [`useActiveChatId()`](/core/chat#reading-the-active-chat) to read the ID in both routed and embedded chats.
 
 ## Opening a Board thread
 

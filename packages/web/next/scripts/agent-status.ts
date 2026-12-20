@@ -1,5 +1,8 @@
 #!/usr/bin/env bun
-import { inspectInstalledItems } from "./installed-environment-validation";
+import {
+  inspectInstalledItems,
+  validateStorage,
+} from "./installed-environment-validation";
 import { config as loadEnv } from "dotenv";
 import { toolRequirements } from "../chatjs/generated/tool-requirements";
 import { missingToolConfiguration } from "../lib/eve/tool-configuration";
@@ -23,8 +26,14 @@ const installedPlugins = await inspectInstalledItems(
   "chatjs/plugins",
   process.env
 );
-const plugins = installedPlugins.map(({ name, missing }) =>
-  status(name, missing)
+const storage = validateStorage(process.env);
+const plugins = installedPlugins.map(({ name, missing, requiresStorage }) =>
+  status(
+    name,
+    requiresStorage && storage !== null
+      ? [...missing, ...storage.missing]
+      : missing
+  )
 );
 if (process.argv.includes("--json")) {
   console.log(JSON.stringify({ tools, plugins }, null, 2));

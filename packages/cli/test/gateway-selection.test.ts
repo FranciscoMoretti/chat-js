@@ -894,6 +894,28 @@ const toolArguments = (gateway: string): string[] => {
 
 const verifyGatewayInstallation = async (cwd: string, gateway: string) => {
   if (gateway === "vercel") {
+    const report = await Bun.$`node ${cliEntry} setup --json`
+      .cwd(cwd)
+      .env({
+        ...process.env,
+        BLOB_READ_WRITE_TOKEN: "",
+        BLOB_STORE_ID: "",
+        VERCEL_OIDC_TOKEN: "",
+      })
+      .quiet()
+      .nothrow();
+    expect(report.exitCode).toBe(1);
+    const { plugins } = requireJsonObject(report.json(), "setup report");
+    expect(plugins).toContainEqual(
+      expect.objectContaining({
+        name: "attachment-uploads",
+        configuration: "incomplete",
+        missing: [
+          "Vercel Blob credentials (BLOB_READ_WRITE_TOKEN or VERCEL_OIDC_TOKEN + BLOB_STORE_ID)",
+        ],
+      })
+    );
+
     const beforeGateway = await readFile(
       nodePath.join(cwd, "chatjs/providers/gateway-defaults.ts"),
       "utf-8"

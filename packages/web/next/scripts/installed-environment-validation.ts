@@ -1,8 +1,24 @@
+import {
+  storageEnvRequirements,
+  storageId,
+} from "../chatjs/providers/storage-options";
+
 import fs from "node:fs/promises";
 import { getMissingRequirement } from "../lib/config-requirements";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
+
+export const validateStorage = (env: Readonly<NodeJS.ProcessEnv>) => {
+  const missing = storageEnvRequirements
+    .map((requirement) => getMissingRequirement(requirement, env))
+    .filter((value) => value !== null);
+
+  if (missing.length > 0) {
+    return { feature: `fileStorage (${storageId})`, missing };
+  }
+  return null;
+};
 
 const validatorSchema = z.object({
   default: z.custom<(env: Readonly<NodeJS.ProcessEnv>) => readonly string[]>(

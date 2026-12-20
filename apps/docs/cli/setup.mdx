@@ -18,7 +18,7 @@ npx chat-js@beta setup --json
 
 The report contains `tools` and `plugins` arrays. Each entry lists missing configuration. Exit status 1 indicates a failed check. The fields `connection: "not-checked"` and `verification: "not-run"` mean you still need to try the service.
 
-If a Board project has no `scripts/agent-status.ts`, use `bun run check-env` for application validation. This includes the installed integrations and the app's database and authentication settings.
+The report covers tools and plugins, including their storage requirements. For full application validation in Chat and Board, run `bun run check-env`. It also checks the database, authentication and AI gateway settings. You can run it even if your Board project has no `scripts/agent-status.ts`.
 
 ## Agent only
 
