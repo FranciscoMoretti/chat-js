@@ -102,8 +102,8 @@ const storageConfigurationTargets = [
 
 /**
  * Configure the installed source without evaluating it or editing dependencies.
- * @param {string} destination Project root receiving storage-options.ts and its env block.
- * @param {ReadonlyInput<StorageSelection>} selection Resolved descriptor and non-secret native storage options.
+ * @param {string} destination - Project root receiving storage-options.ts and its env block.
+ * @param {ReadonlyInput<StorageSelection>} selection - Resolved descriptor and non-secret native storage options.
  */
 const configureStorageProvider = async (
   destination: string,

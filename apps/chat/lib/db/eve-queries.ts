@@ -112,7 +112,7 @@ const getBoundEveConversationForSession = async (
 
 /**
  * Internal mapping lookup includes tombstones so deletion cannot look like pending delivery.
- * @param {Readonly<{ reservationId: string } | { sessionId: string }>} identity Exact reservation or native session whose durable mapping is inspected.
+ * @param {Readonly<{ reservationId: string } | { sessionId: string }>} identity - Exact reservation or native session whose durable mapping is inspected.
  * @returns {Promise<Pick<ConversationRow, "creationKind" | "id" | "ownerId" | "sessionId" | "state" | "parentBranchId"> | null>} The durable identity and state, including tombstones, or null when no mapping exists.
  */
 const readEveSessionMapping = async (
@@ -300,8 +300,8 @@ const getEveConversation = async (
 
 /**
  * Resolve either a logical chat route or an exact private session route.
- * @param {string} ownerId Owner used to scope both exact and logical route lookups.
- * @param {string} routeId Exact conversation or logical chat route to resolve.
+ * @param {string} ownerId - Owner used to scope both exact and logical route lookups.
+ * @param {string} routeId - Exact conversation or logical chat route to resolve.
  * @returns {ReturnType<typeof getEveConversation>} The visible owned conversation, preferring the logical active member, or no result.
  */
 const getEveChatPageConversation = async (
@@ -564,8 +564,8 @@ const reserveEveConversation = async (
 /**
  * Fences every conversation in the selected logical chat for deletion.
  * The returned session IDs can then be retired before physical purge.
- * @param {string} ownerId Owner of the selected conversation or chat.
- * @param {string} id Conversation or logical chat ID used to find the family.
+ * @param {string} ownerId - Owner of the selected conversation or chat.
+ * @param {string} id - Conversation or logical chat ID used to find the family.
  * @returns {Promise<{ conversations: Array<Pick<ConversationRow, "id" | "sessionId">>; rootId: string } | null>} The chat root and fenced conversation IDs, or null when no owned record matches.
  * @throws {CreationConflictError} when creation recovery is still in progress.
  */
@@ -786,17 +786,17 @@ const assertMatchingMessageCreation = (
 /**
  * Reserves a conversation under the owner’s operation ID and binds it to a native session.
  * The reserved conversation ID is passed to the native creator as its idempotency key.
- * @param {string} ownerId Owner creating the conversation.
- * @param {string} operationId Stable owner-scoped operation ID used to find or reuse the conversation reservation.
- * @param {string} message First user message and default conversation title.
- * @param {(id: string) => Promise<{ sessionId: string; deliveryId?: string }>} create Native-session creator called with the reserved conversation ID as native idempotency key; its result is awaited before binding.
- * @param {string} [initialModelId] Initial model to use for the conversation.
- * @param {unknown} [initialRequest] Initial request metadata persisted with the conversation.
- * @param {string} [initialContentHash] Hash used to identify the initial content.
- * @param {string} [initialTitle] Initial title; defaults to the first message.
- * @param {EveForkInput} [fork] Current completed source conversation to copy.
- * @param {typeof eveConversation.$inferInsert.forkKind} [forkKind] Fork type for the new conversation.
- * @param {string[]} [fileKeys] File keys attached to the initial message.
+ * @param {string} ownerId - Owner creating the conversation.
+ * @param {string} operationId - Stable owner-scoped operation ID used to find or reuse the conversation reservation.
+ * @param {string} message - First user message and default conversation title.
+ * @param {(id: string) => Promise<{ sessionId: string; deliveryId?: string }>} create - Native-session creator called with the reserved conversation ID as native idempotency key; its result is awaited before binding.
+ * @param {string} [initialModelId] - Initial model to use for the conversation.
+ * @param {unknown} [initialRequest] - Initial request metadata persisted with the conversation.
+ * @param {string} [initialContentHash] - Hash used to identify the initial content.
+ * @param {string} [initialTitle] - Initial title; defaults to the first message.
+ * @param {EveForkInput} [fork] - Current completed source conversation to copy.
+ * @param {typeof eveConversation.$inferInsert.forkKind} [forkKind] - Fork type for the new conversation.
+ * @param {string[]} [fileKeys] - File keys attached to the initial message.
  * @returns {Promise<BoundConversation>} The bound conversation after native session creation succeeds.
  */
 const createEveConversation = async (
@@ -1082,8 +1082,8 @@ const listEveConversationBranches = async (
 
 /**
  * Internal cleanup only; does not grant browser or conversation access.
- * @param {string} ownerId Owner whose deleting session mapping is inspected.
- * @param {string} sessionId Native session being removed by internal cleanup.
+ * @param {string} ownerId - Owner whose deleting session mapping is inspected.
+ * @param {string} sessionId - Native session being removed by internal cleanup.
  * @returns {Promise<Pick<ConversationRow, "id"> | null>} The deleting conversation identity, or null when no owned deleting mapping exists.
  */
 const getDeletingEveConversationForSession = async (
@@ -1106,7 +1106,7 @@ const getDeletingEveConversationForSession = async (
 
 /**
  * Only interrupted message commands are replayable here; copies and deletion have separate journals.
- * @param {string} ownerId Owner whose creating and uncertain message commands need recovery.
+ * @param {string} ownerId - Owner whose creating and uncertain message commands need recovery.
  * @returns {Promise<ConversationRow[]>} Durable message reservations eligible for replay; copies and deletion are excluded.
  */
 const listPendingEveCreations = async (

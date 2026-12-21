@@ -247,21 +247,21 @@ const ComposerEditor = ({
 /**
  * A controlled composer for runtimes that own their own submission lifecycle.
  *
- * @param {string} draft Current text controlled by the runtime.
- * @param {(draft: string) => void} onDraftChange Writes text changes back to the runtime.
- * @param {() => void} onSubmit Submits the current draft.
- * @param {boolean} disabled Disables submission.
- * @param {ChatStatus | undefined} status Runtime-owned status value.
- * @param {(() => void) | undefined} onStop Cancels the active submission.
- * @param {boolean | undefined} stopDisabled Runtime-owned stopDisabled value.
- * @param {boolean | undefined} autoFocus Focuses the input on mount.
- * @param {ReadonlyReactNode | undefined} tools Tool controls in the footer.
- * @param {ReadonlyReactNode | undefined} attachments Current attached files.
- * @param {boolean | undefined} hasAttachments Runtime-owned hasAttachments value.
- * @param {boolean | undefined} readOnly Runtime-owned readOnly value.
- * @param {boolean | undefined} allowDraftWhileBusy Allows typing during a submission without a Stop action.
- * @param {boolean | undefined} allowSendWhileStreaming Switches Stop to Send when the draft contains text or files.
- * @param {ComponentProps<"textarea">["onPaste"] | undefined} onPaste Runtime-owned onPaste value.
+ * @param {string} draft - Current text controlled by the runtime.
+ * @param {(draft: string) => void} onDraftChange - Writes text changes back to the runtime.
+ * @param {() => void} onSubmit - Submits the current draft.
+ * @param {boolean} disabled - Disables submission.
+ * @param {ChatStatus | undefined} status - Runtime-owned status value.
+ * @param {(() => void) | undefined} onStop - Cancels the active submission.
+ * @param {boolean | undefined} stopDisabled - Runtime-owned stopDisabled value.
+ * @param {boolean | undefined} autoFocus - Focuses the input on mount.
+ * @param {ReadonlyReactNode | undefined} tools - Tool controls in the footer.
+ * @param {ReadonlyReactNode | undefined} attachments - Current attached files.
+ * @param {boolean | undefined} hasAttachments - Runtime-owned hasAttachments value.
+ * @param {boolean | undefined} readOnly - Runtime-owned readOnly value.
+ * @param {boolean | undefined} allowDraftWhileBusy - Allows typing during a submission without a Stop action.
+ * @param {boolean | undefined} allowSendWhileStreaming - Switches Stop to Send when the draft contains text or files.
+ * @param {ComponentProps<"textarea">["onPaste"] | undefined} onPaste - Runtime-owned onPaste value.
  * @returns {React.JSX.Element} The composed message interface.
  */
 export const Composer = ({

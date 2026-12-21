@@ -106,8 +106,8 @@ const erasePayloadInventory = async (
  * Erase the pinned provider's fenced payload tables for an authorized session.
  * Retains only resource identities as an atomic retry receipt. Accounting and
  * application tables are untouched. This is not sandbox/blob or full app deletion.
- * @param {Sql} connection Native transaction-opening capability; query callbacks retain native transaction types.
- * @param {{ readonly sessionId: string; readonly taskIdentifier: string }} input Authorized retired session and configured queue task, validated before opening the purge transaction.
+ * @param {Sql} connection - Native transaction-opening capability; query callbacks retain native transaction types.
+ * @param {{ readonly sessionId: string; readonly taskIdentifier: string }} input - Authorized retired session and configured queue task, validated before opening the purge transaction.
  * @returns {Promise<{ runIds: string[]; streamIds: string[] }>} Atomic resource-identity retry receipt after fenced native payload deletion, or the validated previously saved receipt. Rejects if ownership, retirement, fences or queue-clearance checks fail.
  */
 export const purgeEvePostgresSessionPayloads = async (

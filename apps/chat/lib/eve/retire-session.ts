@@ -83,8 +83,8 @@ const reconcileRetiredSessionUsage = async (
 
 /**
  * Retires a deletion-pending session and settles its usage before erasure is allowed.
- * @param {string} ownerId Owner authorized by the conversation's deletion state.
- * @param {string} sessionId Bound native session to reset and inspect for terminal evidence.
+ * @param {string} ownerId - Owner authorized by the conversation's deletion state.
+ * @param {string} sessionId - Bound native session to reset and inspect for terminal evidence.
  * @returns {Promise<SessionSnapshot>} The terminal snapshot after direct and subagent usage are reconciled; incomplete retirement throws.
  */
 const retireEveSessionForDeletion = async (
@@ -114,8 +114,8 @@ const retireEveSessionForDeletion = async (
 
 /**
  * Revokes family access and settles every bound session before resource erasure starts.
- * @param {string} ownerId Owner whose conversation family is placed into deletion state.
- * @param {string} branchId Conversation identifying the family whose bound sessions are retired.
+ * @param {string} ownerId - Owner whose conversation family is placed into deletion state.
+ * @param {string} branchId - Conversation identifying the family whose bound sessions are retired.
  * @returns {Promise< | NonNullable<Awaited<ReturnType<typeof beginEveConversationDeletion>>> | undefined >} The deletion family after session retirement, or no result when no family is available.
  */
 const retireEveFamilyForDeletion = async (

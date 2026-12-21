@@ -16,14 +16,14 @@ import { hasCustomContent } from "@/components/custom-content";
 /**
  * Inline editing and message chrome for EVE messages.
  *
- * @param {string} text Visible user message text.
- * @param {ReadonlyReactNode | undefined} attachments Attached files for this message.
- * @param {ReadonlyReactNode} actions Message action controls.
- * @param {ReadonlyReactNode | undefined} responses Additional response content below the message.
- * @param {ReadonlyReactNode | undefined} editor Inline editor content.
- * @param {(() => void) | undefined} onEdit Opens the inline editor on double click.
- * @param {boolean | undefined} editDisabled Disables inline editing.
- * @param {string | undefined} messageId Stable message identity.
+ * @param {string} text - Visible user message text.
+ * @param {ReadonlyReactNode | undefined} attachments - Attached files for this message.
+ * @param {ReadonlyReactNode} actions - Message action controls.
+ * @param {ReadonlyReactNode | undefined} responses - Additional response content below the message.
+ * @param {ReadonlyReactNode | undefined} editor - Inline editor content.
+ * @param {(() => void) | undefined} onEdit - Opens the inline editor on double click.
+ * @param {boolean | undefined} editDisabled - Disables inline editing.
+ * @param {string | undefined} messageId - Stable message identity.
  * @returns {React.JSX.Element} The composed message interface.
  */
 export const UserMessageView = ({

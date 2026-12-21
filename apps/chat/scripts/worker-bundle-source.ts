@@ -7,7 +7,7 @@ const compilerDiagnostics = [
 
 /**
  * Detect the compiler's diagnostic table in emitted JavaScript.
- * @param {string} source Emitted worker chunk, including minified output.
+ * @param {string} source - Emitted worker chunk, including minified output.
  * @returns {boolean} Whether compiler diagnostic data remains bundled.
  */
 export const hasBundledTypeScriptCompiler = (source: string): boolean =>

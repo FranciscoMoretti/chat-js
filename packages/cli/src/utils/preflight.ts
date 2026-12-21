@@ -21,8 +21,8 @@ const assertSafeTarget = (target: string, resolvedCwd: string): void => {
 
 /**
  * Protect ChatJS-managed outputs before generating integration files.
- * @param {string} cwd Project destination, resolved relative to the current directory.
- * @param {readonly string[]} targets Managed file paths whose existing parents and leaf must be safe.
+ * @param {string} cwd - Project destination, resolved relative to the current directory.
+ * @param {readonly string[]} targets - Managed file paths whose existing parents and leaf must be safe.
  */
 export const preflight = async (
   cwd: string,

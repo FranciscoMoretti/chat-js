@@ -65,6 +65,16 @@
         "build/**"
       ]
     },
+    "@chatjs/board#build": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": [
+        "BOARD_LOCAL",
+        "BOARD_LOCAL_SANDBOX",
+        "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY",
+        "WORKER_ORIGIN"
+      ]
+    },
     "@chatjs/chat#build": {
       "dependsOn": ["^build"],
       "cache": false,

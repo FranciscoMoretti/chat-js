@@ -100,9 +100,9 @@ const readAssociatedStreams = async (
 };
 
 /** Caller controls isolation and holds any write fences needed by this read.
- * @param {PostgresLifecycleQuery} query Native transaction used for the recursive run graph and associated stream reads.
- * @param {string} sessionId Authorized native session identity that must exist in the returned run graph.
- * @param {readonly string[]} additionalRunIds Retained run identities added as graph seeds, without mutating the supplied list.
+ * @param {PostgresLifecycleQuery} query - Native transaction used for the recursive run graph and associated stream reads.
+ * @param {string} sessionId - Authorized native session identity that must exist in the returned run graph.
+ * @param {readonly string[]} additionalRunIds - Retained run identities added as graph seeds, without mutating the supplied list.
  * @returns {Promise<{ activeRunIds: string[]; ambiguousStreamIds: string[]; missingRunIds: string[]; runs: z.output<typeof runRow>[]; sandboxCoverage: ReturnType<typeof classifyEveSandboxRuns>; streamIds: string[] }>} Validated runs and associated streams, active run identities, unresolved declared run references, streams shared with unrelated or unassigned chunks, and ancestry-only sandbox classification. Rejects on missing session rows, invalid provider rows or oversized run/stream lists; this snapshot does not authorize deletion.
  */
 const readEvePostgresRunInventoryInTransaction = async (
@@ -145,8 +145,8 @@ const readEvePostgresRunInventoryInTransaction = async (
  * The caller must authorize the session before using this internal primitive.
  * This snapshot inventories known run/stream relationships, not queue, sandbox,
  * or blob coverage. It is not a retirement barrier or a purge receipt.
- * @param {Sql} connection Native transaction-opening capability used to establish a repeatable-read read-only snapshot.
- * @param {string} sessionId Caller-authorized native session identity whose graph is requested.
+ * @param {Sql} connection - Native transaction-opening capability used to establish a repeatable-read read-only snapshot.
+ * @param {string} sessionId - Caller-authorized native session identity whose graph is requested.
  * @returns {ReturnType<typeof readEvePostgresRunInventoryInTransaction>} The same validated run/stream inventory as the transaction reader, under the opened snapshot; rejects when inventory validation or the native transaction fails.
  */
 const readEvePostgresRunInventory = async (

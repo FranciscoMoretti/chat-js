@@ -15,7 +15,7 @@ class EveCreationTransportError extends Error {
 
 /**
  * Record the failing boundary without logging credentials or message bodies.
- * @param {Parameters<typeof eveRequest>} args Owner, native path, request options and optional model/tool header inputs forwarded unchanged.
+ * @param {Parameters<typeof eveRequest>} args - Owner, native path, request options and optional model/tool header inputs forwarded unchanged.
  * @returns {Promise<Response>} Native response; transport failures throw EveCreationTransportError during dispatch.
  */
 const requestEveCreation = async (

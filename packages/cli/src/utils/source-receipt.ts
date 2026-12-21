@@ -76,9 +76,9 @@ const sourceHashes = async (
 
 /**
  * Capture only source we actually installed. Never bless a skipped user file.
- * @param {string} cwd Project containing the receipt and installed source files.
- * @param {readonly string[]} targets Ordered installed paths to hash without modifying the caller list.
- * @param {readonly string[]} retiredDirectories Replaced source directories to forget after successful installation.
+ * @param {string} cwd - Project containing the receipt and installed source files.
+ * @param {readonly string[]} targets - Ordered installed paths to hash without modifying the caller list.
+ * @param {readonly string[]} retiredDirectories - Replaced source directories to forget after successful installation.
  */
 const recordInstalledSource = async (
   cwd: string,

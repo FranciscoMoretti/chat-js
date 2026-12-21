@@ -243,8 +243,8 @@ const readProviderId = async (
 
 /**
  * Change the discriminator; preserve editable model/parameter selections.
- * @param {string} cwd Project directory containing agent.config.ts.
- * @param {ReadonlyNative<GatewaySelection>} selection Gateway whose ID replaces the active discriminator.
+ * @param {string} cwd - Project directory containing agent.config.ts.
+ * @param {ReadonlyNative<GatewaySelection>} selection - Gateway whose ID replaces the active discriminator.
  * @returns {Promise<string>} Updated configuration source without writing the file.
  */
 const gatewayConfigEdit = async (

@@ -146,13 +146,13 @@ const debitTurnUsage = async (
 
 /**
  * A replay can arrive concurrently with the hook. Both use the same durable event ID.
- * @param {{ eventId: string; sessionId: string; turnId: string; ownerId: string; costUsd?: number; generationId?: string; }} input Native usage event identity and optional provider cost evidence.
- * @param {string} input.eventId Durable event identity used to deduplicate concurrent hook and replay ingestion.
- * @param {string} input.sessionId Native session whose turn cost is recorded.
- * @param {string} input.turnId Native turn whose decimal costs are rounded and charged together.
- * @param {string} input.ownerId Registered owner whose identity scopes the record.
- * @param {number | undefined} input.costUsd Optional nonnegative provider cost, preserved as decimal evidence.
- * @param {string | undefined} input.generationId Optional provider generation identifier used for later reconciliation.
+ * @param {{ eventId: string; sessionId: string; turnId: string; ownerId: string; costUsd?: number; generationId?: string; }} input - Native usage event identity and optional provider cost evidence.
+ * @param {string} input.eventId - Durable event identity used to deduplicate concurrent hook and replay ingestion.
+ * @param {string} input.sessionId - Native session whose turn cost is recorded.
+ * @param {string} input.turnId - Native turn whose decimal costs are rounded and charged together.
+ * @param {string} input.ownerId - Registered owner whose identity scopes the record.
+ * @param {number | undefined} input.costUsd - Optional nonnegative provider cost, preserved as decimal evidence.
+ * @param {string | undefined} input.generationId - Optional provider generation identifier used for later reconciliation.
  * @returns {Promise<boolean>} Whether priced evidence is durably available after idempotent ingestion and any registered-user debit.
  */
 const recordEveUsage = async (input: {
@@ -262,8 +262,8 @@ const recordEveUsage = async (input: {
 
 /**
  * This cursor is billing progress, never a second copy of the transcript.
- * @param {string} ownerId Owner whose bound session is authorized.
- * @param {string} sessionId Native session whose durable billing cursor is read.
+ * @param {string} ownerId - Owner whose bound session is authorized.
+ * @param {string} sessionId - Native session whose durable billing cursor is read.
  * @returns {Promise<number>} The current ingestion stream index; missing owned bindings throw.
  */
 const getEveUsageCursor = async (
@@ -289,9 +289,9 @@ const getEveUsageCursor = async (
 
 /**
  * Advance only after durable ingestion; concurrent older readers cannot rewind it.
- * @param {string} ownerId Owner whose bound session is authorized.
- * @param {string} sessionId Native session whose billing cursor advances.
- * @param {number} streamIndex Nonnegative safe ingestion index committed after durable usage recording.
+ * @param {string} ownerId - Owner whose bound session is authorized.
+ * @param {string} sessionId - Native session whose billing cursor advances.
+ * @param {number} streamIndex - Nonnegative safe ingestion index committed after durable usage recording.
  */
 const advanceEveUsageCursor = async (
   ownerId: string,
@@ -324,8 +324,8 @@ const advanceEveUsageCursor = async (
 
 /**
  * Serialize managed fallback sweeps across deployments, without locking credit debits.
- * @param {string} ownerId Registered owner whose dedicated reconciliation lock fences the sweep.
- * @param {(sweepDue: boolean, unpricedSessions: Readonly<ReadonlySet<string>>) => Promise<void>} reconcile Recovery callback receiving sweep eligibility and the current unpriced session identities.
+ * @param {string} ownerId - Registered owner whose dedicated reconciliation lock fences the sweep.
+ * @param {(sweepDue: boolean, unpricedSessions: Readonly<ReadonlySet<string>>) => Promise<void>} reconcile - Recovery callback receiving sweep eligibility and the current unpriced session identities.
  */
 const withManagedUsageReconciliation = async (
   ownerId: string,

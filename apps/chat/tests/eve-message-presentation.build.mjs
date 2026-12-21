@@ -30,7 +30,7 @@ if (!result.success) {
     result.logs
       .map(
         /**
-         * @param {Readonly<{message: string}>} entry Build diagnostic to include in the failure output.
+         * @param {Readonly<{message: string}>} entry - Build diagnostic to include in the failure output.
          * @returns {string} Diagnostic message displayed in the build error.
          */
         (entry) => entry.message

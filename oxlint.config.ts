@@ -3,9 +3,11 @@ import { defineConfig } from "oxlint";
 import next from "ultracite/oxlint/next";
 import react from "ultracite/oxlint/react";
 import tanstack from "ultracite/oxlint/tanstack";
+import typedJavascript from "ultracite/oxlint/typed-javascript";
 
 export default defineConfig({
-  extends: [core, react, next, tanstack],
+  env: core.env,
+  extends: [core, typedJavascript, react, next, tanstack],
   // Oxlint does not inherit ignorePatterns from extended configs.
   ignorePatterns: [
     // These sources are checked at their Chat mount paths, where imports resolve to the installed adapters and runtime.

@@ -176,8 +176,8 @@ const withConnector = async <T>(
 };
 /**
  * Discovers serializable MCP descriptions while closing every opened connector client.
- * @param {string | undefined} ownerId Authenticated owner whose enabled connectors may be discovered; absence yields no tools.
- * @param {AbortSignal} signal Discovery cancellation boundary combined with each connector's connection timeout.
+ * @param {string | undefined} ownerId - Authenticated owner whose enabled connectors may be discovered; absence yields no tools.
+ * @param {AbortSignal} signal - Discovery cancellation boundary combined with each connector's connection timeout.
  * @returns {Promise< (Awaited<ReturnType<typeof describeMcpTool>> & { name: string; connectorId: string; remoteName: string; })[] >} Safe model tool names and serializable remote descriptions/identities for durable use.
  */
 const discoverEveMcpTools = async (
@@ -400,10 +400,10 @@ const executeEveMcpTool = async (
 };
 /**
  * Evaluates current MCP approval policy using serializable identifiers and a temporary client.
- * @param {string} connectorId Connector identity resolved against the authenticated owner and installed MCP plugin.
- * @param {string} remoteName Exact remote tool name whose availability and schema are rechecked.
- * @param {unknown} input Tool input validated before its current approval policy is evaluated.
- * @param {Pick<McpToolContext, "session" | "abortSignal">} context Native session authentication and cancellation evidence.
+ * @param {string} connectorId - Connector identity resolved against the authenticated owner and installed MCP plugin.
+ * @param {string} remoteName - Exact remote tool name whose availability and schema are rechecked.
+ * @param {unknown} input - Tool input validated before its current approval policy is evaluated.
+ * @param {Pick<McpToolContext, "session" | "abortSignal">} context - Native session authentication and cancellation evidence.
  * @returns {Promise<"user-approval" | "not-applicable">} Whether the current tool requires user approval; the temporary client closes on all paths.
  */
 const requestEveMcpApproval = async (

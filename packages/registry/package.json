@@ -114,7 +114,7 @@
     "sonner": "^2.0.7",
     "superjson": "^2.2.2",
     "typescript": "6.0.2",
-    "ultracite": "8.3.2",
+    "ultracite": "8.4.0",
     "uuid": "^11.1.0",
     "vite": "8.1.4"
   }

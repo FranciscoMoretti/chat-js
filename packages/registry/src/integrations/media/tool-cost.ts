@@ -53,7 +53,7 @@ interface EveToolCost {
 }
 
 /** Resolve provider usage before sealing a durable receipt; unknown pricing must not become free work.
- * @param {Readonly<ToolUsage>} usage Accounting session receiving immediate API cost and deferred provider-priced image/token charges.
+ * @param {Readonly<ToolUsage>} usage - Accounting session receiving immediate API cost and deferred provider-priced image/token charges.
  * @returns {EveToolCost} The existing tool cost adapter; totalUsd settles deferred charges and omits totals when reported pricing is incomplete.
  */
 export const createEveToolCost = (

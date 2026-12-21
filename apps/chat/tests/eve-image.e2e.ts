@@ -57,9 +57,12 @@ test("native image generation, editing and sharing preserve stored results", asy
         )
     )
     .toBe(true);
-  const src = await image.getAttribute("src");
+  const src = z
+    .string()
+    .min(1)
+    .parse(await image.getAttribute("src"));
   await page.reload();
-  await expect(image).toHaveAttribute("src", src ?? "");
+  await expect(image).toHaveAttribute("src", src);
   await expect(image).toBeVisible();
   await expect
     .poll(
@@ -90,7 +93,7 @@ test("native image generation, editing and sharing preserve stored results", asy
   }
   const receipt = toolResultSchema.parse(result.data.output);
   const { imageUrl } = z.object({ imageUrl: z.string() }).parse(receipt.output);
-  const shown = new URL(z.string().min(1).parse(src), page.url());
+  const shown = new URL(src, page.url());
   expect(shown.origin).toBe(new URL(page.url()).origin);
   expect(keyFromFileUrl(shown.href)).toBeTruthy();
   expect(new URL(imageUrl, page.url()).href).toBe(shown.href);
@@ -101,7 +104,7 @@ test("native image generation, editing and sharing preserve stored results", asy
   });
   await expect(page.getByText("Ready", { exact: true })).toBeVisible();
   await page
-    .locator('[aria-label="Message"]')
+    .getByRole("textbox", { exact: true, name: "Message" })
     .fill(
       "Use generateImage exactly once to edit the image you just generated: change the blue square to green and keep the white background."
     );
@@ -109,6 +112,7 @@ test("native image generation, editing and sharing preserve stored results", asy
   const images = page.locator('img[data-nimg][src*="/api/files/"]');
   await expect(images).toHaveCount(2, { timeout: 150_000 });
   const edited = images.nth(1);
+  await expect(edited).not.toHaveAttribute("src", src);
   await expect
     .poll(
       async () =>
@@ -118,15 +122,17 @@ test("native image generation, editing and sharing preserve stored results", asy
         )
     )
     .toBe(true);
-  const editedSrc = await edited.getAttribute("src");
-  expect(editedSrc).not.toBe(src);
+  const editedSrc = z
+    .string()
+    .min(1)
+    .parse(await edited.getAttribute("src"));
   await expect(page.getByText("Ready", { exact: true })).toBeVisible({
     timeout: 30_000,
   });
   await page.reload();
   await expect(images).toHaveCount(2);
-  await expect(images.nth(0)).toHaveAttribute("src", src ?? "");
-  await expect(images.nth(1)).toHaveAttribute("src", editedSrc ?? "");
+  await expect(images.nth(0)).toHaveAttribute("src", src);
+  await expect(images.nth(1)).toHaveAttribute("src", editedSrc);
   await expect
     .poll(
       async () =>
@@ -159,7 +165,7 @@ test("native image generation, editing and sharing preserve stored results", asy
       .map((file) => file.key)
       .toSorted((left, right) => Number(left > right) - Number(left < right))
   ).toEqual(
-    [keyFromFileUrl(src ?? ""), keyFromFileUrl(editedSrc ?? "")].toSorted(
+    [keyFromFileUrl(src), keyFromFileUrl(editedSrc)].toSorted(
       (left, right) =>
         Number(String(left) > String(right)) -
         Number(String(left) < String(right))
@@ -208,7 +214,7 @@ test("native image generation, editing and sharing preserve stored results", asy
       )
       .toBe(true);
     await expect(shared.getByTestId("multimodal-input")).toHaveCount(0);
-    await expect(sharedImages.nth(1)).toHaveAttribute("src", editedSrc ?? "");
+    await expect(sharedImages.nth(1)).toHaveAttribute("src", editedSrc);
     await page
       .getByRole("button", { exact: true, name: "Make Private" })
       .click();

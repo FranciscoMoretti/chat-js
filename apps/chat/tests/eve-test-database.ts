@@ -1,7 +1,7 @@
 /**
  * Allows local PostgreSQL test targets and validates explicit opt-in for remote targets.
  * Remote use requires the configured isolated URL to match the target URL.
- * @param {string} databaseUrl Database URL the test suite will use.
+ * @param {string} databaseUrl - Database URL the test suite will use.
  * @returns {void} Completes when the target passes the safety checks.
  * @throws {Error} When a remote target lacks opt-in or does not match the isolated URL.
  */

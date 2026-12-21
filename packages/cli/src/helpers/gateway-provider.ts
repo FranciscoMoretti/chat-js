@@ -114,8 +114,8 @@ export const planGatewayConfiguration = async (
 
 /**
  * Wire the installed gateway; source and dependencies are installed by shadcn.
- * @param {string} destination Project receiving gateway defaults and env keys.
- * @param {ReadonlyInput<GatewaySelection>} selection Resolved descriptor with defaults, capabilities and credentials.
+ * @param {string} destination - Project receiving gateway defaults and env keys.
+ * @param {ReadonlyInput<GatewaySelection>} selection - Resolved descriptor with defaults, capabilities and credentials.
  */
 export const configureGatewayProvider = async (
   destination: string,

@@ -9,9 +9,9 @@ const SEARCH_INDEX_BATCH_SIZE = 100;
 
 /**
  * Recover from durable events, including text omitted from the bounded live retry buffer.
- * @param {string} ownerId Owner whose EVE credentials and search index receive the recovered text.
- * @param {string} branchId Conversation receiving idempotent event and seed search entries.
- * @param {string} sessionId Durable EVE session whose snapshot supplies the history.
+ * @param {string} ownerId - Owner whose EVE credentials and search index receive the recovered text.
+ * @param {string} branchId - Conversation receiving idempotent event and seed search entries.
+ * @param {string} sessionId - Durable EVE session whose snapshot supplies the history.
  * @returns {Promise<void>} Resolves after every batch is indexed; snapshot and index failures reject for a later retry.
  */
 export const backfillEveSearchConversation = async (

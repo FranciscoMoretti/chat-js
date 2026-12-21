@@ -12,8 +12,8 @@ const purgeExternalEveFamilyResources = async (
 /**
  * Internal local-provider coordinator. Native history and deleting bindings remain
  * until external tool resources are accounted for and final erasure can proceed.
- * @param {string} ownerId Owner authorizing the local family resource purge.
- * @param {string} branchId Conversation resolving the retired deletion family.
+ * @param {string} ownerId - Owner authorizing the local family resource purge.
+ * @param {string} branchId - Conversation resolving the retired deletion family.
  * @returns {ReturnType<typeof prepareEveFamilyDeletion>} The prepared family after external sandbox/file stages, or the unchanged absent/empty family result. Unattributed resource evidence or failed cleanup rejects before final native/application erasure.
  */
 export const purgeLocalEveFamilyResources = async (

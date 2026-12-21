@@ -147,8 +147,8 @@ const assertFencedResourceOwnership = async (
 /**
  * Shares the caller's READ COMMITTED transaction with inventory coordination.
  *
- * @param {TransactionSql} query Caller transaction used to acquire sorted resource fences and inspect run and stream ownership.
- * @param {{ runIds: string[]; streamIds: string[]; }} input Run and stream identities to fence; at least one run is required and each list is bounded to 10,000 entries.
+ * @param {TransactionSql} query - Caller transaction used to acquire sorted resource fences and inspect run and stream ownership.
+ * @param {{ runIds: string[]; streamIds: string[]; }} input - Run and stream identities to fence; at least one run is required and each list is bounded to 10,000 entries.
  * @returns {Promise<void>} Resolves after acquiring fences and verifying retired runs and unambiguous stream ownership; invalid inventories or active resources reject.
  */
 const fenceEvePostgresResourcesInTransaction = async (
@@ -181,8 +181,8 @@ const fenceEvePostgresResourcesInTransaction = async (
 /**
  * Internal provider primitive: caller authorizes and inventories these resources. Blocks future payload writes, including run recreation and linked descendants; does not fence queues, erase data or produce a deletion receipt.
  *
- * @param {Sql} connection Postgres connection used to open and commit the READ COMMITTED fencing transaction.
- * @param {{ runIds: string[]; streamIds: string[]; }} input Authorized run and stream inventory passed to the transaction-level fence.
+ * @param {Sql} connection - Postgres connection used to open and commit the READ COMMITTED fencing transaction.
+ * @param {{ runIds: string[]; streamIds: string[]; }} input - Authorized run and stream inventory passed to the transaction-level fence.
  * @returns {Promise<void>} Resolves after the fencing transaction commits; invalid inventories, active resources and database failures reject.
  */
 const fenceEvePostgresResources = async (

@@ -51,8 +51,8 @@ const readQueueMessages = async (
  * transport. Caller authorizes run IDs and supplies its configured queue task.
  * Includes resilient child creation even when its run row does not exist yet.
  * This read neither locks nor removes jobs; later cleanup must recheck ownership.
- * @param {PostgresLifecycleQuery} connection Existing native connection or transaction for the configured queue metadata read.
- * @param {{ readonly runIds: readonly string[]; readonly taskIdentifier: string }} input Authorized native run identities and configured task; validated before querying.
+ * @param {PostgresLifecycleQuery} connection - Existing native connection or transaction for the configured queue metadata read.
+ * @param {{ readonly runIds: readonly string[]; readonly taskIdentifier: string }} input - Authorized native run identities and configured task; validated before querying.
  * @returns {Promise<{ jobs: { id: string; locked: boolean; runId: string | null }[]; unsupportedJobIds: string[] }>} Matching queued jobs, including parent/root associations, and task jobs lacking supported run metadata. Run-less health checks are excluded; oversized inventory rejects.
  */
 export const readEvePostgresQueueInventory = async (

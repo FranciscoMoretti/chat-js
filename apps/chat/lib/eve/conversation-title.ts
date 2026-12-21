@@ -30,7 +30,7 @@ const compactTitle = (value: string): string => {
 
 /**
  * A short visible title is available even when the title provider is unavailable.
- * @param {ReadonlyEveMessageInput} message First user message whose text or attachments provide the fallback title.
+ * @param {ReadonlyEveMessageInput} message - First user message whose text or attachments provide the fallback title.
  * @returns {string} A compact visible title, or the default title when the message has no usable label.
  */
 const eveConversationTitleFallback = (

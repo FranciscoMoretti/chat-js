@@ -15,8 +15,8 @@ type CandidateResult = EveResponseGroupResult["candidates"][number];
 /**
  * Independent workspaces may run together; shared-workspace forks advance in order with stable identities.
  *
- * @param {string} ownerId Owner whose comparison group and candidate identities are reserved.
- * @param {z.infer<typeof eveResponseGroupInput>} value Comparison input validated before reservation and dispatch.
+ * @param {string} ownerId - Owner whose comparison group and candidate identities are reserved.
+ * @param {z.infer<typeof eveResponseGroupInput>} value - Comparison input validated before reservation and dispatch.
  * @returns {Promise<{ id: string; candidates: CandidateResult[] }>} The group identity and ordered bound, rejected, unresolved or waiting candidate results; later root candidates remain waiting until the primary binds.
  */
 export const createEveResponseGroup = async (

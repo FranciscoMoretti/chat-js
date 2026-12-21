@@ -1,6 +1,6 @@
 /**
  * Shared by agent compilation, runtime validation and setup; no user backend switch.
- * @param {{ readonly VERCEL?: string; readonly VERCEL_ENV?: string; readonly NODE_ENV?: string; }} environment Deployment flags, defaulting to the current process environment.
+ * @param {{ readonly VERCEL?: string; readonly VERCEL_ENV?: string; readonly NODE_ENV?: string; }} environment - Deployment flags, defaulting to the current process environment.
  * @returns {"vercel" | "@workflow/world-postgres"} The managed world only for a deployed nondevelopment Vercel environment; otherwise the PostgreSQL world.
  */
 export const resolveWorkflowWorld = (

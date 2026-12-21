@@ -1,6 +1,6 @@
 /**
  * Builds a minimal valid, single-page PDF fixture with selectable text and an accurate xref table.
- * @param {string} text Text to place in the PDF content stream.
+ * @param {string} text - Text to place in the PDF content stream.
  * @returns {Buffer<ArrayBuffer>} Encoded PDF file bytes.
  */
 export const textPdf = (text: string) => {

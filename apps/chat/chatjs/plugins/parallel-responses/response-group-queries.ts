@@ -131,8 +131,8 @@ const requireGroup = (
 
 /**
  * Reserve every candidate under the same owner lock used by family deletion.
- * @param {string} ownerId Owner whose family lock fences the comparison reservation.
- * @param {z.infer<typeof eveResponseGroupInput>} value Comparison input whose complete content hash and ordered candidates define replay identity.
+ * @param {string} ownerId - Owner whose family lock fences the comparison reservation.
+ * @param {z.infer<typeof eveResponseGroupInput>} value - Comparison input whose complete content hash and ordered candidates define replay identity.
  * @returns {Promise<ReservedResponseGroup>} The allocated or replayed group with available candidate content, after committing its reservation.
  */
 const reserveEveResponseGroup = async (
@@ -148,9 +148,9 @@ const reserveEveResponseGroup = async (
 
 /**
  * Caller holds the owner family lock; retain identities but erase request metadata.
- * @param {ResponseGroupTransaction} tx Native deletion transaction already holding the owner family lock.
- * @param {string} ownerId Owner whose source and candidate groups are tombstoned.
- * @param {{ id: string; operationId: string; }[]} family Conversation and operation identities defining the deleted family.
+ * @param {ResponseGroupTransaction} tx - Native deletion transaction already holding the owner family lock.
+ * @param {string} ownerId - Owner whose source and candidate groups are tombstoned.
+ * @param {{ id: string; operationId: string; }[]} family - Conversation and operation identities defining the deleted family.
  */
 const tombstoneEveResponseGroups = async (
   tx: ResponseGroupTombstoneTransaction,
@@ -183,10 +183,10 @@ const tombstoneEveResponseGroups = async (
 
 /**
  * Clear an old rejection before retry; only a definitive result may replace it.
- * @param {string} ownerId Owner whose family lock serializes the candidate update.
- * @param {string} groupId Live response group containing the candidate operation.
- * @param {string} operationId Exact candidate operation whose rejection is replaced or cleared.
- * @param {{ error: string; code?: string; } | undefined} rejection Definitive rejection details; absence clears the prior rejection for retry.
+ * @param {string} ownerId - Owner whose family lock serializes the candidate update.
+ * @param {string} groupId - Live response group containing the candidate operation.
+ * @param {string} operationId - Exact candidate operation whose rejection is replaced or cleared.
+ * @param {{ error: string; code?: string; } | undefined} rejection - Definitive rejection details; absence clears the prior rejection for retry.
  */
 const recordEveResponseGroupRejection = async (
   ownerId: string,

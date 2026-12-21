@@ -54,7 +54,7 @@ const probe = `
 `;
 /**
  * Import the actual built loader in a fresh Node process for each config state.
- * @param {string} mode Whether the temporary TypeScript config exists.
+ * @param {string} mode - Whether the temporary TypeScript config exists.
  * @returns {void} Throws if the compiler is eager, missing, or cannot load config.
  */
 const checkLoader = (mode: string): void => {

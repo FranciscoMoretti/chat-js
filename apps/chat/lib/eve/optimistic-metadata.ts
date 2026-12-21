@@ -18,7 +18,7 @@ interface Metadata {
 
 /**
  * Background title refreshes defer to the last metadata mutation's reconciliation.
- * @param {Readonly<Pick<QueryClient, "isMutating">>} cache Query client whose active mutations share the chat metadata flag.
+ * @param {Readonly<Pick<QueryClient, "isMutating">>} cache - Query client whose active mutations share the chat metadata flag.
  * @returns {number} Number of active mutations tagged with eveMetadata, across chat branches.
  */
 const pendingEveMetadataMutations = (

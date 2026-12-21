@@ -194,9 +194,9 @@ const copyAssistantSeedMessage = (message: {
 
 /**
  * Prepares a sanitized completed transcript without model calls or storage access.
- * @param {readonly SessionStreamEvent[]} events Ordered native events whose latest copy boundary must be waiting or completed.
- * @param {readonly EveMessageDisplayReceipt[]} receipts Owner-scoped positive bindings for display-only selection metadata.
- * @param {string} beforeMessageId Optional user message to replace; only the preceding transcript is seeded.
+ * @param {readonly SessionStreamEvent[]} events - Ordered native events whose latest copy boundary must be waiting or completed.
+ * @param {readonly EveMessageDisplayReceipt[]} receipts - Owner-scoped positive bindings for display-only selection metadata.
+ * @param {string} beforeMessageId - Optional user message to replace; only the preceding transcript is seeded.
  * @returns {{ seed: Seed; resources: ReturnType<typeof eveCopyResources>; }} The seed, and application resources to allocate; incomplete content throws.
  */
 const prepareEveCopyTranscript = (

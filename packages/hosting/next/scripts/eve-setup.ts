@@ -34,7 +34,7 @@ const readSetupMode = (): string | undefined => {
 
 /**
  * Run provider migrations in a child because the provider CLI exits its process.
- * @param {string} databaseUrl Validated PostgreSQL URL for the provider setup.
+ * @param {string} databaseUrl - Validated PostgreSQL URL for the provider setup.
  * @returns {void} Completes after the provider command, or propagates its failure.
  */
 const prepareProviderDatabase = (databaseUrl: string): void => {
@@ -91,7 +91,7 @@ const prepareEveSetupContext = (): {
 
 /**
  * Open the readiness connection and begin its deadline before the first await.
- * @param {string} databaseUrl Validated PostgreSQL world URL.
+ * @param {string} databaseUrl - Validated PostgreSQL world URL.
  * @returns {{ connection: postgres.Sql; deadline: ReturnType<typeof setTimeout> }} Client and timer owned by the caller's finally block.
  */
 const openReadinessConnection = (
@@ -133,7 +133,7 @@ const requiredEveTables = (): string[] => {
 
 /**
  * Reject incomplete schemas and report the supported readiness coverage.
- * @param {readonly unknown[]} missing Rows identifying requested tables missing from PostgreSQL.
+ * @param {readonly unknown[]} missing - Rows identifying requested tables missing from PostgreSQL.
  * @returns {void} Reports readiness, or throws the command's actionable schema error.
  */
 const reportSchemaReadiness = (missing: readonly unknown[]): void => {

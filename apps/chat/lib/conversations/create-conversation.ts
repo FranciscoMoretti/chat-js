@@ -10,7 +10,7 @@ import { EveUsageReconciliationBusyError } from "../eve/usage-reconciliation-bus
 import { CreationRejectedError } from "./creation-contract";
 
 /** A timeout is ambiguous: callers must retain the operation until it is bound.
- * @param {z.infer<typeof createConversationInput>} operation Immutable creation intent reused for admission and recovery retries.
+ * @param {z.infer<typeof createConversationInput>} operation - Immutable creation intent reused for admission and recovery retries.
  * @returns {Promise<z.infer<typeof conversationBinding>>} The conversation and native session identities accepted for this operation.
  */
 const requestConversation = async (

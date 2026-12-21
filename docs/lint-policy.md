@@ -2,10 +2,16 @@
 
 The repository follows the pinned Ultracite Oxlint defaults for core JavaScript/TypeScript, React, Next.js, and TanStack. The root configuration is `oxlint.config.ts`. The Chat app uses `apps/chat/oxlint.config.ts` and the CLI installs `packages/web/starter/oxlint.standalone.ts` in generated web apps. Rules disabled by those presets stay disabled. There is no separate enable-all restriction list. The TanStack preset supplies Query rules and scoped Router defaults. This does not require applications to adopt TanStack Router.
 
-Type-aware linting remains enabled. The repository uses both Bun and Vitest. Enabling the Vitest preset would apply Vitest-specific conventions to Bun tests.
+Type-aware linting includes `ultracite/oxlint/typed-javascript` after core. This restores eight checks for JavaScript, including unsafe assignments and member access in Board's JSDoc-typed Git helper. Fixes that would insert TypeScript syntax into JavaScript stay off.
+
+The repository uses both Bun and Vitest. Enabling the Vitest preset would apply Vitest-specific conventions to Bun tests.
+
+`bun lint` runs `bun lint:playwright` as a separate Oxlint pass. It uses Ultracite's Playwright plugin with nine rules for test correctness, including focused tests, debugger pauses, missing awaits and assertions that should retry. Chat shares the `.e2e.ts` suffix with Vitest database tests, so the pass selects files that import Playwright. Site uses `tests/*.spec.mts`. The plugin stays in the monorepo's development dependencies.
 
 ## Preset behavior
 
+- Set `env: core.env` in each Oxlint config. Oxlint does not inherit the preset's browser globals through `extends`. Without them, `no-eval` misses `window.eval` and `no-implied-eval` misses string timers.
+- Separate JSDoc parameter names from their descriptions with a hyphen, as in `@param ownerId - Account authorizing the request.`
 - The TanStack preset disables `sort-keys` because callback property order can affect type inference.
 - The core preset allows empty functions in tests. It disables `promise/prefer-await-to-then` globally and skips arguments in `unicorn/no-useless-undefined`.
 
@@ -35,9 +41,17 @@ Edit registry modules at their canonical source and regenerate installed copies.
 
 ## Verification
 
+Run `bun run ultracite doctor` after changing presets or tool versions. Run `bun test ./scripts/lint-config-policy.test.ts` to check the effective rules, including browser globals in the web starter.
+
 Run `bun lint`, `bun test:types`, and the relevant tests after code changes. Use the repository's UI verification workflow for rendered changes. Generator changes also need focused generation/scaffold tests and installed-output parity checks.
 
 Count suppression memberships, diagnostics, and reviewed exceptions separately. One comment can name multiple rules or cover multiple findings; none of those counts is a bug count.
+
+## Ultracite 8.4.0
+
+Keep Oxlint and Oxfmt as the provider. The [8.4 Bun provider](https://github.com/haydenbleasel/ultracite/releases/tag/ultracite%408.4.0) requires Bun 1.5 or later and omits JSDoc rules. CI pins Bun 1.3.1. Use `bun lint` for the repository checks and `bun format` for formatting.
+
+The Turborepo preset adds no rules to Oxlint. Review environment reads against the task that uses them in `turbo.json`. Include variables that change cached outputs in `env`. Board and Chat builds run deployment migrations and check the workflow backend, so both must run even when their inputs match a previous build. They use `cache: false` and pass through their build settings.
 
 ## Ultracite 8.3.2 audit
 

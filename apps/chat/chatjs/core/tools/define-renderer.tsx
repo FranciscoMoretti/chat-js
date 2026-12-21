@@ -80,15 +80,15 @@ const InvalidResult = (): React.JSX.Element => (
 
 /**
  * Validate persisted tool data before passing it to the installed UI renderer.
- * @param {object} options Schemas and components for this tool's persisted states.
- * @param {z.ZodType<TInput>} options.inputSchema Validates complete tool input.
- * @param {z.ZodType<Partial<TInput>>} [options.streamingInputSchema] Validates partial input while the tool is streaming.
- * @param {z.ZodType<TOutput>} options.outputSchema Validates completed tool output.
- * @param {z.ZodType<TPreliminary>} [options.preliminarySchema] Opts in to validated preliminary output. Reuse outputSchema if the shapes match.
- * @param {"activity" | "message"} [options.placement] Where the chat renders the result. Defaults to activity.
- * @param {z.ZodType<TUpdate>} [options.updateSchema] Filters progress updates to this tool's validated update shape.
- * @param {ComponentType} [options.renderProgress] Displays the validated progress updates.
- * @param {ComponentType} options.render Displays parsed input/output with the tool state, message identity and readonly view context.
+ * @param {object} options - Schemas and components for this tool's persisted states.
+ * @param {z.ZodType<TInput>} options.inputSchema - Validates complete tool input.
+ * @param {z.ZodType<Partial<TInput>>} [options.streamingInputSchema] - Validates partial input while the tool is streaming.
+ * @param {z.ZodType<TOutput>} options.outputSchema - Validates completed tool output.
+ * @param {z.ZodType<TPreliminary>} [options.preliminarySchema] - Opts in to validated preliminary output. Reuse outputSchema if the shapes match.
+ * @param {"activity" | "message"} [options.placement] - Where the chat renders the result. Defaults to activity.
+ * @param {z.ZodType<TUpdate>} [options.updateSchema] - Filters progress updates to this tool's validated update shape.
+ * @param {ComponentType} [options.renderProgress] - Displays the validated progress updates.
+ * @param {ComponentType} options.render - Displays parsed input/output with the tool state, message identity and readonly view context.
  * @returns {Function} The renderer function with a literal validation marker recognized by the installed tool registry.
  */
 export const defineToolRenderer = <

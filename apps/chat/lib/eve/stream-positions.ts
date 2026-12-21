@@ -3,7 +3,7 @@ import { env } from "@/lib/env";
 import { resolveWorkflowWorld } from "./world-config";
 
 /** Optional optimization. Unknown positions must still be reconciled through Eve's stream.
- * @param {readonly string[]} sessionIds Owner-authorized native session identities whose persisted stream positions are requested.
+ * @param {readonly string[]} sessionIds - Owner-authorized native session identities whose persisted stream positions are requested.
  * @returns {Promise<Map<string, number>>} Known persisted positions, or an empty map for the managed world/empty input; absent streams still require native reconciliation.
  */
 export const getEveStreamPositions = async (

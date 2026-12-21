@@ -76,10 +76,10 @@ const stopAutomaticResponseGroupProgress = (
 
 /**
  * Moves unresolved request recovery to its bound group before a new composer request is allowed.
- * @param {StorageAccess} storage Browser storage holding composer requests and group-specific recovery drafts.
- * @param {string} ownerId Owner whose request/recovery namespaces are checked and updated.
- * @param {ReadonlyNativeSurface<z.infer<typeof eveResponseGroupInput>>} operation Original comparison request retained when any candidate remains unresolved.
- * @param {ReadonlyNativeSurface<z.infer<typeof eveResponseGroupResult>>} result Current group candidate states deciding whether recovery remains necessary.
+ * @param {StorageAccess} storage - Browser storage holding composer requests and group-specific recovery drafts.
+ * @param {string} ownerId - Owner whose request/recovery namespaces are checked and updated.
+ * @param {ReadonlyNativeSurface<z.infer<typeof eveResponseGroupInput>>} operation - Original comparison request retained when any candidate remains unresolved.
+ * @param {ReadonlyNativeSurface<z.infer<typeof eveResponseGroupResult>>} result - Current group candidate states deciding whether recovery remains necessary.
  */
 const retainResponseGroupDraft = (
   storage: StorageAccess,
