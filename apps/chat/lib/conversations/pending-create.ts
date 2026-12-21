@@ -152,10 +152,10 @@ const finishCreation = (
 
 /**
  * Moves a definitively rejected project request into New Chat under a fresh operation.
- * @param {StorageAccess} storage Browser storage holding the original project draft and any New Chat draft.
- * @param {string} ownerId Owner whose pending draft namespace must be preserved.
- * @param {string} context Original plugin scope containing the rejected request.
- * @param {string} operationId Original operation checked before moving or deleting its stored draft.
+ * @param {StorageAccess} storage - Browser storage holding the original project draft and any New Chat draft.
+ * @param {string} ownerId - Owner whose pending draft namespace must be preserved.
+ * @param {string} context - Original plugin scope containing the rejected request.
+ * @param {string} operationId - Original operation checked before moving or deleting its stored draft.
  * @returns {SelectedCreation} A fresh request with the original message/model selection; changed or conflicting drafts throw.
  */
 const moveRejectedContextCreation = (

@@ -33,7 +33,7 @@ interface SharedEveMessage {
 
 /**
  * Keep visible tool content, never the owner's approval or runtime identities.
- * @param {ReadonlyNativeSurface<EveDynamicToolPart>} part Native tool state whose display content may be shared.
+ * @param {ReadonlyNativeSurface<EveDynamicToolPart>} part - Native tool state whose display content may be shared.
  * @returns {EveMessagePart} A display part with approval IDs and receipt-only identities removed.
  */
 const sharedTool = (

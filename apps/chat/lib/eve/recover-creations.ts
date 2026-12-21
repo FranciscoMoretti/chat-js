@@ -10,8 +10,8 @@ const CONCURRENT_BINDING_POLL_DELAY_MS = 250;
 const POLL_INCREMENT = 1;
 /**
  * Wait for an identified lock contender without dispatching the command again.
- * @param {string} ownerId Owner whose durable creation state is polled.
- * @param {string} operationId Exact operation held by the concurrent request.
+ * @param {string} ownerId - Owner whose durable creation state is polled.
+ * @param {string} operationId - Exact operation held by the concurrent request.
  * @returns {Promise<boolean>} Whether the operation binds with a session before the bounded wait ends; absent or retiring rows stop the wait.
  */
 const waitForConcurrentBinding = async (
@@ -45,7 +45,7 @@ const HTTP_CONFLICT = 409;
 
 /**
  * Finish admitted commands before accounting for native usage or admitting more work.
- * @param {string} ownerId Owner whose pending commands are recovered in order.
+ * @param {string} ownerId - Owner whose pending commands are recovered in order.
  * @returns {Promise<void>} Completion after every pending command succeeds or its identified lock contender binds; uncertain recovery throws.
  */
 export const recoverEveCreations = async (ownerId: string): Promise<void> => {

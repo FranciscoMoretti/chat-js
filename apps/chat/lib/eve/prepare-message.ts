@@ -8,8 +8,8 @@ import { loadEveModelDefinition } from "./model-selection";
 
 /**
  * Resolve application storage directly, never fetch a client-supplied host.
- * @param {ReadonlyEveMessageInput} message Validated user text or attachment references owned by application storage.
- * @param {string | undefined} modelId Model whose PDF/image capabilities must permit each attachment.
+ * @param {ReadonlyEveMessageInput} message - Validated user text or attachment references owned by application storage.
+ * @param {string | undefined} modelId - Model whose PDF/image capabilities must permit each attachment.
  * @returns {Promise<string | UserContent>} The original text, or checked files represented by stable app URLs resolved by the authenticated channel.
  */
 export const prepareEveMessage = async (

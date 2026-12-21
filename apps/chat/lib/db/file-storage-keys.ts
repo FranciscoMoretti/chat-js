@@ -7,7 +7,7 @@ const NO_STORAGE_KEYS = 0;
 
 /**
  * File references use the stable record key; only storage sees storageKey.
- * @param {string} fileId Registered application file identity to resolve.
+ * @param {string} fileId - Registered application file identity to resolve.
  * @returns {Promise<string>} Provider storage key; unregistered identities throw before provider access.
  */
 const storageKeyForFile = async (fileId: string): Promise<string> => {

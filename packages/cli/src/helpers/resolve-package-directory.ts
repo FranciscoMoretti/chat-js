@@ -28,9 +28,9 @@ const hasMatchingPackageManifest = async (
 
 /**
  * Resolve an installed package from the workspace that declares the dependency.
- * @param {string} packageName Package identifier to resolve through workspace dependencies.
- * @param {string} resolveFrom Workspace directory whose package.json anchors module resolution.
- * @param {string} manifestName Published package name when resolving an npm alias.
+ * @param {string} packageName - Package identifier to resolve through workspace dependencies.
+ * @param {string} resolveFrom - Workspace directory whose package.json anchors module resolution.
+ * @param {string} manifestName - Published package name when resolving an npm alias.
  * @returns {Promise<string>} The ancestor directory with that package's matching manifest name.
  */
 export const resolvePackageDirectory = async (

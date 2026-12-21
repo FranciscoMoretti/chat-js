@@ -81,6 +81,6 @@
     "tailwindcss": "^4.1.12",
     "tsx": "^4.19.1",
     "tw-animate-css": "^1.3.7",
-    "ultracite": "8.3.2"
+    "ultracite": "8.4.0"
   }
 }

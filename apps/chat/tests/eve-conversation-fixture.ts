@@ -20,7 +20,7 @@ type ConversationFixture = Readonly<
 /**
  * Inserts conversation fixture rows and their chat metadata in one transaction.
  * Parent-first batches inherit their parent's chat ID; other fixtures receive a new chat ID.
- * @param {ConversationFixture | ConversationFixture[]} input One fixture or an ordered batch of fixtures.
+ * @param {ConversationFixture | ConversationFixture[]} input - One fixture or an ordered batch of fixtures.
  * @returns {Promise<(typeof eveConversation.$inferSelect)[]>} The inserted conversation rows in input order.
  */
 export const insertEveConversationFixtures = async (

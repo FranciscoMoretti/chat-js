@@ -60,8 +60,8 @@ create or replace trigger eve_queue_fence before insert or update of payload, ta
 /**
  * Explicit provider migration after installEvePostgresResourceFence. Fences enqueues and replacements, leaving worker bookkeeping and existing job removal available.
  *
- * @param {Sql} connection Postgres connection used to install the queue trigger and register its tasks in one READ COMMITTED transaction.
- * @param {string} taskIdentifier Nonempty provider task identifier (normally workflow_flows) whose queue writes require writable resources.
+ * @param {Sql} connection - Postgres connection used to install the queue trigger and register its tasks in one READ COMMITTED transaction.
+ * @param {string} taskIdentifier - Nonempty provider task identifier (normally workflow_flows) whose queue writes require writable resources.
  * @returns {Promise<void>} Resolves after the trigger and task registration commit; validation, migration or transaction failures reject.
  */
 export const installEvePostgresQueueFence = async (

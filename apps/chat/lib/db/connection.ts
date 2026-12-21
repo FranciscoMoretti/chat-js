@@ -3,7 +3,7 @@ import { isNonEmptyString } from "../is-non-empty-string";
 import { z } from "zod";
 
 /** Normalize empty environment strings before optional/default validation.
- * @param {unknown} value Raw schema input preserved unchanged unless it is the empty string.
+ * @param {unknown} value - Raw schema input preserved unchanged unless it is the empty string.
  * @returns {unknown} The original input value, or undefined for an empty string.
  */
 const normalizeEmptyEnvironmentValue = (value: unknown): unknown => {

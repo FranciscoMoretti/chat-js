@@ -11,7 +11,7 @@ const HTTP_OK = 200;
 const HTTP_SERVICE_UNAVAILABLE = 503;
 
 /** Authenticate any deployment scheduler before running the shared cleanup job.
- * @param {ReadonlyNativeSurface<Pick<NextRequest, "headers">>} request Scheduler request.
+ * @param {ReadonlyNativeSurface<Pick<NextRequest, "headers">>} request - Scheduler request.
  * @returns {Promise<NextResponse>} Task results, with a retryable status for incomplete work.
  */
 export const GET = async (

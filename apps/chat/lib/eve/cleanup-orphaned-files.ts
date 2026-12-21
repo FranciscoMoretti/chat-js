@@ -10,7 +10,7 @@ type OrphanedFile = Awaited<
 >[number];
 
 /** Only inventoried EVE-owned orphans are eligible; legacy storage is untouched.
- * @param {Readonly<Date>} cutoff Objects uploaded before this time may enter the fenced orphan purge.
+ * @param {Readonly<Date>} cutoff - Objects uploaded before this time may enter the fenced orphan purge.
  * @returns {Promise<{ deletedCount: number; skipped: boolean }>} The number of deleted stored files and whether the sweep was skipped.
  */
 export const cleanupEveOrphanedFiles = async (

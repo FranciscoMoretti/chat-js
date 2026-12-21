@@ -31,7 +31,7 @@ const resolveWorkflowDatabaseUrl = (
 /**
  * Strip app/test URL paths only after checking the scheme and credentials.
  * Preserve invalid input so runtime and CLI schema validation can reject it.
- * @param {string | undefined} value Optional configured app or test URL whose usable origin supplies the internal default.
+ * @param {string | undefined} value - Optional configured app or test URL whose usable origin supplies the internal default.
  * @returns {string | undefined} The HTTP(S) origin for a valid credential-free URL, or the original absent/invalid value for validation.
  */
 const applicationOrigin = (value: string | undefined): string | undefined => {
@@ -81,7 +81,7 @@ const resolveEveInternalOrigin = (source: ReadonlyEnvironment): string => {
 
 /**
  * Only the server evaluates these defaults; no secret is a NEXT_PUBLIC value.
- * @param {ReadonlyEnvironment} source Server environment values used for explicit, deployed, app/test, and local defaults.
+ * @param {ReadonlyEnvironment} source - Server environment values used for explicit, deployed, app/test, and local defaults.
  * @returns {{ EVE_GATEWAY_SECRET: string | undefined; EVE_INTERNAL_ORIGIN: string; WORKFLOW_POSTGRES_URL: string | undefined; }} Gateway secret and internal/workflow endpoints with the original empty-value fallback precedence.
  */
 const resolveEveEnvironment = (
@@ -99,7 +99,7 @@ const resolveEveEnvironment = (
 /**
  * EVE's PostgreSQL provider reads process.env instead of ChatJS's env object.
  * Run during agent module initialization, before EVE constructs its World.
- * @param {Environment} source Mutable server environment whose workflow URL is set to the selected nonempty PostgreSQL default.
+ * @param {Environment} source - Mutable server environment whose workflow URL is set to the selected nonempty PostgreSQL default.
  */
 
 const configureWorkflowEnvironment = (source: Environment): void => {
@@ -112,7 +112,7 @@ const configureWorkflowEnvironment = (source: Environment): void => {
 /**
  * Known transaction-pooler endpoints cannot support Workflow's LISTEN sessions.
  * Unknown hosts still require a direct or session connection supplied by the operator.
- * @param {string} value Parseable PostgreSQL URL to inspect for known transaction-pooling markers.
+ * @param {string} value - Parseable PostgreSQL URL to inspect for known transaction-pooling markers.
  * @returns {boolean} Whether URL flags or recognized provider host/port patterns identify an incompatible transaction pooler.
  */
 const isWorkflowTransactionPooler = (value: string): boolean => {

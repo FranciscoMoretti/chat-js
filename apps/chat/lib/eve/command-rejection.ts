@@ -4,8 +4,8 @@ import { isEveAdmissionBusy } from "./admission-retry";
 const code = "chatjs_command_rejected";
 
 /** Only use before forwarding a command to Eve; upstream failures can be ambiguous.
- * @param {string} message Rejection reason exposed to the requesting client.
- * @param {number} status HTTP status for this definitive admission rejection.
+ * @param {string} message - Rejection reason exposed to the requesting client.
+ * @param {number} status - HTTP status for this definitive admission rejection.
  * @returns {Response} JSON response carrying the application rejection code and message; this code certifies that the command was not forwarded.
  */
 const rejectEveCommand = (message: string, status: number): Response =>

@@ -106,7 +106,7 @@ const packMaintainedArchive = async (
 };
 /**
  * Ship a checked maintained runtime consistently through Bun, npm, pnpm and Yarn.
- * @param {VendorInput} input The installed package, maintained patch and template destination.
+ * @param {VendorInput} input - The installed package, maintained patch and template destination.
  */
 export const vendorPatchedPackage = async (
   input: VendorInput

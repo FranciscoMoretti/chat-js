@@ -100,7 +100,7 @@ const latestImageAttachments = (
 };
 
 /** Derive image references from the native branch, without another image-history store.
- * @param {readonly ModelMessage[]} messages Ordered native branch messages. Only the latest user message supplies inline image attachments.
+ * @param {readonly ModelMessage[]} messages - Ordered native branch messages. Only the latest user message supplies inline image attachments.
  * @returns {{ attachments: FileUIPart[]; lastGeneratedImage: { imageUrl: string; name: string } | null }} Inline data-image attachments and the last valid generateImage storage-file result in branch order, or null when no such result exists.
  */
 export const eveImageContext = (

@@ -11,15 +11,15 @@ import type { ReadonlyReactNode } from "@/lib/readonly-react-node";
 /**
  * Shared message toolbar; each runtime supplies its actions and version state.
  *
- * @param {string} role Author role used to reveal the toolbar.
- * @param {boolean | undefined} isLoading Whether generation is active.
- * @param {boolean | undefined} isEditing Whether the inline editor is active.
- * @param {boolean | undefined} editDisabled Disables the edit action.
- * @param {(() => void) | undefined} onStartEdit Opens the inline editor.
- * @param {(() => void) | undefined} onCancelEdit Closes the inline editor.
- * @param {() => void} onCopy Copies the message using the runtime callback.
- * @param {ReadonlyReactNode | undefined} siblings Version navigation controls.
- * @param {ReadonlyReactNode | undefined} feedback Response feedback controls.
+ * @param {string} role - Author role used to reveal the toolbar.
+ * @param {boolean | undefined} isLoading - Whether generation is active.
+ * @param {boolean | undefined} isEditing - Whether the inline editor is active.
+ * @param {boolean | undefined} editDisabled - Disables the edit action.
+ * @param {(() => void) | undefined} onStartEdit - Opens the inline editor.
+ * @param {(() => void) | undefined} onCancelEdit - Closes the inline editor.
+ * @param {() => void} onCopy - Copies the message using the runtime callback.
+ * @param {ReadonlyReactNode | undefined} siblings - Version navigation controls.
+ * @param {ReadonlyReactNode | undefined} feedback - Response feedback controls.
  * @returns {React.JSX.Element} The composed message interface.
  */
 export const MessageActionsView = ({

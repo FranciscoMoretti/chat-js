@@ -3,8 +3,8 @@ import { getEveDeploymentHeaders } from "./deployment-headers";
 
 /**
  * Credentials for the app-to-EVE boundary, shared by HTTP and SDK clients.
- * @param {string} ownerId Owner identity sent to the trusted EVE gateway.
- * @param {string} host Gateway URL whose origin determines eligibility for deployment authentication.
+ * @param {string} ownerId - Owner identity sent to the trusted EVE gateway.
+ * @param {string} host - Gateway URL whose origin determines eligibility for deployment authentication.
  * @returns {{ auth: { bearer: string }; headers: Record<string, string>; baseUrl: string; redirect: "error"; }} Gateway credentials and owner headers, with project identity restricted to this deployment.
  */
 export const getEveConnectionOptions = (

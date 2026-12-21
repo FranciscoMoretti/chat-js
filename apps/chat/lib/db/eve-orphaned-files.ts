@@ -13,8 +13,8 @@ type OrphanPurgeTransaction = Readonly<
 
 /**
  * Storage inventory is only a candidate list; durable ownership and references decide deletion.
- * @param {readonly string[]} keys Inventoried storage keys to recheck against durable ownership and references.
- * @param {Readonly<Date>} cutoff Only files created before this instant are eligible for fencing.
+ * @param {readonly string[]} keys - Inventoried storage keys to recheck against durable ownership and references.
+ * @param {Readonly<Date>} cutoff - Only files created before this instant are eligible for fencing.
  * @returns {Promise<{ key: string; ownerId: string }[]>} Owner-scoped keys fenced as deleting while their family lock is held; referenced or newer files are excluded.
  */
 export const prepareEveOrphanedFilePurge = async (

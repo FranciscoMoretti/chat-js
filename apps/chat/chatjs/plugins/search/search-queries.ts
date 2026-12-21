@@ -172,8 +172,8 @@ const highlightSearchExcerpt = (
 /**
  * Searches an owner’s bound conversations and returns one ranked result per chat.
  * The cursor continues after a result using rank, update time, and chat ID.
- * @param {string} ownerId Owner whose private conversation and search text rows are queried.
- * @param {{ search: string; cursor?: { rank: number; updatedAt: string; id: string } | null }} input Search text and optional continuation cursor.
+ * @param {string} ownerId - Owner whose private conversation and search text rows are queried.
+ * @param {{ search: string; cursor?: { rank: number; updatedAt: string; id: string } | null }} input - Search text and optional continuation cursor.
  * @returns {Promise<{ items: Array<Omit<EveSearchResult, "highlightQuery" | "highlightWords">>; nextCursor: { id: string; rank: number; updatedAt: string } | null }>} A page of highlighted chat results and a cursor when more results exist.
  */
 const searchEveConversations = async (

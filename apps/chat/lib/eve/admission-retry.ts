@@ -11,7 +11,7 @@ const isEveAdmissionBusy = (error: unknown): boolean =>
 
 /**
  * Replay only a server-certified undispatched admission, retaining its closure/ID.
- * @param {() => Promise<AdmissionResult>} admit Replays the caller's admission closure after certified backpressure.
+ * @param {() => Promise<AdmissionResult>} admit - Replays the caller's admission closure after certified backpressure.
  * @returns {Promise<AdmissionResult>} The first successful admission result.
  */
 const retryEveAdmission = async <AdmissionResult>(

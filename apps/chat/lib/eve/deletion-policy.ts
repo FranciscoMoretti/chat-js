@@ -6,8 +6,8 @@ const OPERATION_GROUP_INDEX = 2;
 
 /**
  * Internal deletion may retire and inspect; it must never start new work.
- * @param {string} path Native session endpoint requested under deletion authorization.
- * @param {string} method HTTP method that must match end or read-only stream inspection.
+ * @param {string} path - Native session endpoint requested under deletion authorization.
+ * @param {string} method - HTTP method that must match end or read-only stream inspection.
  * @returns {string | null} The matched native session ID for an allowed request, or null for any other path/method.
  */
 export const parseDeletionSessionRequest = (

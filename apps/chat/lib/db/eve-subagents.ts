@@ -51,10 +51,10 @@ const getEveSubagent = async (
  * Registers a native child session under an owned root conversation or subagent.
  * Existing lineage is checked after insertion so conflicting ownership fails.
  * Call only with native hook lineage or a trusted EVE agent.started event.
- * @param {string} ownerId Owner of the root conversation.
- * @param {string} parentSessionId Native session ID of the root or parent subagent.
- * @param {string} sessionId Native session ID of the child being registered.
- * @param {string} parentTurnId Turn that launched the child from its direct parent.
+ * @param {string} ownerId - Owner of the root conversation.
+ * @param {string} parentSessionId - Native session ID of the root or parent subagent.
+ * @param {string} sessionId - Native session ID of the child being registered.
+ * @param {string} parentTurnId - Turn that launched the child from its direct parent.
  * @returns {Promise<NonNullable<Awaited<ReturnType<typeof getEveSubagent>>>>} The persisted child binding with its root conversation and turn.
  * @throws {Error} when the parent lineage is not owned or the child binding conflicts.
  */

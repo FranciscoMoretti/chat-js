@@ -54,7 +54,7 @@ const result = await build({
             filter: replacedModule,
           },
           /**
-           * @param {Readonly<{path: string}>} args Resolved module path used to select a fixture replacement.
+           * @param {Readonly<{path: string}>} args - Resolved module path used to select a fixture replacement.
            * @returns {{contents: string, loader: "tsx"}} Source that re-exports the matching fixture mock.
            */
           (args) => {
@@ -79,7 +79,7 @@ if (!result.success) {
     result.logs
       .map(
         /**
-         * @param {Readonly<{message: string}>} entry Build diagnostic to include in the failure output.
+         * @param {Readonly<{message: string}>} entry - Build diagnostic to include in the failure output.
          * @returns {string} Diagnostic message displayed in the build error.
          */
         (entry) => entry.message

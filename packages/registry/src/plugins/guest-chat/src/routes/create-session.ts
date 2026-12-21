@@ -25,7 +25,7 @@ const input = z
 /**
  * Starts a guest Eve session and returns a browser-safe, session-scoped credential.
  * The creation credential remains server-side; the client keeps the guest credential in memory.
- * @param {Request} request Same-origin request containing the selected guest model.
+ * @param {Request} request - Same-origin request containing the selected guest model.
  * @returns {Promise<Response>} JSON with the guest session details, or an error response.
  */
 export const POST = async (

@@ -50,8 +50,8 @@ const deletionStatus = (state: string): "deleted" | "pending" | "active" => {
 
 /**
  * Returns deletion status without resuming cleanup or exposing conversation payloads.
- * @param {Request} request Same-origin status request.
- * @param {Context} context Route parameters containing the conversation ID.
+ * @param {Request} request - Same-origin status request.
+ * @param {Context} context - Route parameters containing the conversation ID.
  * @returns {Promise<Response>} No-store JSON containing the conversation family root and status.
  */
 const GET = async (
@@ -106,8 +106,8 @@ const deletionRecoveryResponse = (
 /**
  * Deletes an owned conversation family through the local-provider coordinator.
  * Unaccepted copies are removed directly; accepted conversations are fenced and erased locally.
- * @param {Request} request Same-origin deletion request.
- * @param {Context} context Route parameters containing the conversation or chat ID.
+ * @param {Request} request - Same-origin deletion request.
+ * @param {Context} context - Route parameters containing the conversation or chat ID.
  * @returns {Promise<Response>} No-store JSON with deletion status, or an error response.
  */
 const DELETE = async (

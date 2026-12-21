@@ -17,7 +17,13 @@ const testDeadlineMs = 30_000;
 const fixtureEnv = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))
 );
-const presetNames = ["core", "react", "next", "tanstack"] as const;
+const presetNames = [
+  "core",
+  "typed-javascript",
+  "react",
+  "next",
+  "tanstack",
+] as const;
 const boardToolFiles = [
   "edit_file",
   "end_turn",
@@ -654,6 +660,119 @@ test.each(["oxlint.config.ts", "apps/chat/oxlint.config.ts"])(
   testDeadlineMs
 );
 
+test.each([
+  "oxlint.config.ts",
+  "apps/chat/oxlint.config.ts",
+  "packages/web/starter/oxlint.standalone.ts",
+])(
+  "%s recognizes browser globals when checking dynamic code execution",
+  async (source) => {
+    const temporary = await mkdtemp(path.join(tmpdir(), "chatjs-lint-env-"));
+    try {
+      await writeConfig(temporary, source);
+      await writeFile(
+        path.join(temporary, "browser.ts"),
+        'window.eval("1");\nsetTimeout("1", 1000);\n'
+      );
+      const lint = await runNative(temporary, "oxlint", [
+        "browser.ts",
+        "--format",
+        "unix",
+      ]);
+      expect(lint.exitCode).toBe(1);
+      expect(lint.output).toContain("[Error/eslint(no-eval)]");
+      expect(lint.output).toContain("[Error/eslint(no-implied-eval)]");
+    } finally {
+      await rm(temporary, { force: true, recursive: true });
+    }
+  },
+  testDeadlineMs
+);
+
+test(
+  "typed JavaScript catches unsafe JSON assignments",
+  async () => {
+    const temporary = await mkdtemp(path.join(tmpdir(), "chatjs-lint-js-"));
+    try {
+      await symlink(
+        path.join(root, "node_modules"),
+        path.join(temporary, "node_modules")
+      );
+      await writeConfig(temporary, "oxlint.config.ts");
+      await writeFile(
+        path.join(temporary, "tsconfig.json"),
+        JSON.stringify({
+          compilerOptions: {
+            allowJs: true,
+            checkJs: true,
+            noEmit: true,
+            strict: true,
+          },
+          include: ["*.mjs"],
+        })
+      );
+      await writeFile(
+        path.join(temporary, "payload.mjs"),
+        'export const payload = JSON.parse("{}");\n'
+      );
+      const lint = await runNative(temporary, "oxlint", [
+        "--type-aware",
+        "--format",
+        "unix",
+        "payload.mjs",
+      ]);
+      expect(lint.exitCode).toBe(1);
+      expect(lint.output).toContain("[Error/typescript(no-unsafe-assignment)]");
+    } finally {
+      await rm(temporary, { force: true, recursive: true });
+    }
+  },
+  testDeadlineMs
+);
+
+test(
+  "Playwright rules distinguish Chat browser and database tests",
+  async () => {
+    const temporary = await mkdtemp(path.join(tmpdir(), "chatjs-playwright-"));
+    const config = "oxlint.playwright.config.mts";
+    try {
+      await symlink(
+        path.join(root, "node_modules"),
+        path.join(temporary, "node_modules")
+      );
+      await writeFile(
+        path.join(temporary, config),
+        await readFile(path.join(root, config))
+      );
+      const tests = path.join(temporary, "apps/chat/tests");
+      await mkdir(tests, { recursive: true });
+      const focusedTest = 'test.only("sample", () => {});\n';
+      await writeFile(
+        path.join(tests, "browser.e2e.ts"),
+        `import { test } from "@playwright/test";\n${focusedTest}`
+      );
+      await writeFile(
+        path.join(tests, "database.e2e.ts"),
+        `import { test } from "vitest";\n${focusedTest}`
+      );
+      const lint = await runNative(temporary, "oxlint", [
+        "-c",
+        config,
+        "apps",
+        "--format",
+        "unix",
+      ]);
+      expect(lint.exitCode).toBe(1);
+      expect(lint.output).toContain("browser.e2e.ts:");
+      expect(lint.output).toContain("playwright(no-focused-test)");
+      expect(lint.output).not.toContain("database.e2e.ts:");
+    } finally {
+      await rm(temporary, { force: true, recursive: true });
+    }
+  },
+  testDeadlineMs
+);
+
 const readEffectiveConfig = async (temporary: string, filename: string) => {
   const { output, exitCode } = await runNative(temporary, "oxlint", [
     "-c",
@@ -674,13 +793,16 @@ test.each(["oxlint.config.ts", "apps/chat/oxlint.config.ts"])(
   async (source) => {
     const temporary = await mkdtemp(path.join(tmpdir(), "chatjs-lint-policy-"));
     try {
-      const imports = presetNames.map(
-        (name) =>
-          `import ${name} from ${JSON.stringify(import.meta.resolve(`ultracite/oxlint/${name}`))};`
+      const presets = presetNames.map((name) =>
+        JSON.stringify(import.meta.resolve(`ultracite/oxlint/${name}`))
       );
+      const imports = presets.map(
+        (specifier, index) => `import preset${index} from ${specifier};`
+      );
+      const bindings = presets.map((_, index) => `preset${index}`);
       await writeFile(
         path.join(temporary, "reference.config.ts"),
-        `${imports.join("\n")}\nexport default { extends: [${presetNames.join(", ")}], options: { typeAware: false } };\n`
+        `${imports.join("\n")}\nexport default { extends: [${bindings.join(", ")}], options: { typeAware: false } };\n`
       );
       const reference = await readEffectiveConfig(
         temporary,

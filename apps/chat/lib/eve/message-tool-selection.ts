@@ -9,7 +9,7 @@ const selection = z.object({ selectedTool: toolNameSchema.nullable() });
 
 /**
  * Only app-owned, display-safe metadata belongs in shared messages and copies.
- * @param {UiToolName | null | undefined} selectedTool UI tool selection, with an absent selection represented by null in stored metadata.
+ * @param {UiToolName | null | undefined} selectedTool - UI tool selection, with an absent selection represented by null in stored metadata.
  * @returns {{ chatjs: z.infer<typeof selection> }} The app namespace containing the selection, without owner or runtime identities.
  */
 const eveToolMetadata = (

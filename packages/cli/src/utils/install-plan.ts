@@ -108,10 +108,10 @@ const currentReceipt = async (
 
 /**
  * Validate protection before mutation; stage retired exclusive sources until registration succeeds.
- * @param {string} cwd Project whose installed source and receipts are protected.
- * @param {ReadonlyNative<Plan>} plan Resolved items and exclusive provider replacements to install.
- * @param {{ readonly overwrite?: boolean; readonly fresh?: boolean; readonly reviewedReceipt?: Readonly<Record<string, string>>; readonly managedTargets?: readonly string[]; readonly rollbackTargets?: readonly string[]; readonly finalize?: () => Promise<void>; readonly commitTarget?: () => Promise<void>; }} options Authorization and extra paths for protection and rollback.
- * @param {() => Promise<void>} register Registration operation awaited before retired source is removed.
+ * @param {string} cwd - Project whose installed source and receipts are protected.
+ * @param {ReadonlyNative<Plan>} plan - Resolved items and exclusive provider replacements to install.
+ * @param {{ readonly overwrite?: boolean; readonly fresh?: boolean; readonly reviewedReceipt?: Readonly<Record<string, string>>; readonly managedTargets?: readonly string[]; readonly rollbackTargets?: readonly string[]; readonly finalize?: () => Promise<void>; readonly commitTarget?: () => Promise<void>; }} options - Authorization and extra paths for protection and rollback.
+ * @param {() => Promise<void>} register - Registration operation awaited before retired source is removed.
  */
 const installPlan = async (
   cwd: string,

@@ -22,7 +22,7 @@ const recordEveSandboxParentEdge = (
 };
 
 /** Index declared parent edges for the reviewed native workflows.
- * @param {readonly { readonly id: string; readonly workflowName: string; readonly parentId: string | null; readonly eveParentId: string | null }[]} runs Read-only native workflow identities and ancestry declarations; unknown workflows contribute no edges.
+ * @param {readonly { readonly id: string; readonly workflowName: string; readonly parentId: string | null; readonly eveParentId: string | null }[]} runs - Read-only native workflow identities and ancestry declarations; unknown workflows contribute no edges.
  * @returns {{ remaining: Map<string, number>; children: Map<string, string[]> }} Distinct declared parent counts and ordered child lists for reachability traversal. Repeated run identities retain the existing count overwrite and edge-list behavior.
  */
 const indexEveSandboxAncestry = (
@@ -54,7 +54,7 @@ const indexEveSandboxAncestry = (
 
 /** Classify workflow ancestry without authorizing resource deletion.
  * Birth receipts, writer fences and local evidence are still required.
- * @param {readonly { readonly id: string; readonly workflowName: string; readonly parentId: string | null; readonly eveParentId: string | null }[]} runs Workflow identities and declared ancestry to classify; entries are not mutated.
+ * @param {readonly { readonly id: string; readonly workflowName: string; readonly parentId: string | null; readonly eveParentId: string | null }[]} runs - Workflow identities and declared ancestry to classify; entries are not mutated.
  * @returns {{ sessionIds: string[]; unresolvedRunIds: string[] }} Sorted session candidates and runs not proven covered. Coverage requires a known workflow and every declared ancestry path reaching a session; cycles and unknown workflows remain unresolved.
  */
 export const classifyEveSandboxRuns = (

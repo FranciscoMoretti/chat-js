@@ -54,8 +54,8 @@ const purgeCandidate = (tx: FilePurgeReadTransaction, ids: readonly string[]) =>
 
 /**
  * Fence exclusively referenced files before external deletion; retain references for retries.
- * @param {string} ownerId Owner whose deleting conversation family authorizes the cleanup.
- * @param {string} rootId Shared family root; every family member must already be pending deletion.
+ * @param {string} ownerId - Owner whose deleting conversation family authorizes the cleanup.
+ * @param {string} rootId - Shared family root; every family member must already be pending deletion.
  * @returns {Promise<string[]>} Sorted storage keys fenced for removal, excluding files still referenced outside the family.
  */
 const prepareEveFamilyFilePurge = async (
@@ -91,8 +91,8 @@ const prepareEveFamilyFilePurge = async (
 
 /**
  * Call only after the provider confirms removal; no file identity is recycled.
- * @param {string} ownerId Owner used to scope the stored-file state update and family lock.
- * @param {readonly string[]} keys Provider-confirmed removed keys; only deleting rows are marked permanently deleted.
+ * @param {string} ownerId - Owner used to scope the stored-file state update and family lock.
+ * @param {readonly string[]} keys - Provider-confirmed removed keys; only deleting rows are marked permanently deleted.
  */
 const completeEveFilePurge = async (
   ownerId: string,
@@ -118,8 +118,8 @@ const completeEveFilePurge = async (
 
 /**
  * Release references only after file cleanup; retry cleanup if another family released first.
- * @param {string} ownerId Owner whose deleting family is locked while file cleanup is checked.
- * @param {string} rootId Family root whose references are released only after all exclusive files are removed.
+ * @param {string} ownerId - Owner whose deleting family is locked while file cleanup is checked.
+ * @param {string} rootId - Family root whose references are released only after all exclusive files are removed.
  */
 const releaseEveFamilyFileReferences = async (
   ownerId: string,

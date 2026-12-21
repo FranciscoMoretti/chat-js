@@ -58,9 +58,9 @@ const recordFencedResources = (
  * Fence the reachable native run/stream graph for an authorized, retired session.
  * Unknown/unlinked resources, queues, sandboxes, and blobs remain outside this
  * provider boundary. No payloads are erased and this is not a deletion receipt.
- * @param {Sql} connection Native transaction-opening capability; the returned transaction remains the SDK's exact native type.
- * @param {string} sessionId Authorized, retired native session whose reachable resource graph is fenced.
- * @param {readonly string[]} additionalRunIds Retained run identities used as extra inventory seeds.
+ * @param {Sql} connection - Native transaction-opening capability; the returned transaction remains the SDK's exact native type.
+ * @param {string} sessionId - Authorized, retired native session whose reachable resource graph is fenced.
+ * @param {readonly string[]} additionalRunIds - Retained run identities used as extra inventory seeds.
  * @returns {Promise<{ runIds: string[]; streamIds: string[] }>} Reachable identities once repeated fenced inventory stabilizes; rejects for active/missing runs, ambiguous ownership or exhausted retries.
  */
 export const fenceEvePostgresSession = async (

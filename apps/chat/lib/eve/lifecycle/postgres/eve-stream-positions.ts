@@ -17,8 +17,8 @@ const positionRows = z.array(
  * Uses the same default stream name and non-EOF chunk count as getReadable /
  * streams.getInfo. Callers must supply only owner-authorized sessions.
  * Missing streams are omitted, never certified as empty or settled.
- * @param {PostgresLifecycleQuery} connection Existing PostgreSQL connection used for bounded metadata reads.
- * @param {readonly string[]} sessionIds Owner-authorized native session identities mapped to their default user streams.
+ * @param {PostgresLifecycleQuery} connection - Existing PostgreSQL connection used for bounded metadata reads.
+ * @param {readonly string[]} sessionIds - Owner-authorized native session identities mapped to their default user streams.
  * @returns {Promise<Map<string, number>>} Positions for existing stream groups, including zero non-EOF chunks; missing streams are omitted.
  */
 const readEvePostgresStreamPositions = async (
@@ -61,8 +61,8 @@ const readEvePostgresStreamPositions = async (
 };
 
 /** Open a short-lived connection for owner-authorized native stream metadata.
- * @param {string} databaseUrl PostgreSQL connection URL for the workflow world.
- * @param {readonly string[]} sessionIds Native sessions whose default user streams are queried.
+ * @param {string} databaseUrl - PostgreSQL connection URL for the workflow world.
+ * @param {readonly string[]} sessionIds - Native sessions whose default user streams are queried.
  * @returns {Promise<Map<string, number>>} Persisted positions for existing streams; closes the connection on success or failure.
  */
 const getEvePostgresStreamPositions = async (

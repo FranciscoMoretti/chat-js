@@ -16,8 +16,8 @@ const defaultFaviconSizePx = 128;
 
 /**
  * Gets a favicon URL via Google's favicon service for any URL/hostname.
- * @param {string} urlOrHostname URL or hostname whose favicon is requested.
- * @param {number} size Requested icon size in pixels.
+ * @param {string} urlOrHostname - URL or hostname whose favicon is requested.
+ * @param {number} size - Requested icon size in pixels.
  * @returns {string} Service URL, or empty text when URL parsing fails.
  */
 const getGoogleFaviconUrl = (
