@@ -9,11 +9,13 @@ description: "Review the ChatJS 1.0 prereleases, including native EVE agents, ed
 
 CLI `1.0.0-beta.17` pairs with registry `0.2.0-beta.25`. Create and the interactive CLI remember model choices per gateway and keep compatible storage settings when you switch apps. Only the active choices are installed.
 
-**Existing projects** should keep using their matched CLI and registry until they migrate. Generate a fresh starter for comparison. Copy its `chatjs` settings into your `package.json`, including `chatjs.app`, and compare the [integration files](/reference/file-conventions) with your customizations. Preserve the mounts you use. If your app has a model picker, check `webModels` in `integrations/models.ts`.
+**Existing Chat and Board projects** should keep using their matched CLI and registry until they migrate. Generate a fresh starter with the same app and backend for comparison. Copy its `chatjs` settings into your `package.json`, including `chatjs.app`, and compare the [integration files](/reference/file-conventions) with your customizations. Preserve the mounts you use. If your app has a model picker, check `webModels` in `integrations/models.ts`.
 
 In `components.json`, check `registries["@chatjs"]`. This URL takes precedence over the CLI default. For the public registry, replace `@chat-js/registry@0.2.0-beta.24` with `@chat-js/registry@0.2.0-beta.25` in the URL. Keep the rest of the path, including any UI base, and your other registries. If you use a private mirror, confirm it serves the matching v4 items.
 
 After migrating your source and installed plugins, run `chat-js sync` from the app root to regenerate registrations. Run `chat-js sync --check` and `bun run test:types`, then exercise the affected features with your local edits. Review database changes separately.
+
+**Standalone EVE projects** use `"chatjs": { "app": "none" }` in `package.json`. Skip the web plugin migration and run `bun run agent:info` from the project root to check agent discovery and diagnostics.
 
 **Plugin authors** should update both `meta.chatjs` and `plugin.json` to `contractVersion: 4`. Move each contribution to its [entry file](/reference/plugin-api#entry-points) and default-export it. Declare app-specific requirements with `requiresApp` and portable slots with `requiresCapabilities`. Declare install sources in `registryDependencies` and use `requiresPlugins` to check installed IDs. Shared helpers now install under `chatjs/shared/`.
 
