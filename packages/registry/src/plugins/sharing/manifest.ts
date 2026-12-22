@@ -22,7 +22,5 @@ export const sharingItem = definePluginItem(
     ],
     description: "Share read-only conversations with revocable public access",
   },
-  {
-    uiBase: "base",
-  }
+  { requiresApp: "chat", uiBase: "base" }
 );

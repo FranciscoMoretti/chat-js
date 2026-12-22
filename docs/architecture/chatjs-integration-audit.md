@@ -1,5 +1,76 @@
 # ChatJS integration audit
 
+## Dependency resolution and plugin imports
+
+Create, CLI installation, manual export and the ownership inventory now [traverse declared dependencies](../../packages/registry/installation-graph.ts) in the same order. `registryDependencies` identifies install sources. `requiresPlugins` checks plugin IDs in the resulting project. An offline comparison of Create exports and CLI plans covered 215 Chat, 106 Board and one standalone selection. Both rejected the same incompatible combination and agreed on the selected plugins for the other 321.
+
+Of the seven Chat implementation dependencies reviewed below, MCP dropped its direct pool import. An [optional PostgreSQL helper](../../packages/registry/src/shared/postgres/lock.ts) now owns the pool. The other six imports remain in use as [documented application APIs](../../apps/docs/reference/application-apis.mdx). The checker restricts database imports by file and role and rejects browser access to server helpers. It cannot prove a query respects ownership or uses the correct transaction. Both starter inventories passed without private imports or stale exceptions.
+
+## Create and CLI settings, 21 December 2026
+
+The [Create catalog](../../packages/registry/create-catalog.ts) now supplies section eligibility, new project provider defaults and gateway and backend edits for both interfaces. The [infrastructure plan](../../packages/registry/infrastructure.ts) reports available backends, included storage and compatible services. The [model schema](../../packages/registry/agent-configuration.ts) validates IDs for interactive and serialized input.
+
+| Area | Shared behavior | Starter choices |
+| --- | --- | --- |
+| App | Gate platforms and features using the starter declaration. | Each app supplies its preview and plugin defaults. |
+| Agent | Use one model and reasoning form. Changing gateways clears the model override. | Web apps choose a gateway. Standalone EVE keeps its native gateway. Chat opts into registry tools. |
+| Setup | Resolve hosting, workflows, authentication, database, storage and sandbox availability before rendering controls. | Managed Board includes files. Self-hosting requires PostgreSQL for Board. |
+| Export | Build a command from the active selection. Keep inactive draft settings out of the preset. | The CLI owns file installation, local credentials and provisioning instructions. |
+
+[Parity tests](../../scripts/create-parity.test.ts) compare effective infrastructure, providers, authentication, agent capabilities and tools across seven app, backend and hosting combinations. A minimal third starter exercises the section rules without a full scaffold. Browser tests cover provider edits, app switching and command exports. Packed CLI checks cover Board replay and Coding in Chat and standalone.
+
+Remaining app-specific work includes Board’s thread permissions, Factory template, capability retention on app switches and setup instructions. The CLI resolves default picker installation after inspecting installed contributions. The builder only previews local code. The comparisons do not cover live provisioning or every external provider.
+
+## Create, shared files and conversation slots, 21 December 2026
+
+Compared with the application identity pass below. The [inventory](../../packages/registry/scripts/ownership.ts) counts distinct implementation symbols separately from file pairs. Neither app has private imports, unclassified imports or stale exceptions.
+
+| Profile | Reviewed implementation symbols | Core to installed | Installed to core | Between installed items |
+| --- | --: | --: | --: | --: |
+| Chat before | 13 | 63 | 497 | 71 |
+| Chat after | 7 | 63 | 488 | 72 |
+| Board before and after | 0 | 11 | 49 | 7 |
+
+**Where the boundaries changed**
+
+- [Create](../../apps/site/components/create-project.ts) uses the starter's selection defaults. A local `<id>-project.ts` can customize switching, validation and preview scenes. A matching `<id>-preview.tsx` supplies the renderer. The existing sync script generates static imports, so registry metadata cannot load code into Create. Board still owns its backend and agent controls. New custom settings can require form and URL changes.
+- Application authors own `integrations/`. Registry dependencies install under `chatjs/shared/` and `chatjs/ui/` only with their consumers. The extra pair between installed items comes from Attach Workspace File using the [generated file helper](../../packages/registry/src/shared/chat/generated-files.ts). Moving directories alone removed no dependencies.
+- Six implementation symbols left the [policy](../../packages/registry/src/ownership-policy.ts). Projects infers mutation types without `AppRouter`. The transcript takes its message type from the list instead of importing `ReadonlyEveMessage`. Media uses model IDs, catalog inference and a shared upload contract in place of `AppModelId`, `ModelData` and `FileUploader`. MCP reads `appPrefix` through validated configuration.
+- All 20 [plugin entries](../../packages/registry/plugin-entry.ts) use a default export. A [picker](../../apps/chat/chatjs/core/chat/turn-model-picker.ts) supplies a component and can override four operations. [Chat owns the defaults](../../apps/chat/lib/conversations/turn-models.ts). Creation and submission retain separate typed callbacks with explicit handled and declined outcomes. They share registration generation. Only a decline or absent callback runs the default operation.
+
+**What still depends on Chat**
+
+The database client and three foreign key targets (`db`, `user`, `eveChat`, `eveConversation`) preserve local transactions and referential integrity. MCP uses `createPostgresPool` for advisory locks. Guest Chat checks `localCleanupAvailable` before scheduling cleanup. Sharing uses `ChatLoadingShell` while its page loads. These are reviewed dependencies, outside the portable plugin API.
+
+**Verification**
+
+The installation suite covered 48 scenarios. Packed CLI checks exercised empty Chat, Projects, both picker implementations, customized Chat and Board. The [external plugin fixture](../../packages/cli/test/external-plugin.ts) supplies only a picker, verifies Chat's default selection handling and checks rendering through upgrade, removal and reinstall. Create browser checks covered app switching, example scenes and agent-only export. These use local fixtures. Live provider deployments and a third web starter remain unverified.
+
+## Application identity and plugin conventions, 21 December 2026
+
+Compared the local changes with `e27e5a48a`. The [ownership check](../../packages/registry/scripts/ownership.ts) counted import pairs in each reference application.
+
+| Profile | Core to installed | Installed to core | Between installed items | Private pairs / symbols |
+| --- | --: | --: | --: | --: |
+| Chat before and after | 63 | 497 | 71 | 0 / 0 |
+| Board before | 10 | 45 | 7 | 0 / 0 |
+| Board after | 11 | 49 | 7 | 0 / 0 |
+
+Board now registers [Slack delivery](../../packages/registry/src/plugins/slack-delivery/apps/board/app-ui.ts) through the same generated list as Search. One generated import and four plugin imports account for the increase. The plugin uses Board's delivery slot, the framework slot API and the shared button. Board retains the authenticated endpoint. Preview supplies sample destinations through the request transport. No private exceptions were added.
+
+**What changed for authors**
+
+- [Project identity](../../packages/cli/src/utils/installed-app.ts) comes from `package.json`. The CLI checks the app and backend against the starter schema. The recipe is only needed for replay.
+- Plugin contract v4 replaces the implicit conversation target with `requiresApp` for app-specific code. Shared plugins can require capabilities. The [catalog](../../packages/registry/src/plugins/catalog.ts) has 23 public IDs and 28 concrete items. Search, Feedback, AI Titles, Follow-up Suggestions and Attachment Uploads each have Chat and Board implementations.
+- Nineteen of the twenty [runtime entries](../../packages/registry/plugin-entry.ts) have a single default export. The turn model picker exposes five independent operations. Setup checks a separately declared validator.
+- All three starters use [one agent configuration writer](../../packages/cli/src/helpers/agent-configuration.ts). Board keeps its backend and default model choices.
+
+**Verification and limits**
+
+The [packed CLI tests](../../packages/cli/test/gateway-selection.test.ts) cover Board sync without the direct Slack channel, recipe-free registration checks, customized Chat, external plugin upgrades and reinstall on both apps, and the standalone Coding preset. The [browser fixture](../../packages/registry/visual/board-slots.browser.test.tsx) checks delivery controls with and without a plugin and for mapped and unmapped channels. It uses fixture destinations. No live Slack workspace was involved.
+
+Chat retains 13 distinct implementation bindings. The inventory classifies those separately from private imports. Create still handles Board-specific selection and validation in [its shared provider](../../apps/site/components/create-preview/installation-provider.tsx). These remain separate review areas.
+
 ## Board launch integration with main, 19 December 2026
 
 After integrating `f8c258c12`, the [ownership check](../../packages/registry/scripts/ownership.ts) reported the following import pairs. Each row describes a separate installation.
@@ -12,7 +83,7 @@ After integrating `f8c258c12`, the [ownership check](../../packages/registry/scr
 
 The first two profiles run in `bun architecture:inventory --check`. For the third, a one-off check overlaid the registry generator’s output on a temporary copy of Board, included the shared UI primitives, and ran the same import classification. All three had zero unresolved files, unclassified imports and stale exceptions.
 
-**Boundary changes.** The expanded profile initially flagged seven imports. Feedback moved database access into its [query module](../../packages/registry/src/plugins/feedback/integrations/board/board-queries.ts). The [Board server API](../../apps/docs/reference/slots/client.mdx#board-slots) now documents membership, body parsing and thread reads. Only the shared [generation integration](../../packages/registry/src/integrations/board/generation-queries.ts) gets the Board model resolver. [Policy tests](../../packages/registry/src/file-ownership.test.ts) check that an ordinary plugin route cannot import that resolver or the raw database and that browser code cannot reach the Board server APIs.
+**Boundary changes.** The expanded profile initially flagged seven imports. Feedback moved database access into its [query module](../../packages/registry/src/plugins/feedback/apps/board/board-queries.ts). The [Board server API](../../apps/docs/reference/slots/client.mdx#board-slots) now documents membership, body parsing and thread reads. Only the shared [generation integration](../../packages/registry/src/shared/board/generation-queries.ts) gets the Board model resolver. [Policy tests](../../packages/registry/src/file-ownership.test.ts) check that an ordinary plugin route cannot import that resolver or the raw database and that browser code cannot reach the Board server APIs.
 
 **Runtime evidence.** The [packed Board test](../../packages/cli/test/board/run.ts) removed Feedback, AI Titles and Follow-up Suggestions, rendered the existing thread, then reinstalled them against the same database. The saved vote and suggestions returned without another suggestion request to the fixture model. Revoking membership during generation returned 403 and prevented publication. Separate [isolated installs](../../packages/cli/test/board/plugin-selection.ts) exercised those three plugins and Desktop from empty Board projects. The desktop lifecycle also checked that reinstallation preserves edited Electron files.
 
@@ -39,7 +110,7 @@ The baseline below is the shared working tree at the start of this pass. Other w
 | --- | --- | --- |
 | Dynamic tool presentation | [MCP `app-ui.ts`](../../packages/registry/src/plugins/mcp/src/app-ui.ts) contributes a validated [result view](../../packages/registry/src/plugins/mcp/src/result-view.ts). | Named renderers take priority. The first matching dynamic result supplies display data. [Chat](../../apps/chat/components/eve/tool-fallback.tsx) keeps the activity controls and renders only the public value of an unclaimed model envelope. |
 | Titles | [AI Titles](../../packages/registry/src/plugins/ai-titles/src/generate-title.ts) uses the creation's `title.isPending()` and `title.suggest(text)`. | [Chat](../../apps/chat/lib/conversations/creation-effects.ts) binds the owner, branch and fallback, normalizes suggestions and settles the fallback after the callbacks. The guarded update protects manual edits and retries. |
-| Scoped web sessions | [Guest Chat](../../packages/registry/src/plugins/guest-chat/src/guest-auth.ts) contributes a native session profile. | The [web adapter](../../packages/registry/src/integrations/chat/session-operations.ts) validates bounded requests. The guest policy verifies identity, session, expiry, cleanup scope and quota. The browser helper has no access to server credentials. |
+| Scoped web sessions | [Guest Chat](../../packages/registry/src/plugins/guest-chat/src/guest-auth.ts) contributes a native session profile. | The [web adapter](../../packages/registry/src/shared/chat/session-operations.ts) validates bounded requests. The guest policy verifies identity, session, expiry, cleanup scope and quota. The browser helper has no access to server credentials. |
 | Registration | The signed-out screen receives the selected picker. MCP runs through its installed router and native tool adapter. | No plugin checks its own installation or imports generated selections. Runtime readiness, ownership and approval remain separate checks. |
 
 **Verification.** The packed external item contributed a dynamic result and used the title and session APIs. The checker rejected its generated-registration import. Installation tests covered empty Chat, isolated MCP, Guest Chat and AI Titles, a full preset, removal and reinstall, plus Board Search. The packed CLI exercised both creating with MCP and adding it later. Chromium rendered an identical saved public result with and without MCP. Tests used fixtures for connectors, authentication and generation. The docs describe the [contracts](../../apps/docs/reference/plugin-api.mdx) and the [maintainer checklist](../../packages/registry/DEVELOPMENT.md).
@@ -69,7 +140,7 @@ The baseline below is the shared working tree at the start of this pass. Other w
 
 | Consumer | Chat owns | Plugin owns |
 | --- | --- | --- |
-| [Search](../../packages/registry/src/plugins/search/integrations/conversation/search-queries.ts) | `ownedChats` selects one branch per title match, preferring the active bound branch and then the oldest by creation time and ID. `ownedChatBranches` preserves the branch containing each text match. | Text index, ranking, highlights, deduplication and paging. |
+| [Search](../../packages/registry/src/plugins/search/apps/chat/search-queries.ts) | `ownedChats` selects one branch per title match, preferring the active bound branch and then the oldest by creation time and ID. `ownedChatBranches` preserves the branch containing each text match. | Text index, ranking, highlights, deduplication and paging. |
 | [Image Gallery](../../packages/registry/src/plugins/image-gallery/src/queries.ts) | `ownedChatBranches` supplies the title and exact originating branch even after the user switches branches. | Image selection, favorites, ordering and paging. |
 | [Projects](../../packages/registry/src/plugins/projects/src/conversation/projects.ts) | The [history slot](../../apps/chat/chatjs/core/chat/contracts.ts) receives typed SQL expressions for the outer chat ID and owner. Chat applies its own ownership restriction independently. | Project membership, exclusions from the sidebar and project filters. |
 
@@ -100,7 +171,7 @@ The [ownership check](../../packages/registry/src/ownership-policy.ts) limits pl
 | --- | --- | --- |
 | Reservation | [withConversationWrite](../../apps/chat/lib/db/owned-branches.ts) coordinates with deletion before a branch exists. Thirteen inline lock statements in Chat and two in Parallel Responses now use [one lock implementation](../../apps/chat/lib/db/eve-family-lock.ts). | Candidate order, intent hash, rejection metadata and group rows. Check the bound source under the same lock. |
 | Reinstallation | [retiredBranches](../../apps/chat/lib/db/owned-branches.ts) exposes only retired branch and operation IDs for the supplied owner. | Check the source and each candidate in the statement that reads or updates the group. This also handles deletion while uninstalled. |
-| Backfill | The optional [maintenance iterator](../../packages/registry/src/integrations/chat/conversation-maintenance.ts) pages across accounts by branch ID. It ships only with consumers. | [Search's command](../../packages/registry/src/plugins/search/integrations/conversation/commands/backfill.ts) controls progress, failure reporting and shutdown. Search revalidates the session before and after snapshot I/O and under the write lock. |
+| Backfill | The optional [maintenance iterator](../../packages/registry/src/shared/chat/conversation-maintenance.ts) pages across accounts by branch ID. It ships only with consumers. | [Search's command](../../packages/registry/src/plugins/search/apps/chat/commands/backfill.ts) controls progress, failure reporting and shutdown. Search revalidates the session before and after snapshot I/O and under the write lock. |
 
 ### Re-audit against the composition checkpoint
 
@@ -165,7 +236,7 @@ This checkpoint compares the working tree with the data ownership checkpoint bel
 | Access | Chat checks [visibility](../../apps/chat/lib/db/branch-visibility.ts), [public projection](../../apps/chat/lib/conversations/shared-transcript.ts) and [owner-bound snapshots](../../apps/chat/lib/conversations/owned-snapshot.ts). [Account hooks](../../apps/chat/lib/eve/account-branch.ts) use the persisted initiator and root session. | Sharing contributes the public predicate and owns its route and dialog. Feedback checks the assistant message. Search owns ranking, retries and backfill. Both writers check the exact session under lock. |
 | Lifecycle | [Request schemas](../../apps/chat/lib/conversations/contracts.ts) share validation. [Creation effects](../../apps/chat/lib/conversations/creation-effects.ts) schedule one root callback per successful request or one callback per bound fork. Recovery may replay callbacks. [Route resolution](../../apps/chat/lib/db/owned-chats.ts) distinguishes membership during creation from edits to a bound chat. | Parallel Responses owns candidate order and recovery. Projects owns membership rows. The plugin API describes idempotency and decline semantics. |
 | Models | The [gateway defaults](../../packages/registry/src/gateways/defaults.ts) choose the guest model, with the fast role as fallback. The [server API](../../apps/docs/reference/slots/server.mdx#model-execution) distinguishes catalog lookup, direct generation, session resolution and ledger-backed execution. | Guest Chat limits requests, tools and output. Media, titles and follow-ups keep their existing purpose, pricing and eligibility. Accounting behavior was not redesigned. |
-| Installation | UI registration determines whether attachment controls and connector settings exist. MCP still checks runtime availability. Credentials install [on demand](../../packages/registry/shared-items.ts). The [file integration](../../packages/registry/src/integrations/chat/generated-files.ts) verifies current authority before sandbox access. | Tools depend on the shared item. Only its designated server adapter can import the low-level session lookup. |
+| Installation | UI registration determines whether attachment controls and connector settings exist. MCP still checks runtime availability. Credentials install [on demand](../../packages/registry/shared-items.ts). The [file integration](../../packages/registry/src/shared/chat/generated-files.ts) verifies current authority before sandbox access. | Tools depend on the shared item. Only its designated server adapter can import the low-level session lookup. |
 
 ### Re-audit
 
@@ -306,7 +377,7 @@ Installed app
     components/         integrations/             ← authored mounts and composition
     chatjs/core/        chatjs/providers/          ← contracts and selected implementations
     chatjs/plugins/     chatjs/tools/              ← installed feature source
-    chatjs/ui/          chatjs/integrations/       ← shared items, installed on demand
+    chatjs/ui/          chatjs/shared/       ← shared items, installed on demand
     chatjs/generated/                             ← generated imports and registrations
 ```
 

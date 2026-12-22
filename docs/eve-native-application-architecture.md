@@ -10,7 +10,7 @@ The Agent tab installs capabilities through EVE registry addresses, including `@
 
 ChatJS assembles and presents the application: builder choices, web authentication, chat UI, projects, documents, optional billing, and deployment. The web channel authenticates the application user and binds application operations to that user. This authentication boundary remains mandatory for private web resources.
 
-The builder emits `agent/agent.ts` and native capability files. Its serializable form/recipe schema is an installation input, not a second runtime configuration. Subsequent ChatJS sync preserves authored agent files. Web model choices live in `integrations/chat/models.ts`; ordinary native callers use the authored EVE model without the web picker or billing ledger.
+The builder emits `agent/agent.ts` and native capability files. Its serializable form/recipe schema is an installation input, not a second runtime configuration. Subsequent ChatJS sync preserves authored agent files. Web model choices live in `integrations/models.ts`; ordinary native callers use the authored EVE model without the web picker or billing ledger.
 
 ## What remains
 

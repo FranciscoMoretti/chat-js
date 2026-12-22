@@ -30,7 +30,7 @@ test.each([
           {
             id: "fixture",
             kind: "plugin",
-            contractVersion: 3,
+            contractVersion: 4,
             files: [target],
           },
         ],
@@ -76,7 +76,7 @@ test("slot diagnostics follow value bindings across layouts and distinguish same
   const root = "chatjs/plugins/studio";
   const plugin = pluginDefinitionSchema.parse({
     id: "studio",
-    contractVersion: 3,
+    contractVersion: 4,
     kind: "plugin",
     files: [`${root}/layout-ui.ts`, `${root}/app-ui.ts`],
   });

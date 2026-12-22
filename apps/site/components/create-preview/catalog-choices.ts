@@ -1,10 +1,10 @@
 "use client";
 
+import useSWR from "swr";
 import {
   applications,
-  pluginHost,
+  pluginIssue,
 } from "../../../../packages/registry/applications";
-import useSWR from "swr";
 import { portableChatjsCapabilities } from "../../../../packages/registry/chatjs-capabilities";
 import { channelDirectory } from "./integration-catalog";
 import {
@@ -30,10 +30,7 @@ import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 
 import { useInstallation } from "./installation-provider";
 
-import {
-  boardCapabilities,
-  boardRequiredCapabilities,
-} from "../create-board-agent";
+import type { Application } from "../../../../packages/registry/define-application";
 import {
   registryDiscoveryUrl,
   unavailableRegistryItems,
@@ -49,35 +46,33 @@ export const fetchCatalog = async (url: string): Promise<EveCatalogItem[]> => {
   return eveCatalogItemsSchema.parse(await response.json());
 };
 
-const boardCatalogItems = (data: readonly EveCatalogItem[]) => {
-  const boardItems = new Map(
+const applicationCatalog = (
+  app: Application,
+  data: readonly EveCatalogItem[]
+) => {
+  const items = new Map(
     data
-      .filter((item) => item.requiresChatJS !== true)
+      .filter((item) => app.registryTools || item.requiresChatJS !== true)
       .map((item) => [item.id, item])
   );
-  const bundled = new Set<string>(
-    boardRequiredCapabilities.map(({ id }) => id)
-  );
-  for (const capability of [
-    ...boardCapabilities,
-    ...boardRequiredCapabilities,
-  ]) {
-    const current = boardItems.get(capability.id);
+  const bundled = new Set(app.required.map((item) => item.id));
+  for (const capability of [...app.optional, ...app.required]) {
+    const current = items.get(capability.id);
     const fallback = selectedCapability(capability.id);
     const included = bundled.has(capability.id);
-    boardItems.set(capability.id, {
+    items.set(capability.id, {
       ...fallback,
       ...current,
       id: capability.id,
       category: capability.id.split("/")[0],
       title: current?.title ?? capability.title,
       description: current?.description ?? capability.description,
-      source: included ? "Board" : (current?.source ?? fallback.source),
+      source: included ? app.label : (current?.source ?? fallback.source),
       docs:
         current?.docs ?? (included ? "https://eve.dev/docs" : fallback.docs),
     });
   }
-  return [...boardItems.values()];
+  return [...items.values()];
 };
 
 export const useCatalogChoices = () => {
@@ -92,13 +87,10 @@ export const useCatalogChoices = () => {
     resolution,
     update,
     catalog,
-    boardAgent,
-    updateBoardAgent,
   } = useInstallation();
-  const board = ui === "board";
-  const selected = board
-    ? boardAgent.capabilities
-    : (installation?.[createCatalog.eveItem.target] ?? []);
+  const policy = capabilityPolicy(ui);
+  const descriptor: Application = applications[ui];
+  const selected = installation?.[createCatalog.eveItem.target] ?? [];
   const capabilities = resolveAgentCapabilities(ui, installation ?? {});
   const enabled = [
     ...new Set([
@@ -116,18 +108,29 @@ export const useCatalogChoices = () => {
     ...selectedAppTools,
     ...selectedAppPlugins,
   ]);
-  const appTools = pluginHost(applications[ui]).conversation
-    ? catalog.filter((item) =>
-        item.address === undefined
-          ? item.definition?.kind === "tool" &&
-            item.definition.agentCategory !== undefined &&
-            !selected.includes(`@chatjs/${item.name}`)
-          : (listedExternalAddresses.has(item.address) ||
-              selectedAppAddresses.has(item.address)) &&
-            (item.definition?.kind === "tool" ||
-              item.definition?.kind === "plugin")
-      )
-    : [];
+  const appTools = catalog.filter(({ address, definition, name }) => {
+    if (address === undefined) {
+      return (
+        descriptor.registryTools &&
+        definition?.kind === "tool" &&
+        definition.agentCategory !== undefined &&
+        !selected.includes(`@chatjs/${name}`)
+      );
+    }
+    if (
+      !listedExternalAddresses.has(address) &&
+      !selectedAppAddresses.has(address)
+    ) {
+      return false;
+    }
+    if (definition?.kind === "plugin") {
+      return (
+        selectedAppAddresses.has(address) ||
+        pluginIssue(descriptor, definition) === undefined
+      );
+    }
+    return descriptor.registryTools && definition?.kind === "tool";
+  });
   const isAppItemSelected = (item: (typeof appTools)[number]) =>
     (item.definition?.kind === "plugin"
       ? selectedAppPlugins
@@ -142,7 +145,7 @@ export const useCatalogChoices = () => {
       .map((source) => source.url)
   );
   const unavailable =
-    installation === null || board
+    installation === null
       ? []
       : unavailableRegistryItems(
           installation,
@@ -166,10 +169,6 @@ export const useCatalogChoices = () => {
     const selection = checked
       ? [...selected, id]
       : selected.filter((item) => item !== id);
-    if (board) {
-      updateBoardAgent({ capabilities: selection });
-      return;
-    }
     if (!installation) {
       return;
     }
@@ -197,13 +196,17 @@ export const useCatalogChoices = () => {
     }
     update({
       ...installation,
-      eve: selection,
+      eve: selection.filter(
+        (item) =>
+          policy.dependencyIssue(item, selection, channels) === undefined
+      ),
     });
   };
   return {
     appTools,
-    policy: capabilityPolicy(ui),
-    board,
+    policy,
+    registryTools: applications[ui].registryTools,
+    descriptor,
     enabled,
     selected,
     selectedAppTools,
@@ -219,24 +222,24 @@ export const useCatalogChoices = () => {
 
 // Share one catalog snapshot across Agent, the App summary and setup checklists.
 export const useIntegrationCatalog = () => {
-  const { ui, installation, boardAgent, channels, externalEveItems, catalog } =
+  const { ui, installation, channels, externalEveItems, catalog } =
     useInstallation();
   const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
     "/api/eve-catalog",
     fetchCatalog,
     { revalidateOnFocus: false, shouldRetryOnError: false }
   );
-  const selected =
-    ui === "board" ? boardAgent.capabilities : (installation?.eve ?? []);
+  const selected = installation?.eve ?? [];
   const { native } = resolveAgentCapabilities(ui, { eve: selected });
   // Imported adapters must stay visible for removal even when the CLI rejects them.
   const projectIds = channels.map((name) => `channel/${name}`);
   const channelIds = new Set([...projectIds, ...selected]);
   const setupIds = new Set([...projectIds, ...native]);
-  const providers =
-    ui === "board"
-      ? boardCatalogItems(data ?? [])
-      : [...(data ?? []), ...externalEveItems];
+  const app: Application = applications[ui];
+  const providers = applicationCatalog(
+    app,
+    app.registries ? (data ?? []) : [...(data ?? []), ...externalEveItems]
+  );
   const items = [
     ...providers,
     ...portableModules

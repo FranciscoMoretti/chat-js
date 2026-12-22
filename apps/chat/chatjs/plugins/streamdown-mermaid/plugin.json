@@ -1,5 +1,5 @@
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "id": "streamdown-mermaid",
   "kind": "plugin",
   "requiresCapabilities": ["markdown"],

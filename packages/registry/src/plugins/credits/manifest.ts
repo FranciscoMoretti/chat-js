@@ -7,6 +7,7 @@ export const creditsItem = definePluginItem(
     description: "Credit balances, spending admission, and atomic usage debits",
   },
   {
+    requiresApp: "chat",
     uiBase: "base",
     databaseSchemas: ["chatjs/plugins/credits/credits-schema.ts"],
   }

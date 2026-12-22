@@ -1,4 +1,3 @@
-import type { InstallationCatalogItem } from "./installation-catalog";
 import type { CreateIcon } from "./create-icons";
 import type { RegistryItem } from "shadcn/schema";
 import { pluginDefinitionSchema } from "./metadata";
@@ -6,25 +5,24 @@ import type { PluginDefinition } from "./metadata";
 
 type PluginItem = Omit<RegistryItem, "type" | "meta" | "files" | "name"> & {
   icon?: CreateIcon;
-  preview?: InstallationCatalogItem["preview"];
-  boardPreview?: InstallationCatalogItem["boardPreview"];
-  integration?: string;
+  preview?: "sample" | "installed" | "guest";
+  boardPreview?: string;
+  app?: string;
   name: string;
 };
 
 export const pluginItem = (
   paths: readonly string[],
-  { icon, integration, preview, boardPreview, ...item }: PluginItem,
+  { icon, app, preview, boardPreview, ...item }: PluginItem,
   options: Omit<
     PluginDefinition,
     "id" | "kind" | "contractVersion" | "files"
   > = {}
 ) => {
-  const prefix =
-    integration === undefined ? undefined : `integrations/${integration}/`;
+  const prefix = app === undefined ? undefined : `apps/${app}/`;
   const files = paths.flatMap((file) => {
     if (
-      file.startsWith("integrations/") &&
+      file.startsWith("apps/") &&
       (prefix === undefined || !file.startsWith(prefix))
     ) {
       return [];
@@ -54,32 +52,32 @@ export const pluginItem = (
     ];
   });
   if (
-    integration !== undefined &&
+    app !== undefined &&
     !files.some((file) =>
       file.path.startsWith(`src/plugins/${item.name}/${prefix}`)
     )
   ) {
-    throw new Error(`Missing ${item.name} integration: ${integration}`);
+    throw new Error(`Missing ${item.name} app: ${app}`);
   }
   const targets = new Set(files.map(({ target }) => target));
   if (targets.size !== files.length) {
     throw new Error(
-      `Duplicate installation target in ${item.name} (${integration ?? "default"})`
+      `Duplicate installation target in ${item.name} (${app ?? "default"})`
     );
   }
   return {
     ...item,
-    name: integration === undefined ? item.name : `${item.name}-${integration}`,
+    name: app === undefined ? item.name : `${item.name}-${app}`,
     files,
     type: "registry:item" as const,
     meta: {
       ...(icon && { icon }),
       ...(preview && { preview }),
-      ...(boardPreview && { boardPreview }),
+      ...(boardPreview !== undefined && { boardPreview }),
       chatjs: pluginDefinitionSchema.parse({
         ...options,
-        ...(integration !== undefined && { requiresHost: integration }),
-        contractVersion: 3,
+        ...(app !== undefined && { requiresApp: app }),
+        contractVersion: 4,
         kind: "plugin",
         id: item.name,
         files: files.map(({ target }) => target.slice("~/".length)),

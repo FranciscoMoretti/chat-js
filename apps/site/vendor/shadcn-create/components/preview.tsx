@@ -3,10 +3,9 @@
 import * as React from "react"
 
 import { CMD_K_FORWARD_TYPE } from "@/vendor/shadcn-create/components/action-menu"
-import type { PreviewApplication } from "@/components/create-preview/preview-capabilities"
-import { galleryPreviewScene, previewScenes } from "@/components/create-preview/preview-capabilities"
+import type { Scene, PreviewDefinition } from "@/components/create-project"
 import { usePreviewControls } from "@/components/create-preview/preview-controls"
-import { ChatPreviewSync } from "@/components/create-preview/preview-sync"
+import { PreviewSync } from "@/components/create-preview/preview-sync"
 import { PreviewRecovery } from "@/components/create-preview/preview-recovery"
 import {
   REDO_FORWARD_TYPE,
@@ -39,29 +38,28 @@ function isSameParams(
   )
 }
 
-export function Preview({ ui, galleryEnabled, item, guest }: {
-  readonly ui: PreviewApplication
-  readonly galleryEnabled: boolean
+export function Preview({ scenes, enabled, item, guest }: {
+  readonly scenes: PreviewDefinition["scenes"]
+  readonly enabled: readonly Scene[]
   readonly item: string
   readonly guest: boolean
 }) {
   const [params, setParams] = useDesignSystemSearchParams()
   const override = usePreviewOverrideValue()
-  const scenes = previewScenes[ui]
   const { iframeRef } = usePreviewControls()
   const lastSentParamsRef = React.useRef<typeof params | null>(null)
-  const lastChatScene = React.useRef("preview-02")
+  const lastScene = React.useRef(scenes[0].name)
 
   React.useEffect(() => {
-    if (ui !== "chat") return
-    if (params.item !== galleryPreviewScene) {
-      if (previewScenes.chat.some((scene) => scene.name === params.item)) {
-        lastChatScene.current = params.item
-      }
-    } else if (!galleryEnabled) {
-      void setParams({ item: lastChatScene.current }, { history: "replace" })
+    const selected = scenes.find((scene) => scene.name === params.item)
+    if (!selected) return
+    if (!selected.plugin) {
+      lastScene.current = selected.name
+    } else if (!enabled.includes(selected)) {
+      const fallback = enabled.find((scene) => scene.name === lastScene.current)
+      void setParams({ item: fallback?.name ?? scenes[0].name }, { history: "replace" })
     }
-  }, [galleryEnabled, params.item, setParams, ui])
+  }, [enabled, params.item, scenes, setParams])
 
   // Hover previews overlay the committed params without touching the URL —
   // clearing the override re-sends the committed params, reverting the preview.
@@ -122,7 +120,7 @@ export function Preview({ ui, galleryEnabled, item, guest }: {
         lastSentParamsRef.current = mergedParamsRef.current
       } else if (type === "chatjs:create-select-scene") {
         const item = event.data.item
-        if (scenes.some((scene) => scene.name === item) || (item === galleryPreviewScene && galleryEnabled)) {
+        if (enabled.some((scene) => scene.name === item)) {
           void setParams({ item })
         }
       } else if (type === CMD_K_FORWARD_TYPE) {
@@ -199,7 +197,7 @@ export function Preview({ ui, galleryEnabled, item, guest }: {
     return () => {
       window.removeEventListener("message", handleMessage)
     }
-  }, [galleryEnabled, iframeRef, scenes, setParams])
+  }, [enabled, iframeRef, setParams])
 
   const iframeSrc = React.useMemo(() => {
     // The iframe src needs to include the serialized design system params
@@ -226,7 +224,7 @@ export function Preview({ ui, galleryEnabled, item, guest }: {
         />
         <PreviewRecovery iframeRef={iframeRef} />
       </div>
-      <ChatPreviewSync iframeRef={iframeRef} guest={guest} />
+      <PreviewSync iframeRef={iframeRef} guest={guest} />
     </div>
   )
 }

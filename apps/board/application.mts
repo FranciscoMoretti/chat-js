@@ -8,7 +8,6 @@ export const application = defineApplication((z) => ({
     backend: z.enum(boardBackends).default("managed"),
   }),
   label: "Board",
-  backends: boardBackends,
   installer: "custom",
   reports: "thread",
   plugins: {
@@ -21,7 +20,6 @@ export const application = defineApplication((z) => ({
       "reactions",
       "device-notifications",
     ],
-    host: "board",
   },
   dependencies: ["database", "board"],
   infrastructure: {
@@ -30,12 +28,81 @@ export const application = defineApplication((z) => ({
     sandbox: false,
     managedBackend: {
       name: "managed",
+      storageLabel: "Included with Vercel Board",
+      choices: {
+        managed: {
+          label: "Vercel-managed",
+          databaseNote: "PostgreSQL is required for ChatJS accounts.",
+          caption: "Team Board",
+          description:
+            "Vercel stores Board conversations and tasks and runs scheduled work.",
+        },
+        postgres: {
+          label: "Bring your own Postgres",
+          databaseNote:
+            "ChatJS and Board share one PostgreSQL database by default. Board uses its own schema. Set BOARD_DATABASE_URL only if you want a separate Board database.",
+          caption: "Your database",
+          description: "On Vercel, Queues handles Board schedules and retries.",
+        },
+      },
       selfHosted: "postgres",
       targetIssue: "Select Postgres for self-hosted Board.",
       storageIssue:
         "Managed Board includes file storage. Select the Postgres backend for a separate provider.",
     },
   },
+  guidance: {
+    storageNote: (source) =>
+      ["memory", "vercel-blob", "fs"].includes(source)
+        ? undefined
+        : "Board uploads up to 4 MiB per file with this provider.",
+    account: {
+      note: "Set the owner’s verified email and a comma-separated list of invited member emails. Configure the sign-in providers you selected.",
+      variables: ["BOARD_OWNER_EMAIL", "BOARD_MEMBER_EMAILS"],
+    },
+    deployment: (selfHosted) => [
+      {
+        title: "Run locally",
+        note: selfHosted
+          ? "Use Node.js 24 or newer, Bun, Postgres, and Docker. Generate two different service secrets, then run bun run setup and bun run dev."
+          : "Use Node.js 24 or newer and Bun. Generate a separate Board secret. Run bun run setup, then bun run dev. For a SQLite demo, set BOARD_LOCAL=1 and run bun run board:seed to add sample data.",
+        variables: selfHosted
+          ? ["BOARD_SECRET", "BOARD_WORKER_SECRET"]
+          : ["BOARD_SECRET"],
+      },
+      {
+        title: "Hosted access",
+        note: selfHosted
+          ? "Set your public HTTPS URL. Generate two distinct service secrets, then run bun run setup, bun run board:build, and bun run start on a persistent host with Docker."
+          : "Use your production URL and register it with your sign-in providers. If you enable Vercel Deployment Protection, enable Trusted Sources for worker callbacks.",
+        variables: selfHosted
+          ? ["APP_URL", "BOARD_SECRET", "BOARD_WORKER_SECRET"]
+          : ["APP_URL"],
+      },
+      ...(selfHosted
+        ? [
+            {
+              title: "GitHub App (optional)",
+              note: "Install your GitHub App on the repository, map it to a Board channel, and send signed events to /api/board/webhooks/github. See FACTORY.md in your app.",
+              variables: [
+                "BOARD_GITHUB_APP_ID",
+                "BOARD_GITHUB_INSTALLATION_ID",
+                "BOARD_GITHUB_PRIVATE_KEY",
+                "BOARD_GITHUB_WEBHOOK_SECRET",
+                "BOARD_GITHUB_APP_SLUG",
+              ],
+            },
+          ]
+        : []),
+    ],
+    connectionNote:
+      "Board-triggered turns use a service identity. Connections that default to per-user OAuth need app-scoped credentials where supported, or a channel that authenticates a user.",
+    memoryNote:
+      "Memory providers manage retention independently of Board threads.",
+    channelNote:
+      "Choose Slack here for direct EVE replies or Slack sync under Integrations to mirror Board threads.",
+  },
+  registryTools: false,
   modelPicker: false,
   setup: [
     "Set BOARD_OWNER_EMAIL to your verified sign-in email.",
@@ -150,7 +217,7 @@ export const application = defineApplication((z) => ({
       id: "integration/board-slack",
       packages: ["@chat-adapter/slack"],
       syncProvider: "slack",
-      uiPlugin: "slack-delivery",
+      plugins: ["slack-delivery"],
       conflictsWith: {
         id: "channel/slack",
         message:
@@ -159,7 +226,6 @@ export const application = defineApplication((z) => ({
       title: "Slack sync",
       description: "Mirror mapped Slack channels and their threads in Board.",
       files: [
-        "integrations/slack-delivery.tsx",
         "app/api/workspace/slack-delivery/route.ts",
         "hosting/sync.ts",
         "lib/board/slack.ts",

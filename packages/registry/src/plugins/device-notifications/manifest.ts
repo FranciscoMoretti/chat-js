@@ -4,7 +4,7 @@ export const boardDeviceNotificationsItem = definePluginItem(
   {
     name: "device-notifications",
     preview: "installed",
-    integration: "board",
+    app: "board",
     boardPreview: "notification",
     title: "Device notifications",
     description:

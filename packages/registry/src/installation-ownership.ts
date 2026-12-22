@@ -1,3 +1,4 @@
+import { dependencyBatches } from "../installation-graph";
 import { pluginItemFor } from "../applications";
 import { descriptorTarget } from "../descriptor-target";
 import type { RegistryItem } from "shadcn/schema";
@@ -11,10 +12,8 @@ const installationItems = (
   selection: Readonly<InstallationSelection>
 ): RegistryItem[] => {
   const { descriptor, distribution } = resolveProject(selection);
-  const pending = [
-    ...distribution.plugins.map(
-      (id) => pluginItemFor(descriptor, id)?.name ?? id
-    ),
+  const roots = [
+    ...distribution.plugins,
     ...distribution.tools,
     ...(typeof selection.gateway === "string" && selection.gateway !== ""
       ? [`${selection.gateway}-gateway`]
@@ -24,28 +23,27 @@ const installationItems = (
       ? [`${selection.sandbox}-sandbox`]
       : []),
   ];
-  const selected = new Map<string, RegistryItem>();
-  for (const name of pending) {
-    if (selected.has(name)) {
-      continue;
-    }
+  const localItem = (source: string) => {
+    const id = source.replace(/^@chatjs\//u, "");
+    const name = pluginItemFor(descriptor, id)?.name ?? id;
     const item = catalog.find((candidate) => candidate.name === name);
     if (!item) {
       throw new Error(`Unknown local registry item: ${name}`);
     }
-    selected.set(name, item);
-    for (const dependency of item.registryDependencies ?? []) {
+    return item;
+  };
+  const dependencies = (item: RegistryItem) =>
+    (item.registryDependencies ?? []).flatMap((dependency) => {
       // Bare shadcn prerequisites belong to the host, not the ChatJS inventory.
       if (/^[a-z][a-z0-9-]*$/u.test(dependency)) {
-        continue;
+        return [];
       }
       if (!dependency.startsWith("@chatjs/")) {
         throw new Error(`Unsupported registry dependency: ${dependency}`);
       }
-      pending.push(dependency.slice("@chatjs/".length));
-    }
-  }
-  return [...selected.values()];
+      return [localItem(dependency)];
+    });
+  return [...dependencyBatches(roots.map(localItem), dependencies)].flat();
 };
 
 const itemClaims = (item: Readonly<RegistryItem>): FileClaim[] => {

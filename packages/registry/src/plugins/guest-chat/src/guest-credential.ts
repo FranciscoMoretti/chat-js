@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   signSessionClaims,
   verifySessionClaims,
-} from "@/chatjs/integrations/chat/session-credentials";
+} from "@/chatjs/shared/chat/session-credentials";
 import { z } from "zod";
 
 import { GUEST_POLICY } from "@/chatjs/plugins/guest-chat/guest-policy";

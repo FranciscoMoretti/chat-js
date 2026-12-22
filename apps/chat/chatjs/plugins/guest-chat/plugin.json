@@ -1,8 +1,9 @@
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "uiBase": "base",
   "id": "guest-chat",
   "kind": "plugin",
+  "requiresApp": "chat",
   "files": [
     "agent/instrumentation/guest-retention.ts",
     "app/api/eve-guest/route.ts",

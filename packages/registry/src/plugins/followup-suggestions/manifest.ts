@@ -2,7 +2,7 @@ import { definePluginItem } from "../define-item";
 
 export const followupSuggestionsItem = definePluginItem(
   {
-    integration: "conversation",
+    app: "chat",
     registryDependencies: ["button"],
     dependencies: ["@tanstack/react-query", "drizzle-orm", "lucide-react"],
     name: "followup-suggestions",
@@ -18,7 +18,7 @@ export const followupSuggestionsItem = definePluginItem(
 export const boardSuggestionsItem = definePluginItem(
   {
     name: "followup-suggestions",
-    integration: "board",
+    app: "board",
     boardPreview: "agent-reply",
     preview: "sample",
     title: "Follow-up suggestions",

@@ -1,3 +1,5 @@
+import { applications } from "../../../../packages/registry/applications";
+import { supportsCreateSection } from "../../../../packages/registry/create-catalog";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowLeft, Network } from "lucide-react";
@@ -155,19 +157,29 @@ export const CategoryNavigation = ({
           },
         };
       }
-      return ui === "none"
-        ? {
-            title: "Interface",
-            handleClick: () => {
-              open("app");
-            },
-          }
-        : {
-            title: "Features",
-            handleClick: () => {
-              open("plugins");
-            },
-          };
+      const host = applications[ui];
+      if (supportsCreateSection(host, "plugins")) {
+        return {
+          title: "Features",
+          handleClick: () => {
+            open("plugins");
+          },
+        };
+      }
+      if (supportsCreateSection(host, "appearance")) {
+        return {
+          title: "Appearance",
+          handleClick: () => {
+            open("appearance");
+          },
+        };
+      }
+      return {
+        title: "Interface",
+        handleClick: () => {
+          open("app");
+        },
+      };
     }
     return agent
       ? {

@@ -10,7 +10,7 @@ import { McpOAuthClientProvider } from "@/chatjs/plugins/mcp/oauth/mcp-oauth-pro
 import { OAuthAuthorizationRequiredError } from "@/chatjs/plugins/mcp/oauth/oauth-authorization-required-error";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import type { Tool } from "ai";
-import { appPrefix } from "@/lib/constants";
+import { config } from "@/lib/config";
 import { createModuleLogger } from "@/lib/logger";
 import { getBaseUrl } from "@/lib/url";
 
@@ -118,12 +118,12 @@ export class MCPClient {
 
     return new McpOAuthClientProvider({
       clientMetadata: {
-        client_name: `${appPrefix}-${this.name}`,
+        client_name: `${config.appPrefix}-${this.name}`,
         grant_types: ["authorization_code", "refresh_token"],
         redirect_uris: [`${baseUrl}/api/mcp/oauth/callback`],
         response_types: ["code"],
         scope: "mcp:tools",
-        software_id: appPrefix,
+        software_id: config.appPrefix,
         software_version: "1.0.0",
         token_endpoint_auth_method:
           typeof this.serverConfig.oauthClientId === "string" &&

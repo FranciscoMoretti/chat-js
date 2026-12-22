@@ -2,8 +2,8 @@
 import { generateVideoInput, generateVideoResult } from "./schemas";
 import React, { useRef } from "react";
 import { FileViewerActions } from "@/integrations/files/slots";
-import { ArtifactDownloadAction } from "@/chatjs/integrations/artifacts/artifact-download-action";
-import { VideoPlayer } from "@/chatjs/integrations/artifacts/video-player";
+import { ArtifactDownloadAction } from "@/chatjs/shared/artifacts/artifact-download-action";
+import { VideoPlayer } from "@/chatjs/shared/artifacts/video-player";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import type { ToolRendererProps } from "@/chatjs/core/tools/define-renderer";
 import { defineToolRenderer } from "@/chatjs/core/tools/define-renderer";

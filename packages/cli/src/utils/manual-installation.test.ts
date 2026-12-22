@@ -1,3 +1,4 @@
+import { writeProjectFixture } from "../../test/project-fixture";
 import { rejects } from "node:assert/strict";
 import { afterEach, expect, test } from "bun:test";
 import {
@@ -194,6 +195,7 @@ test("an incomplete export drains writes and removes its partial bundle", async 
 
 test("add dry-run reports activation without changing the app or installing dependencies", async () => {
   const root = await fixture();
+  await writeProjectFixture(root);
   await writeFile(path.join(root, "agent.config.ts"), "export default {};\n");
   const item = path.join(root, "example.json");
   await writeFile(
@@ -203,7 +205,8 @@ test("add dry-run reports activation without changing the app or installing depe
       type: "registry:item",
       meta: {
         chatjs: {
-          contractVersion: 3,
+          contractVersion: 4,
+          requiresApp: "chat",
           kind: "plugin",
           id: "example",
           files: ["chatjs/plugins/example/conversation/lifecycle.ts"],

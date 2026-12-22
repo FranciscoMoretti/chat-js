@@ -6,7 +6,7 @@ import { OpenAICompatibleGateway } from "../../../packages/registry/src/gateways
 import { OpenAIGateway } from "../../../packages/registry/src/gateways/openai/gateway";
 import { OpenRouterGateway } from "../../../packages/registry/src/gateways/openrouter/gateway";
 import { VercelGateway } from "../../../packages/registry/src/gateways/vercel/gateway";
-import { eveToolModelProvider } from "@/chatjs/integrations/media/tool-models";
+import { eveToolModelProvider } from "@/chatjs/shared/media/tool-models";
 
 const { getActiveGateway } = vi.hoisted(() => ({
   getActiveGateway: vi.fn<() => GatewayProvider>(),

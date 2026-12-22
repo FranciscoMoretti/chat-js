@@ -1,5 +1,4 @@
 import { channelNeedsRedis } from "./project-channels";
-import type { InstallationSelection } from "./installation";
 import { z } from "zod";
 import { applications } from "./applications";
 import type { appSelectionSchema } from "./applications";
@@ -133,6 +132,21 @@ export const resolveInfrastructure = (selection: {
     selfHosted,
     workflows,
     canChooseWorkflows,
+    backend: "backend" in app ? app.backend : undefined,
+    includedStorage: services.managed?.storageLabel,
+    backendLabel: `${applications[app.kind].label} backend`,
+    backendChoices:
+      "managedBackend" in services && "backend" in app
+        ? applications[app.kind].selection.shape.backend
+            .unwrap()
+            .options.map((value) => ({
+              value,
+              ...services.managedBackend.choices[value],
+              managed: value === services.managedBackend.name,
+              disabled:
+                selfHosted && value !== services.managedBackend.selfHosted,
+            }))
+        : [],
     storage,
     issues,
     database: needsDatabase ? (hosting?.database ?? "postgres") : undefined,
@@ -140,37 +154,4 @@ export const resolveInfrastructure = (selection: {
     redis: channelNeedsRedis(selection.channels),
     web: applications[app.kind].web,
   } as const;
-};
-export const withHostingTarget = (
-  selection: InstallationSelection,
-  target: HostingTarget
-): InstallationSelection => {
-  if (selection.hosting?.target === target) {
-    return selection;
-  }
-  const { app } = selection;
-  const selfHosted = target === "self-hosted";
-  const services = servicesFor(app ?? { kind: "chat" });
-  const storage = selection.storage?.source;
-  const reset = selfHosted
-    ? storage === undefined || storage === "vercel-blob"
-    : fileStorage(storage, false) === "fs";
-  return {
-    ...selection,
-    app:
-      app && "backend" in app && services.managed && selfHosted
-        ? { ...app, backend: services.managed.selfHosted }
-        : app,
-    hosting: {
-      target,
-      ...(services.database &&
-        selection.hosting?.database && {
-          database: selection.hosting.database,
-        }),
-    },
-    ...(reset &&
-      services.files && {
-        storage: { source: selfHosted ? "fs" : "vercel-blob", options: {} },
-      }),
-  };
 };

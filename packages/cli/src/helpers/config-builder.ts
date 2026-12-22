@@ -1,4 +1,4 @@
-import { applications, pluginHost } from "../../../registry/applications";
+import { applications } from "../../../registry/applications";
 import type { WebApplicationId } from "../../../registry/applications";
 import type { AuthProvider, Gateway } from "#cli/types";
 import {
@@ -199,9 +199,10 @@ export const buildConfigTs = (
     appUrl: input.appUrl,
     authentication: input.auth,
   };
-  const appConfig = pluginHost(application).conversation
-    ? starterChatDefaults(web)
-    : { ...web, appDescription: `${application.label} powered by ChatJS` };
+  const appConfig =
+    input.product === "chat"
+      ? starterChatDefaults(web)
+      : { ...web, appDescription: `${application.label} powered by ChatJS` };
   const defaults = defaultsFor(input);
   const { roles: _roles, ...gatewayDefaults } = defaults;
   const fullConfig = {

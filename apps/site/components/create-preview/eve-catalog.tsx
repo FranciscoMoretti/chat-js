@@ -6,7 +6,7 @@ import { CategoryNavigation } from "./category-navigation";
 
 import { AgentCategoryIcon } from "./agent-category-icon";
 import { CapabilityRow } from "./capability-row";
-import { eveDefaultToolIds } from "../../../../packages/registry/agent-configuration";
+
 import { IntegrationChoices } from "./integration-choices";
 import { AgentSearch } from "./agent-search";
 import { matchesIntegration } from "./integration-catalog";
@@ -25,8 +25,11 @@ import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { PresetActions } from "./preset-actions";
 import { resolveAgentCapabilities } from "../../../../packages/registry/agent-capabilities";
-import { factoryProject } from "../../../../packages/registry/project-templates";
-import { boardItemsFor } from "../create-board-agent";
+import {
+  applyFactoryTemplate,
+  factoryProject,
+} from "../../../../packages/registry/project-templates";
+
 import { ChoiceSearch } from "./choice-search";
 import { useInstallation } from "./installation-provider";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
@@ -54,7 +57,8 @@ const categoryAnchor = (category: string) =>
 
 const agentGroups = ({
   appTools,
-  board,
+  policy,
+  registryTools,
   data,
   enabled,
   selected,
@@ -64,7 +68,8 @@ const agentGroups = ({
   skills,
 }: {
   readonly appTools: readonly InstallationCatalogItem[];
-  readonly board: boolean;
+  readonly policy: ReturnType<typeof useCatalogChoices>["policy"];
+  readonly registryTools: boolean;
   readonly data: readonly EveCatalogItem[];
   readonly enabled: readonly string[];
   readonly selected: readonly string[];
@@ -94,10 +99,10 @@ const agentGroups = ({
   // Resolve missing selections only after adding portable tools and skills.
   // Channels, including unknown imported adapters, have their own directory.
   const items = catalogItems.filter(
-    (item) => !board || item.requiresChatJS !== true
+    (item) => registryTools || item.requiresChatJS !== true
   );
   const available = new Set(items.map((item) => item.id));
-  const defaults = board ? [] : eveDefaultToolIds;
+  const defaults = policy.selectable;
   for (const id of new Set([...defaults, ...selected])) {
     if (available.has(id) || id.startsWith("channel/")) {
       continue;
@@ -183,15 +188,10 @@ const AgentPresets = ({ enabled }: { enabled: readonly string[] }) => {
     return null;
   }
   const preview = (id: (typeof agentPresetIds)[number], factory = false) => {
-    const project = applyAgentPreset(installation, id);
-    const next = new Set(resolveAgentCapabilities(ui, project).selected);
-    if (ui === "board") {
-      for (const item of boardItemsFor(
-        factory ? factoryProject.eve : enabled
-      )) {
-        next.add(item);
-      }
-    }
+    const project = factory
+      ? applyFactoryTemplate(installation)
+      : applyAgentPreset(installation, id);
+    const next = resolveAgentCapabilities(ui, project).selected;
     return capabilityChanges(enabled, [...next]);
   };
   return (
@@ -205,7 +205,7 @@ const AgentPresets = ({ enabled }: { enabled: readonly string[] }) => {
         },
       }))}
       template={
-        ui === "board"
+        ui === factoryProject.app.kind
           ? {
               label: "Apply Factory template",
               description:
@@ -236,13 +236,14 @@ export const EveCatalog = ({
 }) => {
   const choices = useCatalogChoices();
   const {
-    board,
+    descriptor,
     enabled,
     selectedCount: totalSelected,
     unavailable,
     installation,
     update,
   } = choices;
+  const { connectionNote, memoryNote } = descriptor.guidance ?? {};
   const channelCount = enabled.filter((id) => id.startsWith("channel/")).length;
   const selectedCount = totalSelected - channelCount;
   const {
@@ -364,7 +365,7 @@ export const EveCatalog = ({
       >
         <div className="min-w-0">
           {!selectedOnly && modelSection}
-          {!board && installation && unavailable.length > 0 && (
+          {installation && unavailable.length > 0 && (
             <ConfigurationSection
               prefix="agent"
               id="unavailable"
@@ -449,13 +450,12 @@ export const EveCatalog = ({
                       : undefined
                   }
                 >
-                  {board && group.id === "connection" && (
-                    <p className="text-muted-foreground mb-3 text-xs leading-5">
-                      Board-triggered turns use a service identity. Connections
-                      that default to per-user OAuth need app-scoped credentials
-                      where supported, or a channel that authenticates a user.
-                    </p>
-                  )}
+                  {connectionNote !== undefined &&
+                    group.id === "connection" && (
+                      <p className="text-muted-foreground mb-3 text-xs leading-5">
+                        {connectionNote}
+                      </p>
+                    )}
                   {group.id === "instrumentation" && (
                     <p className="text-muted-foreground mb-3 text-xs leading-5">
                       <a
@@ -530,9 +530,8 @@ export const EveCatalog = ({
                   )}
                   {group.id === "memory" && (
                     <p className="text-muted-foreground mb-3 text-xs">
-                      {board
-                        ? "Memory providers manage retention independently of Board threads."
-                        : "Deleting a chat does not automatically delete provider memory."}
+                      {memoryNote ??
+                        "Deleting a conversation does not automatically delete provider memory."}
                     </p>
                   )}
                   {group.id !== "skill" && (

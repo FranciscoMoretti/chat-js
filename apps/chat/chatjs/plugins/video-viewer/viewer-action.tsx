@@ -2,8 +2,8 @@
 
 import { ExpandIcon } from "lucide-react";
 import type { FileViewerProps } from "@/integrations/files/slots";
-import { ArtifactDownloadAction } from "@/chatjs/integrations/artifacts/artifact-download-action";
-import { VideoPlayer } from "@/chatjs/integrations/artifacts/video-player";
+import { ArtifactDownloadAction } from "@/chatjs/shared/artifacts/artifact-download-action";
+import { VideoPlayer } from "@/chatjs/shared/artifacts/video-player";
 import { ViewerAction } from "@/chatjs/ui/viewer-action";
 import {
   Dialog,

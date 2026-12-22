@@ -2,12 +2,11 @@ import { resolveInfrastructure } from "../../../registry/infrastructure";
 import type { HostingTarget } from "../../../registry/infrastructure";
 import { applications } from "../../../registry/applications";
 import { requireTemplateDir } from "./template-directory";
-import { writeDisabledTools } from "./agent-configuration";
+import { writeAgentConfiguration } from "./agent-configuration";
 import { appendFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { z } from "zod";
 
-import type { AgentConfiguration } from "../../../registry/agent-configuration";
 import { optionalDirectoryFiles } from "#cli/utils/installation-files";
 import type { Assembly } from "./application-assembly";
 import { runNativeShadcn } from "./initialize-shadcn";
@@ -18,20 +17,6 @@ import type { ReadonlyInput } from "./readonly-input";
 type BoardAppSelection = z.infer<typeof applications.board.selection>;
 const writeJson = async (file: string, value: unknown) => {
   await writeFile(file, `${JSON.stringify(value, null, 2)}\n`);
-};
-
-const renderBoardAgentOptions = (
-  agent: ReadonlyInput<AgentConfiguration> | undefined,
-  chatModel: string
-): string => {
-  const options = {
-    model: agent?.model ?? chatModel,
-    reasoning: agent?.reasoning ?? "provider-default",
-    limits: agent?.limits ?? {},
-    compaction: agent?.compaction,
-    defaultTools: agent?.defaultTools ?? true,
-  };
-  return `export const agentOptions = ${JSON.stringify(options, null, 2)} as const;\n`;
 };
 
 export const renderBoardApplication = (
@@ -203,17 +188,6 @@ const configureBoardDependencies = async (
   await writeJson(manifestPath, manifest);
 };
 
-const renderBoardUi = (selected: readonly string[]) => {
-  const views = applications.board.optional.flatMap((item) =>
-    "uiPlugin" in item && selected.includes(item.id) ? [item.uiPlugin] : []
-  );
-  return [
-    ...views.map((name, i) => `import { appUi as view${i} } from "./${name}";`),
-    `export const boardUi = [${views.map((_, i) => `view${i}`).join(", ")}] as const;`,
-    "",
-  ].join("\n");
-};
-
 const renderBoardSync = (selected: readonly string[]) => {
   const providers = applications.board.optional.flatMap((item) =>
     "syncProvider" in item && selected.includes(item.id)
@@ -251,20 +225,14 @@ const prepareBoardWorker = async (
   cwd: string,
   selected: readonly string[],
   reportTools: readonly string[],
-  agent: ReadonlyInput<AgentConfiguration> | undefined,
   recipe?: AgentRecipe
 ) => {
-  await writeDisabledTools(cwd, agent?.disabledDefaultTools);
   if (!recipe) {
     await configureBoardDependencies(cwd, selected);
   }
   await writeFile(
     path.join(cwd, "lib/board/sync.ts"),
     renderBoardSync(selected)
-  );
-  await writeFile(
-    path.join(cwd, "integrations/board-ui.ts"),
-    renderBoardUi(selected)
   );
   const files = boardModules(selected);
   if (reportTools.length) {
@@ -321,10 +289,13 @@ export const assembly: Assembly<"board"> = {
         path.join(cwd, "app.config.ts"),
         `${app}\n${renderBoardApplication(selection.app, target)}\n`
       );
-      const options = renderBoardAgentOptions(selection.agent, defaultModel);
-      await writeFile(
-        path.join(cwd, "agent.config.ts"),
-        `${agent}\n${options}`
+      await writeAgentConfiguration(
+        cwd,
+        {
+          ...selection.agent,
+          model: selection.agent?.model ?? defaultModel,
+        },
+        { aiSource: agent }
       );
       await configureBoardApplication(
         cwd,
@@ -336,13 +307,7 @@ export const assembly: Assembly<"board"> = {
       );
     },
   },
-  async prepareWorker({ cwd, recipe, selection }, selected, reportTools) {
-    await prepareBoardWorker(
-      cwd,
-      selected,
-      reportTools,
-      selection.agent,
-      recipe
-    );
+  async prepareWorker({ cwd, recipe }, selected, reportTools) {
+    await prepareBoardWorker(cwd, selected, reportTools, recipe);
   },
 };

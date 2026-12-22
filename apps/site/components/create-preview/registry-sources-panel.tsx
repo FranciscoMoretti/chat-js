@@ -1,6 +1,5 @@
 "use client";
 
-import { startingInstallation } from "../create-model";
 import { useState } from "react";
 import { ArrowUpRight, Database, Plus } from "lucide-react";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
@@ -40,7 +39,8 @@ import {
 export const RegistrySourcesPanel = () => {
   const {
     installation,
-    update,
+    registrySelectionCount,
+    removeRegistry,
     addRegistry,
     registryResults,
     retryRegistries,
@@ -236,17 +236,7 @@ export const RegistrySourcesPanel = () => {
               result && "catalog" in result ? result.catalog : undefined;
             const { hostname } = new URL(source.url);
             const title = catalog?.title ?? hostname;
-            const active = new Set([
-              installation.gateway,
-              installation.sandbox,
-              ...installation.tools,
-              ...installation.plugins,
-              ...(installation.eve ?? []),
-            ]);
-            const selected = (source.selected ?? []).filter((id) =>
-              active.has(id)
-            );
-            const count = selected.length;
+            const count = registrySelectionCount(source);
             return (
               <li
                 key={source.url}
@@ -322,7 +312,7 @@ export const RegistrySourcesPanel = () => {
                       <AlertDialogDescription>
                         {count === 0
                           ? "This removes the registry from your catalog."
-                          : `This removes the registry and its ${count} selected ${count === 1 ? "item" : "items"} from your app configuration.`}
+                          : `This removes the registry and its ${count} selected ${count === 1 ? "item" : "items"} from this project, including saved choices for other apps.`}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -330,52 +320,7 @@ export const RegistrySourcesPanel = () => {
                       <AlertDialogAction
                         variant="destructive"
                         onClick={() => {
-                          const removed = new Set(selected);
-                          const eve = installation.eve?.filter(
-                            (id) => !removed.has(id)
-                          );
-                          const eveRegistries = Object.fromEntries(
-                            Object.entries(
-                              installation.eveRegistries ?? {}
-                            ).filter(
-                              ([scope]) =>
-                                scope !== source.namespace ||
-                                eve?.some((id) =>
-                                  id.startsWith(`${scope}/`)
-                                ) === true
-                            )
-                          );
-                          const remaining = sources.filter(
-                            (existing) => existing.url !== source.url
-                          );
-                          update({
-                            ...installation,
-                            ...(installation.gateway !== undefined &&
-                              removed.has(installation.gateway) && {
-                                gateway: startingInstallation.gateway,
-                                agent: installation.agent && {
-                                  ...installation.agent,
-                                  model: undefined,
-                                },
-                              }),
-                            ...(installation.sandbox !== undefined &&
-                              removed.has(installation.sandbox) && {
-                                sandbox: startingInstallation.sandbox,
-                              }),
-                            tools: installation.tools.filter(
-                              (id) => !removed.has(id)
-                            ),
-                            plugins: installation.plugins.filter(
-                              (id) => !removed.has(id)
-                            ),
-                            eve,
-                            eveRegistries: Object.keys(eveRegistries).length
-                              ? eveRegistries
-                              : undefined,
-                            registrySources: remaining.length
-                              ? remaining
-                              : undefined,
-                          });
+                          removeRegistry(source);
                         }}
                       >
                         Remove registry

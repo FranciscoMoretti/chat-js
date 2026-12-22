@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { installationSelectionSchema } from "../installation";
+import { installationSelectionSchema, targetPlugins } from "../installation";
 
 // JSON/preset is a public boundary: runtime presence flags must not be accepted.
 test("selection accepts addresses and rejects unknown presence/config fields", () => {
@@ -33,4 +33,17 @@ test("selection accepts addresses and rejects unknown presence/config fields", (
       storage: { enabled: true, source: "memory" },
     })
   ).toThrow();
+});
+
+test("only Board sync contributes Slack delivery, once per selection", () => {
+  const board = installationSelectionSchema.parse({
+    app: { kind: "board" },
+    eve: ["channel/slack"],
+  });
+  expect(targetPlugins(board)).toEqual([]);
+  const mirror = { ...board, eve: ["integration/board-slack"] };
+  expect(targetPlugins(mirror)).toEqual(["slack-delivery"]);
+  expect(
+    targetPlugins({ ...mirror, plugins: ["@chatjs/slack-delivery"] })
+  ).toEqual([]);
 });

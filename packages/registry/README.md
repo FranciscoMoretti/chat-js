@@ -56,7 +56,7 @@ Gateways supply `roles.smart`, `roles.balanced`, `roles.fast`, and optional `rol
 
 ## Plugins and composition
 
-Built-in manifests use `definePluginItem` to derive each installed `plugin.json` from the shadcn item name and file targets. Plugin descriptors use contract version 3. Sync generates imports from owned paths such as `router.ts`, `instrumentation.ts`, `app-ui.ts`, `layout-ui.ts`, `conversation/uploads.ts`, and `conversation/model-visibility.ts`. React slot declarations place components in the application.
+Built-in manifests use `definePluginItem` to derive each installed `plugin.json` from the shadcn item name and file targets. Plugin descriptors use contract version 4. Sync generates imports from owned paths such as `router.ts`, `instrumentation.ts`, `app-ui.ts`, `layout-ui.ts`, `conversation/uploads.ts`, and `conversation/model-visibility.ts`. React slot declarations place components in the application.
 
 MCP and attachment uploads keep manifests beside `src/` and `adapters/`. All plugin runtime source installs under `chatjs/plugins/<id>/`; Next and EVE adapters retain explicit ownership despite their framework-required locations.
 

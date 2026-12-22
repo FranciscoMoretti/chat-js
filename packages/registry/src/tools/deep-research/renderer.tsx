@@ -6,7 +6,7 @@ import { ReasonSearchResearchProgress } from "./progress";
 import { ResearchUpdateSchema } from "@/chatjs/tools/deep-research/research-updates-schema";
 import type { ToolRendererProps } from "@/chatjs/core/tools/define-renderer";
 import { defineToolRenderer } from "@/chatjs/core/tools/define-renderer";
-import { FileArtifactCard } from "@/chatjs/integrations/artifacts/file-artifact-card";
+import { FileArtifactCard } from "@/chatjs/shared/artifacts/file-artifact-card";
 
 export const DeepResearchRenderer = defineToolRenderer({
   inputSchema: researchInput,

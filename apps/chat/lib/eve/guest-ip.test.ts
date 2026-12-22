@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { sessionRequestIpHash } from "@/chatjs/integrations/chat/session-address";
+import { sessionRequestIpHash } from "@/chatjs/shared/chat/session-address";
 
 const mocks = vi.hoisted(() => ({
   env: {

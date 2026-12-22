@@ -852,7 +852,7 @@ for (const width of [1440, 390]) {
                 definition: {
                   id: "palette",
                   kind: "plugin",
-                  contractVersion: 3,
+                  contractVersion: 4,
                   files: [],
                 },
               },

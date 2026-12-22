@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/breadcrumb";
 
 import { EveSharedBadge } from "./shared-badge";
-import { ChatTranscript } from "@/chatjs/integrations/chat/chat-transcript";
+import { ChatTranscript } from "@/chatjs/shared/chat/chat-transcript";
 
 export const EveSharedPage = async ({
   id,

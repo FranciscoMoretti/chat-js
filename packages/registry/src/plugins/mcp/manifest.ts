@@ -13,7 +13,6 @@ export const mcpItem = definePluginItem(
       "guarded-fetch",
       "lucide-react",
       "nuqs",
-      "postgres",
       "react-hook-form",
       "sonner",
       "superjson",
@@ -22,6 +21,7 @@ export const mcpItem = definePluginItem(
     description: "MCP connectors, management pages, OAuth and composer control",
     name: "mcp",
     registryDependencies: [
+      "@chatjs/postgres-lock",
       "@chatjs/settings-page",
       "@chatjs/required-credentials",
       "badge",
@@ -41,6 +41,7 @@ export const mcpItem = definePluginItem(
     ],
   },
   {
+    requiresApp: "chat",
     uiBase: "base",
     databaseSchemas: ["chatjs/plugins/mcp/db/mcp-schema.ts"],
     envRequirements: [{ options: [["MCP_ENCRYPTION_KEY"]] }],

@@ -14,12 +14,14 @@ import {
 } from "./board-plugin-examples";
 import { Board } from "@/components/board/board";
 import { applications } from "../../../../packages/registry/applications";
-import { installationSelectionSchema } from "../../../../packages/registry/installation";
+import {
+  installationSelectionSchema,
+  targetPlugins,
+} from "../../../../packages/registry/installation";
 import { usePreviewDesignSystem } from "./design-system-context";
 import { createBoardFixtureTransport } from "./board-fixture-transport";
 import fixtures from "./board-preview-fixtures.mts";
-import { slackDelivery } from "../../../board/integrations/slack-delivery";
-import { boardPreviewScenes, fixtureThread } from "./board-preview-paths.mts";
+import { boardPreviewScenes } from "./board-preview-paths.mts";
 import { PreviewAppPlugins } from "./preview-app-plugins";
 import { previewClients } from "./board-clients.generated";
 import {
@@ -28,16 +30,6 @@ import {
 } from "./board-preview-highlight";
 
 const clients = previewClients.map(withPreviewTargets);
-
-const previewSlack = slackDelivery(
-  async ({ channel, thread }) =>
-    await Promise.resolve(
-      channel === "workspace/docs" &&
-        (thread === undefined || thread === fixtureThread)
-        ? ["#engineering"]
-        : []
-    )
-);
 
 const sceneFor = (location: BoardLocation) =>
   location.thread === undefined
@@ -77,7 +69,6 @@ const PreviewBoardContent = ({
     }
   }
   usePreviewHighlight(example);
-  const [mirror, setMirror] = useState(false);
   // One in-memory Board per preview, including writes between scene changes.
   // oxlint-disable-next-line react/hook-use-state
   const [{ fixture, board }] = useState(() => {
@@ -138,11 +129,11 @@ const PreviewBoardContent = ({
           event.data.installation
         );
         if (selection.success && selection.data.app?.kind === "board") {
-          const enabled = selection.data.plugins;
+          const enabled = [
+            ...selection.data.plugins,
+            ...targetPlugins(selection.data),
+          ];
           setPlugins(enabled);
-          setMirror(
-            selection.data.eve?.includes("integration/board-slack") === true
-          );
           const available =
             exampleList.safeParse(event.data.examples).data ?? [];
           examples = available.filter(({ source }) => enabled.includes(source));
@@ -171,7 +162,6 @@ const PreviewBoardContent = ({
   return (
     <PreviewAppPlugins
       clients={clients}
-      integrations={mirror ? [previewSlack] : []}
       enabled={scenario === "without-plugins" ? [] : plugins}
     >
       <Board
@@ -213,7 +203,7 @@ const PreviewBoardContent = ({
   );
 };
 
-export const BoardPreview = () => {
+export default function BoardPreview() {
   const [{ item }] = usePreviewDesignSystem();
   const scenario = useSearchParams().get("board-fixture");
   return (
@@ -223,4 +213,4 @@ export const BoardPreview = () => {
       scene={item}
     />
   );
-};
+}

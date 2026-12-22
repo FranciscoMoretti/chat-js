@@ -1,3 +1,4 @@
+import { writeProjectFixture } from "../../test/project-fixture";
 import { rejects } from "node:assert/strict";
 import { afterEach, expect, test } from "bun:test";
 import {
@@ -34,6 +35,7 @@ afterEach(async () => {
 const fixture = async () => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-status-"));
   roots.push(root);
+  await writeProjectFixture(root);
   await mkdir(path.join(root, "chatjs/plugins/alpha"), { recursive: true });
   return root;
 };
@@ -63,7 +65,7 @@ const checkStatusInventory = async (): Promise<void> => {
   await put(
     root,
     "chatjs/plugins/alpha/plugin.json",
-    JSON.stringify({ contractVersion: 3, kind: "plugin", id: "alpha", files })
+    JSON.stringify({ contractVersion: 4, kind: "plugin", id: "alpha", files })
   );
   await Promise.all(
     files.map(async (file) => {
@@ -85,7 +87,7 @@ const checkStatusInventory = async (): Promise<void> => {
     root,
     "chatjs/plugins/beta/plugin.json",
     JSON.stringify({
-      contractVersion: 3,
+      contractVersion: 4,
       kind: "plugin",
       id: "beta",
       files: [],
@@ -161,7 +163,7 @@ test("native installs without receipts stay untracked, and status reports missin
     root,
     "chatjs/plugins/alpha/plugin.json",
     JSON.stringify({
-      contractVersion: 3,
+      contractVersion: 4,
       kind: "plugin",
       id: "alpha",
       files: ["chatjs/plugins/alpha/schema.ts"],
@@ -190,7 +192,7 @@ test("status refuses symlinked plugin source instead of reading outside the proj
     root,
     "chatjs/plugins/alpha/plugin.json",
     JSON.stringify({
-      contractVersion: 3,
+      contractVersion: 4,
       kind: "plugin",
       id: "alpha",
       files: ["chatjs/plugins/alpha/source.ts"],
@@ -210,7 +212,7 @@ const checkFormattingStatus = async (): Promise<void> => {
     root,
     "chatjs/plugins/alpha/plugin.json",
     JSON.stringify({
-      contractVersion: 3,
+      contractVersion: 4,
       kind: "plugin",
       id: "alpha",
       files: [file],
@@ -278,7 +280,7 @@ test("old or mismatched baselines and invalid UTF-8 cannot be blessed by formatt
     root,
     "chatjs/plugins/alpha/plugin.json",
     JSON.stringify({
-      contractVersion: 3,
+      contractVersion: 4,
       kind: "plugin",
       id: "alpha",
       files: [file],
@@ -320,7 +322,7 @@ test("file kinds separate application policy, installed source, generated wiring
     root,
     "chatjs/plugins/alpha/plugin.json",
     JSON.stringify({
-      contractVersion: 3,
+      contractVersion: 4,
       kind: "plugin",
       id: "alpha",
       files: ["app/api/alpha/route.ts"],
@@ -391,13 +393,9 @@ test("status finds native Board entries without descending into the worker depen
   await put(
     root,
     "chatjs/plugins/alpha/plugin.json",
-    JSON.stringify({ id: "alpha", kind: "plugin", contractVersion: 3 })
+    JSON.stringify({ id: "alpha", kind: "plugin", contractVersion: 4 })
   );
-  await put(
-    root,
-    "chatjs/agent-recipe.json",
-    JSON.stringify({ selection: { app: { kind: "board" } } })
-  );
+  await put(root, "package.json", JSON.stringify({ chatjs: { app: "board" } }));
   await put(root, "agent/agent.ts", "export {};");
   await put(root, "agent/channels/eve.ts", "export {};");
   await put(root, "agent/lib/helper.ts", "export {};");
@@ -447,7 +445,7 @@ test(
       root,
       "chatjs/plugins/alpha/plugin.json",
       JSON.stringify({
-        contractVersion: 3,
+        contractVersion: 4,
         kind: "plugin",
         id: "alpha",
         files: [entry],
@@ -459,7 +457,7 @@ test(
       `import { slot } from "@/chatjs/core/ui/slots";
 import { SidebarActions as action } from "@/integrations/chat/slots";
 throw new Error("must never execute");
-export const appUi = [slot(action, View)];`
+export default [slot(action, View)];`
     );
     await put(
       root,
@@ -537,15 +535,15 @@ export const appUi = [slot(action, View)];`
     await put(
       root,
       entry,
-      "type Internal = never; export { Internal as appUi };"
+      "type Internal = never; export { Internal as default };"
     );
     const invalid = await runSyncCheck(root);
     expect(invalid.exit).toBe(1);
-    expect(invalid.messages).toContain(`runtime export appUi in ${entry}`);
-    await put(root, entry, 'export { view as appUi } from "./view";');
+    expect(invalid.messages).toContain(`runtime export default in ${entry}`);
+    await put(root, entry, 'export { view as default } from "./view";');
     const unresolved = await runSyncCheck(root);
     expect(unresolved.exit).toBe(1);
-    expect(unresolved.messages).toContain(`runtime export appUi in ${entry}`);
+    expect(unresolved.messages).toContain(`runtime export default in ${entry}`);
     await put(root, "chatjs/plugins/alpha/view.ts", "export const view = [];");
     expect(await runSyncCheck(root)).toMatchObject({ exit: 0 });
     const pkg = "node_modules/@acme/chat-ui";
@@ -560,12 +558,12 @@ export const appUi = [slot(action, View)];`
       'throw new Error("must never execute");'
     );
     await put(root, `${pkg}/index.d.ts`, "export declare const appUi: [];");
-    await put(root, entry, 'export { appUi } from "@acme/chat-ui";');
+    await put(root, entry, 'export { appUi as default } from "@acme/chat-ui";');
     expect(await runSyncCheck(root)).toMatchObject({ exit: 0 });
     await put(root, `${pkg}/index.d.ts`, "export type appUi = [];");
     const typeOnly = await installationStatus(root);
     expect(typeOnly.composition.issues[0]).toContain(
-      `runtime export appUi in ${entry}`
+      `runtime export default in ${entry}`
     );
   },
   CLI_PROCESS_TEST_TIMEOUT_MS
@@ -620,7 +618,7 @@ test("inherited paths protect plugin consumers and transitive schema dependencie
     root,
     `${plugin}/plugin.json`,
     JSON.stringify({
-      contractVersion: 3,
+      contractVersion: 4,
       kind: "plugin",
       id: "alpha",
       files: [schema, helper, view],
@@ -675,8 +673,8 @@ test(
         JSON.stringify({
           kind: "plugin",
           id,
-          contractVersion: 3,
-          requiresHost: "conversation",
+          contractVersion: 4,
+          requiresApp: "chat",
           requiresPlugins,
           files: [entry],
         })
@@ -711,8 +709,8 @@ test(
     await put(root, "agent/agent.ts", "export default {};");
     await put(
       root,
-      "chatjs/agent-recipe.json",
-      JSON.stringify({ selection: { app: { kind: "none" } } })
+      "package.json",
+      JSON.stringify({ chatjs: { app: "none" } })
     );
     const before = await snapshot(root);
     const report = await installationStatus(root);

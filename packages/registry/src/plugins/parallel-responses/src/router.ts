@@ -24,4 +24,4 @@ const submit = eveMutationProcedure
     }
   });
 
-export const router = createTRPCRouter({ parallelResponses: { submit } });
+export default createTRPCRouter({ parallelResponses: { submit } });

@@ -21,7 +21,7 @@ Authenticator names must be unique and cannot use the reserved account identity 
 
 ### Scoped session operations
 
-If you accept bearer credentials for a restricted web session, declare `@chatjs/scoped-sessions` in `registryDependencies`. Wrap the policy with `defineScopedAuthenticator` from `@/chatjs/integrations/chat/session-operations` and assign it to `SessionProfile.authenticate`. The callback receives `{ credential, operation }`. Return a verified `SessionAuthentication` or `null` to decline.
+If you accept bearer credentials for a restricted web session, declare `@chatjs/scoped-sessions` in `registryDependencies`. Wrap the policy with `defineScopedAuthenticator` from `@/chatjs/shared/chat/session-operations` and assign it to `SessionProfile.authenticate`. The callback receives `{ credential, operation }`. Return a verified `SessionAuthentication` or `null` to decline.
 
 | `operation.kind` | Validated fields |
 | --- | --- |
@@ -33,4 +33,4 @@ If you accept bearer credentials for a restricted web session, declare `@chatjs/
 
 The adapter checks method, path, query and payload shape. It reads a clone of the request and rejects bodies over 24,000 bytes. Your policy must still verify the credential, match the operation or session ID, check the current stored policy and enforce limits. Deny unrecognized operations. Guest Chat permits cleanup credentials to recover a pending creation and watch or end a retiring session. They cannot send or cancel a turn.
 
-For browser unload, import `endSessionOnUnload` from `@/chatjs/integrations/chat/session-client`. Pass `{ sessionId, credential }`. Delivery is best effort. Keep server cleanup in place. Credential signing and session policy stay on the server.
+For browser unload, import `endSessionOnUnload` from `@/chatjs/shared/chat/session-client`. Pass `{ sessionId, credential }`. Delivery is best effort. Keep server cleanup in place. Credential signing and session policy stay on the server.

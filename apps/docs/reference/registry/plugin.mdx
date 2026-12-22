@@ -13,7 +13,7 @@ import { definePluginItem } from "@chat-js/registry";
 export default definePluginItem({
   id: "docs-link",
   title: "Documentation link",
-  requiresHost: "conversation",
+  requiresApp: "chat",
 });
 ```
 
@@ -36,7 +36,7 @@ interface PluginItemOptions {
   requiresStorage?: true;
   uiBase?: "base" | "radix" | "ui-sdk";
   version?: string;
-  requiresHost?: string;
+  requiresApp?: string;
   requiresCapabilities?: string[];
   databaseSchemas?: string[];
   requiresPlugins?: string[];
@@ -50,8 +50,8 @@ interface PluginItemOptions {
 | --- | --- |
 | `id`, `title` | Set the runtime ID and display name. The folder defaults to the ID. |
 | `itemName` | Optional folder and output name for a variant. A plugin with `id: "search"` and `itemName: "search-board"` lives in `plugins/search-board/`, publishes `search-board.json` and installs under `chatjs/plugins/search/`. |
-| `description`, `version` | Optional summary and plugin version. The builder supplies descriptor contract version 3 separately. |
-| `requiresHost` | Choose `conversation` for Chat or `board` for Board. If you omit both host and capabilities, ChatJS assumes the conversation host. |
+| `description`, `version` | Optional summary and plugin version. The builder supplies descriptor contract version 4 separately. |
+| `requiresApp` | Use `chat` or `board` for app-specific code. Omit this field for shared web entries. If you also declare capabilities, the app must satisfy both constraints. |
 | `requiresCapabilities` | List the app capabilities you use. A capability-only plugin uses shared web entry points. |
 | `uiBase` | Restrict the item to a specific UI base. Omit it if your files work across bases. |
 | `dependencies`, `registryDependencies` | List npm packages and other installable registry items respectively. Use absolute item URLs to avoid requiring a namespace. |
@@ -66,7 +66,7 @@ Use `definePlugin` in `src/app-ui.ts` to connect your component to a typed slot.
 
 ## Installed files
 
-The example builds `public/r/docs-link.json`. The CLI installs both files under `chatjs/plugins/docs-link/` and registers `appUi` during sync. The builder derives the file list and writes `plugin.json`. Keep that filename available for the generated descriptor.
+The example builds `public/r/docs-link.json`. The CLI installs both files under `chatjs/plugins/docs-link/` and registers the default export of `app-ui.ts` during sync. The builder derives the file list and writes `plugin.json`. Keep that filename available for the generated descriptor.
 
 For Next.js and EVE discovery, put thin entry files under `src/adapters/`. Keep the implementation alongside the other plugin files. The descriptor tracks all three destinations for upgrades and removal.
 

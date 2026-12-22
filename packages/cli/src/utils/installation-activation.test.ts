@@ -4,7 +4,8 @@ import { installationActivation } from "./installation-activation";
 test("separates declared composition, native entry points and ordinary framework source", () => {
   const result = installationActivation(
     {
-      contractVersion: 3,
+      contractVersion: 4,
+      requiresApp: "chat",
       id: "projects",
       kind: "plugin",
       files: [
@@ -40,7 +41,8 @@ test("separates declared composition, native entry points and ordinary framework
 test("reports plugin startup wiring from its owned instrumentation entry", () => {
   const result = installationActivation(
     {
-      contractVersion: 3,
+      contractVersion: 4,
+      requiresApp: "chat",
       id: "startup",
       kind: "plugin",
       files: ["chatjs/plugins/startup/instrumentation.ts"],
@@ -89,7 +91,8 @@ test("plugin filenames report real generated targets and only existing customiza
     {
       id: "example",
       kind: "plugin",
-      contractVersion: 3,
+      contractVersion: 4,
+      requiresApp: "chat",
       files: [
         "app-ui.ts",
         "layout-ui.ts",
@@ -118,8 +121,8 @@ test("Board search only reports registrations supported by its host", () => {
     {
       id: "search",
       kind: "plugin",
-      contractVersion: 3,
-      requiresHost: "board",
+      contractVersion: 4,
+      requiresApp: "board",
       files: [
         "chatjs/plugins/search/board-search.tsx",
         "chatjs/plugins/search/app-ui.ts",

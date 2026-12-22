@@ -1,5 +1,8 @@
 import { commandAppPreset } from "./create-fixtures.mts";
-import { decodeAppPreset } from "../../../packages/registry/app-preset";
+import {
+  decodeAppPreset,
+  encodeAppPreset,
+} from "../../../packages/registry/app-preset";
 import catalogFixture from "./eve-catalog.fixture.json" with { type: "json" };
 import { parseEveCatalog } from "../../../packages/registry/eve-catalog";
 import { test, expect } from "@uiverify/playwright";
@@ -433,7 +436,9 @@ for (const width of [390, 1280]) {
     await expect(page.locator("iframe[title=Preview]")).toBeHidden();
     await uiVerify.snapshot("Agent selections with workspace navigation");
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
-    await steps.getByRole("button", { name: "Next, Workflows" }).click();
+    await advanceTo("Authentication");
+    await expect(page.locator("#setup-authentication h2")).toBeFocused();
+    await advanceTo("Workflows");
     await expect(page.locator("#setup-workflows h2")).toBeInViewport();
     await expect(page.locator("#setup-workflows h2")).toBeFocused();
     await page.getByRole("tab", { name: "Agent", exact: true }).click();
@@ -641,7 +646,7 @@ for (const { tab, last, next } of [
 test("External providers retain their addresses through sharing, export and removal", async ({
   page,
   uiVerify,
-}) => {
+}, testInfo) => {
   uiVerify.disableAutoSnapshot();
   const url = "https://studio.example/r/registry.json";
   const gateway = url.replace("registry.json", "openai-gateway.json");
@@ -709,7 +714,23 @@ test("External providers retain their addresses through sharing, export and remo
       },
     });
   });
-  await page.goto("/create?tab=agent");
+  const original = "openai/gpt-5-mini";
+  const agent = {
+    model: original,
+    modelIds: [original],
+    compaction: { model: original },
+    defaultTools: true,
+    approval: "never" as const,
+    reasoning: "provider-default" as const,
+  };
+  const preset = encodeAppPreset({
+    tools: [],
+    plugins: [],
+    gateway: "vercel",
+    sandbox: "default",
+    agent,
+  });
+  await page.goto(`/create?tab=agent&app=${preset}`);
   const registries = page.getByRole("button", {
     name: "Registries",
     exact: true,
@@ -758,6 +779,8 @@ test("External providers retain their addresses through sharing, export and remo
     await page.getByTestId("create-command").textContent()
   );
   expect(recipe.gateway).toBe(gateway);
+  expect(recipe.agent?.modelIds).toBeUndefined();
+  expect(recipe.agent?.compaction).toBeUndefined();
   expect(recipe.sandbox).toBe(sandbox);
   await page.keyboard.press("Escape");
   await registries.click();
@@ -773,7 +796,7 @@ test("External providers retain their addresses through sharing, export and remo
     .poll(() =>
       decodeAppPreset(new URL(page.url()).searchParams.get("app") ?? "")
     )
-    .toMatchObject({ gateway: "vercel", sandbox: "default" });
+    .toMatchObject({ gateway: "vercel", sandbox: "default", agent });
   await page.goto(boardUrl.href);
   await expect(external).toBeChecked();
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
@@ -783,4 +806,113 @@ test("External providers retain their addresses through sharing, export and remo
   expect(boardRecipe.app?.kind).toBe("board");
   expect(boardRecipe.gateway).toBe(gateway);
   expect(boardRecipe.sandbox).toBeUndefined();
+  await page.keyboard.press("Escape");
+  await registries.click();
+  await expect(page.getByText("Add a capability by address")).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("region", { name: "External registries" })
+      .getByText("1 selected", { exact: true })
+  ).toBeVisible();
+  await uiVerify.snapshot("Board manages external registries");
+  await page.screenshot({ path: testInfo.outputPath("board-registry.png") });
+  const removeStudio = async () => {
+    await page
+      .getByRole("button", { name: "Remove Studio", exact: true })
+      .click();
+    await expect(removal).toContainText("1 selected item");
+    await removal
+      .getByRole("button", { name: "Remove registry", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Remove Studio", exact: true })
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  };
+  await removeStudio();
+  await expect(external).toHaveCount(0);
+  await expect
+    .poll(
+      () =>
+        decodeAppPreset(new URL(page.url()).searchParams.get("app") ?? "")
+          .gateway
+    )
+    .toBe("vercel");
+
+  // Reopen the original shared draft and remove its gateway while no web app is active.
+  boardUrl.searchParams.set("ui", "chat");
+  boardUrl.searchParams.set("tab", "app");
+  await page.goto(boardUrl.href);
+  await page.getByRole("radio", { name: "No web app", exact: true }).check();
+  await registries.click();
+  await removeStudio();
+  await page.getByRole("radio", { name: "Chat", exact: true }).check();
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  const restored = commandAppPreset(
+    await page.getByTestId("create-command").textContent()
+  );
+  expect(restored.registrySources).toBeUndefined();
+  expect(restored.gateway).toBe("vercel");
+  expect(restored.agent).toMatchObject(agent);
+});
+
+test("Board accepts compatible external plugins independently of registry tools", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  const url = "https://studio.example/r/registry.json";
+  const plugins = ["board", "chat"].map((app) => ({
+    name: `extra-${app}`,
+    address: new URL(`${app}.json`, url).href,
+    title: `Extra for ${app}`,
+    source: "Studio",
+    description: "An external plugin",
+    dependencies: [],
+    definition: {
+      kind: "plugin",
+      contractVersion: 4,
+      id: "extra",
+      files: ["chatjs/plugins/extra/app-ui.ts"],
+      requiresApp: app,
+    },
+  }));
+  await page.route("**/api/eve-catalog", async (route) => {
+    await route.fulfill({ json: parseEveCatalog(catalogFixture) });
+  });
+  await page.route("**/api/external-registry?*", async (route) => {
+    await route.fulfill({
+      json: {
+        title: "Studio",
+        chatjs: plugins,
+        listed: plugins.map((item) => item.address),
+        eve: [],
+        skipped: 0,
+      },
+    });
+  });
+  const preset = encodeAppPreset({
+    app: { kind: "board", backend: "managed" },
+    gateway: "vercel",
+    plugins: [],
+    tools: [],
+    registrySources: [{ url }],
+  });
+  await page.goto(`/create?tab=agent&app=${preset}`);
+  const extra = page.getByRole("checkbox", {
+    name: "Extra for board (Studio)",
+    exact: true,
+  });
+  await extra.check();
+  await expect(extra).toBeChecked();
+  await expect(
+    page.getByRole("checkbox", { name: "Extra for chat (Studio)" })
+  ).toHaveCount(0);
+  await uiVerify.snapshot("Board external plugin selection");
+  await page.getByRole("button", { name: "Get Code", exact: true }).click();
+  const recipe = commandAppPreset(
+    await page.getByTestId("create-command").textContent()
+  );
+  expect(recipe.plugins).toEqual([plugins[0].address]);
+  expect(recipe.tools).toEqual([]);
 });

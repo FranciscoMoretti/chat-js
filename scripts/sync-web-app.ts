@@ -3,7 +3,7 @@ import path from "node:path";
 import {
   applications,
   webApplicationIds,
-  pluginHost,
+  defaultPlugins,
   appSelectionSchema,
 } from "../packages/registry/applications";
 import { resolveInfrastructure } from "../packages/registry/infrastructure";
@@ -46,8 +46,11 @@ await withMirrorLock(`${manifestPath}.lock`, async () => {
     app,
     hosting,
     gateway: "vercel",
-    storage: { source: plan.storage ?? "memory" },
-    plugins: [...pluginHost(applications[id]).defaults],
+    storage: { source: plan.storage ?? "memory", options: {} },
+    plugins: [...defaultPlugins(applications[id])],
+    eve: applications[id].optional
+      .filter((item) => "plugins" in item)
+      .map((item) => item.id),
     tools: [],
   });
   const host = await nextHost();

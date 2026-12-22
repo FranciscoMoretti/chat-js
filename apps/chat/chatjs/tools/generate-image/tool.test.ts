@@ -1,4 +1,4 @@
-import type * as GeneratedFiles from "@/chatjs/integrations/chat/generated-files";
+import type * as GeneratedFiles from "@/chatjs/shared/chat/generated-files";
 import { MockImageModelV3, MockLanguageModelV3 } from "ai/test";
 import { beforeEach, expect, it, vi } from "vitest";
 import { generateImageResult } from "./schemas";
@@ -23,7 +23,7 @@ vi.mock(import("ai"), async (original) => ({
   generateImage: mocks.image,
   generateText: mocks.text,
 }));
-vi.mock("@/chatjs/integrations/media/tool-models", () => ({
+vi.mock("@/chatjs/shared/media/tool-models", () => ({
   eveToolModelProvider: {
     createImageModel: (): MockImageModelV3 => new MockImageModelV3(),
     createLanguageModel: (id: string): MockLanguageModelV3 => {
@@ -39,7 +39,7 @@ vi.mock("@/lib/db/eve-files", () => ({
 vi.mock("@/lib/eve/conversation-scope", () => ({
   resolveEveConversationScope: mocks.resolve,
 }));
-vi.mock("@/chatjs/integrations/chat/generated-files", async (original) => ({
+vi.mock("@/chatjs/shared/chat/generated-files", async (original) => ({
   ...(await original<typeof GeneratedFiles>()),
   eveGeneratedFileUploader: () => mocks.upload,
 }));

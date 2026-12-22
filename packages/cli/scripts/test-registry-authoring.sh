@@ -35,7 +35,7 @@ import fs from "node:fs";
 const tool = "tools/text-stats/item.ts";
 fs.writeFileSync(tool, fs.readFileSync(tool, "utf8").replace('"description":', '"registryDependencies": ["@chatjs/generated-files"], "description":'));
 const item = "plugins/docs-link/item.ts";
-fs.writeFileSync(item, fs.readFileSync(item, "utf8").replace('"dependencies":', '"registryDependencies": ["@chatjs/required-credentials","@chatjs/conversation-maintenance","@chatjs/scoped-sessions"], "dependencies":').replace('"lucide-react"', '"lucide-react", "drizzle-orm", "zod"'));
+fs.writeFileSync(item, fs.readFileSync(item, "utf8").replace('"dependencies":', '"registryDependencies": ["@chatjs/required-credentials","@chatjs/conversation-maintenance","@chatjs/scoped-sessions","@chatjs/postgres-lock"], "dependencies":').replace('"lucide-react"', '"lucide-react", "drizzle-orm", "zod"'));
 const ui = "plugins/docs-link/src/app-ui.ts";
 fs.writeFileSync(ui, fs.readFileSync(ui,"utf8")
 .replace("import { definePlugin,", 'import { z } from "zod";\nimport { defineToolResult, definePlugin,')
@@ -45,7 +45,7 @@ fs.writeFileSync(ui, fs.readFileSync(ui,"utf8")
 )], slots: [`));
 JS
 cat > plugins/docs-link/src/authenticate.ts <<'TS'
-import { defineScopedAuthenticator } from "@/chatjs/integrations/chat/session-operations";
+import { defineScopedAuthenticator } from "@/chatjs/shared/chat/session-operations";
 export const authenticate = defineScopedAuthenticator(async ({ operation }) => {
   if (operation.kind === "send" && operation.message.length > 500) return null;
   // Fixture has no credentials. Never grant access.
@@ -53,7 +53,15 @@ export const authenticate = defineScopedAuthenticator(async ({ operation }) => {
 });
 TS
 cat > plugins/docs-link/src/commands/check.ts <<'TS'
-import { scanBoundConversations } from "@/chatjs/integrations/chat/conversation-maintenance";
+import { scanBoundConversations } from "@/chatjs/shared/chat/conversation-maintenance";
+import { withPostgresLock } from "@/chatjs/shared/postgres/lock";
+import { db } from "@/lib/db/client";
+import { localCleanupAvailable } from "@/lib/eve/local-deletion-available";
+export const checkLocal = async () => {
+  if (localCleanupAvailable()) {
+    await withPostgresLock("docs-link:check", async () => { await db.transaction(async () => {}); });
+  }
+};
 import { retiredBranches, withConversationWrite } from "@/lib/db/owned-branches";
 import { ownedChats, ownedChatBranches } from "@/lib/db/owned-chats";
 import { eq } from "drizzle-orm";
@@ -113,7 +121,7 @@ mkdir -p plugins/docs-link/src/adapters/{app/api/docs-link,agent/hooks}
 echo 'export const label = "Docs";' > plugins/docs-link/src/label.js
 echo 'throw new Error("test only");' > plugins/docs-link/src/label.test.js
 cat > plugins/docs-link/src/adapters/app/api/docs-link/route.ts <<'TS'
-import { requireCredentials } from "@/chatjs/integrations/setup/required-credentials";
+import { requireCredentials } from "@/chatjs/shared/setup/required-credentials";
 import { getAccountUserId } from "@/lib/account-session";
 export const GET = async (request: Request) => {
   if (await getAccountUserId(request.headers) === null) return new Response(null, { status: 401 });
@@ -134,7 +142,7 @@ TS
 cat >tools/text-stats/src/tool.ts <<'TS'
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { authorizeConversationFileAccess } from "@/chatjs/integrations/chat/generated-files";
+import { authorizeConversationFileAccess } from "@/chatjs/shared/chat/generated-files";
 export const textStatsTool = defineTool({
   description: "Count words for the current conversation.",
   inputSchema: z.object({ text: z.string() }),
@@ -176,7 +184,7 @@ grep -q "plugins/docs-link/conversation/lifecycle" chatjs/generated/installed-ch
 test -f chatjs/plugins/docs-link/label.js
 test ! -e chatjs/plugins/docs-link/label.test.js
 test -f app/api/docs-link/route.ts
-test -f chatjs/integrations/setup/required-credentials.ts
+test -f chatjs/shared/setup/required-credentials.ts
 test -f agent/hooks/docs-link.ts
 test -f chatjs/tools/text-stats/chatjs.json
 test -f agent/sandbox.ts
@@ -227,23 +235,27 @@ done
 cat > plugins/docs-link/src/probe.ts <<'TS'
 "use client";
 export { getAccountUserId } from "@/lib/account-session";
+export { createPostgresPool } from "@/lib/db/runtime-client";
+export { localDeletionAvailable } from "@/lib/eve/local-deletion-available";
 export { auth } from "@/lib/auth";
-export { scanBoundConversations } from "@/chatjs/integrations/chat/conversation-maintenance";
+export { scanBoundConversations } from "@/chatjs/shared/chat/conversation-maintenance";
 export { checkBindings } from "./commands/check";
 export { installedPlugins as hiddenSelection } from "@/chatjs/generated/installed";
 export { compactTitle } from "@/lib/eve/conversation-title";
 export { getOwnedBranchSession as hidden } from "@/lib/db/owned-branches";
 export { readOwnedSnapshot } from "@/lib/conversations/owned-snapshot";
-export { authorizeConversationFileAccess } from "@/chatjs/integrations/chat/generated-files";
+export { authorizeConversationFileAccess } from "@/chatjs/shared/chat/generated-files";
 TS
 if node node_modules/chat-js/dist/index.js registry check --target ../demo --item docs-link >"$tmp/issues" 2>&1; then
   echo "Target check missed private API, server import and undeclared dependency."
   exit 1
 fi
 cat "$tmp/issues"
-grep -q 'imports unsupported lib/auth.ts#auth' "$tmp/issues"
+grep -q 'imports unsupported lib/db/runtime-client.ts#createPostgresPool' "$tmp/issues"
+grep -q 'imports unsupported lib/eve/local-deletion-available.ts#localDeletionAvailable' "$tmp/issues"
+grep -q 'imports unsupported lib/auth.ts#auth'  "$tmp/issues"
 grep -q 'Server dependency reached from client: .*account-session.ts' "$tmp/issues"
-grep -q 'imports chatjs/integrations/chat/conversation-maintenance.ts. Only operator scripts' "$tmp/issues"
+grep -q 'imports chatjs/shared/chat/conversation-maintenance.ts. Only operator scripts' "$tmp/issues"
 grep -q 'imports chatjs/plugins/docs-link/commands/check.ts. Only operator scripts' "$tmp/issues"
 grep -q 'generated/installed.ts#installedPlugins' "$tmp/issues"
 grep -q 'conversation-title.ts#compactTitle' "$tmp/issues"

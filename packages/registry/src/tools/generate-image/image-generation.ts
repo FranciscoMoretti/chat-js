@@ -1,11 +1,10 @@
-import { imageArtifactsSchema } from "@/chatjs/integrations/artifacts/images";
+import { imageArtifactsSchema } from "@/chatjs/shared/artifacts/images";
 import { keyFromFileUrl } from "@/lib/file-url";
 import { generateImage, generateText } from "ai";
 import type { FileUIPart } from "ai";
-import type { FileUploader } from "@/lib/file-storage";
 import type { ImageModelSelection } from "./image-model";
-import type { ToolModelProvider } from "@/chatjs/integrations/media/tool-context";
-import type { MediaGeneration } from "@/chatjs/integrations/media/media-generation";
+import type { ToolModelProvider } from "@/chatjs/shared/media/tool-context";
+import type { MediaGeneration } from "@/chatjs/shared/media/media-generation";
 import { createModuleLogger } from "@/lib/logger";
 import { collectEditImages } from "./image-input";
 import type { generateImageResult } from "./schemas";
@@ -39,7 +38,7 @@ type ImageStoreFile = (
   filename: string,
   body: ReadonlyNativeSurface<Buffer>,
   mediaType?: string
-) => ReturnType<FileUploader>;
+) => ReturnType<MediaGeneration["storeFile"]>;
 type ImageMode = "edit" | "generate";
 interface ImageGenerationOptions {
   readonly mode: ImageMode;

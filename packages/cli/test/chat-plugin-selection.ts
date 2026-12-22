@@ -72,11 +72,11 @@ const verifyFeatureFiles = async (cwd: string, selection: string) => {
     selection === "none" ? [] : [selection]
   );
   const expectedFiles = [
-    ["chatjs/integrations/chat/chat-transcript.tsx", ["guest-chat", "sharing"]],
-    ["chatjs/integrations/chat/scoped-sessions.ts", ["guest-chat"]],
+    ["chatjs/shared/chat/chat-transcript.tsx", ["guest-chat", "sharing"]],
+    ["chatjs/shared/chat/scoped-sessions.ts", ["guest-chat"]],
     ["chatjs/plugins/guest-chat/README.md", ["guest-chat"]],
     ["chatjs/plugins/projects/routes/conversation-workspace.tsx", ["projects"]],
-    ["chatjs/integrations/media/media-generation.ts", []],
+    ["chatjs/shared/media/media-generation.ts", []],
     ["components/ui/command.tsx", ["search"]],
     ["components/ui/alert-dialog.tsx", ["projects"]],
     ["components/ui/table.tsx", ["model-preferences"]],
@@ -86,7 +86,7 @@ const verifyFeatureFiles = async (cwd: string, selection: string) => {
       ["sharing", "projects", "model-picker", "parallel-responses"],
     ],
     ["chatjs/plugins/sharing/ui/dialog-button.tsx", ["sharing"]],
-    ["chatjs/integrations/artifacts/images.ts", []],
+    ["chatjs/shared/artifacts/images.ts", []],
     ["components/ui/drawer.tsx", []],
     ["components/test-dom-harness.ts", []],
   ] as const;
@@ -117,7 +117,7 @@ const verifyFeatureFiles = async (cwd: string, selection: string) => {
   const visiblePicker =
     selection === "model-picker" || selection === "parallel-responses";
   for (const file of [
-    "chatjs/integrations/chat/model-selector.tsx",
+    "chatjs/shared/chat/model-selector.tsx",
     "chatjs/ui/model-selector/model-selector-view.tsx",
     "chatjs/ui/model-selector/use-optimistic-model-selection.ts",
   ]) {
@@ -138,7 +138,7 @@ const verifyFeatureFiles = async (cwd: string, selection: string) => {
   expect(pickerEntry).toContain(
     visiblePicker
       ? `@/chatjs/plugins/${selection}/conversation/turn-models`
-      : "@/lib/eve/default-turn-models"
+      : "@/lib/conversations/turn-models"
   );
   expect(
     await readFile(

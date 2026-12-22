@@ -67,8 +67,10 @@ If you omit the directory, the CLI asks for a project name. **Create with curren
 | **Platforms** | Include the [Electron companion](/deployment/desktop) for Chat or Board. |
 | **Appearance** | Keep the current shadcn preset or enter a preset code. |
 | **Plugins** | Choose features for conversations, responses, files, connections, and access. |
-| **Agent** | Choose a gateway, tools, connections, channels, skills, extensions, memory, observability, and a sandbox. |
-| **Setup** | Choose hosting, authentication for web apps, workflow storage, database, file storage and the Board backend when applicable. |
+| **Agent** | Choose a preset, model, reasoning effort, tools, connections, channels, skills, extensions, memory and observability. Web apps also offer a gateway selector. |
+| **Setup** | Choose hosting, authentication, workflow storage, database, file storage, backend and sandbox where supported. |
+
+In both the builder and the CLI, changing gateways clears the agent’s model override. Choose a model from the new gateway or leave the ID blank to use its default. The standalone agent uses EVE’s native gateway. Managed Board includes storage. Choosing PostgreSQL for Board makes the file storage provider selectable.
 
 Chat includes the [Model Picker](/plugins/model-picker) by default. See [Board's default plugins](/core/board#add-plugins) for the workspace selection. Flags prefill your choices.
 

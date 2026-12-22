@@ -7,7 +7,7 @@ import { page } from "vitest/browser";
 
 import { SidebarUserNav } from "@/components/sidebar-user-nav";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { appUi as creditsClient } from "@/chatjs/plugins/credits/app-ui";
+import creditsClient from "@/chatjs/plugins/credits/app-ui";
 import "./sandbox.css";
 
 const Balance = createContext<{

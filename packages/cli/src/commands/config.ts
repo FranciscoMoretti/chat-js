@@ -5,7 +5,7 @@ import { handleError } from "#cli/utils/handle-error";
 import { inferPackageManager } from "#cli/utils/get-package-manager";
 import { once } from "node:events";
 import path from "node:path";
-import { existsSync } from "node:fs";
+import { installedWebApp } from "../utils/installed-app";
 import { spawn } from "node:child_process";
 
 const EXIT_SUCCESS = 0;
@@ -58,9 +58,9 @@ export const config = new Command()
       const pm = inferPackageManager(cwd);
       const [cmd, args] = getTsEvalCommand(
         pm,
-        existsSync(path.join(cwd, "app.config.ts"))
-          ? EVAL_SCRIPT
-          : AGENT_EVAL_SCRIPT
+        (await installedWebApp(cwd)) === undefined
+          ? AGENT_EVAL_SCRIPT
+          : EVAL_SCRIPT
       );
 
       const child = spawn(cmd, args, {

@@ -82,5 +82,8 @@
     "tsx": "^4.19.1",
     "tw-animate-css": "^1.3.7",
     "ultracite": "8.4.0"
+  },
+  "chatjs": {
+    "app": "board"
   }
 }

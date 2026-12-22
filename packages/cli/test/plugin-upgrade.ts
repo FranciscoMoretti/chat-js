@@ -36,7 +36,7 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
     const convention = badUi === undefined ? [] : [`${root}/${badUi}`];
     const helper = nextSchema ? [`${root}/./helper.ts`] : [];
     const plugin = {
-      contractVersion: 3,
+      contractVersion: 4,
       kind: "plugin",
       version,
       id: "studio-notes",
@@ -151,7 +151,7 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
   await release("2.0.0-dotted", "export const title = 'Notes';\n", {
     badUi: "./app-ui.ts",
   });
-  await rejects(cli(...upgrade, "--dry-run"), /installed-app-ui.ts.*appUi/u);
+  await rejects(cli(...upgrade, "--dry-run"), /installed-app-ui.ts.*default/u);
   await release("2.0.0-empty", "");
   await rejects(cli(...upgrade, "--yes"), /empty plugin source/u);
   await release("2.0.0", 'export { removedHostName } from "@/lib/config";\n');
@@ -176,7 +176,7 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
   await release("2.0.0-rc.3", compatible, { dependencies: ["studio-package"] });
   await rejects(cli(...upgrade, "--yes"), /Package requirements changed/u);
   await release("2.0.0-rc.4", compatible, { badUi: "app-ui.ts" });
-  await rejects(cli(...upgrade, "--yes"), /installed-app-ui.ts.*appUi/u);
+  await rejects(cli(...upgrade, "--yes"), /installed-app-ui.ts.*default/u);
   await release("2.0.1", compatible, { style: "red" });
   await rejects(
     cli(...upgrade, "--yes"),

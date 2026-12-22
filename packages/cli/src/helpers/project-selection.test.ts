@@ -42,7 +42,7 @@ it("uses the registry item address even when its name differs from its plugin ID
       name: "team-bundle",
       title: "Team plugin",
       type: "registry:item",
-      meta: { chatjs: { kind: "plugin", contractVersion: 3, id: "team" } },
+      meta: { chatjs: { kind: "plugin", contractVersion: 4, id: "team" } },
     },
   ]);
   spyOn(clack, "select").mockResolvedValueOnce("plugin");
@@ -95,7 +95,7 @@ it("offers only locally installed plugin IDs for removal, including third-party 
     id,
     files: [],
     kind: "plugin" as const,
-    contractVersion: 3 as const,
+    contractVersion: 4 as const,
   }));
   spyOn(installed, "readInstalledPlugins").mockResolvedValue(plugins);
   const multi = spyOn(clack, "multiselect").mockResolvedValueOnce(["team"]);

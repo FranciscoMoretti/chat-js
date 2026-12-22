@@ -56,13 +56,9 @@ export const planApplication = (
   packageManager: PackageManager
 ) => {
   const project = resolveProject(selection);
-  const { id, capabilities } = project;
-  if (capabilities.excluded.length) {
-    throw new Error(
-      capabilities.excluded
-        .map(({ id: item, issue }) => `${item}: ${issue}`)
-        .join("\n")
-    );
+  const { id, issues } = project;
+  if (issues.length) {
+    throw new Error(issues.join("\n"));
   }
   return {
     ...project,

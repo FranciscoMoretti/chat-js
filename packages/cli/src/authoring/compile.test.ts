@@ -125,14 +125,14 @@ test("a workflow needs its native default export and its typed registration", ()
 });
 
 test("validate plugin entries and detect reserved descriptor targets", () => {
-  const plugin = definePluginItem({ ...base, requiresHost: "conversation" });
+  const plugin = definePluginItem({ ...base, requiresApp: "chat" });
   const files = new Map([["app-ui.ts", "export const wrong = {};"]]);
-  expect(() => compileItem(plugin, files)).toThrow("appUi");
-  files.set("app-ui.ts", "export const appUi = {};");
+  expect(() => compileItem(plugin, files)).toThrow("export default");
+  files.set("app-ui.ts", "export default {};");
   const item = compileItem(plugin, files);
   expect(item.meta?.chatjs).toMatchObject({
     files: ["chatjs/plugins/example/app-ui.ts"],
-    contractVersion: 3,
+    contractVersion: 4,
   });
   files.set("plugin.json", "{}");
   expect(() => compileItem(plugin, files)).toThrow(
@@ -140,19 +140,33 @@ test("validate plugin entries and detect reserved descriptor targets", () => {
   );
 });
 
+test("setup validators are checked without executing plugin code", () => {
+  const plugin = definePluginItem(base);
+  const files = new Map([
+    ["validate-env.ts", "export const validate = () => [];"],
+  ]);
+  expect(() => compileItem(plugin, files)).toThrow("export default");
+  files.set(
+    "validate-env.ts",
+    'throw new Error("unexpected execution"); export default () => [];'
+  );
+  expect(() => compileItem(plugin, files)).not.toThrow();
+});
+
 test("Board preview hints reach Create without changing the installed descriptor", () => {
   const plugin = definePluginItem({
     ...base,
     itemName: "example-board",
-    requiresHost: "board",
+    requiresApp: "board",
     boardPreview: "agent-reply",
   });
   const item = compileItem(
     plugin,
-    new Map([["app-ui.ts", "export const appUi = {};"]])
+    new Map([["app-ui.ts", "export default {};"]])
   );
   expect(item.name).toBe("example-board");
-  expect(installationCatalogItem(item).boardPreview).toBe("agent-reply");
+  expect(item.meta?.boardPreview).toBe("agent-reply");
+  expect(installationCatalogItem(item)).not.toHaveProperty("boardPreview");
   expect(item.meta?.chatjs).not.toHaveProperty("boardPreview");
 });
 
@@ -220,7 +234,7 @@ test("capability-only plugins cannot claim conversation entries or revive obsole
   }
   expect(() =>
     compileItem(plugin, new Map([["chat-ui.ts", "export const chatUi = {};"]]))
-  ).toThrow("app-ui.ts (appUi)");
+  ).toThrow("app-ui.ts (default export)");
   expect(() =>
     compileItem(
       plugin,

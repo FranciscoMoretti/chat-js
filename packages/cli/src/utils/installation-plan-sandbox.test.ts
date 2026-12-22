@@ -1,3 +1,4 @@
+import { writeProjectFixture } from "../../test/project-fixture";
 import { planInstallation } from "./installation-plan";
 import { rejects } from "node:assert/strict";
 import { afterEach, expect, test } from "bun:test";
@@ -32,6 +33,7 @@ afterEach(async () => {
 const fixture = async () => {
   const root = await mkdtemp(path.join(tmpdir(), "sandbox-selection-"));
   roots.push(root);
+  await writeProjectFixture(root);
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -57,7 +59,7 @@ const fixture = async () => {
           type: "registry:item",
           registryDependencies: ["@chatjs/attachment-uploads"],
           meta: {
-            chatjs: { contractVersion: 3, id: "archive", kind: "plugin" },
+            chatjs: { contractVersion: 4, id: "archive", kind: "plugin" },
           },
         },
         dependentItem,
@@ -85,7 +87,7 @@ const fixture = async () => {
           meta: {
             chatjs: {
               kind: "plugin",
-              contractVersion: 3,
+              contractVersion: 4,
               id: "attachment-uploads",
               requiresStorage: true,
             },

@@ -1,3 +1,4 @@
+import type { Application } from "./define-application";
 import { applications, pluginIssue } from "./applications";
 import type { ApplicationId } from "./applications";
 import { isPickerPlugin, electronPlugin } from "./installation";
@@ -49,12 +50,15 @@ export const groupAppPlugins = (
   catalog: readonly InstallationCatalogItem[],
   ui: ApplicationId = "chat"
 ) => {
+  const app: Application = applications[ui];
+  const bundled = new Set(app.optional.flatMap((item) => item.plugins ?? []));
   const items = catalog.filter(
     (item) =>
       item.address === undefined &&
       item.definition?.kind === "plugin" &&
       pluginIssue(applications[ui], item.definition) === undefined &&
       !isPickerPlugin(item.definition.id) &&
+      !bundled.has(item.definition.id) &&
       item.definition.id !== electronPlugin
   );
   const knownIds = new Set(appPluginGroups.flatMap(({ ids }) => ids));

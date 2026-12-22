@@ -4,9 +4,9 @@ import { ModelsSettings } from "./models-settings";
 import {
   SettingsPage,
   SettingsPageHeader,
-} from "@/chatjs/integrations/chat/settings-page";
+} from "@/chatjs/shared/chat/settings-page";
 import { Skeleton } from "@/components/ui/skeleton";
-import { preloadQuery } from "@/chatjs/integrations/chat/preload-query";
+import { preloadQuery } from "@/chatjs/shared/chat/preload-query";
 import { HydrateClient, getQueryClient, trpc } from "@/trpc/server";
 
 const ModelsSettingsHeader = (): React.JSX.Element => (

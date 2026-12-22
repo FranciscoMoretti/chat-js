@@ -1,8 +1,9 @@
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "uiBase": "base",
   "id": "projects",
   "kind": "plugin",
+  "requiresApp": "chat",
   "files": [
     "agent/hooks/projects.ts",
     "agent/instructions/projects.ts",

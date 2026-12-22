@@ -3,7 +3,7 @@ import validateEnvironment from "./validate-env";
 import {
   MissingCredentialsError,
   requireCredentials,
-} from "@/chatjs/integrations/setup/required-credentials";
+} from "@/chatjs/shared/setup/required-credentials";
 
 export const requireMcpCredentials = (): void => {
   requireCredentials("mcp", descriptor.envRequirements, process.env);

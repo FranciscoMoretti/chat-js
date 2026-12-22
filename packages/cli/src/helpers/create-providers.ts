@@ -1,3 +1,6 @@
+import { selectGateway } from "../../../registry/project-configuration";
+import { log } from "@clack/prompts";
+import type { InactiveSettings } from "../../../registry/project-configuration";
 import {
   storageFieldValue,
   storageFieldIssue,
@@ -78,7 +81,8 @@ const chooseProvider = async (
 
 export const editGateway = async (
   selection: InstallationSelection,
-  cwd: string
+  cwd: string,
+  inactive: InactiveSettings = {}
 ): Promise<boolean> => {
   const address = await chooseProvider(
     "Which model gateway would you like to use?",
@@ -90,7 +94,14 @@ export const editGateway = async (
     return false;
   }
   await resolveGateway(address, cwd);
-  selection.gateway = address;
+  const next = selectGateway(selection, address, inactive);
+  Object.assign(selection, next.selection);
+  Object.assign(inactive, next.inactive);
+  if (next.paused) {
+    log.info(
+      "Saved the previous gateway’s model settings. Switch back to restore them."
+    );
+  }
   return true;
 };
 

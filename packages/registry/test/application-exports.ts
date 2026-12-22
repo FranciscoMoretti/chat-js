@@ -1,5 +1,6 @@
 import {
   applicationContracts,
+  databaseContracts,
   boardContracts,
   toolContracts,
 } from "../src/ownership-policy";
@@ -8,8 +9,8 @@ import {
 export const applicationExportProbe = (app: "board" | "chat") =>
   Object.entries(
     app === "board"
-      ? boardContracts
-      : { ...applicationContracts, ...toolContracts }
+      ? { ...boardContracts, ...databaseContracts(app) }
+      : { ...applicationContracts, ...toolContracts, ...databaseContracts(app) }
   )
     .map(
       ([file, names], index) =>

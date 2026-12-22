@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { FileArtifactCard } from "@/chatjs/integrations/artifacts/file-artifact-card";
+import { FileArtifactCard } from "@/chatjs/shared/artifacts/file-artifact-card";
 import { defineToolRenderer } from "@/chatjs/core/tools/define-renderer";
 import { attachWorkspaceFileInput, attachWorkspaceFileResult } from "./schemas";
 

@@ -1,8 +1,9 @@
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "uiBase": "base",
   "id": "parallel-responses",
   "kind": "plugin",
+  "requiresApp": "chat",
   "files": [
     "chatjs/plugins/parallel-responses/app-ui.ts",
     "chatjs/plugins/parallel-responses/conversation/create.ts",

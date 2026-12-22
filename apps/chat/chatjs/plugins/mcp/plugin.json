@@ -1,8 +1,9 @@
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "uiBase": "base",
   "id": "mcp",
   "kind": "plugin",
+  "requiresApp": "chat",
   "files": [
     "agent/tools/mcp.ts",
     "app/(chat)/settings/connectors/[connectorId]/page.tsx",
@@ -14,7 +15,6 @@
     "chatjs/plugins/mcp/connector-name.ts",
     "chatjs/plugins/mcp/db/encrypted-text.ts",
     "chatjs/plugins/mcp/db/mcp-connector-queries.ts",
-    "chatjs/plugins/mcp/db/mcp-oauth-lock.ts",
     "chatjs/plugins/mcp/db/mcp-oauth-queries.ts",
     "chatjs/plugins/mcp/db/mcp-queries.ts",
     "chatjs/plugins/mcp/db/mcp-schema.ts",

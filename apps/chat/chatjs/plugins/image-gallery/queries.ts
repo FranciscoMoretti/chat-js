@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm";
-import type { ImageArtifact } from "@/chatjs/integrations/artifacts/images";
+import type { ImageArtifact } from "@/chatjs/shared/artifacts/images";
 import { db } from "@/lib/db/client";
 import { withOwnedBranch } from "@/lib/db/owned-branches";
 import { ownedChatBranches } from "@/lib/db/owned-chats";

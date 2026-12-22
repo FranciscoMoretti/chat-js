@@ -23,7 +23,7 @@ const verifyGatewayAndTool = (
   );
   expect(
     required(expected, "chatjs/tools/attach-workspace-file/renderer.tsx")
-  ).toContain('from "@/chatjs/integrations/artifacts/file-artifact-card"');
+  ).toContain('from "@/chatjs/shared/artifacts/file-artifact-card"');
 };
 
 const verifyPlugins = (expected: Readonly<Record<string, string>>): void => {
@@ -45,7 +45,11 @@ const verifyEnvironmentBoundaries = (
 ): void => {
   for (const [file, reader] of [
     ["chatjs/plugins/mcp/setup.ts", "./validate-env"],
-    ["chatjs/plugins/mcp/db/mcp-oauth-lock.ts", "@/lib/db/runtime-client"],
+    [
+      "chatjs/plugins/mcp/oauth/mcp-oauth-provider.ts",
+      "@/chatjs/shared/postgres/lock",
+    ],
+    ["chatjs/shared/postgres/lock.ts", "@/lib/db/runtime-client"],
     ["lib/db/runtime-client.ts", "./env-schema"],
   ] as const) {
     expect(required(expected, file)).toContain(`from "${reader}"`);

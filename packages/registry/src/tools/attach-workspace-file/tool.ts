@@ -1,5 +1,5 @@
 import { defineTool, toolOutput } from "eve/tools";
-import { withConversationFile } from "@/chatjs/integrations/chat/generated-files";
+import { withConversationFile } from "@/chatjs/shared/chat/generated-files";
 import { attachConversationFile } from "./attach-conversation-file";
 import {
   attachWorkspaceFileInput,

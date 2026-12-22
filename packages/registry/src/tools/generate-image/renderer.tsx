@@ -1,5 +1,5 @@
 "use client";
-import { ImageActions } from "@/chatjs/integrations/artifacts/image-actions";
+import { ImageActions } from "@/chatjs/shared/artifacts/image-actions";
 import { FileViewerActions } from "@/integrations/files/slots";
 import React from "react";
 import { generateImageInput, generateImageResult } from "./schemas";

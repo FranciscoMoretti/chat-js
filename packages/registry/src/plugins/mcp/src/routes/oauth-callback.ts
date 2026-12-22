@@ -1,5 +1,5 @@
 import { getAccountUserId } from "@/lib/account-session";
-import { MissingCredentialsError } from "@/chatjs/integrations/setup/required-credentials";
+import { MissingCredentialsError } from "@/chatjs/shared/setup/required-credentials";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";

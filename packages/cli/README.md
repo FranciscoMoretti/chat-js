@@ -98,7 +98,7 @@ Migrate callers together with primitives. Base UI menu actions use `onClick` and
 
 This CLI candidate pins new apps to `@chat-js/registry@0.2.0-beta.17`. Matching registry builds provide the root Base UI namespace plus `/base/{name}.json`, `/radix/{name}.json`, and `/ui-sdk/{name}.json`. Create selects the namespace for the app’s base. Subsequent `add` and `sync` use that namespace and verify compatibility with the app’s native style.
 
-Plugins require descriptor contract version 3. UI-specific plugins and version 2 tools declare a matching `uiBase: "base"` or `uiBase: "radix"`. A mismatch stops installation. For an earlier plugin, install its current registry source or update its descriptor and entry modules together. Existing applications are not automatically migrated between libraries: changing `components.json` or a registry URL alone is insufficient. Keep the compatible registry namespace until migrating primitives and callers together. The release workflow publishes the registry and CLI under `beta` and promotes the CLI to `latest` after verifying the published pair on `main`.
+Plugins require descriptor contract version 4. UI-specific plugins and version 2 tools declare a matching `uiBase: "base"` or `uiBase: "radix"`. A mismatch stops installation. For an earlier plugin, install its current registry source or update its descriptor and entry modules together. Existing applications are not automatically migrated between libraries: changing `components.json` or a registry URL alone is insufficient. Keep the compatible registry namespace until migrating primitives and callers together. The release workflow publishes the registry and CLI under `beta` and promotes the CLI to `latest` after verifying the published pair on `main`.
 
 Run `bun --cwd packages/cli test:native-create` to generate a real standalone preset app with uploads, OpenRouter, S3 and Vercel Sandbox, verify native preset resolution and add/sync preservation, then typecheck the result. Set `CHATJS_KEEP_NATIVE_FIXTURE=1` to retain the generated app and logs. This check needs network access but no gateway or storage credentials.
 
@@ -153,11 +153,11 @@ Start with an installed plugin under `chatjs/plugins/<id>/`. Its `plugin.json` r
 
 | File at the plugin root | Contribution |
 | --- | --- |
-| `app-ui.ts`, `layout-ui.ts` | Named `appUi` or `layoutUi` exports targeting app-owned slots |
-| `router.ts` | Named tRPC `router` export |
+| `app-ui.ts`, `layout-ui.ts` | Default exports targeting app-owned slots |
+| `router.ts` | Default export of a namespaced tRPC router |
 | `conversation/lifecycle.ts` | Default export with conversation lifecycle handlers |
 | `cleanup.ts`, `instrumentation.ts` | Default cleanup task or startup function |
-| `configuration-schema.ts` | Named `configSchema` export |
+| `configuration-schema.ts` | Default export of a Zod schema |
 | `conversation/turn-models.ts`, `conversation/submit.ts`, `conversation/create.ts` | Exclusive chat model picker, submission or creation behavior |
 | `auth/provider.ts`, `auth/form.tsx`, `auth/sign-out.ts`, `auth/signed-out.tsx` | Authentication and signed-out behavior |
 | `navigation.ts`, `billing.ts`, `conversation/uploads.ts`, `conversation/model-visibility.ts` | Exclusive behavior for each integration |

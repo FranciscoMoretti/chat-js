@@ -1,7 +1,4 @@
-export { TurnModelPicker } from "../single-model-picker";
-export {
-  selectedModelIds,
-  editSelection,
-  operationModelSelection,
-  PendingResponseCards,
-} from "@/lib/eve/default-turn-models";
+import type { TurnModelContribution } from "@/chatjs/core/chat/turn-model-picker";
+import { TurnModelPicker } from "../single-model-picker";
+
+export default { TurnModelPicker } satisfies TurnModelContribution;

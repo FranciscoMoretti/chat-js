@@ -1,16 +1,16 @@
-import { readSessionBody } from "@/chatjs/integrations/chat/session-operations";
+import { readSessionBody } from "@/chatjs/shared/chat/session-operations";
 import {
   createGuestRuntimeSession,
   bindGuestRuntimeSession,
 } from "@/chatjs/plugins/guest-chat/guest-queries";
-import { sessionRequestIpHash } from "@/chatjs/integrations/chat/session-address";
+import { sessionRequestIpHash } from "@/chatjs/shared/chat/session-address";
 import { GUEST_POLICY } from "@/chatjs/plugins/guest-chat/guest-policy";
 import {
   issueGuestCredential,
   newGuestClaims,
 } from "@/chatjs/plugins/guest-chat/guest-credential";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-import { prepareBrowserSession } from "@/chatjs/integrations/chat/scoped-sessions";
+import { prepareBrowserSession } from "@/chatjs/shared/chat/scoped-sessions";
 import { loadEveModelDefinition } from "@/lib/eve/model-selection";
 
 import { z } from "zod";

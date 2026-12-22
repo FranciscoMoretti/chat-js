@@ -5,8 +5,8 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { run } from "./run-command";
 
-const manifest = (requiresHost: string, itemName: string) =>
-  `export default ${JSON.stringify({ title: "Pulse", id: "pulse", kind: "plugin", requiresHost, itemName })};`;
+const manifest = (requiresApp: string, itemName: string) =>
+  `export default ${JSON.stringify({ title: "Pulse", id: "pulse", kind: "plugin", requiresApp, itemName })};`;
 
 export const verifyBoardExtensions = async (
   root: string,
@@ -20,16 +20,16 @@ export const verifyBoardExtensions = async (
     mkdir(chat, { recursive: true }),
     mkdir(path.join(board, "adapters/agent/hooks"), { recursive: true }),
   ]);
-  const valid = 'export const appUi = {id:"pulse", slots:[]};';
+  const valid = 'export default {id:"pulse", slots:[]};';
   await Promise.all([
     writeFile(
       path.join(dir, "registry.json"),
       JSON.stringify({ name: "studio", homepage: "https://studio.example" })
     ),
-    writeFile(path.join(chat, "../item.ts"), manifest("conversation", "pulse")),
+    writeFile(path.join(chat, "../item.ts"), manifest("chat", "pulse")),
     writeFile(path.join(chat, "app-ui.ts"), valid),
     writeFile(path.join(board, "../item.ts"), manifest("board", "pulse-board")),
-    writeFile(path.join(board, "app-ui.ts"), "export const appUi = 42;"),
+    writeFile(path.join(board, "app-ui.ts"), "export default 42;"),
     writeFile(
       path.join(board, "adapters/agent/hooks/pulse.ts"),
       'import {defineHook} from "eve/hooks"; export default defineHook({events:{"turn.started"(){console.log("external-pulse-hook")}}});'
@@ -65,7 +65,7 @@ export const verifyBoardExtensions = async (
   expect(sync()).not.toContain("could not find <");
   const initial = await readFile(registration, "utf-8");
   const hook = path.join(cwd, "agent/hooks/pulse.ts");
-  await rejects(check("pulse"), /requires the conversation host/u);
+  await rejects(check("pulse"), /requires the chat app/u);
   await rejects(check("pulse-board"), /TS2322/u);
   await writeFile(path.join(board, "app-ui.ts"), valid);
   await check("pulse-board");

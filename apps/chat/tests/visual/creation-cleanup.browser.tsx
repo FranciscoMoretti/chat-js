@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 
 import { Plugins } from "@/chatjs/core/ui/slots";
-import { appUi as parallelResponses } from "@/chatjs/plugins/parallel-responses/app-ui";
+import parallelResponses from "@/chatjs/plugins/parallel-responses/app-ui";
 import type { EveComposer } from "@/components/eve/eve-composer";
 import { NewConversation } from "@/components/eve/new-conversation";
 import {

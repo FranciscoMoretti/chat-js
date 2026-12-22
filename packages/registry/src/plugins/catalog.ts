@@ -1,3 +1,4 @@
+import { slackDeliveryItem } from "./slack-delivery/manifest";
 import { boardReactionsItem } from "./reactions/manifest";
 import { boardDeviceNotificationsItem } from "./device-notifications/manifest";
 import { streamdownMathItem } from "./streamdown-math/manifest";
@@ -42,6 +43,7 @@ export const pluginItems = [
   searchItem,
   boardSearchItem,
   boardReactionsItem,
+  slackDeliveryItem,
   boardDeviceNotificationsItem,
   desktopItem,
   creditsItem,

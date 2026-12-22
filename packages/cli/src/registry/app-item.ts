@@ -1,3 +1,4 @@
+import { dependencyBatches } from "../../../registry/installation-graph";
 import { applications } from "../../../registry/applications";
 import type { Application } from "../../../registry/define-application";
 import { pluginDefinitionSchema } from "../../../registry/metadata";
@@ -44,27 +45,67 @@ export const readAppItem = async (
     ].some((list) => (list?.length ?? 0) > 0)
   ) {
     throw new Error(
-      `Plugin selector ${source} must be a metadata-only registry:item. Move files and dependencies into its integrations.`
+      `Plugin selector ${source} must be a metadata-only registry:item. Move files and dependencies into its app implementations.`
     );
   }
   const target: Application = app ?? (await installedApplication(cwd));
-  const host = target.plugins?.host;
-  if (host === undefined || !Object.hasOwn(selector.integrations, host)) {
+  const appId = target.selection.shape.kind.value;
+  if (!target.plugins || !Object.hasOwn(selector.apps, appId)) {
     throw new Error(
       `Plugin ${selector.id} has no integration for ${target.label}.`
     );
   }
-  const address = siblingAddress(source, selector.integrations[host]);
+  const address = siblingAddress(source, selector.apps[appId]);
   const concrete = await readItem(address, cwd);
   const definition = pluginDefinitionSchema.safeParse(concrete.meta?.chatjs);
   if (
     !definition.success ||
     definition.data.id !== selector.id ||
-    definition.data.requiresHost !== host
+    definition.data.requiresApp !== appId
   ) {
     throw new Error(
-      `${address} must provide plugin ${selector.id} with requiresHost "${host}".`
+      `${address} must provide plugin ${selector.id} with requiresApp "${appId}".`
     );
   }
   return concrete;
+};
+
+type AppItem = Awaited<ReturnType<typeof readAppItem>>;
+
+// Validate fetched metadata before following any of its dependencies. A pinned
+// upgrade prerequisite can stop expansion and use the installed graph instead.
+export const readAppItems = async (
+  sources: readonly string[],
+  cwd: string,
+  options: {
+    app?: Application;
+    items?: Map<string, AppItem>;
+    inspect?: (source: string, item: AppItem) => boolean;
+  } = {}
+) => {
+  const items = options.items ?? new Map<string, AppItem>();
+  const dependencies = new Map<string, readonly string[]>();
+  for (const batch of dependencyBatches(
+    sources,
+    (source) => dependencies.get(source) ?? []
+  )) {
+    // oxlint-disable-next-line no-await-in-loop -- The next level is declared in these payloads.
+    const resolved = await Promise.all(
+      batch.map(
+        async (source) =>
+          items.get(source) ?? (await readAppItem(source, cwd, options.app))
+      )
+    );
+    for (const [index, item] of resolved.entries()) {
+      const source = batch[index];
+      if (items.has(source)) {
+        continue;
+      }
+      items.set(source, item);
+      if (options.inspect?.(source, item) !== false) {
+        dependencies.set(source, item.registryDependencies ?? []);
+      }
+    }
+  }
+  return items;
 };

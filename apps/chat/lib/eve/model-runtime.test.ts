@@ -32,7 +32,7 @@ const title = await load("chatjs/plugins/ai-titles/generate-title.ts");
 assert.equal(typeof title.suggestTitle, "function");
 const suggestions = await load("chatjs/plugins/followup-suggestions/generate-suggestions.ts");
 assert.equal(typeof suggestions.generateEveFollowupSuggestions, "function");
-const media = await load("chatjs/integrations/media/tool-models.ts");
+const media = await load("chatjs/shared/media/tool-models.ts");
 assert.equal(media.eveToolModelProvider.createLanguageModel("test/media").modelId, "test/media");
 const agent = await load("agent/agent.ts");
 assert.ok(agent.default);

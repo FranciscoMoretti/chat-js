@@ -45,4 +45,4 @@ const searchProcedures = {
     ),
 };
 
-export const router = createTRPCRouter({ search: searchProcedures });
+export default createTRPCRouter({ search: searchProcedures });

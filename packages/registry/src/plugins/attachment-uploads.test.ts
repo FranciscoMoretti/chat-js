@@ -14,7 +14,7 @@ await mock.module("browser-image-compression", () => ({
   default: compression,
 }));
 const { processFilesForUpload } =
-  await import("./attachment-uploads/integrations/conversation/upload-prep");
+  await import("./attachment-uploads/apps/chat/upload-prep");
 
 const options = {
   acceptedTypes: { "application/pdf": [".pdf"], "image/png": [".png"] },

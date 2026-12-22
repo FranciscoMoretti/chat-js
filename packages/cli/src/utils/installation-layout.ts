@@ -1,6 +1,7 @@
 import { lstat, readdir } from "node:fs/promises";
 import path from "node:path";
 import { optionalFile } from "./installation-files";
+import { projectIdentity } from "./installed-app";
 import { preflight } from "./preflight";
 
 const exists = async (file: string): Promise<boolean> => {
@@ -19,9 +20,9 @@ const exists = async (file: string): Promise<boolean> => {
 export const assertCurrentInstallationLayout = async (
   cwd: string
 ): Promise<void> => {
-  // An installed starter must have a native project at the same root as its recipe.
+  // An installed starter must have a native project at the project root.
   // Otherwise an adapter could be written and reported active outside EVE discovery.
-  if (await exists(path.join(cwd, "chatjs/agent-recipe.json"))) {
+  if (await projectIdentity(cwd)) {
     const entry = "agent/agent.ts";
     await preflight(cwd, [entry]);
     if (!(await exists(path.join(cwd, entry)))) {
@@ -137,7 +138,7 @@ export const assertCurrentInstallationLayout = async (
     )
   ) {
     throw new Error(
-      `Legacy ChatJS installation layout detected: ${legacy.join(", ")}. Compare your app with a fresh starter. Adopt createCreationHandler in lib/conversations/single-creation.ts and createTurnSubmitter in lib/conversations/single-turn.ts. Update plugin lifecycle contributions, rename chat-ui.ts (chatUi) to app-ui.ts (appUi) and use installed-app-ui in the UI provider. Remove the obsolete generated files listed above and run chat-js sync. Existing files were not changed.`
+      `Legacy ChatJS installation layout detected: ${legacy.join(", ")}. Compare your app with a fresh starter. Adopt createCreationHandler in lib/conversations/single-creation.ts and createTurnSubmitter in lib/conversations/single-turn.ts. Update plugin lifecycle contributions, rename chat-ui.ts (chatUi) to app-ui.ts (default export) and use installed-app-ui in the UI provider. Remove the obsolete generated files listed above and run chat-js sync. Existing files were not changed.`
     );
   }
   if (legacy.length > 0) {

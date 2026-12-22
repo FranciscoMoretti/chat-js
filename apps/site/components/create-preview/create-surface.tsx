@@ -11,12 +11,7 @@ import { useInstallation } from "./installation-provider";
 
 import { interfaceLabel } from "@/components/create-interfaces";
 import { WorkerPreview } from "./worker-workspace";
-import {
-  galleryPreviewScene,
-  galleryPlugin,
-  hasVisualPreview,
-  previewScenes,
-} from "./preview-capabilities";
+import { previewFor, visibleScenes } from "./preview-capabilities";
 import {
   Tabs,
   TabsContent,
@@ -92,6 +87,7 @@ const PreviewToolbar = ({
   readonly setGuest?: (guest: boolean) => void;
 }) => {
   const { ui } = useInstallation();
+  const preview = previewFor(ui);
   return (
     <header className="builder-stage-head">
       {setGuest ? (
@@ -117,14 +113,12 @@ const PreviewToolbar = ({
       ) : (
         <div className="builder-stage-label">
           <Monitor size={16} />
-          {hasVisualPreview(ui)
-            ? `${interfaceLabel(ui)} preview`
-            : "Worker preview"}
+          {preview ? `${interfaceLabel(ui)} preview` : "Worker preview"}
         </div>
       )}
       {children}
       <div className="preview-actions">
-        {hasVisualPreview(ui) && <PreviewTools />}
+        {preview && <PreviewTools />}
         <Button
           size="icon"
           variant="ghost"
@@ -142,31 +136,23 @@ const PreviewToolbar = ({
   );
 };
 
-const shortTitles: Readonly<Record<string, string>> = {
-  "preview-02": "Chat",
-  "preview-tools": "Tools",
-};
-const library = { name: galleryPreviewScene, title: "Library" };
-
 export const CreateSurface = () => {
   const [params, setParams] = useDesignSystemSearchParams();
   const { resolution, ui, activeSelection } = useInstallation();
   const { folded, setFolded, guest, setGuest, guestEnabled, supported } =
     usePreviewControls();
-  const plugins = resolution?.selection.plugins;
-  const galleryEnabled =
-    ui === "chat" && plugins?.includes(galleryPlugin) === true;
+  const preview = previewFor(ui);
   const stage = {
     className: "builder-stage create-stage",
     "data-folded": folded,
     "aria-label": "Application preview",
   };
-  if (!hasVisualPreview(ui) || !supported) {
+  if (!preview || !supported) {
     return (
       <main {...stage}>
         <PreviewToolbar folded={folded} setFolded={setFolded} />
         <div className="builder-surface">
-          {hasVisualPreview(ui) ? (
+          {preview ? (
             <div
               role="alert"
               className="flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-2 overflow-y-auto rounded-2xl border p-2 text-center sm:gap-4 sm:p-6"
@@ -194,12 +180,12 @@ export const CreateSurface = () => {
     );
   }
   const desktop =
-    ui === "board" &&
+    preview.desktopFrame === true &&
     params.size <= 100 &&
     activeSelection?.targets?.includes("electron") === true;
-  const scenes = previewScenes[ui];
-  const items = galleryEnabled ? [...scenes, library] : scenes;
-  const item = items.find(({ name }) => name === params.item) ?? scenes[0];
+  const items = visibleScenes(preview, resolution?.selection.plugins ?? []);
+  const item =
+    items.find(({ name }) => name === params.item) ?? preview.scenes[0];
   return (
     <Tabs
       render={<main {...stage} />}
@@ -222,7 +208,7 @@ export const CreateSurface = () => {
           className="preview-scenes"
           data-guest={guest}
         >
-          {items.map(({ name, title }) => (
+          {items.map(({ name, title, shortTitle }) => (
             <TabsTrigger
               value={name}
               key={name}
@@ -230,7 +216,7 @@ export const CreateSurface = () => {
               className="cursor-pointer"
             >
               <span className="scene-long">{title}</span>
-              <span className="scene-short">{shortTitles[name] ?? title}</span>
+              <span className="scene-short">{shortTitle ?? title}</span>
             </TabsTrigger>
           ))}
         </TabsList>
@@ -250,13 +236,13 @@ export const CreateSurface = () => {
               <span className="size-2.5 rounded-full bg-[#fdbc40]" />
               <span className="size-2.5 rounded-full bg-[#34c749]" />
             </span>
-            Board
+            {interfaceLabel(ui)}
           </header>
         )}
         <Preview
-          ui={ui}
+          scenes={preview.scenes}
+          enabled={items}
           item={item.name}
-          galleryEnabled={galleryEnabled}
           guest={guest}
         />
       </TabsContent>

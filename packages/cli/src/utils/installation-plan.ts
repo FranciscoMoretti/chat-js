@@ -1,7 +1,12 @@
-import { validatePluginContributions } from "./plugin-contributions";
+import type { RegistryItem } from "shadcn/schema";
+import { validatePluginContributions } from "../../../registry/plugin-contributions";
 import { sandboxIssue } from "../../../registry/infrastructure";
 import { resolveProject } from "../../../registry/project-plan";
-import { pluginIssue, pluginHost } from "../../../registry/applications";
+import {
+  pluginIssue,
+  defaultPlugins,
+  registryToolIssue,
+} from "../../../registry/applications";
 import { installedApp } from "./installed-app";
 import { hasPluginEntry } from "../../../registry/plugin-entry";
 import { resolveItemPayload } from "#cli/registry/resolved-items";
@@ -20,7 +25,7 @@ import type { GatewayDefinition } from "../../../registry/src/gateways/definitio
 
 import { gatewayDefinitionSchema } from "../../../registry/src/gateways/definition";
 
-import { readAppItem } from "#cli/registry/app-item";
+import { readAppItems } from "#cli/registry/app-item";
 import { itemAddress } from "#cli/registry/shadcn";
 
 import type { InstallationSelection } from "../../../registry/installation";
@@ -74,8 +79,7 @@ export const planInstallation = async (
   const { distribution, descriptor: host } = resolveProject(selection);
   const installed = options.fresh === true ? [] : await readInstalledTools(cwd);
   const expected = new Map<string, ToolDefinition>();
-  const sources = new Set<string>();
-  const items = new Map<string, ReturnType<typeof readAppItem>>();
+
   const plugins = new Map<string, PluginDefinition>();
   const prerequisites = new Map<string, string>();
   const providers = new Map<string, string>();
@@ -97,16 +101,49 @@ export const planInstallation = async (
     }
     providers.set(definition.kind, definition.id);
   };
-  const visit = async (source: string, kind?: string): Promise<void> => {
-    const pending = items.get(source) ?? readAppItem(source, cwd, host);
-    items.set(source, pending);
-    const item = await pending;
+  const roots = [
+    ...(options.items ?? []).map((source) => ({
+      source: itemAddress(source, "tool"),
+      kind: undefined,
+    })),
+    ...distribution.tools.map((source) => ({
+      source: itemAddress(source, "tool"),
+      kind: options.requireToolKind === true ? "tool" : undefined,
+    })),
+    ...distribution.plugins.map((source) => ({
+      source: itemAddress(source, "tool"),
+      kind: "plugin",
+    })),
+  ];
+  if (selection.gateway !== undefined) {
+    roots.push({
+      source: itemAddress(selection.gateway, "gateway"),
+      kind: "gateway",
+    });
+  }
+  if (selection.sandbox !== undefined) {
+    roots.push({
+      source: itemAddress(selection.sandbox, "sandbox"),
+      kind: "sandbox",
+    });
+  }
+  if (selection.storage) {
+    roots.push({
+      source: itemAddress(selection.storage.source, "storage"),
+      kind: "storage",
+    });
+  }
+  const inspect = (source: string, item: RegistryItem) => {
     const metadata: unknown = item.meta?.chatjs;
-    validateRequestedKind(source, kind, registryMetadataKind(metadata));
-    if (sources.has(source)) {
-      return;
+    for (const root of roots) {
+      if (root.source === source) {
+        validateRequestedKind(
+          source,
+          root.kind,
+          registryMetadataKind(metadata)
+        );
+      }
     }
-    sources.add(source);
     switch (registryMetadataKind(metadata)) {
       case "plugin": {
         const definition = pluginDefinitionSchema.parse(metadata);
@@ -117,7 +154,7 @@ export const planInstallation = async (
           definition.id !== options.upgrade
         ) {
           prerequisites.set(source, definition.id);
-          return;
+          return false;
         }
         const issue = pluginIssue(host, definition);
         if (issue !== undefined) {
@@ -137,10 +174,9 @@ export const planInstallation = async (
       }
       case "tool": {
         const definition = toolDefinitionSchema.parse(metadata);
-        if (!pluginHost(host).conversation) {
-          throw new Error(
-            `${host.label} requires native EVE tools. Use --eve-item.`
-          );
+        const issue = registryToolIssue(host);
+        if (issue !== undefined) {
+          throw new Error(issue);
         }
         const previous = expected.get(definition.id);
         if (
@@ -176,38 +212,14 @@ export const planInstallation = async (
         break;
       }
     }
-    await Promise.all(
-      (item.registryDependencies ?? []).map(
-        async (dependency): Promise<void> => {
-          await visit(dependency);
-        }
-      )
-    );
+    return true;
   };
-  await Promise.all([
-    ...(options.items ?? []).map(async (source) => {
-      await visit(itemAddress(source, "tool"));
-    }),
-    ...distribution.tools.map(async (source): Promise<void> => {
-      await visit(
-        itemAddress(source, "tool"),
-        options.requireToolKind === true ? "tool" : undefined
-      );
-    }),
-    ...distribution.plugins.map(async (source): Promise<void> => {
-      await visit(itemAddress(source, "tool"), "plugin");
-    }),
-    ...(typeof selection.gateway === "string" && selection.gateway !== ""
-      ? [visit(itemAddress(selection.gateway, "gateway"), "gateway")]
-      : []),
-    ...(selection.sandbox === undefined
-      ? []
-      : [visit(itemAddress(selection.sandbox, "sandbox"), "sandbox")]),
-  ]);
-  if (selection.storage) {
-    await visit(itemAddress(selection.storage.source, "storage"), "storage");
-  }
-  const picker = pluginHost(host).defaults.find(isPickerPlugin);
+  const items = await readAppItems(
+    roots.map((root) => root.source),
+    cwd,
+    { app: host, inspect }
+  );
+  const picker = defaultPlugins(host).find(isPickerPlugin);
   if (
     options.useDefaultModelPicker === true &&
     picker !== undefined &&
@@ -216,7 +228,14 @@ export const planInstallation = async (
       hasPluginEntry(plugin, "conversation/turn-models.ts")
     )
   ) {
-    await visit(itemAddress(picker, "tool"), "plugin");
+    const source = itemAddress(picker, "tool");
+    roots.push({ source, kind: "plugin" });
+    await readAppItems([source], cwd, { app: host, items, inspect });
+    validateRequestedKind(
+      source,
+      "plugin",
+      registryMetadataKind(items.get(source)?.meta?.chatjs)
+    );
     selection.plugins.push(picker);
   }
   const providerChanges = await Promise.all(
@@ -327,15 +346,13 @@ export const planInstallation = async (
     ),
     expected: [...expected.values()],
     plugins: [...plugins.values()],
-    items: await Promise.all(items.values()),
+    items: [...items.values()],
     providerChanges,
     replacements,
     selection,
     sources: [...items.keys()],
-    resolvedItems: await Promise.all(
-      [...items].map(async ([source, item]) =>
-        resolveItemPayload(source, await item)
-      )
+    resolvedItems: [...items].map(([source, item]) =>
+      resolveItemPayload(source, item)
     ),
   };
   return plan;

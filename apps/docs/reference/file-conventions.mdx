@@ -5,6 +5,16 @@ description: "Find the paths and exports Next.js, EVE and the ChatJS CLI discove
 
 Paths start at the root of your generated project. **Identify the reader before you rename a file.** Next.js reads the web routes, EVE reads the worker entries and the ChatJS CLI reads installed descriptors. Each has a different discovery step.
 
+## Project identity
+
+The CLI reads `chatjs.app` in `package.json` before resolving installed plugins. Chat uses `"chat"`, Board uses `"board"` and an agent-only project uses `"none"`. Board also records its backend in `chatjs.backend`.
+
+```json
+{ "chatjs": { "app": "board", "backend": "postgres" } }
+```
+
+Keep this field with your project. The [recipe](/cli/create) records the original selection for replay. Removing it does not change how the CLI targets your application.
+
 ## Next.js routes
 
 Chat and Board use the App Router. Agent-only projects have no Next.js routes.
@@ -40,14 +50,18 @@ In a web app, `chatjs/plugins/<id>/plugin.json` describes the installed plugin a
 
 | Path relative to the plugin | Required export | Use |
 | --- | --- | --- |
-| `app-ui.ts` | `appUi` | Contribute to app UI slots. |
-| `layout-ui.ts` | `layoutUi` | Contribute to the global layout. |
-| `configuration-schema.ts` | `configSchema` | Validate this plugin's settings. |
+| `app-ui.ts` | `default` | Contribute to app UI slots. |
+| `layout-ui.ts` | `default` | Contribute to the global layout. |
+| `configuration-schema.ts` | `default` | Validate this plugin's settings. |
 | `conversation/lifecycle.ts` | `default` | Register Chat lifecycle callbacks. |
-| `conversation/turn-models.ts` | `TurnModelPicker`, `PendingResponseCards`, `editSelection`, `operationModelSelection`, `selectedModelIds` | Provide Chat's model picker. |
-| `router.ts` | `router` | Contribute a Chat tRPC router. |
+| `conversation/turn-models.ts` | `default` | Provide Chat's model picker. |
+| `router.ts` | `default` | Contribute a Chat tRPC router. |
 
 See [all plugin entries](/reference/plugin-api#entry-points) for exact exports, application support, ordering and exclusive contributions. A plugin can also install a Next.js route or EVE hook. Its location determines who loads it. Its descriptor records which plugin supplied it.
+
+## Setup validation
+
+List `validate-env.ts` in the plugin descriptor to check credential formats during [setup](/cli/setup) and `bun run check-env`. Default-export a synchronous function that receives the environment and returns an array of messages. Return an empty array on success. The check runs after the declared environment requirements pass. Include only safe instructions in messages, never credential values.
 
 ## ChatJS tool entries
 
@@ -61,6 +75,8 @@ Keep the execution code separate from the renderer. See [Tool runtime](/referenc
 | --- | --- |
 | `app.config.ts` and `agent.config.ts` | Starter modules import these settings. Preserve the named and default exports your starter uses. |
 | `integrations/chat/slots.tsx` and `integrations/board/slots.tsx` | Application code imports and renders the slots. Plugins bind contributions to the same slot definitions. |
+| `chatjs/shared/` | Plugins and tools import optional helpers from registry dependencies. The CLI installs a shared file once and keeps it while any consumer needs it. |
+| `chatjs/ui/` | Optional UI primitives follow the same dependency and removal rules. |
 | `chatjs/providers/` | The CLI installs selected provider implementations that the web project imports. |
 | `chatjs/generated/` | The CLI writes typed registrations. Edit their inputs, then run [sync](/cli/sync). |
 

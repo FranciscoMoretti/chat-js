@@ -9,7 +9,7 @@ const address = "@studio/studio-link";
 const root = `chatjs/plugins/${id}`;
 const shared = "chatjs/ui/studio-label.ts";
 const integrations = {
-  conversation: {
+  chat: {
     name: "studio-sidebar",
     slot: "SidebarSections",
     from: "chat",
@@ -41,8 +41,8 @@ const publisher = (version: string) => {
           chatjs: {
             kind: "plugin",
             id,
-            integrations: {
-              conversation: integrations.conversation.name,
+            apps: {
+              chat: integrations.chat.name,
               board: integrations.board.name,
             },
           },
@@ -63,13 +63,14 @@ const publisher = (version: string) => {
     const view = `${root}/${name}.ts`;
     const controls = host === "board";
     const settings = `${root}/settings.ts`;
+    const picker = `${root}/conversation/turn-models.ts`;
     const descriptor = {
-      contractVersion: 3,
+      contractVersion: 4,
       id,
       kind: "plugin",
       version,
-      requiresHost: host,
-      files: [appUi, view, ...(controls ? [settings] : [])],
+      requiresApp: host,
+      files: [appUi, view, controls ? settings : picker],
     };
     items.set(name, {
       name,
@@ -92,14 +93,23 @@ export const readSettings = async (request: Request) => {
 `
               ),
             ]
-          : []),
+          : [
+              source(
+                picker,
+                `import type { TurnModelContribution } from "@/chatjs/core/chat/turn-model-picker";
+export default {
+  TurnModelPicker: ({ value }) => "Studio " + value,
+} satisfies TurnModelContribution;
+`
+              ),
+            ]),
         source(
           appUi,
           `"use client";
 import { definePlugin, slot as bind } from "@/chatjs/core/ui/slots";
 import { ${slot} as Location ${controls ? ", BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions, BoardThreadTitle, AgentReplyActions" : ""} } from "@/integrations/${from}/slots";
 import { Studio ${controls ? ", WorkspaceSearch" : ""} } from "./${name}";
-export const appUi = definePlugin({ id:"${id}", slots:[bind(Location,${controls ? "WorkspaceSearch" : "Studio"})${controls ? ",bind(BoardLiveEvents,Studio),bind(BoardNotificationControls,Studio),bind(BoardMessageActions,Studio),bind(BoardDeliveryControls,Studio),bind(BoardAttachmentControls,Studio),bind(BoardChannelActions,Studio),bind(BoardThreadTitle,Studio),bind(AgentReplyActions,Studio)" : ""}] });
+export default definePlugin({ id:"${id}", slots:[bind(Location,${controls ? "WorkspaceSearch" : "Studio"})${controls ? ",bind(BoardLiveEvents,Studio),bind(BoardNotificationControls,Studio),bind(BoardMessageActions,Studio),bind(BoardDeliveryControls,Studio),bind(BoardAttachmentControls,Studio),bind(BoardChannelActions,Studio),bind(BoardThreadTitle,Studio),bind(AgentReplyActions,Studio)" : ""}] });
 `
         ),
         source(
@@ -216,6 +226,15 @@ import { StudioMount } from "./components/studio-mount";
 import { createElement as h } from "react";
 import { strictEqual } from "node:assert";
 ${threadSlots}
+${
+  host === "chat"
+    ? `
+import { TurnModelPicker, selectedModelIds } from "./chatjs/generated/installed-turn-models";
+strictEqual(renderToStaticMarkup(h(TurnModelPicker, { value: "test", onChange() {} })), "${version === undefined ? "" : "Studio test"}");
+strictEqual(selectedModelIds("test").join(), "test");
+`
+    : ""
+}
 strictEqual(renderToStaticMarkup(h(Plugins,{plugins:installedAppPlugins},h(StudioMount,{channelPrefix:"workspace/"}))), '<nav aria-label="Studio">${output}${host === "board" && version !== undefined ? "workspace/" : ""}</nav>');
 `,
       ]);
@@ -247,7 +266,7 @@ strictEqual(renderToStaticMarkup(h(Plugins,{plugins:installedAppPlugins},h(Studi
 };
 
 export const testExternalPlugin = (directory: string, cliEntry: string) => {
-  it.each(["conversation", "board"] as const)(
+  it.each(["chat", "board"] as const)(
     "external plugin follows the %s host across customization, upgrade, removal and reinstall",
     async (host) => {
       const name = `external-${host}`;

@@ -1,3 +1,4 @@
+import type { InactiveSettings } from "../../../registry/project-configuration";
 import { log } from "@clack/prompts";
 import type { Option } from "@clack/prompts";
 import { back, choose, chooseMany, promptValue } from "#cli/helpers/prompts";
@@ -8,6 +9,9 @@ import { installationCatalog } from "../../../registry/installation-catalog";
 import type { InstallationSelection } from "../../../registry/installation";
 import { toolDefinitionSchema } from "../../../registry/metadata";
 import {
+  agentModelId,
+  agentReasoningLevels,
+  modelIdIssue,
   defaultAgentConfiguration,
   eveDefaultToolIds,
 } from "../../../registry/agent-configuration";
@@ -22,7 +26,7 @@ import {
   agentPresets,
   applyAgentPreset,
 } from "../../../registry/agent-presets";
-import { applications, pluginHost } from "../../../registry/applications";
+import { applications } from "../../../registry/applications";
 import { projectChannelIds } from "../../../registry/project-channels";
 
 import {
@@ -31,9 +35,6 @@ import {
   portableModules,
   resolveAgentCapabilities,
 } from "../../../registry/agent-capabilities";
-
-export const selectedBoardCapabilities = (selection: InstallationSelection) =>
-  resolveAgentCapabilities("board", selection).selected;
 
 const editLocalCapabilities = async (selection: InstallationSelection) => {
   const app = selection.app?.kind ?? "chat";
@@ -321,12 +322,12 @@ const editAgentTools = async (
   cwd: string,
   getCatalog: () => ReturnType<typeof loadEveCatalog>
 ): Promise<void> => {
-  const host = pluginHost(applications[selection.app?.kind ?? "chat"]);
+  const { registryTools } = applications[selection.app?.kind ?? "chat"];
 
   for (;;) {
     /* eslint-disable no-await-in-loop -- Tools returns here after each edit. */
     const action = await choose("Tools", [
-      ...(host.conversation
+      ...(registryTools
         ? [{ value: "app", label: createCatalog.tool.label }]
         : []),
       {
@@ -334,7 +335,7 @@ const editAgentTools = async (
         label: "Tools, skills and instructions",
       },
       { value: "eve", label: "More EVE tools" },
-      ...(host.conversation
+      ...(registryTools
         ? [{ value: "media", label: "External media tool" }]
         : []),
       back,
@@ -363,9 +364,33 @@ const editAgentTools = async (
   }
 };
 
+const editModel = async (selection: InstallationSelection) => {
+  const agent = selection.agent ?? defaultAgentConfiguration;
+  const model = await promptValue(
+    "Model ID (leave blank for the default)",
+    agent.model,
+    (value) =>
+      !value.trim() || agentModelId.safeParse(value).success
+        ? undefined
+        : modelIdIssue
+  );
+  if (model === undefined) {
+    return;
+  }
+  const effort = await choose(
+    "Reasoning effort",
+    [...agentReasoningLevels.map((value) => ({ value, label: value })), back],
+    agent.reasoning
+  );
+  const reasoning = agentReasoningLevels.find((value) => value === effort);
+  if (reasoning !== undefined) {
+    selection.agent = { ...agent, model: model || undefined, reasoning };
+  }
+};
 export const editAgent = async (
   selection: InstallationSelection,
-  cwd: string
+  cwd: string,
+  inactive: InactiveSettings = {}
 ): Promise<void> => {
   const categories = [
     ...Object.entries(eveCategories).map(([value, label]) => ({
@@ -384,9 +409,10 @@ export const editAgent = async (
     const section = await choose("What would you like to configure in Agent?", [
       { value: "preset", label: "Apply an agent preset" },
       ...categories,
-      ...(selection.app?.kind === "none"
-        ? []
-        : [{ value: "gateway", label: createCatalog.gateway.label }]),
+      { value: "model", label: "Model and reasoning" },
+      ...(applications[selection.app?.kind ?? "chat"].web
+        ? [{ value: "gateway", label: createCatalog.gateway.label }]
+        : []),
       { value: "address", label: "Manage capabilities by address" },
       back,
     ]);
@@ -428,8 +454,10 @@ export const editAgent = async (
           channels.includes(channel)
         );
       }
+    } else if (section === "model") {
+      await editModel(selection);
     } else if (section === "gateway") {
-      await editGateway(selection, cwd);
+      await editGateway(selection, cwd, inactive);
     } else if (section === "address") {
       await editEveAddresses(selection);
     } else if (section === "tool") {

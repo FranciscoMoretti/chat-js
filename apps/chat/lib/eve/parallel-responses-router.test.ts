@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { router } from "@/chatjs/plugins/parallel-responses/router";
+import router from "@/chatjs/plugins/parallel-responses/router";
 
 const mocks = vi.hoisted(() => ({
   after: vi.fn<(callback: () => void | Promise<void>) => void>(),

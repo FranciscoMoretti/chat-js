@@ -96,7 +96,7 @@ beforeAll(async () => {
 }, DATABASE_SETUP_TIMEOUT_MS);
 it("maintenance pages across owners and skips unbound rows without duplicates", async () => {
   const { scanBoundConversations } =
-    await import("@/chatjs/integrations/chat/conversation-maintenance");
+    await import("@/chatjs/shared/chat/conversation-maintenance");
   await postgres.query(
     `insert into "EveConversation" ("workspaceId",id,"chatId","ownerId","firstMessage","operationId","sessionId",state)
     select $1, gen_random_uuid(), $1,'alice','',gen_random_uuid(),'scan-' || i,case when i=51 then 'deleting' else 'bound' end from generate_series(1,51) i`,

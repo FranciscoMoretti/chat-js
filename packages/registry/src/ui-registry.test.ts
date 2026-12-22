@@ -9,7 +9,7 @@ import { pluginDefinitionSchema, toolDefinitionSchema } from "../metadata";
 import { registryItemForUi } from "../ui-registry";
 
 test.each([
-  "search-conversation",
+  "search-chat",
   "search-board",
   "sharing",
   "projects",
@@ -61,7 +61,7 @@ test.each(uiBases)(
       expect(
         schema.parse({
           ...definition,
-          contractVersion: definition.kind === "plugin" ? 3 : 2,
+          contractVersion: definition.kind === "plugin" ? 4 : 2,
           uiBase: base,
         }).uiBase
       ).toBe(base);

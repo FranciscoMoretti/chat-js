@@ -3,7 +3,7 @@ import type {
   DiscoveryResult,
 } from "@/chatjs/plugins/mcp/oauth/cache";
 import { MCP_NAME_MAX_LENGTH, generateMcpNameId } from "./connector-name";
-import { MissingCredentialsError } from "@/chatjs/integrations/setup/required-credentials";
+import { MissingCredentialsError } from "@/chatjs/shared/setup/required-credentials";
 import { TRPCError } from "@trpc/server";
 import { assertUrlIsSafeToFetch } from "guarded-fetch";
 import { z } from "zod";
@@ -844,4 +844,4 @@ const mcpProcedures = {
     ),
 };
 
-export const router = createTRPCRouter({ mcp: mcpProcedures });
+export default createTRPCRouter({ mcp: mcpProcedures });

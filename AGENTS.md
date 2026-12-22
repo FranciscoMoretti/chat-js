@@ -9,7 +9,11 @@
 
 ## Plugin architecture
 
+- Prefer file conventions for discovery, typed slots for contributions and direct imports for documented APIs. Before adding a mechanism, explain which requirement those three cannot meet. A generated app should be understandable without reading the CLI.
+- Default-export one contribution per plugin entry. Group related operations on that contribution and keep single-model defaults in Chat. Keep app variants under `apps/<app>/` inside their plugin. Use `requiresApp` for app-specific contracts and `requiresCapabilities` for portable slots. Declare optional UI dependencies through the same plugin installation path.
+
 - Use [Conventions, Slots and APIs](apps/docs/core/composition.mdx) when designing integrations. Conventions identify the files and exports a runtime discovers. Slots are typed places where the app invokes plugin contributions. APIs are documented operations that plugins call.
+- Keep application-owned mounts in `integrations/`. Install reusable registry dependencies under `chatjs/shared/` or `chatjs/ui/` only with their consumers.
 - Keep slot implementations native to their runtime. Use React bindings for UI, typed callbacks or providers on the server, and EVE hooks in the worker. Specify how many contributions a slot accepts, how they combine, and what happens on absence or failure. Keep transaction and access rules explicit.
 - Built-in plugins must use the same documented integration points available to third-party authors. Apply this rule to installation, registration, and runtime behavior.
 - When a plugin needs a new integration point, extend and document the shared contract. Avoid special cases keyed to a built-in plugin ID or imports of private app code.

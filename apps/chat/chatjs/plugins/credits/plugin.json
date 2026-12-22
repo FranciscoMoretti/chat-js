@@ -1,8 +1,9 @@
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "uiBase": "base",
   "id": "credits",
   "kind": "plugin",
+  "requiresApp": "chat",
   "files": [
     "chatjs/plugins/credits/app-ui.ts",
     "chatjs/plugins/credits/balance.tsx",

@@ -14,4 +14,4 @@ const creditsProcedures = {
   ),
 };
 
-export const router = createTRPCRouter({ credits: creditsProcedures });
+export default createTRPCRouter({ credits: creditsProcedures });

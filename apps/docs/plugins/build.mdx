@@ -22,7 +22,7 @@ Use [conventions, slots and APIs](/core/composition) to decide what to add.
 
 | Concept | For this plugin |
 | --- | --- |
-| Convention | Export `appUi` from `src/app-ui.ts` so the CLI can register the [entry](/reference/plugin-api#entry-points). |
+| Convention | Default-export your UI contribution from `src/app-ui.ts` so the CLI can register the [entry](/reference/plugin-api#entry-points). |
 | Slot | Contribute to `SidebarActions`. The app chooses where and how to render your link. |
 | API | Call the `render` function the app passes to your component. A static link needs no server calls. |
 
@@ -34,7 +34,7 @@ For a server slot such as `afterCreate`, ship `src/conversation/lifecycle.ts` an
 
 ## Choose the app
 
-Set `requiresHost` to `conversation` because the component uses a Chat sidebar slot. The ID matches the directory and the UI registration. See the [plugin item API](/reference/registry/plugin) for dependencies and compatibility options.
+Set `requiresApp` to `chat` because the component uses a Chat sidebar slot. The ID matches the directory and the UI registration. See the [plugin item API](/reference/registry/plugin) for dependencies and compatibility options.
 
 ```ts title="plugins/docs-link/item.ts"
 import { definePluginItem } from "@chat-js/registry";
@@ -43,13 +43,13 @@ export default definePluginItem({
   id: "docs-link",
   title: "Documentation link",
   dependencies: ["lucide-react"],
-  requiresHost: "conversation",
+  requiresApp: "chat",
 });
 ```
 
 ## Add the link
 
-Edit the label and destination in `app-ui.ts`. The plugin supplies a link. The application renders it with its own navigation, styling and mobile behavior. Keep the named `appUi` export.
+Edit the label and destination in `app-ui.ts`. The plugin supplies a link. The application renders it with its own navigation, styling and mobile behavior. Keep the default export.
 
 ```ts title="plugins/docs-link/src/app-ui.ts"
 "use client";
@@ -58,7 +58,7 @@ import { BookOpen } from "lucide-react";
 import { definePlugin, slot } from "@/chatjs/core/ui/slots";
 import { SidebarActions } from "@/integrations/chat/slots";
 
-export const appUi = definePlugin({
+export default definePlugin({
   id: "docs-link",
   slots: [
     slot(SidebarActions, ({ render }) =>
@@ -105,7 +105,7 @@ import { definePlugin, slot } from "@/chatjs/core/ui/slots";
 import { FileViewerActions } from "@/integrations/files/slots";
 import { ImageViewerAction } from "./viewer-action";
 
-export const appUi = definePlugin({
+export default definePlugin({
   id: "image-viewer",
   slots: [slot(FileViewerActions, ImageViewerAction)],
 });
@@ -187,7 +187,7 @@ import { ThreadSearch } from "@/integrations/board/slots";
 import { definePlugin, slot } from "@/chatjs/core/ui/slots";
 import { BoardSearch } from "./board-search";
 
-export const appUi = definePlugin({
+export default definePlugin({
   id: "search",
   slots: [slot(ThreadSearch, BoardSearch)],
 });
@@ -214,8 +214,8 @@ To offer one address for different implementations, publish a metadata-only `reg
     "chatjs": {
       "kind": "plugin",
       "id": "search",
-      "integrations": {
-        "conversation": "search-conversation",
+      "apps": {
+        "chat": "search-chat",
         "board": "search-board"
       }
     }
@@ -223,24 +223,25 @@ To offer one address for different implementations, publish a metadata-only `reg
 }
 ```
 
-Each key is the host interface the app exposes. Each value is a sibling item name in the same registry. Use lowercase IDs starting with a letter. Keep paths, URLs, files and dependencies out of the selector.
+Each key is an application ID. Each value is a sibling item name in the same registry. Use lowercase IDs starting with a letter. Keep paths, URLs, files and dependencies out of the selector.
 
-For example, with `@studio` configured in `components.json`, `chat-js add @studio/search` resolves to `@studio/search-conversation` in Chat and `@studio/search-board` in Board. You can also provide an HTTPS URL ending in `/search.json`. The CLI reads the sibling JSON file in that directory. A local file path works for an individual implementation.
+For example, with `@studio` configured in `components.json`, `chat-js add @studio/search` resolves to `@studio/search-chat` in Chat and `@studio/search-board` in Board. You can also provide an HTTPS URL ending in `/search.json`. The CLI reads the sibling JSON file in that directory. A local file path works for an individual implementation.
 
-Both implementations declare `id: "search"`, `kind: "plugin"`, `contractVersion: 3` and an explicit `requiresHost` matching their key. Put each implementation's own `files`, `plugin.json` and dependencies on that item. The CLI checks the selected ID and host before installation. It pins the concrete payload for recipe replay. List the concrete items in your registry index for Create to discover their metadata. Create does not run third-party code in its preview.
+Both implementations declare `id: "search"`, `kind: "plugin"`, `contractVersion: 4` and an explicit `requiresApp` matching their key. Put each implementation's own `files`, `plugin.json` and dependencies on that item. The CLI checks the plugin ID and application before installation. It pins the concrete payload for recipe replay. List the concrete items in your registry index for Create to discover their metadata. Create does not run third-party code in its preview.
 
 ### Describe a concrete item
 
-With [`definePluginItem`](/reference/registry/plugin#options), give each implementation a distinct `itemName` and the same `id`. For example, set `itemName: "search-board"`, `id: "search"` and `requiresHost: "board"` in `plugins/search-board/item.ts`. The builder generates the descriptor and metadata for that implementation.
+With [`definePluginItem`](/reference/registry/plugin#options), give each implementation a distinct `itemName` and the same `id`. For example, set `itemName: "search-board"`, `id: "search"` and `requiresApp: "board"` in `plugins/search-board/item.ts`. The builder generates the descriptor and metadata for that implementation.
 
 This excerpt from the MCP descriptor shows how the file list registers the server entry point.
 
 ```json
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "uiBase": "base",
   "id": "mcp",
   "kind": "plugin",
+  "requiresApp": "chat",
   "files": ["chatjs/plugins/mcp/router.ts", "chatjs/plugins/mcp/app-ui.ts"]
 }
 ```

@@ -1,4 +1,10 @@
-import { databaseProviders, hostingTargets } from "./infrastructure";
+import { hasAppPlugins, supportsDesktop } from "./applications";
+import type { Application } from "./define-application";
+import {
+  databaseProviders,
+  hostingTargets,
+  resolveInfrastructure,
+} from "./infrastructure";
 import { z } from "zod";
 import { projectChannelIds } from "./project-channels";
 import {
@@ -27,6 +33,16 @@ export const createSections = [
 ] as const;
 
 type Section = (typeof createSections)[number]["value"];
+
+export const supportsCreateSection = (host: Application, section: Section) => {
+  if (section === "platforms") {
+    return supportsDesktop(host);
+  }
+  if (section === "plugins") {
+    return hasAppPlugins(host);
+  }
+  return host.web || section === "agent" || section === "setup";
+};
 
 type RegistryKind = NonNullable<InstallationCatalogItem["definition"]>["kind"];
 
@@ -96,13 +112,6 @@ export const createCatalog = {
     kind: "single",
     schema: z.enum(["local", "postgres"]),
     description: "Self-hosted standalone workflow storage (local or postgres).",
-  },
-  boardBackend: {
-    section: "setup",
-    label: "Board backend",
-    kind: "single",
-    schema: z.enum(["managed", "postgres"]),
-    description: "Board service (managed or postgres).",
   },
   gateway: {
     add: "flag",
@@ -263,9 +272,6 @@ export const createCatalog = {
 } as const satisfies Record<string, Field>;
 
 export type CreateFieldKey = keyof typeof createCatalog;
-export const createFlag = (key: CreateFieldKey): string =>
-  `--${key.replaceAll(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)}`;
-
 export const commonStorageIds: readonly SupportedStorageId[] = [
   "memory",
   "fs",
@@ -328,3 +334,26 @@ export const registryChoices = (
         ]
       : []
   );
+
+// Apply starter defaults only to new selections. Imported presets retain their
+// explicit choices, including memory storage or an omitted provider.
+export const defaultProviders = (
+  selection: Pick<InstallationSelection, "app" | "hosting">
+) => {
+  const plan = resolveInfrastructure(selection);
+  return {
+    gateway: plan.web ? createCatalog.gateway.defaultValue : undefined,
+    sandbox: plan.sandbox
+      ? createCatalog.sandboxProvider.defaultValue
+      : undefined,
+    storage:
+      plan.storage === undefined
+        ? undefined
+        : {
+            source: plan.selfHosted
+              ? "fs"
+              : createCatalog.storageProvider.defaultValue,
+            options: {},
+          },
+  };
+};

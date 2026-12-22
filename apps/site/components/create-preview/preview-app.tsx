@@ -1,23 +1,11 @@
 "use client";
 
-import { ChatPreview } from "./chat-preview";
 import { usePreviewDesignSystem } from "./design-system-context";
-import { BoardPreview } from "./board-preview";
-import type { PreviewApplication } from "./preview-capabilities";
-import type { ComponentType } from "react";
 import { previewApplication } from "./preview-capabilities";
-import { PreviewModelPreference } from "./preview-runtime";
 import { PreviewUiLibraryContext } from "./preview-ui-library";
 import { isUiBase } from "../../../../packages/registry/ui-bases";
 
-const previews = {
-  chat: () => (
-    <PreviewModelPreference>
-      <ChatPreview />
-    </PreviewModelPreference>
-  ),
-  board: BoardPreview,
-} satisfies Record<PreviewApplication, ComponentType>;
+import { previews } from "./previews.generated";
 
 export const PreviewApp = () => {
   const [{ item, base }] = usePreviewDesignSystem();

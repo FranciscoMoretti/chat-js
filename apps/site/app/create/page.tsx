@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { CreateConfigurator } from "@/components/create-configurator";
 import { registryItems } from "../../../../packages/registry/registry-items";
 import { storageItems } from "../../../../packages/registry/src/storage/items";
-import { installationCatalog } from "../../../../packages/registry/installation-catalog";
+import { previewCatalog } from "../../components/create-preview/preview-catalog";
 
 export const metadata: Metadata = {
   title: "Create your ChatJS app",
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 const CreatePage = () => (
   <ViewTransition name="section-page" default="none" share="section-fade">
     <CreateConfigurator
-      catalog={installationCatalog([...registryItems, ...storageItems])}
+      catalog={previewCatalog([...registryItems, ...storageItems])}
     />
   </ViewTransition>
 );

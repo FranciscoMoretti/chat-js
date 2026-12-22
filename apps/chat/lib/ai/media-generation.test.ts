@@ -1,11 +1,11 @@
 import { expect, test, vi } from "vitest";
-import { withMediaGeneration } from "@/chatjs/integrations/media/media-generation";
+import { withMediaGeneration } from "@/chatjs/shared/media/media-generation";
 
-vi.mock("@/chatjs/integrations/chat/generated-files", () => ({
+vi.mock("@/chatjs/shared/chat/generated-files", () => ({
   eveGeneratedFileUploader: () =>
     vi.fn().mockRejectedValue(new Error("storage credentials")),
 }));
-vi.mock("@/chatjs/integrations/media/tool-models", () => ({
+vi.mock("@/chatjs/shared/media/tool-models", () => ({
   eveToolModelProvider: {},
 }));
 vi.mock("@/lib/ai/model-catalog", () => ({

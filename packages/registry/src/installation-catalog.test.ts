@@ -224,7 +224,7 @@ const externalPlugin = (
     dependencies,
     definition: {
       id,
-      contractVersion: 3,
+      contractVersion: 4,
       kind: "plugin",
       files: [],
       requiresPlugins,
@@ -241,7 +241,17 @@ test("external plugin dependencies resolve to item URLs rather than shared displ
   };
   const resolve = (item: InstallationCatalogItem) =>
     resolveInstallationSelection(input, [...catalog, old, latest, item]);
-  const sameRegistry = resolve(dependent);
+  // A required ID never authorizes installing an item from a registry.
+  const undeclared = resolve(dependent);
+  expect(undeclared.issues).toEqual([
+    "workflow requires installed plugin: foundation",
+  ]);
+  expect(undeclared.exportable).toBeNull();
+  expect(undeclared.selection.plugins).toEqual(input.plugins);
+  const sameRegistry = resolve({
+    ...dependent,
+    dependencies: ["https://registries.example/v2/foundation.json"],
+  });
   expect(sameRegistry.issues).toEqual([]);
   expect(sameRegistry.selection.plugins).toEqual([
     "https://registries.example/v2/workflow.json",

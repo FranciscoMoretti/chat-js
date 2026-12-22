@@ -17,6 +17,12 @@ Chat and Board resolve model IDs through the [installed gateway](/gateways/overv
 
 Chat uses the first configured default in that order. If it is unavailable, Chat falls back to the first eligible standard model, then the first remaining variant. [Guest Chat](/plugins/guest-chat) has a separate fixed model in `chatjs/plugins/guest-chat/guest-policy.ts`. Check it when switching gateways.
 
+## Switching gateways during setup
+
+Create and the interactive CLI remember your model ID, picker list and compaction model for each gateway while you edit. When you choose a new gateway, it starts with its own defaults. Switch back to restore your earlier choices. Only the active gateway’s settings go into the generated project.
+
+If you restrict model access, review the eligible models for the new gateway before generating your app. An empty picker list allows the full gateway catalog.
+
 ## Web project configuration
 
 In Chat or Board, edit the `ai` block of the default export in `agent.config.ts`. Keep the named `agentOptions` export and your existing tool settings. This example shows the default export for a Chat app using Vercel AI Gateway.
@@ -57,9 +63,9 @@ If the worker reports an unavailable model, [check discovery and credentials](/g
 
 Chat can restrict model access for signed-in conversations, even without a picker. Board and standalone agents do not read `webModels`.
 
-To offer a specific set of models to signed-in users, set the properties inside the existing typed `webModels` declaration in `integrations/chat/models.ts`.
+To offer a specific set of models to signed-in users, set the properties inside the existing typed `webModels` declaration in `integrations/models.ts`.
 
-```ts title="integrations/chat/models.ts"
+```ts title="integrations/models.ts"
 export const webModels: {
   readonly model?: string;
   readonly modelIds?: readonly string[];

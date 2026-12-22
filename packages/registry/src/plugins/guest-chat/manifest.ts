@@ -13,6 +13,7 @@ export const guestChatItem = definePluginItem(
     dependencies: ["ai", "drizzle-orm", "zod"],
   },
   {
+    requiresApp: "chat",
     uiBase: "base",
     databaseSchemas: ["chatjs/plugins/guest-chat/guest-schema.ts"],
     sessionAuthenticator: "chatjs-disposable-guest",

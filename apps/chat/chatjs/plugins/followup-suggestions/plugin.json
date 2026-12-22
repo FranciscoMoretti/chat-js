@@ -1,9 +1,9 @@
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "uiBase": "base",
   "id": "followup-suggestions",
   "kind": "plugin",
-  "requiresHost": "conversation",
+  "requiresApp": "chat",
   "files": [
     "agent/hooks/followup-suggestions.ts",
     "chatjs/plugins/followup-suggestions/app-ui.ts",

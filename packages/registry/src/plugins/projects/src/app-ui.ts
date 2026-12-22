@@ -11,7 +11,7 @@ import {
   ProjectBreadcrumb,
 } from "./ui/chat-contributions";
 
-export const appUi = definePlugin({
+export default definePlugin({
   id: "projects",
   slots: [
     slot(SidebarSections, ProjectsSidebar),

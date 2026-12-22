@@ -61,9 +61,15 @@ export const renderAgentConfiguration = (
 export const writeAgentConfiguration = async (
   cwd: string,
   input: unknown,
-  aiSource?: string,
-  postgres = false,
-  modelPicker = aiSource !== undefined
+  {
+    aiSource,
+    postgres = false,
+    modelPicker = false,
+  }: {
+    aiSource?: string;
+    postgres?: boolean;
+    modelPicker?: boolean;
+  } = {}
 ): Promise<void> => {
   const { source, modelIds, disabledDefaultTools } = renderAgentConfiguration(
     input,
@@ -79,9 +85,9 @@ export const writeAgentConfiguration = async (
     modelIds !== undefined && modelIds.length > 0
       ? `modelIds: ${JSON.stringify(modelIds)}`
       : "";
-  await mkdir(path.join(cwd, "integrations/chat"), { recursive: true });
+  await mkdir(path.join(cwd, "integrations"), { recursive: true });
   await writeFile(
-    path.join(cwd, "integrations/chat/models.ts"),
+    path.join(cwd, "integrations/models.ts"),
     `/** Omit modelIds to use the gateway catalog. */
 export const webModels: { readonly model?: string; readonly modelIds?: readonly string[] } = {${picker}};
 `

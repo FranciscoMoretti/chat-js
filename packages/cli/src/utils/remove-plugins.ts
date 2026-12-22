@@ -48,7 +48,7 @@ const formatRetainedSchemas = async (cwd: string): Promise<void> => {
   );
 };
 
-const sharedSource = /^chatjs\/(?:ui|integrations)\/.+\.tsx?$/u;
+const sharedSource = /^chatjs\/(?:ui|shared)\/.+\.tsx?$/u;
 
 // Only retire unchanged registry files whose last importer is being removed.
 // A local use, a retained schema or another feature keeps its whole dependency chain.

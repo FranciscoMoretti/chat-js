@@ -3,7 +3,7 @@ import {
   ELECTRON_AUTH_CALLBACK_PATH,
   ELECTRON_AUTH_CLIENT_ID,
   ELECTRON_AUTH_COOKIE_PREFIX,
-} from "@/chatjs/integrations/chat/electron-protocol";
+} from "@/chatjs/shared/chat/electron-protocol";
 import {
   ELECTRON_APP_SCHEME,
   ELECTRON_TRUSTED_ORIGINS,

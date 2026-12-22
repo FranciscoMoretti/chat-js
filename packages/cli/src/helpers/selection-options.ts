@@ -1,4 +1,4 @@
-import type { CreateFieldKey } from "../../../registry/create-catalog";
+import { applications } from "../../../registry/applications";
 import { Command } from "commander";
 import { z } from "zod";
 import {
@@ -6,10 +6,22 @@ import {
   removeFlagKeys,
   createCatalog,
   createFieldKeys,
-  createFlag,
 } from "../../../registry/create-catalog";
 
-type Fields = typeof createCatalog;
+// App-specific flags stay at the CLI boundary. Read the choices from the starter.
+const fields = {
+  ...createCatalog,
+  boardBackend: {
+    kind: "single",
+    schema: applications.board.selection.shape.backend.unwrap(),
+    description: "Board service (managed or postgres).",
+  },
+} as const;
+type Fields = typeof fields;
+export const createFlag = (key: keyof Fields): string =>
+  `--${key.replaceAll(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)}`;
+
+const createKeys = [...createFieldKeys, "boardBackend"] as const;
 export type CreateSelectionFlags = {
   readonly [K in keyof Fields]?: z.output<Fields[K]["schema"]>;
 };
@@ -22,14 +34,14 @@ export type AddSelectionFlags = Pick<
 // Absent flags must never override an installed provider or a create preset.
 const parseSelectionFlags = (
   options: Readonly<Record<string, unknown>>,
-  keys: readonly CreateFieldKey[]
+  keys: readonly (keyof Fields)[]
 ): CreateSelectionFlags => {
   const parsed = Object.fromEntries(
     keys.flatMap((key) => {
       if (options[key] === undefined) {
         return [];
       }
-      const result = createCatalog[key].schema.safeParse(options[key]);
+      const result = fields[key].schema.safeParse(options[key]);
       if (!result.success) {
         throw new Error(`${createFlag(key)}\n${z.prettifyError(result.error)}`);
       }
@@ -40,20 +52,20 @@ const parseSelectionFlags = (
 };
 
 export const parseCreateFlags = (options: Readonly<Record<string, unknown>>) =>
-  parseSelectionFlags(options, createFieldKeys);
+  parseSelectionFlags(options, createKeys);
 export const parseAddFlags = (
   options: Readonly<Record<string, unknown>>
 ): AddSelectionFlags => parseSelectionFlags(options, addFlagKeys);
 
 const selectionKeys = {
-  create: createFieldKeys,
+  create: createKeys,
   add: addFlagKeys,
   remove: removeFlagKeys,
 };
 export const selectionCommand = (name: keyof typeof selectionKeys): Command => {
   const command = new Command(name);
   for (const key of selectionKeys[name]) {
-    const field = createCatalog[key];
+    const field = fields[key];
     const flag = createFlag(key);
     const description = "help" in field ? field.help : field.description;
     const help = name === "remove" ? createCatalog.plugin.remove : description;

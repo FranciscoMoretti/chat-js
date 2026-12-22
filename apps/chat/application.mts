@@ -4,9 +4,9 @@ export const application = defineWebApplication("chat", {
   label: "Chat",
   plugins: {
     capabilities: ["file-viewer-actions", "markdown", "desktop"],
-    host: "conversation",
     defaults: ["model-picker"],
   },
   reports: "account",
+  registryTools: true,
   modelPicker: true,
 });

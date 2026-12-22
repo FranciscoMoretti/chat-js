@@ -3,7 +3,7 @@ import { definePluginItem } from "../define-item";
 export const aiTitlesItem = definePluginItem({
   name: "ai-titles",
   preview: "sample",
-  integration: "conversation",
+  app: "chat",
   description: "Automatically name new chats with AI",
 });
 
@@ -11,7 +11,7 @@ export const boardTitlesItem = definePluginItem(
   {
     name: "ai-titles",
     preview: "sample",
-    integration: "board",
+    app: "board",
     boardPreview: "title",
     dependencies: ["@tanstack/react-query", "drizzle-orm"],
     title: "AI titles",

@@ -1,6 +1,6 @@
 import nodePath from "node:path";
 import type { SandboxSession } from "eve/sandbox";
-import type { FileUploader } from "@/lib/file-storage";
+import type { FileUploader } from "@/chatjs/shared/chat/generated-files";
 import type { z } from "zod";
 import type { attachWorkspaceFileInput } from "./schemas";
 import {

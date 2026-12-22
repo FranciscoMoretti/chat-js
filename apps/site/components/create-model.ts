@@ -16,35 +16,18 @@ import {
 } from "../../../packages/registry/installation";
 import type { InstallationSelection } from "../../../packages/registry/installation";
 
-import { createCatalog } from "../../../packages/registry/create-catalog";
+import { defaultProviders } from "../../../packages/registry/create-catalog";
 
 export const startingInstallation = installationSelectionSchema.parse({
   auth: defaultAuthProviders,
   plugins: [...applications.chat.plugins.defaults],
-  sandbox: createCatalog.sandboxProvider.defaultValue,
-  gateway: createCatalog.gateway.defaultValue,
-  storage: { source: createCatalog.storageProvider.defaultValue },
+  ...defaultProviders({}),
 });
 
 const quoteArgument = (value: string): string =>
   /^[a-zA-Z0-9_./:@=-]+$/u.test(value)
     ? value
     : `'${value.replaceAll("'", "'\\''")}'`;
-
-export const agentOnlySelection = (
-  selection: Readonly<InstallationSelection> | null,
-  channels: NonNullable<InstallationSelection["channels"]>[number][]
-): InstallationSelection => ({
-  app: { kind: "none" },
-  hosting: selection?.hosting,
-  channels,
-  agent: selection?.agent,
-  eve: selection?.eve,
-  eveRegistries: selection?.eveRegistries,
-  registrySources: selection?.registrySources,
-  plugins: [],
-  tools: [],
-});
 
 export const agentOnlyCommand = (selection: InstallationSelection): string =>
   [

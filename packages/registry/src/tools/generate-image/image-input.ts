@@ -1,5 +1,5 @@
 import type { FileUIPart } from "ai";
-import type { MediaGeneration } from "@/chatjs/integrations/media/media-generation";
+import type { MediaGeneration } from "@/chatjs/shared/media/media-generation";
 import { getBaseUrl } from "@/lib/url";
 import { keyFromFileUrl } from "@/lib/file-url";
 

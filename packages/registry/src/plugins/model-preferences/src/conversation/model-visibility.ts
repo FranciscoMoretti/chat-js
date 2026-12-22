@@ -6,7 +6,7 @@ import { useSession } from "@/providers/session-provider";
 import { useTRPC } from "@/trpc/react";
 import { applyModelPreferences } from "../apply-model-preferences";
 
-export const useModelVisibility = (
+const useModelVisibility = (
   defaults: ReadonlySet<string>
 ): ReadonlySet<string> => {
   const trpc = useTRPC();
@@ -24,3 +24,5 @@ export const useModelVisibility = (
     [authenticated, defaults, preferences]
   );
 };
+
+export default useModelVisibility;

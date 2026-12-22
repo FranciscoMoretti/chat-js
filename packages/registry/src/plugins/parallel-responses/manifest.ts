@@ -26,6 +26,7 @@ export const parallelResponsesItem = definePluginItem(
     ],
   },
   {
+    requiresApp: "chat",
     uiBase: "base",
     databaseSchemas: [
       "chatjs/plugins/parallel-responses/response-group-schema.ts",

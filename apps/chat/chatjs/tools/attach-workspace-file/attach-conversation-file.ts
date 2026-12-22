@@ -3,7 +3,7 @@ import type { z } from "zod";
 import {
   authorizeConversationFileAccess,
   eveGeneratedFileUploader,
-} from "@/chatjs/integrations/chat/generated-files";
+} from "@/chatjs/shared/chat/generated-files";
 import { attachSandboxFile } from "./attach";
 import type { attachWorkspaceFileInput } from "./schemas";
 

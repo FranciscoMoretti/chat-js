@@ -11,6 +11,12 @@ Use [registry check with a target](/registry/create#check-an-installed-app) agai
 
 Call `authorizeBoard(request)` before reading any workspace data. Return a denial response unchanged. Pass the resulting member to `readBoardThread(member, rootId)`. Only the server can establish the member, current thread and agent identity. For a delayed write call `await member.revalidate()` and return any denial. Read the thread again to check the current revision. This check does not consume a second write allowance.
 
+In Chat, use `ChatLoadingShell` as a Suspense fallback for conversation pages. The app owns the fallback layout. On the server, `localCleanupAvailable()` reports whether development cleanup can run with local app and workflow databases, a loopback worker and configured gateway credentials. Check it before starting a scheduler and again before each sweep. It grants no access to a session.
+
+Use the [plugin storage imports](#plugin-storage) only in server code. Import `db` in query modules, server actions, conversation lifecycle and project callbacks, or operator commands to work with your plugin's data. Use the transaction supplied by the app for writes within its transaction. For app-owned data, call the owner-scoped operations below. Only schema files may import core tables to declare foreign keys. Reference `user.id` for accounts and preserve the owner column for composite conversation keys.
+
+For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` and import `withPostgresLock` from `@/chatjs/shared/postgres/lock`. Pass a namespaced resource key, an async callback and an optional abort signal. A separate pool handles waiters with a 40-second lock timeout. Cancellation stops a pending lock request. Once the callback starts it finishes before the lock is released and cancellation is reported.
+
 ## Conversation access
 
 | Import from | Starter | Named exports |
@@ -57,7 +63,7 @@ Call `authorizeBoard(request)` before reading any workspace data. Return a denia
 | Import from | Starter | Named exports |
 | --- | --- | --- |
 | `@/lib/eve/account-branch` | Chat | `resolveAccountBranch` |
-| `@/lib/eve/default-turn-models` | Chat | `selectedModelIds`, `editSelection`, `operationModelSelection`, `PendingResponseCards` |
+| `@/lib/eve/local-deletion-available` | Chat | `localCleanupAvailable` |
 | `@/lib/eve/readiness` | Chat | `assertAgentConfigured` |
 | `@/lib/eve/session-identity` | Chat | `isAccountSession` |
 | `@/lib/eve/tool-image-context` | Chat tools | `readToolImages` |
@@ -101,6 +107,7 @@ Call `authorizeBoard(request)` before reading any workspace data. Return a denia
 | `@/components/auth-form-view` | Chat and Board | `AuthFormView` |
 | `@/components/auth-providers` | Chat and Board | `SocialAuthProviders` |
 | `@/components/chat-header-view` | Chat | `ChatHeaderView` |
+| `@/components/chat-loading-shell` | Chat | `ChatLoadingShell` |
 | `@/components/chat/chat-conversation` | Chat | `ChatConversation` |
 | `@/components/chat/chat-navigation` | Chat | `useActiveChatId` |
 | `@/components/chat/chat-welcome-view` | Chat | `ChatWelcomeView` |
@@ -125,3 +132,12 @@ Call `authorizeBoard(request)` before reading any workspace data. Return a denia
 | `@/integrations/chat/slots` | Chat | `SidebarActions`, `SidebarSections`, `ChatActions`, `ChatBreadcrumbs`, `ChatHeaderActions`, `MessageActions`, `MessageResponses`, `ChatSuggestions`, `ComposerAttachments`, `ComposerExtensions`, `SettingsLinks`, `ModelSettingsLink`, `MessageActionItem` |
 | `@/integrations/files/slots` | Chat and Board | `FileReference`, `FileViewerProps`, `FileViewerActions` |
 | `@/integrations/layout/slots` | Chat and Board | `LayoutEffects` |
+
+## Plugin storage
+
+| Import from       | Starter | Named exports                        |
+| ----------------- | ------- | ------------------------------------ |
+| `@/lib/db/client` | Chat    | `db`                                 |
+| `@/lib/db/schema` | Chat    | `user`, `eveChat`, `eveConversation` |
+| `@/lib/db/client` | Board   | `db`                                 |
+| `@/lib/db/schema` | Board   | `user`                               |

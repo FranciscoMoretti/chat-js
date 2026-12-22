@@ -3,7 +3,6 @@
 // ChatJS adaptation of upstream ProjectForm. Native dialog, field/toggle/tabs
 // structure is retained; ChatJS's existing installation selection replaces the
 // upstream framework/template choices because ChatJS owns its Next.js scaffold.
-import { catalogItemAddress } from "../../../../packages/registry/installation-catalog";
 import type { ConfigureSetup } from "./setup-guidance";
 import * as React from "react";
 import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
@@ -17,12 +16,7 @@ import { databaseChoices } from "../../../../packages/registry/infrastructure";
 import { isUiBase } from "../../../../packages/registry/ui-bases";
 import { encodeAppPreset } from "../../../../packages/registry/app-preset";
 import { createCommand } from "@/components/create-model";
-import {
-  boardBackendChoices,
-  hostingChoices,
-  managedBoardStorage,
-  interfaceLabel,
-} from "@/components/create-interfaces";
+import { hostingChoices, interfaceLabel } from "@/components/create-interfaces";
 import { useInstallation } from "@/components/create-preview/installation-provider";
 import {
   InstallationChecklist,
@@ -114,15 +108,15 @@ const useCreationOutput = (
   packageManager: PackageManager
 ) => {
   const presetCode = getPresetCode(params);
-  const { ui, activeSelection: installation } = useInstallation();
-  const useSharedSettings = ui !== "board";
+  const { exportable: installation } = useInstallation();
+
   const preset = decodePreset(presetCode);
   const { base } = params;
   const supported = params.template === "next" && isUiBase(base);
   const issues = useInstallationIssues();
-  const runner = useSharedSettings ? RUNNERS[packageManager] : RUNNERS.bun;
+  const runner = RUNNERS[packageManager];
   const command =
-    preset && installation && supported && issues.length === 0
+    preset && installation && supported
       ? createCommand(preset, base, installation, params).replace(
           /^bunx/u,
           runner
@@ -146,113 +140,54 @@ const SelectionSummary = ({
   appearancePreset: string;
 }>) => {
   const [params] = useDesignSystemSearchParams();
-  const {
-    resolution,
-    catalog,
-    ui,
-    boardModel,
-    boardGateway,
-    boardStorage,
-    boardBackend,
-    hostingTarget,
-    projectHosting,
-  } = useInstallation();
-  const useSharedSettings = ui !== "board";
-  const board = ui === "board";
+  const { resolution, ui, model } = useInstallation();
+  if (!resolution) {
+    return null;
+  }
+  const { infrastructure: plan, items, descriptor, selection } = resolution;
+  const provider = (kind: "gateway" | "storage" | "sandbox", source?: string) =>
+    items.find((item) => item.definition?.kind === kind)?.title ?? source;
+  const titles = (kind: "tool" | "plugin") =>
+    items
+      .filter((item) => item.definition?.kind === kind)
+      .map((item) => item.title)
+      .join(", ") || "None";
+  const rows = [
+    ["Primary UI", interfaceLabel(ui)],
+    ["Hosting", hostingChoices[plan.target].label],
+    [
+      `${descriptor.label} backend`,
+      plan.backendChoices.find((option) => option.value === plan.backend)
+        ?.label,
+    ],
+    [
+      "Database",
+      plan.database && `PostgreSQL · ${databaseChoices[plan.database].label}`,
+    ],
+    ["File storage", plan.includedStorage ?? provider("storage", plan.storage)],
+    ["Model gateway", provider("gateway", selection.gateway)],
+    ["Model ID", model || "Provider default"],
+    ["Appearance", `${params.style} · ${params.theme}`],
+    ["Plugins", descriptor.plugins ? titles("plugin") : undefined],
+    ["Tools", descriptor.registryTools ? titles("tool") : undefined],
+    [
+      "Sandbox",
+      plan.sandbox
+        ? (provider("sandbox", selection.sandbox) ?? "Automatic")
+        : undefined,
+    ],
+  ];
   return (
     <section aria-label="Selection summary" className="space-y-3 px-6 py-4">
       <h2 className="text-sm font-medium">Configuration</h2>
       <dl className="space-y-2 text-xs">
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">Primary UI</dt>
-          <dd>{interfaceLabel(ui)}</dd>
-        </div>
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">Hosting</dt>
-          <dd>{hostingChoices[hostingTarget].label}</dd>
-        </div>
-        {board && (
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Board backend</dt>
-            <dd>{boardBackendChoices[boardBackend].label}</dd>
-          </div>
-        )}
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">Database</dt>
-          <dd>
-            PostgreSQL ·{" "}
-            {databaseChoices[projectHosting?.database ?? "postgres"].label}
-          </dd>
-        </div>
-        {board && (
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">File storage</dt>
-            <dd>
-              {boardBackend === "managed"
-                ? managedBoardStorage
-                : boardStorage.title}
-            </dd>
-          </div>
-        )}
-        {board && (
-          <>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Model gateway</dt>
-              <dd>{boardGateway.title}</dd>
+        {rows.map(([label, value]) =>
+          value === undefined ? null : (
+            <div key={label} className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="max-w-[75%] text-right break-all">{value}</dd>
             </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Model ID</dt>
-              <dd className="min-w-0 text-right break-all">{boardModel}</dd>
-            </div>
-          </>
-        )}
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">Appearance</dt>
-          <dd className="capitalize">
-            {params.style} · {params.theme}
-          </dd>
-        </div>
-        {useSharedSettings && (
-          <>
-            {(["plugins", "tools"] as const).map((kind) => {
-              const titles =
-                resolution?.items
-                  .filter(
-                    (item) =>
-                      item.definition?.kind ===
-                      (kind === "plugins" ? "plugin" : "tool")
-                  )
-                  .map((item) => item.title) ?? [];
-              return (
-                <div key={kind} className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground capitalize">{kind}</dt>
-                  <dd className="max-w-[75%] text-right">
-                    {titles.length ? titles.join(", ") : "None"}
-                  </dd>
-                </div>
-              );
-            })}
-            {(["gateway", "storage", "sandbox"] as const).map((kind) => {
-              const source =
-                kind === "storage"
-                  ? (resolution?.selection.storage?.source ?? "memory")
-                  : resolution?.selection[kind];
-              return (
-                <div key={kind} className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground capitalize">
-                    {kind === "storage" ? "File storage" : kind}
-                  </dt>
-                  <dd className="text-right">
-                    {catalog.find(
-                      (item) =>
-                        item.definition?.kind === kind &&
-                        catalogItemAddress(item) === source
-                    )?.title ?? (kind === "sandbox" ? "Automatic" : "None")}
-                  </dd>
-                </div>
-              );
-            })}
-          </>
+          )
         )}
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground shrink-0">App preset</dt>
@@ -286,7 +221,7 @@ export const ProjectForm = ({
   readonly onConfigureSetup: ConfigureSetup;
 }) => {
   const { ui } = useInstallation();
-  const board = ui === "board";
+
   const [open, setOpen] = React.useState(false);
   const [params, setParams] = useDesignSystemSearchParams();
   const [packageManager, setPackageManager] =
@@ -424,9 +359,8 @@ export const ProjectForm = ({
                     role="alert"
                     className="text-destructive px-6 py-4 text-sm"
                   >
-                    {board
-                      ? "Choose Next.js with Base UI, Radix UI, or UI SDK to create Board."
-                      : "Choose Next.js with Base UI, Radix UI, or UI SDK to create ChatJS."}
+                    Choose Next.js with Base UI, Radix UI, or UI SDK to create{" "}
+                    {interfaceLabel(ui)}.
                   </p>
                 )}
                 <details className="group px-6 py-4">
@@ -463,7 +397,7 @@ export const ProjectForm = ({
               <div className="flex w-full min-w-0 flex-col gap-3">
                 {activeTab === "new-project" && (
                   <Tabs
-                    value={board ? "bun" : packageManager}
+                    value={packageManager}
                     onValueChange={(value) => {
                       const manager = PACKAGE_MANAGERS.find(
                         (item) => item === value
@@ -477,7 +411,7 @@ export const ProjectForm = ({
                   >
                     <div className="flex items-center gap-2 py-1 pr-1.5 pl-1">
                       <TabsList className="bg-transparent font-mono">
-                        {(board ? ["bun"] : PACKAGE_MANAGERS).map((manager) => (
+                        {PACKAGE_MANAGERS.map((manager) => (
                           <TabsTrigger key={manager} value={manager}>
                             {manager}
                           </TabsTrigger>

@@ -1,3 +1,6 @@
+import { dependencyBatches } from "./installation-graph";
+import { toolContributionIssues } from "./tool-contributions";
+import type { Application } from "./define-application";
 import { pluginSelector } from "./plugin-integrations";
 import { pluginRoutes } from "./plugin-entry";
 import { resolveInfrastructure } from "./infrastructure";
@@ -20,11 +23,11 @@ import { gatewayDefinitionSchema } from "./src/gateways/definition";
 import { sandboxDefinitionSchema } from "./sandbox-definition";
 import {
   pluginDefinitionSchema,
-  publicBoardPreviewSchema,
   storageDefinitionSchema,
   toolDefinitionSchema,
 } from "./metadata";
-import { applications, pluginIssue } from "./applications";
+import { validatePluginContributions } from "./plugin-contributions";
+import { applications, pluginIssue, registryToolIssue } from "./applications";
 import { installationSelectionSchema, targetPlugins } from "./installation";
 import type { InstallationSelection } from "./installation";
 
@@ -69,20 +72,6 @@ const parseDefinition = (input: unknown, name: string): Definition => {
   }
 };
 
-export const boardPreviewSchema = z.enum([
-  "image",
-  "video",
-  "spreadsheet",
-  ...publicBoardPreviewSchema.options,
-  "math",
-  "diagram",
-  "title",
-  "notification",
-]);
-export type BoardPreviewExample = z.infer<typeof boardPreviewSchema>;
-
-const previewMode = z.enum(["sample", "installed", "guest"]);
-
 export interface InstallationCatalogItem {
   name: string;
   address?: string;
@@ -93,8 +82,6 @@ export interface InstallationCatalogItem {
   description: string;
   dependencies: string[];
   icon?: CreateIcon;
-  preview?: z.infer<typeof previewMode>;
-  boardPreview?: BoardPreviewExample;
   definition?: Definition;
 }
 
@@ -106,8 +93,6 @@ export const installationCatalogItem = (
   >
 ): InstallationCatalogItem => ({
   ...(isCreateIcon(item.meta?.icon) ? { icon: item.meta.icon } : {}),
-  preview: previewMode.safeParse(item.meta?.preview).data,
-  boardPreview: boardPreviewSchema.safeParse(item.meta?.boardPreview).data,
   name: item.name,
   title:
     item.title ??
@@ -125,12 +110,13 @@ export const installationCatalogItem = (
       : parseDefinition(item.meta.chatjs, item.name),
 });
 
+export const installableItems = (items: readonly RegistryItem[]) =>
+  items.filter((item) => !pluginSelector(item.meta?.chatjs));
+
 export const installationCatalog = (
   items: readonly RegistryItem[]
 ): InstallationCatalogItem[] =>
-  items
-    .filter((item) => !pluginSelector(item.meta?.chatjs))
-    .map(installationCatalogItem);
+  installableItems(items).map(installationCatalogItem);
 
 export const catalogItemAddress = (item: InstallationCatalogItem): string =>
   item.address ?? item.definition?.id ?? item.name;
@@ -200,39 +186,6 @@ const providerIssues = (
   return issues;
 };
 
-const toolIssues = (definitions: readonly Definition[]): string[] => {
-  const issues: string[] = [];
-  const occupied = new Map<string, string>();
-  for (const definition of definitions) {
-    if (definition.kind !== "tool") {
-      continue;
-    }
-    for (const key of [definition.slot].filter(
-      (value) => value !== undefined
-    )) {
-      const previous = occupied.get(key);
-      if (previous !== undefined) {
-        issues.push(
-          `Choose only one ${key} provider: ${previous} or ${definition.id}.`
-        );
-      }
-      occupied.set(key, definition.id);
-    }
-    for (const required of definition.requiresTools) {
-      if (
-        !definitions.some(
-          (candidate) =>
-            candidate.kind === "tool" &&
-            (candidate.slot === required ||
-              candidate.tools.some((tool) => tool.toolExport === required))
-        )
-      ) {
-        issues.push(`${definition.id} requires tool ${required}.`);
-      }
-    }
-  }
-  return issues;
-};
 const storageIssues = (
   selection: Readonly<InstallationSelection>,
   storage: Definition | undefined
@@ -301,14 +254,51 @@ const requestedSelection = (input: Readonly<InstallationSelection>) => {
   }
   return requested;
 };
+const registryConflicts = (capabilities: InstallationCatalogItem[]) => {
+  const issues: string[] = [];
+  const installedIds = new Map<string, InstallationCatalogItem>();
+  for (const item of capabilities) {
+    const id = `${item.definition?.kind}:${item.definition?.id}`;
+    const previous = installedIds.get(id);
+    if (previous !== undefined) {
+      issues.push(
+        `Choose one registry for ${item.title} (${item.definition?.id}).`
+      );
+    }
+    installedIds.set(id, item);
+  }
+  return issues;
+};
+
+const itemIssue = (host: Application, definition: Definition | undefined) => {
+  if (definition?.kind === "plugin") {
+    return pluginIssue(host, definition);
+  }
+  return definition?.kind === "tool" ? registryToolIssue(host) : undefined;
+};
+
+const contributionIssues = (definitions: Definition[]) => {
+  try {
+    validatePluginContributions(
+      definitions.filter((item) => item.kind === "plugin")
+    );
+    return [];
+  } catch (error) {
+    return [
+      error instanceof Error ? error.message : "Invalid plugin contributions.",
+    ];
+  }
+};
+
 export const resolveInstallationSelection = (
   input: Readonly<InstallationSelection>,
   catalog: readonly InstallationCatalogItem[],
   options: { deferProvider?: (address: string) => boolean } = {}
 ) => {
   const requested = requestedSelection(input);
-  const selection = installationSelectionSchema.parse(requested);
-  const selected = new Map<string, InstallationCatalogItem>();
+  const selection = { ...requested };
+  const host = applications[requested.app?.kind ?? "chat"];
+  const roots: InstallationCatalogItem[] = [];
   const reasons: Record<string, string[]> = {};
   const issues = gatewayIssues(requested);
   const find = (source: string, kind: Definition["kind"]) =>
@@ -316,64 +306,27 @@ export const resolveInstallationSelection = (
       (item) =>
         item.definition?.kind === kind &&
         (item.definition.kind !== "plugin" ||
-          pluginIssue(
-            applications[requested.app?.kind ?? "chat"],
-            item.definition
-          ) === undefined) &&
+          pluginIssue(host, item.definition) === undefined) &&
         matchesCatalogItem(item, source)
     );
-  const visit = (item: InstallationCatalogItem, reason?: string): void => {
-    const key = catalogItemKey(item);
-    if (reason !== undefined) {
-      reasons[key] = [...new Set([...(reasons[key] ?? []), reason])];
+  const dependencies = (item: InstallationCatalogItem) => {
+    const issue = itemIssue(host, item.definition);
+    if (issue !== undefined) {
+      issues.push(issue);
     }
-    if (selected.has(key)) {
-      return;
-    }
-    selected.set(key, item);
-    if (item.definition?.kind === "plugin") {
-      const issue = pluginIssue(
-        applications[requested.app?.kind ?? "chat"],
-        item.definition
-      );
-      if (issue !== undefined) {
-        issues.push(issue);
-      }
-    }
-    for (const name of item.dependencies) {
-      const dependency = catalog.find(
-        (candidate) => catalogItemKey(candidate) === name
-      );
-      if (dependency) {
-        visit(dependency, item.title);
-      } else {
+    return item.dependencies.flatMap((name) => {
+      // A public selector such as @chatjs/search names a concrete app variant.
+      const dependency =
+        catalog.find((candidate) => catalogItemKey(candidate) === name) ??
+        find(name, "plugin");
+      if (!dependency) {
         issues.push(`${item.title} requires unavailable item ${name}.`);
+        return [];
       }
-    }
-    if (item.definition?.kind === "plugin") {
-      for (const id of item.definition.requiresPlugins ?? []) {
-        const dependency =
-          catalog.find(
-            (candidate) =>
-              item.dependencies.includes(catalogItemKey(candidate)) &&
-              candidate.definition?.kind === "plugin" &&
-              candidate.definition.id === id
-          ) ??
-          catalog.find(
-            (candidate) =>
-              item.registryUrl !== undefined &&
-              candidate.registryUrl === item.registryUrl &&
-              candidate.definition?.kind === "plugin" &&
-              candidate.definition.id === id
-          ) ??
-          find(id, "plugin");
-        if (dependency) {
-          visit(dependency, item.title);
-        } else {
-          issues.push(`${item.title} requires unavailable plugin ${id}.`);
-        }
-      }
-    }
+      const key = catalogItemKey(dependency);
+      reasons[key] = [...new Set([...(reasons[key] ?? []), item.title])];
+      return [dependency];
+    });
   };
   const choose = (source: string | undefined, kind: Definition["kind"]) => {
     if (source === undefined) {
@@ -381,7 +334,7 @@ export const resolveInstallationSelection = (
     }
     const item = find(source, kind);
     if (item) {
-      visit(item);
+      roots.push(item);
     } else {
       issues.push(`Unknown ${kind}: ${source}.`);
     }
@@ -409,32 +362,28 @@ export const resolveInstallationSelection = (
     selection.gateway = catalogItemAddress(gatewayItem);
   }
   if (storage?.kind === "storage" && selection.storage) {
-    selection.storage.options = normalizeStorageOptions(
-      storageFields(storage, selection.storage.source),
-      selection.storage.options
-    );
-    selection.storage.source = storage.id;
+    selection.storage = {
+      source: storage.id,
+      options: normalizeStorageOptions(
+        storageFields(storage, selection.storage.source),
+        selection.storage.options
+      ),
+    };
   }
   if (sandboxItem) {
     selection.sandbox = catalogItemAddress(sandboxItem);
   }
-  const definitions = [...selected.values()].flatMap((item) =>
+  const selected = [...dependencyBatches(roots, dependencies)].flat();
+  const definitions = selected.flatMap((item) =>
     item.definition ? [item.definition] : []
   );
-  const capabilities = [...selected.values()].filter(
+  const capabilities = selected.filter(
     (item) =>
       item.definition?.kind === "plugin" || item.definition?.kind === "tool"
   );
-  const installedIds = new Map<string, InstallationCatalogItem>();
-  for (const item of capabilities) {
-    const id = `${item.definition?.kind}:${item.definition?.id}`;
-    const previous = installedIds.get(id);
-    if (previous !== undefined) {
-      issues.push(
-        `Choose one registry for ${item.title} (${item.definition?.id}).`
-      );
-    }
-    installedIds.set(id, item);
+  issues.push(...registryConflicts(capabilities));
+  if (issues.length === 0) {
+    issues.push(...contributionIssues(definitions));
   }
   // Persist the user's choices. Target dependencies are derived on every plan.
   selection.plugins = capabilities
@@ -447,17 +396,22 @@ export const resolveInstallationSelection = (
     .map(catalogItemAddress);
   const project = resolveProject(selection);
   issues.push(
-    ...project.capabilities.excluded.map(({ issue }) => issue),
+    ...project.issues,
     ...nativeCapabilityIssues(selection, catalog, definitions),
     ...providerIssues(definitions, gateway, storage, sandbox),
-    ...toolIssues(definitions),
+    ...toolContributionIssues(
+      definitions.filter((item) => item.kind === "tool")
+    ),
     ...storageIssues(selection, storage)
   );
   return {
     requested,
     ...project,
+    defaultModel:
+      gateway?.kind === "gateway" ? gateway.defaults.workflows.chat : undefined,
     reasons,
     issues: [...new Set(issues)],
-    items: [...selected.values()],
+    exportable: issues.length === 0 ? selection : null,
+    items: selected,
   };
 };

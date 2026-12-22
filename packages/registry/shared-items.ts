@@ -21,66 +21,62 @@ const shared = (
 export const sharedItems = [
   shared(
     "board-generation",
-    [
-      "integrations/board/generation-queries.ts",
-      "integrations/board/generation-client.ts",
-    ],
+    ["shared/board/generation-queries.ts", "shared/board/generation-client.ts"],
     [],
     ["drizzle-orm", "zod"]
   ),
+  shared("postgres-lock", ["shared/postgres/lock.ts"], [], ["postgres"]),
   shared("popover-button", ["ui/popover-button.tsx"], ["button", "popover"]),
-  shared("image-artifacts", ["integrations/artifacts/images.ts"], [], ["zod"]),
-  shared("chat-transcript", ["integrations/chat/chat-transcript.tsx"]),
-  shared("required-credentials", [
-    "integrations/setup/required-credentials.ts",
-  ]),
+  shared("image-artifacts", ["shared/artifacts/images.ts"], [], ["zod"]),
+  shared("chat-transcript", ["shared/chat/chat-transcript.tsx"]),
+  shared("required-credentials", ["shared/setup/required-credentials.ts"]),
   shared("scoped-sessions", [
-    "integrations/chat/scoped-sessions.ts",
-    "integrations/chat/session-client.ts",
-    "integrations/chat/session-operations.ts",
-    "integrations/chat/session-credentials.ts",
-    "integrations/chat/session-address.ts",
+    "shared/chat/scoped-sessions.ts",
+    "shared/chat/session-client.ts",
+    "shared/chat/session-operations.ts",
+    "shared/chat/session-credentials.ts",
+    "shared/chat/session-address.ts",
   ]),
   shared(
     "conversation-maintenance",
-    ["integrations/chat/conversation-maintenance.ts"],
+    ["shared/chat/conversation-maintenance.ts"],
     [],
     ["drizzle-orm"]
   ),
-  shared("electron-protocol", ["integrations/chat/electron-protocol.ts"]),
-  shared("generated-files", ["integrations/chat/generated-files.ts"]),
+  shared("electron-protocol", ["shared/chat/electron-protocol.ts"]),
+  shared("generated-files", ["shared/chat/generated-files.ts"]),
   shared(
     "media-generation",
     [
-      "integrations/media/media-generation.ts",
-      "integrations/media/tool-context.ts",
-      "integrations/media/tool-cost.ts",
-      "integrations/media/tool-models.ts",
+      "shared/media/media-generation.ts",
+      "shared/media/tool-context.ts",
+      "shared/media/tool-cost.ts",
+      "shared/media/tool-models.ts",
     ],
     ["@chatjs/generated-files"]
   ),
   shared("settings-page", [
-    "integrations/chat/settings-page.tsx",
-    "integrations/chat/preload-query.ts",
+    "shared/chat/settings-page.tsx",
+    "shared/chat/preload-query.ts",
   ]),
   shared("model-features", ["ui/features-config.ts"], [], ["lucide-react"]),
   shared(
     "image-actions",
-    ["integrations/artifacts/image-actions.tsx"],
+    ["shared/artifacts/image-actions.tsx"],
     [],
     ["sonner"]
   ),
   shared("viewer-action", ["ui/viewer-action.tsx"], ["button", "dialog"]),
-  shared("video-player", ["integrations/artifacts/video-player.tsx"]),
+  shared("video-player", ["shared/artifacts/video-player.tsx"]),
   shared(
     "artifact-download",
-    ["integrations/artifacts/artifact-download-action.tsx"],
+    ["shared/artifacts/artifact-download-action.tsx"],
     [],
     ["sonner"]
   ),
   shared(
     "file-artifact-card",
-    ["integrations/artifacts/file-artifact-card.tsx"],
+    ["shared/artifacts/file-artifact-card.tsx"],
     ["@chatjs/artifact-download"]
   ),
 ];

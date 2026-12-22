@@ -101,7 +101,7 @@ test.each(["image", "video"] as const)(
 );
 test("uploads and media reject memory storage, while a minimal installation accepts it", async () => {
   const uploads = pluginDefinitionSchema.parse({
-    contractVersion: 3,
+    contractVersion: 4,
     id: "attachment-uploads",
     kind: "plugin",
     requiresStorage: true,

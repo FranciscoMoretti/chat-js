@@ -1,0 +1,9 @@
+"use client";
+import { definePlugin, slot } from "@/chatjs/core/ui/slots";
+import { MessageActions } from "@/integrations/chat/slots";
+import { FeedbackActions } from "./feedback-actions";
+
+export default definePlugin({
+  id: "feedback",
+  slots: [slot(MessageActions, FeedbackActions)],
+});

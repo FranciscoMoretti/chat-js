@@ -354,6 +354,10 @@ const writeConfiguration = async (
       "Scaffold package.json"
     );
     packageJson.name = project.projectName;
+    const { kind, ...settings } = setup.plan.selection.app ?? {
+      kind: web.product,
+    };
+    packageJson.chatjs = { app: kind, ...settings };
     await writeFile(
       packageJsonPath,
       `${JSON.stringify(packageJson, null, JSON_INDENT)}\n`

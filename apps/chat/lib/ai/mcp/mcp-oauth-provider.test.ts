@@ -36,8 +36,8 @@ vi.mock("@/chatjs/plugins/mcp/db/mcp-queries", () => ({
   setOAuthClientInfoOnceByState: mocks.setClientInfo,
   setOAuthCodeVerifierOnceByState: mocks.setCodeVerifier,
 }));
-vi.mock("@/chatjs/plugins/mcp/db/mcp-oauth-lock", () => ({
-  withMcpOAuthRefreshLock: async (
+vi.mock("@/chatjs/shared/postgres/lock", () => ({
+  withPostgresLock: async (
     _id: string,
     run: () => Promise<unknown>
   ): Promise<unknown> => await run(),

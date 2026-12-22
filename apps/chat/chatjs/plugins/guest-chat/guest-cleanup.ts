@@ -1,7 +1,7 @@
 import {
   openScopedSession,
   retireScopedSession,
-} from "@/chatjs/integrations/chat/scoped-sessions";
+} from "@/chatjs/shared/chat/scoped-sessions";
 import {
   bindGuestRuntimeCleanupSession,
   claimExpiredGuestRuntimeSession,

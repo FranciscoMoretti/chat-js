@@ -10,20 +10,17 @@ import { isUiBase } from "../../../../packages/registry/ui-bases";
 import { useInstallation } from "./installation-provider";
 import { catalogItemAddress } from "../../../../packages/registry/installation-catalog";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
-import {
-  boardExample,
-  galleryPlugin,
-  galleryPreviewScene,
-} from "./preview-capabilities";
+import { previewFor } from "./preview-capabilities";
 
 const useControls = () => {
   const { resolution, ui } = useInstallation();
   const [params, setParams] = useDesignSystemSearchParams();
   const supported = isUiBase(params.base) && params.template === "next";
+  const guestPlugin = previewFor(ui)?.guestPlugin;
   const guestEnabled =
     supported &&
-    ui === "chat" &&
-    resolution?.selection.plugins.includes("guest-chat") === true;
+    guestPlugin !== undefined &&
+    resolution?.selection.plugins.includes(guestPlugin) === true;
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [folded, setFolded] = useState(false);
   const [guest, setGuest] = useState(false);
@@ -40,11 +37,11 @@ const useControls = () => {
       guestEnabled,
       supported,
       ui,
-      showExample: (source: string) => {
+      showExample: (source: string, scene?: string) => {
         setFolded(false);
-        if (ui === "chat") {
+        if (scene !== undefined) {
           setGuest(false);
-          void setParams({ item: galleryPreviewScene });
+          void setParams({ item: scene });
           return;
         }
         iframeRef.current?.contentWindow?.postMessage(
@@ -85,11 +82,12 @@ export const PluginPreviewButton = ({
 }) => {
   const { showExample, supported, ui } = usePreviewControls();
   const source = catalogItemAddress(item);
-  const example = boardExample(item);
+  const preview = previewFor(ui);
+  const scene = preview?.scenes.find(
+    (candidate) => candidate.plugin === source
+  );
   const available =
-    ui === "board"
-      ? example !== undefined
-      : ui === "chat" && source === galleryPlugin;
+    scene !== undefined || preview?.example?.(item) !== undefined;
   if (!supported || !available || item.definition?.kind !== "plugin") {
     return null;
   }
@@ -110,7 +108,7 @@ export const PluginPreviewButton = ({
         }
         aria-label={`Show ${item.title} in preview`}
         onClick={() => {
-          showExample(source);
+          showExample(source, scene?.name);
         }}
       >
         <Eye className="size-4" aria-hidden="true" />

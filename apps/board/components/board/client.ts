@@ -200,6 +200,7 @@ export const makeBoardClient = ({
     return detail.replies.findLast(matches) ?? null;
   };
   return {
+    request,
     preview: request !== fetch,
     inbox: async (before: string, signal: AbortSignal, show = "all") =>
       await call<InboxPage>(

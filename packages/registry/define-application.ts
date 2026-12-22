@@ -6,6 +6,7 @@ interface CapabilityInfo {
   description: string;
   /** This app supplies its own implementation of a public EVE item. */
   registryItem?: boolean;
+  plugins?: readonly string[];
   requires?: string;
   conflictsWith?: { id: string; message: string };
 }
@@ -16,14 +17,19 @@ export interface ApplicationPolicy {
   registries?: readonly string[];
 }
 
-export interface PluginHost {
-  host: string;
+export interface ApplicationPlugins {
   capabilities?: readonly string[];
   defaults?: readonly string[];
 }
 
+export interface SetupRequirement {
+  title?: string;
+  note?: string;
+  variables?: readonly string[];
+}
+
 export interface Application extends ApplicationPolicy {
-  plugins?: PluginHost;
+  plugins?: ApplicationPlugins;
   packages?: readonly string[];
   dependencies?: readonly string[];
   installer?: "custom";
@@ -36,17 +42,38 @@ export interface Application extends ApplicationPolicy {
     selectableWorkflows?: boolean;
     managedBackend?: {
       name: string;
+      storageLabel: string;
+      choices: Readonly<
+        Record<
+          string,
+          {
+            label: string;
+            caption: string;
+            description: string;
+            databaseNote?: string;
+          }
+        >
+      >;
       selfHosted: string;
       targetIssue: string;
       storageIssue: string;
     };
   };
+  guidance?: {
+    connectionNote?: string;
+    memoryNote?: string;
+    channelNote?: string;
+    storageNote?: (source: string) => string | undefined;
+    account?: SetupRequirement;
+    deployment?: (selfHosted: boolean) => readonly SetupRequirement[];
+  };
+  registryTools: boolean;
   modelPicker: boolean;
   web: boolean;
   setup: readonly string[];
   template: string;
   interactiveApproval: boolean;
-  selection: z.ZodObject;
+  selection: z.ZodObject<{ kind: z.ZodLiteral<string> }>;
 }
 
 // Use the registry's schema builder even when a starter has its own Zod version.
@@ -61,8 +88,10 @@ export const defineWebApplication = <
     Partial<
       Pick<
         Application,
+        | "guidance"
         | "plugins"
         | "reports"
+        | "registryTools"
         | "modelPicker"
         | "setup"
         | "packages"
@@ -77,6 +106,7 @@ export const defineWebApplication = <
 ) =>
   defineApplication((schema) => ({
     ...options,
+    registryTools: options.registryTools ?? false,
     modelPicker: options.modelPicker ?? false,
     setup: options.setup ?? [],
     interactiveApproval: options.interactiveApproval ?? true,

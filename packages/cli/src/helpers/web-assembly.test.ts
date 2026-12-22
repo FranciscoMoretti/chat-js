@@ -11,7 +11,9 @@ import { webAssembly } from "./web-assembly";
 test("a standard web starter can run a native worker without any conversation files", async () => {
   const starter = defineWebApplication("fixture", { label: "Fixture" });
   expect(hasAppPlugins(starter)).toBe(false);
-  expect(pluginIssue(starter, { id: "search" })).toContain("conversation host");
+  expect(pluginIssue(starter, { id: "search" })).toContain(
+    "does not support plugins"
+  );
   const { web } = webAssembly("fixture", starter);
   const cwd = await mkdtemp(path.join(tmpdir(), "web-assembly-"));
   try {
@@ -30,7 +32,7 @@ test("a standard web starter can run a native worker without any conversation fi
       await readFile(path.join(cwd, "agent.config.ts"), "utf-8")
     ).toContain("agentOptions");
     expect(
-      await Bun.file(path.join(cwd, "integrations/chat/models.ts")).exists()
+      await Bun.file(path.join(cwd, "integrations/models.ts")).exists()
     ).toBe(false);
   } finally {
     await rm(cwd, { recursive: true, force: true });
@@ -74,5 +76,40 @@ test("a web starter is discovered by directory, and removing it invalidates the 
     expect(await readFile(generated, "utf-8")).not.toContain("help-desk");
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a third starter gets a model picker without a Chat integration", async () => {
+  const starter = defineWebApplication("help-desk", {
+    label: "Help Desk",
+    modelPicker: true,
+  });
+  const cwd = await mkdtemp(path.join(tmpdir(), "web-picker-"));
+  try {
+    await webAssembly("help-desk", starter).web.configure({
+      cwd,
+      selection: {
+        plugins: [],
+        tools: [],
+        agent: {
+          modelIds: ["test/model"],
+          reasoning: "provider-default",
+          defaultTools: true,
+          approval: "never",
+        },
+      },
+      app: "export const config = {};",
+      agent: "export const ai = {};",
+      gateway: "vercel",
+      defaultModel: "test/model",
+    });
+    expect(
+      await readFile(path.join(cwd, "integrations/models.ts"), "utf-8")
+    ).toContain('modelIds: ["test/model"]');
+    expect(
+      await Bun.file(path.join(cwd, "integrations/chat/models.ts")).exists()
+    ).toBe(false);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
   }
 });

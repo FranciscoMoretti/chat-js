@@ -33,9 +33,7 @@ await withBoard(
     );
     assert.equal(existsSync(path.join(companion, "package.json")), true);
     assert.equal(
-      existsSync(
-        path.join(cwd, "chatjs/integrations/chat/electron-protocol.ts")
-      ),
+      existsSync(path.join(cwd, "chatjs/shared/chat/electron-protocol.ts")),
       true
     );
     assert.equal(existsSync(path.join(companion, "out")), true);

@@ -1,12 +1,10 @@
+import { selectHostingTarget } from "../../../registry/project-configuration";
 import { test, expect } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { installationSelectionSchema } from "../../../registry/installation";
-import {
-  resolveInfrastructure,
-  withHostingTarget,
-} from "../../../registry/infrastructure";
+import { resolveInfrastructure } from "../../../registry/infrastructure";
 import { decodeAppPreset, encodeAppPreset } from "../../../registry/app-preset";
 import { createSelectionFromFlags } from "./create-menu";
 import { renderHostingGuide, writeProjectHosting } from "./project-hosting";
@@ -28,7 +26,8 @@ test.each(["chat", "board"] as const)(
       sandbox: app === "chat",
     });
     expect(
-      resolveInfrastructure(withHostingTarget(project, "vercel")).storage
+      resolveInfrastructure(selectHostingTarget(project, "vercel").selection)
+        .storage
     ).toBe("vercel-blob");
     const memory = await createSelectionFromFlags(".", {
       app,
@@ -38,7 +37,8 @@ test.each(["chat", "board"] as const)(
     expect(resolveInfrastructure(memory).storage).toBe("memory");
     const remote = { source: "r2", options: { bucket: "shared" } };
     expect(
-      withHostingTarget({ ...project, storage: remote }, "vercel").storage
+      selectHostingTarget({ ...project, storage: remote }, "vercel").selection
+        .storage
     ).toEqual(remote);
   }
 );
@@ -65,11 +65,11 @@ test("managed Board includes storage but keeps the accounts database", async () 
   expect(guide).toContain("board:seed");
   expect(guide).not.toContain("FACTORY.md");
   const selfHosted = renderHostingGuide(
-    withHostingTarget(project, "self-hosted")
+    selectHostingTarget(project, "self-hosted").selection
   );
   expect(selfHosted).toContain("board:build");
   expect(selfHosted).not.toContain("board:seed");
-  expect(withHostingTarget(project, "self-hosted").app).toEqual({
+  expect(selectHostingTarget(project, "self-hosted").selection.app).toEqual({
     kind: "board",
     backend: "postgres",
   });
@@ -112,12 +112,9 @@ test("a native worker only requests dependencies used by the selected channels a
       })
     );
     await writeProjectHosting(cwd, selection);
-    await writeAgentConfiguration(
-      cwd,
-      selection.agent,
-      undefined,
-      resolveInfrastructure(selection).workflows === "postgres"
-    );
+    await writeAgentConfiguration(cwd, selection.agent, {
+      postgres: resolveInfrastructure(selection).workflows === "postgres",
+    });
     const contents = async (file: string) =>
       await Bun.file(path.join(cwd, file)).text();
     expect(JSON.parse(await contents("package.json"))).toMatchObject({

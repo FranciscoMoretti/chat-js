@@ -1,3 +1,4 @@
+import type { Application } from "./define-application";
 import {
   hostingSchema,
   resolveInfrastructure,
@@ -11,7 +12,8 @@ import {
   applications,
   approvalIssue,
   requestedPluginIssue,
-  pluginHost,
+  pluginItemFor,
+  registryToolIssue,
 } from "./applications";
 import { capabilityPolicy } from "./agent-capabilities";
 import { eveItemIdSchema, eveRegistriesSchema } from "./eve-catalog";
@@ -50,7 +52,7 @@ const storageSelectionSchema = z.strictObject({
   source: registryAddressSchema,
 });
 
-export const pickerOptions = [
+const pickerOptions = [
   { value: "none", label: "No picker", description: "Use the default model." },
   {
     value: "single",
@@ -66,6 +68,15 @@ export const pickerOptions = [
   },
 ] as const;
 
+// A starter can configure model IDs without supporting Chat's composer plugins.
+export const pickerOptionsFor = (app: Application) => {
+  const options = pickerOptions.filter(
+    (option) =>
+      !("plugin" in option) || pluginItemFor(app, option.plugin) !== undefined
+  );
+  return app.modelPicker && options.length > 1 ? options : [];
+};
+
 const pickerPluginIds = new Set<string>(
   pickerOptions.flatMap((option) => ("plugin" in option ? [option.plugin] : []))
 );
@@ -73,7 +84,8 @@ const localPluginId = (id: string) => id.replace(/^@chatjs\//u, "");
 export const isPickerPlugin = (id: string) =>
   pickerPluginIds.has(localPluginId(id));
 
-/** Registry addresses, not runtime flags. Creation and demo sync use the same input. */
+export const maxEveItems = 200;
+/** Creation and demo sync use the same registry addresses. */
 const projectSelectionSchema = z
   .strictObject({
     app: appSelectionSchema.optional(),
@@ -86,7 +98,7 @@ const projectSelectionSchema = z
     registrySources: registrySourcesSchema.optional(),
     eve: z
       .array(eveItemIdSchema)
-      .max(200)
+      .max(maxEveItems)
       .transform((items) => [...new Set(items)])
       .optional(),
     auth: authSelectionSchema.optional(),
@@ -131,11 +143,12 @@ const projectSelectionSchema = z
           });
         }
       }
-      if (selection.tools.length && !pluginHost(host).conversation) {
+      const toolIssue = registryToolIssue(host);
+      if (selection.tools.length && toolIssue !== undefined) {
         context.addIssue({
           code: "custom",
           path: ["tools"],
-          message: `${host.label} requires native EVE tools. Use --eve-item.`,
+          message: toolIssue,
         });
       }
     }
@@ -255,6 +268,8 @@ const projectSelectionSchema = z
     }
   });
 
+export const selectionFields = projectSelectionSchema.shape;
+
 const installationSelectionSchema = projectSelectionSchema.transform(
   (selection) => {
     const channels = new Set(selection.channels);
@@ -281,11 +296,21 @@ type InstallationSelection = z.infer<typeof installationSelectionSchema>;
 // A target can require an ordinary web plugin. Installing the plugin never
 // selects the target, including when another registry uses the same plugin ID.
 export const electronPlugin = "desktop";
-export const targetPlugins = (selection: Readonly<InstallationSelection>) =>
-  selection.targets?.includes("electron") === true &&
-  !selection.plugins.some((id) => localPluginId(id) === electronPlugin)
-    ? [electronPlugin]
-    : [];
+export const targetPlugins = (selection: Readonly<InstallationSelection>) => {
+  const app: Application = applications[selection.app?.kind ?? "chat"];
+  const targets = new Set(
+    app.optional.flatMap((item) =>
+      selection.eve?.includes(item.id) === true ? (item.plugins ?? []) : []
+    )
+  );
+  if (selection.targets?.includes("electron") === true) {
+    targets.add(electronPlugin);
+  }
+  for (const source of selection.plugins) {
+    targets.delete(localPluginId(source));
+  }
+  return [...targets];
+};
 
 export const composerPickerChoice = (
   selection: Readonly<InstallationSelection>
@@ -302,8 +327,13 @@ export const withComposerPickerChoice = (
   choice: ReturnType<typeof composerPickerChoice>
 ): InstallationSelection => {
   const plugins = selection.plugins.filter((id) => !isPickerPlugin(id));
-  const selected = pickerOptions.find((option) => option.value === choice);
-  if (selected && "plugin" in selected) {
+  const selected = pickerOptionsFor(
+    applications[selection.app?.kind ?? "chat"]
+  ).find((option) => option.value === choice);
+  if (!selected) {
+    throw new Error("Model selection is unavailable for this application.");
+  }
+  if ("plugin" in selected) {
     plugins.push(selected.plugin);
   }
   return { ...selection, plugins };

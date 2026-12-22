@@ -1,6 +1,6 @@
 "use client";
 
-import { endSessionOnUnload } from "@/chatjs/integrations/chat/session-client";
+import { endSessionOnUnload } from "@/chatjs/shared/chat/session-client";
 import { hasText, nonEmptyText } from "@/components/text-value";
 
 import { useEveAgent } from "eve/react";
@@ -8,8 +8,8 @@ import React, { useEffect, useRef, useState } from "react";
 import type { ComponentType, JSX as ReactJSX, ReactNode } from "react";
 import { z } from "zod";
 
-import { ChatTranscript } from "@/chatjs/integrations/chat/chat-transcript";
-import type { ChatTranscriptProps } from "@/chatjs/integrations/chat/chat-transcript";
+import { ChatTranscript } from "@/chatjs/shared/chat/chat-transcript";
+import type { ChatTranscriptProps } from "@/chatjs/shared/chat/chat-transcript";
 import { ChatHeaderView } from "@/components/chat-header-view";
 import { ChatConversation } from "@/components/chat/chat-conversation";
 import { ChatWelcomeView } from "@/components/chat/chat-welcome-view";

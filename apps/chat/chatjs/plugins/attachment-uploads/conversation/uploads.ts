@@ -97,7 +97,9 @@ export const useAttachmentUploads = ({
   };
 };
 
-export const attachmentUploads = {
+const attachmentUploads = {
   useUploads: useAttachmentUploads,
   usePicker: useAttachmentPicker,
 } satisfies AttachmentUploadIntegration;
+
+export default attachmentUploads;
