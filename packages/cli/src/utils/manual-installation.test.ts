@@ -245,7 +245,8 @@ test("add dry-run reports activation without changing the app or installing depe
   expect(stdout).toContain("integrations/chat/server.ts");
   expect(stdout).toContain("Next.js route");
   expect(stdout).toContain("app/api/example/route.ts");
-  expect(await readdir(root, { recursive: true })).toEqual(before);
+  const after = await readdir(root, { recursive: true });
+  expect(after.toSorted()).toEqual(before.toSorted());
   expect(await readFile(path.join(root, "agent.config.ts"), "utf-8")).toBe(
     "export default {};\n"
   );
