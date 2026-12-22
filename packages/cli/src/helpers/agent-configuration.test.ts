@@ -24,13 +24,13 @@ test("native configuration preserves model settings without generating authored 
         modelIds: ["test/model", "test/alternative"],
         reasoning: "high",
       },
-      "export default {};"
+      { aiSource: "export default {};", modelPicker: true }
     );
     const source = await readFile(path.join(cwd, "agent.config.ts"), "utf-8");
     expect(source).toContain('"model": "test/model"');
     expect(source).not.toContain("approval:");
     expect(
-      await readFile(path.join(cwd, "integrations/chat/models.ts"), "utf-8")
+      await readFile(path.join(cwd, "integrations/models.ts"), "utf-8")
     ).toContain('modelIds: ["test/model","test/alternative"]');
     for (const directory of ["skills", "subagents", "instructions"]) {
       expect(access(path.join(cwd, "agent", directory))).rejects.toThrow();
@@ -45,9 +45,13 @@ test.each([{ modelIds: undefined }, { modelIds: [] }])(
   async ({ modelIds }) => {
     const cwd = await mkdtemp(path.join(tmpdir(), "chatjs-agent-discovery-"));
     try {
-      await writeAgentConfiguration(cwd, { modelIds }, "export default {};");
+      await writeAgentConfiguration(
+        cwd,
+        { modelIds },
+        { aiSource: "export default {};", modelPicker: true }
+      );
       expect(
-        await readFile(path.join(cwd, "integrations/chat/models.ts"), "utf-8")
+        await readFile(path.join(cwd, "integrations/models.ts"), "utf-8")
       ).toContain("= {};");
     } finally {
       await rm(cwd, { recursive: true, force: true });

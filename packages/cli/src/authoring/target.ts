@@ -96,7 +96,13 @@ export const checkTarget = async (
       }
     }
     checkPluginTypes(cwd, proposed, (program, host) => {
-      checkTargetImports(cwd, plan.resolvedItems, program, host);
+      checkTargetImports(
+        cwd,
+        plan.resolvedItems,
+        program,
+        host,
+        plan.selection.app?.kind ?? "chat"
+      );
     });
     warnMissingPluginMounts(cwd, plan.plugins, plan.selection.app, proposed);
     return path.parse(file).name;

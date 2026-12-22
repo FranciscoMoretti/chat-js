@@ -57,7 +57,7 @@ vi.mock("@/chatjs/plugins/guest-chat/guest-queries", () => ({
   createGuestRuntimeSession: mocks.create,
   bindGuestRuntimeSession: mocks.bind,
 }));
-vi.mock("@/chatjs/integrations/chat/session-address", () => ({
+vi.mock("@/chatjs/shared/chat/session-address", () => ({
   sessionRequestIpHash: mocks.ip,
 }));
 vi.mock("@/lib/auth", () => {

@@ -13,7 +13,7 @@ export const attachmentUploadsItem = definePluginItem(
     name: "attachment-uploads",
     preview: "sample",
     title: "Attachment uploads",
-    integration: "conversation",
+    app: "chat",
   },
   {
     uiBase: "base",
@@ -26,7 +26,7 @@ export const boardAttachmentUploadsItem = definePluginItem(
     name: "attachment-uploads",
     preview: "sample",
     title: "Attachment uploads",
-    integration: "board",
+    app: "board",
     boardPreview: "thread",
     description: "Pick, paste or drop files into Board channels and threads.",
     registryDependencies: ["button"],

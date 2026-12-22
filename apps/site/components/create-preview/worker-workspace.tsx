@@ -4,6 +4,7 @@ import {
   resolveInfrastructure,
   databaseChoices,
 } from "../../../../packages/registry/infrastructure";
+import { modelIdIssue } from "../../../../packages/registry/agent-configuration";
 import { hostingChoices } from "../create-interfaces";
 import { IntegrationChecklist } from "./integration-checklist";
 import { useState } from "react";
@@ -11,57 +12,8 @@ import { Terminal, Play } from "lucide-react";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 import { agentOnlyCommand } from "../create-model";
 import { copyToClipboardWithMeta } from "./copy-clipboard";
-import { Input } from "@/vendor/shadcn-create/styles/base-nova/ui/input";
 import { useInstallation } from "@/components/create-preview/installation-provider";
 import { InvalidInstallation } from "@/components/create-preview/installation-panel";
-import {
-  agentReasoningLevels,
-  defaultAgentConfiguration,
-} from "../../../../packages/registry/agent-configuration";
-
-export const WorkerAgent = () => {
-  const { installation, update } = useInstallation();
-  if (!installation) {
-    return <InvalidInstallation />;
-  }
-  const agent = installation.agent ?? defaultAgentConfiguration;
-  return (
-    <section className="builder-worker-settings">
-      <label htmlFor="builder-worker-model">Model ID</label>
-      <Input
-        id="builder-worker-model"
-        maxLength={200}
-        placeholder="Provider default"
-        value={agent.model ?? ""}
-        onChange={(event) => {
-          update({
-            ...installation,
-            agent: { ...agent, model: event.target.value.trim() || undefined },
-          });
-        }}
-      />
-      <label htmlFor="builder-worker-reasoning">Reasoning effort</label>
-      <select
-        id="builder-worker-reasoning"
-        value={agent.reasoning}
-        onChange={(event) => {
-          const level = agentReasoningLevels.find(
-            (item) => item === event.target.value
-          );
-          if (level !== undefined) {
-            update({ ...installation, agent: { ...agent, reasoning: level } });
-          }
-        }}
-      >
-        {agentReasoningLevels.map((level) => (
-          <option key={level} value={level}>
-            {level === "provider-default" ? "Provider default" : level}
-          </option>
-        ))}
-      </select>
-    </section>
-  );
-};
 
 export const WorkerSetup = () => {
   const { channels, projectHosting } = useInstallation();
@@ -111,9 +63,27 @@ export const WorkerSetup = () => {
 
 export const Worker = () => {
   const [copiedCommand, setCopiedCommand] = useState<string>();
-  const { activeSelection: selection } = useInstallation();
+  const {
+    exportable: selection,
+    invalidModel,
+    installationIssues,
+    installation,
+  } = useInstallation();
+  if (invalidModel !== undefined) {
+    return <p role="alert">Edit the model in Agent. {modelIdIssue}</p>;
+  }
   if (!selection) {
-    return <InvalidInstallation />;
+    if (!installation) {
+      return <InvalidInstallation />;
+    }
+    return (
+      <div role="alert" className="grid gap-2 text-sm">
+        <strong>Review your agent settings</strong>
+        {installationIssues.map((issue) => (
+          <p key={issue}>{issue}</p>
+        ))}
+      </div>
+    );
   }
   const command = agentOnlyCommand(selection);
   const plan = resolveInfrastructure(selection);

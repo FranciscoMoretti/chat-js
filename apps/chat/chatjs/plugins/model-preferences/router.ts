@@ -45,6 +45,6 @@ const modelPreferencesProcedures = {
     ),
 };
 
-export const router = createTRPCRouter({
+export default createTRPCRouter({
   modelPreferences: modelPreferencesProcedures,
 });

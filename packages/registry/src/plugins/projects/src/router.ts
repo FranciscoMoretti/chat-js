@@ -313,4 +313,4 @@ const projectProcedures = {
     ),
 };
 
-export const router = createTRPCRouter({ project: projectProcedures });
+export default createTRPCRouter({ project: projectProcedures });

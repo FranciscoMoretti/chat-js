@@ -1,3 +1,4 @@
+import { writeProjectFixture } from "../../test/project-fixture";
 import { rejects } from "node:assert/strict";
 import { afterEach, expect, test } from "bun:test";
 import {
@@ -33,6 +34,7 @@ afterEach(async () => {
 const fixture = async () => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-remove-"));
   roots.push(root);
+  await writeProjectFixture(root);
   await cp(
     path.resolve(import.meta.dir, "../../../../apps/chat/components.json"),
     path.join(root, "components.json")
@@ -72,7 +74,7 @@ const install = async (root: string, item: typeof projectsItem) => {
 test("removal preserves a shared view used by app code or edited locally", async () => {
   const root = await fixture();
   await install(root, sharingItem);
-  const transcript = "chatjs/integrations/chat/chat-transcript.tsx";
+  const transcript = "chatjs/shared/chat/chat-transcript.tsx";
   const file = path.join(root, transcript);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, "export const ChatTranscript = () => null;");
@@ -85,7 +87,7 @@ test("removal preserves a shared view used by app code or edited locally", async
   const page = path.join(root, "local.tsx");
   await writeFile(
     page,
-    'export { ChatTranscript } from "@/chatjs/integrations/chat/chat-transcript";'
+    'export { ChatTranscript } from "@/chatjs/shared/chat/chat-transcript";'
   );
   const used = await preview();
   expect(used.files).not.toContain(transcript);
@@ -285,7 +287,7 @@ test("required plugins and app-owned imports block removal before mutation", asy
     JSON.stringify({
       id: "dependent",
       kind: "plugin",
-      contractVersion: 3,
+      contractVersion: 4,
       requiresPlugins: ["projects"],
     })
   );
@@ -345,6 +347,7 @@ test("a failed workspace formatter restores the previous schema record, registra
   const workspace = await fixture();
   const root = path.join(workspace, "app");
   await mkdir(root);
+  await writeProjectFixture(root);
   await cp(
     path.join(workspace, "components.json"),
     path.join(root, "components.json")

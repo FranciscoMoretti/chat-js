@@ -2,6 +2,7 @@
   "compilerOptions": {
     "paths": { "@/*": ["../apps/chat/*"] },
     "allowJs": true,
+    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "module": "Preserve",
     "moduleResolution": "bundler",

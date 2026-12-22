@@ -1,3 +1,4 @@
+import { writeProjectFixture } from "../../test/project-fixture";
 import { creditsItem } from "../../../registry/src/plugins/credits/manifest";
 import { modelPreferencesItem } from "../../../registry/src/plugins/model-preferences/manifest";
 import { searchItem } from "../../../registry/src/plugins/search/manifest";
@@ -55,6 +56,7 @@ afterEach(async (): Promise<void> => {
 const fixture = async (): Promise<string> => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-plugin-"));
   roots.push(root);
+  await writeProjectFixture(root);
   await Promise.all(
     ["composer-controls.ts", "components.json"].map(
       async (file): Promise<void> => {
@@ -271,9 +273,7 @@ test("MCP installation contributes its schema without modifying core tables", as
         path.join(root, "chatjs/generated/installed-routers.ts"),
         "utf-8"
       )
-    ).toContain(
-      'import { router as mcpRouter } from "@/chatjs/plugins/mcp/router"'
-    );
+    ).toContain('import mcpRouter from "@/chatjs/plugins/mcp/router"');
   } finally {
     await server.stop(true);
   }
@@ -299,7 +299,11 @@ test("core scaffold omits uploads; shadcn add registers uploads alongside MCP an
   await scaffoldFromTemplate(root);
   await writeFile(
     path.join(root, "package.json"),
-    JSON.stringify({ dependencies: {}, name: "upload-fixture" })
+    JSON.stringify({
+      chatjs: { app: "chat" },
+      dependencies: {},
+      name: "upload-fixture",
+    })
   );
   const uploadPresence = await Promise.all(
     attachmentUploadsItem.meta.chatjs.files.map(
@@ -395,7 +399,8 @@ test("third-party plugins contribute without CLI changes or executing their serv
   await writeFile(
     path.join(directory, "plugin.json"),
     JSON.stringify({
-      contractVersion: 3,
+      contractVersion: 4,
+      requiresApp: "chat",
       id: "team-notes",
       kind: "plugin",
       files: [
@@ -412,7 +417,7 @@ test("third-party plugins contribute without CLI changes or executing their serv
   );
   await writeFile(
     path.join(directory, "app-ui.ts"),
-    'import { definePlugin } from "@/chatjs/core/ui/slots"; export const appUi = definePlugin({ id: "team-notes", slots: [] });'
+    'import { definePlugin } from "@/chatjs/core/ui/slots"; export default definePlugin({ id: "team-notes", slots: [] });'
   );
   await syncPlugins(root, { expected: ["team-notes"] });
   const routers = await readFile(
@@ -420,7 +425,7 @@ test("third-party plugins contribute without CLI changes or executing their serv
     "utf-8"
   );
   expect(routers).toContain(
-    'import { router as teamNotesRouter } from "@/chatjs/plugins/team-notes/router"'
+    'import teamNotesRouter from "@/chatjs/plugins/team-notes/router"'
   );
   expect(routers).toContain("[teamNotesRouter] as const");
   const composer = await readFile(
@@ -466,7 +471,8 @@ const writeServerPlugin = async (
   await writeFile(
     path.join(root, directory, "plugin.json"),
     JSON.stringify({
-      contractVersion: 3,
+      contractVersion: 4,
+      requiresApp: "chat",
       kind: "plugin",
       id,
       files: [`${directory}/router.ts`],
@@ -480,7 +486,7 @@ test("server wiring composes typed router maps and supports instrumentation-only
     root,
     "team-notes",
     `Object.assign(globalThis, { notesLoaded: true });
-export const router = { notes: { list: () => ["first"] }, archive: {} };`
+export default { notes: { list: () => ["first"] }, archive: {} };`
   );
   const directory = "chatjs/plugins/startup";
   await mkdir(path.join(root, directory), { recursive: true });
@@ -491,7 +497,8 @@ export const router = { notes: { list: () => ["first"] }, archive: {} };`
   await writeFile(
     path.join(root, directory, "plugin.json"),
     JSON.stringify({
-      contractVersion: 3,
+      contractVersion: 4,
+      requiresApp: "chat",
       kind: "plugin",
       id: "startup",
       files: [`${directory}/instrumentation.ts`],
@@ -537,7 +544,7 @@ test("obsolete plugin descriptors fail before sync rewrites registrations", asyn
       server: { routers: ["old"] },
     })
   );
-  await rejects(syncPlugins(root), /Use plugin contractVersion 3/u);
+  await rejects(syncPlugins(root), /Use plugin contractVersion 4/u);
   expect(await readFile(target, "utf-8")).toBe(before);
 });
 
@@ -598,7 +605,7 @@ test.each([
         path.join(root, "chatjs/generated/installed-model-visibility.ts"),
         "utf-8"
       );
-      expect(visibility).toContain("import { useModelVisibility }");
+      expect(visibility).toContain("import modelPreferences from");
       expect(visibility).toContain(
         "@/chatjs/plugins/model-preferences/conversation/model-visibility"
       );
@@ -661,7 +668,8 @@ test("absent model visibility preserves defaults; conflicting providers fail bef
       await writeFile(
         path.join(root, "chatjs/plugins", id, "plugin.json"),
         JSON.stringify({
-          contractVersion: 3,
+          contractVersion: 4,
+          requiresApp: "chat",
           id,
           kind: "plugin",
           files: [`chatjs/plugins/${id}/conversation/model-visibility.ts`],
@@ -710,7 +718,7 @@ test("credits registers native billing and account UI; removing it restores opti
     "chatjs/plugins/credits/credits-schema"
   );
   expect(await registration("routers")).toContain(
-    'import { router as creditsRouter } from "@/chatjs/plugins/credits/router"'
+    'import creditsRouter from "@/chatjs/plugins/credits/router"'
   );
   await rm(path.join(root, "chatjs/plugins/credits"), { recursive: true });
   await syncPlugins(root);
@@ -739,7 +747,8 @@ test.each(["usageBilling", "canSpend", "UsageBilling"])(
     await writeFile(
       path.join(directory, "plugin.json"),
       JSON.stringify({
-        contractVersion: 3,
+        contractVersion: 4,
+        requiresApp: "chat",
         kind: "plugin",
         id: "custom-billing",
         files: ["chatjs/plugins/custom-billing/billing.ts"],
@@ -787,7 +796,8 @@ test("two billing contributors fail before any registration is written", async (
       await writeFile(
         path.join(directory, "plugin.json"),
         JSON.stringify({
-          contractVersion: 3,
+          contractVersion: 4,
+          requiresApp: "chat",
           kind: "plugin",
           id,
           files: [`chatjs/plugins/${id}/billing.ts`],
@@ -829,7 +839,8 @@ test("cleanup reports use the IDs of the plugins that own the runners", async ()
         JSON.stringify({
           id,
           kind: "plugin",
-          contractVersion: 3,
+          contractVersion: 4,
+          requiresApp: "chat",
           files: [`chatjs/plugins/${id}/cleanup.ts`],
         })
       );
@@ -876,7 +887,8 @@ test.each(runtimeContributions)(
         await writeFile(
           path.join(directory, "plugin.json"),
           JSON.stringify({
-            contractVersion: 3,
+            contractVersion: 4,
+            requiresApp: "chat",
             uiBase: "base",
             id,
             kind: "plugin",
@@ -913,7 +925,8 @@ test.each([...runtimeContributions, { entry: "cleanup.ts", contribution: {} }])(
     await writeFile(
       path.join(directory, "plugin.json"),
       JSON.stringify({
-        contractVersion: 3,
+        contractVersion: 4,
+        requiresApp: "chat",
         uiBase: "base",
         kind: "plugin",
         id: "fixture",
@@ -959,7 +972,8 @@ test.each([
         await writeFile(
           path.join(directory, "plugin.json"),
           JSON.stringify({
-            contractVersion: 3,
+            contractVersion: 4,
+            requiresApp: "chat",
             uiBase: "base",
             id,
             kind: "plugin",
@@ -1005,7 +1019,7 @@ test("sign-out defaults to web and stays independent of auth forms and layout", 
     ),
     writeFile(
       path.join(directory, "layout-ui.ts"),
-      'import "missing-layout-dependency"; export const layoutUi = { id: "auth-fixture", slots: [] };'
+      'import "missing-layout-dependency"; export default { id: "auth-fixture", slots: [] };'
     ),
     writeFile(
       path.join(directory, "auth/sign-out.ts"),
@@ -1014,7 +1028,8 @@ test("sign-out defaults to web and stays independent of auth forms and layout", 
     writeFile(
       path.join(directory, "plugin.json"),
       JSON.stringify({
-        contractVersion: 3,
+        contractVersion: 4,
+        requiresApp: "chat",
         uiBase: "base",
         id: "auth-fixture",
         kind: "plugin",
@@ -1042,16 +1057,17 @@ test("a plugin with layout and chat UI participates in both scopes", async () =>
   await mkdir(path.join(root, "chatjs/plugins/mixed"), { recursive: true });
   await writeFile(
     path.join(root, "chatjs/plugins/mixed/app-ui.ts"),
-    "export const appUi = { id: 'mixed', slots: [] }; "
+    "export default { id: 'mixed', slots: [] }; "
   );
   await writeFile(
     path.join(root, "chatjs/plugins/mixed/layout-ui.ts"),
-    "export const layoutUi = { id: 'mixed', slots: [] };"
+    "export default { id: 'mixed', slots: [] };"
   );
   await writeFile(
     path.join(root, "chatjs/plugins/mixed/plugin.json"),
     JSON.stringify({
-      contractVersion: 3,
+      contractVersion: 4,
+      requiresApp: "chat",
       uiBase: "base",
       id: "mixed",
       kind: "plugin",
@@ -1084,29 +1100,20 @@ test("Board only mounts its web and search registrations, including on subsequen
   await syncPlugins(root, { app: "board" });
   expect(await registration("app-ui")).toBe(true);
   expect(await registration("turn-models")).toBe(false);
-  await mkdir(path.join(root, "agent"));
-  await writeFile(path.join(root, "agent/agent.ts"), "export {};");
-  await writeFile(
-    path.join(root, "chatjs/agent-recipe.json"),
-    JSON.stringify({ selection: { app: { kind: "board" } } })
-  );
+  await writeProjectFixture(root, "board");
   await syncPlugins(root);
   expect(await registration("turn-models")).toBe(false);
   expect(await registration("navigation")).toBe(true);
 });
 
-test("sync leaves standalone agent recipes free of web registrations", async () => {
+test("sync leaves standalone projects without recipes free of web registrations", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-standalone-"));
   roots.push(root);
   const chatjs = path.join(root, "chatjs");
   await mkdir(chatjs);
-  await writeFile(
-    path.join(chatjs, "agent-recipe.json"),
-    JSON.stringify({ selection: { app: { kind: "none" } } })
-  );
-
+  await writeProjectFixture(root, "none");
   await sync.parseAsync(["--cwd", root], { from: "user" });
-  expect(await readdir(chatjs)).toEqual(["agent-recipe.json"]);
+  expect(await readdir(chatjs)).toEqual([]);
 });
 
 test("sync follows local entry files and ignores helpers without changing ownership", async () => {
@@ -1116,7 +1123,8 @@ test("sync follows local entry files and ignores helpers without changing owners
   const descriptor = JSON.stringify({
     id: "notes",
     kind: "plugin",
-    contractVersion: 3,
+    contractVersion: 4,
+    requiresApp: "chat",
     files: [],
   });
   await writeFile(path.join(directory, "plugin.json"), descriptor);
@@ -1180,17 +1188,17 @@ test("local out-of-scope entries and conflicting lifecycle providers never chang
       const folder = path.join(root, "chatjs/plugins", id);
       await mkdir(path.join(folder, "conversation"), { recursive: true });
       const plugin = {
-        contractVersion: 3 as const,
+        contractVersion: 4 as const,
         kind: "plugin" as const,
         id,
-        requiresHost: "conversation" as const,
+        requiresApp: "chat" as const,
         files: [`chatjs/plugins/${id}/conversation/submit.ts`],
       };
       await writeFile(
         path.join(folder, "plugin.json"),
         JSON.stringify({
           ...plugin,
-          requiresHost: undefined,
+          requiresApp: undefined,
           requiresCapabilities: ["file-viewer-actions"],
           files: [],
         })
@@ -1217,7 +1225,8 @@ test("local out-of-scope entries and conflicting lifecycle providers never chang
 const conversationPlugin = (id: string, file: string) => ({
   id,
   kind: "plugin" as const,
-  contractVersion: 3 as const,
+  contractVersion: 4 as const,
+  requiresApp: "chat",
   files: [`chatjs/plugins/${id}/conversation/${file}.ts`],
 });
 test("project selection follows its provider and registration order is independent of request order", async () => {

@@ -17,7 +17,7 @@ vi.mock("@/lib/agent-config", () => ({
     providerOrder: ["preferred", "secondary"],
   },
 }));
-vi.mock("@/integrations/chat/models", () => ({
+vi.mock("@/integrations/models", () => ({
   webModels: modelSettings,
 }));
 vi.mock("./models", () => ({

@@ -1,3 +1,4 @@
+import { writeProjectFixture } from "../../test/project-fixture";
 import { rejects } from "node:assert/strict";
 import { expect, test } from "bun:test";
 import { mkdtemp, writeFile, rm, readdir, mkdir } from "node:fs/promises";
@@ -13,9 +14,9 @@ import {
 test("plugin and tool descriptors validate their own contract versions", () => {
   const plugin = { id: "custom", kind: "plugin", files: [] };
   expect(
-    pluginDefinitionSchema.parse({ ...plugin, contractVersion: 3 })
+    pluginDefinitionSchema.parse({ ...plugin, contractVersion: 4 })
       .contractVersion
-  ).toBe(3);
+  ).toBe(4);
   expect(
     pluginDefinitionSchema.safeParse({
       ...plugin,
@@ -29,7 +30,7 @@ test("plugin and tool descriptors validate their own contract versions", () => {
   expect(
     pluginDefinitionSchema.parse({
       ...plugin,
-      contractVersion: 3,
+      contractVersion: 4,
       uiBase: "base",
     }).uiBase
   ).toBe("base");
@@ -62,7 +63,7 @@ test.each(["new-york", "radix-rhea", "aria-rhea", undefined])(
       const plugin = pluginDefinitionSchema.parse({
         id: "base-plugin",
         kind: "plugin",
-        contractVersion: 3,
+        contractVersion: 4,
         uiBase: "base",
       });
       let registered = false;
@@ -104,6 +105,7 @@ test.each(["new-york", "radix-rhea", "aria-rhea", undefined])(
 
 test("sync validates Base UI plugins before regenerating tool registrations", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-ui-sync-"));
+  await writeProjectFixture(root);
   try {
     await mkdir(path.join(root, "chatjs/plugins/base-plugin"), {
       recursive: true,
@@ -115,7 +117,7 @@ test("sync validates Base UI plugins before regenerating tool registrations", as
     await writeFile(
       path.join(root, "chatjs/plugins/base-plugin/plugin.json"),
       JSON.stringify({
-        contractVersion: 3,
+        contractVersion: 4,
         uiBase: "base",
         id: "base-plugin",
         kind: "plugin",
@@ -142,7 +144,12 @@ test("sync validates Base UI plugins before regenerating tool registrations", as
       "No source or registrations were written"
     );
     const entries = await readdir(root);
-    expect(entries.toSorted()).toEqual(["chatjs", "components.json"]);
+    expect(entries.toSorted()).toEqual([
+      "agent",
+      "chatjs",
+      "components.json",
+      "package.json",
+    ]);
     await writeFile(
       path.join(root, "components.json"),
       JSON.stringify({ style: "base-rhea" })
@@ -163,7 +170,7 @@ test("Radix descriptors require Radix and cannot be mixed with Base descriptors"
     const plugin = pluginDefinitionSchema.parse({
       id: "radix-plugin",
       kind: "plugin",
-      contractVersion: 3,
+      contractVersion: 4,
       uiBase: "radix",
     });
     await assertUiCompatibility(root, [plugin]);

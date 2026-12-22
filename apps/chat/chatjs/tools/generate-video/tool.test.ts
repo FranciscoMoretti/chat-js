@@ -14,7 +14,7 @@ vi.mock(import("ai"), async (original) => ({
   ...(await original()),
   experimental_generateVideo: mocks.generate,
 }));
-vi.mock("@/chatjs/integrations/media/tool-models", () => ({
+vi.mock("@/chatjs/shared/media/tool-models", () => ({
   eveToolModelProvider: {
     createVideoModel: (id: string): MockVideoModelV4 => {
       mocks.model(id);
@@ -24,7 +24,7 @@ vi.mock("@/chatjs/integrations/media/tool-models", () => ({
   },
 }));
 vi.mock(
-  "@/chatjs/integrations/chat/generated-files",
+  "@/chatjs/shared/chat/generated-files",
   (): { eveGeneratedFileUploader: () => typeof mocks.upload } => ({
     eveGeneratedFileUploader: () => mocks.upload,
   })

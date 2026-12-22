@@ -9,6 +9,7 @@ export const noneApplication = defineApplication((z) => ({
     sandbox: false,
     selectableWorkflows: true,
   },
+  registryTools: false,
   modelPicker: false,
   setup: [],
   web: false,

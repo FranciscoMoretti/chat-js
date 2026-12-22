@@ -3,17 +3,13 @@ import { installedWebApp } from "./installed-app";
 import {
   supportsDesktop,
   applications,
-  pluginHost,
   pluginIssue,
   webApplicationIds,
 } from "../../../registry/applications";
 import type { WebApplicationId } from "../../../registry/applications";
-import { validatePluginContributions } from "./plugin-contributions";
+import { validatePluginContributions } from "../../../registry/plugin-contributions";
 import type { PluginEntry } from "../../../registry/plugin-entry";
-import {
-  entryExports,
-  pluginEntriesForHost,
-} from "../../../registry/plugin-entry";
+import { pluginEntriesForApp } from "../../../registry/plugin-entry";
 import { assertUiCompatibility } from "./ui-compatibility";
 import { writeGeneratedFiles } from "./write-generated-files";
 import { assertCurrentInstallationLayout } from "./installation-layout";
@@ -42,10 +38,9 @@ const modulePath = (file: PluginEntry) =>
 const fileEntries = (
   plugins: readonly PluginDefinition[],
   file: PluginEntry,
-  suffix?: string,
+  suffix: string,
   reserved?: string
 ) => {
-  const [exported] = entryExports(file);
   const bindings = pluginBindings(
     plugins.map((plugin) => {
       const { id } = plugin;
@@ -53,25 +48,16 @@ const fileEntries = (
       return {
         id,
         plugin,
-        preferred:
-          suffix === undefined
-            ? exported
-            : title.charAt(0).toLowerCase() + title.slice(1) + suffix,
+        preferred: title.charAt(0).toLowerCase() + title.slice(1) + suffix,
       };
     }),
     reserved === undefined ? [] : [reserved]
   );
-  return bindings.map(({ id, name, plugin }) => {
-    const binding =
-      exported === "default"
-        ? name
-        : `{ ${exported === name ? name : `${exported} as ${name}`} }`;
-    return {
-      name,
-      plugin,
-      source: `import ${binding} from "@/chatjs/plugins/${id}/${modulePath(file)}";`,
-    };
-  });
+  return bindings.map(({ id, name, plugin }) => ({
+    name,
+    plugin,
+    source: `import ${name} from "@/chatjs/plugins/${id}/${modulePath(file)}";`,
+  }));
 };
 
 // Keep typed arrays even for exclusive providers so absence is type-checked too.
@@ -106,14 +92,17 @@ export const installedInstrumentation: readonly InstrumentationRegistration[] = 
   .join(",\n")}];`;
 
 const composeLifecycle = (
-  file: "conversation/submit.ts" | "conversation/create.ts",
+  file:
+    | "conversation/submit.ts"
+    | "conversation/create.ts"
+    | "conversation/turn-models.ts",
+  name: string,
   plugin: PluginDefinition | undefined,
   factory: string,
   host: string
 ) => {
-  const [name] = entryExports(file);
   const extension = plugin
-    ? `import { ${name} as contribution } from "@/chatjs/plugins/${plugin.id}/${modulePath(file)}";`
+    ? `import contribution from "@/chatjs/plugins/${plugin.id}/${modulePath(file)}";`
     : "";
   return `import { ${factory} } from "@/lib/conversations/${host}";
 ${extension}
@@ -126,12 +115,16 @@ const renderPluginRegistrations = (
   app: WebApplicationId,
   contributors: ReturnType<typeof validatePluginContributions>
 ): Map<string, string> => {
-  const entries = (file: PluginEntry, suffix?: string, reserved?: string) =>
+  const entries = (file: PluginEntry, suffix: string, reserved?: string) =>
     fileEntries(contributors(file), file, suffix, reserved);
   const config = entries("configuration-schema.ts", "");
   const layout = entries("layout-ui.ts", "Layout");
-  const uploads = entries("conversation/uploads.ts");
-  const modelVisibility = entries("conversation/model-visibility.ts");
+  const uploads = entries("conversation/uploads.ts", "", "installedUploads");
+  const modelVisibility = entries(
+    "conversation/model-visibility.ts",
+    "",
+    "installedModelVisibility"
+  );
   const projects = entries(
     "conversation/projects.ts",
     "Selection",
@@ -169,20 +162,25 @@ const renderPluginRegistrations = (
   const billing = entries("billing.ts", "Billing", "installedBilling");
   const picker = contributors("conversation/turn-models.ts").at(0);
   const creation = contributors("conversation/create.ts").at(0);
-  const pickerSource = picker
-    ? `@/chatjs/plugins/${picker.id}/conversation/turn-models`
-    : "@/lib/eve/default-turn-models";
   const submitter = contributors("conversation/submit.ts").at(0);
   const contents: Record<PluginEntry, string> = {
-    "conversation/turn-models.ts": `"use client";\nexport { ${entryExports("conversation/turn-models.ts").join(", ")} } from "${pickerSource}";`,
+    "conversation/turn-models.ts": `"use client";\n${composeLifecycle(
+      "conversation/turn-models.ts",
+      "{ TurnModelPicker, selectedModelIds, PendingResponseCards, editSelection, operationModelSelection }",
+      picker,
+      "resolveTurnModels",
+      "turn-models"
+    )}`,
     "conversation/submit.ts": composeLifecycle(
       "conversation/submit.ts",
+      "submitTurn",
       submitter,
       "createTurnSubmitter",
       "single-turn"
     ),
     "conversation/create.ts": composeLifecycle(
       "conversation/create.ts",
+      "creationHandler",
       creation,
       "createCreationHandler",
       "single-creation"
@@ -270,16 +268,14 @@ export const installedPluginConfig = { ${config.map(({ name }) => name).join(", 
       "@/chatjs/core/installation/contracts"
     ),
   };
-  const host = pluginHost(applications[app]);
+
   const registrations: (readonly [string, string])[] = [
     [
       "installed",
-      `${host.conversation ? `export const hasProjectSelection = ${projects.length > 0};\n` : ""}export const installedPlugins: ReadonlySet<string> = new Set(${plugins.length > 0 ? JSON.stringify(plugins.map((plugin) => plugin.id)) : ""});`,
+      `${app === "chat" ? `export const hasProjectSelection = ${projects.length > 0};\n` : ""}export const installedPlugins: ReadonlySet<string> = new Set(${plugins.length > 0 ? JSON.stringify(plugins.map((plugin) => plugin.id)) : ""});`,
     ],
   ];
-  for (const { file, registration } of pluginEntriesForHost(
-    host.conversation
-  )) {
+  for (const { file, registration } of pluginEntriesForApp(app)) {
     registrations.push([registration, contents[file]]);
   }
   return new Map([

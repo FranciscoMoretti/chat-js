@@ -464,7 +464,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await disable("Device notifications");
   await disable("Attachment uploads");
   await expect(addReaction).toHaveCount(0);
-  const sharedWithoutPlugins = await configurationUrl(page, "pluginDrafts=");
+  const sharedWithoutPlugins = await configurationUrl(page, "app=");
   await page.goto(sharedWithoutPlugins);
   await expect(thread).toContainText("Publishing guide");
   await expect(addReaction).toHaveCount(0);
@@ -551,7 +551,7 @@ test("Board Setup shares and exports the chosen backend", async ({
   await expect(page.getByTestId("setup-scroll")).toContainText(
     "ChatJS and Board share one PostgreSQL database by default."
   );
-  await expect(page).toHaveURL(/boardBackend=postgres/u);
+  await expect(page).toHaveURL(/[?&]app=agent1_/u);
   await expect(
     storage.getByRole("radio", { name: "Vercel Blob" })
   ).toBeChecked();
@@ -595,8 +595,10 @@ test("Board Setup shares and exports the chosen backend", async ({
     page.getByRole("button", { name: /^Review setup/u })
   ).toHaveCount(0);
 
-  const shared = await configurationUrl(page, "boardBackend=postgres");
-  expect(new URL(shared).searchParams.get("boardBackend")).toBe("postgres");
+  const shared = await configurationUrl(page, "app=");
+  expect(
+    decodeAppPreset(new URL(shared).searchParams.get("app") ?? "").app
+  ).toEqual({ kind: "board", backend: "postgres" });
   expect(
     decodeAppPreset(new URL(shared).searchParams.get("app") ?? "").auth
   ).toEqual(["google"]);
@@ -711,6 +713,7 @@ test("Imported Board backend edits persist with compatible storage", async ({
     page.getByRole("radio", { name, exact: true });
   await open(app);
   await provider("Bring your own Postgres").check();
+  await expect(provider("Vercel Blob")).toBeChecked();
   await provider("Cloudflare R2").check();
   await expect.poll(saved).toMatchObject({
     app: { kind: "board", backend: "postgres" },
@@ -1355,7 +1358,7 @@ test("One project carries its agent through Chat, Board and standalone", async (
   await page.keyboard.press("Escape");
   const chat = page.getByRole("radio", { name: "Chat", exact: true });
   await chat.click();
-  const url = await configurationUrl(page, "app=");
+  const url = await configurationUrl(page, "ui=chat");
   const restored = decodeAppPreset(new URL(url).searchParams.get("app") ?? "");
   expect(restored).toMatchObject({ ...project, agent: worker.agent });
   const guarded = encodeAppPreset({
@@ -1414,13 +1417,11 @@ test("Board keeps its settings when applying a preset exceeds the EVE item limit
 }) => {
   uiVerify.disableAutoSnapshot();
   const app = encodeAppPreset({
-    app: { kind: "none" },
+    app: { kind: "board", backend: "managed" },
+    gateway: "vercel",
     tools: [],
     plugins: [],
-    eve: Array.from(
-      { length: 200 },
-      (_, i) => `https://example.com/r/${i}.json`
-    ),
+    eve: Array.from({ length: 200 }, (_, i) => `skill/extra-${i}`),
   });
   const params = new URLSearchParams({ ui: "board", tab: "agent", app });
   await page.goto(`/create?${params}`);
@@ -1582,7 +1583,7 @@ for (const ui of ["chat", "board", "none"] as const) {
     await page.route("**/api/eve-catalog", async (route) => {
       await route.fulfill({ json: parseEveCatalog(catalogFixture) });
     });
-    await page.goto(`/create?tab=setup&ui=${ui}&boardBackend=postgres`);
+    await page.goto(`/create?tab=setup&ui=${ui}`);
     const trigger = page
       .getByRole("navigation", { name: "Setup sections" })
       .getByRole("button", { name: "Setup presets" });
@@ -1925,4 +1926,268 @@ test("Board shows a local notification example only on request", async ({
   await expect(
     preview.getByRole("region", { name: "Thread", exact: true })
   ).toContainText("At 320 px");
+});
+
+for (const id of applicationIds) {
+  test(`${id} shares agent model controls and exports compatible providers`, async ({
+    page,
+    uiVerify,
+  }, testInfo) => {
+    uiVerify.disableAutoSnapshot();
+    await page.setViewportSize({
+      width: id === "none" ? 390 : 1320,
+      height: 900,
+    });
+    await page.route("**/api/eve-catalog", async (route) => {
+      await route.fulfill({ json: [] });
+    });
+    await page.goto(`/create?ui=${id}&tab=agent`);
+    await expect(page.locator(".chatjs-create-shell")).toHaveAttribute(
+      "aria-busy",
+      "false"
+    );
+    const model = page.getByRole("textbox", { name: "Model ID", exact: true });
+    const reasoning = page.getByLabel("Reasoning effort");
+    const gateway = page.locator("#agent-gateway");
+    const { web } = applications[id];
+    await expect(model).toBeVisible();
+    await expect(gateway).toHaveCount(web ? 1 : 0);
+    await model.fill("test/model");
+    await reasoning.selectOption("high");
+    if (web) {
+      await gateway.getByRole("radio", { name: "OpenAI", exact: true }).check();
+      await expect(model).toHaveValue("gpt-5-mini");
+      await expect(reasoning).toHaveValue("high");
+    }
+    await uiVerify.snapshot(`${id} Agent model and reasoning`);
+    await page.screenshot({ path: testInfo.outputPath(`${id}-agent.png`) });
+    await page.getByRole("button", { name: "Get Code", exact: true }).click();
+    const result = commandSelection(
+      await page
+        .getByTestId(web ? "create-command" : "agent-command")
+        .textContent()
+    );
+    expect(result.app?.kind ?? "chat").toBe(id);
+    expect(result.gateway).toBe(web ? "openai" : undefined);
+    expect(result.agent?.reasoning).toBe("high");
+    expect(result.agent?.model).toBe(web ? undefined : "test/model");
+    if (web) {
+      await expect(
+        page.getByRole("region", { name: "Selection summary" })
+      ).toContainText("gpt-5-mini");
+    }
+  });
+}
+
+for (const name of ["Board", "No web app"]) {
+  test(`Research survives switching from Chat to ${name}`, async ({
+    page,
+    uiVerify,
+  }) => {
+    uiVerify.disableAutoSnapshot();
+    const app = encodeAppPreset({
+      tools: ["@chatjs/deep-research"],
+      plugins: [],
+      gateway: "vercel",
+    });
+    await page.goto(`/create?tab=app&app=${app}`);
+    await page.getByRole("radio", { name, exact: true }).click();
+    await page.getByRole("tab", { name: "Agent", exact: true }).click();
+    await page.getByRole("button", { name: "Agent presets" }).click();
+    await page.getByRole("menuitem", { name: "Research", exact: true }).click();
+    await expect(
+      page.getByText("Research applied", { exact: true })
+    ).toBeAttached();
+    await page.getByRole("button", { name: "Get Code", exact: true }).click();
+    const cmd = page.getByTestId(
+      name === "Board" ? "create-command" : "agent-command"
+    );
+    const selection = commandSelection(await cmd.textContent());
+    expect(selection.eve).toContain("@chatjs/deep-research");
+    expect(selection.tools).toEqual([]);
+  });
+}
+
+test("Standalone blocks export until an incompatible channel is removed", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  const app = encodeAppPreset({
+    app: { kind: "none" },
+    tools: [],
+    plugins: [],
+    eve: ["channel/web"],
+  });
+  await page.goto(`/create?app=${app}`);
+  const code = page.getByRole("button", { name: "Get Code", exact: true });
+  await code.click();
+  await expect(page.getByRole("dialog")).toContainText("manual composition");
+  await expect(page.getByTestId("agent-command")).toHaveCount(0);
+  await uiVerify.snapshot("Standalone export with an incompatible channel");
+  await page.screenshot({
+    path: testInfo.outputPath("standalone-blocked.png"),
+  });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Choose messaging channels" }).click();
+  await page.getByTestId("eve-channel/web").getByRole("checkbox").click();
+  await code.click();
+  await expect(page.getByTestId("agent-command")).toBeVisible();
+});
+
+test("Board hosting changes survive replay of the exported selection", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.goto("/create?ui=board&tab=setup");
+  const exportSelection = async () => {
+    await page.getByRole("button", { name: "Get Code", exact: true }).click();
+    const selection = commandSelection(
+      await page.getByTestId("create-command").textContent()
+    );
+    await page.keyboard.press("Escape");
+    return selection;
+  };
+  const initial = await exportSelection();
+  const changeHosting = async () => {
+    const group = page.getByRole("radiogroup", { name: "Hosting" });
+    await group.getByText("Self-hosted", { exact: true }).click();
+    await expect(
+      page.getByRole("radio", { name: "Bring your own Postgres" })
+    ).toBeChecked();
+    await group.getByText("Vercel", { exact: true }).click();
+    return await exportSelection();
+  };
+  const fresh = await changeHosting();
+  await page.goto(`/create?tab=setup&app=${encodeAppPreset(initial)}`);
+  expect(await changeHosting()).toEqual(fresh);
+  expect(fresh.app).toEqual(initial.app);
+  expect(fresh.storage).toBeUndefined();
+  const postgres = {
+    ...initial,
+    app: { kind: "board", backend: "postgres" } as const,
+    storage: { source: "vercel-blob", options: {} },
+  };
+  await page.goto(`/create?tab=setup&app=${encodeAppPreset(postgres)}`);
+  const restored = await changeHosting();
+  expect(restored.app).toEqual(postgres.app);
+  expect(restored.storage).toEqual(postgres.storage);
+});
+
+test("Create restores provider options across apps and exports only active settings", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  const storage = {
+    source: "s3",
+    options: { bucket: "example", region: "us-east-1" },
+  };
+  const app = encodeAppPreset({
+    app: { kind: "chat" },
+    gateway: "vercel",
+    storage,
+    plugins: [],
+    tools: [],
+  });
+  const radio = (name: string) =>
+    page.getByRole("radio", { name, exact: true });
+  const tab = async (name: string) => {
+    await page.getByRole("tab", { name, exact: true }).click();
+  };
+  await page.goto(`/create?app=${app}`);
+  await radio("Board").check();
+  await tab("Setup");
+  await radio("Bring your own Postgres").check();
+  await expect(radio("S3")).toBeChecked();
+  await radio("Vercel-managed").check();
+  await tab("App");
+  await radio("Chat").check();
+  await page.getByRole("button", { name: "Get Code" }).click();
+  expect(
+    commandSelection(await page.getByTestId("create-command").textContent())
+      .storage
+  ).toEqual(storage);
+});
+
+test("gateway round trips isolate the exported picker and worker models", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  const model = "anthropic/claude-opus-5.5";
+  const agent = {
+    model,
+    modelIds: [model],
+    compaction: { model, threshold: 0.75 },
+    reasoning: "provider-default" as const,
+    defaultTools: true,
+    approval: "never" as const,
+  };
+  const app = encodeAppPreset({
+    gateway: "vercel",
+    agent,
+    plugins: ["model-picker"],
+    tools: [],
+  });
+  await page.goto(`/create?tab=agent&app=${app}`);
+  const gateway = page.getByRole("radiogroup", { name: "Model gateway" });
+  await gateway.getByRole("radio", { name: "OpenAI", exact: true }).check();
+  await expect(page.getByRole("textbox", { name: "Model ID" })).toHaveValue(
+    "gpt-5-mini"
+  );
+  const notice = page.getByText("Saved the previous gateway’s model settings");
+  await expect(notice).toBeVisible();
+  await uiVerify.snapshot("Create saves model choices by gateway");
+  await page.screenshot({ path: testInfo.outputPath("gateway.png") });
+  await page.getByRole("button", { name: "Get Code" }).click();
+  const exported = commandSelection(
+    await page.getByTestId("create-command").textContent()
+  );
+  expect(exported.gateway).toBe("openai");
+  expect(exported.agent?.modelIds).toBeUndefined();
+  expect(exported.agent?.compaction).toEqual({ threshold: 0.75 });
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await gateway
+    .getByRole("radio", { name: "Vercel AI Gateway", exact: true })
+    .check();
+  await expect
+    .poll(
+      () =>
+        decodeAppPreset(new URL(page.url()).searchParams.get("app") ?? "").agent
+    )
+    .toEqual(agent);
+});
+
+test("a full preset can return from Board with overflow items inactive", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  const app = encodeAppPreset({
+    app: { kind: "none" },
+    plugins: [],
+    tools: [],
+    eve: Array.from(
+      { length: 200 },
+      (_, i) => `https://example.com/r/${i}.json`
+    ),
+  });
+  await page.goto(`/create?ui=board&tab=agent&app=${app}`);
+  await page.getByRole("button", { name: "Agent presets" }).click();
+  await page.getByRole("menuitem", { name: "Coding", exact: true }).click();
+  await page.getByRole("tab", { name: "App", exact: true }).click();
+  await page.getByRole("radio", { name: "No web app", exact: true }).check();
+  await expect(page.getByText("Kept 10 agent items inactive")).toBeVisible();
+  await uiVerify.snapshot("Create keeps overflow agent items inactive");
+  await page.screenshot({ path: testInfo.outputPath("inactive.png") });
+  await page.getByRole("button", { name: "Get Code" }).click();
+  const exported = commandSelection(
+    await page.getByTestId("agent-command").textContent()
+  );
+  expect(exported.app?.kind).toBe("none");
+  expect(exported.eve).toHaveLength(200);
+  expect(exported.eve).toContain("instructions/coding");
 });

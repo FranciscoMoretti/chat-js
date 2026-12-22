@@ -1,4 +1,4 @@
-import { webModels } from "@/integrations/chat/models";
+import { webModels } from "@/integrations/models";
 import { agentConfig, agentModel } from "@/lib/agent-config";
 import type { ModelData } from "./model-data";
 

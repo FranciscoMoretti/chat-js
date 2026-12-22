@@ -36,6 +36,7 @@ export const AgentReplyActions = defineSlot<{
 }>();
 
 export const BoardDeliveryControls = defineSlot<{
+  readonly request: BoardClient["request"];
   readonly channel: string;
   readonly thread?: string;
   readonly disabled: boolean;

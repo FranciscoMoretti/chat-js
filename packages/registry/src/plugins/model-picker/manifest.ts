@@ -11,5 +11,5 @@ export const modelPickerItem = definePluginItem(
       "@chatjs/model-selector-ui",
     ],
   },
-  { uiBase: "base" }
+  { requiresApp: "chat", uiBase: "base" }
 );

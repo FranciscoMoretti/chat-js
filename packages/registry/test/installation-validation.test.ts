@@ -52,8 +52,7 @@ for (const gateway of GATEWAYS) {
     expect(
       [...files.keys()].filter(
         (file) =>
-          file.startsWith("chatjs/integrations/") ||
-          file.startsWith("chatjs/ui/")
+          file.startsWith("chatjs/shared/") || file.startsWith("chatjs/ui/")
       )
     ).toEqual([]);
     expect(
@@ -123,7 +122,7 @@ for (const viewers of [
     ).toContain("import_file");
     expect(output.files.has("chatjs/tools/text-documents/tool.ts")).toBe(false);
     expect(
-      output.files.has("chatjs/integrations/artifacts/file-artifact-card.tsx")
+      output.files.has("chatjs/shared/artifacts/file-artifact-card.tsx")
     ).toBe(true);
   }, 60_000);
 }
@@ -169,9 +168,9 @@ test("Search installs only its Board slot and shared search UI", async () => {
   expect(files.has("chatjs/ui/search/search-results-view.tsx")).toBe(false);
   expect(files.has("chatjs/ui/search/search-command.tsx")).toBe(true);
   expect(files.has("chatjs/ui/search/use-search.ts")).toBe(true);
-  expect(
-    files.has("chatjs/integrations/chat/conversation-maintenance.ts")
-  ).toBe(false);
+  expect(files.has("chatjs/shared/chat/conversation-maintenance.ts")).toBe(
+    false
+  );
   expect(files.has("chatjs/plugins/search/commands/backfill.ts")).toBe(false);
   expect(files.has("chatjs/plugins/search/router.ts")).toBe(false);
   expect(files.has("chatjs/plugins/search/search-schema.ts")).toBe(false);
@@ -225,7 +224,7 @@ for (const plugin of chatPlugins) {
         output.files.has("chatjs/plugins/search/commands/backfill.ts")
       ).toBe(true);
       expect(
-        output.files.has("chatjs/integrations/chat/conversation-maintenance.ts")
+        output.files.has("chatjs/shared/chat/conversation-maintenance.ts")
       ).toBe(true);
       expect(output.files.has("chatjs/plugins/search/board-search.tsx")).toBe(
         false
@@ -309,10 +308,10 @@ test("plugin removal and reinstall preserve a type-correct app with retained sch
     };
     await writeSources(output.files);
     await recordInstalledSource(root, [...output.files.keys()]);
-    const transcript = "chatjs/integrations/chat/chat-transcript.tsx";
-    const sessions = "chatjs/integrations/chat/scoped-sessions.ts";
+    const transcript = "chatjs/shared/chat/chat-transcript.tsx";
+    const sessions = "chatjs/shared/chat/scoped-sessions.ts";
     const renderer = "chatjs/plugins/mcp/result-view.ts";
-    const operations = "chatjs/integrations/chat/session-operations.ts";
+    const operations = "chatjs/shared/chat/session-operations.ts";
     expect(output.files.has(renderer)).toBe(true);
     expect(output.files.has(operations)).toBe(true);
     const withoutGuest = await removePlugins(root, ["guest-chat"]);
@@ -352,7 +351,7 @@ test("plugin removal and reinstall preserve a type-correct app with retained sch
       [...output.files].filter(
         ([file]) =>
           file.startsWith("chatjs/plugins/") ||
-          file.startsWith("chatjs/integrations/") ||
+          file.startsWith("chatjs/shared/") ||
           file.startsWith("chatjs/ui/") ||
           file.startsWith("agent/") ||
           file.startsWith("app/")

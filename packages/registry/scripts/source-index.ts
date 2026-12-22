@@ -37,7 +37,7 @@ const discover = async (kind: "plugins" | "tools") => {
             (kind === "plugins"
               ? file.startsWith("src/") ||
                 file.startsWith("adapters/") ||
-                file.startsWith("integrations/")
+                file.startsWith("apps/")
               : file !== "manifest.ts")
         )
         .toSorted();

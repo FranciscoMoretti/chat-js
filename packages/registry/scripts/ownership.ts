@@ -191,7 +191,8 @@ const inspect = async (app: WebApplicationId) => {
             target,
             role === "generated",
             items,
-            name
+            name,
+            app
           ),
         }));
         return [{ from: edge.from, to: edge.to, rule, bindings }];

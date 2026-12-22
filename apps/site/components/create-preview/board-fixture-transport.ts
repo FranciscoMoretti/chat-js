@@ -11,7 +11,16 @@ import type {
   ThreadSummaryView,
 } from "@vercel/board";
 import { z } from "zod";
+import { fixtureThread } from "./board-preview-paths.mts";
 import fixtures from "./board-preview-fixtures.mts";
+
+const slackDestinations = (params: URLSearchParams) => {
+  const thread = params.get("thread");
+  const synced =
+    params.get("channel") === "workspace/docs" &&
+    (thread === null || thread === fixtureThread);
+  return Response.json(synced ? ["#engineering"] : []);
+};
 
 const noResult = () =>
   Response.json(
@@ -1116,6 +1125,9 @@ export const createBoardFixtureTransport = ({
       "/";
     try {
       if (incoming.method === "GET") {
+        if (url.pathname === "/api/workspace/slack-delivery") {
+          return slackDestinations(url.searchParams);
+        }
         return await read(incoming, key, url.searchParams);
       }
       if (readOnly) {

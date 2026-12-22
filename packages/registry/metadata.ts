@@ -157,14 +157,14 @@ const pluginDefinitionSchema = z.strictObject({
     .string()
     .regex(/^[a-zA-Z0-9][a-zA-Z0-9.+_-]*$/u)
     .optional(),
-  contractVersion: z.literal(3, {
+  contractVersion: z.literal(4, {
     error:
-      "Use plugin contractVersion 3 with file-based router and UI entries. Reinstall the plugin from a matching registry or update its descriptor and source.",
+      "Use plugin contractVersion 4 with file-based router and UI entries. Reinstall the plugin from a matching registry or update its descriptor and source.",
   }),
   uiBase: z.enum(uiBases).optional(),
   id: pluginIdSchema,
   kind: z.literal("plugin"),
-  requiresHost: pluginIdSchema.optional(),
+  requiresApp: pluginIdSchema.optional(),
   requiresCapabilities: z.array(pluginIdSchema).min(1).optional(),
   files: z.array(z.string().min(1)).default([]),
   databaseSchemas: z

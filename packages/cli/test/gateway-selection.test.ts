@@ -334,14 +334,22 @@ it("creates a Board with only the Slack mirror and no direct channel", async () 
   expect(adapter).not.toContain("sparka");
   const sync = await file("lib/board/sync.ts").text();
   expect(sync).toContain("slackSync");
-  expect(await file("integrations/board-ui.ts").text()).toContain(
-    "./slack-delivery"
+  expect(await file("chatjs/generated/installed-app-ui.ts").text()).toContain(
+    "@/chatjs/plugins/slack-delivery/app-ui"
   );
-  expect(await file("integrations/slack-delivery.tsx").exists()).toBe(true);
+  expect(await file("chatjs/plugins/slack-delivery/app-ui.ts").exists()).toBe(
+    true
+  );
   expect(await file("app/api/workspace/slack-delivery/route.ts").exists()).toBe(
     true
   );
   expect(sync).not.toContain("githubSync");
+  expect(
+    requireJsonObject(await file("package.json").json(), "project").chatjs
+  ).toEqual({ app: "board", backend: "postgres" });
+  // A replay recipe is disposable. Command targeting must still use Board.
+  await rm(nodePath.join(cwd, "chatjs/agent-recipe.json"));
+  await run(cwd, ["node", cliEntry, "sync", "--check"]);
   const env = await file(".env.example").text();
   expect(env).toContain("BOARD_SLACK_BOT_TOKEN");
   expect(env).not.toMatch(/^SLACK_BOT_TOKEN=/mu);
@@ -603,9 +611,9 @@ it("creates a Board with Search and viewers and replays the worker and migration
       const providers = await file("lib/board/sync.ts").text();
       expect(providers.includes("githubSync")).toBe(sync);
       expect(providers).not.toContain("slackSync");
-      expect(await file("integrations/slack-delivery.tsx").exists()).toBe(
-        false
-      );
+      expect(
+        await file("chatjs/plugins/slack-delivery/app-ui.ts").exists()
+      ).toBe(false);
       expect(
         await file("app/api/workspace/slack-delivery/route.ts").exists()
       ).toBe(false);
@@ -703,7 +711,7 @@ it("creates a Board and verifies plugin removal, reinstall and external extensio
   const titleRoute = "app/api/board-ai/titles/[root]/route.ts";
   const suggestionRoute =
     "app/api/board-ai/suggestions/[root]/[reply]/route.ts";
-  const generation = "chatjs/integrations/board/generation-queries.ts";
+  const generation = "chatjs/shared/board/generation-queries.ts";
   expect(await exists(generation)).toBe(false);
   await run(minimal, ["node", cliEntry, "add", "ai-titles", "--yes"]);
   expect(await exists(generation)).toBe(true);
@@ -1602,9 +1610,7 @@ for (const installAtCreation of [false, true]) {
         nodePath.join(cwd, "chatjs/generated/installed-routers.ts"),
         "utf-8"
       )
-    ).toContain(
-      'import { router as mcpRouter } from "@/chatjs/plugins/mcp/router"'
-    );
+    ).toContain('import mcpRouter from "@/chatjs/plugins/mcp/router"');
     const composer = await readFile(
       nodePath.join(cwd, "composer-controls.ts"),
       "utf-8"
@@ -1628,7 +1634,7 @@ for (const installAtCreation of [false, true]) {
       nodePath.join(cwd, "mcp-setup-probe.ts"),
       `import assert from "node:assert/strict";
 import descriptor from "./chatjs/plugins/mcp/plugin.json";
-import { requireCredentials } from "./chatjs/integrations/setup/required-credentials";
+import { requireCredentials } from "./chatjs/shared/setup/required-credentials";
 assert.throws(() => requireCredentials("mcp", descriptor.envRequirements, {NODE_ENV: "test"}), /Missing credentials for mcp: MCP_ENCRYPTION_KEY/);
 requireCredentials("mcp", descriptor.envRequirements, {NODE_ENV: "test", MCP_ENCRYPTION_KEY: "test"});
 `

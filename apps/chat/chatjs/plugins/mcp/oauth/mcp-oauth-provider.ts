@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { mcpFetch } from "@/chatjs/plugins/mcp/oauth/mcp-fetch";
-import { withMcpOAuthRefreshLock } from "@/chatjs/plugins/mcp/db/mcp-oauth-lock";
+import { withPostgresLock } from "@/chatjs/shared/postgres/lock";
 import {
   createOAuthSession,
   deleteSessionByState,
@@ -329,8 +329,8 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
     // the lock so a stale malformed cache cannot prevent adopting a repaired row.
     const observedAccessToken = ((this.cachedAuthData ?? {}).tokens ?? {})
       .access_token;
-    return await withMcpOAuthRefreshLock(
-      this.config.mcpConnectorId,
+    return await withPostgresLock(
+      `mcp-oauth-refresh:${this.config.mcpConnectorId}`,
       async () => {
         request.signal.throwIfAborted();
         const latest = await getSessionByState({

@@ -71,19 +71,19 @@ export const readCreateInstallation = (input: CreateInstallationInput) => {
     installationCatalog(registry.items),
     { deferProvider: isExternalItem }
   );
-  if (resolution.issues.length) {
+  if (!resolution.exportable) {
     throw new Error(resolution.issues.join("\n"));
   }
   // The installation planner fetches and validates these using shadcn, just
   // as it does for explicit --tool and --plugin selections.
   return {
-    ...resolution.selection,
+    ...resolution.exportable,
     plugins: [
-      ...resolution.selection.plugins,
+      ...resolution.exportable.plugins,
       ...requested.plugins.filter(isExternalItem),
     ],
     tools: [
-      ...resolution.selection.tools,
+      ...resolution.exportable.tools,
       ...requested.tools.filter(isExternalItem),
     ],
   };

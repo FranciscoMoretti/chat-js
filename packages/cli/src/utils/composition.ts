@@ -11,7 +11,7 @@ import type {
 } from "../../../registry/applications";
 import { electronPlugin } from "../../../registry/installation";
 import type { PluginDefinition } from "../../../registry/metadata";
-import { pluginRoutes } from "../../../registry/plugin-entry";
+import { pluginEntryExports } from "../../../registry/plugin-entry";
 import { diagnostics, hasValueExport } from "../authoring/entries";
 import { electronInstalled } from "./electron-target";
 import { optionalFile } from "./installation-files";
@@ -40,7 +40,7 @@ const checkPluginEntries = (
   plugins: readonly PluginDefinition[]
 ) => {
   const routes = plugins.flatMap((plugin) =>
-    pluginRoutes(plugin).map((route) => ({
+    pluginEntryExports(plugin).map((route) => ({
       id: plugin.id,
       file: `chatjs/plugins/${plugin.id}/${route.file}`,
       names: route.exports,

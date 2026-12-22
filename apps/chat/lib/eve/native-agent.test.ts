@@ -16,7 +16,7 @@ vi.mock("eve/models", async (original) => {
   const actual = await original<typeof EveModels>();
   return { ...actual, defineDynamic: vi.fn(actual.defineDynamic) };
 });
-vi.mock("@/integrations/chat/models", () => ({
+vi.mock("@/integrations/models", () => ({
   webModels: mocks.modelSettings,
 }));
 vi.mock("@/integrations/billing", () => ({ billing: mocks.billing }));

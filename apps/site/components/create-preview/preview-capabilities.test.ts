@@ -1,16 +1,23 @@
+import { webApplicationIds } from "../../../../packages/registry/applications";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { installationCatalogItem } from "../../../../packages/registry/installation-catalog";
+import { previewCatalogItem } from "./preview-catalog";
 import {
   boardSearchItem,
   searchItem,
 } from "../../../../packages/registry/src/plugins/search/manifest";
 import { boardDeviceNotificationsItem } from "../../../../packages/registry/src/plugins/device-notifications/manifest";
-import { boardExamples, pluginPreviewLabel } from "./preview-capabilities";
+import {
+  previewApplication,
+  previewFor,
+  visibleScenes,
+  pluginExamples,
+  pluginPreviewLabel,
+} from "./preview-capabilities";
 
 void test("Create previews built-in app UI entries and excludes external lookalikes", () => {
   for (const item of [boardSearchItem, searchItem]) {
-    const plugin = installationCatalogItem(item);
+    const plugin = previewCatalogItem(item);
     assert.equal(pluginPreviewLabel(plugin), "Live preview");
     assert.equal(
       pluginPreviewLabel({ ...plugin, address: `@example/${plugin.name}` }),
@@ -20,7 +27,7 @@ void test("Create previews built-in app UI entries and excludes external lookali
 });
 
 void test("Preview hints never grant external code access to Create", () => {
-  const alerts = installationCatalogItem(boardDeviceNotificationsItem);
+  const alerts = previewCatalogItem(boardDeviceNotificationsItem);
   assert.equal(pluginPreviewLabel(alerts), "Sample preview");
   assert.equal(
     pluginPreviewLabel({ ...alerts, preview: "sample" }),
@@ -39,32 +46,70 @@ void test("Preview hints never grant external code access to Create", () => {
 void test("External Board plugins can request a local scene but cannot supply preview code or files", () => {
   const address = "@studio/reviewer";
   const plugin = {
-    ...installationCatalogItem({
+    ...previewCatalogItem({
       name: "reviewer",
       meta: {
         chatjs: {
-          contractVersion: 3,
+          contractVersion: 4,
           id: "reviewer",
           kind: "plugin",
-          requiresHost: "board",
+          requiresApp: "board",
         },
         boardPreview: "agent-reply",
       },
     }),
     address,
   };
-  assert.deepEqual(boardExamples([plugin], [address]), [
+  assert.deepEqual(pluginExamples("board", [plugin], [address]), [
     { source: address, example: "agent-reply" },
   ]);
   assert.deepEqual(
-    boardExamples([{ ...plugin, boardPreview: "image" }], [address]),
+    pluginExamples("board", [{ ...plugin, boardPreview: "image" }], [address]),
     []
   );
   assert.equal(
-    installationCatalogItem({
+    previewCatalogItem({
       name: "reviewer",
       meta: { boardPreview: "https://example.com/sample.js" },
     }).boardPreview,
     undefined
   );
+});
+
+void test("each local preview owns its scene names and has an unconditional first scene", () => {
+  const seen = new Set<string>();
+  assert.equal(previewFor("none"), undefined);
+  for (const app of webApplicationIds) {
+    const preview = previewFor(app);
+    if (!preview) {
+      continue;
+    }
+    assert.equal(preview.scenes[0].plugin, undefined);
+    for (const scene of preview.scenes) {
+      assert.ok(!seen.has(scene.name), scene.name);
+      seen.add(scene.name);
+      assert.equal(previewApplication(scene.name), app);
+      if (scene.plugin !== undefined) {
+        assert.equal(visibleScenes(preview, []).includes(scene), false);
+        assert.equal(
+          visibleScenes(preview, [scene.plugin]).includes(scene),
+          true
+        );
+      }
+    }
+  }
+});
+
+void test("every built-in Board example points to a known local scene", async () => {
+  const { pluginItems } =
+    await import("../../../../packages/registry/src/plugins/catalog");
+  for (const item of pluginItems) {
+    if (item.meta.boardPreview !== undefined) {
+      assert.equal(
+        previewCatalogItem(item).boardPreview,
+        item.meta.boardPreview,
+        item.name
+      );
+    }
+  }
 });

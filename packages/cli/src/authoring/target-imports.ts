@@ -38,7 +38,8 @@ export const checkTargetImports = (
   cwd: string,
   resolved: readonly ResolvedItem[],
   program: ts.Program,
-  host: ts.CompilerHost
+  host: ts.CompilerHost,
+  app: string
 ) => {
   const sources = localSources(cwd, program);
   // Local paths, registry addresses and URLs may all denote a declared dependency.
@@ -65,7 +66,6 @@ export const checkTargetImports = (
   const byPath = new Map(inventory.map((file) => [file.path, file]));
   const graph = new Map<string, readonly string[]>();
   const clients: string[] = [];
-  const warnings = new Set<string>();
   const errors = new Set<string>();
   const commandIssues: string[] = [];
   for (const [file, source] of sources) {
@@ -106,18 +106,13 @@ export const checkTargetImports = (
         continue;
       }
       for (const name of edge.names) {
-        const status = crossingStatus(from, to, false, items, name);
-        if (status === "implementation-dependency") {
-          warnings.add(
-            `${file} depends on ${edge.to}#${name}, an implementation detail that may change between releases. Prefer a documented application API.`
-          );
-        }
+        const status = crossingStatus(from, to, false, items, name, app);
         if (status !== "needs-review") {
           continue;
         }
         const remedy =
           rule === "cross-installable" ||
-          /^chatjs\/(?:plugins|tools|ui|integrations)\//u.test(edge.to)
+          /^chatjs\/(?:plugins|tools|ui|shared)\//u.test(edge.to)
             ? "Declare the registry dependency or use an application API."
             : "Use a documented application API or keep the implementation in your item.";
         errors.add(`${file} imports unsupported ${edge.to}#${name}. ${remedy}`);
@@ -129,9 +124,6 @@ export const checkTargetImports = (
     ...browserViolations(clients, graph),
   ]) {
     errors.add(issue);
-  }
-  for (const warning of [...warnings].toSorted()) {
-    process.stderr.write(`Warning: ${warning}\n`);
   }
   if (errors.size) {
     throw new Error(

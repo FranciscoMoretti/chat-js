@@ -4,7 +4,7 @@ export const searchItem = definePluginItem(
   {
     dependencies: ["@trpc/server", "drizzle-orm", "lucide-react"],
     name: "search",
-    integration: "conversation",
+    app: "chat",
     title: "Search",
     registryDependencies: [
       "dialog",
@@ -24,7 +24,7 @@ export const searchItem = definePluginItem(
 export const boardSearchItem = definePluginItem(
   {
     name: "search",
-    integration: "board",
+    app: "board",
     title: "Search",
     description: "Find messages and open threads in Board channels.",
     registryDependencies: [

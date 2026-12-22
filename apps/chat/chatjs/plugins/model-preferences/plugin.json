@@ -1,8 +1,9 @@
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "uiBase": "base",
   "id": "model-preferences",
   "kind": "plugin",
+  "requiresApp": "chat",
   "files": [
     "app/(chat)/settings/models/page.tsx",
     "chatjs/plugins/model-preferences/app-ui.ts",

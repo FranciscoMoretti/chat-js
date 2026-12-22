@@ -5,7 +5,7 @@ import Image from "next/image";
 import React from "react";
 import type { JSX as ReactJSX } from "react";
 
-import { ImageActions } from "@/chatjs/integrations/artifacts/image-actions";
+import { ImageActions } from "@/chatjs/shared/artifacts/image-actions";
 
 import {
   Dialog,

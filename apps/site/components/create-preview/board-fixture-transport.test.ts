@@ -240,3 +240,20 @@ test("activity merges all managed channel cursors and never bypasses a denied re
     activityPage(transport, paths, {}, "denied", null, signal)
   ).rejects.toThrow("Access denied");
 });
+
+test("Board preview routes destination lookups through the fixture transport", async () => {
+  const board = makeBoardClient(
+    createBoardFixtureTransport({ readOnly: false, rejectReplies: false })
+  );
+  const lookup = async (thread: string) => {
+    const url = new URL(
+      "https://board-preview.invalid/api/workspace/slack-delivery"
+    );
+    url.searchParams.set("channel", "workspace/docs");
+    url.searchParams.set("thread", thread);
+    const response = await board.request(new Request(url));
+    return z.array(z.string()).parse(await response.json());
+  };
+  expect(await lookup(fixtures.thread)).toEqual(["#engineering"]);
+  expect(await lookup("unmapped")).toEqual([]);
+});

@@ -1,19 +1,21 @@
+import { resolveAgentCapabilities } from "../../../registry/agent-capabilities";
 import {
   resolveInfrastructure,
-  withHostingTarget,
   hostingTargets,
   databaseChoices,
   databaseProviders,
 } from "../../../registry/infrastructure";
-import { factoryProject } from "../../../registry/project-templates";
-import type { AgentPresetId } from "../../../registry/agent-presets";
-import { agentPresets } from "../../../registry/agent-presets";
 import {
-  applications,
-  hasAppPlugins,
-  pluginHost,
-  supportsDesktop,
-} from "../../../registry/applications";
+  applicationForTarget,
+  selectHostingTarget,
+  selectBackend,
+  selectWorkflows,
+} from "../../../registry/project-configuration";
+import type { InactiveSettings } from "../../../registry/project-configuration";
+import { applyFactoryTemplate } from "../../../registry/project-templates";
+import type { AgentPresetId } from "../../../registry/agent-presets";
+import { applyAgentPreset } from "../../../registry/agent-presets";
+import { applications, defaultPlugins } from "../../../registry/applications";
 import type { ApplicationId } from "../../../registry/applications";
 import { decodePreset } from "shadcn/preset";
 import { log } from "@clack/prompts";
@@ -26,7 +28,6 @@ import {
   promptValue,
 } from "#cli/helpers/prompts";
 import {
-  selectedBoardCapabilities,
   editAgent,
   editExternalMedia,
   externalMedia,
@@ -45,32 +46,31 @@ import { installationCatalog } from "../../../registry/installation-catalog";
 
 import type { InstallationSelection } from "../../../registry/installation";
 import { groupAppPlugins } from "../../../registry/create-groups";
-import {
-  defaultAgentConfiguration,
-  enabledEveDefaultTools,
-} from "../../../registry/agent-configuration";
+import { defaultAgentConfiguration } from "../../../registry/agent-configuration";
 import { ProviderRequirementError } from "#cli/utils/installation-requirements";
 
 import {
   composerPickerChoice,
   isPickerPlugin,
   withComposerPickerChoice,
-  pickerOptions,
+  pickerOptionsFor,
   authProviderLabels,
   defaultAuthProviders,
   installationSelectionSchema,
 } from "../../../registry/installation";
 import {
+  defaultProviders,
   createCatalog,
   registryChoices,
   createSections,
+  supportsCreateSection,
   createFieldKeys,
-  createFlag,
 } from "../../../registry/create-catalog";
+import { createFlag } from "./selection-options";
 import type { CreateSelectionFlags } from "./selection-options";
 
 interface Draft {
-  workflowDatabase?: (typeof databaseProviders)[number];
+  inactive: InactiveSettings;
   preset?: string;
   useDefaultModelPicker: boolean;
   selection: InstallationSelection;
@@ -88,86 +88,48 @@ const appFromFlags = (flags: AppFlags): InstallationSelection["app"] => {
   if (flags.app === undefined) {
     return undefined;
   }
-  if (flags.app !== "board") {
-    return applications[flags.app].selection.parse({ kind: flags.app });
-  }
-  const unsupported = [
-    "sandboxProvider",
-    "tool",
-    "imageGenerationTool",
-    "videoGenerationTool",
-  ] as const;
-  const supplied = unsupported.filter((flag) => flags[flag] !== undefined);
-  if (supplied.length > 0) {
+  const app = applications[flags.app];
+  const tools = ["tool", "imageGenerationTool", "videoGenerationTool"] as const;
+  const supplied = [
+    ...(app.registryTools
+      ? []
+      : tools.filter((flag) => flags[flag] !== undefined)),
+    ...(!app.infrastructure.sandbox && flags.sandboxProvider !== undefined
+      ? ["sandboxProvider" as const]
+      : []),
+  ];
+  if (supplied.length) {
     throw new Error(
-      `${supplied.map(createFlag).join(", ")} can only configure a Chat agent. Install portable Board capabilities with --eve-item.`
+      `${app.label} does not support ${supplied.map(createFlag).join(", ")}. Install portable capabilities with --eve-item.`
     );
   }
-  return applications.board.selection.parse({
-    kind: "board",
-    backend:
-      flags.boardBackend ??
-      (flags.hosting === "self-hosted" ? "postgres" : "managed"),
-  });
+  return applicationForTarget(
+    flags.app,
+    hostingFromFlags(flags),
+    flags.boardBackend
+  );
 };
 
 const providerSelection = (
   flags: AppFlags,
   app: InstallationSelection["app"],
   selected: Partial<InstallationSelection>
-) => ({
-  gateway:
-    selected.gateway ??
-    (app?.kind === "none" ? undefined : createCatalog.gateway.defaultValue),
-  sandbox:
-    selected.sandbox ??
-    (applications[app?.kind ?? "chat"].infrastructure.sandbox
-      ? createCatalog.sandboxProvider.defaultValue
-      : undefined),
-  storage:
-    (app?.kind === "none" ||
-      (app?.kind === "board" && app.backend === "managed")) &&
-    flags.storageProvider === undefined &&
-    flags.storageConfig === undefined
-      ? undefined
-      : {
-          source:
-            flags.storageProvider ??
-            (flags.hosting === "self-hosted"
-              ? "fs"
-              : createCatalog.storageProvider.defaultValue),
-          options: flags.storageConfig ?? {},
-        },
-});
-
-const configureStartingAgent = (
-  flags: AppFlags,
-  selected: Partial<InstallationSelection>,
-  gateway?: string
 ) => {
-  const preset = flags.agentPreset
-    ? agentPresets[flags.agentPreset].items
-    : undefined;
-  const initial = flags.projectTemplate ? factoryProject.eve : preset;
-  if (initial) {
-    const disabled = [
-      ...(flags.disabledDefaultTool ?? []),
-      ...(selected.agent?.disabledDefaultTools ?? []),
-    ];
-    selected.eve = [
-      ...initial.filter((item) => !disabled.some((id) => id === item)),
-      ...(selected.eve ?? []),
-    ];
-    selected.agent = {
-      ...defaultAgentConfiguration,
-      ...(flags.projectTemplate &&
-        gateway === "vercel" && {
-          model: factoryProject.agent.model,
-        }),
-      ...selected.agent,
-      defaultTools: false,
-    };
-  }
+  const defaults = defaultProviders({ app, hosting: hostingFromFlags(flags) });
+  return {
+    gateway: selected.gateway ?? defaults.gateway,
+    sandbox: selected.sandbox ?? defaults.sandbox,
+    storage:
+      flags.storageProvider === undefined && flags.storageConfig === undefined
+        ? defaults.storage
+        : {
+            source:
+              flags.storageProvider ??
+              defaults.storage?.source ??
+              createCatalog.storageProvider.defaultValue,
+            options: flags.storageConfig ?? {},
+          },
+  };
 };
 
 const hostingFromFlags = (flags: AppFlags) =>
@@ -187,8 +149,7 @@ const selectedApp = (flags: AppFlags) => {
     throw new Error("--board-backend requires Board.");
   }
   if (
-    app?.kind === "board" &&
-    app.backend === "managed" &&
+    resolveInfrastructure({ app }).includedStorage &&
     (flags.storageProvider !== undefined || flags.storageConfig !== undefined)
   ) {
     throw new Error(
@@ -204,11 +165,50 @@ const applyPluginDefaults = (
 ) => {
   const host = applications[id];
   // Picker defaults are resolved after reading turn-model contributions.
-  for (const plugin of pluginHost(host).defaults) {
+  for (const plugin of defaultPlugins(host)) {
     if (!isPickerPlugin(plugin) && !plugins.has(pluginAddress(plugin))) {
       plugins.set(pluginAddress(plugin), plugin);
     }
   }
+};
+
+const applyAgentFlags = (
+  initial: InstallationSelection,
+  flags: AppFlags
+): InstallationSelection => {
+  // Flags are explicit overrides applied after the same preset expansion as Create.
+  const base = { ...initial, eve: undefined };
+  let project = initial;
+  if (flags.projectTemplate) {
+    project = applyFactoryTemplate(base);
+  } else if (flags.agentPreset) {
+    project = applyAgentPreset(base, flags.agentPreset);
+  }
+  const disabled = [
+    ...new Set([
+      ...(flags.agentConfig?.disabledDefaultTools ?? []),
+      ...(flags.disabledDefaultTool ?? []),
+    ]),
+  ];
+  return {
+    ...project,
+    plugins: initial.plugins,
+    eve:
+      project === initial
+        ? initial.eve
+        : [
+            ...(project.eve ?? []).filter(
+              (item) => !disabled.some((id) => id === item)
+            ),
+            ...(initial.eve ?? []),
+          ],
+    agent: disabled.length
+      ? {
+          ...(project.agent ?? defaultAgentConfiguration),
+          disabledDefaultTools: disabled,
+        }
+      : project.agent,
+  };
 };
 
 export const createSelectionFromFlags = async (
@@ -255,28 +255,16 @@ export const createSelectionFromFlags = async (
     }
   }
   const providers = providerSelection(flags, app, selected);
-  configureStartingAgent(flags, selected, providers.gateway);
-  return installationSelectionSchema.parse({
+  const initial: InstallationSelection = {
     ...selected,
+    ...providers,
+    app,
     hosting: hostingFromFlags(flags),
     targets: flags.electron === true ? ["electron"] : undefined,
-    app,
     plugins: [...plugins.values()],
     tools: [...new Set([...(selected.tools ?? []), ...tools])],
-    agent:
-      flags.disabledDefaultTool === undefined
-        ? selected.agent
-        : {
-            ...(selected.agent ?? defaultAgentConfiguration),
-            disabledDefaultTools: [
-              ...new Set([
-                ...(flags.agentConfig?.disabledDefaultTools ?? []),
-                ...flags.disabledDefaultTool,
-              ]),
-            ],
-          },
-    ...providers,
-  });
+  };
+  return installationSelectionSchema.parse(applyAgentFlags(initial, flags));
 };
 
 const catalog = installationCatalog(registryItems);
@@ -335,6 +323,9 @@ const editAppearance = async (draft: Draft): Promise<void> => {
 
 const editPlugins = async (draft: Draft, cwd: string): Promise<void> => {
   const items = await listRegistryItems(cwd);
+  const pickerOptions = pickerOptionsFor(
+    applications[draft.selection.app?.kind ?? "chat"]
+  );
   const groups = groupAppPlugins(
     installationCatalog(items),
     draft.selection.app?.kind
@@ -344,7 +335,7 @@ const editPlugins = async (draft: Draft, cwd: string): Promise<void> => {
     const section = await choose(
       "Which plugin group would you like to configure?",
       [
-        ...(applications[draft.selection.app?.kind ?? "chat"].modelPicker
+        ...(pickerOptions.length
           ? [{ value: "picker", label: "Model selection" }]
           : []),
         ...groups.map(({ title }) => ({ value: title, label: title })),
@@ -388,8 +379,8 @@ const editPlugins = async (draft: Draft, cwd: string): Promise<void> => {
 const setupOptions = (plan: ReturnType<typeof resolveInfrastructure>) => [
   { value: "hosting", label: "Hosting" },
   ...(plan.web ? [{ value: "auth", label: createCatalog.auth.label }] : []),
-  ...(plan.app.kind === "board"
-    ? [{ value: "board", label: "Board backend" }]
+  ...(plan.backendChoices.filter((choice) => !choice.disabled).length > 1
+    ? [{ value: "backend", label: plan.backendLabel }]
     : []),
   ...(plan.canChooseWorkflows
     ? [{ value: "workflows", label: "Workflow storage" }]
@@ -422,10 +413,11 @@ const editSetup = async (draft: Draft, cwd: string): Promise<void> => {
         continue;
       }
       Object.assign(
-        draft.selection,
-        withHostingTarget(
+        draft,
+        selectHostingTarget(
           draft.selection,
-          createCatalog.hosting.schema.parse(target)
+          createCatalog.hosting.schema.parse(target),
+          draft.inactive
         )
       );
     } else if (section === "auth") {
@@ -444,24 +436,22 @@ const editSetup = async (draft: Draft, cwd: string): Promise<void> => {
         target: plan.target,
         database: createCatalog.database.schema.parse(database),
       };
-    } else if (section === "board") {
-      const backend = plan.selfHosted
-        ? "postgres"
-        : await choose("Board backend", [
-            { value: "managed", label: "Vercel-managed" },
-            { value: "postgres", label: "PostgreSQL" },
-          ] as const);
-      draft.selection.app = {
-        kind: "board",
-        backend: createCatalog.boardBackend.schema.parse(backend),
-      };
-      if (backend === "managed") {
-        delete draft.selection.storage;
-      } else {
-        draft.selection.storage ??= {
-          source: plan.selfHosted ? "fs" : "vercel-blob",
-          options: {},
-        };
+    } else if (section === "backend") {
+      const backend = await choose(
+        plan.backendLabel,
+        [...plan.backendChoices.filter((choice) => !choice.disabled), back],
+        plan.backend
+      );
+      if (backend !== back.value) {
+        const choice = plan.backendChoices.find(
+          (item) => item.value === backend && !item.disabled
+        );
+        if (choice) {
+          Object.assign(
+            draft,
+            selectBackend(draft.selection, choice.value, draft.inactive)
+          );
+        }
       }
     } else if (section === "workflows") {
       const workflows = await choose("Workflow storage", [
@@ -471,15 +461,14 @@ const editSetup = async (draft: Draft, cwd: string): Promise<void> => {
       if (workflows === plan.workflows) {
         continue;
       }
-      // Local workflows cannot export a database. Remember it in the menu
-      // so switching back to Postgres restores the previous provider.
-      draft.workflowDatabase =
-        draft.selection.hosting?.database ?? draft.workflowDatabase;
-      draft.selection.hosting = {
-        target: plan.target,
-        workflows: createCatalog.workflows.schema.parse(workflows),
-        ...(workflows === "postgres" && { database: draft.workflowDatabase }),
-      };
+      Object.assign(
+        draft,
+        selectWorkflows(
+          draft.selection,
+          createCatalog.workflows.schema.parse(workflows),
+          draft.inactive
+        )
+      );
     } else if (section === "storage") {
       await editStorage(draft.selection, cwd);
     } else if (section === "sandbox") {
@@ -516,7 +505,7 @@ const reviewRequirement = async (
     }
     const updated =
       action === "configure"
-        ? await edit(draft.selection, cwd)
+        ? await edit(draft.selection, cwd, draft.inactive)
         : await editExternalMedia(draft.selection, cwd, error.media);
     if (updated) {
       return;
@@ -539,10 +528,15 @@ const summarizeAgent = (selection: Readonly<InstallationSelection>): string => {
   const { app, sandbox, tools, eve } = selection;
   const sandboxName =
     sandboxOptions.find(({ value }) => value === sandbox)?.label ?? sandbox;
-  const worker =
-    app?.kind === "board"
-      ? `${selectedBoardCapabilities(selection).length} selected Board capabilities`
-      : `${enabledEveDefaultTools(selection.agent).length} default tools · ${sandboxName}`;
+  const id = app?.kind ?? "chat";
+  const { selected } = resolveAgentCapabilities(id, selection);
+  const worker = [
+    `${selected.length} selected capabilities`,
+    selection.agent?.model,
+    applications[id].infrastructure.sandbox && sandboxName,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const capabilities = [...tools, ...(eve ?? [])];
   return capabilities.length > 0
     ? `${worker} · ${catalogTitles(capabilities)}`
@@ -567,7 +561,7 @@ const summarize = (
   const services = [
     plan.target,
     plan.database && databaseChoices[plan.database].label,
-    plan.app.kind === "board" && `Board (${plan.app.backend})`,
+    plan.backend && `${applications[plan.app.kind].label} (${plan.backend})`,
     plan.storage !== undefined && storageName,
     plan.redis && "Redis",
   ].filter(Boolean);
@@ -585,15 +579,9 @@ const summarize = (
 
 const interactiveSections = (selection: InstallationSelection) => {
   const host = applications[selection.app?.kind ?? "chat"];
-  return createSections.filter((section) => {
-    if (section.value === "platforms") {
-      return supportsDesktop(host);
-    }
-    if (section.value === "plugins") {
-      return hasAppPlugins(host);
-    }
-    return host.web || section.value === "agent" || section.value === "setup";
-  });
+  return createSections.filter((section) =>
+    supportsCreateSection(host, section.value)
+  );
 };
 
 const reviewDraft = (
@@ -627,6 +615,7 @@ export const promptCreateMenu = async <Setup>(
   }>
 ): Promise<{ setup: Setup; appearance: readonly string[] }> => {
   const draft: Draft = {
+    inactive: {},
     selection,
     useDefaultModelPicker:
       applications[selection.app?.kind ?? "chat"].modelPicker,
@@ -658,7 +647,7 @@ export const promptCreateMenu = async <Setup>(
         await editPlugins(draft, cwd);
       }
       if (action === "agent") {
-        await editAgent(draft.selection, cwd);
+        await editAgent(draft.selection, cwd, draft.inactive);
       }
       if (action === "setup") {
         await editSetup(draft, cwd);

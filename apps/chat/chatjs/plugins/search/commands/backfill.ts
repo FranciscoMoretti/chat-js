@@ -1,4 +1,4 @@
-import { scanBoundConversations } from "@/chatjs/integrations/chat/conversation-maintenance";
+import { scanBoundConversations } from "@/chatjs/shared/chat/conversation-maintenance";
 
 import { assertAgentConfigured } from "@/lib/eve/readiness";
 import { backfillEveSearchConversation } from "@/chatjs/plugins/search/search-backfill";

@@ -2,10 +2,10 @@
 
 import { useEffect } from "react";
 import type { RefObject } from "react";
-import { boardExamples } from "./preview-capabilities";
+import { pluginExamples } from "./preview-capabilities";
 import { useInstallation } from "./installation-provider";
 
-export const ChatPreviewSync = ({
+export const PreviewSync = ({
   iframeRef,
   guest,
 }: Readonly<{
@@ -16,10 +16,13 @@ export const ChatPreviewSync = ({
   const installation = resolution?.selection ?? null;
   useEffect(() => {
     const iframe = iframeRef.current;
-    const examples =
-      installation?.app?.kind === "board"
-        ? boardExamples(catalog, installation.plugins)
-        : undefined;
+    const examples = installation
+      ? pluginExamples(
+          installation.app?.kind ?? "chat",
+          catalog,
+          installation.plugins
+        )
+      : undefined;
     const send = () =>
       iframe?.contentWindow?.postMessage(
         {

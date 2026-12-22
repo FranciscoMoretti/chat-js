@@ -188,8 +188,8 @@ const applyElectronTemplateTransforms = async (
     source
       .replace('"../../chat/lib/config"', '"../../lib/config"')
       .replace(
-        '"../../chat/chatjs/integrations/chat/electron-protocol"',
-        '"../../chatjs/integrations/chat/electron-protocol"'
+        '"../../chat/chatjs/shared/chat/electron-protocol"',
+        '"../../chatjs/shared/chat/electron-protocol"'
       )
   );
 

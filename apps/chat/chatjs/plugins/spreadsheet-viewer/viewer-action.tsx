@@ -5,7 +5,7 @@ import type {
   FileReference,
   FileViewerProps,
 } from "@/integrations/files/slots";
-import { ArtifactDownloadAction } from "@/chatjs/integrations/artifacts/artifact-download-action";
+import { ArtifactDownloadAction } from "@/chatjs/shared/artifacts/artifact-download-action";
 import { ViewerAction } from "@/chatjs/ui/viewer-action";
 import {
   Dialog,

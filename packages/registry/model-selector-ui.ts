@@ -49,13 +49,13 @@ export const chatModelSelectorItem: RegistryItem = {
   dependencies: ["motion"],
   files: [
     {
-      path: "src/integrations/chat/login-cta-banner.tsx",
-      target: "~/chatjs/integrations/chat/login-cta-banner.tsx",
+      path: "src/shared/chat/login-cta-banner.tsx",
+      target: "~/chatjs/shared/chat/login-cta-banner.tsx",
       type: "registry:file",
     },
     {
-      path: "src/integrations/chat/model-selector.tsx",
-      target: "~/chatjs/integrations/chat/model-selector.tsx",
+      path: "src/shared/chat/model-selector.tsx",
+      target: "~/chatjs/shared/chat/model-selector.tsx",
       type: "registry:file",
     },
   ],

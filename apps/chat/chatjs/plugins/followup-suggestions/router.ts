@@ -29,6 +29,6 @@ const followupSuggestionsProcedures = {
     ),
 };
 
-export const router = createTRPCRouter({
+export default createTRPCRouter({
   followupSuggestions: followupSuggestionsProcedures,
 });

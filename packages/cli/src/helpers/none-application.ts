@@ -15,11 +15,8 @@ export const assembly: Assembly<"none"> = {
         })
       );
     }
-    await writeAgentConfiguration(
-      cwd,
-      selection.agent,
-      undefined,
-      resolveInfrastructure(selection).workflows === "postgres"
-    );
+    await writeAgentConfiguration(cwd, selection.agent, {
+      postgres: resolveInfrastructure(selection).workflows === "postgres",
+    });
   },
 };

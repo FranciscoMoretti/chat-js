@@ -18,7 +18,7 @@ Factory's watcher still owns the accepted events, thread selection, wake payload
 
 ## Reusable UI
 
-Shared views live in `packages/registry/src/ui`. Conversation search and Board search use the same results view. Each product plugin supplies its query, access checks and navigation. The model picker follows the same pattern. Its view receives models, selection and callbacks, while `packages/registry/src/integrations/chat/model-selector.tsx` supplies the session, model catalog and sign-in prompt. Registry manifests express which views and shadcn primitives to install.
+Shared views live in `packages/registry/src/ui`. Conversation search and Board search use the same results view. Each product plugin supplies its query, access checks and navigation. The model picker follows the same pattern. Its view receives models, selection and callbacks, while `packages/registry/src/shared/chat/model-selector.tsx` supplies the session, model catalog and sign-in prompt. Registry manifests express which views and shadcn primitives to install.
 
 `bun lint` checks imports from shared UI, hosting, the standalone agent and the CLI into product internals. The CLI reads each starter’s public contributions for assembly. A generated project owns its copied source and can edit it independently.
 

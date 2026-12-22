@@ -6,27 +6,7 @@ import { installationActivation } from "./installation-activation";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { readAppItem } from "#cli/registry/app-item";
-
-type RegistryItem = Awaited<ReturnType<typeof readAppItem>>;
-
-// Resolve source without consulting installed registrations: this is also the
-// escape hatch for legacy layouts, duplicate providers and edited indexes.
-const resolveManualItems = async (cwd: string, sources: readonly string[]) => {
-  const items = new Map<string, RegistryItem>();
-  const visited = new Set<string>();
-  const visit = async (source: string): Promise<void> => {
-    if (visited.has(source)) {
-      return;
-    }
-    visited.add(source);
-    const item = await readAppItem(source, cwd);
-    items.set(source, item);
-    await Promise.all((item.registryDependencies ?? []).map(visit));
-  };
-  await Promise.all(sources.map(visit));
-  return [...items].toSorted(([left], [right]) => left.localeCompare(right));
-};
+import { readAppItems } from "#cli/registry/app-item";
 
 /** Export unmodified registry source for manual integration, never activation. */
 export const exportManualInstallation = async (
@@ -37,7 +17,9 @@ export const exportManualInstallation = async (
   if (sources.length === 0) {
     throw new Error("Select at least one registry item to export.");
   }
-  const items = await resolveManualItems(cwd, sources);
+  const items = [...(await readAppItems(sources, cwd))].toSorted(
+    ([left], [right]) => left.localeCompare(right)
+  );
   for (const [source, item] of items) {
     if (plugins.includes(source)) {
       validateRequestedKind(

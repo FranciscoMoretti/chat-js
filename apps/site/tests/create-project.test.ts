@@ -1,18 +1,16 @@
+import { selectApplication } from "../../../packages/registry/project-configuration";
 import { expect, test } from "bun:test";
 import {
   encodeAppPreset,
   decodeAppPreset,
 } from "../../../packages/registry/app-preset";
 import { resolveInfrastructure } from "../../../packages/registry/infrastructure";
-import {
-  readProjectDraft,
-  resolveCreateProject,
-} from "../components/create-project";
+import { applicationSwitchIssue } from "../components/create-project";
 import { startingInstallation } from "../components/create-model";
 import {
-  setupPresetChanges,
+  applySetupPreset,
   setupPresets,
-} from "../components/create-setup-presets";
+} from "../../../packages/registry/setup-presets";
 
 test("standalone workflows and channels survive a web edit without exporting web settings", () => {
   const agent = decodeAppPreset(
@@ -28,15 +26,16 @@ test("standalone workflows and channels survive a web edit without exporting web
       },
     })
   );
-  const { installation, retained } = readProjectDraft(agent, "chat", {});
-  if (!installation || !retained) {
-    throw new Error("Missing draft");
-  }
+  const { selection: installation, inactive: retained } = selectApplication(
+    agent,
+    "chat",
+    {}
+  );
   const edited = { ...installation, auth: ["google" as const] };
-  const chat = resolveCreateProject(edited, "chat", retained).selection;
+  const chat = selectApplication(edited, "chat", retained).selection;
   expect(chat.hosting?.workflows).toBeUndefined();
   expect(chat.storage?.source).toBe("fs");
-  const restored = resolveCreateProject(edited, "none", retained).selection;
+  const restored = selectApplication(edited, "none", retained).selection;
   expect(decodeAppPreset(encodeAppPreset(restored))).toEqual(agent);
   expect(resolveInfrastructure(restored).redis).toBe(true);
 });
@@ -56,21 +55,18 @@ test("Board-only choices stay out of Chat and return with the same search and ho
       ],
     })
   );
-  const { installation, retained } = readProjectDraft(board, "chat", {});
-  if (!installation || !retained) {
-    throw new Error("Missing draft");
-  }
+  const { selection: installation, inactive: retained } = selectApplication(
+    board,
+    "chat",
+    {}
+  );
   expect(installation.eve).toEqual(["extension/agent-browser"]);
-  const restored = resolveCreateProject(
-    installation,
-    "board",
-    retained
-  ).selection;
+  const restored = selectApplication(installation, "board", retained).selection;
   expect(restored.plugins).toEqual([]);
   expect(restored.app).toEqual(board.app);
   expect(restored.eve).toContain("integration/board-repository");
   expect(restored.eve).toContain("integration/board-slack");
-  const direct = resolveCreateProject(
+  const direct = selectApplication(
     { ...installation, channels: ["slack"] },
     "board",
     retained
@@ -82,12 +78,10 @@ test("Board-only choices stay out of Chat and return with the same search and ho
 for (const ui of ["chat", "board", "none"] as const) {
   for (const preset of setupPresets) {
     test(`${ui} resolves and round trips ${preset.label}`, () => {
-      const { selection, changes } = setupPresetChanges(
-        startingInstallation,
-        ui,
+      const active = applySetupPreset(
+        selectApplication(startingInstallation, ui).selection,
         preset
       );
-      const active = resolveCreateProject(selection, ui, changes).selection;
       const plan = resolveInfrastructure(
         decodeAppPreset(encodeAppPreset(active))
       );
@@ -101,3 +95,25 @@ for (const ui of ["chat", "board", "none"] as const) {
     });
   }
 }
+
+test("switching applications checks the model and approval policy without mutating the draft", () => {
+  const draft = {
+    ...startingInstallation,
+    agent: {
+      ...startingInstallation.agent,
+      approval: "always" as const,
+      defaultTools: true,
+      reasoning: "provider-default" as const,
+    },
+  };
+  expect(applicationSwitchIssue("board", "chat", "bad model", draft)).toContain(
+    "valid Board model"
+  );
+  expect(applicationSwitchIssue("chat", "board", "", draft)).toContain(
+    "approval"
+  );
+  expect(
+    applicationSwitchIssue("chat", "none", "", startingInstallation)
+  ).toBeUndefined();
+  expect(draft.agent.approval).toBe("always");
+});

@@ -299,7 +299,7 @@ it("edits registry addresses consistently across plugin groups, platform choices
     {
       name: "team-bundle",
       type: "registry:item",
-      meta: { chatjs: { kind: "plugin", contractVersion: 3, id: "team" } },
+      meta: { chatjs: { kind: "plugin", contractVersion: 4, id: "team" } },
     },
   ]);
   const select = spyOn(clack, "select");
@@ -482,13 +482,65 @@ it("rejects mismatched app plugins from flags before staging", async () => {
       app: "board",
       plugin: ["sharing"],
     }),
-    /conversation host/u
+    /chat app/u
   );
   await rejects(
     createSelectionFromFlags(project.targetDir, {
       app: "chat",
       plugin: ["search-board"],
     }),
-    /board host/u
+    /board app/u
+  );
+});
+
+it.each(["chat", "board", "none"] as const)(
+  "edits the %s model through Agent and preserves unrelated settings",
+  async (app) => {
+    const selection = await createSelectionFromFlags(project.targetDir, {
+      app,
+      agentConfig: {
+        approval: "never",
+        reasoning: "low",
+        defaultTools: false,
+        limits: { sessionTimeoutMs: 1234 },
+      },
+    });
+    const select = spyOn(clack, "select")
+      .mockResolvedValueOnce("model")
+      .mockResolvedValueOnce("high")
+      .mockResolvedValueOnce("back");
+    const text = spyOn(clack, "text").mockResolvedValueOnce("test/model");
+    try {
+      await editAgent(selection, project.targetDir);
+      expect(
+        select.mock.calls[0]?.[0].options.some(
+          (item) => item.value === "gateway"
+        )
+      ).toBe(app !== "none");
+      expect(selection.agent).toMatchObject({
+        model: "test/model",
+        reasoning: "high",
+        defaultTools: false,
+        limits: { sessionTimeoutMs: 1234 },
+      });
+    } finally {
+      text.mockRestore();
+      select.mockRestore();
+    }
+  }
+);
+
+it("rejects a malformed model from flags before staging", async () => {
+  await rejects(
+    createSelectionFromFlags(project.targetDir, {
+      app: "chat",
+      agentConfig: {
+        model: "two words",
+        defaultTools: true,
+        approval: "never",
+        reasoning: "low",
+      },
+    }),
+    /model ID/u
   );
 });

@@ -1,8 +1,8 @@
-import { withMediaGeneration } from "@/chatjs/integrations/media/media-generation";
+import { withMediaGeneration } from "@/chatjs/shared/media/media-generation";
 import type {
   MediaContext,
   MediaGeneration,
-} from "@/chatjs/integrations/media/media-generation";
+} from "@/chatjs/shared/media/media-generation";
 import { validateToolOutput } from "@/chatjs/core/tools/validate-output";
 import { defineTool } from "eve/tools";
 import { experimental_generateVideo as generateVideo } from "ai";

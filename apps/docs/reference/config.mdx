@@ -66,7 +66,7 @@ Keep your application dependencies and agent options when adapting this example.
 | `chatjs/providers/storage.ts`, `chatjs/providers/storage-options.ts` | Installed Files SDK adapter, non-secret options and credential requirements |
 | `chatjs/tools/*/chatjs.json` | Installed tool requirements, registration names, exclusive provider slots |
 | `chatjs/tools/*/configuration-schema.ts` | Tool-owned validation and defaults |
-| `chatjs/plugins/*/configuration-schema.ts` | Named `configSchema` export with plugin defaults and validation |
+| `chatjs/plugins/*/configuration-schema.ts` | Default export of the schema with plugin defaults and validation |
 | `chatjs/generated/installed-plugin-config.ts` | Installed plugin schemas. Unknown keys in `ai.tools` fail validation. |
 | `chatjs/generated/installed-config.ts` | Generated composition of installed tool schemas |
 | `chatjs/generated/tool-definitions.ts` | Browser-safe tool schemas and display metadata |

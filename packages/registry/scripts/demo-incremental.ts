@@ -23,7 +23,7 @@ export const incrementalPluginFiles = async (
   if (
     changes.some(
       (change) =>
-        !/^packages\/registry\/src\/plugins\/[^/]+\/(?:src|adapters|integrations)\//u.test(
+        !/^packages\/registry\/src\/plugins\/[^/]+\/(?:src|adapters|apps)\//u.test(
           change
         ) ||
         !selected.some((file) => `packages/registry/${file.path}` === change)

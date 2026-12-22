@@ -31,7 +31,7 @@ vi.mock("@ai-sdk/mcp", () => ({
   auth: vi.fn(),
   experimental_createMCPClient: mocks.create,
 }));
-vi.mock("@/lib/constants", () => ({ appPrefix: "chatjs" }));
+vi.mock("@/lib/config", () => ({ config: { appPrefix: "chatjs" } }));
 
 vi.mock("@/lib/url", () => ({
   getBaseUrl: (): string => "http://localhost:3790",

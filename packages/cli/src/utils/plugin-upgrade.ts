@@ -194,7 +194,13 @@ export const checkHostImports = async (
       }
     }
   }
-  checkTargetImports(cwd, plan.resolvedItems, program, host);
+  checkTargetImports(
+    cwd,
+    plan.resolvedItems,
+    program,
+    host,
+    plan.selection.app?.kind ?? "chat"
+  );
 };
 
 // Ownership includes the physical file. Even two names in the same plugin
@@ -427,7 +433,13 @@ export const reviewPluginUpgrade = async (
     proposed.set(path.join(cwd, file), content);
   }
   checkPluginTypes(cwd, proposed, (program, host) => {
-    checkTargetImports(cwd, plan.resolvedItems, program, host);
+    checkTargetImports(
+      cwd,
+      plan.resolvedItems,
+      program,
+      host,
+      plan.selection.app?.kind ?? "chat"
+    );
   });
   const item = {
     name: root.item.name,

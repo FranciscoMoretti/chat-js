@@ -1,6 +1,7 @@
 import { nextHost } from "../../web/next-host";
 import {
   applicationContracts,
+  databaseContracts,
   boardContracts,
   toolContracts,
 } from "../src/ownership-policy";
@@ -47,14 +48,28 @@ export const renderApplicationIndex = async (page: string) => {
     );
     rows.set(section, entries);
   }
+  const storage = [
+    "## Plugin storage",
+    "",
+    "| Import from | Starter | Named exports |",
+    "| --- | --- | --- |",
+  ];
+  for (const app of ["chat", "board"] as const) {
+    for (const [file, names] of Object.entries(databaseContracts(app))) {
+      const modulePath = file.replace(/\.ts$/u, "");
+      storage.push(
+        `| \`@/${modulePath}\` | ${app === "chat" ? "Chat" : "Board"} | ${names.map((name) => `\`${name}\``).join(", ")} |`
+      );
+    }
+  }
   const start = page.indexOf("## Conversation access");
   if (start === -1) {
     throw new Error("Missing application API index");
   }
   return `${
     page.slice(0, start) +
-    sections
-      .map(([heading]) =>
+    [
+      ...sections.map(([heading]) =>
         [
           `## ${heading}`,
           "",
@@ -62,7 +77,8 @@ export const renderApplicationIndex = async (page: string) => {
           "| --- | --- | --- |",
           ...(rows.get(heading) ?? []),
         ].join("\n")
-      )
-      .join("\n\n")
+      ),
+      storage.join("\n"),
+    ].join("\n\n")
   }\n`;
 };

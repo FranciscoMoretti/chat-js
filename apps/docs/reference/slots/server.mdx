@@ -114,7 +114,7 @@ Keep foreign keys and feature queries in the plugin. Prefer a documented operati
 
 Place operator scripts in `chatjs/plugins/<id>/commands/*.ts`. Run them explicitly with a TypeScript runner, as in [Search backfill](/plugins/search). They have no automatic registration or web route.
 
-To enumerate Chat branches, declare `@chatjs/conversation-maintenance` in your registry dependencies and import `scanBoundConversations` from `@/chatjs/integrations/chat/conversation-maintenance` in a command. The async iterator pages through bound branches across all owners and yields `{ ownerId, branchId, sessionId }` without message content. A binding can change during the scan. Verify the exact session with `readOwnedSnapshot` and again under the write lock. Make processing safe to repeat.
+To enumerate Chat branches, declare `@chatjs/conversation-maintenance` in your registry dependencies and import `scanBoundConversations` from `@/chatjs/shared/chat/conversation-maintenance` in a command. The async iterator pages through bound branches across all owners and yields `{ ownerId, branchId, sessionId }` without message content. A binding can change during the scan. Verify the exact session with `readOwnedSnapshot` and again under the write lock. Make processing safe to repeat.
 
 Run this only with trusted operator credentials. Static import checks restrict commands and the scanner to command code. Never expose them to routers, client code or worker hooks. These checks cannot isolate arbitrary code with database credentials.
 
@@ -212,7 +212,7 @@ Default-export an authentication integration from `auth/provider.ts`. Core adds 
 | Need | Contract |
 | --- | --- |
 | Upload an attachment | Validate the request and authenticate its owner first. `uploadOwnedAttachment` from `@/lib/eve/upload-attachment` reserves a fresh key and serializes the write with cleanup. Construct the draft using `draftAttachment` and `attachmentDigest` from `@/lib/eve/draft`. |
-| Publish or import a file | Declare `@chatjs/generated-files`. Use `eveGeneratedFileUploader` or `withConversationFile` from `@/chatjs/integrations/chat/generated-files`. Before opening a sandbox to publish an existing file, call `authorizeConversationFileAccess(context)` from the same module. It checks the current caller, initiator and root branch. Finish reading inside the `withConversationFile` callback to retain the deletion lock. `isFileStorageConfigured` from `@/lib/file-storage` checks adapter requirements without exposing provider settings. |
+| Publish or import a file | Declare `@chatjs/generated-files`. Use `eveGeneratedFileUploader` or `withConversationFile` from `@/chatjs/shared/chat/generated-files`. Before opening a sandbox to publish an existing file, call `authorizeConversationFileAccess(context)` from the same module. It checks the current caller, initiator and root branch. Finish reading inside the `withConversationFile` callback to retain the deletion lock. `isFileStorageConfigured` from `@/lib/file-storage` checks adapter requirements without exposing provider settings. |
 | Check agent configuration | Call `assertAgentConfigured()` from `@/lib/eve/readiness` before a server batch. It checks configuration locally. Snapshot requests can still fail, so handle individual errors. |
 | Display a shared transcript | Call `readSharedTranscript(branchId, timeoutMs)` from `@/lib/conversations/shared-transcript`. It checks the public grant and returns projected messages. Treat `null` as unavailable. |
 | Stream page data | `makeQueryClient` from `@/trpc/query-client` creates an isolated cache with the host’s serialization settings. Dehydrate only the queries intended for that page. |
@@ -229,7 +229,7 @@ Reserve database operations, credentials and worker state for server code. Use `
 
 Use `eveOwnedProcedure` from `@/trpc/eve-owned-procedure` for authenticated reads. Use `eveMutationProcedure` for writes that also require a matching request origin. Derive the owner from `ctx.eveOwnerId` and still check access to the resource. On the server, `trpc`, `getQueryClient` and `HydrateClient` from `@/trpc/server` prefetch and hydrate page data. In client components, use `useTRPC` and `useTRPCClient` from `@/trpc/react`.
 
-For configuration diagnostics, `@/lib/config-requirements` provides `EnvRequirement`, `getMissingRequirement`, `isRequirementSatisfied` and `formatRequirementDescription`. For an explicit server failure, declare `@chatjs/required-credentials` and call `requireCredentials(id, requirements, env)` from `@/chatjs/integrations/setup/required-credentials`. Catch `MissingCredentialsError` to describe missing variables. Keep environment values on the server.
+For configuration diagnostics, `@/lib/config-requirements` provides `EnvRequirement`, `getMissingRequirement`, `isRequirementSatisfied` and `formatRequirementDescription`. For an explicit server failure, declare `@chatjs/required-credentials` and call `requireCredentials(id, requirements, env)` from `@/chatjs/shared/setup/required-credentials`. Catch `MissingCredentialsError` to describe missing variables. Keep environment values on the server.
 
 ### Model execution
 

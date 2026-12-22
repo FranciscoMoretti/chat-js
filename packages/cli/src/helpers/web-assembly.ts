@@ -16,13 +16,10 @@ export const webAssembly = <Id extends string>(
         path.join(cwd, "app.config.ts"),
         `${app}\nexport const application = { dependencies: ${JSON.stringify(descriptor.dependencies ?? [])} as const };\n`
       );
-      await writeAgentConfiguration(
-        cwd,
-        selection.agent,
-        agent,
-        false,
-        descriptor.modelPicker
-      );
+      await writeAgentConfiguration(cwd, selection.agent, {
+        aiSource: agent,
+        modelPicker: descriptor.modelPicker,
+      });
     },
   },
 });

@@ -18,7 +18,7 @@ See [Build a plugin](/plugins/build) for a walkthrough, [Plugin item](/reference
 
 Each [entry convention](/core/composition) identifies a file and its exports. One entry can contribute to several slots. For example, the default export of `conversation/lifecycle.ts` can implement both `onCreate` and `afterCreate`. Use typed callbacks for these server slots. The `slot()` helper in `@/chatjs/core/ui/slots` binds React components to [client slots](/reference/slots/client).
 
-Use the exact paths below relative to `chatjs/plugins/<id>/`. Place authentication entries in `auth/` and conversation operations in `conversation/`. Keep independent entries like `app-ui.ts` at the plugin root. Keep server and browser imports separate. Web entries work on Chat and Board, subject to declared capabilities. Conversation entries require the conversation host. A plugin that declares only capabilities gets web entries. A plugin that declares neither defaults to conversation.
+Use the exact paths below relative to `chatjs/plugins/<id>/`. Place authentication entries in `auth/` and conversation operations in `conversation/`. Keep independent entries like `app-ui.ts` at the plugin root. Keep server and browser imports separate. Web entries work on Chat and Board, subject to declared capabilities. Chat entries require `requiresApp: "chat"`. Without an app target you can use shared web entries. Declare the capabilities you need, such as `file-viewer-actions`. Each plugin entry uses a default export. A contribution can group related operations.
 
 Retired entry names produce a rename diagnostic. Other paths are ordinary helpers. For example, `lib/conversation/lifecycle.ts` does not register a lifecycle callback. An entry outside your scope fails validation.
 
@@ -32,26 +32,26 @@ The authentication form and sign-out handler share one owner. `chat-js sync` war
 
 | Entry point | Export | Scope | Composition | Purpose |
 | --- | --- | --- | --- | --- |
-| `app-ui.ts` | `appUi` | Web | contribute | Typed app slots |
-| `conversation/projects.ts` | `default` | Conversation | provide | Project membership and history (`ProjectSelection`) |
-| `conversation/lifecycle.ts` | `default` | Conversation | contribute | Callbacks, predicates and ownership claims (`ChatServerIntegration`) |
-| `router.ts` | `router` | Conversation | contribute | tRPC router from `createTRPCRouter` |
-| `layout-ui.ts` | `layoutUi` | Web | contribute | Global layout slots |
-| `configuration-schema.ts` | `configSchema` | Web | contribute | Defaults and validation in `ai.tools` |
-| `instrumentation.ts` | `default` | Conversation | contribute | Startup hook (`InstrumentationRegistration`) |
-| `cleanup.ts` | `default` | Conversation | contribute | Bounded cleanup (`CleanupTask["run"]`) |
-| `auth/session-profile.ts` | `default` | Conversation | contribute | Native `SessionProfile` with a declared `sessionAuthenticator` |
+| `app-ui.ts` | `default` | Web | contribute | Typed app slots |
+| `conversation/projects.ts` | `default` | Chat | provide | Project membership and history (`ProjectSelection`) |
+| `conversation/lifecycle.ts` | `default` | Chat | contribute | Callbacks, predicates and ownership claims (`ChatServerIntegration`) |
+| `router.ts` | `default` | Chat | contribute | tRPC router from `createTRPCRouter` |
+| `layout-ui.ts` | `default` | Web | contribute | Global layout slots |
+| `configuration-schema.ts` | `default` | Web | contribute | Defaults and validation in `ai.tools` |
+| `instrumentation.ts` | `default` | Chat | contribute | Startup hook (`InstrumentationRegistration`) |
+| `cleanup.ts` | `default` | Chat | contribute | Bounded cleanup (`CleanupTask["run"]`) |
+| `auth/session-profile.ts` | `default` | Chat | contribute | Native `SessionProfile` with a declared `sessionAuthenticator` |
 | `auth/provider.ts` | `default` | Web | provide | Better Auth configuration (`AuthenticationIntegration`) |
 | `auth/form.tsx` | `default` | Web | provide | Authentication form wrapper |
 | `auth/sign-out.ts` | `default` | Web | override | Sign-out handler |
-| `auth/signed-out.tsx` | `default` | Conversation | provide | Signed-out screen |
+| `auth/signed-out.tsx` | `default` | Chat | provide | Signed-out screen |
 | `navigation.ts` | `default` | Web | override | Whether the app handles modified navigation |
-| `billing.ts` | `default` | Conversation | provide | Admission and transactional debits (`UsageBilling`) |
-| `conversation/model-visibility.ts` | `useModelVisibility` | Conversation | provide | Model picker visibility |
-| `conversation/turn-models.ts` | `TurnModelPicker`, `PendingResponseCards`, `editSelection`, `operationModelSelection`, `selectedModelIds` | Conversation | provide | Picker, draft restoration and pending responses |
-| `conversation/submit.ts` | `submitTurn` | Conversation | override | Optional turn behavior (`TurnContribution`) |
-| `conversation/create.ts` | `creationHandler` | Conversation | override | Creation and saved requests (`CreationContribution`) |
-| `conversation/uploads.ts` | `attachmentUploads` | Conversation | provide | Attachment handling |
+| `billing.ts` | `default` | Chat | provide | Admission and transactional debits (`UsageBilling`) |
+| `conversation/model-visibility.ts` | `default` | Chat | provide | Model picker visibility |
+| `conversation/turn-models.ts` | `default` | Chat | provide | Model picker with optional selection and recovery callbacks (`TurnModelContribution`) |
+| `conversation/submit.ts` | `default` | Chat | override | Optional turn behavior (`TurnContribution`) |
+| `conversation/create.ts` | `default` | Chat | override | Creation and saved requests (`CreationContribution`) |
+| `conversation/uploads.ts` | `default` | Chat | provide | Attachment handling |
 
 Keep `conversation/lifecycle.ts` and `billing.ts` free of web routers and Next.js request helpers. EVE also loads these entries.
 
@@ -61,7 +61,7 @@ List the entry files you ship in the descriptor. Your router owns its namespace 
 import { createTRPCRouter, protectedProcedure } from "@/trpc/init";
 import { getProjectsByUserId } from "./db/project-queries";
 
-export const router = createTRPCRouter({
+export default createTRPCRouter({
   project: {
     list: protectedProcedure.query(({ ctx }) =>
       getProjectsByUserId({ userId: ctx.user.id })
@@ -80,7 +80,6 @@ A customized app can accept new plugins as long as it preserves the contracts th
 | Framework API | Documented types and helpers under `chatjs/core/` | Keep the implementation consistent with the entry contract |
 | Application contract | The documented import, prop types, behavior and live React mounts | Layout, styling, surrounding controls and the component that renders a mount |
 | Shared primitive | The component or utility API used by installed source | Implementation, theme and composition. Shared registry items install with their consumers. |
-| Implementation dependency | An import that current source uses without a compatibility guarantee, such as a core table in a specialized query | Update and test its consumers when the app changes |
 | Private implementation | No supported import contract | Change it together with any local callers. Avoid depending on it from an installable feature. |
 
 Applications own their UI and server operations. A plugin declares what it contributes. A tool owns model-facing behavior. A Chat integration can adapt a specific host service to a feature, while agent code must load in EVE without the browser or Next.js request context. For example, Guest Chat depends on `@chatjs/scoped-sessions`. Its server integration signs limited credentials and opens sessions. Keep raw gateway credentials inside the server integration.
@@ -89,14 +88,17 @@ Run `chat-js sync` after editing plugin entries. It regenerates registrations in
 
 ## Storage and installation
 
+Use `registryDependencies` for registry items to install, including a specific URL for an external dependency. Use `requiresPlugins` for plugin IDs that must be present after installation. An ID alone never selects a registry or downloads a plugin. For example, `@chatjs/search` as a dependency installs the Search implementation for the selected starter.
+
 Declare plugin schema paths in `databaseSchemas`. Drizzle composes installed schemas through `installed-database.ts`. Keep table names and migration history when extracting an existing capability. Adding or syncing a plugin generates registrations but does not apply migrations.
 
 ```json
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "uiBase": "base",
   "id": "projects",
   "kind": "plugin",
+  "requiresApp": "chat",
   "databaseSchemas": ["chatjs/plugins/projects/db/project-schema.ts"],
   "files": [
     "chatjs/plugins/projects/router.ts",
@@ -113,6 +115,6 @@ Generated modules register routers, database schemas, instrumentation, layout, u
 
 ## Release compatibility
 
-Use a CLI, registry and starter from a matched release. Descriptor version 3 describes how to read plugin metadata. A plugin’s `version` identifies a publisher release. Neither guarantees that an older app still has the imports, props or lifecycle behavior the plugin expects.
+Use a CLI, registry and starter from a matched release. Descriptor version 4 describes how to read plugin metadata. A plugin’s `version` identifies a publisher release. Neither guarantees that an older app still has the imports, props or lifecycle behavior the plugin expects.
 
 Treat the documented files, [named exports](/reference/application-apis), mounts and callback behavior as the supported surface for that release. Generated registrations belong to the CLI. Private imports and the maintainer ownership inventory carry no compatibility promise. Before supporting a different starter release, [check the item against that app](/registry/create#check-an-installed-app) and exercise it in a disposable installation.

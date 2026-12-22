@@ -1,5 +1,5 @@
-import { defineScopedAuthenticator } from "@/chatjs/integrations/chat/session-operations";
-import type { SessionOperation } from "@/chatjs/integrations/chat/session-operations";
+import { defineScopedAuthenticator } from "@/chatjs/shared/chat/session-operations";
+import type { SessionOperation } from "@/chatjs/shared/chat/session-operations";
 import { GUEST_POLICY } from "@/chatjs/plugins/guest-chat/guest-policy";
 import {
   readGuestRuntimePolicy,

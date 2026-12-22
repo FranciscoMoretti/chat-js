@@ -1,6 +1,6 @@
 import type { WorkflowStepToolContext } from "eve/tools";
 import { isFileStorageConfigured } from "@/lib/file-storage";
-import { eveGeneratedFileUploader } from "@/chatjs/integrations/chat/generated-files";
+import { eveGeneratedFileUploader } from "@/chatjs/shared/chat/generated-files";
 import type { ResearchArtifact } from "./schemas";
 
 // oxlint-disable-next-line eslint/func-style -- EVE durable steps require declarations.

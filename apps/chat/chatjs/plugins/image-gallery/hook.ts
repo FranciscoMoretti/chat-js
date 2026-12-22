@@ -1,7 +1,7 @@
 import { defineHook } from "eve/hooks";
 import type { HookEvent, HookContext } from "eve/hooks";
 import { z } from "zod";
-import { imageArtifactsSchema } from "@/chatjs/integrations/artifacts/images";
+import { imageArtifactsSchema } from "@/chatjs/shared/artifacts/images";
 import { resolveAccountBranch } from "@/lib/eve/account-branch";
 import { isAccountSession } from "@/lib/eve/session-identity";
 import { saveImages } from "./queries";

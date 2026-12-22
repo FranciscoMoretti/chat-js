@@ -94,12 +94,6 @@ const uploadFileAtKey = async (
   };
 };
 
-type FileUploader = (
-  filename: string,
-  body: ReadonlyNativeSurface<Body>,
-  contentType?: string
-) => ReturnType<typeof uploadFileAtKey>;
-
 /**
  * Resolve one provider page at a time, bounding inventory memory and DB queries.
  * @yields {{ pathname: string; uploadedAt: Date; url: string }} Registered file metadata.
@@ -200,4 +194,3 @@ export {
   storageSupportsRange,
   getFileProviderUrl,
 };
-export type { FileUploader };

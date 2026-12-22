@@ -31,6 +31,7 @@ export const projectsItem = definePluginItem(
     description: "Projects, chat organization, and shared project instructions",
   },
   {
+    requiresApp: "chat",
     uiBase: "base",
     databaseSchemas: ["chatjs/plugins/projects/db/project-schema.ts"],
   }

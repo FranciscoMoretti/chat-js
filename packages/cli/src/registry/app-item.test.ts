@@ -15,14 +15,14 @@ const selector = (board: string) =>
   item("finder", {
     id: "finder",
     kind: "plugin",
-    integrations: { board },
+    apps: { board },
   });
-const integration = (id: string, requiresHost: string) =>
+const integration = (id: string, requiresApp: string) =>
   item("threads", {
-    contractVersion: 3,
+    contractVersion: 4,
     kind: "plugin",
     id,
-    requiresHost,
+    requiresApp,
   });
 const resolve = async (entry: RegistryItem, concrete?: RegistryItem) => {
   const records = new Map([[source, entry]]);
@@ -61,12 +61,12 @@ test("reject redirects, selector side effects, chained selectors and mismatched 
   for (const invalid of [
     selector("next"),
     integration("other", "board"),
-    integration("finder", "conversation"),
+    integration("finder", "chat"),
   ]) {
     // eslint-disable-next-line no-await-in-loop -- Exercise each independent named fixture in order.
     await rejects(
       resolve(selector("threads"), invalid),
-      /must provide plugin finder with requiresHost "board"/u
+      /must provide plugin finder with requiresApp "board"/u
     );
   }
 });

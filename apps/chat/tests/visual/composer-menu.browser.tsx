@@ -1,7 +1,7 @@
 import { Plugins } from "@/chatjs/core/ui/slots";
-import { appUi as attachmentUploadsClient } from "@/chatjs/plugins/attachment-uploads/app-ui";
-import { appUi as mcpClient } from "@/chatjs/plugins/mcp/app-ui";
-import { appUi as modelPreferencesClient } from "@/chatjs/plugins/model-preferences/app-ui";
+import attachmentUploadsClient from "@/chatjs/plugins/attachment-uploads/app-ui";
+import mcpClient from "@/chatjs/plugins/mcp/app-ui";
+import modelPreferencesClient from "@/chatjs/plugins/model-preferences/app-ui";
 import { renderRoot, unmountRoot } from "./primitive-mount";
 import { disableAutoSnapshot, takeSnapshot } from "@uiverify/vitest";
 import React, { act, useState } from "react";
@@ -49,7 +49,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/integrations/chat/uploads", async () => {
-  const { attachmentUploads } =
+  const { default: attachmentUploads } =
     await import("@/chatjs/plugins/attachment-uploads/conversation/uploads");
   const useFixtureUploads = (files: AttachmentUploadInput) => {
     const behavior = attachmentUploads.useUploads(files);

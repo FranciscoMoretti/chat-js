@@ -69,24 +69,9 @@ export const ProviderTile = ({
 );
 
 const useProviderSelection = (kind: "gateway" | "storage") => {
-  const {
-    installation,
-    resolution,
-    update,
-    ui,
-    boardGateway,
-    setBoardGateway,
-    boardStorage,
-  } = useInstallation();
-  if (ui === "board" && kind === "gateway") {
-    return {
-      value: boardGateway.id,
-      select: setBoardGateway,
-    };
-  }
-  const selected = resolution?.selection ?? installation;
-  const selectedStorage =
-    ui === "board" ? boardStorage.selection : selected?.storage;
+  const { installation, activeSelection, update } = useInstallation();
+  const selected = activeSelection;
+  const selectedStorage = selected?.storage;
   const selectedValue =
     kind === "storage" ? selectedStorage?.source : selected?.gateway;
   return {
@@ -96,14 +81,7 @@ const useProviderSelection = (kind: "gateway" | "storage") => {
         return;
       }
       if (kind === "gateway") {
-        update({
-          ...installation,
-          gateway: next,
-          agent: installation.agent && {
-            ...installation.agent,
-            model: undefined,
-          },
-        });
+        update({ ...installation, gateway: next });
         return;
       }
       update({
@@ -214,10 +192,8 @@ export const ProviderChoices = ({
 };
 
 export const StorageOptions = () => {
-  const { catalog, installation, resolution, update, ui, boardStorage } =
-    useInstallation();
-  const selection =
-    ui === "board" ? boardStorage.selection : resolution?.selection.storage;
+  const { catalog, installation, activeSelection, update } = useInstallation();
+  const selection = activeSelection?.storage;
   const storage = catalog.find(
     (item) =>
       item.definition?.kind === "storage" &&

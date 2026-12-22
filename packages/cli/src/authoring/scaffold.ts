@@ -120,7 +120,7 @@ export const ${toolNames(id).toolExport} = defineTool({
     case "plugin": {
       return {
         "item.ts": item("definePluginItem", {
-          requiresHost: "conversation",
+          requiresApp: "chat",
           dependencies: ["lucide-react"],
           description: "Add a link to the Chat sidebar.",
         }),
@@ -129,7 +129,7 @@ import { definePlugin, slot } from "@/chatjs/core/ui/slots";
 import { SidebarActions } from "@/integrations/chat/slots";
 import { BookOpen } from "lucide-react";
 
-export const appUi = definePlugin({
+export default definePlugin({
   id: "${id}",
   slots: [slot(SidebarActions, ({render}) => render({ href: "https://chatjs.dev/docs", icon: BookOpen, label: "${title}" }))],
 });

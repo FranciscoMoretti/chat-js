@@ -89,7 +89,7 @@ const catalogSchema = z.object({
 /** The only application-specific exception: these install a second frontend. */
 export const eveCompositionIssue = (id: string): string | undefined =>
   id === "channel/web" || id === "channel/web-tanstack"
-    ? "ChatJS already provides web chat. This item installs a separate frontend and requires manual composition."
+    ? "This channel installs a separate frontend and requires manual composition. Remove it from Channels before generating the project."
     : undefined;
 
 const connectSetup = z.object({

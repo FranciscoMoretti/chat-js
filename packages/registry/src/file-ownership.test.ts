@@ -303,7 +303,40 @@ test("a public primitive does not grant access to application tables or services
       [],
       "eveChat"
     )
-  ).toBe("implementation-dependency");
+  ).toBe("application-contract");
+  expect(crossingStatus(feature, schema, false, [], "eveChat")).toBe(
+    "needs-review"
+  );
+  const schemaFile = {
+    ...feature,
+    path: "chatjs/plugins/sample/sample-schema.ts",
+  };
+  expect(
+    crossingStatus(schemaFile, schema, false, [], "eveChat", "board")
+  ).toBe("needs-review");
+  expect(crossingStatus(schemaFile, schema, false, [], "user", "board")).toBe(
+    "application-contract"
+  );
+  const [pool] = inventoryFiles(["lib/db/runtime-client.ts"], []);
+  expect(
+    crossingStatus(
+      { ...feature, path: "chatjs/plugins/sample/db/queries.ts" },
+      pool,
+      false,
+      [],
+      "createPostgresPool"
+    )
+  ).toBe("needs-review");
+  const [cleanup] = inventoryFiles(["lib/eve/local-deletion-available.ts"], []);
+  expect(
+    crossingStatus(feature, cleanup, false, [], "localCleanupAvailable")
+  ).toBe("application-contract");
+  expect(
+    crossingStatus(feature, cleanup, false, [], "localDeletionAvailable")
+  ).toBe("needs-review");
+  expect(
+    browserViolations(["ui.ts"], new Map([["ui.ts", [cleanup.path]]]))
+  ).toHaveLength(1);
   expect(status("lib/private.ts")).toBe("needs-review");
 });
 
@@ -344,7 +377,7 @@ test("only the designated scoped session integration may import gateway signing 
       {
         owner: "scoped-sessions",
         source: "src",
-        target: "chatjs/integrations/chat/session-credentials.ts",
+        target: "chatjs/shared/chat/session-credentials.ts",
       },
     ]
   );
@@ -446,9 +479,7 @@ test("a supported operation does not publish its module or the underlying table"
   expect(status("lib/file-storage.ts", "isFileStorageConfigured")).toBe(
     "application-contract"
   );
-  expect(status("lib/file-storage.ts", "FileUploader")).toBe(
-    "implementation-dependency"
-  );
+  expect(status("lib/file-storage.ts", "uploadFileAtKey")).toBe("needs-review");
   expect(
     browserViolations(
       ["ui"],
@@ -471,7 +502,7 @@ test("Board exposes bound thread access while keeping model construction and raw
       {
         owner: "board-generation",
         source: "src",
-        target: "chatjs/integrations/board/generation-queries.ts",
+        target: "chatjs/shared/board/generation-queries.ts",
       },
     ]
   );
@@ -542,7 +573,7 @@ test("generated registration only accepts the conventional entry export", () => 
       },
     ]
   );
-  expect(crossingStatus(registration, entry, true, [], "appUi")).toBe(
+  expect(crossingStatus(registration, entry, true, [], "default")).toBe(
     "framework-convention"
   );
   expect(crossingStatus(registration, entry, true, [], "helper")).toBe(
@@ -586,7 +617,7 @@ test("tools can read image inputs without receiving mutable state or raw storage
       {
         owner: "generated-files",
         source: "src",
-        target: "chatjs/integrations/chat/generated-files.ts",
+        target: "chatjs/shared/chat/generated-files.ts",
       },
     ]
   );
@@ -641,7 +672,7 @@ test("only the transcript adapter can compose the chat message list and viewport
       {
         owner: "chat-transcript",
         source: "src",
-        target: "chatjs/integrations/chat/chat-transcript.tsx",
+        target: "chatjs/shared/chat/chat-transcript.tsx",
       },
     ]
   );
@@ -669,7 +700,7 @@ test("only the transcript adapter can compose the chat message list and viewport
 });
 
 test("cross-owner enumeration stays in operator scripts, including same-item imports", () => {
-  const scan = "chatjs/integrations/chat/conversation-maintenance.ts";
+  const scan = "chatjs/shared/chat/conversation-maintenance.ts";
   const command = "chatjs/plugins/fixture/commands/reindex.ts";
   expect(commandViolations(command, [{ to: scan }])).toEqual([]);
   for (const directive of ["use client", "use server"]) {

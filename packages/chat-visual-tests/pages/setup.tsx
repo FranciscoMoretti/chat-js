@@ -265,7 +265,7 @@ vi.mock("eve/react", () => {
 });
 
 // Keep the fixture's configured models independent of local builder selections.
-vi.mock("@/integrations/chat/models", () => ({
+vi.mock("@/integrations/models", () => ({
   webModels: {
     model: "google/gemini-2.5-flash-lite",
     get modelIds(): readonly string[] {
@@ -291,7 +291,7 @@ vi.mock("@/lib/ai/models", () => ({
 // A page that preloads a query awaits it once on the server. React re-runs that page here, and a
 // failed query refetches on every run, so it would never settle; the client components fetch the
 // same data on mount, so the preload only has to start.
-vi.mock("@/chatjs/integrations/chat/preload-query", () => ({
+vi.mock("@/chatjs/shared/chat/preload-query", () => ({
   preloadQuery: (pending: Promise<unknown>) => {
     void (async (): Promise<void> => {
       try {

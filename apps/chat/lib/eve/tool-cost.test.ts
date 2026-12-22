@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 
 import { loadModelCatalog } from "../ai/model-catalog";
-import { createEveToolCost } from "@/chatjs/integrations/media/tool-cost";
+import { createEveToolCost } from "@/chatjs/shared/media/tool-cost";
 
 const { fetchModels } = vi.hoisted(() => ({
   fetchModels: vi.fn().mockResolvedValue([

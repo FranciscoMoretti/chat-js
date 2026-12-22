@@ -5,7 +5,7 @@ import {
   readGuestCredential,
 } from "@/chatjs/plugins/guest-chat/guest-credential";
 import { authenticateDisposableGuest } from "@/chatjs/plugins/guest-chat/guest-auth";
-import { signSessionClaims } from "@/chatjs/integrations/chat/session-credentials";
+import { signSessionClaims } from "@/chatjs/shared/chat/session-credentials";
 import { randomUUID } from "node:crypto";
 
 vi.mock("./connection-env", () => ({

@@ -81,7 +81,11 @@ const prepareNativeCore = async (
     if (missing.length > 0) {
       await runNativeShadcn(directory, ["add", "--yes", ...missing]);
     }
-    await writeAgentConfiguration(directory, {}, "export default {};");
+    await writeAgentConfiguration(
+      directory,
+      {},
+      { aiSource: "export default {};", modelPicker: true }
+    );
     const core = await readInstallationProject(directory);
     fixtures.set(key, core);
     return core;

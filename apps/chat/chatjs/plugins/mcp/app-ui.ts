@@ -5,7 +5,7 @@ import { ComposerExtensions, SettingsLinks } from "@/integrations/chat/slots";
 import { ConnectorsControl } from "./composer";
 import { Plug } from "lucide-react";
 
-export const appUi = definePlugin({
+export default definePlugin({
   id: "mcp",
   toolResults: [connectorResult],
   slots: [

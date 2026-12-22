@@ -1,6 +1,6 @@
 import { rejects } from "node:assert/strict";
 import { expect, test } from "bun:test";
-import { requestBoardGeneration } from "./integrations/board/generation-client";
+import { requestBoardGeneration } from "./shared/board/generation-client";
 
 test("Board joins an unfinished claim once and never retries access failures", async () => {
   const responses = [202, 200, 202, 202, 403];

@@ -1,8 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  notificationTopic,
-  recordNotice,
-} from "./integrations/board/notifications";
+import { notificationTopic, recordNotice } from "./apps/board/notifications";
 
 const message = {
   id: "42",

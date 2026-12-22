@@ -18,7 +18,14 @@ export const resolveProject = (selection: InstallationSelection) => {
     },
     descriptor.reports
   );
+  const capabilities = resolveAgentCapabilities(id, distribution);
+  const infrastructure = resolveInfrastructure(selection);
+  const issues = [
+    ...infrastructure.issues,
+    ...capabilities.excluded.map(({ id: item, issue }) => `${item}: ${issue}`),
+  ];
   return {
+    issues,
     id,
     descriptor,
     selection,
@@ -27,7 +34,7 @@ export const resolveProject = (selection: InstallationSelection) => {
       descriptor.reports === "thread"
         ? threadReportTools(selection.eve ?? [])
         : [],
-    infrastructure: resolveInfrastructure(selection),
-    capabilities: resolveAgentCapabilities(id, distribution),
+    infrastructure,
+    capabilities,
   };
 };

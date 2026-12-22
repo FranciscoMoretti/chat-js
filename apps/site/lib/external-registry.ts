@@ -5,8 +5,8 @@ import {
   eveItemIdSchema,
 } from "../../../packages/registry/eve-catalog";
 import type { EveCatalogItem } from "../../../packages/registry/eve-catalog";
-import { installationCatalogItem } from "../../../packages/registry/installation-catalog";
-import type { InstallationCatalogItem } from "../../../packages/registry/installation-catalog";
+import { previewCatalogItem } from "../components/create-preview/preview-catalog";
+import type { PreviewCatalogItem } from "../components/create-preview/preview-catalog";
 import {
   publicRegistryUrlSchema,
   registryItemTemplate,
@@ -63,7 +63,7 @@ const registryDisplayName = (name: string): string =>
 export interface ExternalRegistryCatalog {
   title: string;
   eve: EveCatalogItem[];
-  chatjs: InstallationCatalogItem[];
+  chatjs: PreviewCatalogItem[];
   listed: string[];
   skipped: number;
 }
@@ -132,7 +132,7 @@ const chatjsItem = (
   address: string,
   item: Entry
 ) => {
-  const catalog = installationCatalogItem(item);
+  const catalog = previewCatalogItem(item);
   const external = (item.registryDependencies ?? []).flatMap((dependency) => {
     const url = publicRegistryUrlSchema.safeParse(dependency);
     return url.success ? [url.data] : [];
@@ -151,8 +151,7 @@ const parseEntry = (value: unknown) => {
   return parsed.success ? [parsed.data] : [];
 };
 
-const canSelect = (item: InstallationCatalogItem) =>
-  item.definition !== undefined;
+const canSelect = (item: PreviewCatalogItem) => item.definition !== undefined;
 
 type ItemQueue = Map<string, Entry | undefined>;
 type FetchJson = typeof fetchRegistryJson;
@@ -175,7 +174,7 @@ const fetchItemMetadata = async (
 };
 
 const queueDependencies = (
-  metadata: InstallationCatalogItem,
+  metadata: PreviewCatalogItem,
   visited: Set<string>,
   queued: ItemQueue
 ) => {
@@ -198,7 +197,7 @@ const collectMetadata = async (
   signal: AbortSignal,
   fetchJson: FetchJson
 ) => {
-  const chatjs = new Map<string, InstallationCatalogItem>();
+  const chatjs = new Map<string, PreviewCatalogItem>();
   const visited = new Set<string>();
   let skipped = 0;
   let unavailable = 0;

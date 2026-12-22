@@ -1,9 +1,9 @@
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "uiBase": "base",
   "id": "image-gallery",
   "kind": "plugin",
-  "requiresHost": "conversation",
+  "requiresApp": "chat",
   "files": [
     "agent/hooks/image-gallery.ts",
     "app/(chat)/gallery/page.tsx",

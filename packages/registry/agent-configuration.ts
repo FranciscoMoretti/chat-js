@@ -1,10 +1,17 @@
 import { z } from "zod";
 
-const modelId = z.string().trim().min(1).max(200);
+export const modelIdIssue =
+  "Enter a model ID without spaces or control characters.";
+export const agentModelId = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .regex(/^[^\s\p{Cc}]+$/u, modelIdIssue);
 const modelIds = z
   .array(z.string().trim().max(200))
   .transform((models) => [...new Set(models.filter(Boolean))])
-  .pipe(z.array(modelId).max(30))
+  .pipe(z.array(agentModelId).max(30))
   .optional();
 
 export const agentReasoningLevels = [
@@ -29,7 +36,7 @@ export const eveDefaultToolIds = [
 
 /** Serializable choices; native executable definitions remain project source. */
 export const agentConfigurationSchema = z.strictObject({
-  model: modelId.optional(),
+  model: agentModelId.optional(),
   modelIds,
   reasoning: z.enum(agentReasoningLevels).default("provider-default"),
   defaultTools: z.boolean().default(true),
@@ -42,7 +49,7 @@ export const agentConfigurationSchema = z.strictObject({
   compaction: z
     .strictObject({
       threshold: z.number().gt(0).lte(1).optional(),
-      model: modelId.optional(),
+      model: agentModelId.optional(),
     })
     .optional(),
   limits: z

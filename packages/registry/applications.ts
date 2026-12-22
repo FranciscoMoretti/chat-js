@@ -1,4 +1,3 @@
-import { requiredPluginHost } from "./plugin-entry";
 import type { PluginDefinition } from "./metadata";
 import { pluginItems } from "./src/plugins/catalog";
 import type { Application } from "./define-application";
@@ -33,30 +32,33 @@ export const approvalIssue = (app: ApplicationId, agent?: AgentConfiguration) =>
     ? `${applications[app].label} runs unattended and cannot prompt for tool approval. Select the never approval policy.`
     : undefined;
 
-export const pluginHost = (app: Application) => ({
-  conversation: app.plugins?.host === "conversation",
-  defaults: app.plugins?.defaults ?? [],
-});
+export const defaultPlugins = (app: Application) => app.plugins?.defaults ?? [];
 
 export const supportsDesktop = (app: Application) =>
   app.plugins?.capabilities?.includes("desktop") === true;
+
+export const registryToolIssue = (app: Application) =>
+  app.registryTools
+    ? undefined
+    : `${app.label} requires native EVE tools. Use --eve-item.`;
 
 export const hasAppPlugins = (app: Application) => app.plugins !== undefined;
 
 export const pluginIssue = (
   app: Application,
-  plugin: Pick<PluginDefinition, "id" | "requiresHost" | "requiresCapabilities">
+  plugin: Pick<PluginDefinition, "id" | "requiresApp" | "requiresCapabilities">
 ) => {
-  const host = requiredPluginHost(plugin);
-  if (host !== undefined && app.plugins?.host !== host) {
-    return `Plugin ${plugin.id} requires the ${host} host, unavailable in ${app.label}.`;
+  const target = plugin.requiresApp;
+  if (target !== undefined && app.selection.shape.kind.value !== target) {
+    return `Plugin ${plugin.id} requires the ${target} app, unavailable in ${app.label}.`;
   }
   const missing = plugin.requiresCapabilities?.find(
     (name) => app.plugins?.capabilities?.includes(name) !== true
   );
-  return missing === undefined
-    ? undefined
-    : `Plugin ${plugin.id} requires the ${missing} capability, unavailable in ${app.label}.`;
+  if (missing !== undefined) {
+    return `Plugin ${plugin.id} requires the ${missing} capability, unavailable in ${app.label}.`;
+  }
+  return app.plugins ? undefined : `${app.label} does not support plugins.`;
 };
 
 // In-memory starter selection uses the authored concrete descriptors.

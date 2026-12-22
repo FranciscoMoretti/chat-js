@@ -3,7 +3,7 @@ import { definePlugin, slot } from "@/chatjs/core/ui/slots";
 import { ModelSettingsLink } from "@/integrations/chat/slots";
 import { Cpu } from "lucide-react";
 
-export const appUi = definePlugin({
+export default definePlugin({
   id: "model-preferences",
   slots: [
     slot(ModelSettingsLink, ({ render }) =>

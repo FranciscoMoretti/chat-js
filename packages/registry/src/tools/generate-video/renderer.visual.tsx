@@ -1,6 +1,6 @@
 import React from "react";
 import { Plugins } from "@/chatjs/core/ui/slots";
-import { appUi as videoViewerClient } from "../../plugins/video-viewer/src/app-ui";
+import videoViewerClient from "../../plugins/video-viewer/src/app-ui";
 import { expect, test } from "vitest";
 
 import { captureChatStory, flush } from "../_shared/visual";

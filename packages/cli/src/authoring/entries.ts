@@ -2,8 +2,8 @@ import ts from "typescript";
 import type { RegistryItem } from "shadcn/schema";
 import { installationCatalogItem } from "../../../registry/installation-catalog";
 import {
-  pluginRoutes,
-  pluginEntriesForHost,
+  pluginEntryExports,
+  pluginEntries,
 } from "../../../registry/plugin-entry";
 
 export const diagnostics = (issues: readonly ts.Diagnostic[]) => {
@@ -65,7 +65,7 @@ const warnNearMisses = (definition: {
   readonly id: string;
   readonly files: readonly string[];
 }) => {
-  for (const { file } of pluginEntriesForHost(true)) {
+  for (const { file } of pluginEntries) {
     const alternate = file.endsWith(".tsx") ? file.slice(0, -1) : `${file}x`;
     const root = `chatjs/plugins/${definition.id}/`;
     if (
@@ -161,7 +161,7 @@ export const checkEntries = (
     }
     case "plugin": {
       warnNearMisses(definition);
-      for (const route of pluginRoutes(definition)) {
+      for (const route of pluginEntryExports(definition)) {
         for (const name of route.exports) {
           requireExport(`chatjs/plugins/${definition.id}/${route.file}`, name);
         }

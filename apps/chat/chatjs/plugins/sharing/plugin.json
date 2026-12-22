@@ -1,8 +1,9 @@
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "uiBase": "base",
   "id": "sharing",
   "kind": "plugin",
+  "requiresApp": "chat",
   "files": [
     "app/(chat)/share/[id]/page.tsx",
     "chatjs/plugins/sharing/app-ui.ts",

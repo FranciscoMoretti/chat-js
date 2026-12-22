@@ -1,14 +1,29 @@
 "use client";
 
-import { readProjectDraft, resolveCreateProject } from "../create-project";
-import type { ProjectControls } from "../create-project";
-import { setupPresetChanges } from "../create-setup-presets";
-import type { SetupPreset } from "../create-setup-presets";
-import { withHostingTarget } from "../../../../packages/registry/infrastructure";
+import {
+  agentModelId,
+  modelIdIssue,
+  defaultAgentConfiguration,
+} from "../../../../packages/registry/agent-configuration";
+import { applyFactoryTemplate } from "../../../../packages/registry/project-templates";
+import {
+  selectApplication,
+  inactiveSettingsSchema,
+  selectWorkflows,
+  selectHostingTarget,
+  selectGateway,
+  selectBackend,
+} from "../../../../packages/registry/project-configuration";
+
+import { applicationSwitchIssue } from "../create-project";
+import { applySetupPreset } from "../../../../packages/registry/setup-presets";
+import type { SetupPreset } from "../../../../packages/registry/setup-presets";
 import type { ProjectHosting } from "../../../../packages/registry/infrastructure";
-import { applicationIds } from "../../../../packages/registry/applications";
+import {
+  applicationIds,
+  applications,
+} from "../../../../packages/registry/applications";
 import type { ApplicationId } from "../../../../packages/registry/applications";
-import { factoryProject } from "../../../../packages/registry/project-templates";
 import {
   createContext,
   startTransition,
@@ -18,50 +33,38 @@ import {
   useOptimistic,
   useState,
 } from "react";
-import { z } from "zod";
+
 import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
 import useSWR, { mutate as refreshRegistryCache } from "swr";
 import type { ReactNode } from "react";
 import {
-  parseAsArrayOf,
   parseAsString,
   parseAsStringLiteral,
   parseAsJson,
   useQueryStates,
 } from "nuqs";
-import {
-  boardItemsFor,
-  boardAgentIssue,
-  withBoardAgent,
-  validBoardModel,
-  supportsBoardItem,
-  isBundledBoardItem,
-} from "../create-board-agent";
-import type { BoardAgentDraft } from "../create-board-agent";
-import {
-  defaultBoardBackend,
-  defaultBoardGateway,
-  boardBackends,
-} from "../create-interfaces";
-import type { BoardBackend, HostingTarget } from "../create-interfaces";
+
+import type { HostingTarget } from "../create-interfaces";
 import {
   readInstallationSelection,
   startingInstallation,
 } from "../create-model";
 import type { CreateProvider } from "../create-model";
-import {
-  resolveInstallationSelection,
-  catalogItemAddress,
-} from "../../../../packages/registry/installation-catalog";
+import { resolveInstallationSelection } from "../../../../packages/registry/installation-catalog";
 import type { InstallationCatalogItem } from "../../../../packages/registry/installation-catalog";
 import type { InstallationSelection } from "../../../../packages/registry/installation";
 import {
   defaultAuthProviders,
+  maxEveItems,
   installationSelectionSchema,
 } from "../../../../packages/registry/installation";
 import { serializeAppPreset } from "../../../../packages/registry/app-preset-wire";
-import { registryItemTemplate } from "../../../../packages/registry/registry-source";
+import {
+  trackRegistrySelections,
+  registrySelections,
+  removeRegistry,
+} from "../../../../packages/registry/project-registries";
 import type { RegistrySource } from "../../../../packages/registry/registry-source";
 import type { EveCatalogItem } from "../../../../packages/registry/eve-catalog";
 import type { ExternalRegistryCatalog } from "../../lib/external-registry";
@@ -84,36 +87,25 @@ interface PresetAction {
 type PresetUndo = PresetAction & { app: string; restore: () => void };
 
 type InstallationContextValue = Readonly<{
+  applyFactory: () => void;
+  setBackend: (backend: Parameters<typeof selectBackend>[1]) => void;
+  exportable: InstallationSelection | null;
+  model: string;
+  invalidModel?: string;
+  setModel: (model: string) => void;
   ui: ApplicationId;
   channels: readonly ProjectChannel[];
   setChannels: (channels: ProjectChannel[]) => void;
   presetUndo: PresetUndo | undefined;
   applyPreset: (id: AgentPresetId) => void;
-  applyFactory: () => void;
   applySetupPreset: (preset: SetupPreset) => void;
-  boardAgent: Readonly<BoardAgentDraft>;
-  boardModel: string;
-  boardGateway: Readonly<{
-    id: string;
-    title: string;
-    requirements: readonly string[];
-  }>;
-  setBoardGateway: (id: string) => void;
-  boardBackend: BoardBackend;
   hostingTarget: HostingTarget;
   setHostingTarget: (hosting: HostingTarget) => void;
   requestedPlugins: readonly string[];
   setPlugins: (plugins: string[]) => void;
-  boardStorage: Readonly<{
-    selection: NonNullable<InstallationSelection["storage"]>;
-    title: string;
-    requirements: readonly string[];
-  }>;
   projectAuth: NonNullable<InstallationSelection["auth"]>;
   projectHosting: ProjectHosting | undefined;
   setWorkflows: (value: "local" | "postgres") => void;
-  setBoardBackend: (backend: BoardBackend) => void;
-  updateBoardAgent: (options: Readonly<Partial<BoardAgentDraft>>) => void;
   setUi: (ui: ApplicationId) => void;
   catalog: readonly InstallationCatalogItem[];
   externalEveItems: readonly EveCatalogItem[];
@@ -121,6 +113,8 @@ type InstallationContextValue = Readonly<{
   externalRegistryUrls: ReadonlyMap<string, string>;
   registryResults: RegistrySourcesResult | undefined;
   retryRegistries: () => void;
+  registrySelectionCount: (source: RegistrySource) => number;
+  removeRegistry: (source: RegistrySource) => void;
   addRegistry: (
     source: RegistrySource,
     catalog: ExternalRegistryCatalog
@@ -131,10 +125,15 @@ type InstallationContextValue = Readonly<{
   storageProviders: readonly CreateProvider[];
   installation: InstallationSelection | null;
   activeSelection: InstallationSelection | null;
-  projectControls: ProjectControls;
+
   scenario: "ready" | "mutation-error";
   update: (selection: InstallationSelection) => boolean;
 }>;
+const itemSummary = (items: string[]) => {
+  const visible = items.slice(0, 2).join(", ");
+  return items.length > 2 ? `${visible} and ${items.length - 2} more` : visible;
+};
+
 const InstallationContext = createContext<InstallationContextValue | null>(
   null
 );
@@ -176,13 +175,7 @@ export const InstallationProvider = ({
     app: parseAsString,
     tab: parseAsString,
     ui: parseAsStringLiteral(applicationIds),
-    boardItems: parseAsArrayOf(parseAsString),
-    pluginDrafts: parseAsJson(
-      z.partialRecord(z.enum(applicationIds), z.array(z.string()))
-    ),
-    workerWorkflows: parseAsStringLiteral(["local", "postgres"] as const),
-    boardBackend:
-      parseAsStringLiteral(boardBackends).withDefault(defaultBoardBackend),
+    inactive: parseAsJson((input) => inactiveSettingsSchema.parse(input)),
     // Test-only fault injection. Excluded from the installation command.
     __previewScenario: parseAsStringLiteral([
       "ready",
@@ -204,28 +197,21 @@ export const InstallationProvider = ({
     return readInstallationSelection(query, gateways, storageProviders);
   }, [appPreset, gateways, storageProviders]);
   const activeUi = params.ui ?? imported?.app?.kind ?? "chat";
-  const projectControls = useMemo(
-    () => ({
-      boardBackend: params.boardBackend,
-      boardItems: params.boardItems,
-      pluginDrafts: params.pluginDrafts,
-      workerWorkflows: params.workerWorkflows,
-    }),
-    [
-      params.boardBackend,
-      params.boardItems,
-      params.pluginDrafts,
-      params.workerWorkflows,
-    ]
-  );
-  const { installation, retained } = useMemo(
-    () => readProjectDraft(imported, activeUi, projectControls),
-    [imported, activeUi, projectControls]
-  );
+  const { installation, inactive } = useMemo(() => {
+    if (!imported) {
+      return { installation: null, inactive: params.inactive ?? {} };
+    }
+    const result = selectApplication(imported, activeUi, params.inactive ?? {});
+    return { installation: result.selection, inactive: result.inactive };
+  }, [imported, activeUi, params.inactive]);
   const saveInstallation = useCallback(
     (
       selection: InstallationSelection,
-      changes: ProjectControls = {},
+      changes: {
+        inactive?: typeof inactive;
+        ui?: ApplicationId;
+        tab?: string;
+      } = {},
       preset?: PresetAction
     ) => {
       const result = installationSelectionSchema.safeParse(selection);
@@ -239,10 +225,8 @@ export const InstallationProvider = ({
         return false;
       }
       const app = serializeAppPreset(result.data);
-      // Restore the exact URL draft, including Board and standalone controls
-      // outside the encoded project. A later edit retires this one-step undo.
       if (preset) {
-        const previous = { app: appPreset, ...projectControls };
+        const previous = { app: appPreset, inactive: params.inactive };
         const action: PresetUndo = {
           ...preset,
           app,
@@ -263,7 +247,11 @@ export const InstallationProvider = ({
       } else {
         setPresetUndo(undefined);
       }
-      const committed = setParams({ ...retained, ...changes, app });
+      const committed = setParams({
+        inactive: Object.keys(inactive).length ? inactive : null,
+        ...changes,
+        app,
+      });
       startTransition(async () => {
         setAppPreset(app);
         await committed;
@@ -272,24 +260,14 @@ export const InstallationProvider = ({
     },
     [
       appPreset,
-      retained,
-      projectControls,
+      inactive,
+      params.inactive,
       invalidModel,
       setAppPreset,
       setParams,
     ]
   );
-  const current = useMemo(
-    () =>
-      resolveCreateProject(
-        installation ?? startingInstallation,
-        activeUi,
-        projectControls
-      ),
-    [installation, activeUi, projectControls]
-  );
-  const { boardAgent, gatewayId, storage } = current;
-  const hostingTarget = current.selection.hosting?.target ?? "vercel";
+  const hostingTarget = installation?.hosting?.target ?? "vercel";
   const sources = installation?.registrySources ?? noSources;
   const { data: registryResults, mutate: refreshRegistries } = useSWR(
     sources.length ? registryKey(sources) : null,
@@ -362,11 +340,11 @@ export const InstallationProvider = ({
         installationIssues: ["Invalid installation options in this link."],
       };
     }
-    const parsed = installationSelectionSchema.safeParse(current.selection);
+    const parsed = installationSelectionSchema.safeParse(installation);
     if (!parsed.success) {
       return {
         resolution: null,
-        activeSelection: current.selection,
+        activeSelection: installation,
         installationIssues: parsed.error.issues.map((issue) => issue.message),
       };
     }
@@ -376,274 +354,176 @@ export const InstallationProvider = ({
       activeSelection: resolved.selection,
       installationIssues: resolved.issues,
     };
-  }, [installation, current, catalog]);
-  const boardGateway = catalog.find(
-    (item) =>
-      item.definition?.kind === "gateway" &&
-      catalogItemAddress(item) === gatewayId
-  );
-  const boardGatewayDefinition =
-    boardGateway?.definition?.kind === "gateway"
-      ? boardGateway.definition
-      : undefined;
-  const boardStorage = useMemo(() => {
-    const selection = storage;
-    const provider = builtInCatalog.find(
-      (item) =>
-        item.definition?.kind === "storage" &&
-        item.definition.id === selection.source
-    );
-    const requirements =
-      provider?.definition?.envRequirements?.map((requirement) =>
-        requirement.options.map((option) => option.join(" + ")).join(" or ")
-      ) ?? [];
-    return {
-      selection,
-      title: provider?.title ?? selection.source,
-      requirements,
-    };
-  }, [builtInCatalog, storage]);
-
-  const boardModel =
-    invalidModel ??
-    boardAgent.model ??
-    boardGatewayDefinition?.defaults.workflows.chat ??
-    "";
+  }, [installation, catalog]);
   const projectChannels = activeSelection?.channels ?? noChannels;
   const update = useCallback(
     (selection: InstallationSelection) => {
-      const addresses = new Set([
-        selection.gateway,
-        selection.sandbox,
-        ...selection.tools,
-        ...selection.plugins,
-        ...(selection.eve ?? []),
-      ]);
-      const previous = new Set([
-        installation?.gateway,
-        installation?.sandbox,
-        ...(installation?.tools ?? []),
-        ...(installation?.plugins ?? []),
-        ...(installation?.eve ?? []),
-      ]);
-      const eveRegistries = { ...selection.eveRegistries };
-      const registrySources = selection.registrySources?.map((source) => {
-        const owned = (source.selected ?? []).filter((id) => addresses.has(id));
-        const loaded = catalogs.find(
-          (entry) => entry.source.url === source.url
-        );
-        const selectable = [
-          ...(loaded?.listed ?? []),
-          ...(loaded?.eve.map((item) => item.id) ?? []),
-        ];
-        for (const id of selectable) {
-          if (addresses.has(id) && !previous.has(id) && !owned.includes(id)) {
-            owned.push(id);
-          }
-        }
-        if (
-          source.namespace !== undefined &&
-          owned.some((id) => id.startsWith(`${source.namespace}/`))
-        ) {
-          eveRegistries[source.namespace] = registryItemTemplate(source);
-        }
-        return { ...source, selected: owned.length ? owned : undefined };
-      });
-      return saveInstallation({
-        ...selection,
-        registrySources,
-        eveRegistries: Object.keys(eveRegistries).length
-          ? eveRegistries
-          : selection.eveRegistries,
-      });
+      if (!installation) {
+        return saveInstallation(selection);
+      }
+      const { gateway } = selection;
+      const next =
+        gateway !== undefined && installation.gateway !== gateway
+          ? selectGateway(installation, gateway, inactive)
+          : undefined;
+      const parked = next?.inactive ?? inactive;
+      const tracked = trackRegistrySelections(
+        installation,
+        next ? { ...selection, agent: next.selection.agent } : selection,
+        parked,
+        catalogs
+      );
+      if (!saveInstallation(tracked, { inactive: parked })) {
+        return false;
+      }
+      if (next) {
+        setInvalidModel(undefined);
+      }
+      if (next?.paused === true) {
+        toast.info("Saved the previous gateway’s model settings", {
+          description: "Switch back to restore them.",
+        });
+      }
+      return true;
     },
-    [installation, catalogs, saveInstallation]
+    [installation, inactive, catalogs, saveInstallation]
   );
+  const model =
+    invalidModel ??
+    activeSelection?.agent?.model ??
+    resolution?.defaultModel ??
+    "";
   const value = useMemo<InstallationContextValue>(
     () => ({
-      ui: activeUi,
-      channels: projectChannels,
-      setChannels: (channels) => {
+      exportable:
+        invalidModel === undefined ? (resolution?.exportable ?? null) : null,
+      setBackend: (backend) => {
         if (installation) {
-          saveInstallation({ ...installation, channels });
+          const next = selectBackend(installation, backend, inactive);
+          saveInstallation(next.selection, { inactive: next.inactive });
         }
-      },
-      boardAgent,
-      boardModel,
-      boardGateway: {
-        id: gatewayId,
-        title: boardGateway?.title ?? gatewayId,
-        requirements:
-          boardGatewayDefinition?.envRequirements.map((requirement) =>
-            requirement.options.map((option) => option.join(" + ")).join(" or ")
-          ) ?? [],
-      },
-      setBoardGateway: (gateway) => {
-        setInvalidModel(undefined);
-        const project = { ...(installation ?? startingInstallation), gateway };
-        update(
-          boardAgent.model === undefined
-            ? project
-            : withBoardAgent(project, { ...boardAgent, model: undefined })
-        );
-      },
-      hostingTarget,
-      setHostingTarget: (target) => {
-        if (target !== hostingTarget) {
-          saveInstallation(
-            withHostingTarget(installation ?? startingInstallation, target)
-          );
-        }
-      },
-      projectHosting: activeSelection?.hosting,
-      setWorkflows: (workflows) => {
-        if (installation?.app?.kind === "none") {
-          saveInstallation({
-            ...installation,
-            hosting: {
-              target: hostingTarget,
-              workflows,
-              database:
-                workflows === "postgres"
-                  ? installation.hosting?.database
-                  : undefined,
-            },
-          });
-        } else {
-          setPresetUndo(undefined);
-          void setParams({ workerWorkflows: workflows });
-        }
-      },
-      boardBackend: current.boardBackend,
-      requestedPlugins: current.plugins,
-      setPlugins: (plugins) => {
-        if (!installation) {
-          return;
-        }
-        if ((installation.app?.kind ?? "chat") === activeUi) {
-          update({ ...installation, plugins });
-          return;
-        }
-        setPresetUndo(undefined);
-        void setParams({
-          pluginDrafts: {
-            ...projectControls.pluginDrafts,
-            [activeUi]: plugins,
-          },
-        });
-      },
-      boardStorage,
-      projectAuth: installation?.auth ?? defaultAuthProviders,
-      setBoardBackend: (boardBackend) => {
-        // An imported Board owns its backend. A shared web draft keeps it
-        // in the URL so switching apps preserves Chat's storage selection.
-        if (installation?.app?.kind === "board") {
-          saveInstallation(
-            {
-              ...installation,
-              app: { ...installation.app, backend: boardBackend },
-              storage:
-                boardBackend === "managed" ? undefined : installation.storage,
-            },
-            { boardBackend }
-          );
-          return;
-        }
-        setPresetUndo(undefined);
-        void setParams({ boardBackend });
-      },
-      presetUndo: presetUndo?.app === appPreset ? presetUndo : undefined,
-      applySetupPreset: (preset) => {
-        if (installation) {
-          const { selection, changes } = setupPresetChanges(
-            installation,
-            activeUi,
-            preset
-          );
-          saveInstallation(selection, changes, {
-            scope: "setup",
-            label: preset.label,
-          });
-        }
-      },
-      applyPreset: (id) => {
-        saveInstallation(
-          applyAgentPreset(installation ?? startingInstallation, id),
-          {},
-          { scope: "agent", label: agentPresets[id].label }
-        );
       },
       applyFactory: () => {
-        const project = applyAgentPreset(
-          installation ?? startingInstallation,
-          "coding"
-        );
         if (
-          gatewayId === defaultBoardGateway &&
-          project.agent &&
-          project.agent.model === undefined
-        ) {
-          project.agent.model = factoryProject.agent.model;
-        }
-        if (
+          installation &&
           saveInstallation(
-            project.app?.kind === "board"
-              ? { ...project, plugins: factoryProject.plugins }
-              : project,
-            {
-              boardItems: boardItemsFor(factoryProject.eve),
-              pluginDrafts: {
-                ...projectControls.pluginDrafts,
-                board: factoryProject.plugins,
-              },
-            },
+            applyFactoryTemplate(installation),
+            { inactive: { ...inactive, disabled: undefined } },
             { scope: "agent", label: "Factory template" }
           )
         ) {
           setInvalidModel(undefined);
         }
       },
-      updateBoardAgent: (options) => {
-        if (options.model !== undefined) {
-          if (!validBoardModel(options.model)) {
-            setPresetUndo(undefined);
-            setInvalidModel(options.model);
-            return;
-          }
+      ui: activeUi,
+      model,
+      invalidModel,
+      setModel: (input) => {
+        if (!installation) {
+          return;
+        }
+        if (input && !agentModelId.safeParse(input).success) {
+          setPresetUndo(undefined);
+          setInvalidModel(input);
+          return;
+        }
+        if (
+          update({
+            ...installation,
+            agent: {
+              ...(installation.agent ?? defaultAgentConfiguration),
+              model: input || undefined,
+            },
+          })
+        ) {
           setInvalidModel(undefined);
         }
+      },
+      channels: projectChannels,
+      setChannels: (channels) => {
+        if (installation) {
+          saveInstallation({ ...installation, channels });
+        }
+      },
+      hostingTarget,
+      setHostingTarget: (target) => {
+        if (target !== hostingTarget) {
+          const next = selectHostingTarget(
+            installation ?? startingInstallation,
+            target,
+            inactive
+          );
+          saveInstallation(next.selection, { inactive: next.inactive });
+        }
+      },
+      projectHosting: activeSelection?.hosting,
+      setWorkflows: (workflows) => {
+        if (installation) {
+          const next = selectWorkflows(installation, workflows, inactive);
+          saveInstallation(next.selection, { inactive: next.inactive });
+        }
+      },
+      requestedPlugins: installation?.plugins ?? [],
+      setPlugins: (plugins) => {
+        if (installation) {
+          update({ ...installation, plugins });
+        }
+      },
+      projectAuth: installation?.auth ?? defaultAuthProviders,
+      presetUndo: presetUndo?.app === appPreset ? presetUndo : undefined,
+      applySetupPreset: (preset) => {
+        if (installation) {
+          saveInstallation(
+            applySetupPreset(installation, preset),
+            {},
+            {
+              scope: "setup",
+              label: preset.label,
+            }
+          );
+        }
+      },
+      applyPreset: (id) => {
         saveInstallation(
-          withBoardAgent(installation ?? startingInstallation, {
-            ...boardAgent,
-            ...options,
-          }),
-          options.capabilities
-            ? { boardItems: boardItemsFor(options.capabilities) }
-            : {}
+          applyAgentPreset(installation ?? startingInstallation, id),
+          { inactive: { ...inactive, disabled: undefined } },
+          { scope: "agent", label: agentPresets[id].label }
         );
       },
       setUi: (ui) => {
-        if (activeUi === "board" && !validBoardModel(boardModel)) {
-          toast.error("Enter a valid Board model ID before switching apps.");
+        const error = applicationSwitchIssue(activeUi, ui, model, installation);
+        if (error !== undefined) {
+          toast.error(error);
           return;
         }
-        if (ui === "board" && installation) {
-          const issue = boardAgentIssue(installation.agent);
-          if (issue !== undefined) {
-            toast.error(issue);
-            return;
-          }
-          const excluded = (installation.eve ?? []).filter(
-            (id) => !supportsBoardItem(id) && !isBundledBoardItem(id)
-          );
-          if (excluded.length) {
-            toast.info("Some agent items are unavailable in Board", {
-              description: excluded.join(", "),
-            });
-          }
+        if (!installation || activeUi === ui) {
+          return;
         }
-        setPresetUndo(undefined);
-        void setParams({ ui, tab: "app" });
+        const {
+          selection,
+          excluded,
+          deferred,
+          inactive: paused,
+        } = selectApplication(installation, ui, inactive);
+        if (
+          !saveInstallation(selection, { ui, tab: "app", inactive: paused })
+        ) {
+          return;
+        }
+        if (deferred.length) {
+          toast.info(
+            `Kept ${deferred.length} agent ${deferred.length === 1 ? "item" : "items"} inactive`,
+            {
+              description: `The limit is ${maxEveItems}. Remove items and switch back to restore ${itemSummary(deferred)}.`,
+            }
+          );
+        }
+        if (excluded.length) {
+          toast.info(
+            `Some agent items are unavailable in ${applications[ui].label}`,
+            { description: itemSummary(excluded) }
+          );
+        }
       },
       catalog,
       externalEveItems,
@@ -652,6 +532,22 @@ export const InstallationProvider = ({
       registryResults,
       retryRegistries: () => {
         void refreshRegistries();
+      },
+      registrySelectionCount: (source) =>
+        installation
+          ? registrySelections(installation, inactive, source).length
+          : 0,
+      removeRegistry: (source) => {
+        if (!installation) {
+          return;
+        }
+        const next = removeRegistry(installation, source, inactive);
+        if (
+          saveInstallation(next.selection, { inactive: next.inactive }) &&
+          next.resetGateway
+        ) {
+          setInvalidModel(undefined);
+        }
       },
       addRegistry: (source, newCatalog) => {
         if (!installation) {
@@ -682,12 +578,14 @@ export const InstallationProvider = ({
         saveInstallation({ ...installation, registrySources });
       },
       resolution,
-      installationIssues,
+      installationIssues:
+        invalidModel === undefined
+          ? installationIssues
+          : [modelIdIssue, ...installationIssues],
       gateways,
       storageProviders,
       installation,
       activeSelection,
-      projectControls,
       scenario: params.__previewScenario,
       update,
     }),
@@ -703,26 +601,20 @@ export const InstallationProvider = ({
       refreshRegistries,
       resolution,
       installationIssues,
+      model,
+      invalidModel,
       gateways,
       storageProviders,
       installation,
       saveInstallation,
       update,
       activeSelection,
-      projectControls,
-      current.boardBackend,
-      current.plugins,
+      inactive,
+
       params.__previewScenario,
       projectChannels,
       hostingTarget,
-      gatewayId,
-      boardAgent,
-      boardGateway,
-      boardGatewayDefinition,
-      boardModel,
-      boardStorage,
       sources,
-      setParams,
     ]
   );
   return <InstallationContext value={value}>{children}</InstallationContext>;

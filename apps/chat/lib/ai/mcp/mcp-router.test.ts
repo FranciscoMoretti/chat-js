@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { router } from "@/chatjs/plugins/mcp/router";
+import router from "@/chatjs/plugins/mcp/router";
 
 const mocks = vi.hoisted(() => ({
   deleteSessions: vi.fn(),

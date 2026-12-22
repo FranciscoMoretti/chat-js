@@ -20,7 +20,7 @@ import { InternalLink } from "@/components/internal-link";
 import { ConnectorHeader } from "@/chatjs/plugins/mcp/ui/connector-header";
 import { McpConnectDialog } from "@/chatjs/plugins/mcp/ui/mcp-connect-dialog";
 import { McpCreateDialog } from "@/chatjs/plugins/mcp/ui/mcp-create-dialog";
-import { SettingsPageContent } from "@/chatjs/integrations/chat/settings-page";
+import { SettingsPageContent } from "@/chatjs/shared/chat/settings-page";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {

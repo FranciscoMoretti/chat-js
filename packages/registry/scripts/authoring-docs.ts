@@ -3,7 +3,7 @@ import nodePath from "node:path";
 import { format } from "oxfmt";
 import ts from "typescript";
 import { installationCatalog } from "../installation-catalog";
-import { pluginEntriesForHost } from "../plugin-entry";
+import { pluginEntries } from "../plugin-entry";
 import type { PluginEntry } from "../plugin-entry";
 import { renderApplicationIndex } from "./application-api-docs";
 import { registryItems } from "../registry-items";
@@ -176,7 +176,7 @@ const purposes: Record<PluginEntry, string> = {
   "conversation/model-visibility.ts": "Model picker visibility",
   "configuration-schema.ts": "Defaults and validation in `ai.tools`",
   "conversation/turn-models.ts":
-    "Picker, draft restoration and pending responses",
+    "Model picker with optional selection and recovery callbacks (`TurnModelContribution`)",
   "conversation/submit.ts": "Optional turn behavior (`TurnContribution`)",
   "conversation/create.ts":
     "Creation and saved requests (`CreationContribution`)",
@@ -217,18 +217,16 @@ if (documented.join(",") !== expected.join(",")) {
     `Update the slot contracts in reference/slots/server.mdx. Expected ${expected.join(", ")}. Found ${documented.join(", ")}.`
   );
 }
-const rows = pluginEntriesForHost(true).map(
-  ({ file, exports: names, web, composition }) => {
-    const symbols = names.map((name) => `\`${name}\``).join(", ");
-    return [
-      `\`${file}\``,
-      symbols,
-      web === true ? "Web" : "Conversation",
-      composition,
-      purposes[file],
-    ].join(" | ");
-  }
-);
+const rows = pluginEntries.map(({ file, exports: names, app, composition }) => {
+  const symbols = names.map((name) => `\`${name}\``).join(", ");
+  return [
+    `\`${file}\``,
+    symbols,
+    app === undefined ? "Web" : app.charAt(0).toUpperCase() + app.slice(1),
+    composition,
+    purposes[file],
+  ].join(" | ");
+});
 const table = [
   "| Entry point | Export | Scope | Composition | Purpose |",
   "| --- | --- | --- | --- | --- |",

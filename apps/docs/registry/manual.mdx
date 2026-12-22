@@ -105,7 +105,7 @@ Add another entry to the same `items` array and rebuild. Each [category](/regist
 
 ## Other item types
 
-- For a plugin, install `plugin.json` alongside its implementation under `~/chatjs/plugins/<id>/`. Set `kind` to `plugin` and `contractVersion` to `3`. List the installed implementation paths without `~/` in `files`. Keep the descriptor identical to `meta.chatjs`. Follow the [plugin runtime conventions](/reference/plugin-api#entry-points).
+- For a plugin, install `plugin.json` alongside its implementation under `~/chatjs/plugins/<id>/`. Set `kind` to `plugin` and `contractVersion` to `4`. List the installed implementation paths without `~/` in `files`. Keep the descriptor identical to `meta.chatjs`. Follow the [plugin runtime conventions](/reference/plugin-api#entry-points).
 - For a gateway, target `~/chatjs/providers/gateway.ts`. Set `kind` to `gateway`, `contractVersion` to `1` and supply the [gateway ID, defaults, capabilities and environment requirements](/reference/registry/gateway#custom-adapter-options). The ID must match the adapter's `type`.
 - For a sandbox, target `~/agent/sandbox.ts`. Set `kind` to `sandbox`, `contractVersion` to `1` and supply `id`, `envRequirements` and `capabilities`. Group `persistent`, `runtimes`, `cleanup: "eve-session"` and `cancellation: "eve"` under `capabilities`. See the [native EVE entry](/reference/registry/sandbox#native-eve-entry).
 

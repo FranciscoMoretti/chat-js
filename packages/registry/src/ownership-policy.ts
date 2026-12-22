@@ -1,4 +1,4 @@
-import { pluginEntriesForHost } from "../plugin-entry";
+import { pluginEntries } from "../plugin-entry";
 import type { RegistryItem } from "shadcn/schema";
 import type { OwnedFile } from "./file-ownership";
 
@@ -23,6 +23,8 @@ export const boardContracts: Readonly<Record<string, readonly string[]>> = {
 // dependency elsewhere in the same module does not inherit that promise.
 export const applicationContracts: Readonly<Record<string, readonly string[]>> =
   {
+    "components/chat-loading-shell.tsx": ["ChatLoadingShell"],
+    "lib/eve/local-deletion-available.ts": ["localCleanupAvailable"],
     "lib/account-session.ts": ["getAccountUserId"],
     "lib/social-auth.ts": ["SocialAuthSignInOptions"],
     "lib/config-models.ts": [
@@ -32,12 +34,6 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
       "videoModelSchema",
     ],
     "lib/eve/session-identity.ts": ["isAccountSession"],
-    "lib/eve/default-turn-models.ts": [
-      "selectedModelIds",
-      "editSelection",
-      "operationModelSelection",
-      "PendingResponseCards",
-    ],
     "lib/conversations/start-conversation.ts": ["startConversation"],
     "lib/conversations/project-creation.ts": ["projectCreationScope"],
     "lib/eve/model-selection.ts": [
@@ -156,21 +152,6 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
     "trpc/query-client.ts": ["makeQueryClient"],
   };
 
-// Reviewed imports that can change with the app. Keep new integrations on
-// documented operations whenever the semantics match.
-const implementationDependencies: Readonly<Record<string, readonly string[]>> =
-  {
-    "components/chat-loading-shell.tsx": ["ChatLoadingShell"],
-    "lib/db/runtime-client.ts": ["createPostgresPool"],
-    "lib/eve/local-deletion-available.ts": ["localCleanupAvailable"],
-    "lib/file-storage.ts": ["FileUploader"],
-    "lib/eve/readonly-message-types.ts": ["ReadonlyEveMessage"],
-    "lib/constants.ts": ["appPrefix"],
-    "lib/ai/app-model-id.ts": ["AppModelId"],
-    "lib/ai/model-data.ts": ["ModelData"],
-    "trpc/routers/_app.ts": ["AppRouter"],
-  };
-
 const primitives: Readonly<Record<string, readonly string[]>> = {
   "lib/logger.ts": ["createModuleLogger"],
   "lib/readonly-native-surface.ts": ["ReadonlyNativeSurface"],
@@ -209,7 +190,7 @@ const primitives: Readonly<Record<string, readonly string[]>> = {
   "lib/utils.ts": ["cn"],
 };
 
-const maintenance = "chatjs/integrations/chat/conversation-maintenance.ts";
+const maintenance = "chatjs/shared/chat/conversation-maintenance.ts";
 const command = /^chatjs\/plugins\/[^/]+\/commands\/.+\.ts$/u;
 
 // Commands are executable leaves. Check even same-item edges and re-exports,
@@ -244,6 +225,10 @@ const integrationImports: Readonly<
     >
   >
 > = {
+  "chatjs/shared/postgres/lock.ts": {
+    owner: "postgres-lock",
+    uses: { "lib/db/runtime-client.ts": ["createPostgresPool"] },
+  },
   [maintenance]: {
     owner: "conversation-maintenance",
     uses: {
@@ -251,7 +236,7 @@ const integrationImports: Readonly<
       "lib/db/schema.ts": ["eveConversation"],
     },
   },
-  "chatjs/integrations/chat/generated-files.ts": {
+  "chatjs/shared/chat/generated-files.ts": {
     owner: "generated-files",
     uses: {
       "lib/eve/conversation-scope.ts": ["resolveEveConversationScope"],
@@ -267,26 +252,26 @@ const integrationImports: Readonly<
       ],
     },
   },
-  "chatjs/integrations/chat/session-operations.ts": {
+  "chatjs/shared/chat/session-operations.ts": {
     owner: "scoped-sessions",
     uses: {
       "lib/eve/session-requests.ts": ["safeStreamQuery", "sessionEndpoint"],
     },
   },
-  "chatjs/integrations/chat/session-client.ts": {
+  "chatjs/shared/chat/session-client.ts": {
     client: true,
     owner: "scoped-sessions",
     uses: { "lib/eve/session-requests.ts": ["sessionEndpoint"] },
   },
-  "chatjs/integrations/chat/session-address.ts": {
+  "chatjs/shared/chat/session-address.ts": {
     owner: "scoped-sessions",
     uses: { "lib/env.ts": ["env"] },
   },
-  "chatjs/integrations/chat/session-credentials.ts": {
+  "chatjs/shared/chat/session-credentials.ts": {
     owner: "scoped-sessions",
     uses: { "lib/eve/connection-env.ts": ["getEveEnv"] },
   },
-  "chatjs/integrations/chat/scoped-sessions.ts": {
+  "chatjs/shared/chat/scoped-sessions.ts": {
     owner: "scoped-sessions",
     uses: {
       "lib/eve/connection-options.ts": ["getEveConnectionOptions"],
@@ -295,27 +280,28 @@ const integrationImports: Readonly<
       "lib/env.ts": ["env"],
     },
   },
-  "chatjs/integrations/board/generation-queries.ts": {
+  "chatjs/shared/board/generation-queries.ts": {
     owner: "board-generation",
     uses: {
+      "lib/db/client.ts": ["db"],
       "lib/eve/resolve-model.ts": ["resolveConfiguredModel"],
     },
   },
-  "chatjs/integrations/media/tool-models.ts": {
+  "chatjs/shared/media/tool-models.ts": {
     owner: "media-generation",
     uses: {
       "lib/ai/active-gateway.ts": ["getActiveGateway"],
       "lib/eve/resolve-model.ts": ["createGatewayLanguageModel"],
     },
   },
-  "chatjs/integrations/media/tool-cost.ts": {
+  "chatjs/shared/media/tool-cost.ts": {
     owner: "media-generation",
     uses: {
       "lib/ai/model-catalog.ts": ["loadModelCatalog"],
       "lib/eve/tool-usage.ts": ["createToolUsage", "ToolUsage"],
     },
   },
-  "chatjs/integrations/media/media-generation.ts": {
+  "chatjs/shared/media/media-generation.ts": {
     owner: "media-generation",
     uses: {
       "lib/eve/tool-usage.ts": ["executeWithToolUsage"],
@@ -331,7 +317,7 @@ export const consumerRole = (from: Readonly<OwnedFile>) => {
   if (from.path.startsWith("agent/")) {
     return "agent";
   }
-  if (from.path.startsWith("chatjs/integrations/")) {
+  if (from.path.startsWith("chatjs/shared/")) {
     return "integration";
   }
   if (from.path.startsWith("chatjs/tools/")) {
@@ -396,14 +382,14 @@ const providerBindings = new Map([
 
 // Direct Drizzle access belongs in schema declarations and server-side queries.
 const dataModule =
-  /\/(?:(?:[^/]+-)?(?:queries|schema|actions)|conversation\/(?:lifecycle|projects))\.ts$/u;
+  /\/(?:(?:[^/]+-)?(?:queries|actions)|conversation\/(?:lifecycle|projects))\.ts$/u;
 const generatedBinding = (
   items: readonly RegistryItem[],
   from: Readonly<OwnedFile>,
   to: Readonly<OwnedFile>,
   symbol: string
 ) => {
-  const route = pluginEntriesForHost(true).find(
+  const route = pluginEntries.find(
     ({ registration }) => from.path === `chatjs/generated/${registration}.ts`
   );
   if (route && to.path.startsWith("chatjs/plugins/")) {
@@ -427,17 +413,33 @@ const generatedBinding = (
   return "generated-composition";
 };
 
-const databaseAccess = (from: string, to: string, symbol: string) =>
+// Keep these separate from unrestricted application imports. The reference
+// and the empty-starter type probe consume the same per-starter exports.
+export const databaseContracts = (app: "board" | "chat") => ({
+  "lib/db/client.ts": ["db"],
+  "lib/db/schema.ts":
+    app === "chat" ? ["user", "eveChat", "eveConversation"] : ["user"],
+});
+const database = {
+  chat: databaseContracts("chat"),
+  board: databaseContracts("board"),
+};
+const databaseAccess = (
+  from: string,
+  to: string,
+  symbol: string,
+  app: string
+) =>
   ((command.test(from) || dataModule.test(from)) &&
     to === "lib/db/client.ts" &&
-    symbol === "db") ||
+    database.chat[to].includes(symbol)) ||
   (to === "lib/db/schema.ts" &&
     /\/(?:[^/]+-)?schema\.ts$/u.test(from) &&
-    ["eveChat", "eveConversation", "user"].includes(symbol));
+    (app === "chat" ? database.chat : database.board)[to].includes(symbol));
 
 export const canReadGatewaySecret = (file: Readonly<OwnedFile>) =>
   file.kind === "core" ||
-  (file.path === "chatjs/integrations/chat/session-credentials.ts" &&
+  (file.path === "chatjs/shared/chat/session-credentials.ts" &&
     file.owners.includes("scoped-sessions"));
 
 export const toolContracts: Readonly<Record<string, readonly string[]>> = {
@@ -455,7 +457,7 @@ const transcriptAccess = (
   path: string,
   symbol: string
 ) =>
-  from.path === "chatjs/integrations/chat/chat-transcript.tsx" &&
+  from.path === "chatjs/shared/chat/chat-transcript.tsx" &&
   from.owners.includes("chat-transcript") &&
   ((path === "components/chat/chat-message-list.tsx" &&
     symbol === "ChatMessageList") ||
@@ -478,11 +480,14 @@ const integrationAccess = (
 const applicationAccess = (
   from: Readonly<OwnedFile>,
   path: string,
-  symbol: string
+  symbol: string,
+  app: string
 ) =>
   applicationContracts[path]?.includes(symbol) ||
   boardContracts[path]?.includes(symbol) ||
   toolAccess(from, path, symbol) ||
+  ((consumerRole(from) === "plugin" || consumerRole(from) === "command") &&
+    databaseAccess(from.path, path, symbol, app)) ||
   transcriptAccess(from, path, symbol);
 
 const crossingStatus = (
@@ -490,12 +495,12 @@ const crossingStatus = (
   to: Readonly<OwnedFile>,
   generated: boolean,
   items: readonly RegistryItem[],
-  symbol = "*"
+  symbol = "*",
+  app = "chat"
 ):
   | "declared-dependency"
   | "generated-composition"
   | "application-contract"
-  | "implementation-dependency"
   | "framework-api"
   | "framework-convention"
   | "shared-primitive"
@@ -518,7 +523,7 @@ const crossingStatus = (
     if (frameworkModules.has(to.path)) {
       return "framework-api";
     }
-    if (applicationAccess(from, to.path, symbol)) {
+    if (applicationAccess(from, to.path, symbol, app)) {
       return "application-contract";
     }
     if (integrationAccess(from, to.path, symbol)) {
@@ -531,12 +536,6 @@ const crossingStatus = (
       /^components\/ui\/[^/]+\.tsx?$/u.test(to.path)
     ) {
       return "shared-primitive";
-    }
-    if (
-      implementationDependencies[to.path]?.includes(symbol) ||
-      databaseAccess(from.path, to.path, symbol)
-    ) {
-      return "implementation-dependency";
     }
   }
   if (
@@ -568,6 +567,8 @@ const serverOnly = new Set([
   "lib/eve/tool-model-output.ts",
   "lib/eve/tool-usage.ts",
   "lib/eve/turn-tools.ts",
+  "lib/db/runtime-client.ts",
+  "lib/eve/local-deletion-available.ts",
   "lib/db/client.ts",
   "lib/db/schema.ts",
   "lib/workspace/access.ts",

@@ -5,8 +5,8 @@ import { useEffect, useRef } from "react";
 import { z } from "zod";
 import { FileViewerActions } from "@/integrations/files/slots";
 import type { BoardLocation } from "@/components/board/location";
-import { boardPreviewSchema } from "../../../../packages/registry/installation-catalog";
-import type { BoardPreviewExample } from "../../../../packages/registry/installation-catalog";
+import { boardPreviewSchema } from "./board-project";
+import type { BoardPreviewExample } from "./board-project";
 import fixtures from "./board-preview-fixtures.mts";
 import { boardPreviewScenes } from "./board-preview-paths.mts";
 

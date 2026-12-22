@@ -1,5 +1,6 @@
 "use client";
 
+import { supportsCreateSection } from "../../../../packages/registry/create-catalog";
 import { applications } from "../../../../packages/registry/applications";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -26,7 +27,7 @@ import { useMounted } from "@/vendor/shadcn-create/hooks/use-mounted";
 import { Brand } from "@/components/brand";
 import { PreviewControlsProvider } from "./preview-controls";
 import { CreateSurface } from "./create-surface";
-import { EveCatalog } from "@/components/create-preview/eve-catalog";
+
 import {
   InterfacePicker,
   Platforms,
@@ -40,7 +41,7 @@ import type { View } from "./workspace-navigation";
 import { RegistryCapabilityForm } from "./registry-capability-form";
 import { RegistrySourcesPanel } from "./registry-sources-panel";
 import { Separator } from "@/vendor/shadcn-create/styles/base-nova/ui/separator";
-import { ConfigurationSection } from "./configuration-section";
+
 import { useInstallation } from "@/components/create-preview/installation-provider";
 import { AgentConfiguration } from "@/components/create-preview/agent-configuration";
 import { SetupConfiguration } from "@/components/create-preview/setup-configuration";
@@ -52,11 +53,11 @@ import type {
 import { ModeSwitcher } from "@/vendor/shadcn-create/components/mode-switcher";
 import { PresetHandler } from "@/vendor/shadcn-create/components/preset-handler";
 import { PreviewOverrideProvider } from "@/vendor/shadcn-create/components/preview-override";
-import { Worker, WorkerAgent } from "./worker-workspace";
+import { Worker } from "./worker-workspace";
 import { SelectedChannels } from "./channels";
 import { Customizer } from "@/vendor/shadcn-create/components/customizer";
 import { uiBases } from "../../../../packages/registry/ui-bases";
-import { hasVisualPreview, previewScenes } from "./preview-capabilities";
+import { previewFor } from "./preview-capabilities";
 import { InstallationPanel, InvalidInstallation } from "./installation-panel";
 import {
   Tabs,
@@ -122,13 +123,13 @@ const AppOverview = ({ open, configure, view }: WorkspaceProps) => {
   const manageChannels = () => {
     open("channels");
   };
-  if (view === "appearance" && ui !== "none") {
-    const scenes = (hasVisualPreview(ui) ? previewScenes[ui] : []).map(
-      (scene) => ({
+  if (view === "appearance" && applications[ui].web) {
+    const scenes = (previewFor(ui)?.scenes ?? [])
+      .filter((scene) => scene.plugin === undefined)
+      .map((scene) => ({
         ...scene,
         type: "registry:block" as const,
-      })
-    );
+      }));
     return (
       <Customizer
         itemsByBase={Object.fromEntries(uiBases.map((base) => [base, scenes]))}
@@ -145,7 +146,7 @@ const AppOverview = ({ open, configure, view }: WorkspaceProps) => {
       </section>
       <Platforms />
       <SelectedChannels onEdit={manageChannels} />
-      {ui === "none" && (
+      {!applications[ui].web && (
         <div className="space-y-2 border-t p-4 text-sm">
           <h2 className="font-medium">Add a web interface later</h2>
           <p className="text-muted-foreground text-xs leading-relaxed">
@@ -181,35 +182,17 @@ interface WorkspaceProps {
   readonly configure: ConfigureSetup;
 }
 
-const SettingsWorkspace = ({ view, configure }: WorkspaceProps) => {
-  const { ui } = useInstallation();
-  if (view === "setup") {
-    return <SetupConfiguration />;
-  }
-  return ui === "none" ? (
-    <EveCatalog
-      modelSection={
-        <ConfigurationSection
-          prefix="agent"
-          id="model"
-          title="Model"
-          description="EVE uses Vercel AI Gateway for this standalone worker."
-        >
-          <WorkerAgent />
-        </ConfigurationSection>
-      }
-    >
-      {null}
-    </EveCatalog>
+const SettingsWorkspace = ({ view, configure }: WorkspaceProps) =>
+  view === "setup" ? (
+    <SetupConfiguration />
   ) : (
     <AgentConfiguration onConfigureSetup={configure} />
   );
-};
 
 const AppWorkspace = ({ view, open, configure }: WorkspaceProps) => {
   const { ui } = useInstallation();
   const appSections = allAppSections.filter(
-    ({ id }) => id === "app" || applications[ui].web
+    ({ id }) => id === "app" || supportsCreateSection(applications[ui], id)
   );
   const index = appSections.findIndex((item) => item.id === view);
   const step = (position: number) => {
@@ -301,7 +284,8 @@ export const CreateWorkspace = () => {
     focusPanel?: boolean;
   }>();
   const view =
-    (tab === "appearance" || tab === "plugins") && !applications[ui].web
+    (tab === "appearance" || tab === "plugins") &&
+    !supportsCreateSection(applications[ui], tab)
       ? "app"
       : tab;
   const section = parentSection[view];
@@ -399,7 +383,7 @@ export const CreateWorkspace = () => {
     }),
     [view, open, configure, selectedOnly, remember, request]
   );
-  if (ui === "none" && !installation) {
+  if (!applications[ui].web && !installation) {
     return <InvalidInstallation />;
   }
   return (
@@ -445,20 +429,9 @@ export const CreateWorkspace = () => {
                 </DialogTrigger>
                 <DialogContent className="max-h-[85dvh] overflow-auto p-5 sm:max-w-xl">
                   <DialogTitle className="sr-only">Registries</DialogTitle>
-                  {ui === "board" ? (
-                    <>
-                      <h2 className="font-semibold">Board registries</h2>
-                      <p>
-                        Board uses the built-in ChatJS and EVE catalogs. Custom
-                        registries are available for Chat and standalone
-                        workers.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <RegistrySourcesPanel />
-                      <RegistryCapabilityForm />
-                    </>
+                  <RegistrySourcesPanel />
+                  {!("registries" in applications[ui]) && (
+                    <RegistryCapabilityForm />
                   )}
                 </DialogContent>
               </Dialog>
@@ -466,10 +439,10 @@ export const CreateWorkspace = () => {
             <WorkspaceTabList label="Create workspace" items={sections} />
             <div className="builder-header-actions">
               <ModeSwitcher keyboardShortcut />
-              {ui === "none" ? (
-                <WorkerCode />
-              ) : (
+              {applications[ui].web ? (
                 <ProjectForm onConfigureSetup={configure} />
+              ) : (
+                <WorkerCode />
               )}
             </div>
           </header>
@@ -504,7 +477,7 @@ export const CreateWorkspace = () => {
               />
             </TabsContent>
           )}
-          {ui !== "none" && <PresetHandler />}
+          {applications[ui].web && <PresetHandler />}
         </Tabs>
       </PreviewOverrideProvider>
     </WorkspaceNavigation.Provider>

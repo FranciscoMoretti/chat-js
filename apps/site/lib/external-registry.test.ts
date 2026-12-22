@@ -59,7 +59,7 @@ void test("discovers native categories and ChatJS dependency metadata without lo
           chatjs: {
             kind: "plugin",
             id: "bad-viewer",
-            contractVersion: 3,
+            contractVersion: 4,
             requiresCapabilities: ["file-viewer-actions"],
             files: ["chatjs/plugins/bad-viewer/conversation/submit.ts"],
           },
@@ -234,23 +234,23 @@ void test("external selectors expose only the concrete host descriptors in Creat
   const source = registrySourceSchema.parse({
     url: "https://registry.example/registry.json",
   });
-  const integrations = { conversation: "sidebar", board: "threads" };
+  const integrations = { chat: "sidebar", board: "threads" };
   const items = [
     {
       name: "finder",
       type: "registry:item",
-      meta: { chatjs: { kind: "plugin", id: "finder", integrations } },
+      meta: { chatjs: { kind: "plugin", id: "finder", apps: integrations } },
     },
-    ...Object.entries(integrations).map(([requiresHost, name]) => ({
+    ...Object.entries(integrations).map(([requiresApp, name]) => ({
       name,
       type: "registry:item",
       meta: {
-        boardPreview: requiresHost === "board" ? "agent-reply" : undefined,
+        boardPreview: requiresApp === "board" ? "agent-reply" : undefined,
         chatjs: {
           kind: "plugin",
           id: "finder",
-          requiresHost,
-          contractVersion: 3,
+          requiresApp,
+          contractVersion: 4,
           files: ["chatjs/plugins/finder/app-ui.ts"],
         },
       },

@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { eveGeneratedFileUploader } from "@/chatjs/integrations/chat/generated-files";
+import { eveGeneratedFileUploader } from "@/chatjs/shared/chat/generated-files";
 
 const mocks = vi.hoisted(() => ({
   reserve: vi.fn(),

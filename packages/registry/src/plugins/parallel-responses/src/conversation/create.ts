@@ -2,7 +2,7 @@ import type { CreationContribution } from "@/lib/conversations/creation-contract
 import { eveResponseGroupInput } from "../response-group-input";
 import { resolveModelGroup } from "../create-response-group";
 
-export const creationHandler: CreationContribution = {
+const creationHandler: CreationContribution = {
   parse(input) {
     return input !== null && typeof input === "object" && "modelIds" in input
       ? { status: "handled", value: eveResponseGroupInput.parse(input) }
@@ -38,3 +38,5 @@ export const creationHandler: CreationContribution = {
       : { status: "declined" };
   },
 };
+
+export default creationHandler;

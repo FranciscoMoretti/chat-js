@@ -1,4 +1,4 @@
-import type { MediaContext } from "@/chatjs/integrations/media/media-generation";
+import type { MediaContext } from "@/chatjs/shared/media/media-generation";
 import { defineTool } from "eve/tools";
 import { generateImageInput } from "./schemas";
 import { runImageRequest } from "./image-request";

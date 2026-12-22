@@ -4,7 +4,7 @@ import React, { act } from "react";
 import { expect, test, vi } from "vitest";
 import { mount, unmount } from "./primitive-mount";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { LoginCtaBanner } from "@/chatjs/integrations/chat/login-cta-banner";
+import { LoginCtaBanner } from "@/chatjs/shared/chat/login-cta-banner";
 import { MotionConfig } from "motion/react";
 import { page } from "vitest/browser";
 import { takeSnapshot } from "@uiverify/vitest";

@@ -5,7 +5,7 @@ import { McpDetailsPage } from "@/chatjs/plugins/mcp/ui/mcp-details-page";
 import {
   SettingsPage,
   SettingsPageHeader,
-} from "@/chatjs/integrations/chat/settings-page";
+} from "@/chatjs/shared/chat/settings-page";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const ConnectorDetailsHeader = (): React.JSX.Element => (

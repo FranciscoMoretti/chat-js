@@ -20,8 +20,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/dialog";
-import { setupPresetChanges, setupPresets } from "../create-setup-presets";
-import { resolveCreateProject } from "../create-project";
+import {
+  applySetupPreset as presetSelection,
+  setupPresets,
+} from "../../../../packages/registry/setup-presets";
+
 import { PresetActions } from "./preset-actions";
 import { RadioGroup } from "@/vendor/shadcn-create/styles/base-nova/ui/radio-group";
 import {
@@ -30,11 +33,7 @@ import {
   hostingTargets,
   resolveInfrastructure,
 } from "../../../../packages/registry/infrastructure";
-import {
-  hostingChoices,
-  managedBoardStorage,
-  boardBackendChoices,
-} from "../create-interfaces";
+import { hostingChoices } from "../create-interfaces";
 import { CategoryNavigation } from "./category-navigation";
 import { ConfigurationSection as Section } from "./configuration-section";
 import {
@@ -42,7 +41,7 @@ import {
   InstallationChecklist,
 } from "./installation-panel";
 import { useInstallation } from "./installation-provider";
-import { BoardInfrastructure } from "./board-infrastructure";
+
 import {
   ProviderTile,
   ProviderChoices,
@@ -145,30 +144,74 @@ const AuthenticationSetup = () => {
   );
 };
 
+const BackendSetup = ({
+  plan,
+}: {
+  plan: ReturnType<typeof resolveInfrastructure>;
+}) => {
+  const { setBackend } = useInstallation();
+  const { backend, backendChoices } = plan;
+  const selected = backendChoices.find((choice) => choice.value === backend);
+  return (
+    <div>
+      <RadioGroup
+        aria-label={plan.backendLabel}
+        value={backend}
+        className={setupTileGrid}
+        onValueChange={(value) => {
+          const choice = backendChoices.find(
+            (option) => option.value === value && !option.disabled
+          );
+          if (choice) {
+            setBackend(choice.value);
+          }
+        }}
+      >
+        {backendChoices.map(({ value, label, caption, disabled, managed }) => (
+          <ProviderTile
+            key={value}
+            id={`backend-${value}`}
+            disabled={disabled}
+            value={value}
+            title={label}
+            caption={caption}
+            icon={managed ? "setup/vercel" : "database"}
+          />
+        ))}
+      </RadioGroup>
+      <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+        {plan.selfHosted
+          ? "Postgres stores Board data and pending schedules."
+          : selected?.description}
+      </p>
+    </div>
+  );
+};
+
 const FileStorageSetup = ({
   plan,
 }: {
   plan: ReturnType<typeof resolveInfrastructure>;
 }) => {
-  const { storage, app } = plan;
+  const { storage, backend } = plan;
+  const { resolution } = useInstallation();
   if (storage === undefined) {
-    return <p>{managedBoardStorage}.</p>;
+    return <p>{plan.includedStorage}.</p>;
   }
-  const board = app.kind === "board";
+
+  const note = resolution?.descriptor.guidance?.storageNote?.(storage);
   return (
     <>
       <ProviderChoices kind="storage" title="File storage" />
       <StorageOptions />
-      {storage === "fs" && !board && (
+      {storage === "fs" && !backend && (
         <p className="text-muted-foreground mt-2 text-xs">
           Use private disk for local development. Choose object storage for
           production.
         </p>
       )}
-      {board && !["memory", "vercel-blob", "fs"].includes(storage) && (
-        <p className="text-muted-foreground mt-3 text-xs">
-          Board uploads up to 4 MiB per file with this provider.
-        </p>
+      {note !== undefined && (
+        <p className="text-muted-foreground mt-3 text-xs">{note}</p>
       )}
     </>
   );
@@ -234,27 +277,25 @@ const SetupPresets = ({
 }: {
   plan: ReturnType<typeof resolveInfrastructure>;
 }) => {
-  const { ui, installation, applySetupPreset, catalog, projectControls } =
-    useInstallation();
+  const { installation, applySetupPreset, catalog } = useInstallation();
   if (!installation) {
     return null;
   }
+  const runtime = plan.web ? "web" : "worker";
   const details = (value: typeof plan) => ({
     Hosting: hostingChoices[value.target].label,
-    Backend:
-      value.app.kind === "board"
-        ? boardBackendChoices[value.app.backend].label
-        : undefined,
+    Backend: value.backendChoices.find(
+      (choice) => choice.value === value.backend
+    )?.label,
     Workflows: workflowLabels[value.workflows],
     Database: value.database && databaseChoices[value.database].label,
-    Files:
-      value.app.kind === "board" && value.app.backend === "managed"
-        ? "Included"
-        : (catalog.find(
-            (item) =>
-              item.definition?.kind === "storage" &&
-              catalogItemAddress(item) === value.storage
-          )?.title ?? value.storage),
+    Files: value.includedStorage
+      ? "Included"
+      : (catalog.find(
+          (item) =>
+            item.definition?.kind === "storage" &&
+            catalogItemAddress(item) === value.storage
+        )?.title ?? value.storage),
   });
   return (
     <PresetActions
@@ -262,21 +303,13 @@ const SetupPresets = ({
       options={setupPresets.map((preset) => ({
         label: preset.label,
         description:
-          preset.description[ui === "board" || ui === "none" ? ui : "chat"],
+          plan.backend && "managedBackend" in preset.description
+            ? preset.description.managedBackend
+            : preset.description[runtime],
         preview: () => {
-          const { selection, changes } = setupPresetChanges(
-            installation,
-            ui,
-            preset
-          );
           const before = details(plan);
           const after: Record<string, string | undefined> = details(
-            resolveInfrastructure(
-              resolveCreateProject(selection, ui, {
-                ...projectControls,
-                ...changes,
-              }).selection
-            )
+            resolveInfrastructure(presetSelection(installation, preset))
           );
           return Object.entries(before).flatMap(([key, value]) =>
             value === after[key]
@@ -330,7 +363,7 @@ export const SetupConfiguration = () => {
   }
   const plan = resolveInfrastructure(activeSelection);
   const { database, web, storage, workflows } = plan;
-  const board = plan.app.kind === "board" ? plan.app.backend : undefined;
+  const { backend } = plan;
   const label = (kind: "storage" | "sandbox", id: string) =>
     catalog.find(
       (item) =>
@@ -356,14 +389,16 @@ export const SetupConfiguration = () => {
           },
         ]
       : []),
-    ...(board
+    ...(backend
       ? [
           {
-            id: "board",
-            title: "Board backend",
-            detail: boardBackendChoices[board].label,
+            id: "backend",
+            title: plan.backendLabel,
+            detail: plan.backendChoices.find(
+              (choice) => choice.value === backend
+            )?.label,
             icon: <Layers />,
-            content: <BoardInfrastructure />,
+            content: <BackendSetup plan={plan} />,
           },
         ]
       : []),
@@ -382,7 +417,7 @@ export const SetupConfiguration = () => {
             icon: <Database />,
             detail: databaseChoices[database].label,
             description: web
-              ? databaseNote(board ?? "chat")
+              ? databaseNote(plan)
               : "PostgreSQL stores workflow state for your EVE worker.",
             content: (
               <>
@@ -427,7 +462,7 @@ export const SetupConfiguration = () => {
           },
         ]
       : []),
-    ...(storage !== undefined || board === "managed"
+    ...(storage !== undefined || plan.includedStorage
       ? [
           {
             id: "storage",

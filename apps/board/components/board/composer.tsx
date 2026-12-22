@@ -425,6 +425,7 @@ export const useComposition = ({
         />
       )}
       <BoardDeliveryControls
+        request={board.request}
         channel={channel}
         thread={thread}
         disabled={busy}

@@ -1,12 +1,8 @@
 "use client";
 
-import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { AppRouter } from "@/trpc/routers/_app";
 import type { Project } from "@/chatjs/plugins/projects/db/project-schema";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-import type { TRPCClientErrorLike } from "@trpc/client";
-import type { UseMutationResult } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useTRPC } from "@/trpc/react";
 
@@ -15,12 +11,7 @@ interface ProjectRenameSnapshot {
   detail?: Project | null;
 }
 
-export const useRenameProject = (): UseMutationResult<
-  inferRouterOutputs<AppRouter>["project"]["update"],
-  TRPCClientErrorLike<AppRouter>,
-  inferRouterInputs<AppRouter>["project"]["update"],
-  ProjectRenameSnapshot
-> => {
+export const useRenameProject = () => {
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 

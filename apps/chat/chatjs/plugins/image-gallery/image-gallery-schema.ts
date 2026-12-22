@@ -9,7 +9,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { ImageArtifact } from "@/chatjs/integrations/artifacts/images";
+import type { ImageArtifact } from "@/chatjs/shared/artifacts/images";
 import { eveConversation } from "@/lib/db/schema";
 
 export const imageGalleryEntry = pgTable(

@@ -97,6 +97,15 @@ for (const base of ["base"] as const) {
             window.location.origin
           );
         });
+        // The file input can exist before the preview has applied postMessage.
+        await page
+          .getByRole("button", { name: "Composer options", exact: true })
+          .click();
+        await expect(
+          page.getByRole("menuitem", { name: "Attach files", exact: true })
+        ).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menu")).toBeHidden();
         await attachPreviewFile(page);
         await expect(send).toBeEnabled();
         await page.getByRole("button", { name: "Remove attachment" }).click();

@@ -24,6 +24,7 @@ export const modelPreferencesItem = definePluginItem(
     description: "Per-user model visibility and model settings",
   },
   {
+    requiresApp: "chat",
     uiBase: "base",
     databaseSchemas: [
       "chatjs/plugins/model-preferences/model-preferences-schema.ts",

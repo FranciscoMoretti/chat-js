@@ -1,3 +1,7 @@
+import {
+  toolContributionIssues,
+  toolRegistrationKey,
+} from "../../../registry/tool-contributions";
 import { toolNames } from "../../../registry/src/tools/conventions";
 import { assertUiCompatibility } from "./ui-compatibility";
 import { writeGeneratedFiles } from "./write-generated-files";
@@ -58,7 +62,6 @@ const checkGenerated = (content: string | null, path: string): void => {
   }
 };
 
-const selectionSlots = ["generateImage", "generateVideo"] as const;
 const registrationsFor = (
   definitions: readonly ReadonlyInput<ToolDefinition>[]
 ) =>
@@ -66,15 +69,12 @@ const registrationsFor = (
     item.tools.map((tool) => ({
       ...tool,
       id: item.id,
-      key: item.slot ?? tool.toolExport,
+      key: toolRegistrationKey(item, tool),
       provider: Boolean(item.slot),
     }))
   );
 
 type Registration = ReturnType<typeof registrationsFor>[number];
-const registrationKey = (item: Readonly<Pick<Registration, "key">>): string =>
-  item.key;
-
 const readToolDefinition = async (
   cwd: string,
   directory: string,
@@ -219,18 +219,6 @@ const validateExpected = (
   }
 };
 
-const validateSelections = (
-  definitions: readonly ReadonlyInput<ToolDefinition>[]
-): void => {
-  for (const slot of selectionSlots) {
-    if (definitions.filter((item): boolean => item.slot === slot).length > 1) {
-      throw new Error(
-        `Only one ${slot} tool can be selected. Remove the previous tool directory before syncing.`
-      );
-    }
-  }
-};
-
 const orderedProperties = (
   properties: readonly { readonly key: string; readonly value: string }[]
 ): string =>
@@ -313,7 +301,7 @@ const sourceFor = (
         name: item.toolExport,
       })),
       "tool"
-    )}\n\nexport const providers = defineToolSet(${providers.length > 0 ? `{\n${orderedProperties(providers.map((item, registrationIndex) => ({ key: registrationKey(item), value: execution(item, registrationIndex) })))}\n}` : "{}"});\n`,
+    )}\n\nexport const providers = defineToolSet(${providers.length > 0 ? `{\n${orderedProperties(providers.map((item, registrationIndex) => ({ key: item.key, value: execution(item, registrationIndex) })))}\n}` : "{}"});\n`,
     toolBody: `${ordinary.some((item) => item.accounting !== undefined && item.accounting !== "receipt") ? accountingImport : ""}import { defineToolSet } from "@/lib/eve/tool-types";\n${registrationImports(
       ordinary.map((item, index) => ({
         alias: `tool${index}`,
@@ -321,7 +309,7 @@ const sourceFor = (
         name: item.toolExport,
       })),
       "tool"
-    )}\n\nexport const installedTools = defineToolSet(${ordinary.length > 0 ? `{\n${orderedProperties(ordinary.map((item, index) => ({ key: registrationKey(item), value: execution(item, index) })))}\n}` : "{}"});\n`,
+    )}\n\nexport const installedTools = defineToolSet(${ordinary.length > 0 ? `{\n${orderedProperties(ordinary.map((item, index) => ({ key: item.key, value: execution(item, index) })))}\n}` : "{}"});\n`,
     uiBody: `import type { ToolRendererRegistry } from "@/lib/ai/tool-renderer-registry";\n${registrationImports(
       renderers.flatMap((item, registrationIndex) => {
         if (
@@ -339,28 +327,8 @@ const sourceFor = (
         return [];
       }),
       "renderer"
-    )}\n\nexport const installedToolUi = ${renderers.length > 0 ? `{\n${orderedProperties(renderers.map((item, registrationIndex) => ({ key: JSON.stringify(`tool-${registrationKey(item)}`), value: `renderer${registrationIndex}` })))}\n}` : "{}"} satisfies ToolRendererRegistry;\n`,
+    )}\n\nexport const installedToolUi = ${renderers.length > 0 ? `{\n${orderedProperties(renderers.map((item, registrationIndex) => ({ key: JSON.stringify(`tool-${item.key}`), value: `renderer${registrationIndex}` })))}\n}` : "{}"} satisfies ToolRendererRegistry;\n`,
   };
-};
-
-const validateToolDependencies = (
-  definitions: readonly ReadonlyInput<ToolDefinition>[]
-): void => {
-  const availableKeys = new Set(
-    registrationsFor(definitions).map(
-      (item: ReadonlyInput<Registration>): string => registrationKey(item)
-    )
-  );
-  for (const definition of definitions) {
-    const missingTools = definition.requiresTools.filter(
-      (name): boolean => !availableKeys.has(name)
-    );
-    if (missingTools.length > 0) {
-      throw new Error(
-        `${definition.id} requires installed tools: ${missingTools.join(", ")}`
-      );
-    }
-  }
 };
 
 const renderToolRegistrations = (
@@ -376,7 +344,7 @@ const renderToolRegistrations = (
           Object.fromEntries(
             definitions.flatMap((item) =>
               item.tools.map((tool) => [
-                item.slot ?? tool.toolExport,
+                toolRegistrationKey(item, tool),
                 {
                   id: item.id,
                   envRequirements: item.envRequirements,
@@ -394,8 +362,8 @@ const renderToolRegistrations = (
     ],
   ]);
   const registrations = registrationsFor(definitions);
-  const keys = registrations.map((item: ReadonlyInput<Registration>): string =>
-    registrationKey(item)
+  const keys = registrations.map(
+    (item: ReadonlyInput<Registration>): string => item.key
   );
   const { providerBody, toolBody, uiBody } = sourceFor(registrations);
   const sharedDefinitions = definitions.flatMap((item) =>
@@ -406,7 +374,7 @@ const renderToolRegistrations = (
             {
               id: item.id,
               export: tool.definitionExport,
-              name: item.slot ?? tool.toolExport,
+              name: toolRegistrationKey(item, tool),
             },
           ]
     )
@@ -475,7 +443,7 @@ const renderToolRegistrations = (
   files.set(
     "chatjs/generated/tool-availability.ts",
     generatedSource(
-      `import type { ToolAvailability } from "@/lib/eve/tool-availability";\n${availability.map((item: ReadonlyInput<ToolDefinition>, registrationIndex): string => `import { ${item.availabilityExport} as available${registrationIndex} } from "@/chatjs/tools/${item.id}/availability";`).join("\n")}\n\nexport const toolAvailability: Record<string, ToolAvailability> = {\n${availability.flatMap((item: ReadonlyInput<ToolDefinition>, registrationIndex) => item.tools.map((tool): string => `  ${item.slot ?? tool.toolExport}: available${registrationIndex},`)).join("\n")}\n};\n`
+      `import type { ToolAvailability } from "@/lib/eve/tool-availability";\n${availability.map((item: ReadonlyInput<ToolDefinition>, registrationIndex): string => `import { ${item.availabilityExport} as available${registrationIndex} } from "@/chatjs/tools/${item.id}/availability";`).join("\n")}\n\nexport const toolAvailability: Record<string, ToolAvailability> = {\n${availability.flatMap((item: ReadonlyInput<ToolDefinition>, registrationIndex) => item.tools.map((tool): string => `  ${toolRegistrationKey(item, tool)}: available${registrationIndex},`)).join("\n")}\n};\n`
     )
   );
   files.set("chatjs/generated/tools.ts", generatedSource(toolBody));
@@ -543,14 +511,10 @@ const readInstalledTools = async (cwd: string): Promise<ToolDefinition[]> => {
 const validateToolInstallation = (
   definitions: readonly ReadonlyInput<ToolDefinition>[]
 ): void => {
-  validateSelections(definitions);
-  const keys = registrationsFor(definitions).map(
-    (item: ReadonlyInput<Registration>): string => registrationKey(item)
-  );
-  if (new Set(keys).size !== keys.length) {
-    throw new Error("Duplicate installed tool registration key.");
+  const [issue] = toolContributionIssues(definitions);
+  if (issue !== undefined) {
+    throw new Error(issue);
   }
-  validateToolDependencies(definitions);
 };
 export const planToolRegistrations = async (
   cwd: string,

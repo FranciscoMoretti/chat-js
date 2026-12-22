@@ -51,4 +51,4 @@ const feedbackProcedures = {
     ),
 };
 
-export const router = createTRPCRouter({ feedback: feedbackProcedures });
+export default createTRPCRouter({ feedback: feedbackProcedures });

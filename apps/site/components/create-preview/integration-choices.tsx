@@ -7,7 +7,7 @@ import type { useCatalogChoices } from "./catalog-choices";
 
 export type CatalogControls = Pick<
   ReturnType<typeof useCatalogChoices>,
-  "board" | "policy" | "enabled" | "externalRegistryUrls" | "toggle"
+  "policy" | "enabled" | "externalRegistryUrls" | "toggle"
 >;
 
 export const IntegrationDetails = ({ item }: { item: EveCatalogItem }) => {
@@ -49,7 +49,7 @@ export const IntegrationChoices = ({
   controls: CatalogControls;
   search?: boolean;
 }) => {
-  const { board, policy, enabled, externalRegistryUrls, toggle } = controls;
+  const { policy, enabled, externalRegistryUrls, toggle } = controls;
   return (
     <div className={search ? "grid gap-2" : "grid gap-3 md:grid-cols-2"}>
       {apps && apps.length > 0 && (
@@ -62,9 +62,9 @@ export const IntegrationChoices = ({
       )}
       {items.map((item) => {
         const info = integrationInfo(item);
+        const capability = policy.classify(item.id);
         const issue =
-          policy.classify(item.id).issue ??
-          policy.dependencyIssue(item.id, enabled);
+          capability.issue ?? policy.dependencyIssue(item.id, enabled);
         return (
           <CapabilityRow
             key={item.id}
@@ -87,7 +87,10 @@ export const IntegrationChoices = ({
                 : `${item.title} (${item.id})`
             }
             checked={enabled.includes(item.id)}
-            disabled={board && issue !== undefined}
+            disabled={
+              capability.kind === "required" ||
+              (issue !== undefined && !enabled.includes(item.id))
+            }
             onCheckedChange={(checked) => {
               toggle(item.id, checked);
             }}

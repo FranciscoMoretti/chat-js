@@ -1,5 +1,9 @@
+import delivery from "../src/plugins/slack-delivery/apps/board/app-ui";
 import { Plugins } from "@/chatjs/core/ui/slots";
-import { ThreadSearch } from "@/integrations/board/slots";
+import {
+  BoardDeliveryControls,
+  ThreadSearch,
+} from "@/integrations/board/slots";
 import { renderRoot, unmountRoot } from "@/tests/visual/primitive-mount";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { takeSnapshot } from "@uiverify/vitest";
@@ -7,7 +11,7 @@ import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { page } from "vitest/browser";
 import { expect, test, vi } from "vitest";
-import { appUi } from "../src/plugins/search/integrations/board/app-ui";
+import appUi from "../src/plugins/search/apps/board/app-ui";
 import "../../../apps/chat/tests/visual/sandbox.css";
 
 const flush = async () => {
@@ -96,6 +100,73 @@ test("Board mounts the registered search dialog and clears it on removal", async
     await page.screenshot({ path: "__screenshots__/board-search.png" });
     await render(false);
     await expect.poll(dialog).toBeNull();
+  } finally {
+    vi.useRealTimers();
+    await unmountRoot(root);
+    client.clear();
+    container.remove();
+  }
+});
+
+test("Board renders Slack delivery through plugins only for synced channels", async () => {
+  const container = document.createElement("main");
+  document.body.append(container);
+  const root = createRoot(container);
+  const client = new QueryClient();
+  const change = vi.fn<(value: boolean) => void>();
+  const lookup = vi.fn(async (req: Request) => {
+    const url = new URL(req.url);
+    return await Promise.resolve(
+      Response.json(url.searchParams.get("channel") === "docs" ? ["#docs"] : [])
+    );
+  });
+  const render = async (
+    enabled: boolean,
+    channel: string,
+    boardOnly = false
+  ) => {
+    await renderRoot(
+      root,
+      <QueryClientProvider client={client}>
+        <Plugins plugins={enabled ? [delivery] : []}>
+          <BoardDeliveryControls
+            request={lookup}
+            channel={channel}
+            disabled={false}
+            boardOnly={boardOnly}
+            onBoardOnlyChange={change}
+          />
+        </Plugins>
+      </QueryClientProvider>
+    );
+  };
+  try {
+    await render(false, "docs");
+    expect(lookup).not.toHaveBeenCalled();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await render(true, "docs");
+    await flush();
+    vi.useRealTimers();
+    const toggle = page.getByRole("button", { name: "Syncing to #docs" });
+    await expect.element(toggle).toBeVisible();
+    await takeSnapshot("board-slack-delivery");
+    await page.screenshot({ path: "__screenshots__/board-slack-delivery.png" });
+    await act(async () => {
+      await toggle.click();
+    });
+    expect(change).toHaveBeenCalledWith(true);
+    await render(true, "docs", true);
+    await expect
+      .element(page.getByRole("button", { name: "Board only" }))
+      .toHaveAttribute("aria-pressed", "true");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await render(true, "web");
+    await flush();
+    vi.useRealTimers();
+    await expect
+      .poll(() => client.getQueryData(["slack-delivery", "web", undefined]))
+      .toEqual([]);
+    expect(container.querySelector("button")).toBeNull();
   } finally {
     vi.useRealTimers();
     await unmountRoot(root);

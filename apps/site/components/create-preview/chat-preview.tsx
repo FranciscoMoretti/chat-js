@@ -33,7 +33,7 @@ import {
 } from "./preview-composer";
 import { useTurnModels } from "../../../chat/components/eve/use-turn-models";
 import { useDefaultModel } from "../../../chat/components/chat/model-preference";
-import { PreviewRuntime } from "./preview-runtime";
+import { PreviewModelPreference, PreviewRuntime } from "./preview-runtime";
 import { previewTools } from "./preview-tools";
 
 import { ChatConversationScreen } from "../../../chat/components/chat/chat-conversation-screen";
@@ -42,7 +42,7 @@ import { startingInstallation } from "../create-model";
 import { usePreviewDesignSystem } from "./design-system-context";
 import { IconLibraryContext } from "./icons";
 import { previewModels, sampleConversation } from "./preview-data";
-import { galleryPreviewScene } from "./preview-capabilities";
+import { galleryPreviewScene } from "./chat-project";
 import { PreviewImageGallery } from "./preview-image-gallery";
 import { PreviewPlugins, previewSession } from "./preview-plugins";
 import * as native from "./ui/base";
@@ -81,7 +81,7 @@ const previewGalleryPanel = (item: string, enabled: boolean) =>
     ? { active: item === galleryPreviewScene, content: <PreviewImageGallery /> }
     : undefined;
 
-export const ChatPreview = () => {
+const ChatPreview = () => {
   const [params, setParams] = usePreviewDesignSystem();
   const code = getPresetCode(params);
   const preset = readPreset(code);
@@ -629,3 +629,11 @@ export const ChatPreview = () => {
     </Direction>
   );
 };
+
+export default function Preview() {
+  return (
+    <PreviewModelPreference>
+      <ChatPreview />
+    </PreviewModelPreference>
+  );
+}

@@ -9,10 +9,10 @@ import { selectedModelIds } from "../../../chat/chatjs/plugins/parallel-response
 import type { TurnModelPickerProps } from "../../../chat/chatjs/core/chat/turn-model-picker";
 import type { composerPickerChoice } from "../../../../packages/registry/installation";
 
-import { TurnModelPicker as NoPicker } from "../../../chat/lib/eve/default-turn-models";
+import { resolveTurnModels } from "../../../chat/lib/conversations/turn-models";
 
 export const previewPickers = {
-  none: NoPicker,
+  none: resolveTurnModels().TurnModelPicker,
   single: TurnModelPicker,
   parallel: ParallelResponseModelPicker,
 };

@@ -1,16 +1,11 @@
 "use client";
 
 import { applications } from "../../../../packages/registry/applications";
-import { validBoardModel } from "../create-board-agent";
+
 import { IntegrationChecklist } from "./integration-checklist";
-import {
-  databaseRequirement,
-  boardModelIssue,
-  boardRequirements,
-  setupAction,
-  setupActions,
-} from "./setup-guidance";
-import type { ConfigureSetup, SetupRequirementGroup } from "./setup-guidance";
+import { setupRequirements, setupAction, setupActions } from "./setup-guidance";
+import type { SetupRequirement } from "../../../../packages/registry/define-application";
+import type { ConfigureSetup } from "./setup-guidance";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronRight, CircleAlert, ListChecks } from "lucide-react";
@@ -39,9 +34,8 @@ import {
   SelectValue,
 } from "@/vendor/shadcn-create/styles/base-nova/ui/select";
 import {
-  authProviderEnv,
   composerPickerChoice,
-  pickerOptions,
+  pickerOptionsFor,
   withComposerPickerChoice,
 } from "../../../../packages/registry/installation";
 import { FeatureChoices } from "./installation-choices";
@@ -58,17 +52,12 @@ export const InvalidInstallation = () => (
   </Alert>
 );
 
-export const useInstallationIssues = () => {
-  const { ui, installationIssues, boardModel } = useInstallation();
-  return ui === "board" && !validBoardModel(boardModel)
-    ? [boardModelIssue, ...installationIssues]
-    : installationIssues;
-};
+export const useInstallationIssues = () => useInstallation().installationIssues;
 
 const Checklist = ({
   requirements,
 }: {
-  readonly requirements: readonly SetupRequirementGroup[];
+  readonly requirements: readonly SetupRequirement[];
 }) => (
   <div className="flex flex-col gap-3">
     <p className="text-muted-foreground text-xs">
@@ -109,64 +98,10 @@ const Checklist = ({
 );
 
 export const InstallationChecklist = () => {
-  const {
-    resolution,
-    ui,
-    boardBackend,
-    projectHosting,
-    boardGateway,
-    boardStorage,
-    projectAuth,
-  } = useInstallation();
-  if (ui === "board") {
-    return (
-      <Checklist
-        requirements={boardRequirements(
-          boardBackend,
-          projectHosting,
-          boardGateway,
-          projectAuth,
-          boardStorage
-        )}
-      />
-    );
-  }
-  const requirements = [
-    ...new Set(
-      resolution?.items.flatMap(
-        (item) =>
-          item.definition?.envRequirements?.map((requirement) =>
-            requirement.options.map((option) => option.join(" + ")).join(" or ")
-          ) ?? []
-      )
-    ),
-  ];
-  return (
-    <Checklist
-      requirements={[
-        databaseRequirement("chat", projectHosting?.database),
-        {
-          title: "App secrets",
-          variables: ["AUTH_SECRET", "EVE_GATEWAY_SECRET"],
-        },
-        {
-          title: "Account sign-in",
-          variables: projectAuth.flatMap(
-            (provider) => authProviderEnv[provider]
-          ),
-        },
-        ...(resolution?.selection.storage?.source === "fs"
-          ? [
-              {
-                title: "Private disk",
-                variables: ["CHATJS_FILES_DIR (optional)"],
-              },
-            ]
-          : []),
-        ...(requirements.length > 0 ? [{ variables: requirements }] : []),
-      ]}
-    />
-  );
+  const { resolution } = useInstallation();
+  return resolution ? (
+    <Checklist requirements={setupRequirements(resolution)} />
+  ) : null;
 };
 
 export const InstallationIssues = ({
@@ -252,7 +187,7 @@ export const InstallationPanel = ({
   readonly onConfigureSetup: ConfigureSetup;
 }) => {
   const { catalog, installation, resolution, ui, update } = useInstallation();
-  const host = applications[ui];
+  const pickerOptions = pickerOptionsFor(applications[ui]);
   const choice = resolution && composerPickerChoice(resolution.selection);
   const [filter, setFilter] = useState("");
   const query = filter.trim().toLowerCase();
@@ -291,7 +226,7 @@ export const InstallationPanel = ({
           />
         </div>
         <div className="space-y-5 p-4">
-          {!filter && host.modelPicker && installation && choice && (
+          {!filter && pickerOptions.length > 0 && installation && choice && (
             <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 py-2">
               <FieldLabel
                 htmlFor="composer-picker"
@@ -353,7 +288,7 @@ export const InstallationPanel = ({
               No matching features.
             </output>
           )}
-          {!host.modelPicker || (installation && choice) ? (
+          {!pickerOptions.length || (installation && choice) ? (
             groups.map(({ id, title, items }) => (
               <section key={id} aria-label={title}>
                 <h3 className="text-muted-foreground mb-2 text-xs font-medium">

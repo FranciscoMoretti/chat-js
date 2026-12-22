@@ -46,7 +46,6 @@ export const SelectedChannels = ({
 };
 
 export const Channels = () => {
-  const { ui } = useInstallation();
   const choices = useCatalogChoices();
   const { directory, error, isLoading, mutate } = useIntegrationCatalog();
   const [search, setSearch] = useState("");
@@ -100,10 +99,9 @@ export const Channels = () => {
           </Button>
         </div>
       )}
-      {ui === "board" && (
+      {choices.descriptor.guidance?.channelNote !== undefined && (
         <p className="builder-note">
-          Choose Slack here for direct EVE replies or Slack sync under
-          Integrations to mirror Board threads.
+          {choices.descriptor.guidance?.channelNote}
         </p>
       )}
     </section>

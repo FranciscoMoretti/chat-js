@@ -1,7 +1,7 @@
 import type { InstallationSelection } from "./installation";
 import { defaultAgentConfiguration } from "./agent-configuration";
 import { applications } from "./applications";
-import { agentPresets } from "./agent-presets";
+import { applyAgentPreset, agentPresets } from "./agent-presets";
 
 export const factoryProject = {
   app: applications.board.selection.parse({ kind: "board" }),
@@ -34,3 +34,23 @@ export const factoryProject = {
     "instructions/board-workflow",
   ],
 } satisfies InstallationSelection;
+
+export const applyFactoryTemplate = (
+  selection: InstallationSelection
+): InstallationSelection => {
+  const project = applyAgentPreset(selection, "coding");
+  return {
+    ...project,
+    plugins: [...factoryProject.plugins],
+    agent: {
+      ...defaultAgentConfiguration,
+      ...project.agent,
+      model:
+        project.agent?.model ??
+        (selection.gateway === factoryProject.gateway
+          ? factoryProject.agent.model
+          : undefined),
+    },
+    eve: [...new Set([...factoryProject.eve, ...(project.eve ?? [])])],
+  };
+};

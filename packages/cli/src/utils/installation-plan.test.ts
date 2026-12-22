@@ -1,3 +1,4 @@
+import { writeProjectFixture } from "../../test/project-fixture";
 import { rejects } from "node:assert/strict";
 import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -22,10 +23,12 @@ afterEach(async (): Promise<void> => {
 test("requested plugins can repair incomplete installations while unrelated installs still reject them", async (): Promise<void> => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-plugin-repair-"));
   roots.push(root);
+  await writeProjectFixture(root);
   const directory = path.join(root, "chatjs/plugins/team-notes");
   await mkdir(directory, { recursive: true });
   const definition = {
-    contractVersion: 3,
+    contractVersion: 4,
+    requiresApp: "chat",
     id: "team-notes",
     kind: "plugin",
     files: ["chatjs/plugins/team-notes/router.ts"],
@@ -66,6 +69,7 @@ test("requested plugins can repair incomplete installations while unrelated inst
 test("a picker supplied by registry URL or local file takes precedence over the default", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-plan-picker-"));
   roots.push(root);
+  await writeProjectFixture(root);
   const picker = {
     name: "team-picker",
     type: "registry:item",
@@ -73,7 +77,8 @@ test("a picker supplied by registry URL or local file takes precedence over the 
       chatjs: {
         id: "team-picker",
         kind: "plugin",
-        contractVersion: 3,
+        contractVersion: 4,
+        requiresApp: "chat",
         files: ["chatjs/plugins/team-picker/conversation/turn-models.ts"],
       },
     },
@@ -105,6 +110,7 @@ test("records the default picker in the installation plan when requested", async
     path.join(tmpdir(), "chatjs-plan-picker-default-")
   );
   roots.push(root);
+  await writeProjectFixture(root);
   const source = "@chatjs/model-picker";
   const picker = {
     name: "model-picker",
@@ -113,7 +119,8 @@ test("records the default picker in the installation plan when requested", async
       chatjs: {
         id: "model-picker",
         kind: "plugin",
-        contractVersion: 3,
+        contractVersion: 4,
+        requiresApp: "chat",
         files: ["chatjs/plugins/model-picker/conversation/turn-models.ts"],
       },
     },
@@ -138,6 +145,7 @@ test("records the default picker in the installation plan when requested", async
 test("plans transitive dependencies and repairs against the complete resulting installation without writing", async (): Promise<void> => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-plan-"));
   roots.push(root);
+  await writeProjectFixture(root);
   const reader = toolDefinitionSchema.parse({
     contractVersion: 1,
     id: "fetch-data",
@@ -214,19 +222,21 @@ test("plans transitive dependencies and repairs against the complete resulting i
 test("validates plugin dependencies and exclusive storage slots before writing", async (): Promise<void> => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-plan-plugin-"));
   roots.push(root);
+  await writeProjectFixture(root);
   const server = Bun.serve({
     fetch(request: Readonly<Pick<Request, "url">>): Response {
       const name = new URL(request.url).pathname.slice(1).replace(".json", "");
       const chatjs =
         name === "custom-service"
           ? {
-              contractVersion: 3,
+              contractVersion: 4,
+              requiresApp: "chat",
               id: "custom-service",
               kind: "plugin",
               requiresPlugins: ["mcp"],
             }
           : {
-              contractVersion: name === "mcp" ? 3 : 1,
+              contractVersion: name === "mcp" ? 4 : 1,
               id: name,
               kind: name === "mcp" ? "plugin" : "storage",
             };
@@ -283,7 +293,12 @@ test("validates plugin dependencies and exclusive storage slots before writing",
     await mkdir(dir, { recursive: true });
     await writeFile(
       path.join(dir, "plugin.json"),
-      JSON.stringify({ contractVersion: 3, id: "mcp", kind: "plugin" })
+      JSON.stringify({
+        contractVersion: 4,
+        requiresApp: "chat",
+        id: "mcp",
+        kind: "plugin",
+      })
     );
     expect(
       await planInstallation(root, {
@@ -314,27 +329,20 @@ test("validates plugin dependencies and exclusive storage slots before writing",
   }
 });
 
-test("add checks plugins against the recipe even when the request omits the app", async () => {
+test("add checks plugins against the installed identity even when the request omits the app", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-add-board-"));
   roots.push(root);
-  await mkdir(path.join(root, "chatjs"));
-  await mkdir(path.join(root, "agent"));
-  await writeFile(path.join(root, "agent/agent.ts"), "export {};");
-  await writeFile(
-    path.join(root, "chatjs/agent-recipe.json"),
-    JSON.stringify({
-      selection: { app: { kind: "board", backend: "postgres" } },
-    })
-  );
+  await writeProjectFixture(root, "board");
   await rejects(
     planInstallation(root, { plugins: ["projects"], tools: [] }),
-    /conversation host/u
+    /chat app/u
   );
 });
 
 const pickerDefinition = (id: string) => ({
   id,
-  contractVersion: 3,
+  contractVersion: 4,
+  requiresApp: "chat",
   kind: "plugin",
   files: [`chatjs/plugins/${id}/conversation/turn-models.ts`],
 });
@@ -342,6 +350,7 @@ const pickerDefinition = (id: string) => ({
 test("an installed picker blocks a second owner during planning, including with --replace", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-picker-conflict-"));
   roots.push(root);
+  await writeProjectFixture(root);
   const directory = path.join(root, "chatjs/plugins/model-picker");
   await mkdir(path.join(directory, "conversation"), { recursive: true });
   await writeFile(
@@ -374,10 +383,11 @@ test("an installed picker blocks a second owner during planning, including with 
 test("an external desktop integration does not select a native target", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-external-desktop-"));
   roots.push(root);
+  await writeProjectFixture(root);
   const plugin = {
     id: "team-desktop",
     kind: "plugin",
-    contractVersion: 3,
+    contractVersion: 4,
     requiresCapabilities: ["desktop"],
     files: ["chatjs/plugins/team-desktop/auth/provider.ts"],
   };

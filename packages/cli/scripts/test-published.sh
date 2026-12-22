@@ -109,13 +109,13 @@ for kind in board none; do
     cd "$cli_root"
     KIND="$kind" bun -e '
       import { encodeAppPreset } from "../registry/app-preset";
-      import { resolveCreateProject } from "../../apps/site/components/create-project";
+      import { selectApplication } from "../registry/project-configuration";
       import { startingInstallation } from "../../apps/site/components/create-model";
-      import { setupPresetChanges, setupPresets } from "../../apps/site/components/create-setup-presets";
+      import { applySetupPreset, setupPresets } from "../registry/setup-presets";
       const kind = process.env.KIND;
       const preset = setupPresets.find(p => p.target === "self-hosted" && p.workflows === "postgres");
-      const { selection, changes } = setupPresetChanges(startingInstallation, kind, preset);
-      process.stdout.write(encodeAppPreset(resolveCreateProject(selection, kind, changes).selection));
+      const { selection } = selectApplication(startingInstallation,kind);
+      process.stdout.write(encodeAppPreset(applySetupPreset(selection,preset)));
     '
   )"
   if ! bunx "chat-js@$cli_version" create "$kind" --yes --app-preset "$preset" > "$kind.log" 2>&1; then

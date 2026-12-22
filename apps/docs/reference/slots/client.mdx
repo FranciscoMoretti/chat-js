@@ -54,7 +54,7 @@ Use `slot(BoardLiveEvents, Listener)` to observe the installed app’s existing 
 
 Use `slot(BoardNotificationControls, Controls)` to let members opt into alerts in Settings. Scope the device preference to the supplied `userId`. Board shows the workspace alert preferences when a control is installed. Removing the control keeps saved preferences and Inbox subscriptions.
 
-Use `slot(BoardDeliveryControls, DeliveryControl)` in an app UI plugin to offer delivery preferences for writable messages, replies, scheduled posts and new tasks. The slot receives `channel`, optional root ID `thread`, `disabled`, `boardOnly` and `onBoardOnlyChange(boolean)`. Resolve outbound destinations for the current member on the server. A thread can have different destinations from its channel. Render nothing for an unmapped draft. Honor `disabled` during submission. The preference applies to **all** mirrors for that draft, including attachments. Board owns draft persistence, retries and the `noSync` flag.
+Use `slot(BoardDeliveryControls, DeliveryControl)` in an app UI plugin to offer delivery preferences for writable messages, replies, scheduled posts and new tasks. The slot receives `channel`, optional root ID `thread`, `disabled`, `boardOnly`, `onBoardOnlyChange(boolean)` and `request`. Use `request(new Request(url, { signal }))` for delivery lookups so the same component works with the live and preview transports. Resolve outbound destinations for the current member on the server. A thread can have different destinations from its channel. Render nothing for an unmapped draft. Honor `disabled` during submission. The preference applies to **all** mirrors for that draft, including attachments. Board owns draft persistence, retries and the `noSync` flag.
 
 For a Board server route call `authorizeBoard(request)` from `@/lib/workspace/access` first. Return a `Response` result unchanged. It handles membership checks, the browser origin and write limits. Use `readBoardJson(request, byteLimit)` from `@/lib/workspace/body` for small writes. The limit defaults to 4096 bytes, including streamed data. Return its 413 `Response` on overflow and validate other results against your schema. Invalid JSON yields `null`.
 
@@ -72,7 +72,7 @@ For a tool whose name you know at installation, use its [tool renderer](/tools/b
 import { definePlugin, defineToolResult } from "@/chatjs/core/ui/slots";
 import { z } from "zod";
 
-export const appUi = definePlugin({
+export default definePlugin({
   id: "docs-link",
   slots: [],
   toolResults: [
@@ -147,7 +147,7 @@ import { ChatActions } from "@/integrations/chat/slots";
 import { definePlugin, slot } from "@/chatjs/core/ui/slots";
 import { ProjectChatActions } from "./ui/chat-contributions";
 
-export const appUi = definePlugin({
+export default definePlugin({
   id: "projects",
   slots: [slot(ChatActions, ProjectChatActions)],
 });
@@ -184,7 +184,7 @@ For account summaries, bind a component to `AccountSummary`. Set query `meta: { 
 
 ### Model visibility
 
-Export `useModelVisibility` from `conversation/model-visibility.ts` and list that file in your descriptor. Sync installs one hook with the type `(defaultEnabledIds: ReadonlySet<string>) => ReadonlySet<string>`. Core calls it unconditionally from the model provider. Only one plugin can supply this contribution, so two providers fail installation before registrations change.
+Default-export `useModelVisibility` from `conversation/model-visibility.ts` and list that file in your descriptor. Sync installs one hook with the type `(defaultEnabledIds: ReadonlySet<string>) => ReadonlySet<string>`. Core calls it unconditionally from the model provider. Only one plugin can supply this contribution, so two providers fail installation before registrations change.
 
 Your hook owns fetching and applying user preferences. Return a stable set when its inputs are unchanged. Core filters its available catalog against the returned IDs, so an unknown ID cannot add a model. With no provider installed, the generated hook returns core defaults unchanged and performs no preference request. This contribution changes picker visibility, not authorization, capability checks, or guest session policy.
 
@@ -210,7 +210,16 @@ The generator selects at most one contribution per entry. The composer renders `
 
 Signed-in composers import `TurnModelPicker` from `chatjs/generated/installed-turn-models.ts`. Edit the selected plugin’s `conversation/turn-models.ts` to customize it. Create offers **No picker**, **Single model**, and **Parallel Responses**. No picker submits with the app’s effective default model. The other choices use a static re-export of the installed picker.
 
-A single-model plugin can supply its own `TurnModelPicker` and re-export `selectedModelIds`, `editSelection`, `operationModelSelection` and `PendingResponseCards` from `@/lib/eve/default-turn-models`. These helpers read a single selection and the saved operation’s model. They leave edit selection unset and render no pending cards. Importing the generated picker registration from a plugin would create a cycle.
+Default-export one `TurnModelContribution` from `conversation/turn-models.ts`. A single-model plugin supplies only its picker.
+
+```ts
+import type { TurnModelContribution } from "@/chatjs/core/chat/turn-model-picker";
+import { TurnModelPicker } from "../single-model-picker";
+
+export default { TurnModelPicker } satisfies TurnModelContribution;
+```
+
+Chat reads a single model ID from the selection or saved operation. It leaves edit selection unset and renders no pending cards. A comparison picker can supply `selectedModelIds`, `operationModelSelection`, `editSelection` and `PendingResponseCards` to handle those cases. Keep comparison creation and submission in their own entries. The app selects each provider independently and calls the default handler only on an explicit decline or an absent contribution.
 
 Throw `CreationConflictError` from `@/chatjs/core/chat/contracts` if creation is unresolved. Keep the same operation ID for reconciliation. A definitive `CreationRejectedError` permits draft recovery.
 

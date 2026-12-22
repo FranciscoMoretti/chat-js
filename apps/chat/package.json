@@ -160,5 +160,8 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "chatjs": {
+    "app": "chat"
   }
 }

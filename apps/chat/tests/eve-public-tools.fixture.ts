@@ -2,7 +2,7 @@ import type { EveMessage, EveMessagePart } from "eve/client";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { ChatTranscript } from "@/chatjs/integrations/chat/chat-transcript";
+import { ChatTranscript } from "@/chatjs/shared/chat/chat-transcript";
 import { sharedEvePart } from "../lib/eve/shared-messages";
 
 const parts: EveMessagePart[] = [

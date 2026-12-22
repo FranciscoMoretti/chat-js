@@ -4,7 +4,7 @@ import { testToolContext } from "../../tests/helpers/eve-tool-context";
 
 vi.mock("@/lib/db/file-storage-keys", () => ({}));
 const upload = vi.hoisted(() => vi.fn());
-vi.mock("@/chatjs/integrations/chat/generated-files", () => ({
+vi.mock("@/chatjs/shared/chat/generated-files", () => ({
   eveGeneratedFileUploader: () => upload,
 }));
 vi.mock("@/chatjs/providers/storage-options", () => ({

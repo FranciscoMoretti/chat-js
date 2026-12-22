@@ -1,9 +1,9 @@
 {
-  "contractVersion": 3,
+  "contractVersion": 4,
   "uiBase": "base",
   "id": "feedback",
   "kind": "plugin",
-  "requiresHost": "conversation",
+  "requiresApp": "chat",
   "files": [
     "chatjs/plugins/feedback/app-ui.ts",
     "chatjs/plugins/feedback/conversation/lifecycle.ts",

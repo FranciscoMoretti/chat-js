@@ -33,4 +33,4 @@ const sharingProcedures = {
     }),
 };
 
-export const router = createTRPCRouter({ sharing: sharingProcedures });
+export default createTRPCRouter({ sharing: sharingProcedures });

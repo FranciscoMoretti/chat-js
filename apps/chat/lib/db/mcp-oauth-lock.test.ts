@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
 
-import { withMcpOAuthRefreshLock } from "../../chatjs/plugins/mcp/db/mcp-oauth-lock";
+import { withPostgresLock } from "../../chatjs/shared/postgres/lock";
 
 const mocks = vi.hoisted(() => ({ begin: vi.fn(), released: vi.fn() }));
 vi.mock("postgres", () => ({
@@ -28,11 +28,7 @@ it("cancellation after lock acquisition waits for the active refresh to finish a
   const gate = Promise.withResolvers<string>();
   const refresh = vi.fn().mockReturnValue(gate.promise);
   const controller = new AbortController();
-  const pending = withMcpOAuthRefreshLock(
-    "connector",
-    refresh,
-    controller.signal
-  );
+  const pending = withPostgresLock("connector", refresh, controller.signal);
   let settled = false;
   const markSettled = (): void => {
     settled = true;
@@ -72,11 +68,7 @@ it("cancellation while acquiring the lock cancels the query and never starts ref
     }
   );
   const refresh = vi.fn();
-  const result = withMcpOAuthRefreshLock(
-    "connector",
-    refresh,
-    controller.signal
-  );
+  const result = withPostgresLock("connector", refresh, controller.signal);
   const rejected = expect(result).rejects.toThrow("cancelled acquisition");
   await vi.waitFor(() => {
     expect(transaction).toHaveBeenCalledTimes(2);
