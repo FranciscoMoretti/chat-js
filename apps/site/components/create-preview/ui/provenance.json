@@ -141,7 +141,7 @@
       "adaptedSha256": "2c07a7bd9243058fe82065202dca936fe587968ec5a1795811437b4efb57c200"
     },
     "base/search-surface.tsx": {
-      "source": "packages/registry/src/plugins/search/integrations/conversation/search-surface.tsx",
+      "source": "packages/registry/src/plugins/search/apps/chat/search-surface.tsx",
       "sha256": "b72a4393c66f78f4a0b36191d64b746251d1c1987bb2fdf5418813fdf71ef422",
       "adaptedSha256": "a371848cbb40d2c20623d4c13cf25605b69f6961e467ac191450c46a7dc30347"
     },
@@ -291,7 +291,7 @@
       "adaptedSha256": "088a0379c48cf5c856b7e182ebabd7ecc41b0dd298fc9cf794b34f718c765f74"
     },
     "radix/search-surface.tsx": {
-      "source": "packages/registry/src/plugins/search/integrations/conversation/search-surface.radix.tsx",
+      "source": "packages/registry/src/plugins/search/apps/chat/search-surface.radix.tsx",
       "sha256": "cdc79f40959df9945d819ef6286c71d3d6399bf45046bbc961c2e6dc1577367e",
       "adaptedSha256": "7aceb949db8734a164d33af4f2aaabf5fb989e0082b452fa23c58a0bfb740162"
     },
@@ -444,7 +444,7 @@
       "adaptedSha256": "14e8c66981e632b2ec3f59a8682ee65a5eeeb538be5bf28474a0368c58869a7b"
     },
     "ui-sdk/search-surface.tsx": {
-      "source": "packages/registry/src/plugins/search/integrations/conversation/search-surface.ui-sdk.tsx",
+      "source": "packages/registry/src/plugins/search/apps/chat/search-surface.ui-sdk.tsx",
       "sha256": "7586f18cd1517a3d626b0fd9a0e15ec2af31adb4737f1c2ea0c47f7bbda45a80",
       "adaptedSha256": "d8839ab3fc39de705b792cc08c0771813d22e1be467908beb152c4162ff9b595"
     },
