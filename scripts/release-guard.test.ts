@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import cli from "../packages/cli/package.json";
+import registry from "../packages/registry/package.json";
+import changesets from "../.changeset/config.json";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -258,3 +261,47 @@ for (const entry of [
     expect(message).toContain("Refusing ordinary release");
   });
 }
+
+test("the release workflow publishes the CLI and registry versions in this checkout", async () => {
+  const workflow = await Bun.file(
+    new URL("../.github/workflows/release.yml", import.meta.url)
+  ).text();
+  expect(Bun.YAML.parse(workflow)).toMatchObject({
+    jobs: {
+      release: {
+        env: {
+          CLI_VERSION: cli.version,
+          REGISTRY_VERSION: registry.version,
+        },
+      },
+    },
+  });
+});
+
+test("changesets keep ignored and managed packages separate", async () => {
+  const directory = path.resolve(import.meta.dir, "../.changeset");
+  const entries = await readdir(directory);
+  const files = entries.filter(
+    (file) => file.endsWith(".md") && file !== "README.md"
+  );
+  await Promise.all(
+    files.map(async (file) => {
+      const body = await Bun.file(path.join(directory, file)).text();
+      const header = /^---[ \t]*\r?\n(?<header>[\s\S]*?)^---[ \t]*\r?$/mu.exec(
+        body
+      )?.[1];
+      if (header === undefined) {
+        throw new Error(`Missing changeset frontmatter in ${file}`);
+      }
+      const packages = Object.keys(Bun.YAML.parse(header) ?? {});
+      const ignored = packages.filter((name) =>
+        changesets.ignore.includes(name)
+      );
+      if (ignored.length && ignored.length !== packages.length) {
+        throw new Error(
+          `Split ${file} into separate changesets for ignored packages (${ignored.join(", ")}) and managed packages.`
+        );
+      }
+    })
+  );
+});

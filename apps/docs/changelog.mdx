@@ -5,6 +5,27 @@ description: "Review the ChatJS 1.0 prereleases, including native EVE agents, ed
 
 ## December 2026 · ChatJS 1.0 beta
 
+### Plugin contract v4
+
+CLI `1.0.0-beta.17` pairs with registry `0.2.0-beta.25`. Create and the interactive CLI remember model choices per gateway and keep compatible storage settings when you switch apps. Only the active choices are installed.
+
+**Existing projects** should keep using their matched CLI and registry until they migrate. Generate a fresh starter for comparison. Copy its `chatjs` settings into your `package.json`, including `chatjs.app`, and compare the [integration files](/reference/file-conventions) with your customizations. Preserve the mounts you use. If your app has a model picker, check `webModels` in `integrations/models.ts`.
+
+**Plugin authors** should update both `meta.chatjs` and `plugin.json` to `contractVersion: 4`. Move each contribution to its [entry file](/reference/plugin-api#entry-points) and default-export it. Declare app-specific requirements with `requiresApp` and portable slots with `requiresCapabilities`. Declare install sources in `registryDependencies` and use `requiresPlugins` to check installed IDs. Shared helpers now install under `chatjs/shared/`.
+
+[Check each plugin against the target starter](/registry/create#check-an-installed-app). Once the app and all installed plugins agree, run `chat-js sync` and type-check the project. Sync regenerates registrations. You still need to migrate your source and review any database changes.
+
+### Earlier December releases
+
+| CLI | Registry | What changed |
+| --- | --- | --- |
+| `1.0.0-beta.16` | `0.2.0-beta.24` | Board adds threaded Activity, Inbox and tasks. All starters use one root EVE worker. |
+| `1.0.0-beta.15` | `0.2.0-beta.23` | Board adds members, repository integrations and a thread-aware agent. |
+| `1.0.0-beta.14` | `0.2.0-beta.22` | Deep Research publishes reports through the selected starter. |
+| `1.0.0-beta.13` | `0.2.0-beta.21` | Create exports hosting, channels and agent presets for web and standalone projects. |
+| `1.0.0-beta.12` | `0.2.0-beta.20` | Board supports self-hosting with PostgreSQL. |
+| `1.0.0-beta.11` | `0.2.0-beta.19` | Board becomes a CLI app choice with optional Search and a replayable recipe. |
+
 CLI `1.0.0-beta.10` pairs with registry `0.2.0-beta.18`. Choose Factory Board in [Create](https://www.chatjs.dev/create) to scaffold an app with channels, threaded replies, tasks, and a Factory EVE worker.
 
 CLI `1.0.0-beta.9` adds UI SDK (Beta) as a base in [Create](https://www.chatjs.dev/create) and the CLI. It uses registry `0.2.0-beta.17`.
