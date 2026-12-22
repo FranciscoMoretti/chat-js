@@ -4,7 +4,7 @@ import {
   webApplicationIds,
   applications,
 } from "../../../packages/registry/applications";
-import cliPackage from "../../../packages/cli/package.json" with { type: "json" };
+import sitePackage from "../package.json" with { type: "json" };
 import { expect, test } from "@uiverify/playwright";
 import type { Page } from "playwright/test";
 import {
@@ -22,6 +22,8 @@ import {
   encodeAppPreset,
 } from "../../../packages/registry/app-preset";
 import fixtures from "../components/create-preview/board-preview-fixtures.mts";
+
+const publishedCli = `chat-js@${sitePackage.config.publishedCliVersion}`;
 
 const createPreview = (page: Page) =>
   page.frameLocator('iframe[title="Preview"]');
@@ -99,6 +101,7 @@ for (const id of webApplicationIds) {
     await uiVerify.snapshot(`${id} authentication in Setup`);
     await page.getByRole("button", { name: "Get Code", exact: true }).click();
     const command = page.getByTestId("create-command");
+    await expect(command).toContainText(`${publishedCli} create my-${id}`);
     await expect(command).toContainText("--app-preset");
     const selection = commandSelection(await command.textContent());
     expect(selection.app?.kind ?? "chat").toBe(id);
@@ -329,9 +332,7 @@ test("Create selects one primary UI and exports the matching setup", async ({
 
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   const command = page.getByTestId("create-command");
-  await expect(command).toContainText(
-    `chat-js@${cliPackage.version} create my-board`
-  );
+  await expect(command).toContainText(`${publishedCli} create my-board`);
   expect(commandSelection(await command.textContent())).toMatchObject({
     app: { kind: "board", backend: "managed" },
     plugins: [
@@ -1238,6 +1239,7 @@ test("Create exports a Slack-only agent without an application", async ({
   await page.getByRole("tab", { name: "App", exact: true }).click();
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   const command = page.getByTestId("agent-command");
+  await expect(command).toContainText(`${publishedCli} create my-agent`);
   await expect
     .poll(async () => commandSelection(await command.textContent()).channels)
     .toEqual(["slack"]);

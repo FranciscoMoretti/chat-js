@@ -1,3 +1,4 @@
+import registryPackage from "../../../registry/package.json";
 import { registryResolution } from "./resolution-context";
 import {
   addRegistryItems,
@@ -13,8 +14,7 @@ import { resolveNativeProjectConfig } from "#cli/helpers/native-project-config";
 
 import { withRegistryTransport } from "./transport";
 
-const registryUrl =
-  "https://unpkg.com/@chat-js/registry@0.2.0-beta.24/dist/r/{name}.json";
+const registryUrl = `https://unpkg.com/@chat-js/registry@${registryPackage.version}/dist/r/{name}.json`;
 
 const registryConfig = async (
   cwd: string

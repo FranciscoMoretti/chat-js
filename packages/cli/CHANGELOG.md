@@ -1,5 +1,11 @@
 # chat-js
 
+## 1.0.0-beta.17
+
+Use registry `0.2.0-beta.25` with plugin contract v4. New starters record their app ID in `package.json` under `chatjs.app`. Update plugin descriptors, file paths and entry exports together when migrating an existing project.
+
+Create and the interactive CLI remember each gateway's model, picker list and compaction model while you edit. Only active settings reach the installed project. Switching apps or backends preserves compatible storage settings. Web starters with a picker read `webModels` from `integrations/models.ts`. Model IDs cannot contain spaces or control characters.
+
 ## 1.0.0-beta.16
 
 Generate Board with a searchable workspace, threaded Activity, Inbox, tasks and an optional Electron companion. Chat, Board and standalone projects use a single root EVE worker. Install and remove features through documented plugin slots and APIs. Uses registry `0.2.0-beta.24`.

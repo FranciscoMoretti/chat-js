@@ -1,5 +1,11 @@
 # @chat-js/registry
 
+## 0.2.0-beta.25
+
+Pair with `chat-js@1.0.0-beta.17`. Plugin contract v4 requires a default export for each entry. Choose app implementations by application ID and declare portable slot requirements with `requiresCapabilities`. Chat supplies default model picker behavior for omitted callbacks.
+
+Declare install sources in `registryDependencies` and required plugin IDs in `requiresPlugins`. Optional shared helpers install under `chatjs/shared/`. Use `@chatjs/postgres-lock` for server-side advisory locks.
+
 ## 0.2.0-beta.24
 
 Provide Board integrations for message reactions, device notifications and Search. Keep plugin routes, data and optional UI with the features that use them. Recheck workspace access before saving uploads or generated results. Pair with `chat-js@1.0.0-beta.16`.

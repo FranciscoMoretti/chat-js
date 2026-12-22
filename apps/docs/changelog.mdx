@@ -5,6 +5,33 @@ description: "Review the ChatJS 1.0 prereleases, including native EVE agents, ed
 
 ## December 2026 · ChatJS 1.0 beta
 
+### Plugin contract v4
+
+CLI `1.0.0-beta.17` pairs with registry `0.2.0-beta.25`. Create and the interactive CLI remember model choices per gateway and keep compatible storage settings when you switch apps. Only the active choices are installed.
+
+**Existing Chat and Board projects** should keep using their matched CLI and registry until they migrate. Generate a fresh starter with the same app and backend for comparison. Copy its `chatjs` settings into your `package.json`, including `chatjs.app`, and compare the [integration files](/reference/file-conventions) with your customizations. Preserve the mounts you use. If your app has a model picker, check `webModels` in `integrations/models.ts`.
+
+In `components.json`, check `registries["@chatjs"]`. This URL takes precedence over the CLI default. For the public registry, replace `@chat-js/registry@0.2.0-beta.24` with `@chat-js/registry@0.2.0-beta.25` in the URL. Keep the rest of the path, including any UI base, and your other registries. If you use a private mirror, confirm it serves the matching v4 items.
+
+After migrating your source and installed plugins, run `chat-js sync` from the app root to regenerate registrations. Run `chat-js sync --check` and type-check with `bun run test:types` or `npm run test:types`. Exercise the affected features with your local edits. Review database changes separately.
+
+**Existing standalone EVE projects** can skip the web plugin steps. Before using the new CLI, add `"chatjs": { "app": "none" }` at the top level of `package.json`. If you already have a `chatjs` object, set its `app` field to `"none"` and keep the other fields. From the project root, run `bun run agent:info` or `npm run agent:info` to check agent discovery and diagnostics.
+
+**Plugin authors** should update both `meta.chatjs` and `plugin.json` to `contractVersion: 4`. Move each contribution to its [entry file](/reference/plugin-api#entry-points) and default-export it. Declare app-specific requirements with `requiresApp` and portable slots with `requiresCapabilities`. Declare install sources in `registryDependencies` and use `requiresPlugins` to check installed IDs. Shared helpers now install under `chatjs/shared/`.
+
+From your registry root, [check the proposed item against a target starter](/registry/create#check-an-installed-app) before publishing it.
+
+### Earlier December releases
+
+| CLI | Registry | What changed |
+| --- | --- | --- |
+| `1.0.0-beta.16` | `0.2.0-beta.24` | Board adds threaded Activity, Inbox and tasks. All starters use one root EVE worker. |
+| `1.0.0-beta.15` | `0.2.0-beta.23` | Board adds members, repository integrations and a thread-aware agent. |
+| `1.0.0-beta.14` | `0.2.0-beta.22` | Deep Research publishes reports through the selected starter. |
+| `1.0.0-beta.13` | `0.2.0-beta.21` | Create exports hosting, channels and agent presets for web and standalone projects. |
+| `1.0.0-beta.12` | `0.2.0-beta.20` | Board supports self-hosting with PostgreSQL. |
+| `1.0.0-beta.11` | `0.2.0-beta.19` | Board becomes a CLI app choice with optional Search and a replayable recipe. |
+
 CLI `1.0.0-beta.10` pairs with registry `0.2.0-beta.18`. Choose Factory Board in [Create](https://www.chatjs.dev/create) to scaffold an app with channels, threaded replies, tasks, and a Factory EVE worker.
 
 CLI `1.0.0-beta.9` adds UI SDK (Beta) as a base in [Create](https://www.chatjs.dev/create) and the CLI. It uses registry `0.2.0-beta.17`.

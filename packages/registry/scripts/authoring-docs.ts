@@ -3,6 +3,7 @@ import nodePath from "node:path";
 import { format } from "oxfmt";
 import ts from "typescript";
 import { installationCatalog } from "../installation-catalog";
+import { pluginDefinitionSchema } from "../metadata";
 import { pluginEntries } from "../plugin-entry";
 import type { PluginEntry } from "../plugin-entry";
 import { renderApplicationIndex } from "./application-api-docs";
@@ -183,6 +184,33 @@ const purposes: Record<PluginEntry, string> = {
 };
 const reference = nodePath.resolve(docs, "reference/plugin-api.mdx");
 const contents = await readFile(reference, "utf-8");
+// Type-checking item.ts snippets cannot catch stale hand-written plugin.json.
+for (const [page, body] of [
+  [reference, contents],
+  [
+    "plugins/build.mdx",
+    await readFile(nodePath.resolve(docs, "plugins/build.mdx"), "utf-8"),
+  ],
+] as const) {
+  for (const [, json] of body.matchAll(
+    /```json\n(?<descriptor>[\s\S]*?)\n```/gu
+  )) {
+    const example: unknown = JSON.parse(json);
+    if (
+      example !== null &&
+      typeof example === "object" &&
+      "kind" in example &&
+      example.kind === "plugin"
+    ) {
+      const result = pluginDefinitionSchema.safeParse(example);
+      if (!result.success) {
+        throw new Error(
+          `Invalid plugin descriptor in ${page}: ${result.error.message}`
+        );
+      }
+    }
+  }
+}
 const contractsPath = nodePath.resolve(
   root,
   "../../apps/chat/chatjs/core/chat/contracts.ts"

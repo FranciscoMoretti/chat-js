@@ -8,7 +8,7 @@ import {
 } from "../../../packages/registry/app-preset";
 import { encodePreset } from "shadcn/preset";
 import type { PresetConfig } from "shadcn/preset";
-import cliPackage from "../../../packages/cli/package.json";
+import sitePackage from "../package.json";
 import type { UiBase } from "../../../packages/registry/ui-bases";
 import {
   installationSelectionSchema,
@@ -29,10 +29,13 @@ const quoteArgument = (value: string): string =>
     ? value
     : `'${value.replaceAll("'", "'\\''")}'`;
 
+// The site can deploy before Release has verified the new CLI on npm.
+const publishedCli = `chat-js@${sitePackage.config.publishedCliVersion}`;
+
 export const agentOnlyCommand = (selection: InstallationSelection): string =>
   [
     "bunx",
-    `chat-js@${cliPackage.version}`,
+    publishedCli,
     "create",
     "my-agent",
     "--yes",
@@ -54,7 +57,7 @@ export const createCommand = (
   const code = encodeAppPreset(installation);
   const args = [
     "bunx",
-    `chat-js@${cliPackage.version}`,
+    publishedCli,
     "create",
     `my-${installation.app?.kind ?? "chat"}`,
     "--yes",
