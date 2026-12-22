@@ -13,15 +13,15 @@
     "test:unit": "bun test src/story.test.ts scripts/webpack.test.ts"
   },
   "devDependencies": {
-    "@remotion/bundler": "4.0.523",
-    "@remotion/cli": "4.0.523",
-    "@remotion/fonts": "4.0.523",
-    "@remotion/renderer": "4.0.523",
+    "@remotion/bundler": "4.0.551",
+    "@remotion/cli": "4.0.551",
+    "@remotion/fonts": "4.0.551",
+    "@remotion/renderer": "4.0.551",
     "@types/bun": "^1.3.1",
     "@types/react": "19.2.7",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "remotion": "4.0.523",
+    "remotion": "4.0.551",
     "typescript": "6.0.2"
   }
 }
