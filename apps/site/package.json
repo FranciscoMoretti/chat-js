@@ -68,6 +68,9 @@
     "tw-animate-css": "^1.3.7",
     "typescript": "6.0.2"
   },
+  "config": {
+    "publishedCliVersion": "1.0.0-beta.16"
+  },
   "engines": {
     "node": ">=22"
   }
