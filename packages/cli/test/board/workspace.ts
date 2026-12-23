@@ -1,5 +1,6 @@
 import { expect } from "playwright/test";
 import type { Page } from "playwright/test";
+import { z } from "zod";
 
 const subscribe = async (member: Page) => {
   const cookies = await member.context().cookies();
@@ -79,8 +80,12 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
       path: `${capture}/workspace.png`,
       fullPage: true,
     });
+    const viewport = member.viewportSize();
     await member.setViewportSize({ width: 390, height: 844 });
     await member.screenshot({ path: `${capture}/member.png`, fullPage: true });
+    if (viewport) {
+      await member.setViewportSize(viewport);
+    }
   }
   const scheduleHeaders = { origin, "x-chatjs-board": "1" };
   const future = await member.request.post("/api/workspace/board/schedules", {
@@ -123,10 +128,15 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
   }
   await member.goto("/board?workspace=legacy");
   await expect(member.getByText("This workspace is private")).toBeVisible();
-  await member.getByText("My workspace", { exact: true }).click();
+  await member.getByRole("link", { name: "My workspace" }).click();
+  await member.waitForURL((url) => {
+    const workspace = url.searchParams.get("workspace");
+    return url.pathname === "/board" && z.uuid().safeParse(workspace).success;
+  });
+  // The first visit provisions the private backend and hydrates the sidebar.
   await expect(
-    member.getByText("general", { exact: true }).first()
-  ).toBeVisible();
+    member.getByRole("button", { name: "general", exact: true })
+  ).toBeVisible({ timeout: 15_000 });
   await owner.getByLabel("Member email").fill("member@example.com");
   await owner.getByRole("button", { name: "Grant access" }).click();
   await expect(
