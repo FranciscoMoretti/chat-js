@@ -1,10 +1,15 @@
-import { chromium, expect } from "playwright/test";
+import { chromium, expect as baseExpect } from "playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import postgres from "postgres";
 import { withBoard } from "./runtime";
 import { model, answer } from "./model";
 import { z } from "zod";
+
+// Page timeouts do not apply to Playwright assertions. Allow the first
+// client render after each cold Next.js restart to load the workspace.
+const readyTimeout = 30_000;
+const expect = baseExpect.configure({ timeout: readyTimeout });
 
 let requestStarted = false;
 const resume = Promise.withResolvers<boolean>();
@@ -43,7 +48,7 @@ try {
         const owner = await browser.newPage(options);
         const teammate = await browser.newPage(options);
         for (const page of [owner, teammate]) {
-          page.setDefaultTimeout(30_000);
+          page.setDefaultTimeout(readyTimeout);
           page.setDefaultNavigationTimeout(90_000);
           page.on("pageerror", (error) => {
             console.error(error.message);
@@ -75,8 +80,11 @@ try {
             page === teammate ? "alex@example.test" : "fran@company.example";
           await db`UPDATE "user" SET email=${address},name=${page === teammate ? "Alex" : "Fran"} WHERE email='dev@localhost'`;
           await Promise.all([page.goto("/board"), page.request.get("/board")]);
+          await page.waitForURL((target) =>
+            target.searchParams.has("workspace")
+          );
           await expect(
-            page.getByText("general", { exact: true }).first()
+            page.getByRole("button", { name: "general", exact: true })
           ).toBeVisible();
           const id = z
             .uuid()
@@ -283,7 +291,7 @@ try {
           .click();
         await expect(teammate).toHaveURL(new RegExp(first, "u"));
         await expect(
-          teammate.getByText("general", { exact: true }).first()
+          teammate.getByRole("button", { name: "general", exact: true })
         ).toBeVisible();
         await expect(
           teammate.getByText("private release", { exact: true })
