@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { workspaceRole } from "./lib/workspace/access";
+
 import { boardOriginResponse } from "./lib/workspace/origin";
 
-import { auth } from "@/lib/auth";
+import { getAppSession } from "@/lib/auth";
 import { authentication } from "@/integrations/auth/server";
 import { isPlaywrightTestEnvironment } from "@/lib/constants";
 
@@ -81,21 +81,12 @@ export const proxy = async (
         headers: blocked.headers,
       });
     }
-    const session = await auth.api.getSession({
+    const session = await getAppSession({
       headers: req.headers,
       query: { disableCookieCache: true },
     });
     if (session?.user) {
-      if (await workspaceRole(session.user)) {
-        return undefined;
-      }
-      return new NextResponse(
-        "This account has not been invited to the Board.",
-        {
-          status: 403,
-          headers: { "cache-control": "private, no-store" },
-        }
-      );
+      return undefined;
     }
     const login = new URL("/login", url);
     login.searchParams.set("returnTo", pathname + url.search);
@@ -110,7 +101,7 @@ export const proxy = async (
     return undefined;
   }
 
-  const session = await auth.api.getSession({ headers: req.headers });
+  const session = await getAppSession({ headers: req.headers });
   const isLoggedIn = Boolean(session?.user);
   const isPluginAuthRoute = authentication.isAuthRoute(url);
   const returnTo = getSafeReturnTo(url);

@@ -1,3 +1,4 @@
+import { workspaceUrl } from "@/lib/workspace/url";
 import { mentionedActors } from "@vercel/board/schemas";
 import { z } from "zod";
 import type { ComponentProps } from "react";
@@ -83,13 +84,14 @@ export const recordNotice = (stored: string | null, cursor: string) => {
 const deliver = (
   event: BoardEvent,
   userId: string,
+  workspaceId: string,
   title: string,
   messageHref: Events["messageHref"]
 ) => {
   if (document.hasFocus() || !deviceNotificationsEnabled(userId)) {
     return;
   }
-  const key = `board.notifications.recent:${userId}`;
+  const key = `board.notifications.recent:${userId}:${workspaceId}`;
   const next = recordNotice(localStorage.getItem(key), event.cursor);
   if (next === null) {
     return;
@@ -108,7 +110,13 @@ const deliver = (
 
 export const notifyBoardEvent = async (
   data: string,
-  { userId, actor, loadThread, messageHref }: Omit<Events, "subscribe">,
+  {
+    userId,
+    workspaceId,
+    actor,
+    loadThread,
+    messageHref,
+  }: Omit<Events, "subscribe">,
   signal: AbortSignal
 ) => {
   if (document.hasFocus() || !deviceNotificationsEnabled(userId)) {
@@ -124,7 +132,7 @@ export const notifyBoardEvent = async (
       return;
     }
     // A live connection may outlast a settings change, sign-out or revocation.
-    const response = await fetch("/api/workspace", {
+    const response = await fetch(workspaceUrl("/api/workspace"), {
       signal,
       cache: "no-store",
     });
@@ -149,7 +157,7 @@ export const notifyBoardEvent = async (
     }
     const send = () => {
       if (!signal.aborted) {
-        deliver(event, userId, titles[topic], messageHref);
+        deliver(event, userId, workspaceId, titles[topic], messageHref);
       }
     };
     if ("locks" in navigator) {

@@ -17,7 +17,7 @@ const user = pgTable("user", {
     .notNull(),
 });
 
-const session = pgTable("session", {
+export const sessionColumns = () => ({
   createdAt: timestamp("created_at").defaultNow().notNull(),
   expiresAt: timestamp("expires_at").notNull(),
   id: text("id").primaryKey(),
@@ -35,6 +35,8 @@ const session = pgTable("session", {
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
 });
+
+const session = pgTable("session", sessionColumns());
 
 const account = pgTable("account", {
   accessToken: text("access_token"),

@@ -15,6 +15,6 @@ The server creates the development account if needed and sets a session cookie. 
 
 ## Check Board access
 
-Board checks [workspace membership](/core/board#workspace-membership) separately. In local development outside Vercel, Board uses `dev@localhost` as the owner when `BOARD_OWNER_EMAIL` is unset. If you configured a different owner, grant the development account access to the test workspace before testing member actions.
+Board creates a private workspace for `dev@localhost`. To test [workspace membership](/core/board#workspace-membership) on the original team workspace, set `BOARD_OWNER_EMAIL=dev@localhost` locally or have the existing owner grant the development account access.
 
 Use a separate browser context for signed-out behavior. To test a real OAuth callback, use the [configured sign-in provider](/customization/authentication).

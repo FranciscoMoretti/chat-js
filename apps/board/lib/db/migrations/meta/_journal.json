@@ -43,6 +43,20 @@
       "when": 1797499867174,
       "tag": "0005_board_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797764848569,
+      "tag": "0006_private_workspaces",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798013374258,
+      "tag": "0007_better_auth_organizations",
+      "breakpoints": true
     }
   ]
 }

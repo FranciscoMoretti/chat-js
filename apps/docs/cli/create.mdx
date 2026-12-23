@@ -45,6 +45,7 @@ Choose [Chat](/core/chat) for personal conversations, [Board](/core/board) for a
 | `--from-git <url>` | Not applicable | Clone from a git repository instead of the built-in template. |
 | `--storage-provider <provider>` | Vercel Blob on Vercel, `fs` when self-hosted | Select file storage for Chat or PostgreSQL Board. Managed Board includes its own store. |
 | `--storage-config <json>` | Not applicable | Pass non-secret JSON options to the selected adapter. Credentials use env vars. |
+| `--restrict-access`, `--no-restrict-access` | Off | Require verified addresses on an [app access list](/customization/authentication#restrict-app-access) in Chat or Board. Configure the list on the server. |
 | `--auth <provider>` | GitHub | Enable a sign-in provider. Repeat for each of `github`, `google`, or `vercel` you want to enable. |
 | `--plugin <item>` / `--tool <item>` | None | Install a ChatJS plugin or tool by name or registry address. Repeat to select several. |
 | `--eve-item <item>` | None | Add an EVE capability by ID, named registry address, or HTTPS item URL. Repeat for each capability. |

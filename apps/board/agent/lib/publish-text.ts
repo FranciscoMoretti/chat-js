@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 export interface BoardAnswer {
+  destination?: { workspace: string; userId: string };
   sessionId: string;
   turnId: string;
   thread: string;
@@ -61,6 +62,36 @@ export const publishBoardText = async (
 };
 
 export const writeAnswer = async (answer: BoardAnswer) => {
+  const { destination } = answer;
+  if (destination) {
+    const { currentDestination } = await import("../../lib/workspace/agent");
+    const { profileRequest } = await import("../../lib/workspace/board");
+    await publishBoardText({
+      ...answer,
+      reply: async (thread, message) => {
+        const result = await profileRequest(
+          destination.workspace,
+          { handle: "agent" },
+          "/messages",
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ ...message, re: thread, noSync: true }),
+          },
+          async () => {
+            await currentDestination(destination);
+            return null;
+          }
+        );
+        if (!result.ok) {
+          throw Object.assign(new Error("Board answer failed"), {
+            status: result.status,
+          });
+        }
+      },
+    });
+    return;
+  }
   const { workerClient } = await import("../../lib/board/board-client");
   const { agentBoard } = await import("./vb-tool");
   const board = agentBoard(workerClient);

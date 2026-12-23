@@ -1,7 +1,8 @@
+import { appAccess } from "@/lib/app-access";
 import { readBoardJson } from "@/lib/workspace/body";
 import { z } from "zod";
 import { authorizeBoard } from "@/lib/workspace/access";
-import { emailKey, ownerEmail } from "@/lib/workspace/policy";
+import { legacyId, emailKey, ownerEmail } from "@/lib/workspace/policy";
 import {
   saveProfile,
   setInvitation,
@@ -37,7 +38,7 @@ export const GET = async (request: Request) => {
   if (member instanceof Response) {
     return member;
   }
-  return reply(await workspaceSettings(member.user, member.role));
+  return reply(await workspaceSettings(member.user, member.workspace));
 };
 
 export const POST = async (request: Request) => {
@@ -61,12 +62,36 @@ export const POST = async (request: Request) => {
   if (data.action === "profile") {
     await saveProfile(member.user.id, data.name, data.notifications);
     return reply(
-      await workspaceSettings({ ...member.user, name: data.name }, member.role)
+      await workspaceSettings(
+        { ...member.user, name: data.name },
+        member.workspace
+      )
     );
   }
-  if (member.role !== "owner" || data.email === ownerEmail()) {
+  if (
+    member.role !== "owner" ||
+    data.email === emailKey(member.user.email) ||
+    (member.workspace.id === legacyId && data.email === ownerEmail())
+  ) {
     return reply({ error: "Only the owner can change member access." }, 403);
   }
-  await setInvitation(data.email, data.action === "invite", member.user.id);
-  return reply(await workspaceSettings(member.user, member.role));
+  if (
+    data.action === "invite" &&
+    !appAccess.allows({ email: data.email, emailVerified: true })
+  ) {
+    return reply(
+      { error: "This email is outside the app’s access policy." },
+      400
+    );
+  }
+  const error = await setInvitation(
+    data.email,
+    data.action === "invite",
+    member,
+    request.headers
+  );
+  if (error) {
+    return error;
+  }
+  return reply(await workspaceSettings(member.user, member.workspace));
 };

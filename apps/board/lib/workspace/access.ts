@@ -1,24 +1,10 @@
-import { eq } from "drizzle-orm";
-import { auth } from "@/lib/auth";
+import { legacyId, workspaceKey } from "./policy";
+import { isDemoDeployment } from "./demo";
+import { getAppSession } from "@/lib/auth";
 import { db } from "@/lib/db/client";
 import { allowBoardWrite } from "./rate-limit";
-import { invitation } from "./schema";
-import { boardMembership, emailKey } from "./policy";
+import { workspaceFor } from "./membership";
 import { boardOriginResponse, boardOriginMatches } from "./origin";
-
-export const workspaceRole = async (account: {
-  email: string;
-  emailVerified: boolean;
-}) => {
-  if (!account.emailVerified) {
-    return null;
-  }
-  const [decision] = await db
-    .select({ granted: invitation.granted })
-    .from(invitation)
-    .where(eq(invitation.email, emailKey(account.email)));
-  return boardMembership(account, process.env, decision?.granted);
-};
 
 const codes = { 401: "unauthorized", 403: "forbidden", 429: "rate_limited" };
 
@@ -29,18 +15,22 @@ const denied = (status: keyof typeof codes, message: string) =>
   );
 
 const currentMember = async (request: Request) => {
-  const session = await auth.api.getSession({
+  const session = await getAppSession({
     headers: request.headers,
     query: { disableCookieCache: true },
   });
   if (!session?.user) {
     return denied(401, "Sign in to open Board.");
   }
-  const role = await workspaceRole(session.user);
-  if (!role) {
+  const scope = new URL(request.url).searchParams.getAll("workspace");
+  const workspace =
+    scope.length > 1
+      ? null
+      : await workspaceFor(session.user, scope[0] ?? legacyId);
+  if (!workspace) {
     return denied(403, "This account has not been invited to the Board.");
   }
-  return { user: session.user, role };
+  return { user: session.user, role: workspace.role, workspace };
 };
 
 // All Board-owned endpoints check the session and the current invitation.
@@ -80,11 +70,18 @@ export const authorizeBoard = async (
     if (current instanceof Response) {
       return current;
     }
-    return current.user.id === member.user.id && current.role === member.role
+    return current.user.id === member.user.id &&
+      current.workspace.id === member.workspace.id &&
+      current.role === member.role
       ? null
       : denied(403, "The signed-in account has changed.");
   };
-  return { ...member, revalidate };
+  return {
+    ...member,
+    revalidate,
+    canGenerate: !isDemoDeployment(),
+    threadKey: (rootId: string) => workspaceKey(member.workspace.id, rootId),
+  };
 };
 
 export type BoardAccess = Exclude<

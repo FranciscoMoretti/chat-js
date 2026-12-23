@@ -86,7 +86,7 @@ const configureBoardApplication = async (
       [
         "",
         "# Board",
-        "# Verified ChatJS account emails allowed into this Board.",
+        "# Optional access to the original deployment Board. Leave blank for personal workspaces.",
         "BOARD_OWNER_EMAIL=",
         "BOARD_MEMBER_EMAILS=",
         "# Separate service secrets (use openssl rand -hex 32 for each).",

@@ -29,7 +29,7 @@ export const CanopyHero = ({
       <div className="canopy-intro">
         <h1 id="home-title">The building blocks for your AI app.</h1>
         <p>
-          Pick the pieces you need and get a chat app you can make your own.
+          Pick the pieces you need and build an AI app you can make your own.
         </p>
         <div className="canopy-actions">
           <Link

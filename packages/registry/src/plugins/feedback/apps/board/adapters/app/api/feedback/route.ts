@@ -27,10 +27,6 @@ const feedback = async (request: Request) => {
       return new Response(null, { status: 400 });
     }
     change = input.data;
-    const denied = await member.revalidate();
-    if (denied) {
-      return denied;
-    }
   }
   const result = await readBoardThread(member, rootId);
   if (result instanceof Response) {
@@ -45,7 +41,14 @@ const feedback = async (request: Request) => {
   if (change && revisions.get(change.messageId) !== change.revision) {
     return new Response(null, { status: 404 });
   }
-  const votes = await threadVotes(member.user.id, rootId, change);
+  if (change) {
+    const denied = await member.revalidate();
+    if (denied) {
+      return denied;
+    }
+  }
+  const storageKey = member.threadKey(rootId);
+  const votes = await threadVotes(member.user.id, storageKey, change);
   return Response.json(
     votes.filter(
       ({ messageId, revision }) => revisions.get(messageId) === revision

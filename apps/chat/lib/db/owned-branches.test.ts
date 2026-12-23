@@ -7,7 +7,7 @@ const postgres = new PGlite();
 vi.mock("./client", () => ({ db: drizzle(postgres) }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 const session = vi.fn();
-vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: session } } }));
+vi.mock("@/lib/auth", () => ({ getAppSession: session }));
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 

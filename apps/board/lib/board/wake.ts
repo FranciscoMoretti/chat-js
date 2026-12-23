@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { AgentMessage, Deliver } from "../dispatch-wake.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import type { MessageView, WatcherContext } from "@vercel/board";
@@ -156,9 +157,9 @@ export const wakeConnection = async () => {
   };
 };
 
-export const deliverWake: Deliver = async (
-  { thread, key, text, directMention },
-  signal
+export const deliverWake = async (
+  { thread, key, text, directMention, destination }: AgentMessage,
+  signal: AbortSignal
 ) => {
   const { baseUrl, headers, auth, redirect } = await wakeConnection();
   const worker = workerDispatch(
@@ -174,11 +175,17 @@ export const deliverWake: Deliver = async (
       })
   );
   return await worker.deliver(
-    `thread-${thread}`,
+    destination
+      ? `workspace-${createHash("sha256")
+          .update(
+            JSON.stringify([destination.workspace, destination.userId, thread])
+          )
+          .digest("hex")}`
+      : `thread-${thread}`,
     {
       message: text,
       clientContext: {
-        board: { thread, directMention: directMention === true },
+        board: { thread, destination, directMention: directMention === true },
       },
       idempotencyKey: key,
     },

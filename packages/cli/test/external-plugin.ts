@@ -88,7 +88,7 @@ import { readBoardJson } from "@/lib/workspace/body";
 export const readSettings = async (request: Request) => {
   const member = await authorizeBoard(request);
   if (member instanceof Response) return member;
-  return await readBoardJson(request);
+  return {key:member.threadKey("1"), enabled:member.canGenerate, data:await readBoardJson(request)};
 };
 `
               ),
@@ -119,7 +119,10 @@ export const Studio = () => label + " ${host} ${version}";
 ${
   controls
     ? `import type { ComponentProps } from "react";
-import type { ThreadSearch } from "@/integrations/board/slots";
+import type { ThreadSearch, BoardLiveEvents } from "@/integrations/board/slots";
+export const noticeScope = ({workspaceId}:ComponentProps<typeof BoardLiveEvents>) => workspaceId;
+import { workspaceUrl } from "@/lib/workspace/url";
+export const settingsEndpoint = () => workspaceUrl("/api/studio");
 export const WorkspaceSearch = ({ channelPrefix }: ComponentProps<typeof ThreadSearch>) => Studio() + channelPrefix;`
     : ""
 }

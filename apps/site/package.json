@@ -69,6 +69,7 @@
     "typescript": "6.0.2"
   },
   "config": {
+    "publishedCliSupportsRestrictedAccess": false,
     "publishedCliVersion": "1.0.0-beta.17"
   },
   "engines": {

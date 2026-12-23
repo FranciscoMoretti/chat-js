@@ -1,4 +1,5 @@
 "use client";
+import { workspaceUrl } from "../../lib/workspace/url";
 
 import type { MessageView } from "@vercel/board";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -23,7 +24,9 @@ const RunStatus = ({
   thread: string;
   mention: string;
 }) => {
-  const endpoint = `/api/board-runs/${encodeURIComponent(thread)}`;
+  const endpoint = workspaceUrl(
+    `/api/board-runs/${encodeURIComponent(thread)}`
+  );
   const status = useQuery({
     queryKey: [...queryRoot, "run", thread, mention],
     queryFn: async ({ signal }) => {

@@ -6,7 +6,7 @@ import type { ReadonlyReactNode } from "@/lib/readonly-react-node";
 
 import { SettingsHeader } from "@/components/settings/settings-header";
 import { SettingsNav } from "@/components/settings/settings-nav";
-import { auth } from "@/lib/auth";
+import { getAppSession } from "@/lib/auth";
 
 const SettingsLayoutShell = ({
   children,
@@ -32,7 +32,7 @@ const SettingsLayoutContent = async ({
 }: {
   readonly children: ReadonlyReactNode;
 }): Promise<ReactJSX.Element> => {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getAppSession({ headers: await headers() });
 
   if (!session?.user) {
     redirect("/login");

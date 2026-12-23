@@ -1,3 +1,4 @@
+import { restrictedAccess } from "@/lib/access-config";
 import { readSessionBody } from "@/chatjs/shared/chat/session-operations";
 import {
   createGuestRuntimeSession,
@@ -31,6 +32,9 @@ const input = z
 export const POST = async (
   request: ReadonlyNativeSurface<Request>
 ): Promise<Response> => {
+  if (restrictedAccess) {
+    return new Response(null, { status: 403 });
+  }
   const session = prepareBrowserSession(request);
   if (session === "forbidden") {
     return new Response(null, { status: 403 });

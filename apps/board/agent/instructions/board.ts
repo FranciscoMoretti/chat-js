@@ -1,10 +1,16 @@
 import { directReply } from "../lib/direct-reply";
 import { defineDynamic } from "eve";
 import { defineInstructions } from "eve/instructions";
-import { authenticatedBoardThread } from "../lib/board";
+import { authenticatedBoardThread, privateDestination } from "../lib/board";
 import { NAME } from "../../lib/board/identity";
 
 export default defineDynamic((ctx) => {
+  if (privateDestination(ctx.session)) {
+    return defineInstructions({
+      content:
+        "Answer the latest Board mention using the supplied thread. You cannot access external integrations or take actions. Your final answer is shared with the workspace.",
+    });
+  }
   const thread = authenticatedBoardThread(ctx.session);
   if (thread === undefined || thread === "") {
     return null;

@@ -1,3 +1,5 @@
+import { workspaceCapabilities } from "../../lib/workspace/policy";
+import { workspaceUrl } from "../../lib/workspace/url";
 import { matchesLabel } from "./labels";
 import type {
   ChannelChange,
@@ -32,8 +34,16 @@ const jsonHeaders = { "content-type": "application/json" };
 const boardError = z.object({ error: z.object({ message: z.string() }) });
 const taskClaimSchema = z.object({ epoch: z.number(), token: z.string() });
 type TaskClaim = z.infer<typeof taskClaimSchema>;
-const taskClaimKey = (id: string, actor: string) =>
-  `chatjs:board-claim:${actor}:${id}`;
+const taskClaimKey = (id: string, actor: string) => {
+  const key = `chatjs:board-claim:${actor}:${id}`;
+  const workspace =
+    typeof window === "undefined"
+      ? null
+      : new URLSearchParams(window.location.search).get("workspace");
+  return workspace === null || !workspaceCapabilities(workspace).personal
+    ? key
+    : `${key}:${workspace}`;
+};
 
 type WorkspacePage = Omit<ChannelsPage, "channels"> & {
   channels: WorkspaceChannel[];
@@ -92,10 +102,12 @@ export const makeBoardClient = ({
     : window.location.origin,
   request = fetch,
   directUploads = request !== fetch,
+  canSchedule = true,
   fileUrl,
 }: {
   origin?: string;
   directUploads?: boolean;
+  canSchedule?: boolean;
   request?: (request: Request) => Promise<Response>;
   fileUrl?: (id: string) => string | undefined;
 }) => {
@@ -143,6 +155,9 @@ export const makeBoardClient = ({
     const url = new URL(boardApi + path, origin);
     if (query) {
       url.search = new URLSearchParams(query).toString();
+    }
+    if (request === fetch) {
+      url.href = new URL(workspaceUrl(url.pathname + url.search), origin).href;
     }
     const headers = new Headers(init?.headers);
     headers.set("x-chatjs-board", "1");
@@ -202,6 +217,7 @@ export const makeBoardClient = ({
   return {
     request,
     preview: request !== fetch,
+    canSchedule,
     inbox: async (before: string, signal: AbortSignal, show = "all") =>
       await call<InboxPage>(
         "/me/inbox",
@@ -413,7 +429,8 @@ export const makeBoardClient = ({
       rememberClaim(id, actor, claim);
     },
     attachmentUrl: (id: string) =>
-      fileUrl?.(id) ?? `${boardApi}/attachments/${encodeURIComponent(id)}`,
+      fileUrl?.(id) ??
+      workspaceUrl(`${boardApi}/attachments/${encodeURIComponent(id)}`),
     upload: async (file: File) => {
       if (file.size > fileLimit) {
         throw new Error(

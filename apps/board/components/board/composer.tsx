@@ -226,7 +226,8 @@ const ComposeMode = ({
   edit,
   task,
   canToggle,
-}: { task: boolean; canToggle: boolean } & Pick<
+  canSchedule,
+}: { task: boolean; canToggle: boolean; canSchedule: boolean } & Pick<
   ReturnType<typeof useBoardDraft>,
   "draft" | "edit"
 >) => {
@@ -248,19 +249,21 @@ const ComposeMode = ({
           <ListTodo />
         </Button>
       )}
-      <Button
-        type="button"
-        variant={scheduling ? "secondary" : "ghost"}
-        size="icon-sm"
-        aria-label="Schedule message"
-        aria-pressed={scheduling}
-        disabled={busy || task}
-        onClick={() => {
-          edit({ scheduling: !scheduling });
-        }}
-      >
-        <Clock />
-      </Button>
+      {canSchedule && (
+        <Button
+          type="button"
+          variant={scheduling ? "secondary" : "ghost"}
+          size="icon-sm"
+          aria-label="Schedule message"
+          aria-pressed={scheduling}
+          disabled={busy || task}
+          onClick={() => {
+            edit({ scheduling: !scheduling });
+          }}
+        >
+          <Clock />
+        </Button>
+      )}
     </>
   );
 };
@@ -422,6 +425,7 @@ export const useComposition = ({
           edit={edit}
           task={task}
           canToggle={thread === undefined}
+          canSchedule={board.canSchedule}
         />
       )}
       <BoardDeliveryControls

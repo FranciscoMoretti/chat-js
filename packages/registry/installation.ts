@@ -102,6 +102,7 @@ const projectSelectionSchema = z
       .transform((items) => [...new Set(items)])
       .optional(),
     auth: authSelectionSchema.optional(),
+    restrictAccess: z.boolean().optional(),
     plugins: z.array(registryAddressSchema).default([]),
     gateway: registryAddressSchema.optional(),
     storage: storageSelectionSchema.optional(),
@@ -206,6 +207,7 @@ const projectSelectionSchema = z
         selection.storage ||
         selection.sandbox !== undefined ||
         selection.auth ||
+        selection.restrictAccess === true ||
         selection.plugins.length ||
         selection.tools.length)
     ) {

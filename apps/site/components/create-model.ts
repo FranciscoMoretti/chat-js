@@ -30,7 +30,25 @@ const quoteArgument = (value: string): string =>
     : `'${value.replaceAll("'", "'\\''")}'`;
 
 // The site can deploy before Release has verified the new CLI on npm.
+// Promote together with the verified CLI pin. Never downgrade an imported
+// restricted installation to an open one to make it exportable.
+export const restrictedAccessAvailable =
+  sitePackage.config.publishedCliSupportsRestrictedAccess;
+export const accessExportIssue = (selection: InstallationSelection) =>
+  !restrictedAccessAvailable && selection.restrictAccess === true
+    ? "This CLI release cannot create a restricted app. Turn off Restrict access to export an open app."
+    : undefined;
 const publishedCli = `chat-js@${sitePackage.config.publishedCliVersion}`;
+
+export const commandPreset = (selection: InstallationSelection) => {
+  const issue = accessExportIssue(selection);
+  if (issue) {
+    throw new Error(issue);
+  }
+  // Older CLIs reject unknown keys even when the value is false.
+  const { restrictAccess, ...base } = selection;
+  return encodeAppPreset(restrictAccess === true ? selection : base);
+};
 
 export const agentOnlyCommand = (selection: InstallationSelection): string =>
   [
@@ -40,7 +58,7 @@ export const agentOnlyCommand = (selection: InstallationSelection): string =>
     "my-agent",
     "--yes",
     "--app-preset",
-    encodeAppPreset(selection),
+    commandPreset(selection),
   ]
     .map(quoteArgument)
     .join(" ");
@@ -54,7 +72,7 @@ export const createCommand = (
   if (installation.app?.kind === "none") {
     return agentOnlyCommand(installation);
   }
-  const code = encodeAppPreset(installation);
+  const code = commandPreset(installation);
   const args = [
     "bunx",
     publishedCli,

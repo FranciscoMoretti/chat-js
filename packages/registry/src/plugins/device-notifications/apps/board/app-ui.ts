@@ -13,6 +13,7 @@ import { notifyBoardEvent } from "./notifications";
 const Alerts = ({
   subscribe,
   userId,
+  workspaceId,
   actor,
   loadThread,
   messageHref,
@@ -22,14 +23,14 @@ const Alerts = ({
     subscribe((data) => {
       void notifyBoardEvent(
         data,
-        { userId, actor, loadThread, messageHref },
+        { userId, workspaceId, actor, loadThread, messageHref },
         controller.signal
       );
     }, controller.signal);
     return () => {
       controller.abort();
     };
-  }, [subscribe, userId, actor, loadThread, messageHref]);
+  }, [subscribe, userId, workspaceId, actor, loadThread, messageHref]);
   return null;
 };
 

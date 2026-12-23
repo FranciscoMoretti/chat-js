@@ -124,6 +124,13 @@ export const setupRequirements = ({
       ],
     }
   );
+  if (selection.restrictAccess === true) {
+    requirements.push({
+      title: "Restricted access",
+      note: "Enter exact domains or individual addresses, separated by commas. Keep these lists on the server. AUTH_BLOCKED_EMAILS overrides both lists.",
+      variables: ["AUTH_ALLOWED_DOMAINS or AUTH_ALLOWED_EMAILS"],
+    });
+  }
   if (variables.length) {
     requirements.push({ title: "Provider credentials", variables });
   }

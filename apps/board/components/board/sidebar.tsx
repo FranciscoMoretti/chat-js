@@ -38,9 +38,12 @@ import {
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import type { BoardLocation } from "./location";
+import { WorkspaceSwitcher } from "./workspace-switcher";
+import type { WorkspaceMenu } from "./workspace-switcher";
 import { ChannelGlyph } from "./channel-glyph";
 
 export const BoardSidebar = ({
+  menu: workspaceMenu,
   name,
   board,
   refresh,
@@ -58,6 +61,7 @@ export const BoardSidebar = ({
   onCreateChannel,
   loading,
 }: {
+  menu?: WorkspaceMenu;
   name: string;
   board: BoardClient;
   refresh: () => void;
@@ -80,6 +84,15 @@ export const BoardSidebar = ({
     navigate(next);
     setOpenMobile(false);
   };
+  const order = ["general", "engineering", "design"];
+  const rank = (path: string) => {
+    const index = order.indexOf(path.split("/").slice(1).join("/"));
+    return index === -1 ? order.length : index;
+  };
+  const orderedChannels =
+    workspaceMenu?.active.capabilities.personal === true
+      ? channels.toSorted((a, b) => rank(a.path) - rank(b.path))
+      : channels;
   const hidden = channels.filter(({ position }) => position === "hidden");
   const [menu, setMenu] = useState<string>();
   const renderChannel = (channel: WorkspaceChannel) => {
@@ -132,20 +145,41 @@ export const BoardSidebar = ({
       </SidebarMenuItem>
     );
   };
+  const activity = (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        isActive={location.view === "activity"}
+        onClick={() => {
+          open({ view: "activity" });
+        }}
+      >
+        <ListFilter />
+        <span>Activity</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
   return (
     <Sidebar variant="sidebar" collapsible="offcanvas">
       <SidebarHeader className="gap-3 border-b p-3">
-        <div className="flex items-center gap-2 px-1 pt-1">
-          <span className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center rounded-lg">
-            <Braces className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <span className="block truncate text-sm font-semibold">{name}</span>
-            {name !== "Board" && (
-              <span className="text-muted-foreground block text-xs">Board</span>
-            )}
+        {workspaceMenu ? (
+          <WorkspaceSwitcher {...workspaceMenu} />
+        ) : (
+          <div className="flex items-center gap-2 px-1 pt-1">
+            <span className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center rounded-lg">
+              <Braces className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <span className="block truncate text-sm font-semibold">
+                {name}
+              </span>
+              {name !== "Board" && (
+                <span className="text-muted-foreground block text-xs">
+                  Board
+                </span>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         <SidebarMenu>
           <SidebarMenuItem>
@@ -165,17 +199,7 @@ export const BoardSidebar = ({
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                isActive={location.view === "activity"}
-                onClick={() => {
-                  open({ view: "activity" });
-                }}
-              >
-                <ListFilter />
-                <span>Activity</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            {!workspaceMenu && activity}
             <SidebarMenuItem>
               <SidebarMenuButton
                 isActive={location.view === "inbox"}
@@ -215,6 +239,7 @@ export const BoardSidebar = ({
                 )}
               </SidebarMenuButton>
             </SidebarMenuItem>
+            {workspaceMenu && activity}
             {hasScheduledMessages && (
               <SidebarMenuItem>
                 <SidebarMenuButton
@@ -245,10 +270,10 @@ export const BoardSidebar = ({
             )}
           </div>
           <SidebarMenu>
-            {channels
+            {orderedChannels
               .filter(({ position }) => position === "pinned")
               .map(renderChannel)}
-            {channels
+            {orderedChannels
               .filter(
                 ({ position }) => position !== "hidden" && position !== "pinned"
               )
@@ -259,6 +284,19 @@ export const BoardSidebar = ({
               </p>
             )}
           </SidebarMenu>
+          {workspaceMenu?.active.role === "owner" && (
+            <SidebarMenuButton
+              render={
+                <a
+                  aria-label="Invite people"
+                  href={`/settings?workspace=${workspaceMenu.active.id}#members`}
+                />
+              }
+            >
+              <Plus />
+              Invite people
+            </SidebarMenuButton>
+          )}
           {hidden.length > 0 && (
             <details className="mt-2">
               <summary className="text-muted-foreground cursor-pointer px-2 py-1 text-xs">

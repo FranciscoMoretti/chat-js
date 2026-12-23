@@ -245,6 +245,14 @@ export const createCatalog = {
     description: "Include the Electron desktop app.",
     schema: z.boolean(),
   },
+  restrictAccess: {
+    section: "setup",
+    label: "Restrict access",
+    kind: "toggle",
+    description:
+      "Limit access to verified email domains or addresses configured on the server.",
+    ...bind("restrictAccess", z.boolean()),
+  },
   auth: {
     section: "setup",
     label: "Authentication",

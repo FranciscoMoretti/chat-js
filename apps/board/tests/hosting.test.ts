@@ -44,10 +44,10 @@ describe("Board membership", () => {
     ).toBeNull();
   });
 
-  test("limits the dev login to unconfigured local development", () => {
+  test("does not grant the dev login deployment-wide access by default", () => {
     expect(
       boardMembership(verified("dev@localhost"), { NODE_ENV: "development" })
-    ).toBe("owner");
+    ).toBeNull();
     expect(
       boardMembership(verified("dev@localhost"), { NODE_ENV: "production" })
     ).toBeNull();

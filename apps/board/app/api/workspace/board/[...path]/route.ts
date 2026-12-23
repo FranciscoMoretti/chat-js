@@ -1,3 +1,8 @@
+import { withMembershipLock } from "@/lib/workspace/membership-lock";
+import { emailKey } from "@/lib/workspace/policy";
+import { after } from "next/server";
+import type { MessageView } from "@vercel/board";
+import { requestAnswer } from "@/lib/workspace/agent";
 import { z } from "zod";
 import type { BoardAccess } from "@/lib/workspace/access";
 import { mayChangeBoardItem } from "@/lib/workspace/ownership";
@@ -7,12 +12,12 @@ import { limitedBody } from "@/lib/workspace/body";
 import { memberActor, requestBoard } from "@/lib/workspace/board";
 import { workspaceDirectory } from "@/lib/workspace/directory";
 import { authorizeBoard } from "@/lib/workspace/access";
-import { channel } from "@/lib/project";
+import { prefixFor } from "@/lib/workspace/store";
 
 export const maxDuration = 300;
 
 const apiPrefix = "/api/workspace/board";
-const prefix = `${channel()}/`;
+
 const attachmentPath = /^\/attachments\/[a-zA-Z0-9_-]+$/u;
 const inlineMedia =
   /^(?:image\/(?:avif|gif|jpeg|png|webp)|video\/(?:mp4|webm)|text\/plain)(?:;|$)/iu;
@@ -30,7 +35,7 @@ const error = (status: number, code: string, message: string) =>
     { status, headers: sharedHeaders }
   );
 
-const validAssignment = async (body: Uint8Array) => {
+const validAssignment = async (member: BoardAccess, body: Uint8Array) => {
   let input: unknown;
   try {
     input = JSON.parse(new TextDecoder().decode(body));
@@ -46,7 +51,7 @@ const validAssignment = async (body: Uint8Array) => {
     return true;
   }
   const recipient = input.for;
-  const directory = await workspaceDirectory();
+  const directory = await workspaceDirectory(member);
   return directory.some(({ actor }) => actor === recipient);
 };
 
@@ -96,6 +101,43 @@ const forwardResponse = (
   });
 };
 
+const scheduleReply = async (
+  member: BoardAccess,
+  path: string,
+  reading: boolean,
+  result: Response
+) => {
+  if (
+    !member.workspace.capabilities.watcher &&
+    path === "/messages" &&
+    !reading &&
+    result.ok
+  ) {
+    // The SDK assigned the post identity and author. Never dispatch client-supplied context.
+    // oxlint-disable-next-line typescript/no-unsafe-assignment
+    const { message }: { message: MessageView } = await result.clone().json();
+    if (message.text.includes("@")) {
+      after(async () => {
+        await requestAnswer(member, message);
+      });
+    }
+  }
+};
+
+const submit = async (
+  member: BoardAccess,
+  path: string,
+  reading: boolean,
+  forward: () => Promise<Response>
+) =>
+  path === "/schedules" && !reading
+    ? await withMembershipLock(
+        member.workspace.id,
+        emailKey(member.user.email),
+        forward
+      )
+    : await forward();
+
 const forwardRequest = async (
   request: Request,
   url: URL,
@@ -105,6 +147,8 @@ const forwardRequest = async (
   attachment: boolean,
   eventStream: boolean
 ) => {
+  const prefix = prefixFor(member.workspace.id);
+  url.searchParams.delete("workspace");
   if (path === "/channels" && reading) {
     url.searchParams.set("prefix", prefix);
   }
@@ -126,7 +170,7 @@ const forwardRequest = async (
   if (
     body &&
     (path === "/tasks" || path.endsWith("/assign")) &&
-    !(await validAssignment(body))
+    !(await validAssignment(member, body))
   ) {
     return error(400, "invalid_assignee", "Choose a current workspace member.");
   }
@@ -138,12 +182,15 @@ const forwardRequest = async (
         "This Board item belongs to another member."
       );
     }
-    const result = await requestBoard(member, path + url.search, {
-      body,
-      headers: request.headers,
-      method: request.method,
-      signal: request.signal,
-    });
+    const forward = async () =>
+      await requestBoard(member, path + url.search, {
+        body,
+        headers: request.headers,
+        method: request.method,
+        signal: request.signal,
+      });
+    const result = await submit(member, path, reading, forward);
+    await scheduleReply(member, path, reading, result);
     if (path === "/channels" && reading && result.ok) {
       return Response.json(
         await describeChannels(member, channelsPage.parse(await result.json())),
@@ -181,11 +228,23 @@ const handle = async (request: Request): Promise<Response> => {
   if (member instanceof Response) {
     return member;
   }
+  // The native scheduler cannot recheck an invitation at delivery time.
+  if (
+    path === "/schedules" &&
+    !reading &&
+    !member.workspace.capabilities.scheduling
+  ) {
+    return error(
+      403,
+      "forbidden",
+      "Scheduling is unavailable in private workspaces."
+    );
+  }
   if (path === "/channel-settings") {
     return await changeChannel(request, member);
   }
   if (path === "/members") {
-    return Response.json(await workspaceDirectory(), {
+    return Response.json(await workspaceDirectory(member), {
       headers: sharedHeaders,
     });
   }

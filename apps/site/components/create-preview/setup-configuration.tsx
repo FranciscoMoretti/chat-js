@@ -1,4 +1,5 @@
 "use client";
+import { restrictedAccessAvailable } from "../create-model";
 import { catalogItemAddress } from "../../../../packages/registry/installation-catalog";
 import {
   Boxes,
@@ -136,10 +137,31 @@ const AuthenticationSetup = () => {
           );
         })}
       </fieldset>
-      <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-        After installation, add a client ID and secret for each provider. See
-        Requirements for the environment variables.
-      </p>
+      {(restrictedAccessAvailable || installation.restrictAccess === true) && (
+        <label className="mt-4 flex items-start gap-2.5 text-sm">
+          <Checkbox
+            className="mt-0.5"
+            checked={installation.restrictAccess ?? false}
+            aria-label={createCatalog.restrictAccess.label}
+            onCheckedChange={(enabled) => {
+              update({
+                ...installation,
+                restrictAccess: enabled ? true : undefined,
+              });
+            }}
+          />
+          <span className="grid gap-1">
+            <span className="font-medium">
+              {createCatalog.restrictAccess.label}
+            </span>
+            <span className="text-muted-foreground text-xs leading-relaxed">
+              {installation.restrictAccess === true
+                ? "Set AUTH_ALLOWED_DOMAINS or AUTH_ALLOWED_EMAILS in your server environment. Until then, nobody can sign in."
+                : createCatalog.restrictAccess.description}
+            </span>
+          </span>
+        </label>
+      )}
     </>
   );
 };

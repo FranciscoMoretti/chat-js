@@ -82,6 +82,16 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
     await member.setViewportSize({ width: 390, height: 844 });
     await member.screenshot({ path: `${capture}/member.png`, fullPage: true });
   }
+  const scheduleHeaders = { origin, "x-chatjs-board": "1" };
+  const future = await member.request.post("/api/workspace/board/schedules", {
+    headers: scheduleHeaders,
+    data: {
+      channel: "workspace/docs",
+      text: "Must not survive revocation",
+      in: "1h",
+    },
+  });
+  expect(future.status(), await future.text()).toBe(201);
   const live = await subscribe(member);
   await owner
     .getByRole("listitem")
@@ -103,12 +113,7 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
   expect(post.ok()).toBe(true);
   const received = await live.text();
   expect(received).not.toContain("Private after revocation");
-  for (const path of [
-    settings,
-    "/settings",
-    "/board",
-    "/api/workspace/board/me",
-  ]) {
+  for (const path of [settings, "/api/workspace/board/me"]) {
     // Each request reuses the same previously authorized session.
     // oxlint-disable-next-line no-await-in-loop
     const access = await member.request.get(path, {
@@ -116,6 +121,12 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
     });
     expect(access.status(), path).toBe(403);
   }
+  await member.goto("/board?workspace=legacy");
+  await expect(member.getByText("This workspace is private")).toBeVisible();
+  await member.getByText("My workspace", { exact: true }).click();
+  await expect(
+    member.getByText("general", { exact: true }).first()
+  ).toBeVisible();
   await owner.getByLabel("Member email").fill("member@example.com");
   await owner.getByRole("button", { name: "Grant access" }).click();
   await expect(
@@ -123,4 +134,9 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
   ).toBeVisible();
   const restored = await member.request.get(settings);
   expect(restored.status()).toBe(200);
+  const remaining = await member.request.get("/api/workspace/board/schedules", {
+    headers: scheduleHeaders,
+  });
+  expect(remaining.status()).toBe(200);
+  expect(await remaining.text()).not.toContain("Must not survive revocation");
 };

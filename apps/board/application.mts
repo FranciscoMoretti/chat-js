@@ -40,7 +40,7 @@ export const application = defineApplication((z) => ({
         postgres: {
           label: "Bring your own Postgres",
           databaseNote:
-            "ChatJS and Board share one PostgreSQL database by default. Board uses its own schema. Set BOARD_DATABASE_URL only if you want a separate Board database.",
+            "ChatJS and Board share one PostgreSQL database by default. Each personal workspace uses a separate schema. Set BOARD_DATABASE_URL only if you want a separate Board database.",
           caption: "Your database",
           description: "On Vercel, Queues handles Board schedules and retries.",
         },
@@ -57,15 +57,15 @@ export const application = defineApplication((z) => ({
         ? undefined
         : "Board uploads up to 4 MiB per file with this provider.",
     account: {
-      note: "Set the owner’s verified email and a comma-separated list of invited member emails. Configure the sign-in providers you selected.",
-      variables: ["BOARD_OWNER_EMAIL", "BOARD_MEMBER_EMAILS"],
+      note: "Each verified account gets a private workspace. Owners invite teammates from Members in workspace settings.",
+      variables: [],
     },
     deployment: (selfHosted) => [
       {
         title: "Run locally",
         note: selfHosted
           ? "Use Node.js 24 or newer, Bun, Postgres, and Docker. Generate two different service secrets, then run bun run setup and bun run dev."
-          : "Use Node.js 24 or newer and Bun. Generate a separate Board secret. Run bun run setup, then bun run dev. For a SQLite demo, set BOARD_LOCAL=1 and run bun run board:seed to add sample data.",
+          : "Use Node.js 24 or newer and Bun. Generate a separate Board secret. Run bun run setup, then bun run dev. For a local demo, set BOARD_LOCAL=1 and BOARD_DEMO=1 before first sign-in.",
         variables: selfHosted
           ? ["BOARD_SECRET", "BOARD_WORKER_SECRET"]
           : ["BOARD_SECRET"],
@@ -100,12 +100,12 @@ export const application = defineApplication((z) => ({
     memoryNote:
       "Memory providers manage retention independently of Board threads.",
     channelNote:
-      "Choose Slack here for direct EVE replies or Slack sync under Integrations to mirror Board threads.",
+      "Choose Slack here for direct EVE replies. Slack sync mirrors threads only from the original team workspace.",
   },
   registryTools: false,
   modelPicker: false,
   setup: [
-    "Set BOARD_OWNER_EMAIL to your verified sign-in email.",
+    "Sign in with a verified email to open your private workspace.",
     "Generate separate BOARD_SECRET and BOARD_WORKER_SECRET values with openssl rand -hex 32.",
   ],
   web: true,
@@ -272,7 +272,7 @@ export const application = defineApplication((z) => ({
       id: "channel/board",
       title: "Board tools and triggers",
       description:
-        "Read tasks, reply in Board threads and schedule follow-ups.",
+        "Mention the agent for a text reply. Task tools and scheduling require the original team workspace.",
     },
   ],
   unavailable: {

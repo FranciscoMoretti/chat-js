@@ -1,3 +1,8 @@
+import {
+  authenticatedBoardThread,
+  deliveryThread,
+  privateDestination,
+} from "../agent/lib/board";
 import { expect, test } from "bun:test";
 import { board } from "@vercel/board";
 import { runVb } from "../agent/lib/vb-tool";
@@ -15,5 +20,36 @@ test("the worker's Board CLI cannot edit or delete another profile's messages", 
   for (const result of results) {
     expect(result.ok).toBe(false);
     expect(result.text).toContain("isn't available here");
+  }
+});
+
+test("private replies bind the original workspace and account without legacy tool access", () => {
+  const workspace = crypto.randomUUID();
+  const identity = {
+    authenticator: "board",
+    principalType: "service",
+    principalId: "worker",
+    attributes: {
+      boardThread: "12",
+      boardWorkspace: workspace,
+      boardUser: "owner",
+    },
+  };
+  const session = { auth: { current: identity, initiator: identity } };
+  expect(deliveryThread(session)).toBe("12");
+  expect(authenticatedBoardThread(session)).toBeUndefined();
+  expect(privateDestination(session)).toEqual({ workspace, userId: "owner" });
+  expect(() => privateDestination({ ...session, parent: {} })).toThrow();
+  for (const change of [
+    { boardWorkspace: crypto.randomUUID() },
+    { boardUser: "another" },
+  ]) {
+    const current = {
+      ...identity,
+      attributes: { ...identity.attributes, ...change },
+    };
+    expect(() =>
+      privateDestination({ auth: { current, initiator: identity } })
+    ).toThrow();
   }
 });

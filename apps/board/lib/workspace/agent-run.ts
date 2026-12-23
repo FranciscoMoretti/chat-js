@@ -3,7 +3,8 @@ import { Client } from "eve/client";
 import type { SessionStreamEvent } from "eve/client";
 import { db } from "@/lib/db/client";
 import { boardWakeReceipt as receipt } from "@/lib/account-schema";
-import { sendWake, wakeScope } from "@/lib/board/service";
+import { scopeFor, requestAnswer } from "./agent";
+import { sendWake } from "@/lib/board/service";
 import { wakeConnection, wakePrompt } from "@/lib/board/wake";
 import type { BoardAccess } from "./access";
 import { memberActor } from "./board";
@@ -11,13 +12,13 @@ import { readBoardThread } from "./thread";
 import { boardRun } from "./run";
 import type { RunCommand } from "./run";
 
-const latestRun = async (thread: string) => {
+const latestRun = async (thread: string, workspace: string) => {
   const runs = await db
     .select()
     .from(receipt)
     .where(
       and(
-        eq(receipt.board, wakeScope),
+        eq(receipt.board, scopeFor(workspace)),
         eq(receipt.thread, thread),
         isNotNull(receipt.post)
       )
@@ -96,7 +97,7 @@ const observe = async (
       .set({ outcome: turn.status })
       .where(
         and(
-          eq(receipt.board, wakeScope),
+          eq(receipt.board, run.board),
           eq(receipt.thread, run.thread),
           eq(receipt.cursor, run.cursor)
         )
@@ -124,7 +125,7 @@ export const agentRun = async (
   if (access instanceof Response) {
     return access;
   }
-  const run = await latestRun(thread);
+  const run = await latestRun(thread, member.workspace.id);
   const post =
     run &&
     [access.thread.message, ...access.thread.replies].find(
@@ -166,7 +167,7 @@ export const agentRun = async (
       return new Response(null, { status: 409 });
     }
     await current.cancel();
-  } else {
+  } else if (member.workspace.capabilities.watcher) {
     // One new delivery per failed attempt. Concurrent clicks share the dispatch lease, receipt and EVE idempotency key.
     await sendWake(
       {
@@ -178,6 +179,8 @@ export const agentRun = async (
       },
       signal
     );
+  } else {
+    await requestAnswer(member, post, `retry-${run.sequence}`);
   }
   return new Response(null, { status: 202 });
 };

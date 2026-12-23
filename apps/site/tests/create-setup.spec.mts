@@ -1,3 +1,4 @@
+import sitePackage from "../package.json" with { type: "json" };
 import { commandAppPreset } from "./create-fixtures.mts";
 import {
   decodeAppPreset,
@@ -57,6 +58,50 @@ for (const ui of ["chat", "board"] as const) {
     expect(tabsY).toBeGreaterThan(actionsY);
   });
 }
+
+test("an imported restricted Board stays restricted until explicitly changed", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  const preset = encodeAppPreset({
+    app: { kind: "board", backend: "managed" },
+    gateway: "vercel",
+    plugins: [],
+    tools: [],
+    restrictAccess: true,
+  });
+  await page.goto(`/create?tab=setup&app=${preset}`);
+  const restrict = page.getByRole("checkbox", { name: "Restrict access" });
+  await expect(restrict).toBeChecked();
+  const getCode = page.getByRole("button", { name: "Get Code", exact: true });
+  await getCode.click();
+  const command = page.getByTestId("create-command");
+  if (sitePackage.config.publishedCliSupportsRestrictedAccess) {
+    expect(commandAppPreset(await command.textContent()).restrictAccess).toBe(
+      true
+    );
+  } else {
+    await expect(page.getByRole("dialog")).toContainText(
+      "This CLI release cannot create a restricted app."
+    );
+    await expect(command).not.toContainText("--app-preset");
+    await expect(page.getByTestId("app-preset-code")).toHaveText(
+      "Complete setup first"
+    );
+    await uiVerify.snapshot("Restricted Board export requires CLI support");
+  }
+  await page.keyboard.press("Escape");
+  await restrict.click();
+  await getCode.click();
+  await expect(command).toContainText("--app-preset");
+  const code = (await page.getByTestId("app-preset-code").textContent()) ?? "";
+  expect(code).toMatch(/^agent1_/u);
+  await expect(command).toContainText(code);
+  expect(
+    commandAppPreset(await command.textContent()).restrictAccess
+  ).toBeUndefined();
+});
 
 for (const width of [1440, 845, 390]) {
   test(`Setup provider tiles show brands, selection and descriptions at ${width}px`, async ({
@@ -268,6 +313,28 @@ for (const width of [1440, 845, 390]) {
       await page.screenshot({
         path: testInfo.outputPath("authentication-light.png"),
       });
+    }
+    const restrict = auth.getByRole("checkbox", { name: "Restrict access" });
+    if (sitePackage.config.publishedCliSupportsRestrictedAccess) {
+      await expect(restrict).not.toBeChecked();
+      await restrict.click();
+      await expect(auth).toContainText("AUTH_ALLOWED_DOMAINS");
+      await expect
+        .poll(() => {
+          const code = new URL(page.url()).searchParams.get("app");
+          return code === null
+            ? undefined
+            : decodeAppPreset(code).restrictAccess;
+        })
+        .toBe(true);
+      await uiVerify.snapshot("Restricted authentication");
+      await page.screenshot({
+        path: testInfo.outputPath("authentication-restricted.png"),
+      });
+      await restrict.click();
+      await expect(restrict).not.toBeChecked();
+    } else {
+      await expect(restrict).toHaveCount(0);
     }
     const github = auth.getByRole("checkbox", { name: "GitHub OAuth" });
     const google = auth.getByRole("checkbox", { name: "Google OAuth" });

@@ -3,7 +3,21 @@ title: Board operations
 description: "Operate a Board workspace, verify access and delivery, and restore PostgreSQL and private attachments together."
 ---
 
-Start with the generated `HOSTING.md`, `.env.example` and the backend selected in `app.config.ts`. Each installation serves one workspace. Give production, staging and recovery environments separate databases, storage and credentials.
+Start with the generated `HOSTING.md`, `.env.example` and the backend selected in `app.config.ts`. Every verified account gets a private workspace. Owners grant access by verified email in **Workspace settings**. Give production, staging and recovery environments separate databases, storage and credentials.
+
+## Upgrade and isolate workspaces
+
+Back up the application database and Board storage together. Run `bun run db:migrate` before starting the updated app. Existing channels, attachments, invitations, explicit revocations and worker receipts stay on the original Board. Keep the original `BOARD_OWNER_EMAIL`, `BOARD_MEMBER_EMAILS`, database and credentials. Authorized members can open **Team workspace** from the switcher. Leave these email variables empty on a fresh personal-only installation.
+
+For installations with existing personal workspaces, the migration preserves workspace IDs and creates Better Auth organization memberships for owners and verified members. Unclaimed grants stay valid as pending invitations without the new 48-hour deadline. Revoked grants give no access. If you also [restrict app access](/customization/authentication#restrict-app-access), include any owners and contractors who still need to sign in.
+
+Managed workspaces use individual named Boards. Leave `BOARD_URL` unset for managed deployments. App membership governs requests through your app. Vercel team members and projects with native Board grants can access storage independently. Use a dedicated team for the public demo, review project grants, and verify native access with a separate operator account before sharing the URL.
+
+PostgreSQL workspaces use a schema per workspace named `chatjs_<workspace UUID with underscores>` and separate storage key prefixes. Use a connection that honors the startup `search_path` option. The database role needs permission to create schemas. Include these schemas and private files in backups. Local SQLite uses a separate file for each workspace. Each process keeps at most 16 local or PostgreSQL workspace backends open, with up to three PostgreSQL connections per backend. Idle backends close after one minute or when another workspace needs capacity. Active streams retain their backend. Requests to a new workspace return 503 with a retry delay when all backends are busy.
+
+Only the original deployment Board receives the integrations below. Scheduled sends are limited to that Board because its scheduler cannot recheck a private invitation at delivery. Removing a member through Settings cancels that profile’s pending schedules. A message already being delivered may still appear. If you change deployment email lists directly, cancel pending schedules before removing the address.
+
+Board enables demo mode when the hostname in `APP_URL` is `board.chatjs.dev`. On another host, set `BOARD_DEMO=1` before signup. Demo limits apply to existing and new personal workspaces. Demo mode disables access to the original team workspace and its watcher. Only new workspaces get fictional sample posts, tasks and a release checklist. Samples do not grant membership. Edits and replies persist. Use a gateway with published token prices. `BOARD_DEMO_MODEL` defaults to `openai/gpt-5-nano`. The demo allows three model calls per account per minute and 25 per day. `BOARD_DEMO_DAILY_CENTS` defaults to 1000 across the installation. Each call reserves an estimated upper bound before inference. Set a separate provider spending cap. Leave optional generation plugins and external integrations disabled on the demo.
 
 ## Choose integrations
 
@@ -34,7 +48,7 @@ An application database dump alone cannot recover Managed Board or external file
 
 ## Deploy and check readiness
 
-Set `APP_URL` to your public HTTPS origin. Configure sign-in and set `BOARD_OWNER_EMAIL` to the owner's verified email. Keep the web process behind your reverse proxy and the worker on loopback when self-hosting. Forward the original host and protocol from a trusted proxy. Preserve browser origin headers and leave cross-origin access disabled on workspace endpoints.
+Set `APP_URL` to your public HTTPS origin. Configure sign-in. Keep the web process behind your reverse proxy and the worker on loopback when self-hosting. Forward the original host and protocol from a trusted proxy. Preserve browser origin headers and leave cross-origin access disabled on workspace endpoints.
 
 For a self-hosted Board, generate separate random `BOARD_SECRET` and `BOARD_WORKER_SECRET` values of at least 32 characters each. The worker uses the first to call Board. Board uses the second to deliver events to EVE. Keep both out of browser configuration, logs and the repository.
 

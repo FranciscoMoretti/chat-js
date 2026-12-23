@@ -4,6 +4,7 @@ import { escapeLiteral } from "pg";
 import type { Sql } from "postgres";
 
 export interface AgentMessage {
+  destination?: { workspace: string; userId: string };
   thread: string;
   key: string;
   text: string;

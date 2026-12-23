@@ -51,6 +51,9 @@ export const boardGeneration = async (request: Request, rootId: string) => {
   if (member instanceof Response) {
     return member;
   }
+  if (!member.canGenerate) {
+    return Response.json([]);
+  }
   const result = await readBoardThread(member, rootId);
   if (result instanceof Response) {
     return result;
@@ -95,7 +98,7 @@ export const boardGeneration = async (request: Request, rootId: string) => {
         JSON.stringify([
           member.user.id,
           message.channel,
-          message.id,
+          member.threadKey(message.id),
           message.revision,
           modelId,
           ...source,

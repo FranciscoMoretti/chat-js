@@ -1,3 +1,7 @@
+import { APIError } from "better-auth/api";
+import type { ReadonlyNativeSurface } from "./readonly-native-surface";
+import { appAccess } from "./app-access";
+import { restrictedAccess } from "./access-config";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 
 import { authSessionOptions } from "./auth-session-options";
@@ -20,7 +24,38 @@ interface SocialProviderCredentials {
   clientSecret: string;
 }
 
+const denied = () =>
+  new APIError("FORBIDDEN", {
+    message: "This account does not have access to this app.",
+  });
+
 export const auth = betterAuth({
+  databaseHooks: restrictedAccess
+    ? {
+        user: {
+          create: {
+            // oxlint-disable-next-line eslint/require-await -- Better Auth requires an async hook even when the profile check needs no I/O.
+            before: async (user) => {
+              if (!appAccess.allows(user)) {
+                throw denied();
+              }
+            },
+          },
+        },
+        session: {
+          create: {
+            before: async (session, ctx) => {
+              const account = await ctx?.context.internalAdapter.findUserById(
+                session.userId
+              );
+              if (!account || !appAccess.allows(account)) {
+                throw denied();
+              }
+            },
+          },
+        },
+      }
+    : undefined,
   baseURL: authBaseUrl,
   database: drizzleAdapter(db, {
     provider: "pg",
@@ -84,3 +119,17 @@ export const auth = betterAuth({
 
 // Infer session type from the auth instance for type safety
 export type Session = typeof auth.$Infer.Session;
+
+// Existing sessions must follow later policy changes, including a removed
+// contractor. A cached identity is insufficient when access depends on email.
+export const getAppSession = async (input: {
+  headers: ReadonlyNativeSurface<Headers>;
+  query?: { disableCookieCache?: boolean };
+}) => {
+  const session = await auth.api.getSession(
+    restrictedAccess
+      ? { headers: input.headers, query: { disableCookieCache: true } }
+      : input
+  );
+  return session && appAccess.allows(session.user) ? session : null;
+};
