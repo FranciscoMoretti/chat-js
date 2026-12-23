@@ -1,4 +1,5 @@
 import { acceptWorkspaceInvitation } from "./organizations";
+import { connection } from "next/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAppSession } from "../auth";
@@ -10,6 +11,8 @@ import { workspaceList } from "./membership";
 export const pageWorkspace = async (
   selector: string | string[] | undefined
 ) => {
+  // Session expiry and provisioning must only run for a live request.
+  await connection();
   const session = await getAppSession({
     headers: await headers(),
     query: { disableCookieCache: true },
