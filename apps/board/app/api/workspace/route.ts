@@ -1,4 +1,4 @@
-import { appAccess } from "@/lib/app-access";
+import { appAccess } from "@/lib/auth";
 import { readBoardJson } from "@/lib/workspace/body";
 import { z } from "zod";
 import { authorizeBoard } from "@/lib/workspace/access";

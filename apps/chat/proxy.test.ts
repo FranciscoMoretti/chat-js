@@ -31,7 +31,7 @@ beforeEach(() => {
 it.each([
   "/",
   "/share/transcript",
-  "/chat/guest",
+  "/chat/guest?view=models&thread=active",
   "/api/eve-guest",
   "/api/trpc/chat",
 ])(
@@ -43,7 +43,14 @@ it.each([
     if (path.startsWith("/api/")) {
       expect(denied?.status).toBe(403);
     } else {
-      expect(denied?.headers.get("location")).toBe("http://localhost/login");
+      const login = new URL(denied?.headers.get("location") ?? "");
+      expect(login.pathname).toBe("/login");
+      expect(login.searchParams.get("returnTo")).toBe(
+        path === "/" ? null : path
+      );
+      mocks.session.mockResolvedValue({ user: { id: "approved" } });
+      const resumed = await proxy(new NextRequest(login));
+      expect(resumed?.headers.get("location")).toBe(`http://localhost${path}`);
     }
     mocks.session.mockResolvedValue({ user: { id: "approved" } });
     expect(await proxy(request)).toBeUndefined();

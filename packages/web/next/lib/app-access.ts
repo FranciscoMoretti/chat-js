@@ -1,19 +1,28 @@
-import { restrictedAccess } from "./access-config";
 import { z } from "zod";
 
 const normalize = (value: string) => value.trim().toLowerCase();
 const entries = (value?: string) =>
   new Set((value ?? "").split(",").map(normalize).filter(Boolean));
 
-interface Identity {
-  email: string;
-  emailVerified: boolean;
-}
+export const accessEnvSchema = z.object({
+  AUTH_ALLOWED_DOMAINS: z
+    .string()
+    .optional()
+    .describe("Exact domains allowed to sign in"),
+  AUTH_ALLOWED_EMAILS: z
+    .string()
+    .optional()
+    .describe("Addresses allowed to sign in"),
+  AUTH_BLOCKED_EMAILS: z
+    .string()
+    .optional()
+    .describe("Addresses denied even on an allowed domain"),
+});
 
 // These lists stay out of the public app config, recipe URLs and client bundles.
 export const accessPolicy = (
   restricted: boolean,
-  env: Readonly<Record<string, string | undefined>>
+  env: Readonly<z.infer<typeof accessEnvSchema>>
 ) => {
   const domains = entries(env.AUTH_ALLOWED_DOMAINS);
   const emails = entries(env.AUTH_ALLOWED_EMAILS);
@@ -43,7 +52,7 @@ export const accessPolicy = (
       );
     }
   }
-  const allows = (user: Identity) => {
+  const allows = (user: { email: string; emailVerified: boolean }) => {
     if (!restricted) {
       return true;
     }
@@ -62,5 +71,3 @@ export const accessPolicy = (
   };
   return { errors, allows };
 };
-
-export const appAccess = accessPolicy(restrictedAccess, process.env);

@@ -1,6 +1,6 @@
 import { APIError } from "better-auth/api";
 import type { ReadonlyNativeSurface } from "./readonly-native-surface";
-import { appAccess } from "./app-access";
+import { accessPolicy } from "./app-access";
 import { restrictedAccess } from "./access-config";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 
@@ -23,6 +23,8 @@ interface SocialProviderCredentials {
   clientId: string;
   clientSecret: string;
 }
+
+export const appAccess = accessPolicy(restrictedAccess, env);
 
 const denied = () =>
   new APIError("FORBIDDEN", {

@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { appAccess } from "@/lib/app-access";
+import { appAccess } from "@/lib/auth";
 import { agentProfile } from "@/lib/local-board";
 import { boardPrincipal } from "./board";
 import { db } from "@/lib/db/client";

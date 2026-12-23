@@ -81,6 +81,7 @@ test("an imported restricted Board stays restricted until explicitly changed", a
     expect(commandAppPreset(await command.textContent()).restrictAccess).toBe(
       true
     );
+    await page.keyboard.press("Escape");
   } else {
     await expect(page.getByRole("dialog")).toContainText(
       "This CLI release cannot create a restricted app."
@@ -90,8 +91,12 @@ test("an imported restricted Board stays restricted until explicitly changed", a
       "Complete setup first"
     );
     await uiVerify.snapshot("Restricted Board export requires CLI support");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Review authentication" })
+      .click();
+    await expect(restrict).toBeInViewport();
   }
-  await page.keyboard.press("Escape");
   await restrict.click();
   await getCode.click();
   await expect(command).toContainText("--app-preset");

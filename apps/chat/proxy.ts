@@ -104,9 +104,14 @@ export const proxy = async (
   ) {
     const allowed = await getAppSession({ headers: req.headers });
     if (!allowed) {
-      return pathname.startsWith("/api/")
-        ? new NextResponse(null, { status: 403 })
-        : NextResponse.redirect(new URL("/login", url));
+      if (pathname.startsWith("/api/")) {
+        return new NextResponse(null, { status: 403 });
+      }
+      const login = new URL("/login", url);
+      if (pathname !== "/" || url.search) {
+        login.searchParams.set("returnTo", pathname + url.search);
+      }
+      return NextResponse.redirect(login);
     }
     return undefined;
   }

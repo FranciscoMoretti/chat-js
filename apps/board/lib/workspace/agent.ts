@@ -1,4 +1,5 @@
-import { appAccess } from "../app-access";
+import { accessEnvSchema, accessPolicy } from "../app-access";
+import { restrictedAccess } from "../access-config";
 import { eq } from "drizzle-orm";
 import type { MessageView } from "@vercel/board";
 import { db } from "../db/client";
@@ -13,6 +14,12 @@ import { boardPrincipal, memberActor } from "./board";
 import { readBoardThread } from "./thread";
 import { legacyId } from "./policy";
 import { workspaceFor } from "./membership";
+
+// EVE loads only the admission settings to stay independent of web sessions.
+const appAccess = accessPolicy(
+  restrictedAccess,
+  accessEnvSchema.parse(process.env)
+);
 
 export const scopeFor = (id: string) =>
   id === legacyId ? wakeScope : `workspace:${id}`;

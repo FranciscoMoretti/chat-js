@@ -34,9 +34,11 @@ const quoteArgument = (value: string): string =>
 // restricted installation to an open one to make it exportable.
 export const restrictedAccessAvailable =
   sitePackage.config.publishedCliSupportsRestrictedAccess;
+export const restrictedAccessIssue =
+  "This CLI release cannot create a restricted app. Turn off Restrict access to export an open app.";
 export const accessExportIssue = (selection: InstallationSelection) =>
   !restrictedAccessAvailable && selection.restrictAccess === true
-    ? "This CLI release cannot create a restricted app. Turn off Restrict access to export an open app."
+    ? restrictedAccessIssue
     : undefined;
 const publishedCli = `chat-js@${sitePackage.config.publishedCliVersion}`;
 
