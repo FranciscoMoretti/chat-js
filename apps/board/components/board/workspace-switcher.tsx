@@ -9,7 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import type { Workspace } from "../../lib/workspace/membership";
+import type { Workspace } from "../../lib/workspace/policy";
 
 export interface WorkspaceMenu {
   active: Workspace;

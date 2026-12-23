@@ -11,6 +11,14 @@ export const workspaceCapabilities = (id: string) => {
   };
 };
 
+export interface Workspace {
+  id: string;
+  name: string;
+  image: string | null;
+  role: "owner" | "member";
+  capabilities: ReturnType<typeof workspaceCapabilities>;
+}
+
 // Preserve the unqualified keys of pre-workspace installations.
 export const workspaceKey = (id: string, key: string) =>
   id === legacyId ? key : `${id}:${key}`;

@@ -7,8 +7,7 @@ import { db } from "@/lib/db/client";
 import { user } from "@/lib/db/auth-schema";
 import { invitation, preferences } from "./schema";
 import { legacyId, configuredMembers, ownerEmail } from "./policy";
-
-import type { Workspace } from "./membership";
+import type { Workspace } from "./policy";
 
 export const legacyEmails = async () => {
   const allowed = new Set(configuredMembers());

@@ -3,6 +3,7 @@ import { db } from "../db/client";
 import { user } from "../db/auth-schema";
 import { invitation, member, workspaces } from "./schema";
 import { isDemoDeployment } from "./demo";
+import type { Workspace } from "./policy";
 import {
   boardMembership,
   emailKey,
@@ -14,13 +15,6 @@ type Account = Pick<
   typeof user.$inferSelect,
   "id" | "email" | "emailVerified" | "name"
 > & { image?: string | null };
-export interface Workspace {
-  id: string;
-  name: string;
-  image: string | null;
-  role: "owner" | "member";
-  capabilities: ReturnType<typeof workspaceCapabilities>;
-}
 export const workspacePrefix = (id: string, legacy: string) =>
   id === legacyId ? legacy : `w-${id}`;
 
