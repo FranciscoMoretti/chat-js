@@ -55,9 +55,14 @@ export default defineConfig({
   navigation: {
     featured: [
       {
-        href: "https://www.demo.chatjs.dev",
+        href: "https://chat.chatjs.dev",
         icon: "sparkles",
-        label: "Demo",
+        label: "Chat",
+      },
+      {
+        href: "https://board.chatjs.dev",
+        icon: "layout-dashboard",
+        label: "Board",
       },
       {
         href: "https://x.com/franmoretti_",
