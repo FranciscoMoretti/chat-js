@@ -1,5 +1,9 @@
 # chat-js
 
+## Unreleased
+
+Delegate explicit native tool installs to EVE and capture their source in version 2 Bun recipes. Replay a version 1 recipe with the original CLI build. Create a new project to adopt current EVE defaults.
+
 ## 1.0.0-beta.17
 
 Use registry `0.2.0-beta.25` with plugin contract v4. New starters record their app ID in `package.json` under `chatjs.app`. Update plugin descriptors, file paths and entry exports together when migrating an existing project.
