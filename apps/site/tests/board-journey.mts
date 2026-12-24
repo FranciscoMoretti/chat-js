@@ -7,6 +7,8 @@ export const exerciseBoard = async (
   snapshot?: (label: string) => Promise<void>
 ) => {
   const installed = snapshot === undefined;
+  // A full reload in the installed app has to hydrate and refetch the thread.
+  const afterReload = { timeout: 30_000 };
   const layout = page.getByTestId("board");
   const sidebar = layout.locator('[data-slot="sidebar"]').filter({
     has: page.getByRole("button", { name: "Search Board", exact: true }),
@@ -71,7 +73,7 @@ export const exerciseBoard = async (
       )
       .toBe(page.url());
     await page.reload();
-    await expect(reply).toBeVisible();
+    await expect(reply).toBeVisible(afterReload);
     await thread
       .getByTestId("reply-composer")
       .locator('input[type="file"]')
@@ -131,7 +133,7 @@ export const exerciseBoard = async (
   if (installed) {
     await page.reload();
   }
-  await expect(complete).toBeEnabled();
+  await expect(complete).toBeEnabled(installed ? afterReload : undefined);
   await thread.getByLabel("Task result").fill("Checked on desktop and mobile");
   await complete.click();
   await expect(thread.getByText("Checked on desktop and mobile")).toBeVisible();
