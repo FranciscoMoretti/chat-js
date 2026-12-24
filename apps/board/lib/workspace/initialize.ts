@@ -136,7 +136,9 @@ const seed = async (id: string, owner: string, demo: boolean) => {
       text: "Test keyboard navigation on Android",
     })
   ).task;
-  if (qa.task.state !== "completed") {
+  // A previous attempt may have claimed the task and lost the token.
+  // Leave that lease intact instead of blocking access to the workspace.
+  if (qa.task.state === "ready") {
     const { claim } = z
       .object({ claim: z.object({ epoch: z.number(), token: z.string() }) })
       .parse(await write(leo, `/tasks/${qa.id}/claim`, {}));

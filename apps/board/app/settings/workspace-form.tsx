@@ -26,7 +26,7 @@ const settingsSchema = z.object({
   invitations: z.array(
     z.object({
       email: z.string(),
-      status: z.enum(["member", "pending", "granted"]),
+      status: z.enum(["member", "pending", "granted", "cleanup"]),
     })
   ),
 });
@@ -130,6 +130,8 @@ const Members = ({
                     member: "Member",
                     pending: "Invitation pending",
                     granted: "Access granted",
+                    cleanup:
+                      "Access removed. Scheduled messages still need cancellation.",
                   }[status]
                 }
               </span>
@@ -165,7 +167,7 @@ const Members = ({
                   setConfirm(email);
                 }}
               >
-                Remove
+                {status === "cleanup" ? "Retry removal" : "Remove"}
               </Button>
             )}
           </li>

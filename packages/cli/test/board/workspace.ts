@@ -1,4 +1,5 @@
 import { expect } from "playwright/test";
+import type { Sql } from "postgres";
 import type { Page } from "playwright/test";
 import { z } from "zod";
 
@@ -19,7 +20,7 @@ const subscribe = async (member: Page) => {
   return events;
 };
 
-export const verifyWorkspace = async (owner: Page, member: Page) => {
+export const verifyWorkspace = async (owner: Page, member: Page, db: Sql) => {
   const settings = "/api/workspace";
   const { origin } = new URL(owner.url());
   const headers = { origin };
@@ -137,6 +138,25 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
   await expect(
     member.getByRole("button", { name: "general", exact: true })
   ).toBeVisible({ timeout: 15_000 });
+  // Restore the durable state left by an interrupted scheduler cancellation.
+  await db`UPDATE "BoardInvitation" SET "cleanupPending"=true WHERE email='member@example.com' AND NOT granted`;
+  await owner.reload();
+  const retry = owner.getByRole("button", { name: "Retry removal" });
+  await expect(retry).toBeVisible();
+  const early = await owner.request.post(settings, {
+    headers,
+    data: { action: "invite", email: "member@example.com" },
+  });
+  expect(early.status()).toBe(409);
+  if (capture !== undefined && capture !== "") {
+    await owner.screenshot({
+      path: `${capture}/retry-removal.png`,
+      fullPage: true,
+    });
+  }
+  await retry.click();
+  await owner.getByRole("button", { name: "Confirm removal" }).click();
+  await expect(retry).toHaveCount(0);
   await owner.getByLabel("Member email").fill("member@example.com");
   await owner.getByRole("button", { name: "Grant access" }).click();
   await expect(

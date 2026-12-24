@@ -12,7 +12,7 @@ import { mentionsAgent } from "../board/mentions";
 import type { BoardAccess } from "./access";
 import { boardPrincipal, memberActor } from "./board";
 import { readBoardThread } from "./thread";
-import { legacyId } from "./policy";
+import { legacyId, emailKey } from "./policy";
 import { workspaceFor } from "./membership";
 
 // EVE loads only the admission settings to stay independent of web sessions.
@@ -41,10 +41,10 @@ export const currentDestination = async ({
     account && appAccess.allows(account)
       ? await workspaceFor(account, workspace)
       : null;
-  if (!active) {
+  if (!account || !active) {
     throw new Error("Workspace access expired.");
   }
-  return active;
+  return emailKey(account.email);
 };
 
 // No global watcher for private workspaces. Dispatch only after the SDK

@@ -56,6 +56,20 @@ export const workspaceMembers = async (id: string) => {
     })),
   ].toSorted((a, b) => a.email.localeCompare(b.email));
 };
+const findMember = async (organizationId: string, email: string) => {
+  const people = await db
+    .select({ id: member.id })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(
+      and(
+        eq(member.organizationId, organizationId),
+        eq(member.role, "member"),
+        eq(sql`lower(${user.email})`, email)
+      )
+    );
+  return people.at(0);
+};
 export const acceptWorkspaceInvitation = async (
   organizationId: string,
   address: string,
@@ -71,10 +85,27 @@ export const acceptWorkspaceInvitation = async (
   await withMembershipLock(organizationId, email, async () => {
     const pendingInvite = await invitationFor(organizationId, email);
     if (pendingInvite) {
-      await organizations.api.acceptInvitation({
-        headers,
-        body: { invitationId: pendingInvite.id },
-      });
+      try {
+        await organizations.api.acceptInvitation({
+          headers,
+          body: { invitationId: pendingInvite.id },
+        });
+      } catch (error) {
+        // Better Auth can mark the invitation accepted before inserting the
+        // member. Only restore this attempt while still holding the address lock.
+        if (!(await findMember(organizationId, email))) {
+          await db
+            .update(invite)
+            .set({ status: "pending" })
+            .where(
+              and(
+                eq(invite.id, pendingInvite.id),
+                eq(invite.status, "accepted")
+              )
+            );
+        }
+        throw error;
+      }
     }
   });
 };
@@ -86,18 +117,7 @@ export const changeMembership = async (
   revalidate: () => Promise<Response | null>
 ) =>
   await withMembershipLock(organizationId, email, async () => {
-    const people = await db
-      .select({ id: member.id })
-      .from(member)
-      .innerJoin(user, eq(user.id, member.userId))
-      .where(
-        and(
-          eq(member.organizationId, organizationId),
-          eq(member.role, "member"),
-          eq(sql`lower(${user.email})`, email)
-        )
-      );
-    const person = people.at(0);
+    const person = await findMember(organizationId, email);
     const invitation = await invitationFor(organizationId, email);
     const denied = await revalidate();
     if (denied) {

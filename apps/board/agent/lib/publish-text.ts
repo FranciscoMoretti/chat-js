@@ -65,29 +65,38 @@ export const writeAnswer = async (answer: BoardAnswer) => {
   const { destination } = answer;
   if (destination) {
     const { currentDestination } = await import("../../lib/workspace/agent");
+    const { withMembershipLock } =
+      await import("../../lib/workspace/membership-lock");
     const { profileRequest } = await import("../../lib/workspace/board");
     await publishBoardText({
       ...answer,
       reply: async (thread, message) => {
-        const result = await profileRequest(
-          destination.workspace,
-          { handle: "agent" },
-          "/messages",
-          {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ ...message, re: thread, noSync: true }),
-          },
-          async () => {
-            await currentDestination(destination);
-            return null;
+        const email = await currentDestination(destination);
+        // Serialize each part with removal, including retries, without holding
+        // a database connection during model execution.
+        await withMembershipLock(destination.workspace, email, async () => {
+          const result = await profileRequest(
+            destination.workspace,
+            { handle: "agent" },
+            "/messages",
+            {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ ...message, re: thread, noSync: true }),
+            },
+            async () => {
+              if ((await currentDestination(destination)) !== email) {
+                throw new Error("Workspace account changed.");
+              }
+              return null;
+            }
+          );
+          if (!result.ok) {
+            throw Object.assign(new Error("Board answer failed"), {
+              status: result.status,
+            });
           }
-        );
-        if (!result.ok) {
-          throw Object.assign(new Error("Board answer failed"), {
-            status: result.status,
-          });
-        }
+        });
       },
     });
     return;

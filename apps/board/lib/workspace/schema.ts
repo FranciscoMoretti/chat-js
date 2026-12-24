@@ -13,6 +13,7 @@ import { user } from "../db/auth-schema";
 export const invitation = pgTable("BoardInvitation", {
   email: text("email").primaryKey(),
   granted: boolean("granted").notNull(),
+  cleanupPending: boolean("cleanupPending").default(false).notNull(),
   changedAt: timestamp("changedAt", { withTimezone: true })
     .defaultNow()
     .notNull(),

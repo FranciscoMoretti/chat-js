@@ -270,6 +270,17 @@ try {
           style: "[data-sonner-toaster],time{visibility:hidden}",
           path: path.join(output, "members.png"),
         });
+        // Reject only the membership insert in this disposable database.
+        // The same invitation must still work after the database recovers.
+        await db`ALTER TABLE "member" ADD CONSTRAINT interrupt_accept CHECK (role <> 'member') NOT VALID`;
+        try {
+          await teammate.request.get(link);
+          const pending =
+            await db`SELECT id FROM invitation WHERE "organizationId"=${second} AND email='alex@example.test' AND status='pending'`;
+          expect(pending).toHaveLength(1);
+        } finally {
+          await db`ALTER TABLE "member" DROP CONSTRAINT interrupt_accept`;
+        }
         await teammate.goto(link);
         await expect(
           teammate.getByText("private release", { exact: true }).first()

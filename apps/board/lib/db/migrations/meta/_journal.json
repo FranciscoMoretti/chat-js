@@ -57,6 +57,13 @@
       "when": 1798013374258,
       "tag": "0007_better_auth_organizations",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798068985182,
+      "tag": "0008_pending_schedule_cleanup",
+      "breakpoints": true
     }
   ]
 }
