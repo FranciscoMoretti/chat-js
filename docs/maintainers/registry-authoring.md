@@ -10,7 +10,7 @@ Choose the contract for your implementation.
 
 ## Keep source in code
 
-In this repository, gateway source lives under `packages/registry/src/gateways/<id>/` and tool source under `packages/registry/src/tools/<id>/`. Optional implementation source lives under `packages/registry/src/plugins/<id>/`. Declare files, dependencies, installation targets, and metadata in the item definition. Built-in gateways use `packages/registry/src/gateways/catalog.ts`, plugins have per-plugin manifests, and the media tools are defined in `packages/registry/registry-items.ts`. The top-level `packages/registry/registry.ts` assembles and validates the registry.
+Use `packages/registry/src/{gateways,plugins,tools,sandboxes}/<id>/item.ts` for the public declaration and `src/` beside it for runtime files. Use `apps/<app>/` for plugin variants. Run `bun demo:sync` to refresh static catalogs and the Chat mirror. [Development](../../packages/registry/DEVELOPMENT.md#file-discovery) explains discovery and validation.
 
 Use standard shadcn `dependencies` for npm packages and `registryDependencies` for shared registry items. ChatJS metadata describes the category contract. The public item name does not have to contain the category name.
 
@@ -24,10 +24,10 @@ Before publishing, follow [Building and Testing](registry-testing.md) to check b
 
 ## Native EVE distribution
 
-For tools that run independently of ChatJS, declare `meta.chatjs.native` with `layout`, `files` and `dependencies`. The build creates a second distribution under `dist/r/eve/` using the same source files, without UI contributions or application registry dependencies.
+Standard EVE integrations can publish shadcn JSON directly. For a ChatJS tool that also needs a native distribution, use the `native` option in `item.ts`. The build produces `dist/r/eve/` from the same source, excluding UI and app dependencies.
 
 - `layout: "tool"` selects filenames relative to `chatjs/tools/<id>/`, including `tool.ts`. The native distribution installs them under `agent/lib/chatjs/<id>/` and adds default-export entry points under `agent/tools/`.
-- `layout: "agent"` selects paths relative to `agent/` and preserves their installation targets. Use it for native workflow bundles such as Deep Research.
+- `layout: "agent"` discovers files under `src/agent/` and preserves their EVE paths. A `.native.ts` sibling replaces the app module in this output.
 
 Declare every runtime npm dependency, including EVE. The publication audit rejects ChatJS alias imports and undeclared packages. Renderer files stay in the normal ChatJS distribution. Verify the native item with the actual EVE installer, discovery and compiler before publishing it.
 

@@ -2,7 +2,7 @@
 
 Code-first authoring and generated shadcn registry distribution for ChatJS.
 
-Edit the real TypeScript sources in `src/gateways/<id>/gateway.ts` and `src/tools/<id>/`. `registry.ts` declares standard item files, targets, dependencies, and validated `meta.chatjs` metadata. Test implementations by importing those sources directly.
+Author gateways, tools, plugins and sandboxes in `src/<kind>/<id>/item.ts` with the [public helpers](authoring.ts). Put runtime files in the adjacent `src/` and plugin variants in `apps/<app>/`. Run `bun demo:sync` to regenerate catalogs and the reference application.
 
 ```sh
 bun run test:types
@@ -12,11 +12,11 @@ bun run build
 
 `build.ts` serializes the catalog and tool descriptors, then runs published `shadcn@4.21.0 build`. shadcn reads the source files and emits `dist/r/*.json`. Both the intermediate `registry.json` and output are generated, never edited. The output directory is cleared first, so deleted items cannot survive a build.
 
-The npm package publishes `dist/r/`. CLI `1.0.0-beta.0` uses registry `0.2.0-beta.10`. The root namespace at `https://unpkg.com/@chat-js/registry@0.2.0-beta.10/dist/r/{name}.json` and the `/base/{name}.json` namespace provide Base UI source. The `/radix/{name}.json` namespace provides Radix source. Existing apps use the registry configured in `components.json`. The release workflow publishes the registry first and the matching CLI second, both under the npm `beta` tag.
+The npm package publishes the authoring helpers and `dist/r/`. The root and `base/` namespaces provide Base UI source. The `radix/` namespace provides Radix source and `eve/` contains standalone EVE items. Each CLI release pins a tested registry version.
 
 ## Tools
 
-Each tool item installs `tool.ts`, `renderer.tsx`, and `chatjs.json` under `~/chatjs/tools/<id>/`. All tools use native EVE definitions and a single contractVersion 1 descriptor with kind `tool`, id, named tool/renderer exports, optional plugin slot, and environment requirements. The version validates the format and never selects an execution adapter. The build derives it from the same typed metadata used in the catalog.
+Tool items install `tool.ts`, an optional `renderer.tsx` and a generated `chatjs.json` under `~/chatjs/tools/<id>/`. The descriptor uses version 1 by default and version 2 with an explicit UI base. The builder derives named exports from the file conventions unless the item declares a bundle.
 
 `chat-js add` delegates installation to shadcn, then generates typed server and client indexes. Direct `shadcn add` installs are supported by running `chat-js sync` afterward. Custom registrations belong in `integrations/tools/execution.ts` and `integrations/tools/ui.ts`. Third-party items use the same shape and standard namespaces in `components.json`.
 
@@ -24,7 +24,7 @@ See [gateway authoring](./src/gateways/README.md) for adapter-specific metadata.
 
 ## Organization and naming
 
-Source folders group items by category. Each gateway has a `gateway.ts`; each tool has a `tool.ts` and `renderer.tsx`. Receipt and renderer helpers are supplied by the ChatJS scaffold. Category-level gateway catalog, metadata, and defaults live directly under `src/gateways/`.
+A gateway owns its dependencies, environment requirements, capabilities and model defaults in `item.ts`. Its adapter lives in `src/gateway.ts`. See [OpenAI](src/gateways/openai/item.ts) for an example.
 
 `meta.chatjs.kind` identifies a gateway or tool independently of its public name. Registry namespace aliases such as `@chatjs` identify a configured registry source. Public item names remain `vercel-gateway`, `deep-research`, and the other existing names. Source folders do not determine registry addresses or installation targets.
 
@@ -56,9 +56,9 @@ Gateways supply `roles.smart`, `roles.balanced`, `roles.fast`, and optional `rol
 
 ## Plugins and composition
 
-Built-in manifests use `definePluginItem` to derive each installed `plugin.json` from the shadcn item name and file targets. Plugin descriptors use contract version 4. Sync generates imports from owned paths such as `router.ts`, `instrumentation.ts`, `app-ui.ts`, `layout-ui.ts`, `conversation/uploads.ts`, and `conversation/model-visibility.ts`. React slot declarations place components in the application.
+`definePluginItem` derives the installed `plugin.json` from the selected files. Plugin descriptors use contract version 4. Sync generates static imports for the [documented entries](../../apps/docs/reference/plugin-api.mdx).
 
-MCP and attachment uploads keep manifests beside `src/` and `adapters/`. All plugin runtime source installs under `chatjs/plugins/<id>/`; Next and EVE adapters retain explicit ownership despite their framework-required locations.
+Plugins own their installed files under `chatjs/plugins/<id>/` and the Next and EVE files mapped from `src/adapters/` or `apps/<app>/adapters/`.
 
 Generated tool and plugin registrations live under `chatjs/generated/`. App-owned tool and renderer composition lives in `integrations/tools/execution.ts` and `integrations/tools/ui.ts`. `composer-controls.ts`, app layout JSX, `app.config.ts`, and `agent.config.ts` remain app-owned. Adding a plugin with existing contribution kinds requires no CLI whitelist change. New contribution kinds require an explicit host contract and generator support.
 
@@ -66,4 +66,4 @@ UI contributions use `definePlugin` and typed slot references from `chatjs/core/
 
 Keep plugin-owned queries and behavior inside the plugin. The supported host seams are the typed contracts in `chatjs/core/chat/contracts.ts`, and `chatjs/core/installation/contracts.ts`, together with the host's shared UI primitives, session provider, navigation helpers, and tRPC client. Core consumers import generated composition instead of optional plugins. New host interactions should extend a specific contract rather than introducing a general service locator. Server entries must stay outside client import graphs.
 
-Declare all Next and EVE adapters in `files`, plugin prerequisites in `requiresPlugins`, and database modules in `databaseSchemas`. `chat-js remove <id>` uses this ownership and the installed-source receipt to disconnect contributions safely. It retains schema modules and their local dependencies for future migration generation. See [CLI removal and composition](../cli/README.md#removing-plugins) for customization and recovery behavior.
+Declare plugin prerequisites in `requiresPlugins`, and database modules in `databaseSchemas`. `chat-js remove <id>` uses this ownership and the installed-source receipt to disconnect contributions safely. It retains schema modules and their local dependencies for future migration generation. See [CLI removal and composition](../cli/README.md#removing-plugins) for customization and recovery behavior.

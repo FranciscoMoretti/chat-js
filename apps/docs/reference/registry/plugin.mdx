@@ -24,6 +24,7 @@ This interface shows the inferred input. Use `Parameters<typeof definePluginItem
 ```ts title="definePluginItem options"
 interface PluginItemOptions {
   id: string;
+  icon?: string;
   title: string;
   description?: string;
   dependencies?: string[];
@@ -42,13 +43,25 @@ interface PluginItemOptions {
   requiresPlugins?: string[];
   sessionAuthenticator?: string;
   itemName?: string;
-  boardPreview?: "channel" | "thread" | "agent-reply";
+  preview?: "guest" | "sample" | "installed";
+  boardPreview?:
+    | "channel"
+    | "thread"
+    | "agent-reply"
+    | "image"
+    | "video"
+    | "spreadsheet"
+    | "math"
+    | "diagram"
+    | "title"
+    | "notification";
 }
 ```
 
 | Field | Behavior |
 | --- | --- |
 | `id`, `title` | Set the runtime ID and display name. The folder defaults to the ID. |
+| `preview`, `boardPreview` | Optional hints for local Create examples. External items can request the Board scenes `channel`, `thread` and `agent-reply`. No hint grants access to application code. |
 | `itemName` | Optional folder and output name for a variant. A plugin with `id: "search"` and `itemName: "search-board"` lives in `plugins/search-board/`, publishes `search-board.json` and installs under `chatjs/plugins/search/`. |
 | `description`, `version` | Optional summary and plugin version. The builder supplies descriptor contract version 4 separately. |
 | `requiresApp` | Use `chat` or `board` for app-specific code. Omit this field for shared web entries. If you also declare capabilities, the app must satisfy both constraints. |
@@ -59,6 +72,10 @@ interface PluginItemOptions {
 | `requiresStorage`, `envRequirements` | Require persistent storage or server environment variables. Omit these fields when neither is needed. |
 | `databaseSchemas` | List installed schema paths relative to the app root, such as `chatjs/plugins/docs-link/schema.ts`. |
 | `sessionAuthenticator` | Name the authenticator for a [native session profile](/reference/slots/worker#native-session-profiles). |
+
+## Application variants
+
+To share source between implementations, keep one directory and default-export an array of definitions with the same `id` and distinct `requiresApp` values. The builder combines `src/` with the matching `apps/<app>/`, checks for duplicate destinations and emits a [selector and its sibling items](/plugins/build#give-every-app-the-same-install-command). Use the concrete sibling name with `registry check --target`.
 
 ## Runtime entry
 

@@ -1,18 +1,10 @@
-import { z } from "zod";
+import type { z } from "zod";
 import type { PreviewDefinition } from "../create-project";
+import type { boardPreviewSchema } from "../../../../packages/registry/metadata";
 import { publicBoardPreviewSchema } from "../../../../packages/registry/metadata";
 import type { PreviewCatalogItem } from "./preview-catalog";
 
-export const boardPreviewSchema = z.enum([
-  "image",
-  "video",
-  "spreadsheet",
-  ...publicBoardPreviewSchema.options,
-  "math",
-  "diagram",
-  "title",
-  "notification",
-]);
+export { boardPreviewSchema } from "../../../../packages/registry/metadata";
 export type BoardPreviewExample = z.infer<typeof boardPreviewSchema>;
 
 // A registry can point at a local example. Never load code or assets from its metadata.

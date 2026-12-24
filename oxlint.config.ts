@@ -36,9 +36,10 @@ export default defineConfig({
     "**/tests/eve-results/**",
   ],
   overrides: [
-    // EVE derives these public Board tool IDs from their filenames.
+    // EVE derives these public tool IDs from their filenames.
     {
       files: [
+        "packages/registry/src/tools/deep-research/src/agent/tools/deepResearch.ts",
         "apps/board/agent/tools/edit_file.ts",
         "apps/board/agent/tools/end_turn.ts",
         "apps/board/agent/tools/github_issue.ts",

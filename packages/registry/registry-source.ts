@@ -78,3 +78,20 @@ export const registrySourcesSchema = z
 export const registryItemTemplate = (source: RegistrySource): string =>
   source.itemTemplate ??
   new URL("{name}.json", source.url).href.replace("%7Bname%7D", "{name}");
+
+export const requireSecure = (url: string, redirect = false): void => {
+  const parsed = new URL(url);
+  if (parsed.protocol === "https:") {
+    return;
+  }
+  if (
+    !redirect &&
+    parsed.protocol === "http:" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname)
+  ) {
+    return;
+  }
+  throw new Error(
+    "Registry requests must use HTTPS (HTTP is allowed only on loopback, without redirects)."
+  );
+};

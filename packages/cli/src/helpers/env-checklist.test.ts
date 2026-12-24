@@ -1,7 +1,10 @@
+import { pluginFixture } from "../../../registry/test/plugin";
+
 import { describe, expect, it } from "bun:test";
 
 import { collectEnvChecklist, formatEnvChecklist } from "./env-checklist";
-import { mcpDefinition } from "../../../registry/src/plugins/mcp/manifest";
+
+const mcpDefinition = pluginFixture("mcp").meta.chatjs;
 
 const requiredMcpEncryptionKeyCount = 1;
 const names = (sections: ReturnType<typeof collectEnvChecklist>): string[] =>

@@ -1,17 +1,9 @@
+import { toolItems } from "./src/tools/catalog";
 import type { Application } from "./define-application";
 import type { InstallationSelection } from "./installation";
 
-// Only installed, first-party producers opt into automatic publication.
-// A tool returning similar JSON does not grant itself access to a destination.
-export const researchCapability = {
-  source: "@chatjs/deep-research",
-  tool: "deepResearch",
-  publication: {
-    contractVersion: 1,
-    format: "report",
-    executionIdentities: ["user", "service"],
-  },
-} as const;
+// Report delivery requires a trusted source and the destination's execution identity.
+export const researchSource = "@chatjs/deep-research";
 interface ReportProducer {
   source: string;
   tool: string;
@@ -21,7 +13,16 @@ interface ReportProducer {
     executionIdentities: readonly ("user" | "service")[];
   };
 }
-const producers: readonly ReportProducer[] = [researchCapability];
+const producers: readonly ReportProducer[] = toolItems.flatMap((item) => {
+  const source = `@chatjs/${item.name}`;
+  const { publication, tools } = item.meta.chatjs;
+  if (source !== researchSource || !publication) {
+    return [];
+  }
+  return tools.flatMap((entry) =>
+    entry.workflow ? [{ source, tool: entry.toolExport, publication }] : []
+  );
+});
 
 export const threadReportTools = (
   selected: readonly string[],

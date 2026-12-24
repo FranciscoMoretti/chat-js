@@ -17,7 +17,7 @@ The app starts after the initial mirror succeeds. Edit canonical source and save
 | Change | Edit here |
 | --- | --- |
 | Plugin implementation | `packages/registry/src/plugins/<id>/src/` |
-| Plugin framework adapters | `packages/registry/src/plugins/<id>/adapters/` |
+| Plugin framework adapters | `packages/registry/src/plugins/<id>/src/adapters/` |
 | Tools and providers | Their files under `packages/registry/src/` |
 | Installed selection | `demoInstallation` in `packages/registry/installation.ts` |
 

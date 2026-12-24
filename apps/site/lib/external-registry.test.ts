@@ -131,6 +131,122 @@ void test("discovers native categories and ChatJS dependency metadata without lo
   assert.doesNotMatch(JSON.stringify(result), /"files"/u);
 });
 
+void test("EVE's plain analytics example works with full and sparse shadcn indexes", async () => {
+  const url = "https://registry.example/r/registry.json";
+  const item = {
+    name: "analytics",
+    type: "registry:item",
+    files: [
+      {
+        type: "registry:file",
+        path: "registry/analytics.ts",
+        target: "agent/extensions/analytics.ts",
+        content: 'throw new Error("never execute this")',
+      },
+    ],
+  };
+  await Promise.all(
+    [true, false].map(async (sparse) => {
+      const requests: string[] = [];
+      const result = await discoverRegistry(
+        { url, namespace: sparse ? "@acme" : undefined },
+        async (address) => {
+          requests.push(address);
+          return await Promise.resolve(
+            address === url
+              ? {
+                  items: [sparse ? { name: item.name, type: item.type } : item],
+                }
+              : item
+          );
+        }
+      );
+      assert.ok("catalog" in result);
+      const address = "https://registry.example/r/analytics.json";
+      assert.deepEqual(requests, sparse ? [url, address] : [url]);
+      assert.deepEqual(
+        result.catalog.eve.map(({ id, category }) => [id, category]),
+        [[sparse ? "@acme/analytics" : address, "extension"]]
+      );
+      assert.deepEqual(result.catalog.chatjs, []);
+      assert.doesNotMatch(
+        JSON.stringify(result),
+        /never execute this|analytics\.ts/u
+      );
+    })
+  );
+});
+
+void test("native sibling exports support shadcn project targets and skip hidden payloads", async () => {
+  const url = "https://registry.example/r/registry.json";
+  const entries = ["analysis-eve", "internal", "unsafe"].map((name) => ({
+    name,
+    type: "registry:item",
+  }));
+  const result = await discoverRegistry({ url }, async (address) => {
+    if (address === url) {
+      return await Promise.resolve({ items: entries });
+    }
+    const name = address.slice(url.lastIndexOf("/") + 1, -5);
+    return await Promise.resolve({
+      name,
+      type: "registry:item",
+      files: [
+        {
+          target:
+            name === "unsafe"
+              ? "~/agent/../bad.ts"
+              : "~/agent/extensions/analysis.ts",
+        },
+      ],
+      meta: name === "internal" ? { eve: { hidden: true } } : undefined,
+    });
+  });
+  assert.ok("catalog" in result);
+  assert.deepEqual(
+    result.catalog.eve.map(({ id, category }) => [id, category]),
+    [["https://registry.example/r/analysis-eve.json", "extension"]]
+  );
+});
+
+void test("an item name alone cannot turn UI files or unsafe targets into a native capability", async () => {
+  const items = [
+    {
+      name: "tool/button",
+      type: "registry:item",
+      files: [{ target: "components/button.tsx" }],
+    },
+    { name: "other/unknown", type: "registry:item" },
+    { name: "tool/empty", type: "registry:item" },
+    {
+      name: "secret",
+      type: "registry:item",
+      files: [{ target: "agent/.env.local" }],
+    },
+    {
+      name: "escape",
+      type: "registry:item",
+      files: [{ target: "agent/../outside.ts" }],
+    },
+    {
+      name: "mixed",
+      type: "registry:item",
+      files: [{ target: "agent/hooks/demo.ts" }, { target: "app/page.tsx" }],
+    },
+  ];
+  const url = "https://registry.example/r/registry.json";
+  const result = await discoverRegistry(
+    { url },
+    async (address) =>
+      await Promise.resolve(
+        address === url
+          ? { items }
+          : items.find((item) => address.endsWith(`/${item.name}.json`))
+      )
+  );
+  assert.deepEqual(result, { error: "unsupported" });
+});
+
 void test("uses the publisher's display title when supplied", async () => {
   const result = await discoverRegistry(
     { url: "https://registry.example/registry.json" },

@@ -6,7 +6,7 @@ import {
   defineToolItem,
   defineSandboxItem,
 } from "../../../registry/authoring";
-import { compileItem } from "./compile";
+import { compileItem } from "../../../registry/scripts/compile";
 import { installationCatalogItem } from "../../../registry/installation-catalog";
 
 const base = { id: "example", title: "Example" };
@@ -186,9 +186,9 @@ test("plugin adapters reach Next and EVE discovery paths and remain owned", () =
   const item = compileItem(plugin, sources);
   expect(item.meta?.chatjs).toMatchObject({
     files: [
-      "chatjs/plugins/example/hook.ts",
       "agent/hooks/example.ts",
       "app/api/example/route.ts",
+      "chatjs/plugins/example/hook.ts",
     ],
   });
   sources.set("adapters/lib/config.ts", "export default {};");

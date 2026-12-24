@@ -1,3 +1,5 @@
+import { pluginFixture } from "../../../registry/test/plugin";
+
 import { writeProjectFixture } from "../../test/project-fixture";
 import { rejects } from "node:assert/strict";
 import { afterEach, expect, test } from "bun:test";
@@ -13,15 +15,17 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { projectsItem } from "../../../registry/src/plugins/projects/manifest";
-import { sharingItem } from "../../../registry/src/plugins/sharing/manifest";
-import { mcpItem } from "../../../registry/src/plugins/mcp/manifest";
-import { creditsItem } from "../../../registry/src/plugins/credits/manifest";
+
 import { readInstalledPlugins } from "./installed-plugins";
 import { recordInstalledSource } from "./source-receipt";
 import { planPluginRemoval, removePlugins } from "./remove-plugins";
 import { syncPlugins } from "./sync-plugins";
 import { directoryFiles } from "./installation-files";
+
+const projectsItem = pluginFixture("projects");
+const sharingItem = pluginFixture("sharing");
+const mcpItem = pluginFixture("mcp");
+const creditsItem = pluginFixture("credits");
 
 const roots: string[] = [];
 afterEach(async () => {

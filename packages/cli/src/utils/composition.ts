@@ -12,7 +12,7 @@ import type {
 import { electronPlugin } from "../../../registry/installation";
 import type { PluginDefinition } from "../../../registry/metadata";
 import { pluginEntryExports } from "../../../registry/plugin-entry";
-import { diagnostics, hasValueExport } from "../authoring/entries";
+import { diagnostics, hasValueExport } from "../../../registry/scripts/entries";
 import { electronInstalled } from "./electron-target";
 import { optionalFile } from "./installation-files";
 import { readInstalledPlugins } from "./installed-plugins";

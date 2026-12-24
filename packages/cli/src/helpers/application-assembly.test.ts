@@ -47,7 +47,11 @@ test("Board projects separate required, local and registry items and reject inco
     eve: ["tool/glob", "memory/file", "@chatjs/deep-research"],
   });
   const { capabilities } = planApplication(selection, "bun");
-  expect(capabilities.native).toEqual(["memory/file", "@chatjs/deep-research"]);
+  expect(capabilities.native).toEqual([
+    "tool/glob",
+    "memory/file",
+    "@chatjs/deep-research",
+  ]);
   expect(capabilities.selected).toContain("tool/glob");
   expect(capabilities.selected).not.toContain("tool/web_fetch");
   expect(capabilities.required).toEqual(["channel/board"]);
@@ -79,7 +83,7 @@ test("Board can run a native worker without Factory while retaining its channel 
   expect(capabilities.selected).toEqual(["memory/file"]);
   expect(capabilities.required).toEqual(["channel/board"]);
   expect(capabilities.native).toEqual(["memory/file"]);
-  expect(agentCapability("board", "tool/bash").kind).toBe("local");
+  expect(agentCapability("board", "tool/bash").kind).toBe("native");
   expect(() =>
     installationSelectionSchema.parse({ ...selection, eve: ["tool/agent"] })
   ).toThrow("tool/agent");
@@ -156,4 +160,44 @@ test("Board Slack mirroring and direct EVE Slack are mutually exclusive", () => 
     mirror
   );
   expect(agentCapability("chat", mirror).kind).toBe("unavailable");
+});
+
+test.each(applicationIds)(
+  "explicit EVE tools in %s use the native installer, implicit defaults need no files",
+  (id) => {
+    const app = { kind: id };
+    const defaults = planApplication(
+      installationSelectionSchema.parse({ app }),
+      "bun"
+    );
+    expect(defaults.capabilities.native).toEqual([]);
+    const eve = preset.tools
+      .map((tool) => tool.id)
+      .filter((tool) => agentCapability(id, tool).issue === undefined);
+    const project = planApplication(
+      installationSelectionSchema.parse({
+        app,
+        agent: { defaultTools: false },
+        eve,
+      }),
+      "bun"
+    );
+    expect(project.capabilities.native).toEqual(eve);
+  }
+);
+
+test("only a Board repository sandbox overrides the selected bash entry", () => {
+  const app = { kind: "board" };
+  const eve = [
+    "tool/bash",
+    "tool/glob",
+    "integration/board-github",
+    "integration/board-repository",
+  ];
+  const project = planApplication(
+    installationSelectionSchema.parse({ app, eve }),
+    "bun"
+  );
+  expect(project.capabilities.selected).toContain("tool/bash");
+  expect(project.capabilities.native).toEqual(["tool/glob"]);
 });

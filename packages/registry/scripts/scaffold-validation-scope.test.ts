@@ -26,7 +26,7 @@ test("gateway and dependency changes, missing diffs, and empty diffs check all a
     [],
     ["bun.lock"],
     ["packages/registry/package.json"],
-    ["packages/registry/src/gateways/litellm/gateway.ts"],
+    ["packages/registry/src/gateways/litellm/src/gateway.ts"],
     ["apps/chat/chatjs/core/gateway/runtime.ts"],
     ["packages/agent/next/lib/ai-config.ts"],
     ["packages/web/next/lib/web-config.ts"],
@@ -42,7 +42,7 @@ test("changes to known items select their isolated cases plus the default and fu
   const pattern = new RegExp(
     scaffoldValidationPattern([
       "packages/registry/src/plugins/projects/plugin.json",
-      "packages/registry/src/tools/generate-image/tool.ts",
+      "packages/registry/src/tools/generate-image/src/tool.ts",
     ]) ?? "^$",
     "u"
   );
@@ -67,7 +67,7 @@ test("sandbox changes select the affected adapter or all adapters for the shared
   const dockerCase = "native docker environment generates a type-correct agent";
   const adapter = new RegExp(
     scaffoldValidationPattern([
-      "packages/registry/src/sandboxes/vercel/sandbox.ts",
+      "packages/registry/src/sandboxes/vercel/src/sandbox.ts",
     ]) ?? "^$",
     "u"
   );
@@ -90,7 +90,7 @@ test("shared composition changes run the installation matrix and gateway changes
   ).toEqual({ exhaustive: true, externalGateway: false });
   expect(
     scaffoldCompatibilityScope([
-      "packages/registry/src/gateways/litellm/gateway.ts",
+      "packages/registry/src/gateways/litellm/src/gateway.ts",
     ])
   ).toEqual({ exhaustive: false, externalGateway: true });
   expect(

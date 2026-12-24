@@ -6,12 +6,8 @@ import {
 } from "../../../apps/board/agent/lib/report";
 import { publishBoardText } from "../../../apps/board/agent/lib/publish-text";
 import { resolveProject } from "../project-plan";
-import {
-  distributeReports,
-  researchCapability,
-  threadReportTools,
-} from "../report-capabilities";
-import { researchResult } from "./tools/deep-research/agent/lib/research/schemas";
+import { distributeReports, threadReportTools } from "../report-capabilities";
+import { researchResult } from "./tools/deep-research/src/agent/lib/research/schemas";
 
 const identity = {
   authenticator: "board",
@@ -163,7 +159,11 @@ test("replaying a partially posted report reuses the same keyed parts, including
 
 test("a second trusted producer can use both destinations without matching by tool name", () => {
   const producer = {
-    ...researchCapability,
+    publication: {
+      contractVersion: 1,
+      format: "report",
+      executionIdentities: ["user", "service"],
+    } as const,
     source: "@chatjs/review",
     tool: "review",
   };

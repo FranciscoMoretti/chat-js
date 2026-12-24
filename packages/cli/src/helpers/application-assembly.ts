@@ -5,7 +5,7 @@ import type {
   WebApplicationId,
 } from "../../../registry/applications";
 import { resolveProject } from "../../../registry/project-plan";
-import { portableModules } from "../../../registry/agent-capabilities";
+import { presetFiles } from "../../../registry/agent-capabilities";
 import type { InstallationSelection } from "../../../registry/installation";
 import type { PackageManager } from "#cli/types";
 import { generateBaseline } from "#cli/utils/generate-baseline";
@@ -108,7 +108,7 @@ export const prepareWorker = async (
 ) => {
   const { id, assembly, capabilities, selection, packageManager } = plan;
   // Only explicit selections need files. EVE supplies implicit defaults itself.
-  const modules = portableModules.filter(
+  const modules = presetFiles.filter(
     (item) => plan.distribution.eve?.includes(item.id) === true
   );
   await Promise.all(

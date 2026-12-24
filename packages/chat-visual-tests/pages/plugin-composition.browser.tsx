@@ -206,7 +206,7 @@ for (const media of ["image", "video"]) {
               : generatedVideoTranscripts(
                   await assetDataUri(
                     new URL(
-                      "../../registry/src/tools/generate-video/fixtures/blue.mp4",
+                      "../../registry/src/tools/generate-video/src/fixtures/blue.mp4",
                       import.meta.url
                     ).href,
                     "video/mp4"

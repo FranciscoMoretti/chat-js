@@ -102,6 +102,7 @@ test("fresh workers reload declarations, preserve transforms, discover new files
       "packages/cli/src",
       "packages/cli/package.json",
       "packages/registry/package.json",
+      "packages/registry/capability-icons.json",
       "apps/chat/components.json",
       "apps/chat/components/ui",
       "apps/chat/oxfmt.config.ts",
@@ -130,7 +131,7 @@ const changed = await syncSourceIndex();
 const {generateDemo}=await import("./packages/registry/scripts/demo-generator");
 import { createRegistryMirror } from "./packages/registry/scripts/registry-mirror/mirror";
 const options = await Bun.file("request.json").json();
-if(changed) options.changes = ["packages/registry/src/source-files.generated.json"];
+if(changed) options.changes = ["packages/registry/src/plugins/catalog.ts"];
 let result;
 let ownedPaths;
 try {
@@ -190,9 +191,7 @@ process.exit(0);
       "packages/registry/src/plugins/mcp/src/ui/connectors-settings.tsx";
     const validSource = await read(invalidSource);
     await write(invalidSource, `${validSource}\nexport const broken = ;\n`);
-    expect(await run(undefined, true)).toContain(
-      "Could not format demo source"
-    );
+    expect(await run(undefined, true)).toContain("connectors-settings.tsx");
     expect(
       await Bun.file(
         path.join(fixture, "packages/registry/mirror-manifest.json.lock")
@@ -206,7 +205,7 @@ process.exit(0);
     const manifestAfter = await stat(path.join(fixture, manifestPath));
     expect(manifestAfter.mtimeMs).toBe(manifestBefore.mtimeMs);
 
-    const manifest = "packages/registry/src/plugins/mcp/manifest.ts";
+    const manifest = "packages/registry/src/plugins/mcp/item.ts";
     const source = "packages/registry/src/plugins/mcp/src/sync-probe.ts";
     const original = await read(manifest);
     await write(source, 'export const probe = "first";\n');

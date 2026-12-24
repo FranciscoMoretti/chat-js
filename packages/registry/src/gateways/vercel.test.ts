@@ -1,7 +1,7 @@
 import { describe, expect, it, mock, spyOn } from "bun:test";
 import * as oidc from "@vercel/oidc";
 
-import { VercelGateway } from "./vercel/gateway";
+import { VercelGateway } from "./vercel/src/gateway";
 
 const FIRST_MODEL_INDEX = 0;
 const SUPPORTED_MODEL_COUNT = 2;

@@ -1,6 +1,7 @@
 {
   "agentCategory": "extension",
   "requiresChatJS": false,
+  "channelSupport": { "web": "supported", "slack": "unverified" },
   "publication": {
     "contractVersion": 1,
     "format": "report",
@@ -17,10 +18,7 @@
       "lib/research/workspace.ts",
       "tools/deepResearch.ts"
     ],
-    "dependencies": ["eve", "zod"],
-    "fileSources": {
-      "lib/research/delivery.ts": "src/tools/deep-research/agent/lib/research/delivery.native.ts"
-    }
+    "dependencies": ["eve", "zod"]
   },
   "envRequirements": [],
   "id": "deep-research",
@@ -39,6 +37,5 @@
       "workflow": true
     }
   ],
-  "contractVersion": 1,
-  "channelSupport": { "web": "supported", "slack": "unverified" }
+  "contractVersion": 1
 }

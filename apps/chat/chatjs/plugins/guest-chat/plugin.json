@@ -5,9 +5,9 @@
   "kind": "plugin",
   "requiresApp": "chat",
   "files": [
+    "chatjs/plugins/guest-chat/README.md",
     "agent/instrumentation/guest-retention.ts",
     "app/api/eve-guest/route.ts",
-    "chatjs/plugins/guest-chat/README.md",
     "chatjs/plugins/guest-chat/auth/session-profile.ts",
     "chatjs/plugins/guest-chat/auth/signed-out.tsx",
     "chatjs/plugins/guest-chat/cleanup.ts",

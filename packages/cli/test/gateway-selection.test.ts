@@ -17,7 +17,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
-import { gatewayMetadata } from "../../registry/src/gateways/metadata";
+import { builtInGateways } from "../../registry/src/gateways/catalog";
 import { factoryProject } from "../../registry/project-templates";
 import boardPackage from "../../../apps/board/package.json";
 import cliPackage from "../package.json";
@@ -1087,22 +1087,23 @@ for (const gateway of [...GATEWAYS, "acme"]) {
       ).toContain("generate-image/renderer");
     }
 
-    let selectedSdk = "@ai-sdk/openai-compatible";
-    if (gateway !== "acme") {
-      const selectedMetadata = Object.entries(gatewayMetadata).find(
-        ([id]: readonly [
-          string,
-          (typeof gatewayMetadata)[keyof typeof gatewayMetadata],
-        ]) => id === gateway
-      );
-      if (!selectedMetadata) {
-        expect.unreachable(`Missing metadata for gateway ${gateway}`);
-      }
-      selectedSdk = selectedMetadata[1].dependency;
+    const sdks = builtInGateways.map((item) => ({
+      id: item.meta.chatjs.id,
+      dependency: item.dependencies
+        ?.find(
+          (spec) =>
+            spec.startsWith("@ai-sdk/") || spec.startsWith("@openrouter/")
+        )
+        ?.replace(/@[^@]+$/u, ""),
+    }));
+    const selectedSdk = sdks.find(
+      (item) => item.id === (gateway === "acme" ? "openai-compatible" : gateway)
+    )?.dependency;
+    if (selectedSdk === undefined) {
+      expect.unreachable(`Missing SDK for gateway ${gateway}`);
     }
-    expect(selectedSdk).toBeDefined();
-    for (const { dependency } of Object.values(gatewayMetadata)) {
-      if (dependency !== selectedSdk) {
+    for (const { dependency } of sdks) {
+      if (dependency !== undefined && dependency !== selectedSdk) {
         expect(dependencies[dependency]).toBeUndefined();
       }
     }
@@ -1506,6 +1507,23 @@ it("Coding installs ordinary EVE files without Board access in Chat and standalo
       expect(await file("instructions/coding.ts").exists()).toBe(true);
       expect(await file("hooks/credentials.ts").exists()).toBe(false);
       expect(await file("instructions/factory.ts").exists()).toBe(false);
+      if (app === "chat") {
+        const search = "tools/web_search.ts";
+        const before = await file(search).text();
+        const plugin = "streamdown-math";
+        const binding = nodePath.join(
+          cwd,
+          "chatjs/plugins",
+          plugin,
+          "app-ui.ts"
+        );
+        await run(cwd, ["node", cliEntry, "add", plugin, "--yes"]);
+        expect(await Bun.file(binding).exists()).toBe(true);
+        await run(cwd, ["node", cliEntry, "remove", plugin, "--yes"]);
+        expect(await Bun.file(binding).exists()).toBe(false);
+        expect(await file(search).text()).toBe(before);
+        await run(cwd, ["bun", "run", "eve", "info", "--json"]);
+      }
       await run(cwd, [
         "bun",
         "run",

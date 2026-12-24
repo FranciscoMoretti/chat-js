@@ -1,10 +1,7 @@
+import { pluginFixture } from "../../../registry/test/plugin";
+
 import { writeProjectFixture } from "../../test/project-fixture";
-import { creditsItem } from "../../../registry/src/plugins/credits/manifest";
-import { modelPreferencesItem } from "../../../registry/src/plugins/model-preferences/manifest";
-import { searchItem } from "../../../registry/src/plugins/search/manifest";
-import { projectsItem } from "../../../registry/src/plugins/projects/manifest";
-import { feedbackItem } from "../../../registry/src/plugins/feedback/manifest";
-import { followupSuggestionsItem } from "../../../registry/src/plugins/followup-suggestions/manifest";
+
 import { rejects } from "node:assert/strict";
 import { afterEach, expect, test } from "bun:test";
 import {
@@ -27,8 +24,6 @@ import { scaffoldFromTemplate } from "#cli/helpers/scaffold";
 
 import { installItems } from "#cli/registry/shadcn";
 
-import { mcpItem } from "../../../registry/src/plugins/mcp/manifest";
-
 import { sync } from "../commands/sync";
 import { installPlan } from "./install-plan";
 import { planInstallation } from "./installation-plan";
@@ -39,6 +34,14 @@ import {
   pluginRegistrationTargets,
   syncPlugins,
 } from "./sync-plugins";
+
+const creditsItem = pluginFixture("credits");
+const modelPreferencesItem = pluginFixture("model-preferences");
+const searchItem = pluginFixture("search-chat");
+const projectsItem = pluginFixture("projects");
+const feedbackItem = pluginFixture("feedback-chat");
+const followupSuggestionsItem = pluginFixture("followup-suggestions-chat");
+const mcpItem = pluginFixture("mcp");
 
 const roots: string[] = [];
 const demo = path.resolve(import.meta.dir, "../../../../apps/chat");
@@ -292,8 +295,7 @@ test("missing descriptors report partial MCP source and how to recover", async (
   });
 });
 test("core scaffold omits uploads; shadcn add registers uploads alongside MCP and sync preserves user order", async (): Promise<void> => {
-  const { attachmentUploadsItem } =
-    await import("../../../registry/src/plugins/attachment-uploads/manifest");
+  const attachmentUploadsItem = pluginFixture("attachment-uploads-chat");
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-upload-install-"));
   roots.push(root);
   await scaffoldFromTemplate(root);

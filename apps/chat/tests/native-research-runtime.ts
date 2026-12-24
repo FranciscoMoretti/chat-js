@@ -31,7 +31,7 @@ const main = async (): Promise<void> => {
   const workspaceNodeModules = path.resolve(app, "../../node_modules");
   const researchSource = path.resolve(
     app,
-    "../../packages/registry/src/tools/deep-research/agent"
+    "../../packages/registry/src/tools/deep-research/src/agent"
   );
   const evePackageJson = fileURLToPath(import.meta.resolve("eve/package.json"));
   const evePackage: unknown = JSON.parse(
@@ -68,7 +68,7 @@ const main = async (): Promise<void> => {
 
   await mkdir(path.join(fixture, "agent/tools"), { recursive: true });
   await cp(
-    path.join(researchSource, "tools/deep-research.ts"),
+    path.join(researchSource, "tools/deepResearch.ts"),
     path.join(fixture, "agent/tools/deepResearch.ts")
   );
   await cp(

@@ -14,7 +14,9 @@ Run `bun --filter @chat-js/registry build` to generate `dist/r/*.json` from the 
 
 ## Author an item
 
-Use a built item as a starting point. Declare:
+Create a directory under `src/gateways/<id>/`. Export a [public gateway definition](../../authoring.ts) from `item.ts` and put the adapter in `src/gateway.ts` beside it. See [LiteLLM](litellm/item.ts). For a standard OpenAI-compatible endpoint, `defineOpenAICompatibleGateway` can generate the adapter. Run `bun demo:sync` from the repository root to refresh the catalog.
+
+Publishers using other tools can emit the same shadcn JSON directly. Include these fields and files.
 
 - `type: "registry:item"`, a name, and `files` with source paths and explicit targets. shadcn build embeds the source content in the published JSON.
 - `dependencies` / `devDependencies`: npm names with optional versions.

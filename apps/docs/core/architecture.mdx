@@ -36,6 +36,16 @@ Messaging services can reach the same worker independently. Each [channel](/core
 
 For example, a support team can use one order lookup tool from both Slack and Board. Slack handles direct questions. Board gives the team a place to discuss orders and assign follow-up tasks. Each entry point still has to establish who can see the order.
 
+## Native capabilities and application plugins
+
+Start with the [EVE worker](/core/agent) for behavior you want to use across applications and channels. EVE discovers and runs native integrations. You can install a compatible integration from a [standard shadcn registry](https://eve.dev/docs/install-integrations#host-your-own-registry) without adding ChatJS metadata or using the ChatJS authoring tools.
+
+Add a [plugin](/core/composition) when you need application behavior. For example, an order lookup can return tracking details in a standalone worker. A plugin can add a shipment card and a link to the order in a web app. Removing the card should leave the lookup usable.
+
+Check the starter's requirements before installing. An integration may need an authenticated user, conflict with an existing channel or install a separate frontend. Create reads catalog metadata. During generation, the CLI delegates native installation to EVE and defers provider setup. Follow the generated `chatjs/eve-setup.md` when present, then verify the integration with the identity that will use it.
+
+A Bun recipe captures the initial worker files, dependency manifest, lockfile and environment variable template. Replaying it restores that source. Accounts, credentials and any files created later by provider setup still need local configuration.
+
 ## What the CLI assembles
 
 [Create](/cli/create) resolves compatible source, providers and dependencies. In web apps, the CLI also writes ordinary TypeScript imports for the selected integrations. Next.js discovers routes and EVE discovers the agent's native files. At runtime, your app calls the installed contributions through [typed slots](/core/composition#slots).

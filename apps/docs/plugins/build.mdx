@@ -204,7 +204,18 @@ Use the same plugin ID for equivalent integrations. Each distributed item contai
 
 ### Give every app the same install command
 
-To offer one address for different implementations, publish a metadata-only `registry:item` alongside the concrete items in your shadcn registry. This is the selector that powers `chat-js add search`.
+Keep shared files under `plugins/search/src/`. Put the Chat and Board implementations under `plugins/search/apps/chat/` and `plugins/search/apps/board/`. Export both definitions from one file. Each definition can declare its own dependencies.
+
+```ts title="plugins/search/item.ts"
+import { definePluginItem } from "@chat-js/registry";
+
+export default [
+  definePluginItem({ id: "search", title: "Search", requiresApp: "chat" }),
+  definePluginItem({ id: "search", title: "Search", requiresApp: "board" }),
+];
+```
+
+The builder emits `search-chat.json`, `search-board.json` and a metadata-only `search.json` selector. If you build shadcn JSON another way, publish the same selector alongside the implementations.
 
 ```json
 {

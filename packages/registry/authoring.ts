@@ -1,14 +1,15 @@
 import type { z } from "zod";
 import type {
   PluginDefinition,
-  publicBoardPreviewSchema,
+  boardPreviewSchema,
   toolDefinitionSchema,
 } from "./metadata.js";
 import type { sandboxDefinitionSchema } from "./sandbox-definition.js";
 import type { GatewayDefinition } from "./src/gateways/definition.js";
 
-interface Item {
+export interface Item {
   id: string;
+  icon?: string;
   title: string;
   description?: string;
   dependencies?: string[];
@@ -21,6 +22,10 @@ type Sandbox = z.input<typeof sandboxDefinitionSchema>;
 
 export const defineToolItem = (
   options: Options<Omit<Tool, "tools" | "native">> & {
+    /** Publish an EVE-only sibling from src/agent/ or a standalone tool and helpers. */
+    native?:
+      | { layout: "agent"; dependencies: string[] }
+      | { layout: "tool"; files: string[]; dependencies: string[] };
     composer?: Tool["tools"][number]["composer"];
     tools?: Tool["tools"];
   }
@@ -30,8 +35,9 @@ export const definePluginItem = (
   options: Options<Omit<PluginDefinition, "files">> & {
     /** Registry folder and output name when publishing several variants of one plugin. */
     itemName?: string;
+    preview?: "sample" | "installed" | "guest";
     /** A built-in Create example. No external plugin code runs in the preview. */
-    boardPreview?: z.input<typeof publicBoardPreviewSchema>;
+    boardPreview?: z.input<typeof boardPreviewSchema>;
   }
 ) => ({ ...options, kind: "plugin" as const });
 

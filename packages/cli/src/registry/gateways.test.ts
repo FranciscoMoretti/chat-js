@@ -16,7 +16,9 @@ it("validates gateway integration metadata with the standard registry schema", a
       JSON.stringify(builtInGateways[FIRST_GATEWAY_INDEX])
     );
     const resolvedGateway = await resolveGateway(source);
-    expect(resolvedGateway.definition.id).toBe("vercel");
+    expect(resolvedGateway.definition.id).toBe(
+      builtInGateways[FIRST_GATEWAY_INDEX].meta.chatjs.id
+    );
     await writeFile(
       source,
       JSON.stringify({

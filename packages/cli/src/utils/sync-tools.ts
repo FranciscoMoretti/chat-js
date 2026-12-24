@@ -2,7 +2,7 @@ import {
   toolContributionIssues,
   toolRegistrationKey,
 } from "../../../registry/tool-contributions";
-import { toolNames } from "../../../registry/src/tools/conventions";
+import { toolNames } from "../../../registry/item-conventions";
 import { assertUiCompatibility } from "./ui-compatibility";
 import { writeGeneratedFiles } from "./write-generated-files";
 import { assertCurrentInstallationLayout } from "./installation-layout";

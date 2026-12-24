@@ -1,11 +1,11 @@
 import type { GatewayProvider } from "@/chatjs/core/gateway/gateway-provider";
 import { describe, expect, it, vi } from "vitest";
 
-import { LiteLLMGateway } from "../../../packages/registry/src/gateways/litellm/gateway";
-import { OpenAICompatibleGateway } from "../../../packages/registry/src/gateways/openai-compatible/gateway";
-import { OpenAIGateway } from "../../../packages/registry/src/gateways/openai/gateway";
-import { OpenRouterGateway } from "../../../packages/registry/src/gateways/openrouter/gateway";
-import { VercelGateway } from "../../../packages/registry/src/gateways/vercel/gateway";
+import { LiteLLMGateway } from "../../../packages/registry/src/gateways/litellm/src/gateway";
+import { OpenAICompatibleGateway } from "../../../packages/registry/src/gateways/openai-compatible/src/gateway";
+import { OpenAIGateway } from "../../../packages/registry/src/gateways/openai/src/gateway";
+import { OpenRouterGateway } from "../../../packages/registry/src/gateways/openrouter/src/gateway";
+import { VercelGateway } from "../../../packages/registry/src/gateways/vercel/src/gateway";
 import { eveToolModelProvider } from "@/chatjs/shared/media/tool-models";
 
 const { getActiveGateway } = vi.hoisted(() => ({
