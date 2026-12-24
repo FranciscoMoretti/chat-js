@@ -315,7 +315,10 @@ try {
     )
   );
   await verifyMembership(page);
-  await page.getByRole("button", { name: /Dev User/u }).click();
+  await page
+    .getByRole("button", { name: /Dev User/u })
+    .and(page.locator('[aria-haspopup="menu"]'))
+    .click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
   await page.getByRole("button", { name: "Continue in browser" }).waitFor();
   const result = await page.request.get(`${origin}/board`, { maxRedirects: 0 });

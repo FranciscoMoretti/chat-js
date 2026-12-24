@@ -3,7 +3,7 @@ import { sponsorshipUrl } from "@chatjs/brand/sponsors";
 const siteConfig = {
   appScreenshot: "/chatjs_preview_light.png",
   creator: "@franmoretti_",
-  demoUrl: "https://www.demo.chatjs.dev",
+  demoUrl: "https://chat.chatjs.dev",
   description:
     "The building blocks for your AI app. A working chat, your choice of models, tools and plugins. Code you own.",
   desktopUrl: "https://github.com/franciscomoretti/chat-js/releases/latest",
