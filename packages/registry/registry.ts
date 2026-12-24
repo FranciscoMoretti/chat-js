@@ -12,5 +12,12 @@ const registry = registrySchema.parse({
   name: "chatjs",
   items: [...registryItems, ...builtInStorage].map(versionedRegistryItem),
 });
-export { toolItems } from "./registry-items";
+const names = new Set(["registry"]);
+for (const { name } of [...registry.items, ...selectors]) {
+  if (names.has(name)) {
+    throw new Error(`Duplicate or reserved item name: ${name}`);
+  }
+  names.add(name);
+}
+export { toolItems } from "./src/tools/catalog";
 export { registry };

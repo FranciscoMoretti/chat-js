@@ -10,6 +10,19 @@ export const publicBoardPreviewSchema = z.enum([
   "agent-reply",
 ]);
 
+// Some samples require installed local bindings. Create restricts external
+// items to publicBoardPreviewSchema even when a publisher supplies a hint.
+export const boardPreviewSchema = z.enum([
+  ...publicBoardPreviewSchema.options,
+  "image",
+  "video",
+  "spreadsheet",
+  "math",
+  "diagram",
+  "title",
+  "notification",
+]);
+
 const CONTRACT_VERSION = 1;
 const REQUIRED_ITEM_COUNT = 1;
 const PROVIDER_TOOL_COUNT = 1;
@@ -72,22 +85,16 @@ const toolDefinitionBase = z.object({
     })
     .optional(),
   native: z
-    .strictObject({
+    .object({
       layout: z.enum(["tool", "agent"]),
       files: z
         .array(
           z
             .string()
-            .regex(/^(?:[a-zA-Z][a-zA-Z0-9-]*\/)*[a-zA-Z][a-zA-Z0-9-]*\.ts$/u)
+            .regex(/^(?:[a-zA-Z][a-zA-Z0-9_-]*\/)*[a-zA-Z][a-zA-Z0-9_-]*\.ts$/u)
         )
         .min(1),
       dependencies: z.array(z.string().min(1)),
-      fileSources: z
-        .record(
-          z.string(),
-          z.string().regex(/^src\/(?:[a-zA-Z0-9-]+\/)+[a-zA-Z0-9.-]+\.ts$/u)
-        )
-        .optional(),
     })
     .optional(),
   config: z.object({ key: identifier }).optional(),

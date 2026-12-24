@@ -12,8 +12,8 @@ import registryPackage from "../package.json";
 test("EVE installs and discovers portable capabilities", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "chatjs-portable-eve-"));
   const root = path.resolve(import.meta.dir, "..");
-  const files = new Map<string, string>(
-    await Promise.all(
+  const files = new Map<string, string>([
+    ...(await Promise.all(
       ["registry", "deep-research"].map(
         async (name) =>
           [
@@ -24,8 +24,25 @@ test("EVE installs and discovers portable capabilities", async () => {
             ),
           ] as const
       )
-    )
-  );
+    )),
+    // A plain shadcn publisher can deliver an EVE tool alongside the
+    // standalone output of a ChatJS author. No metadata or authoring helper.
+    [
+      "/fetch.json",
+      JSON.stringify({
+        name: "fetch",
+        type: "registry:item",
+        files: [
+          {
+            path: "registry/fetch.ts",
+            target: "agent/tools/web_fetch.ts",
+            type: "registry:file",
+            content: 'export { default } from "eve/tools/web_fetch";\n',
+          },
+        ],
+      }),
+    ],
+  ]);
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -79,7 +96,7 @@ test("EVE installs and discovers portable capabilities", async () => {
     );
     await run(directory, ["bun", "install"]);
     const eve = path.join(directory, "node_modules/eve/bin/eve.js");
-    for (const id of ["deep-research"]) {
+    for (const id of ["fetch", "deep-research"]) {
       // oxlint-disable-next-line no-await-in-loop -- Both installer operations mutate the same project's dependency graph.
       await run(directory, [
         "node",
@@ -121,6 +138,7 @@ test("EVE installs and discovers portable capabilities", async () => {
       .object({ tools: z.array(z.string()) })
       .parse(JSON.parse(stdout));
     expect(discovered.tools).toContain("deepResearch");
+    expect(discovered.tools).toContain("web_fetch");
     await run(directory, ["node", eve, "build"]);
   } finally {
     await server.stop(true);

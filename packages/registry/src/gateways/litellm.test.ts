@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 
-import { LiteLLMGateway } from "./litellm/gateway";
+import { LiteLLMGateway } from "./litellm/src/gateway";
 
 const mockModelsFetch = () =>
   mock<typeof fetch>().mockResolvedValue(

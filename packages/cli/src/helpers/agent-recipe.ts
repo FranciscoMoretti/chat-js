@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import packageJson from "../../package.json";
+import registryPackage from "../../../registry/package.json";
 import { installationSelectionSchema } from "../../../registry/installation";
 import {
   resolvedItemSchema,
@@ -45,9 +46,25 @@ const nativeFileSchema = fileSchema.extend({
       "Invalid native scaffold path"
     ),
 });
+// Explicit EVE selections now need captured worker files for reproducible replay.
+const recipeVersion = 2;
+// A development build can share package versions with a published release.
+// Record the inputs for validation, never an npm command for replay.
+const generator = {
+  cli: packageJson.version,
+  registry: registryPackage.version,
+};
+const replayError =
+  "Incompatible agent recipe. Replay with the same CLI build that created it or create a fresh project to generate a new recipe.";
 const recipeSchema = z.strictObject({
-  version: z.literal(1),
-  generator: z.literal(`chat-js@${packageJson.version}`),
+  version: z.literal(recipeVersion, { error: replayError }),
+  generator: z.strictObject(
+    {
+      cli: z.literal(generator.cli, { error: replayError }),
+      registry: z.literal(generator.registry, { error: replayError }),
+    },
+    { error: replayError }
+  ),
   selection: installationSelectionSchema,
   appearance: z.array(z.string()),
   capabilities: z.array(resolvedItemSchema),
@@ -161,8 +178,8 @@ export const writeAgentRecipe = async (
     artifacts = await Promise.all(paths.toSorted().map(readSource));
   }
   const recipe = parseAgentRecipe({
-    version: 1,
-    generator: `chat-js@${packageJson.version}`,
+    version: recipeVersion,
+    generator,
     ...input,
     native: native.filter((file) => file !== null),
     artifacts,

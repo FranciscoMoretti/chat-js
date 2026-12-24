@@ -39,6 +39,7 @@ This interface shows the inferred input. Use `Parameters<typeof defineToolItem>[
 ```ts title="defineToolItem options"
 interface ToolItemOptions {
   id: string;
+  icon?: string;
   title: string;
   description?: string;
   dependencies?: string[];
@@ -67,6 +68,9 @@ interface ToolItemOptions {
   requiresTools?: string[];
   slot?: "generateImage" | "generateVideo";
   uiBase?: "base" | "radix" | "ui-sdk";
+  native?:
+    | { layout: "agent"; dependencies: string[] }
+    | { layout: "tool"; files: string[]; dependencies: string[] };
   composer?: {
     icon: string;
     name: string;
@@ -108,6 +112,15 @@ For custom names or a bundle, set `tools` explicitly. Each entry needs a `toolEx
 - `slot` replaces an image or video generation provider. It accepts exactly one tool and excludes workflows. See [provider selections](/reference/tool-runtime#provider-selections).
 - Leave `uiBase` unset for a portable item. Specifying it selects descriptor version 2. The default is version 1.
 - Use `agentCategory`, `requiresChatJS` and `channelSupport` to describe where the tool runs. Use `publication` for the report contract and `accounting` to describe cost reporting.
+
+## Standalone EVE distribution
+
+A native tool can publish a standard shadcn item targeting `agent/tools/` directly. Use `native` when one authoring project should also publish a ChatJS tool with app-specific features.
+
+- With `layout: "agent"`, the builder includes the files under `src/agent/`. Put the EVE entry in `src/agent/tools/`. A sibling such as `delivery.native.ts` replaces `delivery.ts` at the same target in the standalone output.
+- With `layout: "tool"`, list `tool.ts` and its supporting files in `files`. The builder generates a default export for each tool under `agent/tools/`.
+
+List all worker dependencies in `native.dependencies`. The builder rejects undeclared imports and app aliases. Publish the generated `<id>-eve.json` alongside `<id>.json`. Install only one of these distributions in a project.
 
 ## Installed files
 

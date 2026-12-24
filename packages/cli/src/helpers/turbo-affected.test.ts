@@ -80,7 +80,7 @@ test.each([
   ["apps/electron/branding.json", false],
   ["packages/cli/src/index.ts", true],
   ["packages/registry/registry.ts", true],
-  ["packages/registry/src/tools/attach-workspace-file/tool.ts", true],
+  ["packages/registry/src/tools/attach-workspace-file/src/tool.ts", true],
   ["apps/chat/chatjs/core/gateway/runtime.ts", true],
   ["packages/cli/scripts/test-scaffold.sh", true],
   ["apps/chat/package.json", true],

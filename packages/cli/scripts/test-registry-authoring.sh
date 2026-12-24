@@ -26,6 +26,51 @@ for (const file of fs.readdirSync("..").filter(name => name.endsWith(".tgz"))) {
 fs.writeFileSync("package.json", JSON.stringify(pkg));
 JS
 bun install --ignore-scripts
+# Rebuild the real built-ins outside the monorepo with the public package.
+# Only the import specifier differs. Runtime sources must never run here.
+mkdir rebuilt
+cp registry.json rebuilt/
+node --input-type=module - "$cli/../registry" <<'JS'
+import fs from "node:fs";
+import path from "node:path";
+const registry = process.argv[2];
+for (const kind of ["gateways", "plugins", "tools", "sandboxes"]) {
+  const folder = path.join(registry, "src", kind);
+  for (const id of fs.readdirSync(folder)) {
+    const source = path.join(folder, id);
+    if (!fs.existsSync(path.join(source, "item.ts"))) continue;
+    const target = path.join("rebuilt", kind, id);
+    fs.cpSync(source, target, { recursive: true });
+    const entry = path.join(target, "item.ts");
+    fs.writeFileSync(entry, fs.readFileSync(entry, "utf8").replace('"../../../authoring"', '"@chat-js/registry"'));
+  }
+}
+JS
+(cd rebuilt && node ../node_modules/chat-js/dist/index.js registry build)
+node --input-type=module - "$cli/../registry/dist/r" <<'JS'
+import fs from "node:fs";
+import path from "node:path";
+import assert from "node:assert/strict";
+const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
+const local = "rebuilt/public/r";
+const remote = process.argv[2];
+const entries = read(path.join(local, "registry.json")).items;
+const kinds = new Set(["gateway", "plugin", "sandbox", "tool"]);
+for (const item of read(path.join(remote, "registry.json")).items) {
+  if (!kinds.has(item.meta?.chatjs?.kind)) continue;
+  const file = item.name + ".json";
+  const rebuilt = read(path.join(local, file));
+  const published = read(path.join(remote, file));
+  assert.deepEqual(rebuilt.meta, published.meta, file);
+  assert.deepEqual(rebuilt.registryDependencies, published.registryDependencies, file);
+  const targets = item => (item.files ?? []).map(f => f.target).sort();
+  assert.deepEqual(targets(rebuilt), targets(published), file);
+  assert(entries.some(entry => entry.name === item.name), file);
+}
+const standalone = read(path.join(local, "deep-research-eve.json"));
+assert.deepEqual(standalone.files, read(path.join(remote, "eve/deep-research.json")).files);
+assert(!standalone.meta?.chatjs);
+JS
 for item in "gateway studio" "sandbox shell" "tool text-stats" "plugin docs-link" "plugin desktop"; do
   node node_modules/chat-js/dist/index.js registry add $item
 done

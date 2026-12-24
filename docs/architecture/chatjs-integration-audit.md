@@ -1,5 +1,36 @@
 # ChatJS integration audit
 
+## Native capabilities and registry authoring, 24 December 2026
+
+The [public helpers](../../packages/registry/authoring.ts) describe ChatJS integrations. A publisher can also emit compatible shadcn JSON directly. Plain EVE items need no ChatJS declaration.
+
+| Kind | Source and distribution | Boundary |
+| --- | --- | --- |
+| Gateways | Five directories own their adapter, model defaults, capabilities and dependencies. The OpenAI-compatible shorthand generates its adapter at build time. | Web apps install one provider. Standalone EVE keeps its own model configuration. |
+| Plugins | 23 directories produce 28 concrete items and nine app selectors. Common source lives in `src/`, variants in `apps/<app>/`. | Next and EVE discover installed adapters. Application slots and documented APIs define the integration. |
+| Tools | Four directories package application tools. Deep Research also produces a standalone EVE item. | Workspace file transfer and media generation use application storage, authorization or accounting. The worker can run Deep Research without the web uploader. |
+| Sandboxes | Four directories publish one EVE sandbox entry apiece. | The selected starter must support the required runtime. |
+| Shared source | 24 [ordinary shadcn bundles](../../packages/registry/shared-items.ts) install through declared dependencies. | These files need no ChatJS entry or separate registration. |
+| Storage | The [Files SDK catalog](../../packages/registry/src/storage/catalog.ts) supplies 43 choices. | Storage support depends on the backend. Managed Board owns its files. |
+
+The [local compiler](../../packages/registry/scripts/compile.ts) and [discovery rules](../../packages/registry/scripts/discover.ts) serve the CLI and built-ins. Only a local authoring build loads `item.ts`. Create consumes metadata and may show reviewed local examples. A remote item cannot supply executable preview code. The [packed fixture](../../packages/cli/scripts/test-registry-authoring.sh) rebuilds the built-ins using the published package API outside this workspace and compares metadata, targets, registry dependencies and native files. Registry packaging pins tested dependency versions.
+
+### Native installation and exceptions
+
+[Selection](../../packages/registry/agent-capabilities.ts) leaves implicit tools to EVE. The [installer](../../packages/cli/src/helpers/eve-integrations.ts) delegates explicit native choices to EVE with provider setup deferred. A Bun recipe restores captured source and dependencies. Credentials, consent and changes made during later setup stay local.
+
+- Of 146 visible EVE catalog items, Chat and standalone accepted 145 each. Board accepted 142. These counts measure selection policy. They do not establish runtime support for every provider.
+- The separate web frontend requires manual composition. Board also excludes a second Board integration, subagents and the interactive question tool. Board limits external sources and requires a trusted service identity for thread delivery.
+- The Board repository integration overrides bash to renew thread-scoped credentials. The browser recorder needs a shared named session. Board owns its telemetry policy, workflow instructions, sync adapters and skills. The Coding preset supplies two authored files for its instructions and code review skill.
+- Direct Slack and Teams use native channel bindings before interactive setup. WhatsApp requires persistent session state. Board Slack sync conflicts with direct Slack delivery.
+- Chat selects the account-aware Deep Research distribution during assembly. Its uploader and renderer are still bundled with that Chat tool. Switching to the standalone distribution is a project composition change. Plugin removal alone cannot change a tool distribution.
+
+### Verification
+
+The [native fixture](../../packages/registry/test/native-eve.test.ts) installs a plain shadcn tool and standalone Deep Research into a clean EVE project and runs discovery, type checks and a build. [Create parity](../../scripts/create-parity.test.ts) exercises selection changes and the [packed CLI suite](../../packages/cli/test/gateway-selection.test.ts) covers Board replay, external gateway activation and the Coding preset. None of these checks need a paid model call.
+
+The ownership inventory found zero private imports, private symbols, unresolved files or stale exceptions across 1,377 Chat files and 432 Board files. This measures the statically visible dependencies in the two reference apps. It does not establish authorization or runtime correctness by itself.
+
 ## Dependency resolution and plugin imports
 
 Create, CLI installation, manual export and the ownership inventory now [traverse declared dependencies](../../packages/registry/installation-graph.ts) in the same order. `registryDependencies` identifies install sources. `requiresPlugins` checks plugin IDs in the resulting project. An offline comparison of Create exports and CLI plans covered 215 Chat, 106 Board and one standalone selection. Both rejected the same incompatible combination and agreed on the selected plugins for the other 321.

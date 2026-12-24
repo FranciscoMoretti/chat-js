@@ -26,6 +26,7 @@ export default defineOpenAICompatibleGateway({
 ```ts title="defineOpenAICompatibleGateway options"
 interface OpenAICompatibleGatewayOptions {
   id: string;
+  icon?: string;
   title: string;
   description?: string;
   dependencies?: string[];
@@ -84,6 +85,7 @@ export default defineGatewayItem({
 ```ts title="defineGatewayItem options"
 interface GatewayItemOptions {
   id: string;
+  icon?: string;
   title: string;
   description?: string;
   dependencies?: string[];
@@ -160,7 +162,7 @@ export class Gateway extends GatewayRuntime implements GatewayProvider<"acme"> {
 }
 ```
 
-The generated app supplies the `@/chatjs/core` imports. Set the token limits to match your model. Return the exact IDs that `createLanguageModel` accepts. Include only the tags your service supports. ChatJS reads `vision` for image inputs, `file-input` for PDFs, `tool-use` for tool calls and `reasoning` for [Chat’s reasoning choices](/plugins/model-picker#reasoning-variants). For a live catalog, see how the [OpenAI-compatible adapter](https://github.com/FranciscoMoretti/chat-js/blob/main/packages/registry/src/gateways/openai-compatible/gateway.ts) reads `/models`. If your API also lists embedding or media models, filter those out of the chat picker.
+The generated app supplies the `@/chatjs/core` imports. Set the token limits to match your model. Return the exact IDs that `createLanguageModel` accepts. Include only the tags your service supports. ChatJS reads `vision` for image inputs, `file-input` for PDFs, `tool-use` for tool calls and `reasoning` for [Chat’s reasoning choices](/plugins/model-picker#reasoning-variants). For a live catalog, see how the [OpenAI-compatible adapter](https://github.com/FranciscoMoretti/chat-js/tree/main/packages/registry/src/gateways/openai-compatible) reads `/models`. If your API also lists embedding or media models, filter those out of the chat picker.
 
 ## GatewayProvider
 

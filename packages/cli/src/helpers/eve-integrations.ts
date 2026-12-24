@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   eveCompositionIssue,
   eveItemIdSchema,
+  isEveWorkerPath,
 } from "../../../registry/eve-catalog";
 import type { PackageManager } from "#cli/types";
 import {
@@ -14,19 +15,12 @@ import {
 } from "#cli/utils/installation-files";
 import { runCommand } from "#cli/utils/run-command";
 
-const safePath = (file: string): boolean =>
-  !file
-    .split("/")
-    .some(
-      (part) =>
-        part === ".." || part === "." || part === "" || part.startsWith(".env")
-    ) && /^agent\/[a-zA-Z0-9_./-]+$/u.test(file);
 export const eveSourceSchema = z.array(
   z.strictObject({
     path: z
       .string()
       .refine(
-        (file) => file === ".env.example" || safePath(file),
+        (file) => file === ".env.example" || isEveWorkerPath(file),
         "Invalid EVE source path"
       ),
     content: z.string(),

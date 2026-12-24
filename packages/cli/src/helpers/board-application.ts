@@ -135,6 +135,9 @@ const boardModules = (selected: readonly string[]) => {
     if (!selected.includes(item.id)) {
       continue;
     }
+    if ("override" in item && selected.includes(item.override.id)) {
+      files.add(item.override.file);
+    }
     if ("files" in item) {
       for (const file of item.files) {
         files.add(file);
@@ -142,12 +145,6 @@ const boardModules = (selected: readonly string[]) => {
     } else if (item.id.startsWith("skill/")) {
       files.add(`agent/${item.id.replace("skill/", "skills/")}`);
     }
-  }
-  if (
-    selected.includes("integration/board-repository") &&
-    selected.includes("tool/bash")
-  ) {
-    files.add(`agent/tools/bash.ts`);
   }
   return [...files];
 };

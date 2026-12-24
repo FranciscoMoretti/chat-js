@@ -204,19 +204,50 @@ test("Research stays portable and installs only once across web apps", () => {
     "@chatjs/deep-research",
   ]);
 });
-test("unresolved agent items remain editable but block both command paths", () => {
-  const project = {
-    app: { kind: "none" as const },
+for (const id of [
+  "channel/web",
+  "channel/web-tanstack",
+  "channel/web-sign-in-with-vercel",
+]) {
+  test(`${id} stays editable but blocks generation of a second frontend`, () => {
+    const project = {
+      app: { kind: "none" as const },
+      tools: [],
+      plugins: [],
+      eve: [id],
+    };
+    const result = resolveInstallationSelection(project, catalog);
+    expect(result.exportable).toBeNull();
+    expect(result.selection.eve).toEqual(project.eve);
+    expect(() =>
+      readCreateInstallation({ appPreset: encodeAppPreset(project) })
+    ).toThrow(/manual composition/u);
+  });
+}
+
+test("a native EVE item survives removing and restoring the web app and its plugins", () => {
+  const eveRegistries = { "@acme": "https://registry.example/r/{name}.json" };
+  const chat = replay({
+    ...startingInstallation,
+    plugins: ["feedback"],
     tools: [],
-    plugins: [],
-    eve: ["channel/web"],
-  };
-  const result = resolveInstallationSelection(project, catalog);
-  expect(result.exportable).toBeNull();
-  expect(result.selection.eve).toEqual(project.eve);
-  expect(() =>
-    readCreateInstallation({ appPreset: encodeAppPreset(project) })
-  ).toThrow(/manual composition/u);
+    eve: ["@acme/analytics"],
+    eveRegistries,
+  });
+  const standalone = selectApplication(chat, "none");
+  const worker = replay(standalone.selection);
+  const restored = replay(
+    selectApplication(worker, "chat", standalone.inactive).selection
+  );
+  expect(worker.plugins).toEqual([]);
+  expect(restored.plugins).toEqual(["feedback"]);
+  for (const project of [chat, worker, restored]) {
+    expect(resolveProject(project).capabilities.native).toEqual([
+      "@acme/analytics",
+    ]);
+    expect(project.eveRegistries).toEqual(eveRegistries);
+    expect(project.tools).toEqual([]);
+  }
 });
 test("a third starter resolves its Search variant and portable Image Viewer through Create and CLI", () => {
   // Isolate the generated-index fixture from other tests sharing Bun's module cache.

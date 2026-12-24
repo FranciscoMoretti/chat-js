@@ -1,8 +1,12 @@
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { assertItemDependencies } from "./dependency-contract";
+import { readSources } from "./scripts/discover";
+import {
+  assertItemDependencies,
+  versionedRegistryItem,
+} from "./dependency-contract";
 import { registryDescriptor } from "./descriptor";
 import path from "node:path";
-import { registry, selectors } from "./registry";
+import { registry, selectors, toolItems } from "./registry";
 import { spawn } from "bun";
 import { registryItemSchema, registrySchema } from "shadcn/schema";
 import { uiBases } from "./ui-bases";
@@ -61,13 +65,19 @@ const selectedItems = new Map(
   )
 );
 
-const portableItems = registry.items.flatMap((item) => {
-  const native = nativeRegistryItem(
-    item,
-    selectedItems.get(item.name)?.get("base") ?? new Map()
-  );
-  return native ? [native] : [];
-});
+const nativeGroups = await Promise.all(
+  toolItems.map(async (item) => {
+    if (!item.meta.chatjs.native) {
+      return [];
+    }
+    const sources = new Map(
+      await readSources(path.join(cwd, "src/tools", item.name, "src"))
+    );
+    const native = nativeRegistryItem(item, sources);
+    return native ? [versionedRegistryItem(native)] : [];
+  })
+);
+const portableItems = nativeGroups.flat();
 
 await rm(path.join(cwd, "dist"), { force: true, recursive: true });
 await mkdir(path.join(cwd, "dist/source"), { recursive: true });

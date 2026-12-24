@@ -1,12 +1,12 @@
 import { rejects } from "node:assert/strict";
 import { describe, expect, it, mock } from "bun:test";
 
-import { LiteLLMGateway } from "./litellm/gateway";
-import { OpenAICompatibleGateway } from "./openai-compatible/gateway";
-import { OpenAIGateway } from "./openai/gateway";
-import { OpenRouterGateway } from "./openrouter/gateway";
-import { VercelGateway } from "./vercel/gateway";
-import { gatewayMetadata } from "./metadata";
+import { LiteLLMGateway } from "./litellm/src/gateway";
+import { OpenAICompatibleGateway } from "./openai-compatible/src/gateway";
+import { OpenAIGateway } from "./openai/src/gateway";
+import { OpenRouterGateway } from "./openrouter/src/gateway";
+import { VercelGateway } from "./vercel/src/gateway";
+import { builtInGateways } from "./catalog";
 import registryPackage from "../../package.json";
 
 const OPTIONS_PARAMETER_INDEX = 0;
@@ -21,7 +21,7 @@ type GatewayInstance =
   | InstanceType<typeof VercelGateway>;
 
 const adapters: readonly Readonly<{
-  name: keyof typeof gatewayMetadata;
+  name: GatewayInstance["type"];
   create: (options: AdapterOptions) => GatewayInstance;
   env: Readonly<Record<string, string>>;
   createImageModel: (
@@ -109,9 +109,21 @@ describe.each(adapters)("$name gateway contract", (adapter) => {
     expect(gateway.type).toBe(adapter.name);
     expect(gateway.createImageModel !== null).toBe(adapter.image);
     expect(gateway.createVideoModel !== null).toBe(adapter.video);
-    expect(adapter.video).toBe(gatewayMetadata[adapter.name].supportsVideo);
-    const { dependency, version } = gatewayMetadata[adapter.name];
-    expect(registryPackage.devDependencies[dependency]).toBe(version);
+    const item = builtInGateways.find(
+      (candidate) => candidate.meta.chatjs.id === adapter.name
+    );
+    expect(item?.meta.chatjs.capabilities).toEqual({
+      image: adapter.image,
+      video: adapter.video,
+    });
+    const versions = Object.entries(registryPackage.devDependencies).map(
+      ([name, version]) => `${name}@${version}`
+    );
+    for (const spec of item?.dependencies ?? []) {
+      if (spec.includes("@")) {
+        expect(versions).toContain(spec);
+      }
+    }
     expect(
       adapter.createLanguageModel({ env: adapter.env }).specificationVersion
     ).toBe("v4");

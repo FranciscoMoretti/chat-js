@@ -1,4 +1,5 @@
-import { desktopItem } from "../../../registry/src/plugins/desktop/manifest";
+import { pluginFixture } from "../../../registry/test/plugin";
+
 import { factoryProject } from "../../../registry/project-templates";
 import { expect, it, spyOn } from "bun:test";
 import { rejects } from "node:assert/strict";
@@ -14,6 +15,8 @@ import { eveDefaultToolIds } from "../../../registry/agent-configuration";
 import { agentPresetIds, agentPresets } from "../../../registry/agent-presets";
 import { DEFAULT_PRESET_CONFIG, encodePreset } from "shadcn/preset";
 import { ProviderRequirementError } from "#cli/utils/installation-requirements";
+
+const desktopItem = pluginFixture("desktop");
 
 const project = { projectName: "review-app", targetDir: "/unused/review-app" };
 

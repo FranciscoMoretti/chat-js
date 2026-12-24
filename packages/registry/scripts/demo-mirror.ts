@@ -1,4 +1,3 @@
-import { syncSourceIndex } from "./source-index";
 import { runDemoWorker } from "./demo-worker-process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -30,7 +29,10 @@ export const createDemoMirror = (): ReturnType<typeof createRegistryMirror> => {
     generator: {
       inputs: demoInputs,
       generate: async () => {
-        await syncSourceIndex();
+        await runDemoWorker(
+          [path.join(import.meta.dir, "source-index.ts")],
+          root
+        );
         const currentInputs = await inputs.snapshot();
         const changes = previousInputs
           ? changedInputs(previousInputs, currentInputs)

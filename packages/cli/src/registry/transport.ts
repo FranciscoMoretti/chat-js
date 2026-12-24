@@ -1,3 +1,4 @@
+import { requireSecure } from "../../../registry/registry-source";
 /** A process-local network policy around shadcn's native fetch calls.
  * shadcn still owns requests, authentication, redirects, caching and resolution.
  * Serialize operations so this temporary host policy cannot leak between calls.
@@ -5,22 +6,6 @@
 let pending: Promise<void> = Promise.resolve();
 const REDIRECT_STATUS_START = 300;
 const REDIRECT_STATUS_END = 400;
-export const requireSecure = (url: string, redirect = false): void => {
-  const parsed = new URL(url);
-  if (parsed.protocol === "https:") {
-    return;
-  }
-  if (
-    !redirect &&
-    parsed.protocol === "http:" &&
-    ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname)
-  ) {
-    return;
-  }
-  throw new Error(
-    "Registry requests must use HTTPS (HTTP is allowed only on loopback, without redirects)."
-  );
-};
 export const withRegistryTransport = async <Result>(
   operation: () => Promise<Result>
 ): Promise<Result> => {

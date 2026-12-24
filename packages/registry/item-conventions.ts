@@ -1,4 +1,9 @@
-import type { ToolDefinition } from "./metadata";
+import type { PluginDefinition, ToolDefinition } from "./metadata";
+import type { RegistryItem } from "shadcn/schema";
+import type { GatewayDefinition } from "./src/gateways/definition";
+import type { CreateIcon } from "./create-icons";
+import type { sandboxDefinitionSchema } from "./sandbox-definition";
+import type { z } from "zod";
 
 export const directories = {
   gateway: "gateways",
@@ -9,7 +14,7 @@ export const directories = {
 
 export const mapToolFiles = (id: string, files: readonly string[]) =>
   files.map((file) => ({
-    path: `src/tools/${id}/${file}`,
+    path: `src/tools/${id}/src/${file}`,
     target: file.startsWith("agent/")
       ? `~/${file}`
       : `~/chatjs/tools/${id}/${file}`,
@@ -77,8 +82,29 @@ export const providerFiles = (
     );
   }
   return files.map((file) => ({
-    path: `src/${directories[kind]}/${id}/${file}`,
+    path: `src/${directories[kind]}/${id}/src/${file}`,
     target: `~/${entry}/${file}`,
     type: "registry:file" as const,
   }));
+};
+
+interface Definitions {
+  gateway: GatewayDefinition;
+  sandbox: z.infer<typeof sandboxDefinitionSchema>;
+  plugin: PluginDefinition;
+  tool: ToolDefinition;
+}
+export type CatalogItem<K extends keyof Definitions> = Omit<
+  RegistryItem,
+  "files" | "meta"
+> & {
+  type: "registry:item";
+  files: { path: string; target: string; type: "registry:file" }[];
+  title: string;
+  meta: {
+    icon?: CreateIcon;
+    preview?: "sample" | "installed" | "guest";
+    boardPreview?: string;
+    chatjs: Definitions[K];
+  };
 };

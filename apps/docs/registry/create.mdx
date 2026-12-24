@@ -36,7 +36,9 @@ The word counter has two authored files. Edit `tools/text-stats/item.ts` to desc
 
 Omitting the ID uses your registry name. Use distinct published names. Providers add a `-gateway` or `-sandbox` suffix. For file storage, implement a [Files SDK provider](/storage/build).
 
-Keep only distributable source under each `src/`. The builder includes TypeScript, JavaScript, TSX, JSX, CSS and JSON, skipping hidden paths, dependencies and test, spec or visual test modules. Keep credentials outside the source tree. The CLI executes **local** `item.ts` modules during validation and builds. Run it only in a trusted checkout.
+The CLI loads **local** `item.ts` modules during validation and builds. Only run these commands in a trusted checkout. Create reads published JSON and never executes a publisher’s modules. You can also [publish standard shadcn JSON](/registry/manual) with your own tools. A native EVE integration can target `agent/` directly without a ChatJS descriptor.
+
+Keep only distributable files under each `src/`. The builder includes TypeScript, JavaScript, TSX, JSX, CSS, JSON and a root README. It skips hidden and private paths, dependencies, fixtures, tests, stories and platform variants. Keep credentials outside the source tree.
 
 ## Test the word counter
 

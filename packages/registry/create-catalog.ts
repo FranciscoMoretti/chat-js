@@ -19,7 +19,7 @@ import {
   storageOptionsSchema,
 } from "./installation";
 import type { InstallationSelection } from "./installation";
-import type { GatewayType } from "./src/gateways/metadata";
+
 import type { SupportedStorageId } from "./src/storage/providers";
 import type { InstallationCatalogItem } from "./installation-catalog";
 import type { CreateIcon } from "./create-icons";
@@ -121,7 +121,7 @@ export const createCatalog = {
     source: "gateway",
     description: "Choose how your app connects to AI models.",
     help: "Choose a model gateway by name, registry URL or local JSON path.",
-    defaultValue: "vercel" satisfies GatewayType,
+    defaultValue: "vercel",
     icon: "cpu",
     ...bind("gateway", registryAddressSchema),
   },

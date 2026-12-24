@@ -1,6 +1,7 @@
 {
   "agentCategory": "tool",
   "requiresChatJS": true,
+  "channelSupport": { "web": "supported", "slack": "unverified" },
   "config": { "key": "image" },
   "envRequirements": [],
   "id": "generate-image",
@@ -20,6 +21,5 @@
       "toolExport": "generateImageTool"
     }
   ],
-  "contractVersion": 1,
-  "channelSupport": { "web": "supported", "slack": "unverified" }
+  "contractVersion": 1
 }

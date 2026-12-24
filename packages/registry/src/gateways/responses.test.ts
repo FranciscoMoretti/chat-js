@@ -1,10 +1,10 @@
 import { rejects } from "node:assert/strict";
 import { expect, mock, test } from "bun:test";
 
-import { OpenAICompatibleGateway } from "./openai-compatible/gateway";
-import { LiteLLMGateway } from "./litellm/gateway";
-import { OpenAIGateway } from "./openai/gateway";
-import { OpenRouterGateway } from "./openrouter/gateway";
+import { OpenAICompatibleGateway } from "./openai-compatible/src/gateway";
+import { LiteLLMGateway } from "./litellm/src/gateway";
+import { OpenAIGateway } from "./openai/src/gateway";
+import { OpenRouterGateway } from "./openrouter/src/gateway";
 
 const adapters = [OpenAIGateway, OpenAICompatibleGateway, OpenRouterGateway];
 

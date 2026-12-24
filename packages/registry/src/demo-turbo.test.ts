@@ -158,7 +158,7 @@ test("demo check hashes every owned copy and never restores app files; sync is u
   expect(unit.dependencies).toContain("@chat-js/registry#demo:check");
 });
 test.each([
-  ["packages/registry/src/tools/attach-workspace-file/tool.ts", true],
+  ["packages/registry/src/tools/attach-workspace-file/src/tool.ts", true],
   ["packages/registry/registry.ts", true],
   ["packages/hosting/runtime/readiness.ts", true],
   ["packages/observability/pino/logger.ts", true],
@@ -225,7 +225,7 @@ const verifyAffectedExecution = async (base: string): Promise<void> => {
   ).toHaveLength(EXPECTED_DEMO_CHECK_TASKS);
 };
 test.each([
-  "packages/registry/src/tools/attach-workspace-file/tool.ts",
+  "packages/registry/src/tools/attach-workspace-file/src/tool.ts",
   "apps/chat/chatjs/tools/attach-workspace-file/tool.ts",
 ])(
   "CI affected query and execution select demo checking for %s",

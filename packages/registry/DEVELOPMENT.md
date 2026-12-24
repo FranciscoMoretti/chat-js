@@ -13,9 +13,10 @@ Installed registry files in **our reference app** are disposable generated outpu
 
 ## Sources and ownership
 
-- Plugin implementation: `packages/registry/src/plugins/<id>/src/`; framework adapters: the adjacent `adapters/` directory.
-- Registry manifests declare dependencies, capabilities and retained schemas. The registry discovers implementation files under `src/` and maps `adapters/` relative to the app root.
-- Tools and providers: their canonical files under `packages/registry/src`.
+- Plugin implementation: `packages/registry/src/plugins/<id>/src/`; framework adapters: `src/adapters/` inside each plugin.
+- Each `item.ts` declares dependencies, capabilities and retained schemas. The registry discovers implementation files under `src/` and maps `adapters/` relative to the app root.
+- Tools, gateways and sandboxes follow the same `item.ts` and `src/` layout. Storage providers come from the Files SDK.
+- Declare shared source bundles in [shared-items.ts](shared-items.ts). These are ordinary shadcn dependencies with no ChatJS runtime contract. Install them through `registryDependencies` only when a consumer needs them.
 - Chat selection lives in `demoInstallation` in `packages/registry/installation.ts`. The [Board reference app](../../apps/board/README.md) has its own selection in `scripts/sync-web-app.ts`.
 - The shared Next host is assembled by [nextHost](../web/next-host.ts) from `packages/{ui,web,agent,hosting}/next/` and `packages/hosting/runtime/`. Runtime files mount under `lib/` and use relative imports. The web adapter owns the health route. Other sources use install-relative paths. Each path must have one owner. The web apps supply their own database schema and worker adapters. The Chat mirror tracks their installed copies. Board generates its own ignored copies on startup.
 - Each web starter declares its capabilities in `apps/<id>/application.mts`. Template sync discovers these declarations before loading the browser registry. The CLI bundles the corresponding installers separately.
@@ -69,14 +70,14 @@ The CLI checks static imports when removing a plugin. It retires an unchanged fi
 
 ### Support multiple apps in one plugin
 
-Follow [Build a plugin](../../apps/docs/plugins/build.mdx) for the public contract. Start with the usual `src/` and `adapters/` directories.
+Follow [Build a plugin](../../apps/docs/plugins/build.mdx) for the public contract. Start with the usual `src/` and `src/adapters/` directories.
 
-When the same entry can run across apps, use a shared capability. For example, [Image Viewer](src/plugins/image-viewer/manifest.ts) declares `requiresCapabilities: ["file-viewer-actions"]`. Each supporting starter lists that capability under `plugins.capabilities` in `application.mts` and renders [FileViewerActions](../ui/next/integrations/files/slots.tsx) with its authorized URL. One manifest and one binding work across apps. Keep optional controls in registry dependencies such as `@chatjs/viewer-action`. Test adding and removing the plugin in each starter. A descriptor can require both an app and capabilities. Both constraints must match.
+When the same entry can run across apps, use a shared capability. For example, [Image Viewer](src/plugins/image-viewer/item.ts) declares `requiresCapabilities: ["file-viewer-actions"]`. Each supporting starter lists that capability under `plugins.capabilities` in `application.mts` and renders [FileViewerActions](../ui/next/integrations/files/slots.tsx) with its authorized URL. One manifest and one binding work across apps. Keep optional controls in registry dependencies such as `@chatjs/viewer-action`. Test adding and removing the plugin in each starter. A descriptor can require both an app and capabilities. Both constraints must match.
 
 Split out an integration when a second app needs different slots, queries or navigation.
 
 - Keep one plugin directory and one public ID. Put differences under `apps/<app>/`, using the application ID. The source index includes common files and the selected integration. Both install under `chatjs/plugins/<id>/`. An `adapters/` directory at either level maps to the app root. Duplicate destinations fail during catalog generation.
-- Declare one `definePluginItem` per app in the same [manifest](src/plugins/search/manifest.ts). Pass the same `name` and a different `app` to each. List only the dependencies and schemas each consumes. Register the items in [the catalog](src/plugins/catalog.ts). The build emits `<id>-<app>` for each integration and a metadata-only `<id>` item with the same [public selector](../../apps/docs/plugins/build.mdx) external authors publish. The CLI reads `meta.chatjs.apps` and resolves a sibling item by application ID before installation. Use the plugin ID for registration and the concrete name for registry files.
+- Default-export an array of `definePluginItem` calls from [item.ts](src/plugins/search/item.ts). Use the same `id` and a different `requiresApp` for each. Declare only the dependencies and schemas each app consumes. Both builds emit `<id>-<app>` and a metadata-only [selector](../../apps/docs/plugins/build.mdx) for `<id>`.
 - Use ordinary props and callbacks for app data. Search shares [one hook](src/ui/search/use-search.ts) through `@chatjs/search-core`. Board maps its existing thread API to pages. Chat contributes an index and a router. Neither starter needs Search code to render an empty slot.
 - Run `bun demo:sync`, the other starter's `host:sync`, and `bun run --cwd apps/site sync:create`. Check empty and isolated installs, data access, selection, and removal with the packed CLI. Run `bun architecture:inventory --check` to catch private imports.
 
@@ -106,9 +107,11 @@ Run `bun run --cwd apps/site sync:create` after `bun demo:sync` when adding UI e
 
 ## File discovery
 
-Add a plugin under `src/plugins/<id>/`, declare its manifest and register it in the catalog. Put ordinary TypeScript, JavaScript and CSS under `src/`. Keep routes and EVE files under `adapters/`. Test files, fixtures, private directories, platform variants and visuals stay out of the default payload. The CLI discovers only exact entry filenames at each installed plugin root. Sync with `bun demo:sync` and commit `src/source-files.generated.json` alongside the reference mirror. The registry build and dev watcher refresh the same index. The browser reads static data.
+Use the [public authoring helpers](authoring.ts) in `src/{gateways,tools,sandboxes,plugins}/<id>/item.ts`. Put installable code in the adjacent `src/` directory. Plugin variants may also supply `apps/<app>/`. Only local builds load declarations. The CLI and the built-in registry share [discovery](scripts/discover.ts) and [compilation](scripts/compile.ts). Publish compatible shadcn JSON directly if you use another authoring tool.
 
-For a single tool such as `generate-image`, `tool.ts` exports `generateImageTool`, `renderer.tsx` exports `GenerateImageRenderer`, and an optional `availability.ts` exports `generateImageAvailability`. Use `configuration-schema.ts` for `configSchema` and `composer.json` for the menu label and icon. Multi-tool bundles specify export mappings explicitly. Native EVE workflow files stay under `agent/`.
+Run `bun demo:sync` after a change. Commit each generated `catalog.ts` and the reference mirror. The catalogs contain metadata and file targets. Create reads this static data and never runs external entries. `bun demo:check` detects stale catalogs. The packed CLI test rebuilds the built-ins outside this repo and compares the results.
+
+For a single tool such as `generate-image`, `tool.ts` exports `generateImageTool`, `renderer.tsx` exports `GenerateImageRenderer`, and an optional `availability.ts` exports `generateImageAvailability`. Use `configuration-schema.ts` for `configSchema` and the `composer` field in `item.ts` for the menu label and icon. Multi-tool bundles specify export mappings explicitly. Native EVE workflow files stay under `agent/`.
 
 Unit tests are repository-only by default. Chat opts individual unit tests into the scaffold in [chat-starter-tests.json](../cli/src/helpers/chat-starter-tests.json). Only include tests that work with a minimal installation.
 
@@ -223,22 +226,22 @@ The shared installation generator also drives [consumer installation validation]
 
 ## Native EVE capability packaging
 
-A capability has one implementation in `src/tools/<id>`. Its normal registry item includes the source and optional ChatJS application contributions. A portable capability also declares `meta.chatjs.native`:
+A standard EVE item needs only its native shadcn JSON. For a ChatJS tool that also distributes the same implementation to standalone workers, declare the native output in `src/tools/<id>/item.ts`. For example, [Deep Research](src/tools/deep-research/item.ts) uses the following option.
 
 ```ts
 native: {
-  files: ["tool.ts", "definition.ts", "schemas.ts"],
+  layout: "agent",
   dependencies: ["eve", "zod"],
 }
 ```
 
-The build derives `dist/r/eve/<id>.json` and `dist/r/eve/registry.json` from those same files. These are another distribution view of the same catalog IDs, not separately authored tools. Native implementation files land in `agent/lib/chatjs/<id>`; a generated default export in `agent/tools/<toolName>.ts` lets EVE discover each tool. Consumers can register the published `/eve/{name}.json` URL template with `eve registry add`, then use `eve add`. Publishing the package is required before those new endpoints exist remotely.
+The agent layout selects the files under `src/agent/` and preserves EVE paths. A sibling `*.native.ts` replaces its matching module only in the native payload. The tool layout selects explicit filenames and creates EVE tool entries. The package publishes `dist/r/eve/<id>.json` in its dedicated EVE namespace. The standalone registry builder puts the native sibling at `public/r/<id>-eve.json` alongside the app item in a single namespace.
 
 The native view excludes renderers, ChatJS descriptors, UI dependencies and ChatJS setup. Its dependency audit allows no inherited application packages or `@/` application imports. Missing declared files, undeclared package imports, and unsupported execution/accounting combinations fail the build. Adding a native declaration requires extending the standalone installer/compiler test; an item without one remains an application-dependent bundle.
 
 The shared descriptor already carries tool exports, workflow placement, provider slots, dependencies, environment requirements, gateway/storage/sandbox requirements, renderer exports and composer contributions. The packaging contract also includes:
 
-- `tools[].readOnly`: action classification used by the approval policy.
+- EVE owns tool execution and approvals.
 - `tools[].accounting`: `none` explicitly declares no per-call ChatJS tool charge; `unknown` records an unsettled provider cost; `{ costUsd }` declares a fixed application charge; `receipt` describes capabilities that already return application receipts. An omitted value is not a declaration that an arbitrary native tool is free.
 - `native`: the audited standalone source/dependency subset, when supported.
 - `channelSupport`: support in the complete ChatJS application. Curated tools currently support web; Slack remains unverified. Portable EVE installation alone does not certify a channel or a live provider.
@@ -251,9 +254,11 @@ Run `bun run test:native` under Node 24 to install the portable payloads through
 
 Dependency planning captures each complete registry payload with a SHA-256 digest. Installation feeds those payloads to the native shadcn installer through temporary local files, including the complete transitive graph. It does not fetch the source addresses again. Changed payloads and missing dependencies fail before installation.
 
-Fresh Bun creation writes `chatjs/agent-recipe.json`. Replay with `bunx chat-js@<recorded-version> create my-app --yes --recipe ./agent-recipe.json`. The recipe contains the initial public selection, appearance arguments, resolved capability source, native UI source, package manifest and Bun lockfile. It excludes environment files and credentials; do not put secrets in public configuration or instructions. Keep the recipe alongside the generated project. Recipe replay requires the recorded CLI version and Bun, restores the selected sources, and checks the frozen dependency lock. If a package is unavailable, generation fails instead of upgrading it.
+Bun creation writes `chatjs/agent-recipe.json`. Keep the recipe with the generated project. Use the same CLI build to [replay a recipe](../../apps/docs/cli/create.mdx). The version 2 format checks CLI and registry package versions. A local build can share both versions with a published release, so keep the original executable for development recipes.
 
-The recipe is a starting point, not an export of developer edits. `sync` never rewrites it or authored configuration. Change builder choices and generate a new recipe for an upgrade. Credentials, provisioning, connections and live verification remain separate local setup steps. Recipes are currently emitted by Bun creation; other package managers still support ordinary generation without recipe replay.
+Replay restores the initial selection, appearance arguments, resolved registry payloads, native UI source, captured EVE worker files, environment template, package manifest and Bun lockfile. The frozen install fails if a dependency is unavailable. Keep secrets out of public source and configuration.
+
+`sync` leaves recipes and authored configuration untouched. Generate a fresh recipe to upgrade. Credentials, provider setup and developer edits stay local. Other package managers support ordinary generation without recipe replay.
 
 ## Configuration readiness
 

@@ -3,10 +3,7 @@ import type { WebApplicationId } from "../../../registry/applications";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import {
-  researchAgentDirectories,
-  researchAgentFiles,
-} from "../../../registry/src/tools/research";
+import { toolItems } from "../../../registry/src/tools/catalog";
 import { isJsonObject } from "./json-object";
 
 // Keep tests, their fixtures and runner configs together in the app's selection.
@@ -30,7 +27,11 @@ const REPOSITORY_ONLY_FILES = new Set([
   "components/github-link.tsx",
   "components/docs-link.tsx",
 
-  ...researchAgentFiles,
+  ...toolItems.flatMap((item) =>
+    item.files.flatMap(({ target }) =>
+      target?.startsWith("~/agent/") ? [target.slice(2)] : []
+    )
+  ),
   "scripts/db-branch-create.sh",
   "scripts/db-branch-delete.sh",
   "scripts/db-branch-use.sh",
@@ -56,10 +57,6 @@ const isRepositoryOnlyFile = (relativePath: string): boolean => {
     REPOSITORY_ONLY_FILES.has(file) ||
     ((unitTest.test(file) || testConfig.test(file)) &&
       !starterTests.has(file)) ||
-    researchAgentDirectories.some(
-      (directory): boolean =>
-        file === directory || file.startsWith(`${directory}/`)
-    ) ||
     file === "evals" ||
     file.startsWith("evals/") ||
     file === "app/(chat)/visual-fixtures" ||
