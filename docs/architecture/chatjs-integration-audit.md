@@ -29,7 +29,7 @@ The [local compiler](../../packages/registry/scripts/compile.ts) and [discovery 
 
 The [native fixture](../../packages/registry/test/native-eve.test.ts) installs a plain shadcn tool and standalone Deep Research into a clean EVE project and runs discovery, type checks and a build. [Create parity](../../scripts/create-parity.test.ts) exercises selection changes and the [packed CLI suite](../../packages/cli/test/gateway-selection.test.ts) covers Board replay, external gateway activation and the Coding preset. None of these checks need a paid model call.
 
-The ownership inventory found zero private imports, private symbols, unresolved files or stale exceptions across 1,375 Chat files and 408 Board files. This measures the statically visible dependencies in the two reference apps. It does not establish authorization or runtime correctness by itself.
+The ownership inventory found zero private imports, private symbols, unresolved files or stale exceptions across 1,377 Chat files and 432 Board files. This measures the statically visible dependencies in the two reference apps. It does not establish authorization or runtime correctness by itself.
 
 ## Dependency resolution and plugin imports
 

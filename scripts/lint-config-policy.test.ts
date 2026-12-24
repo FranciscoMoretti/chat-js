@@ -815,7 +815,10 @@ test.each(["oxlint.config.ts", "apps/chat/oxlint.config.ts"])(
       expect(actual.overrides.at(-1)).toMatchObject({
         files:
           source === "oxlint.config.ts"
-            ? boardToolFiles.map((file) => `apps/board/${file}`)
+            ? [
+                "packages/registry/src/tools/deep-research/src/agent/tools/deepResearch.ts",
+                ...boardToolFiles.map((file) => `apps/board/${file}`),
+              ]
             : toolFiles.slice(0, -1),
         rules: { "unicorn/filename-case": "allow" },
       });
