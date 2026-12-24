@@ -127,13 +127,16 @@ npx chat-js@beta create my-chat-app --yes
 
 **Replay a saved agent recipe**
 
-Creating an app with Bun writes `chatjs/agent-recipe.json`. Replay it with the CLI version recorded in its `generator` field. If the current beta generated your recipe, run this command from the parent directory of `my-chat-app`.
+Creating an app with Bun writes `chatjs/agent-recipe.json`. Use the same CLI build for both commands. For example, with `chat-js` installed locally, run these commands from the parent directory.
 
 ```bash
-bunx chat-js@beta create my-replay --recipe ./my-chat-app/chatjs/agent-recipe.json --yes
+bun run chat-js create my-chat-app --yes
+bun run chat-js create my-replay --recipe ./my-chat-app/chatjs/agent-recipe.json --yes
 ```
 
-The recipe supplies the installation and appearance choices. Version 2 captures the source EVE installs for explicitly selected tools. Use the original CLI for earlier recipes, or create a fresh project to adopt current defaults. Pass selection flags and shadcn appearance options only when creating a new recipe.
+The recipe supplies installation and appearance choices. Version 2 captures the source EVE installs for explicitly selected tools. The CLI checks the format and package versions before writing files.
+
+For a development build, keep the original executable. Its package versions can match a published release with different behavior. To replay a version 1 recipe, use the CLI that created it. To adopt current defaults, create a fresh project and pass your selection and appearance flags there.
 
 **Select a gateway**
 

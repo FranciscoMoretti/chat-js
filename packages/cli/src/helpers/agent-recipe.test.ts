@@ -46,9 +46,19 @@ test("recipes retain exact native source and reject changed payloads, missing lo
       ...recipe,
       selection: { ...recipe.selection, eve: ["tool/web_search"] },
     };
-    expect(() => parseAgentRecipe({ ...withSearch, version: 1 })).toThrow(
-      "CLI recorded in the recipe"
-    );
+    expect(() =>
+      parseAgentRecipe({
+        ...withSearch,
+        version: 1,
+        generator: "chat-js@1.0.0-beta.17",
+      })
+    ).toThrow("same CLI build");
+    expect(() =>
+      parseAgentRecipe({
+        ...recipe,
+        generator: { ...recipe.generator, registry: "0.0.0" },
+      })
+    ).toThrow("same CLI build");
     expect(() => parseAgentRecipe(withSearch)).toThrow(
       "missing its installed EVE source"
     );

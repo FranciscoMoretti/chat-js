@@ -254,9 +254,11 @@ Run `bun run test:native` under Node 24 to install the portable payloads through
 
 Dependency planning captures each complete registry payload with a SHA-256 digest. Installation feeds those payloads to the native shadcn installer through temporary local files, including the complete transitive graph. It does not fetch the source addresses again. Changed payloads and missing dependencies fail before installation.
 
-Fresh Bun creation writes `chatjs/agent-recipe.json`. Replay with `bunx chat-js@<recorded-version> create my-app --yes --recipe ./agent-recipe.json`. The recipe contains the initial public selection, appearance arguments, resolved capability source, native UI source, package manifest and Bun lockfile. It excludes environment files and credentials; do not put secrets in public configuration or instructions. Keep the recipe alongside the generated project. Recipe replay requires the recorded CLI version and Bun, restores the selected sources, and checks the frozen dependency lock. If a package is unavailable, generation fails instead of upgrading it.
+Bun creation writes `chatjs/agent-recipe.json`. Keep the recipe with the generated project. Use the same CLI build to [replay a recipe](../../apps/docs/cli/create.mdx). The version 2 format checks CLI and registry package versions. A local build can share both versions with a published release, so keep the original executable for development recipes.
 
-The recipe is a starting point, not an export of developer edits. `sync` never rewrites it or authored configuration. Change builder choices and generate a new recipe for an upgrade. Credentials, provisioning, connections and live verification remain separate local setup steps. Recipes are currently emitted by Bun creation; other package managers still support ordinary generation without recipe replay.
+Replay restores the initial selection, appearance arguments, resolved registry payloads, native UI source, captured EVE worker files, environment template, package manifest and Bun lockfile. The frozen install fails if a dependency is unavailable. Keep secrets out of public source and configuration.
+
+`sync` leaves recipes and authored configuration untouched. Generate a fresh recipe to upgrade. Credentials, provider setup and developer edits stay local. Other package managers support ordinary generation without recipe replay.
 
 ## Configuration readiness
 
