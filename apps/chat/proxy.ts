@@ -1,17 +1,12 @@
 import { NextResponse } from "next/server";
 
-import { auth } from "@/lib/auth";
+import { restrictedAccess } from "@/lib/access-config";
+import { getAppSession } from "@/lib/auth";
 import { authentication } from "@/integrations/auth/server";
 import { isPlaywrightTestEnvironment } from "@/lib/constants";
 
 const EVE_CHAT_PAGE = /^\/chat\/[^/]+$/u;
 const UNSAFE_RETURN_CHARACTER = /[\\\p{Cc}]/u;
-
-const isPublicApiRoute = (pathname: string): boolean =>
-  // Eve routes enforce their own gateway authentication in the worker.
-  pathname.startsWith("/eve/") ||
-  pathname.startsWith("/api/auth") ||
-  pathname.startsWith("/api/trpc");
 
 const isMetadataRoute = (pathname: string): boolean =>
   pathname === "/sitemap.xml" ||
@@ -94,8 +89,35 @@ export const proxy = async (
   const url = req.nextUrl;
   const { pathname } = url;
 
+  // An optional guest entry point or public transcript must not bypass a
+  // restricted installation. Machine callbacks authenticate independently.
   if (
-    isPublicApiRoute(pathname) ||
+    restrictedAccess &&
+    !isMetadataRoute(pathname) &&
+    !isAuthPage(pathname) &&
+    !authentication.isAuthRoute(url) &&
+    !pathname.startsWith("/api/auth/") &&
+    !pathname.startsWith("/api/cron/") &&
+    pathname !== "/api/health" &&
+    pathname !== "/api/dev-login" &&
+    !pathname.startsWith("/eve/")
+  ) {
+    const allowed = await getAppSession({ headers: req.headers });
+    if (!allowed) {
+      if (pathname.startsWith("/api/")) {
+        return new NextResponse(null, { status: 403 });
+      }
+      const login = new URL("/login", url);
+      if (pathname !== "/" || url.search) {
+        login.searchParams.set("returnTo", pathname + url.search);
+      }
+      return NextResponse.redirect(login);
+    }
+    return undefined;
+  }
+  if (
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/eve/") ||
     isMetadataRoute(pathname) ||
     isPlaywrightTestEnvironment
   ) {
@@ -103,7 +125,7 @@ export const proxy = async (
     return undefined;
   }
 
-  const session = await auth.api.getSession({ headers: req.headers });
+  const session = await getAppSession({ headers: req.headers });
   const isLoggedIn = Boolean(session?.user);
   const isPluginAuthRoute = authentication.isAuthRoute(url);
 
@@ -119,16 +141,19 @@ export const config = {
   matcher: [
     /*
      * Match all request paths except for the ones starting with:
-     * - api (API routes)
+     * - api, models and compare are matched explicitly above the asset filter
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico, opengraph-image (favicon and og image)
      * - manifest files (.json, .webmanifest)
      * - Images and other static assets (.svg, .png, .jpg, .jpeg, .gif, .webp, .ico)
-     * - models
-     * - compare
      * - docs (Blume documentation)
      */
+    "/api/:path*",
+    "/models/:path*",
+    "/compare/:path*",
+    "/share/:path*",
+    "/chat/:path*",
     "/((?!api|docs|_next/static|_next/image|favicon.ico|opengraph-image|manifest|models|compare|.*[.](?:svg|png|jpg|jpeg|gif|webp|ico|json|webmanifest)$).*)",
   ],
 };

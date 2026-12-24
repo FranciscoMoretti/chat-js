@@ -44,6 +44,11 @@ jobs:
           bun packages/cli/test/board/operations.ts
       - name: Local Board and EVE worker
         run: bun packages/cli/test/board/run.ts
+      - name: Private workspaces, invitations and EVE
+        run: bun packages/cli/test/board/private.ts
+      - name: Private workspaces on Postgres
+        if: github.event_name != 'pull_request'
+        run: bun packages/cli/test/board/private.ts --postgres
       - name: Board research reports
         run: bun packages/cli/test/board/research.ts
       - name: Board desktop

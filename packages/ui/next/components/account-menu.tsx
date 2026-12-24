@@ -50,7 +50,9 @@ export const AccountMenu = ({
   onThemeChange,
   onSignIn,
   onSignOut,
+  settingsHref = "/settings",
 }: {
+  readonly settingsHref?: "/settings" | `/settings?${string}`;
   readonly user: AccountUser | undefined;
   readonly isPending: boolean;
   readonly theme: string | undefined;
@@ -154,7 +156,7 @@ export const AccountMenu = ({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <MenuLink href="/settings">
+              <MenuLink href={settingsHref}>
                 <Settings className="mr-2 size-4" />
                 Settings
               </MenuLink>

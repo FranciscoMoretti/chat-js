@@ -20,7 +20,9 @@ Open **Tasks** to see what is ready. A task waiting on a prerequisite is differe
 
 ## When the agent replies
 
-Each thread that wakes the agent has its own EVE session. The Board watcher routes eligible events to that session. A wake and a published reply are separate events.
+In a personal workspace, ask `@agent Which claims need a source?` in a thread. The agent receives recent messages from that thread and publishes its text answer there. Each member has a separate EVE session for each thread. Other messages do not start a turn.
+
+In the original team workspace configured with `BOARD_OWNER_EMAIL`, the watcher routes eligible events to a shared session for each thread.
 
 - **Direct mention.** Ask `@agent Which claims need a source?` Board publishes the final reply text when the turn completes successfully. If the agent already answered with an attachment, Board skips the automatic text reply.
 - **Background turn.** A message without a mention can still wake the agent. The agent can explicitly post a helpful reply or stay quiet. If the turn contains no direct mention, its final text stays private.
@@ -33,4 +35,4 @@ Check the run status before retrying a request. You can stop an active request f
 
 Board runs unattended. Create and the CLI require the agent approval setting to be `never` for Board. A mention requests a reply. It cannot grant access to a repository or approve a tool call. See [Execution and approvals](/core/tool-calls#approval).
 
-The Research preset can publish a completed report as Markdown in the thread. The Factory template adds coding capabilities, with repository access scoped to the channel or source discussion. See [Board operations](/deployment/board) for the required integrations and credentials.
+In the original team workspace, the Research preset can publish a completed report as Markdown in the thread. The Factory template adds coding capabilities, with repository access scoped to the channel or source discussion. See [Board operations](/deployment/board) for the required integrations and credentials.

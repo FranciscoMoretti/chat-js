@@ -13,6 +13,22 @@ Outside development, the web starters can cache session data in a cookie for fiv
 
 The app still checks [conversation ownership](/core/chat#conversation-ownership) or [workspace membership](/core/board#workspace-membership). For temporary conversations without sign-in, see [Guest Chat](/plugins/guest-chat).
 
+## Restrict app access
+
+Pass `--restrict-access` when creating Chat or Board, or set `restrictedAccess` to `true` in `lib/access-config.ts`. The default is off. The web app and worker read this setting independently. Create offers **Restrict access** under **Setup → Authentication** once its selected CLI supports the setting.
+
+Keep the actual addresses in your server environment. For example, to admit employees and a contractor while excluding a former employee, set these values locally in `.env.local` and in your hosting environment.
+
+```dotenv
+AUTH_ALLOWED_DOMAINS=example.com
+AUTH_ALLOWED_EMAILS=alex@agency.example
+AUTH_BLOCKED_EMAILS=former@example.com
+```
+
+Use comma-separated values. An exact domain or individual address is enough. Domains exclude subdomains unless you list them separately. A blocked address always loses access. The sign-in provider must verify the email. If the lists are invalid or both allowed lists are empty, a restricted app denies access. Run `bun run check-env` before deploying.
+
+Restart or redeploy after changing the lists. Restricted apps check the current account against the policy on each authenticated request, including existing sessions. Restricted Chat requires sign-in for guest and shared pages. In Board, colleagues still get separate workspaces and must [invite each other](/core/board#workspace-membership) to collaborate. Removing app access leaves workspace memberships intact. Revoke membership separately if the user should stay out after regaining app access.
+
 ## Enabling Providers
 
 Update the `authentication` key in the existing default export of `app.config.ts`. Keep your other settings and the named `application` export.

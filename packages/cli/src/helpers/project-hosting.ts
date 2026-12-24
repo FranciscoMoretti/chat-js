@@ -13,10 +13,10 @@ const boardSetup = (plan: ReturnType<typeof resolveInfrastructure>) => {
   }
   return [
     "## Board workspace",
-    "Set BOARD_OWNER_EMAIL to your verified sign-in email. Generate separate BOARD_SECRET and BOARD_WORKER_SECRET values with `openssl rand -hex 32` for each. Keep secrets out of source control. Grant teammates access from Workspace settings.",
+    "Each verified account gets a private workspace. BOARD_OWNER_EMAIL is only needed for the original shared Board. Generate separate BOARD_SECRET and BOARD_WORKER_SECRET values with `openssl rand -hex 32` for each. Keep secrets out of source control. Invite teammates from Workspace settings and send the workspace link yourself. Board does not send email.",
     "Run `bun run setup` before `bun run dev`. The web app starts the EVE worker. Use the printed app URL for sign-in and keep the worker port private.",
     plan.app.backend === "managed" &&
-      "With BOARD_LOCAL=1, local messages and files stay in .board/. To try sample content, run `bun run board:seed` once from a second terminal while an empty local Board is running.",
+      "With BOARD_LOCAL=1, local messages and files stay in .board/. The optional `bun run board:seed` command targets only the original shared Board with BOARD_OWNER_EMAIL configured.",
     plan.selfHosted &&
       "For production set APP_URL to your HTTPS origin. Build with `bun run board:build` and serve with `bun run start`. Test /api/health and send an @agent mention. If tools need the default sandbox, provide Docker at build time and runtime.",
   ];
@@ -39,13 +39,15 @@ export const renderHostingGuide = (selection: InstallationSelection) => {
     plan.web
       ? "Copy .env.example to .env.local for local development. Configure the sign-in providers and generate separate authentication and worker secrets."
       : "Copy .env.example to .env for local development. Run agent:info to verify EVE discovery.",
+    selection.restrictAccess === true &&
+      "Set AUTH_ALLOWED_DOMAINS or AUTH_ALLOWED_EMAILS on the server before signing in. Use comma-separated exact domains or addresses. AUTH_BLOCKED_EMAILS overrides both lists. Run `bun run check-env` to check your settings.",
     ...boardSetup(plan),
     plan.database &&
       `## PostgreSQL · ${databaseChoices[plan.database].label}\n\n${databaseChoices[plan.database].note} Set ${persistentWorker ? "WORKFLOW_POSTGRES_URL" : "DATABASE_URL"} and run the ${persistentWorker ? "db:migrate" : "setup"} script before starting.`,
     board &&
       (board === "managed"
-        ? "Managed Board stores messages, tasks and files. PostgreSQL stores accounts, workspace settings and delivery receipts."
-        : "Board uses the board_data schema by default. Set BOARD_DATABASE_URL to use a separate database."),
+        ? "Managed Board stores messages, tasks and files. PostgreSQL stores accounts, workspace settings and delivery receipts. Review Vercel team access and native project grants separately from app membership."
+        : "Each personal workspace uses a separate PostgreSQL schema. Grant permission to create schemas and use a connection that honors search_path. Set BOARD_DATABASE_URL to use a separate database."),
     plan.storage !== undefined &&
       (plan.storage === "fs"
         ? "Mount a persistent private volume at CHATJS_FILES_DIR. Keep it outside the public directory and use a single server."
@@ -72,6 +74,12 @@ export const writeProjectHosting = async (
     throw new Error(plan.issues.join("\n"));
   }
   const persistentWorker = !plan.web && plan.workflows === "postgres";
+  if (selection.restrictAccess === true) {
+    await appendFile(
+      path.join(cwd, ".env.example"),
+      "\n# Set at least one comma-separated allowlist. Exact domains only, without @.\nAUTH_ALLOWED_DOMAINS=\nAUTH_ALLOWED_EMAILS=\n# Optional exclusions override both lists.\nAUTH_BLOCKED_EMAILS=\n"
+    );
+  }
   if (persistentWorker) {
     const file = path.join(cwd, "package.json");
     const pkg = parseJsonObject(

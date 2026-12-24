@@ -62,7 +62,8 @@ const install = async (
   plugins: readonly string[],
   postgres: boolean,
   eve: readonly string[],
-  desktop: boolean
+  desktop: boolean,
+  restrictAccess: boolean
 ) => {
   await run(registry, ["bun", "run", "build"]);
   await run(cli, ["bun", "run", "build"]);
@@ -86,6 +87,7 @@ const install = async (
       storage: { source: "fs" },
     }),
     agent: { defaultTools: false },
+    ...(restrictAccess && { restrictAccess: true }),
     ...(eve.length > 0 && { eve }),
     gateway: "openai-compatible",
     ...(desktop && { targets: ["electron"] }),
@@ -266,12 +268,16 @@ export interface InstalledBoard {
 export const withBoard = async (
   test: (board: InstalledBoard) => Promise<void>,
   {
+    personal = false,
+    restrictAccess = false,
     desktop = false,
     plugins = defaultPlugins(desktop),
     postgres = false,
     modelURL = "http://127.0.0.1:1/v1",
     eve = [],
   }: {
+    personal?: boolean;
+    restrictAccess?: boolean;
     desktop?: boolean;
     plugins?: readonly string[];
     postgres?: boolean;
@@ -297,7 +303,15 @@ export const withBoard = async (
     CHATJS_EVE_REGISTRY_URL: `${server.url}eve/{name}.json`,
   };
   try {
-    await install(root, registryEnv, plugins, postgres, eve, desktop);
+    await install(
+      root,
+      registryEnv,
+      plugins,
+      postgres,
+      eve,
+      desktop,
+      restrictAccess
+    );
     const pg = await database(root, base);
     try {
       const url = `http://${host}:${await freePort()}`;
@@ -313,8 +327,12 @@ export const withBoard = async (
         APP_URL: url,
         WORKER_PORT: String(await freePort()),
         BOARD_LOCAL: postgres ? "0" : "1",
-        BOARD_OWNER_EMAIL: "dev@localhost",
-        BOARD_MEMBER_EMAILS: "member@example.com",
+        ...(restrictAccess && {
+          AUTH_ALLOWED_DOMAINS: "company.example",
+          AUTH_ALLOWED_EMAILS: "alex@example.test",
+        }),
+        BOARD_OWNER_EMAIL: personal ? "" : "dev@localhost",
+        BOARD_MEMBER_EMAILS: personal ? "" : "member@example.com",
         AGENT_MODEL: "gpt-5-mini",
         OPENAI_COMPATIBLE_BASE_URL: modelURL,
         OPENAI_COMPATIBLE_API_KEY: "fixture",

@@ -1,6 +1,6 @@
 import type { ChannelsPage } from "@vercel/board";
 import { and, eq, inArray } from "drizzle-orm";
-import { channel } from "@/lib/project";
+import { prefixFor } from "./store";
 import { db } from "@/lib/db/client";
 import type { BoardAccess } from "./access";
 import { requestBoard } from "./board";
@@ -62,7 +62,7 @@ export const changeChannel = async (request: Request, member: BoardAccess) => {
   if (details && member.role !== "owner") {
     return error(403, "Only the workspace owner can edit channel details.");
   }
-  if (!path.startsWith(`${channel()}/`)) {
+  if (!path.startsWith(prefixFor(member.workspace.id))) {
     return error(404, "Channel not found.");
   }
   // A channel's path is its durable SDK identity. Display names never change grants or links.

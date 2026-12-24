@@ -1,6 +1,6 @@
 # Factory repository setup
 
-ChatJS signs people in. Set `BOARD_OWNER_EMAIL` to the owner's verified account email and `BOARD_MEMBER_EMAILS` to a comma-separated invitation list. The owner also has access to setup diagnostics. Use the same account providers and callbacks you configured in Create.
+Factory tools and integrations run only in the deployment’s original team workspace. Personal workspaces use a text-only agent. To enable the team workspace, set `BOARD_OWNER_EMAIL` to the owner's verified account email and `BOARD_MEMBER_EMAILS` to a comma-separated invitation list. The owner also has access to setup diagnostics. Use the same account providers and callbacks you configured in Create.
 
 ## Run on your own host
 

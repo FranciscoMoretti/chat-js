@@ -260,14 +260,21 @@ const verifyMembership = async (page: Page) => {
     const users =
       await sql`update "user" set email_verified = false where email = 'dev@localhost' returning id`;
     assert.equal(users.length, 1);
-    const denial = await page.goto(`${origin}/board`);
-    assert.equal(denial?.status(), 403);
+    await page.goto(`${origin}/board`);
+    await expect(
+      page.getByRole("heading", { name: "This workspace is private" })
+    ).toBeVisible({ timeout });
+    await expect(
+      page.getByText("Verify dev@localhost before opening Board.")
+    ).toBeVisible();
+    await expect(page.getByTestId("board")).toHaveCount(0);
     const denied = await page.request.get(`${origin}/api/workspace/board/me`, {
       headers: { "x-chatjs-board": "1" },
     });
     assert.equal(denied.status(), 403);
     await sql`update "user" set email_verified = true where email = 'dev@localhost'`;
     await page.goto(`${origin}/board`);
+    await expect(page.getByTestId("board")).toBeVisible({ timeout });
   } finally {
     await sql.end();
   }

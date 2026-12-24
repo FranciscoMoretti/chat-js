@@ -1,4 +1,5 @@
 "use client";
+import { workspaceUrl } from "@/lib/workspace/url";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -21,7 +22,7 @@ const requestVotes = async (
   options?: RequestInit
 ): Promise<Vote[]> => {
   const response = await fetch(
-    `/api/feedback?thread=${encodeURIComponent(id)}`,
+    workspaceUrl(`/api/feedback?thread=${encodeURIComponent(id)}`),
     options
   );
   if (!response.ok) {

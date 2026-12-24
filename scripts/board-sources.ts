@@ -34,6 +34,7 @@ const channelFiles = new Set([
   "lib/publish-answer.ts",
   "lib/publish-workflow.ts",
   "lib/publish-text.ts",
+  "lib/private-model.ts",
   "lib/vb-tool.ts",
   "tools/agent.ts",
   "tools/end_turn.ts",

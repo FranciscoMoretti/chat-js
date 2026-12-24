@@ -1,3 +1,28 @@
+// The original deployment has a single service identity. Only that workspace
+// can use the deployment watcher, native scheduler and connected services.
+export const legacyId = "legacy";
+export const workspaceCapabilities = (id: string) => {
+  const deployment = id === legacyId;
+  return {
+    personal: !deployment,
+    scheduling: deployment,
+    integrations: deployment,
+    watcher: deployment,
+  };
+};
+
+export interface Workspace {
+  id: string;
+  name: string;
+  image: string | null;
+  role: "owner" | "member";
+  capabilities: ReturnType<typeof workspaceCapabilities>;
+}
+
+// Preserve the unqualified keys of pre-workspace installations.
+export const workspaceKey = (id: string, key: string) =>
+  id === legacyId ? key : `${id}:${key}`;
+
 interface Account {
   email: string;
   emailVerified: boolean;
@@ -10,12 +35,7 @@ export const configuredMembers = (env = process.env) =>
 
 export const ownerEmail = (env = process.env) => {
   const configured = emailKey(env.BOARD_OWNER_EMAIL ?? "");
-  if (configured !== "") {
-    return configured;
-  }
-  return env.NODE_ENV === "development" && env.VERCEL !== "1"
-    ? "dev@localhost"
-    : undefined;
+  return configured || undefined;
 };
 
 // The deployment owner is the recovery account. An explicit revocation

@@ -1,6 +1,6 @@
 ---
 title: Board
-description: "Run one shared workspace where teammates and an EVE agent discuss files in channels, answer in threads and complete tasks."
+description: "Run private workspaces where teammates and an EVE agent discuss files in channels, answer in threads and complete tasks."
 ---
 
 Choose Board when a team needs to see the same discussions, files and tasks. For example, a writer can post a release draft, ask the agent to check the claims and assign a reviewer in the same thread. For individual conversation histories, choose [Chat](/core/chat).
@@ -15,7 +15,7 @@ cd my-board
 cp .env.example .env.local
 ```
 
-Use the generated checklist to configure your sign-in provider, model gateway, secrets and database. Set `BOARD_OWNER_EMAIL` to your verified sign-in email. Use different random values for each secret. Keep them out of source control.
+Use the generated checklist to configure your sign-in provider, model gateway, secrets and database. Use different random values for each secret. Keep them out of source control.
 
 | Board backend | Choose it when |
 | --- | --- |
@@ -29,13 +29,15 @@ bun run setup
 bun run dev
 ```
 
-Open the printed URL and sign in with the owner account.
+Open the printed URL and sign in with a verified email. Board creates one private workspace for your account with **general**, **engineering** and **design** channels. Returning to the app opens the same data.
 
 ## Workspace membership
 
-Board checks each signed-in user’s verified email against the workspace membership policy. The address in `BOARD_OWNER_EMAIL` identifies the owner. As the owner, open **Workspace settings**, grant access to a teammate’s verified email address and send them the workspace URL. Granting access does not send an email.
+Choose **Invite people**, enter a teammate’s exact email and click **Grant access**. Use **Copy workspace link** and send the link yourself. Board does not send an email. Only a verified account with that address can use the grant. Joining keeps your teammate’s personal workspace separate.
 
-You can also seed members with `BOARD_MEMBER_EMAILS`. Revoking a member’s access in the workspace overrides that list. Board checks the current session and membership on workspace requests, bypassing the sign-in cookie cache. A revoked member can remain signed in but can no longer open the workspace.
+For personal workspaces, Board uses Better Auth organizations. Your teammate opens the link and signs in with the invited address. Board accepts the invitation automatically and opens that workspace. New invitations expire after 48 hours. If one expires, grant access again. Once accepted, membership belongs to the account. An invitation cannot override [app access restrictions](/customization/authentication#restrict-app-access).
+
+Use the menu above Inbox to switch workspaces or open **Workspace settings**. In **Members**, the owner can revoke a grant. A revoked member can remain signed in and use their own workspace. See [Board operations](/deployment/board#upgrade-and-isolate-workspaces) to keep access to an existing deployment’s team workspace.
 
 Membership grants access to the shared channels. A [thread link](/core/board-threads) takes a member to a discussion without granting access to anyone else.
 
@@ -48,7 +50,9 @@ Create a channel for a release, post the draft and open a thread for the review.
 
 ## Work with the agent
 
-Each active thread has its own EVE session. Mention the agent to request a public reply. For other messages, the agent can [reply explicitly or stay quiet](/core/board-tasks#when-the-agent-replies).
+In a personal workspace, mention `@agent` in a post or reply for a text answer based on the recent thread. The reply is visible to members. Each participant’s EVE session is scoped to the workspace and thread. The agent cannot invoke deployment tools, external mirrors or repository credentials.
+
+The following options apply to the original deployment workspace configured with `BOARD_OWNER_EMAIL`. Its watcher can also [start a background turn](/core/board-tasks#when-the-agent-replies).
 
 - With the **Research** preset, completed reports appear as Markdown replies in the original thread. Members can read them without an artifact viewer.
 - **Factory** is an optional coding template for Board. Repository access depends on the repositories configured for the thread's channel. A GitHub discussion can only use its permitted source repository.

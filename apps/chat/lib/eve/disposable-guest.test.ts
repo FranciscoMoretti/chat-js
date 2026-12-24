@@ -13,12 +13,19 @@ vi.mock("./connection-env", () => ({
     EVE_GATEWAY_SECRET: "test-guest-signing-secret-at-least-32-characters",
   }),
 }));
+const config = vi.hoisted(() => ({ restrictAccess: false }));
+vi.mock("@/lib/access-config", () => ({
+  get restrictedAccess() {
+    return config.restrictAccess;
+  },
+}));
 const store = vi.hoisted(() => ({ read: vi.fn(), reserve: vi.fn() }));
 vi.mock("@/chatjs/plugins/guest-chat/guest-queries", () => ({
   readGuestRuntimePolicy: store.read,
   reserveGuestRuntimeMessage: store.reserve,
 }));
 beforeEach(() => {
+  config.restrictAccess = false;
   store.read.mockImplementation((id: string) => ({
     id,
     modelId: "openai/gpt-5-nano",
@@ -62,6 +69,22 @@ test("credentials are signed, expire, and cannot be edited to name another sessi
   expect(readGuestCredential(`${token}.extra`)).toBeNull();
   vi.setSystemTime(original.expiresAt);
   expect(readGuestCredential(token)).toBeNull();
+});
+
+test("turning on app restrictions retires outstanding guest access before another paid send", async () => {
+  const token = issueGuestCredential(claims());
+  const send = () =>
+    request(token, "session/session-owned", { message: "hello" });
+  expect(await authenticateDisposableGuest(send())).not.toBeNull();
+  store.reserve.mockClear();
+  config.restrictAccess = true;
+  expect(await authenticateDisposableGuest(send())).toBeNull();
+  expect(
+    await authenticateDisposableGuest(
+      request(token, "session/session-owned/stream")
+    )
+  ).toBeNull();
+  expect(store.reserve).not.toHaveBeenCalled();
 });
 
 test("every read, send, cancel and retirement is restricted to the signed session", async () => {
@@ -212,6 +235,7 @@ test("input limits and rate limiting deny execution at the shared channel", asyn
 });
 
 test("cleanup credentials work only for deleting sessions and cannot send messages", async () => {
+  config.restrictAccess = true;
   const identity = { ...claims(), purpose: "cleanup" as const };
   const token = issueGuestCredential(identity);
   expect(

@@ -1,3 +1,4 @@
+import { isDemoDeployment } from "../workspace/demo.ts";
 import { createBoardBackend } from "../../hosting/backend.ts";
 import { sync } from "./sync.ts";
 import { board } from "@vercel/board";
@@ -73,7 +74,9 @@ const options = {
     [WATCHER]: {
       tail: hears,
       run: async (context) => {
-        await wakeAgent(context, sendWake);
+        if (!isDemoDeployment()) {
+          await wakeAgent(context, sendWake);
+        }
       },
     },
   },

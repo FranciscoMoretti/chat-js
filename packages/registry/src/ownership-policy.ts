@@ -3,6 +3,7 @@ import type { RegistryItem } from "shadcn/schema";
 import type { OwnedFile } from "./file-ownership";
 
 export const boardContracts: Readonly<Record<string, readonly string[]>> = {
+  "lib/workspace/url.ts": ["workspaceUrl"],
   "lib/workspace/access.ts": ["authorizeBoard"],
   "lib/workspace/body.ts": ["readBoardJson"],
   "lib/workspace/thread.ts": ["readBoardThread"],
@@ -25,6 +26,7 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
   {
     "components/chat-loading-shell.tsx": ["ChatLoadingShell"],
     "lib/eve/local-deletion-available.ts": ["localCleanupAvailable"],
+    "lib/access-config.ts": ["restrictedAccess"],
     "lib/account-session.ts": ["getAccountUserId"],
     "lib/social-auth.ts": ["SocialAuthSignInOptions"],
     "lib/config-models.ts": [

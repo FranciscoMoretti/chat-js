@@ -1,3 +1,4 @@
+import { restrictedAccess } from "@/lib/access-config";
 import { defineScopedAuthenticator } from "@/chatjs/shared/chat/session-operations";
 import type { SessionOperation } from "@/chatjs/shared/chat/session-operations";
 import { GUEST_POLICY } from "@/chatjs/plugins/guest-chat/guest-policy";
@@ -73,6 +74,7 @@ export const authenticateDisposableGuest = defineScopedAuthenticator(
     const claims = readGuestCredential(credential);
     if (
       !claims ||
+      (restrictedAccess && claims.purpose !== "cleanup") ||
       (claims.purpose !== "cleanup" && claims.modelId !== GUEST_POLICY.modelId)
     ) {
       return null;

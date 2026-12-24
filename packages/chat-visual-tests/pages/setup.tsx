@@ -106,7 +106,7 @@ vi.mock("next/link", () => ({
 }));
 
 vi.mock("@/lib/auth", () => ({
-  auth: { api: { getSession: () => Promise.resolve(route.session) } },
+  getAppSession: () => Promise.resolve(route.session),
 }));
 
 vi.mock("@/lib/auth-client", () => ({

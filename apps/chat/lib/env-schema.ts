@@ -1,3 +1,4 @@
+import { accessEnvSchema } from "./app-access";
 import { databaseEnvSchema } from "./db/env-schema";
 import { eveEnvSchema } from "./eve/env-schema";
 import { playwrightDefault } from "./playwright-test-environment";
@@ -54,6 +55,7 @@ const serverEnvSchema = {
     .string()
     .optional()
     .describe("Vercel OAuth integration client secret"),
+  ...accessEnvSchema.shape,
   ...databaseEnvSchema.shape,
   ...eveEnvSchema.shape,
 };

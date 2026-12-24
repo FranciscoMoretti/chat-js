@@ -19,7 +19,7 @@ import { SessionProvider, SessionSeed } from "@/providers/session-provider";
 import { TRPCReactProvider } from "@/trpc/react";
 import { HydrateClient } from "@/trpc/server";
 
-import { auth } from "@/lib/auth";
+import { getAppSession } from "@/lib/auth";
 
 const ChatLayoutDynamic = async ({
   children,
@@ -33,7 +33,7 @@ const ChatLayoutDynamic = async ({
   ]);
   const session = isPlaywrightTestEnvironment
     ? null
-    : await auth.api.getSession({ headers: headersRes });
+    : await getAppSession({ headers: headersRes });
   const principal = isPlaywrightTestEnvironment
     ? null
     : await resolveEvePrincipal(headersRes);

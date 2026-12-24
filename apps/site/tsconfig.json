@@ -20,6 +20,7 @@
     "paths": {
       "@/*": ["./*", "../chat/*"],
       "@/integrations/board/slots": ["../board/integrations/board/slots.tsx"],
+      "@/lib/workspace/url": ["../board/lib/workspace/url.ts"],
       "@/components/board/*": ["../board/components/board/*"],
       "@/components/app-icons": [
         "./components/create-preview/application-icons.generated.tsx"

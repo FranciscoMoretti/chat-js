@@ -15,6 +15,8 @@ Use the existing EVE hooks, tools, and instruction adapters under `agent/`. Proj
 
 Declare a unique `sessionAuthenticator` in your plugin descriptor. Guest Chat uses `chatjs-disposable-guest`. Default-export a `SessionProfile` from `auth/session-profile.ts`, which must be safe to load in the native EVE graph. It contains `authenticator`, `authenticate(request)`, `resolveModel()`, and `instructions`. Shared `SessionAuthentication` and `SessionModel` types in `chatjs/core/session/contracts.ts` define the returned identity and model settings independently of account implementations. A profile resolves its own model without accepting an account model-selection argument.
 
+For a Chat profile that accepts anonymous users, read `restrictedAccess` from `@/lib/access-config` in both the session creation route and the worker authenticator. When enabled, decline anonymous access even for existing credentials. Keep separately authorized cleanup available.
+
 The channel composes installed authenticators. Model and instruction selection uses the persisted initiator's authenticator, never reconnect credentials or caller-supplied attributes. Unknown or removed profiles throw. Account hooks, tool execution, billing, and workspace access require the account authenticator explicitly. A profile does not grant those account capabilities.
 
 Authenticator names must be unique and cannot use the reserved account identity `chatjs-gateway`. Generated registration checks the runtime identity against the descriptor. Keep validation and bounds inside the profile, including at the provider call.

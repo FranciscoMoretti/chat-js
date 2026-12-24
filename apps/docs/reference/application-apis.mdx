@@ -9,7 +9,9 @@ Chat and Board expose different application APIs. Board has its own `integration
 
 Use [registry check with a target](/registry/create#check-an-installed-app) against each starter release you support. A type-only import can cross the client and server boundary. Keep database, credential, worker and accounting operations on the server.
 
-Call `authorizeBoard(request)` before reading any workspace data. Return a denial response unchanged. Pass the resulting member to `readBoardThread(member, rootId)`. Only the server can establish the member, current thread and agent identity. For a delayed write call `await member.revalidate()` and return any denial. Read the thread again to check the current revision. This check does not consume a second write allowance.
+On the client, pass same-origin API paths to `workspaceUrl(path)` to keep the current workspace in the URL. Use `member.workspace.id` for workspace-level data. For thread storage and caches, use `member.threadKey(rootId)` after validating the thread. It scopes the key to the current workspace and preserves the original deployment’s keys. Check `member.canGenerate` before starting optional AI generation. When it is false, skip generation and return the feature’s empty result.
+
+Call `authorizeBoard(request)` before reading any workspace data. Return a denial response unchanged. Pass the resulting member to `readBoardThread(member, rootId)`. Only the server can establish the member, current thread and agent identity. For delayed writes, read the thread again to check the current revision, then call `await member.revalidate()` immediately before writing and return any denial. This check does not consume a second write allowance.
 
 In Chat, use `ChatLoadingShell` as a Suspense fallback for conversation pages. The app owns the fallback layout. On the server, `localCleanupAvailable()` reports whether development cleanup can run with local app and workflow databases, a loopback worker and configured gateway credentials. Check it before starting a scheduler and again before each sweep. It grants no access to a session.
 
@@ -71,6 +73,12 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 | `@/lib/eve/tool-usage` | Chat tools | `executeWithToolUsage` |
 | `@/lib/eve/turn-tools` | Chat | `allowRemoteTools` |
 
+## Board client requests
+
+| Import from           | Starter | Named exports  |
+| --------------------- | ------- | -------------- |
+| `@/lib/workspace/url` | Board   | `workspaceUrl` |
+
 ## Board server access
 
 | Import from              | Starter | Named exports     |
@@ -83,6 +91,7 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 
 | Import from | Starter | Named exports |
 | --- | --- | --- |
+| `@/lib/access-config` | Chat and Board | `restrictedAccess` |
 | `@/lib/account-session` | Chat and Board | `getAccountUserId` |
 | `@/lib/agent-config` | Chat and Board | `agentConfig`, `agentModel` |
 | `@/lib/config-requirements` | Chat and Board | `EnvRequirement`, `getMissingRequirement`, `formatRequirementDescription`, `isRequirementSatisfied` |

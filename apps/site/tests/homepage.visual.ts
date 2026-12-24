@@ -31,6 +31,12 @@ await mkdir(output, { recursive: true });
 const browser = await chromium.launch();
 const errors: string[] = [];
 
+const expectBoardDemo = process.env.NEXT_PUBLIC_BOARD_DEMO_LIVE !== "0";
+const demoControl = (region: Locator | Page) =>
+  expectBoardDemo
+    ? region.getByRole("button", { name: "Demos", exact: true })
+    : region.getByRole("link", { name: /^Live demo/u });
+
 const checkNavigation = async (
   region: Locator,
   size: { width: number; height: number }
@@ -64,20 +70,48 @@ const checkNavigation = async (
   );
   const home = destinations.find((link) => link.name === "ChatJS home");
   const docs = destinations.find((link) => link.name === "Docs");
-  const demo = destinations.find(
-    (link) => link.name === "Live demo (opens in a new tab)"
-  );
+  const trigger = demoControl(region);
+  const demo = await trigger.evaluate((el) => ({
+    x: el.getBoundingClientRect().left,
+    right: el.getBoundingClientRect().right,
+  }));
   const create = destinations.find((link) => link.name === "Create");
   const newApp = destinations.find((link) => /^New\s*\+?$/u.test(link.name));
-  assert.ok(docs && demo && create && newApp, JSON.stringify(destinations));
+  assert.ok(docs && create && newApp, JSON.stringify(destinations));
   assert.equal(docs.href, "/docs");
-  assert.equal(demo.href, siteLinks.demo);
-  const demoLink = region.getByRole("link", {
-    name: "Live demo (opens in a new tab)",
-    exact: true,
-  });
-  assert.equal(await demoLink.getAttribute("target"), "_blank");
-  assert.ok(await demoLink.locator("svg").isVisible());
+  if (expectBoardDemo) {
+    await trigger.press("Enter");
+    const chat = region.getByRole("link", {
+      name: /^Chat .*Personal AI assistant/u,
+    });
+    const board = region.getByRole("link", {
+      name: /^Board .*Collaborative workspace/u,
+    });
+    await chat.waitFor();
+    assert.equal(await chat.getAttribute("href"), siteLinks.demo);
+    assert.equal(await board.getAttribute("href"), siteLinks.boardDemo);
+    assert.equal(await board.getAttribute("target"), "_blank");
+    assert.equal(await chat.getAttribute("target"), "_blank");
+    await trigger.press("Tab");
+    assert.ok(await chat.evaluate((el) => el === document.activeElement));
+    await chat.press("Tab");
+    assert.ok(await board.evaluate((el) => el === document.activeElement));
+    if (size.width === 390 || size.width === 1440) {
+      await region
+        .page()
+        .screenshot({ path: `${output}demos-${size.width}.png` });
+    }
+    await board.press("Escape");
+    assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+    assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+  } else {
+    assert.equal(await trigger.getAttribute("href"), siteLinks.demo);
+    assert.equal(await trigger.getAttribute("target"), "_blank");
+    assert.equal(
+      await region.getByRole("button", { name: "Demos" }).count(),
+      0
+    );
+  }
   assert.equal(create.href, "/create");
   assert.equal(newApp.href, create.href);
   const bounds = await region.getByRole("navigation").boundingBox();
@@ -379,9 +413,7 @@ try {
   await page.getByRole("banner").screenshot({
     path: `${output}canopy-header-logo-hover.png`,
   });
-  const demo = page.getByRole("link", {
-    name: "Live demo (opens in a new tab)",
-  });
+  const demo = demoControl(page);
   const restingBounds = await demo.boundingBox();
   await demo.hover();
   assert.ok(await demo.locator("svg").isVisible());

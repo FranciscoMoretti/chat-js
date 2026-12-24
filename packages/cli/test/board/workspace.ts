@@ -1,5 +1,7 @@
 import { expect } from "playwright/test";
+import type { Sql } from "postgres";
 import type { Page } from "playwright/test";
+import { z } from "zod";
 
 const subscribe = async (member: Page) => {
   const cookies = await member.context().cookies();
@@ -18,7 +20,7 @@ const subscribe = async (member: Page) => {
   return events;
 };
 
-export const verifyWorkspace = async (owner: Page, member: Page) => {
+export const verifyWorkspace = async (owner: Page, member: Page, db: Sql) => {
   const settings = "/api/workspace";
   const { origin } = new URL(owner.url());
   const headers = { origin };
@@ -79,9 +81,23 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
       path: `${capture}/workspace.png`,
       fullPage: true,
     });
+    const viewport = member.viewportSize();
     await member.setViewportSize({ width: 390, height: 844 });
     await member.screenshot({ path: `${capture}/member.png`, fullPage: true });
+    if (viewport) {
+      await member.setViewportSize(viewport);
+    }
   }
+  const scheduleHeaders = { origin, "x-chatjs-board": "1" };
+  const future = await member.request.post("/api/workspace/board/schedules", {
+    headers: scheduleHeaders,
+    data: {
+      channel: "workspace/docs",
+      text: "Must not survive revocation",
+      in: "1h",
+    },
+  });
+  expect(future.status(), await future.text()).toBe(201);
   const live = await subscribe(member);
   await owner
     .getByRole("listitem")
@@ -103,12 +119,7 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
   expect(post.ok()).toBe(true);
   const received = await live.text();
   expect(received).not.toContain("Private after revocation");
-  for (const path of [
-    settings,
-    "/settings",
-    "/board",
-    "/api/workspace/board/me",
-  ]) {
+  for (const path of [settings, "/api/workspace/board/me"]) {
     // Each request reuses the same previously authorized session.
     // oxlint-disable-next-line no-await-in-loop
     const access = await member.request.get(path, {
@@ -116,6 +127,36 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
     });
     expect(access.status(), path).toBe(403);
   }
+  await member.goto("/board?workspace=legacy");
+  await expect(member.getByText("This workspace is private")).toBeVisible();
+  await member.getByRole("link", { name: "My workspace" }).click();
+  await member.waitForURL((url) => {
+    const workspace = url.searchParams.get("workspace");
+    return url.pathname === "/board" && z.uuid().safeParse(workspace).success;
+  });
+  // The first visit provisions the private backend and hydrates the sidebar.
+  await expect(
+    member.getByRole("button", { name: "general", exact: true })
+  ).toBeVisible({ timeout: 15_000 });
+  // Restore the durable state left by an interrupted scheduler cancellation.
+  await db`UPDATE "BoardInvitation" SET "cleanupPending"=true WHERE email='member@example.com' AND NOT granted`;
+  await owner.reload();
+  const retry = owner.getByRole("button", { name: "Retry removal" });
+  await expect(retry).toBeVisible();
+  const early = await owner.request.post(settings, {
+    headers,
+    data: { action: "invite", email: "member@example.com" },
+  });
+  expect(early.status()).toBe(409);
+  if (capture !== undefined && capture !== "") {
+    await owner.screenshot({
+      path: `${capture}/retry-removal.png`,
+      fullPage: true,
+    });
+  }
+  await retry.click();
+  await owner.getByRole("button", { name: "Confirm removal" }).click();
+  await expect(retry).toHaveCount(0);
   await owner.getByLabel("Member email").fill("member@example.com");
   await owner.getByRole("button", { name: "Grant access" }).click();
   await expect(
@@ -123,4 +164,9 @@ export const verifyWorkspace = async (owner: Page, member: Page) => {
   ).toBeVisible();
   const restored = await member.request.get(settings);
   expect(restored.status()).toBe(200);
+  const remaining = await member.request.get("/api/workspace/board/schedules", {
+    headers: scheduleHeaders,
+  });
+  expect(remaining.status()).toBe(200);
+  expect(await remaining.text()).not.toContain("Must not survive revocation");
 };

@@ -8,12 +8,23 @@ import { SessionProvider } from "@/providers/session-provider";
 
 type InstalledBoardProps = Pick<
   ComponentProps<typeof Board>,
-  "initialLocation" | "channelPrefix" | "name" | "directUploads"
+  "menu" | "initialLocation" | "channelPrefix" | "name" | "directUploads"
 >;
 
 const SignedInBoard = (props: InstalledBoardProps) => {
   const account = useAccountControl();
-  return <Board {...props} account={account} userId={account.user?.id} />;
+  return (
+    <Board
+      {...props}
+      account={{
+        ...account,
+        settingsHref: props.menu
+          ? `/settings?workspace=${props.menu.active.id}`
+          : undefined,
+      }}
+      userId={account.user?.id}
+    />
+  );
 };
 
 export const InstalledBoard = (props: InstalledBoardProps) => (

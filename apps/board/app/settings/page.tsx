@@ -1,11 +1,10 @@
-import { headers } from "next/headers";
+import { pageWorkspace } from "@/lib/workspace/page";
+import { NoAccess } from "@/components/board/no-access";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+
 import { Suspense } from "react";
 import { ChevronLeft } from "@/components/app-icons";
-import { auth } from "@/lib/auth";
-import { config } from "@/lib/config";
-import { workspaceRole } from "@/lib/workspace/access";
+
 import { workspaceSettings } from "@/lib/workspace/settings";
 import { workerDependencies } from "@/lib/eve/worker-dependencies";
 import { checkReadiness } from "@/lib/readiness";
@@ -70,29 +69,43 @@ const OwnerHealth = async () => {
   );
 };
 
-const Settings = async () => {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-    query: { disableCookieCache: true },
-  });
-  const role = session && (await workspaceRole(session.user));
-  if (!session || !role) {
-    redirect("/");
+interface Props {
+  searchParams: Promise<{ workspace?: string | string[] }>;
+}
+const Settings = async ({ searchParams }: Props) => {
+  const query = await searchParams;
+  const { active, personal, account } = await pageWorkspace(query.workspace);
+  if (!active) {
+    return <NoAccess email={account.email} personal={personal?.id} />;
   }
   return (
     <>
+      <Link
+        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
+        href={{ pathname: "/board", query: { workspace: active.id } }}
+      >
+        <ChevronLeft className="size-4" /> {active.name}
+      </Link>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        Workspace settings
+      </h1>
       <p className="text-muted-foreground text-sm">
         All members can read and post in every workspace channel. Hiding a
-        channel changes only your sidebar. Inbox, follows and scheduled messages
-        are personal. Owners manage membership and shared channel details.{" "}
-        <Link href="/board/schedules?show=all" className="underline">
-          View scheduled message history
-        </Link>
+        channel changes only your sidebar. Inbox and follows are personal.
+        Owners manage membership and shared channel details.{" "}
+        {active.capabilities.scheduling && (
+          <Link
+            href={`/board/schedules?show=all&workspace=${active.id}`}
+            className="underline"
+          >
+            View scheduled message history
+          </Link>
+        )}
       </p>
       <BoardPlugins>
-        <WorkspaceForm initial={await workspaceSettings(session.user, role)} />
+        <WorkspaceForm initial={await workspaceSettings(account, active)} />
       </BoardPlugins>
-      {role === "owner" && (
+      {active.capabilities.integrations && active.role === "owner" && (
         <Suspense fallback={<p>Checking workspace health…</p>}>
           <OwnerHealth />
         </Suspense>
@@ -101,24 +114,15 @@ const Settings = async () => {
   );
 };
 
-export default function SettingsPage() {
+export default function SettingsPage(props: Props) {
   return (
     <main className="mx-auto max-w-2xl space-y-8 px-5 py-8 sm:py-14">
-      <Link
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
-        href="/"
-      >
-        <ChevronLeft className="size-4" /> {config.appName}
-      </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">
-        Workspace settings
-      </h1>
       <Suspense
         fallback={
           <p className="text-muted-foreground text-sm">Loading settings…</p>
         }
       >
-        <Settings />
+        <Settings {...props} />
       </Suspense>
     </main>
   );

@@ -1,3 +1,5 @@
+import { workspaceUrl } from "../../lib/workspace/url";
+
 export const taskStates = [
   "open",
   "claimed",
@@ -146,5 +148,5 @@ export const boardHref = (location: BoardLocation) => {
       add("item", location.item);
     }
   }
-  return path + (query.size ? `?${query.toString()}` : "");
+  return workspaceUrl(path + (query.size ? `?${query.toString()}` : ""));
 };

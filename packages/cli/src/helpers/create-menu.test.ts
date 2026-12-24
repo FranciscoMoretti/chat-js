@@ -435,6 +435,7 @@ it("replays an interactive live EVE item and sign-in selection through the same 
     "back",
     "setup",
     "auth",
+    "restricted",
     "back",
     "review",
     "create",
@@ -459,7 +460,7 @@ it("replays an interactive live EVE item and sign-in selection through the same 
       hint: "",
     });
     const command = selectionCommand("create").parse(
-      ["--eve-item", id, "--auth", "google"],
+      ["--eve-item", id, "--auth", "google", "--restrict-access"],
       { from: "user" }
     );
     expect(

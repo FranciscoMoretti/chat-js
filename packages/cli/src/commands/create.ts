@@ -371,6 +371,12 @@ const writeConfiguration = async (
       gateway: setup.gateway,
       gatewayDefaults: setup.gatewaySelection.definition.defaults,
     });
+    if (setup.plan.selection.restrictAccess === true) {
+      await writeFile(
+        path.join(project.targetDir, "lib/access-config.ts"),
+        "export const restrictedAccess = true;\n"
+      );
+    }
     await web.configure({
       cwd: project.targetDir,
       selection: setup.plan.selection,

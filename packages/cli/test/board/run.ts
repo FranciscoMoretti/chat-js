@@ -192,7 +192,7 @@ try {
         }
         await verifyChannels(page, member);
         await page.goto("/board");
-        await verifyWorkspace(page, member);
+        await verifyWorkspace(page, member, db);
         await verifyBoardLimits(page.request, db, board.url);
         await verifyRevokedUpload(member.request, db, board.url);
         revokeDuringGeneration = async () => {

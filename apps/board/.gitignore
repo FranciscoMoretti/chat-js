@@ -32,6 +32,8 @@
 /integrations/navigation.ts
 /integrations/providers/
 /integrations/tools/
+/lib/access-config.ts
+/lib/app-access.ts
 /lib/account-session.ts
 /lib/agent-config.ts
 /lib/ai-config.ts

@@ -1,6 +1,6 @@
 import { repoChannels } from "@/lib/board/channels";
 import { verifyVercelOidc } from "eve/channels/auth";
-import { auth } from "@/lib/auth";
+import { getAppSession } from "@/lib/auth";
 import { boardMembership } from "@/lib/workspace/policy";
 import { directGitHubConfig } from "@/hosting/direct-github";
 import { selfHostedBoard, verifyBoardWorker } from "@/lib/local-board";
@@ -14,7 +14,7 @@ export const GET = async (request: Request): Promise<Response> => {
   const credential =
     request.headers.get("authorization")?.match(/^Bearer (?<token>.+)$/iu)
       ?.groups?.token ?? null;
-  const session = await auth.api.getSession({
+  const session = await getAppSession({
     headers: request.headers,
     query: { disableCookieCache: true },
   });

@@ -3,18 +3,59 @@ import { NextRequest } from "next/server";
 
 import { proxy } from "./proxy";
 
-const mocks = vi.hoisted(() => ({ session: vi.fn(), isAuthRoute: vi.fn() }));
-vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.session } } }));
+const mocks = vi.hoisted(() => ({
+  restricted: false,
+  session: vi.fn(),
+  isAuthRoute: vi.fn(),
+}));
+vi.mock("@/lib/auth", () => ({
+  getAppSession: mocks.session,
+}));
+vi.mock("@/lib/access-config", () => ({
+  get restrictedAccess() {
+    return mocks.restricted;
+  },
+}));
 vi.mock("@/integrations/auth/server", () => ({
   authentication: { isAuthRoute: mocks.isAuthRoute },
 }));
 vi.mock("@/lib/constants", () => ({ isPlaywrightTestEnvironment: false }));
 
 beforeEach(() => {
+  mocks.restricted = false;
   mocks.session.mockClear();
   mocks.isAuthRoute.mockReset().mockReturnValue(false);
   mocks.session.mockResolvedValue(null);
 });
+
+it.each([
+  "/",
+  "/share/transcript",
+  "/chat/guest?view=models&thread=active",
+  "/api/eve-guest",
+  "/api/trpc/chat",
+])(
+  "requires an admitted session for %s on restricted installations",
+  async (path) => {
+    mocks.restricted = true;
+    const request = new NextRequest(`http://localhost${path}`);
+    const denied = await proxy(request);
+    if (path.startsWith("/api/")) {
+      expect(denied?.status).toBe(403);
+    } else {
+      const login = new URL(denied?.headers.get("location") ?? "");
+      expect(login.pathname).toBe("/login");
+      expect(login.searchParams.get("returnTo")).toBe(
+        path === "/" ? null : path
+      );
+      mocks.session.mockResolvedValue({ user: { id: "approved" } });
+      const resumed = await proxy(new NextRequest(login));
+      expect(resumed?.headers.get("location")).toBe(`http://localhost${path}`);
+    }
+    mocks.session.mockResolvedValue({ user: { id: "approved" } });
+    expect(await proxy(request)).toBeUndefined();
+  }
+);
 
 it("lets guest EVE conversations reach page-level ownership checks", async () => {
   expect(

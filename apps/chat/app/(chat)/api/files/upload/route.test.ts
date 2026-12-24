@@ -20,11 +20,7 @@ const mocks = vi.hoisted(() => ({ register: vi.fn(), upload: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: (): Headers => new Headers() }));
 
 vi.mock("@/lib/auth", () => ({
-  auth: {
-    api: {
-      getSession: (): { user: { id: string } } => ({ user: { id: "owner" } }),
-    },
-  },
+  getAppSession: () => ({ user: { id: "owner" } }),
 }));
 vi.mock("@/lib/config", () => ({
   config: {

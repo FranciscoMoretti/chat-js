@@ -75,6 +75,7 @@ export const BoardNotificationControls = defineSlot<{
 }>();
 
 export const BoardLiveEvents = defineSlot<{
+  readonly workspaceId: string;
   readonly userId: string;
   readonly actor: string;
   readonly subscribe: (

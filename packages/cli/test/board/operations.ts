@@ -9,7 +9,10 @@ import { expect } from "playwright/test";
 import { board } from "@vercel/board";
 import { postgres as boardPostgres } from "@vercel/board/backend-postgres";
 import postgres from "postgres";
-import { allowBoardWrite } from "../../../../apps/board/lib/workspace/rate-limit";
+import {
+  allowBoardWrite,
+  reserveDemoUsage,
+} from "../../../../apps/board/lib/workspace/rate-limit";
 import journal from "../../../../apps/board/lib/db/migrations/meta/_journal.json" with { type: "json" };
 import { createBoardStorage } from "../../../hosting/board/storage";
 import { run } from "../run-command";
@@ -26,17 +29,20 @@ const migrations = "lib/db/migrations";
 const channel = "workspace/docs";
 const payload = "Original attachment bytes";
 
-const migrate = async (url: string, baseline = false) => {
-  const dir = path.join(root, baseline ? "previous" : "current");
+const migrate = async (url: string, count?: number) => {
+  const dir = path.join(
+    root,
+    count === undefined ? "current" : `previous-${count}`
+  );
   const target = path.join(dir, migrations);
   await cp(path.join(app, migrations), target, { recursive: true });
-  if (baseline) {
+  if (count !== undefined) {
     // Reconstruct the previous release's migration list without modifying the app.
     await writeFile(
       path.join(target, "meta/_journal.json"),
       JSON.stringify({
         ...journal,
-        entries: journal.entries.slice(0, 2),
+        entries: journal.entries.slice(0, count),
       })
     );
   }
@@ -72,7 +78,7 @@ const workspace = (url: string, folder: string, schema = "board_data") => {
 };
 
 const prepare = async (url: string) => {
-  await migrate(url, true);
+  await migrate(url, 2);
   const sql = postgres(url);
   try {
     await sql`INSERT INTO "user" (id, name, email) VALUES ('a', 'Ada', 'ada@example.org'), ('b', 'Bob', 'bob@example.org')`;
@@ -156,6 +162,31 @@ const verifyBudget = async (url: string) => {
       [sql, peer].map(async (db) => await allowBoardWrite(db, "a", "change"))
     );
     assert.equal(writes.filter(Boolean).length, 1);
+    await sql`INSERT INTO "BoardAgentBudget" VALUES
+      ('minute:a', now() + interval '1 minute', 2),
+      ('day:b',now() + interval '1 day',25),
+      ('daily-cents',now() + interval '1 day',8)`;
+    const attempts = await Promise.allSettled(
+      [sql, peer].map(async (client) => {
+        await reserveDemoUsage(client, "a", 1, 10);
+      })
+    );
+    assert.equal(
+      attempts.filter((result) => result.status === "fulfilled").length,
+      1
+    );
+    await assert.rejects(reserveDemoUsage(sql, "b", 1, 10), /limit reached/u);
+    await assert.rejects(reserveDemoUsage(sql, "c", 2, 10), /limit reached/u);
+    await reserveDemoUsage(peer, "c", 1, 10);
+    await assert.rejects(reserveDemoUsage(peer, "d", 1, 10), /limit reached/u);
+    await assert.rejects(reserveDemoUsage(peer, "d", 1, 0), /disabled/u);
+    const totals = await sql<
+      { used: number }[]
+    >`SELECT used FROM "BoardAgentBudget" WHERE "key" IN ('minute:c','day:c')`;
+    assert.deepEqual(
+      totals.map((row) => row.used),
+      [1, 1]
+    );
     assert.equal(await allowBoardWrite(sql, "a", "change"), false);
     assert.equal(await allowBoardWrite(sql, "a", "upload"), true);
     assert.equal(await allowBoardWrite(peer, "b", "change"), true);
@@ -170,8 +201,34 @@ const verify = async (
   url: string,
   { message, file }: Awaited<ReturnType<typeof prepare>>
 ) => {
-  await migrate(url);
-  await migrate(url);
+  await migrate(url, 7);
+  const sql = postgres(url);
+  try {
+    await sql`UPDATE "user" SET email_verified=true`;
+    await sql`INSERT INTO "BoardWorkspace" (id,"ownerId",demo,initialized) VALUES ('00000000-0000-4000-8000-000000000001','a',true,true)`;
+    await sql`INSERT INTO "BoardGrant" ("workspaceId",email,granted) VALUES
+      ('00000000-0000-4000-8000-000000000001','bob@example.org',true),
+      ('00000000-0000-4000-8000-000000000001','pending@example.org',true),
+      ('00000000-0000-4000-8000-000000000001','removed@example.org',false)`;
+    await migrate(url);
+    await migrate(url);
+    assert.deepEqual(
+      [...(await sql`SELECT "userId",role FROM "member" ORDER BY "userId"`)],
+      [
+        { userId: "a", role: "owner" },
+        { userId: "b", role: "member" },
+      ]
+    );
+    assert.deepEqual(
+      [...(await sql`SELECT email,status FROM "invitation"`)],
+      [{ email: "pending@example.org", status: "pending" }]
+    );
+    const saved =
+      await sql`SELECT id FROM "BoardWorkspace" WHERE demo AND initialized`;
+    assert.equal(saved.length, 1);
+  } finally {
+    await sql.end();
+  }
   await verifyBudget(url);
   const { backend, client } = workspace(url, "restored-files");
   try {

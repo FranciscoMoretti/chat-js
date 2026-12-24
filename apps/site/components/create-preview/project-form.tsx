@@ -11,11 +11,9 @@ import { cn } from "cn";
 import { ChevronDown, MousePointer2 } from "lucide-react";
 import { decodePreset } from "shadcn/preset";
 import { copyToClipboardWithMeta } from "@/components/create-preview/copy-clipboard";
-import type { InstallationSelection } from "../../../../packages/registry/installation";
 import { databaseChoices } from "../../../../packages/registry/infrastructure";
 import { isUiBase } from "../../../../packages/registry/ui-bases";
-import { encodeAppPreset } from "../../../../packages/registry/app-preset";
-import { createCommand } from "@/components/create-model";
+import { commandPreset, createCommand } from "@/components/create-model";
 import { hostingChoices, interfaceLabel } from "@/components/create-interfaces";
 import { useInstallation } from "@/components/create-preview/installation-provider";
 import {
@@ -83,9 +81,6 @@ const formatCssVarsRule = (
     .map(([key, value]) => `  --${key}: ${value};`)
     .join("\n")}\n}`;
 
-const appPresetForSelection = (selection: InstallationSelection | null) =>
-  selection ? encodeAppPreset(selection) : null;
-
 type Appearance = ReturnType<typeof useDesignSystemSearchParams>[0];
 
 const themeCssFor = (params: Appearance): string => {
@@ -125,7 +120,7 @@ const useCreationOutput = (
   return {
     command,
     supported,
-    appPreset: command.length > 0 ? appPresetForSelection(installation) : null,
+    appPreset: command && installation ? commandPreset(installation) : null,
     appearancePreset: presetCode,
     themeCss: themeCssFor(params),
     warnings: issues,

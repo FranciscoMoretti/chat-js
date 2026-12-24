@@ -81,11 +81,6 @@ if (selfHostedBoard) {
       "Set different BOARD_SECRET and BOARD_WORKER_SECRET values, at least 32 characters each."
     );
   }
-  if (production && (process.env.BOARD_OWNER_EMAIL?.trim() ?? "") === "") {
-    throw new Error(
-      "Set BOARD_OWNER_EMAIL to the Board owner’s verified account email."
-    );
-  }
 }
 const localConnection =
   isLocalBoardServer(devEnv) && !selfHostedBoard

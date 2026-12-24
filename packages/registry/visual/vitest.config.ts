@@ -87,6 +87,9 @@ export default defineConfig({
           import.meta.url
         )
       ),
+      "@/lib/workspace": fileURLToPath(
+        new URL("../../../apps/board/lib/workspace", import.meta.url)
+      ),
       "@": fileURLToPath(new URL("../../../apps/chat", import.meta.url)),
       // Both capture workspaces render the app's opted-in query inspector.
       "@tanstack/react-query-devtools": path.dirname(

@@ -15,6 +15,9 @@ export const GET = async (request: Request) => {
   if (member instanceof Response) {
     return member;
   }
+  if (!member.workspace.capabilities.integrations) {
+    return Response.json([], { headers });
+  }
   const query = new URL(request.url).searchParams;
   const path = query.get("channel");
   const thread = query.get("thread");

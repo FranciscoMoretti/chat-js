@@ -676,6 +676,8 @@ it("creates a Board with Search and viewers and replays the worker and migration
   ).toBe(true);
 }, 300_000);
 
+// Keep one generated app across desktop packaging, plugin removals, reinstalls
+// and external extensions. Each command retains its own timeout.
 it("creates a Board and verifies plugin removal, reinstall and external extensions", async () => {
   const minimal = await createMinimalBoard("board-plugin-lifecycle");
   await verifyDesktopLifecycle(minimal, cliEntry);
@@ -798,7 +800,7 @@ it("creates a Board and verifies plugin removal, reinstall and external extensio
   await reinstallBoardPlugins(minimal, cliEntry);
   await run(minimal, ["bun", "run", "test:types"]);
   await verifyBoardExtensions(root, minimal, cliEntry);
-}, 300_000);
+}, 600_000);
 
 const gatewaySource = (gateway: string): string => {
   if (gateway === "acme") {

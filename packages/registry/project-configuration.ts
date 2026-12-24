@@ -69,6 +69,7 @@ export const inactiveSettingsSchema = z.strictObject({
   storage: fields.storage,
   sandbox: fields.sandbox,
   auth: fields.auth,
+  restrictAccess: fields.restrictAccess,
   targets: fields.targets,
   tools: fields.tools.optional(),
   workflows: hostingSchema.shape.workflows,
@@ -219,6 +220,18 @@ const hostingSettings = (
   };
 };
 
+const restoredTools = (
+  current: InstallationSelection,
+  inactive: InactiveSettings,
+  eve: string[]
+) =>
+  // A native capability added while away already supplies the tool.
+  current.tools.length
+    ? current.tools
+    : inactive.tools?.filter(
+        (tool) => !eve.includes(tool) && !eve.includes(`@chatjs/${tool}`)
+      );
+
 const webSettings = (
   current: InstallationSelection,
   app: App,
@@ -230,15 +243,11 @@ const webSettings = (
   const sandbox = current.sandbox ?? inactive.sandbox;
   const gateway = current.gateway ?? inactive.gateway;
   const auth = current.auth ?? inactive.auth;
+  const restrictAccess = current.restrictAccess ?? inactive.restrictAccess;
 
   const targets = current.targets ?? inactive.targets;
   const desktop = supportsDesktop(host);
-  // A native capability added while away already supplies the tool.
-  const tools = current.tools.length
-    ? current.tools
-    : inactive.tools?.filter(
-        (tool) => !eve.includes(tool) && !eve.includes(`@chatjs/${tool}`)
-      );
+  const tools = restoredTools(current, inactive, eve);
   return {
     selection: {
       tools: host.registryTools ? (tools ?? []) : [],
@@ -246,6 +255,7 @@ const webSettings = (
         ? (sandbox ?? defaults.sandbox)
         : undefined,
       gateway: host.web ? (gateway ?? defaults.gateway) : undefined,
+      restrictAccess: host.web ? restrictAccess : undefined,
       auth: host.web ? (auth ?? defaultAuthProviders) : undefined,
       targets: desktop ? targets : undefined,
     },
@@ -254,8 +264,8 @@ const webSettings = (
       sandbox: host.infrastructure.sandbox ? undefined : sandbox,
       targets: desktop ? undefined : targets,
       ...(host.web
-        ? { gateway: undefined, auth: undefined }
-        : { gateway, auth }),
+        ? { gateway: undefined, auth: undefined, restrictAccess: undefined }
+        : { gateway, auth, restrictAccess }),
     },
   };
 };

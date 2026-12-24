@@ -1,0 +1,1 @@
+ALTER TABLE "BoardInvitation" ADD COLUMN "cleanupPending" boolean DEFAULT false NOT NULL;

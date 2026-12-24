@@ -1,3 +1,4 @@
+import { restrictedAccessIssue } from "../create-model";
 import { modelIdIssue } from "../../../../packages/registry/agent-configuration";
 
 import { databaseChoices } from "../../../../packages/registry/infrastructure";
@@ -12,6 +13,7 @@ import type { resolveInstallationSelection } from "../../../../packages/registry
 // Presentation routing for the canonical installation resolver's messages.
 // This does not validate selections or change the CLI installation contract.
 export type SetupDestination =
+  | "authentication"
   | "gateway"
   | "model"
   | "storage"
@@ -21,6 +23,12 @@ export type SetupDestination =
 export type ConfigureSetup = (destination: SetupDestination) => void;
 
 export const setupAction = (issue: string) => {
+  if (issue === restrictedAccessIssue) {
+    return {
+      destination: "authentication",
+      label: "Review authentication",
+    } as const;
+  }
   if (issue === modelIdIssue) {
     return { destination: "model", label: "Edit model" } as const;
   }
@@ -124,6 +132,13 @@ export const setupRequirements = ({
       ],
     }
   );
+  if (selection.restrictAccess === true) {
+    requirements.push({
+      title: "Restricted access",
+      note: "Enter exact domains or individual addresses, separated by commas. Keep these lists on the server. AUTH_BLOCKED_EMAILS overrides both lists.",
+      variables: ["AUTH_ALLOWED_DOMAINS or AUTH_ALLOWED_EMAILS"],
+    });
+  }
   if (variables.length) {
     requirements.push({ title: "Provider credentials", variables });
   }

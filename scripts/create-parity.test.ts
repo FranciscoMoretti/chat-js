@@ -61,6 +61,7 @@ const settings = (selection: InstallationSelection) => {
     eveRegistries: selection.eveRegistries ?? {},
     registrySources: selection.registrySources ?? [],
     gateway: selection.gateway,
+    restrictAccess: selection.restrictAccess ?? false,
     auth: descriptor.web
       ? (selection.auth ?? defaultAuthProviders)
       : selection.auth,
@@ -83,6 +84,19 @@ const replay = (selection: InstallationSelection) => {
   expect(installed).toEqual(result.exportable);
   return installed;
 };
+
+for (const app of ["chat", "board"] as const) {
+  test(`restricted ${app} matches the CLI selection`, async () => {
+    const cli = await createSelectionFromFlags(process.cwd(), {
+      app,
+      restrictAccess: true,
+    });
+    const selected = selectApplication(startingInstallation, app).selection;
+    const exported = replay({ ...selected, restrictAccess: true });
+    expect(exported.restrictAccess).toBe(true);
+    expect(settings(exported)).toEqual(settings(cli));
+  });
+}
 
 for (const app of applicationIds) {
   for (const hosting of hostingTargets) {
@@ -290,6 +304,7 @@ test("a web round trip restores the registry, desktop and sign-in selections aft
   const project: InstallationSelection = {
     ...startingInstallation,
     auth: ["google"],
+    restrictAccess: true,
     targets: ["electron"],
     eve: ["@acme/lookup"],
     eveRegistries: { "@acme": "https://example.com/r/{name}.json" },
@@ -304,6 +319,7 @@ test("a web round trip restores the registry, desktop and sign-in selections aft
   const worker = selectApplication(project, "none");
   const exported = replay(worker.selection);
   expect(exported.auth).toBeUndefined();
+  expect(exported.restrictAccess).toBeUndefined();
   expect(exported.targets).toBeUndefined();
   const chat = selectApplication(
     { ...exported, channels: ["slack"] },

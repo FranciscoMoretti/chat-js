@@ -1,5 +1,7 @@
 "use client";
 
+import { workspaceKey } from "../../lib/workspace/policy";
+
 import {
   QueryClient,
   QueryClientProvider,
@@ -28,6 +30,7 @@ import { boardHref, boardLocation } from "./location";
 import type { BoardLocation, Navigate } from "./location";
 import { channelLabel } from "../../lib/workspace/channel";
 import { BoardLiveEvents, ThreadSearch } from "@/integrations/board/slots";
+import type { WorkspaceMenu } from "./workspace-switcher";
 import { BoardSidebar } from "./sidebar";
 import { BoardThread } from "./thread";
 import { ChannelDetails } from "./channel-details";
@@ -40,13 +43,27 @@ interface BoardProps {
   initialLocation: BoardLocation;
   navigationRef?: Ref<Navigate>;
   channelPrefix: string;
+  menu?: WorkspaceMenu;
   fixture?: BoardClient;
   directUploads?: boolean;
   userId?: string;
 }
 
+const sidebarLayout = (menu?: WorkspaceMenu) =>
+  menu
+    ? "h-dvh min-h-0 overflow-hidden [--sidebar-width:15rem]"
+    : "h-dvh min-h-0 overflow-hidden [--sidebar-width:13rem]";
+const draftActor = (actor: string | undefined, menu?: WorkspaceMenu) =>
+  actor !== undefined && menu ? workspaceKey(menu.active.id, actor) : actor;
+const liveScope = (menu?: WorkspaceMenu) => {
+  if (!menu) {
+    throw new Error("Live events require an active workspace.");
+  }
+  return menu.active.id;
+};
 const BoardPanel = ({
   board,
+  menu,
   name,
   account,
   initialLocation,
@@ -195,12 +212,10 @@ const BoardPanel = ({
     };
   }, [hasSearch, location, navigate]);
   return (
-    <SidebarProvider
-      className="h-dvh min-h-0 overflow-hidden [--sidebar-width:13rem]"
-      data-testid="board"
-    >
+    <SidebarProvider className={sidebarLayout(menu)} data-testid="board">
       {live.subscribe && userId !== undefined && data.me && (
         <BoardLiveEvents
+          workspaceId={liveScope(menu)}
           subscribe={live.subscribe}
           userId={userId}
           actor={data.me.actor}
@@ -209,6 +224,7 @@ const BoardPanel = ({
         />
       )}
       <BoardSidebar
+        menu={menu}
         board={board}
         refresh={refresh}
         onDetails={setDetailsPath}
@@ -248,7 +264,7 @@ const BoardPanel = ({
       />
       <BoardDrafts
         key={data.me?.actor}
-        actor={installed ? data.me?.actor : undefined}
+        actor={installed ? draftActor(data.me?.actor, menu) : undefined}
       >
         <SidebarInset className="min-h-0 min-w-0">
           <div className="bg-background flex h-full min-h-0 min-w-0 overflow-hidden">
@@ -357,7 +373,14 @@ export const Board = ({ fixture, directUploads, ...props }: BoardProps) => {
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
   );
   // oxlint-disable-next-line react/hook-use-state
-  const [board] = useState(() => fixture ?? makeBoardClient({ directUploads }));
+  const [board] = useState(
+    () =>
+      fixture ??
+      makeBoardClient({
+        directUploads,
+        canSchedule: props.menu?.active.capabilities.scheduling ?? true,
+      })
+  );
   return (
     <QueryClientProvider client={client}>
       <BoardPanel {...props} board={board} installed={fixture === undefined} />

@@ -41,6 +41,16 @@ Enable providers in `app.config.ts` under `authentication`. At least one must be
 
 See [authentication setup](/customization/authentication) for a complete configuration example and the callback URLs.
 
+### App access
+
+These server variables apply when you enable [Restrict access](/customization/authentication#restrict-app-access). Supply at least one allowed domain or address. Separate multiple entries with commas.
+
+| Variable | Description |
+| --- | --- |
+| `AUTH_ALLOWED_DOMAINS` | Exact verified email domains, such as `example.com`. Omit the @ sign and wildcards. |
+| `AUTH_ALLOWED_EMAILS` | Individual verified email addresses, including addresses outside the allowed domains. |
+| `AUTH_BLOCKED_EMAILS` | Addresses to deny even when an allowed domain or address matches. |
+
 ### GitHub OAuth
 
 | Variable             | Description                    |

@@ -20,5 +20,5 @@ export const readBoardThread = async (member: BoardAccess, rootId: string) => {
   ) {
     return new Response(null, { status: 404 });
   }
-  return { thread, agentActor: await agentActor() };
+  return { thread, agentActor: await agentActor(member.workspace.id) };
 };

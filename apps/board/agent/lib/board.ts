@@ -2,8 +2,16 @@ import { z } from "zod";
 
 const threadId = z.string().regex(/^(?:[1-9]\d*|msg_[a-zA-Z0-9_-]+)$/u);
 
+const destination = z.object({
+  workspace: z.uuid(),
+  userId: z.string().min(1),
+});
 export const wakeContext = z.object({
-  board: z.object({ thread: threadId, directMention: z.boolean().optional() }),
+  board: z.object({
+    thread: threadId,
+    destination: destination.optional(),
+    directMention: z.boolean().optional(),
+  }),
 });
 
 interface Identity {
@@ -18,7 +26,7 @@ interface Identity {
 export const boardRuntime = (identity: Identity) =>
   identity.authenticator === "oidc" && identity.principalType === "runtime";
 
-export const authenticatedBoardThread = (session: {
+export const deliveryThread = (session: {
   parent?: unknown;
   auth: { current: Identity | null; initiator: Identity | null };
 }): string | undefined => {
@@ -46,3 +54,37 @@ export const authenticatedBoardThread = (session: {
   }
   return undefined;
 };
+
+type BoardSession = Parameters<typeof deliveryThread>[0];
+export const privateDestination = (session: BoardSession) => {
+  const data = session.auth.current?.attributes;
+  if (data?.boardWorkspace === undefined) {
+    if (session.auth.initiator?.attributes.boardWorkspace !== undefined) {
+      throw new Error("Missing workspace identity.");
+    }
+    return null;
+  }
+  if (deliveryThread(session) === undefined) {
+    throw new Error("Invalid Board delivery.");
+  }
+  const first = session.auth.initiator?.attributes;
+  if (
+    first?.boardWorkspace !== undefined &&
+    (first.boardWorkspace !== data.boardWorkspace ||
+      first.boardUser !== data.boardUser)
+  ) {
+    throw new Error("Workspace identity changed.");
+  }
+  return destination.parse({
+    workspace: data.boardWorkspace,
+    userId: data.boardUser,
+  });
+};
+
+// Only the original, explicitly configured deployment Board can exercise
+// repository, sandbox, integration and unrestricted Board tooling.
+export const authenticatedBoardThread = (session: BoardSession) =>
+  session.auth.current?.attributes.boardWorkspace === undefined &&
+  session.auth.initiator?.attributes.boardWorkspace === undefined
+    ? deliveryThread(session)
+    : undefined;

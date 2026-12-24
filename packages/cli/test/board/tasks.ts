@@ -131,6 +131,7 @@ export const verifyTasks = async (owner: Page, member: Page) => {
   await open(owner, id);
   await expect(button(panel(owner), "Claim")).toHaveCount(0);
   await button(panel(member), "Claim").click();
+  await expect(button(panel(member), "Release")).toBeEnabled();
   const invalidClaim = await owner.request.post(
     `/api/workspace/board/tasks/${id}/complete`,
     {
@@ -140,7 +141,13 @@ export const verifyTasks = async (owner: Page, member: Page) => {
   );
   expect(invalidClaim.status()).toBe(403);
   await button(panel(member), "Release").click();
+  // A click in one tab does not wait for the mutation in the other.
+  // An owner's block must follow the member's confirmed release.
+  await expect(button(panel(member), "Claim")).toBeEnabled();
   await explain(owner, "Block", "Waiting for approval");
+  await expect(
+    panel(member).getByText("Waiting for approval", { exact: true })
+  ).toBeVisible();
   await expect(button(panel(member), "Claim")).toHaveCount(0);
   await button(panel(owner), "Unblock").click();
   await button(panel(member), "Claim").click();

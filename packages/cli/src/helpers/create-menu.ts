@@ -422,6 +422,20 @@ const editSetup = async (draft: Draft, cwd: string): Promise<void> => {
       );
     } else if (section === "auth") {
       draft.selection.auth = await promptAuth(draft.selection.auth, true);
+      const access = await choose(
+        "Who can use the app?",
+        [
+          { value: "open", label: "Anyone who signs in" },
+          {
+            value: "restricted",
+            label: "Approved domains or emails",
+            hint: "Configure the allowlist on the server.",
+          },
+        ],
+        draft.selection.restrictAccess === true ? "restricted" : "open"
+      );
+      draft.selection.restrictAccess =
+        access === "restricted" ? true : undefined;
     } else if (section === "database") {
       const database = await choose(
         "PostgreSQL provider",
@@ -572,7 +586,7 @@ const summarize = (
       `Agent       ${summarizeAgent(selection)} · ${gatewayName}`,
       `Setup       ${services.join(" · ")}`,
       `Platforms   ${selection.targets?.includes("electron") === true ? "Web and Electron" : "Web"}`,
-      `Sign-in     ${auth.join(", ")}`,
+      `Sign-in     ${auth.join(", ")}${selection.restrictAccess === true ? " (restricted)" : ""}`,
     ].join("\n")
   );
 };

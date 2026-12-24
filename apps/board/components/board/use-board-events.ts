@@ -1,4 +1,5 @@
 "use client";
+import { workspaceUrl } from "../../lib/workspace/url";
 
 import { useEffect, useState } from "react";
 import type { ComponentProps } from "react";
@@ -32,7 +33,7 @@ export const useBoardEvents = (installed: boolean) => {
         /* Fixture writes already refresh the Board. */
       };
     }
-    const events = new EventSource(`${boardApi}/events`);
+    const events = new EventSource(workspaceUrl(`${boardApi}/events`));
     const controller = new AbortController();
     const refreshOnEvent = boardRefresh(controller.signal, async () => {
       await cache.invalidateQueries({ queryKey: queryRoot });

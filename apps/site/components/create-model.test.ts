@@ -16,6 +16,30 @@ import {
 
 const board = selectApplication(startingInstallation, "board").selection;
 
+void test("Create never exports a restricted installation to an incompatible CLI", () => {
+  for (const selection of [startingInstallation, board]) {
+    assert.equal(
+      createCommand(DEFAULT_PRESET_CONFIG, "base", {
+        ...selection,
+        restrictAccess: false,
+      }),
+      createCommand(DEFAULT_PRESET_CONFIG, "base", selection)
+    );
+    const command = () =>
+      createCommand(DEFAULT_PRESET_CONFIG, "base", {
+        ...selection,
+        restrictAccess: true,
+      });
+    if (sitePackage.config.publishedCliSupportsRestrictedAccess) {
+      const code = command().split("--app-preset ")[1]?.split(" ")[0];
+      assert.ok(code);
+      assert.equal(decodeAppPreset(code).restrictAccess, true);
+    } else {
+      assert.throws(command, /cannot create a restricted app/u);
+    }
+  }
+});
+
 const gateways = [{ id: "vercel", title: "Vercel" }];
 const storage = [
   { id: "vercel-blob", title: "Blob" },

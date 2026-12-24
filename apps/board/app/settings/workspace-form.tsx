@@ -1,5 +1,7 @@
 "use client";
 
+import { workspaceCapabilities } from "@/lib/workspace/policy";
+
 import { useState, useTransition } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -19,8 +21,14 @@ const settingsSchema = z.object({
       tasks: z.boolean(),
     }),
   }),
+  workspaceId: z.string(),
   role: z.enum(["owner", "member"]),
-  invitations: z.array(z.string()),
+  invitations: z.array(
+    z.object({
+      email: z.string(),
+      status: z.enum(["member", "pending", "granted", "cleanup"]),
+    })
+  ),
 });
 
 const topics = [
@@ -30,22 +38,27 @@ const topics = [
 ] as const;
 
 const Members = ({
+  workspaceId,
   invitations,
   pending,
   save,
 }: {
-  invitations: string[];
+  workspaceId: string;
+  invitations: WorkspaceSettings["invitations"];
   pending: boolean;
   save: (change: { action: "invite" | "revoke"; email: string }) => void;
 }) => {
+  const [copyLink, setCopyLink] = useState<string>();
   const [confirm, setConfirm] = useState<string>();
   return (
-    <section className="space-y-4 border-t pt-6">
+    <section id="members" className="space-y-4 border-t pt-6">
       <div className="space-y-1">
         <h2 className="font-semibold">Members</h2>
         <p className="text-muted-foreground text-sm">
-          Grant access to every channel. Share the Board address with each
-          person. They must sign in with the verified email you add here.
+          Share the link yourself. Board won’t send an email. Teammates must
+          sign in with the invited address to access all channels.
+          {workspaceCapabilities(workspaceId).personal &&
+            " New invitations expire in 48 hours."}
         </p>
       </div>
       <form
@@ -73,13 +86,56 @@ const Members = ({
           Grant access
         </Button>
       </form>
+      <Button
+        variant="outline"
+        onClick={() => {
+          const link = new URL(
+            `/board?workspace=${workspaceId}`,
+            window.location.origin
+          ).href;
+          const copy = async () => {
+            try {
+              await navigator.clipboard.writeText(link);
+              toast.success("Workspace link copied");
+            } catch {
+              setCopyLink(link);
+            }
+          };
+          void copy();
+        }}
+      >
+        Copy workspace link
+      </Button>
+      {copyLink !== undefined && (
+        <Input
+          readOnly
+          value={copyLink}
+          aria-label="Workspace link"
+          onFocus={(event) => {
+            event.target.select();
+          }}
+        />
+      )}
       <ul className="divide-y">
-        {invitations.map((email) => (
+        {invitations.map(({ email, status }) => (
           <li
             key={email}
             className="flex flex-wrap items-center gap-2 py-2 text-sm"
           >
-            <span className="min-w-0 flex-1 truncate">{email}</span>
+            <div className="min-w-0 flex-1">
+              <div className="truncate">{email}</div>
+              <span className="text-muted-foreground text-xs">
+                {
+                  {
+                    member: "Member",
+                    pending: "Invitation pending",
+                    granted: "Access granted",
+                    cleanup:
+                      "Access removed. Scheduled messages still need cancellation.",
+                  }[status]
+                }
+              </span>
+            </div>
             {confirm === email ? (
               <>
                 <Button
@@ -111,7 +167,7 @@ const Members = ({
                   setConfirm(email);
                 }}
               >
-                Remove
+                {status === "cleanup" ? "Retry removal" : "Remove"}
               </Button>
             )}
           </li>
@@ -129,14 +185,22 @@ export const WorkspaceForm = ({ initial }: { initial: WorkspaceSettings }) => {
   const save = (change: object) => {
     start(async () => {
       try {
-        const response = await fetch("/api/workspace", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(change),
-        });
+        const response = await fetch(
+          `/api/workspace?workspace=${settings.workspaceId}`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(change),
+          }
+        );
         if (!response.ok) {
+          const detail = z
+            .object({ error: z.string() })
+            .safeParse(await response.json());
           toast.error(
-            "Could not save settings. Check the details and your access."
+            detail.success
+              ? detail.data.error
+              : "Could not save settings. Check the details and your access."
           );
           return;
         }
@@ -205,7 +269,12 @@ export const WorkspaceForm = ({ initial }: { initial: WorkspaceSettings }) => {
         </Button>
       </form>
       {role === "owner" && (
-        <Members invitations={invitations} pending={pending} save={save} />
+        <Members
+          workspaceId={settings.workspaceId}
+          invitations={invitations}
+          pending={pending}
+          save={save}
+        />
       )}
     </>
   );

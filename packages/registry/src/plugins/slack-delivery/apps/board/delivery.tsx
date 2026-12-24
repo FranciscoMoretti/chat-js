@@ -1,5 +1,6 @@
 "use client";
 
+import { workspaceUrl } from "@/lib/workspace/url";
 import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { z } from "zod";
@@ -19,7 +20,7 @@ export const SlackDelivery = ({
     queryKey: ["slack-delivery", channel, thread],
     queryFn: async ({ signal }) => {
       const url = new URL(
-        "/api/workspace/slack-delivery",
+        workspaceUrl("/api/workspace/slack-delivery"),
         window.location.origin
       );
       url.searchParams.set("channel", channel);

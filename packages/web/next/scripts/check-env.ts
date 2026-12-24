@@ -1,4 +1,6 @@
 #!/usr/bin/env bun
+import { restrictedAccess } from "../lib/access-config";
+import { accessEnvSchema, accessPolicy } from "../lib/app-access";
 /**
  * Build-time config validation script.
  * Validates environment requirements for installed integrations.
@@ -74,6 +76,10 @@ const validateAuthentication = (
     return [];
   });
 
+  const policy = accessPolicy(restrictedAccess, accessEnvSchema.parse(env));
+  if (policy.errors.length) {
+    errors.push({ feature: "restrictAccess", missing: policy.errors });
+  }
   const hasAuth = authKeys.some((provider) => {
     if (!config.authentication[provider]) {
       return false;

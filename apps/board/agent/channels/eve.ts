@@ -16,7 +16,8 @@ import {
 } from "../lib/direct-reply";
 import { publishBoardAnswer } from "../lib/publish-answer";
 import {
-  authenticatedBoardThread,
+  deliveryThread,
+  privateDestination,
   boardRuntime,
   wakeContext,
 } from "../lib/board";
@@ -53,7 +54,14 @@ export default eveChannel({
         auth && board
           ? {
               ...auth,
-              attributes: { ...auth.attributes, boardThread: board.thread },
+              attributes: {
+                ...auth.attributes,
+                boardThread: board.thread,
+                ...(board.destination && {
+                  boardWorkspace: board.destination.workspace,
+                  boardUser: board.destination.userId,
+                }),
+              },
             }
           : auth,
       // EVE preserves channel-imported history separately on each consumed delivery,
@@ -73,7 +81,7 @@ export default eveChannel({
   },
   events: {
     "delivery.consumed"({ data }, { session }) {
-      const thread = authenticatedBoardThread(session);
+      const thread = deliveryThread(session);
       const auth = session.auth.current;
       if (thread !== undefined && auth) {
         boardReplyState.update((previous) =>
@@ -87,7 +95,7 @@ export default eveChannel({
         data.outcome !== "completed" ||
         !mode ||
         mode.attached ||
-        authenticatedBoardThread(session) !== mode.thread
+        deliveryThread(session) !== mode.thread
       ) {
         return;
       }
@@ -108,6 +116,7 @@ export default eveChannel({
         sessionId: session.id,
         turnId: data.turnId,
         thread: mode.thread,
+        destination: privateDestination(session) ?? undefined,
         text,
       });
     },

@@ -15,7 +15,7 @@ import superjson from "superjson";
 import { ZodError, flattenError } from "zod";
 
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-import { auth } from "@/lib/auth";
+import { getAppSession } from "@/lib/auth";
 
 /**
  * 1. CONTEXT
@@ -30,7 +30,7 @@ import { auth } from "@/lib/auth";
  * @see https://trpc.io/docs/server/context
  */
 const createTRPCContext = cache(async (options?: { readonly req: Request }) => {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getAppSession({ headers: await headers() });
   return {
     user: session?.user,
     ...(options && { request: options.req }),

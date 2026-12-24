@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   requireCredentials: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({
-  auth: { api: { getSession: mocks.getSession } },
+  getAppSession: mocks.getSession,
 }));
 vi.mock("@/chatjs/plugins/mcp/setup", () => ({
   requireMcpCredentials: mocks.requireCredentials,

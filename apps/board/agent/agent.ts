@@ -1,3 +1,4 @@
+import { privateDestination } from "./lib/board";
 import { defineAgent } from "eve";
 import { defineDynamic } from "eve/models";
 import { projectAgent } from "../lib/eve/project-agent";
@@ -7,11 +8,16 @@ export default defineAgent(
   projectAgent(
     {
       ...agentOptions,
-      model: defineDynamic(async () => {
+      model: defineDynamic(async (ctx) => {
         const { resolveConfiguredModel } =
           await import("../lib/eve/resolve-model");
         const modelId =
           (process.env.AGENT_MODEL?.trim() ?? "") || agentOptions.model;
+        const destination = privateDestination(ctx.session);
+        if (destination) {
+          const { workspaceModel } = await import("./lib/private-model");
+          return await workspaceModel(destination, modelId);
+        }
         const resolved = await resolveConfiguredModel(modelId, {
           override: process.env.AGENT_MODEL_CONTEXT_WINDOW_TOKENS,
           fallback: 16_384,

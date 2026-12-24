@@ -48,6 +48,7 @@ import {
 import type { HostingTarget } from "../create-interfaces";
 import {
   readInstallationSelection,
+  accessExportIssue,
   startingInstallation,
 } from "../create-model";
 import type { CreateProvider } from "../create-model";
@@ -349,6 +350,14 @@ export const InstallationProvider = ({
       };
     }
     const resolved = resolveInstallationSelection(parsed.data, catalog);
+    const issue = accessExportIssue(resolved.selection);
+    if (issue) {
+      return {
+        resolution: { ...resolved, exportable: null },
+        activeSelection: resolved.selection,
+        installationIssues: [...resolved.issues, issue],
+      };
+    }
     return {
       resolution: resolved,
       activeSelection: resolved.selection,

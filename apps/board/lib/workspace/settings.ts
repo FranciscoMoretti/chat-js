@@ -1,25 +1,58 @@
+import { withMembershipLock } from "./membership-lock";
+import { cancelMemberSchedules } from "./schedules";
+import type { BoardAccess } from "./access";
+import { changeMembership, workspaceMembers } from "./organizations";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { user } from "@/lib/db/auth-schema";
 import { invitation, preferences } from "./schema";
-import { configuredMembers, ownerEmail } from "./policy";
+import { legacyId, configuredMembers, ownerEmail } from "./policy";
+import type { Workspace } from "./policy";
 
-export const invitedEmails = async () => {
+const legacyMembers = async () => {
   const allowed = new Set(configuredMembers());
-  for (const { email, granted } of await db.select().from(invitation)) {
-    if (granted) {
-      allowed.add(email);
+  const cleanup = new Set<string>();
+  for (const row of await db.select().from(invitation)) {
+    if (row.granted) {
+      allowed.add(row.email);
     } else {
-      allowed.delete(email);
+      allowed.delete(row.email);
+      if (row.cleanupPending) {
+        cleanup.add(row.email);
+      }
     }
   }
   allowed.delete(ownerEmail() ?? "");
-  return [...allowed].toSorted();
+  return { allowed: [...allowed].toSorted(), cleanup: [...cleanup].toSorted() };
+};
+
+export const legacyEmails = async () => {
+  const { allowed } = await legacyMembers();
+  return allowed;
+};
+
+interface WorkspaceMember {
+  email: string;
+  status: "member" | "pending" | "granted" | "cleanup";
+}
+
+const memberList = async (workspace: Workspace): Promise<WorkspaceMember[]> => {
+  if (workspace.role !== "owner") {
+    return [];
+  }
+  if (workspace.id === legacyId) {
+    const { allowed, cleanup } = await legacyMembers();
+    return [
+      ...allowed.map((email) => ({ email, status: "granted" as const })),
+      ...cleanup.map((email) => ({ email, status: "cleanup" as const })),
+    ];
+  }
+  return await workspaceMembers(workspace.id);
 };
 
 export const workspaceSettings = async (
   account: { id: string; email: string; name: string },
-  role: "owner" | "member"
+  workspace: Workspace
 ) => {
   const [row] = await db
     .select()
@@ -36,8 +69,9 @@ export const workspaceSettings = async (
         tasks: row?.tasks ?? true,
       },
     },
-    role,
-    invitations: role === "owner" ? await invitedEmails() : [],
+    role: workspace.role,
+    workspaceId: workspace.id,
+    invitations: await memberList(workspace),
   };
 };
 
@@ -63,11 +97,67 @@ export const saveProfile = async (
 export const setInvitation = async (
   email: string,
   granted: boolean,
-  changedBy: string
+  owner: BoardAccess,
+  headers: Headers
 ) => {
-  const decision = { granted, changedBy, changedAt: new Date() };
-  await db
-    .insert(invitation)
-    .values({ email, ...decision })
-    .onConflictDoUpdate({ target: invitation.email, set: decision });
+  const workspaceId = owner.workspace.id;
+  if (workspaceId !== legacyId) {
+    return await changeMembership(
+      workspaceId,
+      email,
+      granted,
+      headers,
+      owner.revalidate
+    );
+  }
+  return await withMembershipLock(workspaceId, email, async () => {
+    const denied = await owner.revalidate();
+    if (denied) {
+      return denied;
+    }
+    const decision = {
+      granted,
+      cleanupPending: !granted,
+      changedBy: owner.user.id,
+      changedAt: new Date(),
+    };
+    // Record the cleanup obligation in the same write that removes access.
+    // Re-granting cannot erase an interrupted cancellation.
+    const saved = await db
+      .insert(invitation)
+      .values({ email, ...decision })
+      .onConflictDoUpdate({
+        target: invitation.email,
+        set: decision,
+        setWhere: granted ? eq(invitation.cleanupPending, false) : undefined,
+      })
+      .returning({ email: invitation.email });
+    if (saved.length === 0) {
+      return Response.json(
+        {
+          error:
+            "Retry removal to cancel scheduled messages before granting access.",
+        },
+        { status: 409 }
+      );
+    }
+    if (!granted) {
+      try {
+        await cancelMemberSchedules(email);
+        await db
+          .update(invitation)
+          .set({ cleanupPending: false })
+          .where(eq(invitation.email, email));
+      } catch {
+        return Response.json(
+          {
+            error:
+              "Access was removed. Scheduled messages could not be cancelled. Retry removal.",
+          },
+          { status: 502 }
+        );
+      }
+    }
+    return null;
+  });
 };

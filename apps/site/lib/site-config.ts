@@ -29,6 +29,7 @@ const docsNavigationHref = "/docs";
 
 const siteLinks = {
   demo: siteConfig.demoUrl,
+  boardDemo: "https://board.chatjs.dev",
   desktop: siteConfig.desktopUrl,
   docs: siteConfig.docsUrl,
   docsDesktop: `${siteConfig.docsUrl}/platforms/desktop`,
