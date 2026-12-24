@@ -12,7 +12,7 @@
 
 Choose an interface, configure your agent, and add the tools you need. The source is yours to edit.
 
-[**Create an app**](https://www.chatjs.dev/create) · [**Try the demo**](https://demo.chatjs.dev) · [**Read the docs**](https://www.chatjs.dev/docs)
+[**Create an app**](https://www.chatjs.dev/create) · [**Try Chat**](https://chat.chatjs.dev) · [**Try Board**](https://board.chatjs.dev) · [**Read the docs**](https://www.chatjs.dev/docs)
 
 </div>
 

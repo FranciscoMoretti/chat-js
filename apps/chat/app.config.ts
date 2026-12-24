@@ -12,7 +12,7 @@ export default {
   appName: "ChatJS",
   appPrefix: "chatjs",
   appTitle: "ChatJS - The prod ready AI chat app",
-  appUrl: "https://www.demo.chatjs.dev",
+  appUrl: "https://chat.chatjs.dev",
   attachments: {
     acceptedTypes: {
       "application/pdf": [".pdf"],
