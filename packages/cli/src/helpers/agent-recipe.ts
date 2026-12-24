@@ -45,9 +45,15 @@ const nativeFileSchema = fileSchema.extend({
       "Invalid native scaffold path"
     ),
 });
+// Explicit EVE selections now need captured worker files for reproducible replay.
+const recipeVersion = 2;
+const replayError =
+  "Incompatible agent recipe. Replay with the CLI recorded in the recipe's generator field or create a fresh project to generate a new recipe.";
 const recipeSchema = z.strictObject({
-  version: z.literal(1),
-  generator: z.literal(`chat-js@${packageJson.version}`),
+  version: z.literal(recipeVersion, { error: replayError }),
+  generator: z.literal(`chat-js@${packageJson.version}`, {
+    error: replayError,
+  }),
   selection: installationSelectionSchema,
   appearance: z.array(z.string()),
   capabilities: z.array(resolvedItemSchema),
@@ -161,7 +167,7 @@ export const writeAgentRecipe = async (
     artifacts = await Promise.all(paths.toSorted().map(readSource));
   }
   const recipe = parseAgentRecipe({
-    version: 1,
+    version: recipeVersion,
     generator: `chat-js@${packageJson.version}`,
     ...input,
     native: native.filter((file) => file !== null),

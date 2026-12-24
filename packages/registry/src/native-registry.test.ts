@@ -94,3 +94,37 @@ test("a standalone tool publishes its own EVE entry without its renderer", () =>
     "src/agent/tools/"
   );
 });
+
+test("native authoring preserves EVE identifiers and ignores publisher-local paths", () => {
+  const tool = defineToolItem({
+    id: "fetch",
+    title: "Fetch",
+    native: { layout: "agent", dependencies: ["eve"] },
+  });
+  const target = "agent/tools/web_fetch.ts";
+  const sources = new Map([
+    [
+      "tool.ts",
+      'export { default as fetchTool } from "@/agent/tools/web_fetch";',
+    ],
+    [target, 'export { default } from "eve/tools/web_fetch";'],
+  ]);
+  const item = compileItem(tool, sources);
+  const definition = toolDefinitionSchema.parse(item.meta?.chatjs);
+  const metadata = (files: string[]) => ({
+    ...definition,
+    native: {
+      ...definition.native,
+      files,
+      fileSources: { "tools/web_fetch.ts": "../private.ts" },
+    },
+  });
+  const parsed = toolDefinitionSchema.parse(metadata(["tools/web_fetch.ts"]));
+  expect(parsed.native).toEqual(definition.native);
+  expect(
+    toolDefinitionSchema.safeParse(metadata(["tools/../web_fetch.ts"])).success
+  ).toBe(false);
+  expect(nativeRegistryItem(item, sources)?.files).toMatchObject([
+    { target: `~/${target}`, content: sources.get(target) },
+  ]);
+});

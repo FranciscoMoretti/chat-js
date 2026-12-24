@@ -41,6 +41,17 @@ test("recipes retain exact native source and reject changed payloads, missing lo
     const source = await readFile(path.join(directory, recipePath), "utf-8");
     const recipe = parseAgentRecipe(JSON.parse(source));
     expect(source).not.toContain("secret-value");
+    expect(recipe.version).toBe(2);
+    const withSearch = {
+      ...recipe,
+      selection: { ...recipe.selection, eve: ["tool/web_search"] },
+    };
+    expect(() => parseAgentRecipe({ ...withSearch, version: 1 })).toThrow(
+      "CLI recorded in the recipe"
+    );
+    expect(() => parseAgentRecipe(withSearch)).toThrow(
+      "missing its installed EVE source"
+    );
     expect(recipe.native.map((file) => file.path).toSorted()).toEqual(
       nativeFiles.toSorted()
     );

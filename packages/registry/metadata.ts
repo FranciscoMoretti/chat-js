@@ -85,13 +85,13 @@ const toolDefinitionBase = z.object({
     })
     .optional(),
   native: z
-    .strictObject({
+    .object({
       layout: z.enum(["tool", "agent"]),
       files: z
         .array(
           z
             .string()
-            .regex(/^(?:[a-zA-Z][a-zA-Z0-9-]*\/)*[a-zA-Z][a-zA-Z0-9-]*\.ts$/u)
+            .regex(/^(?:[a-zA-Z][a-zA-Z0-9_-]*\/)*[a-zA-Z][a-zA-Z0-9_-]*\.ts$/u)
         )
         .min(1),
       dependencies: z.array(z.string().min(1)),
