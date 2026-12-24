@@ -4,6 +4,7 @@ import { local } from "@vercel/board/backend-local";
 import { postgres } from "@vercel/board/backend-postgres";
 import type { BlobStore } from "@vercel/board/backend-postgres";
 import { randomUUID } from "node:crypto";
+import { attachDatabasePool } from "@vercel/functions";
 import { Client, Pool } from "pg";
 import { application } from "../../app.config";
 import { boardStorage } from "../board-storage";
@@ -63,7 +64,16 @@ const postgresBackend = async (name: string) => {
     blob.uploadUrl = async (key, options) =>
       await uploadUrl(`${name}/${key}`, options);
   }
-  const pool = new Pool({ connectionString: connection.href, max: 3 });
+  const pool = new Pool({
+    connectionString: connection.href,
+    max: 3,
+    idleTimeoutMillis: 1000,
+  });
+  // Keep the idle timer running until sockets close on suspended functions.
+  // This per-workspace pool is supplied by us, outside the SDK's pool lifecycle.
+  if (process.env.VERCEL === "1") {
+    attachDatabasePool(pool);
+  }
   // A connection proxy that strips startup options would otherwise silently
   // direct all workspaces to the public schema.
   const connect = async () => {

@@ -119,6 +119,7 @@ export const application = defineApplication((z) => ({
     "@vercel/blob",
     "@vercel/board",
     "@vercel/connect",
+    "@vercel/functions",
     "@vercel/queue",
     "@vercel/sandbox",
     "chat",

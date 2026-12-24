@@ -31,6 +31,7 @@
     "@vercel/blob": "2.8.0",
     "@vercel/board": "0.67.0",
     "@vercel/connect": "2.9.2",
+    "@vercel/functions": "3.7.5",
     "@vercel/oidc": "3.2.0",
     "@vercel/queue": "^0.11.1",
     "@vercel/sandbox": "^4.0.0",

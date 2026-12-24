@@ -31,6 +31,11 @@ const modelsEnvelopeSchema = z.object({
   data: z.array(z.unknown()),
   object: z.literal("list"),
 });
+// Routers such as vercel/auto omit pricing. Keep costs unknown so callers
+// that require published token rates can reject that model individually.
+const vercelModelSchema = aiGatewayModelSchema.extend({
+  pricing: aiGatewayModelSchema.shape.pricing.default({}),
+});
 const modelAvailability = z.object({
   model_eligibility: z
     .object({
@@ -124,7 +129,7 @@ class VercelGateway
         ) {
           continue;
         }
-        models.push(aiGatewayModelSchema.parse(candidate));
+        models.push(vercelModelSchema.parse(candidate));
       } else {
         unsupportedTypes.add(type);
       }
