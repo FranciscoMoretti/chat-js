@@ -1,6 +1,12 @@
 # chat-js
 
-## Unreleased
+## 1.0.0-beta.18
+
+Pair with `@chat-js/registry@0.2.0-beta.26`. Set a public registry name with `registry init studio --name "Studio AI"` or edit `registry.json`. Use an explicit item ID when the name contains spaces, uppercase letters or punctuation.
+
+Generate plugins with named app slots. Upgrade the starter and plugin source together. Move tables to `database/tables.ts`, replace `db` imports with `getDb` calls and check the plugin against the target app. Existing apps need source changes before sync.
+
+Create Board with private workspaces and verified-email invitations. Use `--restrict-access` in Chat and Board to limit sign-in by verified email or domain.
 
 Delegate explicit native tool installs to EVE and capture their source in version 2 Bun recipes. Replay a version 1 recipe with the original CLI build. Create a new project to adopt current EVE defaults.
 

@@ -88,6 +88,7 @@ assert.equal(eve.version, manifest.dependencies.eve);
 const components = JSON.parse(await readFile("components.json", "utf8"));
 const recipe = JSON.parse(await readFile("chatjs/agent-recipe.json", "utf8"));
 const registry = `https://unpkg.com/@chat-js/registry@${process.env.REGISTRY_VERSION}/dist/r/`;
+assert.equal(manifest.chatjs.app, "chat");
 assert.equal(recipe.selection.hosting.target, "self-hosted");
 assert.deepEqual(recipe.selection.tools, [`${registry}deep-research.json`]);
 assert.equal(recipe.selection.registrySources[0].url, `${registry}registry.json`);
@@ -96,7 +97,10 @@ assert.equal(existsSync("node_modules/@chat-js/gateways"), false);
 assert.equal(existsSync("chatjs/core/gateway/runtime.ts"), true);
 assert.ok(components.registries["@chatjs"].includes(`@${process.env.REGISTRY_VERSION}/`));
 assert.equal(existsSync("agent/tools/deepResearch.ts"), true);
-assert.equal(existsSync("chatjs/tools/deep-research/renderer.tsx"), true);
+// The external tool registers a workflow. Research Reports owns the optional UI.
+assert.match(await readFile("chatjs/generated/installed-tools.ts", "utf8"), /"deepResearch"/);
+assert.doesNotMatch(await readFile("chatjs/generated/installed-tool-ui.ts", "utf8"), /tool-deepResearch/);
+assert.equal(existsSync("chatjs/plugins/research-reports/renderer.tsx"), false);
 const sandbox = await import("eve/sandbox");
 assert.equal(typeof sandbox.DefaultSandbox.environment, "function");
 '
@@ -162,7 +166,7 @@ echo "Published chat-js@$cli_version: Board and standalone self-hosted exports p
 
 # Run the authoring quickstart against the published pair in a consumer project.
 cd "$fixture_root"
-bunx "chat-js@$cli_version" registry init studio
+bunx "chat-js@$cli_version" registry init studio --name "AI/ML Studio"
 cd studio
 bun install --ignore-scripts
 REGISTRY_VERSION="$registry_version" node --input-type=module -e '
@@ -181,4 +185,11 @@ bunx chat-js registry add plugin docs-link
 bunx chat-js registry add sandbox shell
 bun run check
 bun run build
+node --input-type=module -e '
+  import assert from "node:assert/strict";
+  import { readFile } from "node:fs/promises";
+  const index = JSON.parse(await readFile("public/r/registry.json", "utf8"));
+  assert.equal(index.name, "AI/ML Studio");
+  assert.ok(index.items.some(item => item.name === "acme-gateway"));
+'
 echo "Published chat-js@$cli_version: registry authoring examples passed."
