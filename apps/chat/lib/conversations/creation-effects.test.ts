@@ -41,11 +41,9 @@ test("one failed contribution does not prevent the remaining contributions or ex
   mocks.plugins.push(
     {
       pluginId: "external",
-      contribution: {
-        afterCreate: vi
-          .fn<() => Promise<void>>()
-          .mockRejectedValue(new Error(context.message)),
-      },
+      afterCreate: vi
+        .fn<() => Promise<void>>()
+        .mockRejectedValue(new Error(context.message)),
     },
     { afterCreate: next }
   );
@@ -83,11 +81,9 @@ test("branch failures identify the plugin without logging the event or stopping 
   mocks.plugins.push(
     {
       pluginId: "external",
-      contribution: {
-        afterBranch: vi
-          .fn<() => Promise<void>>()
-          .mockRejectedValue(new Error("secret")),
-      },
+      afterBranch: vi
+        .fn<() => Promise<void>>()
+        .mockRejectedValue(new Error("secret")),
     },
     { afterBranch: next }
   );

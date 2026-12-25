@@ -443,9 +443,8 @@ assert.equal(billing.debit !== undefined, ${selection === "credits"});
 ${selection === "none" ? 'assert.equal(await billing.canSpend("fixture-owner"), true);' : ""}
 assert.equal(installedChat.length, ${["none", "desktop", "credits", "model-preferences", "model-picker", "guest-chat"].includes(selection) ? 0 : 1});
 assert.deepEqual(await chat.links("fixture-owner", []), new Map());
-for (const entry of installedChat) {
-  const plugin = "contribution" in entry ? entry.contribution : entry;
-  if ("contribution" in entry) assert.equal(entry.pluginId, ${JSON.stringify(selection)});
+for (const plugin of installedChat) {
+  if (${selection !== "projects"}) assert.equal(plugin.pluginId, ${JSON.stringify(selection)});
   assert.equal(typeof plugin.${lifecycleMethod}, "function");
 }
 `

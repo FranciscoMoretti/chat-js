@@ -418,6 +418,10 @@ it("Chat preserves the EVE research worker across report plugin removal and rein
     }
   }
   const file = (name: string) => Bun.file(nodePath.join(cwd, name));
+  // npm and pnpm projects have no Bun replay recipe. The installation
+  // receipt must carry native provenance through removal and reinstallation.
+  await rm(nodePath.join(cwd, "chatjs/agent-recipe.json"), { force: true });
+  await run(cwd, ["node", cliEntry, "sync", "--check"]);
   const worker = file("agent/tools/deepResearch.ts");
   const snapshot = await worker.text();
   expect(snapshot).not.toContain("publishResearchReport");

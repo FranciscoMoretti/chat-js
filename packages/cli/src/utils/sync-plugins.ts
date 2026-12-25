@@ -136,7 +136,7 @@ const renderPluginRegistrations = (
     "installedChat"
   ).map(({ name, source, plugin }) => ({
     source,
-    name: `{ pluginId: ${JSON.stringify(plugin.id)}, contribution: ${name} }`,
+    name: `{ ...${name}, pluginId: ${JSON.stringify(plugin.id)} }`,
   }));
   const appUi = entries("app-ui.ts", "Client");
   const signedOut = entries(
@@ -253,21 +253,11 @@ export const installedNavigationHandlers: readonly (() => boolean)[] = [${naviga
       "ProjectSelection",
       "@/chatjs/core/chat/contracts"
     ),
-    "conversation/lifecycle.ts": typedList(
-      projects.length
-        ? [
-            {
-              source:
-                'import { installedProjects } from "@/chatjs/generated/installed-projects";',
-              name: "...installedProjects",
-            },
-            ...chat,
-          ]
-        : chat,
-      "installedChat",
-      "ChatRegistration",
-      "@/chatjs/core/chat/contracts"
-    ),
+    "conversation/lifecycle.ts": `${projects.length ? 'import { installedProjects } from "@/chatjs/generated/installed-projects";' : ""}
+${imports(chat)}
+import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
+type Registration = ChatServerIntegration & { readonly pluginId?: string };
+export const installedChat: readonly Registration[] = [${projects.length ? "...installedProjects," : ""}${chat.map(({ name }) => name).join(", ")}];`,
     "app-ui.ts": `"use client";\n${typedList(appUi, "installedAppPlugins", "UiPlugin", "@/chatjs/core/ui/slots")}`,
     "configuration-schema.ts": `${imports(config)}
 export const installedPluginConfig = { ${config.map(({ name }) => name).join(", ")} };`,

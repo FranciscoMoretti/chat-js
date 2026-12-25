@@ -1,3 +1,4 @@
+import type { ResolveToolFile } from "./shared-messages";
 import { z } from "zod";
 import { activeTurn, idle, session, turns } from "eve/events";
 import { conversationOf } from "eve/client";
@@ -202,7 +203,8 @@ const copyAssistantSeedMessage = (message: {
 const prepareEveCopyTranscript = (
   events: readonly SessionStreamEvent[],
   receipts: readonly EveMessageDisplayReceipt[] = [],
-  beforeMessageId?: string
+  beforeMessageId?: string,
+  resolveFile?: ResolveToolFile
 ): {
   seed: Seed;
   resources: ReturnType<typeof eveCopyResources>;
@@ -217,7 +219,7 @@ const prepareEveCopyTranscript = (
   ) {
     throw new EveCopyNotReadyError();
   }
-  const transcript = sharedEveMessages(events, receipts);
+  const transcript = sharedEveMessages(events, receipts, resolveFile);
   const boundaryIndex =
     beforeMessageId === undefined
       ? transcript.length

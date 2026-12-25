@@ -13,6 +13,7 @@ export default [
     registryDependencies: [
       "@chatjs/generated-files",
       "@chatjs/file-artifact-card",
+      "@chatjs/artifact-download",
     ],
   }),
   definePluginItem({

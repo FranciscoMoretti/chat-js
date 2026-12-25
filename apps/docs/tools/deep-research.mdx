@@ -58,6 +58,8 @@ The workflow returns a title, call ID and sandbox path. The optional `research-r
 - **Board** publishes Markdown replies to the original authenticated thread. Replaying a partial delivery reuses the same message IDs.
 - **Standalone EVE** leaves delivery to the channel. A caller can request a separate copy explicitly.
 
+In Chat, inherited messages use the original branch for downloads. Shared and copied transcripts can include a published file only when the source branch still references it. The file endpoint checks access on every request. A workspace path alone cannot be downloaded.
+
 Progress and clarification events do not trigger publication. With storage disabled, Chat keeps the report in the workspace. A changed identity, destination, call ID or path prevents delivery. The worker logs a rejection without revealing the authorization details.
 
 The worker distinguishes missing or oversized files from unexpected publication failures. Both leave the original result intact. A successful Board handoff can still have replies pending. Delivery never starts another research run. Check the sandbox before starting a new run. Its files follow the sandbox lifetime.

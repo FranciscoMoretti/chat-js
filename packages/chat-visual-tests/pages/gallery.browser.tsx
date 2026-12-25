@@ -7,7 +7,7 @@ import { signedIn } from "./fixtures";
 import { captureVariants, renderRoute } from "./render";
 
 const { listImages } = vi.hoisted(() => ({
-  listImages: vi.fn<() => Promise<{ items: GalleryImage[] }>>(),
+  listImages: vi.fn<() => Promise<{ items: GalleryImage[]; next?: string }>>(),
 }));
 vi.mock("@/chatjs/plugins/image-gallery/queries", () => ({ listImages }));
 vi.mock("@/chatjs/plugins/image-gallery/favorite-actions", () => ({
@@ -60,9 +60,18 @@ const renderLibrary = async () => {
 };
 
 test("the library shows generated SVG and raster images and their format-specific actions", async () => {
-  listImages.mockResolvedValue({ items: [vector, raster] });
+  listImages.mockResolvedValue({
+    items: [vector, raster],
+    next: `${createdAt}|2`,
+  });
   await commands.galleryImage(rasterKey, rasterImage);
   await renderLibrary();
+  await expect
+    .element(page.getByRole("link", { name: "More images" }))
+    .toHaveAttribute(
+      "href",
+      `/gallery?before=${encodeURIComponent(`${createdAt}|2`)}`
+    );
   const svg = page.getByRole("button", { name: /Kingfisher woodcut/u });
   await expect.element(svg).toBeVisible();
   const png = page.getByRole("button", { name: /Atlantic lighthouse/u });

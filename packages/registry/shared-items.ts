@@ -54,7 +54,10 @@ export const sharedItems = [
     { dependencies: ["drizzle-orm"] }
   ),
   shared("electron-protocol", ["shared/chat/electron-protocol.ts"]),
-  shared("generated-files", ["shared/chat/generated-files.ts"]),
+  shared("generated-files", [
+    "shared/chat/generated-files.ts",
+    "shared/chat/generated-key.ts",
+  ]),
   shared(
     "media-generation",
     [

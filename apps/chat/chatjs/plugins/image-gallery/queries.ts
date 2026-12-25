@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { ImageArtifact } from "@/chatjs/shared/artifacts/images";
 import { db } from "@/lib/db/client";
@@ -44,11 +45,15 @@ export const saveImages = async (
 };
 
 const PAGE_SIZE = 24;
+const cursorSchema = z.tuple([
+  z.iso.datetime(),
+  z.coerce.number().int().positive().max(2_147_483_647),
+]);
 const isSvg = sql`(${entries.source}->>'kind' = 'svg')`;
 export const listImages = async (
   ownerId: string,
   options: {
-    cursor?: number;
+    cursor?: string;
     order: GalleryOrder;
     format: GalleryFormat;
     favorites: boolean;
@@ -59,24 +64,17 @@ export const listImages = async (
   const oldest = order === "oldest";
   const formatPredicate = format === "svg" ? isSvg : undefined;
   const rasterPredicate = format === "raster" ? sql`not ${isSvg}` : undefined;
-  // A recovered receipt can predate every existing row. Resolve the numeric
-  // cursor inside the owner scope and use the same pair as the sort order.
+  // Keep the full database timestamp so the cursor survives deletion and
+  // rows in the same millisecond remain correctly ordered.
   const sort = oldest ? asc : desc;
-  const anchor =
-    cursor === undefined
-      ? undefined
-      : db
-          .select({ createdAt: entries.createdAt, id: entries.id })
-          .from(entries)
-          .innerJoin(branches, eq(entries.branchId, branches.branchId))
-          .where(eq(entries.id, cursor));
+  const anchor = cursorSchema.safeParse(cursor?.split("|"));
   const rows = await db
     .select({
       id: entries.id,
       name: entries.name,
       source: entries.source,
       favorite: entries.favorite,
-      createdAt: entries.createdAt,
+      createdAt: sql<string>`to_char(${entries.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       branchId: entries.branchId,
       chatId: branches.chatId,
       chatTitle: branches.title,
@@ -88,15 +86,20 @@ export const listImages = async (
         favorites ? eq(entries.favorite, true) : undefined,
         formatPredicate,
         rasterPredicate,
-        anchor &&
-          sql`(${entries.createdAt}, ${entries.id}) ${oldest ? sql`>` : sql`<`} ${anchor}`
+        anchor.success
+          ? sql`(${entries.createdAt}, ${entries.id}) ${oldest ? sql`>` : sql`<`} (${anchor.data[0]}::timestamptz, ${anchor.data[1]}::integer)`
+          : undefined
       )
     )
     .orderBy(sort(entries.createdAt), sort(entries.id))
     .limit(PAGE_SIZE + 1);
   const items = rows.slice(0, PAGE_SIZE);
+  const last = items.at(-1);
   return {
     items,
-    next: rows.length > PAGE_SIZE ? items.at(-1)?.id : undefined,
+    next:
+      rows.length > PAGE_SIZE && last
+        ? `${last.createdAt}|${last.id}`
+        : undefined,
   };
 };

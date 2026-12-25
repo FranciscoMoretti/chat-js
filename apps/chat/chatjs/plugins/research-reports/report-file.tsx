@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { useActiveBranchId } from "@/components/chat/chat-navigation";
+import { useMessageBranchId } from "@/components/chat/chat-navigation";
 import { useTRPC } from "@/trpc/react";
 import { FileArtifactCard } from "@/chatjs/shared/artifacts/file-artifact-card";
 
@@ -29,8 +29,14 @@ const PublishedReport = ({
   });
   return data ? <FileArtifactCard artifact={data} /> : <WorkspaceReport />;
 };
-export const ReportFile = ({ callId }: { readonly callId: string }) => {
-  const branchId = useActiveBranchId();
+export const ReportFile = ({
+  callId,
+  messageId,
+}: {
+  readonly callId: string;
+  readonly messageId: string;
+}) => {
+  const branchId = useMessageBranchId(messageId);
   return branchId === null ? (
     <WorkspaceReport />
   ) : (

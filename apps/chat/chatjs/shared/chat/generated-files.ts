@@ -2,7 +2,7 @@ import {
   reserveEveGeneratedFile,
   withEveConversationFile,
 } from "@/lib/db/eve-files";
-import { createHash } from "node:crypto";
+import { generatedKey } from "./generated-key";
 import {
   createFileId,
   uploadFileAtKey,
@@ -18,12 +18,6 @@ export type FileUploader = (
   body: Parameters<typeof uploadFileAtKey>[2],
   contentType?: string
 ) => ReturnType<typeof uploadFileAtKey>;
-
-const generatedKey = (branchId: string, idempotencyKey: string) =>
-  createHash("sha256")
-    .update(JSON.stringify([branchId, idempotencyKey]))
-    .digest("base64url")
-    .slice(0, 24);
 
 /** Resolve only a live reference in this owner's branch. A reserved key
  * without a completed storage write is not a downloadable file. */

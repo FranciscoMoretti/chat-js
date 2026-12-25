@@ -147,11 +147,6 @@ test("recovery checks the binding, keeps favorites and pages by receipt date eve
   await recover();
   const favorites = await listImages("owner", { ...filter, favorites: true });
   expect(favorites.items).toMatchObject([{ id: recovered.id }]);
-  const last = await listImages("owner", { ...filter, cursor: first.next });
-  expect(last.items.map((row) => row.name)).toEqual([
-    "Recovered 1",
-    "Recovered 0",
-  ]);
   const oldest = await listImages("owner", { ...filter, order: "oldest" });
   const end = await listImages("owner", {
     ...filter,
@@ -159,6 +154,14 @@ test("recovery checks the binding, keeps favorites and pages by receipt date eve
     cursor: oldest.next,
   });
   expect(end.items.map((row) => row.name)).toEqual(["Recovered 24", "Icon"]);
+  await postgres.query('DELETE FROM "ImageGalleryEntry" WHERE id=$1', [
+    first.items.at(-1)?.id,
+  ]);
+  const last = await listImages("owner", { ...filter, cursor: first.next });
+  expect(last.items.map((row) => row.name)).toEqual([
+    "Recovered 1",
+    "Recovered 0",
+  ]);
   expect(await listImages("other", filter)).toMatchObject({ items: [] });
 });
 

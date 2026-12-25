@@ -9,9 +9,11 @@ const postgres = new PGlite();
 const database = drizzle(postgres);
 vi.mock("./client", () => ({ db: database }));
 vi.mock("@/lib/env", () => ({ env: {} }));
-vi.mock("@/integrations/chat/server", () => ({
-  chat: { publicReadFilter: () => sql`false` },
-}));
+vi.mock("@/integrations/chat/server", async () => {
+  const { default: reports } =
+    await import("@/chatjs/plugins/research-reports/conversation/lifecycle");
+  return { chat: { ...reports, publicReadFilter: () => sql`false` } };
+});
 vi.mock("@/app.config", () => ({
   default: { appPrefix: "report-files-test" },
 }));
@@ -111,6 +113,40 @@ it("resolves a published report only in the owning branch and keeps the first up
     allowed: false,
     managed: true,
   });
+  const { publishedToolFiles } = await import("./published-tool-files");
+  const { sharedEvePart } = await import("../eve/shared-messages");
+  const { eveCopyResources } = await import("../eve/copy-transcript");
+  const result = { format: "report", title: "Brief", callId: "call" };
+  const request = { name: "deepResearch", callId: "call", output: result };
+  const resolve = await publishedToolFiles("owner", branchId, "session");
+  const projected = sharedEvePart(
+    {
+      ...request,
+      type: "tool",
+      kind: "tool",
+      label: "Research",
+      stepIndex: 0,
+      input: {},
+      state: "completed",
+      output: {
+        kind: "chatjs.tool-result",
+        version: 1,
+        status: "success",
+        output: result,
+      },
+    },
+    resolve
+  );
+  expect(eveCopyResources(projected).fileKeys).toEqual([fileId]);
+  expect(resolve({ ...request, callId: "unrelated" })).toBeUndefined();
+  const copied = {
+    ...request,
+    callId: "imported",
+    output: { ...result, publishedFile: { fileId } },
+  };
+  expect(resolve(copied)).toEqual(fileId);
+  const other = await publishedToolFiles("owner", sibling, "other");
+  expect(other(copied)).toBeUndefined();
   const body = await downloadFile(fileId);
   expect(await body.text()).toBe("# Original");
   await expect(generatedFileMetadata("owner", sibling, key)).rejects.toThrow(

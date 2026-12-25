@@ -80,7 +80,7 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
     "components/chat-header-view.tsx": ["ChatHeaderView"],
     "components/chat/chat-navigation.tsx": [
       "useActiveChatId",
-      "useActiveBranchId",
+      "useMessageBranchId",
     ],
     "components/composer/control.ts": ["ComposerControlProps"],
     "components/eve/conversation-recovery.tsx": ["ConversationRecovery"],

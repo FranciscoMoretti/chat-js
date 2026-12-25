@@ -22,7 +22,6 @@ const Library = async ({ searchParams }: GalleryPageProps) => {
     redirect("/login");
   }
   const params = await searchParams;
-  const cursor = Number(params.before);
   const order = params.sort === "oldest" ? "oldest" : "newest";
   const favorites = params.filter === "favorites";
   const format =
@@ -31,7 +30,7 @@ const Library = async ({ searchParams }: GalleryPageProps) => {
       : "all";
   const group = params.group === "conversation" ? "conversation" : "date";
   const page = await listImages(userId, {
-    cursor: Number.isSafeInteger(cursor) && cursor > 0 ? cursor : undefined,
+    cursor: params.before,
     order,
     favorites,
     format,

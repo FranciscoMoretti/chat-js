@@ -8,7 +8,8 @@ import { captureChatStory, flush } from "../../../../tools/_shared/visual";
 import { DeepResearchRenderer } from "./renderer";
 
 vi.mock("@/components/chat/chat-navigation", () => ({
-  useActiveBranchId: () => "active-branch",
+  useMessageBranchId: (id: string) =>
+    id === messageId ? "source-branch" : null,
 }));
 vi.mock("@/trpc/react", () => ({
   useTRPC: () => ({
@@ -80,7 +81,7 @@ const report = {
 
 test("deep-research renders every state in the chat", async () => {
   const client = new QueryClient();
-  client.setQueryData(["reports", "active-branch", toolCallId], {
+  client.setQueryData(["reports", "source-branch", toolCallId], {
     fileId: "4da2a0e77db144f08aac133a",
     mediaType: "text/plain",
     name: "report.md",
@@ -172,6 +173,31 @@ test("deep-research renders every state in the chat", async () => {
             state: "output-available",
             toolCallId,
             updates: finished,
+          }}
+        />
+      ),
+    },
+    {
+      label: "Published report in a shared transcript",
+      settle: async (section) => {
+        await expect
+          .element(
+            section.querySelector<HTMLElement>('[title="Download report.md"]')
+          )
+          .toBeVisible();
+      },
+      ui: (
+        <DeepResearchRenderer
+          isReadonly
+          messageId={messageId}
+          tool={{
+            input: { request: "Research a launch plan" },
+            output: {
+              ...report,
+              publishedFile: { fileId: "4da2a0e77db144f08aac133a" },
+            },
+            state: "output-available",
+            toolCallId,
           }}
         />
       ),

@@ -417,8 +417,8 @@ test("a third-party renderer consumes the selected EVE tool without evaluating o
   );
   await rejects(planSync(root, "chat"), /requires forecast/u);
   await writeFile(
-    path.join(root, "chatjs/agent-recipe.json"),
-    JSON.stringify({ selection: { eve: [source] } })
+    path.join(root, "chatjs/installed-dependencies.json"),
+    JSON.stringify({ items: {}, owned: {}, eveSources: [source] })
   );
   await rejects(planSync(root, "chat"), /Missing native EVE tool/u);
   await mkdir(path.join(root, "agent/tools"), { recursive: true });

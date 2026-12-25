@@ -2002,12 +2002,18 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     registryDependencies: [
       "@chatjs/generated-files",
       "@chatjs/file-artifact-card",
+      "@chatjs/artifact-download",
     ],
     files: [
       {
         path: "src/plugins/research-reports/apps/chat/adapters/agent/hooks/reports.ts",
         type: "registry:file",
         target: "~/agent/hooks/reports.ts",
+      },
+      {
+        path: "src/plugins/research-reports/apps/chat/conversation/lifecycle.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/conversation/lifecycle.ts",
       },
       {
         path: "src/plugins/research-reports/apps/chat/delivery.ts",
@@ -2083,6 +2089,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         requiresApp: "chat",
         files: [
           "agent/hooks/reports.ts",
+          "chatjs/plugins/research-reports/conversation/lifecycle.ts",
           "chatjs/plugins/research-reports/delivery.ts",
           "chatjs/plugins/research-reports/hook.ts",
           "chatjs/plugins/research-reports/progress-panel.tsx",

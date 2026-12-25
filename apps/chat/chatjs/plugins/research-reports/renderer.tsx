@@ -1,4 +1,6 @@
 "use client";
+import { ArtifactDownloadAction } from "@/chatjs/shared/artifacts/artifact-download-action";
+import { createFileUrl } from "@/lib/file-url";
 import { researchInput, researchOutput } from "./schemas";
 import React from "react";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
@@ -15,10 +17,29 @@ export const DeepResearchRenderer = defineToolRenderer({
   render: ({
     tool,
     isReadonly,
+    messageId,
   }: ReadonlyNativeSurface<
     ToolRendererProps<typeof researchInput, typeof researchOutput>
   >) => {
     const result = tool.state === "output-available" ? tool.output : undefined;
+    let file = <WorkspaceReport />;
+    if (result?.format === "report") {
+      if (result.publishedFile) {
+        file = (
+          <ArtifactDownloadAction
+            artifact={{
+              name: "report.md",
+              mediaType: "text/plain",
+              url: createFileUrl(result.publishedFile.fileId),
+            }}
+            filename="report.md"
+            label="Download report.md"
+          />
+        );
+      } else if (!isReadonly && result.callId === tool.toolCallId) {
+        file = <ReportFile messageId={messageId} callId={tool.toolCallId} />;
+      }
+    }
     let content = <output>Researching…</output>;
     if (result && result.format !== "progress") {
       content =
@@ -27,11 +48,7 @@ export const DeepResearchRenderer = defineToolRenderer({
         ) : (
           <div className="space-y-1">
             <p className="font-medium">{result.title}</p>
-            {!isReadonly && result.callId === tool.toolCallId ? (
-              <ReportFile callId={tool.toolCallId} />
-            ) : (
-              <WorkspaceReport />
-            )}
+            {file}
           </div>
         );
     }

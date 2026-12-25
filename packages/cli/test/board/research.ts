@@ -214,7 +214,7 @@ try {
       }
     },
     {
-      plugins: [],
+      plugins: ["research-reports"],
       eve: agentPresets.research.items,
       modelURL: `${gateway.url}v1`,
     }

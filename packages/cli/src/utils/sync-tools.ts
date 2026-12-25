@@ -3,7 +3,6 @@ import {
   toolContributionIssues,
   toolRegistrationKey,
 } from "../../../registry/tool-contributions";
-import { z } from "zod";
 import { toolNames } from "../../../registry/item-conventions";
 import { assertUiCompatibility } from "./ui-compatibility";
 import { writeGeneratedFiles } from "./write-generated-files";
@@ -558,23 +557,12 @@ export const checkNativeTools = async (
   if (!consumers.length) {
     return;
   }
-  let selected =
-    options?.fresh === true ? (options.selection.eve ?? []) : undefined;
-  if (!selected) {
-    await preflight(cwd, ["chatjs/agent-recipe.json"]);
-    const recipe = await optionalFile(
-      pathModule.join(cwd, "chatjs/agent-recipe.json")
-    );
-    selected = recipe
-      ? (z
-          .object({
-            selection: z.object({ eve: z.array(z.string()).optional() }),
-          })
-          .parse(JSON.parse(recipe.toString("utf-8"))).selection.eve ?? [])
-      : [];
-  }
   const existing =
     options?.fresh === true ? undefined : await readDependencyReceipt(cwd);
+  const selected =
+    options?.fresh === true
+      ? (options.selection.eve ?? [])
+      : (existing?.eveSources ?? []);
   const [issue] = nativeToolIssues(plugins, tools, selected, {
     ...existing?.toolSources,
     ...options?.toolSources,
