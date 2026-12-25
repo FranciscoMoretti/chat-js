@@ -308,7 +308,7 @@ cat > plugins/docs-link/src/probe.ts <<'TS'
 export { getAccountUserId } from "@/lib/account-session";
 export { createPostgresPool } from "@/lib/db/client";
 export { localDeletionAvailable } from "@/lib/eve/local-deletion-available";
-export { auth } from "@/lib/auth";
+export { getAuth } from "@/lib/auth";
 export { scanBoundConversations } from "@/chatjs/shared/chat/conversation-maintenance";
 export { checkBindings } from "./commands/check";
 export { installedPlugins as hiddenSelection } from "@/chatjs/generated/installed";
@@ -324,7 +324,7 @@ fi
 cat "$tmp/issues"
 grep -q 'imports unsupported lib/db/client.ts#createPostgresPool' "$tmp/issues"
 grep -q 'imports unsupported lib/eve/local-deletion-available.ts#localDeletionAvailable' "$tmp/issues"
-grep -q 'imports unsupported lib/auth.ts#auth'  "$tmp/issues"
+grep -q 'imports unsupported lib/auth.ts#getAuth'  "$tmp/issues"
 grep -q 'Server dependency reached from client: .*account-session.ts' "$tmp/issues"
 grep -q 'imports chatjs/shared/chat/conversation-maintenance.ts. Only operator scripts' "$tmp/issues"
 grep -q 'imports chatjs/plugins/docs-link/commands/check.ts. Only operator scripts' "$tmp/issues"

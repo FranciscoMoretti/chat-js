@@ -97,10 +97,10 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
     'export { missing as page } from "@/components/auth-card-skeleton";\n'
   );
   await rejects(cli("add", source, "--dry-run"), /requires missing/u);
-  await release("0.9.3", 'export { auth as raw } from "@/lib/auth";\n');
+  await release("0.9.3", 'export { getAuth as raw } from "@/lib/auth";\n');
   await rejects(
     cli("add", source, "--dry-run"),
-    /imports unsupported lib\/auth.ts#auth/u
+    /imports unsupported lib\/auth.ts#getAuth/u
   );
   await release(
     "0.9.4",
