@@ -113,6 +113,17 @@ it("resolves a published report only in the owning branch and keeps the first up
     allowed: false,
     managed: true,
   });
+  const { getPublishedReport } =
+    await import("@/chatjs/plugins/research-reports/report-queries");
+  const lookup = { branchId, callId: "call" };
+  expect(await getPublishedReport("owner", lookup)).toMatchObject({
+    fileId,
+    url: `/api/files/${fileId}`,
+  });
+  expect(await getPublishedReport("other", lookup)).toBeNull();
+  expect(
+    await getPublishedReport("owner", { ...lookup, branchId: sibling })
+  ).toBeNull();
   const { publishedToolFiles } = await import("./published-tool-files");
   const { sharedEvePart } = await import("../eve/shared-messages");
   const { eveCopyResources } = await import("../eve/copy-transcript");

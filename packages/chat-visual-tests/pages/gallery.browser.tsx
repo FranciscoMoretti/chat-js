@@ -50,10 +50,10 @@ const raster: GalleryImage = {
   chatTitle: "Coastal photographs",
 };
 
-const renderLibrary = async () => {
+const renderLibrary = async (searchParams: { before?: string[] } = {}) => {
   await renderRoute(
     <ChatLayout>
-      <GalleryPage searchParams={Promise.resolve({})} />
+      <GalleryPage searchParams={Promise.resolve(searchParams)} />
     </ChatLayout>,
     { ...signedIn, path: "/gallery" }
   );
@@ -118,9 +118,13 @@ test("the library shows generated SVG and raster images and their format-specifi
   await captureVariants("raster image viewer");
 });
 
-test("the empty library links back to chat", async () => {
+test("a repeated cursor shows the first page and the empty library links back to chat", async () => {
   listImages.mockResolvedValue({ items: [] });
-  await renderLibrary();
+  await renderLibrary({ before: ["a", "b"] });
+  expect(listImages).toHaveBeenLastCalledWith(
+    expect.any(String),
+    expect.objectContaining({ cursor: undefined })
+  );
   await expect.element(page.getByText("Your library is empty.")).toBeVisible();
   await expect
     .element(page.getByRole("link", { name: "Create an image" }))

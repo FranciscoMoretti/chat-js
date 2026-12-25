@@ -2046,6 +2046,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/research-reports/report-file.tsx",
       },
       {
+        path: "src/plugins/research-reports/apps/chat/report-queries.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/report-queries.ts",
+      },
+      {
         path: "src/plugins/research-reports/apps/chat/research-updates-schema.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/research-reports/research-updates-schema.ts",
@@ -2096,6 +2101,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/research-reports/progress.tsx",
           "chatjs/plugins/research-reports/renderer.tsx",
           "chatjs/plugins/research-reports/report-file.tsx",
+          "chatjs/plugins/research-reports/report-queries.ts",
           "chatjs/plugins/research-reports/research-updates-schema.ts",
           "chatjs/plugins/research-reports/router.ts",
           "chatjs/plugins/research-reports/schemas.ts",
