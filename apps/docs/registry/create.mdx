@@ -15,7 +15,9 @@ cd studio
 bun install
 ```
 
-Set your homepage in `registry.json`. Commit `bun.lock` so the generated GitHub Actions workflow can reproduce the build and upload the JSON as an artifact. The workflow leaves publication to you.
+Set `homepage` in `registry.json`. The registry’s `name` defaults to the directory name. If `registry init --help` lists `--name`, you can supply a public name such as `--name "AI/ML API"` or edit `name` in `registry.json` later. Create preserves the spelling and punctuation.
+
+Commit `bun.lock` so the generated GitHub Actions workflow can reproduce the build and upload the JSON as an artifact. The workflow leaves publication to you.
 
 ## Add your first item
 
@@ -34,7 +36,7 @@ The word counter has two authored files. Edit `tools/text-stats/item.ts` to desc
 | `sandbox shell` | `sandboxes/shell/item.ts` | [Native EVE `sandbox.ts`](/sandboxes/build) | [Sandbox options](/reference/registry/sandbox) |
 | `plugin docs-link` | `plugins/docs-link/item.ts` | [`chat.slots.tsx` and other file conventions](/plugins/build) | [Plugin options](/reference/registry/plugin) |
 
-Omitting the ID uses your registry name. Use distinct published names. Providers add a `-gateway` or `-sandbox` suffix. For file storage, implement a [Files SDK provider](/storage/build).
+Give each item a distinct ID that starts with a lowercase letter and contains only lowercase letters, digits and hyphens. You can omit the ID if the registry name itself is a valid ID. For example, a registry named `AI/ML API` can use `registry add gateway aimlapi`. Providers add a `-gateway` or `-sandbox` suffix. For file storage, implement a [Files SDK provider](/storage/build).
 
 The CLI loads **local** `item.ts` modules during validation and builds. Only run these commands in a trusted checkout. Create reads published JSON and never executes a publisher’s modules. You can also [publish standard shadcn JSON](/registry/manual) with your own tools. A native EVE integration can target `agent/` directly without a ChatJS descriptor.
 

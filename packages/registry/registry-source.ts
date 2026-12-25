@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// Preserve the published name for display. Item IDs are validated separately.
+export const registryNameSchema = z.string().trim().min(1).max(120);
+
 export const publicRegistryUrlSchema = z
   .string()
   .trim()

@@ -12,6 +12,7 @@ import type { PreviewCatalogItem } from "../components/create-preview/preview-ca
 import {
   publicRegistryUrlSchema,
   registryItemTemplate,
+  registryNameSchema,
 } from "../../../packages/registry/registry-source";
 import type { RegistrySource } from "../../../packages/registry/registry-source";
 import { fetchRegistryJson } from "./public-registry-fetch";
@@ -59,20 +60,11 @@ const entrySchema = z.object({
     .optional(),
 });
 type Entry = z.infer<typeof entrySchema>;
-const registryNameSchema = z.string().trim().min(1).max(120);
 const indexSchema = z.object({
   name: registryNameSchema.optional(),
-  title: z.unknown().optional(),
+  title: registryNameSchema.optional().catch(undefined),
   items: z.array(z.unknown()).max(maxItems),
 });
-
-const registryDisplayName = (name: string): string =>
-  /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/u.test(name)
-    ? name
-        .split(/[-_]/u)
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(" ")
-    : name;
 
 export interface ExternalRegistryCatalog {
   title: string;
@@ -353,13 +345,8 @@ export const discoverRegistry = async (
     return { error: "empty" };
   }
 
-  const { name } = index.data;
-  const displayTitle = registryNameSchema.safeParse(index.data.title);
-  const fallbackTitle =
-    name === undefined
-      ? new URL(source.url).hostname
-      : registryDisplayName(name);
-  const title = displayTitle.success ? displayTitle.data : fallbackTitle;
+  const title =
+    index.data.title ?? index.data.name ?? new URL(source.url).hostname;
   const entries = [
     ...new Map(
       index.data.items.flatMap(parseEntry).map((item) => [item.name, item])

@@ -100,7 +100,7 @@ void test("discovers native categories and ChatJS dependency metadata without lo
   const result = await discoverRegistry(source, fetchJson);
   assert.ok("catalog" in result);
   const { catalog } = result;
-  assert.equal(catalog.title, "Acme Studio");
+  assert.equal(catalog.title, "acme-studio");
   assert.equal(catalog.skipped, 1);
   assert.deepEqual(
     catalog.eve.map(({ id, category, source: registry, docs }) => [
@@ -113,7 +113,7 @@ void test("discovers native categories and ChatJS dependency metadata without lo
       [
         "@acme/observation/search",
         "observation",
-        "Acme Studio",
+        "acme-studio",
         "https://registry.example/guide",
       ],
     ]
@@ -245,6 +245,21 @@ void test("an item name alone cannot turn UI files or unsafe targets into a nati
       )
   );
   assert.deepEqual(result, { error: "unsupported" });
+});
+
+void test("preserves registry names independently of item IDs", async () => {
+  const source = { url: "https://registry.example/registry.json" };
+  const result = await discoverRegistry(
+    source,
+    async () =>
+      await Promise.resolve({
+        name: "AI/ML API",
+        items: [{ name: "tool/search" }],
+      })
+  );
+  assert.ok("catalog" in result);
+  assert.equal(result.catalog.title, "AI/ML API");
+  assert.equal(result.catalog.eve[0].source, "AI/ML API");
 });
 
 void test("uses the publisher's display title when supplied", async () => {
