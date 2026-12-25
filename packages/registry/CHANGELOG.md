@@ -1,5 +1,13 @@
 # @chat-js/registry
 
+## 0.2.0-beta.26
+
+Pair with `chat-js@1.0.0-beta.18`. Built-in gateways, plugins, tools and sandboxes use the public authoring API. Publish app variants from one directory and distribute native EVE tools alongside ChatJS items.
+
+Plugin contract v4 now uses named exports in `chat.slots.tsx`, `board.slots.tsx` and `layout.slots.tsx`. Migrate old UI entries and plugin tables alongside the target app. Keep worker imports separate from web integrations.
+
+Board supports private workspaces. Before upgrading, back up Board storage and the database, retain owner and member settings and run `bun run db:migrate`. Use the active workspace ID for live events and the authorized member’s `threadKey` for stored thread data. Recheck membership before delayed writes.
+
 ## 0.2.0-beta.25
 
 Pair with `chat-js@1.0.0-beta.17`. Plugin contract v4 requires a default export for each entry. Choose app implementations by application ID and declare portable slot requirements with `requiresCapabilities`. Chat supplies default model picker behavior for omitted callbacks.

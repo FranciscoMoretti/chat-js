@@ -5,6 +5,18 @@ description: "Review the ChatJS 1.0 prereleases, including native EVE agents, ed
 
 ## December 2026 · ChatJS 1.0 beta
 
+### Registry names, named slots and private Board workspaces
+
+CLI `1.0.0-beta.18` pairs with registry `0.2.0-beta.26`.
+
+**Registry authors** can set a public name with `chat-js registry init studio --name "Studio AI"` or edit `name` in `registry.json`. Create preserves capitalization and punctuation. Use a separate item ID, for example `chat-js registry add gateway studio`. Built-in and external items now share the same [authoring conventions](/registry/create).
+
+**Plugin authors** should upgrade the starter, CLI and registry together. The descriptor stays at v4, but the entry files changed. Split `app-ui.ts` into named components in `chat.slots.tsx` or `board.slots.tsx`, move shell components to `layout.slots.tsx`, and place plugin tables in `database/tables.ts`. Use `getDb()` for database access. Compare with a fresh starter, update your registry URL in `components.json` and [check each plugin against your app](/registry/create#check-an-installed-app) before running `chat-js sync`. Sync alone cannot migrate plugin source.
+
+**Board owners** can invite verified users to private workspaces. Before upgrading, back up Board storage and the application database, retain existing owner and member settings and run `bun run db:migrate`. Chat and Board both support `--restrict-access` for verified addresses and domains.
+
+**EVE users** should replay version 1 recipes with the CLI that generated them. New Bun recipes capture native sources in version 2. EVE handles explicit native tool installations.
+
 ### Plugin contract v4
 
 CLI `1.0.0-beta.17` pairs with registry `0.2.0-beta.25`. Create and the interactive CLI remember model choices per gateway and keep compatible storage settings when you switch apps. Only the active choices are installed.

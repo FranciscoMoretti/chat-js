@@ -152,7 +152,7 @@ Use a CLI, registry and starter from a matched release. Check the files generate
 | If your plugin scaffold contains | Follow this convention |
 | --- | --- |
 | `src/app-ui.ts` (CLI `1.0.0-beta.17` with registry `0.2.0-beta.25`) | Use that release’s default export for app UI and `layout-ui.ts` for the shell. Its database client exports `db`. |
-| `src/chat.slots.tsx` | Use the named components described here. The [database client](/reference/slots/server#database-access) exports `getDb`. |
+| `src/chat.slots.tsx` (CLI `1.0.0-beta.18` with registry `0.2.0-beta.26`) | Use the named components described here. The [database client](/reference/slots/server#database-access) exports `getDb`. |
 
 When moving to named slots, split the old UI object by surface. Move shell components to `layout.slots.tsx`, Markdown providers to `markdown.ts` and dynamic result presenters to `tool-results.ts`. Rebuild the descriptor and check the target app’s mounts. Running `sync` alone cannot migrate the app or plugin source.
 

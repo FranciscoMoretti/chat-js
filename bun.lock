@@ -352,7 +352,7 @@
     },
     "packages/cli": {
       "name": "chat-js",
-      "version": "1.0.0-beta.17",
+      "version": "1.0.0-beta.18",
       "bin": {
         "chat-js": "./dist/index.js",
       },
@@ -411,7 +411,7 @@
     },
     "packages/registry": {
       "name": "@chat-js/registry",
-      "version": "0.2.0-beta.25",
+      "version": "0.2.0-beta.26",
       "dependencies": {
         "zod": "4.5.4",
       },
