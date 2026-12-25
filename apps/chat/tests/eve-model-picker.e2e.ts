@@ -1,11 +1,11 @@
-import { userCredit } from "@/chatjs/plugins/credits/credits-schema";
+import { userCredit } from "@/chatjs/plugins/credits/database/tables";
 import { expect, test } from "@playwright/test";
 import { eq, sql } from "drizzle-orm";
 import { Client } from "eve/client";
 import type { SessionStreamEvent } from "eve/client";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveConversation } from "../lib/db/schema";
 import { env } from "../lib/env";
 import { getEveConnectionOptions } from "../lib/eve/connection-options";
@@ -35,7 +35,7 @@ test("the single-model picker dispatches and retains the selected native model",
     const { user } = z
       .object({ user: z.object({ id: z.string() }) })
       .parse(await authSessionResponse.json());
-    await db
+    await getDb()
       .insert(userCredit)
       .values({ balanceCents: 1000, userId: user.id })
       .onConflictDoUpdate({
@@ -67,7 +67,7 @@ test("the single-model picker dispatches and retains the selected native model",
     chatId = z.uuid().parse(new URL(page.url()).pathname.split("/").at(-1));
     expect(created.request().postDataJSON()).toMatchObject({ modelId });
 
-    const [conversation] = await db
+    const [conversation] = await getDb()
       .select({
         initialModelId: eveConversation.initialModelId,
         sessionId: eveConversation.sessionId,

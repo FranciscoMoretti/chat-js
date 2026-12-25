@@ -1,4 +1,4 @@
-import { getEveCreation, listPendingEveCreations } from "@/lib/db/eve-queries";
+import { getEveCreation, listPendingEveCreations } from "@/lib/db/eve-creation";
 import { EveCreationRecoveryError } from "./creation-recovery-error";
 import { createConversationInput } from "../conversations/contracts";
 import { setTimeout as delay } from "node:timers/promises";

@@ -1,19 +1,18 @@
-import { eveResponseGroup } from "@/chatjs/plugins/parallel-responses/response-group-schema";
+import { eveResponseGroup } from "@/chatjs/plugins/parallel-responses/database/tables";
 import { createEveTestSession } from "./eve-native-session.fixture";
 import { eveDispatch, eveConversation, user } from "../lib/db/schema";
 import { eq } from "drizzle-orm";
 import { afterAll, expect, test, vi } from "vitest";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { cleanupWorkspaceIfUnused } from "../lib/db/eve-workspace-deletion";
 import { reconcileEveWorkspaceTurn } from "../lib/eve/reconcile-workspace-turn";
-import { completeEveConversationDeletion } from "../lib/db/eve-deletion";
 import {
+  completeEveConversationDeletion,
   beginEveConversationDeletion,
-  createEveConversation,
-  getEveCreation,
-  listEveConversationBranches,
-} from "../lib/db/eve-queries";
+} from "../lib/db/eve-deletion";
+import { createEveConversation, getEveCreation } from "../lib/db/eve-creation";
+import { listEveConversationBranches } from "../lib/db/eve-queries";
 import {
   recordEveResponseGroupRejection,
   reserveEveResponseGroup,
@@ -35,17 +34,23 @@ vi.mock("../lib/eve/create-conversation-operation", () => ({
 }));
 assertEveTestDatabase(env.DATABASE_URL);
 const owner = crypto.randomUUID();
-await db.insert(user).values({
-  email: `${owner}@test.invalid`,
-  id: owner,
-  name: "Response group test",
-});
+await getDb()
+  .insert(user)
+  .values({
+    email: `${owner}@test.invalid`,
+    id: owner,
+    name: "Response group test",
+  });
 
 afterAll(async () => {
-  await db.delete(eveDispatch).where(eq(eveDispatch.ownerId, owner));
-  await db.delete(eveResponseGroup).where(eq(eveResponseGroup.ownerId, owner));
-  await db.delete(eveConversation).where(eq(eveConversation.ownerId, owner));
-  await db.delete(user).where(eq(user.id, owner));
+  await getDb().delete(eveDispatch).where(eq(eveDispatch.ownerId, owner));
+  await getDb()
+    .delete(eveResponseGroup)
+    .where(eq(eveResponseGroup.ownerId, owner));
+  await getDb()
+    .delete(eveConversation)
+    .where(eq(eveConversation.ownerId, owner));
+  await getDb().delete(user).where(eq(user.id, owner));
 });
 
 test("parallel reservations and partial dispatch retries keep ordered exact identities", async () => {
@@ -261,7 +266,7 @@ test("deleting a partial family erases group payloads and fences unstarted candi
       { original: input, saved: group },
       { original: forkInput, saved: pendingFork },
     ].map(async ({ saved, original }) => {
-      const [row] = await db
+      const [row] = await getDb()
         .select()
         .from(eveResponseGroup)
         .where(eq(eveResponseGroup.id, saved.id));
@@ -297,7 +302,7 @@ test("deleting a partial family erases group payloads and fences unstarted candi
         .mockResolvedValue({ sessionId: "must-not-create-root" })
     )
   ).rejects.toThrow("response group has been deleted");
-  const [untouched] = await db
+  const [untouched] = await getDb()
     .select()
     .from(eveResponseGroup)
     .where(eq(eveResponseGroup.id, unrelated.id));
@@ -323,7 +328,7 @@ test("group reservation racing retirement cannot leave an active unstarted group
     reserveEveResponseGroup(owner, input),
     beginEveConversationDeletion(owner, root.id),
   ]);
-  const rows = await db
+  const rows = await getDb()
     .select()
     .from(eveResponseGroup)
     .where(eq(eveResponseGroup.operationId, input.operationId));

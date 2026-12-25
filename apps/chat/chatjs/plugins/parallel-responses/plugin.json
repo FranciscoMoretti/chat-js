@@ -5,12 +5,13 @@
   "kind": "plugin",
   "requiresApp": "chat",
   "files": [
-    "chatjs/plugins/parallel-responses/app-ui.ts",
+    "chatjs/plugins/parallel-responses/chat.slots.tsx",
     "chatjs/plugins/parallel-responses/conversation/create.ts",
     "chatjs/plugins/parallel-responses/conversation/lifecycle.ts",
     "chatjs/plugins/parallel-responses/conversation/submit.ts",
     "chatjs/plugins/parallel-responses/conversation/turn-models.ts",
     "chatjs/plugins/parallel-responses/create-response-group.ts",
+    "chatjs/plugins/parallel-responses/database/tables.ts",
     "chatjs/plugins/parallel-responses/eve-logical-group-recovery.tsx",
     "chatjs/plugins/parallel-responses/eve-optimistic-response-group.tsx",
     "chatjs/plugins/parallel-responses/eve-response-group-cards.tsx",
@@ -22,13 +23,10 @@
     "chatjs/plugins/parallel-responses/response-group-contracts.ts",
     "chatjs/plugins/parallel-responses/response-group-input.ts",
     "chatjs/plugins/parallel-responses/response-group-queries.ts",
-    "chatjs/plugins/parallel-responses/response-group-schema.ts",
     "chatjs/plugins/parallel-responses/response-group.ts",
     "chatjs/plugins/parallel-responses/responses.tsx",
     "chatjs/plugins/parallel-responses/router.ts",
     "chatjs/plugins/parallel-responses/selected-model-ids.ts"
   ],
-  "databaseSchemas": [
-    "chatjs/plugins/parallel-responses/response-group-schema.ts"
-  ]
+  "databaseSchemas": ["chatjs/plugins/parallel-responses/database/tables.ts"]
 }

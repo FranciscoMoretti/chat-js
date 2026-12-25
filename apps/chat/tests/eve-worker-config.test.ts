@@ -1,10 +1,10 @@
 import { afterAll, expect, test, vi } from "vitest";
 import { agentConfig } from "@/lib/agent-config";
-import { resolveAccountedEveModel } from "@/lib/eve/model-accounting";
+import { resolveAccountedEveModel } from "@/lib/eve/session-model";
 import { findSessionProfile } from "@/lib/eve/session-profile";
 
 vi.hoisted(() => {
-  vi.stubEnv("DATABASE_URL", "postgres://localhost:1/fixture");
+  vi.stubEnv("DATABASE_URL", "");
   vi.stubEnv("AUTH_SECRET", "");
 });
 afterAll(() => {

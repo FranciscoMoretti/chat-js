@@ -45,6 +45,22 @@ const checkStarterCommands = async (
   app: "board" | "chat" | "none"
 ) => {
   await verifyStarterSource(cwd, app !== "none");
+  await run(
+    cwd,
+    ["node", "node_modules/eve/bin/eve.js", "info", "--json"],
+    undefined,
+    {
+      ...process.env,
+      DATABASE_URL: "",
+      DATABASE_MIGRATION_URL: "",
+      WORKFLOW_POSTGRES_URL: "",
+      EVE_GATEWAY_SECRET: "",
+      AUTH_SECRET: "",
+      PLAYWRIGHT: "",
+      PLAYWRIGHT_TEST_BASE_URL: "",
+      CI_PLAYWRIGHT: "",
+    }
+  );
   await run(cwd, ["node", cliEntry, "setup", "--json"]);
 };
 
@@ -330,11 +346,11 @@ it("creates a Board with only the Slack mirror and no direct channel", async () 
   const sync = await file("lib/board/sync.ts").text();
   expect(sync).toContain("slackSync");
   expect(await file("chatjs/generated/installed-app-ui.ts").text()).toContain(
-    "@/chatjs/plugins/slack-delivery/app-ui"
+    "@/chatjs/plugins/slack-delivery/board.slots"
   );
-  expect(await file("chatjs/plugins/slack-delivery/app-ui.ts").exists()).toBe(
-    true
-  );
+  expect(
+    await file("chatjs/plugins/slack-delivery/board.slots.tsx").exists()
+  ).toBe(true);
   expect(await file("app/api/workspace/slack-delivery/route.ts").exists()).toBe(
     true
   );
@@ -354,7 +370,7 @@ it("creates a Board with only the Slack mirror and no direct channel", async () 
 type BoardInput = z.input<typeof installationSelectionSchema>;
 
 const boardRegistration = "chatjs/generated/installed-app-ui.ts";
-const chatSearch = "chatjs/plugins/search/search-schema.ts";
+const chatSearch = "chatjs/plugins/search/database/tables.ts";
 const uploadRoot = "chatjs/plugins/attachment-uploads";
 const picker = `${uploadRoot}/use-attachment-picker.ts`;
 
@@ -539,7 +555,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   expect(deployment).not.toContain("experimentalTriggers");
   expect(
     await Bun.file(nodePath.join(cwd, boardRegistration)).text()
-  ).toContain("plugins/search/app-ui");
+  ).toContain("plugins/search/board.slots");
   expect(await Bun.file(nodePath.join(cwd, chatSearch)).exists()).toBe(false);
   expect(await installedFile("integrations/board/slots.tsx").exists()).toBe(
     true
@@ -662,7 +678,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
       expect(providers.includes("githubSync")).toBe(sync);
       expect(providers).not.toContain("slackSync");
       expect(
-        await file("chatjs/plugins/slack-delivery/app-ui.ts").exists()
+        await file("chatjs/plugins/slack-delivery/board.slots.tsx").exists()
       ).toBe(false);
       expect(
         await file("app/api/workspace/slack-delivery/route.ts").exists()
@@ -754,7 +770,9 @@ it("creates a Board and verifies plugin removal, reinstall and external extensio
     run(minimal, ["node", cliEntry, "add", "image-gallery", "--yes"]),
     /image-gallery has no integration for Board/u
   );
-  expect(await exists("chatjs/plugins/image-gallery/app-ui.ts")).toBe(false);
+  expect(await exists("chatjs/plugins/image-gallery/chat.slots.tsx")).toBe(
+    false
+  );
   await verifyFileViewers(
     minimal,
     cliEntry,
@@ -800,7 +818,7 @@ it("creates a Board and verifies plugin removal, reinstall and external extensio
   ]);
   expect(await exists(suggestionRoute)).toBe(true);
   const feedbackRoute = "app/api/feedback/route.ts";
-  const feedbackSchema = "chatjs/plugins/feedback/board-schema.ts";
+  const feedbackSchema = "chatjs/plugins/feedback/database/tables.ts";
   expect(await exists(feedbackRoute)).toBe(false);
   expect(await exists(feedbackSchema)).toBe(false);
   await run(minimal, ["node", cliEntry, "add", "feedback", "--yes"]);
@@ -815,13 +833,15 @@ it("creates a Board and verifies plugin removal, reinstall and external extensio
   const markdown = async (command: "add" | "remove", id: string) => {
     await run(minimal, ["node", cliEntry, command, id, "--yes"]);
     const ui = await Bun.file(nodePath.join(minimal, boardRegistration)).text();
-    expect(ui.includes(`plugins/${id}/app-ui`)).toBe(command === "add");
-    expect(await exists(`chatjs/plugins/${id}/app-ui.ts`)).toBe(
+    expect(ui.includes(`plugins/${id}/markdown`)).toBe(command === "add");
+    expect(await exists(`chatjs/plugins/${id}/markdown.ts`)).toBe(
       command === "add"
     );
   };
-  expect(await exists("chatjs/plugins/streamdown-math/app-ui.ts")).toBe(false);
-  expect(await exists("chatjs/plugins/streamdown-mermaid/app-ui.ts")).toBe(
+  expect(await exists("chatjs/plugins/streamdown-math/markdown.ts")).toBe(
+    false
+  );
+  expect(await exists("chatjs/plugins/streamdown-mermaid/markdown.ts")).toBe(
     false
   );
   await markdown("add", "streamdown-math");
@@ -845,7 +865,7 @@ it("creates a Board and verifies plugin removal, reinstall and external extensio
   await run(minimal, ["node", cliEntry, "sync"]);
   expect(
     await Bun.file(nodePath.join(minimal, boardRegistration)).text()
-  ).toContain("plugins/search/app-ui");
+  ).toContain("plugins/search/board.slots");
   expect(await exists(chatSearch)).toBe(false);
   await reinstallBoardPlugins(minimal, cliEntry);
   await run(minimal, ["bun", "run", "test:types"]);
@@ -1594,7 +1614,7 @@ it("Coding installs ordinary EVE files without Board access in Chat and standalo
           cwd,
           "chatjs/plugins",
           plugin,
-          "app-ui.ts"
+          "markdown.ts"
         );
         await run(cwd, ["node", cliEntry, "add", plugin, "--yes"]);
         expect(await Bun.file(binding).exists()).toBe(true);
@@ -1676,7 +1696,7 @@ for (const installAtCreation of [false, true]) {
     ).not.toContain('"McpConnector"');
     expect(
       await Bun.file(
-        nodePath.join(cwd, "chatjs/plugins/mcp/db/mcp-schema.ts")
+        nodePath.join(cwd, "chatjs/plugins/mcp/database/tables.ts")
       ).exists()
     ).toBe(installAtCreation);
     expect(
@@ -1694,7 +1714,7 @@ for (const installAtCreation of [false, true]) {
     expect(await Bun.file(nodePath.join(cwd, source)).exists()).toBe(true);
     expect(
       await readFile(
-        nodePath.join(cwd, "chatjs/plugins/mcp/db/mcp-schema.ts"),
+        nodePath.join(cwd, "chatjs/plugins/mcp/database/tables.ts"),
         "utf-8"
       )
     ).toContain('"McpConnector"');
@@ -1703,7 +1723,7 @@ for (const installAtCreation of [false, true]) {
         nodePath.join(cwd, "chatjs/generated/installed-database.ts"),
         "utf-8"
       )
-    ).toContain("chatjs/plugins/mcp/db/mcp-schema.ts");
+    ).toContain("chatjs/plugins/mcp/database/tables.ts");
     expect(
       await readFile(
         nodePath.join(cwd, "chatjs/generated/installed-routers.ts"),

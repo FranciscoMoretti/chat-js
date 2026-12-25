@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 
-import { db } from "@/lib/db/client";
-import { userCredit } from "./credits-schema";
+import { getDb } from "@/lib/db/client";
+import { userCredit } from "./database/tables";
 
 const NO_CREDITS = 0;
 const FIRST_CREDIT_ROW_INDEX = 0;
 const SINGLE_CREDIT_ROW_LIMIT = 1;
 
 const ensureUserCreditRow = async (userId: string): Promise<void> => {
-  await db.insert(userCredit).values({ userId }).onConflictDoNothing();
+  await getDb().insert(userCredit).values({ userId }).onConflictDoNothing();
 };
 /**
  * Get user's current credit balance (in cents).
@@ -16,7 +16,7 @@ const ensureUserCreditRow = async (userId: string): Promise<void> => {
  * @returns {Promise<number>} Stored balance in cents, or zero if the retry still has no balance; database failures reject.
  */
 const getBalanceCents = async (userId: string): Promise<number> => {
-  let rows = await db
+  let rows = await getDb()
     .select({ balanceCents: userCredit.balanceCents })
     .from(userCredit)
     .where(eq(userCredit.userId, userId))
@@ -24,7 +24,7 @@ const getBalanceCents = async (userId: string): Promise<number> => {
 
   if (rows.length === NO_CREDITS) {
     await ensureUserCreditRow(userId);
-    rows = await db
+    rows = await getDb()
       .select({ balanceCents: userCredit.balanceCents })
       .from(userCredit)
       .where(eq(userCredit.userId, userId))

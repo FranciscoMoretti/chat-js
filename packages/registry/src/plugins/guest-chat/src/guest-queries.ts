@@ -1,10 +1,11 @@
 import { and, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { db } from "@/lib/db/client";
-import { guestRuntimeRate, guestRuntimeSession } from "./guest-schema";
+import type { Database } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
+import { guestRuntimeRate, guestRuntimeSession } from "./database/tables";
 
-type GuestTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type GuestTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 const hash = z.string().regex(/^[0-9a-f]{64}$/u);
 const positiveLimit = z.number().int().positive();
 
@@ -77,7 +78,7 @@ export const createGuestRuntimeSession = async (input: {
   ) {
     throw new Error("Guest credential expiry must be in the future.");
   }
-  return await db.transaction(async (tx) => {
+  return await getDb().transaction(async (tx) => {
     const bucket = await rateBucket(tx, input.ipHash, "session");
     if (bucket.requests >= input.sessionsPerHour) {
       return { status: "rate-limited" } as const;
@@ -105,7 +106,7 @@ export const bindGuestRuntimeSession = async (
   sessionId: string
 ): Promise<boolean> => {
   z.string().min(1).parse(sessionId);
-  const rows = await db
+  const rows = await getDb()
     .update(guestRuntimeSession)
     .set({ sessionId })
     .where(
@@ -128,7 +129,7 @@ export const readGuestRuntimePolicy = async (
   id: string,
   ownerId: string
 ): Promise<typeof guestRuntimeSession.$inferSelect | null> => {
-  const [guest] = await db
+  const [guest] = await getDb()
     .select()
     .from(guestRuntimeSession)
     .where(
@@ -143,7 +144,7 @@ export const readGuestRuntimePolicy = async (
 export const readGuestRuntimeSession = async (
   sessionId: string
 ): Promise<typeof guestRuntimeSession.$inferSelect | null> => {
-  const [guest] = await db
+  const [guest] = await getDb()
     .select()
     .from(guestRuntimeSession)
     .where(eq(guestRuntimeSession.sessionId, sessionId));
@@ -162,7 +163,7 @@ export const reserveGuestRuntimeMessage = async (input: {
   positiveLimit.parse(input.requestsPerMinute);
   positiveLimit.parse(input.inputCharacters);
   positiveLimit.parse(input.maxInputCharacters);
-  return await db.transaction(async (tx) => {
+  return await getDb().transaction(async (tx) => {
     const [guest] = await tx
       .select()
       .from(guestRuntimeSession)
@@ -203,7 +204,7 @@ export const reserveGuestRuntimeMessage = async (input: {
 // A five-minute cooldown bounds repeated failures. Completion is idempotent
 // for the exact policy/session binding when retries overlap.
 export const claimExpiredGuestRuntimeSession = async () =>
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     const [guest] = await tx
       .select()
       .from(guestRuntimeSession)
@@ -241,7 +242,7 @@ export const completeGuestRuntimeDeletion = async (
   id: string,
   sessionId: string
 ): Promise<boolean> => {
-  const rows = await db
+  const rows = await getDb()
     .update(guestRuntimeSession)
     .set({
       state: "deleted",
@@ -259,7 +260,7 @@ export const completeGuestRuntimeDeletion = async (
 };
 
 export const pruneGuestRuntimeRates = async (): Promise<void> => {
-  await db.execute(
+  await getDb().execute(
     sql`delete from ${guestRuntimeRate} where ${guestRuntimeRate.startsAt} <= now() - interval '2 days'`
   );
 };
@@ -271,7 +272,7 @@ export const bindGuestRuntimeCleanupSession = async (
   sessionId: string
 ): Promise<boolean> => {
   z.string().min(1).parse(sessionId);
-  const rows = await db
+  const rows = await getDb()
     .update(guestRuntimeSession)
     .set({ sessionId })
     .where(
@@ -291,7 +292,7 @@ export const bindGuestRuntimeCleanupSession = async (
 
 /** Includes unclaimed expired guests and attempts hidden by cooldowns or another worker. */
 export const countPendingGuestRuntimeDeletions = async (): Promise<number> => {
-  const [row] = await db
+  const [row] = await getDb()
     .select({ count: sql<number>`count(*)`.mapWith(Number) })
     .from(guestRuntimeSession)
     .where(

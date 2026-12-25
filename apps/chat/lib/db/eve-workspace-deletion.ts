@@ -1,9 +1,10 @@
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
-import { db } from "./client";
+import type { Database } from "./client";
+import { getDb } from "./client";
 import { eveDeletionScope } from "./eve-deletion-scope";
 import { eveConversation, eveWorkspace } from "./schema";
 
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 const lock = async (
   tx: Readonly<Pick<Transaction, "execute">>,
   workspaceId: string
@@ -19,7 +20,7 @@ export const cleanupWorkspaceIfUnused = async (
   workspaceId: string,
   explicit = false
 ): Promise<void> => {
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     await lock(tx, workspaceId);
     const [workspace] = await tx
       .select()
@@ -67,7 +68,7 @@ export const cleanupRetiredEveWorkspaces = async (
   ownerId: string,
   routeId: string
 ): Promise<void> => {
-  const members = await db
+  const members = await getDb()
     .select({ workspaceId: eveConversation.workspaceId })
     .from(eveConversation)
     .where(
@@ -145,5 +146,5 @@ export const checkDeletedWorkspaceMemberships = async (
       }
     }
   };
-  await (transaction ? check(transaction) : db.transaction(check));
+  await (transaction ? check(transaction) : getDb().transaction(check));
 };

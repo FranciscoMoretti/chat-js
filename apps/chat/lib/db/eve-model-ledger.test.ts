@@ -34,7 +34,7 @@ vi.mock("./client", () => {
       });
       return await runTransaction(adapted);
     });
-  return { db: database };
+  return { getDb: () => database };
 });
 vi.mock("../env", () => ({ env: {} }));
 const { eveModelLedger } = await import("./eve-model-ledger");

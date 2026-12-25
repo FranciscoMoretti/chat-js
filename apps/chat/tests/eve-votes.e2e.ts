@@ -1,19 +1,19 @@
 import { reconcileEveWorkspaceTurn } from "../lib/eve/reconcile-workspace-turn";
 import { cleanupWorkspaceIfUnused } from "../lib/db/eve-workspace-deletion";
 import { setBranchVisibility } from "../lib/db/branch-visibility";
-import { eveVote } from "../chatjs/plugins/feedback/feedback-schema";
+import { eveVote } from "../chatjs/plugins/feedback/database/tables";
 
 import { eq } from "drizzle-orm";
 import type { Client, SessionEvent, SessionStreamEvent } from "eve/client";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
 
-import { db } from "../lib/db/client";
-import { completeEveConversationDeletion } from "../lib/db/eve-deletion";
+import { getDb } from "../lib/db/client";
 import {
+  completeEveConversationDeletion,
   beginEveConversationDeletion,
-  createEveConversation,
-  getEveConversation,
-} from "../lib/db/eve-queries";
+} from "../lib/db/eve-deletion";
+import { createEveConversation } from "../lib/db/eve-creation";
+import { getEveConversation } from "../lib/db/eve-queries";
 import { getEveMessageVotes } from "../chatjs/plugins/feedback/feedback-queries";
 import { eveConversation, eveDispatch, user } from "../lib/db/schema";
 import { env } from "../lib/env";
@@ -30,15 +30,19 @@ vi.mock("eve/client", async (original) => ({
 }));
 assertEveTestDatabase(env.DATABASE_URL);
 const owner = crypto.randomUUID();
-await db.insert(user).values({
-  email: `${owner}@test.invalid`,
-  id: owner,
-  name: "Feedback fixture",
-});
+await getDb()
+  .insert(user)
+  .values({
+    email: `${owner}@test.invalid`,
+    id: owner,
+    name: "Feedback fixture",
+  });
 afterAll(async () => {
-  await db.delete(eveDispatch).where(eq(eveDispatch.ownerId, owner));
-  await db.delete(eveConversation).where(eq(eveConversation.ownerId, owner));
-  await db.delete(user).where(eq(user.id, owner));
+  await getDb().delete(eveDispatch).where(eq(eveDispatch.ownerId, owner));
+  await getDb()
+    .delete(eveConversation)
+    .where(eq(eveConversation.ownerId, owner));
+  await getDb().delete(user).where(eq(user.id, owner));
 });
 const rawEvents: (SessionEvent & { meta?: SessionStreamEvent["meta"] })[] = [
   { type: "session.started", data: {} },
@@ -199,7 +203,7 @@ test("deletion erases existing feedback and rejects a vote whose snapshot finish
   });
   expect(await voteEveMessage(owner, input)).toBeNull();
   expect(
-    await db.select().from(eveVote).where(eq(eveVote.branchId, row.id))
+    await getDb().select().from(eveVote).where(eq(eveVote.branchId, row.id))
   ).toEqual([]);
   native.attach.mockClear();
   expect(await voteEveMessage(owner, input)).toBeNull();

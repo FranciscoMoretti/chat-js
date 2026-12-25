@@ -15,7 +15,7 @@ import {
 } from "../local-board.ts";
 import { application } from "../../app.config.ts";
 import { WATCHER } from "./identity.ts";
-import { runtimeDatabase } from "../db/runtime-client.ts";
+import { getDb } from "../db/client.ts";
 import { dispatchBoardWake } from "../dispatch-wake.ts";
 import { deliverWake, wakeAgent } from "./wake.ts";
 import { channel } from "../project.ts";
@@ -46,7 +46,7 @@ export const wakeScope = JSON.stringify([
   name,
 ]);
 export const sendWake = dispatchBoardWake(
-  () => runtimeDatabase().$client,
+  () => getDb().$client,
   wakeScope,
   deliverWake
 );

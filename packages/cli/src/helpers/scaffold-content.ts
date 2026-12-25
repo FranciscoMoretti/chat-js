@@ -69,11 +69,16 @@ const EXCLUDED_SEGMENTS = new Set([
 ]);
 const EXCLUDED_FILES = new Set([".DS_Store", "bun.lock", "bun.lockb"]);
 
+// Editor instructions belong to the repository. EVE skills are runtime
+// capabilities, installed separately when selected.
+export const isMaintainerSource = (name: string) =>
+  name === "AGENTS.md" || name === ".agents" || isTestSource(name);
+
 const shouldCopyAppFile = (relativePath: string): boolean => {
   const segments = relativePath.split(path.sep);
   return !segments.some(
     (segment): boolean =>
-      isTestSource(segment) ||
+      isMaintainerSource(segment) ||
       EXCLUDED_SEGMENTS.has(segment) ||
       EXCLUDED_FILES.has(segment) ||
       segment.endsWith(".tsbuildinfo") ||
@@ -94,7 +99,6 @@ const shouldCopyChatAppFile = (relativePath: string): boolean =>
   !isRepositoryOnlyFile(relativePath);
 
 const webDevelopmentFiles = [
-  "AGENTS.md",
   "README.md",
   "next-env.d.ts",
   "app.config.ts",

@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { db } from "./client";
+import type { Database } from "./client";
+import { getDb } from "./client";
 import { eveConversation, eveDispatch } from "./schema";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 import { z } from "zod";
@@ -12,7 +13,7 @@ import type { EveMessageDisplayReceipt } from "@/lib/eve/message-display";
 export const getEveMessageDisplayReceipts = async (
   ownerId: string,
   sessionId: string,
-  database: Pick<typeof db, "select"> = db
+  database: Pick<Database, "select"> = getDb()
 ): Promise<EveMessageDisplayReceipt[]> => {
   const rows = await database
     .select({

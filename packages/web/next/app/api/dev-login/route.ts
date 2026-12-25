@@ -1,9 +1,8 @@
 import { eq } from "drizzle-orm";
 
-import { auth } from "@/lib/auth";
+import { getAuth } from "@/lib/auth";
 import { session, user } from "@/lib/db/schema";
-import { db } from "@/lib/db/client";
-import { env } from "@/lib/env";
+import { getDb } from "@/lib/db/client";
 
 const DEV_SESSION_DURATION_MS = 2_592_000_000;
 const FIRST_CHARACTER_INDEX = 0;
@@ -76,13 +75,17 @@ export const GET = async (): Promise<Response> => {
     return new Response("Not found", { status: 404 });
   }
 
+  const { authCookies, secret } = await getAuth().$context;
   const devEmail = "dev@localhost";
-  let [devUser] = await db.select().from(user).where(eq(user.email, devEmail));
+  let [devUser] = await getDb()
+    .select()
+    .from(user)
+    .where(eq(user.email, devEmail));
 
   const userExists = Boolean(devUser);
   if (!userExists) {
     const id = crypto.randomUUID();
-    [devUser] = await db
+    [devUser] = await getDb()
       .insert(user)
       .values({
         email: devEmail,
@@ -94,7 +97,10 @@ export const GET = async (): Promise<Response> => {
       .returning();
     const createdUserExists = Boolean(devUser);
     if (!createdUserExists) {
-      [devUser] = await db.select().from(user).where(eq(user.email, devEmail));
+      [devUser] = await getDb()
+        .select()
+        .from(user)
+        .where(eq(user.email, devEmail));
     }
   }
 
@@ -107,7 +113,7 @@ export const GET = async (): Promise<Response> => {
   const now = new Date();
   const expiresAt = new Date(Date.now() + DEV_SESSION_DURATION_MS);
 
-  await db.insert(session).values({
+  await getDb().insert(session).values({
     createdAt: now,
     expiresAt,
     id: crypto.randomUUID(),
@@ -116,12 +122,11 @@ export const GET = async (): Promise<Response> => {
     userId: devUser.id,
   });
 
-  const { authCookies } = await auth.$context;
   const signedSessionCookie = await serializeSignedCookie(
     authCookies.sessionToken.name,
     token,
     {
-      secret: env.AUTH_SECRET,
+      secret,
       settings: {
         expires: expiresAt,
         httpOnly: true,

@@ -1,3 +1,5 @@
+import { workerClient } from "../../lib/board/board-client";
+import { agentBoard } from "./vb-tool";
 import { createHash } from "node:crypto";
 
 export interface BoardAnswer {
@@ -64,45 +66,11 @@ export const publishBoardText = async (
 export const writeAnswer = async (answer: BoardAnswer) => {
   const { destination } = answer;
   if (destination) {
-    const { currentDestination } = await import("../../lib/workspace/agent");
-    const { withMembershipLock } =
-      await import("../../lib/workspace/membership-lock");
-    const { profileRequest } = await import("../../lib/workspace/board");
-    await publishBoardText({
-      ...answer,
-      reply: async (thread, message) => {
-        const email = await currentDestination(destination);
-        // Serialize each part with removal, including retries, without holding
-        // a database connection during model execution.
-        await withMembershipLock(destination.workspace, email, async () => {
-          const result = await profileRequest(
-            destination.workspace,
-            { handle: "agent" },
-            "/messages",
-            {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ ...message, re: thread, noSync: true }),
-            },
-            async () => {
-              if ((await currentDestination(destination)) !== email) {
-                throw new Error("Workspace account changed.");
-              }
-              return null;
-            }
-          );
-          if (!result.ok) {
-            throw Object.assign(new Error("Board answer failed"), {
-              status: result.status,
-            });
-          }
-        });
-      },
-    });
+    // Private workspace delivery requires a database. Service delivery does not.
+    const { workspaceReply } = await import("../../lib/workspace/agent");
+    await publishBoardText({ ...answer, reply: workspaceReply(destination) });
     return;
   }
-  const { workerClient } = await import("../../lib/board/board-client");
-  const { agentBoard } = await import("./vb-tool");
   const board = agentBoard(workerClient);
   await publishBoardText({
     ...answer,

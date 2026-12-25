@@ -230,6 +230,9 @@ describe("scaffoldFromTemplate", (): void => {
     const destination = makeTempDir("maintainer-boundary");
     await scaffoldFromTemplate(destination);
     for (const file of [
+      "AGENTS.md",
+      ".agents",
+      "agent/skills",
       "app/api/eve/[...path]/route-journal.test.ts",
       "lib/db/eve-dispatch.test.ts",
       "lib/eve/operation-token.test.ts",
@@ -323,15 +326,6 @@ describe("scaffoldFromTemplate", (): void => {
     )) {
       expect(existsSync(pathModule.join(destination, file))).toBe(true);
     }
-    const instructions = await readFile(
-      pathModule.join(destination, "AGENTS.md"),
-      "utf-8"
-    );
-    expect(instructions).not.toContain("packages/registry");
-    expect(instructions).not.toContain("demo:sync");
-    expect(instructions).not.toContain("test:visual:chat");
-    expect(instructions).not.toContain("tests/visual/pages");
-    expect(instructions).not.toContain("packages/chat-visual-tests");
     const tsconfig = await readFile(
       pathModule.join(destination, "tsconfig.json"),
       "utf-8"

@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { appAccess } from "@/lib/auth";
 import { agentProfile } from "@/lib/local-board";
 import { boardPrincipal } from "./board";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { user } from "@/lib/db/auth-schema";
 import { boardAccounts } from "@/lib/account-schema";
 import { legacyEmails } from "./settings";
@@ -22,7 +22,7 @@ export const workspaceDirectory = async (
   if (member.workspace.id === legacyId && owner !== undefined) {
     emails.push(owner);
   }
-  const people = await db
+  const people = await getDb()
     .select({
       email: user.email,
       name: user.name,
@@ -37,7 +37,7 @@ export const workspaceDirectory = async (
           ? inArray(sql`lower(${user.email})`, emails)
           : inArray(
               user.id,
-              db
+              getDb()
                 .select({ id: membership.userId })
                 .from(membership)
                 .where(eq(membership.organizationId, member.workspace.id))

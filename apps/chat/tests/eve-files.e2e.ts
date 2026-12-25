@@ -11,16 +11,18 @@ import { eq, inArray, sql } from "drizzle-orm";
 import postgres from "postgres";
 import { afterAll, expect, test, vi } from "vitest";
 
-import { db } from "../lib/db/client";
-import { completeEveConversationDeletion } from "../lib/db/eve-deletion";
+import { getDb } from "../lib/db/client";
+import {
+  completeEveConversationDeletion,
+  beginEveConversationDeletion,
+} from "../lib/db/eve-deletion";
 import {
   completeEveFilePurge,
   prepareEveFamilyFilePurge,
   releaseEveFamilyFileReferences,
 } from "../lib/db/eve-file-purge";
+import { canReadEveFile } from "../lib/db/eve-file-access";
 import {
-  canReadEveFile,
-  isEveFileUnavailable,
   referenceEveFiles,
   registerEveStoredFile,
   reserveEveGeneratedFile,
@@ -29,10 +31,7 @@ import {
   writeEveUpload,
 } from "../lib/db/eve-files";
 import { prepareEveOrphanedFilePurge } from "../lib/db/eve-orphaned-files";
-import {
-  beginEveConversationDeletion,
-  createEveConversation,
-} from "../lib/db/eve-queries";
+import { createEveConversation } from "../lib/db/eve-creation";
 import { env } from "../lib/env";
 import { cleanupRetiredEveWorkspaces } from "../lib/db/eve-workspace-deletion";
 import { readCompletedEveCopyTranscript } from "../lib/eve/completed-copy-source";
@@ -45,27 +44,31 @@ if (!["localhost", "127.0.0.1"].includes(new URL(env.DATABASE_URL).hostname)) {
 }
 const owner = crypto.randomUUID();
 const stranger = crypto.randomUUID();
-await db.insert(user).values(
-  [owner, stranger].map((id) => ({
-    email: `${id}@test.invalid`,
-    id,
-    name: "File ownership fixture",
-  }))
-);
+await getDb()
+  .insert(user)
+  .values(
+    [owner, stranger].map((id) => ({
+      email: `${id}@test.invalid`,
+      id,
+      name: "File ownership fixture",
+    }))
+  );
 afterAll(async () => {
-  await db
+  await getDb()
     .delete(eveDispatch)
     .where(inArray(eveDispatch.ownerId, [owner, stranger]));
-  await db
+  await getDb()
     .delete(eveFileReference)
     .where(inArray(eveFileReference.ownerId, [owner, stranger]));
-  await db
+  await getDb()
     .delete(eveConversation)
     .where(inArray(eveConversation.ownerId, [owner, stranger]));
-  await db
+  await getDb()
     .delete(eveStoredFile)
     .where(inArray(eveStoredFile.ownerId, [owner, stranger]));
-  await db.delete(user).where(inArray(user.id, [owner, stranger]));
+  await getDb()
+    .delete(user)
+    .where(inArray(user.id, [owner, stranger]));
 });
 test("server-created file ownership is retryable but cannot be reassigned", async () => {
   const key = `${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}.png`;
@@ -75,7 +78,7 @@ test("server-created file ownership is retryable but cannot be reassigned", asyn
     "cannot be reassigned"
   );
   expect(
-    await db
+    await getDb()
       .select({ ownerId: eveStoredFile.ownerId })
       .from(eveStoredFile)
       .where(eq(eveStoredFile.key, key))
@@ -111,7 +114,7 @@ test("references reject foreign files and become immutable behind the deletion f
     "not owned"
   );
   expect(
-    await db
+    await getDb()
       .select()
       .from(eveFileReference)
       .where(eq(eveFileReference.branchId, id))
@@ -119,12 +122,12 @@ test("references reject foreign files and become immutable behind the deletion f
   await referenceEveFiles(owner, id, [key, key]);
   await referenceEveFiles(owner, id, [key]);
   expect(
-    await db
+    await getDb()
       .select()
       .from(eveFileReference)
       .where(eq(eveFileReference.branchId, id))
   ).toHaveLength(1);
-  await db
+  await getDb()
     .update(eveConversation)
     .set({ state: "deleting" })
     .where(eq(eveConversation.id, id));
@@ -171,7 +174,7 @@ test("fork reservation retains only transcript file references before dispatch",
     "fork",
     async (id) => {
       expect(
-        await db
+        await getDb()
           .select({ key: eveFileReference.key })
           .from(eveFileReference)
           .where(eq(eveFileReference.branchId, id))
@@ -183,7 +186,7 @@ test("fork reservation retains only transcript file references before dispatch",
   );
   expect(dispatched).toBe(true);
   expect(
-    await db
+    await getDb()
       .select({ key: eveFileReference.key })
       .from(eveFileReference)
       .where(eq(eveFileReference.branchId, fork.id))
@@ -265,7 +268,7 @@ test("generated file reservations survive storage failure and cannot write after
     )
   ).rejects.toThrow("storage failed");
   expect(
-    await db
+    await getDb()
       .select({ key: eveFileReference.key })
       .from(eveFileReference)
       .where(eq(eveFileReference.branchId, conversation.id))
@@ -307,7 +310,7 @@ test("deletion waits for an admitted generated-file write before fencing the fam
   try {
     await expect
       .poll(async () => {
-        const [row] = await db.execute<{ blocked: boolean }>(
+        const [row] = await getDb().execute<{ blocked: boolean }>(
           sql`select exists(select 1 from pg_locks where locktype = 'advisory' and not granted and classid::bigint = ((hashtextextended(${`eve-family:${owner}`}, 0) >> 32) & 4294967295) and objid::bigint = (hashtextextended(${`eve-family:${owner}`}, 0) & 4294967295)) as blocked`
         );
         return row.blocked;
@@ -318,7 +321,7 @@ test("deletion waits for an admitted generated-file write before fencing the fam
     await writing;
     await deletion;
   }
-  const [saved] = await db
+  const [saved] = await getDb()
     .select({ state: eveConversation.state })
     .from(eveConversation)
     .where(eq(eveConversation.id, conversation.id));
@@ -338,7 +341,7 @@ test("file purge preserves outside references and keeps durable progress across 
     "survivor",
     createEveTestSession
   );
-  const [targetRow] = await db
+  const [targetRow] = await getDb()
     .select({ chatId: eveConversation.chatId })
     .from(eveConversation)
     .where(eq(eveConversation.id, target.id));
@@ -367,7 +370,7 @@ test("file purge preserves outside references and keeps durable progress across 
     "cannot be reassigned"
   );
   await referenceEveFiles(owner, survivor.id, [shared]);
-  const [preserved] = await db
+  const [preserved] = await getDb()
     .select({ state: eveStoredFile.state })
     .from(eveStoredFile)
     .where(eq(eveStoredFile.key, shared));
@@ -387,11 +390,11 @@ test("concurrent family cleanup cannot abandon a shared file", async () => {
     "second",
     createEveTestSession
   );
-  const [firstRow] = await db
+  const [firstRow] = await getDb()
     .select({ chatId: eveConversation.chatId })
     .from(eveConversation)
     .where(eq(eveConversation.id, first.id));
-  const [secondRow] = await db
+  const [secondRow] = await getDb()
     .select({ chatId: eveConversation.chatId })
     .from(eveConversation)
     .where(eq(eveConversation.id, second.id));
@@ -422,7 +425,7 @@ test("concurrent family cleanup cannot abandon a shared file", async () => {
         result.status === "rejected"
     )
   ).toHaveLength(1);
-  const references = await db
+  const references = await getDb()
     .select()
     .from(eveFileReference)
     .where(eq(eveFileReference.key, key));
@@ -448,7 +451,7 @@ test("concurrent family cleanup cannot abandon a shared file", async () => {
   await releaseEveFamilyFileReferences(owner, remaining);
   await releaseEveFamilyFileReferences(owner, remaining);
   expect(
-    await db
+    await getDb()
       .select()
       .from(eveFileReference)
       .where(eq(eveFileReference.key, key))
@@ -461,7 +464,7 @@ test("upload reservations are durable and reject existing identities even for th
   await expect(reserveEveUpload(owner, key)).rejects.toThrow();
   await expect(reserveEveUpload(stranger, key)).rejects.toThrow();
   expect(
-    await db
+    await getDb()
       .select({ ownerId: eveStoredFile.ownerId, state: eveStoredFile.state })
       .from(eveStoredFile)
       .where(eq(eveStoredFile.key, key))
@@ -485,7 +488,7 @@ test("orphan cleanup retains references and young uploads and retries reappearin
     reserveEveUpload(owner, young),
     reserveEveUpload(stranger, foreign),
   ]);
-  await db
+  await getDb()
     .update(eveStoredFile)
     .set({ createdAt: new Date("2025-01-01") })
     .where(inArray(eveStoredFile.key, [orphan, referenced, foreign]));
@@ -521,9 +524,18 @@ test("orphan cleanup retains references and young uploads and retries reappearin
     "unavailable"
   );
   expect(write).not.toHaveBeenCalled();
-  expect(await isEveFileUnavailable(orphan)).toBe(true);
-  expect(await isEveFileUnavailable(referenced)).toBe(false);
-  expect(await isEveFileUnavailable(legacy)).toBe(false);
+  expect(await canReadEveFile(orphan, owner)).toEqual({
+    allowed: false,
+    managed: true,
+  });
+  expect(await canReadEveFile(referenced, owner)).toEqual({
+    allowed: true,
+    managed: true,
+  });
+  expect(await canReadEveFile(legacy, owner)).toEqual({
+    allowed: true,
+    managed: false,
+  });
   await completeEveFilePurge(owner, [orphan]);
   // A provider inventory discovers the same object after a delayed completion.
   expect(await prepareEveOrphanedFilePurge([orphan], cutoff)).toEqual([
@@ -534,7 +546,7 @@ test("orphan cleanup retains references and young uploads and retries reappearin
 test("orphan cleanup waits for an admitted upload before committing its fence", async () => {
   const key = crypto.randomUUID().replaceAll("-", "").slice(0, 24);
   await reserveEveUpload(owner, key);
-  await db
+  await getDb()
     .update(eveStoredFile)
     .set({ createdAt: new Date("2025-01-01") })
     .where(eq(eveStoredFile.key, key));
@@ -550,7 +562,7 @@ test("orphan cleanup waits for an admitted upload before committing its fence", 
   try {
     await expect
       .poll(async () => {
-        const [row] = await db.execute<{ blocked: boolean }>(
+        const [row] = await getDb().execute<{ blocked: boolean }>(
           sql`select exists(select 1 from pg_locks where locktype = 'advisory' and not granted and classid::bigint = ((hashtextextended(${`eve-family:${owner}`}, 0) >> 32) & 4294967295) and objid::bigint = (hashtextextended(${`eve-family:${owner}`}, 0) & 4294967295)) as blocked`
         );
         return row.blocked;
@@ -561,7 +573,7 @@ test("orphan cleanup waits for an admitted upload before committing its fence", 
     await writing;
     await cleanup;
   }
-  const [file] = await db
+  const [file] = await getDb()
     .select()
     .from(eveStoredFile)
     .where(eq(eveStoredFile.key, key));
@@ -589,17 +601,17 @@ test("file downloads follow ownership and current share visibility", async () =>
     managed: true,
   });
   expect(await canReadEveFile(key)).toEqual({ allowed: false, managed: true });
-  await db
+  await getDb()
     .update(eveConversation)
     .set({ visibility: "public" })
     .where(eq(eveConversation.id, id));
   expect(await canReadEveFile(key)).toEqual({ allowed: true, managed: true });
-  await db
+  await getDb()
     .update(eveConversation)
     .set({ visibility: "private" })
     .where(eq(eveConversation.id, id));
   expect(await canReadEveFile(key)).toEqual({ allowed: false, managed: true });
-  await db
+  await getDb()
     .update(eveStoredFile)
     .set({ state: "deleting" })
     .where(eq(eveStoredFile.key, key));

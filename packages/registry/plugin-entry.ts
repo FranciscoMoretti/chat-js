@@ -1,3 +1,4 @@
+/// <reference lib="es2023" />
 import type { PluginDefinition } from "./metadata";
 
 type Composition =
@@ -19,17 +20,28 @@ const entry = <File extends string>(file: File, convention: Convention) => ({
   ...convention,
 });
 
+// These default exports join named React slots in the same per-plugin binding.
+export const uiEntries = [
+  { file: "markdown.ts", key: "streamdown" },
+  { file: "tool-results.ts", key: "toolResults" },
+] as const;
+
+export type UiEntry = (typeof uiEntries)[number]["file"];
+export const isUiEntry = (file: string): file is UiEntry =>
+  uiEntries.some((item) => item.file === file);
+
 export const pluginEntries = [
   entry("tool-ui.ts", {
     composition: "contribute",
     registration: "installed-tool-ui",
     integration: "tools/ui",
   }),
-  entry("app-ui.ts", {
-    composition: "contribute",
-    previous: "chat-ui.ts",
-    registration: "installed-app-ui",
-  }),
+  ...uiEntries.map(({ file }) =>
+    entry(file, {
+      composition: "contribute",
+      registration: "installed-app-ui",
+    })
+  ),
   entry("conversation/projects.ts", {
     app: "chat",
     composition: "provide",
@@ -48,10 +60,6 @@ export const pluginEntries = [
     app: "chat",
     composition: "contribute",
     registration: "installed-routers",
-  }),
-  entry("layout-ui.ts", {
-    composition: "contribute",
-    registration: "installed-layout",
   }),
   entry("configuration-schema.ts", {
     composition: "contribute",
@@ -170,32 +178,58 @@ type EntrySource = Pick<
 export const pluginEntriesForApp = (app: string) =>
   pluginEntries.filter((item) => item.app === undefined || item.app === app);
 
+const retiredUi = ["app-ui.ts", "chat-ui.ts", "layout-ui.ts"];
 export const reservedPluginFiles = [
+  ...retiredUi,
   ...pluginEntries.map(({ file }) => file),
   ...pluginEntries.flatMap(({ previous }) =>
     previous === undefined ? [] : [previous]
   ),
 ];
 
+// One module per application surface. Its value exports name the React slots.
+export const isSlotName = (name: string) => /^[A-Z]\w*$/u.test(name);
+export const slotSurface = (file: string) =>
+  /^(?<surface>[a-z][a-z0-9-]*)\.slots\.tsx$/u.exec(file)?.groups?.surface;
+
+export const slotModules = (plugin: Pick<EntrySource, "id" | "files">) => {
+  const root = `chatjs/plugins/${plugin.id}/`;
+  return plugin.files
+    .flatMap((path) => {
+      if (!path.startsWith(root)) {
+        return [];
+      }
+      const file = path.slice(root.length);
+      const surface = slotSurface(file);
+      return surface === undefined ? [] : [{ file, surface }];
+    })
+    .toSorted((a, b) => a.file.localeCompare(b.file, "en"));
+};
+
 export const pluginRoutes = (plugin: EntrySource) => {
   const root = `chatjs/plugins/${plugin.id}/`;
   const files = new Set(plugin.files);
+  for (const file of retiredUi) {
+    if (files.has(root + file)) {
+      throw new Error(
+        `${plugin.id}: replace ${file} with named components in <surface>.slots.tsx, Markdown providers in markdown.ts or dynamic results in tool-results.ts.`
+      );
+    }
+  }
+  const markdown = files.has(`${root}markdown.ts`);
   if (
-    plugin.streamdown &&
-    (!files.has(`${root}app-ui.ts`) ||
-      plugin.requiresCapabilities?.includes("markdown") !== true)
+    markdown !== (plugin.streamdown !== undefined) ||
+    (markdown && plugin.requiresCapabilities?.includes("markdown") !== true)
   ) {
     throw new Error(
-      `${plugin.id}: streamdown providers need app-ui.ts and the markdown capability.`
+      `${plugin.id}: Streamdown providers need markdown.ts, declared streamdown keys and the markdown capability.`
     );
   }
   for (const { previous, file } of pluginEntries) {
     if (previous !== undefined && files.has(root + previous)) {
-      const rename =
-        previous === "chat-ui.ts"
-          ? "chat-ui.ts (chatUi) to app-ui.ts (default export)"
-          : `${previous} to ${file}`;
-      throw new Error(`${plugin.id}: rename ${rename} for this release.`);
+      throw new Error(
+        `${plugin.id}: rename ${previous} to ${file} for this release.`
+      );
     }
   }
   if (
@@ -207,7 +241,7 @@ export const pluginRoutes = (plugin: EntrySource) => {
     );
   }
 
-  return pluginEntries.filter(({ file, app }) => {
+  const fixed = pluginEntries.filter(({ file, app }) => {
     const present =
       file === "auth/session-profile.ts"
         ? plugin.sessionAuthenticator !== undefined
@@ -219,7 +253,25 @@ export const pluginRoutes = (plugin: EntrySource) => {
     }
     return present;
   });
+  return [
+    ...fixed,
+    ...slotModules(plugin).map(({ file, surface }) => ({
+      ...entry(file, {
+        composition: "contribute",
+        registration: slotRegistration(surface),
+      }),
+      exports: [],
+    })),
+  ];
 };
+
+export const slotRegistration = (surface: string) =>
+  surface === "layout" ? "installed-layout" : "installed-app-ui";
+
+export const hasPluginUi = (
+  plugin: EntrySource,
+  scope: "installed-app-ui" | "installed-layout"
+) => pluginRoutes(plugin).some(({ registration }) => registration === scope);
 
 export const hasPluginEntry = (plugin: EntrySource, file: PluginEntry) =>
   pluginRoutes(plugin).some((route) => route.file === file);
@@ -227,7 +279,9 @@ export const hasPluginEntry = (plugin: EntrySource, file: PluginEntry) =>
 // Setup reads the descriptor directly. Validate the export without importing
 // the plugin or adding it to the application's runtime registrations.
 export const pluginEntryExports = (plugin: EntrySource) => {
-  const routes = pluginRoutes(plugin);
+  const routes = pluginRoutes(plugin).filter(
+    ({ exports: names }) => names.length > 0
+  );
   const validator = "validate-env.ts";
   return plugin.files.includes(`chatjs/plugins/${plugin.id}/${validator}`)
     ? [...routes, { file: validator, exports: ["default"] }]

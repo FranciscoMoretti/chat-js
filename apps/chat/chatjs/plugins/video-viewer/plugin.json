@@ -5,7 +5,7 @@
   "kind": "plugin",
   "requiresCapabilities": ["file-viewer-actions"],
   "files": [
-    "chatjs/plugins/video-viewer/app-ui.ts",
+    "chatjs/plugins/video-viewer/files.slots.tsx",
     "chatjs/plugins/video-viewer/viewer-action.tsx"
   ]
 }

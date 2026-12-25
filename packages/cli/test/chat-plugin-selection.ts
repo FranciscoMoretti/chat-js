@@ -430,11 +430,11 @@ import { findSessionProfile } from "./lib/eve/session-profile";
 import { requireAccountSession } from "./lib/eve/session-identity";
 assert.equal(installedSessionProfiles.length, ${selection === "guest-chat" ? 1 : 0});
 assert.equal(installedCleanupTasks.length, ${selection === "guest-chat" ? 1 : 0});
-assert.equal(findSessionProfile({ auth: { initiator: { authenticator: "slack-webhook" } } }), undefined);
-assert.throws(() => findSessionProfile({ auth: { initiator: { authenticator: "chatjs-missing" } } }));
+assert.equal(await findSessionProfile({ auth: { initiator: { authenticator: "slack-webhook" } } }), null);
+await assert.rejects(findSessionProfile({ auth: { initiator: { authenticator: "chatjs-missing" } } }), /not installed/u);
 assert.throws(() => requireAccountSession({ auth: { initiator: { authenticator: "chatjs-disposable-guest" } } }));
 for (const profile of installedSessionProfiles) {
-  assert.equal(findSessionProfile({ auth: { initiator: { authenticator: profile.authenticator } } }), profile);
+  assert.equal(await findSessionProfile({ auth: { initiator: { authenticator: profile.authenticator } } }), profile);
   assert.ok(profile.authenticate);
   assert.equal(await profile.authenticate(new Request("http://localhost/eve/v1/session")), null);
 }

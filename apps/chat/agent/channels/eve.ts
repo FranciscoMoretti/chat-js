@@ -1,13 +1,12 @@
+import { authenticateEveGateway } from "../../lib/eve/gateway-auth";
+import { fetchEveChannelFile } from "../../lib/eve/channel-files";
+import { resolveEveBranchHistory } from "../../lib/db/eve-branch-history";
 import { eveChannel } from "eve/channels/eve";
 import { nativeBranchHistory } from "../../lib/eve/branch-history";
 
 export default eveChannel({
   auth: [
-    async (request) => {
-      const { authenticateEveGateway } =
-        await import("../../lib/eve/gateway-auth");
-      return await authenticateEveGateway(request);
-    },
+    authenticateEveGateway,
     async (request) => {
       const { installedSessionProfiles: sessionProfiles } =
         await import("../../chatjs/generated/installed-session-profiles");
@@ -21,10 +20,7 @@ export default eveChannel({
       return null;
     },
   ],
-  fetchFile: async (...args) => {
-    const { fetchEveChannelFile } = await import("../../lib/eve/channel-files");
-    return await fetchEveChannelFile(...args);
-  },
+  fetchFile: fetchEveChannelFile,
   onMessage: async ({ eve }) => {
     const reservationId = eve.caller?.attributes?.chatjsReservationId;
     if (eve.sessionId !== undefined || typeof reservationId !== "string") {
@@ -33,8 +29,6 @@ export default eveChannel({
     if (!eve.caller) {
       throw new Error("Branch history requires an authenticated owner.");
     }
-    const { resolveEveBranchHistory } =
-      await import("../../lib/db/eve-current-copy");
     const capture = await resolveEveBranchHistory(
       eve.caller.principalId,
       reservationId

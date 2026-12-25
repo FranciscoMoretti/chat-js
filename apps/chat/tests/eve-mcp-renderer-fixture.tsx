@@ -3,7 +3,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 
 import { Plugins } from "@/chatjs/core/ui/slots";
-import { connectorResult } from "@/chatjs/plugins/mcp/result-view";
+import toolResults from "@/chatjs/plugins/mcp/tool-results";
 import { ToolFallback } from "@/components/eve/tool-fallback";
 
 const common = {
@@ -66,9 +66,7 @@ if (!root) {
 }
 createRoot(root).render(
   <main className="mx-auto max-w-3xl space-y-6 p-6">
-    <Plugins
-      plugins={[{ id: "mcp", slots: [], toolResults: [connectorResult] }]}
-    >
+    <Plugins plugins={[{ id: "mcp", slots: [], toolResults }]}>
       <section className="space-y-6" id="native-mcp">
         {parts.map((part) => (
           <ToolFallback

@@ -367,7 +367,7 @@ void test("external selectors expose only the concrete host descriptors in Creat
           id: "finder",
           requiresApp,
           contractVersion: 4,
-          files: ["chatjs/plugins/finder/app-ui.ts"],
+          files: ["chatjs/plugins/finder/chat.slots.tsx"],
         },
       },
       files: [{ content: 'throw new Error("Must never run");' }],

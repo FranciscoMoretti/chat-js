@@ -1,7 +1,6 @@
 import { definePluginItem } from "../../../authoring";
 
 export default definePluginItem({
-  id: "mcp",
   title: "MCP",
   description: "MCP connectors, management pages, OAuth and composer control",
   dependencies: [
@@ -41,10 +40,5 @@ export default definePluginItem({
   ],
   uiBase: "base",
   requiresApp: "chat",
-  databaseSchemas: ["chatjs/plugins/mcp/db/mcp-schema.ts"],
-  envRequirements: [
-    {
-      options: [["MCP_ENCRYPTION_KEY"]],
-    },
-  ],
+  envRequirements: [{ options: [["MCP_ENCRYPTION_KEY"]] }],
 });

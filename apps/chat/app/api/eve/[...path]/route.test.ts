@@ -51,7 +51,7 @@ vi.mock("@/integrations/billing", () => ({
 vi.mock("@/lib/db/eve-files", () => ({
   referenceEveFiles: mocks.referenceFiles,
 }));
-vi.mock("@/lib/db/eve-queries", () => ({
+vi.mock("@/lib/db/eve-session-binding", () => ({
   getBoundEveConversationForSession: mocks.bound,
 }));
 vi.mock("@/lib/env", () => ({ env: { APP_URL: "http://localhost:3790" } }));

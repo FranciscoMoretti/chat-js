@@ -1,7 +1,6 @@
 import { definePluginItem } from "../../../authoring";
 
 export default definePluginItem({
-  id: "video-viewer",
   title: "Video viewer",
   description: "Open attached and generated videos in a larger player.",
   dependencies: ["lucide-react"],

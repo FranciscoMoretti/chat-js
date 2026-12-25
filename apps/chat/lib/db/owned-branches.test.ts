@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
 const postgres = new PGlite();
-vi.mock("./client", () => ({ db: drizzle(postgres) }));
+vi.mock("./client", () => ({ getDb: () => drizzle(postgres) }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 const session = vi.fn();
 vi.mock("@/lib/auth", () => ({ getAppSession: session }));
@@ -24,7 +24,7 @@ const { listImages, saveImages } =
 const { setImageFavorite } =
   await import("@/chatjs/plugins/image-gallery/favorite-actions");
 const { imageGalleryEntry } =
-  await import("@/chatjs/plugins/image-gallery/image-gallery-schema");
+  await import("@/chatjs/plugins/image-gallery/database/tables");
 const chatId = "00000000-0000-4000-8000-000000000001";
 const branchId = "00000000-0000-4000-8000-000000000002";
 const binding = { ownerId: "owner", branchId, sessionId: "branch" };

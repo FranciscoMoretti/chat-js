@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { ownedBranches, withOwnedBranch } from "@/lib/db/owned-branches";
-import { eveVote } from "./feedback-schema";
+import { eveVote } from "./database/tables";
 
 export const getEveMessageVotes = (ownerId: string, branchId: string) => {
   const branches = ownedBranches(ownerId);
-  return db
+  return getDb()
     .select({ isUpvoted: eveVote.isUpvoted, messageId: eveVote.messageId })
     .from(eveVote)
     .innerJoin(branches, eq(branches.branchId, eveVote.branchId))

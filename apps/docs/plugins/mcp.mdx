@@ -109,7 +109,7 @@ MCP has no enable flag in `app.config.ts`. Set `MCP_ENCRYPTION_KEY` whenever the
 
 ## Schema
 
-MCP owns its tables in `chatjs/plugins/mcp/db/mcp-schema.ts`. Generated `chatjs/generated/installed-database.ts` composes them with the app's other installed schemas. Adding or syncing MCP does not apply SQL or erase migration history.
+MCP owns its tables in `chatjs/plugins/mcp/database/tables.ts`. Generated `chatjs/generated/installed-database.ts` composes them with the app's other installed schemas. Adding or syncing MCP does not apply SQL or erase migration history.
 
 Server URLs, OAuth tokens, and credentials are encrypted with `MCP_ENCRYPTION_KEY`. Keep this key in your environment and out of source control.
 
@@ -135,6 +135,6 @@ Server URLs, OAuth tokens, and credentials are encrypted with `MCP_ENCRYPTION_KE
 
 ## Customization
 
-The connector names and saved result schema live in `chatjs/plugins/mcp/result.ts`. The plugin contributes its [dynamic result presentation](/reference/slots/client#dynamic-tool-results) through `app-ui.ts`. After removal, saved results keep their public output under the stored tool name. Reinstalling restores the connector presentation.
+The connector names and saved result schema live in `chatjs/plugins/mcp/result.ts`. The plugin contributes its [dynamic result presentation](/reference/slots/client#dynamic-tool-results) through `tool-results.ts`. Its composer and settings controls live in `chat.slots.tsx`. After removal, saved results keep their public output under the stored tool name. Reinstalling restores the connector presentation.
 
 Edit `chatjs/plugins/mcp/` for connector behavior, the router, and browser contributions. The plugin's `validate-env.ts` owns credential validation and is loaded only when MCP is installed. See [Build a plugin](/plugins/build) and the [Plugin API](/reference/plugin-api) for contribution contracts.

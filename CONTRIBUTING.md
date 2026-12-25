@@ -1,6 +1,6 @@
 # Contributing to ChatJS
 
-This repository contains the [reference app](apps/chat), [site and builder](apps/site), [docs](apps/docs), [Electron companion](apps/electron), [CLI](packages/cli), and [source registry](packages/registry).
+This repository contains the [Chat](apps/chat), [Board](apps/board), [site and builder](apps/site), [docs](apps/docs), [Electron companion](apps/electron), [CLI](packages/cli), and [source registry](packages/registry).
 
 ## Local development
 
@@ -18,7 +18,7 @@ Use `bun dev:info` to find your local app URLs and `bun dev:docs` to work on the
 
 ## Before opening a pull request
 
-For registry changes, edit `packages/registry/src` and the relevant manifests. The development server mirrors them into `apps/chat`.
+For registry changes, edit the [canonical item and source files](packages/registry/DEVELOPMENT.md#file-discovery). The development server mirrors the Chat selection into `apps/chat`. For Board, run `bun run --cwd apps/board host:sync` to refresh its installed files.
 
 Run `bun lint`, `bun test:types`, and the relevant tests before opening a PR. [Repository instructions](AGENTS.md) · [Registry development](packages/registry/DEVELOPMENT.md)
 

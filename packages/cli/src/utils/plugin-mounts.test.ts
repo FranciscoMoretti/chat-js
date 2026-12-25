@@ -10,17 +10,18 @@ import {
 } from "./plugin-mounts";
 
 test.each([
-  ["board", "board", "ThreadSearch", "app-ui.ts"],
-  ["board", "files", "FileViewerActions", "app-ui.ts"],
-  ["chat", "layout", "LayoutEffects", "layout-ui.ts"],
-  ["chat", "account", "AccountSummary", "app-ui.ts"],
-  ["chat", "chat", "SidebarActions", "app-ui.ts"],
+  ["chat", "orders", "OrderActions"],
+  ["board", "board", "ThreadSearch"],
+  ["board", "files", "FileViewerActions"],
+  ["chat", "layout", "LayoutEffects"],
+  ["chat", "account", "AccountSummary"],
+  ["chat", "chat", "SidebarActions"],
 ])(
   "%s checks moved, missing and forwarded %s bindings",
-  async (kind, surface, name, entry) => {
+  async (kind, surface, name) => {
     const root = await mkdtemp(path.join(tmpdir(), "mount-check-"));
     const plugin = "chatjs/plugins/fixture";
-    const target = `${plugin}/${entry}`;
+    const target = `${plugin}/${surface}.slots.tsx`;
     const source = `@/integrations/${surface}/slots`;
     const page = path.join(root, "custom.tsx");
     const check = (proposed?: ReadonlyMap<string, string>) => {
@@ -40,8 +41,8 @@ test.each([
     };
     const warning = spyOn(process.stderr, "write").mockReturnValue(true);
     try {
-      await mkdir(path.join(root, plugin), { recursive: true });
-      const proposal = `import {slot as bind} from "@/chatjs/core/ui/slots"; import * as ui from "${source}"; bind(ui.${name}, View);`;
+      await mkdir(path.dirname(path.join(root, target)), { recursive: true });
+      const proposal = `export { View as ${name} } from "./actions";`;
       await writeFile(page, "export const Page=()=>null;");
       check(new Map([[path.join(root, target), proposal]]));
       expect(warning).toHaveBeenCalledWith(
@@ -78,31 +79,25 @@ test("slot diagnostics follow value bindings across layouts and distinguish same
     id: "studio",
     contractVersion: 4,
     kind: "plugin",
-    files: [`${root}/layout-ui.ts`, `${root}/app-ui.ts`],
+    files: [`${root}/layout.slots.tsx`, `${root}/files.slots.tsx`],
   });
   const warnings = () =>
     mountWarnings(inspectPluginMounts(cwd, [plugin], { kind: "board" }));
   try {
     await mkdir(path.join(cwd, root), { recursive: true });
     await writeFile(
-      path.join(cwd, root, "layout-ui.ts"),
-      `
-import * as ui from "@/chatjs/core/ui/slots";
-import * as global from "@/integrations/shell/slots";
-ui.slot(global.Actions,View);`
+      path.join(cwd, root, "layout.slots.tsx"),
+      "export const Actions = () => null;"
     );
     await writeFile(
-      path.join(cwd, root, "app-ui.ts"),
-      `
-import { slot as bind } from "@/chatjs/core/ui/slots";
-import { Actions as Attachment } from "@/integrations/files/slots";
-bind(Attachment,View);`
+      path.join(cwd, root, "files.slots.tsx"),
+      "export { View as Actions } from './view';"
     );
     const file = path.join(cwd, "custom.tsx");
     await writeFile(
       file,
       `
-import type {Actions} from "@/integrations/shell/slots";
+import type {Actions} from "@/integrations/layout/slots";
 import * as Viewer from "@/integrations/files/slots";
 type Props = typeof Actions;
 Viewer.Actions.useHasContent();`
@@ -111,7 +106,7 @@ Viewer.Actions.useHasContent();`
     await writeFile(
       file,
       `
-export * from "@/integrations/shell/slots";
+export * from "@/integrations/layout/slots";
 import { Actions } from "@/integrations/files/slots";
 type Props = typeof Actions;
 Actions.useHasContent();`
@@ -121,7 +116,7 @@ Actions.useHasContent();`
     await writeFile(
       file,
       `
-import * as Shell from "./integrations/shell/slots";
+import * as Shell from "./integrations/layout/slots";
 import { Actions as Controls } from "./integrations/files/slots";
 const Custom = () => <Shell.Actions />;
 export const Attachment = wrap(Controls);`

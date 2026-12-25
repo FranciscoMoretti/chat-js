@@ -138,7 +138,7 @@ export const assertCurrentInstallationLayout = async (
     )
   ) {
     throw new Error(
-      `Legacy ChatJS installation layout detected: ${legacy.join(", ")}. Compare your app with a fresh starter. Adopt createCreationHandler in lib/conversations/single-creation.ts and createTurnSubmitter in lib/conversations/single-turn.ts. Update plugin lifecycle contributions, rename chat-ui.ts (chatUi) to app-ui.ts (default export) and use installed-app-ui in the UI provider. Remove the obsolete generated files listed above and run chat-js sync. Existing files were not changed.`
+      `Legacy ChatJS installation layout detected: ${legacy.join(", ")}. Compare your app with a fresh starter. Adopt createCreationHandler in lib/conversations/single-creation.ts and createTurnSubmitter in lib/conversations/single-turn.ts. Update plugin lifecycle contributions, move React components to named exports in <surface>.slots.tsx and keep the matching mounts in integrations/<surface>/slots.tsx. Move Markdown providers to markdown.ts and dynamic result presenters to tool-results.ts. Remove the obsolete generated files listed above and run chat-js sync. Existing files were not changed.`
     );
   }
   if (legacy.length > 0) {

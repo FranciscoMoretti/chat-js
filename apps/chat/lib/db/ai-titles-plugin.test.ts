@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
 const postgres = new PGlite();
-vi.mock("./client", () => ({ db: drizzle(postgres) }));
+vi.mock("./client", () => ({ getDb: () => drizzle(postgres) }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 const {
   isEveRootTitlePending,

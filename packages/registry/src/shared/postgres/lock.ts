@@ -1,6 +1,6 @@
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import type postgres from "postgres";
-import { createPostgresPool } from "@/lib/db/runtime-client";
+import { createPostgresPool } from "@/lib/db/client";
 
 const LOCK_TIMEOUT = "40s";
 let lockPool: ReturnType<typeof createPostgresPool> | undefined;

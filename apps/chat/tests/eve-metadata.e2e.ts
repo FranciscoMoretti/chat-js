@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { eq, inArray } from "drizzle-orm";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveChat, eveConversation, user } from "../lib/db/schema";
 import { insertEveConversationFixtures } from "./eve-conversation-fixture";
 import { assertEveTestDatabase } from "./eve-test-database";
@@ -20,7 +20,7 @@ test("rename and pin persist, preserve input, and reject another owner's changes
     await route.abort();
   });
   await page.goto("/api/dev-login");
-  const [owner] = await db
+  const [owner] = await getDb()
     .select()
     .from(user)
     .where(eq(user.email, "dev@localhost"));
@@ -32,11 +32,13 @@ test("rename and pin persist, preserve input, and reject another owner's changes
   const firstTitle = `metadata older ${ids[0]}`;
   const secondTitle = `metadata newer ${ids[1]}`;
   const renamed = `renamed ${ids[0]}`;
-  await db.insert(user).values({
-    email: `${foreignOwner}@test.invalid`,
-    id: foreignOwner,
-    name: "Metadata test",
-  });
+  await getDb()
+    .insert(user)
+    .values({
+      email: `${foreignOwner}@test.invalid`,
+      id: foreignOwner,
+      name: "Metadata test",
+    });
   await insertEveConversationFixtures(
     ids.map((id, index) => ({
       firstMessage: index === 0 ? firstTitle : secondTitle,
@@ -84,7 +86,7 @@ test("rename and pin persist, preserve input, and reject another owner's changes
     await page.getByRole("menuitem", { exact: true, name: "Pin" }).click();
     await expect
       .poll(async () => {
-        const conversationRows = await db
+        const conversationRows = await getDb()
           .select({ isPinned: eveChat.isPinned })
           .from(eveConversation)
           .innerJoin(eveChat, eq(eveChat.id, eveConversation.chatId))
@@ -114,7 +116,7 @@ test("rename and pin persist, preserve input, and reject another owner's changes
     await page.getByRole("menuitem", { exact: true, name: "Unpin" }).click();
     await expect
       .poll(async () => {
-        const conversationRows = await db
+        const conversationRows = await getDb()
           .select({ isPinned: eveChat.isPinned })
           .from(eveConversation)
           .innerJoin(eveChat, eq(eveChat.id, eveConversation.chatId))
@@ -149,7 +151,7 @@ test("rename and pin persist, preserve input, and reject another owner's changes
     } finally {
       await anonymous.close();
     }
-    const [stored] = await db
+    const [stored] = await getDb()
       .select({
         firstMessage: eveConversation.firstMessage,
         isPinned: eveChat.isPinned,
@@ -160,7 +162,7 @@ test("rename and pin persist, preserve input, and reject another owner's changes
       .where(eq(eveConversation.id, ids[0]));
     expect(stored?.title).toBe(renamed);
     expect(stored?.firstMessage).toBe(firstTitle);
-    const [foreign] = await db
+    const [foreign] = await getDb()
       .select({
         firstMessage: eveConversation.firstMessage,
         isPinned: eveChat.isPinned,
@@ -172,7 +174,9 @@ test("rename and pin persist, preserve input, and reject another owner's changes
     expect(foreign?.title).toBe(secondTitle);
     expect(foreign?.isPinned).toBe(false);
   } finally {
-    await db.delete(eveConversation).where(inArray(eveConversation.id, ids));
-    await db.delete(user).where(eq(user.id, foreignOwner));
+    await getDb()
+      .delete(eveConversation)
+      .where(inArray(eveConversation.id, ids));
+    await getDb().delete(user).where(eq(user.id, foreignOwner));
   }
 });

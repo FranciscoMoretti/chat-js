@@ -1,16 +1,16 @@
-import { userCredit } from "@/chatjs/plugins/credits/credits-schema";
+import { userCredit } from "@/chatjs/plugins/credits/database/tables";
 
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import {
   advanceEveUsageCursor,
   getEveUsageCursor,
   recordEveUsage,
   withManagedUsageReconciliation,
 } from "../lib/db/eve-billing";
-import { createEveConversation } from "../lib/db/eve-queries";
+import { createEveConversation } from "../lib/db/eve-creation";
 import { eveDispatch, eveConversation, eveUsage, user } from "../lib/db/schema";
 import { env } from "../lib/env";
 import { eveModelLedger } from "../lib/db/eve-model-ledger";
@@ -52,15 +52,17 @@ vi.mock("eve/client", () => ({
 }));
 assertEveTestDatabase(env.DATABASE_URL);
 const owner = crypto.randomUUID();
-await db
+await getDb()
   .insert(user)
   .values({ email: `${owner}@test.invalid`, id: owner, name: "Cursor test" });
 afterAll(async () => {
-  await db.delete(eveUsage).where(eq(eveUsage.ownerId, owner));
-  await db.delete(eveDispatch).where(eq(eveDispatch.ownerId, owner));
-  await db.delete(eveConversation).where(eq(eveConversation.ownerId, owner));
-  await db.delete(userCredit).where(eq(userCredit.userId, owner));
-  await db.delete(user).where(eq(user.id, owner));
+  await getDb().delete(eveUsage).where(eq(eveUsage.ownerId, owner));
+  await getDb().delete(eveDispatch).where(eq(eveDispatch.ownerId, owner));
+  await getDb()
+    .delete(eveConversation)
+    .where(eq(eveConversation.ownerId, owner));
+  await getDb().delete(userCredit).where(eq(userCredit.userId, owner));
+  await getDb().delete(user).where(eq(user.id, owner));
 });
 beforeEach(() => {
   transport.stream.mockReset();
@@ -123,7 +125,7 @@ test("settled prefixes are not downloaded again and appended charges are ingeste
     )
   );
   expect(await getEveUsageCursor(owner, id)).toBe(2);
-  const rows = await db
+  const rows = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.sessionId, id));
@@ -156,7 +158,7 @@ test("a transport failure after a debit retains the cursor and retry does not ch
     reconcileEveUsage(owner, id),
   ]);
   expect(await getEveUsageCursor(owner, id)).toBe(1);
-  const rows = await db
+  const rows = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.sessionId, id));
@@ -206,7 +208,7 @@ test("cursor writes are monotonic, owner scoped, and fenced after retirement", a
   await expect(advanceEveUsageCursor(owner, id, -1)).rejects.toThrow(
     "Invalid Eve usage cursor"
   );
-  await db
+  await getDb()
     .update(eveConversation)
     .set({ state: "deleting" })
     .where(eq(eveConversation.sessionId, id));
@@ -240,7 +242,7 @@ test("unpriced model attempts remain durable while later work continues", async 
     eventId: crypto.randomUUID(),
     turnId: "turn_1",
   });
-  const [unpriced] = await db
+  const [unpriced] = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.eventId, attempt.eventId));
@@ -257,7 +259,7 @@ test("unpriced model attempts remain durable while later work continues", async 
     },
     providerMetadata: { gateway: { cost: "0.001" } },
   });
-  const [settled] = await db
+  const [settled] = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.eventId, attempt.eventId));

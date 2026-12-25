@@ -8,7 +8,6 @@ import { applicationModel } from "./application-model";
 const mocks = vi.hoisted(() => ({
   resolve: vi.fn(),
   defaultModel: vi.fn(),
-  account: vi.fn(),
   billing: { debit: undefined },
   modelSettings: { modelIds: ["test/allowed"], model: "test/preferred" },
 }));
@@ -27,9 +26,9 @@ vi.mock("./model-selection", () => ({
   loadDefaultEveWebModelId: mocks.defaultModel,
   resolveEveModel: mocks.resolve,
 }));
-vi.mock("./model-accounting", () => ({
-  resolveAccountedEveModel: mocks.account,
-}));
+vi.mock("./session-model", () => {
+  throw new Error("Unmetered agents must not load session accounting.");
+});
 vi.mock("./tool-availability", () => ({
   installedToolAvailabilityMiddleware: () => ({ specificationVersion: "v4" }),
 }));
@@ -75,7 +74,6 @@ test.each(["slack-webhook", "discord", "schedule", undefined])(
         })
       )
     ).toBe("test/native");
-    expect(mocks.account).not.toHaveBeenCalled();
     expect(mocks.resolve).not.toHaveBeenCalled();
   }
 );
@@ -103,7 +101,6 @@ test("web model selection rejects models outside an explicit list", async () => 
     )
   ).rejects.toThrow("not enabled");
   expect(mocks.resolve).not.toHaveBeenCalled();
-  expect(mocks.account).not.toHaveBeenCalled();
 });
 
 test("web chat without billing resolves its model without an accounting adapter", async () => {
@@ -130,7 +127,6 @@ test("web chat without billing resolves its model without an accounting adapter"
   );
   expect(mocks.defaultModel).toHaveBeenCalledWith("test/preferred");
   expect(mocks.resolve).toHaveBeenCalledWith("test/allowed");
-  expect(mocks.account).not.toHaveBeenCalled();
 });
 
 test("an empty list lets the gateway resolve a discovered web model", async () => {

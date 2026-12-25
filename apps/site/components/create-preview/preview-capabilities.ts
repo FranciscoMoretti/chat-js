@@ -1,6 +1,6 @@
 import type { PreviewCatalogItem } from "./preview-catalog";
 import { matchesCatalogItem } from "../../../../packages/registry/installation-catalog";
-import { hasPluginEntry } from "../../../../packages/registry/plugin-entry";
+import { hasPluginUi } from "../../../../packages/registry/plugin-entry";
 import {
   applications,
   pluginIssue,
@@ -56,9 +56,9 @@ export const pluginPreviewLabel = ({
   if (definition?.kind !== "plugin") {
     return "Tool examples";
   }
-  const live = hasPluginEntry(definition, "app-ui.ts");
+  const live = hasPluginUi(definition, "installed-app-ui");
   if (address !== undefined) {
-    return live || hasPluginEntry(definition, "layout-ui.ts")
+    return live || hasPluginUi(definition, "installed-layout")
       ? "Not previewed"
       : "Server only";
   }
@@ -77,7 +77,7 @@ export const pluginPreviewLabel = ({
   if (definition.requiresCapabilities?.includes("desktop") === true) {
     return "Desktop app only";
   }
-  return hasPluginEntry(definition, "layout-ui.ts")
+  return hasPluginUi(definition, "installed-layout")
     ? "Not previewed"
     : "Server only";
 };

@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   bind: vi.fn(),
   read: vi.fn(),
 }));
-vi.mock("../db/eve-queries", () => ({
+vi.mock("../db/eve-session-binding", () => ({
   bindAcceptedEveCreation: mocks.bind,
   readEveSessionMapping: mocks.read,
 }));

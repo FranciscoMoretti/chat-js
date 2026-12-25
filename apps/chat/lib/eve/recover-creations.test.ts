@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   pending: vi.fn(),
   read: vi.fn(),
 }));
-vi.mock("../db/eve-queries", () => ({
+vi.mock("../db/eve-creation", () => ({
   getEveCreation: mocks.read,
   listPendingEveCreations: mocks.pending,
 }));

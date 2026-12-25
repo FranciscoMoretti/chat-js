@@ -16,8 +16,9 @@
       "@/chatjs/plugins/*/board-queries": [
         "./src/plugins/*/apps/board/board-queries.ts"
       ],
-      "@/chatjs/plugins/*/board-schema": [
-        "./src/plugins/*/apps/board/board-schema.ts"
+      "@/chatjs/plugins/*/database/tables": [
+        "./src/plugins/*/apps/board/database/tables.ts",
+        "../../apps/chat/chatjs/plugins/*/database/tables.ts"
       ],
       "@/*": ["../../apps/chat/*"],
       "chat": ["../../apps/board/node_modules/chat"],

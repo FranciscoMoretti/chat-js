@@ -95,9 +95,67 @@ const declaration = z.custom<AuthoredItem>(
     typeof value === "object" &&
     value !== null &&
     "kind" in value &&
-    "id" in value &&
-    "title" in value
+    (value.kind === "plugin" || "id" in value) &&
+    "title" in value,
+  "Default-export one item from item.ts. For plugin variants, use one definePluginItem call with an apps map."
 );
+
+const combine = (shared?: string[], local?: string[]) =>
+  shared !== undefined || local !== undefined
+    ? [...new Set([...(shared ?? []), ...(local ?? [])])]
+    : undefined;
+
+const pluginVariants = (
+  plugin: Extract<AuthoredItem, { kind: "plugin" }>,
+  folder: string,
+  sources: Map<string, string>
+) => {
+  const { apps, ...common } = plugin;
+  const id = pluginIdSchema.parse(common.id ?? folder);
+  const targets = new Set(
+    [...sources.keys()]
+      .filter((name) => name.startsWith("apps/"))
+      .map((name) => pluginIdSchema.parse(name.split("/")[1]))
+  );
+  if (apps === undefined) {
+    if (targets.size > 1) {
+      throw new Error(`${id}: declare each apps/<app> variant in apps.`);
+    }
+    const [target] = targets;
+    if (
+      target !== undefined &&
+      common.requiresApp !== undefined &&
+      target !== common.requiresApp
+    ) {
+      throw new Error(`${id}: requiresApp conflicts with apps/${target}.`);
+    }
+    return [{ ...common, id, requiresApp: target ?? common.requiresApp }];
+  }
+  const variants = Object.entries(apps);
+  if (common.requiresApp !== undefined || common.itemName !== undefined) {
+    throw new Error(`${id}: omit requiresApp and itemName when using apps.`);
+  }
+  if (
+    !variants.length ||
+    variants.length !== targets.size ||
+    variants.some(([app]) => !targets.has(app))
+  ) {
+    throw new Error(
+      `${id}: apps must match the apps/<app> source directories (${[...targets].join(", ")}).`
+    );
+  }
+  return variants.map(([app, fields]) => ({
+    ...common,
+    ...fields,
+    id,
+    requiresApp: app,
+    dependencies: combine(common.dependencies, fields.dependencies),
+    registryDependencies: combine(
+      common.registryDependencies,
+      fields.registryDependencies
+    ),
+  }));
+};
 
 // Only the author's local build loads item.ts. Registry consumers read JSON.
 export const loadItems = async ({
@@ -107,37 +165,28 @@ export const loadItems = async ({
   folder,
 }: Awaited<ReturnType<typeof discoverItems>>[number]) => {
   const loaded: unknown = await import(pathToFileURL(file).href);
-  const { default: value } = z
-    .object({ default: z.union([declaration, z.array(declaration).min(1)]) })
-    .parse(loaded);
-  const items = Array.isArray(value) ? value : [value];
+  const { default: value } = z.object({ default: declaration }).parse(loaded);
+  const directory =
+    value.kind === "plugin" ? (value.itemName ?? value.id ?? id) : value.id;
+  if (
+    directory !== id ||
+    (value.kind === "openai-compatible" ? "gateway" : value.kind) !== kind
+  ) {
+    throw new Error(`Expected ${kind} "${id}" in ${file}`);
+  }
   const files = new Map(await readSources(path.join(folder, "src")));
-  if (kind === "plugin") {
+  if (value.kind === "plugin") {
     if ([...files.keys()].some((name) => name.startsWith("apps/"))) {
       throw new Error(`Put plugin variants beside src/ in ${folder}/apps/.`);
     }
     const variants = await readSources(path.join(folder, "apps"), "apps/");
     for (const [name, content] of variants) {
-      if (files.has(name)) {
-        throw new Error(`Duplicate source in ${file}: ${name}`);
-      }
       files.set(name, content);
     }
+    return pluginVariants(value, id, files).map((item) => ({
+      item,
+      sources: files,
+    }));
   }
-
-  return items.map((item) => {
-    if (
-      (item.kind === "plugin" ? (item.itemName ?? item.id) : item.id) !== id ||
-      (item.kind === "openai-compatible" ? "gateway" : item.kind) !== kind ||
-      (Array.isArray(value) &&
-        (item.kind !== "plugin" ||
-          item.requiresApp === undefined ||
-          ![...files.keys()].some((name) =>
-            name.startsWith(`apps/${item.requiresApp}/`)
-          )))
-    ) {
-      throw new Error(`Expected ${kind} "${id}" in ${file}`);
-    }
-    return { item, sources: files };
-  });
+  return [{ item: value, sources: files }];
 };

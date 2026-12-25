@@ -1,7 +1,6 @@
 import { definePluginItem } from "../../../authoring";
 
 export default definePluginItem({
-  id: "parallel-responses",
   title: "Parallel Responses",
   description:
     "Compare independent replies from one or more models and continue from any response.",
@@ -25,7 +24,4 @@ export default definePluginItem({
   preview: "sample",
   uiBase: "base",
   requiresApp: "chat",
-  databaseSchemas: [
-    "chatjs/plugins/parallel-responses/response-group-schema.ts",
-  ],
 });

@@ -22,6 +22,7 @@ const state = vi.hoisted(() => {
   const initial: {
     auth?: {
       $context: Promise<{
+        secret: string;
         authCookies: {
           sessionToken: { name: string; attributes: { secure?: boolean } };
         };
@@ -36,11 +37,8 @@ const state = vi.hoisted(() => {
   return initial;
 });
 vi.mock("@/lib/auth", () => ({
-  get auth(): typeof state.auth {
-    return state.auth;
-  },
+  getAuth: () => state.auth,
 }));
-vi.mock("@/lib/env", () => ({ env: { AUTH_SECRET: state.secret } }));
 // Keep the route's database writes and Better Auth's reads in the same store.
 type MockRows = Readonly<Record<string, unknown>>[];
 interface MockReturning {
@@ -55,10 +53,10 @@ interface MockDatabase {
   };
   select: () => { from: () => { where: () => MockRows } };
 }
-vi.mock("@/lib/db/client", async (): Promise<{ db: MockDatabase }> => {
+vi.mock("@/lib/db/client", async (): Promise<{ getDb: () => MockDatabase }> => {
   const { user } = await import("@/lib/db/schema");
   return {
-    db: {
+    getDb: () => ({
       insert: (table: unknown): ReturnType<MockDatabase["insert"]> => ({
         values: (row: Readonly<Record<string, unknown>>): MockInsertResult => {
           const target = table === user ? state.data.user : state.data.session;
@@ -94,7 +92,7 @@ vi.mock("@/lib/db/client", async (): Promise<{ db: MockDatabase }> => {
           where: (): MockRows => [...state.data.user],
         }),
       }),
-    },
+    }),
   };
 });
 

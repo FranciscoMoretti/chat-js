@@ -1,5 +1,5 @@
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-import { canReadEveFile } from "@/lib/db/eve-files";
+import { canReadEveFile } from "@/lib/db/eve-file-access";
 import { resolveEvePrincipal } from "@/lib/eve/principal";
 import { createFileContentResponse } from "@/lib/file-content-response";
 import { isFileStorageKey } from "@/lib/file-url";

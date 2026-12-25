@@ -1,9 +1,9 @@
 import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { auth } from "../auth";
+import { getAuth } from "../auth";
 import { betterAuth } from "better-auth";
 import { organization } from "better-auth/plugins/organization";
-import { db } from "../db/client";
+import { getDb } from "../db/client";
 import { withMembershipLock } from "./membership-lock";
 import { user } from "../db/auth-schema";
 import { member, organizationInvitation as invite } from "./schema";
@@ -12,16 +12,20 @@ import { emailKey } from "./policy";
 // Use the existing account adapter, cookie namespace and verification policy.
 // This API has no public HTTP handler. Its only entry points are the authorized
 // workspace routes below. The document URL still selects a Board per tab.
-const organizations = betterAuth({
-  ...auth.options,
-  plugins: [
-    organization({
-      allowUserToCreateOrganization: false,
-      disableOrganizationDeletion: true,
-      requireEmailVerificationOnInvitation: true,
-    }),
-  ],
-});
+const createOrganizations = () =>
+  betterAuth({
+    ...getAuth().options,
+    plugins: [
+      organization({
+        allowUserToCreateOrganization: false,
+        disableOrganizationDeletion: true,
+        requireEmailVerificationOnInvitation: true,
+      }),
+    ],
+  });
+
+let organizations: ReturnType<typeof createOrganizations> | undefined;
+const getOrganizations = () => (organizations ??= createOrganizations());
 
 const pending = (id: string) =>
   and(
@@ -30,7 +34,7 @@ const pending = (id: string) =>
     gt(invite.expiresAt, new Date())
   );
 const invitationFor = async (id: string, email: string) => {
-  const rows = await db
+  const rows = await getDb()
     .select({ id: invite.id })
     .from(invite)
     .where(and(pending(id), eq(invite.email, email)));
@@ -38,12 +42,12 @@ const invitationFor = async (id: string, email: string) => {
 };
 export const workspaceMembers = async (id: string) => {
   const [people, invites] = await Promise.all([
-    db
+    getDb()
       .select({ email: user.email })
       .from(member)
       .innerJoin(user, eq(user.id, member.userId))
       .where(and(eq(member.organizationId, id), eq(member.role, "member"))),
-    db.select({ email: invite.email }).from(invite).where(pending(id)),
+    getDb().select({ email: invite.email }).from(invite).where(pending(id)),
   ]);
   return [
     ...people.map(({ email }) => ({
@@ -57,7 +61,7 @@ export const workspaceMembers = async (id: string) => {
   ].toSorted((a, b) => a.email.localeCompare(b.email));
 };
 const findMember = async (organizationId: string, email: string) => {
-  const people = await db
+  const people = await getDb()
     .select({ id: member.id })
     .from(member)
     .innerJoin(user, eq(user.id, member.userId))
@@ -86,7 +90,7 @@ export const acceptWorkspaceInvitation = async (
     const pendingInvite = await invitationFor(organizationId, email);
     if (pendingInvite) {
       try {
-        await organizations.api.acceptInvitation({
+        await getOrganizations().api.acceptInvitation({
           headers,
           body: { invitationId: pendingInvite.id },
         });
@@ -94,7 +98,7 @@ export const acceptWorkspaceInvitation = async (
         // Better Auth can mark the invitation accepted before inserting the
         // member. Only restore this attempt while still holding the address lock.
         if (!(await findMember(organizationId, email))) {
-          await db
+          await getDb()
             .update(invite)
             .set({ status: "pending" })
             .where(
@@ -125,7 +129,7 @@ export const changeMembership = async (
     }
     if (grant) {
       if (!person && !invitation) {
-        await organizations.api.createInvitation({
+        await getOrganizations().api.createInvitation({
           headers,
           body: { organizationId, email, role: "member" },
         });
@@ -133,13 +137,13 @@ export const changeMembership = async (
       return null;
     }
     if (invitation) {
-      await organizations.api.cancelInvitation({
+      await getOrganizations().api.cancelInvitation({
         headers,
         body: { invitationId: invitation.id },
       });
     }
     if (person) {
-      await organizations.api.removeMember({
+      await getOrganizations().api.removeMember({
         headers,
         body: { organizationId, memberIdOrEmail: person.id },
       });

@@ -32,7 +32,7 @@ vi.mock("./client", () => {
       });
       return await runTransaction(adapted);
     });
-  return { db: database };
+  return { getDb: () => database };
 });
 
 vi.mock("../env", () => ({ env: {} }));
@@ -304,7 +304,7 @@ it("retains the original reservation when a steer receipt is lost", async () => 
 });
 
 it("keeps the creation fence committed when its binding transaction rolls back", async () => {
-  const { createEveConversation } = await import("./eve-queries");
+  const { createEveConversation } = await import("./eve-creation");
   const operationId = "00000000-0000-4000-8000-000000000005";
   const dispatch = vi.fn().mockRejectedValue(new Error("lost create response"));
   await expect(
@@ -371,7 +371,7 @@ it("exposes only a known send receipt for the exact owner and session", async ()
 });
 
 it("exposes captured history only for the bound creation receipt", async () => {
-  const { createEveConversation } = await import("./eve-queries");
+  const { createEveConversation } = await import("./eve-creation");
   const operationId = "00000000-0000-4000-8000-000000000071";
   const create = vi.fn().mockResolvedValue({
     sessionId: "initial-session",
@@ -465,7 +465,7 @@ it("exposes captured history only for the bound creation receipt", async () => {
 });
 
 it("rolls back the session binding when saving its create receipt fails", async () => {
-  const { createEveConversation } = await import("./eve-queries");
+  const { createEveConversation } = await import("./eve-creation");
   const operationId = "00000000-0000-4000-8000-000000000074";
   const create = vi.fn().mockResolvedValue({
     sessionId: "receipt-failure-session",

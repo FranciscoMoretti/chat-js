@@ -31,8 +31,8 @@ bun run dev
 
 ## Keep features installable
 
-Move and restyle the UI freely. Keep the typed mounts from `integrations/chat/slots.tsx` where you want features to appear. For example, Search needs `SidebarActions` connected to the current owner, chat selection and action renderer. Change the renderers for sidebar actions, message actions and settings links to control their presentation. Keep the slots for complex contributions such as Projects and the composer. You can place it inside your own navigation component.
+Move and restyle the UI freely. Keep the typed mounts from `integrations/chat/slots.tsx` where you want features to appear. For example, Search needs `SidebarActions` connected to the current owner, chat selection and action renderer. Change the renderers for sidebar actions, message actions and settings links to control their presentation. You can render the sidebar slots inside your own navigation component. Keep the mounts for Projects and the composer when changing their layouts.
 
-Installed source lives in `chatjs/plugins/` and `chatjs/tools/`. Shared source arrives with the features that use it. Review your local changes with `chat-js status`. Run `chat-js sync` after changing plugin entry files. Edit the source or mounts directly and leave `chatjs/generated/` to the CLI.
+Installed source lives in `chatjs/plugins/` and `chatjs/tools/`. To add a sidebar action to an installed plugin, export a component named `SidebarActions` from its `chat.slots.tsx`. The component receives the props of the matching app slot. Review your local changes with `chat-js status`. Run `chat-js sync` after changing plugin entry files. Edit the source or mounts directly and leave `chatjs/generated/` to the CLI.
 
 Run `bun run test:types` and `bun run lint` before deploying. See [scheduled cleanup](./docs/cleanup.md) for maintenance.

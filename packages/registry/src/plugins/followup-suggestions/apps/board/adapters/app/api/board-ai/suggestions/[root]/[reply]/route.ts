@@ -1,5 +1,5 @@
 import { boardGeneration } from "@/chatjs/shared/board/generation-queries";
-import { boardSuggestions } from "@/chatjs/plugins/followup-suggestions/board-schema";
+import { boardSuggestions } from "@/chatjs/plugins/followup-suggestions/database/tables";
 import { generateSuggestions } from "@/chatjs/plugins/followup-suggestions/suggestion-model";
 import { agentConfig } from "@/lib/agent-config";
 

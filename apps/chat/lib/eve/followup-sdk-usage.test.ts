@@ -1,4 +1,4 @@
-import { accountTurn } from "./session-identity";
+import { accountTurn } from "./model-accounting";
 import { textModel } from "../../tests/helpers/text-model";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -32,10 +32,11 @@ vi.mock("../db/eve-model-ledger", () => ({
     finish: mocks.finish,
   },
 }));
-vi.mock("../db/eve-subagents", () => ({ registerEveSubagent: vi.fn() }));
-vi.mock("./conversation-scope", () => ({
-  resolveEveConversationScope: vi.fn(),
-}));
+vi.mock("./conversation-scope", () => {
+  throw new Error(
+    "Metering an existing turn must not load conversation binding."
+  );
+});
 vi.mock("./model-selection", () => ({
   resolveEveModel: mocks.resolveEveModel,
 }));

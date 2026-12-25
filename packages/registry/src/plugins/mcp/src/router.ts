@@ -27,7 +27,7 @@ import {
   getMcpConnectorByNameId,
   getMcpConnectorsByUserId,
   updateMcpConnector,
-} from "@/chatjs/plugins/mcp/db/mcp-queries";
+} from "@/chatjs/plugins/mcp/database/mcp-queries";
 import { createTRPCRouter, protectedProcedure } from "@/trpc/init";
 
 // Procedure callbacks read only the authenticated user identity from tRPC context.

@@ -1,8 +1,8 @@
 import { inArray } from "drizzle-orm";
 import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
-import { eveFollowup } from "../followup-schema";
+import { eveFollowup } from "../database/tables";
 
-const followupChat = {
+export default {
   onDeleteConversations: async (tx, { sessionIds }) => {
     if (sessionIds.length > 0) {
       await tx
@@ -11,5 +11,3 @@ const followupChat = {
     }
   },
 } satisfies ChatServerIntegration;
-
-export default followupChat;

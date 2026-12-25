@@ -5,7 +5,7 @@ import { Client } from "eve/client";
 import type { SessionStreamEvent } from "eve/client";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveConversation, user } from "../lib/db/schema";
 import { getEveConnectionOptions } from "../lib/eve/connection-options";
 import { insertEveConversationFixtures } from "./eve-conversation-fixture";
@@ -40,11 +40,13 @@ test("sharing exposes only a read-only transcript, enforces ownership and revoke
   });
   const foreignId = crypto.randomUUID();
   const foreignChat = crypto.randomUUID();
-  await db.insert(user).values({
-    email: `${foreignId}@test.invalid`,
-    id: foreignId,
-    name: "Share ownership fixture",
-  });
+  await getDb()
+    .insert(user)
+    .values({
+      email: `${foreignId}@test.invalid`,
+      id: foreignId,
+      name: "Share ownership fixture",
+    });
   await insertEveConversationFixtures({
     firstMessage: "Private foreign conversation",
     id: foreignChat,
@@ -61,7 +63,7 @@ test("sharing exposes only a read-only transcript, enforces ownership and revoke
     await expect(
       page.getByRole("log").locator('[data-eve-message-id="turn_0:assistant"]')
     ).toContainText("share-fixture-ok", { timeout: 90_000 });
-    const [owner] = await db
+    const [owner] = await getDb()
       .select({ id: eveConversation.ownerId })
       .from(eveConversation)
       .where(eq(eveConversation.id, binding.id));
@@ -135,12 +137,14 @@ test("sharing exposes only a read-only transcript, enforces ownership and revoke
     ).toBeVisible();
     await expect(publicPage.getByRole("log")).toHaveCount(0);
   } finally {
-    await db
+    await getDb()
       .update(eveConversation)
       .set({ visibility: "private" })
       .where(eq(eveConversation.id, binding.id));
     await anonymous.close();
-    await db.delete(eveConversation).where(eq(eveConversation.id, foreignChat));
-    await db.delete(user).where(eq(user.id, foreignId));
+    await getDb()
+      .delete(eveConversation)
+      .where(eq(eveConversation.id, foreignChat));
+    await getDb().delete(user).where(eq(user.id, foreignId));
   }
 });

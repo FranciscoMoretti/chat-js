@@ -48,7 +48,7 @@ export const verifyFileViewers = async (
     expect(exists(maintenance)).toBe(true);
     await change("remove", "image-viewer");
     expect(exists(action)).toBe(false);
-    expect(exists("chatjs/plugins/image-viewer/app-ui.ts")).toBe(false);
+    expect(exists("chatjs/plugins/image-viewer/files.slots.tsx")).toBe(false);
     expect(await Bun.file(modal).text()).toBe(edited);
     await run(cwd, ["bun", "run", "test:types"]);
     await change("add", "image-viewer");

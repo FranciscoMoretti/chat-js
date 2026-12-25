@@ -1,7 +1,7 @@
 import { and, eq, exists } from "drizzle-orm";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { ownedBranches, withOwnedBranch } from "@/lib/db/owned-branches";
-import { eveFollowup } from "./followup-schema";
+import { eveFollowup } from "./database/tables";
 
 /** Claim before any paid call. A crashed claim is deliberately never retried. */
 export const claimEveFollowup = async (
@@ -29,7 +29,7 @@ export const finishEveFollowup = async (
   suggestions: readonly string[]
 ): Promise<void> => {
   const branches = ownedBranches(ownerId);
-  await db
+  await getDb()
     .update(eveFollowup)
     .set({ suggestions: [...suggestions] })
     .where(
@@ -38,7 +38,7 @@ export const finishEveFollowup = async (
         eq(eveFollowup.chatId, chatId),
         eq(eveFollowup.eventId, eventId),
         exists(
-          db
+          getDb()
             .select({ id: branches.chatId })
             .from(branches)
             .where(
@@ -58,7 +58,7 @@ export const getEveFollowup = async (
   eventId: string
 ): Promise<readonly string[] | null> => {
   const branches = ownedBranches(ownerId);
-  const [row] = await db
+  const [row] = await getDb()
     .select({ suggestions: eveFollowup.suggestions })
     .from(eveFollowup)
     .innerJoin(branches, eq(eveFollowup.chatId, branches.chatId))
@@ -68,7 +68,7 @@ export const getEveFollowup = async (
         eq(eveFollowup.ownerId, ownerId),
         eq(eveFollowup.eventId, eventId),
         exists(
-          db
+          getDb()
             .select({ id: branches.chatId })
             .from(branches)
             .where(

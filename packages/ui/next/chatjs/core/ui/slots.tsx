@@ -90,10 +90,6 @@ export const slot = <Props extends object>(
   return { slot: target.SlotProps, View };
 };
 
-export const definePlugin = <const Definition extends UiPlugin>(
-  definition: Definition
-): Definition => definition;
-
 export const Plugins = ({
   plugins,
   children,

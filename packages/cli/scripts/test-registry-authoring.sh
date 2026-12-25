@@ -80,21 +80,29 @@ JS
 for item in "gateway studio" "sandbox shell" "tool text-stats" "plugin docs-link" "plugin desktop"; do
   node node_modules/chat-js/dist/index.js registry add $item
 done
-mkdir -p plugins/docs-link/src/{conversation,commands}
+mkdir -p plugins/docs-link/src/{conversation,commands,database}
+cat > plugins/docs-link/src/database/tables.ts <<'TS'
+import { pgTable, text } from "drizzle-orm/pg-core";
+import { user } from "@/lib/db/schema";
+export const visits = pgTable("DocsLinkVisit", { owner: text("owner").references(() => user.id) });
+TS
 node --input-type=module <<'JS'
 import fs from "node:fs";
 const tool = "tools/text-stats/item.ts";
 fs.writeFileSync(tool, fs.readFileSync(tool, "utf8").replace('"description":', '"registryDependencies": ["@chatjs/generated-files"], "description":'));
 const item = "plugins/docs-link/item.ts";
 fs.writeFileSync(item, fs.readFileSync(item, "utf8").replace('"dependencies":', '"registryDependencies": ["@chatjs/required-credentials","@chatjs/conversation-maintenance","@chatjs/scoped-sessions","@chatjs/postgres-lock"], "dependencies":').replace('"lucide-react"', '"lucide-react", "drizzle-orm", "zod"'));
-const ui = "plugins/docs-link/src/app-ui.ts";
-fs.writeFileSync(ui, fs.readFileSync(ui,"utf8")
-.replace("import { definePlugin,", 'import { z } from "zod";\nimport { defineToolResult, definePlugin,')
-.replace("slots: [", `toolResults: [defineToolResult(
+JS
+# Exercise a mixed contribution alongside the generated desktop sidebar link.
+cat > plugins/docs-link/src/tool-results.ts <<'TS'
+"use client";
+import { z } from "zod";
+import { defineToolResult } from "@/chatjs/core/ui/slots";
+export default [defineToolResult(
   z.object({ kind: z.literal("docs.reference"), url: z.string() }),
   (name, data) => ({ title: name, output: data.url })
-)], slots: [`));
-JS
+)];
+TS
 cat > plugins/docs-link/src/authenticate.ts <<'TS'
 import { defineScopedAuthenticator } from "@/chatjs/shared/chat/session-operations";
 export const authenticate = defineScopedAuthenticator(async ({ operation }) => {
@@ -106,14 +114,18 @@ TS
 cat > plugins/docs-link/src/commands/check.ts <<'TS'
 import { scanBoundConversations } from "@/chatjs/shared/chat/conversation-maintenance";
 import { withPostgresLock } from "@/chatjs/shared/postgres/lock";
-import { db } from "@/lib/db/client";
+import type { Database } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { localCleanupAvailable } from "@/lib/eve/local-deletion-available";
 import { currentAccountOwner } from "@/lib/eve/session-identity";
 export const publicationOwner = currentAccountOwner;
 export { getOwnedBranchSession } from "@/lib/db/owned-branches";
 export const checkLocal = async () => {
   if (localCleanupAvailable()) {
-    await withPostgresLock("docs-link:check", async () => { await db.transaction(async () => {}); });
+    await withPostgresLock("docs-link:check", async () => {
+      const database: Database = getDb();
+      await database.transaction(async () => {});
+    });
   }
 };
 import { retiredBranches, withConversationWrite } from "@/lib/db/owned-branches";
@@ -225,6 +237,7 @@ node studio/node_modules/chat-js/dist/index.js create demo --yes --no-electron -
 cd demo
 # A third-party plugin named desktop has no authority to add an application target.
 test -f chatjs/plugins/desktop/plugin.json
+grep -q "plugins/desktop/chat.slots" chatjs/generated/installed-app-ui.ts
 test ! -e electron
 test ! -e "app/(auth)/device-login/page.tsx"
 if node ../studio/node_modules/chat-js/dist/index.js add --electron --dry-run >"$tmp/target-conflict" 2>&1; then
@@ -233,7 +246,11 @@ if node ../studio/node_modules/chat-js/dist/index.js add --electron --dry-run >"
 fi
 grep -q 'does not provide desktop authentication' "$tmp/target-conflict"
 test -f chatjs/plugins/docs-link/plugin.json
-grep -q "docs.reference" chatjs/plugins/docs-link/app-ui.ts
+grep -q 'plugins/docs-link/database/tables.ts' chatjs/generated/installed-database.ts
+grep -q '@/lib/db/schema' chatjs/plugins/docs-link/database/tables.ts
+grep -q "docs.reference" chatjs/plugins/docs-link/tool-results.ts
+grep -q "plugins/docs-link/chat.slots" chatjs/generated/installed-app-ui.ts
+grep -q "plugins/docs-link/tool-results" chatjs/generated/installed-app-ui.ts
 grep -q "plugins/docs-link/conversation/lifecycle" chatjs/generated/installed-chat.ts
 test -f chatjs/plugins/docs-link/label.js
 test ! -e chatjs/plugins/docs-link/label.test.js
@@ -289,9 +306,9 @@ done
 cat > plugins/docs-link/src/probe.ts <<'TS'
 "use client";
 export { getAccountUserId } from "@/lib/account-session";
-export { createPostgresPool } from "@/lib/db/runtime-client";
+export { createPostgresPool } from "@/lib/db/client";
 export { localDeletionAvailable } from "@/lib/eve/local-deletion-available";
-export { auth } from "@/lib/auth";
+export { getAuth } from "@/lib/auth";
 export { scanBoundConversations } from "@/chatjs/shared/chat/conversation-maintenance";
 export { checkBindings } from "./commands/check";
 export { installedPlugins as hiddenSelection } from "@/chatjs/generated/installed";
@@ -305,9 +322,9 @@ if node node_modules/chat-js/dist/index.js registry check --target ../demo --ite
   exit 1
 fi
 cat "$tmp/issues"
-grep -q 'imports unsupported lib/db/runtime-client.ts#createPostgresPool' "$tmp/issues"
+grep -q 'imports unsupported lib/db/client.ts#createPostgresPool' "$tmp/issues"
 grep -q 'imports unsupported lib/eve/local-deletion-available.ts#localDeletionAvailable' "$tmp/issues"
-grep -q 'imports unsupported lib/auth.ts#auth'  "$tmp/issues"
+grep -q 'imports unsupported lib/auth.ts#getAuth'  "$tmp/issues"
 grep -q 'Server dependency reached from client: .*account-session.ts' "$tmp/issues"
 grep -q 'imports chatjs/shared/chat/conversation-maintenance.ts. Only operator scripts' "$tmp/issues"
 grep -q 'imports chatjs/plugins/docs-link/commands/check.ts. Only operator scripts' "$tmp/issues"
@@ -318,3 +335,27 @@ grep -q 'Server dependency reached from client' "$tmp/issues"
 grep -q 'Declare the registry dependency' "$tmp/issues"
 test ! -e ../demo/chatjs/plugins/docs-link/probe.ts
 rm plugins/docs-link/src/probe.ts
+
+# An app-defined slot is checked against the actual target without loading the component.
+node node_modules/chat-js/dist/index.js registry add plugin refunds
+rm plugins/refunds/src/chat.slots.tsx
+mkdir -p ../demo/integrations/orders
+cat > ../demo/integrations/orders/slots.tsx <<'TS'
+"use client";
+import { defineSlot } from "@/chatjs/core/ui/slots";
+export const OrderActions = defineSlot<{ canRefund: boolean }>();
+TS
+cat > plugins/refunds/src/orders.slots.tsx <<'TS'
+"use client";
+throw new Error("Publisher code ran in the authoring check");
+export const OrderActions = ({ canRefund }: { canRefund: boolean }) =>
+  canRefund ? <button type="button">Refund</button> : null;
+TS
+node node_modules/chat-js/dist/index.js registry check --target ../demo --item refunds
+echo 'export const OrderActions = (props: { canRefund: string }) => <b>{props.canRefund}</b>;' > plugins/refunds/src/orders.slots.tsx
+if node node_modules/chat-js/dist/index.js registry check --target ../demo --item refunds >"$tmp/issues" 2>&1; then
+  echo "Slot accepted a component with incompatible props."
+  exit 1
+fi
+grep -q 'canRefund' "$tmp/issues"
+test ! -e ../demo/chatjs/plugins/refunds/plugin.json

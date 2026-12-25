@@ -3,15 +3,16 @@ import { eveConversation, eveFileReference, eveStoredFile } from "./schema";
 import { eveDeletionScope } from "./eve-deletion-scope";
 import { and, eq, inArray, ne, notExists, notInArray } from "drizzle-orm";
 
-import { db } from "./client";
+import type { Database } from "./client";
+import { getDb } from "./client";
 
 const EMPTY_RESULT_COUNT = 0;
 const EXISTENCE_QUERY_LIMIT = 1;
 const FIRST_ROW_INDEX = 0;
 
-type FilePurgeReadTransaction = Readonly<Pick<typeof db, "select">>;
+type FilePurgeReadTransaction = Readonly<Pick<Database, "select">>;
 type FilePurgeWriteTransaction = Readonly<
-  Pick<typeof db, "select" | "execute" | "update" | "delete">
+  Pick<Database, "select" | "execute" | "update" | "delete">
 >;
 
 const deletingFamilyIds = async (
@@ -62,7 +63,7 @@ const prepareEveFamilyFilePurge = async (
   ownerId: string,
   rootId: string
 ): Promise<string[]> =>
-  await db.transaction(async (tx: FilePurgeWriteTransaction) => {
+  await getDb().transaction(async (tx: FilePurgeWriteTransaction) => {
     await lockEveFamilies(tx, [ownerId]);
     const ids = await deletingFamilyIds(tx, ownerId, rootId);
     const survivingReference = tx
@@ -101,7 +102,7 @@ const completeEveFilePurge = async (
   if (keys.length === EMPTY_RESULT_COUNT) {
     return;
   }
-  await db.transaction(async (tx: FilePurgeWriteTransaction) => {
+  await getDb().transaction(async (tx: FilePurgeWriteTransaction) => {
     await lockEveFamilies(tx, [ownerId]);
     await tx
       .update(eveStoredFile)
@@ -125,7 +126,7 @@ const releaseEveFamilyFileReferences = async (
   ownerId: string,
   rootId: string
 ): Promise<void> => {
-  await db.transaction(async (tx: FilePurgeWriteTransaction) => {
+  await getDb().transaction(async (tx: FilePurgeWriteTransaction) => {
     await lockEveFamilies(tx, [ownerId]);
     const ids = await deletingFamilyIds(tx, ownerId, rootId);
     const outsideReference = tx

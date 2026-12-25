@@ -6,7 +6,7 @@ import type { Request, Response } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { completeEveFilePurge } from "../lib/db/eve-file-purge";
 import { prepareEveOrphanedFilePurge } from "../lib/db/eve-orphaned-files";
 import {
@@ -34,7 +34,7 @@ const deleteUploadedFiles = (urls: readonly string[]): void => {
     [
       "--no-env-file",
       "-e",
-      'import { db } from "./lib/db/client"; import { deleteFilesByUrls } from "./lib/file-storage"; try { await deleteFilesByUrls(JSON.parse(process.argv[1])); } finally { await db.$client.end({ timeout: 5 }); }',
+      'import { getDb } from "./lib/db/client"; import { deleteFilesByUrls } from "./lib/file-storage"; try { await deleteFilesByUrls(JSON.parse(process.argv[1])); } finally { await getDb().$client.end({ timeout: 5 }); }',
       JSON.stringify(urls),
     ],
     { timeout: 60_000 }
@@ -91,7 +91,7 @@ test("ChatJS upload remains durable through creation retries and message editing
       .object({ id: z.uuid(), sessionId: z.string() })
       .parse(await created.json());
     expect(
-      await db
+      await getDb()
         .select({ key: eveFileReference.key })
         .from(eveFileReference)
         .where(eq(eveFileReference.branchId, binding.id))
@@ -395,7 +395,7 @@ test("composer uploads and clears attachments, then reload confirms an in-flight
     }
     await expect
       .poll(async () => {
-        const rows = await db
+        const rows = await getDb()
           .select({ key: eveFileReference.key })
           .from(eveFileReference)
           .innerJoin(
@@ -554,7 +554,7 @@ test("uploaded attachment has durable authenticated ownership", async ({
   }
   try {
     expect(
-      await db
+      await getDb()
         .select({ ownerId: eveStoredFile.ownerId })
         .from(eveStoredFile)
         .where(eq(eveStoredFile.key, key))
@@ -564,13 +564,15 @@ test("uploaded attachment has durable authenticated ownership", async ({
     expect(await downloaded.body()).toEqual(redPng);
     // This test-owned upload becomes a foreign file before any conversation uses it.
     const stranger = crypto.randomUUID();
-    await db.insert(user).values({
-      email: `${stranger}@test.invalid`,
-      id: stranger,
-      name: "Foreign file fixture",
-    });
+    await getDb()
+      .insert(user)
+      .values({
+        email: `${stranger}@test.invalid`,
+        id: stranger,
+        name: "Foreign file fixture",
+      });
     try {
-      await db
+      await getDb()
         .update(eveStoredFile)
         .set({ ownerId: stranger })
         .where(eq(eveStoredFile.key, key));
@@ -593,21 +595,21 @@ test("uploaded attachment has durable authenticated ownership", async ({
       expect(rejected.status()).toBe(400);
       expect(await rejected.json()).toMatchObject({ creationRejected: true });
       expect(
-        await db
+        await getDb()
           .select({ id: eveConversation.id })
           .from(eveConversation)
           .where(eq(eveConversation.operationId, operationId))
       ).toEqual([]);
     } finally {
-      await db
+      await getDb()
         .update(eveStoredFile)
         .set({ ownerId: session.user.id })
         .where(eq(eveStoredFile.key, key));
-      await db.delete(user).where(eq(user.id, stranger));
+      await getDb().delete(user).where(eq(user.id, stranger));
     }
   } finally {
     deleteUploadedFiles([file.url]);
-    await db.delete(eveStoredFile).where(eq(eveStoredFile.key, key));
+    await getDb().delete(eveStoredFile).where(eq(eveStoredFile.key, key));
   }
 });
 
@@ -649,6 +651,6 @@ test("a fenced orphan URL stops serving bytes before physical removal", async ({
     expect(redirectedFileResponse.status()).toBe(404);
   } finally {
     deleteUploadedFiles([url]);
-    await db.delete(eveStoredFile).where(eq(eveStoredFile.key, key));
+    await getDb().delete(eveStoredFile).where(eq(eveStoredFile.key, key));
   }
 });

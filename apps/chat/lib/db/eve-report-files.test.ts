@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const postgres = new PGlite();
 const database = drizzle(postgres);
-vi.mock("./client", () => ({ db: database }));
+vi.mock("./client", () => ({ getDb: () => database }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/integrations/chat/server", async () => {
   const { default: reports } =
@@ -37,7 +37,7 @@ it("resolves a published report only in the owning branch and keeps the first up
   const { generatedFileMetadata } =
     await import("@/chatjs/shared/chat/generated-files");
   const { getOwnedBranchSession } = await import("./owned-branches");
-  const { canReadEveFile } = await import("./eve-files");
+  const { canReadEveFile } = await import("./eve-file-access");
   const { downloadFile } = await import("../file-storage");
   const { uploadOwnedAttachment } = await import("../eve/upload-attachment");
   const migrations = readMigrationFiles({

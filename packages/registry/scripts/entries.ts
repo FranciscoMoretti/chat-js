@@ -4,7 +4,12 @@ import { pluginDefinitionSchema, toolDefinitionSchema } from "../metadata";
 import { gatewayDefinitionSchema } from "../src/gateways/definition";
 import { sandboxDefinitionSchema } from "../sandbox-definition";
 import { z } from "zod";
-import { pluginEntryExports, pluginEntries } from "../plugin-entry";
+import { slotExports } from "./ui-slots";
+import {
+  slotModules,
+  pluginEntryExports,
+  pluginEntries,
+} from "../plugin-entry";
 
 export const diagnostics = (issues: readonly ts.Diagnostic[]) => {
   if (issues.length) {
@@ -165,6 +170,13 @@ export const checkEntries = (
     }
     case "plugin": {
       warnNearMisses(definition);
+      for (const { file } of slotModules(definition)) {
+        const target = `chatjs/plugins/${definition.id}/${file}`;
+        const source = program.getSourceFile(`~/${target}`);
+        for (const name of slotExports(target, source?.text ?? "")) {
+          requireExport(target, name);
+        }
+      }
       for (const route of pluginEntryExports(definition)) {
         for (const name of route.exports) {
           requireExport(`chatjs/plugins/${definition.id}/${route.file}`, name);

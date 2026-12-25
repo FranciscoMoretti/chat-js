@@ -3,8 +3,8 @@ import type {
   OAuthClientProvider,
   OAuthTokens,
 } from "@ai-sdk/mcp";
-import type { McpOAuthSession } from "@/chatjs/plugins/mcp/db/mcp-schema";
-import type { OAuthClientInformationFull } from "@/chatjs/plugins/mcp/db/mcp-queries";
+import type { McpOAuthSession } from "@/chatjs/plugins/mcp/database/tables";
+import type { OAuthClientInformationFull } from "@/chatjs/plugins/mcp/database/mcp-queries";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -20,7 +20,7 @@ import {
   setOAuthClientInfoOnceByState,
   setOAuthCodeVerifierOnceByState,
   updateSessionByState,
-} from "@/chatjs/plugins/mcp/db/mcp-queries";
+} from "@/chatjs/plugins/mcp/database/mcp-queries";
 import { createModuleLogger } from "@/lib/logger";
 
 const log = createModuleLogger("mcp-oauth-provider");

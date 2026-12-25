@@ -2,7 +2,7 @@ import React from "react";
 import { expect, test } from "vitest";
 
 import { Plugins } from "@/chatjs/core/ui/slots";
-import imageViewerClient from "../../../plugins/image-viewer/src/app-ui";
+import { imageViewerClient } from "../../../../visual/image-viewer";
 import { captureChatStory, makeCanvasDataUri } from "../../_shared/visual";
 import { GenerateImageRenderer } from "./renderer";
 

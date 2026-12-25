@@ -264,7 +264,7 @@ test("a third starter resolves its Search variant and portable Image Viewer thro
    import {webApplications} from "./packages/registry/applications.generated";
    import {pluginItems} from "./packages/registry/src/plugins/catalog";
    import {pluginItem} from "./packages/registry/plugin-item";
-   const search = pluginItem(["apps/chat/app-ui.ts","apps/help-desk/app-ui.ts"],{name:"search",app:"help-desk"});
+   const search = pluginItem(["apps/chat/chat.slots.tsx","apps/help-desk/help-desk.slots.tsx"],{name:"search",app:"help-desk"});
    const items = [...pluginItems,search];
    mock.module("./packages/registry/src/plugins/catalog",()=>({pluginItems:items}));
    mock.module("./packages/registry/applications.generated",()=>({webApplications:{
@@ -302,7 +302,7 @@ test("a third starter resolves its Search variant and portable Image Viewer thro
   expect(JSON.parse(result.stdout.toString())).toMatchObject([
     expected,
     expected,
-    ["src/plugins/search/apps/help-desk/app-ui.ts"],
+    ["src/plugins/search/apps/help-desk/help-desk.slots.tsx"],
     ["deep-research"],
     ["image-viewer", "search"],
     [],
@@ -511,7 +511,7 @@ for (const kind of ["math", "mermaid"] as const) {
   test(`Create and CLI catch an external ${kind} provider conflict without loading UI code`, async () => {
     const address = "https://studio.example/custom.json";
     const item = pluginItem(
-      ["app-ui.ts"],
+      ["markdown.ts"],
       { name: "custom" },
       {
         streamdown: [kind],
@@ -588,7 +588,7 @@ for (const kind of ["chat", "board"] as const) {
   test(`a dependency on the public Search selector resolves only the ${kind} variant`, async () => {
     const address = "https://studio.example/extra.json";
     const item = pluginItem(
-      ["app-ui.ts"],
+      [`${kind}.slots.tsx`],
       { name: "extra", registryDependencies: ["@chatjs/search"] },
       { requiresApp: kind, requiresPlugins: ["search"] }
     );
@@ -614,7 +614,7 @@ for (const kind of ["chat", "board"] as const) {
 test("a transitive registry tool respects the same host restriction in both planners", async () => {
   const address = "https://studio.example/workspace.json";
   const item = pluginItem(
-    ["app-ui.ts"],
+    ["board.slots.tsx"],
     { name: "workspace", registryDependencies: ["@chatjs/deep-research"] },
     { requiresApp: "board" }
   );
@@ -688,7 +688,7 @@ test("Create and CLI follow explicit edges once, including shared dependencies a
     [
       studioAddress(id),
       pluginItem(
-        ["app-ui.ts"],
+        ["chat.slots.tsx"],
         { name: id, registryDependencies: dependencies.map(studioAddress) },
         { requiresApp: "chat", requiresPlugins: dependencies }
       ),
@@ -730,7 +730,7 @@ test("Create and CLI follow explicit edges once, including shared dependencies a
 test("a required ID alone cannot select a registry item", async () => {
   const address = "https://studio.example/extra.json";
   const item = pluginItem(
-    ["app-ui.ts"],
+    ["chat.slots.tsx"],
     { name: "extra" },
     { requiresApp: "chat", requiresPlugins: ["search"] }
   );

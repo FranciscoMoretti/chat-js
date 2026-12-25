@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveConversation } from "../lib/db/schema";
 import { expect, test } from "@playwright/test";
 import { z } from "zod";
@@ -43,7 +43,7 @@ test("moves native conversations from sidebar and project rows with recoverable 
     });
     expect(created.ok(), await created.text()).toBe(true);
     const branch = z.object({ id: z.uuid() }).parse(await created.json());
-    const [{ chatId: id }] = await db
+    const [{ chatId: id }] = await getDb()
       .select({ chatId: eveConversation.chatId })
       .from(eveConversation)
       .where(eq(eveConversation.id, branch.id));

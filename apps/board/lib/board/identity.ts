@@ -1,3 +1,4 @@
+import { getVercelOidcToken } from "@vercel/oidc";
 import { projectName } from "../project.ts";
 import {
   agentProfile,
@@ -26,7 +27,6 @@ export const ownToken = async (): Promise<string | null> => {
   if ((process.env.VERCEL_URL ?? "") === "") {
     return null;
   }
-  const { getVercelOidcToken } = await import("@vercel/oidc");
   return await getVercelOidcToken();
 };
 

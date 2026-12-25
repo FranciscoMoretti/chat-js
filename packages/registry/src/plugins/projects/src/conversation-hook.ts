@@ -2,7 +2,7 @@ import { isAccountSession } from "@/lib/eve/session-identity";
 import type { HookContext } from "eve/hooks";
 import { defineHook } from "eve/hooks";
 
-import { getEveConversationProject } from "./db/project-queries";
+import { getEveConversationProject } from "./database/project-queries";
 import { projectInstructions } from "./instructions-state";
 import { resolveAccountBranch } from "@/lib/eve/account-branch";
 

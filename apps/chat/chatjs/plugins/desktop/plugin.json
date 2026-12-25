@@ -16,7 +16,7 @@
     "chatjs/plugins/desktop/device-login-page.tsx",
     "chatjs/plugins/desktop/device-login-route.tsx",
     "chatjs/plugins/desktop/electron-auth.ts",
-    "chatjs/plugins/desktop/layout-ui.ts",
+    "chatjs/plugins/desktop/layout.slots.tsx",
     "chatjs/plugins/desktop/navigation.ts"
   ]
 }

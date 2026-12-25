@@ -1,3 +1,4 @@
+import { getEvePostgresStreamPositions } from "./lifecycle/postgres/eve-stream-positions";
 import { env } from "@/lib/env";
 
 import { resolveWorkflowWorld } from "./world-config";
@@ -18,8 +19,6 @@ export const getEveStreamPositions = async (
   ) {
     throw new Error("Configure WORKFLOW_POSTGRES_URL for local workflows.");
   }
-  const { getEvePostgresStreamPositions } =
-    await import("@/lib/eve/lifecycle/postgres/eve-stream-positions");
   return await getEvePostgresStreamPositions(
     env.WORKFLOW_POSTGRES_URL,
     sessionIds

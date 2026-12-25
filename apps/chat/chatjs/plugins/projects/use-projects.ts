@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { Project } from "@/chatjs/plugins/projects/db/project-schema";
+import type { Project } from "@/chatjs/plugins/projects/database/tables";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { toast } from "sonner";
 import { useTRPC } from "@/trpc/react";

@@ -143,7 +143,7 @@ Selecting MCP during app creation installs its tRPC router, connector settings p
 
 Use `chat-js add mcp` to install MCP later. Installed registrations determine availability. Set `MCP_ENCRYPTION_KEY` whenever MCP is installed, including before any connectors are added. Missing credentials produce an explicit setup error. For a direct shadcn installation, run `chat-js sync` to register its server and UI contributions.
 
-Plugins export module-scope `definePlugin` declarations with typed slot contributions. Generated chat and layout lists reference those declarations. App-owned JSX places `SidebarSections`, `ChatActions`, `MessageActions`, settings links, account summaries, and other slots. `ComposerAttachments` and `ComposerExtensions` surround the app-owned tool controls in `composer-controls.ts`. Neither `add` nor `sync` rewrites this JSX or the plugin's component declarations.
+Plugins export React components by slot name. The CLI uses the descriptor ID to group contributions and keeps shell imports separate. App-owned JSX places `SidebarSections`, `ChatActions`, `MessageActions`, settings links, account summaries, and other slots. `ComposerAttachments` and `ComposerExtensions` surround the app-owned tool controls in `composer-controls.ts`. Neither `add` nor `sync` rewrites this JSX or the plugin's component declarations.
 
 Edit installed components directly or contribute normal React wrappers. Keep declarations at module scope, and use ordinary dynamic imports and Suspense for expensive UI. Plugin removal updates the generated list, so slots without contributions render nothing. UI placement does not change authorization.
 
@@ -153,7 +153,10 @@ Start with an installed plugin under `chatjs/plugins/<id>/`. Its `plugin.json` r
 
 | File at the plugin root | Contribution |
 | --- | --- |
-| `app-ui.ts`, `layout-ui.ts` | Default exports targeting app-owned slots |
+| `<surface>.slots.tsx` | Export components named after slots in `integrations/<surface>/slots.tsx` |
+| `layout.slots.tsx` | Export components for the global shell |
+| `markdown.ts` | Default-export a Streamdown plugin object matching the declared renderer keys |
+| `tool-results.ts` | Default-export an ordered array of presenters for dynamic tool results |
 | `router.ts` | Default export of a namespaced tRPC router |
 | `conversation/lifecycle.ts` | Default export with conversation lifecycle handlers |
 | `cleanup.ts`, `instrumentation.ts` | Default cleanup task or startup function |

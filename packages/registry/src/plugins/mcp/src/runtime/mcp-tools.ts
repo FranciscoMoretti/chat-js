@@ -4,7 +4,7 @@ import { asSchema, jsonSchema } from "ai";
 import { describeMcpTool, executeMcpTool } from "./mcp-adapter";
 import Ajv from "ajv";
 import Ajv2020 from "ajv/dist/2020.js";
-import type { McpConnector } from "@/chatjs/plugins/mcp/db/mcp-schema";
+import type { McpConnector } from "@/chatjs/plugins/mcp/database/tables";
 import type { ToolContext } from "eve/tools";
 import { requireMcpCredentials } from "@/chatjs/plugins/mcp/setup";
 import { MCPClient } from "@/chatjs/plugins/mcp/oauth/mcp-client";
@@ -12,7 +12,7 @@ import { createModuleLogger } from "@/lib/logger";
 import {
   getMcpConnectorById,
   getMcpConnectorsByUserId,
-} from "@/chatjs/plugins/mcp/db/mcp-queries";
+} from "@/chatjs/plugins/mcp/database/mcp-queries";
 import { createToolId, eveMcpResult } from "@/chatjs/plugins/mcp/result";
 
 // Read-only native session/approval metadata and cancellation used by MCP adapters.

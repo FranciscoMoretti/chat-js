@@ -31,15 +31,28 @@ export const defineToolItem = (
   }
 ) => ({ ...options, kind: "tool" as const });
 
-export const definePluginItem = (
-  options: Options<Omit<PluginDefinition, "files">> & {
-    /** Registry folder and output name when publishing several variants of one plugin. */
-    itemName?: string;
-    preview?: "sample" | "installed" | "guest";
-    /** A built-in Create example. No external plugin code runs in the preview. */
-    boardPreview?: z.input<typeof boardPreviewSchema>;
-  }
-) => ({ ...options, kind: "plugin" as const });
+interface PluginItemOptions extends Omit<
+  Options<Omit<PluginDefinition, "files">>,
+  "id"
+> {
+  /** Defaults to the plugin directory name. */
+  id?: string;
+  /** Registry folder and output name when publishing a separate implementation. */
+  itemName?: string;
+  preview?: "sample" | "installed" | "guest";
+  /** A built-in Create example. No external plugin code runs in the preview. */
+  boardPreview?: z.input<typeof boardPreviewSchema>;
+  /** One entry per apps/<app> folder. Dependencies are additive. */
+  apps?: Record<
+    string,
+    Partial<Omit<PluginItemOptions, "apps" | "id" | "itemName" | "requiresApp">>
+  >;
+}
+
+export const definePluginItem = (options: PluginItemOptions) => ({
+  ...options,
+  kind: "plugin" as const,
+});
 
 export const defineSandboxItem = (
   options: Options<Omit<Sandbox, "capabilities">> & {

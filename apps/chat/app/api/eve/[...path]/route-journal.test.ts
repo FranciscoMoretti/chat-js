@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 const postgres = new PGlite();
-vi.mock("@/lib/db/client", () => ({ db: drizzle(postgres) }));
+vi.mock("@/lib/db/client", () => ({ getDb: () => drizzle(postgres) }));
 const mocks = vi.hoisted(() => ({
   bound: vi.fn(),
   canSpend: vi.fn(),
@@ -22,7 +22,7 @@ vi.mock("@/integrations/billing", () => ({
 vi.mock("@/lib/db/eve-files", () => ({
   referenceEveFiles: mocks.referenceFiles,
 }));
-vi.mock("@/lib/db/eve-queries", () => ({
+vi.mock("@/lib/db/eve-session-binding", () => ({
   getBoundEveConversationForSession: mocks.bound,
 }));
 vi.mock("@/lib/env", () => ({ env: { APP_URL: "http://localhost:3790" } }));

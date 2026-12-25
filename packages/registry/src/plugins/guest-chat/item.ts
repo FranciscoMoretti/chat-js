@@ -1,7 +1,6 @@
 import { definePluginItem } from "../../../authoring";
 
 export default definePluginItem({
-  id: "guest-chat",
   title: "Guest chat",
   description:
     "Disposable text chat for visitors with isolated sessions and bounded cleanup",
@@ -10,6 +9,5 @@ export default definePluginItem({
   preview: "guest",
   uiBase: "base",
   requiresApp: "chat",
-  databaseSchemas: ["chatjs/plugins/guest-chat/guest-schema.ts"],
   sessionAuthenticator: "chatjs-disposable-guest",
 });

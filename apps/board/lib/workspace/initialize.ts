@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "../db/client";
+import { getDb } from "../db/client";
 import { user } from "../db/auth-schema";
 import { boardAccount } from "../board-account";
 import { workspaces } from "./schema";
@@ -153,15 +153,21 @@ export const initializeWorkspace = async (id: string) => {
   if (id === legacyId) {
     return;
   }
-  const [row] = await db.select().from(workspaces).where(eq(workspaces.id, id));
+  const [row] = await getDb()
+    .select()
+    .from(workspaces)
+    .where(eq(workspaces.id, id));
   if (row.initialized) {
     return;
   }
-  const [owner] = await db.select().from(user).where(eq(user.id, row.ownerId));
+  const [owner] = await getDb()
+    .select()
+    .from(user)
+    .where(eq(user.id, row.ownerId));
   const profile = await boardAccount(owner);
   // Serialize bootstrap across processes. Stable SDK post keys tolerate a retry
   // after the backend accepted a write but the app transaction rolled back.
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     const [current] = await tx
       .select()
       .from(workspaces)

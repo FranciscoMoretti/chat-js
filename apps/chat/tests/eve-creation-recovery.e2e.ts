@@ -2,12 +2,9 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, expect, test, vi } from "vitest";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
-import {
-  bindAcceptedEveCreation,
-  createEveConversation,
-  getEveCreation,
-} from "../lib/db/eve-queries";
+import { getDb } from "../lib/db/client";
+import { bindAcceptedEveCreation } from "../lib/db/eve-session-binding";
+import { createEveConversation, getEveCreation } from "../lib/db/eve-creation";
 import { eveChat, eveDispatch, eveConversation, user } from "../lib/db/schema";
 import { env } from "../lib/env";
 import { resolveEveConversationScope } from "../lib/eve/conversation-scope";
@@ -47,22 +44,24 @@ vi.mock("@/lib/eve/lifecycle/postgres/eve-stream-positions", () => ({
 assertEveTestDatabase(env.DATABASE_URL);
 const owners: string[] = [];
 afterAll(async () => {
-  await db.delete(eveDispatch).where(inArray(eveDispatch.ownerId, owners));
-  await db
+  await getDb().delete(eveDispatch).where(inArray(eveDispatch.ownerId, owners));
+  await getDb()
     .delete(eveConversation)
     .where(inArray(eveConversation.ownerId, owners));
-  await db.delete(eveChat).where(inArray(eveChat.ownerId, owners));
-  await db.delete(user).where(inArray(user.id, owners));
+  await getDb().delete(eveChat).where(inArray(eveChat.ownerId, owners));
+  await getDb().delete(user).where(inArray(user.id, owners));
 });
 
 test("a verified native hook binds while dispatch is in flight without conflicting with the HTTP response", async () => {
   const owner = crypto.randomUUID();
   owners.push(owner);
-  await db.insert(user).values({
-    email: `${owner}@test.invalid`,
-    id: owner,
-    name: "Binding race",
-  });
+  await getDb()
+    .insert(user)
+    .values({
+      email: `${owner}@test.invalid`,
+      id: owner,
+      name: "Binding race",
+    });
   const nativeSession = `wrun_${crypto.randomUUID()}`;
   const operationId = crypto.randomUUID();
   const binding = await createEveConversation(
@@ -104,7 +103,7 @@ test("a verified native hook binds while dispatch is in flight without conflicti
 test("concurrent bindings cannot claim one native session for two branches", async () => {
   const owner = crypto.randomUUID();
   owners.push(owner);
-  await db
+  await getDb()
     .insert(user)
     .values({ email: `${owner}@test.invalid`, id: owner, name: "Mapping" });
   const rows = await insertEveConversationFixtures(
@@ -115,15 +114,17 @@ test("concurrent bindings cannot claim one native session for two branches", asy
     }))
   );
   const sessionId = `wrun_${crypto.randomUUID()}`;
-  await db.insert(eveDispatch).values(
-    rows.map(({ id }): typeof eveDispatch.$inferInsert => ({
-      branchId: id,
-      operationId: id,
-      ownerId: owner,
-      kind: "create",
-      intent: {},
-    }))
-  );
+  await getDb()
+    .insert(eveDispatch)
+    .values(
+      rows.map(({ id }): typeof eveDispatch.$inferInsert => ({
+        branchId: id,
+        operationId: id,
+        ownerId: owner,
+        kind: "create",
+        intent: {},
+      }))
+    );
   const outcomes = await Promise.allSettled(
     rows.map(
       async (row: Readonly<{ id: string }>) =>
@@ -150,7 +151,7 @@ test("concurrent bindings cannot claim one native session for two branches", asy
 test("mapping rejects deletion, foreign ownership and inherited subagent identity without rebinding", async () => {
   const owner = crypto.randomUUID();
   owners.push(owner);
-  await db
+  await getDb()
     .insert(user)
     .values({ email: `${owner}@test.invalid`, id: owner, name: "Mapping" });
   const [row] = await insertEveConversationFixtures({
@@ -179,7 +180,7 @@ test("mapping rejects deletion, foreign ownership and inherited subagent identit
   await expect(
     bindAcceptedEveCreation(owner, row.id, sessionId, "unclaimed-delivery")
   ).rejects.toMatchObject({ code: "binding_conflict" });
-  await db
+  await getDb()
     .update(eveConversation)
     .set({ state: "deleting" })
     .where(eq(eveConversation.id, row.id));
@@ -208,11 +209,13 @@ test.each(["refused", "accepted-reply-lost"])(
   async (mode) => {
     const owner = crypto.randomUUID();
     owners.push(owner);
-    await db.insert(user).values({
-      email: `${owner}@test.invalid`,
-      id: owner,
-      name: "Journal probe",
-    });
+    await getDb()
+      .insert(user)
+      .values({
+        email: `${owner}@test.invalid`,
+        id: owner,
+        name: "Journal probe",
+      });
     const accepted = new Set<string>();
     native.request.mockReset();
     native.request.mockImplementation(
@@ -243,7 +246,7 @@ test.each(["refused", "accepted-reply-lost"])(
       code: "creation_recovery_unavailable",
     });
     expect(native.request).toHaveBeenCalledTimes(1);
-    const rows = await db
+    const rows = await getDb()
       .select()
       .from(eveConversation)
       .where(eq(eveConversation.ownerId, owner));
@@ -253,7 +256,7 @@ test.each(["refused", "accepted-reply-lost"])(
       sessionId: null,
       state: "uncertain",
     });
-    const journal = await db
+    const journal = await getDb()
       .select()
       .from(eveDispatch)
       .where(eq(eveDispatch.ownerId, owner));
@@ -272,11 +275,13 @@ test.each(["refused", "accepted-reply-lost"])(
 test("a verified hook atomically repairs creation and dispatch after a lost response", async () => {
   const owner = crypto.randomUUID();
   owners.push(owner);
-  await db.insert(user).values({
-    email: `${owner}@test.invalid`,
-    id: owner,
-    name: "Hook receipt probe",
-  });
+  await getDb()
+    .insert(user)
+    .values({
+      email: `${owner}@test.invalid`,
+      id: owner,
+      name: "Hook receipt probe",
+    });
   const sessionId = `wrun_${crypto.randomUUID()}`;
   native.request.mockReset();
   native.request.mockImplementation(
@@ -306,7 +311,7 @@ test("a verified hook atomically repairs creation and dispatch after a lost resp
     state: "bound",
     sessionId,
   });
-  const [dispatch] = await db
+  const [dispatch] = await getDb()
     .select()
     .from(eveDispatch)
     .where(eq(eveDispatch.ownerId, owner));

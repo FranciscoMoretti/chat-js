@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 
-import { db } from "./client";
+import { getDb } from "./client";
 import { eveConversation, eveSubagentSession } from "./schema";
 
 const FIRST_USAGE_STREAM_INDEX = 0;
@@ -20,7 +20,7 @@ const getEveSubagent = async (
   ownerId: string,
   sessionId: string
 ): Promise<EveSubagentBinding | null> => {
-  const [binding] = await db
+  const [binding] = await getDb()
     .select({
       branchId: eveSubagentSession.branchId,
       parentSessionId: eveSubagentSession.parentSessionId,
@@ -64,7 +64,7 @@ const registerEveSubagent = async (
   sessionId: string,
   parentTurnId: string
 ): Promise<EveSubagentBinding> => {
-  const [root] = await db
+  const [root] = await getDb()
     .select({ id: eveConversation.id, sessionId: eveConversation.sessionId })
     .from(eveConversation)
     .where(
@@ -87,7 +87,7 @@ const registerEveSubagent = async (
   ) {
     throw new Error("Native child has no owned parent conversation.");
   }
-  await db
+  await getDb()
     .insert(eveSubagentSession)
     .values({ branchId, ownerId, parentSessionId, rootTurnId, sessionId })
     .onConflictDoNothing();
@@ -114,7 +114,7 @@ const listEveSubagents = async (
     "rootSessionId" | "rootTurnId" | "sessionId" | "usageStreamIndex"
   >[]
 > =>
-  await db
+  await getDb()
     .select({
       rootSessionId: eveConversation.sessionId,
       rootTurnId: eveSubagentSession.rootTurnId,
@@ -150,7 +150,7 @@ const advanceEveSubagentUsageCursor = async (
   ) {
     throw new Error("Invalid native child usage cursor.");
   }
-  await db
+  await getDb()
     .update(eveSubagentSession)
     .set({
       usageStreamIndex: sql`greatest(${eveSubagentSession.usageStreamIndex}, ${streamIndex})`,

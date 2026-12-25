@@ -317,16 +317,16 @@ test("a public primitive does not grant access to application tables or services
   expect(crossingStatus(schemaFile, schema, false, [], "user", "board")).toBe(
     "application-contract"
   );
-  const [pool] = inventoryFiles(["lib/db/runtime-client.ts"], []);
-  expect(
-    crossingStatus(
-      { ...feature, path: "chatjs/plugins/sample/db/queries.ts" },
-      pool,
-      false,
-      [],
-      "createPostgresPool"
-    )
-  ).toBe("needs-review");
+  const [client] = inventoryFiles(["lib/db/client.ts"], []);
+  const query = { ...feature, path: "chatjs/plugins/sample/db/queries.ts" };
+  for (const name of ["getDb", "Database"]) {
+    expect(crossingStatus(query, client, false, [], name)).toBe(
+      "application-contract"
+    );
+  }
+  expect(crossingStatus(query, client, false, [], "createPostgresPool")).toBe(
+    "needs-review"
+  );
   const [cleanup] = inventoryFiles(["lib/eve/local-deletion-available.ts"], []);
   expect(
     crossingStatus(feature, cleanup, false, [], "localCleanupAvailable")
@@ -524,7 +524,7 @@ test("Board exposes bound thread access while keeping model construction and raw
       browserViolations(["client"], new Map([["client", [api.path]]]))
     ).toHaveLength(1);
   }
-  expect(crossingStatus(route, db, false, [], "db")).toBe("needs-review");
+  expect(crossingStatus(route, db, false, [], "getDb")).toBe("needs-review");
   expect(
     crossingStatus(route, model, false, [], "resolveConfiguredModel")
   ).toBe("needs-review");
@@ -569,10 +569,28 @@ test("generated registration only accepts the conventional entry export", () => 
       {
         owner: "search",
         source: "src",
-        target: "chatjs/plugins/search/app-ui.ts",
+        target: "chatjs/plugins/search/tool-results.ts",
       },
     ]
   );
+  const [slots] = inventoryFiles(
+    [],
+    [
+      {
+        owner: "search",
+        source: "src",
+        target: "chatjs/plugins/search/chat.slots.tsx",
+      },
+    ]
+  );
+  expect(crossingStatus(registration, slots, true, [], "SidebarActions")).toBe(
+    "framework-convention"
+  );
+  for (const name of ["*", "default", "helper"]) {
+    expect(crossingStatus(registration, slots, true, [], name)).toBe(
+      "needs-review"
+    );
+  }
   expect(crossingStatus(registration, entry, true, [], "default")).toBe(
     "framework-convention"
   );
@@ -710,7 +728,7 @@ test("cross-owner enumeration stays in operator scripts, including same-item imp
   }
   for (const from of [
     "chatjs/plugins/fixture/router.ts",
-    "chatjs/plugins/fixture/app-ui.ts",
+    "chatjs/plugins/fixture/chat.slots.tsx",
     "agent/hooks/events.ts",
     "app/api/data/route.ts",
     "chatjs/plugins/fixture/helpers.ts",

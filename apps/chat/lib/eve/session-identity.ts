@@ -22,11 +22,11 @@ export const requireAccountSession = (session: SessionIdentity): void => {
   }
 };
 
-type AccountSession = Readonly<
+export type AccountSession = Readonly<
   Pick<HookContext["session"], "parent" | "id" | "auth">
 >;
 
-const rootAccountOwner = (session: AccountSession) => {
+export const rootAccountOwner = (session: AccountSession) => {
   const { current, initiator } = session.auth;
   const ownerId = initiator?.principalId;
   if (
@@ -49,20 +49,3 @@ const rootAccountOwner = (session: AccountSession) => {
 // Publishing requires the original account to be present at both ends of the call.
 export const currentAccountOwner = (session: AccountSession) =>
   session.auth.current ? rootAccountOwner(session) : null;
-
-// Bind only an authenticated root turn. Ledger authorization still runs
-// immediately before each paid attempt, after the caller's durable claim.
-export const accountTurn = (session: AccountSession, turnId: string) => {
-  const ownerId = rootAccountOwner(session);
-  if (ownerId === null || turnId === "") {
-    return null;
-  }
-  const scope = { ownerId, sessionId: session.id, turnId };
-  return {
-    ...scope,
-    resolveModel: async (modelId: string) => {
-      const { resolveMeteredModel } = await import("./model-accounting");
-      return await resolveMeteredModel(modelId, scope);
-    },
-  };
-};

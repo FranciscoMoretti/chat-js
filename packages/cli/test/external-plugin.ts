@@ -59,7 +59,7 @@ const publisher = (version: string) => {
     ],
   ]);
   for (const [host, { name, slot, from }] of Object.entries(integrations)) {
-    const appUi = `${root}/app-ui.ts`;
+    const appUi = `${root}/${from}.slots.tsx`;
     const view = `${root}/${name}.ts`;
     const controls = host === "board";
     const settings = `${root}/settings.ts`;
@@ -106,10 +106,7 @@ export default {
         source(
           appUi,
           `"use client";
-import { definePlugin, slot as bind } from "@/chatjs/core/ui/slots";
-import { ${slot} as Location ${controls ? ", BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions, BoardThreadTitle, AgentReplyActions" : ""} } from "@/integrations/${from}/slots";
-import { Studio ${controls ? ", WorkspaceSearch" : ""} } from "./${name}";
-export default definePlugin({ id:"${id}", slots:[bind(Location,${controls ? "WorkspaceSearch" : "Studio"})${controls ? ",bind(BoardLiveEvents,Studio),bind(BoardNotificationControls,Studio),bind(BoardMessageActions,Studio),bind(BoardDeliveryControls,Studio),bind(BoardAttachmentControls,Studio),bind(BoardChannelActions,Studio),bind(BoardThreadTitle,Studio),bind(AgentReplyActions,Studio)" : ""}] });
+export { ${controls ? "WorkspaceSearch" : "Studio"} as ${slot}${controls ? ", Studio as BoardLiveEvents, Studio as BoardNotificationControls, Studio as BoardMessageActions, Studio as BoardDeliveryControls, Studio as BoardAttachmentControls, Studio as BoardChannelActions, Studio as BoardThreadTitle, Studio as AgentReplyActions" : ""} } from "./${name}";
 `
         ),
         source(
@@ -203,7 +200,7 @@ export const StudioMount = (props: ComponentProps<typeof Place>) =>
       expect(await read(mount)).toBe(moved);
       expect(await read(wrapper)).toBe(authored);
       const index = await read("chatjs/generated/installed-app-ui.ts");
-      expect(index.split(`${root}/app-ui"`)).toHaveLength(
+      expect(index.split(`${root}/${from}.slots"`)).toHaveLength(
         version === undefined ? 1 : 2
       );
       expect(await Bun.file(path.join(cwd, shared)).exists()).toBe(

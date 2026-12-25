@@ -3,13 +3,11 @@ import { createEveTestSession } from "./eve-native-session.fixture";
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { prepareEveFamilyFilePurge } from "../lib/db/eve-file-purge";
 import { reserveEveGeneratedFile } from "../lib/db/eve-files";
-import {
-  beginEveConversationDeletion,
-  createEveConversation,
-} from "../lib/db/eve-queries";
+import { beginEveConversationDeletion } from "../lib/db/eve-deletion";
+import { createEveConversation } from "../lib/db/eve-creation";
 import {
   eveDispatch,
   eveConversation,
@@ -35,11 +33,13 @@ test("storage purge removes files and recovers a lost deletion acknowledgement a
   const owner = crypto.randomUUID();
   const keys = Array.from({ length: 3 }, () => createFileId());
   const urls = keys.map((key) => createFileUrl(key));
-  await db.insert(user).values({
-    email: `${owner}@test.invalid`,
-    id: owner,
-    name: "Storage purge fixture",
-  });
+  await getDb()
+    .insert(user)
+    .values({
+      email: `${owner}@test.invalid`,
+      id: owner,
+      name: "Storage purge fixture",
+    });
   try {
     const conversation = await createEveConversation(
       owner,
@@ -80,19 +80,21 @@ test("storage purge removes files and recovers a lost deletion acknowledgement a
         );
       })
     );
-    const rows = await db
+    const rows = await getDb()
       .select({ state: eveStoredFile.state })
       .from(eveStoredFile)
       .where(eq(eveStoredFile.ownerId, owner));
     expect(rows).toEqual(keys.map(() => ({ state: "deleted" })));
   } finally {
     await deleteFilesByUrls(urls);
-    await db
+    await getDb()
       .delete(eveFileReference)
       .where(eq(eveFileReference.ownerId, owner));
-    await db.delete(eveDispatch).where(eq(eveDispatch.ownerId, owner));
-    await db.delete(eveConversation).where(eq(eveConversation.ownerId, owner));
-    await db.delete(eveStoredFile).where(eq(eveStoredFile.ownerId, owner));
-    await db.delete(user).where(eq(user.id, owner));
+    await getDb().delete(eveDispatch).where(eq(eveDispatch.ownerId, owner));
+    await getDb()
+      .delete(eveConversation)
+      .where(eq(eveConversation.ownerId, owner));
+    await getDb().delete(eveStoredFile).where(eq(eveStoredFile.ownerId, owner));
+    await getDb().delete(user).where(eq(user.id, owner));
   }
 }, 60_000);

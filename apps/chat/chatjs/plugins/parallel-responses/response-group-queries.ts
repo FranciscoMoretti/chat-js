@@ -9,16 +9,17 @@ import {
   retiredBranches,
   withConversationWrite,
 } from "@/lib/db/owned-branches";
-import { db } from "@/lib/db/client";
-import { eveResponseGroup } from "./response-group-schema";
+import type { Database } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
+import { eveResponseGroup } from "./database/tables";
 import type { z } from "zod";
 
 const isNonemptyString = (value: string | null | undefined): value is string =>
   typeof value === "string" && value !== "";
 
-type ResponseGroupTombstoneTransaction = Readonly<Pick<typeof db, "update">>;
+type ResponseGroupTombstoneTransaction = Readonly<Pick<Database, "update">>;
 type ResponseGroupWriteTransaction = Readonly<
-  Pick<typeof db, "select" | "insert" | "update">
+  Pick<Database, "select" | "insert" | "update">
 >;
 type ResponseGroupRow = typeof eveResponseGroup.$inferSelect;
 type ReservedResponseGroup = ReadonlyNativeSurface<
@@ -38,7 +39,7 @@ const hash = (request: GroupInput): string =>
 const hasRetiredGroupMember = (ownerId: string) => {
   const retired = retiredBranches(ownerId);
   return sql<boolean>`${exists(
-    db
+    getDb()
       .select({ id: retired.branchId })
       .from(retired)
       .where(

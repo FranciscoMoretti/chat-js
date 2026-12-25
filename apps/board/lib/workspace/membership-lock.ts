@@ -1,4 +1,4 @@
-import { createPostgresPool } from "../db/runtime-client";
+import { createPostgresPool } from "../db/client";
 
 // Schedule creation and removal also use this lock. A queued write must
 // recheck the caller after acquiring it, before reaching the native service.

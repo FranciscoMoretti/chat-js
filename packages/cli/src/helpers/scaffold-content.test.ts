@@ -88,6 +88,9 @@ test.each([
     const source = path.join(root, "source");
     const destination = path.join(root, "app");
     const privateFiles = [
+      "AGENTS.md",
+      "nested/AGENTS.md",
+      ".agents/skills/example/SKILL.md",
       ".env",
       ".env.local",
       ".env.production.local",
@@ -117,7 +120,7 @@ test.each([
       "agent/channels/eve.ts",
       "chatjs/generated/tools.ts",
       "chatjs/core/ui/slots.tsx",
-      "chatjs/plugins/example/app-ui.ts",
+      "chatjs/plugins/example/chat.slots.tsx",
       "chatjs/tools/example/tool.ts",
       "chatjs/providers/gateway.ts",
     ];
@@ -168,6 +171,9 @@ test("Board distributes new product modules and keeps local state and mirrored U
     "app/layout.tsx",
     "components/ui/button.tsx",
     "components/account-menu.tsx",
+    "AGENTS.md",
+    "lib/AGENTS.md",
+    ".agents/skills/example/SKILL.md",
     "tests/config.ts",
     "lib/db/migrations/0000.sql",
     ".board/store.sqlite",

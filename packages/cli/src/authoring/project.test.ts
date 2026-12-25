@@ -1,3 +1,5 @@
+import { discoverItems, loadItems } from "../../../registry/scripts/discover";
+import { compileItem } from "../../../registry/scripts/compile";
 import { expect, spyOn, test } from "bun:test";
 import { rejects } from "node:assert/strict";
 import * as fs from "node:fs/promises";
@@ -39,6 +41,74 @@ test("registry builds recover from interrupted cleanup without taking over unrel
     expect(await fs.readFile(path.join(dir, "other.json"), "utf-8")).toBe(
       "private"
     );
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a directory supplies one identity and app-specific sources stay in their variant", async () => {
+  const root = await fs.mkdtemp(path.join(tmpdir(), "registry-variants-"));
+  const folder = path.join(root, "plugins", "notes");
+  const source = async (file: string, contents: string) => {
+    const target = path.join(folder, file);
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, contents);
+  };
+  try {
+    await source(
+      "item.ts",
+      `export default {
+      kind: "plugin", title: "Notes", dependencies: ["zod"],
+      registryDependencies: ["button"],
+      apps: {
+        chat: {dependencies: ["zod", "drizzle-orm"], registryDependencies: ["button", "dialog"]},
+        board: {}
+      }
+    };`
+    );
+    await source("src/configuration-schema.ts", "export default {};");
+    await source("apps/chat/database/tables.ts", "export const note = {};");
+    await source(
+      "apps/board/board.slots.tsx",
+      "export const ThreadSearch = () => null;"
+    );
+    const [entry] = await discoverItems(root);
+    const loaded = await loadItems(entry);
+    const variants = loaded.map(({ item, sources }) =>
+      compileItem(item, sources)
+    );
+    const [chat, board] = variants;
+    expect(chat).toMatchObject({
+      name: "notes-chat",
+      dependencies: ["zod", "drizzle-orm"],
+      registryDependencies: ["button", "dialog"],
+      meta: {
+        chatjs: {
+          id: "notes",
+          requiresApp: "chat",
+          databaseSchemas: ["chatjs/plugins/notes/database/tables.ts"],
+        },
+      },
+    });
+    expect(board).toMatchObject({
+      name: "notes-board",
+      dependencies: ["zod"],
+      registryDependencies: ["button"],
+      meta: {
+        chatjs: {
+          id: "notes",
+          requiresApp: "board",
+          files: [
+            "chatjs/plugins/notes/board.slots.tsx",
+            "chatjs/plugins/notes/configuration-schema.ts",
+          ],
+        },
+      },
+    });
+    expect(board.meta?.chatjs).not.toHaveProperty("databaseSchemas");
+    expect(chat.meta?.chatjs).not.toHaveProperty("apps");
+    await source("apps/third/extra.ts", "export const value = 42;");
+    await rejects(loadItems(entry), /apps must match/u);
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

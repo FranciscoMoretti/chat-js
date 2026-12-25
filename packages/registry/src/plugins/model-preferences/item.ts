@@ -1,7 +1,6 @@
 import { definePluginItem } from "../../../authoring";
 
 export default definePluginItem({
-  id: "model-preferences",
   title: "Model preferences",
   description: "Per-user model visibility and model settings",
   dependencies: [
@@ -24,7 +23,4 @@ export default definePluginItem({
   preview: "sample",
   uiBase: "base",
   requiresApp: "chat",
-  databaseSchemas: [
-    "chatjs/plugins/model-preferences/model-preferences-schema.ts",
-  ],
 });

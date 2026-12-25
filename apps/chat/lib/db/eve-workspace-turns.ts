@@ -1,10 +1,11 @@
 import { alias } from "drizzle-orm/pg-core";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { db } from "./client";
+import type { Database } from "./client";
+import { getDb } from "./client";
 import { eveConversation, eveDispatch, eveWorkspace } from "./schema";
 
 export type WorkspaceTransaction = Parameters<
-  Parameters<typeof db.transaction>[0]
+  Parameters<Database["transaction"]>[0]
 >[0];
 
 export class EveWorkspaceBusyError extends Error {
@@ -76,7 +77,7 @@ export const readActiveEveWorkspaceOperation = async (
     eveConversation,
     "active_workspace_conversation"
   );
-  const [entry] = await db
+  const [entry] = await getDb()
     .select({
       workspaceId: eveWorkspace.id,
       operation: eveDispatch,
@@ -121,7 +122,7 @@ export const releaseSettledEveWorkspaceOperation = async (
   workspaceId: string,
   operationId: string
 ): Promise<void> => {
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     const workspace = await lockEveWorkspace(tx, ownerId, workspaceId);
     if (
       workspace.activeOperationId !== operationId ||

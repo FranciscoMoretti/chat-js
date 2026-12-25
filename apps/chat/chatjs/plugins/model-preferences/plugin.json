@@ -6,18 +6,16 @@
   "requiresApp": "chat",
   "files": [
     "app/(chat)/settings/models/page.tsx",
-    "chatjs/plugins/model-preferences/app-ui.ts",
     "chatjs/plugins/model-preferences/apply-model-preferences.ts",
+    "chatjs/plugins/model-preferences/chat.slots.tsx",
     "chatjs/plugins/model-preferences/conversation/model-visibility.ts",
+    "chatjs/plugins/model-preferences/database/tables.ts",
     "chatjs/plugins/model-preferences/model-preferences-queries.ts",
-    "chatjs/plugins/model-preferences/model-preferences-schema.ts",
     "chatjs/plugins/model-preferences/model-row.tsx",
     "chatjs/plugins/model-preferences/models-page.tsx",
     "chatjs/plugins/model-preferences/models-settings.tsx",
     "chatjs/plugins/model-preferences/models-table.tsx",
     "chatjs/plugins/model-preferences/router.ts"
   ],
-  "databaseSchemas": [
-    "chatjs/plugins/model-preferences/model-preferences-schema.ts"
-  ]
+  "databaseSchemas": ["chatjs/plugins/model-preferences/database/tables.ts"]
 }

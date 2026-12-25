@@ -126,12 +126,12 @@ test("a workflow needs its native default export and its typed registration", ()
 
 test("validate plugin entries and detect reserved descriptor targets", () => {
   const plugin = definePluginItem({ ...base, requiresApp: "chat" });
-  const files = new Map([["app-ui.ts", "export const wrong = {};"]]);
+  const files = new Map([["tool-results.ts", "export const wrong = {};"]]);
   expect(() => compileItem(plugin, files)).toThrow("export default");
-  files.set("app-ui.ts", "export default {};");
+  files.set("tool-results.ts", "export default {};");
   const item = compileItem(plugin, files);
   expect(item.meta?.chatjs).toMatchObject({
-    files: ["chatjs/plugins/example/app-ui.ts"],
+    files: ["chatjs/plugins/example/tool-results.ts"],
     contractVersion: 4,
   });
   files.set("plugin.json", "{}");
@@ -153,19 +153,22 @@ test("setup validators are checked without executing plugin code", () => {
   expect(() => compileItem(plugin, files)).not.toThrow();
 });
 
-test("Markdown claims require the app UI entry and starter support without executing publisher code", () => {
+test("Markdown claims require the Markdown entry and starter support without executing publisher code", () => {
   const plugin = definePluginItem({
     ...base,
     streamdown: ["math"],
     requiresCapabilities: ["markdown"],
   });
   const source = 'throw new Error("unexpected execution"); export default {};';
-  const files = new Map([["app-ui.ts", source]]);
+  const files = new Map([["markdown.ts", source]]);
+  expect(() => compileItem(definePluginItem(base), files)).toThrow(
+    "streamdown keys"
+  );
   expect(compileItem(plugin, files).meta?.chatjs).toMatchObject({
     streamdown: ["math"],
   });
   expect(() => compileItem(plugin, new Map([["helper.ts", source]]))).toThrow(
-    "app-ui.ts"
+    "markdown.ts"
   );
   expect(() =>
     compileItem({ ...plugin, requiresCapabilities: ["sidebar"] }, files)
@@ -181,7 +184,9 @@ test("Board preview hints reach Create without changing the installed descriptor
   });
   const item = compileItem(
     plugin,
-    new Map([["app-ui.ts", "export default {};"]])
+    new Map([
+      ["board.slots.tsx", "export const AgentReplyActions = () => null;"],
+    ])
   );
   expect(item.name).toBe("example-board");
   expect(item.meta?.boardPreview).toBe("agent-reply");
@@ -253,11 +258,63 @@ test("capability-only plugins cannot claim conversation entries or revive obsole
   }
   expect(() =>
     compileItem(plugin, new Map([["chat-ui.ts", "export const chatUi = {};"]]))
-  ).toThrow("app-ui.ts (default export)");
+  ).toThrow("replace chat-ui.ts");
   expect(() =>
     compileItem(
       plugin,
       new Map([["lib/router.ts", "export const helper = 1;"]])
     )
   ).not.toThrow();
+});
+
+test("slot modules register explicit value exports without running publisher code", () => {
+  const plugin = definePluginItem({ ...base, requiresApp: "chat" });
+  const compile = (source: string, explicit = false) => {
+    const files = new Map([["orders.slots.tsx", source]]);
+    if (explicit) {
+      files.set("app-ui.ts", "export default {};");
+    }
+    return compileItem(plugin, files);
+  };
+  const view =
+    'throw new Error("do not execute"); export type Order = string; export function OrderActions() { return null; }';
+  expect(() => compile(view)).not.toThrow();
+  expect(() => compile(view, true)).toThrow("replace app-ui.ts");
+  for (const invalid of [
+    "export default function OrderActions() {}",
+    "export * from './orders';",
+    "export const helper = 1;",
+    "export type OrderActions = string;",
+    "export function OrderActions() {} export { OrderActions };",
+  ]) {
+    expect(() => compile(invalid)).toThrow(
+      "explicitly export named slot components"
+    );
+  }
+});
+
+test("the exact tables entry and additional schema paths are registered once", () => {
+  const tables = "chatjs/plugins/example/database/tables.ts";
+  const extra = "chatjs/plugins/example/database/archive.ts";
+  const plugin = definePluginItem({
+    ...base,
+    databaseSchemas: [extra, tables],
+  });
+  const source =
+    "throw new Error('do not evaluate'); export const record = {};";
+  const files = new Map([
+    ["database/tables.ts", source],
+    ["database/archive.ts", source],
+    ["nested/database/tables.ts", source],
+  ]);
+  expect(compileItem(plugin, files).meta?.chatjs).toMatchObject({
+    databaseSchemas: [tables, extra],
+  });
+  files.delete("database/tables.ts");
+  expect(() => compileItem(plugin, files)).toThrow(
+    "must be a file in the selected plugin"
+  );
+  expect(
+    compileItem(definePluginItem(base), files).meta?.chatjs
+  ).not.toHaveProperty("databaseSchemas");
 });

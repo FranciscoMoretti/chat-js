@@ -18,7 +18,7 @@ export const verifyBoardExtensions = async (
     mkdir(chat, { recursive: true }),
     mkdir(path.join(board, "adapters/agent/hooks"), { recursive: true }),
   ]);
-  const valid = 'export default {id:"pulse", slots:[]};';
+  const valid = "export const ThreadSearch = () => null;";
   await Promise.all([
     writeFile(
       path.join(dir, "registry.json"),
@@ -26,17 +26,16 @@ export const verifyBoardExtensions = async (
     ),
     writeFile(
       path.join(plugin, "item.ts"),
-      `export default ${JSON.stringify(
-        ["chat", "board"].map((requiresApp) => ({
-          title: "Pulse",
-          id: "pulse",
-          kind: "plugin",
-          requiresApp,
-        }))
-      )};`
+      'export default { kind: "plugin", title: "Pulse", apps: { chat: {}, board: {} } };'
     ),
-    writeFile(path.join(chat, "app-ui.ts"), valid),
-    writeFile(path.join(board, "app-ui.ts"), "export default 42;"),
+    writeFile(
+      path.join(chat, "chat.slots.tsx"),
+      "export const SidebarActions = () => null;"
+    ),
+    writeFile(
+      path.join(board, "board.slots.tsx"),
+      "export const ThreadSearch = 42;"
+    ),
     writeFile(
       path.join(board, "adapters/agent/hooks/pulse.ts"),
       'import {defineHook} from "eve/hooks"; export default defineHook({events:{"turn.started"(){console.log("external-pulse-hook")}}});'
@@ -73,8 +72,8 @@ export const verifyBoardExtensions = async (
   const initial = await readFile(registration, "utf-8");
   const hook = path.join(cwd, "agent/hooks/pulse.ts");
   await rejects(check("pulse-chat"), /requires the chat app/u);
-  await rejects(check("pulse-board"), /TS2322/u);
-  await writeFile(path.join(board, "app-ui.ts"), valid);
+  await rejects(check("pulse-board"), /TS2345/u);
+  await writeFile(path.join(board, "board.slots.tsx"), valid);
   await check("pulse-board");
   expect(existsSync(hook)).toBe(false);
   expect(await readFile(registration, "utf-8")).toBe(initial);
@@ -83,7 +82,7 @@ export const verifyBoardExtensions = async (
   await run(cwd, ["node", cli, "add", json, "--yes"]);
   expect(existsSync(hook)).toBe(true);
   expect(await readFile(registration, "utf-8")).toContain(
-    "plugins/pulse/app-ui"
+    "plugins/pulse/board.slots"
   );
   await run(cwd, [
     "bunx",

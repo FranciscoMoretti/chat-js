@@ -46,12 +46,15 @@ Run `bun run eve info --json` from the project root after moving native entries.
 
 ## ChatJS plugin entries
 
-In a web app, `chatjs/plugins/<id>/plugin.json` describes the installed plugin and its files. The CLI selects entries from that descriptor and the application's supported conventions. A file with a familiar name in an arbitrary subfolder does not register a contribution.
+In a web app, `chatjs/plugins/<id>/plugin.json` describes the installed plugin and its files. The CLI reads the descriptor and discovers local entries at supported paths. After adding an entry or renaming an export, run [sync](/cli/sync) and type-check the app. A file with a familiar name in an arbitrary subfolder does not register a contribution.
 
 | Path relative to the plugin | Required export | Use |
 | --- | --- | --- |
-| `app-ui.ts` | `default` | Contribute to app UI slots. |
-| `layout-ui.ts` | `default` | Contribute to the global layout. |
+| `<surface>.slots.tsx` | Named components | Match [app slots](/reference/slots/client#named-slot-modules) in `integrations/<surface>/slots.tsx`. |
+| `layout.slots.tsx` | Named components | Match the layout slots in the global shell. |
+| `markdown.ts` | `default` | Supply [Markdown renderers](/reference/slots/client#markdown-providers) for declared keys. |
+| `tool-results.ts` | `default` | Present [dynamic tool results](/reference/slots/client#dynamic-tool-results) in order. |
+| `database/tables.ts` | Named Drizzle tables | The registry builder records this [schema module](/reference/plugin-api#storage-and-installation) in `plugin.json`. |
 | `configuration-schema.ts` | `default` | Validate this plugin's settings. |
 | `conversation/lifecycle.ts` | `default` | Register Chat lifecycle callbacks. |
 | `conversation/turn-models.ts` | `default` | Provide Chat's model picker. |

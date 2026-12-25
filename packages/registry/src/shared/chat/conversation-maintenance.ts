@@ -1,6 +1,6 @@
 import { assertAgentConfigured } from "@/lib/eve/readiness";
 import { and, asc, eq, gt, isNotNull, ne } from "drizzle-orm";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { eveConversation } from "@/lib/db/schema";
 
 const PAGE_SIZE = 50;
@@ -13,7 +13,7 @@ export const scanBoundConversations = async function* scanBoundConversations() {
   let cursor: string | undefined;
   while (true) {
     // oxlint-disable-next-line no-await-in-loop -- Each page starts after the previous page's last branch.
-    const rows = await db
+    const rows = await getDb()
       .select({
         branchId: eveConversation.id,
         ownerId: eveConversation.ownerId,
@@ -76,7 +76,7 @@ const createDelay = (
 
 const endDatabaseClient = async (): Promise<DatabaseShutdownOutcome> => {
   try {
-    await db.$client.end({ timeout: DATABASE_SHUTDOWN_TIMEOUT_SECONDS });
+    await getDb().$client.end({ timeout: DATABASE_SHUTDOWN_TIMEOUT_SECONDS });
     return { kind: "complete" };
   } catch (error) {
     return { error, kind: "failure" };

@@ -1,5 +1,5 @@
 import { boardGeneration } from "@/chatjs/shared/board/generation-queries";
-import { boardTitles } from "@/chatjs/plugins/ai-titles/board-schema";
+import { boardTitles } from "@/chatjs/plugins/ai-titles/database/tables";
 import { generateTitle } from "@/chatjs/plugins/ai-titles/title-model";
 import { agentConfig } from "@/lib/agent-config";
 

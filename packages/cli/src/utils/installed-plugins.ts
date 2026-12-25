@@ -1,4 +1,10 @@
-import { reservedPluginFiles } from "../../../registry/plugin-entry";
+import ts from "typescript";
+import { slotExports } from "../../../registry/scripts/ui-slots";
+import {
+  reservedPluginFiles,
+  slotSurface,
+  slotModules,
+} from "../../../registry/plugin-entry";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -9,6 +15,29 @@ import type { PluginDefinition } from "../../../registry/metadata";
 import { readRetainedSchemas } from "./retained-plugin-schemas";
 import { assertCurrentInstallationLayout } from "./installation-layout";
 import { preflight } from "./preflight";
+
+// Read the staged source for target checks and upgrades, and the developer's
+// edited copy for sync. Neither path loads the plugin.
+export const installedSlots = (
+  cwd: string,
+  plugin: PluginDefinition,
+  proposed?: ReadonlyMap<string, string>
+) =>
+  slotModules(plugin).map(({ file, surface }) => {
+    const relative = `chatjs/plugins/${plugin.id}/${file}`;
+    const target = path.join(cwd, relative);
+    const content = proposed?.get(target) ?? ts.sys.readFile(target);
+    if (content === undefined) {
+      throw new Error(`Missing slot module: ${relative}`);
+    }
+    return {
+      surface,
+      file: relative,
+      target: `integrations/${surface}/slots.tsx`,
+      source: `@/${relative.slice(0, -4)}`,
+      names: slotExports(relative, content),
+    };
+  });
 
 const pluginSourceFiles = (definition: PluginDefinition): string[] => [
   ...new Set([
@@ -57,10 +86,14 @@ export const discoverPluginEntries = async (
     })
   );
   const names = new Set(files.flat());
-  const extra = reservedPluginFiles
-    .filter(
-      (file) => names.has(file) || proposedPaths.has(path.join(folder, file))
-    )
+  for (const target of proposedPaths) {
+    names.add(path.relative(folder, target).split(path.sep).join("/"));
+  }
+  const extra = [
+    ...reservedPluginFiles,
+    ...[...names].filter((name) => slotSurface(name) !== undefined),
+  ]
+    .filter((file) => names.has(file))
     .map((file) => `${root}/${file}`)
     .filter((file) => !definition.files.includes(file));
   if (extra.length === 0) {

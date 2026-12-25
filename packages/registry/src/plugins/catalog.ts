@@ -52,14 +52,14 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/app/api/board-ai/titles/[root]/route.ts",
       },
       {
-        path: "src/plugins/ai-titles/apps/board/app-ui.ts",
+        path: "src/plugins/ai-titles/apps/board/board.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/ai-titles/app-ui.ts",
+        target: "~/chatjs/plugins/ai-titles/board.slots.tsx",
       },
       {
-        path: "src/plugins/ai-titles/apps/board/board-schema.ts",
+        path: "src/plugins/ai-titles/apps/board/database/tables.ts",
         type: "registry:file",
-        target: "~/chatjs/plugins/ai-titles/board-schema.ts",
+        target: "~/chatjs/plugins/ai-titles/database/tables.ts",
       },
       {
         path: "src/plugins/ai-titles/apps/board/thread-title.tsx",
@@ -82,12 +82,12 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         requiresApp: "board",
         files: [
           "app/api/board-ai/titles/[root]/route.ts",
-          "chatjs/plugins/ai-titles/app-ui.ts",
-          "chatjs/plugins/ai-titles/board-schema.ts",
+          "chatjs/plugins/ai-titles/board.slots.tsx",
+          "chatjs/plugins/ai-titles/database/tables.ts",
           "chatjs/plugins/ai-titles/thread-title.tsx",
           "chatjs/plugins/ai-titles/title-model.ts",
         ],
-        databaseSchemas: ["chatjs/plugins/ai-titles/board-schema.ts"],
+        databaseSchemas: ["chatjs/plugins/ai-titles/database/tables.ts"],
       },
     },
     type: "registry:item",
@@ -109,9 +109,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/app/(chat)/api/files/upload/route.ts",
       },
       {
-        path: "src/plugins/attachment-uploads/apps/chat/app-ui.ts",
+        path: "src/plugins/attachment-uploads/apps/chat/chat.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/attachment-uploads/app-ui.ts",
+        target: "~/chatjs/plugins/attachment-uploads/chat.slots.tsx",
       },
       {
         path: "src/plugins/attachment-uploads/apps/chat/controls.tsx",
@@ -159,7 +159,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         requiresApp: "chat",
         files: [
           "app/(chat)/api/files/upload/route.ts",
-          "chatjs/plugins/attachment-uploads/app-ui.ts",
+          "chatjs/plugins/attachment-uploads/chat.slots.tsx",
           "chatjs/plugins/attachment-uploads/controls.tsx",
           "chatjs/plugins/attachment-uploads/conversation/uploads.ts",
           "chatjs/plugins/attachment-uploads/routes/upload.ts",
@@ -180,14 +180,14 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     registryDependencies: ["button"],
     files: [
       {
-        path: "src/plugins/attachment-uploads/apps/board/app-ui.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/attachment-uploads/app-ui.ts",
-      },
-      {
         path: "src/plugins/attachment-uploads/apps/board/attach-files.tsx",
         type: "registry:file",
         target: "~/chatjs/plugins/attachment-uploads/attach-files.tsx",
+      },
+      {
+        path: "src/plugins/attachment-uploads/apps/board/board.slots.tsx",
+        type: "registry:file",
+        target: "~/chatjs/plugins/attachment-uploads/board.slots.tsx",
       },
       {
         path: "src/plugins/attachment-uploads/src/file-batch.ts",
@@ -210,8 +210,8 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresApp: "board",
         files: [
-          "chatjs/plugins/attachment-uploads/app-ui.ts",
           "chatjs/plugins/attachment-uploads/attach-files.tsx",
+          "chatjs/plugins/attachment-uploads/board.slots.tsx",
           "chatjs/plugins/attachment-uploads/file-batch.ts",
           "chatjs/plugins/attachment-uploads/use-attachment-picker.ts",
         ],
@@ -226,9 +226,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     dependencies: ["@tanstack/react-query", "drizzle-orm", "lucide-react"],
     files: [
       {
-        path: "src/plugins/credits/src/app-ui.ts",
+        path: "src/plugins/credits/src/account.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/credits/app-ui.ts",
+        target: "~/chatjs/plugins/credits/account.slots.tsx",
       },
       {
         path: "src/plugins/credits/src/balance.tsx",
@@ -246,9 +246,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/credits/credits-queries.ts",
       },
       {
-        path: "src/plugins/credits/src/credits-schema.ts",
+        path: "src/plugins/credits/src/database/tables.ts",
         type: "registry:file",
-        target: "~/chatjs/plugins/credits/credits-schema.ts",
+        target: "~/chatjs/plugins/credits/database/tables.ts",
       },
       {
         path: "src/plugins/credits/src/router.ts",
@@ -269,15 +269,15 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresApp: "chat",
         files: [
-          "chatjs/plugins/credits/app-ui.ts",
+          "chatjs/plugins/credits/account.slots.tsx",
           "chatjs/plugins/credits/balance.tsx",
           "chatjs/plugins/credits/billing.ts",
           "chatjs/plugins/credits/credits-queries.ts",
-          "chatjs/plugins/credits/credits-schema.ts",
+          "chatjs/plugins/credits/database/tables.ts",
           "chatjs/plugins/credits/router.ts",
           "chatjs/plugins/credits/use-credits.ts",
         ],
-        databaseSchemas: ["chatjs/plugins/credits/credits-schema.ts"],
+        databaseSchemas: ["chatjs/plugins/credits/database/tables.ts"],
       },
     },
     type: "registry:item",
@@ -351,9 +351,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/desktop/electron-auth.ts",
       },
       {
-        path: "src/plugins/desktop/src/layout-ui.ts",
+        path: "src/plugins/desktop/src/layout.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/desktop/layout-ui.ts",
+        target: "~/chatjs/plugins/desktop/layout.slots.tsx",
       },
       {
         path: "src/plugins/desktop/src/navigation.ts",
@@ -381,7 +381,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/desktop/device-login-page.tsx",
           "chatjs/plugins/desktop/device-login-route.tsx",
           "chatjs/plugins/desktop/electron-auth.ts",
-          "chatjs/plugins/desktop/layout-ui.ts",
+          "chatjs/plugins/desktop/layout.slots.tsx",
           "chatjs/plugins/desktop/navigation.ts",
         ],
       },
@@ -397,9 +397,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     registryDependencies: ["button"],
     files: [
       {
-        path: "src/plugins/device-notifications/apps/board/app-ui.ts",
+        path: "src/plugins/device-notifications/apps/board/board.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/device-notifications/app-ui.ts",
+        target: "~/chatjs/plugins/device-notifications/board.slots.tsx",
       },
       {
         path: "src/plugins/device-notifications/apps/board/device-notifications.tsx",
@@ -423,7 +423,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresApp: "board",
         files: [
-          "chatjs/plugins/device-notifications/app-ui.ts",
+          "chatjs/plugins/device-notifications/board.slots.tsx",
           "chatjs/plugins/device-notifications/device-notifications.tsx",
           "chatjs/plugins/device-notifications/notifications.ts",
         ],
@@ -437,21 +437,26 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     description: "Private feedback on assistant messages",
     dependencies: [
       "@tanstack/react-query",
-      "@trpc/server",
       "drizzle-orm",
       "lucide-react",
       "sonner",
+      "@trpc/server",
     ],
     files: [
       {
-        path: "src/plugins/feedback/apps/chat/app-ui.ts",
+        path: "src/plugins/feedback/apps/chat/chat.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/feedback/app-ui.ts",
+        target: "~/chatjs/plugins/feedback/chat.slots.tsx",
       },
       {
         path: "src/plugins/feedback/apps/chat/conversation/lifecycle.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/feedback/conversation/lifecycle.ts",
+      },
+      {
+        path: "src/plugins/feedback/apps/chat/database/tables.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/feedback/database/tables.ts",
       },
       {
         path: "src/plugins/feedback/apps/chat/feedback-actions.tsx",
@@ -462,11 +467,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         path: "src/plugins/feedback/apps/chat/feedback-queries.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/feedback/feedback-queries.ts",
-      },
-      {
-        path: "src/plugins/feedback/apps/chat/feedback-schema.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/feedback/feedback-schema.ts",
       },
       {
         path: "src/plugins/feedback/apps/chat/router.ts",
@@ -492,16 +492,16 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresApp: "chat",
         files: [
-          "chatjs/plugins/feedback/app-ui.ts",
+          "chatjs/plugins/feedback/chat.slots.tsx",
           "chatjs/plugins/feedback/conversation/lifecycle.ts",
+          "chatjs/plugins/feedback/database/tables.ts",
           "chatjs/plugins/feedback/feedback-actions.tsx",
           "chatjs/plugins/feedback/feedback-queries.ts",
-          "chatjs/plugins/feedback/feedback-schema.ts",
           "chatjs/plugins/feedback/router.ts",
           "chatjs/plugins/feedback/vote-message.ts",
           "chatjs/plugins/feedback/message-vote-actions.tsx",
         ],
-        databaseSchemas: ["chatjs/plugins/feedback/feedback-schema.ts"],
+        databaseSchemas: ["chatjs/plugins/feedback/database/tables.ts"],
       },
     },
     type: "registry:item",
@@ -524,19 +524,19 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/app/api/feedback/route.ts",
       },
       {
-        path: "src/plugins/feedback/apps/board/app-ui.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/feedback/app-ui.ts",
-      },
-      {
         path: "src/plugins/feedback/apps/board/board-queries.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/feedback/board-queries.ts",
       },
       {
-        path: "src/plugins/feedback/apps/board/board-schema.ts",
+        path: "src/plugins/feedback/apps/board/board.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/feedback/board-schema.ts",
+        target: "~/chatjs/plugins/feedback/board.slots.tsx",
+      },
+      {
+        path: "src/plugins/feedback/apps/board/database/tables.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/feedback/database/tables.ts",
       },
       {
         path: "src/plugins/feedback/apps/board/feedback-actions.tsx",
@@ -559,13 +559,13 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         requiresApp: "board",
         files: [
           "app/api/feedback/route.ts",
-          "chatjs/plugins/feedback/app-ui.ts",
           "chatjs/plugins/feedback/board-queries.ts",
-          "chatjs/plugins/feedback/board-schema.ts",
+          "chatjs/plugins/feedback/board.slots.tsx",
+          "chatjs/plugins/feedback/database/tables.ts",
           "chatjs/plugins/feedback/feedback-actions.tsx",
           "chatjs/plugins/feedback/message-vote-actions.tsx",
         ],
-        databaseSchemas: ["chatjs/plugins/feedback/board-schema.ts"],
+        databaseSchemas: ["chatjs/plugins/feedback/database/tables.ts"],
       },
     },
     type: "registry:item",
@@ -583,15 +583,20 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/agent/hooks/followup-suggestions.ts",
       },
       {
-        path: "src/plugins/followup-suggestions/apps/chat/app-ui.ts",
+        path: "src/plugins/followup-suggestions/apps/chat/chat.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/followup-suggestions/app-ui.ts",
+        target: "~/chatjs/plugins/followup-suggestions/chat.slots.tsx",
       },
       {
         path: "src/plugins/followup-suggestions/apps/chat/conversation/lifecycle.ts",
         type: "registry:file",
         target:
           "~/chatjs/plugins/followup-suggestions/conversation/lifecycle.ts",
+      },
+      {
+        path: "src/plugins/followup-suggestions/apps/chat/database/tables.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/followup-suggestions/database/tables.ts",
       },
       {
         path: "src/plugins/followup-suggestions/apps/chat/followup-completion.ts",
@@ -612,11 +617,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         path: "src/plugins/followup-suggestions/apps/chat/followup-queries.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/followup-suggestions/followup-queries.ts",
-      },
-      {
-        path: "src/plugins/followup-suggestions/apps/chat/followup-schema.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/followup-suggestions/followup-schema.ts",
       },
       {
         path: "src/plugins/followup-suggestions/apps/chat/generate-suggestions.ts",
@@ -679,13 +679,13 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         requiresApp: "chat",
         files: [
           "agent/hooks/followup-suggestions.ts",
-          "chatjs/plugins/followup-suggestions/app-ui.ts",
+          "chatjs/plugins/followup-suggestions/chat.slots.tsx",
           "chatjs/plugins/followup-suggestions/conversation/lifecycle.ts",
+          "chatjs/plugins/followup-suggestions/database/tables.ts",
           "chatjs/plugins/followup-suggestions/followup-completion.ts",
           "chatjs/plugins/followup-suggestions/followup-context.ts",
           "chatjs/plugins/followup-suggestions/followup-hook.ts",
           "chatjs/plugins/followup-suggestions/followup-queries.ts",
-          "chatjs/plugins/followup-suggestions/followup-schema.ts",
           "chatjs/plugins/followup-suggestions/generate-suggestions.ts",
           "chatjs/plugins/followup-suggestions/router.ts",
           "chatjs/plugins/followup-suggestions/suggest-for-turn.ts",
@@ -698,7 +698,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/followup-suggestions/suggestion.tsx",
         ],
         databaseSchemas: [
-          "chatjs/plugins/followup-suggestions/followup-schema.ts",
+          "chatjs/plugins/followup-suggestions/database/tables.ts",
         ],
       },
     },
@@ -718,19 +718,19 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/app/api/board-ai/suggestions/[root]/[reply]/route.ts",
       },
       {
-        path: "src/plugins/followup-suggestions/apps/board/app-ui.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/followup-suggestions/app-ui.ts",
-      },
-      {
-        path: "src/plugins/followup-suggestions/apps/board/board-schema.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/followup-suggestions/board-schema.ts",
-      },
-      {
         path: "src/plugins/followup-suggestions/apps/board/board-suggestions.tsx",
         type: "registry:file",
         target: "~/chatjs/plugins/followup-suggestions/board-suggestions.tsx",
+      },
+      {
+        path: "src/plugins/followup-suggestions/apps/board/board.slots.tsx",
+        type: "registry:file",
+        target: "~/chatjs/plugins/followup-suggestions/board.slots.tsx",
+      },
+      {
+        path: "src/plugins/followup-suggestions/apps/board/database/tables.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/followup-suggestions/database/tables.ts",
       },
       {
         path: "src/plugins/followup-suggestions/src/configuration-schema.ts",
@@ -770,9 +770,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         requiresApp: "board",
         files: [
           "app/api/board-ai/suggestions/[root]/[reply]/route.ts",
-          "chatjs/plugins/followup-suggestions/app-ui.ts",
-          "chatjs/plugins/followup-suggestions/board-schema.ts",
           "chatjs/plugins/followup-suggestions/board-suggestions.tsx",
+          "chatjs/plugins/followup-suggestions/board.slots.tsx",
+          "chatjs/plugins/followup-suggestions/database/tables.ts",
           "chatjs/plugins/followup-suggestions/configuration-schema.ts",
           "chatjs/plugins/followup-suggestions/followup-suggestions-view.tsx",
           "chatjs/plugins/followup-suggestions/suggestion-model.ts",
@@ -780,7 +780,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/followup-suggestions/suggestion.tsx",
         ],
         databaseSchemas: [
-          "chatjs/plugins/followup-suggestions/board-schema.ts",
+          "chatjs/plugins/followup-suggestions/database/tables.ts",
         ],
       },
     },
@@ -828,6 +828,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/guest-chat/cleanup.ts",
       },
       {
+        path: "src/plugins/guest-chat/src/database/tables.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/guest-chat/database/tables.ts",
+      },
+      {
         path: "src/plugins/guest-chat/src/guest-auth.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/guest-chat/guest-auth.ts",
@@ -868,11 +873,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/guest-chat/guest-scheduler.ts",
       },
       {
-        path: "src/plugins/guest-chat/src/guest-schema.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/guest-chat/guest-schema.ts",
-      },
-      {
         path: "src/plugins/guest-chat/src/instrumentation.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/guest-chat/instrumentation.ts",
@@ -898,6 +898,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/guest-chat/auth/session-profile.ts",
           "chatjs/plugins/guest-chat/auth/signed-out.tsx",
           "chatjs/plugins/guest-chat/cleanup.ts",
+          "chatjs/plugins/guest-chat/database/tables.ts",
           "chatjs/plugins/guest-chat/guest-auth.ts",
           "chatjs/plugins/guest-chat/guest-cleanup.ts",
           "chatjs/plugins/guest-chat/guest-credential.ts",
@@ -906,11 +907,10 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/guest-chat/guest-queries.ts",
           "chatjs/plugins/guest-chat/guest-retention.ts",
           "chatjs/plugins/guest-chat/guest-scheduler.ts",
-          "chatjs/plugins/guest-chat/guest-schema.ts",
           "chatjs/plugins/guest-chat/instrumentation.ts",
           "chatjs/plugins/guest-chat/routes/create-session.ts",
         ],
-        databaseSchemas: ["chatjs/plugins/guest-chat/guest-schema.ts"],
+        databaseSchemas: ["chatjs/plugins/guest-chat/database/tables.ts"],
         sessionAuthenticator: "chatjs-disposable-guest",
       },
     },
@@ -939,14 +939,14 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/app/(chat)/gallery/page.tsx",
       },
       {
-        path: "src/plugins/image-gallery/apps/chat/app-ui.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/image-gallery/app-ui.ts",
-      },
-      {
         path: "src/plugins/image-gallery/apps/chat/backfill.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/image-gallery/backfill.ts",
+      },
+      {
+        path: "src/plugins/image-gallery/apps/chat/chat.slots.tsx",
+        type: "registry:file",
+        target: "~/chatjs/plugins/image-gallery/chat.slots.tsx",
       },
       {
         path: "src/plugins/image-gallery/apps/chat/commands/backfill.ts",
@@ -957,6 +957,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         path: "src/plugins/image-gallery/apps/chat/conversation/lifecycle.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/image-gallery/conversation/lifecycle.ts",
+      },
+      {
+        path: "src/plugins/image-gallery/apps/chat/database/tables.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/image-gallery/database/tables.ts",
       },
       {
         path: "src/plugins/image-gallery/apps/chat/favorite-actions.ts",
@@ -987,11 +992,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         path: "src/plugins/image-gallery/apps/chat/hook.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/image-gallery/hook.ts",
-      },
-      {
-        path: "src/plugins/image-gallery/apps/chat/image-gallery-schema.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/image-gallery/image-gallery-schema.ts",
       },
       {
         path: "src/plugins/image-gallery/apps/chat/image-receipt.ts",
@@ -1030,26 +1030,24 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         files: [
           "agent/hooks/image-gallery.ts",
           "app/(chat)/gallery/page.tsx",
-          "chatjs/plugins/image-gallery/app-ui.ts",
           "chatjs/plugins/image-gallery/backfill.ts",
+          "chatjs/plugins/image-gallery/chat.slots.tsx",
           "chatjs/plugins/image-gallery/commands/backfill.ts",
           "chatjs/plugins/image-gallery/conversation/lifecycle.ts",
+          "chatjs/plugins/image-gallery/database/tables.ts",
           "chatjs/plugins/image-gallery/favorite-actions.ts",
           "chatjs/plugins/image-gallery/gallery-types.ts",
           "chatjs/plugins/image-gallery/gallery-viewer.tsx",
           "chatjs/plugins/image-gallery/gallery.css",
           "chatjs/plugins/image-gallery/gallery.tsx",
           "chatjs/plugins/image-gallery/hook.ts",
-          "chatjs/plugins/image-gallery/image-gallery-schema.ts",
           "chatjs/plugins/image-gallery/image-receipt.ts",
           "chatjs/plugins/image-gallery/page.tsx",
           "chatjs/plugins/image-gallery/queries.ts",
           "chatjs/plugins/image-gallery/gallery-tile.css",
           "chatjs/plugins/image-gallery/gallery-tile.tsx",
         ],
-        databaseSchemas: [
-          "chatjs/plugins/image-gallery/image-gallery-schema.ts",
-        ],
+        databaseSchemas: ["chatjs/plugins/image-gallery/database/tables.ts"],
       },
     },
     type: "registry:item",
@@ -1062,9 +1060,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     registryDependencies: ["@chatjs/viewer-action", "@chatjs/image-modal"],
     files: [
       {
-        path: "src/plugins/image-viewer/src/app-ui.ts",
+        path: "src/plugins/image-viewer/src/files.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/image-viewer/app-ui.ts",
+        target: "~/chatjs/plugins/image-viewer/files.slots.tsx",
       },
       {
         path: "src/plugins/image-viewer/src/viewer-action.tsx",
@@ -1081,7 +1079,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresCapabilities: ["file-viewer-actions"],
         files: [
-          "chatjs/plugins/image-viewer/app-ui.ts",
+          "chatjs/plugins/image-viewer/files.slots.tsx",
           "chatjs/plugins/image-viewer/viewer-action.tsx",
         ],
       },
@@ -1149,9 +1147,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/app/api/mcp/oauth/callback/route.ts",
       },
       {
-        path: "src/plugins/mcp/src/app-ui.ts",
+        path: "src/plugins/mcp/src/chat.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/mcp/app-ui.ts",
+        target: "~/chatjs/plugins/mcp/chat.slots.tsx",
       },
       {
         path: "src/plugins/mcp/src/composer.tsx",
@@ -1169,29 +1167,29 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/mcp/connector-name.ts",
       },
       {
-        path: "src/plugins/mcp/src/db/encrypted-text.ts",
+        path: "src/plugins/mcp/src/database/encrypted-text.ts",
         type: "registry:file",
-        target: "~/chatjs/plugins/mcp/db/encrypted-text.ts",
+        target: "~/chatjs/plugins/mcp/database/encrypted-text.ts",
       },
       {
-        path: "src/plugins/mcp/src/db/mcp-connector-queries.ts",
+        path: "src/plugins/mcp/src/database/mcp-connector-queries.ts",
         type: "registry:file",
-        target: "~/chatjs/plugins/mcp/db/mcp-connector-queries.ts",
+        target: "~/chatjs/plugins/mcp/database/mcp-connector-queries.ts",
       },
       {
-        path: "src/plugins/mcp/src/db/mcp-oauth-queries.ts",
+        path: "src/plugins/mcp/src/database/mcp-oauth-queries.ts",
         type: "registry:file",
-        target: "~/chatjs/plugins/mcp/db/mcp-oauth-queries.ts",
+        target: "~/chatjs/plugins/mcp/database/mcp-oauth-queries.ts",
       },
       {
-        path: "src/plugins/mcp/src/db/mcp-queries.ts",
+        path: "src/plugins/mcp/src/database/mcp-queries.ts",
         type: "registry:file",
-        target: "~/chatjs/plugins/mcp/db/mcp-queries.ts",
+        target: "~/chatjs/plugins/mcp/database/mcp-queries.ts",
       },
       {
-        path: "src/plugins/mcp/src/db/mcp-schema.ts",
+        path: "src/plugins/mcp/src/database/tables.ts",
         type: "registry:file",
-        target: "~/chatjs/plugins/mcp/db/mcp-schema.ts",
+        target: "~/chatjs/plugins/mcp/database/tables.ts",
       },
       {
         path: "src/plugins/mcp/src/oauth/cache.ts",
@@ -1223,11 +1221,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         type: "registry:file",
         target:
           "~/chatjs/plugins/mcp/oauth/oauth-authorization-required-error.ts",
-      },
-      {
-        path: "src/plugins/mcp/src/result-view.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/mcp/result-view.ts",
       },
       {
         path: "src/plugins/mcp/src/result.ts",
@@ -1288,6 +1281,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         path: "src/plugins/mcp/src/setup.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/mcp/setup.ts",
+      },
+      {
+        path: "src/plugins/mcp/src/tool-results.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/mcp/tool-results.ts",
       },
       {
         path: "src/plugins/mcp/src/ui/connector-header.tsx",
@@ -1352,22 +1350,21 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "app/(chat)/settings/connectors/[connectorId]/page.tsx",
           "app/(chat)/settings/connectors/page.tsx",
           "app/api/mcp/oauth/callback/route.ts",
-          "chatjs/plugins/mcp/app-ui.ts",
+          "chatjs/plugins/mcp/chat.slots.tsx",
           "chatjs/plugins/mcp/composer.tsx",
           "chatjs/plugins/mcp/connector-menu-item.tsx",
           "chatjs/plugins/mcp/connector-name.ts",
-          "chatjs/plugins/mcp/db/encrypted-text.ts",
-          "chatjs/plugins/mcp/db/mcp-connector-queries.ts",
-          "chatjs/plugins/mcp/db/mcp-oauth-queries.ts",
-          "chatjs/plugins/mcp/db/mcp-queries.ts",
-          "chatjs/plugins/mcp/db/mcp-schema.ts",
+          "chatjs/plugins/mcp/database/encrypted-text.ts",
+          "chatjs/plugins/mcp/database/mcp-connector-queries.ts",
+          "chatjs/plugins/mcp/database/mcp-oauth-queries.ts",
+          "chatjs/plugins/mcp/database/mcp-queries.ts",
+          "chatjs/plugins/mcp/database/tables.ts",
           "chatjs/plugins/mcp/oauth/cache.ts",
           "chatjs/plugins/mcp/oauth/mcp-client-manager.ts",
           "chatjs/plugins/mcp/oauth/mcp-client.ts",
           "chatjs/plugins/mcp/oauth/mcp-fetch.ts",
           "chatjs/plugins/mcp/oauth/mcp-oauth-provider.ts",
           "chatjs/plugins/mcp/oauth/oauth-authorization-required-error.ts",
-          "chatjs/plugins/mcp/result-view.ts",
           "chatjs/plugins/mcp/result.ts",
           "chatjs/plugins/mcp/router.ts",
           "chatjs/plugins/mcp/routes/connector-page.tsx",
@@ -1380,6 +1377,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/mcp/search/mcp-search-params.server.ts",
           "chatjs/plugins/mcp/search/mcp-search-params.ts",
           "chatjs/plugins/mcp/setup.ts",
+          "chatjs/plugins/mcp/tool-results.ts",
           "chatjs/plugins/mcp/ui/connector-header.tsx",
           "chatjs/plugins/mcp/ui/connector-identity.tsx",
           "chatjs/plugins/mcp/ui/connectors-settings.tsx",
@@ -1391,7 +1389,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/mcp/ui/transport-select.tsx",
           "chatjs/plugins/mcp/validate-env.ts",
         ],
-        databaseSchemas: ["chatjs/plugins/mcp/db/mcp-schema.ts"],
+        databaseSchemas: ["chatjs/plugins/mcp/database/tables.ts"],
         envRequirements: [{ options: [["MCP_ENCRYPTION_KEY"]] }],
       },
     },
@@ -1461,14 +1459,14 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/app/(chat)/settings/models/page.tsx",
       },
       {
-        path: "src/plugins/model-preferences/src/app-ui.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/model-preferences/app-ui.ts",
-      },
-      {
         path: "src/plugins/model-preferences/src/apply-model-preferences.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/model-preferences/apply-model-preferences.ts",
+      },
+      {
+        path: "src/plugins/model-preferences/src/chat.slots.tsx",
+        type: "registry:file",
+        target: "~/chatjs/plugins/model-preferences/chat.slots.tsx",
       },
       {
         path: "src/plugins/model-preferences/src/conversation/model-visibility.ts",
@@ -1477,16 +1475,15 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "~/chatjs/plugins/model-preferences/conversation/model-visibility.ts",
       },
       {
+        path: "src/plugins/model-preferences/src/database/tables.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/model-preferences/database/tables.ts",
+      },
+      {
         path: "src/plugins/model-preferences/src/model-preferences-queries.ts",
         type: "registry:file",
         target:
           "~/chatjs/plugins/model-preferences/model-preferences-queries.ts",
-      },
-      {
-        path: "src/plugins/model-preferences/src/model-preferences-schema.ts",
-        type: "registry:file",
-        target:
-          "~/chatjs/plugins/model-preferences/model-preferences-schema.ts",
       },
       {
         path: "src/plugins/model-preferences/src/model-row.tsx",
@@ -1524,11 +1521,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         requiresApp: "chat",
         files: [
           "app/(chat)/settings/models/page.tsx",
-          "chatjs/plugins/model-preferences/app-ui.ts",
           "chatjs/plugins/model-preferences/apply-model-preferences.ts",
+          "chatjs/plugins/model-preferences/chat.slots.tsx",
           "chatjs/plugins/model-preferences/conversation/model-visibility.ts",
+          "chatjs/plugins/model-preferences/database/tables.ts",
           "chatjs/plugins/model-preferences/model-preferences-queries.ts",
-          "chatjs/plugins/model-preferences/model-preferences-schema.ts",
           "chatjs/plugins/model-preferences/model-row.tsx",
           "chatjs/plugins/model-preferences/models-page.tsx",
           "chatjs/plugins/model-preferences/models-settings.tsx",
@@ -1536,7 +1533,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/model-preferences/router.ts",
         ],
         databaseSchemas: [
-          "chatjs/plugins/model-preferences/model-preferences-schema.ts",
+          "chatjs/plugins/model-preferences/database/tables.ts",
         ],
       },
     },
@@ -1566,9 +1563,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     ],
     files: [
       {
-        path: "src/plugins/parallel-responses/src/app-ui.ts",
+        path: "src/plugins/parallel-responses/src/chat.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/parallel-responses/app-ui.ts",
+        target: "~/chatjs/plugins/parallel-responses/chat.slots.tsx",
       },
       {
         path: "src/plugins/parallel-responses/src/conversation/create.ts",
@@ -1595,6 +1592,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         path: "src/plugins/parallel-responses/src/create-response-group.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/parallel-responses/create-response-group.ts",
+      },
+      {
+        path: "src/plugins/parallel-responses/src/database/tables.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/parallel-responses/database/tables.ts",
       },
       {
         path: "src/plugins/parallel-responses/src/eve-logical-group-recovery.tsx",
@@ -1659,11 +1661,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/parallel-responses/response-group-queries.ts",
       },
       {
-        path: "src/plugins/parallel-responses/src/response-group-schema.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/parallel-responses/response-group-schema.ts",
-      },
-      {
         path: "src/plugins/parallel-responses/src/response-group.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/parallel-responses/response-group.ts",
@@ -1693,12 +1690,13 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresApp: "chat",
         files: [
-          "chatjs/plugins/parallel-responses/app-ui.ts",
+          "chatjs/plugins/parallel-responses/chat.slots.tsx",
           "chatjs/plugins/parallel-responses/conversation/create.ts",
           "chatjs/plugins/parallel-responses/conversation/lifecycle.ts",
           "chatjs/plugins/parallel-responses/conversation/submit.ts",
           "chatjs/plugins/parallel-responses/conversation/turn-models.ts",
           "chatjs/plugins/parallel-responses/create-response-group.ts",
+          "chatjs/plugins/parallel-responses/database/tables.ts",
           "chatjs/plugins/parallel-responses/eve-logical-group-recovery.tsx",
           "chatjs/plugins/parallel-responses/eve-optimistic-response-group.tsx",
           "chatjs/plugins/parallel-responses/eve-response-group-cards.tsx",
@@ -1710,14 +1708,13 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/parallel-responses/response-group-contracts.ts",
           "chatjs/plugins/parallel-responses/response-group-input.ts",
           "chatjs/plugins/parallel-responses/response-group-queries.ts",
-          "chatjs/plugins/parallel-responses/response-group-schema.ts",
           "chatjs/plugins/parallel-responses/response-group.ts",
           "chatjs/plugins/parallel-responses/responses.tsx",
           "chatjs/plugins/parallel-responses/router.ts",
           "chatjs/plugins/parallel-responses/selected-model-ids.ts",
         ],
         databaseSchemas: [
-          "chatjs/plugins/parallel-responses/response-group-schema.ts",
+          "chatjs/plugins/parallel-responses/database/tables.ts",
         ],
       },
     },
@@ -1774,9 +1771,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/app/(chat)/project/[projectId]/page.tsx",
       },
       {
-        path: "src/plugins/projects/src/app-ui.ts",
+        path: "src/plugins/projects/src/chat.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/projects/app-ui.ts",
+        target: "~/chatjs/plugins/projects/chat.slots.tsx",
       },
       {
         path: "src/plugins/projects/src/conversation-hook.ts",
@@ -1794,14 +1791,14 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/projects/creation.ts",
       },
       {
-        path: "src/plugins/projects/src/db/project-queries.ts",
+        path: "src/plugins/projects/src/database/project-queries.ts",
         type: "registry:file",
-        target: "~/chatjs/plugins/projects/db/project-queries.ts",
+        target: "~/chatjs/plugins/projects/database/project-queries.ts",
       },
       {
-        path: "src/plugins/projects/src/db/project-schema.ts",
+        path: "src/plugins/projects/src/database/tables.ts",
         type: "registry:file",
-        target: "~/chatjs/plugins/projects/db/project-schema.ts",
+        target: "~/chatjs/plugins/projects/database/tables.ts",
       },
       {
         path: "src/plugins/projects/src/instructions-state.ts",
@@ -1926,12 +1923,12 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "agent/instructions/projects.ts",
           "app/(chat)/project/[projectId]/chat/[chatId]/page.tsx",
           "app/(chat)/project/[projectId]/page.tsx",
-          "chatjs/plugins/projects/app-ui.ts",
+          "chatjs/plugins/projects/chat.slots.tsx",
           "chatjs/plugins/projects/conversation-hook.ts",
           "chatjs/plugins/projects/conversation/projects.ts",
           "chatjs/plugins/projects/creation.ts",
-          "chatjs/plugins/projects/db/project-queries.ts",
-          "chatjs/plugins/projects/db/project-schema.ts",
+          "chatjs/plugins/projects/database/project-queries.ts",
+          "chatjs/plugins/projects/database/tables.ts",
           "chatjs/plugins/projects/instructions-state.ts",
           "chatjs/plugins/projects/instructions.ts",
           "chatjs/plugins/projects/project-icons.ts",
@@ -1955,7 +1952,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/projects/ui/sidebar-projects.tsx",
           "chatjs/plugins/projects/use-projects.ts",
         ],
-        databaseSchemas: ["chatjs/plugins/projects/db/project-schema.ts"],
+        databaseSchemas: ["chatjs/plugins/projects/database/tables.ts"],
       },
     },
     type: "registry:item",
@@ -1967,9 +1964,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     registryDependencies: ["button", "dropdown-menu"],
     files: [
       {
-        path: "src/plugins/reactions/apps/board/app-ui.ts",
+        path: "src/plugins/reactions/apps/board/board.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/reactions/app-ui.ts",
+        target: "~/chatjs/plugins/reactions/board.slots.tsx",
       },
       {
         path: "src/plugins/reactions/apps/board/reactions.tsx",
@@ -1986,7 +1983,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresApp: "board",
         files: [
-          "chatjs/plugins/reactions/app-ui.ts",
+          "chatjs/plugins/reactions/board.slots.tsx",
           "chatjs/plugins/reactions/reactions.tsx",
         ],
       },
@@ -2166,8 +2163,8 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     dependencies: ["@trpc/server", "drizzle-orm", "lucide-react"],
     registryDependencies: [
       "dialog",
-      "sidebar",
       "@chatjs/search-core",
+      "sidebar",
       "@chatjs/search-ui",
       "@chatjs/conversation-maintenance",
     ],
@@ -2178,9 +2175,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/agent/hooks/search.ts",
       },
       {
-        path: "src/plugins/search/apps/chat/app-ui.ts",
+        path: "src/plugins/search/apps/chat/chat.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/search/app-ui.ts",
+        target: "~/chatjs/plugins/search/chat.slots.tsx",
       },
       {
         path: "src/plugins/search/apps/chat/commands/backfill.ts",
@@ -2191,6 +2188,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         path: "src/plugins/search/apps/chat/conversation/lifecycle.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/search/conversation/lifecycle.ts",
+      },
+      {
+        path: "src/plugins/search/apps/chat/database/tables.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/search/database/tables.ts",
       },
       {
         path: "src/plugins/search/apps/chat/router.ts",
@@ -2218,11 +2220,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/search/search-queries.ts",
       },
       {
-        path: "src/plugins/search/apps/chat/search-schema.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/search/search-schema.ts",
-      },
-      {
         path: "src/plugins/search/apps/chat/search-surface-props.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/search/search-surface-props.ts",
@@ -2247,20 +2244,20 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         requiresApp: "chat",
         files: [
           "agent/hooks/search.ts",
-          "chatjs/plugins/search/app-ui.ts",
+          "chatjs/plugins/search/chat.slots.tsx",
           "chatjs/plugins/search/commands/backfill.ts",
           "chatjs/plugins/search/conversation/lifecycle.ts",
+          "chatjs/plugins/search/database/tables.ts",
           "chatjs/plugins/search/router.ts",
           "chatjs/plugins/search/search-backfill.ts",
           "chatjs/plugins/search/search-chats.tsx",
           "chatjs/plugins/search/search-hook.ts",
           "chatjs/plugins/search/search-queries.ts",
-          "chatjs/plugins/search/search-schema.ts",
           "chatjs/plugins/search/search-surface-props.ts",
           "chatjs/plugins/search/search-surface.tsx",
           "chatjs/plugins/search/search-text.ts",
         ],
-        databaseSchemas: ["chatjs/plugins/search/search-schema.ts"],
+        databaseSchemas: ["chatjs/plugins/search/database/tables.ts"],
       },
     },
     type: "registry:item",
@@ -2270,22 +2267,22 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     title: "Search",
     description: "Find messages and open threads in Board channels.",
     registryDependencies: [
+      "dialog",
+      "@chatjs/search-core",
       "avatar",
       "button",
       "command",
-      "dialog",
-      "@chatjs/search-core",
     ],
     files: [
-      {
-        path: "src/plugins/search/apps/board/app-ui.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/search/app-ui.ts",
-      },
       {
         path: "src/plugins/search/apps/board/board-search.tsx",
         type: "registry:file",
         target: "~/chatjs/plugins/search/board-search.tsx",
+      },
+      {
+        path: "src/plugins/search/apps/board/board.slots.tsx",
+        type: "registry:file",
+        target: "~/chatjs/plugins/search/board.slots.tsx",
       },
     ],
     meta: {
@@ -2296,8 +2293,8 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresApp: "board",
         files: [
-          "chatjs/plugins/search/app-ui.ts",
           "chatjs/plugins/search/board-search.tsx",
+          "chatjs/plugins/search/board.slots.tsx",
         ],
       },
     },
@@ -2331,9 +2328,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/app/(chat)/share/[id]/page.tsx",
       },
       {
-        path: "src/plugins/sharing/src/app-ui.ts",
+        path: "src/plugins/sharing/src/chat.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/sharing/app-ui.ts",
+        target: "~/chatjs/plugins/sharing/chat.slots.tsx",
       },
       {
         path: "src/plugins/sharing/src/conversation/lifecycle.ts",
@@ -2400,7 +2397,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         requiresApp: "chat",
         files: [
           "app/(chat)/share/[id]/page.tsx",
-          "chatjs/plugins/sharing/app-ui.ts",
+          "chatjs/plugins/sharing/chat.slots.tsx",
           "chatjs/plugins/sharing/conversation/lifecycle.ts",
           "chatjs/plugins/sharing/public-conversation.ts",
           "chatjs/plugins/sharing/router.ts",
@@ -2425,9 +2422,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     registryDependencies: ["button"],
     files: [
       {
-        path: "src/plugins/slack-delivery/apps/board/app-ui.ts",
+        path: "src/plugins/slack-delivery/apps/board/board.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/slack-delivery/app-ui.ts",
+        target: "~/chatjs/plugins/slack-delivery/board.slots.tsx",
       },
       {
         path: "src/plugins/slack-delivery/apps/board/delivery.tsx",
@@ -2443,7 +2440,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresApp: "board",
         files: [
-          "chatjs/plugins/slack-delivery/app-ui.ts",
+          "chatjs/plugins/slack-delivery/board.slots.tsx",
           "chatjs/plugins/slack-delivery/delivery.tsx",
         ],
       },
@@ -2468,9 +2465,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     ],
     files: [
       {
-        path: "src/plugins/spreadsheet-viewer/src/app-ui.ts",
+        path: "src/plugins/spreadsheet-viewer/src/files.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/spreadsheet-viewer/app-ui.ts",
+        target: "~/chatjs/plugins/spreadsheet-viewer/files.slots.tsx",
       },
       {
         path: "src/plugins/spreadsheet-viewer/src/load.ts",
@@ -2497,7 +2494,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresCapabilities: ["file-viewer-actions"],
         files: [
-          "chatjs/plugins/spreadsheet-viewer/app-ui.ts",
+          "chatjs/plugins/spreadsheet-viewer/files.slots.tsx",
           "chatjs/plugins/spreadsheet-viewer/load.ts",
           "chatjs/plugins/spreadsheet-viewer/preview.tsx",
           "chatjs/plugins/spreadsheet-viewer/viewer-action.tsx",
@@ -2513,9 +2510,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     dependencies: ["@streamdown/math", "katex"],
     files: [
       {
-        path: "src/plugins/streamdown-math/src/app-ui.ts",
+        path: "src/plugins/streamdown-math/src/markdown.ts",
         type: "registry:file",
-        target: "~/chatjs/plugins/streamdown-math/app-ui.ts",
+        target: "~/chatjs/plugins/streamdown-math/markdown.ts",
       },
     ],
     meta: {
@@ -2525,7 +2522,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         id: "streamdown-math",
         kind: "plugin",
         requiresCapabilities: ["markdown"],
-        files: ["chatjs/plugins/streamdown-math/app-ui.ts"],
+        files: ["chatjs/plugins/streamdown-math/markdown.ts"],
         streamdown: ["math"],
       },
     },
@@ -2539,9 +2536,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     dependencies: ["@streamdown/mermaid"],
     files: [
       {
-        path: "src/plugins/streamdown-mermaid/src/app-ui.ts",
+        path: "src/plugins/streamdown-mermaid/src/markdown.ts",
         type: "registry:file",
-        target: "~/chatjs/plugins/streamdown-mermaid/app-ui.ts",
+        target: "~/chatjs/plugins/streamdown-mermaid/markdown.ts",
       },
     ],
     meta: {
@@ -2551,7 +2548,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         id: "streamdown-mermaid",
         kind: "plugin",
         requiresCapabilities: ["markdown"],
-        files: ["chatjs/plugins/streamdown-mermaid/app-ui.ts"],
+        files: ["chatjs/plugins/streamdown-mermaid/markdown.ts"],
         streamdown: ["mermaid"],
       },
     },
@@ -2569,9 +2566,9 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     ],
     files: [
       {
-        path: "src/plugins/video-viewer/src/app-ui.ts",
+        path: "src/plugins/video-viewer/src/files.slots.tsx",
         type: "registry:file",
-        target: "~/chatjs/plugins/video-viewer/app-ui.ts",
+        target: "~/chatjs/plugins/video-viewer/files.slots.tsx",
       },
       {
         path: "src/plugins/video-viewer/src/viewer-action.tsx",
@@ -2588,7 +2585,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresCapabilities: ["file-viewer-actions"],
         files: [
-          "chatjs/plugins/video-viewer/app-ui.ts",
+          "chatjs/plugins/video-viewer/files.slots.tsx",
           "chatjs/plugins/video-viewer/viewer-action.tsx",
         ],
       },
