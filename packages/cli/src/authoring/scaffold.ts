@@ -1,5 +1,6 @@
 import path from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
+import { registryNameSchema } from "../../../registry/registry-source";
 import { pluginIdSchema } from "../../../registry/metadata";
 import { toolNames, directories } from "../../../registry/item-conventions";
 import registryPackage from "../../../registry/package.json";
@@ -27,8 +28,9 @@ jobs:
           path: public/r
 `;
 
-export const initRegistry = async (name: string) => {
-  const folder = pluginIdSchema.parse(name);
+export const initRegistry = async (directory: string, displayName?: string) => {
+  const folder = pluginIdSchema.parse(directory);
+  const name = registryNameSchema.parse(displayName ?? folder);
   await mkdir(folder);
   await mkdir(path.join(folder, ".github/workflows"), { recursive: true });
   const files = {
@@ -52,7 +54,7 @@ export const initRegistry = async (name: string) => {
     "README.md": `# ${name}
 
 Use Node 24 and Bun. Edit the homepage in registry.json and run \`bun install\`.
-Commit bun.lock. Run \`bunx chat-js registry add gateway ${name}\` to start.
+Commit bun.lock. Run \`bunx chat-js registry add gateway ${folder}\` to start.
 Supported kinds are gateway, tool, sandbox and plugin.
 
 Run \`bun run check\` to validate, \`bun run dev\` to serve on loopback and
@@ -148,7 +150,15 @@ export const addItem = async (
   name?: string
 ) => {
   const config = await project(root);
-  const id = pluginIdSchema.parse(name ?? config.name);
+  const id =
+    name === undefined
+      ? pluginIdSchema.safeParse(config.name).data
+      : pluginIdSchema.parse(name);
+  if (id === undefined) {
+    throw new Error(
+      `This registry name cannot be used as an item ID. Run chat-js registry add ${kind} <id> with a lowercase ID such as my-item.`
+    );
+  }
   const parent = path.join(root, directories[kind]);
   await mkdir(parent, { recursive: true });
   const folder = path.join(parent, id);

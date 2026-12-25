@@ -13,10 +13,8 @@ import { z } from "zod";
 import ts from "typescript";
 import { nativeRegistryItem } from "../../../registry/native-registry";
 import { pluginSelectors } from "../../../registry/plugin-integrations";
-import {
-  pluginIdSchema,
-  pluginDefinitionSchema,
-} from "../../../registry/metadata";
+import { pluginDefinitionSchema } from "../../../registry/metadata";
+import { registryNameSchema } from "../../../registry/registry-source";
 import { compileItem } from "../../../registry/scripts/compile";
 import { diagnostics } from "../../../registry/scripts/entries";
 import {
@@ -27,7 +25,7 @@ import {
 
 export const project = async (root: string) =>
   z
-    .object({ name: pluginIdSchema, homepage: z.url() })
+    .object({ name: registryNameSchema, homepage: z.url() })
     .parse(
       JSON.parse(await readFile(path.join(root, "registry.json"), "utf-8"))
     );

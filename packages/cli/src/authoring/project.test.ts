@@ -5,6 +5,7 @@ import { rejects } from "node:assert/strict";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { addItem } from "./scaffold";
 import { json, writeRegistry } from "./project";
 
 const output = (name: string) =>
@@ -19,6 +20,30 @@ const output = (name: string) =>
       }),
     ],
   ]);
+
+test("registry names never become unvalidated item paths", async () => {
+  const root = await fs.mkdtemp(path.join(tmpdir(), "registry-name-"));
+  const configure = async (name: string) => {
+    await fs.writeFile(
+      path.join(root, "registry.json"),
+      json({ name, homepage: "https://studio.example" })
+    );
+  };
+  try {
+    await configure("AI/ML API");
+    await rejects(addItem(root, "gateway"), /registry add gateway <id>/u);
+    await rejects(addItem(root, "gateway", "../outside"));
+    expect(await addItem(root, "gateway", "aimlapi")).toBe(
+      path.join(root, "gateways", "aimlapi")
+    );
+    await configure("studio");
+    expect(await addItem(root, "tool")).toBe(
+      path.join(root, "tools", "studio")
+    );
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
 
 test("registry builds recover from interrupted cleanup without taking over unrelated files", async () => {
   const root = await fs.mkdtemp(path.join(tmpdir(), "registry-build-"));
