@@ -146,7 +146,14 @@ const inspect = async (app: WebApplicationId) => {
         imports.edges.some(
           (edge) =>
             edge.to === "chatjs/generated/installed.ts" &&
-            edge.names.some((name) => name !== "hasProjectSelection")
+            edge.names.some(
+              (name) =>
+                name !== "hasProjectSelection" &&
+                !(
+                  file.path === "integrations/tools/catalog.ts" &&
+                  name === "nativeToolControls"
+                )
+            )
         )
       ) {
         sourceViolations.push(

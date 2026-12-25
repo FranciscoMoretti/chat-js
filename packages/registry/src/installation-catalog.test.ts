@@ -59,6 +59,7 @@ test("empty choices stay empty; backend plugins do not require preview implement
         ...minimal,
         app,
         plugins: [definition.id],
+        ...(definition.nativeTool && { eve: [definition.nativeTool.source] }),
         ...(applications[id].infrastructure.sandbox && { sandbox: "vercel" }),
         storage:
           applications[id].infrastructure.files && !("backend" in app)
@@ -244,7 +245,7 @@ test("external plugin dependencies resolve to item URLs rather than shared displ
   // A required ID never authorizes installing an item from a registry.
   const undeclared = resolve(dependent);
   expect(undeclared.issues).toEqual([
-    "workflow requires installed plugin: foundation",
+    "workflow requires installed plugin: foundation. Select an explicit source for each missing plugin.",
   ]);
   expect(undeclared.exportable).toBeNull();
   expect(undeclared.selection.plugins).toEqual(input.plugins);

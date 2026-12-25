@@ -5,7 +5,7 @@ description: Review and fix ChatJS Blume documentation and MDX files. Use when c
 
 # Review ChatJS documentation
 
-Read each target file completely and verify code examples, paths, terminology, and behavior against the repository.
+Use the [documentation rules](../../../apps/docs/AGENTS.md#information-architecture) to locate the page that owns each decision. Check that other pages link to the relevant section. Read each target completely and verify examples, paths, terminology and behavior against the repository.
 
 Fix directly when the correct change is clear:
 

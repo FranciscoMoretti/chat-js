@@ -1,3 +1,4 @@
+import { pluginSlots } from "../../../registry/plugin-contributions";
 import { pluginRoutes } from "../../../registry/plugin-entry";
 import {
   pluginDefinitionSchema,
@@ -95,6 +96,7 @@ export const installationActivation = (
     }
   }
   return {
+    slots: plugin.success ? pluginSlots(plugin.data) : [],
     integrations: [...integrations]
       .toSorted()
       .map((name) => `integrations/${name}.ts`),
@@ -110,6 +112,10 @@ export const formatActivation = (
   inventory: ReturnType<typeof installationActivation>
 ): string =>
   [
+    ...inventory.slots.map(
+      ({ slot, composition, exclusive }) =>
+        `  ${composition} ${slot}${exclusive === undefined ? "" : ` (${exclusive}, exclusive)`}`
+    ),
     ...inventory.integrations.map(
       (file) => `  App-owned composition (preserved): ${file}`
     ),

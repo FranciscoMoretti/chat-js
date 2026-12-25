@@ -18,7 +18,7 @@ const sections = [
   ["Files and attachments", /\/(?:file-storage|draft|upload-attachment)\./u],
   ["Sessions and tools", /^lib\/eve\//u],
   ["Board client requests", /^lib\/workspace\/url\./u],
-  ["Board server access", /^lib\/workspace\//u],
+  ["Board server access", /^(?:lib\/workspace|agent\/lib)\//u],
   ["Configuration", /^lib\//u],
   ["Server and client requests", /^(?:trpc|providers)\//u],
   ["Navigation and components", /^components\//u],

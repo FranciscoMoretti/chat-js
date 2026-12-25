@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, exists } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { ownedBranches, withOwnedBranch } from "@/lib/db/owned-branches";
 import { eveFollowup } from "./followup-schema";
@@ -28,6 +28,7 @@ export const finishEveFollowup = async (
   eventId: string,
   suggestions: readonly string[]
 ): Promise<void> => {
+  const branches = ownedBranches(ownerId);
   await db
     .update(eveFollowup)
     .set({ suggestions: [...suggestions] })
@@ -35,7 +36,18 @@ export const finishEveFollowup = async (
       and(
         eq(eveFollowup.ownerId, ownerId),
         eq(eveFollowup.chatId, chatId),
-        eq(eveFollowup.eventId, eventId)
+        eq(eveFollowup.eventId, eventId),
+        exists(
+          db
+            .select({ id: branches.chatId })
+            .from(branches)
+            .where(
+              and(
+                eq(branches.chatId, eveFollowup.chatId),
+                eq(branches.sessionId, eveFollowup.sessionId)
+              )
+            )
+        )
       )
     );
 };
@@ -54,7 +66,18 @@ export const getEveFollowup = async (
       and(
         eq(branches.branchId, branchId),
         eq(eveFollowup.ownerId, ownerId),
-        eq(eveFollowup.eventId, eventId)
+        eq(eveFollowup.eventId, eventId),
+        exists(
+          db
+            .select({ id: branches.chatId })
+            .from(branches)
+            .where(
+              and(
+                eq(branches.chatId, eveFollowup.chatId),
+                eq(branches.sessionId, eveFollowup.sessionId)
+              )
+            )
+        )
       )
     );
   return row?.suggestions ?? null;

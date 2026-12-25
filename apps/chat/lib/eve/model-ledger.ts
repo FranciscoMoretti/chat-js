@@ -80,6 +80,7 @@ const receiptStream = (
 ): ReadableStream<LanguageModelV4StreamPart> => {
   const reader = stream.getReader();
   let finished = false;
+  let closed = false;
   let response: ModelResponse | undefined;
   let reportedMissing = false;
   const reportMissing = (): void => {
@@ -89,6 +90,10 @@ const receiptStream = (
     }
   };
   const cancel = async (reason: unknown): Promise<void> => {
+    if (closed) {
+      return;
+    }
+    closed = true;
     reportMissing();
     try {
       await reader.cancel(reason);
@@ -106,7 +111,11 @@ const receiptStream = (
       ): Promise<void> {
         try {
           const next = await reader.read();
+          if (closed) {
+            return;
+          }
           if (next.done) {
+            closed = true;
             reportMissing();
             reader.releaseLock();
             controller.close();
@@ -121,11 +130,18 @@ const receiptStream = (
             if (finished) {
               throw new Error("Model stream returned more than one receipt.");
             }
-            await finish({ ...next.value, response });
+            // The receipt arrived. A concurrent cancellation must not report it
+            // missing or release the upstream reader twice while it is saved.
             finished = true;
+            await finish({ ...next.value, response });
           }
-          controller.enqueue(next.value);
+          if (!closed) {
+            controller.enqueue(next.value);
+          }
         } catch (error) {
+          if (closed) {
+            return;
+          }
           controller.error(error);
           try {
             await cancel(error);

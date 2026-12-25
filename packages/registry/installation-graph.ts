@@ -22,3 +22,29 @@ export const dependencyBatches = function* dependencyBatches<Item>(
     batch = next;
   }
 };
+
+// Keep one shortest explanation per root, even through diamonds and cycles.
+// Source addresses, never plugin identities, determine reachability.
+export const installationReasons = (
+  roots: readonly string[],
+  edges: ReadonlyMap<string, readonly string[]>
+) => {
+  const paths = new Map<string, string[][]>();
+  for (const root of new Set(roots)) {
+    const queue = [[root]];
+    const seen = new Set([root]);
+    for (const path of queue) {
+      const source = path.at(-1) ?? root;
+      const reasons = paths.get(source) ?? [];
+      reasons.push(path);
+      paths.set(source, reasons);
+      for (const child of edges.get(source) ?? []) {
+        if (!seen.has(child)) {
+          seen.add(child);
+          queue.push([...path, child]);
+        }
+      }
+    }
+  }
+  return paths;
+};

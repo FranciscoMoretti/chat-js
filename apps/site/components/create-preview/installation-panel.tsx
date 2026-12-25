@@ -189,6 +189,15 @@ export const InstallationPanel = ({
   const { catalog, installation, resolution, ui, update } = useInstallation();
   const pickerOptions = pickerOptionsFor(applications[ui]);
   const choice = resolution && composerPickerChoice(resolution.selection);
+  const externalPicker = resolution?.explanations
+    .flatMap((item) => item.slots)
+    .find(
+      ({ slot, owner }) =>
+        slot === "conversation/turn-models.ts" &&
+        !pickerOptions.some(
+          (option) => "plugin" in option && option.plugin === owner
+        )
+    );
   const [filter, setFilter] = useState("");
   const query = filter.trim().toLowerCase();
   const groups = groupAppPlugins(catalog, ui)
@@ -238,49 +247,55 @@ export const InstallationPanel = ({
                 />
                 Model selection
               </FieldLabel>
-              <Select<ReturnType<typeof composerPickerChoice>>
-                items={pickerOptions}
-                value={choice}
-                onValueChange={(value) => {
-                  if (value !== null) {
-                    update(withComposerPickerChoice(installation, value));
-                  }
-                }}
-              >
-                <SelectTrigger
-                  id="composer-picker"
-                  size="sm"
-                  className="ms-auto text-xs"
+              {externalPicker ? (
+                <span className="text-muted-foreground text-xs">
+                  Provided by {externalPicker.owner}
+                </span>
+              ) : (
+                <Select<ReturnType<typeof composerPickerChoice>>
+                  items={pickerOptions}
+                  value={choice}
+                  onValueChange={(value) => {
+                    if (value !== null) {
+                      update(withComposerPickerChoice(installation, value));
+                    }
+                  }}
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent
-                  align="end"
-                  alignItemWithTrigger={false}
-                  className="w-64 max-w-(--available-width) p-1"
-                >
-                  {pickerOptions.map(({ value, label, description }) => (
-                    <SelectItem
-                      key={value}
-                      value={value}
-                      label={label}
-                      aria-label={label}
-                      aria-describedby={`composer-picker-${value}-description`}
-                      className="py-2"
-                    >
-                      <span className="flex flex-col gap-0.5 whitespace-normal">
-                        <span>{label}</span>
-                        <span
-                          id={`composer-picker-${value}-description`}
-                          className="text-muted-foreground text-xs"
-                        >
-                          {description}
+                  <SelectTrigger
+                    id="composer-picker"
+                    size="sm"
+                    className="ms-auto text-xs"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent
+                    align="end"
+                    alignItemWithTrigger={false}
+                    className="w-64 max-w-(--available-width) p-1"
+                  >
+                    {pickerOptions.map(({ value, label, description }) => (
+                      <SelectItem
+                        key={value}
+                        value={value}
+                        label={label}
+                        aria-label={label}
+                        aria-describedby={`composer-picker-${value}-description`}
+                        className="py-2"
+                      >
+                        <span className="flex flex-col gap-0.5 whitespace-normal">
+                          <span>{label}</span>
+                          <span
+                            id={`composer-picker-${value}-description`}
+                            className="text-muted-foreground text-xs"
+                          >
+                            {description}
+                          </span>
                         </span>
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
           )}
           {filter && !groups.length && (

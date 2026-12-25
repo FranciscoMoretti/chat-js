@@ -6,6 +6,7 @@ import mcpRouter from "@/chatjs/plugins/mcp/router";
 import modelPreferencesRouter from "@/chatjs/plugins/model-preferences/router";
 import parallelResponsesRouter from "@/chatjs/plugins/parallel-responses/router";
 import projectsRouter from "@/chatjs/plugins/projects/router";
+import researchReportsRouter from "@/chatjs/plugins/research-reports/router";
 import searchRouter from "@/chatjs/plugins/search/router";
 import sharingRouter from "@/chatjs/plugins/sharing/router";
 export const installedRouters = [
@@ -16,6 +17,7 @@ export const installedRouters = [
   modelPreferencesRouter,
   parallelResponsesRouter,
   projectsRouter,
+  researchReportsRouter,
   searchRouter,
   sharingRouter,
 ] as const;

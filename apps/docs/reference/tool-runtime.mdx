@@ -88,6 +88,18 @@ The optional `image-gallery` plugin indexes completed images from successful too
 
 A streaming tool can publish an entry in the same snapshot that finishes the image. Publish each completed batch member as it becomes available so Stop preserves the outputs already shown. The gallery deduplicates replays by branch, call, and image ID.
 
+### Recover earlier images
+
+In Chat, install Image Gallery and [apply its database migration](/plugins/using-plugins#database-migrations). To index images created before installation or while the plugin was removed, run this [maintenance command](/reference/slots/server#maintenance-commands) from the app directory with trusted database and EVE credentials.
+
+```bash
+npx tsx --env-file=.env.local chatjs/plugins/image-gallery/commands/backfill.ts
+```
+
+The command scans bound conversations across **all accounts**. It reads saved progress and final receipts, verifies the owner and session at each write and checks file references against the same branch. Recovered images use the event date. Rerunning preserves existing entries and favorites. If a branch fails, fix the connection or database issue and rerun the command.
+
+Backfill never runs a tool or regenerates a file. It can only index valid receipts still present in the snapshot. A file reference alone does not guarantee that the underlying object is still available.
+
 ## Files and viewers
 
 Use EVE's native sandbox tools for document creation and editing. Install `attach-workspace-file` to deliver immutable snapshots through ChatJS storage. A tool can offer a rich result renderer without requiring a viewer plugin. File cards dispatch to optional viewers by media type, with download as the fallback. See [Documents & Files](/tools/canvas).
@@ -133,13 +145,15 @@ A slot does not impose an input schema, output schema, or renderer. A renderer i
 
 Deep research uses EVE agent copies to access the parent's installed tools and connections. EVE owns discovery, validation, approvals, authentication, and cancellation. Native copies inherit the parent's model setup and optional application billing hooks. Research adds no orchestration charge.
 
-`chat-js add deep-research` installs native workflow files under `agent/tools` and `agent/lib/research`, plus optional ChatJS progress presentation. It does not install a search adapter, storage provider, or document editor. Use native EVE connections and model settings. Workflow-specific bounds live in `agent/lib/research/configuration.ts`. Research returns a sandbox path, and the calling agent handles file delivery separately.
+`chat-js add deep-research` installs workflow files under `agent/tools` and `agent/lib/research`. Add the [Research reports plugin](/tools/deep-research#delivery-and-presentation) separately for progress UI and publication. The workflow returns the call ID and sandbox path even if publication fails.
+
+A direct shadcn install can run a workflow on its own. To add a plugin pinned to a publisher, use `chat-js add @chatjs/deep-research` or select the native EVE item during project creation. The CLI records the source and checks it again on sync. A matching tool name alone cannot establish who published it. Review local edits before reinstalling a workflow. Source checks never grant access to a session or file.
 
 Workflow registrations declare `workflow: true` alongside their `toolExport` and optional `rendererExport`. The bundle installs an ordinary EVE default export at `agent/tools/<toolExport>.ts`. Its `tool.ts` re-exports that definition by name for type inference. The CLI keeps workflows out of the dynamic tool set and generates type-only registrations for their UI. EVE discovers and executes the static entry point itself.
 
 A bundle can declare `availabilityExport`, naming a predicate in `availability.ts`. The generated availability registry filters model exposure. Keep an execution guard in the workflow's preparation step as well. An unavailable tool must not rely on model filtering alone for authorization.
 
-To remove research, delete `chatjs/tools/deep-research`, `agent/tools/deepResearch.ts`, and `agent/lib/research`, then run `chat-js sync`.
+Run `chat-js remove research-reports` to keep the workflow and remove its app integration. To also remove the workflow installed through `chat-js add`, delete `chatjs/tools/deep-research`, `agent/tools/deepResearch.ts` and `agent/lib/research`, then run `chat-js sync`.
 
 Renderers can declare an `updateSchema` and `renderProgress` component. ChatJS validates receipt updates before rendering them and retains valid progress when the receipt reports an error.
 

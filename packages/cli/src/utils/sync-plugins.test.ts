@@ -25,6 +25,7 @@ import { scaffoldFromTemplate } from "#cli/helpers/scaffold";
 import { installItems } from "#cli/registry/shadcn";
 
 import { sync } from "../commands/sync";
+import { planSync } from "./composition";
 import { installPlan } from "./install-plan";
 import { planInstallation } from "./installation-plan";
 
@@ -393,6 +394,49 @@ test("core scaffold omits uploads; shadcn add registers uploads alongside MCP an
   }
 }, 30_000);
 
+test("a third-party renderer consumes the selected EVE tool without evaluating or installing it", async () => {
+  const root = await fixture();
+  await initializePluginUi(root);
+  const plugin = "chatjs/plugins/weather-ui";
+  const source = "https://studio.example/weather.json";
+  await mkdir(path.join(root, plugin), { recursive: true });
+  await writeFile(
+    path.join(root, plugin, "plugin.json"),
+    JSON.stringify({
+      contractVersion: 4,
+      requiresApp: "chat",
+      kind: "plugin",
+      id: "weather-ui",
+      nativeTool: { name: "forecast", source },
+      files: [`${plugin}/tool-ui.ts`],
+    })
+  );
+  await writeFile(
+    path.join(root, plugin, "tool-ui.ts"),
+    'throw new Error("Never execute UI during sync"); export default {renderer:{}, composer:{}};'
+  );
+  await rejects(planSync(root, "chat"), /requires forecast/u);
+  await writeFile(
+    path.join(root, "chatjs/installed-dependencies.json"),
+    JSON.stringify({ items: {}, owned: {}, eveSources: [source] })
+  );
+  await rejects(planSync(root, "chat"), /Missing native EVE tool/u);
+  await mkdir(path.join(root, "agent/tools"), { recursive: true });
+  await writeFile(
+    path.join(root, "agent/tools/forecast.ts"),
+    'throw new Error("Never execute the EVE tool during sync");'
+  );
+  const { files } = await planSync(root, "chat");
+  const ui = files.get("chatjs/generated/installed-tool-ui.ts");
+  expect(ui).toContain("weather-ui/tool-ui");
+  expect(ui).toContain("tool-forecast");
+  expect(files.get("chatjs/generated/installed.ts")).toContain("forecast");
+  expect(files.get("chatjs/generated/installed-tools.ts")).not.toContain(
+    "forecast"
+  );
+  expect(files.has("agent/tools/forecast.ts")).toBe(false);
+});
+
 test("third-party plugins contribute without CLI changes or executing their server entrypoint", async () => {
   const root = await fixture();
   await initializePluginUi(root);
@@ -620,6 +664,7 @@ test.each([
         )
       ).toContain("@/chatjs/plugins/projects/conversation/projects");
     } else {
+      expect(lifecycle).toContain(`pluginId: "${id}"`);
       expect(lifecycle).toContain(
         `@/chatjs/plugins/${id}/conversation/lifecycle`
       );
@@ -865,7 +910,7 @@ const runtimeContributions = [
     entry: "auth/signed-out.tsx",
     contribution: {},
     conflict:
-      "Only one plugin may supply the signed-out screen. Both first and second provide it.",
+      "Only one plugin may supply the signed-out screen. Both first and second provide it. Keep one provider and remove the other.",
   },
   {
     entry: "auth/session-profile.ts",
@@ -985,7 +1030,7 @@ test.each([
       })
     );
     await rejects(syncPlugins(root), {
-      message: `Only one plugin may supply ${label}. Both first and second provide it.`,
+      message: `Only one plugin may supply ${label}. Both first and second provide it. Keep one provider and remove the other.`,
     });
     expect(await readFile(file, "utf-8")).toBe(before);
   }

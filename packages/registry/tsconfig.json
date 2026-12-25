@@ -4,6 +4,10 @@
     "types": ["node", "next", "bun"],
     "allowImportingTsExtensions": true,
     "paths": {
+      "@/agent/lib/board": ["../../apps/board/agent/lib/board.ts"],
+      "@/agent/lib/publish-answer": [
+        "../../apps/board/agent/lib/publish-answer.ts"
+      ],
       "@/integrations/board/slots": [
         "../../apps/board/integrations/board/slots.tsx"
       ],

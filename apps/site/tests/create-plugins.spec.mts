@@ -682,9 +682,10 @@ test("Chat preview selects and clears UI SDK tools with keyboard and pointer", a
   await page.setViewportSize({ width: 1180, height: 840 });
   const installation = installationSelectionSchema.parse({
     gateway: "vercel",
-    plugins: [],
+    plugins: ["research-reports"],
     sandbox: "vercel",
-    tools: ["deep-research"],
+    tools: [],
+    eve: ["@chatjs/deep-research"],
   });
   await page.goto(
     `/create?item=preview-02&base=ui-sdk&app=${encodeAppPreset(installation)}`

@@ -13,6 +13,7 @@ import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 const DATABASE_SETUP_TIMEOUT_MS = 30_000;
 const postgres = new PGlite();
 const mocks = vi.hoisted(() => ({
+  end: vi.fn<() => Promise<void>>().mockResolvedValue(),
   execute:
     vi.fn<(query: ReadonlyNativeSurface<SQL>) => Promise<readonly unknown[]>>(),
 }));
@@ -20,6 +21,7 @@ vi.mock(
   "./client",
   (): {
     db: {
+      $client: { end: typeof mocks.end };
       execute: (
         query: ReadonlyNativeSurface<SQL>
       ) => Promise<readonly unknown[]>;
@@ -34,6 +36,7 @@ vi.mock(
     });
     return {
       db: {
+        $client: { end: mocks.end },
         execute: mocks.execute,
         select: database.select.bind(database),
         transaction: database.transaction.bind(database),
@@ -41,6 +44,7 @@ vi.mock(
     };
   }
 );
+vi.mock("../eve/readiness", () => ({ assertAgentConfigured: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 
 const { eveEventSearchText } =
@@ -117,6 +121,35 @@ it("maintenance pages across owners and skips unbound rows without duplicates", 
     await postgres.exec(
       `delete from "EveConversation" where "sessionId" like 'scan-%'`
     );
+  }
+});
+
+it("a failed branch leaves the command retryable and continues through other accounts before shutdown", async () => {
+  const { runConversationBackfill } =
+    await import("@/chatjs/shared/chat/conversation-maintenance");
+  const index = vi
+    .fn<() => Promise<void>>()
+    .mockResolvedValue()
+    .mockRejectedValueOnce(new Error("private message"));
+  const previous = process.exitCode;
+  const warn = vi.spyOn(console, "error").mockImplementation(() => {});
+  const progress = vi.spyOn(console, "info").mockImplementation(() => {});
+  try {
+    await runConversationBackfill("Fixture", index);
+    expect(index).toHaveBeenCalledTimes(3);
+    expect(index).toHaveBeenCalledWith("bob", otherBranch, otherBranch);
+    expect(mocks.end).toHaveBeenCalledTimes(1);
+    expect(process.exitCode).toBe(1);
+    expect(warn).toHaveBeenCalledWith(
+      `Fixture backfill failed for conversation ${branch}. Rerun to retry.`
+    );
+    expect(progress).toHaveBeenCalledWith(
+      "Fixture backfill: 2 indexed, 1 failed."
+    );
+  } finally {
+    process.exitCode = previous;
+    warn.mockRestore();
+    progress.mockRestore();
   }
 });
 

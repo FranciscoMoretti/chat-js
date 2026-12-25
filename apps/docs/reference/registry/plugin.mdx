@@ -40,8 +40,10 @@ interface PluginItemOptions {
   requiresApp?: string;
   requiresCapabilities?: string[];
   databaseSchemas?: string[];
+  nativeTool?: { name: string; source: string };
   requiresPlugins?: string[];
   sessionAuthenticator?: string;
+  streamdown?: ("math" | "mermaid")[];
   itemName?: string;
   preview?: "guest" | "sample" | "installed";
   boardPreview?:

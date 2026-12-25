@@ -18,7 +18,7 @@ import { getEveConnectionOptions } from "../lib/eve/connection-options";
 import "../lib/eve/lifecycle/postgres/eve-stream-positions";
 import { reconcileEveUsage } from "../lib/eve/reconcile-usage";
 import { hasEveToolReceipt, toolResultSchema } from "../lib/eve/tool-result";
-import { ResearchUpdateSchema } from "@/chatjs/tools/deep-research/research-updates-schema";
+import { ResearchUpdateSchema } from "@/chatjs/plugins/research-reports/research-updates-schema";
 import { readLogicalChatId } from "./eve-test-chat-identity";
 import { assertEveTestDatabase } from "./eve-test-database";
 
@@ -169,12 +169,9 @@ test("native deep research saves a reloadable report in ChatJS with a usage rece
     throw new Error("Missing research result");
   }
   const receipt = toolResultSchema.parse(result.data.output);
+  expect(receipt.output).not.toHaveProperty("artifact");
   expect(receipt.output).toMatchObject({
-    artifact: {
-      fileId: expect.any(String),
-      name: download.suggestedFilename(),
-      url: expect.stringMatching(/^\/api\/files\//u),
-    },
+    callId: result.data.callId,
     format: "report",
     path: expect.any(String),
     title: expect.any(String),

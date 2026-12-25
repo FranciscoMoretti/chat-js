@@ -178,9 +178,16 @@ const pluginDefinitionSchema = z.strictObject({
     .array(z.string().regex(/^(?:[a-zA-Z0-9_-]+\/)+[a-zA-Z0-9_-]+\.ts$/u))
     .optional(),
   envRequirements: z.array(envRequirementSchema).optional(),
+  nativeTool: z
+    .strictObject({ name: identifier, source: z.string().min(1) })
+    .optional(),
   requiresPlugins: z.array(pluginIdSchema).optional(),
   requiresStorage: z.literal(true).optional(),
   sessionAuthenticator: z.string().min(1).optional(),
+  streamdown: z
+    .array(z.enum(["math", "mermaid"]))
+    .min(1)
+    .optional(),
 });
 
 type PluginDefinition = z.infer<typeof pluginDefinitionSchema>;

@@ -1,3 +1,4 @@
+import { publishedToolFiles } from "@/lib/db/published-tool-files";
 import { lockEveFamilies } from "./eve-family-lock";
 import { reconcileEveWorkspaceTurn } from "@/lib/eve/reconcile-workspace-turn";
 import { EveWorkspaceBusyError, lockEveWorkspace } from "./eve-workspace-turns";
@@ -95,7 +96,8 @@ export const initializeEveCurrentCopy = async (
       source.sessionId,
       dispatches,
       receipts,
-      target.forkMessageId ?? undefined
+      target.forkMessageId ?? undefined,
+      await publishedToolFiles(ownerId, source.id, source.sessionId, tx)
     );
     const files = await tx
       .select()

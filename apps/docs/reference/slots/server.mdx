@@ -15,6 +15,7 @@ The CLI orders installed contributions by plugin ID. Chat invokes the project pr
 | `onCreate` | Run only for a new logical chat in the owner's reservation transaction. Verify membership before writing. |
 | `afterCreate` | Run once per request for the first bound root after the response. Recovery can repeat it. Check ownership again before writing. A manual title wins. |
 | `afterBranch` | Run for each bound fork, including comparisons. Recovery can repeat it. Leave the root title alone. |
+| `publishedToolFile` | For shared or copied tool results, return a candidate file key from `{ branchId, sessionId, name, callId, output }` or decline with `undefined`. Keep this synchronous and free of side effects. Chat omits the attachment on competing claims and checks the owner’s active branch reference. Downloads recheck access. |
 | `historyFilter` | Combine restrictions with AND alongside the owner and cursor checks. Return `undefined` to add no restriction. |
 | `publicReadFilter` | Combine read grants with OR. The default denies public access. Chat still checks binding and resource access. A grant never authorizes writes. |
 | `links` | Supply links for a batch of authorized chat IDs. Unclaimed chats keep their normal routes. Two claims for one ID fail. |
@@ -47,7 +48,7 @@ Implement `afterCreate({ ownerId, branchId, message, title })` in `conversation/
 
 For a fork, `chat.afterBranch({ ownerId, branchId, sessionId })` runs for each bound candidate. Waiting, rejected and unresolved candidates receive no callback. A server contribution that coordinates creation itself should call `scheduleCreationEffects(ownerId, input, outcomes)` from `@/lib/conversations/creation-effects` once for the whole result. The normal Chat route already does this.
 
-Recovery requests may invoke the callback again. Make your contribution idempotent and recheck ownership and state before writing. Core catches each contribution's failure so later contributions still run. This callback does not guarantee durable execution. [AI Titles](/plugins/ai-titles) uses it for guarded title enrichment. Chat settles any pending fallback after all contributions finish. A plugin that cannot generate a title can return without writing a fallback.
+Recovery requests may invoke the callback again. Make your contribution idempotent and recheck ownership and state before writing. Core catches each contribution's failure so later contributions still run. For installed plugins, the warning identifies the callback and its `pluginId`. Sync supplies the ID from the plugin descriptor. Keep message content and credentials out of logs. This callback does not guarantee durable execution. [AI Titles](/plugins/ai-titles) uses it for guarded title enrichment. Chat settles any pending fallback after all contributions finish. A plugin that cannot generate a title can return without writing a fallback.
 
 Chat binds these operations to the owner, branch and original fallback title of the current creation.
 
@@ -63,6 +64,8 @@ The write rechecks ownership, branch state, fallback text and pending status. An
 On Chat, take `ownerId` from an authenticated session or trusted lifecycle context. Use `@/lib/db/owned-branches` in server or worker code. A public link grants no access. A branch ID identifies one exact branch, even when several branches share a logical chat.
 
 For a worker hook, check `isAccountSession(session)` from `@/lib/eve/session-identity` before handling account events. `resolveAccountBranch(session, signal)` from `@/lib/eve/account-branch` verifies the persisted initiator and resolves the root branch. A child cannot claim its parent's creation reservation.
+
+For account-bound publication, use `currentAccountOwner(session)` from `@/lib/eve/session-identity`. It returns the owner ID only for a root session whose current user matches the initiating account. A missing current identity returns `null`. Capture the owner and session at request time, compare them again at settlement and verify access to the destination on write.
 
 For a transcript, call `readOwnedSnapshot({ ownerId, branchId, sessionId, timeoutMs })` from `@/lib/conversations/owned-snapshot`. Supply the expected session when known. The operation verifies the binding before and after worker I/O. It returns `null` for a missing or changed binding and throws on transport failure. Before saving derived data, recheck the session under the write lock.
 
@@ -115,6 +118,8 @@ Keep foreign keys and feature queries in the plugin. Prefer a documented operati
 Place operator scripts in `chatjs/plugins/<id>/commands/*.ts`. Run them explicitly with a TypeScript runner, as in [Search backfill](/plugins/search). They have no automatic registration or web route.
 
 To enumerate Chat branches, declare `@chatjs/conversation-maintenance` in your registry dependencies and import `scanBoundConversations` from `@/chatjs/shared/chat/conversation-maintenance` in a command. The async iterator pages through bound branches across all owners and yields `{ ownerId, branchId, sessionId }` without message content. A binding can change during the scan. Verify the exact session with `readOwnedSnapshot` and again under the write lock. Make processing safe to repeat.
+
+For a command that processes one branch at a time, the same module exports `runConversationBackfill(label, index)`. Pass an async function accepting `(ownerId, branchId, sessionId)`. The runner checks EVE configuration, continues past individual failures and closes the database client. A failed run sets a nonzero process exit status. Call it only from a dedicated command process.
 
 Run this only with trusted operator credentials. Static import checks restrict commands and the scanner to command code. Never expose them to routers, client code or worker hooks. These checks cannot isolate arbitrary code with database credentials.
 
@@ -238,6 +243,6 @@ Use `modelRoles`, `languageModelSchema`, `imageModelSchema` and `videoModelSchem
 | Need | Server operation |
 | --- | --- |
 | Inspect a model | `loadEveModelDefinition` from `@/lib/eve/model-selection` resolves the enabled catalog entry. |
-| Run auxiliary text generation | `resolveAuxiliaryModel` from the same module constructs the gateway model for a direct call, including reasoning extraction when required. |
+| Generate a title after creation | Check `title.isPending()` before calling `await title.resolveModel()`. Chat selects its configured title model and handles provider reasoning. Write through `title.suggest(text)`, which checks ownership and the original title again. |
 | Configure an EVE session | `resolveEveModel` from the same module returns the session model and options. Guest Chat applies its own limits. |
-| Account for a model call | `resolveMeteredModel` from `@/lib/eve/model-accounting` wraps the session model with the ledger. Supply a trusted `ModelCallScope` from `@/lib/eve/model-ledger`. Avoid wrapping a metered call twice. |
+| Meter a completed account turn | In an EVE hook call `accountTurn(session, turnId)` from `@/lib/eve/session-identity`. It returns `null` for ineligible sessions. Claim the event in the owned branch before calling `await turn.resolveModel(modelId)`. The ledger authorizes each attempt before provider execution. |

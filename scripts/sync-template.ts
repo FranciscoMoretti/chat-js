@@ -3,6 +3,7 @@ import type { WebApplicationId } from "../packages/registry/applications";
 import { syncApplicationIndex } from "../packages/registry/scripts/application-index";
 import { format } from "oxfmt";
 import { parseArgs } from "node:util";
+import { isTestSource } from "../packages/registry/test-source";
 import { nextHost } from "../packages/web/next-host";
 import {
   cp,
@@ -155,12 +156,8 @@ const applyTemplateTransforms = async (
   product: WebApplicationId
 ): Promise<void> => {
   await copyDevelopmentSupervisor(rootDir, destination);
-  await normalizeScaffoldContent(destination);
+  await normalizeScaffoldContent(destination, product);
   if (product === "chat") {
-    await rename(
-      join(destination, "playwright.chat.config.ts"),
-      join(destination, "playwright.config.ts")
-    );
     await cp(join(rootDir, "packages/cli/starter"), destination, {
       recursive: true,
     });
@@ -220,6 +217,9 @@ const copyTemplate = async (destination: string): Promise<void> => {
   await rm(destination, { force: true, recursive: true });
   await Promise.all(
     [...host].map(async ([file, content]) => {
+      if (file.split("/").some(isTestSource)) {
+        return;
+      }
       const target = join(destination, file);
       await mkdir(path.dirname(target), { recursive: true });
       await writeFile(target, content);
@@ -377,7 +377,10 @@ const copyAgentTemplate = async (destination: string) => {
       await cp(
         join(rootDir, "packages", "agent", directory),
         join(destination, directory),
-        { recursive: true }
+        {
+          recursive: true,
+          filter: (file) => !isTestSource(path.basename(file)),
+        }
       );
     })
   );

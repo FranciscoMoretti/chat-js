@@ -113,7 +113,9 @@ Run `bun demo:sync` after a change. Commit each generated `catalog.ts` and the r
 
 For a single tool such as `generate-image`, `tool.ts` exports `generateImageTool`, `renderer.tsx` exports `GenerateImageRenderer`, and an optional `availability.ts` exports `generateImageAvailability`. Use `configuration-schema.ts` for `configSchema` and the `composer` field in `item.ts` for the menu label and icon. Multi-tool bundles specify export mappings explicitly. Native EVE workflow files stay under `agent/`.
 
-Unit tests are repository-only by default. Chat opts individual unit tests into the scaffold in [chat-starter-tests.json](../cli/src/helpers/chat-starter-tests.json). Only include tests that work with a minimal installation.
+Keep tests, runner configuration and fixtures in the authoring repository. The [source filter](test-source.ts) applies to the built-in templates and registry authoring. The CLI leaves existing project tests alone. Verify generated apps from outside the project with [the packed CLI fixture](../cli/test/installation-parity.ts). Web starters retain `test:types` for Next route types and TypeScript.
+
+Keep feature decisions callable without booting a framework. For example, [Follow-up Suggestions](src/plugins/followup-suggestions/apps/chat/suggest-for-turn.ts) receives a claim function. A successful claim gives it one generation operation and one save operation. The [adapter](src/plugins/followup-suggestions/apps/chat/generate-suggestions.ts) binds both to the authorized completion. Test the decision with local functions, then check durable claims and accounting through the real integration.
 
 ## Hosting and observability
 
@@ -235,7 +237,7 @@ native: {
 }
 ```
 
-The agent layout selects the files under `src/agent/` and preserves EVE paths. A sibling `*.native.ts` replaces its matching module only in the native payload. The tool layout selects explicit filenames and creates EVE tool entries. The package publishes `dist/r/eve/<id>.json` in its dedicated EVE namespace. The standalone registry builder puts the native sibling at `public/r/<id>-eve.json` alongside the app item in a single namespace.
+The agent layout selects the files under `src/agent/` and preserves EVE paths. Use the same authored modules in both outputs. An optional plugin declares `nativeTool` with the source address and tool name. Its app variants can observe EVE hooks and contribute `tool-ui.ts`. Removing that plugin leaves the native worker intact. The tool layout selects explicit filenames and creates EVE tool entries. The package publishes `dist/r/eve/<id>.json` in its dedicated EVE namespace. The standalone registry builder puts the native sibling at `public/r/<id>-eve.json` alongside the app item in a single namespace.
 
 The native view excludes renderers, ChatJS descriptors, UI dependencies and ChatJS setup. Its dependency audit allows no inherited application packages or `@/` application imports. Missing declared files, undeclared package imports, and unsupported execution/accounting combinations fail the build. Adding a native declaration requires extending the standalone installer/compiler test; an item without one remains an application-dependent bundle.
 

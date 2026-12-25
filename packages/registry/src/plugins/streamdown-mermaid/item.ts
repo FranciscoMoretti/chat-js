@@ -6,5 +6,6 @@ export default definePluginItem({
   description: "Render Mermaid code fences as diagrams in Markdown responses.",
   dependencies: ["@streamdown/mermaid"],
   boardPreview: "diagram",
+  streamdown: ["mermaid"],
   requiresCapabilities: ["markdown"],
 });

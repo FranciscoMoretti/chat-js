@@ -327,6 +327,7 @@ test("preserves persisted comparison hashes for current-conversation copies", ()
 test("comparisons reject an unavailable project installation", async () => {
   vi.resetModules();
   vi.doMock("@/chatjs/generated/installed", () => ({
+    nativeToolControls: [],
     hasProjectSelection: false,
   }));
   try {

@@ -32,6 +32,10 @@ export const sharedItems = [
   shared("popover-button", ["ui/popover-button.tsx"], {
     registryDependencies: ["button", "popover"],
   }),
+  shared("image-modal", ["shared/artifacts/image-modal.tsx"], {
+    dependencies: ["lucide-react"],
+    registryDependencies: ["dialog", "@chatjs/image-actions"],
+  }),
   shared("image-artifacts", ["shared/artifacts/images.ts"], {
     dependencies: ["zod"],
   }),
@@ -50,7 +54,10 @@ export const sharedItems = [
     { dependencies: ["drizzle-orm"] }
   ),
   shared("electron-protocol", ["shared/chat/electron-protocol.ts"]),
-  shared("generated-files", ["shared/chat/generated-files.ts"]),
+  shared("generated-files", [
+    "shared/chat/generated-files.ts",
+    "shared/chat/generated-key.ts",
+  ]),
   shared(
     "media-generation",
     [

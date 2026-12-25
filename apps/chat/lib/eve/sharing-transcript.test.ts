@@ -13,6 +13,9 @@ vi.mock("@/integrations/chat/server", () => ({
 vi.mock("@/lib/db/branch-visibility", () => ({
   getPublicBranch: mocks.lookup,
 }));
+vi.mock("@/lib/db/published-tool-files", () => ({
+  publishedToolFiles: vi.fn().mockResolvedValue(vi.fn()),
+}));
 vi.mock("@/lib/db/message-display", () => ({
   getEveMessageDisplayReceipts: mocks.receipts,
 }));

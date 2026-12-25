@@ -227,8 +227,14 @@ const editStoredImage = async (principalId = "owner") => {
   );
 };
 it("reads an edit image inside the owner's active conversation", async () => {
+  const lookup = vi.fn(() => "locked-file");
   mocks.access.mockImplementation(
-    async (_owner, _branch, _key, read: () => Promise<Buffer>) => await read()
+    async (
+      _owner,
+      _branch,
+      _key,
+      read: (key: typeof lookup) => Promise<Buffer>
+    ) => await read(lookup)
   );
   mocks.download.mockResolvedValue(new Blob(["stored"]));
   await editStoredImage();
@@ -243,7 +249,11 @@ it("reads an edit image inside the owner's active conversation", async () => {
     "abcdefghijklmnopqrstuvwx.png",
     expect.any(Function)
   );
-  expect(mocks.download).toHaveBeenCalledWith("abcdefghijklmnopqrstuvwx.png");
+  expect(mocks.download).toHaveBeenCalledWith(
+    "abcdefghijklmnopqrstuvwx.png",
+    undefined,
+    lookup
+  );
 });
 it("rejects a changed principal before reading an edit image", async () => {
   await expect(editStoredImage("other")).rejects.toThrow("authority");

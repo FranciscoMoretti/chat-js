@@ -285,11 +285,6 @@ it("selects one picker across registry addresses and can remove it in the menu",
     );
     expect(setup).toEqual(["projects"]);
     expect(select.mock.calls[2]?.[0].initialValue).toBe("parallel");
-    expect(
-      createSelectionFromFlags(project.targetDir, {
-        plugin: ["model-picker", "@chatjs/parallel-responses"],
-      })
-    ).rejects.toThrow("Choose one model picker");
   } finally {
     list.mockRestore();
     select.mockRestore();

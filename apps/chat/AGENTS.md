@@ -7,15 +7,13 @@ These instructions apply to this application directory.
 - Use Next.js App Router, React, the Vercel AI SDK, Tailwind CSS 4, and shadcn/ui.
 - Keep shadcn primitives in `components/ui`; its config is `components.json`.
 - EVE is the only chat runtime. Browser commands enter through `app/api/eve/[...path]/route.ts`; agent hooks and tools live in `agent/`.
-- Keep core tables in `lib/db/schema.ts`; installable plugins own their schema and query modules. Declare plugin schemas in their manifests so `chatjs/generated/installed-database.ts` composes the installed selection.
-- Core routers compose in `trpc/routers/_app.ts`. Plugin `router.ts` files default-export a namespaced tRPC router. Sync registers the entry point from its owned file path.
-- Edit plugin implementations in `packages/registry/src/plugins/<id>/src` or its `apps/chat/` variant, run root `bun dev`, and save to update the installed reference copies automatically. Installed registry files in this reference app are disposable registry-mirror output; local edits are overwritten. Use `bun demo:sync` for one-shot regeneration and `bun demo:check` for verification. Keep framework entrypoints thin.
+- Keep core tables in `lib/db/schema.ts` and core routers in `trpc/routers/_app.ts`. Follow the [plugin schema rules](../docs/reference/plugin-api.mdx#storage-and-installation) and [tRPC workflow](../../.agents/skills/trpc-patterns/SKILL.md) for plugin-owned tables, queries and routers.
+- Keep framework entrypoints thin. Edit [canonical sources](../../packages/registry/DEVELOPMENT.md#sources-and-ownership) for mirrored features. Local edits to installed copies are overwritten.
 
 ## Commands
 
-- Type-check with `bun test:types`; do not use a production build as a type check.
-- Run `bun lint` after TypeScript, React, JSON, or CSS changes.
-- For authenticated browser testing, visit `/api/dev-login` on the discovered local app URL before testing.
+- Run the [repository checks](../../AGENTS.md#repository) for TypeScript, React, JSON and CSS changes. Use `bun format` only when formatting changes are in scope.
+- For authenticated browser checks, follow [local sign-in](../../.agents/skills/dev-auth-bypass/SKILL.md) on the discovered development server.
 
 ## Database changes
 
@@ -53,7 +51,6 @@ These instructions apply to this application directory.
 - Avoid `dangerouslySetInnerHTML`, `eval`, and direct `document.cookie` assignments unless the task explicitly requires and secures them.
 - Use Next.js `Image` instead of raw `img` elements.
 - Keep test assertions inside test cases. Do not commit `.only` or `.skip`.
-- Run `bun lint` to inspect formatting and lint failures, or `bun format` when formatting changes are in scope.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

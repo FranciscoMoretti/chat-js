@@ -20,12 +20,17 @@ import { inspectPluginMounts, mountWarnings } from "./plugin-mounts";
 import { preflight } from "./preflight";
 import { projectConfig } from "./project-imports";
 import { planPluginRegistrations } from "./sync-plugins";
-import { planToolRegistrations, readInstalledTools } from "./sync-tools";
+import {
+  checkNativeTools,
+  planToolRegistrations,
+  readInstalledTools,
+} from "./sync-tools";
 import { assertUiCompatibility } from "./ui-compatibility";
 
 export const planSync = async (cwd: string, app: WebApplicationId) => {
   const plugins = await readInstalledPlugins(cwd);
   const tools = await readInstalledTools(cwd);
+  await checkNativeTools(cwd, plugins, tools);
   await assertUiCompatibility(cwd, [...plugins, ...tools]);
   const files = await planPluginRegistrations(cwd, plugins, { app });
   for (const [file, content] of await planToolRegistrations(cwd, tools)) {

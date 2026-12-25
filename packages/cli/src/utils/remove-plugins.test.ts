@@ -95,8 +95,19 @@ test("removal preserves a shared view used by app code or edited locally", async
   );
   const used = await preview();
   expect(used.files).not.toContain(transcript);
+  expect(used.retainedShared).toContainEqual({
+    file: transcript,
+    modified: false,
+    consumers: ["local.tsx"],
+  });
   await rm(page);
   await writeFile(file, "export const ChatTranscript = () => 'My view';");
+  const edited = await preview();
+  expect(edited.retainedShared).toContainEqual({
+    file: transcript,
+    modified: true,
+    consumers: [],
+  });
   await removePlugins(root, ["sharing"]);
   expect(await readFile(file, "utf-8")).toContain("My view");
 });

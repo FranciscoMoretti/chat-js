@@ -13,7 +13,7 @@ import type { ProjectFiles } from "@chat-js/registry-validation";
 import { renderValidationProject } from "../../registry/scripts/validation-project";
 import { generateInstallation } from "../../registry/scripts/installation-generator";
 import { runNativeShadcn } from "../src/helpers/initialize-shadcn";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { scaffoldNativeProject } from "../src/helpers/native-scaffold";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -141,11 +141,51 @@ export const compareInstallationProjects = async (
     normalize: normalizeFile,
   });
 
+export const verifyStarterSource = async (cwd: string, web: boolean) => {
+  const manifest = parsePackageJson(
+    await Bun.file(path.join(cwd, "package.json")).text()
+  );
+  expect(
+    Object.keys(manifest.scripts ?? {}).filter(
+      (name) => name === "test" || name.startsWith("test:")
+    )
+  ).toEqual(web ? ["test:types"] : []);
+  for (const name of [
+    "vitest",
+    "@playwright/test",
+    "react-test-renderer",
+    "vite-tsconfig-paths",
+  ]) {
+    expect(manifest.devDependencies?.[name]).toBeUndefined();
+  }
+  const unexpected: string[] = [];
+  const inspect = (folder: string) => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      if (entry.name.startsWith(".") || entry.name === "node_modules") {
+        continue;
+      }
+      const file = path.join(folder, entry.name);
+      if (
+        /^(?:tests?|__tests__|fixtures|e2e)$|\.(?:test|spec|e2e|visual|fixture)\.|^(?:playwright|vitest).*\.config\./u.test(
+          entry.name
+        )
+      ) {
+        unexpected.push(path.relative(cwd, file));
+      } else if (entry.isDirectory()) {
+        inspect(file);
+      }
+    }
+  };
+  inspect(cwd);
+  expect(unexpected).toEqual([]);
+};
+
 export const verifyInstallationParity = async (
   cwd: string,
   selection: InstallationSelection,
   name: string
 ): Promise<void> => {
+  await verifyStarterSource(cwd, true);
   const core = await prepareNativeCore(selection);
   const predicted = await renderValidationProject(
     { files: core, primitives: "installed" },

@@ -15,6 +15,7 @@
     "chatjs/plugins/followup-suggestions/followup-schema.ts",
     "chatjs/plugins/followup-suggestions/generate-suggestions.ts",
     "chatjs/plugins/followup-suggestions/router.ts",
+    "chatjs/plugins/followup-suggestions/suggest-for-turn.ts",
     "chatjs/plugins/followup-suggestions/suggestions.tsx",
     "chatjs/plugins/followup-suggestions/use-followups.ts",
     "chatjs/plugins/followup-suggestions/configuration-schema.ts",

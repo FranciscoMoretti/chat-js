@@ -19,6 +19,9 @@ export interface ChatLinks {
 export interface ChatCreatedContext {
   /** Bound to this creation. A manual rename or another accepted suggestion wins. */
   readonly title: {
+    readonly resolveModel: () => Promise<
+      import("@ai-sdk/provider").LanguageModelV4
+    >;
     readonly isPending: () => Promise<boolean>;
     readonly suggest: (value: string) => Promise<boolean>;
   };
@@ -59,7 +62,20 @@ export type ProjectSelection = Required<
 > &
   Pick<ChatServerIntegration, "links">;
 
+/** Sync labels installed callbacks. Application callbacks can be supplied directly. */
+export type ChatRegistration = ChatServerIntegration & {
+  readonly pluginId?: string;
+};
+
 export interface ChatServerIntegration {
+  /** Candidate key only. Chat verifies the branch reference before projection. */
+  publishedToolFile?: (input: {
+    readonly branchId: string;
+    readonly sessionId: string;
+    readonly name: string;
+    readonly callId: string;
+    readonly output: unknown;
+  }) => string | undefined;
   /** Runs under the owner lock, before reservation/replay. Throw CreationConflictError for a retired operation. */
   readonly resolveCreationChatId?: (
     tx: Readonly<Pick<typeof db, "select">>,

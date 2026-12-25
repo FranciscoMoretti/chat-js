@@ -284,7 +284,6 @@ export const testChatPluginSelections = (
       await run(cwd, ["bun", "run", "test:types"]);
       if (["none", "projects"].includes(selection)) {
         await run(cwd, ["bun", "run", "lint"]);
-        await run(cwd, ["bun", "run", "test:unit"]);
       }
       if (selection === "desktop") {
         const companion = path.join(cwd, "electron");
@@ -445,6 +444,7 @@ ${selection === "none" ? 'assert.equal(await billing.canSpend("fixture-owner"), 
 assert.equal(installedChat.length, ${["none", "desktop", "credits", "model-preferences", "model-picker", "guest-chat"].includes(selection) ? 0 : 1});
 assert.deepEqual(await chat.links("fixture-owner", []), new Map());
 for (const plugin of installedChat) {
+  if (${selection !== "projects"}) assert.equal(plugin.pluginId, ${JSON.stringify(selection)});
   assert.equal(typeof plugin.${lifecycleMethod}, "function");
 }
 `

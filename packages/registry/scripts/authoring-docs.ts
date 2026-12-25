@@ -156,6 +156,7 @@ blocks.set("GatewayProvider", contract.getText(runtime));
 
 const stale: string[] = [];
 const purposes: Record<PluginEntry, string> = {
+  "tool-ui.ts": "Renderer and composer for a declared native EVE tool",
   "app-ui.ts": "Typed app slots",
   "layout-ui.ts": "Global layout slots",
   "router.ts": "tRPC router from `createTRPCRouter`",

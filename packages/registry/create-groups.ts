@@ -32,6 +32,7 @@ const appPluginGroups = [
     title: "Files & connections",
     ids: [
       "attachment-uploads",
+      "research-reports",
       "image-viewer",
       "image-gallery",
       "video-viewer",

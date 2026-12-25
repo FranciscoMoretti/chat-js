@@ -1,3 +1,4 @@
+import type { ResolveToolFile } from "./shared-messages";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 import { readConversationSnapshot } from "./conversation-snapshot";
 import {
@@ -17,7 +18,8 @@ export const readCompletedEveCopyTranscript = async (
     readonly deliveryId: string | null;
   }[],
   receipts: readonly EveMessageDisplayReceipt[],
-  beforeMessageId?: string
+  beforeMessageId?: string,
+  resolveFile?: ResolveToolFile
 ): Promise<ReturnType<typeof prepareEveCopyTranscript>> => {
   if (
     dispatches.some(
@@ -43,5 +45,10 @@ export const readCompletedEveCopyTranscript = async (
   if (dispatches.some((entry) => !observed.has(entry.deliveryId ?? ""))) {
     throw new EveCopyNotReadyError();
   }
-  return prepareEveCopyTranscript(snapshot.events, receipts, beforeMessageId);
+  return prepareEveCopyTranscript(
+    snapshot.events,
+    receipts,
+    beforeMessageId,
+    resolveFile
+  );
 };

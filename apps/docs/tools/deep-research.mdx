@@ -7,10 +7,10 @@ description: "Install Deep Research, configure its tools, and set up file storag
 
 Deep Research lets your agent investigate a question, gather evidence from available sources and write a Markdown report with citations. The agent can ask for clarification before it starts.
 
-In Create, find Deep Research under **Agent → Extensions** with **Source: ChatJS**. In Chat, the integration shows progress and publishes a downloadable report for signed-in users when file storage is configured.
+In Create, choose **Agent → Extensions → Deep Research**. Select **Research reports** under **App → Plugins** if you also want Chat downloads or Board replies. The Research preset selects the workflow. You can install both parts in an existing Chat app with the CLI.
 
 ```bash
-bunx chat-js@beta add deep-research
+bunx chat-js@beta add deep-research research-reports
 ```
 
 For an EVE-only installation, use the native item from your deployed registry:
@@ -19,7 +19,7 @@ For an EVE-only installation, use the native item from your deployed registry:
 eve add https://your-registry.example/r/eve/deep-research.json
 ```
 
-Replace the example URL with your registry endpoint. The registry build emits `dist/r/eve/deep-research.json` and its catalog. Deploy that output or publish a package containing it before using a remote URL. This distribution includes only native agent files and EVE/Zod dependencies. Use the ChatJS command above when you also want its progress renderer.
+Replace the example URL with your registry endpoint. The registry build emits `dist/r/eve/deep-research.json`. This item contains the agent files and their EVE and Zod dependencies.
 
 The bundle installs its workflow under `agent/tools/deepResearch.ts` and supporting files under `agent/lib/research/`. It is a source-file integration, not a separately mounted extension package.
 
@@ -46,12 +46,22 @@ The supervisor may choose up to `max_concurrent_research_units` topics per decis
 
 The calling agent supplies `request`: the full task, relevant conversation context, scope, and any input sandbox paths. Research does not fetch a ChatJS conversation or assume a web account. If clarification is needed, it returns questions for the calling agent to ask.
 
-The workflow writes a brief, cited source findings, compressed notes, and a final Markdown report under `research/run-<encoded-call-id>/`. Later phases read those files. Native copies share the parent sandbox, so they can use its existing files and installed capabilities.
+The workflow saves the brief, findings and compressed notes under `research/run-<encoded-call-id>/`. It writes the final Markdown file to `reports/run-<encoded-call-id>/report.md` in the shared sandbox.
 
 Each invocation uses its own directory. Whole-file writes can be retried without appending duplicate content. Intermediate files follow EVE's sandbox lifecycle; if they disappear, research fails explicitly instead of silently omitting evidence.
 
 ## Delivery and presentation
 
-Every final result includes a report title and sandbox path. In signed-in ChatJS, the workflow also publishes a Markdown download to the current conversation when file storage is configured. You can download the report after reloading the conversation.
+The workflow returns a title, call ID and sandbox path. The optional `research-reports` plugin observes a requested call and its completion. It checks the destination again before reading the exact report path and rejects empty reports or reports over 72,000 characters.
 
-Standalone EVE and other channels can use their native file delivery capabilities. When no delivery capability is available, the report remains in the sandbox. Published downloads remain unchanged when later research or sandbox edits create new files.
+- **Chat** shows progress and saves a file when the original account is still authorized and file storage is configured. The renderer looks up the file for the active branch and call. Each download checks access again. A saved tool result alone cannot grant access.
+- **Board** publishes Markdown replies to the original authenticated thread. Replaying a partial delivery reuses the same message IDs.
+- **Standalone EVE** leaves delivery to the channel. A caller can request a separate copy explicitly.
+
+In Chat, inherited messages use the original branch for downloads. Shared and copied transcripts can include a published file only when the source branch still references it. The file endpoint checks access on every request. A workspace path alone cannot be downloaded.
+
+Progress and clarification events do not trigger publication. With storage disabled, Chat keeps the report in the workspace. A changed identity, destination, call ID or path prevents delivery. The worker logs a rejection without revealing the authorization details.
+
+The worker distinguishes missing or oversized files from unexpected publication failures. Both leave the original result intact. A successful Board handoff can still have replies pending. Delivery never starts another research run. Check the sandbox before starting a new run. Its files follow the sandbox lifetime.
+
+Remove the enhancement with `bunx chat-js@beta remove research-reports`. EVE can still run the workflow. Reinstall with `bunx chat-js@beta add research-reports` to display previously published files you still own. Reinstalling does not republish past calls.

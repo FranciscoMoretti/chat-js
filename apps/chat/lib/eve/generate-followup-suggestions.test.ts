@@ -1,101 +1,59 @@
-import { beforeEach, expect, it, vi } from "vitest";
-import { generateEveFollowupSuggestions } from "@/chatjs/plugins/followup-suggestions/generate-suggestions";
+import { expect, it, vi } from "vitest";
+import { suggestForTurn } from "@/chatjs/plugins/followup-suggestions/suggest-for-turn";
 
-const mocks = vi.hoisted(() => ({
-  feature: { default: "mock", enabled: true },
-  generate: vi.fn(),
-  account: vi.fn(),
-  logError: vi.fn(),
-  claim: vi.fn(),
-  finishSuggestions: vi.fn(),
-}));
-vi.mock("@/chatjs/plugins/followup-suggestions/followup-queries", () => ({
-  claimEveFollowup: mocks.claim,
-  finishEveFollowup: mocks.finishSuggestions,
-}));
-vi.mock("ai", () => ({
-  Output: { object: vi.fn() },
-  generateText: mocks.generate,
-}));
-vi.mock("./model-accounting", () => ({ resolveMeteredModel: mocks.account }));
-vi.mock("../logger", () => ({
-  createModuleLogger: () => ({ error: mocks.logError }),
-}));
-vi.mock("../agent-config", () => ({
-  agentConfig: { tools: { followupSuggestions: mocks.feature } },
-}));
 const exchange = {
   assistant: "Rain is liquid precipitation.",
   user: "What is rain?",
-};
-const scope = {
-  ownerId: "owner",
-  sessionId: "session",
-  turnId: "turn",
-  eventId: "completion",
 };
 const suggestions = [
   "How do clouds form?",
   "Why do raindrops fall?",
   "How is rainfall measured?",
 ];
-beforeEach(() => {
-  vi.clearAllMocks();
-  mocks.claim.mockResolvedValue("chat");
-  mocks.finishSuggestions.mockResolvedValue(null);
-  mocks.feature.enabled = true;
-  mocks.account.mockResolvedValue({ model: "accounted", modelOptions: {} });
-});
-it("persists suggestions under the exact completion and uses owned accounting", async () => {
-  mocks.generate.mockResolvedValue({ output: { suggestions } });
-  await generateEveFollowupSuggestions(exchange, scope);
-  expect(mocks.finishSuggestions).toHaveBeenCalledWith(
-    "owner",
-    "chat",
-    "completion",
-    suggestions
-  );
-  expect(mocks.account).toHaveBeenCalledWith("mock", scope);
-  expect(mocks.generate).toHaveBeenCalledWith(
-    expect.objectContaining({ model: "accounted", maxRetries: 0 })
-  );
-});
-it("reports auxiliary failure without failing the answer or logging provider details", async () => {
-  mocks.generate.mockRejectedValue(new Error("Provider unavailable"));
-  await generateEveFollowupSuggestions(exchange, scope);
-  expect(mocks.logError).toHaveBeenCalledWith(
-    {
-      errorType: "Error",
-      sessionId: "session",
-      turnId: "turn",
-      eventId: "completion",
-    },
-    "Follow-up generation or storage failed"
-  );
-});
-it("does not call a provider when disabled, empty, or accounting binding fails", async () => {
-  mocks.feature.enabled = false;
-  await generateEveFollowupSuggestions(exchange, scope);
-  mocks.feature.enabled = true;
-  await generateEveFollowupSuggestions({ ...exchange, assistant: "" }, scope);
-  mocks.account.mockImplementation(() => {
-    throw new Error("unprepared");
-  });
-  await generateEveFollowupSuggestions(exchange, scope);
-  expect(mocks.generate).not.toHaveBeenCalled();
+
+const fixture = () => {
+  const generate = vi
+    .fn<() => Promise<readonly string[]>>()
+    .mockResolvedValue(suggestions);
+  const save = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  const claim = vi
+    .fn<
+      () => Promise<{ generate: typeof generate; save: typeof save } | null>
+    >()
+    .mockResolvedValue({ generate, save });
+  return { claim, generate, save, enabled: true };
+};
+
+it("uses only the operations bound to the claimed completion", async () => {
+  const turn = fixture();
+  await suggestForTurn(exchange, turn);
+  expect(turn.generate).toHaveBeenCalledExactlyOnceWith(exchange);
+  expect(turn.save).toHaveBeenCalledExactlyOnceWith(suggestions);
 });
 
-it("does not generate again after a durable claim, including an interrupted attempt", async () => {
-  mocks.claim.mockResolvedValueOnce(null);
-  await generateEveFollowupSuggestions(exchange, scope);
-  expect(mocks.account).not.toHaveBeenCalled();
-  expect(mocks.generate).not.toHaveBeenCalled();
+it("skips disabled and blank completions before claiming", async () => {
+  const turn = fixture();
+  await suggestForTurn(exchange, { ...turn, enabled: false });
+  await suggestForTurn({ ...exchange, assistant: "  " }, turn);
+  expect(turn.claim).not.toHaveBeenCalled();
 });
 
-it("does not make a paid call when the durable claim cannot be written", async () => {
-  mocks.claim.mockRejectedValueOnce(new Error("database unavailable"));
-  await generateEveFollowupSuggestions(exchange, scope);
-  expect(mocks.account).not.toHaveBeenCalled();
-  expect(mocks.generate).not.toHaveBeenCalled();
-  expect(mocks.logError).toHaveBeenCalledOnce();
+it("never generates after an interrupted or duplicate claim", async () => {
+  const turn = fixture();
+  turn.claim.mockResolvedValue(null);
+  await suggestForTurn(exchange, turn);
+  expect(turn.generate).not.toHaveBeenCalled();
 });
+
+it.each(["claim", "generate", "save"] as const)(
+  "leaves %s failure to the optional hook without retries",
+  async (stage) => {
+    const turn = fixture();
+    const error = new Error("unavailable");
+    turn[stage].mockRejectedValue(error);
+    await expect(suggestForTurn(exchange, turn)).rejects.toBe(error);
+    expect(turn.claim).toHaveBeenCalledOnce();
+    expect(turn.generate).toHaveBeenCalledTimes(stage === "claim" ? 0 : 1);
+    expect(turn.save).toHaveBeenCalledTimes(stage === "save" ? 1 : 0);
+  }
+);

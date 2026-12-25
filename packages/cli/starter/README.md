@@ -35,4 +35,4 @@ Move and restyle the UI freely. Keep the typed mounts from `integrations/chat/sl
 
 Installed source lives in `chatjs/plugins/` and `chatjs/tools/`. Shared source arrives with the features that use it. Review your local changes with `chat-js status`. Run `chat-js sync` after changing plugin entry files. Edit the source or mounts directly and leave `chatjs/generated/` to the CLI.
 
-Run `bun run test:types`, `bun run test:unit` and `bun run lint` before deploying. See [scheduled cleanup](./docs/cleanup.md) for maintenance.
+Run `bun run test:types` and `bun run lint` before deploying. See [scheduled cleanup](./docs/cleanup.md) for maintenance.

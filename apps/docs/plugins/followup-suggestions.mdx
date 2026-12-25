@@ -41,6 +41,8 @@ Edit `chatjs/plugins/followup-suggestions/board-suggestions.tsx` to change the `
 
 You see suggestions below the last editable assistant message after generation finishes. They use your configured model provider and incur an auxiliary model call. Generation failures leave the completed answer usable.
 
+Chat claims each completed turn before resolving a metered model. A duplicate event or an interrupted attempt cannot start a second paid call for the same completion. The save checks ownership again. If the model or storage fails, Chat leaves the answer in place.
+
 Guest and background sessions do not generate suggestions. A new, failed, or cancelled turn does not reuse an earlier turn's suggestions. Suggested text becomes a user message only when selected.
 
 ## Options

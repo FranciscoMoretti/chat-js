@@ -52,16 +52,16 @@ const sharedSource = /^chatjs\/(?:ui|shared)\/.+\.tsx?$/u;
 
 // Only retire unchanged registry files whose last importer is being removed.
 // A local use, a retained schema or another feature keeps its whole dependency chain.
-const unusedSharedSources = async (
+const planSharedSources = async (
   cwd: string,
   receipt: Readonly<Record<string, string>>,
   retiring: readonly string[]
-): Promise<string[]> => {
+) => {
   const tracked = Object.keys(receipt).filter((file) =>
     sharedSource.test(file)
   );
   if (tracked.length === 0) {
-    return [];
+    return { unused: [], retained: [] };
   }
   await preflight(cwd, tracked);
   const hashes = await sourceHashes(cwd, tracked);
@@ -69,23 +69,38 @@ const unusedSharedSources = async (
     hashes.flatMap(([file, digest]) => (digest === receipt[file] ? [file] : []))
   );
   const importers = new Map<string, Set<string>>();
-  for (const { file, target } of await findSourceReferences(cwd, unchanged)) {
+  const present = new Set(
+    hashes.flatMap(([file, digest]) => (digest === null ? [] : [file]))
+  );
+  for (const { file, target } of await findSourceReferences(cwd, present)) {
     const consumers = importers.get(target) ?? new Set<string>();
     consumers.add(file);
     importers.set(target, consumers);
   }
   const removed = new Set(retiring);
-  const unused: string[] = [];
+  const touched = new Set<string>();
   // Files with no known importers, including separately installed items, stay put.
   for (const file of removed) {
     for (const [target, consumers] of importers) {
-      if (consumers.delete(file) && consumers.size === 0) {
-        removed.add(target);
-        unused.push(target);
+      if (consumers.delete(file)) {
+        touched.add(target);
+        if (consumers.size === 0 && unchanged.has(target)) {
+          removed.add(target);
+        }
       }
     }
   }
-  return unused;
+  const affected = [...touched].toSorted();
+  return {
+    unused: affected.filter((file) => removed.has(file)),
+    retained: affected
+      .filter((file) => !removed.has(file))
+      .map((file) => ({
+        file,
+        modified: !unchanged.has(file),
+        consumers: [...(importers.get(file) ?? [])].toSorted(),
+      })),
+  };
 };
 
 export const planPluginRemoval = async (
@@ -140,7 +155,11 @@ export const planPluginRemoval = async (
   }
   const receipt = await readReceipt(cwd);
   const retiringFiles = [...candidates].filter((file) => !preserved.has(file));
-  const shared = await unusedSharedSources(cwd, receipt, retiringFiles);
+  const { unused: shared, retained: retainedShared } = await planSharedSources(
+    cwd,
+    receipt,
+    retiringFiles
+  );
   for (const file of shared) {
     candidates.add(file);
   }
@@ -194,6 +213,7 @@ export const planPluginRemoval = async (
   }
   return {
     ids: [...selected],
+    retainedShared,
     activation: retiring.map((plugin) => ({
       id: plugin.id,
       ...installationActivation(plugin, plugin.files),

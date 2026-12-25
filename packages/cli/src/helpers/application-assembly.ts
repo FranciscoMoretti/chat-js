@@ -42,11 +42,7 @@ export type Assembly<Id extends ApplicationId> = (Id extends WebApplicationId
     paths: (cwd: string) => Promise<string[]>;
     validate: (paths: ReadonlySet<string>) => void;
   };
-  prepareWorker?: (
-    input: Stage,
-    selected: readonly string[],
-    reportTools: readonly string[]
-  ) => Promise<void>;
+  prepareWorker?: (input: Stage, selected: readonly string[]) => Promise<void>;
 };
 
 export const assemblies: { [Id in ApplicationId]: Assembly<Id> } = installers;
@@ -120,8 +116,7 @@ export const prepareWorker = async (
   );
   await assembly.prepareWorker?.(
     { cwd, selection, recipe },
-    capabilities.selected,
-    plan.reportTools
+    capabilities.selected
   );
   await installProjectChannels(
     cwd,

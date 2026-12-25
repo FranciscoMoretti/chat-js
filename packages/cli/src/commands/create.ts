@@ -68,7 +68,7 @@ import { resolveGateway } from "#cli/registry/gateways";
 import { runCommand } from "#cli/utils/run-command";
 import { spinner } from "#cli/utils/spinner";
 import { syncPlugins } from "#cli/utils/sync-plugins";
-import { syncTools } from "#cli/utils/sync-tools";
+import { checkWorkerFiles, syncTools } from "#cli/utils/sync-tools";
 import { z } from "zod";
 
 const resolveCreateTarget = (
@@ -615,6 +615,14 @@ const createProject = async (
       }
       await writeProjectHosting(stage, plan.selection);
       const eve = await installWorker(stage, plan, recipe);
+      if (webSetup) {
+        await checkWorkerFiles(
+          stage,
+          webSetup.plan.targetPlugins.flatMap(({ nativeTool }) =>
+            nativeTool ? [nativeTool] : []
+          )
+        );
+      }
       if (recipe && webSetup) {
         const lockfile = recipe.native.find((file) => file.path === "bun.lock");
         if (!lockfile) {

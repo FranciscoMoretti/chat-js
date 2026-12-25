@@ -1,3 +1,4 @@
+import { publishedToolFiles } from "@/lib/db/published-tool-files";
 import { chat } from "@/integrations/chat/server";
 import { getPublicBranch } from "../db/branch-visibility";
 import { getEveMessageDisplayReceipts } from "../db/message-display";
@@ -16,6 +17,7 @@ export const readSharedTranscript = async (id: string, timeoutMs: number) => {
     timeoutMs,
   });
   const receipts = await getEveMessageDisplayReceipts(ownerId, sessionId);
+  const resolveFile = await publishedToolFiles(ownerId, id, sessionId);
   const current = await getPublicBranch(id, chat.publicReadFilter());
   if (
     !current ||
@@ -29,6 +31,6 @@ export const readSharedTranscript = async (id: string, timeoutMs: number) => {
     ownerId,
     title: current.title,
     firstMessage: current.firstMessage,
-    messages: sharedEveMessages(snapshot.events, receipts),
+    messages: sharedEveMessages(snapshot.events, receipts, resolveFile),
   };
 };

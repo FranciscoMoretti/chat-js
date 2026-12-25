@@ -28,7 +28,6 @@ const boardToolFiles = [
   "edit_file",
   "end_turn",
   "github_issue",
-  "read_fixture_policy",
   "setup_steps",
 ].map((id) => `agent/tools/${id}.ts`);
 const toolFiles = ["agent/tools/deepResearch.ts", "agent/tools/otherTool.ts"];

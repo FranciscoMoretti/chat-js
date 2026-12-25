@@ -16,7 +16,11 @@ const MULTIPART_UPLOAD_LIMIT_BYTES = MAX_UPLOAD_KIB * BYTES_PER_KIB;
 const MULTIPART_REQUEST_OVERHEAD_BYTES = 11;
 const EXPECTED_MULTIPART_CHUNK_COUNT = 2;
 
-const mocks = vi.hoisted(() => ({ register: vi.fn(), upload: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  register: vi.fn(),
+  upload: vi.fn(),
+  lookup: (id: string) => `owned/${id}`,
+}));
 vi.mock("next/headers", () => ({ headers: (): Headers => new Headers() }));
 
 vi.mock("@/lib/auth", () => ({
@@ -35,8 +39,8 @@ vi.mock("@/lib/db/eve-files", () => ({
   writeEveUpload: async (
     _owner: string,
     _key: string,
-    write: () => Promise<unknown>
-  ): Promise<unknown> => await write(),
+    write: (lookup: typeof mocks.lookup) => Promise<unknown>
+  ): Promise<unknown> => await write(mocks.lookup),
 }));
 
 vi.mock("@/lib/file-storage", () => ({
@@ -99,7 +103,8 @@ test("waits for durable ownership before starting storage I/O", async () => {
     key,
     "fixture.png",
     expect.any(ArrayBuffer),
-    "image/png"
+    "image/png",
+    { lookup: mocks.lookup }
   );
 });
 
@@ -112,7 +117,8 @@ test("retains the reserved identity after an uncertain storage failure", async (
     key,
     "fixture.png",
     expect.any(ArrayBuffer),
-    "image/png"
+    "image/png",
+    { lookup: mocks.lookup }
   );
 });
 

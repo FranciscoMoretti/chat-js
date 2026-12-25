@@ -27,7 +27,7 @@ Before publishing, follow [Building and Testing](registry-testing.md) to check b
 Standard EVE integrations can publish shadcn JSON directly. For a ChatJS tool that also needs a native distribution, use the `native` option in `item.ts`. The build produces `dist/r/eve/` from the same source, excluding UI and app dependencies.
 
 - `layout: "tool"` selects filenames relative to `chatjs/tools/<id>/`, including `tool.ts`. The native distribution installs them under `agent/lib/chatjs/<id>/` and adds default-export entry points under `agent/tools/`.
-- `layout: "agent"` discovers files under `src/agent/` and preserves their EVE paths. A `.native.ts` sibling replaces the app module in this output.
+- `layout: "agent"` discovers files under `src/agent/` and preserves their EVE paths. Keep one workflow implementation. Put app delivery and presentation in an optional plugin that declares `nativeTool`.
 
 Declare every runtime npm dependency, including EVE. The publication audit rejects ChatJS alias imports and undeclared packages. Renderer files stay in the normal ChatJS distribution. Verify the native item with the actual EVE installer, discovery and compiler before publishing it.
 

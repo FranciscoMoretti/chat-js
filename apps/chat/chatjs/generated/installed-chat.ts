@@ -5,16 +5,19 @@ import feedbackChat from "@/chatjs/plugins/feedback/conversation/lifecycle";
 import followupSuggestionsChat from "@/chatjs/plugins/followup-suggestions/conversation/lifecycle";
 import imageGalleryChat from "@/chatjs/plugins/image-gallery/conversation/lifecycle";
 import parallelResponsesChat from "@/chatjs/plugins/parallel-responses/conversation/lifecycle";
+import researchReportsChat from "@/chatjs/plugins/research-reports/conversation/lifecycle";
 import searchChat from "@/chatjs/plugins/search/conversation/lifecycle";
 import sharingChat from "@/chatjs/plugins/sharing/conversation/lifecycle";
 import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
-export const installedChat: readonly ChatServerIntegration[] = [
+type Registration = ChatServerIntegration & { readonly pluginId?: string };
+export const installedChat: readonly Registration[] = [
   ...installedProjects,
-  aiTitlesChat,
-  feedbackChat,
-  followupSuggestionsChat,
-  imageGalleryChat,
-  parallelResponsesChat,
-  searchChat,
-  sharingChat,
+  { ...aiTitlesChat, pluginId: "ai-titles" },
+  { ...feedbackChat, pluginId: "feedback" },
+  { ...followupSuggestionsChat, pluginId: "followup-suggestions" },
+  { ...imageGalleryChat, pluginId: "image-gallery" },
+  { ...parallelResponsesChat, pluginId: "parallel-responses" },
+  { ...researchReportsChat, pluginId: "research-reports" },
+  { ...searchChat, pluginId: "search" },
+  { ...sharingChat, pluginId: "sharing" },
 ];

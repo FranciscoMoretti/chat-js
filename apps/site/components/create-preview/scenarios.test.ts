@@ -1,9 +1,10 @@
+import { previewTools } from "./preview-tools";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   researchInput,
   researchOutput,
-} from "../../../chat/chatjs/tools/deep-research/schemas";
+} from "../../../chat/chatjs/plugins/research-reports/schemas";
 import {
   generateImageInput,
   generateImageResult,
@@ -106,4 +107,19 @@ void test("duplicate replies keep separate continuations from an empty chat", ()
       ["preview-user-0", `preview-user-${id}`]
     );
   }
+});
+
+void test("the native research workflow only adds controls with its own UI", () => {
+  const native = { tools: [], plugins: [], eve: ["@chatjs/deep-research"] };
+  const plugins = ["research-reports"];
+  assert.deepEqual([...previewTools(native)], []);
+  assert.deepEqual([...previewTools({ ...native, plugins })], ["deepResearch"]);
+  assert.deepEqual(
+    [...previewTools({ ...native, plugins, eve: ["@other/deep-research"] })],
+    []
+  );
+  assert.deepEqual(
+    [...previewTools({ tools: ["deep-research"], plugins: [] })],
+    []
+  );
 });

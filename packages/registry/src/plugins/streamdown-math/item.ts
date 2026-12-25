@@ -6,5 +6,6 @@ export default definePluginItem({
   description: "Typeset LaTeX equations in Markdown responses with KaTeX.",
   dependencies: ["@streamdown/math", "katex"],
   boardPreview: "math",
+  streamdown: ["math"],
   requiresCapabilities: ["markdown"],
 });

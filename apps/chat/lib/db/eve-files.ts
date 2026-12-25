@@ -7,6 +7,21 @@ import { isFileStorageKey } from "@/lib/file-url";
 import { db } from "./client";
 import { eveConversation, eveFileReference, eveStoredFile } from "./schema";
 
+// The locked query already read the registered storage identity. Opening
+// another pooled connection here can deadlock even with just one upload.
+type StorageLookup = (fileId: string) => string;
+const lockedFile =
+  (file: {
+    readonly key: string;
+    readonly storageKey: string;
+  }): StorageLookup =>
+  (id) => {
+    if (id !== file.key) {
+      throw new Error("File outside the locked scope.");
+    }
+    return file.storageKey;
+  };
+
 const FIRST_ROW_INDEX = 0;
 const SINGLE_ROW_LIMIT = 1;
 const MAXIMUM_ATTACHMENT_REFERENCES = 16;
@@ -94,18 +109,18 @@ const reserveEveUpload = async (
  * Serialize admitted storage writes with orphan cleanup and reference creation.
  * @param {string} ownerId - Owner whose family lock protects the write.
  * @param {string} key - Active upload reservation to recheck under the lock.
- * @param {() => Promise<Result>} write - Storage operation admitted after ownership validation.
+ * @param {(lookup: StorageLookup) => Promise<Result>} write - Storage operation admitted after ownership validation.
  * @returns {Promise<Result>} The storage operation result after the transaction completes.
  */
 const writeEveUpload = async <Result>(
   ownerId: string,
   key: string,
-  write: () => Promise<Result>
+  write: (lookup: StorageLookup) => Promise<Result>
 ): Promise<Result> =>
   await db.transaction(async (tx: FileLockTransaction) => {
     await lockEveFamilies(tx, [ownerId]);
     const fileRows = await tx
-      .select({ key: eveStoredFile.key })
+      .select({ key: eveStoredFile.key, storageKey: eveStoredFile.storageKey })
       .from(eveStoredFile)
       .where(
         and(
@@ -118,7 +133,7 @@ const writeEveUpload = async <Result>(
     if (!file) {
       throw new Error("Upload reservation is unavailable.");
     }
-    return await write();
+    return await write(lockedFile(file));
   });
 
 /**
@@ -301,19 +316,22 @@ const reserveEveGeneratedFile = async (
  * @param {string} ownerId - Owner whose family lock protects file access.
  * @param {string} branchId - Bound conversation whose file reference is rechecked.
  * @param {string} key - Active conversation file reference to validate.
- * @param {() => Promise<Result>} access - Storage operation admitted while the deletion fence is locked.
+ * @param {(lookup: StorageLookup) => Promise<Result>} access - Storage operation admitted while the deletion fence is locked.
  * @returns {Promise<Result>} The storage operation result after the transaction completes.
  */
 const withEveConversationFile = async <Result>(
   ownerId: string,
   branchId: string,
   key: string,
-  access: () => Promise<Result>
+  access: (lookup: StorageLookup) => Promise<Result>
 ): Promise<Result> =>
   await db.transaction(async (tx: FileLockTransaction) => {
     await lockEveFamilies(tx, [ownerId]);
     const referenceRows = await tx
-      .select({ key: eveFileReference.key })
+      .select({
+        key: eveFileReference.key,
+        storageKey: eveStoredFile.storageKey,
+      })
       .from(eveFileReference)
       .innerJoin(eveStoredFile, eq(eveStoredFile.key, eveFileReference.key))
       .innerJoin(
@@ -335,7 +353,7 @@ const withEveConversationFile = async <Result>(
     if (!reference) {
       throw new Error("File is unavailable in this conversation.");
     }
-    return await access();
+    return await access(lockedFile(reference));
   });
 
 export {

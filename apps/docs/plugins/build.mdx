@@ -285,6 +285,33 @@ Run `chat-js sync` after a direct shadcn installation. Sync validates descriptor
 
 `chat-js add` and `sync` update generated installed-plugin lists. They preserve plugin component edits and application JSX. Move slots or add local components in the layout to change placement. Within a slot, contributions follow the installed list and declaration order.
 
+## Test an operation in isolation
+
+Pass the operation only the values and functions it uses. In Chat, [AI Titles](/plugins/ai-titles) needs the message and the title operations from `ChatCreatedContext`. You can test the decision to skip a renamed conversation with a plain object. This example runs in a Chat project with AI Titles installed.
+
+```ts
+import { suggestTitle } from "@/chatjs/plugins/ai-titles/generate-title";
+
+await suggestTitle({
+  message: "What is rain?",
+  title: {
+    async isPending() {
+      return false;
+    },
+    async resolveModel() {
+      throw new Error("Unexpected model call");
+    },
+    async suggest() {
+      throw new Error("Unexpected rename");
+    },
+  },
+});
+```
+
+[Follow-up Suggestions](/plugins/followup-suggestions) takes a different approach. Its Chat operation calls `claim()` before generating. Return `null` to simulate a duplicate event or return `generate` and `save` functions to test one attempt. These helpers belong to the individual plugins. Use the [application APIs](/reference/application-apis) to bind your own operations.
+
+Keep tests and fixtures in your authoring project. The registry builder omits test files and fixture directories. Exercise ownership changes, concurrent writes, billing and replay with the installed app and a database. A fake can verify call order but cannot prove those guarantees.
+
 ## Verification checklist
 
 1. Generate an empty project outside the monorepo. Confirm it runs without the optional source or dependencies.

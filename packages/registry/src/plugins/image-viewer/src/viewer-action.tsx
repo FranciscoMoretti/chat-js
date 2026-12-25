@@ -3,7 +3,7 @@
 import { ExpandIcon } from "lucide-react";
 import type { FileViewerProps } from "@/integrations/files/slots";
 import { ViewerAction } from "@/chatjs/ui/viewer-action";
-import { ImageModal } from "./image-modal";
+import { ImageModal } from "@/chatjs/shared/artifacts/image-modal";
 
 export const ImageViewerAction = ({ file, ...trigger }: FileViewerProps) => {
   if (!file.mediaType.startsWith("image/")) {

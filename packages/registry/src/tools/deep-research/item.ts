@@ -7,14 +7,10 @@ export default defineToolItem({
     format: "report",
     executionIdentities: ["user", "service"],
   },
-  title: "Deep research",
+  title: "Deep Research",
   description:
-    "Research with installed EVE capabilities; produces a sandbox report. ChatJS adds optional progress UI.",
-  dependencies: ["lucide-react"],
-  registryDependencies: [
-    "@chatjs/generated-files",
-    "@chatjs/file-artifact-card",
-  ],
+    "Research a topic and save a Markdown report in the agent workspace.",
+  dependencies: ["eve", "zod"],
   agentCategory: "extension",
   requiresChatJS: false,
   native: {
@@ -24,12 +20,6 @@ export default defineToolItem({
   tools: [
     {
       accounting: "none",
-      composer: {
-        icon: "Telescope",
-        name: "Deep Research",
-        shortName: "Research",
-      },
-      rendererExport: "DeepResearchRenderer",
       toolExport: "deepResearch",
       workflow: true,
     },

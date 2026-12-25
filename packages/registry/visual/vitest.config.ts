@@ -158,6 +158,7 @@ export default defineConfig({
     include: [
       "src/tools/*/src/renderer.visual.tsx",
       "src/plugins/*/src/*.visual.tsx",
+      "src/plugins/*/apps/*/*.visual.tsx",
       "visual/*.browser.test.tsx",
       "../../apps/chat/tests/visual/*.browser.tsx",
     ],

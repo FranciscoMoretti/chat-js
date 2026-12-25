@@ -156,7 +156,7 @@ const ChatPreview = () => {
     setStatus("ready");
   }
 
-  const availableTools = previewTools(installation.tools ?? []);
+  const availableTools = previewTools(installation);
 
   const galleryEnabled = installation.plugins.includes("image-gallery");
   const uploads = installation.plugins.includes("attachment-uploads");
