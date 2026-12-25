@@ -1,4 +1,5 @@
-import { projectsDefinition } from "../../../registry/src/plugins/projects/manifest";
+import { pluginFixture } from "../../../registry/test/plugin";
+
 import { linkWorkspaceDependencies } from "../../test/link-workspace-dependencies";
 import { rejects } from "node:assert/strict";
 import { z } from "zod";
@@ -14,10 +15,13 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { mcpDefinition } from "../../../registry/src/plugins/mcp/manifest";
+
 import { generateBaseline } from "./generate-baseline";
 import { planDatabaseSchemas } from "./sync-database";
 import { runCommand } from "./run-command";
+
+const projectsDefinition = pluginFixture("projects").meta.chatjs;
+const mcpDefinition = pluginFixture("mcp").meta.chatjs;
 
 const roots: string[] = [];
 const demo = path.resolve(import.meta.dir, "../../../../apps/chat");
@@ -99,8 +103,8 @@ test("offline baseline omits uninstalled schemas and adding MCP extends the same
   ).toHaveLength(1);
 
   await cp(
-    path.join(demo, "chatjs/plugins/mcp/db"),
-    path.join(root, "chatjs/plugins/mcp/db"),
+    path.join(demo, "chatjs/plugins/mcp/database"),
+    path.join(root, "chatjs/plugins/mcp/database"),
     { recursive: true }
   );
   await cp(
@@ -129,8 +133,8 @@ test("offline baseline omits uninstalled schemas and adding MCP extends the same
   expect(next).not.toContain("DROP");
   await rejects(generateBaseline(root, "bun"), /existing migration history/u);
   await cp(
-    path.join(demo, "chatjs/plugins/projects/db"),
-    path.join(root, "chatjs/plugins/projects/db"),
+    path.join(demo, "chatjs/plugins/projects/database"),
+    path.join(root, "chatjs/plugins/projects/database"),
     { recursive: true }
   );
   await writeFile(

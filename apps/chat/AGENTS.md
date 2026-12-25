@@ -7,15 +7,13 @@ These instructions apply to this application directory.
 - Use Next.js App Router, React, the Vercel AI SDK, Tailwind CSS 4, and shadcn/ui.
 - Keep shadcn primitives in `components/ui`; its config is `components.json`.
 - EVE is the only chat runtime. Browser commands enter through `app/api/eve/[...path]/route.ts`; agent hooks and tools live in `agent/`.
-- Keep core tables in `lib/db/schema.ts`; installable plugins own their schema and query modules. Declare plugin schemas in their manifests so `chatjs/generated/installed-database.ts` composes the installed selection.
-- Core routers compose in `trpc/routers/_app.ts`. Plugin `router.ts` files default-export a namespaced tRPC router. Sync registers the entry point from its owned file path.
-- Edit plugin implementations in `packages/registry/src/plugins/<id>/src` or its `apps/chat/` variant, run root `bun dev`, and save to update the installed reference copies automatically. Installed registry files in this reference app are disposable registry-mirror output; local edits are overwritten. Use `bun demo:sync` for one-shot regeneration and `bun demo:check` for verification. Keep framework entrypoints thin.
+- Keep core tables in `lib/db/schema.ts` and core routers in `trpc/routers/_app.ts`. Follow the [plugin schema rules](../docs/reference/plugin-api.mdx#storage-and-installation) and [tRPC workflow](../../.agents/skills/trpc-patterns/SKILL.md) for plugin-owned tables, queries and routers.
+- Keep framework entrypoints thin. Edit [canonical sources](../../packages/registry/DEVELOPMENT.md#sources-and-ownership) for mirrored features. Local edits to installed copies are overwritten.
 
 ## Commands
 
-- Type-check with `bun test:types`; do not use a production build as a type check.
-- Run `bun lint` after TypeScript, React, JSON, or CSS changes.
-- For authenticated browser testing, visit `/api/dev-login` on the discovered local app URL before testing.
+- Run the [repository checks](../../AGENTS.md#repository) for TypeScript, React, JSON and CSS changes. Use `bun format` only when formatting changes are in scope.
+- For authenticated browser checks, follow [local sign-in](../../.agents/skills/dev-auth-bypass/SKILL.md) on the discovered development server.
 
 ## Database changes
 
@@ -26,13 +24,15 @@ These instructions apply to this application directory.
 
 ## Environment and configuration
 
-- Core environment variables use `lib/env.ts`. Installables own server-side environment readers and format validation; declare credential requirements in their manifests for the joint `scripts/check-env.ts` check.
-- Keep model and worker settings in `agent.config.ts` and web settings in `app.config.ts`. Tool configuration schemas own their defaults and validation and compose through generated `chatjs/generated/installed-config.ts`. Keep credential readers out of this client-visible schema graph.
+- Define core variables in `lib/env-schema.ts`. Use `lib/env.ts` for full web validation. Worker modules and shared helpers should read only the settings their operation needs. Declare installable credentials in the item for `scripts/check-env.ts` and validate formats in its server code.
+- Follow the [database access rules](../docs/reference/slots/server.mdx#database-access). In app code, use `getAppSession` for account checks. Keep `getAuth()` inside operations that need the underlying auth service.
+- Keep session lookups in `lib/db/eve-session-binding.ts` independent of creation, deletion and plugin callbacks. Use `accountTurn` for [metering an existing turn](../docs/reference/slots/server.mdx#host-services). Only the session model handles initial binding and subagent registration for metered model selection.
+- Keep model and worker settings in `agent.config.ts` and web settings in `app.config.ts`. Tool and plugin settings compose through `integrations/tools/configuration.ts` from their separate generated registrations. Keep credential readers out of this client-visible schema graph.
 
 ## TypeScript and React
 
 - Avoid `any` and type assertions, including `as unknown as`. Fix the types instead of suppressing them.
-- Do not create barrel files. Use direct imports and named exports for helpers. Follow the default export conventions for plugin entries, EVE and Next.js.
+- Do not create barrel files. Use direct imports and named exports for helpers. Follow the [plugin entry table](../docs/reference/plugin-api.mdx#entry-points) for named slot components and fixed default exports. Preserve native EVE and Next.js exports.
 - Define one-off object parameter types inline on the function instead of creating a separate interface.
 - Use function components and keep non-interactive work in Server Components. Add `"use client"` only for interactive components.
 - Follow the Rules of Hooks; never call hooks conditionally or in loops.
@@ -53,7 +53,6 @@ These instructions apply to this application directory.
 - Avoid `dangerouslySetInnerHTML`, `eval`, and direct `document.cookie` assignments unless the task explicitly requires and secures them.
 - Use Next.js `Image` instead of raw `img` elements.
 - Keep test assertions inside test cases. Do not commit `.only` or `.skip`.
-- Run `bun lint` to inspect formatting and lint failures, or `bun format` when formatting changes are in scope.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

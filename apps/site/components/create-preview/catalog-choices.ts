@@ -9,7 +9,7 @@ import { portableChatjsCapabilities } from "../../../../packages/registry/chatjs
 import { channelDirectory } from "./integration-catalog";
 import {
   capabilityPolicy,
-  portableModules,
+  presetChoices,
   resolveAgentCapabilities,
 } from "../../../../packages/registry/agent-capabilities";
 import { projectChannelIds } from "../../../../packages/registry/project-channels";
@@ -114,6 +114,8 @@ export const useCatalogChoices = () => {
         descriptor.registryTools &&
         definition?.kind === "tool" &&
         definition.agentCategory !== undefined &&
+        (definition.native === undefined ||
+          selectedAppTools.includes(definition.id)) &&
         !selected.includes(`@chatjs/${name}`)
       );
     }
@@ -242,7 +244,7 @@ export const useIntegrationCatalog = () => {
   );
   const items = [
     ...providers,
-    ...portableModules
+    ...presetChoices
       .filter((module) => !providers.some((item) => item.id === module.id))
       .map(({ id, title, description }) => ({
         ...selectedCapability(id),

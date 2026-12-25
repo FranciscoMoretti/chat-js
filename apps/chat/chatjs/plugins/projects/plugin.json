@@ -9,12 +9,12 @@
     "agent/instructions/projects.ts",
     "app/(chat)/project/[projectId]/chat/[chatId]/page.tsx",
     "app/(chat)/project/[projectId]/page.tsx",
-    "chatjs/plugins/projects/app-ui.ts",
+    "chatjs/plugins/projects/chat.slots.tsx",
     "chatjs/plugins/projects/conversation-hook.ts",
     "chatjs/plugins/projects/conversation/projects.ts",
     "chatjs/plugins/projects/creation.ts",
-    "chatjs/plugins/projects/db/project-queries.ts",
-    "chatjs/plugins/projects/db/project-schema.ts",
+    "chatjs/plugins/projects/database/project-queries.ts",
+    "chatjs/plugins/projects/database/tables.ts",
     "chatjs/plugins/projects/instructions-state.ts",
     "chatjs/plugins/projects/instructions.ts",
     "chatjs/plugins/projects/project-icons.ts",
@@ -38,5 +38,5 @@
     "chatjs/plugins/projects/ui/sidebar-projects.tsx",
     "chatjs/plugins/projects/use-projects.ts"
   ],
-  "databaseSchemas": ["chatjs/plugins/projects/db/project-schema.ts"]
+  "databaseSchemas": ["chatjs/plugins/projects/database/tables.ts"]
 }

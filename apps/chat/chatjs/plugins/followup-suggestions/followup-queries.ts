@@ -1,7 +1,7 @@
-import { and, eq } from "drizzle-orm";
-import { db } from "@/lib/db/client";
+import { and, eq, exists } from "drizzle-orm";
+import { getDb } from "@/lib/db/client";
 import { ownedBranches, withOwnedBranch } from "@/lib/db/owned-branches";
-import { eveFollowup } from "./followup-schema";
+import { eveFollowup } from "./database/tables";
 
 /** Claim before any paid call. A crashed claim is deliberately never retried. */
 export const claimEveFollowup = async (
@@ -28,14 +28,26 @@ export const finishEveFollowup = async (
   eventId: string,
   suggestions: readonly string[]
 ): Promise<void> => {
-  await db
+  const branches = ownedBranches(ownerId);
+  await getDb()
     .update(eveFollowup)
     .set({ suggestions: [...suggestions] })
     .where(
       and(
         eq(eveFollowup.ownerId, ownerId),
         eq(eveFollowup.chatId, chatId),
-        eq(eveFollowup.eventId, eventId)
+        eq(eveFollowup.eventId, eventId),
+        exists(
+          getDb()
+            .select({ id: branches.chatId })
+            .from(branches)
+            .where(
+              and(
+                eq(branches.chatId, eveFollowup.chatId),
+                eq(branches.sessionId, eveFollowup.sessionId)
+              )
+            )
+        )
       )
     );
 };
@@ -46,7 +58,7 @@ export const getEveFollowup = async (
   eventId: string
 ): Promise<readonly string[] | null> => {
   const branches = ownedBranches(ownerId);
-  const [row] = await db
+  const [row] = await getDb()
     .select({ suggestions: eveFollowup.suggestions })
     .from(eveFollowup)
     .innerJoin(branches, eq(eveFollowup.chatId, branches.chatId))
@@ -54,7 +66,18 @@ export const getEveFollowup = async (
       and(
         eq(branches.branchId, branchId),
         eq(eveFollowup.ownerId, ownerId),
-        eq(eveFollowup.eventId, eventId)
+        eq(eveFollowup.eventId, eventId),
+        exists(
+          getDb()
+            .select({ id: branches.chatId })
+            .from(branches)
+            .where(
+              and(
+                eq(branches.chatId, eveFollowup.chatId),
+                eq(branches.sessionId, eveFollowup.sessionId)
+              )
+            )
+        )
       )
     );
   return row?.suggestions ?? null;

@@ -2,22 +2,28 @@ import {
   mkdir,
   mkdtemp,
   readFile,
-  readdir,
   rename,
   writeFile,
-  lstat,
   rm,
 } from "node:fs/promises";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+
 import { registrySchema } from "shadcn/schema";
 import { z } from "zod";
 import ts from "typescript";
-import type { AuthoredItem } from "../../../registry/authoring";
-import { pluginIdSchema } from "../../../registry/metadata";
-import { compileItem } from "./compile";
-import { diagnostics } from "./entries";
-import { directories } from "../../../registry/item-conventions";
+import { nativeRegistryItem } from "../../../registry/native-registry";
+import { pluginSelectors } from "../../../registry/plugin-integrations";
+import {
+  pluginIdSchema,
+  pluginDefinitionSchema,
+} from "../../../registry/metadata";
+import { compileItem } from "../../../registry/scripts/compile";
+import { diagnostics } from "../../../registry/scripts/entries";
+import {
+  children,
+  discoverItems,
+  loadItems,
+} from "../../../registry/scripts/discover";
 
 export const project = async (root: string) =>
   z
@@ -27,79 +33,9 @@ export const project = async (root: string) =>
     );
 export const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
-const children = async (directory: string) => {
-  const stat = await lstat(directory).catch((error: unknown) => {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return;
-    }
-    throw error;
-  });
-  if (!stat) {
-    return [];
-  }
-  if (!stat.isDirectory()) {
-    throw new Error(`Expected directory, not symlink or file: ${directory}`);
-  }
-  const list = await readdir(directory, { withFileTypes: true });
-  return list
-    .filter(
-      (entry) => !entry.name.startsWith(".") && entry.name !== "node_modules"
-    )
-    .toSorted((a, b) => a.name.localeCompare(b.name));
-};
-
-const readSources = async (
-  directory: string,
-  prefix = ""
-): Promise<[string, string][]> => {
-  const entries = await children(directory);
-  const results = await Promise.all(
-    entries.map(async (entry): Promise<[string, string][]> => {
-      const name = prefix + entry.name;
-      const file = path.join(directory, entry.name);
-      if (entry.isDirectory()) {
-        return await readSources(file, `${name}/`);
-      }
-      if (!entry.isFile()) {
-        throw new Error(`Expected regular file: ${file}`);
-      }
-      if (
-        !/\.(?:[cm]?[jt]sx?|css|json)$/u.test(name) ||
-        /\.(?:test|spec|visual)\.[cm]?[jt]sx?$/u.test(name)
-      ) {
-        return [];
-      }
-      return [[name, await readFile(file, "utf-8")]];
-    })
-  );
-  return results.flat();
-};
-
-const discover = async (dir: string, kind: string) => {
-  const entries = await children(dir);
-  return await Promise.all(
-    entries.map(async (entry) => {
-      const id = pluginIdSchema.parse(entry.name);
-      const folder = path.join(dir, id);
-      const file = path.join(folder, "item.ts");
-      const stat = entry.isDirectory() && (await lstat(file));
-      if (stat === false || !stat.isFile()) {
-        throw new Error(`Expected ${file}`);
-      }
-      return { kind, id, folder, file };
-    })
-  );
-};
-
 export const buildRegistry = async (root: string) => {
   const config = await project(root);
-  const groups = await Promise.all(
-    Object.entries(directories).map(
-      async ([kind, directory]) =>
-        await discover(path.join(root, directory), kind)
-    )
-  );
-  const entries = groups.flat();
+  const entries = await discoverItems(root);
   if (!entries.length) {
     throw new Error("Add an item with chat-js registry add first.");
   }
@@ -116,34 +52,22 @@ export const buildRegistry = async (root: string) => {
     }
   );
   diagnostics(ts.getPreEmitDiagnostics(program));
-  const items = await Promise.all(
-    entries.map(async ({ kind, id, file, folder }) => {
-      const loaded: unknown = await import(pathToFileURL(file).href);
-      const { default: item } = z
-        .object({
-          default: z.custom<AuthoredItem>(
-            (value) =>
-              typeof value === "object" &&
-              value !== null &&
-              "kind" in value &&
-              "id" in value &&
-              "title" in value
-          ),
-        })
-        .parse(loaded);
-      if (
-        (item.kind === "plugin" ? (item.itemName ?? item.id) : item.id) !==
-          id ||
-        (item.kind === "openai-compatible" ? "gateway" : item.kind) !== kind
-      ) {
-        throw new Error(`Expected ${kind} "${id}" in ${file}`);
-      }
-      return compileItem(
-        item,
-        new Map(await readSources(path.join(folder, "src")))
-      );
-    })
-  );
+  const groups = await Promise.all(entries.map(loadItems));
+  const declarations = groups.flat();
+  const items = declarations.flatMap(({ item, sources }) => {
+    const compiled = compileItem(item, sources);
+    const native = nativeRegistryItem(compiled, sources);
+    return native
+      ? [compiled, { ...native, name: `${native.name}-eve` }]
+      : [compiled];
+  });
+  const plugins = items.flatMap((item) => {
+    const definition = pluginDefinitionSchema.safeParse(item.meta?.chatjs);
+    return definition.success
+      ? [{ name: item.name, meta: { chatjs: definition.data } }]
+      : [];
+  });
+  items.push(...pluginSelectors(plugins));
   const output = new Map<string, string>();
   for (const item of items) {
     const file = `${item.name}.json`;

@@ -38,10 +38,10 @@ sudo ln -sf /usr/local/lib/factory/git /usr/local/bin/git
 const gitFile = async (name: string) =>
   await readFile(nodePath.join(process.cwd(), "agent/lib/git", name), "utf-8");
 
-const localFixture =
+const useLocalSandbox =
   isLocalBoardServer() && process.env.BOARD_LOCAL_SANDBOX !== "1";
 export const productionEnvironment =
-  localFixture || selfHostedBoard
+  useLocalSandbox || selfHostedBoard
     ? undefined
     : VercelSandbox.environment({
         prepare: async (sandbox) => {
@@ -89,20 +89,7 @@ export const productionEnvironment =
         },
       });
 
-// Credentials are placeholders: lib/credentials.ts puts the real ones in the network policy, never in the sandbox.
-const fixtureEnvironment = JustBashSandbox.environment({
-  async prepare(sandbox) {
-    const fixture = process.env.BOARD_FIXTURE_REPO;
-    if (fixture === undefined || fixture === "") {
-      return;
-    }
-    const readme = await readFile(nodePath.join(fixture, "README.md"), "utf-8");
-    await sandbox.writeTextFile({
-      path: "/workspace/safe-test-repo/README.md",
-      content: readme,
-    });
-  },
-});
+const localEnvironment = JustBashSandbox.environment();
 
 const dockerEnvironment = selfHostedBoard
   ? DockerSandbox.environment({
@@ -124,14 +111,14 @@ const dockerEnvironment = selfHostedBoard
   : undefined;
 
 export const environment =
-  dockerEnvironment ?? productionEnvironment ?? fixtureEnvironment;
+  dockerEnvironment ?? productionEnvironment ?? localEnvironment;
 
 export default defineSandbox(async () => {
   if (dockerEnvironment) {
     return await dockerEnvironment.open({ networkPolicy: "deny-all" });
   }
   if (productionEnvironment === undefined) {
-    return await fixtureEnvironment.open();
+    return await localEnvironment.open();
   }
   return await productionEnvironment.open({
     resources: { vcpus: 4 },

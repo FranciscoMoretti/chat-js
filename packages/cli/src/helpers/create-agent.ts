@@ -13,7 +13,6 @@ import {
   agentReasoningLevels,
   modelIdIssue,
   defaultAgentConfiguration,
-  eveDefaultToolIds,
 } from "../../../registry/agent-configuration";
 import {
   eveCategories,
@@ -32,15 +31,15 @@ import { projectChannelIds } from "../../../registry/project-channels";
 import {
   agentCapability,
   capabilityPolicy,
-  portableModules,
+  presetChoices,
   resolveAgentCapabilities,
 } from "../../../registry/agent-capabilities";
 
-const editLocalCapabilities = async (selection: InstallationSelection) => {
+const editPresetCapabilities = async (selection: InstallationSelection) => {
   const app = selection.app?.kind ?? "chat";
   const current = resolveAgentCapabilities(app, selection).selected;
-  const options = [...portableModules, ...applications[app].optional]
-    .filter((item) => agentCapability(app, item.id).kind === "local")
+  const options = [...presetChoices, ...applications[app].optional]
+    .filter((item) => agentCapability(app, item.id).issue === undefined)
     .map(({ id, title, description }) => ({
       value: id,
       label: title,
@@ -197,7 +196,7 @@ const loadEveCatalog = async (selection: InstallationSelection) => {
   return items.filter(
     (item) =>
       agentCapability(selection.app?.kind ?? "chat", item.id).kind ===
-        "native" && !eveDefaultToolIds.some((id) => id === item.id)
+        "native" && !presetChoices.some(({ id }) => id === item.id)
   );
 };
 
@@ -347,7 +346,7 @@ const editAgentTools = async (
       await editAppTools(selection, cwd);
     }
     if (action === "default") {
-      await editLocalCapabilities(selection);
+      await editPresetCapabilities(selection);
     }
     if (action === "media") {
       await editExternalMedia(selection, cwd);

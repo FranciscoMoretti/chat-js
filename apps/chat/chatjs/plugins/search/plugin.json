@@ -6,18 +6,18 @@
   "requiresApp": "chat",
   "files": [
     "agent/hooks/search.ts",
-    "chatjs/plugins/search/app-ui.ts",
+    "chatjs/plugins/search/chat.slots.tsx",
     "chatjs/plugins/search/commands/backfill.ts",
     "chatjs/plugins/search/conversation/lifecycle.ts",
+    "chatjs/plugins/search/database/tables.ts",
     "chatjs/plugins/search/router.ts",
     "chatjs/plugins/search/search-backfill.ts",
     "chatjs/plugins/search/search-chats.tsx",
     "chatjs/plugins/search/search-hook.ts",
     "chatjs/plugins/search/search-queries.ts",
-    "chatjs/plugins/search/search-schema.ts",
     "chatjs/plugins/search/search-surface-props.ts",
     "chatjs/plugins/search/search-surface.tsx",
     "chatjs/plugins/search/search-text.ts"
   ],
-  "databaseSchemas": ["chatjs/plugins/search/search-schema.ts"]
+  "databaseSchemas": ["chatjs/plugins/search/database/tables.ts"]
 }

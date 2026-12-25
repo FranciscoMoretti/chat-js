@@ -1,3 +1,4 @@
+import { getToken } from "@vercel/connect";
 import { defineState } from "eve/context";
 
 import type { ToolContext } from "eve/tools";
@@ -24,11 +25,7 @@ type Root =
  * A GitHub token for this thread's repos only (`threadRepos`), among the ones the board brings in:
  * code run from one repo's PR can't reach the others. Null without a repo.
  */
-const githubToken = async (
-  getToken: typeof import("@vercel/connect").getToken,
-  thread: string,
-  root: Root
-) => {
+const githubToken = async (thread: string, root: Root) => {
   if (!root) {
     console.warn(
       `[factory] couldn't read thread ${thread}, so the agent can't reach GitHub this turn`
@@ -71,13 +68,12 @@ export const give = async (
     return;
   }
   const sandbox = await ctx.getSandbox(productionEnvironment);
-  const { getToken } = await import("@vercel/connect");
   const read = await agentBoard(workerClient)
     .thread(thread)
     .then((view) => ({ root: view.message, failed: false }))
     .catch(() => ({ root: null, failed: true }));
   const { root } = read;
-  const github = await githubToken(getToken, thread, root);
+  const github = await githubToken(thread, root);
   // Other services' keys: only in the channels services.ts gives them.
   const services = threadServices(root?.channel, serviceChannels);
   await sandbox.setNetworkPolicy(policy({ github, services }));

@@ -11,6 +11,7 @@ import type {
 } from "@/lib/eve/readonly-message-types";
 import { conversationOf } from "eve/client";
 import { eveMessageTool, eveToolMetadata } from "./message-tool-selection";
+import type { ToolOutput } from "./tool-result";
 import { hasEveToolReceipt, toolOutputSchema } from "./tool-result";
 import { projectEveMessageDisplay } from "./message-display";
 import type { EveMessageDisplayReceipt } from "./message-display";
@@ -18,6 +19,17 @@ import {
   recordedResponseModel,
   responseModelReferences,
 } from "./response-model";
+
+export type ResolveToolFile = (part: {
+  readonly name: string;
+  readonly callId: string;
+  readonly output: unknown;
+}) => string | undefined;
+
+const isToolRecord = (
+  value: ToolOutput
+): value is Readonly<Record<string, ToolOutput | undefined>> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
 
 interface SharedEveMessage {
   id: string;
@@ -37,7 +49,8 @@ interface SharedEveMessage {
  * @returns {EveMessagePart} A display part with approval IDs and receipt-only identities removed.
  */
 const sharedTool = (
-  part: Extract<ReadonlyEveMessagePart, { type: "tool" }>
+  part: Extract<ReadonlyEveMessagePart, { type: "tool" }>,
+  resolveFile?: ResolveToolFile
 ): EveMessagePart => {
   const base = {
     type: "tool" as const,
@@ -78,15 +91,35 @@ const sharedTool = (
       },
     };
   }
+  const receipt = result.data;
+  const { output } = receipt;
+  if (receipt.status === "success" && isToolRecord(output)) {
+    const fileId = resolveFile?.({
+      name: part.name,
+      callId: part.callId,
+      output,
+    });
+    if (fileId !== undefined || "publishedFile" in output) {
+      const clean = { ...output };
+      if ("publishedFile" in clean) {
+        delete clean.publishedFile;
+      }
+      receipt.output =
+        fileId === undefined ? clean : { ...clean, publishedFile: { fileId } };
+    }
+  }
   return {
     ...base,
     input: part.input,
     state: "completed",
-    output: result.data,
+    output: receipt,
   };
 };
 
-const sharedEvePart = (part: ReadonlyEveMessagePart): EveMessagePart[] => {
+const sharedEvePart = (
+  part: ReadonlyEveMessagePart,
+  resolveFile?: ResolveToolFile
+): EveMessagePart[] => {
   if (part.type === "text" || part.type === "reasoning") {
     return [{ state: part.state, text: part.text, type: part.type }];
   }
@@ -102,7 +135,7 @@ const sharedEvePart = (part: ReadonlyEveMessagePart): EveMessagePart[] => {
     ];
   }
   if (part.type === "tool") {
-    const parts: EveMessagePart[] = [sharedTool(part)];
+    const parts: EveMessagePart[] = [sharedTool(part, resolveFile)];
     if (part.interaction?.request.kind === "question") {
       parts.push({ type: "text", text: part.interaction.request.prompt });
       const { answer } = part.interaction;
@@ -126,7 +159,8 @@ const sharedEvePart = (part: ReadonlyEveMessagePart): EveMessagePart[] => {
 
 const sharedEveMessages = (
   events: readonly SessionStreamEvent[],
-  receipts: readonly EveMessageDisplayReceipt[] = []
+  receipts: readonly EveMessageDisplayReceipt[] = [],
+  resolveFile?: ResolveToolFile
 ): SharedEveMessage[] => {
   let state = conversationOf(events);
   state = projectEveMessageDisplay(state, events, receipts);
@@ -144,7 +178,7 @@ const sharedEveMessages = (
         : { metadata: { custom: eveToolMetadata(selectedTool) } }),
       ...(isNonEmptyString(modelId) ? { metadata: { modelId } } : {}),
       id: message.id,
-      parts: message.parts.flatMap(sharedEvePart),
+      parts: message.parts.flatMap((part) => sharedEvePart(part, resolveFile)),
       role: message.role,
     };
   });

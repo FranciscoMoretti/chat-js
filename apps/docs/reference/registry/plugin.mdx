@@ -11,7 +11,6 @@ Use `definePluginItem` to package one installable app feature. [Create a registr
 import { definePluginItem } from "@chat-js/registry";
 
 export default definePluginItem({
-  id: "docs-link",
   title: "Documentation link",
   requiresApp: "chat",
 });
@@ -23,11 +22,28 @@ This interface shows the inferred input. Use `Parameters<typeof definePluginItem
 
 ```ts title="definePluginItem options"
 interface PluginItemOptions {
-  id: string;
+  id?: string;
+  itemName?: string;
+  preview?: "guest" | "sample" | "installed";
+  boardPreview?:
+    | "channel"
+    | "thread"
+    | "agent-reply"
+    | "image"
+    | "video"
+    | "spreadsheet"
+    | "math"
+    | "diagram"
+    | "title"
+    | "notification";
+  apps?: Record<
+    string,
+    Partial<Omit<PluginItemOptions, "id" | "requiresApp" | "apps" | "itemName">>
+  >;
   title: string;
   description?: string;
+  icon?: string;
   dependencies?: string[];
-  registryDependencies?: string[];
   envRequirements?: {
     options: string[][];
     description?: string;
@@ -39,40 +55,53 @@ interface PluginItemOptions {
   requiresApp?: string;
   requiresCapabilities?: string[];
   databaseSchemas?: string[];
+  nativeTool?: { name: string; source: string };
   requiresPlugins?: string[];
   sessionAuthenticator?: string;
-  itemName?: string;
-  boardPreview?: "channel" | "thread" | "agent-reply";
+  streamdown?: ("math" | "mermaid")[];
+  registryDependencies?: string[];
 }
 ```
 
 | Field | Behavior |
 | --- | --- |
-| `id`, `title` | Set the runtime ID and display name. The folder defaults to the ID. |
+| `id`, `title` | Set the display name. The runtime ID defaults to the plugin directory name. For a separate publication name, set both `id` and `itemName`. |
+| `preview`, `boardPreview` | Optional hints for local Create examples. External items can request the Board scenes `channel`, `thread` and `agent-reply`. No hint grants access to application code. |
 | `itemName` | Optional folder and output name for a variant. A plugin with `id: "search"` and `itemName: "search-board"` lives in `plugins/search-board/`, publishes `search-board.json` and installs under `chatjs/plugins/search/`. |
 | `description`, `version` | Optional summary and plugin version. The builder supplies descriptor contract version 4 separately. |
-| `requiresApp` | Use `chat` or `board` for app-specific code. Omit this field for shared web entries. If you also declare capabilities, the app must satisfy both constraints. |
+| `requiresApp` | For app-specific code entirely in `src/`, name the required app. Folder variants supply this field automatically. Capability requirements also apply. |
+| `apps` | Set [per-app options](#application-variants) keyed by app directory name. |
 | `requiresCapabilities` | List the app capabilities you use. A capability-only plugin uses shared web entry points. |
 | `uiBase` | Restrict the item to a specific UI base. Omit it if your files work across bases. |
 | `dependencies`, `registryDependencies` | List npm packages and other installable registry items respectively. Use absolute item URLs to avoid requiring a namespace. |
 | `requiresPlugins` | List plugin IDs that must be installed. Declare installable dependencies separately. |
 | `requiresStorage`, `envRequirements` | Require persistent storage or server environment variables. Omit these fields when neither is needed. |
-| `databaseSchemas` | List installed schema paths relative to the app root, such as `chatjs/plugins/docs-link/schema.ts`. |
+| `databaseSchemas` | The builder discovers [`database/tables.ts`](/reference/plugin-api#storage-and-installation). List additional schema files by their installed paths under `chatjs/plugins/<id>/`. |
 | `sessionAuthenticator` | Name the authenticator for a [native session profile](/reference/slots/worker#native-session-profiles). |
+
+## Application variants
+
+Put common files in `src/` and each implementation in `apps/<app>/`. Both directories map to the same installed plugin root. Duplicate targets fail the build.
+
+- With one application folder, the builder infers the target. With several, provide one `apps` key per folder. Use `{}` for a variant that needs only the shared settings.
+- Each variant can override the common options except `id`, `itemName`, `requiresApp` and `apps`. The builder combines `dependencies` and `registryDependencies` in shared-first order, keeping the first occurrence of each exact string. Other fields replace the shared value.
+- The builder derives the concrete item names and `requiresApp` from the folder names. Leave `itemName` and `requiresApp` out of a grouped definition. Use a concrete name with `registry check --target`.
+
+See [Search](/plugins/build#give-every-app-the-same-install-command) for the source and the published selector. A registry that supplies shadcn JSON directly publishes explicit IDs, target apps, file lists and schema paths.
 
 ## Runtime entry
 
-Use `definePlugin` in `src/app-ui.ts` to connect your component to a typed slot. See [Add the link](/plugins/build#add-the-link) for both source files.
+Export `SidebarActions` from `src/chat.slots.tsx` to contribute to the matching Chat slot. See [Add the link](/plugins/build#add-the-link) for both source files.
 
 ## Installed files
 
-The example builds `public/r/docs-link.json`. The CLI installs both files under `chatjs/plugins/docs-link/` and registers the default export of `app-ui.ts` during sync. The builder derives the file list and writes `plugin.json`. Keep that filename available for the generated descriptor.
+The example builds `public/r/docs-link.json`. The CLI installs both files under `chatjs/plugins/docs-link/` and binds `SidebarActions` during sync. The builder derives the file list and writes `plugin.json`. Keep that filename available for the generated descriptor.
 
 For Next.js and EVE discovery, put thin entry files under `src/adapters/`. Keep the implementation alongside the other plugin files. The descriptor tracks all three destinations for upgrades and removal.
 
 | Source under `plugins/docs-link/src/` | Installed path |
 | --- | --- |
-| `docs-link.tsx` | `chatjs/plugins/docs-link/docs-link.tsx` |
+| `chat.slots.tsx` | `chatjs/plugins/docs-link/chat.slots.tsx` |
 | `adapters/app/api/docs-link/route.ts` | `app/api/docs-link/route.ts` |
 | `adapters/agent/hooks/docs-link.ts` | `agent/hooks/docs-link.ts` |
 

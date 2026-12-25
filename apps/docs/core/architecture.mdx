@@ -36,6 +36,27 @@ Messaging services can reach the same worker independently. Each [channel](/core
 
 For example, a support team can use one order lookup tool from both Slack and Board. Slack handles direct questions. Board gives the team a place to discuss orders and assign follow-up tasks. Each entry point still has to establish who can see the order.
 
+## Design principles
+
+ChatJS is designed for the developer who will maintain the project after the first install.
+
+1. **You own the application.** You can read, edit and debug the [source in your project](/core/source-ownership). Generated files have a clear boundary so you know where your changes will survive a sync.
+2. **Use familiar conventions.** Write ordinary TypeScript, React components, Next.js routes and EVE hooks. Building an app or a plugin should never require learning a new programming model.
+3. **Resolve complexity during installation.** The CLI can check dependencies, detect conflicts and write imports ahead of time. The running app still checks credentials and permissions when it uses a service.
+4. **Start with a concrete problem.** A direct function call is often enough. Introduce a [slot](/core/composition#slots) when an application needs a specific place for extensions to contribute.
+5. **Keep the first install and the next change easy.** Start with the features you need. You should be able to customize a layout today and install a plugin later without giving up those edits.
+6. **Account for the cost of dependencies.** Weigh the code a library saves against what you will have to learn, configure, debug and upgrade. Keep optional dependencies with the features that use them.
+
+## Native capabilities and application plugins
+
+Start with the [EVE worker](/core/agent) for behavior you want to use across applications and channels. EVE discovers and runs native integrations. You can install a compatible integration from a [standard shadcn registry](https://eve.dev/docs/install-integrations#host-your-own-registry) without adding ChatJS metadata or using the ChatJS authoring tools.
+
+Add a [plugin](/core/composition) when you need application behavior. For example, an order lookup can return tracking details in a standalone worker. A plugin can add a shipment card and a link to the order in a web app. Removing the card should leave the lookup usable.
+
+Check the starter's requirements before installing. An integration may need an authenticated user, conflict with an existing channel or install a separate frontend. Create reads catalog metadata. During generation, the CLI delegates native installation to EVE and defers provider setup. Follow the generated `chatjs/eve-setup.md` when present, then verify the integration with the identity that will use it.
+
+A Bun recipe captures the initial worker files, dependency manifest, lockfile and environment variable template. Replaying it restores that source. Accounts, credentials and any files created later by provider setup still need local configuration.
+
 ## What the CLI assembles
 
 [Create](/cli/create) resolves compatible source, providers and dependencies. In web apps, the CLI also writes ordinary TypeScript imports for the selected integrations. Next.js discovers routes and EVE discovers the agent's native files. At runtime, your app calls the installed contributions through [typed slots](/core/composition#slots).

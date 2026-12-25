@@ -135,6 +135,9 @@ const boardModules = (selected: readonly string[]) => {
     if (!selected.includes(item.id)) {
       continue;
     }
+    if ("override" in item && selected.includes(item.override.id)) {
+      files.add(item.override.file);
+    }
     if ("files" in item) {
       for (const file of item.files) {
         files.add(file);
@@ -142,12 +145,6 @@ const boardModules = (selected: readonly string[]) => {
     } else if (item.id.startsWith("skill/")) {
       files.add(`agent/${item.id.replace("skill/", "skills/")}`);
     }
-  }
-  if (
-    selected.includes("integration/board-repository") &&
-    selected.includes("tool/bash")
-  ) {
-    files.add(`agent/tools/bash.ts`);
   }
   return [...files];
 };
@@ -224,7 +221,6 @@ const renderBoardSync = (selected: readonly string[]) => {
 const prepareBoardWorker = async (
   cwd: string,
   selected: readonly string[],
-  reportTools: readonly string[],
   recipe?: AgentRecipe
 ) => {
   if (!recipe) {
@@ -235,15 +231,6 @@ const prepareBoardWorker = async (
     renderBoardSync(selected)
   );
   const files = boardModules(selected);
-  if (reportTools.length) {
-    files.push(`agent/lib/report-hook.ts`, `agent/lib/report.ts`);
-    const hooks = path.join(cwd, "agent", "hooks");
-    await mkdir(hooks, { recursive: true });
-    await writeFile(
-      path.join(hooks, "reports.ts"),
-      `import { reportHook } from "../lib/report-hook";\n\nexport default reportHook(${JSON.stringify(reportTools)});\n`
-    );
-  }
   if (!files.length) {
     return;
   }
@@ -307,7 +294,7 @@ export const assembly: Assembly<"board"> = {
       );
     },
   },
-  async prepareWorker({ cwd, recipe }, selected, reportTools) {
-    await prepareBoardWorker(cwd, selected, reportTools, recipe);
+  async prepareWorker({ cwd, recipe }, selected) {
+    await prepareBoardWorker(cwd, selected, recipe);
   },
 };

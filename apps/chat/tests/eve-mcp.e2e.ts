@@ -1,4 +1,4 @@
-import { userCredit } from "@/chatjs/plugins/credits/credits-schema";
+import { userCredit } from "@/chatjs/plugins/credits/database/tables";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -13,8 +13,8 @@ import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
 import { liveMcpFixtureAddress } from "./eve-mcp-fixture-address";
 import { MCPClient } from "../chatjs/plugins/mcp/oauth/mcp-client";
-import { db } from "../lib/db/client";
-import { mcpConnector } from "@/chatjs/plugins/mcp/db/mcp-schema";
+import { getDb } from "../lib/db/client";
+import { mcpConnector } from "@/chatjs/plugins/mcp/database/tables";
 import { env } from "../lib/env";
 import {
   discoverEveMcpTools,
@@ -158,7 +158,7 @@ test("composer connector controls persist and fence native tool execution", asyn
     const { user: owner } = z
       .object({ user: z.object({ id: z.string() }) })
       .parse(await authSessionResponse.json());
-    await db.insert(mcpConnector).values({
+    await getDb().insert(mcpConnector).values({
       enabled: true,
       id,
       name: "Local connector fixture",
@@ -200,7 +200,7 @@ test("composer connector controls persist and fence native tool execution", asyn
     await expect(toggle).not.toBeChecked();
     await expect
       .poll(async () => {
-        const [connector] = await db
+        const [connector] = await getDb()
           .select({ enabled: mcpConnector.enabled })
           .from(mcpConnector)
           .where(eq(mcpConnector.id, id));
@@ -268,7 +268,7 @@ test("composer connector controls persist and fence native tool execution", asyn
     );
     expect(calls).toBe(0);
   } finally {
-    await db.delete(mcpConnector).where(eq(mcpConnector.id, id));
+    await getDb().delete(mcpConnector).where(eq(mcpConnector.id, id));
     await close();
   }
 });
@@ -294,14 +294,14 @@ test("native MCP executes and its saved result survives connector removal and re
     const session = z
       .object({ user: z.object({ id: z.string() }) })
       .parse(await authSessionResponse.json());
-    await db
+    await getDb()
       .insert(userCredit)
       .values({ balanceCents: 1000, userId: session.user.id })
       .onConflictDoUpdate({
         set: { balanceCents: sql`greatest(${userCredit.balanceCents}, 1000)` },
         target: userCredit.userId,
       });
-    await db.insert(mcpConnector).values({
+    await getDb().insert(mcpConnector).values({
       enabled: true,
       id: connectorId,
       name: "Local MCP acceptance",
@@ -337,7 +337,7 @@ test("native MCP executes and its saved result survives connector removal and re
     await expect(
       page.locator("pre:visible").filter({ hasText: token })
     ).toBeVisible();
-    await db.delete(mcpConnector).where(eq(mcpConnector.id, connectorId));
+    await getDb().delete(mcpConnector).where(eq(mcpConnector.id, connectorId));
     await page.reload();
     await page
       .getByRole("button", { exact: true, name: "read_token Completed" })
@@ -397,7 +397,7 @@ test("native MCP executes and its saved result survives connector removal and re
       expect(privateAgain.ok(), await privateAgain.text()).toBe(true);
     }
   } finally {
-    await db.delete(mcpConnector).where(eq(mcpConnector.id, connectorId));
+    await getDb().delete(mcpConnector).where(eq(mcpConnector.id, connectorId));
     await close();
   }
 });
@@ -432,14 +432,14 @@ test("stopping a pending MCP call closes its transport and permits another messa
     const session = z
       .object({ user: z.object({ id: z.string() }) })
       .parse(await authSessionResponse.json());
-    await db
+    await getDb()
       .insert(userCredit)
       .values({ balanceCents: 1000, userId: session.user.id })
       .onConflictDoUpdate({
         set: { balanceCents: sql`greatest(${userCredit.balanceCents}, 1000)` },
         target: userCredit.userId,
       });
-    await db.insert(mcpConnector).values({
+    await getDb().insert(mcpConnector).values({
       enabled: true,
       id: connectorId,
       name: "Local MCP cancellation",
@@ -491,7 +491,7 @@ test("stopping a pending MCP call closes its transport and permits another messa
     completion.resolve({
       content: [{ text: "fixture-cleanup", type: "text" }],
     });
-    await db.delete(mcpConnector).where(eq(mcpConnector.id, connectorId));
+    await getDb().delete(mcpConnector).where(eq(mcpConnector.id, connectorId));
     await close();
   }
 });
@@ -511,15 +511,17 @@ test("the real MCP client aborts an in-flight HTTP tool request", async () => {
     }
   );
   const connectorId = crypto.randomUUID();
-  await db.insert(mcpConnector).values({
-    enabled: false,
-    id: connectorId,
-    name: "Direct MCP cancellation fixture",
-    nameId: `test_${connectorId.slice(0, 8)}`,
-    type: "http",
-    url,
-    userId: null,
-  });
+  await getDb()
+    .insert(mcpConnector)
+    .values({
+      enabled: false,
+      id: connectorId,
+      name: "Direct MCP cancellation fixture",
+      nameId: `test_${connectorId.slice(0, 8)}`,
+      type: "http",
+      url,
+      userId: null,
+    });
   const client = new MCPClient(connectorId, "Local fixture", {
     type: "http",
     url,
@@ -549,7 +551,7 @@ test("the real MCP client aborts an in-flight HTTP tool request", async () => {
   } finally {
     finished.resolve({ content: [] });
     await client.close();
-    await db.delete(mcpConnector).where(eq(mcpConnector.id, connectorId));
+    await getDb().delete(mcpConnector).where(eq(mcpConnector.id, connectorId));
     await close();
   }
 });

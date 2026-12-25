@@ -5,7 +5,6 @@ import {
   shouldCopyProductFile,
   shouldCopyElectronFile,
 } from "./scaffold-content";
-import chatTests from "./chat-starter-tests.json";
 import { nextHost } from "../../../web/next-host";
 import path from "node:path";
 import { tmpdir } from "node:os";
@@ -89,6 +88,9 @@ test.each([
     const source = path.join(root, "source");
     const destination = path.join(root, "app");
     const privateFiles = [
+      "AGENTS.md",
+      "nested/AGENTS.md",
+      ".agents/skills/example/SKILL.md",
       ".env",
       ".env.local",
       ".env.production.local",
@@ -102,6 +104,13 @@ test.each([
       "nested/uiverify-archive/resources/asset.png",
       ".vercel/project.json",
       "guest/.vercel/output/config.json",
+      "lib/eve/message-delivery.test.ts",
+      "tests/chat.e2e.ts",
+      "tests/helpers/eve-tool-context.ts",
+      "playwright.chat.config.ts",
+      "lib/__tests__/example.ts",
+      "lib/nested.spec.tsx",
+      "lib/controls.fixture.ts",
       ...excluded,
     ];
     const retainedFiles = [
@@ -109,13 +118,9 @@ test.each([
       "nested/.env.example",
       "app/page.tsx",
       "agent/channels/eve.ts",
-      "lib/eve/message-delivery.test.ts",
-      "tests/chat.e2e.ts",
-      "tests/helpers/eve-tool-context.ts",
-      "playwright.chat.config.ts",
       "chatjs/generated/tools.ts",
       "chatjs/core/ui/slots.tsx",
-      "chatjs/plugins/example/app-ui.ts",
+      "chatjs/plugins/example/chat.slots.tsx",
       "chatjs/tools/example/tool.ts",
       "chatjs/providers/gateway.ts",
     ];
@@ -166,6 +171,9 @@ test("Board distributes new product modules and keeps local state and mirrored U
     "app/layout.tsx",
     "components/ui/button.tsx",
     "components/account-menu.tsx",
+    "AGENTS.md",
+    "lib/AGENTS.md",
+    ".agents/skills/example/SKILL.md",
     "tests/config.ts",
     "lib/db/migrations/0000.sql",
     ".board/store.sqlite",
@@ -176,25 +184,4 @@ test("Board distributes new product modules and keeps local state and mirrored U
   ]) {
     expect(include(file)).toBe(false);
   }
-});
-
-test("only opted-in tests ship, and every listed file exists", async () => {
-  for (const file of [
-    "lib/eve/new-research.test.ts",
-    "app/experimental.spec.tsx",
-    "lib/ai/next.test.mts",
-  ]) {
-    expect(shouldCopyChatAppFile(file)).toBe(false);
-  }
-  expect(new Set(chatTests).size).toBe(chatTests.length);
-  await Promise.all(
-    chatTests.map(async (file) => {
-      expect(shouldCopyChatAppFile(file)).toBe(true);
-      expect(
-        await Bun.file(
-          path.resolve(import.meta.dir, "../../../../apps/chat", file)
-        ).exists()
-      ).toBe(true);
-    })
-  );
 });

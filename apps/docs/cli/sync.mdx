@@ -5,13 +5,13 @@ description: "Regenerate typed registrations from installed ChatJS descriptors a
 
 Chat and Board use generated registrations. An agent-only project has no web registrations to update.
 
-Run `sync` after direct shadcn installation or changes to an installed descriptor:
+Run `sync` after direct shadcn installation, a descriptor change or a change to the files or exports of an installed [plugin entry](/reference/plugin-api#entry-points).
 
 ```bash
 bunx chat-js@beta sync
 ```
 
-The command checks installed UI compatibility, then regenerates tool and plugin registrations from local descriptors. It does not fetch new source, apply database migrations, or upgrade an older application template.
+The command checks installed UI compatibility, then regenerates tool and plugin registrations from local descriptors and entry files. It does not fetch new source, apply database migrations, or upgrade an older application template.
 
 | Flag | Default | Purpose |
 | --- | --- | --- |

@@ -18,7 +18,7 @@ import { frontendToolsSchema } from "@/lib/ai/types";
 import { canStartPaidTurn } from "@/lib/eve/spending-admission";
 import { env } from "@/lib/env";
 import { referenceEveFiles } from "@/lib/db/eve-files";
-import { getBoundEveConversationForSession } from "@/lib/db/eve-queries";
+import { getBoundEveConversationForSession } from "@/lib/db/eve-session-binding";
 import { rejectEveCommand } from "@/lib/eve/command-rejection";
 import { EVE_MESSAGE_OPERATION_HEADER } from "@/lib/eve/message-delivery";
 import { loadEveModelDefinition } from "@/lib/eve/model-selection";

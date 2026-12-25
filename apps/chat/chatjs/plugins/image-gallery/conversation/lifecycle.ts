@@ -1,8 +1,8 @@
 import { inArray } from "drizzle-orm";
 import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
-import { imageGalleryEntry } from "../image-gallery-schema";
+import { imageGalleryEntry } from "../database/tables";
 
-const galleryLifecycle = {
+export default {
   async onDeleteConversations(tx, { branchIds }) {
     if (branchIds.length > 0) {
       await tx
@@ -11,5 +11,3 @@ const galleryLifecycle = {
     }
   },
 } satisfies ChatServerIntegration;
-
-export default galleryLifecycle;

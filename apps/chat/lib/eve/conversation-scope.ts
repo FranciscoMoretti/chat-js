@@ -5,7 +5,7 @@ import { z } from "zod";
 import {
   bindAcceptedEveCreation,
   readEveSessionMapping,
-} from "@/lib/db/eve-queries";
+} from "@/lib/db/eve-session-binding";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
 import { EveSessionMappingError } from "./session-mapping-error";

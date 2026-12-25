@@ -53,6 +53,11 @@ export const remove = selectionCommand("remove")
         }
         const plan = await planPluginRemoval(cwd, ids);
         for (const item of plan.activation) {
+          for (const { composition, slot } of item.slots) {
+            log.info(
+              `${slot}: ${composition === "contribute" ? "any remaining contributions still run" : "the app uses its default or leaves this slot empty"}.`
+            );
+          }
           log.info(
             `${item.id} activation being removed:\n${formatActivation(item)}`
           );
@@ -60,6 +65,13 @@ export const remove = selectionCommand("remove")
         log.info(`Remove:\n${plan.files.join("\n")}`);
         if (plan.preserved.length) {
           log.info(`Retain schema sources:\n${plan.preserved.join("\n")}`);
+        }
+        for (const { file, modified, consumers } of plan.retainedShared) {
+          const reasons = [
+            ...(modified ? ["locally edited"] : []),
+            ...(consumers.length ? [`used by ${consumers.join(", ")}`] : []),
+          ];
+          log.info(`Keep ${file} (${reasons.join(", ")}).`);
         }
         if (plan.modified.length) {
           log.warn(`Modified or untracked:\n${plan.modified.join("\n")}`);
@@ -69,7 +81,7 @@ export const remove = selectionCommand("remove")
         }
         if (!options.yes) {
           const answer = await confirm({
-            message: `Remove ${ids.join(", ")}? Database data, schema inputs, shared UI and package dependencies are retained.`,
+            message: `Remove ${ids.join(", ")}? Database data, schema inputs, shared files still in use and package dependencies are retained.`,
           });
           if (isCancel(answer) || !answer) {
             return;

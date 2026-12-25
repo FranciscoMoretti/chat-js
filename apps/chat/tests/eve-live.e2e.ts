@@ -8,7 +8,7 @@ import type { SessionStreamEvent } from "eve/client";
 
 import { getEvePostgresStreamPositions } from "@/lib/eve/lifecycle/postgres/eve-stream-positions";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { getEveUsageCursor } from "../lib/db/eve-billing";
 import { eveChat, eveConversation, eveUsage } from "../lib/db/schema";
 import { conversationBinding } from "../lib/conversations/contracts";
@@ -49,7 +49,7 @@ test("real provider and replay-safe usage ledger", async ({ page }) => {
   const principal = z
     .object({ user: z.object({ id: z.string() }) })
     .parse(await authResponse.json());
-  const [conversation] = await db
+  const [conversation] = await getDb()
     .select({
       ...getTableColumns(eveConversation),
       updatedAt: eveChat.updatedAt,
@@ -92,7 +92,10 @@ test("real provider and replay-safe usage ledger", async ({ page }) => {
     .toBe(true);
   await expect(page.getByText("Ready", { exact: true })).toBeVisible();
   const readUsage = async () =>
-    await db.select().from(eveUsage).where(eq(eveUsage.sessionId, sessionId));
+    await getDb()
+      .select()
+      .from(eveUsage)
+      .where(eq(eveUsage.sessionId, sessionId));
   await expect
     .poll(
       async () => {
@@ -141,7 +144,7 @@ test("real provider and replay-safe usage ledger", async ({ page }) => {
       { intervals: [1000], timeout: 10_000 }
     )
     .toBe(true);
-  const replayed = await db
+  const replayed = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.sessionId, sessionId));
@@ -170,7 +173,7 @@ test("real provider and replay-safe usage ledger", async ({ page }) => {
       { intervals: [1000], timeout: 90_000 }
     )
     .toBe(true);
-  const compactionUsage = await db
+  const compactionUsage = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.sessionId, sessionId));
@@ -187,12 +190,12 @@ test("real provider and replay-safe usage ledger", async ({ page }) => {
       state: "returned",
     });
   }
-  const beforeReplay = await db
+  const beforeReplay = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.sessionId, sessionId));
   await reconcileEveUsage(ownerId, sessionId);
-  const afterReplay = await db
+  const afterReplay = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.sessionId, sessionId));
@@ -267,7 +270,7 @@ test("the composer selects models for initial and subsequent durable turns", asy
   await expect(page.getByText("Ready", { exact: true })).toBeVisible({
     timeout: 90_000,
   });
-  const [conversation] = await db
+  const [conversation] = await getDb()
     .select({
       chatId: eveConversation.chatId,
       initialModelId: eveConversation.initialModelId,
@@ -349,7 +352,7 @@ test("the composer selects models for initial and subsequent durable turns", asy
     )
   ).toHaveLength(2);
   await reconcileEveUsage(conversation.ownerId, sessionId);
-  const [activeChat] = await db
+  const [activeChat] = await getDb()
     .select({ updatedAt: eveChat.updatedAt })
     .from(eveChat)
     .where(eq(eveChat.id, conversation.chatId));
@@ -357,7 +360,7 @@ test("the composer selects models for initial and subsequent durable turns", asy
     conversation.updatedAt.getTime()
   );
   const readUsage = async () =>
-    await db
+    await getDb()
       .select({
         eventId: eveUsage.eventId,
         turnId: eveUsage.turnId,

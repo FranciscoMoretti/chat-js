@@ -19,6 +19,8 @@ const dependencyList = z.array(z.string());
 const receiptSchema = z.object({
   items: z.record(z.string(), dependencyList),
   owned: dependencyMap,
+  toolSources: dependencyMap.optional(),
+  eveSources: dependencyList.optional(),
 });
 
 const readManifest = async (
@@ -136,7 +138,7 @@ const preserveDependencyPins = (
   }
 };
 
-const readDependencyReceipt = async (cwd: string) => {
+export const readDependencyReceipt = async (cwd: string) => {
   await preflight(cwd, [dependencyReceipt]);
   const source = await readFile(
     path.join(cwd, dependencyReceipt),
@@ -191,13 +193,25 @@ export const prepareDependencyUpdate = async (
       Awaited<ReturnType<typeof planInstallation>>,
       "items" | "replacements" | "providerChanges"
     >
-  >
+  > & { readonly toolSources?: Readonly<Record<string, string>> },
+  selection?: { readonly fresh?: boolean; readonly eve?: readonly string[] }
 ): Promise<() => Promise<void>> => {
   await preflight(cwd, ["package.json"]);
   const receipt = await readDependencyReceipt(cwd);
   const before = await readManifest(cwd);
+  if (
+    selection?.fresh === true &&
+    selection.eve !== undefined &&
+    selection.eve.length > 0
+  ) {
+    receipt.eveSources = [...selection.eve];
+  }
   for (const { previous } of plan.replacements) {
     delete receipt.items[`tool:${previous.id}`];
+    delete receipt.toolSources?.[previous.id];
+  }
+  if (plan.toolSources && Object.keys(plan.toolSources).length) {
+    receipt.toolSources = { ...receipt.toolSources, ...plan.toolSources };
   }
   for (const { kind, previous, next } of plan.providerChanges) {
     if (previous !== next) {

@@ -4,7 +4,7 @@ import { attachmentDigest, draftAttachment } from "./draft";
 import type { ReadonlyEveMessagePart } from "./readonly-message-types";
 import type { SessionSnapshot } from "eve/client";
 import { config } from "@/lib/config";
-import { canReadEveFile } from "@/lib/db/eve-files";
+import { canReadEveFile } from "@/lib/db/eve-file-access";
 import { downloadFile, getFileMetadata } from "@/lib/file-storage";
 import { uploadOwnedAttachment } from "./upload-attachment";
 import { readConversationSnapshot } from "./conversation-snapshot";

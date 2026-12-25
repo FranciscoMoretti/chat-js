@@ -945,7 +945,7 @@ test("Board accepts compatible external plugins independently of registry tools"
       kind: "plugin",
       contractVersion: 4,
       id: "extra",
-      files: ["chatjs/plugins/extra/app-ui.ts"],
+      files: ["chatjs/plugins/extra/chat.slots.tsx"],
       requiresApp: app,
     },
   }));

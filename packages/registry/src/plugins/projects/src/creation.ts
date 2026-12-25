@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
-import { project, eveChatProject } from "./db/project-schema";
+import { project, eveChatProject } from "./database/tables";
 
 export const assignCreationProject: NonNullable<
   ChatServerIntegration["onCreate"]

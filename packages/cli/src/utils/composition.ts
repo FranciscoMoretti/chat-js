@@ -12,20 +12,25 @@ import type {
 import { electronPlugin } from "../../../registry/installation";
 import type { PluginDefinition } from "../../../registry/metadata";
 import { pluginEntryExports } from "../../../registry/plugin-entry";
-import { diagnostics, hasValueExport } from "../authoring/entries";
+import { diagnostics, hasValueExport } from "../../../registry/scripts/entries";
 import { electronInstalled } from "./electron-target";
 import { optionalFile } from "./installation-files";
-import { readInstalledPlugins } from "./installed-plugins";
+import { installedSlots, readInstalledPlugins } from "./installed-plugins";
 import { inspectPluginMounts, mountWarnings } from "./plugin-mounts";
 import { preflight } from "./preflight";
 import { projectConfig } from "./project-imports";
 import { planPluginRegistrations } from "./sync-plugins";
-import { planToolRegistrations, readInstalledTools } from "./sync-tools";
+import {
+  checkNativeTools,
+  planToolRegistrations,
+  readInstalledTools,
+} from "./sync-tools";
 import { assertUiCompatibility } from "./ui-compatibility";
 
 export const planSync = async (cwd: string, app: WebApplicationId) => {
   const plugins = await readInstalledPlugins(cwd);
   const tools = await readInstalledTools(cwd);
+  await checkNativeTools(cwd, plugins, tools);
   await assertUiCompatibility(cwd, [...plugins, ...tools]);
   const files = await planPluginRegistrations(cwd, plugins, { app });
   for (const [file, content] of await planToolRegistrations(cwd, tools)) {
@@ -39,13 +44,23 @@ const checkPluginEntries = (
   cwd: string,
   plugins: readonly PluginDefinition[]
 ) => {
-  const routes = plugins.flatMap((plugin) =>
-    pluginEntryExports(plugin).map((route) => ({
-      id: plugin.id,
-      file: `chatjs/plugins/${plugin.id}/${route.file}`,
-      names: route.exports,
-    }))
-  );
+  const routes = plugins.flatMap((plugin) => {
+    const root = `chatjs/plugins/${plugin.id}/`;
+    const slots = installedSlots(cwd, plugin).flatMap(
+      ({ file, target, names }) => [
+        { id: plugin.id, file, names },
+        { id: plugin.id, file: target, names },
+      ]
+    );
+    return [
+      ...slots,
+      ...pluginEntryExports(plugin).map((route) => ({
+        id: plugin.id,
+        file: root + route.file,
+        names: route.exports,
+      })),
+    ];
+  });
   if (!routes.length) {
     return;
   }

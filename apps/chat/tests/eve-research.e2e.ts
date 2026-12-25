@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { nativeToolEvents } from "./helpers/eve-tool-events";
-import { userCredit } from "@/chatjs/plugins/credits/credits-schema";
+import { userCredit } from "@/chatjs/plugins/credits/database/tables";
 import { expect, test } from "@playwright/test";
 
 import type { ConsoleMessage, TestInfo } from "@playwright/test";
@@ -8,7 +8,7 @@ import { eq, sql } from "drizzle-orm";
 import { Client } from "eve/client";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { listEveSubagents } from "../lib/db/eve-subagents";
 import { eveConversation, eveUsage } from "../lib/db/schema";
 import { env } from "../lib/env";
@@ -18,7 +18,7 @@ import { getEveConnectionOptions } from "../lib/eve/connection-options";
 import "../lib/eve/lifecycle/postgres/eve-stream-positions";
 import { reconcileEveUsage } from "../lib/eve/reconcile-usage";
 import { hasEveToolReceipt, toolResultSchema } from "../lib/eve/tool-result";
-import { ResearchUpdateSchema } from "@/chatjs/tools/deep-research/research-updates-schema";
+import { ResearchUpdateSchema } from "@/chatjs/plugins/research-reports/research-updates-schema";
 import { readLogicalChatId } from "./eve-test-chat-identity";
 import { assertEveTestDatabase } from "./eve-test-database";
 
@@ -40,7 +40,7 @@ test.afterEach(
     if (!id.success) {
       return;
     }
-    const [conversation] = await db
+    const [conversation] = await getDb()
       .select()
       .from(eveConversation)
       .where(eq(eveConversation.id, id.data));
@@ -82,7 +82,7 @@ test("native deep research saves a reloadable report in ChatJS with a usage rece
       return responseBody;
     })
   );
-  await db
+  await getDb()
     .insert(userCredit)
     .values({ balanceCents: 1000, userId: session.user.id })
     .onConflictDoUpdate({
@@ -150,7 +150,7 @@ test("native deep research saves a reloadable report in ChatJS with a usage rece
   const content = await readFile(path, "utf-8");
   expect(content).toMatch(/dialog/iu);
   expect(content).toContain("https://developer.mozilla.org/");
-  const [conversation] = await db
+  const [conversation] = await getDb()
     .select()
     .from(eveConversation)
     .where(eq(eveConversation.id, binding.id));
@@ -169,12 +169,9 @@ test("native deep research saves a reloadable report in ChatJS with a usage rece
     throw new Error("Missing research result");
   }
   const receipt = toolResultSchema.parse(result.data.output);
+  expect(receipt.output).not.toHaveProperty("artifact");
   expect(receipt.output).toMatchObject({
-    artifact: {
-      fileId: expect.any(String),
-      name: download.suggestedFilename(),
-      url: expect.stringMatching(/^\/api\/files\//u),
-    },
+    callId: result.data.callId,
     format: "report",
     path: expect.any(String),
     title: expect.any(String),
@@ -195,7 +192,7 @@ test("native deep research saves a reloadable report in ChatJS with a usage rece
   );
   expect(children.length).toBeGreaterThan(0);
   expect(children.every((child) => child.usageStreamIndex > 0)).toBe(true);
-  const usage = await db
+  const usage = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.sessionId, binding.sessionId));
@@ -284,7 +281,7 @@ test("native deep research saves a reloadable report in ChatJS with a usage rece
   ).toEqual(new Set(children.map((child) => child.rootTurnId)));
   // Full replay must preserve both receipt count and the root-turn rounding charge.
   await reconcileEveUsage(conversation.ownerId, binding.sessionId, true);
-  const replayed = await db
+  const replayed = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.sessionId, binding.sessionId));

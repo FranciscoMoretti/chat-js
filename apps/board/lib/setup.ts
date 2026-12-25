@@ -1,7 +1,5 @@
-import nodePath from "node:path";
 import { z } from "zod";
 import { application } from "../app.config.ts";
-import { usesVercelGateway } from "./gateway.ts";
 import type { Board, ChannelsPage, MessageView } from "@vercel/board";
 import { byAgent } from "./board/identity.ts";
 import { ownRepo } from "./board/channels.ts";
@@ -960,51 +958,6 @@ const channelsIn = async (board: Board, tree: string): Promise<string[]> => {
   } while (after !== null && after !== "");
   return names;
 };
-
-/** The checks' real dependencies, loaded only when the launcher runs. */
-export const liveDeps = async (
-  board: Pick<Deps, "me" | "messages">,
-  synced: Synced
-): Promise<Deps> => {
-  const [{ getVercelOidcToken }, { getToken }, { gateway }, { readFileSync }] =
-    await Promise.all([
-      import("@vercel/oidc"),
-      import("@vercel/connect"),
-      import("ai"),
-      import("node:fs"),
-    ]);
-  return {
-    env: process.env,
-    synced,
-    fetch,
-    oidc: async () => await getVercelOidcToken(),
-    connect: async (connector, scope) =>
-      await getToken(connector, {
-        subject: { type: "app" },
-        ...(scope ? { authorizationDetails: scope } : {}),
-      }),
-    ...(usesVercelGateway
-      ? {
-          credits: async () => {
-            const { balance } = await gateway.getCredits();
-            return Number(balance);
-          },
-        }
-      : {}),
-    me: board.me,
-    messages: board.messages,
-    // next.config.ts keeps the files the launcher links to in every route's function.
-    source: (file): string | undefined => {
-      try {
-        return readFileSync(nodePath.join(process.cwd(), file), "utf-8");
-      } catch {
-        // The deployed source is optional.
-      }
-      return undefined;
-    },
-  };
-};
-
 export const selfHostedSteps = (
   repoChannels: Synced["repoChannels"],
   repo: string | null,

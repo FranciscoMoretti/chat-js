@@ -14,7 +14,7 @@ export const externalGatewayFixture = () => {
   const base = structuredClone(openAiCompatibleGateway);
   const adapter = readFileSync(
     new URL(
-      "../../registry/src/gateways/openai-compatible/gateway.ts",
+      "../../registry/src/gateways/openai-compatible/src/gateway.ts",
       import.meta.url
     ),
     "utf-8"

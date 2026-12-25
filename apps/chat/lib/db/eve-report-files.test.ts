@@ -1,0 +1,173 @@
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import { readMigrationFiles } from "drizzle-orm/migrator";
+import { sql } from "drizzle-orm";
+import { afterAll, expect, it, vi } from "vitest";
+import { fileURLToPath } from "node:url";
+
+const postgres = new PGlite();
+const database = drizzle(postgres);
+vi.mock("./client", () => ({ getDb: () => database }));
+vi.mock("@/lib/env", () => ({ env: {} }));
+vi.mock("@/integrations/chat/server", async () => {
+  const { default: reports } =
+    await import("@/chatjs/plugins/research-reports/conversation/lifecycle");
+  return { chat: { ...reports, publicReadFilter: () => sql`false` } };
+});
+vi.mock("@/app.config", () => ({
+  default: { appPrefix: "report-files-test" },
+}));
+vi.mock("@/chatjs/providers/storage-options", () => ({
+  storageId: "memory",
+  storageOptions: {},
+  storageEnvRequirements: [],
+}));
+vi.mock("@/chatjs/providers/storage", async () => {
+  const { memory } = await import("files-sdk/memory");
+  return { createStorageAdapter: () => memory() };
+});
+
+afterAll(async () => {
+  await postgres.close();
+});
+
+it("resolves a published report only in the owning branch and keeps the first upload on replay", async () => {
+  const { publishResearchReport } =
+    await import("@/chatjs/plugins/research-reports/delivery");
+  const { generatedFileMetadata } =
+    await import("@/chatjs/shared/chat/generated-files");
+  const { getOwnedBranchSession } = await import("./owned-branches");
+  const { canReadEveFile } = await import("./eve-file-access");
+  const { downloadFile } = await import("../file-storage");
+  const { uploadOwnedAttachment } = await import("../eve/upload-attachment");
+  const migrations = readMigrationFiles({
+    migrationsFolder: fileURLToPath(new URL("migrations/", import.meta.url)),
+  });
+  await postgres.exec(
+    migrations.flatMap((migration) => migration.sql).join("\n")
+  );
+  const branchId = crypto.randomUUID();
+  const sibling = crypto.randomUUID();
+  await postgres.exec(`insert into "user" (id,name,email) values ('owner','Owner','owner@example.test');
+    insert into "EveChat" (id,"ownerId",title) values ('${branchId}','owner','Report');
+    insert into "EveWorkspace" (id,"ownerId") values ('${branchId}','owner');
+    insert into "EveConversation" ("workspaceId",id,"chatId","ownerId","firstMessage","operationId","sessionId",state)
+    values ('${branchId}','${branchId}','${branchId}','owner','','${branchId}','session','bound'),
+    ('${branchId}','${sibling}','${branchId}','owner','','${sibling}','other','bound');`);
+  const account = {
+    authenticator: "chatjs-gateway",
+    principalType: "user",
+    principalId: "owner",
+    attributes: {},
+  } as const;
+  const path = "/reports/run-call/report.md";
+  const publish = async (text: string) =>
+    await publishResearchReport({
+      ownerId: "owner",
+      sessionId: "session",
+      callId: "call",
+      outcome: "completed",
+      session: {
+        id: "session",
+        parent: undefined,
+        auth: { initiator: account, current: account },
+      },
+      output: {
+        kind: "chatjs.tool-result",
+        version: 1,
+        status: "success",
+        output: {
+          title: "Brief",
+          format: "report",
+          callId: "call",
+          mediaType: "text/markdown",
+          path,
+        },
+      },
+      getSandbox: async () =>
+        await Promise.resolve({
+          resolvePath: (name: string) => `/${name}`,
+          readTextFile: async () => await Promise.resolve(text),
+        }),
+    });
+  const attachment = await uploadOwnedAttachment(
+    "owner",
+    "note.txt",
+    new TextEncoder().encode("note").buffer,
+    "text/plain"
+  );
+  const note = await downloadFile(attachment.fileId);
+  expect(await note.text()).toBe("note");
+  await publish("# Original");
+  await publish("# Changed");
+  const session = await getOwnedBranchSession("owner", branchId);
+  expect(session).toBe("session");
+  expect(await getOwnedBranchSession("other", branchId)).toBeNull();
+  const key = JSON.stringify(["report", session, "call"]);
+  const { fileId } = await generatedFileMetadata("owner", branchId, key);
+  expect(await canReadEveFile(fileId, "owner")).toEqual({
+    allowed: true,
+    managed: true,
+  });
+  expect(await canReadEveFile(fileId, "other")).toEqual({
+    allowed: false,
+    managed: true,
+  });
+  const { getPublishedReport } =
+    await import("@/chatjs/plugins/research-reports/report-queries");
+  const lookup = { branchId, callId: "call" };
+  expect(await getPublishedReport("owner", lookup)).toMatchObject({
+    fileId,
+    url: `/api/files/${fileId}`,
+  });
+  expect(await getPublishedReport("other", lookup)).toBeNull();
+  expect(
+    await getPublishedReport("owner", { ...lookup, branchId: sibling })
+  ).toBeNull();
+  const { publishedToolFiles } = await import("./published-tool-files");
+  const { sharedEvePart } = await import("../eve/shared-messages");
+  const { eveCopyResources } = await import("../eve/copy-transcript");
+  const result = { format: "report", title: "Brief", callId: "call" };
+  const request = { name: "deepResearch", callId: "call", output: result };
+  const resolve = await publishedToolFiles("owner", branchId, "session");
+  const projected = sharedEvePart(
+    {
+      ...request,
+      type: "tool",
+      kind: "tool",
+      label: "Research",
+      stepIndex: 0,
+      input: {},
+      state: "completed",
+      output: {
+        kind: "chatjs.tool-result",
+        version: 1,
+        status: "success",
+        output: result,
+      },
+    },
+    resolve
+  );
+  expect(eveCopyResources(projected).fileKeys).toEqual([fileId]);
+  expect(resolve({ ...request, callId: "unrelated" })).toBeUndefined();
+  const copied = {
+    ...request,
+    callId: "imported",
+    output: { ...result, publishedFile: { fileId } },
+  };
+  expect(resolve(copied)).toEqual(fileId);
+  const other = await publishedToolFiles("owner", sibling, "other");
+  expect(other(copied)).toBeUndefined();
+  const body = await downloadFile(fileId);
+  expect(await body.text()).toBe("# Original");
+  await expect(generatedFileMetadata("owner", sibling, key)).rejects.toThrow(
+    "unavailable"
+  );
+  await expect(generatedFileMetadata("other", branchId, key)).rejects.toThrow(
+    "unavailable"
+  );
+  await postgres.query('delete from "EveFileReference" where key=$1', [fileId]);
+  await expect(generatedFileMetadata("owner", branchId, key)).rejects.toThrow(
+    "unavailable"
+  );
+}, 30_000);

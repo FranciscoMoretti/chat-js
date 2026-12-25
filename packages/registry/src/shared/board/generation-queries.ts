@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { SessionModel } from "@/chatjs/core/session/contracts";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { resolveConfiguredModel } from "@/lib/eve/resolve-model";
 import { authorizeBoard } from "@/lib/workspace/access";
 import { readBoardThread } from "@/lib/workspace/thread";
@@ -23,7 +23,7 @@ const readClaim = async (
   signal: AbortSignal
 ) => {
   const read = async () => {
-    const [row] = await db
+    const [row] = await getDb()
       .select({ output: table.output })
       .from(table)
       .where(eq(table.key, key));
@@ -105,7 +105,7 @@ export const boardGeneration = async (request: Request, rootId: string) => {
         ])
       )
       .digest("hex");
-    const claims = await db
+    const claims = await getDb()
       .insert(table)
       .values({ key, userId: member.user.id })
       .onConflictDoNothing()
@@ -124,7 +124,7 @@ export const boardGeneration = async (request: Request, rootId: string) => {
     if (denied) {
       return denied;
     }
-    await db
+    await getDb()
       .update(table)
       .set({ output: output ?? [] })
       .where(eq(table.key, key));

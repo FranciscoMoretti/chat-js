@@ -8,22 +8,33 @@ import {
 } from "../../../registry/applications";
 import type { WebApplicationId } from "../../../registry/applications";
 import { validatePluginContributions } from "../../../registry/plugin-contributions";
-import type { PluginEntry } from "../../../registry/plugin-entry";
-import { pluginEntriesForApp } from "../../../registry/plugin-entry";
+import type { PluginEntry, UiEntry } from "../../../registry/plugin-entry";
+import {
+  hasPluginUi,
+  isUiEntry,
+  pluginEntriesForApp,
+  slotModules,
+} from "../../../registry/plugin-entry";
 import { assertUiCompatibility } from "./ui-compatibility";
 import { writeGeneratedFiles } from "./write-generated-files";
 import { assertCurrentInstallationLayout } from "./installation-layout";
+import { preflight } from "./preflight";
+import { uiBindings } from "../../../registry/scripts/ui-slots";
+import type { SlotModule } from "../../../registry/scripts/ui-slots";
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import type { PluginDefinition } from "../../../registry/metadata";
-import { readInstalledPlugins } from "./installed-plugins";
+import { installedSlots, readInstalledPlugins } from "./installed-plugins";
 import { planDatabaseSchemas } from "./sync-database";
 import { generatedRegistrationSource } from "./generated-registration-source";
 import { pluginBindings } from "./plugin-bindings";
 import { pluginItems } from "../../../registry/src/plugins/catalog";
 
 const imports = (entries: readonly { readonly source: string }[]): string =>
-  entries.map(({ source }) => source).join("\n");
+  entries
+    .map(({ source }) => source)
+    .filter(Boolean)
+    .join("\n");
 
 const pluginTitle = (id: string): string =>
   id
@@ -113,12 +124,12 @@ const renderPluginRegistrations = (
   plugins: readonly PluginDefinition[],
   databaseSchemas: string,
   app: WebApplicationId,
-  contributors: ReturnType<typeof validatePluginContributions>
+  contributors: ReturnType<typeof validatePluginContributions>,
+  modules: ReadonlyMap<string, readonly SlotModule[]> = new Map()
 ): Map<string, string> => {
   const entries = (file: PluginEntry, suffix: string, reserved?: string) =>
     fileEntries(contributors(file), file, suffix, reserved);
   const config = entries("configuration-schema.ts", "");
-  const layout = entries("layout-ui.ts", "Layout");
   const uploads = entries("conversation/uploads.ts", "", "installedUploads");
   const modelVisibility = entries(
     "conversation/model-visibility.ts",
@@ -130,8 +141,45 @@ const renderPluginRegistrations = (
     "Selection",
     "installedProjects"
   );
-  const chat = entries("conversation/lifecycle.ts", "Chat", "installedChat");
-  const appUi = entries("app-ui.ts", "Client");
+  const chat = entries(
+    "conversation/lifecycle.ts",
+    "Chat",
+    "installedChat"
+  ).map(({ name, source, plugin }) => ({
+    source,
+    name: `{ ...${name}, pluginId: ${JSON.stringify(plugin.id)} }`,
+  }));
+  const renderUi = (
+    scope: "installed-app-ui" | "installed-layout",
+    name: string
+  ) => {
+    const bindings = uiBindings(scope);
+    const clients = pluginBindings(
+      plugins
+        .filter((plugin) => hasPluginUi(plugin, scope))
+        .map((plugin) => {
+          const title = pluginTitle(plugin.id);
+          return {
+            id: plugin.id,
+            plugin,
+            preferred: `${title.charAt(0).toLowerCase() + title.slice(1)}Client`,
+          };
+        }),
+      []
+    );
+    const rows = clients.map(({ plugin, name: local }) =>
+      bindings.bind(
+        plugin,
+        local,
+        modules.get(plugin.id) ?? [],
+        (file) => `@/chatjs/plugins/${plugin.id}/${file.slice(0, -3)}`
+      )
+    );
+    return `"use client";
+${bindings.imports().join("\n")}
+import type { UiPlugin } from "@/chatjs/core/ui/slots";
+export const ${name}: readonly UiPlugin[] = [${rows.join(", ")}];`;
+  };
   const signedOut = entries(
     "auth/signed-out.tsx",
     "Screen",
@@ -163,7 +211,15 @@ const renderPluginRegistrations = (
   const picker = contributors("conversation/turn-models.ts").at(0);
   const creation = contributors("conversation/create.ts").at(0);
   const submitter = contributors("conversation/submit.ts").at(0);
-  const contents: Record<PluginEntry, string> = {
+  const toolUi = entries("tool-ui.ts", "ToolUi");
+  const names = toolUi.map(({ plugin }) => plugin.nativeTool?.name);
+  const contents: Record<Exclude<PluginEntry, UiEntry>, string> = {
+    "tool-ui.ts": `${imports(toolUi)}
+import type { ValidatedToolRenderer } from "@/chatjs/core/tools/define-renderer";
+import type { LucideIcon } from "lucide-react";
+export const nativeRenderers: Readonly<Record<string, ValidatedToolRenderer>> = {${toolUi.map(({ name }, index) => `${JSON.stringify(`tool-${names[index]}`)}: ${name}.renderer`).join(", ")}};
+export const nativeComposerTools: Readonly<Record<string, { icon: LucideIcon; name: string; shortName: string }>> = {${toolUi.map(({ name }, index) => `${JSON.stringify(names[index])}: ${name}.composer`).join(", ")}};`,
+
     "conversation/turn-models.ts": `"use client";\n${composeLifecycle(
       "conversation/turn-models.ts",
       "{ TurnModelPicker, selectedModelIds, PendingResponseCards, editSelection, operationModelSelection }",
@@ -238,29 +294,17 @@ export const installedNavigationHandlers: readonly (() => boolean)[] = [${naviga
       "ProjectSelection",
       "@/chatjs/core/chat/contracts"
     ),
-    "conversation/lifecycle.ts": typedList(
-      projects.length
-        ? [
-            {
-              source:
-                'import { installedProjects } from "@/chatjs/generated/installed-projects";',
-              name: "...installedProjects",
-            },
-            ...chat,
-          ]
-        : chat,
-      "installedChat",
-      "ChatServerIntegration",
-      "@/chatjs/core/chat/contracts"
-    ),
-    "app-ui.ts": `"use client";\n${typedList(appUi, "installedAppPlugins", "UiPlugin", "@/chatjs/core/ui/slots")}`,
+    "conversation/lifecycle.ts": `${projects.length ? 'import { installedProjects } from "@/chatjs/generated/installed-projects";' : ""}
+${imports(chat)}
+import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
+type Registration = ChatServerIntegration & { readonly pluginId?: string };
+export const installedChat: readonly Registration[] = [${projects.length ? "...installedProjects," : ""}${chat.map(({ name }) => name).join(", ")}];`,
     "configuration-schema.ts": `${imports(config)}
 export const installedPluginConfig = { ${config.map(({ name }) => name).join(", ")} };`,
     "router.ts": renderRouters(contributors("router.ts")),
     "instrumentation.ts": renderInstrumentation(
       contributors("instrumentation.ts")
     ),
-    "layout-ui.ts": `"use client";\n${typedList(layout, "installedLayoutPlugins", "UiPlugin", "@/chatjs/core/ui/slots")}`,
     "conversation/uploads.ts": typedList(
       uploads,
       "installedUploads",
@@ -270,13 +314,20 @@ export const installedPluginConfig = { ${config.map(({ name }) => name).join(", 
   };
 
   const registrations: (readonly [string, string])[] = [
+    ["installed-app-ui", renderUi("installed-app-ui", "installedAppPlugins")],
+    [
+      "installed-layout",
+      renderUi("installed-layout", "installedLayoutPlugins"),
+    ],
     [
       "installed",
-      `${app === "chat" ? `export const hasProjectSelection = ${projects.length > 0};\n` : ""}export const installedPlugins: ReadonlySet<string> = new Set(${plugins.length > 0 ? JSON.stringify(plugins.map((plugin) => plugin.id)) : ""});`,
+      `${app === "chat" ? `export const nativeToolControls: readonly string[] = ${JSON.stringify(names)};\nexport const hasProjectSelection = ${projects.length > 0};\n` : ""}export const installedPlugins: ReadonlySet<string> = new Set(${plugins.length > 0 ? JSON.stringify(plugins.map((plugin) => plugin.id)) : ""});`,
     ],
   ];
   for (const { file, registration } of pluginEntriesForApp(app)) {
-    registrations.push([registration, contents[file]]);
+    if (!isUiEntry(file)) {
+      registrations.push([registration, contents[file]]);
+    }
   }
   return new Map([
     ["chatjs/generated/installed-database.ts", databaseSchemas],
@@ -340,11 +391,26 @@ const planPluginRegistrations = async (
     options.retainedSchemas,
     options.proposedFiles
   );
+  const ui = plugins.filter((plugin) => slotModules(plugin).length > 0);
+  await preflight(
+    cwd,
+    ui.flatMap((plugin) =>
+      slotModules(plugin).map(
+        ({ file }) => `chatjs/plugins/${plugin.id}/${file}`
+      )
+    )
+  );
   return renderPluginRegistrations(
     plugins,
     databaseSchemas,
     webApp,
-    contributors
+    contributors,
+    new Map(
+      ui.map((plugin) => [
+        plugin.id,
+        installedSlots(cwd, plugin, options.proposedFiles),
+      ])
+    )
   );
 };
 

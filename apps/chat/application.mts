@@ -6,7 +6,6 @@ export const application = defineWebApplication("chat", {
     capabilities: ["file-viewer-actions", "markdown", "desktop"],
     defaults: ["model-picker"],
   },
-  reports: "account",
   registryTools: true,
   modelPicker: true,
 });

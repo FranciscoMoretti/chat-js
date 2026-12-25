@@ -4,7 +4,7 @@ import { z } from "zod";
 import { modelReceiptCost } from "@/lib/eve/model-ledger";
 import type { ModelAttempt, ModelLedger } from "@/lib/eve/model-ledger";
 
-import { db } from "./client";
+import { getDb } from "./client";
 import { recordEveUsage } from "./eve-billing";
 import { getEveSubagent } from "./eve-subagents";
 import { eveConversation, eveUsage } from "./schema";
@@ -25,7 +25,7 @@ const assertOwnedModelConversation = async (
   ownerId: string,
   sessionId: string
 ): Promise<void> => {
-  const bindings = await db
+  const bindings = await getDb()
     .select({ id: eveConversation.id })
     .from(eveConversation)
     .where(
@@ -62,7 +62,7 @@ const modelBillingIdentity = async (
 
 const readModelIntent = async (attempt: ModelAttempt) => {
   // Read the persisted intent: deletion or lineage changes must not reattribute spend.
-  const intents = await db
+  const intents = await getDb()
     .select()
     .from(eveUsage)
     .where(

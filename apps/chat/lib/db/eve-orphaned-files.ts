@@ -1,14 +1,15 @@
 import { eveFileReference, eveStoredFile } from "./schema";
 import { and, eq, inArray, lt, notExists } from "drizzle-orm";
 
-import { db } from "./client";
+import type { Database } from "./client";
+import { getDb } from "./client";
 import { lockEveFamilies } from "./eve-family-lock";
 
 const MAX_ORPHAN_PURGE_BATCH_SIZE = 100;
 const EMPTY_RESULT_COUNT = 0;
 
 type OrphanPurgeTransaction = Readonly<
-  Pick<typeof db, "select" | "execute" | "update">
+  Pick<Database, "select" | "execute" | "update">
 >;
 
 /**
@@ -27,7 +28,7 @@ export const prepareEveOrphanedFilePurge = async (
   if (keys.length > MAX_ORPHAN_PURGE_BATCH_SIZE) {
     throw new Error("File cleanup batch is too large.");
   }
-  const candidates = await db
+  const candidates = await getDb()
     .select({ ownerId: eveStoredFile.ownerId })
     .from(eveStoredFile)
     .where(
@@ -37,7 +38,7 @@ export const prepareEveOrphanedFilePurge = async (
   if (owners.length === EMPTY_RESULT_COUNT) {
     return [];
   }
-  return await db.transaction(async (tx: OrphanPurgeTransaction) => {
+  return await getDb().transaction(async (tx: OrphanPurgeTransaction) => {
     // Copy and cleanup must acquire every family lock in the same owner order.
     await lockEveFamilies(tx, owners);
     const references = tx

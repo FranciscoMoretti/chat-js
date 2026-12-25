@@ -106,10 +106,6 @@ const normalizeWebAppFiles = async (
   packageManager: PackageManager,
   app: WebApplicationId
 ): Promise<void> => {
-  await replaceInFile(pathModule.join(destination, "playwright.config.ts"), [
-    ['command: "bun dev"', `command: "${runScript(packageManager, "dev")}"`],
-  ]);
-
   await replaceInFile(pathModule.join(destination, "scripts", "check-env.ts"), [
     [
       " * Run via `bun run check-env` or automatically in prebuild.",

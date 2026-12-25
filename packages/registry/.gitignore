@@ -3,3 +3,4 @@ uiverify-archive/
 # generated artifacts uploaded to UI Verify, never committed.
 **/__screenshots__/
 .vitest-attachments/
+.generated/

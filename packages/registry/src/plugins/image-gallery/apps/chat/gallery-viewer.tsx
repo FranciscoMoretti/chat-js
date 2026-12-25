@@ -4,7 +4,7 @@ import { CodeXml, Download, Heart, MessageSquare } from "lucide-react";
 import React, { useState } from "react";
 import { InternalLink } from "@/components/internal-link";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { ImageModal } from "@/chatjs/plugins/image-viewer/image-modal";
+import { ImageModal } from "@/chatjs/shared/artifacts/image-modal";
 import { FILES_PATH } from "@/lib/file-url";
 import type { GalleryImage, galleryPreview } from "./gallery-types";
 

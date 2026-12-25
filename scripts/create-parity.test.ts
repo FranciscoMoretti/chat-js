@@ -175,8 +175,8 @@ for (const app of applicationIds) {
       expect(exported.eve).toEqual(cli.eve);
       expect(exported.plugins).toEqual([...defaultPlugins(applications[app])]);
       expect(settings(exported)).toEqual(settings(cli));
-      expect(resolveProject(exported).reportTools).toEqual(
-        resolveProject(cli).reportTools
+      expect(resolveProject(exported).distribution.eve).toEqual(
+        resolveProject(cli).distribution.eve
       );
     });
   }
@@ -196,27 +196,61 @@ test("Research stays portable and installs only once across web apps", () => {
   const chat = { ...startingInstallation, tools: ["deep-research"] };
   const board = selectApplication(chat, "board");
   const research = replay(applyAgentPreset(board.selection, "research"));
-  expect(resolveProject(research).reportTools).toEqual(["deepResearch"]);
+  expect(resolveProject(research).distribution.eve).toContain(
+    "@chatjs/deep-research"
+  );
   const restored = replay(
     selectApplication(research, "chat", board.inactive).selection
   );
-  expect(resolveProject(restored).distribution.tools).toEqual([
-    "@chatjs/deep-research",
-  ]);
+  expect(resolveProject(restored).distribution.eve).toContain(
+    "@chatjs/deep-research"
+  );
+  expect(resolveProject(restored).distribution.tools).toEqual([]);
 });
-test("unresolved agent items remain editable but block both command paths", () => {
-  const project = {
-    app: { kind: "none" as const },
+for (const id of [
+  "channel/web",
+  "channel/web-tanstack",
+  "channel/web-sign-in-with-vercel",
+]) {
+  test(`${id} stays editable but blocks generation of a second frontend`, () => {
+    const project = {
+      app: { kind: "none" as const },
+      tools: [],
+      plugins: [],
+      eve: [id],
+    };
+    const result = resolveInstallationSelection(project, catalog);
+    expect(result.exportable).toBeNull();
+    expect(result.selection.eve).toEqual(project.eve);
+    expect(() =>
+      readCreateInstallation({ appPreset: encodeAppPreset(project) })
+    ).toThrow(/manual composition/u);
+  });
+}
+
+test("a native EVE item survives removing and restoring the web app and its plugins", () => {
+  const eveRegistries = { "@acme": "https://registry.example/r/{name}.json" };
+  const chat = replay({
+    ...startingInstallation,
+    plugins: ["feedback"],
     tools: [],
-    plugins: [],
-    eve: ["channel/web"],
-  };
-  const result = resolveInstallationSelection(project, catalog);
-  expect(result.exportable).toBeNull();
-  expect(result.selection.eve).toEqual(project.eve);
-  expect(() =>
-    readCreateInstallation({ appPreset: encodeAppPreset(project) })
-  ).toThrow(/manual composition/u);
+    eve: ["@acme/analytics"],
+    eveRegistries,
+  });
+  const standalone = selectApplication(chat, "none");
+  const worker = replay(standalone.selection);
+  const restored = replay(
+    selectApplication(worker, "chat", standalone.inactive).selection
+  );
+  expect(worker.plugins).toEqual([]);
+  expect(restored.plugins).toEqual(["feedback"]);
+  for (const project of [chat, worker, restored]) {
+    expect(resolveProject(project).capabilities.native).toEqual([
+      "@acme/analytics",
+    ]);
+    expect(project.eveRegistries).toEqual(eveRegistries);
+    expect(project.tools).toEqual([]);
+  }
 });
 test("a third starter resolves its Search variant and portable Image Viewer through Create and CLI", () => {
   // Isolate the generated-index fixture from other tests sharing Bun's module cache.
@@ -230,7 +264,7 @@ test("a third starter resolves its Search variant and portable Image Viewer thro
    import {webApplications} from "./packages/registry/applications.generated";
    import {pluginItems} from "./packages/registry/src/plugins/catalog";
    import {pluginItem} from "./packages/registry/plugin-item";
-   const search = pluginItem(["apps/chat/app-ui.ts","apps/help-desk/app-ui.ts"],{name:"search",app:"help-desk"});
+   const search = pluginItem(["apps/chat/chat.slots.tsx","apps/help-desk/help-desk.slots.tsx"],{name:"search",app:"help-desk"});
    const items = [...pluginItems,search];
    mock.module("./packages/registry/src/plugins/catalog",()=>({pluginItems:items}));
    mock.module("./packages/registry/applications.generated",()=>({webApplications:{
@@ -268,7 +302,7 @@ test("a third starter resolves its Search variant and portable Image Viewer thro
   expect(JSON.parse(result.stdout.toString())).toMatchObject([
     expected,
     expected,
-    ["src/plugins/search/apps/help-desk/app-ui.ts"],
+    ["src/plugins/search/apps/help-desk/help-desk.slots.tsx"],
     ["deep-research"],
     ["image-viewer", "search"],
     [],
@@ -473,6 +507,43 @@ test("only compatible composer plugins appear as model selection choices", () =>
   expect(pickerOptionsFor(applications.none)).toEqual([]);
 });
 
+for (const kind of ["math", "mermaid"] as const) {
+  test(`Create and CLI catch an external ${kind} provider conflict without loading UI code`, async () => {
+    const address = "https://studio.example/custom.json";
+    const item = pluginItem(
+      ["markdown.ts"],
+      { name: "custom" },
+      {
+        streamdown: [kind],
+        requiresCapabilities: ["markdown"],
+      }
+    );
+    const external = { ...installationCatalogItem(item), address };
+    const input = {
+      gateway: "vercel",
+      plugins: [`streamdown-${kind}`, address],
+      tools: [],
+    };
+    const draft = resolveInstallationSelection(input, [...catalog, external]);
+    expect(draft.exportable).toBeNull();
+    expect(draft.issues).toHaveLength(1);
+    expect(draft.issues[0]).toContain(
+      `Only one plugin may supply Streamdown ${kind}`
+    );
+    expect(draft.issues[0]).toContain("custom");
+    await rejects(
+      planFromCatalog(input, [[address, item]]),
+      /Only one plugin may supply Streamdown/u
+    );
+    const other = kind === "math" ? "mermaid" : "math";
+    const valid = { ...input, plugins: [`streamdown-${other}`, address] };
+    expect(
+      resolveInstallationSelection(valid, [...catalog, external]).issues
+    ).toEqual([]);
+    await planFromCatalog(valid, [[address, item]]);
+  });
+}
+
 test("Create and CLI reject the same exclusive slot conflict with an external plugin", async () => {
   const address = "https://studio.example/custom.json";
   const item = pluginItem(
@@ -480,6 +551,19 @@ test("Create and CLI reject the same exclusive slot conflict with an external pl
     { name: "custom" },
     { requiresApp: "chat" }
   );
+  const alone = resolveInstallationSelection(
+    { gateway: "vercel", plugins: [address], tools: [] },
+    [...catalog, { ...installationCatalogItem(item), address }]
+  );
+  expect(
+    alone.explanations.find((entry) => entry.source === address)?.slots
+  ).toMatchObject([
+    {
+      slot: "conversation/turn-models.ts",
+      composition: "provide",
+      owner: "custom",
+    },
+  ]);
   const input = {
     gateway: "vercel",
     plugins: ["model-picker", address],
@@ -504,7 +588,7 @@ for (const kind of ["chat", "board"] as const) {
   test(`a dependency on the public Search selector resolves only the ${kind} variant`, async () => {
     const address = "https://studio.example/extra.json";
     const item = pluginItem(
-      ["app-ui.ts"],
+      [`${kind}.slots.tsx`],
       { name: "extra", registryDependencies: ["@chatjs/search"] },
       { requiresApp: kind, requiresPlugins: ["search"] }
     );
@@ -530,7 +614,7 @@ for (const kind of ["chat", "board"] as const) {
 test("a transitive registry tool respects the same host restriction in both planners", async () => {
   const address = "https://studio.example/workspace.json";
   const item = pluginItem(
-    ["app-ui.ts"],
+    ["board.slots.tsx"],
     { name: "workspace", registryDependencies: ["@chatjs/deep-research"] },
     { requiresApp: "board" }
   );
@@ -604,7 +688,7 @@ test("Create and CLI follow explicit edges once, including shared dependencies a
     [
       studioAddress(id),
       pluginItem(
-        ["app-ui.ts"],
+        ["chat.slots.tsx"],
         { name: id, registryDependencies: dependencies.map(studioAddress) },
         { requiresApp: "chat", requiresPlugins: dependencies }
       ),
@@ -646,7 +730,7 @@ test("Create and CLI follow explicit edges once, including shared dependencies a
 test("a required ID alone cannot select a registry item", async () => {
   const address = "https://studio.example/extra.json";
   const item = pluginItem(
-    ["app-ui.ts"],
+    ["chat.slots.tsx"],
     { name: "extra" },
     { requiresApp: "chat", requiresPlugins: ["search"] }
   );
@@ -656,9 +740,106 @@ test("a required ID alone cannot select a registry item", async () => {
     { ...installationCatalogItem(item), address },
   ]);
   expect(draft.exportable).toBeNull();
-  expect(draft.issues).toEqual(["extra requires installed plugin: search"]);
+  expect(draft.issues).toEqual([
+    "extra requires installed plugin: search. Select an explicit source for each missing plugin.",
+  ]);
   await rejects(
     planFromCatalog(input, [[address, item]]),
     /extra requires installed plugin: search/u
+  );
+});
+
+test("external native tool UI consumes a selected workflow and never supplies it", async () => {
+  const source = "https://studio.example/weather.json";
+  const address = "https://studio.example/weather-ui.json";
+  const integration = (name: string) =>
+    pluginItem(
+      ["tool-ui.ts"],
+      { name },
+      { requiresApp: "chat", nativeTool: { name: "forecast", source } }
+    );
+  const first = integration("weather-ui");
+  const other = integration("other-ui");
+  const second = "https://studio.example/other-ui.json";
+  const entries = [
+    ...catalog,
+    { ...installationCatalogItem(first), address },
+    { ...installationCatalogItem(other), address: second },
+  ];
+  const input = {
+    gateway: "vercel",
+    plugins: [address],
+    tools: [],
+    eve: [source],
+  };
+  const draft = resolveInstallationSelection(input, entries);
+  expect(draft.issues).toEqual([]);
+  expect(draft.distribution.eve).toEqual([source]);
+  expect(draft.distribution.tools).toEqual([]);
+  const plan = await planFromCatalog(input, [[address, first]]);
+  expect(plan.sources).not.toContain(source);
+  expect(plan.targetTools).toEqual([]);
+  expect(plan.targetPlugins[0].nativeTool?.name).toBe("forecast");
+  const missing = { ...input, eve: [] };
+  expect(resolveInstallationSelection(missing, entries).exportable).toBeNull();
+  await rejects(
+    planFromCatalog(missing, [[address, first]]),
+    /requires forecast/u
+  );
+  const duplicate = { ...input, plugins: [address, second] };
+  expect(resolveInstallationSelection(duplicate, entries).issues[0]).toContain(
+    "Duplicate native tool UI"
+  );
+  await rejects(
+    planFromCatalog(duplicate, [
+      [address, first],
+      [second, other],
+    ]),
+    /Duplicate native tool UI/u
+  );
+});
+test("a copied workflow cannot satisfy an integration pinned to a different publisher", async () => {
+  const source = "https://studio.example/copy.json";
+  const item = registry.items.find(({ name }) => name === "deep-research");
+  if (!item) {
+    throw new Error("Missing research fixture");
+  }
+  const input = {
+    gateway: "vercel",
+    plugins: ["research-reports"],
+    tools: [source],
+  };
+  const entries = [
+    ...catalog,
+    { ...installationCatalogItem(item), address: source },
+  ];
+  const draft = resolveInstallationSelection(input, entries);
+  expect(draft.issues.join(" ")).toContain(
+    "conflicts with the installed deepResearch"
+  );
+  await rejects(
+    planFromCatalog(input, [[source, item]]),
+    /conflicts with the installed deepResearch/u
+  );
+});
+test("shared source explanations preserve each selected consumer across both planners", async () => {
+  const input = {
+    gateway: "vercel",
+    plugins: ["image-gallery", "image-viewer"],
+    tools: [],
+  };
+  const draft = resolveInstallationSelection(input, catalog);
+  const plan = await planFromCatalog(input);
+  const paths = draft.explanations.find(
+    (item) => item.source === "image-actions"
+  )?.paths;
+  expect(paths).toHaveLength(2);
+  expect(paths?.every((path) => path.includes("image-modal"))).toBe(true);
+  const cli = plan.explanations.find(
+    (item) => item.source === "@chatjs/image-actions"
+  );
+  expect(cli?.paths).toHaveLength(2);
+  expect(cli?.paths.every((path) => path.includes("@chatjs/image-modal"))).toBe(
+    true
   );
 });

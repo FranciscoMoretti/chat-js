@@ -37,7 +37,7 @@ vi.mock("./retire-session", () => ({
   retireEveSessionForDeletion: mocks.settleRetired,
 }));
 vi.mock("./recover-creations", () => ({ recoverEveCreations: mocks.recover }));
-vi.mock("../db/eve-queries", () => ({
+vi.mock("../db/eve-session-binding", () => ({
   listEveOwnerBindings: mocks.bindings,
 }));
 vi.mock("../db/eve-billing", () => ({

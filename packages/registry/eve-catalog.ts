@@ -86,10 +86,26 @@ const catalogSchema = z.object({
   ),
 });
 
-/** The only application-specific exception: these install a second frontend. */
+// Create can recognize native source in a standard shadcn item without
+// evaluating its files. Recipe replay accepts the same worker paths.
+export const isEveWorkerPath = (file: string): boolean =>
+  /^agent\/[a-zA-Z0-9_./-]+$/u.test(file) &&
+  !file
+    .split("/")
+    .some(
+      (part) =>
+        part === ".." || part === "." || part === "" || part.startsWith(".env")
+    );
+
+// These integrations write into apps/web, outside the worker recipe.
+const frontendItems = new Set([
+  "channel/web",
+  "channel/web-tanstack",
+  "channel/web-sign-in-with-vercel",
+]);
 export const eveCompositionIssue = (id: string): string | undefined =>
-  id === "channel/web" || id === "channel/web-tanstack"
-    ? "This channel installs a separate frontend and requires manual composition. Remove it from Channels before generating the project."
+  frontendItems.has(id)
+    ? "This integration installs or modifies a separate frontend and requires manual composition. Remove it from Channels before generating the project."
     : undefined;
 
 const connectSetup = z.object({

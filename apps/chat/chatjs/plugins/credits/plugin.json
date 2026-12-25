@@ -5,13 +5,13 @@
   "kind": "plugin",
   "requiresApp": "chat",
   "files": [
-    "chatjs/plugins/credits/app-ui.ts",
+    "chatjs/plugins/credits/account.slots.tsx",
     "chatjs/plugins/credits/balance.tsx",
     "chatjs/plugins/credits/billing.ts",
     "chatjs/plugins/credits/credits-queries.ts",
-    "chatjs/plugins/credits/credits-schema.ts",
+    "chatjs/plugins/credits/database/tables.ts",
     "chatjs/plugins/credits/router.ts",
     "chatjs/plugins/credits/use-credits.ts"
   ],
-  "databaseSchemas": ["chatjs/plugins/credits/credits-schema.ts"]
+  "databaseSchemas": ["chatjs/plugins/credits/database/tables.ts"]
 }

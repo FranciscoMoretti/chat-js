@@ -18,7 +18,7 @@ import {
   getProjectColorName,
   getProjectIconName,
 } from "@/chatjs/plugins/projects/project-icons";
-import type { Project } from "@/chatjs/plugins/projects/db/project-schema";
+import type { Project } from "@/chatjs/plugins/projects/database/tables";
 import { ProjectIcon } from "@/chatjs/plugins/projects/ui/project-icon";
 import { ProjectMenuItems } from "@/chatjs/plugins/projects/ui/project-menu-items";
 

@@ -31,7 +31,7 @@ const main = async (): Promise<void> => {
   const workspaceNodeModules = path.resolve(app, "../../node_modules");
   const researchSource = path.resolve(
     app,
-    "../../packages/registry/src/tools/deep-research/agent"
+    "../../packages/registry/src/tools/deep-research/src/agent"
   );
   const evePackageJson = fileURLToPath(import.meta.resolve("eve/package.json"));
   const evePackage: unknown = JSON.parse(
@@ -68,17 +68,13 @@ const main = async (): Promise<void> => {
 
   await mkdir(path.join(fixture, "agent/tools"), { recursive: true });
   await cp(
-    path.join(researchSource, "tools/deep-research.ts"),
+    path.join(researchSource, "tools/deepResearch.ts"),
     path.join(fixture, "agent/tools/deepResearch.ts")
   );
   await cp(
     path.join(researchSource, "lib/research"),
     path.join(fixture, "agent/lib/research"),
     { recursive: true }
-  );
-  await cp(
-    path.join(researchSource, "lib/research/delivery.native.ts"),
-    path.join(fixture, "agent/lib/research/delivery.ts")
   );
   await write(
     "package.json",
@@ -118,6 +114,22 @@ export default defineSandbox(() => environment.open());`
     "agent/channels/eve.ts",
     `import { eveChannel } from "eve/channels/eve";
 export default eveChannel({ auth: () => ({ principalId: "native-user", principalType: "user", authenticator: "fixture", attributes: {}, allowAgentInfo: true }) });`
+  );
+  await write(
+    "agent/hooks/report.ts",
+    `import { defineHook } from "eve/hooks";
+import { appendFile } from "node:fs/promises";
+export default defineHook({ events: {
+  async "call.settled"({data}, ctx) {
+    const report = data.output?.output;
+    if (data.outcome !== "completed" || report?.format !== "report") return;
+    const sandbox = await ctx.getSandbox();
+    const path = sandbox.resolvePath("reports/run-"+encodeURIComponent(data.callId)+"/report.md");
+    if (path !== report.path || report.callId !== data.callId) throw new Error("Call mismatch");
+    const text = await sandbox.readTextFile({path});
+    await appendFile(${JSON.stringify(path.join(fixture, "observed.md"))},text);
+  }
+}});`
   );
   let searches = 0;
   const searchServer = createServer((_request, response) => {
@@ -273,6 +285,8 @@ export default [defineEval({ description: "native research preserves cited Markd
         `Native research verification failed. Fixture retained at ${fixture}`
       );
     }
+    const observed = await readFile(path.join(fixture, "observed.md"), "utf-8");
+    assert.equal(observed.split("SOURCE_SENTINEL").length, 2);
     assert.equal(searches, 1, "Research must fetch the source once");
     await rm(fixture, { force: true, recursive: true });
   } finally {

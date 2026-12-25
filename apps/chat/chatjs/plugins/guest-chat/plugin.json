@@ -5,12 +5,13 @@
   "kind": "plugin",
   "requiresApp": "chat",
   "files": [
+    "chatjs/plugins/guest-chat/README.md",
     "agent/instrumentation/guest-retention.ts",
     "app/api/eve-guest/route.ts",
-    "chatjs/plugins/guest-chat/README.md",
     "chatjs/plugins/guest-chat/auth/session-profile.ts",
     "chatjs/plugins/guest-chat/auth/signed-out.tsx",
     "chatjs/plugins/guest-chat/cleanup.ts",
+    "chatjs/plugins/guest-chat/database/tables.ts",
     "chatjs/plugins/guest-chat/guest-auth.ts",
     "chatjs/plugins/guest-chat/guest-cleanup.ts",
     "chatjs/plugins/guest-chat/guest-credential.ts",
@@ -19,10 +20,9 @@
     "chatjs/plugins/guest-chat/guest-queries.ts",
     "chatjs/plugins/guest-chat/guest-retention.ts",
     "chatjs/plugins/guest-chat/guest-scheduler.ts",
-    "chatjs/plugins/guest-chat/guest-schema.ts",
     "chatjs/plugins/guest-chat/instrumentation.ts",
     "chatjs/plugins/guest-chat/routes/create-session.ts"
   ],
-  "databaseSchemas": ["chatjs/plugins/guest-chat/guest-schema.ts"],
+  "databaseSchemas": ["chatjs/plugins/guest-chat/database/tables.ts"],
   "sessionAuthenticator": "chatjs-disposable-guest"
 }

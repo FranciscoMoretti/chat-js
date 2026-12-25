@@ -1,16 +1,13 @@
-import { eveResponseGroup } from "@/chatjs/plugins/parallel-responses/response-group-schema";
+import { eveResponseGroup } from "@/chatjs/plugins/parallel-responses/database/tables";
 import { eq } from "drizzle-orm";
 import type { SessionEvent, SessionStreamEvent } from "eve/client";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { initializeEveCurrentCopy } from "../lib/db/eve-current-copy";
-import { canReadEveFile } from "../lib/db/eve-files";
-import {
-  beginEveConversationDeletion,
-  createEveConversation,
-  getEveCreation,
-  listEveConversationBranches,
-} from "../lib/db/eve-queries";
+import { canReadEveFile } from "../lib/db/eve-file-access";
+import { beginEveConversationDeletion } from "../lib/db/eve-deletion";
+import { createEveConversation, getEveCreation } from "../lib/db/eve-creation";
+import { listEveConversationBranches } from "../lib/db/eve-queries";
 import { reserveEveResponseGroup } from "@/chatjs/plugins/parallel-responses/response-group-queries";
 import {
   eveChat,
@@ -36,25 +33,29 @@ vi.mock("../lib/eve/completed-copy-source", () => ({
 assertEveTestDatabase(env.DATABASE_URL);
 const ownerId = crypto.randomUUID();
 beforeAll(async () => {
-  await db.insert(user).values({
-    id: ownerId,
-    name: "Workspace copy authorization",
-    email: `${ownerId}@example.test`,
-  });
+  await getDb()
+    .insert(user)
+    .values({
+      id: ownerId,
+      name: "Workspace copy authorization",
+      email: `${ownerId}@example.test`,
+    });
 });
 afterAll(async () => {
-  await db
+  await getDb()
     .delete(eveFileReference)
     .where(eq(eveFileReference.ownerId, ownerId));
-  await db.delete(eveStoredFile).where(eq(eveStoredFile.ownerId, ownerId));
-  await db.delete(eveDispatch).where(eq(eveDispatch.ownerId, ownerId));
-  await db
+  await getDb().delete(eveStoredFile).where(eq(eveStoredFile.ownerId, ownerId));
+  await getDb().delete(eveDispatch).where(eq(eveDispatch.ownerId, ownerId));
+  await getDb()
     .delete(eveResponseGroup)
     .where(eq(eveResponseGroup.ownerId, ownerId));
-  await db.delete(eveConversation).where(eq(eveConversation.ownerId, ownerId));
-  await db.delete(eveChat).where(eq(eveChat.ownerId, ownerId));
-  await db.delete(eveWorkspace).where(eq(eveWorkspace.ownerId, ownerId));
-  await db.delete(user).where(eq(user.id, ownerId));
+  await getDb()
+    .delete(eveConversation)
+    .where(eq(eveConversation.ownerId, ownerId));
+  await getDb().delete(eveChat).where(eq(eveChat.ownerId, ownerId));
+  await getDb().delete(eveWorkspace).where(eq(eveWorkspace.ownerId, ownerId));
+  await getDb().delete(user).where(eq(user.id, ownerId));
 });
 
 test.each(["import:imported:0", "import:imported:1"])(
@@ -69,17 +70,21 @@ test.each(["import:imported:0", "import:imported:1"])(
       sessionId: crypto.randomUUID(),
       state: "bound",
     });
-    await db.insert(eveStoredFile).values([
-      { key: earlyKey, ownerId },
-      { key: laterKey, ownerId },
-    ]);
-    await db.insert(eveFileReference).values(
-      [earlyKey, laterKey].map((key) => ({
-        key,
-        branchId: source.id,
-        ownerId,
-      }))
-    );
+    await getDb()
+      .insert(eveStoredFile)
+      .values([
+        { key: earlyKey, ownerId },
+        { key: laterKey, ownerId },
+      ]);
+    await getDb()
+      .insert(eveFileReference)
+      .values(
+        [earlyKey, laterKey].map((key) => ({
+          key,
+          branchId: source.id,
+          ownerId,
+        }))
+      );
     const events: (SessionEvent & { meta?: SessionStreamEvent["meta"] })[] = [
       { type: "session.started", data: {} },
       { type: "delivery.admitted", data: { deliveryId: "import" } },
@@ -166,7 +171,7 @@ test.each(["import:imported:0", "import:imported:1"])(
       crypto.randomUUID(),
       "Edited message",
       async (reservationId) => {
-        const references = await db
+        const references = await getDb()
           .select({ key: eveFileReference.key })
           .from(eveFileReference)
           .where(eq(eveFileReference.branchId, reservationId));
@@ -175,7 +180,7 @@ test.each(["import:imported:0", "import:imported:1"])(
       },
       { fork: { branchId: source.id, beforeMessageId } }
     );
-    await db
+    await getDb()
       .update(eveConversation)
       .set({ visibility: "public" })
       .where(eq(eveConversation.id, fork.id));
@@ -216,14 +221,14 @@ test("an already captured seed remains replayable while its delivery is fenced",
     },
   });
   const activeOperationId = crypto.randomUUID();
-  await db
+  await getDb()
     .update(eveWorkspace)
     .set({ activeOperationId })
     .where(eq(eveWorkspace.id, source.workspaceId));
   native.capture.mockClear();
   await initializeEveCurrentCopy(ownerId, target.id);
   expect(native.capture).not.toHaveBeenCalled();
-  const [workspace] = await db
+  const [workspace] = await getDb()
     .select()
     .from(eveWorkspace)
     .where(eq(eveWorkspace.id, source.workspaceId));
@@ -240,7 +245,7 @@ test.each(["retry", "delete"])(
       sessionId: crypto.randomUUID(),
       state: "bound",
     });
-    await db
+    await getDb()
       .update(eveWorkspace)
       .set({ activeOperationId: crypto.randomUUID() })
       .where(eq(eveWorkspace.id, source.workspaceId));
@@ -269,7 +274,7 @@ test.each(["retry", "delete"])(
     const pending = await listEveConversationBranches(ownerId, source.id);
     expect(pending?.promptGroups).toEqual([]);
     expect(
-      await db
+      await getDb()
         .select()
         .from(eveDispatch)
         .where(eq(eveDispatch.branchId, reservation.id))
@@ -281,7 +286,7 @@ test.each(["retry", "delete"])(
     ).rejects.toThrow("different");
     if (action === "retry") {
       // The external writer has now completed. Only this fixture supplies that fact.
-      await db
+      await getDb()
         .update(eveWorkspace)
         .set({ activeOperationId: null })
         .where(eq(eveWorkspace.id, source.workspaceId));

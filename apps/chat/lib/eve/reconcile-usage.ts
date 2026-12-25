@@ -15,7 +15,7 @@ import { getEveConnectionOptions } from "./connection-options";
 import { getEveStreamPositions } from "./stream-positions";
 import { ingestEveActivity } from "./activity";
 import { ingestEveUsage } from "./usage";
-import { listEveOwnerBindings } from "@/lib/db/eve-queries";
+import { listEveOwnerBindings } from "@/lib/db/eve-session-binding";
 import { recoverEveCreations } from "./recover-creations";
 import { resolveWorkflowWorld } from "./world-config";
 import { tryEveAccountingWrite } from "./accounting-log";

@@ -1,7 +1,7 @@
 import { legacyId, workspaceKey } from "./policy";
 import { isDemoDeployment } from "./demo";
 import { getAppSession } from "@/lib/auth";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { allowBoardWrite } from "./rate-limit";
 import { workspaceFor } from "./membership";
 import { boardOriginResponse, boardOriginMatches } from "./origin";
@@ -57,7 +57,7 @@ export const authorizeBoard = async (
   }
   if (
     request.method !== "GET" &&
-    !(await allowBoardWrite(db.$client, member.user.id, action))
+    !(await allowBoardWrite(getDb().$client, member.user.id, action))
   ) {
     const response = denied(429, "Too many requests. Try again in a minute.");
     response.headers.set("retry-after", "60");

@@ -6,6 +6,8 @@ interface CapabilityInfo {
   description: string;
   /** This app supplies its own implementation of a public EVE item. */
   registryItem?: boolean;
+  /** This capability must adapt a selected EVE item at its discovery path. */
+  override?: { id: string; file: string; reason: string };
   plugins?: readonly string[];
   requires?: string;
   conflictsWith?: { id: string; message: string };
@@ -33,7 +35,6 @@ export interface Application extends ApplicationPolicy {
   packages?: readonly string[];
   dependencies?: readonly string[];
   installer?: "custom";
-  reports?: "account" | "thread";
   label: string;
   infrastructure: {
     database: boolean;
@@ -90,7 +91,6 @@ export const defineWebApplication = <
         Application,
         | "guidance"
         | "plugins"
-        | "reports"
         | "registryTools"
         | "modelPicker"
         | "setup"

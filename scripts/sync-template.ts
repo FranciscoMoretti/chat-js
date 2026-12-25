@@ -46,6 +46,7 @@ const {
   isBoardChannelPath,
 } = await import("./board-sources");
 const {
+  isMaintainerSource,
   normalizeScaffoldContent,
   shouldCopyProductFile,
   shouldCopyElectronFile,
@@ -150,18 +151,18 @@ const stampTemplateManifest = async (destination: string): Promise<void> => {
   );
 };
 
+const includeStarterFile = (file: string) =>
+  !isMaintainerSource(path.basename(file));
+
 const applyTemplateTransforms = async (
   destination: string,
   product: WebApplicationId
 ): Promise<void> => {
   await copyDevelopmentSupervisor(rootDir, destination);
-  await normalizeScaffoldContent(destination);
+  await normalizeScaffoldContent(destination, product);
   if (product === "chat") {
-    await rename(
-      join(destination, "playwright.chat.config.ts"),
-      join(destination, "playwright.config.ts")
-    );
     await cp(join(rootDir, "packages/cli/starter"), destination, {
+      filter: includeStarterFile,
       recursive: true,
     });
   }
@@ -220,6 +221,9 @@ const copyTemplate = async (destination: string): Promise<void> => {
   await rm(destination, { force: true, recursive: true });
   await Promise.all(
     [...host].map(async ([file, content]) => {
+      if (file.split("/").some(isMaintainerSource)) {
+        return;
+      }
       const target = join(destination, file);
       await mkdir(path.dirname(target), { recursive: true });
       await writeFile(target, content);
@@ -282,6 +286,7 @@ const copyProduct =
       },
     });
     await cp(join(rootDir, "packages/web/starter"), destination, {
+      filter: includeStarterFile,
       recursive: true,
     });
     // Oxlint only permits typeAware in the project root config.
@@ -292,7 +297,10 @@ const copyProduct =
     if (product === "board") {
       await Promise.all(
         [...boardSources].map(async ([file, source]) => {
-          if (boardOptionalFiles.has(file)) {
+          if (
+            boardOptionalFiles.has(file) ||
+            file.split("/").some(isMaintainerSource)
+          ) {
             return;
           }
           if (host.has(file)) {
@@ -377,7 +385,10 @@ const copyAgentTemplate = async (destination: string) => {
       await cp(
         join(rootDir, "packages", "agent", directory),
         join(destination, directory),
-        { recursive: true }
+        {
+          recursive: true,
+          filter: includeStarterFile,
+        }
       );
     })
   );

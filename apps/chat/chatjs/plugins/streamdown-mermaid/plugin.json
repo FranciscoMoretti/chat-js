@@ -3,5 +3,6 @@
   "id": "streamdown-mermaid",
   "kind": "plugin",
   "requiresCapabilities": ["markdown"],
-  "files": ["chatjs/plugins/streamdown-mermaid/app-ui.ts"]
+  "files": ["chatjs/plugins/streamdown-mermaid/markdown.ts"],
+  "streamdown": ["mermaid"]
 }

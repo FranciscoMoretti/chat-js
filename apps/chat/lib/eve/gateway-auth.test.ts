@@ -20,7 +20,7 @@ vi.mock("./connection-env", () => ({
     WORKFLOW_POSTGRES_URL: "postgresql://local",
   }),
 }));
-vi.mock("../db/eve-queries", () => ({
+vi.mock("../db/eve-session-binding", () => ({
   getDeletingEveConversationForSession: mocks.deleting,
   ownsEveSession: mocks.owns,
   readEveSessionMapping: mocks.mapping,

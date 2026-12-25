@@ -1,8 +1,15 @@
-import { pluginEntries } from "../plugin-entry";
+import {
+  isSlotName,
+  slotSurface,
+  slotRegistration,
+  pluginEntries,
+} from "../plugin-entry";
 import type { RegistryItem } from "shadcn/schema";
 import type { OwnedFile } from "./file-ownership";
 
 export const boardContracts: Readonly<Record<string, readonly string[]>> = {
+  "agent/lib/board.ts": ["authenticatedBoardThread"],
+  "agent/lib/publish-answer.ts": ["publishBoardAnswer"],
   "lib/workspace/url.ts": ["workspaceUrl"],
   "lib/workspace/access.ts": ["authorizeBoard"],
   "lib/workspace/body.ts": ["readBoardJson"],
@@ -35,16 +42,11 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
       "modelRoles",
       "videoModelSchema",
     ],
-    "lib/eve/session-identity.ts": ["isAccountSession"],
+    "lib/eve/session-identity.ts": ["isAccountSession", "currentAccountOwner"],
+    "lib/eve/model-accounting.ts": ["accountTurn"],
     "lib/conversations/start-conversation.ts": ["startConversation"],
     "lib/conversations/project-creation.ts": ["projectCreationScope"],
-    "lib/eve/model-selection.ts": [
-      "resolveAuxiliaryModel",
-      "resolveEveModel",
-      "loadEveModelDefinition",
-    ],
-    "lib/eve/model-accounting.ts": ["resolveMeteredModel"],
-    "lib/eve/model-ledger.ts": ["ModelCallScope"],
+    "lib/eve/model-selection.ts": ["resolveEveModel", "loadEveModelDefinition"],
     "providers/session-provider.tsx": ["useSession"],
     "trpc/react.tsx": ["useTRPC", "useTRPCClient"],
     "trpc/eve-owned-procedure.ts": [
@@ -66,6 +68,7 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
     "integrations/layout/slots.tsx": ["LayoutEffects"],
     "lib/db/owned-branches.ts": [
       "ownedBranches",
+      "getOwnedBranchSession",
       "withOwnedBranch",
       "retiredBranches",
       "withConversationWrite",
@@ -77,7 +80,10 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
     "components/chat/chat-welcome-view.tsx": ["ChatWelcomeView"],
     "components/upgrade-cta/login-prompt.tsx": ["LoginPrompt"],
     "components/chat-header-view.tsx": ["ChatHeaderView"],
-    "components/chat/chat-navigation.tsx": ["useActiveChatId"],
+    "components/chat/chat-navigation.tsx": [
+      "useActiveChatId",
+      "useMessageBranchId",
+    ],
     "components/composer/control.ts": ["ComposerControlProps"],
     "components/eve/conversation-recovery.tsx": ["ConversationRecovery"],
     "components/eve/new-conversation.tsx": ["NewConversation"],
@@ -229,12 +235,13 @@ const integrationImports: Readonly<
 > = {
   "chatjs/shared/postgres/lock.ts": {
     owner: "postgres-lock",
-    uses: { "lib/db/runtime-client.ts": ["createPostgresPool"] },
+    uses: { "lib/db/client.ts": ["createPostgresPool"] },
   },
   [maintenance]: {
     owner: "conversation-maintenance",
     uses: {
-      "lib/db/client.ts": ["db"],
+      "lib/eve/readiness.ts": ["assertAgentConfigured"],
+      "lib/db/client.ts": ["getDb"],
       "lib/db/schema.ts": ["eveConversation"],
     },
   },
@@ -285,7 +292,7 @@ const integrationImports: Readonly<
   "chatjs/shared/board/generation-queries.ts": {
     owner: "board-generation",
     uses: {
-      "lib/db/client.ts": ["db"],
+      "lib/db/client.ts": ["getDb"],
       "lib/eve/resolve-model.ts": ["resolveConfiguredModel"],
     },
   },
@@ -391,10 +398,13 @@ const generatedBinding = (
   to: Readonly<OwnedFile>,
   symbol: string
 ) => {
-  const route = pluginEntries.find(
+  const routes = pluginEntries.filter(
     ({ registration }) => from.path === `chatjs/generated/${registration}.ts`
   );
-  if (route && to.path.startsWith("chatjs/plugins/")) {
+  if (
+    (routes.length || from.path === "chatjs/generated/installed-layout.ts") &&
+    to.path.startsWith("chatjs/plugins/")
+  ) {
     const entry = to.owners.some((owner) => {
       const definition: unknown = items.find((item) => item.name === owner)
         ?.meta?.chatjs;
@@ -405,12 +415,26 @@ const generatedBinding = (
         typeof definition.id === "string"
           ? definition.id
           : owner;
-      return to.path === `chatjs/plugins/${id}/${route.file}`;
+      const root = `chatjs/plugins/${id}/`;
+      if (!to.path.startsWith(root)) {
+        return false;
+      }
+      const file = to.path.slice(root.length);
+      const surface = slotSurface(file);
+      if (surface !== undefined) {
+        return (
+          isSlotName(symbol) &&
+          from.path === `chatjs/generated/${slotRegistration(surface)}.ts`
+        );
+      }
+      return routes.some(
+        (route) =>
+          route.file === file &&
+          (route.exports.includes(symbol) ||
+            (file === "instrumentation.ts" && symbol === "*"))
+      );
     });
-    const lazyStartup = route.file === "instrumentation.ts" && symbol === "*";
-    return entry && (route.exports.includes(symbol) || lazyStartup)
-      ? "framework-convention"
-      : "needs-review";
+    return entry ? "framework-convention" : "needs-review";
   }
   return "generated-composition";
 };
@@ -418,7 +442,7 @@ const generatedBinding = (
 // Keep these separate from unrestricted application imports. The reference
 // and the empty-starter type probe consume the same per-starter exports.
 export const databaseContracts = (app: "board" | "chat") => ({
-  "lib/db/client.ts": ["db"],
+  "lib/db/client.ts": ["getDb", "Database"],
   "lib/db/schema.ts":
     app === "chat" ? ["user", "eveChat", "eveConversation"] : ["user"],
 });
@@ -436,7 +460,7 @@ const databaseAccess = (
     to === "lib/db/client.ts" &&
     database.chat[to].includes(symbol)) ||
   (to === "lib/db/schema.ts" &&
-    /\/(?:[^/]+-)?schema\.ts$/u.test(from) &&
+    /\/(?:(?:[^/]+-)?schema|database\/tables)\.ts$/u.test(from) &&
     (app === "chat" ? database.chat : database.board)[to].includes(symbol));
 
 export const canReadGatewaySecret = (file: Readonly<OwnedFile>) =>
@@ -569,7 +593,6 @@ const serverOnly = new Set([
   "lib/eve/tool-model-output.ts",
   "lib/eve/tool-usage.ts",
   "lib/eve/turn-tools.ts",
-  "lib/db/runtime-client.ts",
   "lib/eve/local-deletion-available.ts",
   "lib/db/client.ts",
   "lib/db/schema.ts",

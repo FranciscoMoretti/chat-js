@@ -34,7 +34,7 @@ const month = new Intl.DateTimeFormat("en", {
 });
 const galleryUrl = (
   { order, format, group, favorites }: GalleryFilter,
-  cursor?: number
+  cursor?: string
 ) => {
   const params = new URLSearchParams();
   if (order === "oldest") {
@@ -50,7 +50,7 @@ const galleryUrl = (
     params.set("filter", "favorites");
   }
   if (cursor !== undefined) {
-    params.set("before", String(cursor));
+    params.set("before", cursor);
   }
   return params.size === 0 ? "/gallery" : (`/gallery?${params}` as const);
 };
@@ -85,7 +85,7 @@ export const Gallery = ({
   fileUrl,
 }: GalleryFilter & {
   readonly items: readonly GalleryImage[];
-  readonly next?: number;
+  readonly next?: string;
   readonly favoriteAction: (
     id: number,
     favorite: boolean

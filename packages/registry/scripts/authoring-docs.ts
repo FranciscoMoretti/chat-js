@@ -156,8 +156,9 @@ blocks.set("GatewayProvider", contract.getText(runtime));
 
 const stale: string[] = [];
 const purposes: Record<PluginEntry, string> = {
-  "app-ui.ts": "Typed app slots",
-  "layout-ui.ts": "Global layout slots",
+  "tool-ui.ts": "Renderer and composer for a declared native EVE tool",
+  "markdown.ts": "Declared Streamdown providers",
+  "tool-results.ts": "Ordered presenters for dynamic tool results",
   "router.ts": "tRPC router from `createTRPCRouter`",
   "instrumentation.ts": "Startup hook (`InstrumentationRegistration`)",
   "conversation/projects.ts":
@@ -258,6 +259,7 @@ const rows = pluginEntries.map(({ file, exports: names, app, composition }) => {
 const table = [
   "| Entry point | Export | Scope | Composition | Purpose |",
   "| --- | --- | --- | --- | --- |",
+  "| `<surface>.slots.tsx` | Named components | Web | contribute | [App slots by export name](/reference/slots/client#named-slot-modules) |",
   ...rows.map((row) => `| ${row} |`),
 ].join("\n");
 const marker = /^\| Entry point \|[^\n]*(?:\n\|[^\n]*)*/mu;

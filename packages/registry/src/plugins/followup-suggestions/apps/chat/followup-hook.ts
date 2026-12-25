@@ -1,5 +1,5 @@
 import { followupEventId } from "./followup-completion";
-import { isAccountSession } from "@/lib/eve/session-identity";
+import { accountTurn } from "@/lib/eve/model-accounting";
 import type { FollowupContext } from "./followup-context";
 import type { HookContext } from "eve/hooks";
 import { defineHook } from "eve/hooks";
@@ -36,17 +36,12 @@ export default defineHook({
       }
     ): ReturnType<typeof generateEveFollowupSuggestions> | undefined => {
       // Suggestions are actions for the user-facing branch, not a background task.
-      if (
-        event.data.outcome !== "completed" ||
-        !isAccountSession(hookContext.session) ||
-        hookContext.session.parent
-      ) {
+      const turn = accountTurn(hookContext.session, event.data.turnId);
+      if (event.data.outcome !== "completed" || !turn) {
         return undefined;
       }
       return generateEveFollowupSuggestions(context.get(), {
-        ownerId: hookContext.session.auth.initiator?.principalId ?? "",
-        sessionId: hookContext.session.id,
-        turnId: event.data.turnId,
+        ...turn,
         eventId: followupEventId(hookContext.session.id, event.data.turnId),
       });
     },

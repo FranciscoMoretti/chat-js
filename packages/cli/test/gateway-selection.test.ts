@@ -1,3 +1,4 @@
+import { verifyStarterSource } from "./installation-parity";
 import type { z } from "zod";
 import type { installationSelectionSchema } from "../../registry/installation";
 import { applicationExportProbe } from "../../registry/test/application-exports";
@@ -17,7 +18,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
-import { gatewayMetadata } from "../../registry/src/gateways/metadata";
+import { builtInGateways } from "../../registry/src/gateways/catalog";
 import { factoryProject } from "../../registry/project-templates";
 import boardPackage from "../../../apps/board/package.json";
 import cliPackage from "../package.json";
@@ -43,13 +44,23 @@ const checkStarterCommands = async (
   cwd: string,
   app: "board" | "chat" | "none"
 ) => {
-  const manifest = parsePackageJson(
-    await Bun.file(nodePath.join(cwd, "package.json")).text()
+  await verifyStarterSource(cwd, app !== "none");
+  await run(
+    cwd,
+    ["node", "node_modules/eve/bin/eve.js", "info", "--json"],
+    undefined,
+    {
+      ...process.env,
+      DATABASE_URL: "",
+      DATABASE_MIGRATION_URL: "",
+      WORKFLOW_POSTGRES_URL: "",
+      EVE_GATEWAY_SECRET: "",
+      AUTH_SECRET: "",
+      PLAYWRIGHT: "",
+      PLAYWRIGHT_TEST_BASE_URL: "",
+      CI_PLAYWRIGHT: "",
+    }
   );
-  const scripts = Object.keys(manifest.scripts ?? {});
-  expect(scripts.includes("test:unit")).toBe(app === "chat");
-  expect(scripts.includes("test:e2e")).toBe(app === "chat");
-  expect(scripts.includes("test:types")).toBe(app !== "none");
   await run(cwd, ["node", cliEntry, "setup", "--json"]);
 };
 
@@ -335,11 +346,11 @@ it("creates a Board with only the Slack mirror and no direct channel", async () 
   const sync = await file("lib/board/sync.ts").text();
   expect(sync).toContain("slackSync");
   expect(await file("chatjs/generated/installed-app-ui.ts").text()).toContain(
-    "@/chatjs/plugins/slack-delivery/app-ui"
+    "@/chatjs/plugins/slack-delivery/board.slots"
   );
-  expect(await file("chatjs/plugins/slack-delivery/app-ui.ts").exists()).toBe(
-    true
-  );
+  expect(
+    await file("chatjs/plugins/slack-delivery/board.slots.tsx").exists()
+  ).toBe(true);
   expect(await file("app/api/workspace/slack-delivery/route.ts").exists()).toBe(
     true
   );
@@ -359,7 +370,7 @@ it("creates a Board with only the Slack mirror and no direct channel", async () 
 type BoardInput = z.input<typeof installationSelectionSchema>;
 
 const boardRegistration = "chatjs/generated/installed-app-ui.ts";
-const chatSearch = "chatjs/plugins/search/search-schema.ts";
+const chatSearch = "chatjs/plugins/search/database/tables.ts";
 const uploadRoot = "chatjs/plugins/attachment-uploads";
 const picker = `${uploadRoot}/use-attachment-picker.ts`;
 
@@ -392,6 +403,61 @@ const createMinimalBoard = async (name: string) => {
   return nodePath.join(root, name);
 };
 
+it("Chat preserves the EVE research worker across report plugin removal and reinstall", async () => {
+  const directory = "native-research-chat";
+  const cwd = nodePath.join(root, directory);
+  const original = process.env.CHATJS_EVE_REGISTRY_URL;
+  process.env.CHATJS_EVE_REGISTRY_URL = `http://127.0.0.1:${registryServer.port}/eve/{name}.json`;
+  try {
+    await run(root, [
+      "node",
+      cliEntry,
+      "create",
+      directory,
+      "--yes",
+      "--installation",
+      JSON.stringify({
+        gateway: "vercel",
+        plugins: ["research-reports"],
+        tools: [],
+        eve: ["@chatjs/deep-research"],
+        agent: { defaultTools: false },
+        hosting: { target: "self-hosted" },
+        storage: { source: "fs" },
+      }),
+    ]);
+  } finally {
+    if (original === undefined) {
+      delete process.env.CHATJS_EVE_REGISTRY_URL;
+    } else {
+      process.env.CHATJS_EVE_REGISTRY_URL = original;
+    }
+  }
+  const file = (name: string) => Bun.file(nodePath.join(cwd, name));
+  // npm and pnpm projects have no Bun replay recipe. The installation
+  // receipt must carry native provenance through removal and reinstallation.
+  await rm(nodePath.join(cwd, "chatjs/agent-recipe.json"), { force: true });
+  await run(cwd, ["node", cliEntry, "sync", "--check"]);
+  const worker = file("agent/tools/deepResearch.ts");
+  const snapshot = await worker.text();
+  expect(snapshot).not.toContain("publishResearchReport");
+  expect(await file("chatjs/tools/deep-research/chatjs.json").exists()).toBe(
+    false
+  );
+  expect(await file("agent/hooks/reports.ts").exists()).toBe(true);
+  await run(cwd, ["node", cliEntry, "remove", "research-reports", "--yes"]);
+  expect(await file("agent/hooks/reports.ts").exists()).toBe(false);
+  expect(
+    await file("chatjs/generated/installed-tool-ui.ts").text()
+  ).not.toContain("deepResearch");
+  expect(await worker.text()).toBe(snapshot);
+  await run(cwd, ["node", cliEntry, "sync", "--check"]);
+  await run(cwd, ["node", cliEntry, "add", "research-reports", "--yes"]);
+  expect(await file("agent/hooks/reports.ts").exists()).toBe(true);
+  expect(await worker.text()).toBe(snapshot);
+  await run(cwd, ["bun", "run", "test:types"]);
+}, 240_000);
+
 it("creates a Board with Search and viewers and replays the worker and migration", async () => {
   const selection = {
     app: {
@@ -404,7 +470,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
     channels: ["slack"],
     gateway: "openai-compatible",
     storage: { source: "fs" },
-    plugins: ["search", "image-viewer", "video-viewer"],
+    plugins: ["search", "image-viewer", "video-viewer", "research-reports"],
   } satisfies BoardInput;
   const name = "board-installed";
   const replayName = "board-replayed";
@@ -489,7 +555,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   expect(deployment).not.toContain("experimentalTriggers");
   expect(
     await Bun.file(nodePath.join(cwd, boardRegistration)).text()
-  ).toContain("plugins/search/app-ui");
+  ).toContain("plugins/search/board.slots");
   expect(await Bun.file(nodePath.join(cwd, chatSearch)).exists()).toBe(false);
   expect(await installedFile("integrations/board/slots.tsx").exists()).toBe(
     true
@@ -612,7 +678,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
       expect(providers.includes("githubSync")).toBe(sync);
       expect(providers).not.toContain("slackSync");
       expect(
-        await file("chatjs/plugins/slack-delivery/app-ui.ts").exists()
+        await file("chatjs/plugins/slack-delivery/board.slots.tsx").exists()
       ).toBe(false);
       expect(
         await file("app/api/workspace/slack-delivery/route.ts").exists()
@@ -667,7 +733,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   expect(emptyUi).not.toContain("plugins/search");
   expect(await installedFile(picker).exists()).toBe(false);
   expect(
-    await installedFile("chatjs/plugins/image-viewer/image-modal.tsx").exists()
+    await installedFile("chatjs/shared/artifacts/image-modal.tsx").exists()
   ).toBe(true);
   expect(
     await installedFile(
@@ -704,7 +770,9 @@ it("creates a Board and verifies plugin removal, reinstall and external extensio
     run(minimal, ["node", cliEntry, "add", "image-gallery", "--yes"]),
     /image-gallery has no integration for Board/u
   );
-  expect(await exists("chatjs/plugins/image-gallery/app-ui.ts")).toBe(false);
+  expect(await exists("chatjs/plugins/image-gallery/chat.slots.tsx")).toBe(
+    false
+  );
   await verifyFileViewers(
     minimal,
     cliEntry,
@@ -750,7 +818,7 @@ it("creates a Board and verifies plugin removal, reinstall and external extensio
   ]);
   expect(await exists(suggestionRoute)).toBe(true);
   const feedbackRoute = "app/api/feedback/route.ts";
-  const feedbackSchema = "chatjs/plugins/feedback/board-schema.ts";
+  const feedbackSchema = "chatjs/plugins/feedback/database/tables.ts";
   expect(await exists(feedbackRoute)).toBe(false);
   expect(await exists(feedbackSchema)).toBe(false);
   await run(minimal, ["node", cliEntry, "add", "feedback", "--yes"]);
@@ -765,13 +833,15 @@ it("creates a Board and verifies plugin removal, reinstall and external extensio
   const markdown = async (command: "add" | "remove", id: string) => {
     await run(minimal, ["node", cliEntry, command, id, "--yes"]);
     const ui = await Bun.file(nodePath.join(minimal, boardRegistration)).text();
-    expect(ui.includes(`plugins/${id}/app-ui`)).toBe(command === "add");
-    expect(await exists(`chatjs/plugins/${id}/app-ui.ts`)).toBe(
+    expect(ui.includes(`plugins/${id}/markdown`)).toBe(command === "add");
+    expect(await exists(`chatjs/plugins/${id}/markdown.ts`)).toBe(
       command === "add"
     );
   };
-  expect(await exists("chatjs/plugins/streamdown-math/app-ui.ts")).toBe(false);
-  expect(await exists("chatjs/plugins/streamdown-mermaid/app-ui.ts")).toBe(
+  expect(await exists("chatjs/plugins/streamdown-math/markdown.ts")).toBe(
+    false
+  );
+  expect(await exists("chatjs/plugins/streamdown-mermaid/markdown.ts")).toBe(
     false
   );
   await markdown("add", "streamdown-math");
@@ -795,7 +865,7 @@ it("creates a Board and verifies plugin removal, reinstall and external extensio
   await run(minimal, ["node", cliEntry, "sync"]);
   expect(
     await Bun.file(nodePath.join(minimal, boardRegistration)).text()
-  ).toContain("plugins/search/app-ui");
+  ).toContain("plugins/search/board.slots");
   expect(await exists(chatSearch)).toBe(false);
   await reinstallBoardPlugins(minimal, cliEntry);
   await run(minimal, ["bun", "run", "test:types"]);
@@ -1087,22 +1157,23 @@ for (const gateway of [...GATEWAYS, "acme"]) {
       ).toContain("generate-image/renderer");
     }
 
-    let selectedSdk = "@ai-sdk/openai-compatible";
-    if (gateway !== "acme") {
-      const selectedMetadata = Object.entries(gatewayMetadata).find(
-        ([id]: readonly [
-          string,
-          (typeof gatewayMetadata)[keyof typeof gatewayMetadata],
-        ]) => id === gateway
-      );
-      if (!selectedMetadata) {
-        expect.unreachable(`Missing metadata for gateway ${gateway}`);
-      }
-      selectedSdk = selectedMetadata[1].dependency;
+    const sdks = builtInGateways.map((item) => ({
+      id: item.meta.chatjs.id,
+      dependency: item.dependencies
+        ?.find(
+          (spec) =>
+            spec.startsWith("@ai-sdk/") || spec.startsWith("@openrouter/")
+        )
+        ?.replace(/@[^@]+$/u, ""),
+    }));
+    const selectedSdk = sdks.find(
+      (item) => item.id === (gateway === "acme" ? "openai-compatible" : gateway)
+    )?.dependency;
+    if (selectedSdk === undefined) {
+      expect.unreachable(`Missing SDK for gateway ${gateway}`);
     }
-    expect(selectedSdk).toBeDefined();
-    for (const { dependency } of Object.values(gatewayMetadata)) {
-      if (dependency !== selectedSdk) {
+    for (const { dependency } of sdks) {
+      if (dependency !== undefined && dependency !== selectedSdk) {
         expect(dependencies[dependency]).toBeUndefined();
       }
     }
@@ -1285,7 +1356,36 @@ defineConfig({ ai: { gateway: "${gateway}", tools: { video: { default: "video" }
       ).toContain("deepResearch");
       expect(
         await readFile(nodePath.join(cwd, "chatjs/generated/ui.ts"), "utf-8")
-      ).toContain('from "@/chatjs/tools/deep-research/renderer"');
+      ).not.toContain("deepResearch");
+      // Raw shadcn installs have no publisher receipt. The workflow works
+      // independently, but adding a publishing hook needs an explicit source.
+      await rejects(
+        run(cwd, ["node", cliEntry, "add", "research-reports", "--yes"]),
+        /cannot verify the source of deepResearch/u
+      );
+      await run(cwd, [
+        "node",
+        cliEntry,
+        "add",
+        "@chatjs/deep-research",
+        "--yes",
+        "--overwrite",
+      ]);
+      await run(cwd, ["node", cliEntry, "add", "research-reports", "--yes"]);
+      const controls = nodePath.join(
+        cwd,
+        "chatjs/generated/installed-tool-ui.ts"
+      );
+      const native = nodePath.join(cwd, "agent/tools/deepResearch.ts");
+      const original = await readFile(native, "utf-8");
+      expect(await readFile(controls, "utf-8")).toContain("tool-deepResearch");
+      await run(cwd, ["node", cliEntry, "remove", "research-reports", "--yes"]);
+      expect(await readFile(controls, "utf-8")).not.toContain(
+        "tool-deepResearch"
+      );
+      expect(await readFile(native, "utf-8")).toBe(original);
+      await run(cwd, ["node", cliEntry, "add", "research-reports", "--yes"]);
+      expect(await readFile(native, "utf-8")).toBe(original);
     }
     await run(cwd, ["bun", "run", "test:types"]);
     await writeFile(
@@ -1506,6 +1606,23 @@ it("Coding installs ordinary EVE files without Board access in Chat and standalo
       expect(await file("instructions/coding.ts").exists()).toBe(true);
       expect(await file("hooks/credentials.ts").exists()).toBe(false);
       expect(await file("instructions/factory.ts").exists()).toBe(false);
+      if (app === "chat") {
+        const search = "tools/web_search.ts";
+        const before = await file(search).text();
+        const plugin = "streamdown-math";
+        const binding = nodePath.join(
+          cwd,
+          "chatjs/plugins",
+          plugin,
+          "markdown.ts"
+        );
+        await run(cwd, ["node", cliEntry, "add", plugin, "--yes"]);
+        expect(await Bun.file(binding).exists()).toBe(true);
+        await run(cwd, ["node", cliEntry, "remove", plugin, "--yes"]);
+        expect(await Bun.file(binding).exists()).toBe(false);
+        expect(await file(search).text()).toBe(before);
+        await run(cwd, ["bun", "run", "eve", "info", "--json"]);
+      }
       await run(cwd, [
         "bun",
         "run",
@@ -1579,7 +1696,7 @@ for (const installAtCreation of [false, true]) {
     ).not.toContain('"McpConnector"');
     expect(
       await Bun.file(
-        nodePath.join(cwd, "chatjs/plugins/mcp/db/mcp-schema.ts")
+        nodePath.join(cwd, "chatjs/plugins/mcp/database/tables.ts")
       ).exists()
     ).toBe(installAtCreation);
     expect(
@@ -1597,7 +1714,7 @@ for (const installAtCreation of [false, true]) {
     expect(await Bun.file(nodePath.join(cwd, source)).exists()).toBe(true);
     expect(
       await readFile(
-        nodePath.join(cwd, "chatjs/plugins/mcp/db/mcp-schema.ts"),
+        nodePath.join(cwd, "chatjs/plugins/mcp/database/tables.ts"),
         "utf-8"
       )
     ).toContain('"McpConnector"');
@@ -1606,7 +1723,7 @@ for (const installAtCreation of [false, true]) {
         nodePath.join(cwd, "chatjs/generated/installed-database.ts"),
         "utf-8"
       )
-    ).toContain("chatjs/plugins/mcp/db/mcp-schema.ts");
+    ).toContain("chatjs/plugins/mcp/database/tables.ts");
     expect(
       await readFile(
         nodePath.join(cwd, "chatjs/generated/installed-routers.ts"),

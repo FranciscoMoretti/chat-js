@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SidebarMenu, SidebarProvider } from "@/components/ui/sidebar";
-import type { Project } from "@/chatjs/plugins/projects/db/project-schema";
+import type { Project } from "@/chatjs/plugins/projects/database/tables";
 
 import "./sandbox.css";
 

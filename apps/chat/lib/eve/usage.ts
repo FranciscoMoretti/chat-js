@@ -1,7 +1,8 @@
 import { billing } from "@/integrations/billing";
 import type { SessionEvent as UsageEventReader } from "eve/client";
 import { recordEveUsage } from "@/lib/db/eve-billing";
-import { registerEveSubagent } from "@/lib/db/eve-subagents";
+import type { HookContext } from "eve/hooks";
+import { getEveSubagent, registerEveSubagent } from "@/lib/db/eve-subagents";
 
 import { hasEveToolReceipt, toolResultSchema } from "./tool-result";
 import {
@@ -87,4 +88,39 @@ export const ingestEveUsage = async (
   }
   // Model costs come only from durable wrapper intents and receipts.
   return true;
+};
+
+/** Attribute live child usage to its verified root before recording receipts. */
+export const ingestSessionUsage = async (
+  ownerId: string,
+  session: Pick<HookContext["session"], "id" | "parent">,
+  event: UsageEventReader
+) => {
+  const { parent } = session;
+  if (!parent) {
+    await ingestEveUsage(ownerId, session.id, event);
+    return;
+  }
+  if (event.type === "session.started") {
+    await registerEveSubagent(
+      ownerId,
+      parent.sessionId,
+      session.id,
+      parent.turn.id
+    );
+  }
+  if (event.type !== "call.settled") {
+    return;
+  }
+  const binding = await getEveSubagent(ownerId, session.id);
+  if (
+    typeof binding?.rootSessionId !== "string" ||
+    binding.rootSessionId === ""
+  ) {
+    throw new Error("Child usage requires a native owner binding.");
+  }
+  await ingestEveUsage(ownerId, session.id, event, {
+    sessionId: binding.rootSessionId,
+    turnId: binding.rootTurnId,
+  });
 };

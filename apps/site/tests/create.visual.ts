@@ -284,7 +284,10 @@ try {
     .check();
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await page
-    .getByRole("checkbox", { name: "Deep Research", exact: true })
+    .getByRole("checkbox", {
+      name: "Deep Research (@chatjs/deep-research)",
+      exact: true,
+    })
     .check();
   const choose = async (label: string, value: string) => {
     await page

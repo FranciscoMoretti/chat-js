@@ -6,23 +6,24 @@ import { cleanupRetiredEveWorkspaces } from "../lib/db/eve-workspace-deletion";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, expect, test, vi } from "vitest";
 
-import { db } from "../lib/db/client";
-import { completeEveConversationDeletion } from "../lib/db/eve-deletion";
+import { getDb } from "../lib/db/client";
 import {
+  completeEveConversationDeletion,
   beginEveConversationDeletion,
-  createEveConversation,
+} from "../lib/db/eve-deletion";
+import { createEveConversation, getEveCreation } from "../lib/db/eve-creation";
+import {
   getEveConversation,
-  getEveCreation,
   listEveConversations,
 } from "../lib/db/eve-queries";
 import {
   assignEveConversationProject,
   getEveConversationProject,
-} from "@/chatjs/plugins/projects/db/project-queries";
+} from "@/chatjs/plugins/projects/database/project-queries";
 import {
   project,
   eveChatProject,
-} from "@/chatjs/plugins/projects/db/project-schema";
+} from "@/chatjs/plugins/projects/database/tables";
 import { env } from "../lib/env";
 import { assertEveTestDatabase } from "./eve-test-database";
 
@@ -32,38 +33,46 @@ const owner = crypto.randomUUID();
 const stranger = crypto.randomUUID();
 const ownProject = crypto.randomUUID();
 const foreignProject = crypto.randomUUID();
-await db.insert(user).values(
-  [owner, stranger].map((id) => ({
-    email: `${id}@test.invalid`,
-    id,
-    name: "Project test",
-  }))
-);
-await db.insert(project).values([
-  {
-    id: ownProject,
-    icon: "folder",
-    iconColor: "gray",
-    instructions: "Owner-only instructions",
-    name: "Owner project",
-    userId: owner,
-  },
-  {
-    id: foreignProject,
-    instructions: "Foreign instructions",
-    name: "Foreign project",
-    userId: stranger,
-  },
-]);
+await getDb()
+  .insert(user)
+  .values(
+    [owner, stranger].map((id) => ({
+      email: `${id}@test.invalid`,
+      id,
+      name: "Project test",
+    }))
+  );
+await getDb()
+  .insert(project)
+  .values([
+    {
+      id: ownProject,
+      icon: "folder",
+      iconColor: "gray",
+      instructions: "Owner-only instructions",
+      name: "Owner project",
+      userId: owner,
+    },
+    {
+      id: foreignProject,
+      instructions: "Foreign instructions",
+      name: "Foreign project",
+      userId: stranger,
+    },
+  ]);
 afterAll(async () => {
-  await db
+  await getDb()
     .delete(eveDispatch)
     .where(inArray(eveDispatch.ownerId, [owner, stranger]));
-  await db
+  await getDb()
     .delete(eveConversation)
     .where(inArray(eveConversation.ownerId, [owner, stranger]));
-  await db.delete(project).where(inArray(project.userId, [owner, stranger]));
-  await db.delete(user).where(inArray(user.id, [owner, stranger]));
+  await getDb()
+    .delete(project)
+    .where(inArray(project.userId, [owner, stranger]));
+  await getDb()
+    .delete(user)
+    .where(inArray(user.id, [owner, stranger]));
 });
 const conversation = async () =>
   await createEveConversation(
@@ -124,13 +133,13 @@ test("both application checks and database constraints reject cross-owner assign
   });
   expect(strangerProjectConversations.items).toEqual([]);
   await expect(
-    db
+    getDb()
       .update(eveChatProject)
       .set({ projectId: foreignProject })
       .where(
         inArray(
           eveChatProject.chatId,
-          db
+          getDb()
             .select({ chatId: eveConversation.chatId })
             .from(eveConversation)
             .where(eq(eveConversation.id, row.id))
@@ -143,12 +152,12 @@ test("both application checks and database constraints reject cross-owner assign
 
 test("deleting a project detaches its Eve conversations without erasing their sessions", async () => {
   const projectId = crypto.randomUUID();
-  await db
+  await getDb()
     .insert(project)
     .values({ id: projectId, name: "Disposable project", userId: owner });
   const row = await conversation();
   await assignEveConversationProject(owner, row.id, projectId);
-  await db.delete(project).where(eq(project.id, projectId));
+  await getDb().delete(project).where(eq(project.id, projectId));
   expect(await getEveConversationProject(owner, row.id)).toBeNull();
   const detachedConversation = await getEveConversation(owner, row.id);
   expect(detachedConversation?.sessionId).toBe(row.sessionId);
@@ -184,13 +193,13 @@ test("conversation deletion fences assignment and removes metadata without touch
   await completeEveConversationDeletion(owner, row.id);
   await completeEveConversationDeletion(owner, row.id);
   expect(
-    await db
+    await getDb()
       .select()
       .from(eveChatProject)
       .where(
         inArray(
           eveChatProject.chatId,
-          db
+          getDb()
             .select({ chatId: eveConversation.chatId })
             .from(eveConversation)
             .where(eq(eveConversation.id, row.id))
@@ -198,7 +207,7 @@ test("conversation deletion fences assignment and removes metadata without touch
       )
   ).toEqual([]);
   expect(
-    await db.select().from(project).where(eq(project.id, ownProject))
+    await getDb().select().from(project).where(eq(project.id, ownProject))
   ).toHaveLength(1);
 });
 
@@ -224,13 +233,13 @@ test("fork paths share their chat project and retry cannot restore an old assign
   await beginEveConversationDeletion(owner, source.id);
   await completeEveConversationDeletion(owner, source.id);
   expect(
-    await db
+    await getDb()
       .select()
       .from(eveChatProject)
       .where(
         inArray(
           eveChatProject.chatId,
-          db
+          getDb()
             .select({ chatId: eveConversation.chatId })
             .from(eveConversation)
             .where(eq(eveConversation.id, fork.id))
@@ -268,7 +277,7 @@ test("an unresolved copy follows changes to its chat project", async () => {
 
 test("project creation binds before dispatch and preserves its initial intent through moves and deletion", async () => {
   const projectId = crypto.randomUUID();
-  await db.insert(project).values({
+  await getDb().insert(project).values({
     id: projectId,
     instructions: "First turn instructions",
     name: "Creation project",
@@ -301,7 +310,7 @@ test("project creation binds before dispatch and preserves its initial intent th
   });
   expect(await create(ownProject)).toEqual(binding);
   expect(await create()).toEqual(binding);
-  await db.delete(project).where(eq(project.id, projectId));
+  await getDb().delete(project).where(eq(project.id, projectId));
   expect(await create(projectId)).toEqual(binding);
   expect(dispatch).toHaveBeenCalledTimes(1);
 });

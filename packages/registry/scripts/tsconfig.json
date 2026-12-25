@@ -4,6 +4,8 @@
     "types": ["node", "next", "bun"]
   },
   "include": [
+    "source-index.ts",
+    "../build.ts",
     "application-index.ts",
     "application-api-docs.ts",
     "authoring-docs.ts",

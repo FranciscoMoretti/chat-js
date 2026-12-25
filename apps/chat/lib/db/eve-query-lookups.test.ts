@@ -1,4 +1,4 @@
-import type { project } from "@/chatjs/plugins/projects/db/project-schema";
+import type { project } from "@/chatjs/plugins/projects/database/tables";
 
 import { readFile, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -10,21 +10,24 @@ import { afterAll, beforeAll, expect, expectTypeOf, test, vi } from "vitest";
 import type { eveConversation } from "./schema";
 
 const postgres = new PGlite();
-vi.mock("./client", () => ({ db: drizzle(postgres) }));
+vi.mock("./client", () => ({ getDb: () => drizzle(postgres) }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 
 const { getEveConversationProject } =
-  await import("@/chatjs/plugins/projects/db/project-queries");
+  await import("@/chatjs/plugins/projects/database/project-queries");
 const {
+  bindAcceptedEveCreation,
   getBoundEveConversationForSession,
-  getEveConversation,
-  getEveChatPageConversation,
   getDeletingEveConversationForSession,
-  getEveCreation,
   ownsEveSession,
   readEveSessionMapping,
+} = await import("./eve-session-binding");
+const {
+  getEveConversation,
+  getEveChatPageConversation,
   updateEveConversationMetadata,
 } = await import("./eve-queries");
+const { getEveCreation } = await import("./eve-creation");
 
 const { getEveDeletionState } = await import("./eve-deletion");
 
@@ -88,6 +91,31 @@ test("session mappings preserve exact identity and tombstones while absent ident
   await postgres.exec(
     `update "EveConversation" set state='bound' where "sessionId"='native'`
   );
+});
+
+test("a missing creation journal rolls back the session binding and active branch", async () => {
+  const id = crypto.randomUUID();
+  await postgres.query(
+    `insert into "EveChat" (id,"ownerId",title) values ($1,'owner','Pending')`,
+    [id]
+  );
+  await postgres.query(
+    `insert into "EveConversation" ("workspaceId",id,"chatId","ownerId","operationId","firstMessage",state)
+     values ($1,$2,$2,'owner',$2,'Pending','creating')`,
+    [branchId, id]
+  );
+  await expect(
+    bindAcceptedEveCreation("owner", id, "pending-session", "delivery")
+  ).rejects.toMatchObject({ code: "binding_conflict" });
+  expect(await readEveSessionMapping({ reservationId: id })).toMatchObject({
+    state: "creating",
+    sessionId: null,
+  });
+  const chat = await postgres.query(
+    `select "activeBranchId" from "EveChat" where id=$1`,
+    [id]
+  );
+  expect(chat.rows).toEqual([{ activeBranchId: null }]);
 });
 
 test("deletion lookup returns only an owned deleting session", async () => {
@@ -190,9 +218,9 @@ vi.mock("@/lib/db/eve-workspace-deletion", () => ({
 }));
 
 test("Projects assigns atomically and retries never reconsider membership", async () => {
-  const { createEveConversation } = await import("./eve-queries");
+  const { createEveConversation } = await import("./eve-creation");
   const { assignEveConversationProject } =
-    await import("@/chatjs/plugins/projects/db/project-queries");
+    await import("@/chatjs/plugins/projects/database/project-queries");
   const first = crypto.randomUUID();
   const moved = crypto.randomUUID();
   await postgres.query(
@@ -229,7 +257,7 @@ test("Projects assigns atomically and retries never reconsider membership", asyn
 });
 
 test("an invalid initial assignment rolls back the chat reservation", async () => {
-  const { createEveConversation } = await import("./eve-queries");
+  const { createEveConversation } = await import("./eve-creation");
   const operationId = crypto.randomUUID();
   const dispatch = vi.fn(
     async () => await Promise.resolve({ sessionId: "should-not-dispatch" })
@@ -244,7 +272,7 @@ test("an invalid initial assignment rolls back the chat reservation", async () =
 });
 
 test("an unresolved retry uses the saved dispatch intent after a project change", async () => {
-  const { createEveConversation } = await import("./eve-queries");
+  const { createEveConversation } = await import("./eve-creation");
   const projectId = crypto.randomUUID();
   await postgres.query(
     `insert into "Project" (id,"userId",name) values ($1,'owner','Pending')`,
@@ -325,7 +353,7 @@ test("comparison retries ignore initial plugin choices but retain message and mo
 test("comparison fork retries use the current branch ID and message boundary", async () => {
   const { reserveEveResponseGroup } =
     await import("@/chatjs/plugins/parallel-responses/response-group-queries");
-  const { createEveConversation } = await import("./eve-queries");
+  const { createEveConversation } = await import("./eve-creation");
   const source = await createEveConversation(
     "owner",
     crypto.randomUUID(),
@@ -355,8 +383,8 @@ test("comparison fork retries use the current branch ID and message boundary", a
 });
 
 test("reinstalled response groups respect branch tombstones left while the plugin was absent", async () => {
-  const { createEveConversation, listEveConversationBranches } =
-    await import("./eve-queries");
+  const { createEveConversation } = await import("./eve-creation");
+  const { listEveConversationBranches } = await import("./eve-queries");
   const { recordEveResponseGroupRejection, reserveEveResponseGroup } =
     await import("@/chatjs/plugins/parallel-responses/response-group-queries");
   const input = {
@@ -410,8 +438,8 @@ test("reinstalled response groups respect branch tombstones left while the plugi
 });
 
 test("plugin history filtering preserves ownership and supplies project navigation", async () => {
-  const { createEveConversation, listEveConversations } =
-    await import("./eve-queries");
+  const { createEveConversation } = await import("./eve-creation");
+  const { listEveConversations } = await import("./eve-queries");
   const projectId = crypto.randomUUID();
   await postgres.query(
     `INSERT INTO "Project" (id,"userId",name) VALUES ($1,'owner','History')`,
@@ -453,7 +481,7 @@ test("plugin history filtering preserves ownership and supplies project navigati
 
 test("owned chat mutations resolve legacy IDs and exclude other owners or unavailable sessions", async () => {
   const { updateOwnedChat } = await import("./update-owned-chat");
-  const { createEveConversation } = await import("./eve-queries");
+  const { createEveConversation } = await import("./eve-creation");
   const bound = await createEveConversation(
     "owner",
     crypto.randomUUID(),
@@ -508,9 +536,9 @@ test("owned chat mutations resolve legacy IDs and exclude other owners or unavai
 
 test("a failed plugin mutation rolls back its writes and the core timestamp", async () => {
   const { updateOwnedChat } = await import("./update-owned-chat");
-  const { createEveConversation } = await import("./eve-queries");
+  const { createEveConversation } = await import("./eve-creation");
   const { eveChatProject } =
-    await import("@/chatjs/plugins/projects/db/project-schema");
+    await import("@/chatjs/plugins/projects/database/tables");
   const bound = await createEveConversation(
     "owner",
     crypto.randomUUID(),

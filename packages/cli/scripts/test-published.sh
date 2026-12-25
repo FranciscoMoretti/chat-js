@@ -68,7 +68,7 @@ bunx "chat-js@$cli_version" add --plugin feedback --yes
 test -f chatjs/plugins/feedback/plugin.json
 bunx "chat-js@$cli_version" remove --plugin feedback --yes
 test ! -e chatjs/plugins/feedback/plugin.json
-test -f chatjs/plugins/feedback/feedback-schema.ts
+test -f chatjs/plugins/feedback/database/tables.ts
 if ! bun run test:types > ../types.log 2>&1; then
   cat ../types.log >&2
   exit 1
@@ -127,7 +127,7 @@ for kind in board none; do
     (
       cd "$kind"
       test -f chatjs/plugins/search/board-search.tsx
-      test -f chatjs/plugins/attachment-uploads/app-ui.ts
+      test -f chatjs/plugins/attachment-uploads/board.slots.tsx
       test ! -e agent/hooks/credentials.ts
       bunx "chat-js@$cli_version" remove search --yes
       test ! -e chatjs/plugins/search/board-search.tsx

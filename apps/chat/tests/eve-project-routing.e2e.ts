@@ -1,10 +1,10 @@
-import { project } from "@/chatjs/plugins/projects/db/project-schema";
+import { project } from "@/chatjs/plugins/projects/database/tables";
 import { expect, test } from "@playwright/test";
 import type { TestInfo } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveChat, eveConversation } from "../lib/db/schema";
 import { insertEveConversationFixtures } from "./eve-conversation-fixture";
 import { assertEveTestDatabase } from "./eve-test-database";
@@ -67,7 +67,7 @@ test("assigned Eve conversations resolve through project URLs and remain accessi
     await expect(
       page.getByRole("heading", { exact: true, name: "404" })
     ).toBeVisible();
-    const [root] = await db
+    const [root] = await getDb()
       .select()
       .from(eveConversation)
       .where(eq(eveConversation.id, binding.id));
@@ -105,7 +105,7 @@ test("assigned Eve conversations resolve through project URLs and remain accessi
     await expect(page.locator('[data-role="assistant"]')).toContainText(
       "project-route-fixture-ok"
     );
-    const [chat] = await db
+    const [chat] = await getDb()
       .select({ title: eveChat.title })
       .from(eveChat)
       .where(eq(eveChat.id, root.chatId));
@@ -119,7 +119,9 @@ test("assigned Eve conversations resolve through project URLs and remain accessi
     expect(await query.text()).toContain(binding.id);
   } finally {
     await anonymous.close();
-    await db.delete(eveConversation).where(eq(eveConversation.id, pendingId));
-    await db.delete(project).where(eq(project.id, projectId));
+    await getDb()
+      .delete(eveConversation)
+      .where(eq(eveConversation.id, pendingId));
+    await getDb().delete(project).where(eq(project.id, projectId));
   }
 });

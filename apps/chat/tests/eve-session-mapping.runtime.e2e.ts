@@ -4,8 +4,8 @@ import { eq } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
-import { createEveConversation, getEveCreation } from "../lib/db/eve-queries";
+import { getDb } from "../lib/db/client";
+import { createEveConversation, getEveCreation } from "../lib/db/eve-creation";
 import { eveConversation, eveDispatch, user } from "../lib/db/schema";
 import { env } from "../lib/env";
 import { createEveConversationOperation } from "../lib/eve/create-conversation-operation";
@@ -40,7 +40,7 @@ vi.mock("../lib/eve/server", async (importOriginal) => {
       probe.deliveryId = session.deliveryId;
       /* oxlint-disable eslint/no-await-in-loop -- Each poll observes the worker before the next bounded delay and exits when binding completes. */
       while (Date.now() < deadline) {
-        const [row] = await db
+        const [row] = await getDb()
           .select()
           .from(eveConversation)
 
@@ -66,11 +66,13 @@ if (!new URL(env.DATABASE_URL).pathname.includes("identity_test")) {
 
 test("real native hook binds before a lost response, and retry keeps the accepted session", async () => {
   const owner = crypto.randomUUID();
-  await db.insert(user).values({
-    email: `${owner}@test.invalid`,
-    id: owner,
-    name: "Runtime mapping probe",
-  });
+  await getDb()
+    .insert(user)
+    .values({
+      email: `${owner}@test.invalid`,
+      id: owner,
+      name: "Runtime mapping probe",
+    });
   const command = {
     message: "Reply with the word ACCEPTED.",
     modelId: "google/gemini-2.5-flash-lite",
@@ -89,7 +91,7 @@ test("real native hook binds before a lost response, and retry keeps the accepte
     sessionId: row?.sessionId,
   });
   expect(probe.dispatches).toBe(1);
-  const [journal] = await db
+  const [journal] = await getDb()
     .select()
     .from(eveDispatch)
     .where(eq(eveDispatch.ownerId, owner));
@@ -104,11 +106,13 @@ test("native acceptance deduplicates concurrent callers and rejects foreign or f
     "../lib/eve/server"
   );
   const owner = crypto.randomUUID();
-  await db.insert(user).values({
-    email: `${owner}@test.invalid`,
-    id: owner,
-    name: "Native identity probe",
-  });
+  await getDb()
+    .insert(user)
+    .values({
+      email: `${owner}@test.invalid`,
+      id: owner,
+      name: "Native identity probe",
+    });
   const operationId = crypto.randomUUID();
   const binding = await createEveConversation(
     owner,

@@ -7,10 +7,11 @@ import type { EveSearchText } from "@/chatjs/plugins/search/search-text";
 import { MAX_SEARCH_QUERY_LENGTH } from "@/chatjs/plugins/search/search-text";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
-import { db } from "@/lib/db/client";
+import type { Database } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { withOwnedBranch } from "@/lib/db/owned-branches";
 import { ownedChats, ownedChatBranches } from "@/lib/db/owned-chats";
-import { eveSearchText } from "./search-schema";
+import { eveSearchText } from "./database/tables";
 
 const SEARCH_CHUNK_LENGTH = 8000;
 const SEARCH_WRITE_BATCH_SIZE = 100;
@@ -43,7 +44,7 @@ const splitSearchChunks = (
   });
 
 const writeSearchChunks = async (
-  tx: Readonly<Pick<typeof db, "insert">>,
+  tx: Readonly<Pick<Database, "insert">>,
   ownerId: string,
   branchId: string,
   entries: readonly EveSearchText[]
@@ -197,7 +198,7 @@ const searchEveConversations = async (
   const prefixLastWord =
     finalUnquotedWord.test(query) &&
     query.split('"').length % QUOTE_PAIR_SIZE === UNQUOTED_SEGMENT_REMAINDER;
-  const rows = await db.execute(sql`
+  const rows = await getDb().execute(sql`
     with parsed as (select websearch_to_tsquery('simple', ${query}) as terms),
     query as (
       select case when ${prefixLastWord}

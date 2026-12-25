@@ -1,9 +1,10 @@
+import { publishedToolFiles } from "@/lib/db/published-tool-files";
 import { lockEveFamilies } from "./eve-family-lock";
 import { reconcileEveWorkspaceTurn } from "@/lib/eve/reconcile-workspace-turn";
 import { EveWorkspaceBusyError, lockEveWorkspace } from "./eve-workspace-turns";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 import { and, eq, inArray } from "drizzle-orm";
-import { db } from "./client";
+import { getDb } from "./client";
 import { eveConversation, eveDispatch, eveFileReference } from "./schema";
 import { getEveMessageDisplayReceipts } from "./message-display";
 import { readCompletedEveCopyTranscript } from "@/lib/eve/completed-copy-source";
@@ -15,7 +16,7 @@ export const initializeEveCurrentCopy = async (
   branchId: string
 ): Promise<void> => {
   await reconcileEveWorkspaceTurn(ownerId, branchId);
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     await lockEveFamilies(tx, [ownerId]);
     const [membership] = await tx
       .select({ workspaceId: eveConversation.workspaceId })
@@ -95,7 +96,8 @@ export const initializeEveCurrentCopy = async (
       source.sessionId,
       dispatches,
       receipts,
-      target.forkMessageId ?? undefined
+      target.forkMessageId ?? undefined,
+      await publishedToolFiles(ownerId, source.id, source.sessionId, tx)
     );
     const files = await tx
       .select()
@@ -118,30 +120,4 @@ export const initializeEveCurrentCopy = async (
       .set({ initialSeed: parseEveCopySeed(projection.seed) })
       .where(eq(eveConversation.id, branchId));
   });
-};
-
-/** Only accepted server reservations can supply trusted branch history. */
-export const resolveEveBranchHistory = async (
-  ownerId: string,
-  reservationId: string
-) => {
-  const [row] = await db
-    .select()
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.id, reservationId),
-        eq(eveConversation.ownerId, ownerId)
-      )
-    );
-  if (row === undefined || !["creating", "uncertain"].includes(row.state)) {
-    throw new Error("Branch initialization is unavailable.");
-  }
-  if (row.parentBranchId === null) {
-    return null;
-  }
-  if (row.initialSeed === null) {
-    throw new Error("Branch history was not captured.");
-  }
-  return parseEveCopySeed(row.initialSeed);
 };

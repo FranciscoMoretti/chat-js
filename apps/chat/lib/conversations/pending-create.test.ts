@@ -10,6 +10,7 @@ import {
 
 // A rejected draft was created with Projects installed, regardless of the starter preset.
 vi.mock("@/chatjs/generated/installed", () => ({
+  nativeToolControls: [],
   hasProjectSelection: true,
 }));
 

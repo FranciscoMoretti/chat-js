@@ -15,7 +15,9 @@ interface Selection {
   readonly channels?: readonly string[];
 }
 
-export const portableModules = modules.items;
+// Titles for the offline picker. EVE installs every explicit tool selection.
+export const presetChoices = [...modules.tools, ...modules.items];
+export const presetFiles = modules.items;
 export const capabilityPolicy = (app: ApplicationId) => {
   const descriptor = applications[app];
   const { optional, unavailable, registries }: ApplicationPolicy = descriptor;
@@ -40,7 +42,7 @@ export const capabilityPolicy = (app: ApplicationId) => {
     }
     if (
       optional.some((item) => item.id === id) ||
-      portableModules.some((item) => item.id === id)
+      presetFiles.some((item) => item.id === id)
     ) {
       return { kind: "local" } as const;
     }
@@ -130,6 +132,12 @@ export const resolveAgentCapabilities = (
           (id) => agent?.disabledDefaultTools?.includes(id) !== true
         )
   );
+  const policyItems: ApplicationPolicy = applications[app];
+  const overrides = new Set(
+    policyItems.optional.flatMap((item) =>
+      item.override && eve.includes(item.id) ? [item.override.id] : []
+    )
+  );
   const native: string[] = [];
   const excluded: { id: string; issue: string; index: number }[] = [];
   for (const [index, id] of eve.entries()) {
@@ -140,7 +148,7 @@ export const resolveAgentCapabilities = (
       excluded.push({ id, issue, index });
     } else if (kind !== "channel") {
       selected.add(id);
-      if (kind === "native") {
+      if (kind === "native" && !overrides.has(id)) {
         native.push(id);
       }
     }

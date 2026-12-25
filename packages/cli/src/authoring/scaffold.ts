@@ -76,7 +76,7 @@ const example = (
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
   const item = (helper: string, fields: Record<string, unknown>) =>
-    `import { ${helper} } from "@chat-js/registry";\n\nexport default ${helper}(${JSON.stringify({ id, title, ...fields }, null, 2)});\n`;
+    `import { ${helper} } from "@chat-js/registry";\n\nexport default ${helper}(${JSON.stringify({ ...(kind === "plugin" ? {} : { id }), title, ...fields }, null, 2)});\n`;
   switch (kind) {
     case "gateway": {
       return {
@@ -124,15 +124,15 @@ export const ${toolNames(id).toolExport} = defineTool({
           dependencies: ["lucide-react"],
           description: "Add a link to the Chat sidebar.",
         }),
-        "src/app-ui.ts": `"use client";
-import { definePlugin, slot } from "@/chatjs/core/ui/slots";
-import { SidebarActions } from "@/integrations/chat/slots";
-import { BookOpen } from "lucide-react";
+        "src/chat.slots.tsx": `"use client";
 
-export default definePlugin({
-  id: "${id}",
-  slots: [slot(SidebarActions, ({render}) => render({ href: "https://chatjs.dev/docs", icon: BookOpen, label: "${title}" }))],
-});
+import type { SidebarActions as Target } from "@/integrations/chat/slots";
+import { BookOpen } from "lucide-react";
+import type { ComponentProps } from "react";
+
+export function SidebarActions({ render }: ComponentProps<typeof Target>) {
+  return render({ href: "https://chatjs.dev/docs", icon: BookOpen, label: "${title}" });
+}
 `,
       };
     }

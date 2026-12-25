@@ -1,95 +1,107 @@
-import { composerSchema } from "../metadata";
 import { format } from "oxfmt";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { discoverItems, loadItems } from "./discover";
+import { compileItem } from "./compile";
+import { directories } from "../item-conventions";
+import { descriptorTarget } from "../descriptor-target";
 
-const root = path.resolve(import.meta.dir, "../src");
-const excluded =
-  /(?:^|\/)(?:[._][^/]*|node_modules|fixtures|tests?)(?:\/|$)|\.(?:test|spec|visual|stories|radix|ui-sdk|native)\.[jt]sx?$/u;
-const source = /\.(?:[jt]sx?|css)$/u;
+const sourceRoot = path.resolve(import.meta.dir, "../src");
+const exportsByKind = {
+  gateway: "builtInGateways",
+  plugin: "pluginItems",
+  sandbox: "builtInSandboxes",
+  tool: "toolItems",
+} as const;
 
-const discover = async (kind: "plugins" | "tools") => {
-  const base = path.join(root, kind);
-  const directories = await readdir(base, { withFileTypes: true });
-  const folders = directories
-    .filter((item) => item.isDirectory() && !excluded.test(item.name))
-    .map(({ name }) => name)
-    .toSorted();
-  const entries = await Promise.all(
-    folders.map(async (name) => {
-      const folder = path.join(base, name);
-      const children = await readdir(folder, {
-        recursive: true,
-        withFileTypes: true,
-      });
-      const files = children
-        .filter((file) => file.isFile())
-        .map((file) =>
-          path
-            .relative(folder, path.join(file.parentPath, file.name))
-            .replaceAll("\\", "/")
-        )
-        .filter(
-          (file) =>
-            (source.test(file) ||
-              (kind === "plugins" && file === "src/README.md")) &&
-            !excluded.test(file) &&
-            (kind === "plugins"
-              ? file.startsWith("src/") ||
-                file.startsWith("adapters/") ||
-                file.startsWith("apps/")
-              : file !== "manifest.ts")
-        )
-        .toSorted();
-      return [name, files] as const;
-    })
-  );
-  return Object.fromEntries(entries);
-};
-
-// The catalog also runs in Create's browser bundle. Only the build reads the filesystem.
-export const syncSourceIndex = async (check = false) => {
-  const file = path.join(root, "source-files.generated.json");
-  const plugins = await discover("plugins");
-  const tools = await discover("tools");
-  const composers = await Promise.all(
-    Object.keys(tools).map(async (id) => {
-      const folder = path.join(root, "tools", id);
-      const entries = await readdir(folder, { withFileTypes: true });
-      if (
-        !entries.some(
-          (entry) => entry.name === "composer.json" && entry.isFile()
-        )
-      ) {
-        return [];
-      }
-      const input = await readFile(path.join(folder, "composer.json"), "utf-8");
-      return [[id, composerSchema.parse(JSON.parse(input))] as const];
-    })
-  );
-  const index = {
-    plugins,
-    tools,
-    composers: Object.fromEntries(composers.flat()),
-  };
-  const { code } = await format(file, JSON.stringify(index));
-  const current = await readFile(file, "utf-8").catch((error: unknown) => {
-    if (!(
-      error instanceof Error &&
-      "code" in error &&
-      error.code === "ENOENT"
-    )) {
-      throw error;
+// Only local builds import item.ts. Create and the installer read static data,
+// with neither publisher code nor runtime source in their catalog.
+export const syncSourceIndex = async (check = false, root = sourceRoot) => {
+  const entries = await discoverItems(root);
+  const groups = await Promise.all(entries.map(loadItems));
+  const declarations = groups.flat();
+  const names = new Set<string>();
+  const generated = new Map<string, string>();
+  const catalog = declarations.map(({ item, sources }) => {
+    const compiled = compileItem(item, sources);
+    if (names.has(compiled.name) || compiled.name === "registry") {
+      throw new Error(`Duplicate or reserved item name: ${compiled.name}`);
     }
+    names.add(compiled.name);
+    const descriptor = descriptorTarget(compiled);
+    const files = compiled.files
+      ?.filter((file) => file.target !== descriptor)
+      .map(({ content, ...file }) => {
+        // The shorthand synthesizes an adapter. shadcn build reads files from
+        // disk, so stage it separately from editable sources and catalog data.
+        if (
+          item.kind === "openai-compatible" &&
+          file.target === "~/chatjs/providers/gateway.ts"
+        ) {
+          const adapter = `.generated/gateways/${item.id}/gateway.ts`;
+          if (content === undefined) {
+            throw new Error(`Missing generated adapter for ${item.id}`);
+          }
+          generated.set(adapter, content);
+          return { ...file, path: adapter };
+        }
+        return file;
+      });
+    return {
+      kind: item.kind === "openai-compatible" ? "gateway" : item.kind,
+      entry: { ...compiled, files },
+    };
   });
-  if (current === code) {
-    return false;
+  if (!check) {
+    await Promise.all(
+      [...generated].map(async ([file, content]) => {
+        const destination = path.resolve(root, "..", file);
+        await mkdir(path.dirname(destination), { recursive: true });
+        await writeFile(destination, content);
+      })
+    );
   }
-  if (check) {
-    throw new Error("Registry sources changed. Run bun demo:sync.");
-  }
-  await writeFile(file, code);
-  return true;
+  const changes = await Promise.all(
+    Object.entries(exportsByKind).map(async ([kind, name]) => {
+      const directory = Object.entries(directories).find(
+        ([key]) => key === kind
+      )?.[1];
+      if (directory === undefined) {
+        throw new Error(`Unknown registry kind: ${kind}`);
+      }
+      const file = path.join(root, directory, "catalog.ts");
+      const items = catalog
+        .filter((row) => row.kind === kind)
+        .map((row) => row.entry);
+      const { code } = await format(
+        file,
+        `// Generated by bun demo:sync. Edit each item's item.ts or src/ instead.
+import type { CatalogItem } from "../../item-conventions";
+
+export const ${name}: CatalogItem<"${kind}">[] = ${JSON.stringify(items)};
+`,
+        { printWidth: 80, tabWidth: 2 }
+      );
+      const current = await readFile(file, "utf-8").catch((error: unknown) => {
+        if (!(
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "ENOENT"
+        )) {
+          throw error;
+        }
+      });
+      if (code === current) {
+        return false;
+      }
+      if (check) {
+        throw new Error(`Stale ${directory} catalog. Run bun demo:sync.`);
+      }
+      await writeFile(file, code);
+      return true;
+    })
+  );
+  return changes.some(Boolean);
 };
 if (import.meta.main) {
   await syncSourceIndex(process.argv.includes("--check"));

@@ -1,3 +1,5 @@
+import { billing } from "@/integrations/billing";
+import { loadDefaultEveWebModelId, resolveEveModel } from "./model-selection";
 import { defineDynamic } from "eve/models";
 import { defineState } from "eve/context";
 import { wrapLanguageModel } from "ai";
@@ -6,6 +8,7 @@ import {
   isWebChatModelAllowed,
 } from "@/lib/ai/web-chat-models";
 import { isAccountSession } from "./session-identity";
+import { findSessionProfile } from "./session-profile";
 import { installedToolAvailabilityMiddleware } from "./tool-availability";
 
 const selectedModel = defineState<{ modelId?: string }>(
@@ -17,17 +20,8 @@ const selectedModel = defineState<{ modelId?: string }>(
 export const applicationModel = (model: string, allowWebSelection = true) =>
   defineDynamic(async (context) => {
     if (!isAccountSession(context.session)) {
-      if (
-        context.session.auth.initiator?.authenticator?.startsWith("chatjs-") !==
-        true
-      ) {
-        return model;
-      }
-      const { findSessionProfile } = await import("./session-profile");
-      return await (findSessionProfile(context.session)?.resolveModel?.(
-        context,
-        model
-      ) ?? model);
+      const profile = await findSessionProfile(context.session);
+      return await (profile?.resolveModel?.(context, model) ?? model);
     }
     const requested = allowWebSelection
       ? context.session.auth.current?.attributes.modelId
@@ -38,9 +32,6 @@ export const applicationModel = (model: string, allowWebSelection = true) =>
       }
       selectedModel.update(() => ({ modelId: requested }));
     }
-    const { billing } = await import("@/integrations/billing");
-    const { loadDefaultEveWebModelId, resolveEveModel } =
-      await import("./model-selection");
     const retainedModel = allowWebSelection
       ? selectedModel.get().modelId
       : undefined;
@@ -55,7 +46,8 @@ export const applicationModel = (model: string, allowWebSelection = true) =>
     if (billing.debit === undefined) {
       resolved = await resolveEveModel(modelId);
     } else {
-      const { resolveAccountedEveModel } = await import("./model-accounting");
+      // Keep the database driver and session ledger out of unmetered agents.
+      const { resolveAccountedEveModel } = await import("./session-model");
       resolved = await resolveAccountedEveModel(modelId, context);
     }
     return {

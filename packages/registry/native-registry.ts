@@ -1,10 +1,7 @@
 import type { RegistryItem } from "shadcn/schema";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { registryItemSchema, registrySchema } from "shadcn/schema";
 import { auditDependencies } from "@chat-js/registry-validation/ownership";
 import { toolDefinitionSchema } from "./metadata";
-import { versionedRegistryItem } from "./dependency-contract";
 
 /** A distribution view of the same capability, excluding application contributions. */
 export const nativeRegistryItem = (
@@ -33,6 +30,12 @@ export const nativeRegistryItem = (
       `${item.name}: native files must be unique; the tool layout must include tool.ts.`
     );
   }
+  if (
+    native.layout === "agent" &&
+    !native.files.some((file) => /^tools\/[^/]+\.ts$/u.test(file))
+  ) {
+    throw new Error(`${item.name}: add an EVE tool under src/agent/tools/.`);
+  }
   const files = native.files.map((name) => {
     const target =
       native.layout === "agent"
@@ -41,16 +44,12 @@ export const nativeRegistryItem = (
     const file = item.files?.find(
       (candidate) => candidate.target?.replace(/^~\//u, "") === target
     );
-    const source = native.fileSources?.[name];
-    const content =
-      source === undefined
-        ? sources.get(target)
-        : readFileSync(path.join(import.meta.dir, source), "utf-8");
+    const content = sources.get(native.layout === "tool" ? name : target);
     if (!file || content === undefined) {
       throw new Error(`${item.name}: missing declared native source ${name}.`);
     }
     return {
-      path: source ?? file.path,
+      path: file.path,
       type: "registry:file" as const,
       target:
         native.layout === "agent"
@@ -68,19 +67,20 @@ export const nativeRegistryItem = (
       content: `export { ${tool.toolExport} as default } from "../lib/chatjs/${definition.id}/tool";\n`,
     });
   }
-  const result = registryItemSchema.parse(
-    versionedRegistryItem({
-      name: item.name,
-      type: "registry:item",
-      title: item.title,
-      description: item.description,
-      dependencies: native.dependencies,
-      ...(definition.publication && {
-        meta: { chatjsCapability: definition.publication },
-      }),
-      files,
-    })
-  );
+  if (new Set(files.map((file) => file.target)).size !== files.length) {
+    throw new Error(`${item.name}: duplicate native installation target.`);
+  }
+  const result = registryItemSchema.parse({
+    name: item.name,
+    type: "registry:item",
+    title: item.title,
+    description: item.description,
+    dependencies: native.dependencies,
+    ...(definition.publication && {
+      meta: { chatjsCapability: definition.publication },
+    }),
+    files,
+  });
   const diagnostics = auditDependencies(
     result,
     new Map(files.map((file) => [file.path, file.content])),

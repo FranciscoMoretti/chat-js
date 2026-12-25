@@ -28,7 +28,6 @@ const boardToolFiles = [
   "edit_file",
   "end_turn",
   "github_issue",
-  "read_fixture_policy",
   "setup_steps",
 ].map((id) => `agent/tools/${id}.ts`);
 const toolFiles = ["agent/tools/deepResearch.ts", "agent/tools/otherTool.ts"];
@@ -815,7 +814,10 @@ test.each(["oxlint.config.ts", "apps/chat/oxlint.config.ts"])(
       expect(actual.overrides.at(-1)).toMatchObject({
         files:
           source === "oxlint.config.ts"
-            ? boardToolFiles.map((file) => `apps/board/${file}`)
+            ? [
+                "packages/registry/src/tools/deep-research/src/agent/tools/deepResearch.ts",
+                ...boardToolFiles.map((file) => `apps/board/${file}`),
+              ]
             : toolFiles.slice(0, -1),
         rules: { "unicorn/filename-case": "allow" },
       });

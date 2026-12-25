@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { Client } from "eve/client";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import {
   eveConversation,
   eveFileReference,
@@ -73,7 +73,7 @@ test("native image generation, editing and sharing preserve stored results", asy
         )
     )
     .toBe(true);
-  const [conversation] = await db
+  const [conversation] = await getDb()
     .select()
     .from(eveConversation)
     .where(eq(eveConversation.id, binding.id));
@@ -155,7 +155,7 @@ test("native image generation, editing and sharing preserve stored results", asy
     "call.settled"
   );
   expect(imageResults).toHaveLength(2);
-  const registered = await db
+  const registered = await getDb()
     .select({ key: eveFileReference.key, ownerId: eveStoredFile.ownerId })
     .from(eveFileReference)
     .innerJoin(eveStoredFile, eq(eveStoredFile.key, eveFileReference.key))
@@ -224,7 +224,7 @@ test("native image generation, editing and sharing preserve stored results", asy
       shared.getByRole("heading", { exact: true, name: "404" })
     ).toBeVisible();
   } finally {
-    await db
+    await getDb()
       .update(eveConversation)
       .set({ visibility: "private" })
       .where(eq(eveConversation.id, binding.id));

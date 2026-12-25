@@ -27,10 +27,14 @@ export const pluginPrerequisites = (ids: readonly string[]): string[] => {
 // Group by actual contribution fields, not a second list of plugin names.
 const channels = new Map<string, string[]>();
 // Each combination is rendered against the Chat starter. Board has a separate
-// scaffold and must never contribute to Chat's app-ui.ts group.
+// scaffold and must never contribute to Chat's slot groups.
 export const chatPlugins = plugins.filter(
   (plugin) => pluginIssue(applications.chat, plugin) === undefined
 );
+export const nativePrerequisites = (ids: readonly string[]) =>
+  chatPlugins.flatMap(({ id, nativeTool }) =>
+    ids.includes(id) && nativeTool ? [nativeTool.source] : []
+  );
 for (const plugin of chatPlugins) {
   const points = [
     ...((plugin.databaseSchemas?.length ?? 0) > 0 ? ["databaseSchemas"] : []),
@@ -60,7 +64,12 @@ for (const [channel, ids] of channels) {
   seen.add(key);
   combinationCases.push({
     name: `shared ${channel}`,
-    selection: { ...demoInstallation, tools: [], plugins: selected },
+    selection: {
+      ...demoInstallation,
+      tools: [],
+      plugins: selected,
+      eve: nativePrerequisites(selected),
+    },
   });
 }
 combinationCases.push({

@@ -1363,6 +1363,24 @@ export const nativeFileTranscripts = {
   ],
 } satisfies Record<string, readonly EveMessage[]>;
 
+export const reportTrpc = {
+  ...invoicesTrpc,
+  "researchReports.get": (input: { branchId: string; callId: string }) => {
+    if (
+      input.branchId !== invoicesConversation.id ||
+      input.callId !== "research-file"
+    ) {
+      return new TrpcFixtureError("NOT_FOUND", "Unexpected report identity");
+    }
+    return {
+      fileId: "research_report_file_001",
+      name: "report.md",
+      url: "/api/files/research_report_file_001",
+      mediaType: "text/plain",
+      size: 4096,
+    };
+  },
+};
 export const researchFileTranscripts = {
   [invoicesSessionId]: [
     {
@@ -1390,17 +1408,10 @@ export const researchFileTranscripts = {
             status: "success",
             output: {
               format: "report",
-              path: "/workspace/reports/run-example/report.md",
+              path: "/workspace/reports/run-research-file/report.md",
               mediaType: "text/markdown",
-              callId: "example",
+              callId: "research-file",
               title: "Research report",
-              artifact: {
-                fileId: "research_report_file_0001",
-                name: "Research report.md",
-                url: "/api/files/research_report_file_0001",
-                mediaType: "text/plain",
-                size: 4096,
-              },
             },
             usage: { costUsd: 0 },
           },

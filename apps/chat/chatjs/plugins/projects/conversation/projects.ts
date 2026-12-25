@@ -1,8 +1,8 @@
 import type { SQL } from "drizzle-orm";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import type { ProjectSelection, ChatLinks } from "@/chatjs/core/chat/contracts";
-import { eveChatProject } from "../db/project-schema";
+import { eveChatProject } from "../database/tables";
 import { assignCreationProject } from "../creation";
 
 const projectsChat = {
@@ -23,7 +23,7 @@ const projectsChat = {
     if (chatIds.length === 0) {
       return new Map();
     }
-    const rows = await db
+    const rows = await getDb()
       .select()
       .from(eveChatProject)
       .where(

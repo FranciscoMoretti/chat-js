@@ -2,7 +2,8 @@ import { lockEveFamilies } from "./eve-family-lock";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 import { isDeepStrictEqual } from "node:util";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
-import { db } from "./client";
+import type { Database } from "./client";
+import { getDb } from "./client";
 import { eveConversation, eveDispatch, eveWorkspace } from "./schema";
 import {
   EveWorkspaceBusyError,
@@ -32,7 +33,7 @@ const readEveDispatch = async (input: {
   readonly kind: "create" | "copy" | "send";
   readonly intent: unknown;
 }): Promise<{ sessionId: string; deliveryId?: string } | undefined> => {
-  const [existing] = await db
+  const [existing] = await getDb()
     .select()
     .from(eveDispatch)
     .where(
@@ -109,7 +110,7 @@ export const dispatchEveOnce = async (
   },
   dispatch: (
     saveReceipt: (
-      transaction: Pick<typeof db, "update">,
+      transaction: Pick<Database, "update">,
       binding: DispatchBinding
     ) => Promise<void>
   ) => Promise<DispatchBinding>
@@ -119,7 +120,7 @@ export const dispatchEveOnce = async (
     return replay;
   }
   await reconcileEveWorkspaceTurn(input.ownerId, input.branchId);
-  const [conversation] = await db
+  const [conversation] = await getDb()
     .select({
       id: eveConversation.id,
       workspaceId: eveConversation.workspaceId,
@@ -136,7 +137,7 @@ export const dispatchEveOnce = async (
   }
   // oxlint-disable-next-line unicorn/prefer-structured-clone -- Match JSON persistence semantics, including omission of undefined object fields.
   const intent: unknown = JSON.parse(JSON.stringify(input.intent));
-  const [claimed] = await db.transaction(async (tx) => {
+  const [claimed] = await getDb().transaction(async (tx) => {
     // Copy capture holds this same lock while reading the native transcript and documents.
     await lockEveFamilies(tx, [input.ownerId]);
     const workspace = await lockEveWorkspace(
@@ -215,7 +216,7 @@ export const dispatchEveOnce = async (
     throw new EveDispatchUnknownError();
   }
   const persist = async (
-    database: Pick<typeof db, "update">,
+    database: Pick<Database, "update">,
     binding: DispatchBinding
   ): Promise<void> => {
     if (
@@ -250,7 +251,7 @@ export const dispatchEveOnce = async (
   const finishSteer = async (
     binding: DispatchBinding | null
   ): Promise<void> => {
-    await db.transaction(async (tx) => {
+    await getDb().transaction(async (tx) => {
       const workspace = await lockEveWorkspace(
         tx,
         input.ownerId,
@@ -303,7 +304,7 @@ export const dispatchEveOnce = async (
     return binding;
   }
   if (!savedInDispatch) {
-    await persist(db, binding);
+    await persist(getDb(), binding);
   }
   return binding;
 };
@@ -318,7 +319,7 @@ export const getEveSendReceipt = async (
   operationId: string;
   deliveryId: string;
 } | null> => {
-  const [row] = await db
+  const [row] = await getDb()
     .select({
       sessionId: eveDispatch.sessionId,
       operationId: eveDispatch.operationId,
@@ -361,7 +362,7 @@ export const withEveCopyCaptureFence = async <Result>(
   ownerId: string,
   action: () => Promise<Result>
 ): Promise<Result> =>
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     await lockEveFamilies(tx, [ownerId]);
     return await action();
   });

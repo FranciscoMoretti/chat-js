@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { EveForkBoundaryError } from "@/lib/eve/fork-boundary-error";
-import { db } from "./client";
+import { getDb } from "./client";
 import { eveConversation, eveFileReference } from "./schema";
 import { EveWorkspaceBusyError } from "./eve-workspace-turns";
 
@@ -13,7 +13,7 @@ export const markEveCreationFailure = async (
     return;
   }
   const rejected = error instanceof EveForkBoundaryError;
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     const changed = await tx
       .update(eveConversation)
       .set({

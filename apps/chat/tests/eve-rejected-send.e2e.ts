@@ -1,9 +1,9 @@
-import { userCredit } from "@/chatjs/plugins/credits/credits-schema";
+import { userCredit } from "@/chatjs/plugins/credits/database/tables";
 import { expect, test } from "@playwright/test";
 import type { Request, Response, TestInfo } from "@playwright/test";
 import { eq } from "drizzle-orm";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveConversation } from "../lib/db/schema";
 import { env } from "../lib/env";
 import { conversationBinding } from "../lib/conversations/contracts";
@@ -33,11 +33,11 @@ test("rejected send survives reload as an unsent draft and can be restored and s
   await expect(page.getByText("Ready", { exact: true })).toBeVisible({
     timeout: 90_000,
   });
-  const [conversation] = await db
+  const [conversation] = await getDb()
     .select()
     .from(eveConversation)
     .where(eq(eveConversation.id, binding.id));
-  const [balance] = await db
+  const [balance] = await getDb()
     .select()
     .from(userCredit)
     .where(eq(userCredit.userId, conversation.ownerId));
@@ -45,7 +45,7 @@ test("rejected send survives reload as an unsent draft and can be restored and s
   const composer = page.getByRole("textbox", { exact: true, name: "Message" });
   const unsent = "Reply only with recovered-message-73.";
   try {
-    await db
+    await getDb()
       .update(userCredit)
       .set({ balanceCents: 0 })
       .where(eq(userCredit.userId, conversation.ownerId));
@@ -92,7 +92,7 @@ test("rejected send survives reload as an unsent draft and can be restored and s
       page.getByRole("button", { exact: true, name: "Send" })
     ).toBeEnabled();
   } finally {
-    await db
+    await getDb()
       .update(userCredit)
       .set({ balanceCents: balance.balanceCents })
       .where(eq(userCredit.userId, conversation.ownerId));

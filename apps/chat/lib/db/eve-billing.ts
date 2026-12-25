@@ -1,10 +1,9 @@
 import { billing } from "@/integrations/billing";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { EveUsageReconciliationBusyError } from "@/lib/eve/usage-reconciliation-busy";
-import { databaseConnection } from "./connection";
-import { db } from "./client";
+import type { Database } from "./client";
+import { createPostgresPool, getDb } from "./client";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { databaseEnvSchema } from "@/lib/db/env-schema";
 import postgres from "postgres";
 import { z } from "zod";
 import { isDeepStrictEqual } from "node:util";
@@ -23,7 +22,7 @@ const MINIMUM_USAGE_STREAM_INDEX = 0;
 const SINGLE_USAGE_MATCH_LIMIT = 1;
 
 type UsageTransaction = Readonly<
-  Pick<typeof db, "select" | "insert" | "update">
+  Pick<Database, "select" | "insert" | "update">
 >;
 
 const hasConflictingCost = (
@@ -173,7 +172,7 @@ const recordEveUsage = async (input: {
   }
   // A known cost and any installed debit commit together. Replaying that same
   // evidence needs no owner lock or another turn-total calculation.
-  const [settled] = await db
+  const [settled] = await getDb()
     .select()
     .from(eveUsage)
     .where(
@@ -200,7 +199,7 @@ const recordEveUsage = async (input: {
     }
     return true;
   }
-  return await db.transaction(async (tx: UsageTransaction) => {
+  return await getDb().transaction(async (tx: UsageTransaction) => {
     // Receipt deduplication must remain serialized even with no billing plugin.
     const [owner] = await tx
       .select({ id: user.id })
@@ -270,7 +269,7 @@ const getEveUsageCursor = async (
   ownerId: string,
   sessionId: string
 ): Promise<number> => {
-  const rows = await db
+  const rows = await getDb()
     .select({ streamIndex: eveConversation.usageStreamIndex })
     .from(eveConversation)
     .where(
@@ -304,7 +303,7 @@ const advanceEveUsageCursor = async (
   ) {
     throw new Error("Invalid Eve usage cursor.");
   }
-  const rows = await db
+  const rows = await getDb()
     .update(eveConversation)
     .set({
       usageStreamIndex: sql`greatest(${eveConversation.usageStreamIndex}, ${streamIndex})`,
@@ -336,12 +335,7 @@ const withManagedUsageReconciliation = async (
 ): Promise<void> => {
   // Recovery queries use the app pool. Holding its only connection here would
   // deadlock deployments configured with DATABASE_MAX_CONNECTIONS=1.
-  const settings = databaseConnection(databaseEnvSchema.parse(process.env));
-  const connection = postgres(settings.url, {
-    ...settings.options,
-    max: 1,
-    prepare: false,
-  });
+  const connection = createPostgresPool({ max: 1, prepare: false });
   try {
     const usageDb = drizzle(connection);
     type UsageLockTransaction = Readonly<

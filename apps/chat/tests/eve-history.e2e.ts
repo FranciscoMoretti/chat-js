@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { eq, inArray, sql } from "drizzle-orm";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { listEveConversations } from "../lib/db/eve-queries";
 import { eveChat, eveConversation, eveWorkspace, user } from "../lib/db/schema";
 import { insertEveConversationFixtures } from "./eve-conversation-fixture";
@@ -16,7 +16,7 @@ test("history pages and searches older conversations without exposing other owne
     await route.abort();
   });
   await page.goto("/api/dev-login");
-  const [owner] = await db
+  const [owner] = await getDb()
     .select()
     .from(user)
     .where(eq(user.email, "dev@localhost"));
@@ -26,11 +26,13 @@ test("history pages and searches older conversations without exposing other owne
   const prefix = `history${crypto.randomUUID().replaceAll("-", "")}`;
   const foreignOwner = crypto.randomUUID();
   const ids = Array.from({ length: 56 }, () => crypto.randomUUID());
-  await db.insert(user).values({
-    email: `${foreignOwner}@test.invalid`,
-    id: foreignOwner,
-    name: "History test",
-  });
+  await getDb()
+    .insert(user)
+    .values({
+      email: `${foreignOwner}@test.invalid`,
+      id: foreignOwner,
+      name: "History test",
+    });
   const fixtures = await insertEveConversationFixtures(
     ids.map((id, index) => ({
       id,
@@ -109,19 +111,25 @@ test("history pages and searches older conversations without exposing other owne
     await checkSearch(1280);
     await checkSearch(390);
   } finally {
-    await db.delete(eveConversation).where(inArray(eveConversation.id, ids));
-    await db.delete(eveChat).where(
-      inArray(
-        eveChat.id,
-        fixtures.map((row) => row.chatId)
-      )
-    );
-    await db.delete(eveWorkspace).where(
-      inArray(
-        eveWorkspace.id,
-        fixtures.map((row) => row.workspaceId)
-      )
-    );
-    await db.delete(user).where(eq(user.id, foreignOwner));
+    await getDb()
+      .delete(eveConversation)
+      .where(inArray(eveConversation.id, ids));
+    await getDb()
+      .delete(eveChat)
+      .where(
+        inArray(
+          eveChat.id,
+          fixtures.map((row) => row.chatId)
+        )
+      );
+    await getDb()
+      .delete(eveWorkspace)
+      .where(
+        inArray(
+          eveWorkspace.id,
+          fixtures.map((row) => row.workspaceId)
+        )
+      );
+    await getDb().delete(user).where(eq(user.id, foreignOwner));
   }
 });

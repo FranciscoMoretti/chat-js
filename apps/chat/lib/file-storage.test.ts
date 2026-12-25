@@ -1,5 +1,6 @@
 import {
   createFileId,
+  downloadFile,
   deleteFilesByUrls,
   listFiles,
   uploadFileAtKey,
@@ -26,6 +27,27 @@ vi.mock("@/chatjs/providers/storage", async () => {
 });
 
 describe("file storage", () => {
+  it("keeps the first report bytes when publication replays under the same key", async () => {
+    const key = createFileId();
+    const first = await uploadFileAtKey(
+      key,
+      "report.md",
+      "first",
+      "text/plain",
+      { reuse: true }
+    );
+    const again = await uploadFileAtKey(
+      key,
+      "report.md",
+      "second",
+      "text/plain",
+      { reuse: true }
+    );
+    assert.equal(again.url, first.url);
+    const file = await downloadFile(key);
+    assert.equal(await file.text(), "first");
+    await deleteFilesByUrls([first.url]);
+  });
   it("uploads, lists, and deletes through Files SDK", async () => {
     const uploaded = await uploadFileAtKey(
       createFileId(),

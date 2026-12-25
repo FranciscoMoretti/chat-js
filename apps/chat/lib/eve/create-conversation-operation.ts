@@ -2,7 +2,7 @@ import type { z } from "zod";
 
 import { canStartPaidTurn } from "@/lib/eve/spending-admission";
 import { assertEveFilesOwned } from "@/lib/db/eve-files";
-import { getEveCreation } from "@/lib/db/eve-queries";
+import { getEveCreation } from "@/lib/db/eve-creation";
 import { createModuleLogger } from "@/lib/logger";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 

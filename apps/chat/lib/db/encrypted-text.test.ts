@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 import {
   encryptedJson,
   encryptedText,
-} from "@/chatjs/plugins/mcp/db/encrypted-text";
+} from "@/chatjs/plugins/mcp/database/encrypted-text";
 
 const { encryptionKey } = vi.hoisted(() => {
   const AES_256_KEY_BYTES = 32;

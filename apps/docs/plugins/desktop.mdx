@@ -80,7 +80,7 @@ To test the reference build or package your own, see [Desktop Distribution](/dep
 
 Desktop provides server authentication, an authentication form wrapper and sign-out handler, modified-link navigation, and a layout component. These are explicit contracts in the [Plugin API](/reference/plugin-api). Each authentication or navigation slot accepts one provider. The layout placement is shared with other plugins.
 
-Navigation and sign-out import renderer detection from the dependency-free bridge module. The form and sign-out handler have separate generated imports. Neither navigation nor sign-out imports the layout declaration, login form, or session overlay. The global slot binding lives in `layout-ui.ts`. Core retains its regular web authentication and form presentation.
+Navigation and sign-out import renderer detection from the dependency-free bridge module. The form and sign-out handler have separate generated imports. Neither navigation nor sign-out imports the layout declaration, login form, or session overlay. The global slot binding lives in `layout.slots.tsx`. Core retains its regular web authentication and form presentation.
 
 ### Providing a desktop integration
 

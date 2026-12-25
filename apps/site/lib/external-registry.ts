@@ -1,8 +1,10 @@
 import { pluginSelector } from "../../../packages/registry/plugin-integrations";
 import { z } from "zod";
 import {
+  eveCategories,
   eveCompositionIssue,
   eveItemIdSchema,
+  isEveWorkerPath,
 } from "../../../packages/registry/eve-catalog";
 import type { EveCatalogItem } from "../../../packages/registry/eve-catalog";
 import { previewCatalogItem } from "../components/create-preview/preview-catalog";
@@ -21,6 +23,18 @@ const itemName = /^[a-z][a-z0-9_-]*(?:\/[a-zA-Z0-9_-]+)*$/u;
 const entrySchema = z.object({
   name: z.string().max(160).regex(itemName),
   type: z.string().optional(),
+  // Keep only installation targets. Source and credential values never
+  // participate in native discovery.
+  files: z
+    .array(
+      z.object({
+        target: z
+          .string()
+          .transform((value) => value.replace(/^~\//u, ""))
+          .optional(),
+      })
+    )
+    .optional(),
   title: z.string().max(200).optional(),
   description: z.string().max(2000).optional(),
   registryDependencies: z.array(z.string().max(2000)).max(80).optional(),
@@ -76,10 +90,42 @@ export const registryDiscoveryErrors = {
     "The registry could not be loaded. Check the public URL or try again.",
 } as const;
 
-const nativeEntry = (item: Entry): boolean =>
-  item.meta?.eve !== undefined ||
-  (item.name.includes("/") &&
-    (item.type === undefined || item.type === "registry:item"));
+const nativeEntry = (item: Entry): boolean => {
+  if (
+    item.meta?.chatjs !== undefined ||
+    (item.type !== undefined && item.type !== "registry:item")
+  ) {
+    return false;
+  }
+  if (item.files && item.files.length > 0) {
+    return item.files.every(
+      ({ target }) => target !== undefined && isEveWorkerPath(target)
+    );
+  }
+  // Setup-only items can declare EVE metadata. A typed shadcn summary
+  // without targets needs its item payload before we can classify it.
+  const [category, name] = item.name.split("/");
+  return (
+    item.meta?.eve !== undefined ||
+    (item.type === undefined &&
+      item.files === undefined &&
+      name !== undefined &&
+      Object.hasOwn(eveCategories, category))
+  );
+};
+
+const nativeCategory = (item: Entry) => {
+  const [category, name] = item.name.split("/");
+  if (name !== undefined) {
+    return category;
+  }
+  const folder = item.files?.[0]?.target?.split("/")[1];
+  return (
+    Object.keys(eveCategories).find(
+      (key) => folder === key || folder === `${key}s`
+    ) ?? "tool"
+  );
+};
 
 const itemUrl = (source: RegistrySource, name: string) =>
   registryItemTemplate(source).replace("{name}", name);
@@ -109,13 +155,13 @@ const nativeCapability = (
   ) {
     return [];
   }
-  const [category, ...name] = item.name.split("/");
+  const name = item.name.split("/").slice(1);
   return [
     {
       id: id.data,
       title: item.title ?? (name.length > 0 ? name.join("/") : item.name),
       description: item.description ?? "",
-      category: meta?.category ?? (name.length > 0 ? category : "tool"),
+      category: meta?.category ?? nativeCategory(item),
       source: title,
       requiresChatJS: meta?.requiresChatJS,
       requires: meta?.requires,
@@ -201,8 +247,7 @@ const collectMetadata = async (
   const visited = new Set<string>();
   let skipped = 0;
   let unavailable = 0;
-  // Fetch metadata for sparse ChatJS indexes and their HTTPS dependencies.
-  // Native EVE discovery uses the index already published by EVE registries.
+  // Fetch sparse item metadata and ChatJS dependencies within one budget.
   const budget = maxItems + maxDependencyRequests;
   while (queued.size > 0 && visited.size < budget && !signal.aborted) {
     const batch = [...queued].slice(
@@ -228,11 +273,10 @@ const collectMetadata = async (
         continue;
       }
       const { item } = result;
-      if (
-        item.meta?.chatjs === undefined &&
-        nativeEntry(item) &&
-        summary !== undefined
-      ) {
+      if (item.meta?.eve?.hidden === true) {
+        continue;
+      }
+      if (nativeEntry(item) && summary !== undefined) {
         for (const capability of nativeCapability(source, title, item)) {
           eve.set(capability.id, capability);
         }
@@ -270,7 +314,7 @@ const indexItems = (
     if (entry.meta?.eve?.hidden === true) {
       continue;
     }
-    if (entry.meta?.chatjs === undefined && nativeEntry(entry)) {
+    if (nativeEntry(entry)) {
       for (const item of nativeCapability(source, title, entry)) {
         eve.set(item.id, item);
       }

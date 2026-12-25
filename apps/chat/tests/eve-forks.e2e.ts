@@ -1,12 +1,12 @@
 import { agentConfig } from "../lib/agent-config";
 import { Client, conversationOf } from "eve/client";
-import { userCredit } from "@/chatjs/plugins/credits/credits-schema";
+import { userCredit } from "@/chatjs/plugins/credits/database/tables";
 import { expect, test } from "@playwright/test";
 
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveConversation, eveUsage, user } from "../lib/db/schema";
 import { conversationBinding } from "../lib/conversations/contracts";
 import { getEveConnectionOptions } from "../lib/eve/connection-options";
@@ -37,7 +37,7 @@ test("fork API preserves native history in ChatJS and rejects changed retries an
       .object({ user: z.object({ id: z.string() }) })
       .parse(await authSessionResponse.json());
     // The guarded test database uses virtual application credits for paid-tool tests.
-    await db
+    await getDb()
       .insert(userCredit)
       .values({ balanceCents: 1000, userId: session.user.id })
       .onConflictDoUpdate({
@@ -58,7 +58,7 @@ test("fork API preserves native history in ChatJS and rejects changed retries an
     expect(created.ok(), await created.text()).toBe(true);
     const source = conversationBinding.parse(await created.json());
     cleanup = { id: source.id, origin: headers.origin };
-    const [sourceRow] = await db
+    const [sourceRow] = await getDb()
       .select({ chatId: eveConversation.chatId })
       .from(eveConversation)
       .where(eq(eveConversation.id, source.id));
@@ -134,7 +134,7 @@ test("fork API preserves native history in ChatJS and rejects changed retries an
     });
     expect(changed.status()).toBe(409);
     const readUsage = async () =>
-      await db
+      await getDb()
         .select()
         .from(eveUsage)
         .where(eq(eveUsage.sessionId, branch.sessionId));
@@ -167,7 +167,7 @@ test("fork API preserves native history in ChatJS and rejects changed retries an
     );
     expect(usage.every((entry) => entry.costUsd !== null)).toBe(true);
     expect(new Set(usage.map((entry) => entry.generationId)).size).toBe(2);
-    const [stored] = await db
+    const [stored] = await getDb()
       .select()
       .from(eveConversation)
       .where(eq(eveConversation.id, branch.id));
@@ -186,11 +186,13 @@ test("fork API preserves native history in ChatJS and rejects changed retries an
 
     const foreignOwner = crypto.randomUUID();
     const foreignId = crypto.randomUUID();
-    await db.insert(user).values({
-      email: `${foreignOwner}@test.invalid`,
-      id: foreignOwner,
-      name: "Foreign fork fixture",
-    });
+    await getDb()
+      .insert(user)
+      .values({
+        email: `${foreignOwner}@test.invalid`,
+        id: foreignOwner,
+        name: "Foreign fork fixture",
+      });
     await insertEveConversationFixtures({
       firstMessage: "Private source",
       id: foreignId,
@@ -232,8 +234,10 @@ test("fork API preserves native history in ChatJS and rejects changed retries an
       });
       expect(raw.status()).toBe(400);
     } finally {
-      await db.delete(eveConversation).where(eq(eveConversation.id, foreignId));
-      await db.delete(user).where(eq(user.id, foreignOwner));
+      await getDb()
+        .delete(eveConversation)
+        .where(eq(eveConversation.id, foreignId));
+      await getDb().delete(user).where(eq(user.id, foreignOwner));
     }
   } catch (error) {
     bodyFailed = true;

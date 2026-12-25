@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import { Client } from "eve/client";
 import { z } from "zod";
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveConversation, eveUsage } from "../lib/db/schema";
 import { env } from "../lib/env";
 import { agentConfig } from "../lib/agent-config";
@@ -58,7 +58,7 @@ test("native code execution uses bash without approval or a custom execution rec
   await expect(page.getByText("Exit code: 0", { exact: true })).toBeVisible({
     timeout: 90_000,
   });
-  const [conversation] = await db
+  const [conversation] = await getDb()
     .select()
     .from(eveConversation)
     .where(eq(eveConversation.id, binding.id));
@@ -73,7 +73,7 @@ test("native code execution uses bash without approval or a custom execution rec
   expect(bashResultSchema.parse(result.data.output).stdout).toContain("42");
   await reconcileEveUsage(conversation.ownerId, binding.sessionId);
   expect(
-    await db
+    await getDb()
       .select()
       .from(eveUsage)
       .where(

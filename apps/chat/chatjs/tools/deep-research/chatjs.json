@@ -1,6 +1,7 @@
 {
   "agentCategory": "extension",
   "requiresChatJS": false,
+  "channelSupport": { "web": "supported", "slack": "unverified" },
   "publication": {
     "contractVersion": 1,
     "format": "report",
@@ -10,35 +11,20 @@
     "layout": "agent",
     "files": [
       "lib/research/configuration.ts",
-      "lib/research/delivery.ts",
       "lib/research/prompts.ts",
       "lib/research/schemas.ts",
       "lib/research/steps.ts",
       "lib/research/workspace.ts",
       "tools/deepResearch.ts"
     ],
-    "dependencies": ["eve", "zod"],
-    "fileSources": {
-      "lib/research/delivery.ts": "src/tools/deep-research/agent/lib/research/delivery.native.ts"
-    }
+    "dependencies": ["eve", "zod"]
   },
   "envRequirements": [],
   "id": "deep-research",
   "kind": "tool",
   "requiresTools": [],
   "tools": [
-    {
-      "accounting": "none",
-      "composer": {
-        "icon": "Telescope",
-        "name": "Deep Research",
-        "shortName": "Research"
-      },
-      "rendererExport": "DeepResearchRenderer",
-      "toolExport": "deepResearch",
-      "workflow": true
-    }
+    { "accounting": "none", "toolExport": "deepResearch", "workflow": true }
   ],
-  "contractVersion": 1,
-  "channelSupport": { "web": "supported", "slack": "unverified" }
+  "contractVersion": 1
 }

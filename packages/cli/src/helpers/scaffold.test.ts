@@ -226,10 +226,13 @@ describe("scaffoldFromTemplate", (): void => {
       })
     );
   });
-  it("omits maintainer harnesses while preserving application source and starter tests", async (): Promise<void> => {
+  it("omits test suites and runner dependencies while preserving application source", async (): Promise<void> => {
     const destination = makeTempDir("maintainer-boundary");
     await scaffoldFromTemplate(destination);
     for (const file of [
+      "AGENTS.md",
+      ".agents",
+      "agent/skills",
       "app/api/eve/[...path]/route-journal.test.ts",
       "lib/db/eve-dispatch.test.ts",
       "lib/eve/operation-token.test.ts",
@@ -290,34 +293,24 @@ describe("scaffoldFromTemplate", (): void => {
       "tests/presentation-fonts.ts",
       "tests/fixtures/models/openai.svg",
       "playwright.chat.config.ts",
+      "playwright.config.ts",
+      "tests",
+      "vitest.config.ts",
+      "lib/eve/message-delivery.test.ts",
     ]) {
       expect(existsSync(pathModule.join(destination, file))).toBe(false);
     }
     for (const file of [
-      "tests/chat.e2e.ts",
-      "tests/helpers/eve-dynamic-context.ts",
-      "tests/helpers/eve-tool-context.ts",
       "components/eve/eve-conversation.tsx",
-      "lib/eve/message-delivery.test.ts",
-
       "scripts/eve-setup.ts",
       "scripts/eve-setup-config.ts",
       "lib/eve/world-config.ts",
-      "vitest.config.ts",
     ]) {
       expect(existsSync(pathModule.join(destination, file))).toBe(true);
     }
     expect(existsSync(pathModule.join(destination, "lib/db/migrations"))).toBe(
       false
     );
-    const playwright = await readFile(
-      pathModule.join(destination, "playwright.config.ts"),
-      "utf-8"
-    );
-    expect(playwright).not.toContain('name: "visual"');
-    expect(playwright).toContain('name: "chat"');
-    expect(playwright).toContain('testMatch: "chat.e2e.ts"');
-    expect(playwright).not.toContain('name: "artifacts"');
     const header = await readFile(
       pathModule.join(destination, "components/header-actions.tsx"),
       "utf-8"
@@ -333,15 +326,6 @@ describe("scaffoldFromTemplate", (): void => {
     )) {
       expect(existsSync(pathModule.join(destination, file))).toBe(true);
     }
-    const instructions = await readFile(
-      pathModule.join(destination, "AGENTS.md"),
-      "utf-8"
-    );
-    expect(instructions).not.toContain("packages/registry");
-    expect(instructions).not.toContain("demo:sync");
-    expect(instructions).not.toContain("test:visual:chat");
-    expect(instructions).not.toContain("tests/visual/pages");
-    expect(instructions).not.toContain("packages/chat-visual-tests");
     const tsconfig = await readFile(
       pathModule.join(destination, "tsconfig.json"),
       "utf-8"
@@ -374,6 +358,9 @@ describe("scaffoldFromTemplate", (): void => {
     );
     const scripts = requireJsonObject(manifest.scripts, "scripts");
     for (const dependency of [
+      "@playwright/test",
+      "vitest",
+      "react-test-renderer",
       "@electric-sql/pglite",
       "pg",
       "@types/pg",
@@ -386,6 +373,10 @@ describe("scaffoldFromTemplate", (): void => {
     for (const script of [
       "eval:dev",
       "eval:serve",
+      "test",
+      "test:unit",
+      "test:e2e",
+      "test:worker-bundle",
       "test:native",
       "test:research:native",
       "test:tools:live",
@@ -525,12 +516,6 @@ describe("scaffoldFromTemplate", (): void => {
       expect(script).not.toContain("bunx");
     }
 
-    expect(
-      await readFile(
-        pathModule.join(destination, "playwright.config.ts"),
-        "utf-8"
-      )
-    ).toContain('command: "npm run dev"');
     const neonFiles = [
       "db-branch-create.sh",
       "db-branch-delete.sh",

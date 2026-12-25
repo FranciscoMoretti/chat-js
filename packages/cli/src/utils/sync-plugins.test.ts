@@ -1,10 +1,7 @@
+import { pluginFixture } from "../../../registry/test/plugin";
+
 import { writeProjectFixture } from "../../test/project-fixture";
-import { creditsItem } from "../../../registry/src/plugins/credits/manifest";
-import { modelPreferencesItem } from "../../../registry/src/plugins/model-preferences/manifest";
-import { searchItem } from "../../../registry/src/plugins/search/manifest";
-import { projectsItem } from "../../../registry/src/plugins/projects/manifest";
-import { feedbackItem } from "../../../registry/src/plugins/feedback/manifest";
-import { followupSuggestionsItem } from "../../../registry/src/plugins/followup-suggestions/manifest";
+
 import { rejects } from "node:assert/strict";
 import { afterEach, expect, test } from "bun:test";
 import {
@@ -27,9 +24,8 @@ import { scaffoldFromTemplate } from "#cli/helpers/scaffold";
 
 import { installItems } from "#cli/registry/shadcn";
 
-import { mcpItem } from "../../../registry/src/plugins/mcp/manifest";
-
 import { sync } from "../commands/sync";
+import { planSync } from "./composition";
 import { installPlan } from "./install-plan";
 import { planInstallation } from "./installation-plan";
 
@@ -39,6 +35,14 @@ import {
   pluginRegistrationTargets,
   syncPlugins,
 } from "./sync-plugins";
+
+const creditsItem = pluginFixture("credits");
+const modelPreferencesItem = pluginFixture("model-preferences");
+const searchItem = pluginFixture("search-chat");
+const projectsItem = pluginFixture("projects");
+const feedbackItem = pluginFixture("feedback-chat");
+const followupSuggestionsItem = pluginFixture("followup-suggestions-chat");
+const mcpItem = pluginFixture("mcp");
 
 const roots: string[] = [];
 const demo = path.resolve(import.meta.dir, "../../../../apps/chat");
@@ -167,7 +171,7 @@ export const SettingsLinks = defineSlot({ CompanySettings });
       path.join(root, "chatjs/generated/installed-app-ui.ts"),
       "utf-8"
     )
-  ).toContain("@/chatjs/plugins/mcp/app-ui");
+  ).toContain("@/chatjs/plugins/mcp/chat.slots");
   await syncPlugins(root);
   expect(await readFile(slotsFile, "utf-8")).toBe(slots);
   expect(await readFile(path.join(root, "composer-controls.ts"), "utf-8")).toBe(
@@ -267,7 +271,7 @@ test("MCP installation contributes its schema without modifying core tables", as
         path.join(root, "chatjs/generated/installed-database.ts"),
         "utf-8"
       )
-    ).toContain("chatjs/plugins/mcp/db/mcp-schema.ts");
+    ).toContain("chatjs/plugins/mcp/database/tables.ts");
     expect(
       await readFile(
         path.join(root, "chatjs/generated/installed-routers.ts"),
@@ -292,8 +296,7 @@ test("missing descriptors report partial MCP source and how to recover", async (
   });
 });
 test("core scaffold omits uploads; shadcn add registers uploads alongside MCP and sync preserves user order", async (): Promise<void> => {
-  const { attachmentUploadsItem } =
-    await import("../../../registry/src/plugins/attachment-uploads/manifest");
+  const attachmentUploadsItem = pluginFixture("attachment-uploads-chat");
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-upload-install-"));
   roots.push(root);
   await scaffoldFromTemplate(root);
@@ -365,8 +368,10 @@ test("core scaffold omits uploads; shadcn add registers uploads alongside MCP an
       path.join(root, "chatjs/generated/installed-app-ui.ts"),
       "utf-8"
     );
-    expect(composer).toContain("@/chatjs/plugins/attachment-uploads/app-ui");
-    expect(composer).toContain("@/chatjs/plugins/mcp/app-ui");
+    expect(composer).toContain(
+      "@/chatjs/plugins/attachment-uploads/chat.slots"
+    );
+    expect(composer).toContain("@/chatjs/plugins/mcp/chat.slots");
     expect(
       await readFile(path.join(root, "chatjs/generated/installed.ts"), "utf-8")
     ).toContain('"attachment-uploads"');
@@ -391,6 +396,49 @@ test("core scaffold omits uploads; shadcn add registers uploads alongside MCP an
   }
 }, 30_000);
 
+test("a third-party renderer consumes the selected EVE tool without evaluating or installing it", async () => {
+  const root = await fixture();
+  await initializePluginUi(root);
+  const plugin = "chatjs/plugins/weather-ui";
+  const source = "https://studio.example/weather.json";
+  await mkdir(path.join(root, plugin), { recursive: true });
+  await writeFile(
+    path.join(root, plugin, "plugin.json"),
+    JSON.stringify({
+      contractVersion: 4,
+      requiresApp: "chat",
+      kind: "plugin",
+      id: "weather-ui",
+      nativeTool: { name: "forecast", source },
+      files: [`${plugin}/tool-ui.ts`],
+    })
+  );
+  await writeFile(
+    path.join(root, plugin, "tool-ui.ts"),
+    'throw new Error("Never execute UI during sync"); export default {renderer:{}, composer:{}};'
+  );
+  await rejects(planSync(root, "chat"), /requires forecast/u);
+  await writeFile(
+    path.join(root, "chatjs/installed-dependencies.json"),
+    JSON.stringify({ items: {}, owned: {}, eveSources: [source] })
+  );
+  await rejects(planSync(root, "chat"), /Missing native EVE tool/u);
+  await mkdir(path.join(root, "agent/tools"), { recursive: true });
+  await writeFile(
+    path.join(root, "agent/tools/forecast.ts"),
+    'throw new Error("Never execute the EVE tool during sync");'
+  );
+  const { files } = await planSync(root, "chat");
+  const ui = files.get("chatjs/generated/installed-tool-ui.ts");
+  expect(ui).toContain("weather-ui/tool-ui");
+  expect(ui).toContain("tool-forecast");
+  expect(files.get("chatjs/generated/installed.ts")).toContain("forecast");
+  expect(files.get("chatjs/generated/installed-tools.ts")).not.toContain(
+    "forecast"
+  );
+  expect(files.has("agent/tools/forecast.ts")).toBe(false);
+});
+
 test("third-party plugins contribute without CLI changes or executing their server entrypoint", async () => {
   const root = await fixture();
   await initializePluginUi(root);
@@ -405,7 +453,7 @@ test("third-party plugins contribute without CLI changes or executing their serv
       kind: "plugin",
       files: [
         "chatjs/plugins/team-notes/router.ts",
-        "chatjs/plugins/team-notes/app-ui.ts",
+        "chatjs/plugins/team-notes/tool-results.ts",
       ],
     })
   );
@@ -416,8 +464,8 @@ test("third-party plugins contribute without CLI changes or executing their serv
     'throw new Error("Do not evaluate server code during sync");'
   );
   await writeFile(
-    path.join(directory, "app-ui.ts"),
-    'import { definePlugin } from "@/chatjs/core/ui/slots"; export default definePlugin({ id: "team-notes", slots: [] });'
+    path.join(directory, "tool-results.ts"),
+    'throw new Error("never execute"); export default [];'
   );
   await syncPlugins(root, { expected: ["team-notes"] });
   const routers = await readFile(
@@ -552,19 +600,17 @@ test.each([
   {
     item: modelPreferencesItem,
     router: "modelPreferences",
-    schema: "model-preferences-schema.ts",
   },
-  { item: projectsItem, router: "project", schema: "db/project-schema.ts" },
-  { item: feedbackItem, router: "feedback", schema: "feedback-schema.ts" },
-  { item: searchItem, router: "search", schema: "search-schema.ts" },
+  { item: projectsItem, router: "project" },
+  { item: feedbackItem, router: "feedback" },
+  { item: searchItem, router: "search" },
   {
     item: followupSuggestionsItem,
     router: "followupSuggestions",
-    schema: "followup-schema.ts",
   },
 ])(
   "optional plugin $router installs independently of the other chat plugins",
-  async ({ item, schema }) => {
+  async ({ item }) => {
     const root = await fixture();
     await initializePluginUi(root);
     const uninstalled = await Promise.all(
@@ -618,6 +664,7 @@ test.each([
         )
       ).toContain("@/chatjs/plugins/projects/conversation/projects");
     } else {
+      expect(lifecycle).toContain(`pluginId: "${id}"`);
       expect(lifecycle).toContain(
         `@/chatjs/plugins/${id}/conversation/lifecycle`
       );
@@ -635,7 +682,7 @@ test.each([
         path.join(root, "chatjs/generated/installed-database.ts"),
         "utf-8"
       )
-    ).toContain(`chatjs/plugins/${id}/${schema}`);
+    ).toContain(`chatjs/plugins/${id}/database/tables.ts`);
   }
 );
 
@@ -712,10 +759,10 @@ test("credits registers native billing and account UI; removing it restores opti
   );
   expect(await registration("billing")).not.toContain("router");
   expect(await registration("app-ui")).toContain(
-    "@/chatjs/plugins/credits/app-ui"
+    "@/chatjs/plugins/credits/account.slots"
   );
   expect(await registration("database")).toContain(
-    "chatjs/plugins/credits/credits-schema"
+    "chatjs/plugins/credits/database/tables"
   );
   expect(await registration("routers")).toContain(
     'import creditsRouter from "@/chatjs/plugins/credits/router"'
@@ -766,7 +813,7 @@ test.each(["usageBilling", "canSpend", "UsageBilling"])(
   }
 );
 
-test("UI registration preserves module-scope plugin declarations without invoking factories", async () => {
+test("UI registration combines React slots and dynamic results under one installed ID", async () => {
   const root = await fixture();
   await initializePluginUi(root);
   await install(root);
@@ -775,7 +822,10 @@ test("UI registration preserves module-scope plugin declarations without invokin
     path.join(root, "chatjs/generated/installed-app-ui.ts"),
     "utf-8"
   );
-  expect(source).toContain("[mcpClient]");
+  expect(source.match(/id: "mcp"/gu)).toHaveLength(1);
+  expect(source).toContain("mcp/chat.slots");
+  expect(source).toContain("mcp/tool-results");
+  expect(source).toContain("toolResults: mcpClient_toolResults");
   expect(source).not.toContain("mcpClient()");
   expect(source).not.toContain("router");
 });
@@ -863,7 +913,7 @@ const runtimeContributions = [
     entry: "auth/signed-out.tsx",
     contribution: {},
     conflict:
-      "Only one plugin may supply the signed-out screen. Both first and second provide it.",
+      "Only one plugin may supply the signed-out screen. Both first and second provide it. Keep one provider and remove the other.",
   },
   {
     entry: "auth/session-profile.ts",
@@ -983,7 +1033,7 @@ test.each([
       })
     );
     await rejects(syncPlugins(root), {
-      message: `Only one plugin may supply ${label}. Both first and second provide it.`,
+      message: `Only one plugin may supply ${label}. Both first and second provide it. Keep one provider and remove the other.`,
     });
     expect(await readFile(file, "utf-8")).toBe(before);
   }
@@ -1018,8 +1068,8 @@ test("sign-out defaults to web and stays independent of auth forms and layout", 
       'import "missing-form-dependency"; export default () => null;'
     ),
     writeFile(
-      path.join(directory, "layout-ui.ts"),
-      'import "missing-layout-dependency"; export default { id: "auth-fixture", slots: [] };'
+      path.join(directory, "layout.slots.tsx"),
+      'import "missing-layout-dependency"; export const LayoutEffects = () => null;'
     ),
     writeFile(
       path.join(directory, "auth/sign-out.ts"),
@@ -1036,7 +1086,7 @@ test("sign-out defaults to web and stays independent of auth forms and layout", 
         files: [
           "chatjs/plugins/auth-fixture/auth/form.tsx",
           "chatjs/plugins/auth-fixture/auth/sign-out.ts",
-          "chatjs/plugins/auth-fixture/layout-ui.ts",
+          "chatjs/plugins/auth-fixture/layout.slots.tsx",
         ],
       })
     ),
@@ -1056,12 +1106,12 @@ test("a plugin with layout and chat UI participates in both scopes", async () =>
   const root = await fixture();
   await mkdir(path.join(root, "chatjs/plugins/mixed"), { recursive: true });
   await writeFile(
-    path.join(root, "chatjs/plugins/mixed/app-ui.ts"),
-    "export default { id: 'mixed', slots: [] }; "
+    path.join(root, "chatjs/plugins/mixed/chat.slots.tsx"),
+    "export const SidebarActions = () => null;"
   );
   await writeFile(
-    path.join(root, "chatjs/plugins/mixed/layout-ui.ts"),
-    "export default { id: 'mixed', slots: [] };"
+    path.join(root, "chatjs/plugins/mixed/layout.slots.tsx"),
+    "export const LayoutEffects = () => null;"
   );
   await writeFile(
     path.join(root, "chatjs/plugins/mixed/plugin.json"),
@@ -1072,8 +1122,8 @@ test("a plugin with layout and chat UI participates in both scopes", async () =>
       id: "mixed",
       kind: "plugin",
       files: [
-        "chatjs/plugins/mixed/app-ui.ts",
-        "chatjs/plugins/mixed/layout-ui.ts",
+        "chatjs/plugins/mixed/chat.slots.tsx",
+        "chatjs/plugins/mixed/layout.slots.tsx",
       ],
     })
   );
@@ -1087,8 +1137,10 @@ test("a plugin with layout and chat UI participates in both scopes", async () =>
         )
     )
   );
-  expect(sources[0]).toContain("@/chatjs/plugins/mixed/app-ui");
-  expect(sources[1]).toContain("@/chatjs/plugins/mixed/layout-ui");
+  expect(sources[0]).toContain("@/chatjs/plugins/mixed/chat.slots");
+  expect(sources[1]).toContain("@/chatjs/plugins/mixed/layout.slots");
+  expect(sources[0]).not.toContain("layout.slots");
+  expect(sources[1]).not.toContain("chat.slots");
 });
 
 test("Board only mounts its web and search registrations, including on subsequent sync", async () => {
@@ -1259,4 +1311,43 @@ test("project selection follows its provider and registration order is independe
   expect(absent.get("chatjs/generated/installed.ts")).toContain(
     "hasProjectSelection = false"
   );
+});
+
+test("one plugin can target multiple surfaces and edit a binding without changing its descriptor", async () => {
+  const root = await fixture();
+  const folder = "chatjs/plugins/orders";
+  const files = [`${folder}/orders.slots.tsx`, `${folder}/chat.slots.tsx`];
+  const plugin = { ...conversationPlugin("orders", "lifecycle"), files };
+  const proposed = new Map([
+    [
+      path.join(root, files[0]),
+      'export { Refund as OrderActions, Open as SidebarActions } from "./refund";',
+    ],
+    [path.join(root, files[1]), "export const SidebarActions = () => null;"],
+  ]);
+  const render = async () => {
+    const registrations = await planPluginRegistrations(root, [plugin], {
+      proposedFiles: proposed,
+    });
+    return registrations.get("chatjs/generated/installed-app-ui.ts");
+  };
+  const first = await render();
+  expect(first).toContain("ordersSlots.OrderActions");
+  expect(first).toContain(
+    "chatSlots.SidebarActions, ordersClient_chatSlots_SidebarActions"
+  );
+  expect(first).toContain(
+    "ordersSlots.SidebarActions, ordersClient_ordersSlots_SidebarActions"
+  );
+  files.reverse();
+  expect(await render()).toBe(first);
+  proposed.set(
+    path.join(root, files[0]),
+    "export function MessageActions() { return null; }"
+  );
+  const changed = await render();
+  expect(changed).toContain("chatSlots.MessageActions");
+  expect(changed).not.toContain("chatSlots.SidebarActions");
+  expect(changed).toContain("ordersSlots.SidebarActions");
+  expect(changed).toContain("ordersSlots.OrderActions");
 });

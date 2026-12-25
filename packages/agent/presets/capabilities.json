@@ -2,76 +2,6 @@
   "runtime": "1.10.0",
   "items": [
     {
-      "id": "tool/read_file",
-      "title": "Read file",
-      "description": "Read text files in the agent sandbox.",
-      "source": "export { default } from \"eve/tools/read_file\";\n",
-      "path": "tools/read_file.ts"
-    },
-    {
-      "id": "tool/write_file",
-      "title": "Write file",
-      "description": "Write files in the agent sandbox.",
-      "source": "export { default } from \"eve/tools/write_file\";\n",
-      "path": "tools/write_file.ts"
-    },
-    {
-      "id": "tool/web_fetch",
-      "title": "Web fetch",
-      "description": "Fetch a public web page for reference.",
-      "source": "export { default } from \"eve/tools/web_fetch\";\n",
-      "path": "tools/web_fetch.ts"
-    },
-    {
-      "id": "tool/web_search",
-      "title": "Web search",
-      "description": "Search the web using the worker’s Exa provider.",
-      "source": "import { webSearch } from \"eve/tools/web_search\";\n\nexport default webSearch({ provider: \"exa\" });\n",
-      "path": "tools/web_search.ts"
-    },
-    {
-      "id": "tool/glob",
-      "title": "Find files",
-      "description": "Find files by pattern in the workspace.",
-      "source": "export { default } from \"eve/tools/glob\";\n",
-      "path": "tools/glob.ts"
-    },
-    {
-      "id": "tool/sleep",
-      "title": "Wait",
-      "description": "Pause briefly inside an active agent turn.",
-      "source": "export { sleep as default } from \"eve/tools/sleep\";\n",
-      "path": "tools/sleep.ts"
-    },
-    {
-      "id": "tool/no_reply",
-      "title": "No reply",
-      "description": "End the turn without sending a response.",
-      "source": "export { noReply as default } from \"eve/tools/no_reply\";\n",
-      "path": "tools/no_reply.ts"
-    },
-    {
-      "id": "tool/bash",
-      "title": "Bash",
-      "description": "Run commands within the agent sandbox.",
-      "source": "export { default } from \"eve/tools/bash\";\n",
-      "path": "tools/bash.ts"
-    },
-    {
-      "id": "tool/edit_file",
-      "title": "Edit File",
-      "description": "Replace exact text in files within the agent sandbox.",
-      "source": "export { default } from \"eve/tools/edit_file\";\n",
-      "path": "tools/edit_file.ts"
-    },
-    {
-      "id": "tool/grep",
-      "title": "Grep",
-      "description": "Find text in files within the agent sandbox.",
-      "source": "export { default } from \"eve/tools/grep\";\n",
-      "path": "tools/grep.ts"
-    },
-    {
       "id": "instructions/coding",
       "title": "Coding instructions",
       "description": "Inspect the project, make focused changes and verify the result.",
@@ -84,13 +14,63 @@
       "description": "Review changes for correctness, regressions and test coverage.",
       "path": "skills/code-review/SKILL.md",
       "source": "---\nname: code-review\ndescription: Review a proposed code change for regressions.\n---\n\nInspect the change and its callers. Trace the affected behavior through failure paths and confirm the relevant tests exercise it. Report concrete findings in order of severity, with file references and reproduction steps. State any gaps in verification.\n"
+    }
+  ],
+  "tools": [
+    {
+      "id": "tool/read_file",
+      "title": "Read file",
+      "description": "Read text files in the agent sandbox."
+    },
+    {
+      "id": "tool/write_file",
+      "title": "Write file",
+      "description": "Write files in the agent sandbox."
+    },
+    {
+      "id": "tool/web_fetch",
+      "title": "Web fetch",
+      "description": "Fetch a public web page for reference."
+    },
+    {
+      "id": "tool/web_search",
+      "title": "Web search",
+      "description": "Search the web through the provider configured by EVE."
+    },
+    {
+      "id": "tool/glob",
+      "title": "Find files",
+      "description": "Find files by pattern in the workspace."
+    },
+    {
+      "id": "tool/sleep",
+      "title": "Wait",
+      "description": "Pause briefly inside an active agent turn."
+    },
+    {
+      "id": "tool/no_reply",
+      "title": "No reply",
+      "description": "End the turn without sending a response."
+    },
+    {
+      "id": "tool/bash",
+      "title": "Bash",
+      "description": "Run commands within the agent sandbox."
+    },
+    {
+      "id": "tool/edit_file",
+      "title": "Edit File",
+      "description": "Replace exact text in files within the agent sandbox."
+    },
+    {
+      "id": "tool/grep",
+      "title": "Grep",
+      "description": "Find text in files within the agent sandbox."
     },
     {
       "id": "tool/agent",
       "title": "Agent",
-      "description": "Delegate work to a subagent.",
-      "path": "tools/agent.ts",
-      "source": "export { default } from \"eve/tools/agent\";\n"
+      "description": "Delegate work to a subagent."
     }
   ]
 }

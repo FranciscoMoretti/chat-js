@@ -39,7 +39,6 @@ export default defineConfig({
         "agent/tools/write_file.ts",
         "agent/tools/end_turn.ts",
         "agent/tools/github_issue.ts",
-        "agent/tools/read_fixture_policy.ts",
         "agent/tools/setup_steps.ts",
       ],
       rules: { "unicorn/filename-case": "off" },

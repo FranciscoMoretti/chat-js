@@ -9,7 +9,6 @@ export const application = defineApplication((z) => ({
   }),
   label: "Board",
   installer: "custom",
-  reports: "thread",
   plugins: {
     capabilities: ["file-viewer-actions", "markdown", "desktop"],
     defaults: [
@@ -130,6 +129,7 @@ export const application = defineApplication((z) => ({
   interactiveApproval: false,
   optional: [
     {
+      // The UI demo recorder and the browser tools must share a named session.
       id: "extension/agent-browser",
       packages: ["@agent-browser/eve"],
       files: ["agent/extensions/browser.ts"],
@@ -145,6 +145,7 @@ export const application = defineApplication((z) => ({
         "Add voice and captions to an active Agent Browser recording. Requires Chromium and FFmpeg in the sandbox.",
     },
     {
+      // Board uses deployment-owned sessions and an explicit trace policy.
       id: "instrumentation/otel",
       files: ["agent/instrumentation/otel.ts"],
       registryItem: true,
@@ -234,6 +235,12 @@ export const application = defineApplication((z) => ({
     },
     {
       id: "integration/board-repository",
+      override: {
+        id: "tool/bash",
+        file: "agent/tools/bash.ts",
+        reason:
+          "Renew credentials for the authenticated Board thread before running EVE bash.",
+      },
       packages: ["@vercel/sandbox"],
       requires: "integration/board-github",
       files: [
@@ -253,7 +260,6 @@ export const application = defineApplication((z) => ({
         "agent/hooks/credentials.ts",
         "agent/tools/setup_steps.ts",
         "agent/tools/github_issue.ts",
-        "agent/tools/read_fixture_policy.ts",
       ],
       title: "Repository sandbox",
       description:

@@ -1,13 +1,14 @@
 import { takeSnapshot } from "@uiverify/vitest";
 import { act, createContext, useContext } from "react";
-import { Plugins } from "@/chatjs/core/ui/slots";
+import { Plugins, slot } from "@/chatjs/core/ui/slots";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 
 import { SidebarUserNav } from "@/components/sidebar-user-nav";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import creditsClient from "@/chatjs/plugins/credits/app-ui";
+import { AccountSummary } from "@/integrations/account/slots";
+import { AccountSummary as CreditView } from "@/chatjs/plugins/credits/account.slots";
 import "./sandbox.css";
 
 const Balance = createContext<{
@@ -61,7 +62,18 @@ test.each([true, false])(
               ({ label, ...balance }) => (
                 <section key={label} className="w-64">
                   <h2>{enabled ? label : "Credits not installed"}</h2>
-                  <Plugins plugins={enabled ? [creditsClient] : []}>
+                  <Plugins
+                    plugins={
+                      enabled
+                        ? [
+                            {
+                              id: "credits",
+                              slots: [slot(AccountSummary, CreditView)],
+                            },
+                          ]
+                        : []
+                    }
+                  >
                     <Balance value={balance}>
                       <SidebarProvider className="min-h-0">
                         <SidebarUserNav />

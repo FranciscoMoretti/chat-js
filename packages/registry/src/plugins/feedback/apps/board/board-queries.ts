@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import { boardFeedback } from "./board-schema";
-import { db } from "@/lib/db/client";
+import { boardFeedback } from "./database/tables";
+import { getDb } from "@/lib/db/client";
 
 export const threadVotes = async (
   userId: string,
@@ -14,7 +14,7 @@ export const threadVotes = async (
   if (vote) {
     const { messageId, revision, type } = vote;
     const value = { revision, isUpvoted: type === "up" };
-    await db
+    await getDb()
       .insert(boardFeedback)
       .values({ userId, rootId, messageId, ...value })
       .onConflictDoUpdate({
@@ -26,7 +26,7 @@ export const threadVotes = async (
         set: value,
       });
   }
-  return await db
+  return await getDb()
     .select({
       messageId: boardFeedback.messageId,
       revision: boardFeedback.revision,

@@ -1,5 +1,4 @@
 import type { InstallationSelection } from "./installation";
-import { researchCapability } from "./report-capabilities";
 import { defaultAgentConfiguration } from "./agent-configuration";
 
 export const agentPresetIds = ["general", "coding", "research"] as const;
@@ -30,7 +29,7 @@ export const agentPresets = {
   research: {
     label: "Research",
     description: "Search sources and write cited reports.",
-    items: [...web, researchCapability.source],
+    items: [...web, "@chatjs/deep-research"],
   },
 } satisfies Record<
   AgentPresetId,

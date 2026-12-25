@@ -426,6 +426,8 @@ it("preserves both shared prompts when a nested branch copies its parent history
   );
   chat.observe("root", agent(prefix));
   chat.observe("nested", agent([...seededPrefix, ...prefix]));
+  const inherited = chat.logicalId("nested", seededPrefix[1].id);
+  expect(chat.getSnapshot().nodes.get(inherited ?? "")?.branchId).toBe("root");
   expect(chat.logicalId("nested", seededPrefix[0].id)).toBe(
     sharedPromptMessageId("amber")
   );

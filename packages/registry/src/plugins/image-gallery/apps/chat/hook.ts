@@ -1,17 +1,10 @@
 import { defineHook } from "eve/hooks";
 import type { HookEvent, HookContext } from "eve/hooks";
-import { z } from "zod";
-import { imageArtifactsSchema } from "@/chatjs/shared/artifacts/images";
+import { receiptImages } from "./image-receipt";
 import { resolveAccountBranch } from "@/lib/eve/account-branch";
 import { isAccountSession } from "@/lib/eve/session-identity";
 import { saveImages } from "./queries";
 
-const receipt = z.object({
-  kind: z.literal("chatjs.tool-result"),
-  status: z.literal("success"),
-  version: z.literal(1),
-  output: z.object({ imageArtifacts: imageArtifactsSchema }),
-});
 const scopeTimeout = 10_000;
 
 const indexImages = async (
@@ -21,20 +14,15 @@ const indexImages = async (
   if (session.parent !== undefined || !isAccountSession(session)) {
     return;
   }
-  const parsed = receipt.safeParse(data.output);
-  if (!parsed.success || parsed.data.output.imageArtifacts.length === 0) {
+  const images = receiptImages(data.output);
+  if (images.length === 0) {
     return;
   }
   const scope = await resolveAccountBranch(
     session,
     AbortSignal.timeout(scopeTimeout)
   );
-  await saveImages(
-    scope.ownerId,
-    scope.branchId,
-    data.callId,
-    parsed.data.output.imageArtifacts
-  );
+  await saveImages({ ...scope, sessionId: session.id }, data.callId, images);
 };
 
 export default defineHook({

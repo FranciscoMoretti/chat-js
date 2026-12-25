@@ -3,7 +3,7 @@ import { cancelMemberSchedules } from "./schedules";
 import type { BoardAccess } from "./access";
 import { changeMembership, workspaceMembers } from "./organizations";
 import { eq } from "drizzle-orm";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { user } from "@/lib/db/auth-schema";
 import { invitation, preferences } from "./schema";
 import { legacyId, configuredMembers, ownerEmail } from "./policy";
@@ -12,7 +12,7 @@ import type { Workspace } from "./policy";
 const legacyMembers = async () => {
   const allowed = new Set(configuredMembers());
   const cleanup = new Set<string>();
-  for (const row of await db.select().from(invitation)) {
+  for (const row of await getDb().select().from(invitation)) {
     if (row.granted) {
       allowed.add(row.email);
     } else {
@@ -54,7 +54,7 @@ export const workspaceSettings = async (
   account: { id: string; email: string; name: string },
   workspace: Workspace
 ) => {
-  const [row] = await db
+  const [row] = await getDb()
     .select()
     .from(preferences)
     .where(eq(preferences.userId, account.id));
@@ -82,7 +82,7 @@ export const saveProfile = async (
   name: string,
   notifications?: WorkspaceSettings["profile"]["notifications"]
 ) => {
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     await tx.update(user).set({ name }).where(eq(user.id, id));
     if (!notifications) {
       return;
@@ -123,7 +123,7 @@ export const setInvitation = async (
     };
     // Record the cleanup obligation in the same write that removes access.
     // Re-granting cannot erase an interrupted cancellation.
-    const saved = await db
+    const saved = await getDb()
       .insert(invitation)
       .values({ email, ...decision })
       .onConflictDoUpdate({
@@ -144,7 +144,7 @@ export const setInvitation = async (
     if (!granted) {
       try {
         await cancelMemberSchedules(email);
-        await db
+        await getDb()
           .update(invitation)
           .set({ cleanupPending: false })
           .where(eq(invitation.email, email));

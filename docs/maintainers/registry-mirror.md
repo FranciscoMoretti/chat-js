@@ -16,12 +16,14 @@ The app starts after the initial mirror succeeds. Edit canonical source and save
 
 | Change | Edit here |
 | --- | --- |
-| Plugin implementation | `packages/registry/src/plugins/<id>/src/` |
-| Plugin framework adapters | `packages/registry/src/plugins/<id>/adapters/` |
+| Plugin definition | `packages/registry/src/plugins/<id>/item.ts` |
+| Shared plugin implementation | `src/` beside the definition |
+| Chat or Board implementation | `apps/chat/` or `apps/board/` beside the definition |
+| Next.js and EVE adapters | `adapters/` under the shared or app-specific source |
 | Tools and providers | Their files under `packages/registry/src/` |
 | Installed selection | `demoInstallation` in `packages/registry/installation.ts` |
 
-Declare added files, renamed targets and removals in the item's manifest or registry declaration. The mirror uses the real installer transforms and formatting.
+The builder [discovers files](../../packages/registry/DEVELOPMENT.md#file-discovery) in each source directory. Change the item definition for explicit targets and dependencies. The mirror uses the installer transforms and formatting. Board has a separate selection. Run `bun run --cwd apps/board host:sync` to refresh it.
 
 ## Generated-file ownership
 

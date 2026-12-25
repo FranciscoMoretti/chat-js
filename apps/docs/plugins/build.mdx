@@ -7,7 +7,7 @@ Create a plugin called `docs-link`. It adds a link to Chat’s sidebar through t
 
 ## Scaffold the plugin
 
-Use Bun and Node.js 24. If you already [created a registry](/registry/create), run only the last command from its root.
+Use Bun and Node.js 24. This guide requires a CLI, registry and Chat starter with [named slot support](/reference/plugin-api#release-compatibility). If the scaffold produces `src/app-ui.ts`, stay with that release’s example until you upgrade the three together. If you already [created a registry](/registry/create), run only the last command from its root.
 
 ```bash
 bunx chat-js@beta registry init studio
@@ -18,12 +18,11 @@ bunx chat-js registry add plugin docs-link
 
 ## Decide where code belongs
 
-Use [conventions, slots and APIs](/core/composition) to decide what to add.
+Use [slots and APIs](/core/composition) to decide what to add.
 
 | Concept | For this plugin |
 | --- | --- |
-| Convention | Default-export your UI contribution from `src/app-ui.ts` so the CLI can register the [entry](/reference/plugin-api#entry-points). |
-| Slot | Contribute to `SidebarActions`. The app chooses where and how to render your link. |
+| Slot | Export `SidebarActions` from [`src/chat.slots.tsx`](/reference/slots/client#named-slot-modules). Chat chooses where and how to render your link. |
 | API | Call the `render` function the app passes to your component. A static link needs no server calls. |
 
 Keep optional behavior in your item. The host should work with the plugin absent. Use the context supplied by the slot and documented application APIs. Avoid importing `chatjs/generated/` or checking whether your own plugin is installed. Registration controls whether the app calls you. Keep credential validation and access checks at the point of use.
@@ -34,13 +33,12 @@ For a server slot such as `afterCreate`, ship `src/conversation/lifecycle.ts` an
 
 ## Choose the app
 
-Set `requiresApp` to `chat` because the component uses a Chat sidebar slot. The ID matches the directory and the UI registration. See the [plugin item API](/reference/registry/plugin) for dependencies and compatibility options.
+Set `requiresApp` to `chat` because the component uses a Chat sidebar slot. The builder takes the ID from the `docs-link` directory and the CLI uses it for UI registration. See the [plugin item API](/reference/registry/plugin) for dependencies and compatibility options.
 
 ```ts title="plugins/docs-link/item.ts"
 import { definePluginItem } from "@chat-js/registry";
 
 export default definePluginItem({
-  id: "docs-link",
   title: "Documentation link",
   dependencies: ["lucide-react"],
   requiresApp: "chat",
@@ -49,27 +47,22 @@ export default definePluginItem({
 
 ## Add the link
 
-Edit the label and destination in `app-ui.ts`. The plugin supplies a link. The application renders it with its own navigation, styling and mobile behavior. Keep the default export.
+Edit the label and destination in `chat.slots.tsx`. The export name matches the slot in `integrations/chat/slots.tsx`. Use a type-only import to get its props, including the app’s link renderer.
 
-```ts title="plugins/docs-link/src/app-ui.ts"
+```tsx title="plugins/docs-link/src/chat.slots.tsx"
 "use client";
 
+import type { SidebarActions as Target } from "@/integrations/chat/slots";
 import { BookOpen } from "lucide-react";
-import { definePlugin, slot } from "@/chatjs/core/ui/slots";
-import { SidebarActions } from "@/integrations/chat/slots";
+import type { ComponentProps } from "react";
 
-export default definePlugin({
-  id: "docs-link",
-  slots: [
-    slot(SidebarActions, ({ render }) =>
-      render({
-        href: "https://www.chatjs.dev/docs",
-        icon: BookOpen,
-        label: "Documentation",
-      })
-    ),
-  ],
-});
+export function SidebarActions({ render }: ComponentProps<typeof Target>) {
+  return render({
+    href: "https://www.chatjs.dev/docs",
+    icon: BookOpen,
+    label: "Documentation",
+  });
+}
 ```
 
 Keep the slot mounted when customizing the sidebar. You can move the mount into a new navigation component. See the [client slots](/reference/slots/client) for slot props and server entry points.
@@ -96,19 +89,12 @@ Move the slot, run `bunx chat-js@beta sync` and verify the link follows the moun
 
 Start with one implementation if every app can supply the same props. For example, Chat passes a generated file and Board passes an attachment. Both render `FileViewerActions` from `integrations/files/slots.tsx`. Each file has a name, a media type and an authorized URL. The app controls access and keeps its download link when a viewer is removed.
 
-The Image Viewer plugin registers the same component in both apps. This is its complete `app-ui.ts`.
+Image Viewer uses one [named slot module](/reference/slots/client#named-slot-modules) for both apps. The filename selects the files surface. The export names the slot.
 
-```ts
+```tsx title="src/files.slots.tsx"
 "use client";
 
-import { definePlugin, slot } from "@/chatjs/core/ui/slots";
-import { FileViewerActions } from "@/integrations/files/slots";
-import { ImageViewerAction } from "./viewer-action";
-
-export default definePlugin({
-  id: "image-viewer",
-  slots: [slot(FileViewerActions, ImageViewerAction)],
-});
+export { ImageViewerAction as FileViewerActions } from "./viewer-action";
 ```
 
 In `viewer-action.tsx`, accept `FileViewerProps` and return `null` for unsupported files. The built-in viewers depend on `@chatjs/viewer-action`, which supplies an accessible button and tracks when the dialog is open. Pass through `renderTrigger` so Board can make the thumbnail clickable. Pass through `onOpen` so Chat can pause inline video before opening the larger player.
@@ -178,20 +164,15 @@ The result needs a stable `id` and a `title`. An `excerpt` is optional. The sele
 
 Use `SearchPanel` inside an existing dialog or `useSearch` for a custom layout. Both accept the same data source. Chat supplies a separate `recent` function for the empty query and opens the matching branch. Board uses `useSearch` and renders its own channel picker. Each channel has a stable `path` for queries and a `label` for display. Renaming a channel changes its label and preserves the path. Without `recent`, clearing the field makes no request. These exports use the app's TanStack Query provider.
 
-Register the component in `app-ui.ts` alongside `board-search.tsx`.
+Board exposes `ThreadSearch` in `integrations/board/slots.tsx`. Export the component under that name alongside `board-search.tsx`.
 
-```ts
+```tsx title="apps/board/board.slots.tsx"
 "use client";
 
-import { ThreadSearch } from "@/integrations/board/slots";
-import { definePlugin, slot } from "@/chatjs/core/ui/slots";
-import { BoardSearch } from "./board-search";
-
-export default definePlugin({
-  id: "search",
-  slots: [slot(ThreadSearch, BoardSearch)],
-});
+export { BoardSearch as ThreadSearch } from "./board-search";
 ```
+
+Chat uses `apps/chat/chat.slots.tsx` to export `SearchChats` as `SidebarActions`. Each app variant ships only its own binding.
 
 For a plugin that supports several app interfaces, keep the shared implementation in one registry item. Each integration declares that item in `registryDependencies`. Board uses the hook and keyboard controls in `@chatjs/search-core`. Chat uses `@chatjs/search-ui`, which depends on that same core and adds the dialog and results panel. Both items install into `chatjs/ui/search/`. An empty starter needs only its app-owned slot.
 
@@ -204,7 +185,24 @@ Use the same plugin ID for equivalent integrations. Each distributed item contai
 
 ### Give every app the same install command
 
-To offer one address for different implementations, publish a metadata-only `registry:item` alongside the concrete items in your shadcn registry. This is the selector that powers `chat-js add search`.
+Keep shared files under `plugins/search/src/`. Put the Chat and Board implementations under `plugins/search/apps/chat/` and `plugins/search/apps/board/`. Declare shared dependencies once. Under [`apps`](/reference/registry/plugin#application-variants), add the dependencies that each implementation needs.
+
+```ts title="plugins/search/item.ts"
+import { definePluginItem } from "@chat-js/registry";
+
+export default definePluginItem({
+  title: "Search",
+  registryDependencies: ["@chatjs/search-core"],
+  apps: {
+    chat: { registryDependencies: ["@chatjs/search-ui"] },
+    board: { registryDependencies: ["command"] },
+  },
+});
+```
+
+The builder adds `requiresApp` to each implementation. Only Chat includes `apps/chat/database/tables.ts`, so only Chat registers the search index.
+
+The builder emits `search-chat.json`, `search-board.json` and a metadata-only `search.json` selector. If you build shadcn JSON another way, publish the same selector alongside the implementations.
 
 ```json
 {
@@ -233,7 +231,7 @@ Both implementations declare `id: "search"`, `kind: "plugin"`, `contractVersion:
 
 With [`definePluginItem`](/reference/registry/plugin#options), give each implementation a distinct `itemName` and the same `id`. For example, set `itemName: "search-board"`, `id: "search"` and `requiresApp: "board"` in `plugins/search-board/item.ts`. The builder generates the descriptor and metadata for that implementation.
 
-This excerpt from the MCP descriptor shows how the file list registers the server entry point.
+This excerpt from the MCP descriptor shows how one plugin contributes a router, React components and a presenter for dynamic tool results.
 
 ```json
 {
@@ -242,7 +240,11 @@ This excerpt from the MCP descriptor shows how the file list registers the serve
   "id": "mcp",
   "kind": "plugin",
   "requiresApp": "chat",
-  "files": ["chatjs/plugins/mcp/router.ts", "chatjs/plugins/mcp/app-ui.ts"]
+  "files": [
+    "chatjs/plugins/mcp/router.ts",
+    "chatjs/plugins/mcp/chat.slots.tsx",
+    "chatjs/plugins/mcp/tool-results.ts"
+  ]
 }
 ```
 
@@ -257,7 +259,7 @@ Database schema paths must belong to `chatjs/plugins/<id>/`. Sync composes them 
 If you use the registry builder, skip to the [verification checklist](#verification-checklist). For a hand-authored shadcn registry, use the [manual registry index](/registry/manual#define-the-index) as a template. Replace the entire `text-stats` item with your plugin. For a plugin named `my-plugin`, make these changes in `registry.json`.
 
 1. Set `name` to `my-plugin`, keep `type` as `registry:item`, and list your plugin's dependencies.
-2. Replace the tool files with your plugin files. Map `my-plugin/plugin.json` to `~/chatjs/plugins/my-plugin/plugin.json` and `my-plugin/app-ui.ts` to `~/chatjs/plugins/my-plugin/app-ui.ts`. Include every component imported by the UI entry point.
+2. Replace the tool files with your plugin files. Map `my-plugin/plugin.json` to `~/chatjs/plugins/my-plugin/plugin.json` and `my-plugin/chat.slots.tsx` to `~/chatjs/plugins/my-plugin/chat.slots.tsx`. Include every component imported by the UI entry point.
 3. Copy the contents of `plugin.json` into `meta.chatjs`. Use `kind: "plugin"`, set `id` to `my-plugin`, and list the installed implementation paths in `files` without the `~/` prefix.
 
 Run `bunx shadcn@latest build` in `my-registry`. The item name determines the output filename, `public/r/my-plugin.json`.
@@ -273,6 +275,33 @@ bunx chat-js@beta add --plugin ../my-registry/public/r/my-plugin.json
 Run `chat-js sync` after a direct shadcn installation. Sync validates descriptors, checks owned files, and generates TypeScript imports. At startup, Next.js runs the default function from each installed plugin’s `instrumentation.ts`.
 
 `chat-js add` and `sync` update generated installed-plugin lists. They preserve plugin component edits and application JSX. Move slots or add local components in the layout to change placement. Within a slot, contributions follow the installed list and declaration order.
+
+## Test an operation in isolation
+
+Pass the operation only the values and functions it uses. In Chat, [AI Titles](/plugins/ai-titles) needs the message and the title operations from `ChatCreatedContext`. You can test the decision to skip a renamed conversation with a plain object. This example runs in a Chat project with AI Titles installed.
+
+```ts
+import { suggestTitle } from "@/chatjs/plugins/ai-titles/generate-title";
+
+await suggestTitle({
+  message: "What is rain?",
+  title: {
+    async isPending() {
+      return false;
+    },
+    async resolveModel() {
+      throw new Error("Unexpected model call");
+    },
+    async suggest() {
+      throw new Error("Unexpected rename");
+    },
+  },
+});
+```
+
+[Follow-up Suggestions](/plugins/followup-suggestions) takes a different approach. Its Chat operation calls `claim()` before generating. Return `null` to simulate a duplicate event or return `generate` and `save` functions to test one attempt. These helpers belong to the individual plugins. Use the [application APIs](/reference/application-apis) to bind your own operations.
+
+Keep tests and fixtures in your authoring project. The registry builder omits test files and fixture directories. Exercise ownership changes, concurrent writes, billing and replay with the installed app and a database. A fake can verify call order but cannot prove those guarantees.
 
 ## Verification checklist
 

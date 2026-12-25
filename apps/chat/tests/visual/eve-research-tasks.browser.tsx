@@ -7,9 +7,9 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-import { ReasonSearchResearchProgress } from "@/chatjs/tools/deep-research/progress";
-import { ResearchTasks } from "@/chatjs/tools/deep-research/tasks";
-import type { ResearchUpdate } from "@/chatjs/tools/deep-research/research-updates-schema";
+import { ReasonSearchResearchProgress } from "@/chatjs/plugins/research-reports/progress";
+import { ResearchTasks } from "@/chatjs/plugins/research-reports/tasks";
+import type { ResearchUpdate } from "@/chatjs/plugins/research-reports/research-updates-schema";
 
 const updates: ResearchUpdate[] = [
   {

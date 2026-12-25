@@ -199,7 +199,10 @@ const installPlan = async (
   }
   const updateDependencies =
     options.reviewedReceipt === undefined
-      ? await prepareDependencyUpdate(cwd, plan)
+      ? await prepareDependencyUpdate(cwd, plan, {
+          fresh: options.fresh,
+          eve: plan.selection.eve,
+        })
       : undefined;
   const staged: { readonly from: string; readonly to: string }[] = [];
   await mkdir(path.join(cwd, "chatjs"), { recursive: true });

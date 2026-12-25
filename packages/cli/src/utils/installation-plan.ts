@@ -1,3 +1,4 @@
+import { installationReasons } from "../../../registry/installation-graph";
 import type { RegistryItem } from "shadcn/schema";
 import { validatePluginContributions } from "../../../registry/plugin-contributions";
 import { sandboxIssue } from "../../../registry/infrastructure";
@@ -46,7 +47,11 @@ import {
 } from "./installation-requirements";
 import { readProviderId } from "./provider-config";
 
-import { readInstalledTools, validateToolInstallation } from "./sync-tools";
+import {
+  checkNativeTools,
+  readInstalledTools,
+  validateToolInstallation,
+} from "./sync-tools";
 
 type ReadonlyNative<Value> = Value extends (
   ...args: readonly never[]
@@ -79,6 +84,7 @@ export const planInstallation = async (
   const { distribution, descriptor: host } = resolveProject(selection);
   const installed = options.fresh === true ? [] : await readInstalledTools(cwd);
   const expected = new Map<string, ToolDefinition>();
+  const toolSources = new Map<string, string>();
 
   const plugins = new Map<string, PluginDefinition>();
   const prerequisites = new Map<string, string>();
@@ -181,12 +187,14 @@ export const planInstallation = async (
         const previous = expected.get(definition.id);
         if (
           previous &&
-          JSON.stringify(previous) !== JSON.stringify(definition)
+          (source !== toolSources.get(definition.id) ||
+            JSON.stringify(previous) !== JSON.stringify(definition))
         ) {
           throw new Error(
             `Conflicting requested descriptors for ${definition.id}.`
           );
         }
+        toolSources.set(definition.id, source);
         expected.set(definition.id, definition);
         break;
       }
@@ -321,6 +329,11 @@ export const planInstallation = async (
         )),
   ];
   validatePluginContributions(targetPlugins);
+  await checkNativeTools(cwd, targetPlugins, targetTools, {
+    fresh: options.fresh,
+    toolSources: Object.fromEntries(toolSources),
+    selection,
+  });
   await validateProviderRequirements(cwd, {
     plugins: targetPlugins,
     gateway,
@@ -328,8 +341,22 @@ export const planInstallation = async (
     sandboxRuntimes: sandbox?.capabilities.runtimes,
     tools: targetTools,
   });
+  const reasons = installationReasons(
+    roots.map((root) => root.source),
+    new Map(
+      [...items].map(([source, item]) => [
+        source,
+        prerequisites.has(source) ? [] : (item.registryDependencies ?? []),
+      ])
+    )
+  );
   const plan = {
+    explanations: [...items.keys()].map((source) => ({
+      source,
+      paths: reasons.get(source) ?? [],
+    })),
     targetPlugins,
+    toolSources: Object.fromEntries(toolSources),
     targetTools,
     environmentVariables: [
       ...targetTools.flatMap(

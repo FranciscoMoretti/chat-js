@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { Client } from "eve/client";
 import { z } from "zod";
 
-import { createEveConversation, getEveCreation } from "../lib/db/eve-queries";
+import { createEveConversation, getEveCreation } from "../lib/db/eve-creation";
 import { env } from "../lib/env";
 import { getEveConnectionOptions } from "../lib/eve/connection-options";
 import { eveRequest } from "../lib/eve/server";

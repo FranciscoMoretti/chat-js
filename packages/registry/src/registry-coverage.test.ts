@@ -5,6 +5,7 @@ import path from "node:path";
 import ts from "typescript";
 
 import { registry } from "../registry";
+import { readSources } from "../scripts/discover";
 import { nativeRegistryItem } from "../native-registry";
 
 // The manifest — not the folder listing — is the source of truth for what a
@@ -160,16 +161,13 @@ test("every registry tool renderer ships a visual test", () => {
   expect(problems).toEqual([]);
 });
 
-test("research execution ships native files without application service imports or isolated subagents", () => {
+test("research execution ships native files without application service imports or isolated subagents", async () => {
   const research = registry.items.find((item) => item.name === "deep-research");
   if (!research) {
     throw new Error("Missing Deep Research registry item");
   }
   const sources = new Map(
-    research.files?.map((file) => [
-      file.target?.replace(/^~\//u, "") ?? file.path,
-      readFileSync(path.join(registryDir, file.path), "utf-8"),
-    ])
+    await readSources(path.join(registryDir, "src/tools", research.name, "src"))
   );
   const files = nativeRegistryItem(research, sources)?.files ?? [];
   expect(files.length).toBeGreaterThan(0);

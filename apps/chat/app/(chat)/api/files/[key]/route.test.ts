@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   principal: vi.fn(),
   serve: vi.fn(),
 }));
-vi.mock("@/lib/db/eve-files", () => ({ canReadEveFile: mocks.access }));
+vi.mock("@/lib/db/eve-file-access", () => ({ canReadEveFile: mocks.access }));
 vi.mock("@/lib/eve/principal", () => ({
   resolveEvePrincipal: mocks.principal,
 }));

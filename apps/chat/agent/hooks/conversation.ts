@@ -1,3 +1,4 @@
+import { resolveEveConversationScope } from "../../lib/eve/conversation-scope";
 import { isAccountSession } from "../../lib/eve/session-identity";
 import type { HookContext, HookEvent } from "eve/hooks";
 import { defineHook } from "eve/hooks";
@@ -17,8 +18,6 @@ export default defineHook({
       if (!isAccountSession(context.session)) {
         return;
       }
-      const { resolveEveConversationScope } =
-        await import("../../lib/eve/conversation-scope");
       await resolveEveConversationScope(
         context.session.auth.initiator?.principalId,
         context.session.parent?.rootSessionId ?? context.session.id,

@@ -14,6 +14,7 @@ export const testFullInstallation = (root: string, cliEntry: string): void => {
     const selection = demoInstallation;
     const preset = encodeAppPreset({
       ...selection,
+      plugins: selection.plugins.filter((id) => id !== "research-reports"),
       tools: selection.tools.filter((id) => id !== "deep-research"),
     });
     await run(root, [
@@ -25,7 +26,14 @@ export const testFullInstallation = (root: string, cliEntry: string): void => {
       "--app-preset",
       preset,
     ]);
-    await run(cwd, ["node", cliEntry, "add", "deep-research", "--yes"]);
+    await run(cwd, [
+      "node",
+      cliEntry,
+      "add",
+      "deep-research",
+      "research-reports",
+      "--yes",
+    ]);
     await verifyInstallationParity(cwd, selection, name);
     await run(cwd, ["node", cliEntry, "sync"]);
     await verifyInstallationParity(cwd, selection, name);

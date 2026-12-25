@@ -1,6 +1,7 @@
 import { and, or, sql } from "drizzle-orm";
 import type {
   ChatLinks,
+  ChatRegistration,
   ChatBranchGroup,
   ChatServerIntegration,
 } from "@/chatjs/core/chat/contracts";
@@ -9,32 +10,44 @@ import { createModuleLogger } from "@/lib/logger";
 const log = createModuleLogger("chat.after-create");
 
 const runAfter = async (
-  integrations: readonly ChatServerIntegration[],
+  integrations: readonly ChatRegistration[],
   invoke: (integration: ChatServerIntegration) => Promise<void>,
   branchId?: string
 ): Promise<void> => {
-  for (const [integrationIndex, integration] of integrations.entries()) {
+  for (const entry of integrations) {
     try {
       // oxlint-disable-next-line no-await-in-loop -- Optional work runs in declared order after the response.
-      await invoke(integration);
+      await invoke(entry);
     } catch (error) {
+      const { pluginId } = entry;
       const errorName = error instanceof Error ? error.name : typeof error;
-      if (branchId === undefined) {
-        log.warn({ errorName }, "Chat afterCreate contribution failed");
-      } else {
-        log.warn(
-          { errorName, integrationIndex, branchId },
-          "Chat afterBranch contribution failed"
-        );
-      }
+      log.warn(
+        { errorName, pluginId, branchId },
+        branchId === undefined
+          ? "Chat afterCreate contribution failed"
+          : "Chat afterBranch contribution failed"
+      );
     }
   }
 };
 
 /** Compose app and installed integrations without importing either implementation. */
 export const composeChat = (
-  integrations: readonly ChatServerIntegration[]
+  integrations: readonly ChatRegistration[]
 ): Required<ChatServerIntegration> => ({
+  publishedToolFile: (input): string | undefined => {
+    let key: string | undefined;
+    for (const entry of integrations) {
+      const candidate = entry.publishedToolFile?.(input);
+      if (candidate !== undefined) {
+        if (key !== undefined) {
+          return undefined;
+        }
+        key = candidate;
+      }
+    }
+    return key;
+  },
   resolveCreationChatId: async (tx, ownerId, operationId) => {
     let chatId: string | undefined;
     for (const integration of integrations) {
@@ -126,14 +139,13 @@ export const composeChat = (
   },
   historyFilter: (input, surface, chat) =>
     and(
-      ...integrations.map((integration) =>
-        integration.historyFilter?.(input, surface, chat)
+      ...integrations.map((entry) =>
+        entry.historyFilter?.(input, surface, chat)
       )
     ),
   publicReadFilter: () =>
-    or(
-      ...integrations.map((integration) => integration.publicReadFilter?.())
-    ) ?? sql`false`,
+    or(...integrations.map((entry) => entry.publicReadFilter?.())) ??
+    sql`false`,
   links: async (ownerId, ids) => {
     const links = new Map<string, ChatLinks>();
     for (const integration of integrations) {

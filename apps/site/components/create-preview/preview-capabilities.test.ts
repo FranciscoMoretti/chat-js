@@ -1,12 +1,10 @@
+import { pluginFixture } from "../../../../packages/registry/test/plugin";
+
 import { webApplicationIds } from "../../../../packages/registry/applications";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { previewCatalogItem } from "./preview-catalog";
-import {
-  boardSearchItem,
-  searchItem,
-} from "../../../../packages/registry/src/plugins/search/manifest";
-import { boardDeviceNotificationsItem } from "../../../../packages/registry/src/plugins/device-notifications/manifest";
+
 import {
   previewApplication,
   previewFor,
@@ -14,6 +12,12 @@ import {
   pluginExamples,
   pluginPreviewLabel,
 } from "./preview-capabilities";
+
+const boardDeviceNotificationsItem = pluginFixture(
+  "device-notifications-board"
+);
+const boardSearchItem = pluginFixture("search-board");
+const searchItem = pluginFixture("search-chat");
 
 void test("Create previews built-in app UI entries and excludes external lookalikes", () => {
   for (const item of [boardSearchItem, searchItem]) {

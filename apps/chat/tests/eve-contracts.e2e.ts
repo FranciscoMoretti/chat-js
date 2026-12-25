@@ -1,5 +1,6 @@
+import { recordEveConversationActivity } from "../lib/db/owned-chats";
 import { z } from "zod";
-import { userCredit } from "@/chatjs/plugins/credits/credits-schema";
+import { userCredit } from "@/chatjs/plugins/credits/database/tables";
 import {
   getPublicBranch,
   publicBranchFilter,
@@ -23,22 +24,27 @@ import { eq, inArray, sql } from "drizzle-orm";
 import type { SessionStreamEvent } from "eve/client";
 import { afterAll, expect, test, vi } from "vitest";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { recordEveUsage } from "../lib/db/eve-billing";
 import { eveModelLedger } from "../lib/db/eve-model-ledger";
-import { completeEveConversationDeletion } from "../lib/db/eve-deletion";
 import {
+  completeEveConversationDeletion,
   beginEveConversationDeletion,
+} from "../lib/db/eve-deletion";
+import {
   createEveConversation,
-  getDeletingEveConversationForSession,
-  getEveConversation,
   getEveCreation,
+  listPendingEveCreations,
+} from "../lib/db/eve-creation";
+import {
+  getDeletingEveConversationForSession,
+  listEveOwnerBindings,
+  ownsEveSession,
+} from "../lib/db/eve-session-binding";
+import {
+  getEveConversation,
   listEveConversationBranches,
   listEveConversations,
-  listEveOwnerBindings,
-  listPendingEveCreations,
-  ownsEveSession,
-  recordEveConversationActivity,
   updateEveConversationMetadata,
 } from "../lib/db/eve-queries";
 import { listEveSubagents, registerEveSubagent } from "../lib/db/eve-subagents";
@@ -51,14 +57,16 @@ import { assertEveTestDatabase } from "./eve-test-database";
 assertEveTestDatabase(env.DATABASE_URL);
 const owner = crypto.randomUUID();
 
-await db
+await getDb()
   .insert(user)
   .values({ email: `${owner}@test.invalid`, id: owner, name: "Eve test" });
 afterAll(async () => {
-  await db.delete(eveDispatch).where(eq(eveDispatch.ownerId, owner));
-  await db.delete(eveUsage).where(eq(eveUsage.ownerId, owner));
-  await db.delete(eveConversation).where(eq(eveConversation.ownerId, owner));
-  await db.delete(user).where(eq(user.id, owner));
+  await getDb().delete(eveDispatch).where(eq(eveDispatch.ownerId, owner));
+  await getDb().delete(eveUsage).where(eq(eveUsage.ownerId, owner));
+  await getDb()
+    .delete(eveConversation)
+    .where(eq(eveConversation.ownerId, owner));
+  await getDb().delete(user).where(eq(user.id, owner));
 });
 
 test("automatic recovery skips retired roots, children, and unfinished creations", async () => {
@@ -130,16 +138,18 @@ test("automatic recovery skips retired roots, children, and unfinished creations
   ).rejects.toMatchObject({ code: "conversation_retired" });
   expect(dispatch).not.toHaveBeenCalled();
 
-  await db.delete(eveConversation).where(
-    inArray(
-      eveConversation.id,
-      fixtures.map((row) => row.id)
-    )
-  );
+  await getDb()
+    .delete(eveConversation)
+    .where(
+      inArray(
+        eveConversation.id,
+        fixtures.map((row) => row.id)
+      )
+    );
 });
 
 test("billing replay is atomic, rounds per turn and preserves unknown costs", async () => {
-  await db
+  await getDb()
     .insert(userCredit)
     .values({ balanceCents: 50, userId: owner })
     .onConflictDoNothing();
@@ -156,7 +166,7 @@ test("billing replay is atomic, rounds per turn and preserves unknown costs", as
     Array.from({ length: 8 }, async () => await recordEveUsage(entry))
   );
   await recordEveUsage({ ...entry, eventId: crypto.randomUUID() });
-  let [balance] = await db
+  let [balance] = await getDb()
     .select()
     .from(userCredit)
     .where(eq(userCredit.userId, owner));
@@ -168,14 +178,14 @@ test("billing replay is atomic, rounds per turn and preserves unknown costs", as
     turnId: "turn_1",
   };
   expect(await recordEveUsage(unknown)).toBe(false);
-  const [row] = await db
+  const [row] = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.eventId, unknown.eventId));
   expect(row?.costUsd).toBeNull();
   expect(await recordEveUsage({ ...unknown, costUsd: 0.015 })).toBe(true);
   await recordEveUsage({ ...unknown, costUsd: 0.015 });
-  [balance] = await db
+  [balance] = await getDb()
     .select()
     .from(userCredit)
     .where(eq(userCredit.userId, owner));
@@ -388,11 +398,13 @@ test("database constraints reject partial and cross-owner branch ancestry", asyn
     })
   ).rejects.toThrow();
   const foreignOwner = crypto.randomUUID();
-  await db.insert(user).values({
-    email: `${foreignOwner}@test.invalid`,
-    id: foreignOwner,
-    name: "Ancestry constraint fixture",
-  });
+  await getDb()
+    .insert(user)
+    .values({
+      email: `${foreignOwner}@test.invalid`,
+      id: foreignOwner,
+      name: "Ancestry constraint fixture",
+    });
   try {
     await expect(
       insertEveConversationFixtures({
@@ -405,10 +417,10 @@ test("database constraints reject partial and cross-owner branch ancestry", asyn
       })
     ).rejects.toThrow();
   } finally {
-    await db
+    await getDb()
       .delete(eveConversation)
       .where(eq(eveConversation.ownerId, foreignOwner));
-    await db.delete(user).where(eq(user.id, foreignOwner));
+    await getDb().delete(user).where(eq(user.id, foreignOwner));
   }
 });
 
@@ -433,7 +445,7 @@ test("tool receipts debit once per native call and keep missing cost evidence un
       async () => await ingestEveUsage(owner, sessionId, event)
     )
   );
-  const [row] = await db
+  const [row] = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.eventId, `eve-tool:${sessionId}:${callId}`));
@@ -448,7 +460,7 @@ test("tool receipts debit once per native call and keep missing cost evidence un
     },
   };
   expect(await ingestEveUsage(owner, sessionId, unknown)).toBe(false);
-  const [unpriced] = await db
+  const [unpriced] = await getDb()
     .select()
     .from(eveUsage)
     .where(
@@ -473,12 +485,12 @@ test.each(["deleting", "deleted"] as const)(
       "deleted marker",
       start
     );
-    await db
+    await getDb()
       .update(eveConversation)
       .set({ state, visibility: "public" })
       .where(eq(eveConversation.id, bound.id));
     const creation = await getEveCreation(owner, operation);
-    const [before] = await db
+    const [before] = await getDb()
       .select({ updatedAt: eveChat.updatedAt })
       .from(eveChat)
       .where(eq(eveChat.id, creation?.chatId ?? ""));
@@ -522,7 +534,7 @@ test.each(["deleting", "deleted"] as const)(
       bound.sessionId,
       new Date(Date.now() + 60_000)
     );
-    const [afterActivity] = await db
+    const [afterActivity] = await getDb()
       .select({ updatedAt: eveChat.updatedAt })
       .from(eveChat)
       .where(eq(eveChat.id, creation?.chatId ?? ""));
@@ -587,7 +599,7 @@ test("deletion waits for document commits and fences a concurrent fork", async (
   );
   const locked: PromiseWithResolvers<void> = Promise.withResolvers();
   const release: PromiseWithResolvers<void> = Promise.withResolvers();
-  const documentWrite = db.transaction(async (tx) => {
+  const documentWrite = getDb().transaction(async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`eve-document:${root.id}`}, 0))`
     );
@@ -598,7 +610,7 @@ test("deletion waits for document commits and fences a concurrent fork", async (
   const deletion = beginEveConversationDeletion(owner, root.id);
   try {
     await vi.waitFor(async () => {
-      const available = await db.transaction(async (tx) => {
+      const available = await getDb().transaction(async (tx) => {
         const [row] = await tx.execute<{ locked: boolean }>(
           sql`select pg_try_advisory_xact_lock(hashtextextended(${`eve-family:${owner}`}, 0)) as locked`
         );
@@ -681,7 +693,7 @@ test("final application deletion erases family content, preserves accounting and
     title: "Private title",
   });
   await setBranchVisibility(owner, root.id, "public");
-  await db.insert(eveUsage).values({
+  await getDb().insert(eveUsage).values({
     chargedCents: 1,
     costUsd: "0.01",
     eventId: crypto.randomUUID(),
@@ -689,7 +701,7 @@ test("final application deletion erases family content, preserves accounting and
     sessionId: root.sessionId,
     turnId: "turn_0",
   });
-  const accounting = await db
+  const accounting = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.sessionId, root.sessionId));
@@ -712,7 +724,7 @@ test("final application deletion erases family content, preserves accounting and
   await completeEveConversationDeletion(owner, chatId);
   await Promise.all(
     [root.id, child.id].map(async (id) => {
-      const [row] = await db
+      const [row] = await getDb()
         .select()
         .from(eveConversation)
         .where(eq(eveConversation.id, id));
@@ -734,7 +746,7 @@ test("final application deletion erases family content, preserves accounting and
   if (deletedCreation === undefined) {
     throw new Error("Missing retained creation tombstone");
   }
-  const [deletedChat] = await db
+  const [deletedChat] = await getDb()
     .select()
     .from(eveChat)
     .where(eq(eveChat.id, deletedCreation.chatId));
@@ -748,7 +760,7 @@ test("final application deletion erases family content, preserves accounting and
   const unrelatedConversation = await getEveConversation(owner, unrelated.id);
   expect(unrelatedConversation?.firstMessage).toBe("Keep this");
   expect(
-    await db
+    await getDb()
       .select()
       .from(eveUsage)
       .where(eq(eveUsage.sessionId, root.sessionId))
@@ -816,7 +828,8 @@ test("copy reservations retain shared ancestry and creation kinds are enforced b
   expect(copy.parentBranchId).toBe(source.id);
   expect(copy.workspaceId).toBe(sourceRow?.workspaceId);
   await expect(
-    db.execute(sql`insert into "EveConversation" ("ownerId", "operationId", "firstMessage", "creationKind")
+    getDb()
+      .execute(sql`insert into "EveConversation" ("ownerId", "operationId", "firstMessage", "creationKind")
     values (${owner}, ${crypto.randomUUID()}, 'Invalid kind', 'unrecognized')`)
   ).rejects.toThrow();
   expect(await getEveCreation(owner, sourceOperation)).toMatchObject({
@@ -878,7 +891,7 @@ test("auxiliary model calls settle once per actual attempt independently of comp
       async () => await ingestEveUsage(owner, sessionId, event)
     )
   );
-  const entries = await db
+  const entries = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.sessionId, sessionId));

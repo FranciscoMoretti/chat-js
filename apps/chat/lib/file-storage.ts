@@ -1,7 +1,7 @@
 import type { Body, StoredFile, UploadResult } from "files-sdk";
 import { createFileUrl, isFileStorageKey, keyFromFileUrl } from "./file-url";
 import { FILE_STORAGE_PREFIX } from "./constants";
-import { Files } from "files-sdk";
+import { Files, FilesError } from "files-sdk";
 import { nanoid } from "nanoid";
 
 import {
@@ -16,6 +16,8 @@ import {
   storageId,
   storageOptions,
 } from "@/chatjs/providers/storage-options";
+
+type StorageLookup = (id: string) => string | Promise<string>;
 
 const PATH_SEPARATOR = /[\\/]/u;
 const ASCII_CONTROL_CHARACTERS = /[\p{ASCII}&&\p{Control}]/gv;
@@ -65,13 +67,18 @@ const createFileId = (): string => nanoid(FILE_ID_LENGTH);
  * @param {string} filename - Original filename sanitized for the stored pathname.
  * @param {Body} body - Upload content consumed by the storage SDK.
  * @param {string | undefined} contentType - Optional MIME override forwarded to storage.
+ * @param {object} options - Reuse an earlier upload or the storage lookup bound to the current lock.
  * @returns {Promise<{ contentType: UploadResult["contentType"]; fileId: string; pathname: string; url: string; }>} Registered identity, provider content type, sanitized pathname and application URL.
  */
 const uploadFileAtKey = async (
   key: string,
   filename: string,
   body: ReadonlyNativeSurface<Body>,
-  contentType?: string
+  contentType?: string,
+  options: {
+    readonly reuse?: boolean;
+    readonly lookup?: StorageLookup;
+  } = {}
 ): Promise<{
   contentType: UploadResult["contentType"];
   fileId: string;
@@ -82,7 +89,24 @@ const uploadFileAtKey = async (
     throw new Error("Invalid storage key.");
   }
   const pathname = sanitizeFilename(filename);
-  const uploaded = await getFiles().upload(await storageKeyForFile(key), body, {
+  const storage = getFiles();
+  const storageKey = await (options.lookup ?? storageKeyForFile)(key);
+  if (options.reuse === true) {
+    try {
+      const existing = await storage.head(storageKey);
+      return {
+        contentType: existing.type,
+        fileId: key,
+        pathname,
+        url: createFileUrl(key),
+      };
+    } catch (error) {
+      if (!(error instanceof FilesError && error.code === "NotFound")) {
+        throw error;
+      }
+    }
+  }
+  const uploaded = await storage.upload(storageKey, body, {
     contentType,
   });
 
@@ -156,15 +180,15 @@ const deleteFilesByUrls = async (urls: readonly string[]): Promise<void> => {
 
 const downloadFile = async (
   key: string,
-  range?: { readonly start: number; readonly end?: number }
+  range?: { readonly start: number; readonly end?: number },
+  lookup: StorageLookup = storageKeyForFile
 ): Promise<StoredFile> =>
-  await getFiles().download(
-    await storageKeyForFile(key),
-    range ? { range } : undefined
-  );
+  await getFiles().download(await lookup(key), range ? { range } : undefined);
 
-const getFileMetadata = async (key: string): Promise<StoredFile> =>
-  await getFiles().head(await storageKeyForFile(key));
+const getFileMetadata = async (
+  key: string,
+  lookup: StorageLookup = storageKeyForFile
+): Promise<StoredFile> => await getFiles().head(await lookup(key));
 const storageSupportsRange = (): boolean => getFiles().capabilities.rangeRead;
 
 const getFileProviderUrl = async (key: string): Promise<string | null> => {

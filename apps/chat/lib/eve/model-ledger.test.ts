@@ -567,3 +567,44 @@ it.each(["finish", "error", "abort"] as const)(
     }
   }
 );
+
+it("retains a received charge if the consumer cancels during settlement", async () => {
+  const store = ledger();
+  const write = Promise.withResolvers<boolean>();
+  const started = Promise.withResolvers<boolean>();
+  const cancel = vi.fn();
+  const source = new ReadableStream<LanguageModelV4StreamPart>({
+    start(controller) {
+      controller.enqueue({
+        type: "finish",
+        finishReason: result.finishReason,
+        usage: result.usage,
+        providerMetadata: result.providerMetadata,
+      });
+    },
+    cancel,
+  });
+  vi.mocked(store.finish).mockImplementation(async () => {
+    started.resolve(true);
+    await write.promise;
+  });
+  const provider: LanguageModelV4 = {
+    ...model(),
+    doStream: async () => await Promise.resolve({ stream: source }),
+  };
+  const stream = await wrapEveModel(provider, scope, store).doStream({
+    prompt: [],
+  });
+  const reader = stream.stream.getReader();
+  logError.mockClear();
+  const pending = reader.read();
+  await started.promise;
+  await reader.cancel("left");
+  write.resolve(true);
+  const read = await pending;
+  expect(read.done).toBe(true);
+  expect(store.finish).toHaveBeenCalledOnce();
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(source.locked).toBe(false);
+  expect(logError).not.toHaveBeenCalled();
+});

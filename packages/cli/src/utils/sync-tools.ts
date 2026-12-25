@@ -1,8 +1,9 @@
 import {
+  nativeToolIssues,
   toolContributionIssues,
   toolRegistrationKey,
 } from "../../../registry/tool-contributions";
-import { toolNames } from "../../../registry/src/tools/conventions";
+import { toolNames } from "../../../registry/item-conventions";
 import { assertUiCompatibility } from "./ui-compatibility";
 import { writeGeneratedFiles } from "./write-generated-files";
 import { assertCurrentInstallationLayout } from "./installation-layout";
@@ -11,7 +12,10 @@ import fs, { readdir } from "node:fs/promises";
 
 import type { ReadonlyInput } from "#cli/helpers/readonly-input";
 
-import type { ToolDefinition } from "../../../registry/metadata";
+import type {
+  PluginDefinition,
+  ToolDefinition,
+} from "../../../registry/metadata";
 import { createHash } from "node:crypto";
 
 import pathModule from "node:path";
@@ -23,6 +27,7 @@ import {
 import { generatedRegistrationSource } from "./generated-registration-source";
 
 import { preflight } from "./preflight";
+import { readDependencyReceipt } from "./installation-dependencies";
 import { optionalFile } from "./installation-files";
 
 const generated =
@@ -535,6 +540,58 @@ export const planToolRegistrations = async (
   );
 
   return renderToolRegistrations(definitions, configSource);
+};
+export const checkNativeTools = async (
+  cwd: string,
+  plugins: readonly PluginDefinition[],
+  tools: readonly ReadonlyInput<ToolDefinition>[],
+  options?: {
+    readonly fresh?: boolean;
+    readonly selection: { readonly eve?: readonly string[] };
+    readonly toolSources: Readonly<Record<string, string>>;
+  }
+) => {
+  const consumers = plugins.flatMap((plugin) =>
+    plugin.nativeTool ? [plugin.nativeTool] : []
+  );
+  if (!consumers.length) {
+    return;
+  }
+  const existing =
+    options?.fresh === true ? undefined : await readDependencyReceipt(cwd);
+  const selected =
+    options?.fresh === true
+      ? (options.selection.eve ?? [])
+      : (existing?.eveSources ?? []);
+  const [issue] = nativeToolIssues(plugins, tools, selected, {
+    ...existing?.toolSources,
+    ...options?.toolSources,
+  });
+  if (issue) {
+    throw new Error(issue);
+  }
+  if (options?.fresh !== true) {
+    await checkWorkerFiles(
+      cwd,
+      consumers.filter(({ source }) => selected.includes(source))
+    );
+  }
+};
+export const checkWorkerFiles = async (
+  cwd: string,
+  consumers: readonly { readonly name: string }[]
+) => {
+  await Promise.all(
+    consumers.map(async ({ name }) => {
+      const file = `agent/tools/${name}.ts`;
+      await preflight(cwd, [file]);
+      if (!(await optionalFile(pathModule.join(cwd, file)))) {
+        throw new Error(
+          `Missing native EVE tool ${file}. Restore the tool or remove its plugin.`
+        );
+      }
+    })
+  );
 };
 const syncTools = async (
   cwd: string,

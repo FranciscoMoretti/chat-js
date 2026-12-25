@@ -5,7 +5,7 @@ import type {
   WebApplicationId,
 } from "../../../registry/applications";
 import { resolveProject } from "../../../registry/project-plan";
-import { portableModules } from "../../../registry/agent-capabilities";
+import { presetFiles } from "../../../registry/agent-capabilities";
 import type { InstallationSelection } from "../../../registry/installation";
 import type { PackageManager } from "#cli/types";
 import { generateBaseline } from "#cli/utils/generate-baseline";
@@ -42,11 +42,7 @@ export type Assembly<Id extends ApplicationId> = (Id extends WebApplicationId
     paths: (cwd: string) => Promise<string[]>;
     validate: (paths: ReadonlySet<string>) => void;
   };
-  prepareWorker?: (
-    input: Stage,
-    selected: readonly string[],
-    reportTools: readonly string[]
-  ) => Promise<void>;
+  prepareWorker?: (input: Stage, selected: readonly string[]) => Promise<void>;
 };
 
 export const assemblies: { [Id in ApplicationId]: Assembly<Id> } = installers;
@@ -108,7 +104,7 @@ export const prepareWorker = async (
 ) => {
   const { id, assembly, capabilities, selection, packageManager } = plan;
   // Only explicit selections need files. EVE supplies implicit defaults itself.
-  const modules = portableModules.filter(
+  const modules = presetFiles.filter(
     (item) => plan.distribution.eve?.includes(item.id) === true
   );
   await Promise.all(
@@ -120,8 +116,7 @@ export const prepareWorker = async (
   );
   await assembly.prepareWorker?.(
     { cwd, selection, recipe },
-    capabilities.selected,
-    plan.reportTools
+    capabilities.selected
   );
   await installProjectChannels(
     cwd,

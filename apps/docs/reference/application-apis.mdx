@@ -3,7 +3,7 @@ title: Application APIs
 description: "Look up supported imports for Chat and Board integrations, including conversation access, workspace authorization, files, models and UI slots."
 ---
 
-Use this index to find a named import. Check [server slots](/reference/slots/server) for transaction and authorization rules, [client slots](/reference/slots/client) for UI bindings and [worker slots](/reference/slots/worker) for session policy. Only the listed exports are supported. The application owns the implementation.
+Use this index to find a named import. Check [server slots](/reference/slots/server) for transaction and authorization rules, [client slots](/reference/slots/client) for UI bindings and [worker slots](/reference/slots/worker) for session policy. Only the listed exports are part of the application API. Shared UI primitives and utilities such as `getBaseUrl` are ordinary project source. Check that your target app includes them before importing them.
 
 Chat and Board expose different application APIs. Board has its own `integrations/board/slots` module and shares the account, files and layout slots. Keep the [slot](/core/composition#slots) mounted when you customize the layout. Declare optional shared items as registry dependencies.
 
@@ -15,7 +15,7 @@ Call `authorizeBoard(request)` before reading any workspace data. Return a denia
 
 In Chat, use `ChatLoadingShell` as a Suspense fallback for conversation pages. The app owns the fallback layout. On the server, `localCleanupAvailable()` reports whether development cleanup can run with local app and workflow databases, a loopback worker and configured gateway credentials. Check it before starting a scheduler and again before each sweep. It grants no access to a session.
 
-Use the [plugin storage imports](#plugin-storage) only in server code. Import `db` in query modules, server actions, conversation lifecycle and project callbacks, or operator commands to work with your plugin's data. Use the transaction supplied by the app for writes within its transaction. For app-owned data, call the owner-scoped operations below. Only schema files may import core tables to declare foreign keys. Reference `user.id` for accounts and preserve the owner column for composite conversation keys.
+Use the [plugin storage imports](#plugin-storage) only in server code. For plugin data, follow the [database access rules](/reference/slots/server#database-access). Use the supplied transaction when present. Otherwise call `getDb()` inside the operation. For app-owned data, call the owner-scoped operations below. Only schema files may import core tables to declare foreign keys. Reference `user.id` for accounts and preserve the owner column for composite conversation keys.
 
 For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` and import `withPostgresLock` from `@/chatjs/shared/postgres/lock`. Pass a namespaced resource key, an async callback and an optional abort signal. A separate pool handles waiters with a 40-second lock timeout. Cancellation stops a pending lock request. Once the callback starts it finishes before the lock is released and cancellation is reported.
 
@@ -27,7 +27,7 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 | `@/lib/conversations/shared-transcript` | Chat | `readSharedTranscript` |
 | `@/lib/db/branch-visibility` | Chat | `getBranchVisibility`, `setBranchVisibility`, `publicBranchFilter` |
 | `@/lib/db/conversation-history` | Chat | `listConversationHistory` |
-| `@/lib/db/owned-branches` | Chat | `ownedBranches`, `withOwnedBranch`, `retiredBranches`, `withConversationWrite` |
+| `@/lib/db/owned-branches` | Chat | `ownedBranches`, `getOwnedBranchSession`, `withOwnedBranch`, `retiredBranches`, `withConversationWrite` |
 | `@/lib/db/owned-chats` | Chat | `ownedChatForRoute`, `ownedChats`, `ownedChatBranches` |
 | `@/lib/db/update-owned-chat` | Chat | `updateOwnedChat` |
 
@@ -48,9 +48,8 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 | `@/components/chat/model-catalog` | Chat | `useChatModels` |
 | `@/components/chat/model-preference` | Chat | `useDefaultModel` |
 | `@/lib/config-models` | Chat and Board | `imageModelSchema`, `languageModelSchema`, `modelRoles`, `videoModelSchema` |
-| `@/lib/eve/model-accounting` | Chat | `resolveMeteredModel` |
-| `@/lib/eve/model-ledger` | Chat | `ModelCallScope` |
-| `@/lib/eve/model-selection` | Chat | `resolveAuxiliaryModel`, `resolveEveModel`, `loadEveModelDefinition` |
+| `@/lib/eve/model-accounting` | Chat | `accountTurn` |
+| `@/lib/eve/model-selection` | Chat | `resolveEveModel`, `loadEveModelDefinition` |
 
 ## Files and attachments
 
@@ -67,7 +66,7 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 | `@/lib/eve/account-branch` | Chat | `resolveAccountBranch` |
 | `@/lib/eve/local-deletion-available` | Chat | `localCleanupAvailable` |
 | `@/lib/eve/readiness` | Chat | `assertAgentConfigured` |
-| `@/lib/eve/session-identity` | Chat | `isAccountSession` |
+| `@/lib/eve/session-identity` | Chat | `isAccountSession`, `currentAccountOwner` |
 | `@/lib/eve/tool-image-context` | Chat tools | `readToolImages` |
 | `@/lib/eve/tool-model-output` | Chat tools | `toolResultToModelOutput` |
 | `@/lib/eve/tool-usage` | Chat tools | `executeWithToolUsage` |
@@ -81,11 +80,13 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 
 ## Board server access
 
-| Import from              | Starter | Named exports     |
-| ------------------------ | ------- | ----------------- |
-| `@/lib/workspace/access` | Board   | `authorizeBoard`  |
-| `@/lib/workspace/body`   | Board   | `readBoardJson`   |
-| `@/lib/workspace/thread` | Board   | `readBoardThread` |
+| Import from                  | Starter | Named exports              |
+| ---------------------------- | ------- | -------------------------- |
+| `@/agent/lib/board`          | Board   | `authenticatedBoardThread` |
+| `@/agent/lib/publish-answer` | Board   | `publishBoardAnswer`       |
+| `@/lib/workspace/access`     | Board   | `authorizeBoard`           |
+| `@/lib/workspace/body`       | Board   | `readBoardJson`            |
+| `@/lib/workspace/thread`     | Board   | `readBoardThread`          |
 
 ## Configuration
 
@@ -118,7 +119,7 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 | `@/components/chat-header-view` | Chat | `ChatHeaderView` |
 | `@/components/chat-loading-shell` | Chat | `ChatLoadingShell` |
 | `@/components/chat/chat-conversation` | Chat | `ChatConversation` |
-| `@/components/chat/chat-navigation` | Chat | `useActiveChatId` |
+| `@/components/chat/chat-navigation` | Chat | `useActiveChatId`, `useMessageBranchId` |
 | `@/components/chat/chat-welcome-view` | Chat | `ChatWelcomeView` |
 | `@/components/composer/control` | Chat | `ComposerControlProps` |
 | `@/components/eve/conversation-recovery` | Chat | `ConversationRecovery` |
@@ -146,7 +147,7 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 
 | Import from       | Starter | Named exports                        |
 | ----------------- | ------- | ------------------------------------ |
-| `@/lib/db/client` | Chat    | `db`                                 |
+| `@/lib/db/client` | Chat    | `getDb`, `Database`                  |
 | `@/lib/db/schema` | Chat    | `user`, `eveChat`, `eveConversation` |
-| `@/lib/db/client` | Board   | `db`                                 |
+| `@/lib/db/client` | Board   | `getDb`, `Database`                  |
 | `@/lib/db/schema` | Board   | `user`                               |

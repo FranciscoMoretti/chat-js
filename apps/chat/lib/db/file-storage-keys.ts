@@ -1,6 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 
-import { db } from "./client";
+import { getDb } from "./client";
 import { eveStoredFile } from "./schema";
 
 const NO_STORAGE_KEYS = 0;
@@ -11,7 +11,7 @@ const NO_STORAGE_KEYS = 0;
  * @returns {Promise<string>} Provider storage key; unregistered identities throw before provider access.
  */
 const storageKeyForFile = async (fileId: string): Promise<string> => {
-  const [file] = await db
+  const [file] = await getDb()
     .select({ storageKey: eveStoredFile.storageKey })
     .from(eveStoredFile)
     .where(eq(eveStoredFile.key, fileId));
@@ -28,7 +28,7 @@ const fileIdsForStorageKeys = async (
   if (storageKeys.length === NO_STORAGE_KEYS) {
     return new Map<string, string>();
   }
-  const files = await db
+  const files = await getDb()
     .select({ fileId: eveStoredFile.key, storageKey: eveStoredFile.storageKey })
     .from(eveStoredFile)
     .where(inArray(eveStoredFile.storageKey, storageKeys));

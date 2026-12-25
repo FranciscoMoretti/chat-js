@@ -156,8 +156,9 @@ export default defineConfig({
       viewport: { height: 900, width: 1000 },
     },
     include: [
-      "src/tools/*/renderer.visual.tsx",
+      "src/tools/*/src/renderer.visual.tsx",
       "src/plugins/*/src/*.visual.tsx",
+      "src/plugins/*/apps/*/*.visual.tsx",
       "visual/*.browser.test.tsx",
       "../../apps/chat/tests/visual/*.browser.tsx",
     ],

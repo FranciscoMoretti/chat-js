@@ -5,9 +5,9 @@ import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getAccountUserId } from "@/lib/account-session";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { ownedBranches } from "@/lib/db/owned-branches";
-import { imageGalleryEntry } from "./image-gallery-schema";
+import { imageGalleryEntry } from "./database/tables";
 
 const imageId = z.number().int().positive();
 
@@ -20,7 +20,7 @@ export const setImageFavorite = async (
     throw new Error("Sign in to save favorites.");
   }
   const branches = ownedBranches(userId);
-  await db
+  await getDb()
     .update(imageGalleryEntry)
     .set({ favorite: z.boolean().parse(favorite) })
     .where(
@@ -28,7 +28,7 @@ export const setImageFavorite = async (
         eq(imageGalleryEntry.id, imageId.parse(id)),
         inArray(
           imageGalleryEntry.branchId,
-          db.select({ id: branches.branchId }).from(branches)
+          getDb().select({ id: branches.branchId }).from(branches)
         )
       )
     );

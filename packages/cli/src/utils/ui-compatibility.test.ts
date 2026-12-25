@@ -71,11 +71,13 @@ test.each(["new-york", "radix-rhea", "aria-rhea", undefined])(
         installPlan(
           root,
           {
+            explanations: [],
             environmentVariables: [],
             expected: [],
             plugins: [plugin],
             targetPlugins: [plugin],
             targetTools: [],
+            toolSources: {},
             items: [],
             providerChanges: [],
             replacements: [],

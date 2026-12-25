@@ -1,4 +1,4 @@
-import { userCredit } from "@/chatjs/plugins/credits/credits-schema";
+import { userCredit } from "@/chatjs/plugins/credits/database/tables";
 import { setTimeout as delay } from "node:timers/promises";
 import { mkdir } from "node:fs/promises";
 
@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveConversation, eveUsage, user } from "../lib/db/schema";
 import { env } from "../lib/env";
 import { assertEveTestDatabase } from "./eve-test-database";
@@ -265,14 +265,14 @@ test("exhausted credits block new messages but permit rejecting an approval", as
   await expect(
     page.getByRole("button", { exact: true, name: "Deny" })
   ).toBeEnabled();
-  const [owner] = await db
+  const [owner] = await getDb()
     .select()
     .from(user)
     .where(eq(user.email, "dev@localhost"));
   if (owner === undefined) {
     throw new Error("Missing development user.");
   }
-  const [balance] = await db
+  const [balance] = await getDb()
     .select()
     .from(userCredit)
     .where(eq(userCredit.userId, owner.id));
@@ -280,7 +280,7 @@ test("exhausted credits block new messages but permit rejecting an approval", as
     throw new Error("Missing credit balance.");
   }
   try {
-    await db
+    await getDb()
       .update(userCredit)
       .set({ balanceCents: 0 })
       .where(eq(userCredit.userId, owner.id));
@@ -300,7 +300,7 @@ test("exhausted credits block new messages but permit rejecting an approval", as
     const creditRejectionResponse = await rejected;
     expect(creditRejectionResponse.status()).toBe(402);
   } finally {
-    await db
+    await getDb()
       .update(userCredit)
       .set({ balanceCents: balance.balanceCents })
       .where(eq(userCredit.userId, owner.id));
@@ -320,7 +320,7 @@ test("unpriced usage remains recoverable without blocking a new conversation", a
   if (id === undefined || id === null || id === "") {
     throw new Error("Missing conversation identity.");
   }
-  const [conversation] = await db
+  const [conversation] = await getDb()
     .select()
     .from(eveConversation)
     .where(eq(eveConversation.chatId, id));
@@ -333,7 +333,7 @@ test("unpriced usage remains recoverable without blocking a new conversation", a
   ) {
     throw new Error("Missing session binding.");
   }
-  const [usage] = await db
+  const [usage] = await getDb()
     .select()
     .from(eveUsage)
     .where(eq(eveUsage.sessionId, conversation.sessionId));
@@ -341,7 +341,7 @@ test("unpriced usage remains recoverable without blocking a new conversation", a
     throw new Error("Missing fixture usage.");
   }
   try {
-    await db
+    await getDb()
       .update(eveUsage)
       .set({ costUsd: null })
       .where(eq(eveUsage.eventId, usage.eventId));
@@ -353,13 +353,13 @@ test("unpriced usage remains recoverable without blocking a new conversation", a
       headers: { origin: new URL(baseURL ?? "http://localhost").origin },
     });
     expect(response.status()).toBe(200);
-    const [unpriced] = await db
+    const [unpriced] = await getDb()
       .select({ costUsd: eveUsage.costUsd })
       .from(eveUsage)
       .where(eq(eveUsage.eventId, usage.eventId));
     expect(unpriced).toEqual({ costUsd: null });
   } finally {
-    await db
+    await getDb()
       .update(eveUsage)
       .set({ costUsd: usage.costUsd })
       .where(eq(eveUsage.eventId, usage.eventId));

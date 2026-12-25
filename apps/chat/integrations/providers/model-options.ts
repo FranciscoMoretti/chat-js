@@ -1,4 +1,9 @@
-import type { JSONObject, SharedV4ProviderOptions } from "@ai-sdk/provider";
+import { extractReasoningMiddleware, wrapLanguageModel } from "ai";
+import type {
+  LanguageModelV4,
+  JSONObject,
+  SharedV4ProviderOptions,
+} from "@ai-sdk/provider";
 
 const ANTHROPIC_REASONING_BUDGET_TOKENS = 4096;
 const GOOGLE_REASONING_BUDGET_TOKENS = 10_000;
@@ -73,3 +78,16 @@ const getModelProviderOptions = (
 };
 
 export { getModelProviderOptions };
+
+/** Direct text output keeps provider IDs. Session models use EVE's own
+ * reasoning handling and carry the selected ID on accounting receipts. */
+export const directTextModel = (
+  selection: Readonly<{ owned_by: string; reasoning: boolean }>,
+  model: LanguageModelV4
+): LanguageModelV4 =>
+  selection.reasoning && selection.owned_by === "xai"
+    ? wrapLanguageModel({
+        middleware: extractReasoningMiddleware({ tagName: "think" }),
+        model,
+      })
+    : model;

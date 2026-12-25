@@ -1,10 +1,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
+import type { ChatRegistration } from "@/chatjs/core/chat/contracts";
 import { chat } from "@/integrations/chat/server";
 import { runChatAfterCreate } from "./creation-effects";
 
 const mocks = vi.hoisted(() => {
-  const plugins: ChatServerIntegration[] = [];
+  const plugins: ChatRegistration[] = [];
   return { plugins, warn: vi.fn(), settle: vi.fn() };
 });
 vi.mock("@/chatjs/generated/installed-chat", () => ({
@@ -40,6 +40,7 @@ test("one failed contribution does not prevent the remaining contributions or ex
   const next = vi.fn<() => Promise<void>>().mockResolvedValue();
   mocks.plugins.push(
     {
+      pluginId: "external",
       afterCreate: vi
         .fn<() => Promise<void>>()
         .mockRejectedValue(new Error(context.message)),
@@ -50,7 +51,7 @@ test("one failed contribution does not prevent the remaining contributions or ex
   expect(next).toHaveBeenCalledWith(expect.objectContaining(context));
   expect(mocks.settle).toHaveBeenCalledAfter(next);
   expect(mocks.warn).toHaveBeenCalledWith(
-    { errorName: "Error" },
+    { errorName: "Error", pluginId: "external" },
     "Chat afterCreate contribution failed"
   );
 });
@@ -73,4 +74,24 @@ test("app-owned afterCreate failure still settles the fallback without exposing 
   } finally {
     afterCreate.mockRestore();
   }
+});
+
+test("branch failures identify the plugin without logging the event or stopping later work", async () => {
+  const next = vi.fn<() => Promise<void>>().mockResolvedValue();
+  mocks.plugins.push(
+    {
+      pluginId: "external",
+      afterBranch: vi
+        .fn<() => Promise<void>>()
+        .mockRejectedValue(new Error("secret")),
+    },
+    { afterBranch: next }
+  );
+  const branch = { ownerId: "owner", branchId: "branch", sessionId: "secret" };
+  await chat.afterBranch(branch);
+  expect(next).toHaveBeenCalledWith(branch);
+  expect(mocks.warn).toHaveBeenCalledWith(
+    { pluginId: "external", errorName: "Error", branchId: "branch" },
+    "Chat afterBranch contribution failed"
+  );
 });

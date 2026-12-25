@@ -1,14 +1,22 @@
-import { and, asc, desc, eq, exists, inArray, or, sql } from "drizzle-orm";
-import { db } from "./client";
+import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
+import { and, asc, desc, eq, exists, inArray, lt, or, sql } from "drizzle-orm";
+import { getDb } from "./client";
 import { ownedBranches } from "./owned-branches";
 import { eveChat, eveConversation } from "./schema";
+
+// Creation reservations remain readable for recovery; deleting transcripts do not.
+export const visibleConversation = inArray(eveConversation.state, [
+  "creating",
+  "bound",
+  "uncertain",
+]);
 
 const metadata = { title: eveChat.title, updatedAt: eveChat.updatedAt };
 
 /** One result per chat with a bound branch. Prefer its active branch when still visible. */
 export const ownedChats = (ownerId: string) => {
   const branches = ownedBranches(ownerId);
-  const preferred = db
+  const preferred = getDb()
     .select({ branchId: branches.branchId, chatId: branches.chatId })
     .from(branches)
     .where(eq(branches.chatId, eveChat.id))
@@ -19,7 +27,7 @@ export const ownedChats = (ownerId: string) => {
     )
     .limit(1)
     .as("preferred_branch");
-  return db
+  return getDb()
     .select({
       ...metadata,
       chatId: preferred.chatId,
@@ -34,7 +42,7 @@ export const ownedChats = (ownerId: string) => {
 /** One row per bound branch, so a message or file opens at its original location. */
 export const ownedChatBranches = (ownerId: string) => {
   const branches = ownedBranches(ownerId);
-  return db
+  return getDb()
     .select({
       ...metadata,
       chatId: branches.chatId,
@@ -53,7 +61,7 @@ export const ownedChatForRoute = (
   routeId: string,
   access: "membership" | "bound"
 ) => {
-  const member = db
+  const member = getDb()
     .select({ one: sql`1` })
     .from(eveConversation)
     .where(
@@ -62,16 +70,16 @@ export const ownedChatForRoute = (
         eq(eveConversation.ownerId, ownerId),
         access === "bound"
           ? eq(eveConversation.state, "bound")
-          : inArray(eveConversation.state, ["creating", "bound", "uncertain"])
+          : visibleConversation
       )
     );
-  const route = db
+  const route = getDb()
     .select({ id: eveConversation.chatId })
     .from(eveConversation)
     .where(
       and(eq(eveConversation.id, routeId), eq(eveConversation.ownerId, ownerId))
     );
-  return db
+  return getDb()
     .select({ chatId: eveChat.id })
     .from(eveChat)
     .where(
@@ -82,4 +90,25 @@ export const ownedChatForRoute = (
       )
     )
     .as("owned_chat");
+};
+
+export const recordEveConversationActivity = async (
+  ownerId: string,
+  sessionId: string,
+  at: ReadonlyNativeSurface<Date>
+): Promise<void> => {
+  await getDb()
+    .update(eveChat)
+    .set({ updatedAt: at })
+    .from(eveConversation)
+    .where(
+      and(
+        eq(eveConversation.ownerId, ownerId),
+        eq(eveConversation.sessionId, sessionId),
+        eq(eveChat.id, eveConversation.chatId),
+        eq(eveChat.ownerId, ownerId),
+        visibleConversation,
+        lt(eveChat.updatedAt, at)
+      )
+    );
 };

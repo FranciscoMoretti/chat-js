@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveChat, eveConversation } from "../lib/db/schema";
 import { conversationBinding } from "../lib/conversations/contracts";
 import { assertEveTestDatabase } from "./eve-test-database";
@@ -35,7 +35,7 @@ test("generated chat identity stays selected across edited branch paths", async 
       timeout: 60_000,
     });
     const readChat = async () => {
-      const [row] = await db
+      const [row] = await getDb()
         .select({
           id: eveChat.id,
           status: eveChat.titleStatus,

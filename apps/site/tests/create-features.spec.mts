@@ -49,7 +49,7 @@ for (const width of [1440, 390]) {
     await page.getByRole("tab", { name: "Agent", exact: true }).click();
     const publish = page
       .locator("#agent-tool")
-      .getByRole("checkbox", { name: "Attach Workspace File", exact: true });
+      .getByRole("checkbox", { name: "Attach workspace file", exact: true });
     await expect(publish).toBeChecked();
     await publish.scrollIntoViewIfNeeded();
     await uiVerify.snapshot("publication tool in Agent");
@@ -117,6 +117,9 @@ test("Create sections share selections, dependencies and the install command", a
   await panel
     .getByRole("checkbox", { name: "Attachment uploads", exact: true })
     .check();
+  await expect(
+    panel.getByRole("checkbox", { name: "Research reports", exact: true })
+  ).not.toBeChecked();
   await uiVerify.snapshot("design features");
   await page.screenshot({ path: testInfo.outputPath("features-desktop.png") });
   await panel
@@ -163,23 +166,29 @@ test("Create sections share selections, dependencies and the install command", a
     exact: true,
   });
   await extensions
-    .getByRole("checkbox", { name: "Deep Research", exact: true })
+    .getByRole("checkbox", {
+      name: "Deep Research (@chatjs/deep-research)",
+      exact: true,
+    })
     .check();
   await expect(
-    tools.getByRole("checkbox", { name: "Attach Workspace File", exact: true })
+    tools.getByRole("checkbox", { name: "Attach workspace file", exact: true })
   ).not.toBeChecked();
   await page
-    .getByRole("button", { name: "About Attach Workspace File", exact: true })
+    .getByRole("button", { name: "About Attach workspace file", exact: true })
     .click();
   await expect(
     page.getByText("Required by Deep Research", { exact: true })
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
   await extensions
-    .getByRole("checkbox", { name: "Deep Research", exact: true })
+    .getByRole("checkbox", {
+      name: "Deep Research (@chatjs/deep-research)",
+      exact: true,
+    })
     .uncheck();
   await expect(
-    tools.getByRole("checkbox", { name: "Attach Workspace File", exact: true })
+    tools.getByRole("checkbox", { name: "Attach workspace file", exact: true })
   ).not.toBeChecked();
   await page.getByTestId("eve-connection/linear").getByRole("checkbox").check();
   await uiVerify.snapshot("AI tools");
@@ -721,10 +730,10 @@ for (const width of [1440, 1024, 390]) {
     // to reach an offscreen control is distinct from a selection shifting the layout.
     for (const checked of [true, false]) {
       const names = [
-        "Generate Image",
-        "Generate Video",
-        "Attach Workspace File",
-        "Deep Research",
+        "Generate image",
+        "Generate video",
+        "Attach workspace file",
+        "Deep Research (@chatjs/deep-research)",
       ];
       for (const name of checked ? names : names.toReversed()) {
         const control = page.getByRole("checkbox", { name, exact: true });
@@ -741,7 +750,7 @@ for (const width of [1440, 1024, 390]) {
       }
       await tools
         .getByRole("button", {
-          name: "About Attach Workspace File",
+          name: "About Attach workspace file",
           exact: true,
         })
         .click();
@@ -930,7 +939,7 @@ for (const width of [1440, 390]) {
     await expect(
       page
         .getByTestId("agent-scroll")
-        .getByRole("checkbox", { name: "Attach Workspace File", exact: true })
+        .getByRole("checkbox", { name: "Attach workspace file", exact: true })
     ).toBeChecked();
     await page
       .getByRole("button", { name: "Get Code", exact: true })
@@ -960,7 +969,7 @@ for (const width of [1440, 390]) {
     await expect(
       page
         .getByTestId("agent-scroll")
-        .getByRole("checkbox", { name: "Attach Workspace File", exact: true })
+        .getByRole("checkbox", { name: "Attach workspace file", exact: true })
     ).toBeChecked();
     await expect(
       page

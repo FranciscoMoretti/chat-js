@@ -1,56 +1,21 @@
-import { lockEveFamilies } from "./eve-family-lock";
-import {
-  projectCreationInput,
-  projectSelectionAvailable,
-} from "@/lib/conversations/project-creation";
-import { CreationConflictError } from "@/chatjs/core/chat/contracts";
-import { CreationRejectedError } from "@/lib/conversations/creation-contract";
+import { isNonEmptyString } from "@/lib/is-non-empty-string";
+import { visibleConversation } from "./owned-chats";
 import { chat } from "@/integrations/chat/server";
-import { reserveConversationWorkspace } from "./eve-workspaces";
-import { eveDeletionScope } from "./eve-deletion-scope";
-import { markEveCreationFailure } from "./eve-creation-failure";
-import { dispatchEveOnce, EveDispatchUnknownError } from "./eve-dispatch";
-import {
-  and,
-  desc,
-  eq,
-  ilike,
-  inArray,
-  isNull,
-  lt,
-  ne,
-  or,
-  sql,
-} from "drizzle-orm";
-
-import { db } from "@/lib/db/client";
-import { eveChat, eveConversation, eveDispatch } from "@/lib/db/schema";
-import type { EveForkInput } from "@/lib/conversations/contracts";
+import { and, desc, eq, ilike, lt, or, sql } from "drizzle-orm";
+import { getDb } from "./client";
+import { eveChat, eveConversation } from "./schema";
 import type { EveHistoryInput } from "@/lib/conversations/history-input";
-import { EveSessionMappingError } from "@/lib/eve/session-mapping-error";
-import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
-
-import { initializeEveCurrentCopy } from "./eve-current-copy";
-import { referenceEveFiles } from "./eve-files";
 import type { ChatBranchGroup } from "@/chatjs/core/chat/contracts";
 
-const FIRST_PARAMETER_INDEX = 0;
 const FIRST_RESULT_INDEX = 0;
 const SINGLE_MATCH_LIMIT = 1;
 const CHAT_PAGE_SIZE = 50;
 const NEXT_PAGE_LOOKAHEAD = 1;
 const LAST_RESULT_OFFSET = -1;
-
-const hasQueryRow: (row: unknown) => boolean = Boolean;
-
-const isNonemptyString = (value: string | null | undefined): value is string =>
-  typeof value === "string" && value !== "";
-
 type ConversationRow = typeof eveConversation.$inferSelect;
 type ChatRow = typeof eveChat.$inferSelect;
 type ConversationDetails = ConversationRow &
   Pick<ChatRow, "isPinned" | "title" | "titleStatus" | "updatedAt">;
-type BoundConversation = Pick<ConversationRow, "id"> & { sessionId: string };
 type ConversationListItem = Pick<
   ChatRow,
   "createdAt" | "id" | "isPinned" | "title" | "titleStatus"
@@ -61,6 +26,7 @@ type ConversationListItem = Pick<
   state: Exclude<ConversationRow["state"], "deleted">;
   updatedAt: string;
 };
+
 interface ConversationBranchListing {
   branches: ConversationBranch[];
   promptGroups: readonly ChatBranchGroup[];
@@ -82,67 +48,6 @@ type ConversationBranch = Pick<
   | "sessionId"
 >;
 
-// Creation reservations remain readable for recovery; deleting transcripts do not.
-const visibleConversation = inArray(eveConversation.state, [
-  "creating",
-  "bound",
-  "uncertain",
-]);
-
-const getBoundEveConversationForSession = async (
-  ownerId: string,
-  sessionId: string
-): Promise<Pick<ConversationRow, "id" | "recoveryEnabled"> | null> => {
-  const rows = await db
-    .select({
-      id: eveConversation.id,
-      recoveryEnabled: eveConversation.recoveryEnabled,
-    })
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.sessionId, sessionId),
-        eq(eveConversation.state, "bound")
-      )
-    )
-    .limit(SINGLE_MATCH_LIMIT);
-  return rows[FIRST_RESULT_INDEX] ?? null;
-};
-
-/**
- * Internal mapping lookup includes tombstones so deletion cannot look like pending delivery.
- * @param {Readonly<{ reservationId: string } | { sessionId: string }>} identity - Exact reservation or native session whose durable mapping is inspected.
- * @returns {Promise<Pick<ConversationRow, "creationKind" | "id" | "ownerId" | "sessionId" | "state" | "parentBranchId"> | null>} The durable identity and state, including tombstones, or null when no mapping exists.
- */
-const readEveSessionMapping = async (
-  identity: Readonly<{ reservationId: string } | { sessionId: string }>
-): Promise<Pick<
-  ConversationRow,
-  "creationKind" | "id" | "ownerId" | "sessionId" | "state" | "parentBranchId"
-> | null> => {
-  const [row] = await db
-    .select({
-      creationKind: eveConversation.creationKind,
-      parentBranchId: eveConversation.parentBranchId,
-      id: eveConversation.id,
-      ownerId: eveConversation.ownerId,
-      sessionId: eveConversation.sessionId,
-      state: eveConversation.state,
-    })
-    .from(eveConversation)
-    .where(
-      "reservationId" in identity
-        ? eq(eveConversation.id, identity.reservationId)
-        : eq(eveConversation.sessionId, identity.sessionId)
-    );
-  return row ?? null;
-};
-const ownsEveSession = async (
-  ownerId: string,
-  sessionId: string
-): Promise<boolean> =>
-  Boolean(await getBoundEveConversationForSession(ownerId, sessionId));
 const listEveConversations = async (
   ownerId: string,
   input?: EveHistoryInput
@@ -202,7 +107,7 @@ const listEveConversations = async (
       )
     : undefined;
   const escapedSearch = search.replaceAll(/[\\%_]/gu, String.raw`\$&`);
-  const rows = await db
+  const rows = await getDb()
     .select({
       branchId: routeBranchId,
       createdAt: eveChat.createdAt,
@@ -253,11 +158,12 @@ const listEveConversations = async (
         : null,
   };
 };
+
 const getEveConversation = async (
   ownerId: string,
   id: string
 ): Promise<ConversationDetails | null> => {
-  const [row] = await db
+  const [row] = await getDb()
     .select({
       chat: {
         id: eveChat.id,
@@ -284,7 +190,7 @@ const getEveConversation = async (
       )
     )
     .limit(SINGLE_MATCH_LIMIT);
-  if (!hasQueryRow(row)) {
+  if (row === undefined) {
     return null;
   }
   return {
@@ -312,21 +218,21 @@ const getEveChatPageConversation = async (
   if (exact) {
     return exact;
   }
-  const [logical] = await db
+  const [logical] = await getDb()
     .select({ activeBranchId: eveChat.activeBranchId })
     .from(eveChat)
     .where(and(eq(eveChat.id, routeId), eq(eveChat.ownerId, ownerId)))
     .limit(SINGLE_MATCH_LIMIT);
-  if (!hasQueryRow(logical)) {
+  if (logical === undefined) {
     return null;
   }
-  if (isNonemptyString(logical.activeBranchId)) {
+  if (isNonEmptyString(logical.activeBranchId)) {
     const active = await getEveConversation(ownerId, logical.activeBranchId);
     if (active?.chatId === routeId) {
       return active;
     }
   }
-  const [member] = await db
+  const [member] = await getDb()
     .select({ id: eveConversation.id })
     .from(eveConversation)
     .where(
@@ -342,7 +248,7 @@ const getEveChatPageConversation = async (
       eveConversation.id
     )
     .limit(SINGLE_MATCH_LIMIT);
-  if (hasQueryRow(member)) {
+  if (member !== undefined) {
     return await getEveConversation(ownerId, member.id);
   }
   return null;
@@ -360,7 +266,7 @@ const getEveChatIdentity = async (
     })
   | undefined
 > => {
-  const [identity] = await db
+  const [identity] = await getDb()
     .select({
       chatId: eveChat.id,
       isPinned: eveChat.isPinned,
@@ -396,591 +302,7 @@ const getEveChatIdentity = async (
     }),
   };
 };
-const assertCreationAvailable = (
-  row: Readonly<Pick<ConversationRow, "state" | "recoveryEnabled">>
-): void => {
-  if (row.state === "deleting" || row.state === "deleted") {
-    throw new CreationConflictError(
-      "This conversation can no longer be created."
-    );
-  }
-  if (!row.recoveryEnabled) {
-    throw new CreationRejectedError(
-      "This session was retired during the EVE upgrade. Start a new chat.",
-      "conversation_retired",
-      409
-    );
-  }
-};
 
-const boundConversation = (
-  row: Readonly<Pick<ConversationRow, "id" | "state" | "sessionId">> | undefined
-): BoundConversation | undefined => {
-  if (row?.state === "bound" && isNonemptyString(row.sessionId)) {
-    return { id: row.id, sessionId: row.sessionId };
-  }
-  return undefined;
-};
-
-const getEveCreation = async (
-  ownerId: string,
-  operationId: string
-): Promise<ConversationRow | undefined> => {
-  const [row] = await db
-    .select()
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.operationId, operationId)
-      )
-    );
-  return row;
-};
-
-const resolveCreationChat = async (
-  tx: CreationTransactionView,
-  value: ReadonlyNativeSurface<
-    Omit<typeof eveConversation.$inferInsert, "chatId" | "workspaceId">
-  >,
-  creationChatId: string | undefined,
-  fork?: EveForkInput
-): Promise<{ chatId: string; source: ConversationRow | undefined }> => {
-  const [source] = fork
-    ? await tx
-        .select()
-        .from(eveConversation)
-        .where(
-          and(
-            eq(eveConversation.id, fork.branchId),
-            eq(eveConversation.ownerId, value.ownerId),
-            eq(eveConversation.state, "bound")
-          )
-        )
-    : [];
-  if (fork && !isNonemptyString(source?.sessionId)) {
-    throw new CreationRejectedError(
-      "The source conversation is not available for editing.",
-      "fork_source_unavailable",
-      404
-    );
-  }
-  if (source !== undefined) {
-    assertCreationAvailable(source);
-  }
-  const chatId = source?.chatId ?? creationChatId ?? crypto.randomUUID();
-  return { chatId, source };
-};
-
-const reserveEveConversation = async (
-  value: ReadonlyNativeSurface<
-    Omit<typeof eveConversation.$inferInsert, "chatId" | "workspaceId">
-  >,
-  initialTitle: string,
-  fork?: EveForkInput
-): Promise<ConversationRow[]> =>
-  await db.transaction(async (tx: CreationTransactionView) => {
-    // Shared with deletion: a new fork cannot appear behind its family fence.
-    await lockEveFamilies(tx, [value.ownerId]);
-    const creationChatId = await chat.resolveCreationChatId(
-      tx,
-      value.ownerId,
-      value.operationId
-    );
-    const [existingReservation] = await tx
-      .select({ id: eveConversation.id })
-      .from(eveConversation)
-      .where(
-        and(
-          eq(eveConversation.ownerId, value.ownerId),
-          eq(eveConversation.operationId, value.operationId)
-        )
-      )
-      .limit(SINGLE_MATCH_LIMIT);
-    if (hasQueryRow(existingReservation)) {
-      return [];
-    }
-    const { chatId, source } = await resolveCreationChat(
-      tx,
-      value,
-      creationChatId,
-      fork
-    );
-    const workspaceId = await reserveConversationWorkspace(
-      tx,
-      value.ownerId,
-      source?.id
-    );
-    const [createdChat] = await tx
-      .insert(eveChat)
-      .values({ id: chatId, ownerId: value.ownerId, title: initialTitle })
-      .onConflictDoNothing()
-      .returning({ id: eveChat.id });
-    if (!hasQueryRow(createdChat)) {
-      const [existingChat] = await tx
-        .select({ id: eveChat.id })
-        .from(eveChat)
-        .where(and(eq(eveChat.id, chatId), eq(eveChat.ownerId, value.ownerId)));
-      if (!hasQueryRow(existingChat)) {
-        throw new CreationConflictError(
-          "Conversation identity is unavailable."
-        );
-      }
-    }
-    const rows = await tx
-      .insert(eveConversation)
-      .values({
-        ...value,
-        chatId,
-        workspaceId,
-        forkKind: value.forkKind,
-        parentBranchId: fork?.branchId,
-        forkMessageId: fork?.beforeMessageId,
-        rootBranchId:
-          source === undefined ? undefined : (source.rootBranchId ?? source.id),
-      })
-      .onConflictDoNothing()
-      .returning();
-    if (hasQueryRow(createdChat)) {
-      const { projectId } = projectCreationInput.parse(
-        value.initialRequest ?? {}
-      );
-      if (!projectSelectionAvailable(projectId)) {
-        throw new CreationRejectedError(
-          "Project selection is unavailable.",
-          "projects_unavailable"
-        );
-      }
-      await chat.onCreate({
-        tx,
-        chatId,
-        ownerId: value.ownerId,
-        projectId,
-      });
-    }
-    return rows;
-  });
-
-/**
- * Fences every conversation in the selected logical chat for deletion.
- * The returned session IDs can then be retired before physical purge.
- * @param {string} ownerId - Owner of the selected conversation or chat.
- * @param {string} id - Conversation or logical chat ID used to find the family.
- * @returns {Promise<{ conversations: Array<Pick<ConversationRow, "id" | "sessionId">>; rootId: string } | null>} The chat root and fenced conversation IDs, or null when no owned record matches.
- * @throws {CreationConflictError} when creation recovery is still in progress.
- */
-const beginEveConversationDeletion = async (
-  ownerId: string,
-  id: string
-): Promise<{
-  conversations: Pick<ConversationRow, "id" | "sessionId">[];
-  rootId: string;
-} | null> =>
-  await db.transaction(
-    async (
-      tx: CreationTransactionView
-    ): ReturnType<typeof beginEveConversationDeletion> => {
-      await lockEveFamilies(tx, [ownerId]);
-      const [source] = await tx
-        .select({ chatId: eveChat.id })
-        .from(eveChat)
-        .leftJoin(
-          eveConversation,
-          and(
-            eq(eveConversation.chatId, eveChat.id),
-            eq(eveConversation.ownerId, eveChat.ownerId),
-            eq(eveConversation.id, id)
-          )
-        )
-        .where(
-          and(
-            eq(eveChat.ownerId, ownerId),
-            or(eq(eveChat.id, id), eq(eveConversation.id, id))
-          )
-        );
-      if (!hasQueryRow(source)) {
-        return null;
-      }
-      const familyCondition = eveDeletionScope(ownerId, id);
-      const family = await tx
-        .select()
-        .from(eveConversation)
-        .where(familyCondition)
-        .orderBy(eveConversation.id);
-      // The app journal commits under this same owner lock before any native
-      // call. A creating/deleting row with no journal/binding can skip native cleanup,
-      // but remains deleting through resource cleanup. Dispatched uncertainty stays fenced.
-      const dispatched = await tx
-        .select({ branchId: eveDispatch.branchId })
-        .from(eveDispatch)
-        .where(
-          and(
-            eq(eveDispatch.ownerId, ownerId),
-            inArray(
-              eveDispatch.branchId,
-              family.map((row) => row.id)
-            )
-          )
-        );
-      const dispatchedIds = new Set(dispatched.map((row) => row.branchId));
-      const undispatched = new Set(
-        family
-          .filter(
-            (row) =>
-              ["creating", "deleting"].includes(row.state) &&
-              row.sessionId === null &&
-              !dispatchedIds.has(row.id)
-          )
-          .map((row) => row.id)
-      );
-      if (
-        family.some(
-          (row) =>
-            row.state === "uncertain" ||
-            (row.state === "creating" && !undispatched.has(row.id))
-        )
-      ) {
-        throw new CreationConflictError(
-          "Finish recovering conversation creation before deleting this conversation."
-        );
-      }
-      await chat.onFenceConversations(tx, ownerId, family);
-      // Document writers hold this same lock through their commit. Once the fence
-      // commits, later writers fail their bound-conversation check.
-      for (const row of family) {
-        // oxlint-disable-next-line eslint/no-await-in-loop -- Family deletion must acquire each eve-document advisory lock before changing bound rows to deleting; document writers hold these locks through commit.
-        await tx.execute(
-          sql`select pg_advisory_xact_lock(hashtextextended(${`eve-document:${row.id}`}, 0))`
-        );
-      }
-      const conversations = await tx
-        .update(eveConversation)
-        .set({ state: "deleting", visibility: "private" })
-        .where(
-          and(
-            familyCondition,
-            inArray(eveConversation.state, ["creating", "bound", "deleting"])
-          )
-        )
-        .returning({
-          id: eveConversation.id,
-          sessionId: eveConversation.sessionId,
-        });
-      return {
-        conversations: conversations
-          .filter((row) => !undispatched.has(row.id))
-          .toSorted((left, right) => left.id.localeCompare(right.id)),
-        rootId: id,
-      };
-    }
-  );
-
-const matchesEveFork = (
-  existing: Pick<
-    typeof eveConversation.$inferSelect,
-    | "parentBranchId"
-    | "forkTurnId"
-    | "forkMessageId"
-    | "forkCheckpointId"
-    | "forkKind"
-  >,
-  fork: EveForkInput | undefined,
-  forkKind: typeof eveConversation.$inferSelect.forkKind
-): boolean =>
-  existing.parentBranchId === (fork?.branchId ?? null) &&
-  existing.forkKind === forkKind &&
-  existing.forkMessageId === (fork?.beforeMessageId ?? null);
-
-type CreationTransaction = Parameters<
-  Parameters<typeof db.transaction>[typeof FIRST_PARAMETER_INDEX]
->[typeof FIRST_PARAMETER_INDEX];
-type CreationTransactionView = Readonly<
-  Pick<CreationTransaction, "select" | "execute" | "insert" | "update">
->;
-
-const bindConversationSession = async (
-  tx: CreationTransactionView,
-  ownerId: string,
-  reservationId: string,
-  sessionId: string
-): Promise<BoundConversation> => {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`eve-binding:${sessionId}`}, 0))`
-  );
-  const [sessionBinding] = await tx
-    .select({ id: eveConversation.id })
-    .from(eveConversation)
-    .where(eq(eveConversation.sessionId, sessionId));
-  if (hasQueryRow(sessionBinding) && sessionBinding.id !== reservationId) {
-    throw new EveSessionMappingError("binding_conflict");
-  }
-  const [bound] = await tx
-    .update(eveConversation)
-    .set({ initialRequest: null, sessionId, state: "bound" })
-    .where(
-      and(
-        eq(eveConversation.id, reservationId),
-        eq(eveConversation.ownerId, ownerId),
-        or(
-          and(
-            inArray(eveConversation.state, ["creating", "uncertain"]),
-            isNull(eveConversation.sessionId)
-          ),
-          and(
-            eq(eveConversation.state, "bound"),
-            eq(eveConversation.sessionId, sessionId)
-          )
-        )
-      )
-    )
-    .returning();
-  if (!isNonemptyString(bound?.sessionId)) {
-    const [existing] = await tx
-      .select()
-      .from(eveConversation)
-      .where(eq(eveConversation.id, reservationId));
-    if (!hasQueryRow(existing)) {
-      throw new EveSessionMappingError("identity_missing");
-    }
-    if (existing.ownerId !== ownerId) {
-      throw new EveSessionMappingError("owner_mismatch");
-    }
-    if (existing.state === "deleting" || existing.state === "deleted") {
-      throw new EveSessionMappingError("identity_deleted");
-    }
-    throw new EveSessionMappingError("binding_conflict");
-  }
-  await tx
-    .update(eveChat)
-    .set({
-      activeBranchId: sql`coalesce(${eveChat.activeBranchId}, ${bound.id}::uuid)`,
-      updatedAt: new Date(),
-    })
-    .where(and(eq(eveChat.id, bound.chatId), eq(eveChat.ownerId, ownerId)));
-  return { id: bound.id, sessionId: bound.sessionId };
-};
-
-const assertMatchingMessageCreation = (
-  existing: ConversationRow | undefined,
-  message: string,
-  initialModelId: string | undefined,
-  initialContentHash: string | undefined,
-  fork: ReadonlyNativeSurface<EveForkInput> | undefined,
-  forkKind: typeof eveConversation.$inferInsert.forkKind
-): ConversationRow => {
-  if (
-    existing === undefined ||
-    existing.creationKind !== "message" ||
-    existing.firstMessage !== message ||
-    existing.initialModelId !== (initialModelId ?? null) ||
-    existing.initialContentHash !== (initialContentHash ?? null) ||
-    !matchesEveFork(existing, fork, forkKind ?? null)
-  ) {
-    throw new CreationConflictError(
-      "This operation already has a different message, attachments, model, tool selection, or source conversation."
-    );
-  }
-  return existing;
-};
-
-/**
- * Reserves a conversation under the owner’s operation ID and binds it to a native session.
- * The reserved conversation ID is passed to the native creator as its idempotency key.
- * @param {string} ownerId - Owner creating the conversation.
- * @param {string} operationId - Stable owner-scoped operation ID used to find or reuse the conversation reservation.
- * @param {string} message - First user message and default conversation title.
- * @param {(id: string) => Promise<{ sessionId: string; deliveryId?: string }>} create - Native-session creator called with the reserved conversation ID as native idempotency key; its result is awaited before binding.
- * @param {string} [initialModelId] - Initial model to use for the conversation.
- * @param {unknown} [initialRequest] - Initial request metadata persisted with the conversation.
- * @param {string} [initialContentHash] - Hash used to identify the initial content.
- * @param {string} [initialTitle] - Initial title; defaults to the first message.
- * @param {EveForkInput} [fork] - Current completed source conversation to copy.
- * @param {typeof eveConversation.$inferInsert.forkKind} [forkKind] - Fork type for the new conversation.
- * @param {string[]} [fileKeys] - File keys attached to the initial message.
- * @returns {Promise<BoundConversation>} The bound conversation after native session creation succeeds.
- */
-const createEveConversation = async (
-  ownerId: string,
-  operationId: string,
-  message: string,
-  create: (id: string) => Promise<{ sessionId: string; deliveryId?: string }>,
-  {
-    initialModelId,
-    initialRequest,
-    initialContentHash,
-    initialTitle = message,
-    fork,
-    forkKind,
-    fileKeys = [],
-  }: ReadonlyNativeSurface<{
-    initialRequest?: unknown;
-    initialModelId?: string;
-    initialContentHash?: string;
-    initialTitle?: string;
-    fork?: EveForkInput;
-    forkKind?: typeof eveConversation.$inferInsert.forkKind;
-    fileKeys?: string[];
-  }> = {}
-): Promise<BoundConversation> => {
-  if (forkKind && !fork) {
-    throw new CreationConflictError(
-      "Fork intent requires a source conversation."
-    );
-  }
-  let [reservation] = await reserveEveConversation(
-    {
-      firstMessage: message,
-      creationKind: "message",
-      forkKind,
-      initialContentHash,
-      initialModelId,
-      initialRequest,
-      operationId,
-      ownerId,
-    },
-    initialTitle,
-    fork
-  );
-  if (!hasQueryRow(reservation)) {
-    const [existing] = await db
-      .select()
-      .from(eveConversation)
-      .where(
-        and(
-          eq(eveConversation.ownerId, ownerId),
-          eq(eveConversation.operationId, operationId)
-        )
-      );
-    if (hasQueryRow(existing)) {
-      assertCreationAvailable(existing);
-    }
-    const matching = assertMatchingMessageCreation(
-      existing,
-      message,
-      initialModelId,
-      initialContentHash,
-      fork,
-      forkKind
-    );
-    const binding = boundConversation(matching);
-    if (binding) {
-      const [receipt] = await db
-        .select({ sessionId: eveDispatch.sessionId })
-        .from(eveDispatch)
-        .where(
-          and(
-            eq(eveDispatch.ownerId, ownerId),
-            eq(eveDispatch.operationId, matching.id),
-            eq(eveDispatch.branchId, matching.id),
-            eq(eveDispatch.sessionId, binding.sessionId),
-            eq(eveDispatch.kind, "create")
-          )
-        );
-      if (!hasQueryRow(receipt)) {
-        throw new EveDispatchUnknownError();
-      }
-      return binding;
-    }
-    reservation = matching;
-  }
-  try {
-    // This idempotent initialization commits before dispatch and acquires its own
-    // document lock. Do not nest its connection inside the creation transaction.
-    if (fork) {
-      await initializeEveCurrentCopy(ownerId, reservation.id);
-    }
-    await referenceEveFiles(ownerId, reservation.id, fileKeys);
-    const dispatched = await dispatchEveOnce(
-      {
-        ownerId,
-        operationId: reservation.id,
-        branchId: reservation.id,
-        kind: "create",
-        intent: reservation.initialRequest ?? {
-          message,
-          initialModelId,
-          initialContentHash,
-          fork,
-          forkKind,
-        },
-      },
-      async (saveReceipt) =>
-        await db.transaction(async (tx: CreationTransactionView) => {
-          // The reservation is already committed so native hooks can find it.
-          // Transaction locks release on worker death; creating rows need no manual repair.
-          const [lock] = await tx
-            .select({
-              locked: sql<boolean>`pg_try_advisory_xact_lock(hashtextextended(${`eve-create:${reservation.id}`}, 0))`,
-            })
-            .from(eveConversation)
-            .where(eq(eveConversation.id, reservation.id));
-          if (!lock?.locked) {
-            throw new CreationConflictError(
-              "Creation is still in progress. Retry the same operation shortly.",
-              { code: "creation_in_progress" }
-            );
-          }
-          const [current] = await tx
-            .select()
-            .from(eveConversation)
-            .where(eq(eveConversation.id, reservation.id));
-          const binding = boundConversation(current);
-          if (binding) {
-            throw new EveDispatchUnknownError();
-          }
-          if (!(
-            hasQueryRow(current) &&
-            current.creationKind === "message" &&
-            (current.state === "creating" || current.state === "uncertain")
-          )) {
-            throw new CreationConflictError(
-              "This conversation can no longer be created."
-            );
-          }
-          const accepted = await create(reservation.id);
-          const bound = await bindConversationSession(
-            tx,
-            ownerId,
-            reservation.id,
-            accepted.sessionId
-          );
-          const receipt = {
-            sessionId: bound.sessionId,
-            deliveryId: accepted.deliveryId,
-          };
-          await saveReceipt(tx, receipt);
-          return receipt;
-        })
-    );
-    return { id: reservation.id, sessionId: dispatched.sessionId };
-  } catch (error) {
-    if (error instanceof CreationConflictError) {
-      throw error;
-    }
-    await markEveCreationFailure(reservation.id, error);
-    throw error;
-  }
-};
-
-const listEveOwnerBindings = async (
-  ownerId: string
-): Promise<
-  Pick<ConversationRow, "sessionId" | "state" | "usageStreamIndex">[]
-> =>
-  await db
-    .select({
-      sessionId: eveConversation.sessionId,
-      state: eveConversation.state,
-      usageStreamIndex: eveConversation.usageStreamIndex,
-    })
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.recoveryEnabled, true),
-        ne(eveConversation.state, "deleted")
-      )
-    );
 const updateEveConversationMetadata = async (
   ownerId: string,
   id: string,
@@ -990,10 +312,10 @@ const updateEveConversationMetadata = async (
   }>
 ): Promise<Pick<ConversationRow, "id"> | undefined> => {
   let titleStatus: "manual" | undefined;
-  if (isNonemptyString(updates.title)) {
+  if (isNonEmptyString(updates.title)) {
     titleStatus = "manual";
   }
-  const [row] = await db
+  const [row] = await getDb()
     .update(eveChat)
     .set({
       isPinned: updates.isPinned,
@@ -1016,27 +338,6 @@ const updateEveConversationMetadata = async (
   return row;
 };
 
-const recordEveConversationActivity = async (
-  ownerId: string,
-  sessionId: string,
-  at: ReadonlyNativeSurface<Date>
-): Promise<void> => {
-  await db
-    .update(eveChat)
-    .set({ updatedAt: at })
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.sessionId, sessionId),
-        eq(eveChat.id, eveConversation.chatId),
-        eq(eveChat.ownerId, ownerId),
-        visibleConversation,
-        lt(eveChat.updatedAt, at)
-      )
-    );
-};
-
 const listEveConversationBranches = async (
   ownerId: string,
   branchId: string
@@ -1046,7 +347,7 @@ const listEveConversationBranches = async (
     return undefined;
   }
   const rootId = conversation.rootBranchId ?? conversation.id;
-  const branches = await db
+  const branches = await getDb()
     .select({
       createdAt: eveConversation.createdAt,
       firstMessage: eveConversation.firstMessage,
@@ -1080,109 +381,11 @@ const listEveConversationBranches = async (
   };
 };
 
-/**
- * Internal cleanup only; does not grant browser or conversation access.
- * @param {string} ownerId - Owner whose deleting session mapping is inspected.
- * @param {string} sessionId - Native session being removed by internal cleanup.
- * @returns {Promise<Pick<ConversationRow, "id"> | null>} The deleting conversation identity, or null when no owned deleting mapping exists.
- */
-const getDeletingEveConversationForSession = async (
-  ownerId: string,
-  sessionId: string
-): Promise<Pick<ConversationRow, "id"> | null> => {
-  const [row] = await db
-    .select({ id: eveConversation.id })
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.sessionId, sessionId),
-        eq(eveConversation.state, "deleting")
-      )
-    )
-    .limit(SINGLE_MATCH_LIMIT);
-  return row ?? null;
-};
-
-/**
- * Only interrupted message commands are replayable here; copies and deletion have separate journals.
- * @param {string} ownerId - Owner whose creating and uncertain message commands need recovery.
- * @returns {Promise<ConversationRow[]>} Durable message reservations eligible for replay; copies and deletion are excluded.
- */
-const listPendingEveCreations = async (
-  ownerId: string
-): Promise<ConversationRow[]> =>
-  await db
-    .select()
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.creationKind, "message"),
-        eq(eveConversation.recoveryEnabled, true),
-        or(
-          eq(eveConversation.state, "creating"),
-          eq(eveConversation.state, "uncertain")
-        )
-      )
-    );
-
-/** Bind the native first-turn delivery and its exact create journal atomically. */
-const bindAcceptedEveCreation = async (
-  ownerId: string,
-  reservationId: string,
-  sessionId: string,
-  deliveryId: string
-): Promise<BoundConversation> =>
-  await db.transaction(async (tx: CreationTransactionView) => {
-    const bound = await bindConversationSession(
-      tx,
-      ownerId,
-      reservationId,
-      sessionId
-    );
-    const [journal] = await tx
-      .update(eveDispatch)
-      .set({ deliveryId, sessionId })
-      .where(
-        and(
-          eq(eveDispatch.ownerId, ownerId),
-          eq(eveDispatch.operationId, reservationId),
-          eq(eveDispatch.branchId, reservationId),
-          eq(eveDispatch.kind, "create"),
-          or(
-            isNull(eveDispatch.sessionId),
-            eq(eveDispatch.sessionId, sessionId)
-          ),
-          or(
-            isNull(eveDispatch.deliveryId),
-            eq(eveDispatch.deliveryId, deliveryId)
-          )
-        )
-      )
-      .returning();
-    if (!hasQueryRow(journal)) {
-      throw new EveSessionMappingError("binding_conflict");
-    }
-    return bound;
-  });
-
 export {
-  beginEveConversationDeletion,
-  bindAcceptedEveCreation,
-  createEveConversation,
-  getBoundEveConversationForSession,
-  getDeletingEveConversationForSession,
   getEveChatIdentity,
   getEveChatPageConversation,
   getEveConversation,
-  getEveCreation,
   listEveConversationBranches,
   listEveConversations,
-  listEveOwnerBindings,
-  listPendingEveCreations,
-  ownsEveSession,
-  readEveSessionMapping,
-  recordEveConversationActivity,
   updateEveConversationMetadata,
 };

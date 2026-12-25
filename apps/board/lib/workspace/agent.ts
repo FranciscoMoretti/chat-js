@@ -2,7 +2,7 @@ import { accessEnvSchema, accessPolicy } from "../app-access";
 import { restrictedAccess } from "../access-config";
 import { eq } from "drizzle-orm";
 import type { MessageView } from "@vercel/board";
-import { db } from "../db/client";
+import { getDb } from "../db/client";
 import { user } from "../db/auth-schema";
 import { dispatchBoardWake } from "../dispatch-wake";
 import { deliverWake } from "../board/wake";
@@ -10,7 +10,8 @@ import { wakeScope } from "../board/service";
 import { NAME } from "../board/identity";
 import { mentionsAgent } from "../board/mentions";
 import type { BoardAccess } from "./access";
-import { boardPrincipal, memberActor } from "./board";
+import { withMembershipLock } from "./membership-lock";
+import { boardPrincipal, memberActor, profileRequest } from "./board";
 import { readBoardThread } from "./thread";
 import { legacyId, emailKey } from "./policy";
 import { workspaceFor } from "./membership";
@@ -35,7 +36,7 @@ export const currentDestination = async ({
   if (workspace === legacyId) {
     throw new Error("Invalid destination");
   }
-  const rows = await db.select().from(user).where(eq(user.id, userId));
+  const rows = await getDb().select().from(user).where(eq(user.id, userId));
   const account = rows.at(0);
   const active =
     account && appAccess.allows(account)
@@ -46,6 +47,37 @@ export const currentDestination = async ({
   }
   return emailKey(account.email);
 };
+
+export const workspaceReply =
+  (destination: Destination) =>
+  async (thread: string, message: { id: string; text: string }) => {
+    const email = await currentDestination(destination);
+    // Serialize each part with removal, including retries, without holding
+    // a database connection during model execution.
+    await withMembershipLock(destination.workspace, email, async () => {
+      const result = await profileRequest(
+        destination.workspace,
+        { handle: "agent" },
+        "/messages",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ...message, re: thread, noSync: true }),
+        },
+        async () => {
+          if ((await currentDestination(destination)) !== email) {
+            throw new Error("Workspace account changed.");
+          }
+          return null;
+        }
+      );
+      if (!result.ok) {
+        throw Object.assign(new Error("Board answer failed"), {
+          status: result.status,
+        });
+      }
+    });
+  };
 
 // No global watcher for private workspaces. Dispatch only after the SDK
 // accepted this member's own explicit mention, using server-read context.
@@ -78,7 +110,7 @@ export const requestAnswer = async (
   }));
   const destination = { workspace, userId: member.user.id };
   const dispatch = dispatchBoardWake(
-    () => db.$client,
+    () => getDb().$client,
     scopeFor(workspace),
     async (message, signal) => {
       if (await member.revalidate()) {

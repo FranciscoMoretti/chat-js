@@ -1,6 +1,6 @@
 import { assetDataUri } from "../../registry/src/tools/_shared/visual-fonts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Plugins, definePlugin, slot } from "@/chatjs/core/ui/slots";
+import { Plugins, slot } from "@/chatjs/core/ui/slots";
 import { MessageResponses } from "@/integrations/chat/slots";
 import type { UiPlugin } from "@/chatjs/core/ui/slots";
 import { expect, onTestFinished, test, vi } from "vitest";
@@ -12,6 +12,7 @@ import {
   connectorTranscripts,
   generatedImageTranscripts,
   publishedFileTranscripts,
+  reportTrpc,
   researchFileTranscripts,
   nativeFileTranscripts,
   generatedVideoTranscripts,
@@ -43,7 +44,7 @@ const without = (...ids: string[]) => {
   selectPlugins(selection.filter((plugin) => !ids.includes(plugin.id)));
 };
 
-const responseDetails = definePlugin({
+const responseDetails = {
   id: "fixture-responses",
   slots: [
     slot(
@@ -60,7 +61,7 @@ const responseDetails = definePlugin({
       )
     ),
   ],
-});
+};
 
 test("two providers of the same Markdown renderer fail with both plugin names", () => {
   const math = selection.find(
@@ -206,7 +207,7 @@ for (const media of ["image", "video"]) {
               : generatedVideoTranscripts(
                   await assetDataUri(
                     new URL(
-                      "../../registry/src/tools/generate-video/fixtures/blue.mp4",
+                      "../../registry/src/tools/generate-video/src/fixtures/blue.mp4",
                       import.meta.url
                     ).href,
                     "video/mp4"
@@ -325,11 +326,11 @@ test("native research report is downloadable without a document editor", async (
       params: { chatId: invoicesConversation.chatId },
       server: { conversation: invoicesConversation, conversations: history },
       transcripts: researchFileTranscripts,
-      trpc: invoicesTrpc,
+      trpc: reportTrpc,
     }
   );
   await expect
-    .element(page.getByRole("button", { name: "Download Research report.md" }))
+    .element(page.getByRole("button", { name: "Download report.md" }))
     .toBeVisible();
   await expect.element(page.getByTestId("artifact")).not.toBeInTheDocument();
   await page.screenshot({ path: "__screenshots__/research-file.png" });

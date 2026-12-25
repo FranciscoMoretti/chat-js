@@ -1,21 +1,13 @@
+import { accountTurn } from "./model-accounting";
+import { textModel } from "../../tests/helpers/text-model";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { generateEveFollowupSuggestions } from "@/chatjs/plugins/followup-suggestions/generate-suggestions";
 
-const model = new MockLanguageModelV4({
-  doGenerate: vi.fn().mockResolvedValue({
-    content: [{ text: "This is not valid JSON", type: "text" }],
-    finishReason: { raw: "stop", unified: "stop" },
-    providerMetadata: {
-      gateway: { cost: "0.00001", generationId: "paid-invalid-output" },
-    },
-    usage: {
-      inputTokens: { cacheRead: 0, cacheWrite: 0, noCache: 20, total: 20 },
-      outputTokens: { reasoning: 0, text: 10, total: 10 },
-    },
-    warnings: [],
-  }),
+const model = textModel("This is not valid JSON", {
+  cost: "0.00001",
+  generationId: "paid-invalid-output",
 });
 const mocks = vi.hoisted(() => ({
   resolveEveModel: vi.fn(),
@@ -40,10 +32,11 @@ vi.mock("../db/eve-model-ledger", () => ({
     finish: mocks.finish,
   },
 }));
-vi.mock("../db/eve-subagents", () => ({ registerEveSubagent: vi.fn() }));
-vi.mock("./conversation-scope", () => ({
-  resolveEveConversationScope: vi.fn(),
-}));
+vi.mock("./conversation-scope", () => {
+  throw new Error(
+    "Metering an existing turn must not load conversation binding."
+  );
+});
 vi.mock("./model-selection", () => ({
   resolveEveModel: mocks.resolveEveModel,
 }));
@@ -67,15 +60,33 @@ vi.mock("../agent-config", () => ({
   },
 }));
 
+const completion = (principalId: string) => {
+  const turn = accountTurn(
+    {
+      id: "session",
+      parent: undefined,
+      auth: {
+        initiator: {
+          principalId,
+          principalType: "user",
+          authenticator: "chatjs-gateway",
+          attributes: {},
+        },
+        current: null,
+      },
+    },
+    "turn"
+  );
+  if (!turn) {
+    throw new Error("Expected an account turn");
+  }
+  return { ...turn, eventId: "completion" };
+};
+
 it("the real AI SDK delivers usage before rejecting invalid structured suggestions", async () => {
   await generateEveFollowupSuggestions(
     { assistant: "Because.", user: "Why?" },
-    {
-      ownerId: "owner",
-      sessionId: "session",
-      turnId: "turn",
-      eventId: "completion",
-    }
+    completion("owner")
   );
   expect(mocks.begin).toHaveBeenCalledOnce();
   expect(mocks.finish).toHaveBeenCalledWith(
@@ -102,12 +113,7 @@ it("refuses an unauthorized follow-up without generating or recording an attempt
   mocks.authorize.mockRejectedValueOnce(new Error("owner mismatch"));
   await generateEveFollowupSuggestions(
     { assistant: "Because.", user: "Why?" },
-    {
-      ownerId: "other",
-      sessionId: "session",
-      turnId: "turn",
-      eventId: "completion",
-    }
+    completion("other")
   );
   expect(mocks.authorize).toHaveBeenCalledOnce();
   expect(unauthorized.doGenerateCalls).toHaveLength(0);
@@ -126,16 +132,20 @@ it("leaves a rejected provider attempt unpriced without retrying or inventing a 
   });
   await generateEveFollowupSuggestions(
     { assistant: "Because.", user: "Why?" },
-    {
-      ownerId: "owner",
-      sessionId: "session",
-      turnId: "turn",
-      eventId: "completion",
-    }
+    completion("owner")
   );
   expect(mocks.begin).toHaveBeenCalledOnce();
   expect(mocks.finish).not.toHaveBeenCalled();
   expect(failedModel.doGenerateCalls).toHaveLength(1);
+  expect(mocks.logError).toHaveBeenCalledWith(
+    {
+      eventId: "completion",
+      sessionId: "session",
+      turnId: "turn",
+      errorType: "Error",
+    },
+    "Follow-up generation or storage failed"
+  );
 });
 
 it("returns valid suggestions despite a failed receipt write", async () => {
@@ -145,17 +155,8 @@ it("returns valid suggestions despite a failed receipt write", async () => {
     "Why does that happen?",
     "Can you explain more?",
   ];
-  const successfulModel = new MockLanguageModelV4({
-    doGenerate: vi.fn().mockResolvedValue({
-      content: [{ text: JSON.stringify({ suggestions }), type: "text" }],
-      finishReason: { raw: "stop", unified: "stop" },
-      providerMetadata: { gateway: { cost: "0.001" } },
-      usage: {
-        inputTokens: { total: 1, noCache: 1 },
-        outputTokens: { total: 1, text: 1 },
-      },
-      warnings: [],
-    }),
+  const successfulModel = textModel(JSON.stringify({ suggestions }), {
+    cost: "0.001",
   });
   mocks.resolveEveModel.mockResolvedValue({
     model: successfulModel,
@@ -163,12 +164,7 @@ it("returns valid suggestions despite a failed receipt write", async () => {
   });
   await generateEveFollowupSuggestions(
     { assistant: "Because.", user: "Why?" },
-    {
-      ownerId: "owner",
-      sessionId: "session",
-      turnId: "turn",
-      eventId: "completion",
-    }
+    completion("owner")
   );
   expect(mocks.finishSuggestions).toHaveBeenCalledWith(
     "owner",
@@ -187,4 +183,24 @@ it("returns valid suggestions despite a failed receipt write", async () => {
     }),
     "Eve accounting requires review"
   );
+});
+
+it("does not bind paid suggestions to a service, guest or changed account", () => {
+  const owner = {
+    principalId: "owner",
+    principalType: "user",
+    attributes: {},
+    authenticator: "chatjs-gateway",
+  } as const;
+  const root = { id: "session", parent: undefined };
+  for (const auth of [
+    {
+      initiator: { ...owner, principalType: "service" as const },
+      current: null,
+    },
+    { initiator: { ...owner, authenticator: "guest" }, current: null },
+    { initiator: owner, current: { ...owner, principalId: "other" } },
+  ]) {
+    expect(accountTurn({ ...root, auth }, "turn")).toBeNull();
+  }
 });

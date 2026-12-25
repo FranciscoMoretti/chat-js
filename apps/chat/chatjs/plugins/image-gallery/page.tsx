@@ -8,11 +8,11 @@ import { listImages } from "./queries";
 
 interface GalleryPageProps {
   readonly searchParams: Promise<{
-    readonly before?: string;
-    readonly sort?: string;
-    readonly filter?: string;
-    readonly format?: string;
-    readonly group?: string;
+    readonly before?: string | string[];
+    readonly sort?: string | string[];
+    readonly filter?: string | string[];
+    readonly format?: string | string[];
+    readonly group?: string | string[];
   }>;
 }
 
@@ -22,7 +22,6 @@ const Library = async ({ searchParams }: GalleryPageProps) => {
     redirect("/login");
   }
   const params = await searchParams;
-  const cursor = Number(params.before);
   const order = params.sort === "oldest" ? "oldest" : "newest";
   const favorites = params.filter === "favorites";
   const format =
@@ -31,7 +30,7 @@ const Library = async ({ searchParams }: GalleryPageProps) => {
       : "all";
   const group = params.group === "conversation" ? "conversation" : "date";
   const page = await listImages(userId, {
-    cursor: Number.isSafeInteger(cursor) && cursor > 0 ? cursor : undefined,
+    cursor: typeof params.before === "string" ? params.before : undefined,
     order,
     favorites,
     format,
