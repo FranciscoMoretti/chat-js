@@ -4,6 +4,13 @@
     "types": ["node", "next", "bun"],
     "allowImportingTsExtensions": true,
     "paths": {
+      "@/agent/lib/board": ["../../apps/board/agent/lib/board.ts"],
+      "@/agent/lib/publish-answer": [
+        "../../apps/board/agent/lib/publish-answer.ts"
+      ],
+      "@/chatjs/plugins/research-reports/read-report": [
+        "./src/plugins/research-reports/src/read-report.ts"
+      ],
       "@/integrations/board/slots": [
         "../../apps/board/integrations/board/slots.tsx"
       ],

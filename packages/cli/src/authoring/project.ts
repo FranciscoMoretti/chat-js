@@ -54,9 +54,9 @@ export const buildRegistry = async (root: string) => {
   diagnostics(ts.getPreEmitDiagnostics(program));
   const groups = await Promise.all(entries.map(loadItems));
   const declarations = groups.flat();
-  const items = declarations.flatMap(({ item, sources, files }) => {
+  const items = declarations.flatMap(({ item, sources }) => {
     const compiled = compileItem(item, sources);
-    const native = nativeRegistryItem(compiled, files);
+    const native = nativeRegistryItem(compiled, sources);
     return native
       ? [compiled, { ...native, name: `${native.name}-eve` }]
       : [compiled];

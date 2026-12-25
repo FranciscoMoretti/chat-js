@@ -1,6 +1,6 @@
 # Chat application
 
-- Use Bun. Run `bun run test:types`, `bun run lint` and `bun run test:unit` after changing source.
+- Use Bun. Run `bun run test:types` and `bun run lint` after changing source.
 - Edit routes in `app/`, the web configuration in `app.config.ts` and the EVE agent in `agent/` and `agent.config.ts`. Keep credentials in the local environment.
 - Use Server Components for data loading and Client Components for interaction. Reuse `components/ui/` and keep sidebar, composer and message slots available for plugins.
 - Keep `chatjs.app` in `package.json`. Customize application mounts in `integrations/`. Preserve the typed mounts and their documented imports when reorganizing layouts.

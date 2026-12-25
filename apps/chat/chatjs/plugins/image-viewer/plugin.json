@@ -6,7 +6,6 @@
   "requiresCapabilities": ["file-viewer-actions"],
   "files": [
     "chatjs/plugins/image-viewer/app-ui.ts",
-    "chatjs/plugins/image-viewer/image-modal.tsx",
     "chatjs/plugins/image-viewer/viewer-action.tsx"
   ]
 }

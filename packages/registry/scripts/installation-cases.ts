@@ -31,6 +31,10 @@ const channels = new Map<string, string[]>();
 export const chatPlugins = plugins.filter(
   (plugin) => pluginIssue(applications.chat, plugin) === undefined
 );
+export const nativePrerequisites = (ids: readonly string[]) =>
+  chatPlugins.flatMap(({ id, nativeTool }) =>
+    ids.includes(id) && nativeTool ? [nativeTool.source] : []
+  );
 for (const plugin of chatPlugins) {
   const points = [
     ...((plugin.databaseSchemas?.length ?? 0) > 0 ? ["databaseSchemas"] : []),
@@ -60,7 +64,12 @@ for (const [channel, ids] of channels) {
   seen.add(key);
   combinationCases.push({
     name: `shared ${channel}`,
-    selection: { ...demoInstallation, tools: [], plugins: selected },
+    selection: {
+      ...demoInstallation,
+      tools: [],
+      plugins: selected,
+      eve: nativePrerequisites(selected),
+    },
   });
 }
 combinationCases.push({

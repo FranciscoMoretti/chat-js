@@ -219,14 +219,14 @@ for (const width of [1440, 845, 390]) {
     await page.getByRole("button", { name: "Back to Agent" }).click();
     await jumpToCategory(page, width, "Tools", "tool");
     const attachment = catalog.getByRole("checkbox", {
-      name: "Attach Workspace File",
+      name: "Attach workspace file",
       exact: true,
     });
     await expect(
       page.getByLabel("Source: ChatJS", { exact: true })
     ).toHaveCount(0);
     await catalog
-      .getByRole("button", { name: "About Attach Workspace File" })
+      .getByRole("button", { name: "About Attach workspace file" })
       .click();
     const attachmentDetails = page.getByRole("dialog");
     await expect(attachmentDetails).toHaveCSS("animation-name", "none");
@@ -319,7 +319,10 @@ for (const width of [1440, 845, 390]) {
     await uiVerify.snapshot("external registry source");
     const search = page.getByLabel("Research search provider", { exact: true });
     await page
-      .getByRole("checkbox", { name: "Deep Research", exact: true })
+      .getByRole("checkbox", {
+        name: "Deep Research (@chatjs/deep-research)",
+        exact: true,
+      })
       .check();
     await expect(search).toHaveCount(0);
     await page
@@ -334,13 +337,16 @@ for (const width of [1440, 845, 390]) {
     await uiVerify.snapshot("native research capability");
     await page.keyboard.press("Escape");
     await expect(
-      page.getByRole("checkbox", { name: "Attach Workspace File", exact: true })
+      page.getByRole("checkbox", { name: "Attach workspace file", exact: true })
     ).toBeEnabled();
     await expect(
       page.getByRole("checkbox", { name: "Text Documents", exact: true })
     ).toHaveCount(0);
     await page
-      .getByRole("checkbox", { name: "Deep Research", exact: true })
+      .getByRole("checkbox", {
+        name: "Deep Research (@chatjs/deep-research)",
+        exact: true,
+      })
       .uncheck();
     await page.getByRole("tab", { name: "Setup", exact: true }).click();
     const environment = page.getByRole("region", {
@@ -686,7 +692,7 @@ for (const width of [1440, 845, 390]) {
       exact: true,
     });
     const research = extensions.getByRole("checkbox", {
-      name: "Deep Research",
+      name: "Deep Research (@chatjs/deep-research)",
       exact: true,
     });
     await expect(
@@ -700,13 +706,16 @@ for (const width of [1440, 845, 390]) {
       extensions.getByLabel("Research search provider", { exact: true })
     ).toHaveCount(0);
     await expect(
-      page.getByRole("checkbox", { name: "Deep Research", exact: true })
+      page.getByRole("checkbox", {
+        name: "Deep Research (@chatjs/deep-research)",
+        exact: true,
+      })
     ).toHaveCount(1);
     await expect(
       page.getByRole("checkbox", { name: "Text Documents", exact: true })
     ).toHaveCount(0);
     await expect(
-      page.getByRole("checkbox", { name: "Attach Workspace File", exact: true })
+      page.getByRole("checkbox", { name: "Attach workspace file", exact: true })
     ).not.toBeChecked();
     await jumpToCategory(page, width, "Extensions", "extension");
     await uiVerify.snapshot("research extension with native registry items");
@@ -725,7 +734,7 @@ for (const width of [1440, 845, 390]) {
     await research.uncheck();
     await expect(research).not.toBeChecked();
     await expect(
-      page.getByRole("checkbox", { name: "Attach Workspace File", exact: true })
+      page.getByRole("checkbox", { name: "Attach workspace file", exact: true })
     ).not.toBeChecked();
   });
 }
@@ -765,7 +774,10 @@ test("an imported native research selection remains one Extension choice", async
   await page.getByRole("tab", { name: "Agent", exact: true }).click();
   await research.click();
   await expect(
-    page.getByRole("checkbox", { name: "Deep Research", exact: true })
+    page.getByRole("checkbox", {
+      name: "Deep Research (@chatjs/deep-research)",
+      exact: true,
+    })
   ).not.toBeChecked();
 });
 
@@ -1193,7 +1205,10 @@ test("Portable presets replace only their own items and remain editable", async 
   await expect(toggle("tool/web_fetch")).toBeChecked();
   await expect(toggle("tool/bash")).not.toBeChecked();
   await expect(
-    page.getByRole("checkbox", { name: "Deep Research", exact: true })
+    page.getByRole("checkbox", {
+      name: "Deep Research (@chatjs/deep-research)",
+      exact: true,
+    })
   ).not.toBeChecked();
   await page.getByRole("tab", { name: "Setup", exact: true }).click();
   await page.getByRole("button", { name: "Requirements" }).click();

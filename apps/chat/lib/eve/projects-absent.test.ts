@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 
 vi.mock("@/chatjs/generated/installed", () => ({
+  nativeToolControls: [],
   hasProjectSelection: false,
 }));
 const { createConversationInput } = await import("../conversations/contracts");

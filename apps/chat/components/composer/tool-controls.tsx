@@ -76,31 +76,14 @@ const ToolControl = ({
   );
 };
 
-const ResearchControl = (props: ComposerControlProps): React.JSX.Element => (
-  <ToolControl {...props} tool="deepResearch" />
-);
-
-const ImageControl = (props: ComposerControlProps): React.JSX.Element => (
-  <ToolControl {...props} tool="generateImage" />
-);
-
-const VideoControl = (props: ComposerControlProps): React.JSX.Element => (
-  <ToolControl {...props} tool="generateVideo" />
-);
-
-ResearchControl.isAvailable = (
-  _mobile: boolean,
-  available = installedToolNames
-): boolean => available.has("deepResearch");
-
-ImageControl.isAvailable = (
-  _mobile: boolean,
-  available = installedToolNames
-): boolean => available.has("generateImage");
-
-VideoControl.isAvailable = (
-  _mobile: boolean,
-  available = installedToolNames
-): boolean => available.has("generateVideo");
-
-export { ImageControl, ResearchControl, ToolControl, VideoControl };
+export const toolControl = (tool: UiToolName) => {
+  const Control = (props: ComposerControlProps): React.JSX.Element => (
+    <ToolControl {...props} tool={tool} />
+  );
+  Control.isAvailable = (
+    _mobile: boolean,
+    available = installedToolNames
+  ): boolean => available.has(tool);
+  return Control;
+};
+export { ToolControl };

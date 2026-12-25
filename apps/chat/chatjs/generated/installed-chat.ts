@@ -7,14 +7,14 @@ import imageGalleryChat from "@/chatjs/plugins/image-gallery/conversation/lifecy
 import parallelResponsesChat from "@/chatjs/plugins/parallel-responses/conversation/lifecycle";
 import searchChat from "@/chatjs/plugins/search/conversation/lifecycle";
 import sharingChat from "@/chatjs/plugins/sharing/conversation/lifecycle";
-import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
-export const installedChat: readonly ChatServerIntegration[] = [
+import type { ChatRegistration } from "@/chatjs/core/chat/contracts";
+export const installedChat: readonly ChatRegistration[] = [
   ...installedProjects,
-  aiTitlesChat,
-  feedbackChat,
-  followupSuggestionsChat,
-  imageGalleryChat,
-  parallelResponsesChat,
-  searchChat,
-  sharingChat,
+  { pluginId: "ai-titles", contribution: aiTitlesChat },
+  { pluginId: "feedback", contribution: feedbackChat },
+  { pluginId: "followup-suggestions", contribution: followupSuggestionsChat },
+  { pluginId: "image-gallery", contribution: imageGalleryChat },
+  { pluginId: "parallel-responses", contribution: parallelResponsesChat },
+  { pluginId: "search", contribution: searchChat },
+  { pluginId: "sharing", contribution: sharingChat },
 ];

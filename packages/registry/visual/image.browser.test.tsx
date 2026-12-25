@@ -5,7 +5,7 @@ import { page } from "vitest/browser";
 import { Favicon } from "@/chatjs/plugins/mcp/ui/favicon";
 import { AttachmentCard } from "@/components/attachment-card";
 import { GenerateImageRenderer } from "../src/tools/generate-image/src/renderer";
-import { ImageModal } from "../src/plugins/image-viewer/src/image-modal";
+import { ImageModal } from "../src/shared/artifacts/image-modal";
 import imageViewerClient from "../src/plugins/image-viewer/src/app-ui";
 import { Plugins } from "@/chatjs/core/ui/slots";
 import { createRoot } from "react-dom/client";

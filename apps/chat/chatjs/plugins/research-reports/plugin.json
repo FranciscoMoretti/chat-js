@@ -1,0 +1,23 @@
+{
+  "contractVersion": 4,
+  "id": "research-reports",
+  "kind": "plugin",
+  "requiresApp": "chat",
+  "files": [
+    "agent/hooks/reports.ts",
+    "chatjs/plugins/research-reports/delivery.ts",
+    "chatjs/plugins/research-reports/hook.ts",
+    "chatjs/plugins/research-reports/progress-panel.tsx",
+    "chatjs/plugins/research-reports/progress.tsx",
+    "chatjs/plugins/research-reports/renderer.tsx",
+    "chatjs/plugins/research-reports/report-file.tsx",
+    "chatjs/plugins/research-reports/research-updates-schema.ts",
+    "chatjs/plugins/research-reports/router.ts",
+    "chatjs/plugins/research-reports/schemas.ts",
+    "chatjs/plugins/research-reports/task.tsx",
+    "chatjs/plugins/research-reports/tasks.tsx",
+    "chatjs/plugins/research-reports/tool-ui.ts",
+    "chatjs/plugins/research-reports/publication.ts"
+  ],
+  "nativeTool": { "name": "deepResearch", "source": "@chatjs/deep-research" }
+}

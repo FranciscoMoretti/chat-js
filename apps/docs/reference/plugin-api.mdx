@@ -32,6 +32,7 @@ The authentication form and sign-out handler share one owner. `chat-js sync` war
 
 | Entry point | Export | Scope | Composition | Purpose |
 | --- | --- | --- | --- | --- |
+| `tool-ui.ts` | `default` | Web | contribute | Renderer and composer for a declared native EVE tool |
 | `app-ui.ts` | `default` | Web | contribute | Typed app slots |
 | `conversation/projects.ts` | `default` | Chat | provide | Project membership and history (`ProjectSelection`) |
 | `conversation/lifecycle.ts` | `default` | Chat | contribute | Callbacks, predicates and ownership claims (`ChatServerIntegration`) |
@@ -70,6 +71,12 @@ export default createTRPCRouter({
 });
 ```
 
+### Markdown providers
+
+When your `app-ui.ts` supplies a [Streamdown renderer](/core/syntax-highlighting), declare its keys in the plugin definition. For example, a math provider uses `requiresCapabilities: ["markdown"]` and `streamdown: ["math"]`. The capability checks that the starter supports Markdown. The second field tells Create and the CLI which renderer the plugin supplies.
+
+Each of `math` and `mermaid` accepts one provider. You can install one of each or provide both from one plugin. If two plugins declare the same key, choose one before installing. These declarations are optional. The app also checks the actual providers at runtime, including dynamic contributions that installation cannot detect. Removing a provider leaves the other renderer and ordinary Markdown available.
+
 ## Customizing an installed app
 
 A customized app can accept new plugins as long as it preserves the contracts those plugins use.
@@ -86,9 +93,31 @@ Applications own their UI and server operations. A plugin declares what it contr
 
 Run `chat-js sync` after editing plugin entries. It regenerates registrations in `chatjs/generated`. Keep customizations in authored files. To rename a documented module, update every consumer, including the import used by any future installation.
 
+## Native tool UI
+
+Use `nativeTool: { source: "@studio/weather", name: "weather" }` on a plugin that needs a separately selected EVE tool. The source identifies the EVE item. The name identifies the tool in `agent/tools/weather.ts`. Neither field installs the worker or grants access to session data.
+
+To add a renderer, default-export one contribution from `tool-ui.ts`. The renderer uses [validated input and output](/reference/tool-runtime). Chat uses the composer display in its tool menu.
+
+```ts
+import { Cloud } from "lucide-react";
+import { WeatherRenderer } from "./renderer";
+
+export default {
+  renderer: WeatherRenderer,
+  composer: { icon: Cloud, name: "Weather", shortName: "Weather" },
+};
+```
+
+Only one plugin may own a tool's UI. Resolve conflicting registrations explicitly. Keep the worker implementation outside the plugin. Removing the plugin removes the controls and leaves EVE in charge of the workflow. Validate saved output before rendering. Check mutable permissions on each read and write.
+
 ## Storage and installation
 
 Use `registryDependencies` for registry items to install, including a specific URL for an external dependency. Use `requiresPlugins` for plugin IDs that must be present after installation. An ID alone never selects a registry or downloads a plugin. For example, `@chatjs/search` as a dependency installs the Search implementation for the selected starter.
+
+Use `dependencies` for npm packages. Use `requiresApp` or `requiresCapabilities` for the mounts a starter supports. A tool's `requiresTools` checks registered behavior. The presence of an exclusive entry such as `billing.ts` selects its provider. Installing a provider cannot add a missing host mount.
+
+Review `chat-js add <item> --dry-run` for dependency paths and slot owners. Use `chat-js status` for installed files, edits and registrations, and `chat-js remove <plugin> --dry-run` for retained files. Installation, credentials and permission to act are separate checks.
 
 Declare plugin schema paths in `databaseSchemas`. Drizzle composes installed schemas through `installed-database.ts`. Keep table names and migration history when extracting an existing capability. Adding or syncing a plugin generates registrations but does not apply migrations.
 

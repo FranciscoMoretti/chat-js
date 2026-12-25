@@ -27,7 +27,7 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 | `@/lib/conversations/shared-transcript` | Chat | `readSharedTranscript` |
 | `@/lib/db/branch-visibility` | Chat | `getBranchVisibility`, `setBranchVisibility`, `publicBranchFilter` |
 | `@/lib/db/conversation-history` | Chat | `listConversationHistory` |
-| `@/lib/db/owned-branches` | Chat | `ownedBranches`, `withOwnedBranch`, `retiredBranches`, `withConversationWrite` |
+| `@/lib/db/owned-branches` | Chat | `ownedBranches`, `getOwnedBranchSession`, `withOwnedBranch`, `retiredBranches`, `withConversationWrite` |
 | `@/lib/db/owned-chats` | Chat | `ownedChatForRoute`, `ownedChats`, `ownedChatBranches` |
 | `@/lib/db/update-owned-chat` | Chat | `updateOwnedChat` |
 
@@ -48,9 +48,7 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 | `@/components/chat/model-catalog` | Chat | `useChatModels` |
 | `@/components/chat/model-preference` | Chat | `useDefaultModel` |
 | `@/lib/config-models` | Chat and Board | `imageModelSchema`, `languageModelSchema`, `modelRoles`, `videoModelSchema` |
-| `@/lib/eve/model-accounting` | Chat | `resolveMeteredModel` |
-| `@/lib/eve/model-ledger` | Chat | `ModelCallScope` |
-| `@/lib/eve/model-selection` | Chat | `resolveAuxiliaryModel`, `resolveEveModel`, `loadEveModelDefinition` |
+| `@/lib/eve/model-selection` | Chat | `resolveEveModel`, `loadEveModelDefinition` |
 
 ## Files and attachments
 
@@ -67,7 +65,7 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 | `@/lib/eve/account-branch` | Chat | `resolveAccountBranch` |
 | `@/lib/eve/local-deletion-available` | Chat | `localCleanupAvailable` |
 | `@/lib/eve/readiness` | Chat | `assertAgentConfigured` |
-| `@/lib/eve/session-identity` | Chat | `isAccountSession` |
+| `@/lib/eve/session-identity` | Chat | `isAccountSession`, `currentAccountOwner`, `accountTurn` |
 | `@/lib/eve/tool-image-context` | Chat tools | `readToolImages` |
 | `@/lib/eve/tool-model-output` | Chat tools | `toolResultToModelOutput` |
 | `@/lib/eve/tool-usage` | Chat tools | `executeWithToolUsage` |
@@ -81,11 +79,13 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 
 ## Board server access
 
-| Import from              | Starter | Named exports     |
-| ------------------------ | ------- | ----------------- |
-| `@/lib/workspace/access` | Board   | `authorizeBoard`  |
-| `@/lib/workspace/body`   | Board   | `readBoardJson`   |
-| `@/lib/workspace/thread` | Board   | `readBoardThread` |
+| Import from                  | Starter | Named exports              |
+| ---------------------------- | ------- | -------------------------- |
+| `@/agent/lib/board`          | Board   | `authenticatedBoardThread` |
+| `@/agent/lib/publish-answer` | Board   | `publishBoardAnswer`       |
+| `@/lib/workspace/access`     | Board   | `authorizeBoard`           |
+| `@/lib/workspace/body`       | Board   | `readBoardJson`            |
+| `@/lib/workspace/thread`     | Board   | `readBoardThread`          |
 
 ## Configuration
 
@@ -118,7 +118,7 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 | `@/components/chat-header-view` | Chat | `ChatHeaderView` |
 | `@/components/chat-loading-shell` | Chat | `ChatLoadingShell` |
 | `@/components/chat/chat-conversation` | Chat | `ChatConversation` |
-| `@/components/chat/chat-navigation` | Chat | `useActiveChatId` |
+| `@/components/chat/chat-navigation` | Chat | `useActiveChatId`, `useActiveBranchId` |
 | `@/components/chat/chat-welcome-view` | Chat | `ChatWelcomeView` |
 | `@/components/composer/control` | Chat | `ComposerControlProps` |
 | `@/components/eve/conversation-recovery` | Chat | `ConversationRecovery` |

@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import type { AuthoredItem } from "../authoring";
 import { pluginIdSchema } from "../metadata";
+import { isTestSource } from "../test-source";
 import { directories } from "../item-conventions";
 
 export const children = async (directory: string) => {
@@ -40,10 +41,7 @@ export const readSources = async (
       if (entry.isSymbolicLink()) {
         throw new Error(`Expected regular file: ${file}`);
       }
-      if (
-        entry.name.startsWith("_") ||
-        ["tests", "test", "fixtures"].includes(entry.name)
-      ) {
+      if (entry.name.startsWith("_") || isTestSource(entry.name)) {
         return [];
       }
       if (entry.isDirectory()) {
@@ -54,7 +52,7 @@ export const readSources = async (
       }
       if (
         (!/\.(?:[cm]?[jt]sx?|css|json)$/u.test(name) && name !== "README.md") ||
-        /\.(?:test|spec|visual|stories|radix|ui-sdk)\.[cm]?[jt]sx?$/u.test(name)
+        /\.(?:radix|ui-sdk)\.[cm]?[jt]sx?$/u.test(name)
       ) {
         return [];
       }
@@ -126,22 +124,7 @@ export const loadItems = async ({
       files.set(name, content);
     }
   }
-  const sources = new Map(files);
-  for (const name of files.keys()) {
-    if (!name.endsWith(".native.ts")) {
-      continue;
-    }
-    if (
-      !name.startsWith("agent/") ||
-      !files.has(name.replace(/\.native\.ts$/u, ".ts")) ||
-      !items.every(
-        (item) => item.kind === "tool" && item.native?.layout === "agent"
-      )
-    ) {
-      throw new Error(`Unexpected native override: ${name}`);
-    }
-    sources.delete(name);
-  }
+
   return items.map((item) => {
     if (
       (item.kind === "plugin" ? (item.itemName ?? item.id) : item.id) !== id ||
@@ -149,12 +132,12 @@ export const loadItems = async ({
       (Array.isArray(value) &&
         (item.kind !== "plugin" ||
           item.requiresApp === undefined ||
-          ![...sources.keys()].some((name) =>
+          ![...files.keys()].some((name) =>
             name.startsWith(`apps/${item.requiresApp}/`)
           )))
     ) {
       throw new Error(`Expected ${kind} "${id}" in ${file}`);
     }
-    return { item, sources, files };
+    return { item, sources: files };
   });
 };

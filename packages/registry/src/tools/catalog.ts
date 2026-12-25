@@ -70,24 +70,15 @@ export const toolItems: CatalogItem<"tool">[] = [
   },
   {
     name: "deep-research",
-    title: "Deep research",
+    title: "Deep Research",
     description:
-      "Research with installed EVE capabilities; produces a sandbox report. ChatJS adds optional progress UI.",
-    dependencies: ["lucide-react"],
-    registryDependencies: [
-      "@chatjs/generated-files",
-      "@chatjs/file-artifact-card",
-    ],
+      "Research a topic and save a Markdown report in the agent workspace.",
+    dependencies: ["eve", "zod"],
     files: [
       {
         path: "src/tools/deep-research/src/agent/lib/research/configuration.ts",
         type: "registry:file",
         target: "~/agent/lib/research/configuration.ts",
-      },
-      {
-        path: "src/tools/deep-research/src/agent/lib/research/delivery.ts",
-        type: "registry:file",
-        target: "~/agent/lib/research/delivery.ts",
       },
       {
         path: "src/tools/deep-research/src/agent/lib/research/prompts.ts",
@@ -115,41 +106,6 @@ export const toolItems: CatalogItem<"tool">[] = [
         target: "~/agent/tools/deepResearch.ts",
       },
       {
-        path: "src/tools/deep-research/src/progress-panel.tsx",
-        type: "registry:file",
-        target: "~/chatjs/tools/deep-research/progress-panel.tsx",
-      },
-      {
-        path: "src/tools/deep-research/src/progress.tsx",
-        type: "registry:file",
-        target: "~/chatjs/tools/deep-research/progress.tsx",
-      },
-      {
-        path: "src/tools/deep-research/src/renderer.tsx",
-        type: "registry:file",
-        target: "~/chatjs/tools/deep-research/renderer.tsx",
-      },
-      {
-        path: "src/tools/deep-research/src/research-updates-schema.ts",
-        type: "registry:file",
-        target: "~/chatjs/tools/deep-research/research-updates-schema.ts",
-      },
-      {
-        path: "src/tools/deep-research/src/schemas.ts",
-        type: "registry:file",
-        target: "~/chatjs/tools/deep-research/schemas.ts",
-      },
-      {
-        path: "src/tools/deep-research/src/task.tsx",
-        type: "registry:file",
-        target: "~/chatjs/tools/deep-research/task.tsx",
-      },
-      {
-        path: "src/tools/deep-research/src/tasks.tsx",
-        type: "registry:file",
-        target: "~/chatjs/tools/deep-research/tasks.tsx",
-      },
-      {
         path: "src/tools/deep-research/src/tool.ts",
         type: "registry:file",
         target: "~/chatjs/tools/deep-research/tool.ts",
@@ -169,7 +125,6 @@ export const toolItems: CatalogItem<"tool">[] = [
           layout: "agent",
           files: [
             "lib/research/configuration.ts",
-            "lib/research/delivery.ts",
             "lib/research/prompts.ts",
             "lib/research/schemas.ts",
             "lib/research/steps.ts",
@@ -183,17 +138,7 @@ export const toolItems: CatalogItem<"tool">[] = [
         kind: "tool",
         requiresTools: [],
         tools: [
-          {
-            accounting: "none",
-            composer: {
-              icon: "Telescope",
-              name: "Deep Research",
-              shortName: "Research",
-            },
-            rendererExport: "DeepResearchRenderer",
-            toolExport: "deepResearch",
-            workflow: true,
-          },
+          { accounting: "none", toolExport: "deepResearch", workflow: true },
         ],
         contractVersion: 1,
       },

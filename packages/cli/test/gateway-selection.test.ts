@@ -1,3 +1,4 @@
+import { verifyStarterSource } from "./installation-parity";
 import type { z } from "zod";
 import type { installationSelectionSchema } from "../../registry/installation";
 import { applicationExportProbe } from "../../registry/test/application-exports";
@@ -43,13 +44,7 @@ const checkStarterCommands = async (
   cwd: string,
   app: "board" | "chat" | "none"
 ) => {
-  const manifest = parsePackageJson(
-    await Bun.file(nodePath.join(cwd, "package.json")).text()
-  );
-  const scripts = Object.keys(manifest.scripts ?? {});
-  expect(scripts.includes("test:unit")).toBe(app === "chat");
-  expect(scripts.includes("test:e2e")).toBe(app === "chat");
-  expect(scripts.includes("test:types")).toBe(app !== "none");
+  await verifyStarterSource(cwd, app !== "none");
   await run(cwd, ["node", cliEntry, "setup", "--json"]);
 };
 
@@ -392,6 +387,57 @@ const createMinimalBoard = async (name: string) => {
   return nodePath.join(root, name);
 };
 
+it("Chat preserves the EVE research worker across report plugin removal and reinstall", async () => {
+  const directory = "native-research-chat";
+  const cwd = nodePath.join(root, directory);
+  const original = process.env.CHATJS_EVE_REGISTRY_URL;
+  process.env.CHATJS_EVE_REGISTRY_URL = `http://127.0.0.1:${registryServer.port}/eve/{name}.json`;
+  try {
+    await run(root, [
+      "node",
+      cliEntry,
+      "create",
+      directory,
+      "--yes",
+      "--installation",
+      JSON.stringify({
+        gateway: "vercel",
+        plugins: ["research-reports"],
+        tools: [],
+        eve: ["@chatjs/deep-research"],
+        agent: { defaultTools: false },
+        hosting: { target: "self-hosted" },
+        storage: { source: "fs" },
+      }),
+    ]);
+  } finally {
+    if (original === undefined) {
+      delete process.env.CHATJS_EVE_REGISTRY_URL;
+    } else {
+      process.env.CHATJS_EVE_REGISTRY_URL = original;
+    }
+  }
+  const file = (name: string) => Bun.file(nodePath.join(cwd, name));
+  const worker = file("agent/tools/deepResearch.ts");
+  const snapshot = await worker.text();
+  expect(snapshot).not.toContain("publishResearchReport");
+  expect(await file("chatjs/tools/deep-research/chatjs.json").exists()).toBe(
+    false
+  );
+  expect(await file("agent/hooks/reports.ts").exists()).toBe(true);
+  await run(cwd, ["node", cliEntry, "remove", "research-reports", "--yes"]);
+  expect(await file("agent/hooks/reports.ts").exists()).toBe(false);
+  expect(
+    await file("chatjs/generated/installed-tool-ui.ts").text()
+  ).not.toContain("deepResearch");
+  expect(await worker.text()).toBe(snapshot);
+  await run(cwd, ["node", cliEntry, "sync", "--check"]);
+  await run(cwd, ["node", cliEntry, "add", "research-reports", "--yes"]);
+  expect(await file("agent/hooks/reports.ts").exists()).toBe(true);
+  expect(await worker.text()).toBe(snapshot);
+  await run(cwd, ["bun", "run", "test:types"]);
+}, 240_000);
+
 it("creates a Board with Search and viewers and replays the worker and migration", async () => {
   const selection = {
     app: {
@@ -404,7 +450,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
     channels: ["slack"],
     gateway: "openai-compatible",
     storage: { source: "fs" },
-    plugins: ["search", "image-viewer", "video-viewer"],
+    plugins: ["search", "image-viewer", "video-viewer", "research-reports"],
   } satisfies BoardInput;
   const name = "board-installed";
   const replayName = "board-replayed";
@@ -667,7 +713,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   expect(emptyUi).not.toContain("plugins/search");
   expect(await installedFile(picker).exists()).toBe(false);
   expect(
-    await installedFile("chatjs/plugins/image-viewer/image-modal.tsx").exists()
+    await installedFile("chatjs/shared/artifacts/image-modal.tsx").exists()
   ).toBe(true);
   expect(
     await installedFile(
@@ -1286,7 +1332,36 @@ defineConfig({ ai: { gateway: "${gateway}", tools: { video: { default: "video" }
       ).toContain("deepResearch");
       expect(
         await readFile(nodePath.join(cwd, "chatjs/generated/ui.ts"), "utf-8")
-      ).toContain('from "@/chatjs/tools/deep-research/renderer"');
+      ).not.toContain("deepResearch");
+      // Raw shadcn installs have no publisher receipt. The workflow works
+      // independently, but adding a publishing hook needs an explicit source.
+      await rejects(
+        run(cwd, ["node", cliEntry, "add", "research-reports", "--yes"]),
+        /cannot verify the source of deepResearch/u
+      );
+      await run(cwd, [
+        "node",
+        cliEntry,
+        "add",
+        "@chatjs/deep-research",
+        "--yes",
+        "--overwrite",
+      ]);
+      await run(cwd, ["node", cliEntry, "add", "research-reports", "--yes"]);
+      const controls = nodePath.join(
+        cwd,
+        "chatjs/generated/installed-tool-ui.ts"
+      );
+      const native = nodePath.join(cwd, "agent/tools/deepResearch.ts");
+      const original = await readFile(native, "utf-8");
+      expect(await readFile(controls, "utf-8")).toContain("tool-deepResearch");
+      await run(cwd, ["node", cliEntry, "remove", "research-reports", "--yes"]);
+      expect(await readFile(controls, "utf-8")).not.toContain(
+        "tool-deepResearch"
+      );
+      expect(await readFile(native, "utf-8")).toBe(original);
+      await run(cwd, ["node", cliEntry, "add", "research-reports", "--yes"]);
+      expect(await readFile(native, "utf-8")).toBe(original);
     }
     await run(cwd, ["bun", "run", "test:types"]);
     await writeFile(

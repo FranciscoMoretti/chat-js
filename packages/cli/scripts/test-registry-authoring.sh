@@ -46,6 +46,12 @@ for (const kind of ["gateways", "plugins", "tools", "sandboxes"]) {
   }
 }
 JS
+# Author tests and fixtures must not affect the distributed file list.
+mkdir -p rebuilt/plugins/ai-titles/apps/chat/fixtures
+touch rebuilt/plugins/ai-titles/apps/chat/fixtures/model.ts \
+  rebuilt/plugins/ai-titles/apps/chat/operation.test.ts \
+  rebuilt/plugins/ai-titles/src/provider.fixture.ts \
+  rebuilt/tools/deep-research/src/agent/workflow.e2e.ts
 (cd rebuilt && node ../node_modules/chat-js/dist/index.js registry build)
 node --input-type=module - "$cli/../registry/dist/r" <<'JS'
 import fs from "node:fs";
@@ -102,6 +108,9 @@ import { scanBoundConversations } from "@/chatjs/shared/chat/conversation-mainte
 import { withPostgresLock } from "@/chatjs/shared/postgres/lock";
 import { db } from "@/lib/db/client";
 import { localCleanupAvailable } from "@/lib/eve/local-deletion-available";
+import { currentAccountOwner } from "@/lib/eve/session-identity";
+export const publicationOwner = currentAccountOwner;
+export { getOwnedBranchSession } from "@/lib/db/owned-branches";
 export const checkLocal = async () => {
   if (localCleanupAvailable()) {
     await withPostgresLock("docs-link:check", async () => { await db.transaction(async () => {}); });
@@ -287,7 +296,7 @@ export { scanBoundConversations } from "@/chatjs/shared/chat/conversation-mainte
 export { checkBindings } from "./commands/check";
 export { installedPlugins as hiddenSelection } from "@/chatjs/generated/installed";
 export { compactTitle } from "@/lib/eve/conversation-title";
-export { getOwnedBranchSession as hidden } from "@/lib/db/owned-branches";
+export { requireAccountSession as hidden } from "@/lib/eve/session-identity";
 export { readOwnedSnapshot } from "@/lib/conversations/owned-snapshot";
 export { authorizeConversationFileAccess } from "@/chatjs/shared/chat/generated-files";
 TS
@@ -304,7 +313,7 @@ grep -q 'imports chatjs/shared/chat/conversation-maintenance.ts. Only operator s
 grep -q 'imports chatjs/plugins/docs-link/commands/check.ts. Only operator scripts' "$tmp/issues"
 grep -q 'generated/installed.ts#installedPlugins' "$tmp/issues"
 grep -q 'conversation-title.ts#compactTitle' "$tmp/issues"
-grep -q 'owned-branches.ts#getOwnedBranchSession' "$tmp/issues"
+grep -q 'session-identity.ts#requireAccountSession' "$tmp/issues"
 grep -q 'Server dependency reached from client' "$tmp/issues"
 grep -q 'Declare the registry dependency' "$tmp/issues"
 test ! -e ../demo/chatjs/plugins/docs-link/probe.ts

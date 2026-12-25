@@ -220,16 +220,6 @@ const projectSelectionSchema = z
     }
   })
   .superRefine((selection, context) => {
-    if (
-      new Set(selection.plugins.filter(isPickerPlugin).map(localPluginId))
-        .size > 1
-    ) {
-      context.addIssue({
-        code: "custom",
-        path: ["plugins"],
-        message: "Choose one model picker: model-picker or parallel-responses.",
-      });
-    }
     for (const [index, source] of (selection.registrySources ?? []).entries()) {
       const { namespace } = source;
       const template =
@@ -346,6 +336,7 @@ const demoInstallation = installationSelectionSchema.parse({
   plugins: [
     "image-viewer",
     "image-gallery",
+    "research-reports",
     "video-viewer",
     "streamdown-math",
     "streamdown-mermaid",

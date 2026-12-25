@@ -114,6 +114,8 @@ export const useCatalogChoices = () => {
         descriptor.registryTools &&
         definition?.kind === "tool" &&
         definition.agentCategory !== undefined &&
+        (definition.native === undefined ||
+          selectedAppTools.includes(definition.id)) &&
         !selected.includes(`@chatjs/${name}`)
       );
     }

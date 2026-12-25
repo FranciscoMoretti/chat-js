@@ -6,6 +6,7 @@ import {
   chatPlugins,
   combinationCases,
   pluginPrerequisites,
+  nativePrerequisites,
 } from "../scripts/installation-cases";
 import { dependencyName } from "@chat-js/registry-validation/ownership";
 import { expect, test } from "bun:test";
@@ -143,7 +144,7 @@ test("deep-research installs native files without search adapters, provisioned s
   expect(files.has("agent/tools/deepResearch.ts")).toBe(true);
   expect(files.has("agent/lib/research/configuration.ts")).toBe(true);
   expect(files.has("agent/subagents/researcher/agent.ts")).toBe(false);
-  expect(files.has("chatjs/tools/deep-research/renderer.tsx")).toBe(true);
+  expect(files.has("chatjs/plugins/research-reports/renderer.tsx")).toBe(false);
   const descriptor = toolDefinitionSchema.parse(
     JSON.parse(
       new TextDecoder().decode(
@@ -189,6 +190,7 @@ for (const plugin of chatPlugins) {
       gateway: "openai",
       tools: [],
       plugins: selected,
+      eve: nativePrerequisites(selected),
       storage: {
         source: selected.some(
           (id) =>
@@ -245,12 +247,17 @@ test("tool composition retains registry dependencies and cannot borrow undeclare
   const output = await renderValidationProject(core, {
     gateway: "openai",
     storage: { source: "memory", options: {} },
-    plugins: ["feedback"],
+    plugins: ["feedback", "research-reports"],
     tools: ["deep-research"],
   });
   expect(
     output.items
       .find((item) => item.name === "deep-research")
+      ?.dependencies?.map(dependencyName)
+  ).not.toContain("lucide-react");
+  expect(
+    output.items
+      .find((item) => item.name === "research-reports-chat")
       ?.dependencies?.map(dependencyName)
   ).toContain("lucide-react");
   expect(

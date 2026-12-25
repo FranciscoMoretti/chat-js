@@ -58,17 +58,14 @@ test("obsolete presets and invalid authored configuration fail instead of losing
   }
 });
 
-test("Research exports portable intent while Chat installs a single account tool", () => {
+test("Research stays in EVE when installed in Chat", () => {
   const manual = installationSelectionSchema.parse({
     tools: ["generate-image"],
     eve: ["memory/file"],
   });
   const plan = resolveProject(applyAgentPreset(manual, "research"));
-  expect(plan.distribution.tools).toEqual([
-    "generate-image",
-    "@chatjs/deep-research",
-  ]);
-  expect(plan.capabilities.native).not.toContain("@chatjs/deep-research");
+  expect(plan.distribution.tools).toEqual(["generate-image"]);
+  expect(plan.capabilities.native).toContain("@chatjs/deep-research");
   const reopened = decodeAppPreset(encodeAppPreset(plan.selection));
   expect(reopened.eve).toContain("@chatjs/deep-research");
   const general = resolveProject(applyAgentPreset(reopened, "general"));

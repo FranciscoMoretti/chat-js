@@ -130,7 +130,14 @@ const renderPluginRegistrations = (
     "Selection",
     "installedProjects"
   );
-  const chat = entries("conversation/lifecycle.ts", "Chat", "installedChat");
+  const chat = entries(
+    "conversation/lifecycle.ts",
+    "Chat",
+    "installedChat"
+  ).map(({ name, source, plugin }) => ({
+    source,
+    name: `{ pluginId: ${JSON.stringify(plugin.id)}, contribution: ${name} }`,
+  }));
   const appUi = entries("app-ui.ts", "Client");
   const signedOut = entries(
     "auth/signed-out.tsx",
@@ -163,7 +170,15 @@ const renderPluginRegistrations = (
   const picker = contributors("conversation/turn-models.ts").at(0);
   const creation = contributors("conversation/create.ts").at(0);
   const submitter = contributors("conversation/submit.ts").at(0);
+  const toolUi = entries("tool-ui.ts", "ToolUi");
+  const names = toolUi.map(({ plugin }) => plugin.nativeTool?.name);
   const contents: Record<PluginEntry, string> = {
+    "tool-ui.ts": `${imports(toolUi)}
+import type { ValidatedToolRenderer } from "@/chatjs/core/tools/define-renderer";
+import type { LucideIcon } from "lucide-react";
+export const nativeRenderers: Readonly<Record<string, ValidatedToolRenderer>> = {${toolUi.map(({ name }, index) => `${JSON.stringify(`tool-${names[index]}`)}: ${name}.renderer`).join(", ")}};
+export const nativeComposerTools: Readonly<Record<string, { icon: LucideIcon; name: string; shortName: string }>> = {${toolUi.map(({ name }, index) => `${JSON.stringify(names[index])}: ${name}.composer`).join(", ")}};`,
+
     "conversation/turn-models.ts": `"use client";\n${composeLifecycle(
       "conversation/turn-models.ts",
       "{ TurnModelPicker, selectedModelIds, PendingResponseCards, editSelection, operationModelSelection }",
@@ -250,7 +265,7 @@ export const installedNavigationHandlers: readonly (() => boolean)[] = [${naviga
           ]
         : chat,
       "installedChat",
-      "ChatServerIntegration",
+      "ChatRegistration",
       "@/chatjs/core/chat/contracts"
     ),
     "app-ui.ts": `"use client";\n${typedList(appUi, "installedAppPlugins", "UiPlugin", "@/chatjs/core/ui/slots")}`,
@@ -272,7 +287,7 @@ export const installedPluginConfig = { ${config.map(({ name }) => name).join(", 
   const registrations: (readonly [string, string])[] = [
     [
       "installed",
-      `${app === "chat" ? `export const hasProjectSelection = ${projects.length > 0};\n` : ""}export const installedPlugins: ReadonlySet<string> = new Set(${plugins.length > 0 ? JSON.stringify(plugins.map((plugin) => plugin.id)) : ""});`,
+      `${app === "chat" ? `export const nativeToolControls: readonly string[] = ${JSON.stringify(names)};\nexport const hasProjectSelection = ${projects.length > 0};\n` : ""}export const installedPlugins: ReadonlySet<string> = new Set(${plugins.length > 0 ? JSON.stringify(plugins.map((plugin) => plugin.id)) : ""});`,
     ],
   ];
   for (const { file, registration } of pluginEntriesForApp(app)) {

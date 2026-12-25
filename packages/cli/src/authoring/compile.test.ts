@@ -153,6 +153,25 @@ test("setup validators are checked without executing plugin code", () => {
   expect(() => compileItem(plugin, files)).not.toThrow();
 });
 
+test("Markdown claims require the app UI entry and starter support without executing publisher code", () => {
+  const plugin = definePluginItem({
+    ...base,
+    streamdown: ["math"],
+    requiresCapabilities: ["markdown"],
+  });
+  const source = 'throw new Error("unexpected execution"); export default {};';
+  const files = new Map([["app-ui.ts", source]]);
+  expect(compileItem(plugin, files).meta?.chatjs).toMatchObject({
+    streamdown: ["math"],
+  });
+  expect(() => compileItem(plugin, new Map([["helper.ts", source]]))).toThrow(
+    "app-ui.ts"
+  );
+  expect(() =>
+    compileItem({ ...plugin, requiresCapabilities: ["sidebar"] }, files)
+  ).toThrow("markdown capability");
+});
+
 test("Board preview hints reach Create without changing the installed descriptor", () => {
   const plugin = definePluginItem({
     ...base,

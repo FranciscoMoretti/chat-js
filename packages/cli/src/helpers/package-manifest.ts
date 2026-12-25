@@ -126,9 +126,6 @@ const normalizeChatAppScripts = (scripts: ScriptMap): void => {
       Reflect.deleteProperty(scripts, name);
     }
   }
-  scripts.test =
-    "export PLAYWRIGHT=True && playwright test --workers=4 && vitest run";
-  scripts["test:e2e"] = "export PLAYWRIGHT=True && playwright test --workers=4";
 };
 
 const configureElectronRuntimeScripts = (scripts: ScriptMap): string => {
@@ -240,7 +237,6 @@ const normalizeTemplatePackageJson = (
     default: {
       const scripts = packageJson.scripts ?? {};
       delete scripts["host:sync"];
-      delete scripts["test:unit"];
       configureWebAppScripts(scripts);
       scripts["test:types"] = "next typegen . && tsc --noEmit";
       scripts.setup =

@@ -44,18 +44,12 @@ export const nativeRegistryItem = (
     const file = item.files?.find(
       (candidate) => candidate.target?.replace(/^~\//u, "") === target
     );
-    const override = target.replace(/\.ts$/u, ".native.ts");
-    const content =
-      native.layout === "tool"
-        ? sources.get(name)
-        : (sources.get(override) ?? sources.get(target));
+    const content = sources.get(native.layout === "tool" ? name : target);
     if (!file || content === undefined) {
       throw new Error(`${item.name}: missing declared native source ${name}.`);
     }
     return {
-      path: sources.has(override)
-        ? file.path.replace(/\.ts$/u, ".native.ts")
-        : file.path,
+      path: file.path,
       type: "registry:file" as const,
       target:
         native.layout === "agent"

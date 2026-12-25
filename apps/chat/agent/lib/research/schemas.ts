@@ -2,23 +2,12 @@ import { z } from "zod";
 
 const MINIMUM_RESEARCH_TEXT_LENGTH = 1;
 
-const researchArtifact = z.object({
-  fileId: z.string().min(1),
-  mediaType: z.string().min(1),
-  name: z.string().min(1),
-  size: z.number().int().nonnegative(),
-  url: z.string().min(1),
-});
-
-export type ResearchArtifact = z.infer<typeof researchArtifact>;
-
 const researchProgress = z.object({ format: z.literal("progress") });
 const researchQuestion = z.object({
   answer: z.string(),
   format: z.literal("clarifying_questions"),
 });
 const reportCard = z.object({
-  artifact: researchArtifact.optional(),
   format: z.literal("report"),
   title: z.string(),
 });

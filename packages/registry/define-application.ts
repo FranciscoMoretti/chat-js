@@ -35,7 +35,6 @@ export interface Application extends ApplicationPolicy {
   packages?: readonly string[];
   dependencies?: readonly string[];
   installer?: "custom";
-  reports?: "account" | "thread";
   label: string;
   infrastructure: {
     database: boolean;
@@ -92,7 +91,6 @@ export const defineWebApplication = <
         Application,
         | "guidance"
         | "plugins"
-        | "reports"
         | "registryTools"
         | "modelPicker"
         | "setup"

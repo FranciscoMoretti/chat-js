@@ -4,19 +4,19 @@ import { EveToolResult } from "@/components/eve/eve-tool-result";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import type { ToolRendererProps } from "@/chatjs/core/tools/define-renderer";
 import type { ZodType } from "zod";
-import type { ui as chatjsUi } from "@/integrations/tools/ui";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-vi.mock("@/integrations/tools/ui", async (importOriginal) => {
+vi.mock("@/integrations/tools/ui", async () => {
   const { z: zod } = await import("zod");
   const { createElement: reactCreateElement } = await import("react");
   const { defineToolRenderer } =
     await import("@/chatjs/core/tools/define-renderer");
-  const original = await importOriginal<{ ui: typeof chatjsUi }>();
+  const { AttachWorkspaceFileRenderer } =
+    await import("@/chatjs/tools/attach-workspace-file/renderer");
   return {
     ui: {
-      ...original.ui,
+      "tool-attach_workspace_file": AttachWorkspaceFileRenderer,
       "tool-previewEcho": defineToolRenderer({
         inputSchema: zod.object({ text: zod.string() }),
         outputSchema: zod.object({ echoed: zod.string() }),

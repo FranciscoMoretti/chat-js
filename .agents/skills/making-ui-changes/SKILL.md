@@ -13,7 +13,7 @@ Search for an existing component and extend it (`variant="danger"`, a new prop) 
 
 ## 2. Cover every state, in the same change
 
-Every component or state you add or change owes a story/capture in the _same_ change, never a follow-up. Don't hand-write one per combination - generate them densely (`economical-visual-tests`). No visual testing wired yet? `setup-visual-testing` first.
+Add or update a story or capture for each changed state in the same change. Use [economical visual tests](../economical-visual-tests/SKILL.md) to group related states. If coverage is missing, set up the [Vitest browser harness](../vitest-visual-testing/SKILL.md) first.
 
 ## 3. Check the blast radius
 
@@ -21,14 +21,12 @@ Editing a shared component changes every screen that imports it. Grep the import
 
 ## 4. Prove it with a visual test
 
-Not done until you've looked at what moved: `check-visual-changes` mid-edit, or the PR check + `triage-visual-changes`. A story that changed which your diff shouldn't touch is a stop-and-look (usually move 3), not an accept.
+Inspect the diff [during development](../check-visual-changes/SKILL.md) or [triage the PR check](../triage-visual-changes/SKILL.md). Investigate unexpected changes to other stories before accepting any diff.
 
 ## 5. Kill flake at the source
 
-A story that comes back changed with no real change (clock, live data, animation, randomness) is flake. Fix it at capture time (`storybook-`/`playwright-`/`vitest-visual-testing`) - don't accept it, don't disable the check.
+Control the clock, live data, animation and randomness in the capture. Never accept a flaky diff or disable the check.
 
-## Wire it in
+## ChatJS coverage
 
-Add to AGENTS.md and CLAUDE.md so this runs on every UI change (`setup-visual-testing` does this for you):
-
-> Before changing any component, page, or styles, read making-ui-changes: reuse before you create, add or update the story/capture in the same change, check the blast radius, and prove it with a visual test.
+Keep the [mandatory UI trigger](../../../AGENTS.md#testing) in the repository instructions. For Chat routes and page states, follow the [capture workflow](../../../packages/chat-visual-tests/AGENTS.md) in the same change, including changes made through mirrored registry source.

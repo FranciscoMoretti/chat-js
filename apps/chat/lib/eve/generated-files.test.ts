@@ -1,7 +1,12 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { eveGeneratedFileUploader } from "@/chatjs/shared/chat/generated-files";
+import {
+  eveGeneratedFileUploader,
+  generatedFileMetadata,
+} from "@/chatjs/shared/chat/generated-files";
 
 const mocks = vi.hoisted(() => ({
+  metadata: vi.fn(),
+  lookup: vi.fn(),
   reserve: vi.fn(),
   resolve: vi.fn(),
   upload: vi.fn(),
@@ -13,6 +18,7 @@ vi.mock("../db/eve-files", () => ({
 }));
 
 vi.mock("../file-storage", () => ({
+  getFileMetadata: mocks.metadata,
   createFileId: (): string => "abcdefghijklmnopqrstuvwx.png",
   uploadFileAtKey: mocks.upload,
 }));
@@ -28,8 +34,12 @@ beforeEach(() => {
     ownerId: "owner",
   });
   mocks.write.mockImplementation(
-    async (_owner, _conversation, _key, write: () => Promise<unknown>) =>
-      await write()
+    async (
+      _owner,
+      _conversation,
+      _key,
+      write: (lookup: typeof mocks.lookup) => Promise<unknown>
+    ) => await write(mocks.lookup)
   );
   mocks.upload.mockResolvedValue({ url: "fixture-url" });
 });
@@ -94,4 +104,31 @@ test("reuses a file reservation on retry and separates distinct publication call
   ]);
   expect(retry).toEqual(first);
   expect(separate[2]).not.toBe(first[2]);
+});
+
+test("report lookup uses the publication key and checks the branch before reading storage", async () => {
+  const key = JSON.stringify(["report", "session", "call"]);
+  await publish(key);
+  const fileId: unknown = mocks.reserve.mock.calls[0][2];
+  mocks.metadata.mockResolvedValue({ size: 42 });
+  await expect(
+    generatedFileMetadata("owner", "conversation", key)
+  ).resolves.toEqual({ fileId, size: 42 });
+  expect(mocks.metadata).toHaveBeenCalledWith(fileId, mocks.lookup);
+  mocks.write.mockRejectedValueOnce(new Error("not owned"));
+  await expect(
+    generatedFileMetadata("someone-else", "conversation", key)
+  ).rejects.toThrow("not owned");
+  expect(mocks.write).toHaveBeenLastCalledWith(
+    "someone-else",
+    "conversation",
+    fileId,
+    expect.any(Function)
+  );
+  mocks.write.mockRejectedValueOnce(new Error("wrong branch"));
+  await expect(generatedFileMetadata("owner", "another", key)).rejects.toThrow(
+    "wrong branch"
+  );
+  expect(mocks.write.mock.calls.at(-1)?.[2]).not.toBe(fileId);
+  expect(mocks.metadata).toHaveBeenCalledTimes(1);
 });

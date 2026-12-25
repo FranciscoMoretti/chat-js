@@ -20,6 +20,12 @@ export const runChatAfterCreate = async (
     await chat.afterCreate({
       ...context,
       title: {
+        resolveModel: async () => {
+          const { resolveAuxiliaryModel } =
+            await import("../eve/model-selection");
+          const { agentConfig } = await import("../agent-config");
+          return await resolveAuxiliaryModel(agentConfig.workflows.title);
+        },
         isPending: async () => {
           const { isEveRootTitlePending } = await import("../db/eve-title");
           return await isEveRootTitlePending(ownerId, branchId, fallback);

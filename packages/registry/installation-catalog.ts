@@ -1,5 +1,5 @@
-import { dependencyBatches } from "./installation-graph";
-import { toolContributionIssues } from "./tool-contributions";
+import { dependencyBatches, installationReasons } from "./installation-graph";
+import { nativeToolIssues, toolContributionIssues } from "./tool-contributions";
 import type { Application } from "./define-application";
 import { pluginSelector } from "./plugin-integrations";
 import { pluginRoutes } from "./plugin-entry";
@@ -26,7 +26,10 @@ import {
   storageDefinitionSchema,
   toolDefinitionSchema,
 } from "./metadata";
-import { validatePluginContributions } from "./plugin-contributions";
+import {
+  pluginSlots,
+  validatePluginContributions,
+} from "./plugin-contributions";
 import { applications, pluginIssue, registryToolIssue } from "./applications";
 import { installationSelectionSchema, targetPlugins } from "./installation";
 import type { InstallationSelection } from "./installation";
@@ -373,7 +376,21 @@ export const resolveInstallationSelection = (
   if (sandboxItem) {
     selection.sandbox = catalogItemAddress(sandboxItem);
   }
-  const selected = [...dependencyBatches(roots, dependencies)].flat();
+  const edges = new Map<string, string[]>();
+  const selected = [
+    ...dependencyBatches(roots, (item) => {
+      const children = dependencies(item);
+      edges.set(catalogItemKey(item), children.map(catalogItemKey));
+      return children;
+    }),
+  ].flat();
+  const paths = installationReasons(roots.map(catalogItemKey), edges);
+  const explanations = selected.map((item) => ({
+    source: catalogItemKey(item),
+    paths: paths.get(catalogItemKey(item)) ?? [],
+    slots:
+      item.definition?.kind === "plugin" ? pluginSlots(item.definition) : [],
+  }));
   const definitions = selected.flatMap((item) =>
     item.definition ? [item.definition] : []
   );
@@ -398,6 +415,18 @@ export const resolveInstallationSelection = (
   issues.push(
     ...project.issues,
     ...nativeCapabilityIssues(selection, catalog, definitions),
+    ...nativeToolIssues(
+      definitions.filter((item) => item.kind === "plugin"),
+      definitions.filter((item) => item.kind === "tool"),
+      selection.eve ?? [],
+      Object.fromEntries(
+        selected.flatMap(({ definition, address, name }) =>
+          definition?.kind === "tool"
+            ? [[definition.id, address ?? `@chatjs/${name}`]]
+            : []
+        )
+      )
+    ),
     ...providerIssues(definitions, gateway, storage, sandbox),
     ...toolContributionIssues(
       definitions.filter((item) => item.kind === "tool")
@@ -410,6 +439,7 @@ export const resolveInstallationSelection = (
     defaultModel:
       gateway?.kind === "gateway" ? gateway.defaults.workflows.chat : undefined,
     reasons,
+    explanations,
     issues: [...new Set(issues)],
     exportable: issues.length === 0 ? selection : null,
     items: selected,

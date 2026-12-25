@@ -8,6 +8,8 @@
     "agent/hooks/image-gallery.ts",
     "app/(chat)/gallery/page.tsx",
     "chatjs/plugins/image-gallery/app-ui.ts",
+    "chatjs/plugins/image-gallery/backfill.ts",
+    "chatjs/plugins/image-gallery/commands/backfill.ts",
     "chatjs/plugins/image-gallery/conversation/lifecycle.ts",
     "chatjs/plugins/image-gallery/favorite-actions.ts",
     "chatjs/plugins/image-gallery/gallery-types.ts",
@@ -16,11 +18,11 @@
     "chatjs/plugins/image-gallery/gallery.tsx",
     "chatjs/plugins/image-gallery/hook.ts",
     "chatjs/plugins/image-gallery/image-gallery-schema.ts",
+    "chatjs/plugins/image-gallery/image-receipt.ts",
     "chatjs/plugins/image-gallery/page.tsx",
     "chatjs/plugins/image-gallery/queries.ts",
     "chatjs/plugins/image-gallery/gallery-tile.css",
     "chatjs/plugins/image-gallery/gallery-tile.tsx"
   ],
-  "databaseSchemas": ["chatjs/plugins/image-gallery/image-gallery-schema.ts"],
-  "requiresPlugins": ["image-viewer"]
+  "databaseSchemas": ["chatjs/plugins/image-gallery/image-gallery-schema.ts"]
 }

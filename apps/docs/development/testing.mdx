@@ -1,9 +1,9 @@
 ---
 title: Testing
-description: "Choose a check for your generated Chat, Board or agent-only project and verify that your test runner discovers the cases you add."
+description: "Check a generated Chat, Board or agent-only project and choose which behaviors to cover when you add your own tests."
 ---
 
-Run commands from the root of your generated project after installing dependencies. Each starter ships its own scripts. You can list them with `bun run`.
+Run commands from the root of your generated project after installing dependencies. Generated projects leave the choice of test runner to you. The ChatJS test suites, fixtures and runner configurations stay in the repository. You can list them with `bun run`.
 
 | Starter    | First check          | What it covers                     |
 | ---------- | -------------------- | ---------------------------------- |
@@ -13,30 +13,15 @@ Run commands from the root of your generated project after installing dependenci
 
 To test the behavior of an agent, [write an EVE evaluation](/core/evaluations). To check local registrations in a web app, run [`chat-js sync --check`](/cli/sync).
 
-## Chat
+## Web applications
 
-Run the unit suite with Vitest. To narrow it to one file, pass the path after the command.
+Add a runner and tests for the behavior you customize. Use a local database with sample data. For authenticated browser checks, see [Local sign-in](/development/local-sign-in).
 
-```bash
-bun run test:unit
-```
+- In Chat, send a message, rename the conversation while a title suggestion is pending, and reload. Your chosen title should persist.
+- In Board, post a channel message, reload and verify its position. Check how the same workspace responds to a member and a nonmember.
 
-For browser tests, [configure the app and database](/quickstart) first. Install Chromium once. List the discovered tests before running the suite.
-
-```bash
-bunx playwright install chromium
-bunx playwright test --list
-bun run test:e2e
-```
-
-Playwright reads `.env.local`. The default configuration starts the development server on `PORT` or port 3000 and can reuse a running local server. Check each project's `testMatch` if a scenario is missing. For an authenticated browser session, see [Local sign-in](/development/local-sign-in).
-
-## Board
-
-The generated project includes a type check. Add your own test runner for unit or browser tests. For a workspace change, exercise both a permitted member and a denied request. Verify that a new channel message appears in the expected position after reload.
-
-The ChatJS repository runs additional Board tests against the reference app and packed installations. These suites stay in the repository.
+For a plugin, start with [an isolated operation](/plugins/build#test-an-operation-in-isolation). Then exercise the installed integration against the real application.
 
 ## Agent only
 
-Use the diagnostics to verify that EVE discovered the intended channels, tools and hooks. The starter has no web test suite. Check a real channel separately once you have configured its credentials.
+Use the diagnostics to verify that EVE discovered the intended channels, tools and hooks. Check a real channel separately once you have configured its credentials.

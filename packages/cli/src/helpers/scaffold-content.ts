@@ -1,16 +1,10 @@
-import chatTests from "./chat-starter-tests.json";
+import { isTestSource } from "../../../registry/test-source";
 import type { WebApplicationId } from "../../../registry/applications";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { toolItems } from "../../../registry/src/tools/catalog";
 import { isJsonObject } from "./json-object";
-
-// Keep tests, their fixtures and runner configs together in the app's selection.
-// The recursive copy also visits parent directories before descending into them.
-const starterTests = new Set(chatTests);
-const testConfig = /^(?:playwright|vitest)(?:[.][\w-]+)*[.]config[.]ts$/u;
-const unitTest = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
 
 // Runtime regressions, historical migration tools and sample evaluations stay
 // in the reference repository rather than becoming downstream app source.
@@ -19,6 +13,8 @@ const REPOSITORY_ONLY_FILES = new Set([
   "agent/connections/notion.ts",
   "docs/single-agent-verification.md",
   "docs/cleanup.md",
+  "scripts/check-worker-typescript.ts",
+  "scripts/worker-bundle-source.ts",
   "scripts/worktree-setup.sh",
   "components/test-dom-harness.ts",
   "hooks/use-media-query.tsx",
@@ -47,20 +43,10 @@ const REPOSITORY_ONLY_FILES = new Set([
 
 const isRepositoryOnlyFile = (relativePath: string): boolean => {
   const file = relativePath.split(path.sep).join("/");
-  if (file.startsWith("tests/")) {
-    return (
-      !starterTests.has(file) &&
-      !chatTests.some((entry) => entry.startsWith(`${file}/`))
-    );
-  }
   return (
     REPOSITORY_ONLY_FILES.has(file) ||
-    ((unitTest.test(file) || testConfig.test(file)) &&
-      !starterTests.has(file)) ||
     file === "evals" ||
-    file.startsWith("evals/") ||
-    file === "app/(chat)/visual-fixtures" ||
-    file.startsWith("app/(chat)/visual-fixtures/")
+    file.startsWith("evals/")
   );
 };
 
@@ -87,6 +73,7 @@ const shouldCopyAppFile = (relativePath: string): boolean => {
   const segments = relativePath.split(path.sep);
   return !segments.some(
     (segment): boolean =>
+      isTestSource(segment) ||
       EXCLUDED_SEGMENTS.has(segment) ||
       EXCLUDED_FILES.has(segment) ||
       segment.endsWith(".tsbuildinfo") ||
@@ -104,8 +91,6 @@ const shouldCopyChatAppFile = (relativePath: string): boolean =>
         relativePath.startsWith(`chatjs${path.sep}${directory}${path.sep}`)
     )
   ) &&
-  !relativePath.endsWith("-visual-fixture.tsx") &&
-  !relativePath.endsWith(".visual.css") &&
   !isRepositoryOnlyFile(relativePath);
 
 const webDevelopmentFiles = [
@@ -114,7 +99,6 @@ const webDevelopmentFiles = [
   "next-env.d.ts",
   "app.config.ts",
   "agent.config.ts",
-  "tests",
   "chatjs",
   "lib/db/migrations",
   "hosting",
@@ -134,7 +118,6 @@ export const shouldCopyProductFile = (
   return (
     shouldCopyAppFile(relativePath) &&
     !file.split("/").some((part) => part.startsWith(".")) &&
-    !unitTest.test(file) &&
     !webDevelopmentFiles.some(
       (name) => file === name || file.startsWith(`${name}/`)
     )
@@ -221,7 +204,10 @@ const isRepositoryOnlyDependency = (name: string): boolean =>
     "read-excel-file",
   ].includes(name);
 
-const normalizePackageManifest = async (packagePath: string): Promise<void> => {
+const normalizePackageManifest = async (
+  packagePath: string,
+  product: WebApplicationId
+): Promise<void> => {
   const manifest = parseScaffoldPackageManifest(
     await readFile(packagePath, "utf-8")
   );
@@ -240,21 +226,24 @@ const normalizePackageManifest = async (packagePath: string): Promise<void> => {
     "@tanstack/react-query-devtools",
     "@types/papaparse",
     "@electric-sql/pglite",
+    "@playwright/test",
+    "@types/pg",
+    "@types/react-test-renderer",
+    "react-test-renderer",
+    "vite-tsconfig-paths",
+    "vitest",
+    // Board repository integrations use Just Bash for local sessions.
+    ...(product === "chat" ? ["just-bash"] : []),
     "pg",
     "evalite",
     "better-sqlite3",
   ]) {
     Reflect.deleteProperty(manifest.devDependencies ?? {}, dependency);
   }
-  for (const script of [
-    "eval:dev",
-    "eval:serve",
-    "test:native",
-    "test:research:native",
-    "test:eve:live",
-    "test:tools:live",
-  ]) {
-    Reflect.deleteProperty(manifest.scripts ?? {}, script);
+  for (const script of Object.keys(manifest.scripts ?? {})) {
+    if (script !== "test:types" && /^(?:eval:|test(?:$|:))/u.test(script)) {
+      Reflect.deleteProperty(manifest.scripts ?? {}, script);
+    }
   }
   Reflect.deleteProperty(manifest.overrides ?? {}, "evalite");
   await writeFile(packagePath, formattedScaffoldJson(manifest));
@@ -265,8 +254,14 @@ const normalizeTsConfig = async (tsconfigPath: string): Promise<void> => {
   delete tsconfig.compilerOptions.paths["@world-postgres-test/*"];
   await writeFile(tsconfigPath, formattedScaffoldJson(tsconfig));
 };
-const normalizeScaffoldContent = async (destination: string): Promise<void> => {
-  await normalizePackageManifest(path.join(destination, "package.json"));
+const normalizeScaffoldContent = async (
+  destination: string,
+  product: WebApplicationId
+): Promise<void> => {
+  await normalizePackageManifest(
+    path.join(destination, "package.json"),
+    product
+  );
   await normalizeTsConfig(path.join(destination, "tsconfig.json"));
 };
 export {

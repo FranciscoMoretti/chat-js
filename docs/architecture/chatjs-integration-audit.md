@@ -619,3 +619,70 @@ I ran 92 focused tests across 11 files covering ownership, selection, gateway co
 2. **Prove activation.** Extend the existing packed CLI and [customized Chat fixture](../../packages/cli/test/customized-chat.ts). Use an external registry, a customized Board, and a standalone native item. Check add, sync, remove, reinstall, app edits, types, EVE registration and a reachable UI. Keep unsupported combinations as negative tests.
 3. **Publish the compatibility promise.** Use the existing convention table to generate an author-facing reference. Distinguish stable and experimental by evidence. Check release pairs and detect changes to filenames, exports, props, ownership, ordering and fallback.
 4. **Simplify selectively.** Keep capabilities for identical semantics, small app-specific adapters for different semantics and explicit authorization for privileged writes. Avoid forwarding modules, automatic execution in previews, or a new registry at runtime.
+
+## Re-audit of scoped operations and optional UI
+
+Baseline `a0682e06a`. Installation resolves sources and slot ownership. The generated application uses static imports, typed callbacks and EVE discovery. An available host mount, a selected provider, a configured credential and an authorized request are four different facts.
+
+| Integration | Requires | Contributes | What can vary | Runtime authority | Failure | Removal |
+| --- | --- | --- | --- | --- | --- | --- |
+| Image Gallery and Viewer | Both install the shared image modal. Gallery requires Chat. | Gallery navigation and favorites, or a viewer action | The two features install independently. Board can use Viewer. | File access and favorite writes use the caller's scope. | Each view handles failed image loads and downloads. | Another consumer or a local edit keeps the modal. Schema inputs survive. |
+| Turn model picker | A starter with the turn model mount | One `conversation/turn-models.ts` provider | A third-party picker can own the same slot. | The app still checks permitted models. | Conflicting owners block installation before writes. | Chat falls back to single-model selection. |
+| AI Titles | Chat creation and the configured title model | An after-create callback | The app resolves an auxiliary model lazily. The feature owns the prompt and limits. | The owner and branch are bound on creation. Both checks and writes respect a newer manual title. | The app settles a fallback even if generation fails. | New conversations keep the fallback. Existing titles remain. |
+| Follow-up Suggestions | A completed root account turn | A native EVE hook and suggested actions | Model choice stays in feature config. The app wraps paid execution. | Claim by event and session/turn under the owned branch. Recheck the branch on save. | A lost claim or model failure leaves the answer intact. A crashed claim is never retried automatically. | No new suggestions. Schema inputs remain available for reinstall. |
+| Research reports | A selected workflow at the declared address. Chat publication also needs storage. | Native hooks, a Chat renderer, composer control and protected lookup, or a Board reply | The workflow runs independently. Each app owns its destination. | Recheck the principal, session, call and path. Bind Chat reads to the active owned branch. Recheck Board's authenticated thread. | A failed publication leaves the Markdown result. A settled hook cannot rewrite it. | The worker remains. Chat can find already published files after reinstall. No automatic backfill. |
+| Model accounting and media | An authorized model attempt or tool call | A metered model and optional billing provider, or an explicit tool receipt | Gateways own model construction and provider processing. Media stays with its consumers. | Authorization precedes execution. Debit and settlement share a transaction. | Streaming cancellation releases the reader. A failed media save can still report known costs. | Usage tracking can run without Credits. Media helpers leave with their final consumer unless edited. |
+
+### Import review
+
+The source comparison counts plugin directories with at least one matching import, excluding tests, visual fixtures and catalog files. Counts overlap. The new directory is Research reports.
+
+| Import group               | Before | After |
+| -------------------------- | -----: | ----: |
+| Plugin directories         |     23 |    24 |
+| Application integrations   |     19 |    19 |
+| Optional shared components |     14 |    15 |
+| Database modules           |     12 |    13 |
+| EVE application modules    |      8 |     7 |
+| Agent configuration        |      2 |     2 |
+| Other plugins              |      1 |     0 |
+
+The extra database consumer resolves an owned branch session for a saved report. Projects, Feedback and Search keep feature queries and use shared ownership helpers. Sharing uses branch visibility. Credits owns its accounting tables and runs inside the application's settlement transaction. The two configuration readers use their feature settings. Keeping these operations local avoids a second database API around every query.
+
+The [entry conventions](../../packages/registry/plugin-entry.ts) now describe 9 contributions, 8 providers and 4 overrides. The added entry is `tool-ui.ts`. The inventory found zero private imports or private symbols across both installed profiles, with no stale exceptions. That check covers source boundaries. It cannot prove authorization or publisher integrity.
+
+### Evidence and limits
+
+- Create and CLI fixtures cover external picker conflicts, transitive source explanations, copied workflow rejection and external tool UI registration. A raw shadcn install lacks the publisher receipt required to enable a pinned integration. Review local edits before reinstalling from a known source.
+- Packed installs cover empty Chat and Board, shared viewer source edits, removal in both orders, full-app parity, provider replacement, Board replay and an EVE-owned workflow surviving report plugin removal and reinstall. The native evaluation runs EVE with fixture model responses.
+- Browser fixtures cover Create on desktop and mobile, Gallery, tool selection, research progress, protected download presentation and read-only fallback. PGlite exercises durable accounting. A second test runs the actual file reservation, deletion lock, upload and retrieval code against migrated PGlite and the in-memory Files SDK adapter. It verifies that publication replay preserves the first bytes, owner and branch mismatches fail, and removing the reference blocks later lookup. The locked query now supplies the storage lookup directly so storage never waits on a second connection while holding the first.
+- These checks do not exercise a paid provider, a deployed Board thread or a production object store. The next end-to-end check is a real report generated in one branch, reopened after reinstall, then requested from another account and branch. See [report delivery](../design/portable-agent-capabilities.md) for the lifecycle and partial delivery limits.
+
+## Re-audit of operation boundaries and generated projects
+
+This pass compares against the scoped operations above. The application still uses conventions, typed slots and ordinary imports. The changes introduce no runtime container, testing SDK or new registration mechanism.
+
+| Boundary | What a plugin can substitute | What the installed application must prove |
+| --- | --- | --- |
+| [AI Titles](../../packages/registry/src/plugins/ai-titles/apps/chat/generate-title.ts) | The message and three title methods. A settled title skips model resolution. | The owner and branch stay bound. A concurrent manual rename wins at the write. |
+| [Follow-up Suggestions](../../packages/registry/src/plugins/followup-suggestions/apps/chat/suggest-for-turn.ts) | A claim returns nothing for a duplicate or supplies generation and persistence for one completion. The decision tests need zero module mocks. | The database claim precedes metered execution. Authorization runs before spending and persistence rechecks branch ownership. A failure leaves the answer usable without a second paid attempt. |
+| [Research Reports](../../packages/registry/src/plugins/research-reports/src/publication.ts) | A sandbox, destination check and send function. Both applications use the same path, size and outcome policy. | Chat checks a current account at both events and verifies the file reference on read. Board revalidates the authenticated thread. Workflow acceptance can precede delivery. See [publication outcomes](../design/portable-agent-capabilities.md#publication-outcomes). |
+
+### Remaining coupling
+
+Across 24 plugin directories, 19 consume application integrations, 15 import shared components, 13 use database modules and two read agent configuration. These counts overlap. No plugin imports another plugin's implementation. The number importing an EVE application module rose from seven to eight. Research Reports now calls the public `currentAccountOwner` API instead of implementing the Chat gateway identity rules. The external author fixture accepts that API and rejects an aliased re-export of private `requireAccountSession` from the same file.
+
+Search and Gallery ignore child events before looking up a branch. Projects can resolve a child to its root for instructions. Unifying those eligibility checks would change behavior. Board's on-demand suggestion claim is tied to member and source revision. Chat's automatic claim is tied to the completed turn. Both share the suggestion model and validation. Title generation remains auxiliary. Only the repository shares a fixture model between the title and suggestion tests.
+
+### Distribution
+
+The previous Chat template copied 91 unit tests, one browser test, two helpers and two runner configurations. Electron copied eight test files. The new [distribution filter](../../packages/registry/test-source.ts) omits test sources from templates and authored registry items. The CLI also omits runner dependencies and suite commands. The web projects keep `test:types`. The Board repository integration keeps its local sandbox and no longer installs a fixture-reading tool.
+
+In the packed OpenAI gateway fixture with in-memory storage, the empty Chat app had 524 JS and TS files including configuration before the harness added probes. No tests, optional plugins, shared plugin files or plugin UI were present. This count excludes dependencies, hidden build directories, vendor files and harness probes. It uses a different configuration from earlier footprint figures. The shared web host still recognizes Playwright environment flags used by external browser checks. Publisher-supplied JSON and files already in a user's project are outside the authoring filter.
+
+### Verification and limits
+
+- The ownership inventory found zero private imports, private symbols, unresolved files, unclassified imports or stale exceptions in the Chat and Board profiles. These are static checks. They cannot establish runtime authorization.
+- The reference Chat suite passed 1,130 tests across 182 files. It exercises the real SDK with fixture models, migrated PGlite databases and an in-memory storage adapter. The CLI and registry unit suites passed 485 and 293 tests respectively. Seven installation type checks covered empty, isolated and combined selections.
+- The packed authoring fixture rebuilt the built-ins after adding test and fixture sources to a copy. Published targets stayed unchanged. Nine packed scenarios passed. They covered empty Chat, Desktop, Projects, Follow-up Suggestions, AI Titles, Board replay, standalone and Chat coding presets, report removal and reinstall with the worker intact, and full installation parity through sync and provider replacement.
+- Two Chromium fixtures checked report rendering and download presentation. Two native EVE evaluations covered completion and cancellation with fixture responses. No paid model, deployed Board thread or production storage was used. A live cross-account and cross-branch download check after reinstall remains the highest-value integration check.

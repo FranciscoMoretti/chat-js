@@ -9,7 +9,6 @@ export const application = defineApplication((z) => ({
   }),
   label: "Board",
   installer: "custom",
-  reports: "thread",
   plugins: {
     capabilities: ["file-viewer-actions", "markdown", "desktop"],
     defaults: [
@@ -260,7 +259,6 @@ export const application = defineApplication((z) => ({
         "agent/hooks/credentials.ts",
         "agent/tools/setup_steps.ts",
         "agent/tools/github_issue.ts",
-        "agent/tools/read_fixture_policy.ts",
       ],
       title: "Repository sandbox",
       description:

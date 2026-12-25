@@ -20,6 +20,11 @@ const entry = <File extends string>(file: File, convention: Convention) => ({
 });
 
 export const pluginEntries = [
+  entry("tool-ui.ts", {
+    composition: "contribute",
+    registration: "installed-tool-ui",
+    integration: "tools/ui",
+  }),
   entry("app-ui.ts", {
     composition: "contribute",
     previous: "chat-ui.ts",
@@ -154,7 +159,12 @@ export type PluginEntry = (typeof pluginEntries)[number]["file"];
 
 type EntrySource = Pick<
   PluginDefinition,
-  "id" | "files" | "sessionAuthenticator" | "requiresApp"
+  | "id"
+  | "files"
+  | "sessionAuthenticator"
+  | "requiresApp"
+  | "streamdown"
+  | "requiresCapabilities"
 >;
 
 export const pluginEntriesForApp = (app: string) =>
@@ -170,6 +180,15 @@ export const reservedPluginFiles = [
 export const pluginRoutes = (plugin: EntrySource) => {
   const root = `chatjs/plugins/${plugin.id}/`;
   const files = new Set(plugin.files);
+  if (
+    plugin.streamdown &&
+    (!files.has(`${root}app-ui.ts`) ||
+      plugin.requiresCapabilities?.includes("markdown") !== true)
+  ) {
+    throw new Error(
+      `${plugin.id}: streamdown providers need app-ui.ts and the markdown capability.`
+    );
+  }
   for (const { previous, file } of pluginEntries) {
     if (previous !== undefined && files.has(root + previous)) {
       const rename =

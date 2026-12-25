@@ -321,10 +321,18 @@ const logReplacementPlan = ({
   }
 };
 
-const logInstallationActivation = (
-  items: readonly RegistryItemInput[]
-): void => {
-  for (const item of items) {
+const logInstallationActivation = ({
+  items,
+  explanations,
+}: AddSetup["plan"]): void => {
+  for (const [index, item] of items.entries()) {
+    for (const chain of explanations[index].paths) {
+      log.info(
+        chain.length === 1
+          ? `Selected ${chain[0]}`
+          : `Installed through ${chain.join(" → ")}`
+      );
+    }
     const explicitPaths = (item.files ?? []).flatMap((file) =>
       file.target?.startsWith("~/") === true ? [file.target.slice(2)] : []
     );
@@ -410,7 +418,7 @@ const logAddPlan = (setup: AddSetup) => {
     );
   }
   logReplacementPlan(setup);
-  logInstallationActivation(plan.items);
+  logInstallationActivation(plan);
 };
 
 const applyAdd = async (

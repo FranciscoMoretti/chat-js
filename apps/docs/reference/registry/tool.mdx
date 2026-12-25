@@ -117,7 +117,7 @@ For custom names or a bundle, set `tools` explicitly. Each entry needs a `toolEx
 
 A native tool can publish a standard shadcn item targeting `agent/tools/` directly. Use `native` when one authoring project should also publish a ChatJS tool with app-specific features.
 
-- With `layout: "agent"`, the builder includes the files under `src/agent/`. Put the EVE entry in `src/agent/tools/`. A sibling such as `delivery.native.ts` replaces `delivery.ts` at the same target in the standalone output.
+- With `layout: "agent"`, the builder includes the files under `src/agent/`. Put the EVE entry in `src/agent/tools/`. Keep the same workflow in each distribution and add optional presentation in a [plugin](/reference/plugin-api#native-tool-ui).
 - With `layout: "tool"`, list `tool.ts` and its supporting files in `files`. The builder generates a default export for each tool under `agent/tools/`.
 
 List all worker dependencies in `native.dependencies`. The builder rejects undeclared imports and app aliases. Publish the generated `<id>-eve.json` alongside `<id>.json`. Install only one of these distributions in a project.

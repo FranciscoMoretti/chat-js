@@ -74,7 +74,7 @@ const normalizedTsConfig = `{
 test("normalizes the original JSON objects while preserving extensions and property order", async () => {
   const directory = await createFixture(sourceManifest, sourceTsConfig);
   try {
-    await normalizeScaffoldContent(directory);
+    await normalizeScaffoldContent(directory, "chat");
     expect(await readFile(path.join(directory, "package.json"), "utf-8")).toBe(
       normalizedManifest
     );
@@ -90,7 +90,7 @@ test("preserves optional null maps instead of replacing or dropping their own fi
     '{"z_extension":"keep","dependencies":null,"devDependencies":null,"scripts":null,"overrides":null}'
   );
   try {
-    await normalizeScaffoldContent(directory);
+    await normalizeScaffoldContent(directory, "chat");
     expect(await readFile(path.join(directory, "package.json"), "utf-8"))
       .toBe(`{
   "z_extension": "keep",
@@ -117,7 +117,7 @@ for (const manifest of invalidManifests) {
     const directory = await createFixture(manifest);
     try {
       try {
-        await normalizeScaffoldContent(directory);
+        await normalizeScaffoldContent(directory, "chat");
         throw new Error("Expected the template map to be rejected.");
       } catch (error) {
         expect(error).toBeInstanceOf(TypeError);

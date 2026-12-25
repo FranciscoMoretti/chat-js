@@ -1,12 +1,12 @@
-import {
-  ImageControl,
-  ResearchControl,
-  VideoControl,
-} from "@/components/composer/tool-controls";
+import { toolControl } from "@/components/composer/tool-controls";
+import { nativeMenuTools } from "@/integrations/tools/catalog";
 import type { ComposerControl } from "@/components/composer/control";
 
 export const composerControls: ComposerControl[] = [
-  { Component: ResearchControl, id: "deep-research" },
-  { Component: ImageControl, id: "image" },
-  { Component: VideoControl, id: "video" },
+  ...nativeMenuTools.map((name) => ({
+    id: name,
+    Component: toolControl(name),
+  })),
+  { Component: toolControl("generateImage"), id: "image" },
+  { Component: toolControl("generateVideo"), id: "video" },
 ];

@@ -12,6 +12,7 @@ import {
   connectorTranscripts,
   generatedImageTranscripts,
   publishedFileTranscripts,
+  reportTrpc,
   researchFileTranscripts,
   nativeFileTranscripts,
   generatedVideoTranscripts,
@@ -325,11 +326,11 @@ test("native research report is downloadable without a document editor", async (
       params: { chatId: invoicesConversation.chatId },
       server: { conversation: invoicesConversation, conversations: history },
       transcripts: researchFileTranscripts,
-      trpc: invoicesTrpc,
+      trpc: reportTrpc,
     }
   );
   await expect
-    .element(page.getByRole("button", { name: "Download Research report.md" }))
+    .element(page.getByRole("button", { name: "Download report.md" }))
     .toBeVisible();
   await expect.element(page.getByTestId("artifact")).not.toBeInTheDocument();
   await page.screenshot({ path: "__screenshots__/research-file.png" });

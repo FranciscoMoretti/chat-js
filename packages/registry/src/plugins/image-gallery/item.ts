@@ -8,12 +8,11 @@ export default definePluginItem({
   dependencies: ["drizzle-orm", "lucide-react", "sonner", "zod"],
   registryDependencies: [
     "@chatjs/image-artifacts",
-    "@chatjs/image-actions",
-    "@chatjs/image-viewer",
+    "@chatjs/image-modal",
+    "@chatjs/conversation-maintenance",
   ],
   preview: "sample",
   uiBase: "base",
   requiresApp: "chat",
   databaseSchemas: ["chatjs/plugins/image-gallery/image-gallery-schema.ts"],
-  requiresPlugins: ["image-viewer"],
 });

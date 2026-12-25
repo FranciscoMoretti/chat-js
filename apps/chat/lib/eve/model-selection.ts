@@ -1,5 +1,5 @@
 import type { LanguageModelV4 } from "@ai-sdk/provider";
-import { extractReasoningMiddleware, wrapLanguageModel } from "ai";
+import { directTextModel } from "@/integrations/providers/model-options";
 import type { AppModelId } from "@/lib/ai/app-model-id";
 
 import { agentConfig } from "@/lib/agent-config";
@@ -48,16 +48,7 @@ const resolveAuxiliaryModel = async (
   modelId: AppModelId
 ): Promise<LanguageModelV4> => {
   const model = await loadEveModelDefinition(modelId);
-  const languageProvider = createGatewayLanguageModel(model.apiModelId);
-
-  if (!model.reasoning || model.owned_by !== "xai") {
-    return languageProvider;
-  }
-
-  return wrapLanguageModel({
-    middleware: extractReasoningMiddleware({ tagName: "think" }),
-    model: languageProvider,
-  });
+  return directTextModel(model, createGatewayLanguageModel(model.apiModelId));
 };
 
 export { EveModelUnavailableError } from "./resolve-model";

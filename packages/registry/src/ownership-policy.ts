@@ -3,6 +3,8 @@ import type { RegistryItem } from "shadcn/schema";
 import type { OwnedFile } from "./file-ownership";
 
 export const boardContracts: Readonly<Record<string, readonly string[]>> = {
+  "agent/lib/board.ts": ["authenticatedBoardThread"],
+  "agent/lib/publish-answer.ts": ["publishBoardAnswer"],
   "lib/workspace/url.ts": ["workspaceUrl"],
   "lib/workspace/access.ts": ["authorizeBoard"],
   "lib/workspace/body.ts": ["readBoardJson"],
@@ -35,16 +37,14 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
       "modelRoles",
       "videoModelSchema",
     ],
-    "lib/eve/session-identity.ts": ["isAccountSession"],
+    "lib/eve/session-identity.ts": [
+      "isAccountSession",
+      "currentAccountOwner",
+      "accountTurn",
+    ],
     "lib/conversations/start-conversation.ts": ["startConversation"],
     "lib/conversations/project-creation.ts": ["projectCreationScope"],
-    "lib/eve/model-selection.ts": [
-      "resolveAuxiliaryModel",
-      "resolveEveModel",
-      "loadEveModelDefinition",
-    ],
-    "lib/eve/model-accounting.ts": ["resolveMeteredModel"],
-    "lib/eve/model-ledger.ts": ["ModelCallScope"],
+    "lib/eve/model-selection.ts": ["resolveEveModel", "loadEveModelDefinition"],
     "providers/session-provider.tsx": ["useSession"],
     "trpc/react.tsx": ["useTRPC", "useTRPCClient"],
     "trpc/eve-owned-procedure.ts": [
@@ -66,6 +66,7 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
     "integrations/layout/slots.tsx": ["LayoutEffects"],
     "lib/db/owned-branches.ts": [
       "ownedBranches",
+      "getOwnedBranchSession",
       "withOwnedBranch",
       "retiredBranches",
       "withConversationWrite",
@@ -77,7 +78,10 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
     "components/chat/chat-welcome-view.tsx": ["ChatWelcomeView"],
     "components/upgrade-cta/login-prompt.tsx": ["LoginPrompt"],
     "components/chat-header-view.tsx": ["ChatHeaderView"],
-    "components/chat/chat-navigation.tsx": ["useActiveChatId"],
+    "components/chat/chat-navigation.tsx": [
+      "useActiveChatId",
+      "useActiveBranchId",
+    ],
     "components/composer/control.ts": ["ComposerControlProps"],
     "components/eve/conversation-recovery.tsx": ["ConversationRecovery"],
     "components/eve/new-conversation.tsx": ["NewConversation"],
@@ -234,6 +238,7 @@ const integrationImports: Readonly<
   [maintenance]: {
     owner: "conversation-maintenance",
     uses: {
+      "lib/eve/readiness.ts": ["assertAgentConfigured"],
       "lib/db/client.ts": ["db"],
       "lib/db/schema.ts": ["eveConversation"],
     },

@@ -221,7 +221,6 @@ const renderBoardSync = (selected: readonly string[]) => {
 const prepareBoardWorker = async (
   cwd: string,
   selected: readonly string[],
-  reportTools: readonly string[],
   recipe?: AgentRecipe
 ) => {
   if (!recipe) {
@@ -232,15 +231,6 @@ const prepareBoardWorker = async (
     renderBoardSync(selected)
   );
   const files = boardModules(selected);
-  if (reportTools.length) {
-    files.push(`agent/lib/report-hook.ts`, `agent/lib/report.ts`);
-    const hooks = path.join(cwd, "agent", "hooks");
-    await mkdir(hooks, { recursive: true });
-    await writeFile(
-      path.join(hooks, "reports.ts"),
-      `import { reportHook } from "../lib/report-hook";\n\nexport default reportHook(${JSON.stringify(reportTools)});\n`
-    );
-  }
   if (!files.length) {
     return;
   }
@@ -304,7 +294,7 @@ export const assembly: Assembly<"board"> = {
       );
     },
   },
-  async prepareWorker({ cwd, recipe }, selected, reportTools) {
-    await prepareBoardWorker(cwd, selected, reportTools, recipe);
+  async prepareWorker({ cwd, recipe }, selected) {
+    await prepareBoardWorker(cwd, selected, recipe);
   },
 };

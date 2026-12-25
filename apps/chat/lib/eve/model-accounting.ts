@@ -55,4 +55,4 @@ const resolveAccountedEveModel = async (
   });
 };
 
-export { resolveMeteredModel, resolveAccountedEveModel };
+export { resolveAccountedEveModel, resolveMeteredModel };

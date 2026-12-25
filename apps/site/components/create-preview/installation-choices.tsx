@@ -114,6 +114,25 @@ const useFeatureSelection = () => {
     const requested = key === "plugins" ? requestedPlugins : installation.tools;
     const checked = resolution.selection[key].includes(address);
     const requiredBy = resolution.reasons[item.address ?? item.name] ?? [];
+    const explanation = resolution.explanations.find(
+      (entry) => entry.source === (item.address ?? item.name)
+    );
+    const nativeTool =
+      item.definition?.kind === "plugin"
+        ? item.definition.nativeTool
+        : undefined;
+    const providers =
+      explanation?.slots.flatMap((slot) =>
+        slot.exclusive === undefined
+          ? []
+          : [
+              `${slot.composition === "provide" ? "Provides" : "Overrides"} ${slot.exclusive}.`,
+            ]
+      ) ?? [];
+    const chains =
+      explanation?.paths
+        .filter((path) => path.length > 2)
+        .map((path) => path.join(" → ")) ?? [];
     const isThisItem = (source: string) => matchesCatalogItem(item, source);
     return {
       checked,
@@ -125,7 +144,12 @@ const useFeatureSelection = () => {
             )
           )
         : [],
-      description: item.description,
+      description: [
+        item.description,
+        ...(nativeTool ? [`Requires ${nativeTool.source} in Agent.`] : []),
+        ...new Set(providers),
+        ...chains,
+      ].join(" "),
       previewLabel: pluginPreviewLabel(item),
       dependency: requiredBy.length
         ? `Required by ${requiredBy.join(", ")}`

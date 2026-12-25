@@ -13,6 +13,7 @@ export const uploadOwnedAttachment = async (
   return await writeEveUpload(
     ownerId,
     key,
-    async () => await uploadFileAtKey(key, name, bytes, contentType)
+    async (lookup) =>
+      await uploadFileAtKey(key, name, bytes, contentType, { lookup })
   );
 };

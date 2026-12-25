@@ -1,6 +1,7 @@
 import { and, or, sql } from "drizzle-orm";
 import type {
   ChatLinks,
+  ChatRegistration,
   ChatBranchGroup,
   ChatServerIntegration,
 } from "@/chatjs/core/chat/contracts";
@@ -8,36 +9,39 @@ import { createModuleLogger } from "@/lib/logger";
 
 const log = createModuleLogger("chat.after-create");
 
+const contribution = (entry: ChatRegistration) =>
+  "contribution" in entry ? entry.contribution : entry;
+
 const runAfter = async (
-  integrations: readonly ChatServerIntegration[],
+  integrations: readonly ChatRegistration[],
   invoke: (integration: ChatServerIntegration) => Promise<void>,
   branchId?: string
 ): Promise<void> => {
-  for (const [integrationIndex, integration] of integrations.entries()) {
+  for (const entry of integrations) {
     try {
       // oxlint-disable-next-line no-await-in-loop -- Optional work runs in declared order after the response.
-      await invoke(integration);
+      await invoke(contribution(entry));
     } catch (error) {
+      const pluginId = "pluginId" in entry ? entry.pluginId : undefined;
       const errorName = error instanceof Error ? error.name : typeof error;
-      if (branchId === undefined) {
-        log.warn({ errorName }, "Chat afterCreate contribution failed");
-      } else {
-        log.warn(
-          { errorName, integrationIndex, branchId },
-          "Chat afterBranch contribution failed"
-        );
-      }
+      log.warn(
+        { errorName, pluginId, branchId },
+        branchId === undefined
+          ? "Chat afterCreate contribution failed"
+          : "Chat afterBranch contribution failed"
+      );
     }
   }
 };
 
 /** Compose app and installed integrations without importing either implementation. */
 export const composeChat = (
-  integrations: readonly ChatServerIntegration[]
+  integrations: readonly ChatRegistration[]
 ): Required<ChatServerIntegration> => ({
   resolveCreationChatId: async (tx, ownerId, operationId) => {
     let chatId: string | undefined;
-    for (const integration of integrations) {
+    for (const entry of integrations) {
+      const integration = contribution(entry);
       // oxlint-disable-next-line no-await-in-loop -- Chat IDs are resolved in declared integration order.
       const proposedChatId = await integration.resolveCreationChatId?.(
         tx,
@@ -57,7 +61,8 @@ export const composeChat = (
     return chatId;
   },
   onFenceConversations: async (tx, ownerId, members) => {
-    for (const integration of integrations) {
+    for (const entry of integrations) {
+      const integration = contribution(entry);
       // oxlint-disable-next-line no-await-in-loop -- Every fence shares the caller's transaction.
       await integration.onFenceConversations?.(tx, ownerId, members);
     }
@@ -66,7 +71,8 @@ export const composeChat = (
     const groups: ChatBranchGroup[] = [];
     const groupIds = new Set<string>();
     const groupedOperations = new Set<string>();
-    for (const integration of integrations) {
+    for (const entry of integrations) {
+      const integration = contribution(entry);
       // oxlint-disable-next-line no-await-in-loop -- Resolve contributions in installation order.
       const contributed = await integration.branchGroups?.(
         ownerId,
@@ -93,19 +99,22 @@ export const composeChat = (
     return groups;
   },
   onCreate: async (context) => {
-    for (const integration of integrations) {
+    for (const entry of integrations) {
+      const integration = contribution(entry);
       // oxlint-disable-next-line no-await-in-loop -- Transactional callbacks run in declared order; failure aborts the operation.
       await integration.onCreate?.(context);
     }
   },
   onDeleteConversations: async (tx, context) => {
-    for (const integration of integrations) {
+    for (const entry of integrations) {
+      const integration = contribution(entry);
       // oxlint-disable-next-line no-await-in-loop -- Cleanup shares the caller's transaction and stops on failure.
       await integration.onDeleteConversations?.(tx, context);
     }
   },
   onDelete: async (tx, chatId) => {
-    for (const integration of integrations) {
+    for (const entry of integrations) {
+      const integration = contribution(entry);
       // oxlint-disable-next-line no-await-in-loop -- Cleanup shares the caller's transaction and stops on failure.
       await integration.onDelete?.(tx, chatId);
     }
@@ -126,17 +135,18 @@ export const composeChat = (
   },
   historyFilter: (input, surface, chat) =>
     and(
-      ...integrations.map((integration) =>
-        integration.historyFilter?.(input, surface, chat)
+      ...integrations.map((entry) =>
+        contribution(entry).historyFilter?.(input, surface, chat)
       )
     ),
   publicReadFilter: () =>
     or(
-      ...integrations.map((integration) => integration.publicReadFilter?.())
+      ...integrations.map((entry) => contribution(entry).publicReadFilter?.())
     ) ?? sql`false`,
   links: async (ownerId, ids) => {
     const links = new Map<string, ChatLinks>();
-    for (const integration of integrations) {
+    for (const entry of integrations) {
+      const integration = contribution(entry);
       if (integration.links) {
         // oxlint-disable-next-line no-await-in-loop -- Navigation ownership is resolved in declared order, never last-write-wins.
         for (const [id, value] of await integration.links(ownerId, ids)) {

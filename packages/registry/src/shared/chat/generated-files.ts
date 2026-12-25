@@ -19,6 +19,31 @@ export type FileUploader = (
   contentType?: string
 ) => ReturnType<typeof uploadFileAtKey>;
 
+const generatedKey = (branchId: string, idempotencyKey: string) =>
+  createHash("sha256")
+    .update(JSON.stringify([branchId, idempotencyKey]))
+    .digest("base64url")
+    .slice(0, 24);
+
+/** Resolve only a live reference in this owner's branch. A reserved key
+ * without a completed storage write is not a downloadable file. */
+export const generatedFileMetadata = async (
+  ownerId: string,
+  branchId: string,
+  idempotencyKey: string
+) => {
+  const fileId = generatedKey(branchId, idempotencyKey);
+  return await withEveConversationFile(
+    ownerId,
+    branchId,
+    fileId,
+    async (lookup) => {
+      const file = await getFileMetadata(fileId, lookup);
+      return { fileId, size: file.size };
+    }
+  );
+};
+
 export const eveGeneratedFileUploader =
   (
     context: ReadonlyNativeSurface<
@@ -45,10 +70,7 @@ export const eveGeneratedFileUploader =
       context.abortSignal
     );
     const key = options
-      ? createHash("sha256")
-          .update(JSON.stringify([scope.branchId, options.idempotencyKey]))
-          .digest("base64url")
-          .slice(0, 24)
+      ? generatedKey(scope.branchId, options.idempotencyKey)
       : createFileId();
     await (options
       ? reserveEveGeneratedFile(scope.ownerId, scope.branchId, key, {
@@ -59,9 +81,12 @@ export const eveGeneratedFileUploader =
       scope.ownerId,
       scope.branchId,
       key,
-      async () => {
+      async (lookup) => {
         context.abortSignal.throwIfAborted();
-        return await uploadFileAtKey(key, filename, body, contentType);
+        return await uploadFileAtKey(key, filename, body, contentType, {
+          reuse: options !== undefined,
+          lookup,
+        });
       }
     );
   };
@@ -101,10 +126,10 @@ export const withConversationFile = async <Result>(
     ownerId,
     branchId,
     fileId,
-    async () =>
+    async (lookup) =>
       await consume({
-        stat: async () => await getFileMetadata(fileId),
-        read: async () => await downloadFile(fileId),
+        stat: async () => await getFileMetadata(fileId, lookup),
+        read: async () => await downloadFile(fileId, undefined, lookup),
       })
   );
 };

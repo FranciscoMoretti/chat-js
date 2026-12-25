@@ -629,6 +629,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/followup-suggestions/router.ts",
       },
       {
+        path: "src/plugins/followup-suggestions/apps/chat/suggest-for-turn.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/followup-suggestions/suggest-for-turn.ts",
+      },
+      {
         path: "src/plugins/followup-suggestions/apps/chat/suggestions.tsx",
         type: "registry:file",
         target: "~/chatjs/plugins/followup-suggestions/suggestions.tsx",
@@ -683,6 +688,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/followup-suggestions/followup-schema.ts",
           "chatjs/plugins/followup-suggestions/generate-suggestions.ts",
           "chatjs/plugins/followup-suggestions/router.ts",
+          "chatjs/plugins/followup-suggestions/suggest-for-turn.ts",
           "chatjs/plugins/followup-suggestions/suggestions.tsx",
           "chatjs/plugins/followup-suggestions/use-followups.ts",
           "chatjs/plugins/followup-suggestions/configuration-schema.ts",
@@ -918,8 +924,8 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     dependencies: ["drizzle-orm", "lucide-react", "sonner", "zod"],
     registryDependencies: [
       "@chatjs/image-artifacts",
-      "@chatjs/image-actions",
-      "@chatjs/image-viewer",
+      "@chatjs/image-modal",
+      "@chatjs/conversation-maintenance",
     ],
     files: [
       {
@@ -936,6 +942,16 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         path: "src/plugins/image-gallery/apps/chat/app-ui.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/image-gallery/app-ui.ts",
+      },
+      {
+        path: "src/plugins/image-gallery/apps/chat/backfill.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/image-gallery/backfill.ts",
+      },
+      {
+        path: "src/plugins/image-gallery/apps/chat/commands/backfill.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/image-gallery/commands/backfill.ts",
       },
       {
         path: "src/plugins/image-gallery/apps/chat/conversation/lifecycle.ts",
@@ -978,6 +994,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/image-gallery/image-gallery-schema.ts",
       },
       {
+        path: "src/plugins/image-gallery/apps/chat/image-receipt.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/image-gallery/image-receipt.ts",
+      },
+      {
         path: "src/plugins/image-gallery/apps/chat/page.tsx",
         type: "registry:file",
         target: "~/chatjs/plugins/image-gallery/page.tsx",
@@ -1010,6 +1031,8 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "agent/hooks/image-gallery.ts",
           "app/(chat)/gallery/page.tsx",
           "chatjs/plugins/image-gallery/app-ui.ts",
+          "chatjs/plugins/image-gallery/backfill.ts",
+          "chatjs/plugins/image-gallery/commands/backfill.ts",
           "chatjs/plugins/image-gallery/conversation/lifecycle.ts",
           "chatjs/plugins/image-gallery/favorite-actions.ts",
           "chatjs/plugins/image-gallery/gallery-types.ts",
@@ -1018,6 +1041,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/image-gallery/gallery.tsx",
           "chatjs/plugins/image-gallery/hook.ts",
           "chatjs/plugins/image-gallery/image-gallery-schema.ts",
+          "chatjs/plugins/image-gallery/image-receipt.ts",
           "chatjs/plugins/image-gallery/page.tsx",
           "chatjs/plugins/image-gallery/queries.ts",
           "chatjs/plugins/image-gallery/gallery-tile.css",
@@ -1026,7 +1050,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         databaseSchemas: [
           "chatjs/plugins/image-gallery/image-gallery-schema.ts",
         ],
-        requiresPlugins: ["image-viewer"],
       },
     },
     type: "registry:item",
@@ -1036,17 +1059,12 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     title: "Image viewer",
     description: "Open attached and generated images in a full-screen viewer.",
     dependencies: ["lucide-react"],
-    registryDependencies: ["@chatjs/viewer-action", "@chatjs/image-actions"],
+    registryDependencies: ["@chatjs/viewer-action", "@chatjs/image-modal"],
     files: [
       {
         path: "src/plugins/image-viewer/src/app-ui.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/image-viewer/app-ui.ts",
-      },
-      {
-        path: "src/plugins/image-viewer/src/image-modal.tsx",
-        type: "registry:file",
-        target: "~/chatjs/plugins/image-viewer/image-modal.tsx",
       },
       {
         path: "src/plugins/image-viewer/src/viewer-action.tsx",
@@ -1064,7 +1082,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         requiresCapabilities: ["file-viewer-actions"],
         files: [
           "chatjs/plugins/image-viewer/app-ui.ts",
-          "chatjs/plugins/image-viewer/image-modal.tsx",
           "chatjs/plugins/image-viewer/viewer-action.tsx",
         ],
       },
@@ -1977,6 +1994,159 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     type: "registry:item",
   },
   {
+    name: "research-reports-chat",
+    title: "Research reports",
+    description:
+      "Show research progress and save completed reports as conversation files.",
+    dependencies: ["zod", "lucide-react", "@tanstack/react-query"],
+    registryDependencies: [
+      "@chatjs/generated-files",
+      "@chatjs/file-artifact-card",
+    ],
+    files: [
+      {
+        path: "src/plugins/research-reports/apps/chat/adapters/agent/hooks/reports.ts",
+        type: "registry:file",
+        target: "~/agent/hooks/reports.ts",
+      },
+      {
+        path: "src/plugins/research-reports/apps/chat/delivery.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/delivery.ts",
+      },
+      {
+        path: "src/plugins/research-reports/apps/chat/hook.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/hook.ts",
+      },
+      {
+        path: "src/plugins/research-reports/apps/chat/progress-panel.tsx",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/progress-panel.tsx",
+      },
+      {
+        path: "src/plugins/research-reports/apps/chat/progress.tsx",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/progress.tsx",
+      },
+      {
+        path: "src/plugins/research-reports/apps/chat/renderer.tsx",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/renderer.tsx",
+      },
+      {
+        path: "src/plugins/research-reports/apps/chat/report-file.tsx",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/report-file.tsx",
+      },
+      {
+        path: "src/plugins/research-reports/apps/chat/research-updates-schema.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/research-updates-schema.ts",
+      },
+      {
+        path: "src/plugins/research-reports/apps/chat/router.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/router.ts",
+      },
+      {
+        path: "src/plugins/research-reports/apps/chat/schemas.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/schemas.ts",
+      },
+      {
+        path: "src/plugins/research-reports/apps/chat/task.tsx",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/task.tsx",
+      },
+      {
+        path: "src/plugins/research-reports/apps/chat/tasks.tsx",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/tasks.tsx",
+      },
+      {
+        path: "src/plugins/research-reports/apps/chat/tool-ui.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/tool-ui.ts",
+      },
+      {
+        path: "src/plugins/research-reports/src/publication.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/publication.ts",
+      },
+    ],
+    meta: {
+      chatjs: {
+        contractVersion: 4,
+        id: "research-reports",
+        kind: "plugin",
+        requiresApp: "chat",
+        files: [
+          "agent/hooks/reports.ts",
+          "chatjs/plugins/research-reports/delivery.ts",
+          "chatjs/plugins/research-reports/hook.ts",
+          "chatjs/plugins/research-reports/progress-panel.tsx",
+          "chatjs/plugins/research-reports/progress.tsx",
+          "chatjs/plugins/research-reports/renderer.tsx",
+          "chatjs/plugins/research-reports/report-file.tsx",
+          "chatjs/plugins/research-reports/research-updates-schema.ts",
+          "chatjs/plugins/research-reports/router.ts",
+          "chatjs/plugins/research-reports/schemas.ts",
+          "chatjs/plugins/research-reports/task.tsx",
+          "chatjs/plugins/research-reports/tasks.tsx",
+          "chatjs/plugins/research-reports/tool-ui.ts",
+          "chatjs/plugins/research-reports/publication.ts",
+        ],
+        nativeTool: { name: "deepResearch", source: "@chatjs/deep-research" },
+      },
+    },
+    type: "registry:item",
+  },
+  {
+    name: "research-reports-board",
+    title: "Research reports",
+    description: "Post completed reports to their originating Board threads.",
+    dependencies: ["zod"],
+    files: [
+      {
+        path: "src/plugins/research-reports/apps/board/adapters/agent/hooks/reports.ts",
+        type: "registry:file",
+        target: "~/agent/hooks/reports.ts",
+      },
+      {
+        path: "src/plugins/research-reports/apps/board/hook.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/hook.ts",
+      },
+      {
+        path: "src/plugins/research-reports/apps/board/report.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/report.ts",
+      },
+      {
+        path: "src/plugins/research-reports/src/publication.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/research-reports/publication.ts",
+      },
+    ],
+    meta: {
+      chatjs: {
+        contractVersion: 4,
+        id: "research-reports",
+        kind: "plugin",
+        requiresApp: "board",
+        files: [
+          "agent/hooks/reports.ts",
+          "chatjs/plugins/research-reports/hook.ts",
+          "chatjs/plugins/research-reports/report.ts",
+          "chatjs/plugins/research-reports/publication.ts",
+        ],
+        nativeTool: { name: "deepResearch", source: "@chatjs/deep-research" },
+      },
+    },
+    type: "registry:item",
+  },
+  {
     name: "search-chat",
     title: "Search",
     description: "Search chat titles and conversation text",
@@ -2343,6 +2513,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresCapabilities: ["markdown"],
         files: ["chatjs/plugins/streamdown-math/app-ui.ts"],
+        streamdown: ["math"],
       },
     },
     type: "registry:item",
@@ -2368,6 +2539,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresCapabilities: ["markdown"],
         files: ["chatjs/plugins/streamdown-mermaid/app-ui.ts"],
+        streamdown: ["mermaid"],
       },
     },
     type: "registry:item",

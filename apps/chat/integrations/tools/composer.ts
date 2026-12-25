@@ -1,3 +1,4 @@
+import { nativeComposerTools } from "@/chatjs/generated/installed-tool-ui";
 import { toolDefinitions } from "./definitions";
 import { Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -18,4 +19,5 @@ export const composerTools: Readonly<
     )
   ),
   ...installed,
+  ...nativeComposerTools,
 };

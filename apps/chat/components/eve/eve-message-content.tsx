@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/trace";
 import { getEveInstalledToolRenderer } from "@/lib/ai/tool-renderer-registry";
 import type { ReadonlyEveMessagePart } from "@/lib/eve/readonly-message-types";
-import { toolResultSchema } from "@/lib/eve/tool-result";
 import { EveMessagePart, hasStructuredToolRenderer } from "./eve-message-part";
 import { EveInteraction } from "./eve-pending-input";
 
@@ -60,19 +59,7 @@ const isInlineDeliverable = (part: Extract<ActivityPart, { type: "tool" }>) => {
   if (part.state !== "completed") {
     return false;
   }
-  if (inlineDeliverableTools.has(part.name)) {
-    return true;
-  }
-  if (part.name !== "deepResearch") {
-    return false;
-  }
-  const result = toolResultSchema.safeParse(part.output).data?.output;
-  return (
-    typeof result === "object" &&
-    result !== null &&
-    "artifact" in result &&
-    result.artifact !== null
-  );
+  return inlineDeliverableTools.has(part.name);
 };
 
 const messageBlocks = (parts: readonly MessagePart[]): MessageBlock[] => {

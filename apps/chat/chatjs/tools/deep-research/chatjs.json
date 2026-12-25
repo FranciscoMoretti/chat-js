@@ -11,7 +11,6 @@
     "layout": "agent",
     "files": [
       "lib/research/configuration.ts",
-      "lib/research/delivery.ts",
       "lib/research/prompts.ts",
       "lib/research/schemas.ts",
       "lib/research/steps.ts",
@@ -25,17 +24,7 @@
   "kind": "tool",
   "requiresTools": [],
   "tools": [
-    {
-      "accounting": "none",
-      "composer": {
-        "icon": "Telescope",
-        "name": "Deep Research",
-        "shortName": "Research"
-      },
-      "rendererExport": "DeepResearchRenderer",
-      "toolExport": "deepResearch",
-      "workflow": true
-    }
+    { "accounting": "none", "toolExport": "deepResearch", "workflow": true }
   ],
   "contractVersion": 1
 }
