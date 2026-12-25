@@ -14,7 +14,7 @@ done
 bun "$cli/test/serve-registry.ts" "$tmp/address" &
 pid=$!
 cd "$tmp"
-node "$cli/dist/index.js" registry init studio
+node "$cli/dist/index.js" registry init studio --name "AI/ML Studio"
 cd studio
 # Replace unpublished versions with the two tarballs under test.
 node --input-type=module <<'JS'
@@ -60,7 +60,9 @@ import assert from "node:assert/strict";
 const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
 const local = "rebuilt/public/r";
 const remote = process.argv[2];
-const entries = read(path.join(local, "registry.json")).items;
+const index = read(path.join(local, "registry.json"));
+assert.equal(index.name, "AI/ML Studio");
+const entries = index.items;
 const kinds = new Set(["gateway", "plugin", "sandbox", "tool"]);
 for (const item of read(path.join(remote, "registry.json")).items) {
   if (!kinds.has(item.meta?.chatjs?.kind)) continue;

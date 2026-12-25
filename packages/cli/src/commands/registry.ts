@@ -22,13 +22,14 @@ const run = async (action: () => Promise<void>) => {
 };
 
 registry
-  .command("init <name>")
+  .command("init <directory>")
   .description("Create a registry directory")
-  .action(async (name: string) => {
+  .option("--name <name>", "Public registry name (defaults to the directory)")
+  .action(async (directory: string, options: { name?: string }) => {
     await run(async () => {
-      await initRegistry(name);
+      await initRegistry(directory, options.name);
       console.log(
-        `cd ${name} && bun install\nThen run bunx chat-js registry add gateway`
+        `cd ${directory} && bun install\nThen run bunx chat-js registry add gateway ${directory}`
       );
     });
   });
@@ -37,7 +38,7 @@ registry
   .command("add")
   .description("Scaffold a new item")
   .addArgument(new Argument("<kind>").choices(Object.keys(directories)))
-  .argument("[id]")
+  .argument("[id]", "Defaults to the registry name if it is a valid item ID")
   .action(async (kind: keyof typeof directories, id?: string) => {
     await run(async () => {
       console.log(`Created ${await addItem(process.cwd(), kind, id)}`);
