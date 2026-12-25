@@ -3,7 +3,7 @@ import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import { EveWorkspaceBusyError } from "../db/eve-workspace-turns";
 import { EveForkBoundaryError } from "./fork-boundary-error";
 
-import { createEveConversation, getEveCreation } from "@/lib/db/eve-queries";
+import { createEveConversation, getEveCreation } from "@/lib/db/eve-creation";
 import {
   EveCreationTransportError,
   requestEveCreation,

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
 
 const postgres = new PGlite();
-vi.mock("./client", () => ({ db: drizzle(postgres) }));
+vi.mock("./client", () => ({ getDb: () => drizzle(postgres) }));
 vi.mock("../env", () => ({ env: {} }));
 const {
   registerEveSubagent,

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { agentConfig } from "../lib/agent-config";
 import { eq } from "drizzle-orm";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveUsage } from "../lib/db/schema";
 import { conversationBinding } from "../lib/conversations/contracts";
 import { assertEveTestDatabase } from "./eve-test-database";
@@ -75,7 +75,7 @@ test("native follow-ups survive reload, submit normally and preserve unsent comp
   await expect(page.getByRole("log")).not.toContainText("Validation error:");
   await expect
     .poll(async () => {
-      const entries = await db
+      const entries = await getDb()
         .select({
           costUsd: eveUsage.costUsd,
           attempt: eveUsage.modelAttempt,

@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { chat } from "@/integrations/chat/server";
 import type { ResolveToolFile } from "@/lib/eve/shared-messages";
-import { db } from "./client";
+import type { Database } from "./client";
+import { getDb } from "./client";
 import { eveFileReference, eveStoredFile } from "./schema";
 
 /** Capture references under the same owner and branch as the transcript. */
@@ -9,7 +10,7 @@ export const publishedToolFiles = async (
   ownerId: string,
   branchId: string,
   sessionId: string,
-  database: Pick<typeof db, "select"> = db
+  database: Pick<Database, "select"> = getDb()
 ): Promise<ResolveToolFile> => {
   const rows = await database
     .select({ key: eveFileReference.key })

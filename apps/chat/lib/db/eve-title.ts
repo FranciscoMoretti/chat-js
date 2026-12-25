@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { db } from "./client";
+import { getDb } from "./client";
 import { ownedBranches } from "./owned-branches";
 import { eveChat } from "./schema";
 
@@ -15,7 +15,7 @@ const pendingTitle = (
     eq(eveChat.ownerId, ownerId),
     inArray(
       eveChat.id,
-      db
+      getDb()
         .select({ chatId: branches.chatId })
         .from(branches)
         .where(eq(branches.branchId, branchId))
@@ -30,7 +30,7 @@ export const isEveRootTitlePending = async (
   branchId: string,
   fallbackTitle: string
 ): Promise<boolean> => {
-  const [row] = await db
+  const [row] = await getDb()
     .select({ id: eveChat.id })
     .from(eveChat)
     .where(pendingTitle(ownerId, branchId, fallbackTitle));
@@ -43,7 +43,7 @@ export const replaceEveRootFallbackTitle = async (
   fallbackTitle: string,
   generatedTitle: string
 ): Promise<boolean> => {
-  const [row] = await db
+  const [row] = await getDb()
     .update(eveChat)
     .set({ title: generatedTitle, titleStatus: "generated" })
     .where(pendingTitle(ownerId, branchId, fallbackTitle))
@@ -56,7 +56,7 @@ export const settleEveRootFallbackTitle = async (
   branchId: string,
   fallbackTitle: string
 ): Promise<boolean> => {
-  const [row] = await db
+  const [row] = await getDb()
     .update(eveChat)
     .set({ titleStatus: "fallback" })
     .where(pendingTitle(ownerId, branchId, fallbackTitle))

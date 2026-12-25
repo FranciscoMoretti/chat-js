@@ -9,7 +9,7 @@ const postgres = new PGlite();
 const policy = vi.hoisted((): { current: UsageBilling | undefined } => ({
   current: undefined,
 }));
-vi.mock("./client", () => ({ db: drizzle(postgres) }));
+vi.mock("./client", () => ({ getDb: () => drizzle(postgres) }));
 vi.mock("../env", () => ({ env: {} }));
 vi.mock("@/integrations/billing", async () => {
   const { composeBilling } = await import("@/chatjs/core/billing/compose");

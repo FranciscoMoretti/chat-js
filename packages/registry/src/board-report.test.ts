@@ -6,7 +6,7 @@ import {
 } from "./plugins/research-reports/apps/board/report";
 import { publishBoardText } from "../../../apps/board/agent/lib/publish-text";
 import { resolveProject } from "../project-plan";
-import reports from "./plugins/research-reports/item";
+import { pluginItems } from "./plugins/catalog";
 import research from "./tools/deep-research/item";
 import { researchResult } from "./tools/deep-research/src/agent/lib/research/schemas";
 
@@ -182,8 +182,12 @@ test("replaying a partially posted report reuses the same keyed parts, including
 });
 
 test("the report integrations pin a workflow that supports their execution identities", () => {
+  const reports = pluginItems.filter(
+    (item) => item.meta.chatjs.id === "research-reports"
+  );
+  expect(reports).toHaveLength(2);
   for (const plugin of reports) {
-    const { nativeTool, requiresApp } = plugin;
+    const { nativeTool, requiresApp } = plugin.meta.chatjs;
     expect(nativeTool).toEqual({
       source: `@chatjs/${research.id}`,
       name: "deepResearch",

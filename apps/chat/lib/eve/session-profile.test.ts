@@ -8,44 +8,37 @@ vi.mock("@/chatjs/generated/installed-session-profiles", () => ({
   installedSessionProfiles: mocks.profiles,
 }));
 
-test("removed application policies reject their persisted sessions without native fallback", () => {
-  expect(() =>
-    findSessionProfile({
-      auth: { initiator: { authenticator: "chatjs-removed-plugin" } },
-    })
-  ).toThrow("not installed");
-  expect(findSessionProfile({ auth: { initiator: null } })).toBeUndefined();
-  expect(
-    findSessionProfile({
-      auth: { initiator: { authenticator: "slack-webhook" } },
-    })
-  ).toBeUndefined();
-});
-test("profile selection is pinned to the initiator, not reconnect authentication", () => {
-  const profile = { authenticator: "test-profile", instructions: "restricted" };
-  mocks.profiles.push(profile);
+const resolve = async (authenticator: string) =>
+  await findSessionProfile({ auth: { initiator: { authenticator } } });
+
+test("only an application initiator can select an installed session policy", async () => {
+  const profile = {
+    authenticator: "chatjs-example",
+    instructions: "restricted",
+  };
+  mocks.profiles.push(
+    profile,
+    { ...profile, authenticator: "chatjs-gateway" },
+    { ...profile, authenticator: "slack-webhook" }
+  );
   try {
     const session = {
       auth: {
-        initiator: { authenticator: "test-profile" },
+        initiator: { authenticator: "chatjs-example" },
         current: { authenticator: "chatjs-gateway" },
       },
     };
-    expect(findSessionProfile(session)).toBe(profile);
-  } finally {
-    mocks.profiles.length = 0;
-  }
-});
-
-test("ambiguous app-owned session profiles fail closed", () => {
-  mocks.profiles.push(
-    { authenticator: "same", instructions: "one" },
-    { authenticator: "same", instructions: "two" }
-  );
-  try {
-    expect(() =>
-      findSessionProfile({ auth: { initiator: { authenticator: "same" } } })
-    ).toThrow("Multiple session profiles");
+    await expect(findSessionProfile(session)).resolves.toBe(profile);
+    await expect(
+      findSessionProfile({ auth: { initiator: null } })
+    ).resolves.toBeNull();
+    await expect(resolve("chatjs-gateway")).resolves.toBeNull();
+    await expect(resolve("slack-webhook")).resolves.toBeNull();
+    await expect(resolve("chatjs-removed")).rejects.toThrow("not installed");
+    mocks.profiles.push({ ...profile, instructions: "duplicate" });
+    await expect(resolve("chatjs-example")).rejects.toThrow(
+      "Multiple session profiles"
+    );
   } finally {
     mocks.profiles.length = 0;
   }

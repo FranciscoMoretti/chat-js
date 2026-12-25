@@ -233,7 +233,7 @@ const checkIntegrationNavigation = (
     Concepts: [
       "Architecture",
       "Applications and Agents",
-      "Conventions, Slots and APIs",
+      "Slots and APIs",
       "Installation and Configuration",
       "Source Ownership",
       "Data and Persistence",

@@ -10,7 +10,7 @@ import {
   getDeletingEveConversationForSession,
   ownsEveSession,
   readEveSessionMapping,
-} from "@/lib/db/eve-queries";
+} from "@/lib/db/eve-session-binding";
 import { getEveSubagent } from "@/lib/db/eve-subagents";
 import { getEveEnv } from "./connection-env";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";

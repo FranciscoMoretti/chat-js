@@ -1,6 +1,34 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
+import { resolveWorkerCli } from "@/chatjs/core/hosting/worker.mts";
+
+const beforeSetup = {
+  ...process.env,
+  AUTH_SECRET: "",
+  DATABASE_URL: "",
+  DATABASE_MIGRATION_URL: "",
+  EVE_GATEWAY_SECRET: "",
+  WORKFLOW_POSTGRES_URL: "",
+  PLAYWRIGHT: "",
+  CI_PLAYWRIGHT: "",
+  PLAYWRIGHT_TEST_BASE_URL: "",
+};
+
+it("discovers the full worker before database and web credentials exist", () => {
+  const result = spawnSync(
+    process.execPath,
+    [resolveWorkerCli(), "info", "--json"],
+    {
+      env: beforeSetup,
+      encoding: "utf-8",
+      timeout: 20_000,
+    }
+  );
+  expect(result.error).toBeUndefined();
+  expect(result.status, result.stderr).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({ status: "ready" });
+}, 30_000);
 
 it("loads the agent, titles, follow-ups and media providers through EVE without a Next.js runtime", () => {
   // Use EVE's production loader in plain Node: tsx and Vitest module mocks
@@ -25,6 +53,8 @@ globalThis.fetch = async (url) => {
   }]});
 };
 const load = (path) => loadAuthoredModuleNamespace(resolve(path), { appRoot: process.cwd() });
+const titleEntry = await load("chatjs/plugins/ai-titles/conversation/lifecycle.ts");
+assert.equal(typeof titleEntry.default.afterCreate, "function");
 const providers = await load("lib/eve/model-selection.ts");
 const model = await providers.resolveAuxiliaryModel("openai/gpt-5-nano");
 assert.equal(model.modelId, "openai/gpt-5-nano");
@@ -34,22 +64,16 @@ const suggestions = await load("chatjs/plugins/followup-suggestions/generate-sug
 assert.equal(typeof suggestions.generateEveFollowupSuggestions, "function");
 const media = await load("chatjs/shared/media/tool-models.ts");
 assert.equal(media.eveToolModelProvider.createLanguageModel("test/media").modelId, "test/media");
-const agent = await load("agent/agent.ts");
-assert.ok(agent.default);
 `,
     ],
     {
       cwd: fileURLToPath(new URL("../../", import.meta.url)),
       encoding: "utf-8",
       env: {
-        ...process.env,
+        ...beforeSetup,
         AI_GATEWAY_API_KEY: "",
-        AUTH_SECRET: "model-runtime-test-secret",
-        DATABASE_URL: "postgres://test:test@127.0.0.1:1/test",
-        EVE_GATEWAY_SECRET: "model-runtime-test-secret-at-least-32",
         NODE_ENV: "production",
         VERCEL_OIDC_TOKEN: "",
-        WORKFLOW_POSTGRES_URL: "postgres://test:test@127.0.0.1:1/test",
       },
       timeout: 20_000,
     }

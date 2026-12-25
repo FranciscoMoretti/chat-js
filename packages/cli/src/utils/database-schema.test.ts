@@ -103,8 +103,8 @@ test("offline baseline omits uninstalled schemas and adding MCP extends the same
   ).toHaveLength(1);
 
   await cp(
-    path.join(demo, "chatjs/plugins/mcp/db"),
-    path.join(root, "chatjs/plugins/mcp/db"),
+    path.join(demo, "chatjs/plugins/mcp/database"),
+    path.join(root, "chatjs/plugins/mcp/database"),
     { recursive: true }
   );
   await cp(
@@ -133,8 +133,8 @@ test("offline baseline omits uninstalled schemas and adding MCP extends the same
   expect(next).not.toContain("DROP");
   await rejects(generateBaseline(root, "bun"), /existing migration history/u);
   await cp(
-    path.join(demo, "chatjs/plugins/projects/db"),
-    path.join(root, "chatjs/plugins/projects/db"),
+    path.join(demo, "chatjs/plugins/projects/database"),
+    path.join(root, "chatjs/plugins/projects/database"),
     { recursive: true }
   );
   await writeFile(

@@ -30,7 +30,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import type { McpConnector } from "@/chatjs/plugins/mcp/db/mcp-schema";
+import type { McpConnector } from "@/chatjs/plugins/mcp/database/tables";
 import type { McpConnectorsDialog } from "@/chatjs/plugins/mcp/search/mcp-search-params";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { Separator } from "@/components/ui/separator";

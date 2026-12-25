@@ -12,7 +12,7 @@ import {
 import {
   consumePendingOAuthSession,
   getMcpConnectorById,
-} from "@/chatjs/plugins/mcp/db/mcp-queries";
+} from "@/chatjs/plugins/mcp/database/mcp-queries";
 import { createModuleLogger } from "@/lib/logger";
 import { invalidateAllMcpCaches } from "@/chatjs/plugins/mcp/oauth/cache";
 import { loadMcpOAuthCallbackSearchParams } from "@/chatjs/plugins/mcp/search/mcp-search-params.server";

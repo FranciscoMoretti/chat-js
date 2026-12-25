@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { boardAccounts } from "../account-schema";
-import { db } from "../db/client";
+import { getDb } from "../db/client";
 import { user } from "../db/auth-schema";
 import { boardPrincipal, profileRequest } from "./board";
 import { legacyId } from "./policy";
@@ -19,7 +19,7 @@ const pending = z.object({
 // The native scheduler owns already submitted messages. Resolve the revoked
 // account's bound profile server-side and cancel only that actor's pending jobs.
 export const cancelMemberSchedules = async (email: string) => {
-  const accounts = await db
+  const accounts = await getDb()
     .select({ handle: boardAccounts.handle })
     .from(boardAccounts)
     .innerJoin(user, eq(user.id, boardAccounts.userId))

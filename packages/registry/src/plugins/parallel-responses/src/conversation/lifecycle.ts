@@ -1,14 +1,14 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
 import { CreationConflictError } from "@/chatjs/core/chat/contracts";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import {
   hasRetiredGroupMember,
   tombstoneEveResponseGroups,
 } from "../response-group-queries";
-import { eveResponseGroup } from "../response-group-schema";
+import { eveResponseGroup } from "../database/tables";
 
-const parallelResponsesChat = {
+export default {
   resolveCreationChatId: async (tx, ownerId, operationId) => {
     const [group] = await tx
       .select({
@@ -38,7 +38,7 @@ const parallelResponsesChat = {
       operationIds.map((id) => sql`${id}::uuid`),
       sql`, `
     )}]`;
-    const groups = await db
+    const groups = await getDb()
       .select({
         id: eveResponseGroup.id,
         candidates: eveResponseGroup.candidates,
@@ -63,5 +63,3 @@ const parallelResponsesChat = {
     }));
   },
 } satisfies ChatServerIntegration;
-
-export default parallelResponsesChat;

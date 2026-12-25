@@ -440,7 +440,7 @@ test(
   "sync --check and status agree on drift, aliased mounts and runtime exports without executing or changing source",
   async () => {
     const root = await fixture();
-    const entry = "chatjs/plugins/alpha/app-ui.ts";
+    const entry = "chatjs/plugins/alpha/chat.slots.tsx";
     await put(
       root,
       "chatjs/plugins/alpha/plugin.json",
@@ -454,10 +454,8 @@ test(
     await put(
       root,
       entry,
-      `import { slot } from "@/chatjs/core/ui/slots";
-import { SidebarActions as action } from "@/integrations/chat/slots";
-throw new Error("must never execute");
-export default [slot(action, View)];`
+      `throw new Error("must never execute");
+export const SidebarActions = () => null;`
     );
     await put(
       root,
@@ -475,7 +473,7 @@ export default [slot(action, View)];`
     );
     await put(
       root,
-      "integrations/chat/slots.ts",
+      "integrations/chat/slots.tsx",
       "export const SidebarActions = View;"
     );
     await put(
@@ -535,15 +533,19 @@ export default [slot(action, View)];`
     await put(
       root,
       entry,
-      "type Internal = never; export { Internal as default };"
+      "type Internal = never; export { Internal as SidebarActions };"
     );
     const invalid = await runSyncCheck(root);
     expect(invalid.exit).toBe(1);
-    expect(invalid.messages).toContain(`runtime export default in ${entry}`);
-    await put(root, entry, 'export { view as default } from "./view";');
+    expect(invalid.messages).toContain(
+      `runtime export SidebarActions in ${entry}`
+    );
+    await put(root, entry, 'export { view as SidebarActions } from "./view";');
     const unresolved = await runSyncCheck(root);
     expect(unresolved.exit).toBe(1);
-    expect(unresolved.messages).toContain(`runtime export default in ${entry}`);
+    expect(unresolved.messages).toContain(
+      `runtime export SidebarActions in ${entry}`
+    );
     await put(root, "chatjs/plugins/alpha/view.ts", "export const view = [];");
     expect(await runSyncCheck(root)).toMatchObject({ exit: 0 });
     const pkg = "node_modules/@acme/chat-ui";
@@ -558,12 +560,16 @@ export default [slot(action, View)];`
       'throw new Error("must never execute");'
     );
     await put(root, `${pkg}/index.d.ts`, "export declare const appUi: [];");
-    await put(root, entry, 'export { appUi as default } from "@acme/chat-ui";');
+    await put(
+      root,
+      entry,
+      'export { appUi as SidebarActions } from "@acme/chat-ui";'
+    );
     expect(await runSyncCheck(root)).toMatchObject({ exit: 0 });
     await put(root, `${pkg}/index.d.ts`, "export type appUi = [];");
     const typeOnly = await installationStatus(root);
     expect(typeOnly.composition.issues[0]).toContain(
-      `runtime export default in ${entry}`
+      `runtime export SidebarActions in ${entry}`
     );
   },
   CLI_PROCESS_TEST_TIMEOUT_MS

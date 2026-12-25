@@ -24,13 +24,15 @@ These instructions apply to this application directory.
 
 ## Environment and configuration
 
-- Core environment variables use `lib/env.ts`. Installables own server-side environment readers and format validation; declare credential requirements in their manifests for the joint `scripts/check-env.ts` check.
-- Keep model and worker settings in `agent.config.ts` and web settings in `app.config.ts`. Tool configuration schemas own their defaults and validation and compose through generated `chatjs/generated/installed-config.ts`. Keep credential readers out of this client-visible schema graph.
+- Define core variables in `lib/env-schema.ts`. Use `lib/env.ts` for full web validation. Worker modules and shared helpers should read only the settings their operation needs. Declare installable credentials in the item for `scripts/check-env.ts` and validate formats in its server code.
+- Follow the [database access rules](../docs/reference/slots/server.mdx#database-access). In app code, use `getAppSession` for account checks. Keep `getAuth()` inside operations that need the underlying auth service.
+- Keep session lookups in `lib/db/eve-session-binding.ts` independent of creation, deletion and plugin callbacks. Use `accountTurn` for [metering an existing turn](../docs/reference/slots/server.mdx#host-services). Only the session model handles initial binding and subagent registration for metered model selection.
+- Keep model and worker settings in `agent.config.ts` and web settings in `app.config.ts`. Tool and plugin settings compose through `integrations/tools/configuration.ts` from their separate generated registrations. Keep credential readers out of this client-visible schema graph.
 
 ## TypeScript and React
 
 - Avoid `any` and type assertions, including `as unknown as`. Fix the types instead of suppressing them.
-- Do not create barrel files. Use direct imports and named exports for helpers. Follow the default export conventions for plugin entries, EVE and Next.js.
+- Do not create barrel files. Use direct imports and named exports for helpers. Follow the [plugin entry table](../docs/reference/plugin-api.mdx#entry-points) for named slot components and fixed default exports. Preserve native EVE and Next.js exports.
 - Define one-off object parameter types inline on the function instead of creating a separate interface.
 - Use function components and keep non-interactive work in Server Components. Add `"use client"` only for interactive components.
 - Follow the Rules of Hooks; never call hooks conditionally or in loops.

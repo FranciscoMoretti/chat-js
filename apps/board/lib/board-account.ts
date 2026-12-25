@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 
-import { db } from "./db/client";
+import { getDb } from "./db/client";
 import { boardAccounts } from "./account-schema";
 
 interface Account {
@@ -29,7 +29,7 @@ const newHandle = (account: Account): string => {
 
 export const boardAccount = async (account: Account) => {
   const find = async () => {
-    const rows = await db
+    const rows = await getDb()
       .select({ handle: boardAccounts.handle })
       .from(boardAccounts)
       .where(eq(boardAccounts.userId, account.id));
@@ -37,7 +37,7 @@ export const boardAccount = async (account: Account) => {
   };
   let identity = await find();
   if (!identity) {
-    await db
+    await getDb()
       .insert(boardAccounts)
       .values({ userId: account.id, handle: newHandle(account) })
       // Concurrent first requests can conflict on either the user ID or its derived handle.

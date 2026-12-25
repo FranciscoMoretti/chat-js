@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveChat, eveConversation, eveWorkspace } from "../lib/db/schema";
 
 type ConversationFixture = Readonly<
@@ -26,7 +26,7 @@ type ConversationFixture = Readonly<
 export const insertEveConversationFixtures = async (
   input: Readonly<ConversationFixture> | Readonly<ConversationFixture>[]
 ) =>
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     const inserted: (typeof eveConversation.$inferSelect)[] = [];
     /* oxlint-disable eslint/no-await-in-loop -- Parent-first transaction batches may reference chats and conversations inserted by earlier fixture rows. */
     for (const fixture of Array.isArray(input) ? input : [input]) {

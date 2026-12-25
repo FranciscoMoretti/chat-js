@@ -46,6 +46,17 @@ Use `ownedChatForRoute(ownerId, routeId, "membership")` from `@/lib/db/owned-cha
 
 Implement `afterCreate({ ownerId, branchId, message, title })` in `conversation/lifecycle.ts` for optional work after a successful root creation response. It runs outside the creation transaction through Next.js `after`, using a bound conversation from the initial chat or response group. Forks do not invoke it.
 
+Import the callback directly. For example, AI Titles exports its contribution from `conversation/lifecycle.ts`.
+
+```ts
+import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
+import { suggestTitle } from "../generate-title";
+
+export default { afterCreate: suggestTitle } satisfies ChatServerIntegration;
+```
+
+Importing the callback leaves the model idle. Inside `suggestTitle`, check `await title.isPending()` before resolving the model. If your plugin handles several lifecycle events, group the callbacks in the same object.
+
 For a fork, `chat.afterBranch({ ownerId, branchId, sessionId })` runs for each bound candidate. Waiting, rejected and unresolved candidates receive no callback. A server contribution that coordinates creation itself should call `scheduleCreationEffects(ownerId, input, outcomes)` from `@/lib/conversations/creation-effects` once for the whole result. The normal Chat route already does this.
 
 Recovery requests may invoke the callback again. Make your contribution idempotent and recheck ownership and state before writing. Core catches each contribution's failure so later contributions still run. For installed plugins, the warning identifies the callback and its `pluginId`. Sync supplies the ID from the plugin descriptor. Keep message content and credentials out of logs. This callback does not guarantee durable execution. [AI Titles](/plugins/ai-titles) uses it for guarded title enrichment. Chat settles any pending fallback after all contributions finish. A plugin that cannot generate a title can return without writing a fallback.
@@ -55,9 +66,18 @@ Chat binds these operations to the owner, branch and original fallback title of 
 | Operation | Result |
 | --- | --- |
 | `await title.isPending()` | Returns `true` while this bound chat still needs a title. Check before spending tokens. |
+| `await title.resolveModel()` | Resolve the title model configured by the application for this operation. |
 | `await title.suggest(text)` | Chat normalizes and limits the suggestion to 40 characters. Returns `true` only if the database accepted it. |
 
 The write rechecks ownership, branch state, fallback text and pending status. An empty suggestion leaves the title pending. A manual rename wins even if its text matches the fallback. The first accepted suggestion wins across retries and competing contributions. Neither suggesting a title nor settling the fallback changes chat recency. See [AI Titles](/plugins/ai-titles) for an example.
+
+## Database access
+
+For plugin data in Chat and Board, import `getDb` from `@/lib/db/client` in server query or action modules (`queries.ts`, `actions.ts` or names ending in `-queries.ts` or `-actions.ts`). Chat also allows this import in `conversation/lifecycle.ts`, `conversation/projects.ts` and [maintenance commands](#maintenance-commands).
+
+Call `getDb()` inside the operation that needs the database. EVE can then discover your hooks before setup. The first call validates the runtime configuration and creates a shared Drizzle client. If configuration is missing, the call fails and the next call can try again.
+
+When a slot supplies `tx`, use it for every read and write in that transaction. Calling `getDb()` there would use a separate connection. For helpers that accept either a client or a transaction, import the `Database` type and request only the methods you use, such as `Pick<Database, "select">`. Keep credentials and pool management in the host.
 
 ## Owner-scoped branch data
 
@@ -82,13 +102,13 @@ Keep ranking, highlighting and pagination in the feature query. Import core tabl
 
 ```ts
 import { eq } from "drizzle-orm";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { ownedBranches } from "@/lib/db/owned-branches";
-import { eveVote } from "./feedback-schema";
+import { eveVote } from "./database/tables";
 
 export function readVotes(ownerId: string, branchId: string) {
   const branches = ownedBranches(ownerId);
-  return db
+  return getDb()
     .select({ messageId: eveVote.messageId, isUpvoted: eveVote.isUpvoted })
     .from(eveVote)
     .innerJoin(branches, eq(branches.branchId, eveVote.branchId))
@@ -130,7 +150,7 @@ Use `updateOwnedChat` from `@/lib/db/update-owned-chat` for existing-chat metada
 ```ts
 import { eq } from "drizzle-orm";
 import { updateOwnedChat } from "@/lib/db/update-owned-chat";
-import { eveChatProject as membership } from "@/chatjs/plugins/projects/db/project-schema";
+import { eveChatProject as membership } from "@/chatjs/plugins/projects/database/tables";
 
 // Call from a protected procedure with the authenticated user's ID.
 export function clearProject(ownerId: string, chatId: string) {
@@ -245,4 +265,4 @@ Use `modelRoles`, `languageModelSchema`, `imageModelSchema` and `videoModelSchem
 | Inspect a model | `loadEveModelDefinition` from `@/lib/eve/model-selection` resolves the enabled catalog entry. |
 | Generate a title after creation | Check `title.isPending()` before calling `await title.resolveModel()`. Chat selects its configured title model and handles provider reasoning. Write through `title.suggest(text)`, which checks ownership and the original title again. |
 | Configure an EVE session | `resolveEveModel` from the same module returns the session model and options. Guest Chat applies its own limits. |
-| Meter a completed account turn | In an EVE hook call `accountTurn(session, turnId)` from `@/lib/eve/session-identity`. It returns `null` for ineligible sessions. Claim the event in the owned branch before calling `await turn.resolveModel(modelId)`. The ledger authorizes each attempt before provider execution. |
+| Meter a completed account turn | In an EVE hook call `accountTurn(session, turnId)` from `@/lib/eve/model-accounting`. It returns `null` for ineligible sessions. Claim the event in the owned branch before calling `await turn.resolveModel(modelId)`. The ledger authorizes each attempt before provider execution. |

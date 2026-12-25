@@ -8,11 +8,11 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import {
   guestRuntimeSession,
   guestRuntimeRate,
-} from "@/chatjs/plugins/guest-chat/guest-schema";
+} from "@/chatjs/plugins/guest-chat/database/tables";
 
 const postgres = new PGlite();
 const database = drizzle(postgres);
-vi.mock("./client", () => ({ db: database }));
+vi.mock("./client", () => ({ getDb: () => database }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 const {
   pruneGuestRuntimeRates,

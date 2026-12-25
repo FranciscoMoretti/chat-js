@@ -37,6 +37,14 @@ test("the customized installed app composes Search, Projects and Feedback", asyn
       viewports: ["desktop"],
     }
   );
+  const toggle = page.getByRole("button", { name: "Toggle refunds" });
+  const refund = page.getByRole("button", { name: "Refund order" });
+  await expect.element(toggle).toBeVisible();
+  await expect.element(refund).not.toBeInTheDocument();
+  await toggle.click();
+  await expect.element(refund).toBeVisible();
+  await toggle.click();
+  await expect.element(refund).not.toBeInTheDocument();
   await expect
     .element(page.getByRole("navigation", { name: "Studio navigation" }))
     .toBeVisible();

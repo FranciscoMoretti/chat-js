@@ -6,15 +6,15 @@ Installed registry files in **our reference app** are disposable generated outpu
 
 ## Check both sides of an integration
 
-1. Start with [Conventions, Slots and APIs](../../apps/docs/core/composition.mdx). Keep feature-specific code in the item. Compose it through discovered files. Do not query the generated plugin list from a feature or special-case a built-in ID in core.
+1. Start with [Slots and APIs](../../apps/docs/core/composition.mdx). Keep feature-specific code in the item. Compose it through discovered files. Do not query the generated plugin list from a feature or special-case a built-in ID in core.
 2. Give contributions the smallest useful context. For instance, Chat binds title operations to one creation. The scoped sessions integration parses requests and the plugin checks credentials and policy. Keep browser and server imports separate.
 3. Run `bun architecture:inventory --check` and the installation tests in `packages/registry/test/installation-validation.test.ts`. Check empty, isolated, removal and reinstall cases. Verify a public contract with another plugin ID in `packages/cli/scripts/test-registry-authoring.sh`. Test stored results with the renderer present and absent.
 4. Review the actual generated files. The static checks flag direct imports, common literal plugin checks, tagged result names and feature-named implementation files. They cannot establish whether an arbitrary helper belongs to a feature. Inspect generic filenames and computed decisions during review.
 
 ## Sources and ownership
 
-- Plugin implementation: `packages/registry/src/plugins/<id>/src/`; framework adapters: `src/adapters/` inside each plugin.
-- Each `item.ts` declares dependencies, capabilities and retained schemas. The registry discovers implementation files under `src/` and maps `adapters/` relative to the app root.
+- Plugins use `packages/registry/src/plugins/<id>/src/` for shared source and `apps/<app>/` beside it for variants. Put Next.js and EVE adapters in the corresponding `adapters/` directory.
+- Each `item.ts` declares dependencies and capabilities. The builder discovers [plugin tables](../../apps/docs/reference/plugin-api.mdx#storage-and-installation) in `database/tables.ts`. The registry discovers implementation files under `src/` and maps `adapters/` relative to the app root.
 - Tools, gateways and sandboxes follow the same `item.ts` and `src/` layout. Storage providers come from the Files SDK.
 - Declare shared source bundles in [shared-items.ts](shared-items.ts). These are ordinary shadcn dependencies with no ChatJS runtime contract. Install them through `registryDependencies` only when a consumer needs them.
 - Chat selection lives in `demoInstallation` in `packages/registry/installation.ts`. The [Board reference app](../../apps/board/README.md) has its own selection in `scripts/sync-web-app.ts`.
@@ -62,6 +62,12 @@ Run `bun architecture:inventory --check` after syncing the reference apps. Use `
 2. When exposing an operation, add its exact export to the appropriate contract in [ownership-policy.ts](src/ownership-policy.ts). Explain when to call it in the runtime reference. Run `bun docs:authoring` at the repository root and review the generated [API index](../../apps/docs/reference/application-apis.mdx).
 3. Run `bun run --cwd packages/cli test:registry-authoring` and `bun run --cwd packages/registry test:installation`. Test a published item against each supported starter with `chat-js registry check --target <app> --item <name>`. Verify behavior in a customized app, including removal and reinstall. A passing metadata check alone cannot establish compatibility.
 
+### Module loading
+
+Use ordinary imports for [lifecycle callbacks](../../apps/docs/reference/slots/server.mdx#after-creation) and other known dependencies. Keep work such as opening connections, reading credentials or calling a model inside the operation that needs it. Installation already excludes unselected plugins. Follow the [database access rules](../../apps/docs/reference/slots/server.mdx#database-access) and run `eve info --json` without database credentials before testing a configured worker.
+
+Use `import()` when the module path is known only at runtime, an optional payload is expensive, or an eager import would cross a runtime boundary. For example, native EVE sessions can skip loading a web session provider that requires a database. Put the import behind the relevant check and test the path that skips it. If a cycle forces a dynamic import, fix the dependency direction first.
+
 ### Shared source
 
 Keep application-owned mounts under `integrations/`. Keep feature-specific code under the plugin or tool that uses it. Put reusable registry code in `packages/registry/src/shared/` for installation into `chatjs/shared/`. Declare shared implementations in `shared-items.ts` and depend on them through `registryDependencies`. For example, Guest Chat and Sharing both install `@chatjs/chat-transcript`. Standalone Chat keeps its viewport and sidebar slots even when neither plugin is present. A plugin may ship its own `src/README.md`.
@@ -77,7 +83,7 @@ When the same entry can run across apps, use a shared capability. For example, [
 Split out an integration when a second app needs different slots, queries or navigation.
 
 - Keep one plugin directory and one public ID. Put differences under `apps/<app>/`, using the application ID. The source index includes common files and the selected integration. Both install under `chatjs/plugins/<id>/`. An `adapters/` directory at either level maps to the app root. Duplicate destinations fail during catalog generation.
-- Default-export an array of `definePluginItem` calls from [item.ts](src/plugins/search/item.ts). Use the same `id` and a different `requiresApp` for each. Declare only the dependencies and schemas each app consumes. Both builds emit `<id>-<app>` and a metadata-only [selector](../../apps/docs/plugins/build.mdx) for `<id>`.
+- Use one `definePluginItem` call in [item.ts](src/plugins/search/item.ts). Follow the [app variant rules](../../apps/docs/reference/registry/plugin.mdx#application-variants). Check the generated dependencies and schema paths in each concrete item and the metadata-only selector.
 - Use ordinary props and callbacks for app data. Search shares [one hook](src/ui/search/use-search.ts) through `@chatjs/search-core`. Board maps its existing thread API to pages. Chat contributes an index and a router. Neither starter needs Search code to render an empty slot.
 - Run `bun demo:sync`, the other starter's `host:sync`, and `bun run --cwd apps/site sync:create`. Check empty and isolated installs, data access, selection, and removal with the packed CLI. Run `bun architecture:inventory --check` to catch private imports.
 
@@ -91,7 +97,7 @@ An installed `conversation/create.ts` resolves the saved request. Save any remai
 
 Use `registryDependencies` to install source. A `requiresPlugins` entry checks installed identity and does not select a source. Use the same [dependency traversal](installation-graph.ts) for catalog metadata, CLI plans, manual exports and ownership checks. Keep source fetching and installed-project inspection in the CLI.
 
-Use the [documented database imports](../../apps/docs/reference/application-apis.mdx) for plugin-owned storage. Restrict core table references to foreign keys in schema files. Keep connection pools in server integrations. For advisory locks use `@chatjs/postgres-lock` and namespace the key in the consumer.
+Follow the [database access rules](../../apps/docs/reference/slots/server.mdx#database-access) for plugin-owned storage. Restrict core table references to foreign keys in schema files. Keep connection pools in server integrations. For advisory locks use `@chatjs/postgres-lock` and namespace the key in the consumer.
 
 ### Operator commands
 
@@ -99,11 +105,11 @@ Place executable scripts under the plugin's `commands/` directory. Import the [o
 
 ### Settings and connectors
 
-Render settings inside the app's `SettingsPage` components. Use `HydrateQuery` for a page that streams after the layout and needs a separate query cache. MCP validates credentials in `chatjs/plugins/mcp/setup.ts` using `@chatjs/required-credentials` at `chatjs/shared/setup/required-credentials.ts`. The PostgreSQL adapter's `createPostgresPool` supports an independent connection limit for waiters whose callback uses the main pool. MCP owns its advisory key, timeout, cancellation and refresh policy. MCP owns tool identifiers and result envelopes in `chatjs/plugins/mcp/result.ts`. Its `app-ui.ts` contributes a validated [dynamic tool result](../../apps/docs/reference/slots/client.mdx#dynamic-tool-results). Chat's fallback displays the public output of a saved envelope after uninstall.
+Render settings inside the app's `SettingsPage` components. Use `HydrateQuery` for a page that streams after the layout and needs a separate query cache. MCP validates credentials in `chatjs/plugins/mcp/setup.ts` using `@chatjs/required-credentials` at `chatjs/shared/setup/required-credentials.ts`. The PostgreSQL adapter's `createPostgresPool` supports an independent connection limit for waiters whose callback uses the main pool. MCP owns its advisory key, timeout, cancellation and refresh policy. MCP owns tool identifiers and result envelopes in `chatjs/plugins/mcp/result.ts`. Its `tool-results.ts` contributes a validated [dynamic tool result](../../apps/docs/reference/slots/client.mdx#dynamic-tool-results). Chat's fallback displays the public output of a saved envelope after uninstall.
 
 ### Create previews
 
-Run `bun run --cwd apps/site sync:create` after `bun demo:sync` when adding UI entries. Create reuses Chat's installed modules and generates static imports for other built-in `app-ui.ts` entries. The iframe mounts only the plugins in the resolved selection. Provide fixture data and scenes in the site for new app behavior. External registry modules are never loaded into the preview.
+Run `bun run --cwd apps/site sync:create` after `bun demo:sync` when adding UI entries. Create reuses Chat's installed modules and generates static imports for other built-in UI entries. The iframe mounts only the plugins in the resolved selection. Provide fixture data and scenes in the site for new app behavior. External registry modules are never loaded into the preview.
 
 ## File discovery
 
@@ -143,7 +149,7 @@ export const SidebarActions = defineSlot<{
 
 Local items render in declaration order after installed items, including when the installed list is empty. Their names are stable React keys. The slot's `useHasContent()` reports whether it has registered items. Each item still decides whether to render for the current session. Keep optional plugin imports out of local declarations so removal can leave app code intact.
 
-Plugins bind to the same slot in their own `app-ui.ts` with `slot(SidebarActions, SearchChats)`. Sync updates the installed list under `chatjs/generated/`. The closest `Plugins` provider supplies the installed items for its subtree. Local items belong to the slot in every subtree.
+Search exports `SearchChats` as `SidebarActions` in [chat.slots.tsx](src/plugins/search/apps/chat/chat.slots.tsx). Follow the [named slot rules](../../apps/docs/reference/slots/client.mdx#named-slot-modules) when using this form. Sync updates the installed list under `chatjs/generated/`. The closest `Plugins` provider supplies the installed items for its subtree. Local items belong to the slot in every subtree.
 
 ## Native UI variants
 

@@ -4,7 +4,7 @@ import { suggestForTurn } from "./suggest-for-turn";
 import type { FollowupContext } from "./followup-context";
 import { agentConfig } from "@/lib/agent-config";
 import { createModuleLogger } from "@/lib/logger";
-import type { accountTurn } from "@/lib/eve/session-identity";
+import type { accountTurn } from "@/lib/eve/model-accounting";
 
 const log = createModuleLogger("eve.followup-suggestions");
 

@@ -49,8 +49,8 @@ const verifyEnvironmentBoundaries = (
       "chatjs/plugins/mcp/oauth/mcp-oauth-provider.ts",
       "@/chatjs/shared/postgres/lock",
     ],
-    ["chatjs/shared/postgres/lock.ts", "@/lib/db/runtime-client"],
-    ["lib/db/runtime-client.ts", "./env-schema"],
+    ["chatjs/shared/postgres/lock.ts", "@/lib/db/client"],
+    ["lib/db/client.ts", "./env-schema"],
   ] as const) {
     expect(required(expected, file)).toContain(`from "${reader}"`);
     expect(required(expected, file)).not.toContain('from "@/lib/env"');

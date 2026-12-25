@@ -1,5 +1,5 @@
+import { recordEveConversationActivity } from "../db/owned-chats";
 import type { SessionEvent } from "eve/client";
-import { recordEveConversationActivity } from "@/lib/db/eve-queries";
 
 /** Hook commit time, never progress arrival time, determines conversation activity. */
 export const ingestEveActivity = async (

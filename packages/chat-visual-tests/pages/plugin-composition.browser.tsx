@@ -1,6 +1,6 @@
 import { assetDataUri } from "../../registry/src/tools/_shared/visual-fonts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Plugins, definePlugin, slot } from "@/chatjs/core/ui/slots";
+import { Plugins, slot } from "@/chatjs/core/ui/slots";
 import { MessageResponses } from "@/integrations/chat/slots";
 import type { UiPlugin } from "@/chatjs/core/ui/slots";
 import { expect, onTestFinished, test, vi } from "vitest";
@@ -44,7 +44,7 @@ const without = (...ids: string[]) => {
   selectPlugins(selection.filter((plugin) => !ids.includes(plugin.id)));
 };
 
-const responseDetails = definePlugin({
+const responseDetails = {
   id: "fixture-responses",
   slots: [
     slot(
@@ -61,7 +61,7 @@ const responseDetails = definePlugin({
       )
     ),
   ],
-});
+};
 
 test("two providers of the same Markdown renderer fail with both plugin names", () => {
   const math = selection.find(

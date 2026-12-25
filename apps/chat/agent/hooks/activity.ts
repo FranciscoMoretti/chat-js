@@ -1,37 +1,20 @@
-import { isAccountSession } from "../../lib/eve/session-identity";
+import type { HookContext } from "eve/hooks";
 import { defineHook } from "eve/hooks";
-
-import type { ingestEveActivity } from "../../lib/eve/activity";
+import { ingestEveActivity } from "../../lib/eve/activity";
+import { isAccountSession } from "../../lib/eve/session-identity";
 
 export default defineHook({
   events: {
     "*": async (
       event: Parameters<typeof ingestEveActivity>[2],
-      context: {
-        readonly now: Date;
-        readonly session: {
-          readonly auth: {
-            readonly initiator: {
-              readonly principalId: string;
-              readonly authenticator?: string;
-            } | null;
-          };
-          readonly id: string;
-        };
-      }
+      { session, now }: Pick<HookContext, "session" | "now">
     ) => {
-      if (!isAccountSession(context.session)) {
+      if (!isAccountSession(session)) {
         return;
       }
-      const { ingestEveActivity } = await import("../../lib/eve/activity");
-      const ownerId = context.session.auth.initiator?.principalId;
+      const ownerId = session.auth.initiator?.principalId;
       if (typeof ownerId === "string" && ownerId !== "") {
-        await ingestEveActivity(
-          ownerId,
-          context.session.id,
-          event,
-          context.now
-        );
+        await ingestEveActivity(ownerId, session.id, event, now);
       }
     },
   },

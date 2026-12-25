@@ -1,5 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { db } from "./client";
+import type { Database } from "./client";
+import { getDb } from "./client";
 import { lockEveFamilies } from "./eve-family-lock";
 import { eveConversation, eveFileReference } from "./schema";
 
@@ -10,17 +11,17 @@ const ownedAndBound = (ownerId: string) =>
 export const withConversationWrite = async <Result>(
   ownerId: string,
   write: (
-    tx: Readonly<Pick<typeof db, "select" | "insert" | "update" | "delete">>
+    tx: Readonly<Pick<Database, "select" | "insert" | "update" | "delete">>
   ) => Promise<Result>
 ): Promise<Result> =>
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     await lockEveFamilies(tx, [ownerId]);
     return await write(tx);
   });
 
 /** Identities retained across plugin removal. Never use these rows to authorize reads. */
 export const retiredBranches = (ownerId: string) =>
-  db
+  getDb()
     .select({
       branchId: eveConversation.id,
       operationId: eveConversation.operationId,
@@ -42,7 +43,7 @@ const identity = {
 
 /** Join this projection in the same statement that reads or updates feature data. */
 export const ownedBranches = (ownerId: string) =>
-  db
+  getDb()
     .select({ ...identity, createdAt: eveConversation.createdAt })
     .from(eveConversation)
     .where(ownedAndBound(ownerId))
@@ -66,7 +67,7 @@ export const withOwnedBranch = async <Result>(
   >,
   mutate: (context: {
     readonly tx: Readonly<
-      Pick<typeof db, "select" | "insert" | "update" | "delete">
+      Pick<Database, "select" | "insert" | "update" | "delete">
     >;
     /** Intersect candidate keys with this branch's references in the same transaction. */
     readonly referencedFileKeys: (
@@ -77,7 +78,7 @@ export const withOwnedBranch = async <Result>(
     readonly sessionId: string | null;
   }) => Promise<Result>
 ): Promise<Result | null> =>
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     if (target.lock === "family") {
       await lockEveFamilies(tx, [target.ownerId]);
     }
@@ -125,7 +126,7 @@ export const getOwnedBranchSession = async (
   ownerId: string,
   branchId: string
 ) => {
-  const [branch] = await db
+  const [branch] = await getDb()
     .select({ sessionId: eveConversation.sessionId })
     .from(eveConversation)
     .where(and(ownedAndBound(ownerId), eq(eveConversation.id, branchId)));

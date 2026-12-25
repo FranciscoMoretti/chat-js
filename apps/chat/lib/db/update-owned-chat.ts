@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
-import { db } from "./client";
+import type { Database } from "./client";
+import { getDb } from "./client";
 import { lockEveFamilies } from "./eve-family-lock";
 import { ownedChatForRoute } from "./owned-chats";
 import { eveChat } from "./schema";
@@ -13,12 +14,12 @@ export const updateOwnedChat = async <Result>(
   identity: { readonly ownerId: string; readonly chatId: string },
   mutate: (context: {
     readonly tx: Readonly<
-      Pick<typeof db, "select" | "insert" | "update" | "delete">
+      Pick<Database, "select" | "insert" | "update" | "delete">
     >;
     readonly chatId: string;
   }) => Promise<Result | null>
 ): Promise<Result | null> =>
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     const { ownerId, chatId: routeId } = identity;
     await lockEveFamilies(tx, [ownerId]);
     const chats = ownedChatForRoute(ownerId, routeId, "bound");

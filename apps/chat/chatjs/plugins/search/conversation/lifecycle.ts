@@ -1,11 +1,10 @@
+import { backfillEveSearchConversation } from "../search-backfill";
 import { inArray } from "drizzle-orm";
 import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
-import { eveSearchText } from "../search-schema";
+import { eveSearchText } from "../database/tables";
 
-const searchChat = {
-  afterBranch: async ({ ownerId, branchId, sessionId }) => {
-    const { backfillEveSearchConversation } =
-      await import("../search-backfill");
+export default {
+  async afterBranch({ ownerId, branchId, sessionId }) {
     await backfillEveSearchConversation(ownerId, branchId, sessionId);
   },
   onDeleteConversations: async (tx, { branchIds }) => {
@@ -17,5 +16,3 @@ const searchChat = {
       .where(inArray(eveSearchText.branchId, [...branchIds]));
   },
 } satisfies ChatServerIntegration;
-
-export default searchChat;

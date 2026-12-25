@@ -136,7 +136,7 @@ vi.mock("@/lib/db/eve-queries", () => ({
   ) => Promise.resolve(chatsIn(route.server.conversations, input)),
 }));
 
-vi.mock("@/chatjs/plugins/projects/db/project-queries", () => ({
+vi.mock("@/chatjs/plugins/projects/database/project-queries", () => ({
   getProjectById: () => Promise.resolve(route.server.project),
 }));
 

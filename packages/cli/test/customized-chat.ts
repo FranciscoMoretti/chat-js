@@ -1,7 +1,7 @@
 import { verifyPluginUpgrade } from "./plugin-upgrade";
 import { rejects } from "node:assert/strict";
 import { expect } from "bun:test";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { run } from "./run-command";
 
@@ -39,16 +39,40 @@ export const StudioActions = (props: ComponentProps<typeof Reactions>) =>
     read(list),
     read("components/header-actions.tsx"),
   ]);
+  // This surface belongs only to the installed app. No registry or CLI knows it.
+  await mkdir(path.join(cwd, "integrations/orders"), { recursive: true });
   const custom = new Map([
+    [
+      "integrations/orders/slots.tsx",
+      `"use client";
+import {defineSlot} from "@/chatjs/core/ui/slots";
+export const OrderActions = defineSlot<{canRefund:boolean}>();
+`,
+    ],
+    [
+      "components/order-menu.tsx",
+      `"use client";
+import {useState} from "react";
+import {OrderActions} from "@/integrations/orders/slots";
+export function OrderMenu(){
+  const [canRefund,setPermission] = useState(false);
+  return <><button type="button" onClick={()=>setPermission(!canRefund)}>Toggle refunds</button>
+    <OrderActions canRefund={canRefund} /></>;
+}`,
+    ],
     [
       sidebar,
       sidebarSource
+        .replace(
+          '"use client";',
+          '"use client";\nimport {OrderMenu} from "@/components/order-menu";'
+        )
         .replace("SidebarActions,", "SidebarActions as Find,")
         .replace("<SidebarActions", "<Find")
         .replace("tooltip={label}", 'aria-label={"Studio " + label}')
         .replace(
           '<SidebarHeader className="shrink-0">',
-          '<SidebarHeader className="shrink-0 bg-muted p-3"><nav aria-label="Studio navigation"><strong>Studio</strong>'
+          '<SidebarHeader className="shrink-0 bg-muted p-3"><nav aria-label="Studio navigation"><strong>Studio</strong><OrderMenu />'
         )
         .replace("</SidebarHeader>", "</nav></SidebarHeader>")
         .replace(/<SidebarSections [^>]+\/>/u, "")
@@ -89,7 +113,7 @@ export const StudioActions = (props: ComponentProps<typeof Reactions>) =>
     );
     const ui = await read("chatjs/generated/installed-app-ui.ts");
     for (const id of ["feedback", "projects", "search"]) {
-      expect(ui.split(`/plugins/${id}/app-ui"`)).toHaveLength(
+      expect(ui.split(`/plugins/${id}/chat.slots"`)).toHaveLength(
         ids.includes(id) ? 2 : 1
       );
     }
@@ -104,7 +128,51 @@ export const StudioActions = (props: ComponentProps<typeof Reactions>) =>
       "test:visual",
     ]);
   };
-  const ids = ["search", "feedback", "projects"];
+  const root = "chatjs/plugins/refunds";
+  const slotFile = `${root}/orders.slots.tsx`;
+  const definition = {
+    kind: "plugin",
+    contractVersion: 4,
+    id: "refunds",
+    requiresApp: "chat",
+    files: [slotFile],
+  };
+  const source = path.join(cwd, "refunds.json");
+  await writeFile(
+    source,
+    JSON.stringify({
+      name: "refunds",
+      type: "registry:item",
+      meta: { chatjs: definition },
+      files: [
+        {
+          type: "registry:file",
+          path: slotFile,
+          target: `~/${slotFile}`,
+          content: `"use client";
+export function OrderActions({canRefund}: {canRefund:boolean}) {
+  return canRefund ? <button type="button">Refund order</button> : null;
+}`,
+        },
+        {
+          type: "registry:file",
+          path: "plugin.json",
+          target: `~/${root}/plugin.json`,
+          content: JSON.stringify(definition),
+        },
+      ],
+    })
+  );
+  const host = "integrations/orders/slots.tsx";
+  const originalSlots = await read(host);
+  await writeFile(path.join(cwd, host), "export type OrderActions = string;");
+  await rejects(
+    cli("add", source, "--yes"),
+    /refunds.*requires OrderActions in integrations\/orders\/slots/u
+  );
+  expect(await Bun.file(path.join(cwd, slotFile)).exists()).toBe(false);
+  await writeFile(path.join(cwd, host), originalSlots);
+  const ids = ["search", "feedback", "projects", source];
   const command = "components/ui/command.tsx";
   await rejects(read(command), { code: "ENOENT" });
   await cli("add", ...ids, "--yes");
@@ -134,7 +202,10 @@ export const StudioActions = (props: ComponentProps<typeof Reactions>) =>
   await writeFile(path.join(cwd, localPlugin), original);
   await cli("remove", "feedback", "search", "--yes");
   await verify(["projects"]);
-  await cli("remove", "projects", "--yes");
+  await cli("remove", "projects", "refunds", "--yes");
+  expect(await read("chatjs/generated/installed-app-ui.ts")).not.toContain(
+    "orders.slots"
+  );
   await verify([]);
   await cli("add", ...ids, "--yes");
   await verify(ids);

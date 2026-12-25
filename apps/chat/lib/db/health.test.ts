@@ -1,8 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { checkDatabase } from "./health";
 
-const mocks = vi.hoisted(() => ({ execute: vi.fn() }));
-vi.mock("./client", () => ({ db: { execute: mocks.execute } }));
+const mocks = vi.hoisted(() => {
+  const execute = vi.fn();
+  return { execute, getDb: vi.fn(() => ({ execute })) };
+});
+vi.mock("./client", () => ({ getDb: mocks.getDb }));
 
 beforeEach(() => {
   mocks.execute.mockReset();
@@ -33,4 +36,14 @@ it("releases a failed shared query so the next probe can retry", async () => {
   ]);
   await checkDatabase();
   expect(mocks.execute).toHaveBeenCalledTimes(2);
+});
+
+it("retries when configuration becomes available after a synchronous acquisition failure", async () => {
+  mocks.getDb.mockImplementationOnce(() => {
+    throw new Error("Missing DATABASE_URL");
+  });
+  await expect(checkDatabase()).rejects.toThrow("Missing DATABASE_URL");
+  expect(mocks.execute).not.toHaveBeenCalled();
+  await checkDatabase();
+  expect(mocks.execute).toHaveBeenCalledOnce();
 });

@@ -5,7 +5,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
 const postgres = new PGlite();
-vi.mock("./client", () => ({ db: drizzle(postgres) }));
+vi.mock("./client", () => ({ getDb: () => drizzle(postgres) }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 const installed = vi.hoisted(() => {
   const plugins: ChatServerIntegration[] = [];
@@ -18,7 +18,7 @@ const { getBranchVisibility, setBranchVisibility, getPublicBranch } =
   await import("./branch-visibility");
 const { default: sharingChat } =
   await import("@/chatjs/plugins/sharing/conversation/lifecycle");
-const { canReadEveFile } = await import("./eve-files");
+const { canReadEveFile } = await import("./eve-file-access");
 const chat = "00000000-0000-4000-8000-000000000001";
 const conversation = "00000000-0000-4000-8000-000000000002";
 beforeAll(async () => {

@@ -1,3 +1,4 @@
+import { hasValueExport } from "../../../registry/scripts/entries";
 import { localImportTarget } from "../../../registry/src/ownership-imports";
 import { projectConfig } from "./project-imports";
 import { checkTargetImports } from "../authoring/target-imports";
@@ -5,6 +6,7 @@ import { checkUpgradeDependencies } from "./installation-dependencies";
 import { planPluginRegistrations } from "./sync-plugins";
 import {
   discoverPluginEntries,
+  installedSlots,
   pluginSourceFiles,
   readInstalledPlugins,
 } from "./installed-plugins";
@@ -35,9 +37,9 @@ const pathKey = (file: string) => {
 const pluginProgram = (
   cwd: string,
   proposed: ReadonlyMap<string, string>,
-  importsOnly = false
+  importTargets?: readonly string[]
 ) => {
-  const config = projectConfig(cwd, !importsOnly);
+  const config = projectConfig(cwd, importTargets === undefined);
   const host = ts.createCompilerHost(config.options);
   const files = new Map(
     [...proposed].map(([file, text]) => [pathKey(file), text])
@@ -59,7 +61,7 @@ const pluginProgram = (
     /\.[cm]?[jt]sx?$/u.test(file)
   );
   const program = ts.createProgram(
-    [...new Set([...config.fileNames, ...roots])],
+    [...new Set([...config.fileNames, ...roots, ...(importTargets ?? [])])],
     config.options,
     host
   );
@@ -170,7 +172,27 @@ export const checkHostImports = async (
   if (!sources.some(([file]) => /\.[cm]?[jt]sx?$/u.test(file))) {
     return;
   }
-  const { program, host } = pluginProgram(cwd, new Map(sources), true);
+  // Slot modules imply imports in the generated registration. Check them
+  // alongside explicit imports before add writes any files.
+  const proposed = new Map(sources);
+  const slots = plan.plugins.flatMap((plugin) =>
+    installedSlots(cwd, plugin, proposed)
+  );
+  const { program, host } = pluginProgram(
+    cwd,
+    proposed,
+    slots.map(({ target }) => path.join(cwd, target))
+  );
+  for (const { file, target, names } of slots) {
+    const source = program.getSourceFile(path.join(cwd, target));
+    for (const name of names) {
+      if (!hasValueExport(program, source, name)) {
+        throw new Error(
+          `${file} requires ${name} in ${target}. Restore the slot or choose a compatible plugin. No source was installed.`
+        );
+      }
+    }
+  }
   const checker = program.getTypeChecker();
   const native = new Set(
     plan.sources

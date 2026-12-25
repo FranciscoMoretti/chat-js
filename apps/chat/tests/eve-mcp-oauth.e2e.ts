@@ -1,14 +1,14 @@
-import { userCredit } from "@/chatjs/plugins/credits/credits-schema";
+import { userCredit } from "@/chatjs/plugins/credits/database/tables";
 import { expect, test } from "@playwright/test";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { MCPClient } from "../chatjs/plugins/mcp/oauth/mcp-client";
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import {
   mcpConnector,
   mcpOAuthSession,
-} from "@/chatjs/plugins/mcp/db/mcp-schema";
+} from "@/chatjs/plugins/mcp/database/tables";
 import { conversationBinding } from "../lib/conversations/contracts";
 import { discoverEveMcpTools } from "../chatjs/plugins/mcp/runtime/mcp-tools";
 import { assertEveTestDatabase } from "./eve-test-database";
@@ -36,14 +36,14 @@ test("MCP OAuth callback persists credentials for fresh Eve clients and native e
     const { user: owner } = z
       .object({ user: z.object({ id: z.string() }) })
       .parse(await authSessionResponse.json());
-    await db
+    await getDb()
       .insert(userCredit)
       .values({ balanceCents: 1000, userId: owner.id })
       .onConflictDoUpdate({
         set: { balanceCents: sql`greatest(${userCredit.balanceCents}, 1000)` },
         target: userCredit.userId,
       });
-    await db.insert(mcpConnector).values({
+    await getDb().insert(mcpConnector).values({
       enabled: true,
       id: connectorId,
       name: "Local OAuth fixture",
@@ -72,7 +72,7 @@ test("MCP OAuth callback persists credentials for fresh Eve clients and native e
       `${origin}/settings/connectors/${connectorId}?connected=1`,
       { timeout: 30_000 }
     );
-    const saved = await db
+    const saved = await getDb()
       .select({ tokens: mcpOAuthSession.tokens })
       .from(mcpOAuthSession)
       .where(eq(mcpOAuthSession.mcpConnectorId, connectorId));
@@ -200,7 +200,9 @@ test("MCP OAuth callback persists credentials for fresh Eve clients and native e
       }
     } finally {
       try {
-        await db.delete(mcpConnector).where(eq(mcpConnector.id, connectorId));
+        await getDb()
+          .delete(mcpConnector)
+          .where(eq(mcpConnector.id, connectorId));
       } finally {
         await fixture.close();
       }

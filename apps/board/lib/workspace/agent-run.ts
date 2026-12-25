@@ -1,7 +1,7 @@
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { Client } from "eve/client";
 import type { SessionStreamEvent } from "eve/client";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { boardWakeReceipt as receipt } from "@/lib/account-schema";
 import { scopeFor, requestAnswer } from "./agent";
 import { sendWake } from "@/lib/board/service";
@@ -13,7 +13,7 @@ import { boardRun } from "./run";
 import type { RunCommand } from "./run";
 
 const latestRun = async (thread: string, workspace: string) => {
-  const runs = await db
+  const runs = await getDb()
     .select()
     .from(receipt)
     .where(
@@ -92,7 +92,7 @@ const observe = async (
     };
   }
   if (turn.status !== "starting") {
-    await db
+    await getDb()
       .update(receipt)
       .set({ outcome: turn.status })
       .where(

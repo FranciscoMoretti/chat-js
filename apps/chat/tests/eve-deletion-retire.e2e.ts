@@ -1,4 +1,4 @@
-import { userCredit } from "@/chatjs/plugins/credits/credits-schema";
+import { userCredit } from "@/chatjs/plugins/credits/database/tables";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -9,7 +9,7 @@ import type { SessionStreamEvent } from "eve/client";
 import postgres from "postgres";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveConversation } from "../lib/db/schema";
 import { env } from "../lib/env";
 import { purgeEveNativeSession } from "../lib/eve/lifecycle/postgres/eve-native-purge";
@@ -41,7 +41,7 @@ test("internal retirement settles usage after access revocation and is retryable
   const owner = z
     .object({ user: z.object({ id: z.string() }) })
     .parse(await authSessionResponse.json()).user.id;
-  await db
+  await getDb()
     .insert(userCredit)
     .values({ balanceCents: 1000, userId: owner })
     .onConflictDoUpdate({
@@ -60,7 +60,7 @@ test("internal retirement settles usage after access revocation and is retryable
   const binding = z
     .object({ id: z.uuid(), sessionId: z.string() })
     .parse(await created.json());
-  const [identity] = await db
+  const [identity] = await getDb()
     .select({ chatId: eveConversation.chatId })
     .from(eveConversation)
     .where(eq(eveConversation.id, binding.id));
@@ -95,12 +95,12 @@ test("internal retirement settles usage after access revocation and is retryable
       (event: SessionStreamEvent) => event.type === "session.ended"
     )
   ).toBe(true);
-  const [before] = await db
+  const [before] = await getDb()
     .select()
     .from(userCredit)
     .where(eq(userCredit.userId, owner));
   await retireEveSessionForDeletion(owner, binding.sessionId);
-  const [after] = await db
+  const [after] = await getDb()
     .select()
     .from(userCredit)
     .where(eq(userCredit.userId, owner));
@@ -128,7 +128,7 @@ test("internal retirement settles usage after access revocation and is retryable
   };
   expect(await purgeResources()).toEqual(prepared);
   expect(await purgeResources()).toEqual(prepared);
-  const [pending] = await db
+  const [pending] = await getDb()
     .select({ state: eveConversation.state })
     .from(eveConversation)
     .where(eq(eveConversation.id, binding.id));
@@ -178,7 +178,7 @@ test("internal retirement settles usage after access revocation and is retryable
       headers: { origin: new URL(page.url()).origin },
     });
     expect(secondDeleteResponse.status()).toBe(200);
-    const [settled] = await db
+    const [settled] = await getDb()
       .select()
       .from(userCredit)
       .where(eq(userCredit.userId, owner));
@@ -199,7 +199,7 @@ test("sidebar deletion retires a fresh conversation and reports its durable tomb
   const owner = z
     .object({ user: z.object({ id: z.string() }) })
     .parse(await authSessionResponse.json()).user.id;
-  await db
+  await getDb()
     .insert(userCredit)
     .values({ balanceCents: 1000, userId: owner })
     .onConflictDoUpdate({
@@ -219,7 +219,7 @@ test("sidebar deletion retires a fresh conversation and reports its durable tomb
   const binding = z
     .object({ id: z.uuid(), sessionId: z.string() })
     .parse(await response.json());
-  const [identity] = await db
+  const [identity] = await getDb()
     .select({ chatId: eveConversation.chatId })
     .from(eveConversation)
     .where(eq(eveConversation.id, binding.id));

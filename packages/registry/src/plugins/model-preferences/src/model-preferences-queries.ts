@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
-import { db } from "@/lib/db/client";
-import { userModelPreference } from "./model-preferences-schema";
-import type { UserModelPreference } from "./model-preferences-schema";
+import { getDb } from "@/lib/db/client";
+import { userModelPreference } from "./database/tables";
+import type { UserModelPreference } from "./database/tables";
 
 const getUserModelPreferences = async ({
   userId,
 }: {
   readonly userId: string;
 }): Promise<UserModelPreference[]> =>
-  await db
+  await getDb()
     .select()
     .from(userModelPreference)
     .where(eq(userModelPreference.userId, userId));
@@ -22,7 +22,7 @@ const upsertUserModelPreference = async ({
   readonly modelId: string;
   readonly enabled: boolean;
 }): Promise<void> => {
-  await db
+  await getDb()
     .insert(userModelPreference)
     .values({
       createdAt: new Date(),

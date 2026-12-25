@@ -4,10 +4,8 @@ import { isNonEmptyString } from "@/lib/is-non-empty-string";
 import { Client } from "eve/client";
 import type { SessionSnapshot } from "eve/client";
 
-import {
-  beginEveConversationDeletion,
-  getDeletingEveConversationForSession,
-} from "@/lib/db/eve-queries";
+import { beginEveConversationDeletion } from "@/lib/db/eve-deletion";
+import { getDeletingEveConversationForSession } from "@/lib/db/eve-session-binding";
 
 import { assertAgentConfigured } from "./readiness";
 import { getEveConnectionOptions } from "./connection-options";

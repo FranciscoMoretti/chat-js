@@ -17,7 +17,7 @@ After migrating your source and installed plugins, run `chat-js sync` from the a
 
 **Existing standalone EVE projects** can skip the web plugin steps. Before using the new CLI, add `"chatjs": { "app": "none" }` at the top level of `package.json`. If you already have a `chatjs` object, set its `app` field to `"none"` and keep the other fields. From the project root, run `bun run agent:info` or `npm run agent:info` to check agent discovery and diagnostics.
 
-**Plugin authors** should update both `meta.chatjs` and `plugin.json` to `contractVersion: 4`. Move each contribution to its [entry file](/reference/plugin-api#entry-points) and default-export it. Declare app-specific requirements with `requiresApp` and portable slots with `requiresCapabilities`. Declare install sources in `registryDependencies` and use `requiresPlugins` to check installed IDs. Shared helpers now install under `chatjs/shared/`.
+**Plugin authors** should update both `meta.chatjs` and `plugin.json` to `contractVersion: 4`. In this release, default-export app components from `app-ui.ts` and shell components from `layout-ui.ts`. Check [release compatibility](/reference/plugin-api#release-compatibility) before using newer slot examples. Declare app-specific requirements with `requiresApp` and portable slots with `requiresCapabilities`. Declare install sources in `registryDependencies` and use `requiresPlugins` to check installed IDs. Shared helpers now install under `chatjs/shared/`.
 
 From your registry root, [check the proposed item against a target starter](/registry/create#check-an-installed-app) before publishing it.
 

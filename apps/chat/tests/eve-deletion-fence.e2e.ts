@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveConversation } from "../lib/db/schema";
 import { env } from "../lib/env";
 import { insertEveConversationFixtures } from "./eve-conversation-fixture";
@@ -71,7 +71,7 @@ for (const state of ["deleting", "deleted"] as const) {
       await expect(publicPage.getByRole("log")).toHaveCount(0);
     } finally {
       await anonymous.close();
-      await db.delete(eveConversation).where(eq(eveConversation.id, id));
+      await getDb().delete(eveConversation).where(eq(eveConversation.id, id));
     }
   });
 }

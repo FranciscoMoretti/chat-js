@@ -161,6 +161,10 @@ export const verifyStarterSource = async (cwd: string, web: boolean) => {
   const unexpected: string[] = [];
   const inspect = (folder: string) => {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      if (entry.name === "AGENTS.md" || entry.name === ".agents") {
+        unexpected.push(path.relative(cwd, path.join(folder, entry.name)));
+        continue;
+      }
       if (entry.name.startsWith(".") || entry.name === "node_modules") {
         continue;
       }

@@ -1,3 +1,4 @@
+import { resolveConfiguredModel } from "../lib/eve/resolve-model";
 import { privateDestination } from "./lib/board";
 import { defineAgent } from "eve";
 import { defineDynamic } from "eve/models";
@@ -9,8 +10,6 @@ export default defineAgent(
     {
       ...agentOptions,
       model: defineDynamic(async (ctx) => {
-        const { resolveConfiguredModel } =
-          await import("../lib/eve/resolve-model");
         const modelId =
           (process.env.AGENT_MODEL?.trim() ?? "") || agentOptions.model;
         const destination = privateDestination(ctx.session);

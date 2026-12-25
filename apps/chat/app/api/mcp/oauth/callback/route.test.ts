@@ -31,7 +31,7 @@ vi.mock("@/chatjs/plugins/mcp/oauth/mcp-client-manager", () => ({
 vi.mock("@/chatjs/plugins/mcp/oauth/cache", () => ({
   invalidateAllMcpCaches: mocks.invalidate,
 }));
-vi.mock("@/chatjs/plugins/mcp/db/mcp-queries", () => ({
+vi.mock("@/chatjs/plugins/mcp/database/mcp-queries", () => ({
   consumePendingOAuthSession: mocks.consume,
   getMcpConnectorById: mocks.getConnector,
 }));

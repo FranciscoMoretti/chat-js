@@ -1,7 +1,6 @@
 import { definePluginItem } from "../../../authoring";
 
 export default definePluginItem({
-  id: "sharing",
   title: "Sharing",
   description: "Share read-only conversations with revocable public access",
   dependencies: [

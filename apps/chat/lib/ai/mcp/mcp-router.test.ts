@@ -12,7 +12,7 @@ vi.mock("@/lib/auth", () => ({ auth: {} }));
 vi.mock("@/chatjs/plugins/mcp/setup", () => ({
   requireMcpCredentials: vi.fn(),
 }));
-vi.mock("@/chatjs/plugins/mcp/db/mcp-queries", () => ({
+vi.mock("@/chatjs/plugins/mcp/database/mcp-queries", () => ({
   deleteSessionsByConnectorId: mocks.deleteSessions,
   getAuthenticatedSession: mocks.getSession,
   getMcpConnectorById: mocks.getConnector,

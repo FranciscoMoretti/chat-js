@@ -3,7 +3,7 @@ import type { TestInfo } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveConversation } from "../lib/db/schema";
 import { env } from "../lib/env";
 import {
@@ -55,7 +55,7 @@ test("copied responses regenerate with their original model after reload", async
   const originalText =
     (await originalResponse.locator("p").first().textContent()) ?? "";
   expect(originalText.trim()).not.toBe("");
-  await db
+  await getDb()
     .update(eveConversation)
     .set({ visibility: "public" })
     .where(eq(eveConversation.id, source.id));
@@ -133,7 +133,7 @@ test("copied responses regenerate with their original model after reload", async
   await expect.poll(() => regenerated?.id, { timeout: 95_000 }).toBeTruthy();
   await expect(page).toHaveURL(`${origin}/chat/${chatId}`);
   const [retry] = regenerated
-    ? await db
+    ? await getDb()
         .select({ modelId: eveConversation.initialModelId })
         .from(eveConversation)
         .where(eq(eveConversation.id, regenerated.id))

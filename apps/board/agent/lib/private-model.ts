@@ -2,7 +2,7 @@ import { isDemoDeployment } from "../../lib/workspace/demo";
 import { reserveDemoUsage } from "../../lib/workspace/rate-limit";
 import type { LanguageModelMiddleware } from "ai";
 import { wrapLanguageModel } from "ai";
-import { db } from "../../lib/db/client";
+import { getDb } from "../../lib/db/client";
 import type { Destination } from "../../lib/workspace/agent";
 import { currentDestination } from "../../lib/workspace/agent";
 import {
@@ -46,7 +46,7 @@ export const workspaceModel = async (
           throw new Error("Demo model requires published token prices.");
         }
         await reserveDemoUsage(
-          db.$client,
+          getDb().$client,
           destination.userId,
           Math.ceil(100 * ((bytes + 4096) * input + outputLimit * output)),
           Number(process.env.BOARD_DEMO_DAILY_CENTS ?? 1000)

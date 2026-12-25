@@ -6,7 +6,7 @@
   "requiresApp": "chat",
   "files": [
     "app/(chat)/api/files/upload/route.ts",
-    "chatjs/plugins/attachment-uploads/app-ui.ts",
+    "chatjs/plugins/attachment-uploads/chat.slots.tsx",
     "chatjs/plugins/attachment-uploads/controls.tsx",
     "chatjs/plugins/attachment-uploads/conversation/uploads.ts",
     "chatjs/plugins/attachment-uploads/routes/upload.ts",

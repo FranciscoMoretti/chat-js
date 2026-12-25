@@ -44,7 +44,7 @@ vi.mock("@/chatjs/plugins/projects/instructions-state", () => ({
 vi.mock("@/lib/eve/conversation-scope", () => ({
   resolveEveConversationScope: mocks.resolve,
 }));
-vi.mock("@/chatjs/plugins/projects/db/project-queries", () => ({
+vi.mock("@/chatjs/plugins/projects/database/project-queries", () => ({
   getEveConversationProject: mocks.project,
 }));
 

@@ -27,7 +27,7 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
       readonly dependencies?: readonly string[];
       readonly prerequisite?: string;
       readonly extraSchema?: string;
-      readonly badUi?: "app-ui.ts" | "./app-ui.ts";
+      readonly badUi?: "tool-results.ts" | "./tool-results.ts";
     } = {}
   ) => {
     const { style = "blue", dropSchema, dependencies = [], badUi } = options;
@@ -149,7 +149,7 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
   await writeFile(path.join(cwd, local), custom);
   const upgrade = ["add", source, "--upgrade", "studio-notes"];
   await release("2.0.0-dotted", "export const title = 'Notes';\n", {
-    badUi: "./app-ui.ts",
+    badUi: "./tool-results.ts",
   });
   await rejects(cli(...upgrade, "--dry-run"), /installed-app-ui.ts.*default/u);
   await release("2.0.0-empty", "");
@@ -175,7 +175,7 @@ export const verifyPluginUpgrade = async (cwd: string, cliEntry: string) => {
   await rejects(cli(...upgrade, "--yes"), /retires .*schema.ts/u);
   await release("2.0.0-rc.3", compatible, { dependencies: ["studio-package"] });
   await rejects(cli(...upgrade, "--yes"), /Package requirements changed/u);
-  await release("2.0.0-rc.4", compatible, { badUi: "app-ui.ts" });
+  await release("2.0.0-rc.4", compatible, { badUi: "tool-results.ts" });
   await rejects(cli(...upgrade, "--yes"), /installed-app-ui.ts.*default/u);
   await release("2.0.1", compatible, { style: "red" });
   await rejects(

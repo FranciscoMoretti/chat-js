@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 
-import { createOAuthSession } from "../../chatjs/plugins/mcp/db/mcp-queries";
+import { createOAuthSession } from "../../chatjs/plugins/mcp/database/mcp-queries";
 
 const mocks = vi.hoisted(() => ({
   prune: vi.fn(),
@@ -9,14 +9,14 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/lib/db/client", () => ({
-  db: {
+  getDb: () => ({
     delete: (): { where: typeof mocks.prune } => ({ where: mocks.prune }),
     insert: (): { values: () => { returning: typeof mocks.returning } } => ({
       values: (): { returning: typeof mocks.returning } => ({
         returning: mocks.returning,
       }),
     }),
-  },
+  }),
 }));
 vi.mock("@/lib/logger", () => ({
   createModuleLogger: (): { warn: typeof mocks.warn } => ({

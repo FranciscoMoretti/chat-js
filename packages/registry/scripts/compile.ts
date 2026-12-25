@@ -71,6 +71,9 @@ const manifest = (
     registryDependencies,
     ...options
   } = item;
+  if (id === undefined) {
+    throw new Error("Resolve the item directory before compiling.");
+  }
   const icon = checkedIcon(inputIcon);
   const presentation = icon === undefined ? {} : { icon };
   const base = {

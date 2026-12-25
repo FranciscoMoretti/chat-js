@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { db } from "../db/client";
+import { getDb } from "../db/client";
 import { user } from "../db/auth-schema";
 import { invitation, member, workspaces } from "./schema";
 import { isDemoDeployment } from "./demo";
@@ -24,7 +24,7 @@ const legacyMembership = async (
   if (isDemoDeployment()) {
     return null;
   }
-  const [decision] = await db
+  const [decision] = await getDb()
     .select({ granted: invitation.granted })
     .from(invitation)
     .where(eq(invitation.email, emailKey(account.email)));
@@ -44,7 +44,7 @@ const memberships = async (
   account: Account,
   id?: string
 ): Promise<Workspace[]> => {
-  const rows = await db
+  const rows = await getDb()
     .select({
       id: workspaces.id,
       role: member.role,
@@ -80,7 +80,7 @@ export const workspaceList = async (account: Account) => {
   // Create the organization and owner in one transaction. The generic
   // createOrganization endpoint also allows callers to choose a slug and
   // cannot enforce one personal workspace per user across concurrent requests.
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     const id = crypto.randomUUID();
     const created = await tx
       .insert(workspaces)

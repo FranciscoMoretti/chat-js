@@ -9,7 +9,7 @@ import { ProjectDetailsDialog } from "@/chatjs/plugins/projects/ui/project-detai
 import { ProjectInstructionsDialog } from "@/chatjs/plugins/projects/ui/project-instructions-dialog";
 import { Button } from "@/components/ui/button";
 import { useRenameProject } from "@/chatjs/plugins/projects/use-projects";
-import type { Project } from "@/chatjs/plugins/projects/db/project-schema";
+import type { Project } from "@/chatjs/plugins/projects/database/tables";
 import {
   DEFAULT_PROJECT_COLOR,
   DEFAULT_PROJECT_ICON,

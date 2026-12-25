@@ -1,16 +1,16 @@
 import { sql } from "drizzle-orm";
 
-import { db } from "./client";
+import { getDb } from "./client";
+
+const probe = async (): Promise<void> => {
+  await getDb().execute(sql`select 1`);
+};
 
 let pending: Promise<void> | undefined;
 export const checkDatabase = async (): Promise<void> => {
-  // An unavailable database must not accumulate another query on every probe.
-  pending ??= (async (): Promise<void> => {
-    try {
-      await db.execute(sql`select 1`);
-    } finally {
-      pending = undefined;
-    }
-  })();
+  // Share a pending probe and release it even if acquiring the client throws.
+  pending ??= probe().finally(() => {
+    pending = undefined;
+  });
   await pending;
 };

@@ -69,6 +69,6 @@ export const reinstallBoardPlugins = async (cwd: string, cli: string) => {
     path.join(cwd, "chatjs/generated/installed-app-ui.ts")
   ).text();
   for (const id of plugins) {
-    expect(installed.split(`plugins/${id}/app-ui`)).toHaveLength(2);
+    expect(installed.split(`plugins/${id}/board.slots`)).toHaveLength(2);
   }
 };

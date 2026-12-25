@@ -1,6 +1,7 @@
 import React from "react";
-import { Plugins } from "@/chatjs/core/ui/slots";
-import videoViewerClient from "../../../plugins/video-viewer/src/app-ui";
+import { Plugins, slot } from "@/chatjs/core/ui/slots";
+import { FileViewerActions } from "@/integrations/files/slots";
+import { FileViewerActions as VideoViewer } from "../../../plugins/video-viewer/src/files.slots";
 import { expect, test } from "vitest";
 
 import { captureChatStory, flush } from "../../_shared/visual";
@@ -98,7 +99,14 @@ test("generate-video renders every state in the chat", async () => {
     {
       label: "Generated with optional viewer",
       ui: (
-        <Plugins plugins={[videoViewerClient]}>
+        <Plugins
+          plugins={[
+            {
+              id: "video-viewer",
+              slots: [slot(FileViewerActions, VideoViewer)],
+            },
+          ]}
+        >
           <GenerateVideoRenderer
             isReadonly
             messageId="video-message"

@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
 import { getAccountUserId } from "@/lib/account-session";
-import { getEveConversationProject } from "@/chatjs/plugins/projects/db/project-queries";
+import { getEveConversationProject } from "@/chatjs/plugins/projects/database/project-queries";
 
 const ProjectChatPageRoute = async ({
   params,

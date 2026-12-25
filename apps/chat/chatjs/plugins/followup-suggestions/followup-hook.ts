@@ -1,5 +1,5 @@
 import { followupEventId } from "./followup-completion";
-import { accountTurn } from "@/lib/eve/session-identity";
+import { accountTurn } from "@/lib/eve/model-accounting";
 import type { FollowupContext } from "./followup-context";
 import type { HookContext } from "eve/hooks";
 import { defineHook } from "eve/hooks";

@@ -65,6 +65,19 @@ export const pluginItem = (
       `Duplicate installation target in ${item.name} (${app ?? "default"})`
     );
   }
+  const schema = `chatjs/plugins/${item.name}/database/tables.ts`;
+  const databaseSchemas = new Set(targets.has(`~/${schema}`) ? [schema] : []);
+  for (const path of options.databaseSchemas ?? []) {
+    if (
+      !path.startsWith(`chatjs/plugins/${item.name}/`) ||
+      !targets.has(`~/${path}`)
+    ) {
+      throw new Error(
+        `${item.name}: schema ${path} must be a file in the selected plugin.`
+      );
+    }
+    databaseSchemas.add(path);
+  }
   return {
     ...item,
     name: app === undefined ? item.name : `${item.name}-${app}`,
@@ -76,6 +89,9 @@ export const pluginItem = (
       ...(boardPreview !== undefined && { boardPreview }),
       chatjs: pluginDefinitionSchema.parse({
         ...options,
+        ...(databaseSchemas.size > 0 && {
+          databaseSchemas: [...databaseSchemas],
+        }),
         ...(app !== undefined && { requiresApp: app }),
         contractVersion: 4,
         kind: "plugin",

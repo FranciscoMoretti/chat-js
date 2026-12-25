@@ -32,8 +32,10 @@ vi.mock("../config", () => ({ config: { attachments: { maxBytes: 10 } } }));
 vi.mock("../db/eve-queries", () => ({
   getEveConversation: mocks.conversation,
 }));
-vi.mock("../db/eve-files", () => ({
+vi.mock("../db/eve-file-access", () => ({
   canReadEveFile: mocks.access,
+}));
+vi.mock("../db/eve-files", () => ({
   reserveEveUpload: mocks.reserve,
   writeEveUpload: async (
     _owner: string,

@@ -1,7 +1,6 @@
 import { definePluginItem } from "../../../authoring";
 
 export default definePluginItem({
-  id: "desktop",
   title: "Desktop",
   description:
     "Electron authentication, browser handoff and renderer integration",

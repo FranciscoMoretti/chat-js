@@ -1,7 +1,7 @@
 import type { ChannelsPage } from "@vercel/board";
 import { and, eq, inArray } from "drizzle-orm";
 import { prefixFor } from "./store";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import type { BoardAccess } from "./access";
 import { requestBoard } from "./board";
 import { readBoardJson } from "./body";
@@ -18,8 +18,11 @@ export const describeChannels = async (
     return page;
   }
   const [details, preferences] = await Promise.all([
-    db.select().from(channelDetails).where(inArray(channelDetails.path, paths)),
-    db
+    getDb()
+      .select()
+      .from(channelDetails)
+      .where(inArray(channelDetails.path, paths)),
+    getDb()
       .select()
       .from(channelPreferences)
       .where(
@@ -84,7 +87,7 @@ export const changeChannel = async (request: Request, member: BoardAccess) => {
     return denied;
   }
   const userId = member.user.id;
-  await db.transaction(async (tx) => {
+  await getDb().transaction(async (tx) => {
     if (details) {
       await tx
         .insert(channelDetails)

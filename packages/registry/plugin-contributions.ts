@@ -16,7 +16,7 @@ export const pluginSlots = (plugin: PluginDefinition) =>
 export const validatePluginContributions = (
   plugins: readonly PluginDefinition[]
 ) => {
-  const byFile = new Map<PluginEntry, PluginDefinition[]>();
+  const byFile = new Map<string, PluginDefinition[]>();
   const owners = new Map<string, string>();
   const claim = (exclusive: string, id: string) => {
     const owner = owners.get(exclusive);
@@ -50,7 +50,7 @@ export const validatePluginContributions = (
         `${plugin.id} requires installed plugin${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}. Select an explicit source for each missing plugin.`
       );
     }
-    for (const { slot: file, exclusive } of pluginSlots(plugin)) {
+    for (const { file, exclusive } of pluginRoutes(plugin)) {
       const contributors = byFile.get(file) ?? [];
       contributors.push(plugin);
       byFile.set(file, contributors);

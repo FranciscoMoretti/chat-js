@@ -139,7 +139,7 @@ To restyle controls across plugins, edit the renderers at their mounts. Keep the
 
 For example, you can replace the feedback icons with text buttons without changing the voting logic. See [Render actions and links](/reference/slots/client#let-the-app-render-actions-and-links).
 
-Add local UI to `integrations/chat/slots.tsx` or `integrations/board/slots.tsx`. Plugins use `app-ui.ts` to bind to those slots. The tRPC router, startup hooks and cleanup job import their generated lists directly. Gateway and storage import the selected implementations directly. To change the agent’s execution environment, edit `agent/sandbox.ts`. [Sandbox configuration](/sandboxes)
+Add local UI to `integrations/chat/slots.tsx` or `integrations/board/slots.tsx`. Plugins export components from [named slot modules](/reference/slots/client#named-slot-modules) such as `chat.slots.tsx`. The tRPC router, startup hooks and cleanup job import their generated lists directly. Gateway and storage import the selected implementations directly. To change the agent’s execution environment, edit `agent/sandbox.ts`. [Sandbox configuration](/sandboxes)
 
 ### Add or wrap tools
 

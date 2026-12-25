@@ -13,7 +13,7 @@ import {
   getProjectById,
   getProjectsByUserId,
   updateProject,
-} from "@/chatjs/plugins/projects/db/project-queries";
+} from "@/chatjs/plugins/projects/database/project-queries";
 
 import { v7 as uuidv7 } from "uuid";
 import { createTRPCRouter, protectedProcedure } from "@/trpc/init";

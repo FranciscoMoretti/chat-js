@@ -27,7 +27,7 @@ export const pluginPrerequisites = (ids: readonly string[]): string[] => {
 // Group by actual contribution fields, not a second list of plugin names.
 const channels = new Map<string, string[]>();
 // Each combination is rendered against the Chat starter. Board has a separate
-// scaffold and must never contribute to Chat's app-ui.ts group.
+// scaffold and must never contribute to Chat's slot groups.
 export const chatPlugins = plugins.filter(
   (plugin) => pluginIssue(applications.chat, plugin) === undefined
 );

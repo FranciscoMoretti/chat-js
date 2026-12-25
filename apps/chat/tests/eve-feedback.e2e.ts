@@ -1,4 +1,4 @@
-import { eveVote } from "../chatjs/plugins/feedback/feedback-schema";
+import { eveVote } from "../chatjs/plugins/feedback/database/tables";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -7,7 +7,7 @@ import type { Request, TestInfo } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { eveConversation } from "../lib/db/schema";
 import { assertEveTestDatabase } from "./eve-test-database";
 
@@ -193,8 +193,8 @@ test("assistant feedback survives reload, recovers from errors and stays out of 
     });
   } finally {
     await anonymous.close();
-    await db.delete(eveVote).where(eq(eveVote.branchId, binding.id));
-    await db
+    await getDb().delete(eveVote).where(eq(eveVote.branchId, binding.id));
+    await getDb()
       .update(eveConversation)
       .set({ visibility: "private" })
       .where(eq(eveConversation.id, binding.id));

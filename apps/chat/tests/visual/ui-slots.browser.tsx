@@ -2,12 +2,7 @@ import { disableAutoSnapshot, takeSnapshot } from "@uiverify/vitest";
 import { act, lazy, Suspense, useState } from "react";
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
-import {
-  definePlugin,
-  defineSlot,
-  Plugins,
-  slot,
-} from "@/chatjs/core/ui/slots";
+import { defineSlot, Plugins, slot } from "@/chatjs/core/ui/slots";
 import { mount, renderRoot, unmount } from "./primitive-mount";
 
 const Actions = defineSlot<{ readonly label: string }>();
@@ -34,14 +29,14 @@ const Sidebar = ({ label }: { readonly label: string }) => {
     </nav>
   ) : null;
 };
-const search = definePlugin({
+const search = {
   id: "search",
   slots: [
     slot(SidebarItems, ({ label }) => (
       <button type="button">Search {label}</button>
     )),
   ],
-});
+};
 
 test("local slot items keep their state and props across plugin installs and removal", async () => {
   const fixture = await mount(<Sidebar label="Workspace" />);
@@ -76,14 +71,14 @@ test("local slot items keep their state and props across plugin installs and rem
   }
 });
 
-const counter = definePlugin({
+const counter = {
   id: "counter",
   slots: [slot(Actions, Counter)],
-});
-const extra = definePlugin({
+};
+const extra = {
   id: "extra",
   slots: [slot(Actions, ({ label }) => <span>Extra {label}</span>)],
-});
+};
 
 const tree = (reverse: boolean) => (
   <Plugins plugins={reverse ? [extra, counter] : [counter, extra]}>
@@ -140,10 +135,10 @@ test("lazy contributions load on render, can be wrapped, and disappear while pen
       <LazyCounter label={label} />
     </section>
   );
-  const plugin = definePlugin({
+  const plugin = {
     id: "lazy",
     slots: [slot(Actions, Wrapped)],
-  });
+  };
   const fixture = await mount(
     <Plugins plugins={[plugin]}>
       <Other />

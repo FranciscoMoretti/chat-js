@@ -7,6 +7,28 @@ Applications render UI contributions through typed React mounts. Chat and Board 
 
 React mounts render contributions in binding order. Empty slots add no UI. To append local bindings in Chat, pass `[...installedAppPlugins, localPlugin]` to `Plugins` in `providers/chat-plugins.tsx`. Duplicate plugin IDs fail. Markdown accepts one math provider and one Mermaid provider. React checks for conflicts when composing the plugins because the CLI never executes their UI.
 
+## Named slot modules
+
+For a plugin that contributes React components to app slots, put `<surface>.slots.tsx` at the plugin root. The file selects `integrations/<surface>/slots.tsx` in the app. Each named value export supplies the component for the slot with that name.
+
+For example, an app can define an `OrderActions` slot that passes `canRefund` for the current order. A plugin can decide what to show each time the app renders the slot.
+
+```tsx title="chatjs/plugins/refunds/orders.slots.tsx"
+"use client";
+
+import { RefundButton } from "./refund-button";
+
+export function OrderActions({ canRefund }: { canRefund: boolean }) {
+  return canRefund ? <RefundButton /> : null;
+}
+```
+
+When the permission changes, update the prop. The server must check permission again when processing a refund. `OrderActions.useHasContent()` tells you whether a component is registered, even if every component returns `null`. If the surrounding menu also depends on permission, check it in the app.
+
+The CLI generates typed `slot()` calls using the plugin ID from its descriptor. You can re-export a component under the slot name. Keep helpers private and mark type exports with `export type`. Default and wildcard exports are invalid. After changing exports, run `chat-js sync` and type-check the app. Keep the matching JSX mount in the app when moving it.
+
+A plugin can combine several surfaces with `markdown.ts` and `tool-results.ts`. For example, MCP exports its composer control and settings link from `chat.slots.tsx` and its presenters from `tool-results.ts`. The CLI registers them together under the same plugin ID. Only the application shell imports `layout.slots.tsx` contributions.
+
 ## Mounting contributions
 
 Keep the app’s plugin provider around the customized layout. Chat uses `ChatPlugins`. The same slot can move into a wrapper or another file. Keep its props connected to the current owner, chat and branch.
@@ -42,46 +64,57 @@ Third-party registries can point to the local `channel`, `thread` and `agent-rep
 
 Each Board UI slot accepts multiple contributions in registration order. An empty slot renders nothing. Keep essential actions like sending a message and downloading an attachment outside the slot. Guard network failures in your contribution and keep drafts usable. A failed render follows the nearest React error boundary.
 
-Import Board slots from `@/integrations/board/slots`. A `ThreadSearch` contribution receives `channelPrefix`, `channels`, `selected`, `queryRoot`, `loadThreads`, `findReply`, `shortcuts`, `onSelect` and `onClose`. For a text search across readable channels, pass `channelPrefix` as the `channel` to `loadThreads`. Use the exact channel path to narrow the search. Show the supplied `shortcuts` for an empty query and call the selected shortcut’s `open()` method. For a message result, pass the root `id` and `channel` to `onSelect`. To target a reply, call `findReply(summary, { text: query }, signal)` and include its `id` as `target` when available. Pass the search request’s abort signal to both loaders. The host owns navigation and the current member’s access. See [Build a plugin](/plugins/build) for a simpler channel-only example. For attachment controls, pass the composer element ref as `target`, `disabled`, `count`, `maxFiles`, `maxBytes` and `onFiles(files, error?)`. Return the selected files to the draft through that callback. Board owns delivery, authorization and retry IDs.
+Export the following components from `board.slots.tsx`. To type their props, import the corresponding slot types from `@/integrations/board/slots`. A `ThreadSearch` contribution receives `channelPrefix`, `channels`, `selected`, `queryRoot`, `loadThreads`, `findReply`, `shortcuts`, `onSelect` and `onClose`. For a text search across readable channels, pass `channelPrefix` as the `channel` to `loadThreads`. Use the exact channel path to narrow the search. Show the supplied `shortcuts` for an empty query and call the selected shortcut’s `open()` method. For a message result, pass the root `id` and `channel` to `onSelect`. To target a reply, call `findReply(summary, { text: query }, signal)` and include its `id` as `target` when available. Pass the search request’s abort signal to both loaders. The host owns navigation and the current member’s access. See [Build a plugin](/plugins/build) for a simpler channel-only example. For attachment controls, pass the composer element ref as `target`, `disabled`, `count`, `maxFiles`, `maxBytes` and `onFiles(files, error?)`. Return the selected files to the draft through that callback. Board owns delivery, authorization and retry IDs.
 
 Mount `BoardChannelActions` in the active channel’s toolbar beside Filter when the member has read access. Pass the full `channel` path, a member-scoped `queryRoot`, the authenticated client’s `loadThreads(options, signal)`, `loadThread(id, signal)` and `attachmentUrl(id)`, and `onOpen(rootMessage)` to navigate to a thread. Include the channel in query keys and pass the abort signal through to each read.
 
-Use `slot(BoardMessageActions, Actions)` for inline actions on channel messages and thread replies. Each row supplies `message`, optional `actor`, `pending`, `canReact` and `onReact(emoji, remove)`. Disable reaction writes when pending or when the member cannot react. Board owns the mutation and refreshes the message.
+Export `BoardMessageActions` for inline actions on channel messages and thread replies. Each row supplies `message`, optional `actor`, `pending`, `canReact` and `onReact(emoji, remove)`. Disable reaction writes when pending or when the member cannot react. Board owns the mutation and refreshes the message.
 
-Use `slot(AgentReplyActions, Actions)` for compact controls on agent replies in a thread. Board mounts these beside the message actions and passes `root`, `reply`, `preview` and `onSuggest(text)`. Open longer choices in a popover. Calling `onSuggest` appends text to the editable draft without sending it.
+Export `AgentReplyActions` for compact controls on agent replies in a thread. Board mounts these beside the message actions and passes `root`, `reply`, `preview` and `onSuggest(text)`. Open longer choices in a popover. Calling `onSuggest` appends text to the editable draft without sending it.
 
-Use `slot(BoardLiveEvents, Listener)` to observe the installed app’s existing event stream. Call `subscribe(receive, controller.signal)` in an effect and abort the controller on cleanup. Validate the raw event string before using it. The slot supplies `workspaceId`, `userId`, `actor`, the member-scoped `loadThread(id, signal)` and `messageHref(message)`. Use the supplied workspace ID when deduplicating events across tabs. Recheck access before displaying private content. Create previews have no live connection.
+Export `BoardLiveEvents` to observe the installed app’s existing event stream. Call `subscribe(receive, controller.signal)` in an effect and abort the controller on cleanup. Validate the raw event string before using it. The slot supplies `workspaceId`, `userId`, `actor`, the member-scoped `loadThread(id, signal)` and `messageHref(message)`. Use the supplied workspace ID when deduplicating events across tabs. Recheck access before displaying private content. Create previews have no live connection.
 
-Use `slot(BoardNotificationControls, Controls)` to let members opt into alerts in Settings. Scope the device preference to the supplied `userId`. Board shows the workspace alert preferences when a control is installed. Removing the control keeps saved preferences and Inbox subscriptions.
+Export `BoardNotificationControls` to let members opt into alerts in Settings. Scope the device preference to the supplied `userId`. Board shows the workspace alert preferences when a control is installed. Removing the control keeps saved preferences and Inbox subscriptions.
 
-Use `slot(BoardDeliveryControls, DeliveryControl)` in an app UI plugin to offer delivery preferences for writable messages, replies, scheduled posts and new tasks. The slot receives `channel`, optional root ID `thread`, `disabled`, `boardOnly`, `onBoardOnlyChange(boolean)` and `request`. Use `request(new Request(url, { signal }))` for delivery lookups so the same component works with the live and preview transports. Resolve outbound destinations for the current member on the server. A thread can have different destinations from its channel. Render nothing for an unmapped draft. Honor `disabled` during submission. The preference applies to **all** mirrors for that draft, including attachments. Board owns draft persistence, retries and the `noSync` flag.
+Export `BoardDeliveryControls` to offer delivery preferences for writable messages, replies, scheduled posts and new tasks. The slot receives `channel`, optional root ID `thread`, `disabled`, `boardOnly`, `onBoardOnlyChange(boolean)` and `request`. Use `request(new Request(url, { signal }))` for delivery lookups so the same component works with the live and preview transports. Resolve outbound destinations for the current member on the server. A thread can have different destinations from its channel. Render nothing for an unmapped draft. Honor `disabled` during submission. The preference applies to **all** mirrors for that draft, including attachments. Board owns draft persistence, retries and the `noSync` flag.
 
 For a Board server route call `authorizeBoard(request)` from `@/lib/workspace/access` first. Return a `Response` result unchanged. It handles membership checks, the browser origin and write limits. Use `readBoardJson(request, byteLimit)` from `@/lib/workspace/body` for small writes. The limit defaults to 4096 bytes, including streamed data. Return its 413 `Response` on overflow and validate other results against your schema. Invalid JSON yields `null`.
 
 Both apps expose `FileViewerActions` from `@/integrations/files/slots`.
 
-An exported slot alone produces no UI. The CLI reads direct `slot(Target, Component)` calls in `app-ui.ts` and `layout-ui.ts`, including aliased imports. It looks for value references to that slot in application code. A type reference or `Target.useHasContent()` alone does not render it. When `add` or `sync` cannot find an expected mount, it warns and leaves your layout untouched. Restore the typed mount where it belongs, or check that your wrapper actually renders it. Static checks cannot tell whether a conditional branch renders. Verify navigation and interactions in the browser.
+An exported slot alone produces no UI. The CLI matches each named export to value references in application code, including aliased imports. A type reference or `Target.useHasContent()` alone does not render it. When `add` or `sync` cannot find an expected mount, it warns and leaves your layout untouched. Restore the typed mount where it belongs, or check that your wrapper actually renders it. Static checks cannot tell whether a conditional branch renders. Verify navigation and interactions in the browser.
+
+### Markdown providers
+
+Default-export a Streamdown plugin object from `markdown.ts`. Declare its keys in `streamdown` and require the `markdown` starter capability in your [plugin item](/reference/registry/plugin). For example, the math plugin declares `streamdown: ["math"]` and depends on `@streamdown/math` and `katex`.
+
+```ts title="markdown.ts"
+"use client";
+
+import "katex/dist/katex.min.css";
+import { math } from "@streamdown/math";
+
+export default { math };
+```
+
+Create and the CLI use the declared keys to reject duplicate providers without executing plugin code. The app checks the actual providers when composing them. Removing the plugin leaves the default Markdown renderer in place.
 
 ### Dynamic tool results
 
-For a tool whose name you know at installation, use its [tool renderer](/tools/build). When a connector discovers tool names at runtime, contribute `toolResults` in your plugin's `app-ui.ts`. Give your result a distinctive tag and validate the saved shape. Declare `zod` in the item dependencies.
+For a tool whose name you know at installation, use its [tool renderer](/tools/build). When a connector discovers tool names at runtime, default-export an array of presenters from `tool-results.ts`. Give your result a distinctive tag and validate the saved shape. Declare `zod` in the item dependencies.
 
-```ts
+```ts title="tool-results.ts"
 "use client";
 
-import { definePlugin, defineToolResult } from "@/chatjs/core/ui/slots";
+import { defineToolResult } from "@/chatjs/core/ui/slots";
 import { z } from "zod";
 
-export default definePlugin({
-  id: "docs-link",
-  slots: [],
-  toolResults: [
-    defineToolResult(
-      z.object({ kind: z.literal("docs.reference"), url: z.string() }),
-      (name, result) => ({ title: name, output: result.url })
-    ),
-  ],
-});
+export default [
+  defineToolResult(
+    z.object({ kind: z.literal("docs.reference"), url: z.string() }),
+    (name, result) => ({ title: name, output: result.url })
+  ),
+];
 ```
 
 Chat gives a matching named renderer priority. For a completed result without one, Chat tries these schemas in the order supplied to `Plugins`, then in array order. The first successful parse supplies the title and display output. Keep this function synchronous and free of side effects. A failed parse lets the next contribution try. Chat renders the input, activity controls and status. Other states keep their usual approval, progress or error UI.
@@ -138,22 +171,19 @@ Chat provides the following editable components and hooks.
 | Composer | `EveComposer` from `@/components/eve/eve-composer` owns draft controls. Bind contributions using `ComposerControlProps` from `@/components/composer/control`. |
 | Settings and actions | `SettingsLink` from `@/components/settings/settings-navigation-link` and `MessageAction` from `@/components/message-action` keep navigation, labels and disabled states consistent. |
 
-Declare a client plugin once at module scope. Import typed slot components from `@/integrations/chat/slots`, and `definePlugin` and `slot` from `@/chatjs/core/ui/slots`:
+Projects exports three components from one [named slot module](#named-slot-modules). Each name matches a slot in `integrations/chat/slots.tsx`.
 
-```tsx
+```tsx title="chatjs/plugins/projects/chat.slots.tsx"
 "use client";
 
-import { ChatActions } from "@/integrations/chat/slots";
-import { definePlugin, slot } from "@/chatjs/core/ui/slots";
-import { ProjectChatActions } from "./ui/chat-contributions";
-
-export default definePlugin({
-  id: "projects",
-  slots: [slot(ChatActions, ProjectChatActions)],
-});
+export {
+  ProjectsSidebar as SidebarSections,
+  ProjectChatActions as ChatActions,
+  ProjectBreadcrumb as ChatBreadcrumbs,
+} from "./ui/chat-contributions";
 ```
 
-`slot(SlotComponent, PluginComponent)` creates a binding without changing the slot or rendering the component. The slot reference carries its prop type. A component with incompatible props fails type checking. The application renders `<ChatActions chat={chat} />` where those actions belong. Generated client lists contain references to installed declarations, without invoking factories or patching application JSX.
+Sync generates a typed `slot()` call for each binding. The application renders `<ChatActions chat={chat} />` where those actions belong. A component with incompatible props fails type checking.
 
 | Slot | Purpose |
 | --- | --- |
@@ -178,7 +208,7 @@ Plugin components own fetching, mutations, loading, errors and dialogs. For simp
 
 Lazy components work with `React.lazy` and normal Suspense boundaries. The declaration is imported eagerly, but a dynamic component loader runs when that component renders. Keep expensive dialog content behind its trigger. Client declarations must not import server implementations. Server-rendered children can pass through a client provider, but the slot registry itself is a client API.
 
-Use `app-ui.ts` for the app scope and `layout-ui.ts` for the application shell. A plugin can ship both files. Each scope imports only its own entry.
+Desktop exports `LayoutEffects` from `layout.slots.tsx` so it can handle sign-in callbacks on pages outside the chat layout.
 
 For account summaries, bind a component to `AccountSummary`. Set query `meta: { refreshOnTurnEnd: true }` to refresh when a turn completes, fails, or is cancelled. With no bound component, the sidebar renders only the user name.
 
@@ -194,7 +224,7 @@ The `MessageActions` slot receives `{ branchId, messageId, disabled, render }`. 
 
 ### Response content
 
-In `app-ui.ts`, bind your component with `slot(MessageResponses, YourResponses)` in a `definePlugin` client declaration. Import `MessageResponses` from `@/integrations/chat/slots`. Use `ChatResponseProps` from `@/chatjs/core/chat/contracts`. The slot supplies `ownerId`, `branchId`, `messageId`, `logicalMessageId`, `snapshot`, `controller`, `disabled` and `onModelChange`.
+Export your component as `MessageResponses` from `chat.slots.tsx`. Use `ChatResponseProps` from `@/chatjs/core/chat/contracts`. The slot supplies `ownerId`, `branchId`, `messageId`, `logicalMessageId`, `snapshot`, `controller`, `disabled` and `onModelChange`.
 
 Match the logical message ID against `sharedPromptMessageId(group.id)` from the same module. Read branch ancestry and paths from `ResponseSnapshot`. The slot also includes each agent’s display status. Subscribe through `controller.subscribe` and `controller.getSnapshot` while a candidate is pending. Select a known answer with `selectNode`, or use `selectBranch` with a callback to wait for the branch to become ready. Selecting a reply can call `onModelChange(modelId)` to use its model for the next turn in the open chat. The composer picker owns updates to the browser’s default model. Return `null` when your contribution does not apply to that user message. Respect `disabled` for interactions and own your fetching and recovery state.
 

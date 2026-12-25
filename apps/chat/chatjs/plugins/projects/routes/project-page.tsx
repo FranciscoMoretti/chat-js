@@ -17,7 +17,7 @@ import {
 } from "@/chatjs/plugins/projects/routes/conversation-home";
 import { ProjectControls } from "../ui/project-controls";
 import { getAccountUserId } from "@/lib/account-session";
-import { getProjectById } from "@/chatjs/plugins/projects/db/project-queries";
+import { getProjectById } from "@/chatjs/plugins/projects/database/project-queries";
 
 const ProjectContent = async ({
   params,

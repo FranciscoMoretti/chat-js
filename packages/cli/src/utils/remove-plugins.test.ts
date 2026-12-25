@@ -225,7 +225,7 @@ test("Projects and Sharing can be removed and reinstalled without editing app co
   const plan = await removePlugins(root, ["projects"], { dryRun: true });
   expect(plan.modified).toEqual([file]);
   expect(plan.preserved).toEqual([
-    "chatjs/plugins/projects/db/project-schema.ts",
+    "chatjs/plugins/projects/database/tables.ts",
   ]);
   expect(
     await readFile(
@@ -254,7 +254,7 @@ test("Projects and Sharing can be removed and reinstalled without editing app co
       path.join(root, "chatjs/generated/installed-database.ts"),
       "utf-8"
     )
-  ).toContain("chatjs/plugins/projects/db/project-schema.ts");
+  ).toContain("chatjs/plugins/projects/database/tables.ts");
   expect(
     await readFile(
       path.join(root, "chatjs/generated/installed-app-ui.ts"),
@@ -277,8 +277,14 @@ test("Projects and Sharing can be removed and reinstalled without editing app co
 test("MCP removal retains transitive schema helpers and disconnects composer/settings registrations", async () => {
   const root = await fixture();
   await install(root, mcpItem);
+  const schema = path.join(root, "chatjs/plugins/mcp/database/tables.ts");
+  const edited = `${await readFile(schema, "utf-8")}\n// Local migration notes\n`;
+  await writeFile(schema, edited);
   const result = await removePlugins(root, ["mcp"]);
-  expect(result.preserved).toContain("chatjs/plugins/mcp/db/encrypted-text.ts");
+  expect(await readFile(schema, "utf-8")).toBe(edited);
+  expect(result.preserved).toContain(
+    "chatjs/plugins/mcp/database/encrypted-text.ts"
+  );
   expect(result.preserved).toContain("chatjs/plugins/mcp/validate-env.ts");
   await syncPlugins(root);
   expect(await readInstalledPlugins(root)).toEqual([]);
@@ -313,7 +319,7 @@ test("required plugins and app-owned imports block removal before mutation", asy
   await rm(path.join(root, "chatjs/plugins/dependent"), { recursive: true });
   await writeFile(
     path.join(root, "custom.ts"),
-    'export { projectsClient } from "@/chatjs/plugins/projects/app-ui";'
+    'export { ChatActions } from "@/chatjs/plugins/projects/chat.slots";'
   );
   await rejects(
     removePlugins(root, ["projects"], { backup: true }),

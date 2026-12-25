@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import {
   getEveConversation,
   listEveConversations,
@@ -43,7 +43,7 @@ for (const width of [1280, 390]) {
       await route.abort();
     });
     await page.goto("/api/dev-login");
-    const [owner] = await db
+    const [owner] = await getDb()
       .select()
       .from(user)
       .where(eq(user.email, "dev@localhost"));
@@ -73,7 +73,7 @@ for (const width of [1280, 390]) {
         return;
       }
       deletes += 1;
-      await db
+      await getDb()
         .update(eveConversation)
         .set({ state: deletes === 1 ? "deleting" : "deleted" })
         .where(eq(eveConversation.id, id));
@@ -168,7 +168,7 @@ for (const width of [1280, 390]) {
       );
       expect(conversationMatchesAfterCleanup.items).toHaveLength(0);
     } finally {
-      await db.delete(eveConversation).where(eq(eveConversation.id, id));
+      await getDb().delete(eveConversation).where(eq(eveConversation.id, id));
     }
   });
 }

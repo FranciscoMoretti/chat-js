@@ -18,7 +18,7 @@ See [Build a plugin](/plugins/build) for a walkthrough, [Plugin item](/reference
 
 Each [entry convention](/core/composition) identifies a file and its exports. One entry can contribute to several slots. For example, the default export of `conversation/lifecycle.ts` can implement both `onCreate` and `afterCreate`. Use typed callbacks for these server slots. The `slot()` helper in `@/chatjs/core/ui/slots` binds React components to [client slots](/reference/slots/client).
 
-Use the exact paths below relative to `chatjs/plugins/<id>/`. Place authentication entries in `auth/` and conversation operations in `conversation/`. Keep independent entries like `app-ui.ts` at the plugin root. Keep server and browser imports separate. Web entries work on Chat and Board, subject to declared capabilities. Chat entries require `requiresApp: "chat"`. Without an app target you can use shared web entries. Declare the capabilities you need, such as `file-viewer-actions`. Each plugin entry uses a default export. A contribution can group related operations.
+Use the exact paths below relative to `chatjs/plugins/<id>/`. Place authentication entries in `auth/` and conversation operations in `conversation/`. Keep independent entries like `markdown.ts` at the plugin root. Keep server and browser imports separate. Web entries work on Chat and Board, subject to declared capabilities. Chat entries require `requiresApp: "chat"`. Without an app target you can use shared web entries. Declare the capabilities you need, such as `file-viewer-actions`. Fixed entries use a default export that can group related operations. For React app slots, use a named slot module per surface. The CLI groups components and any [dynamic tool results](/reference/slots/client#dynamic-tool-results) or [Markdown providers](/reference/slots/client#markdown-providers) under the ID in the descriptor. It registers `layout.slots.tsx` separately in the application shell.
 
 Retired entry names produce a rename diagnostic. Other paths are ordinary helpers. For example, `lib/conversation/lifecycle.ts` does not register a lifecycle callback. An entry outside your scope fails validation.
 
@@ -32,12 +32,13 @@ The authentication form and sign-out handler share one owner. `chat-js sync` war
 
 | Entry point | Export | Scope | Composition | Purpose |
 | --- | --- | --- | --- | --- |
+| `<surface>.slots.tsx` | Named components | Web | contribute | [App slots by export name](/reference/slots/client#named-slot-modules) |
 | `tool-ui.ts` | `default` | Web | contribute | Renderer and composer for a declared native EVE tool |
-| `app-ui.ts` | `default` | Web | contribute | Typed app slots |
+| `markdown.ts` | `default` | Web | contribute | Declared Streamdown providers |
+| `tool-results.ts` | `default` | Web | contribute | Ordered presenters for dynamic tool results |
 | `conversation/projects.ts` | `default` | Chat | provide | Project membership and history (`ProjectSelection`) |
 | `conversation/lifecycle.ts` | `default` | Chat | contribute | Callbacks, predicates and ownership claims (`ChatServerIntegration`) |
 | `router.ts` | `default` | Chat | contribute | tRPC router from `createTRPCRouter` |
-| `layout-ui.ts` | `default` | Web | contribute | Global layout slots |
 | `configuration-schema.ts` | `default` | Web | contribute | Defaults and validation in `ai.tools` |
 | `instrumentation.ts` | `default` | Chat | contribute | Startup hook (`InstrumentationRegistration`) |
 | `cleanup.ts` | `default` | Chat | contribute | Bounded cleanup (`CleanupTask["run"]`) |
@@ -60,7 +61,7 @@ List the entry files you ship in the descriptor. Your router owns its namespace 
 
 ```ts
 import { createTRPCRouter, protectedProcedure } from "@/trpc/init";
-import { getProjectsByUserId } from "./db/project-queries";
+import { getProjectsByUserId } from "./database/project-queries";
 
 export default createTRPCRouter({
   project: {
@@ -73,7 +74,7 @@ export default createTRPCRouter({
 
 ### Markdown providers
 
-When your `app-ui.ts` supplies a [Streamdown renderer](/core/syntax-highlighting), declare its keys in the plugin definition. For example, a math provider uses `requiresCapabilities: ["markdown"]` and `streamdown: ["math"]`. The capability checks that the starter supports Markdown. The second field tells Create and the CLI which renderer the plugin supplies.
+When your `markdown.ts` supplies a [Streamdown renderer](/core/syntax-highlighting), declare its keys in the plugin definition. For example, a math provider uses `requiresCapabilities: ["markdown"]` and `streamdown: ["math"]`. The capability checks that the starter supports Markdown. The second field tells Create and the CLI which renderer the plugin supplies.
 
 Each of `math` and `mermaid` accepts one provider. You can install one of each or provide both from one plugin. If two plugins declare the same key, choose one before installing. These declarations are optional. The app also checks the actual providers at runtime, including dynamic contributions that installation cannot detect. Removing a provider leaves the other renderer and ordinary Markdown available.
 
@@ -119,7 +120,9 @@ Use `dependencies` for npm packages. Use `requiresApp` or `requiresCapabilities`
 
 Review `chat-js add <item> --dry-run` for dependency paths and slot owners. Use `chat-js status` for installed files, edits and registrations, and `chat-js remove <plugin> --dry-run` for retained files. Installation, credentials and permission to act are separate checks.
 
-Declare plugin schema paths in `databaseSchemas`. Drizzle composes installed schemas through `installed-database.ts`. Keep table names and migration history when extracting an existing capability. Adding or syncing a plugin generates registrations but does not apply migrations.
+Export plugin-owned Drizzle tables from `src/database/tables.ts` or `apps/<app>/database/tables.ts`. The registry builder adds the installed path to `databaseSchemas` once. List additional modules explicitly. A plugin’s `configuration-schema.ts` validates settings and has no effect on database registration.
+
+If you publish shadcn JSON directly, include all schema paths in the descriptor. Drizzle composes installed schemas through `installed-database.ts`. Keep table names and migration history when extracting an existing capability. Adding or syncing a plugin generates registrations but does not apply migrations.
 
 ```json
 {
@@ -128,22 +131,31 @@ Declare plugin schema paths in `databaseSchemas`. Drizzle composes installed sch
   "id": "projects",
   "kind": "plugin",
   "requiresApp": "chat",
-  "databaseSchemas": ["chatjs/plugins/projects/db/project-schema.ts"],
+  "databaseSchemas": ["chatjs/plugins/projects/database/tables.ts"],
   "files": [
     "chatjs/plugins/projects/router.ts",
-    "chatjs/plugins/projects/app-ui.ts",
+    "chatjs/plugins/projects/chat.slots.tsx",
     "chatjs/plugins/projects/conversation/lifecycle.ts",
-    "chatjs/plugins/projects/db/project-schema.ts"
+    "chatjs/plugins/projects/database/tables.ts"
   ]
 }
 ```
 
-The complete descriptor lists every installed file. Use distinctive filenames such as `project-schema.ts` to avoid registry import-rewriting ambiguity with host files.
+The complete descriptor lists every installed file. Use `tables.ts` to keep shadcn from confusing plugin tables with the app’s `lib/db/schema.ts`. Removing a plugin keeps its recorded schemas and their local dependencies available for future migrations. Review any schema move before upgrading an existing installation.
 
 Generated modules register routers, database schemas, instrumentation, layout, uploads, account summaries, billing, and chat contributions. Edit plugin declarations and descriptors, then run sync. Verify installations both with and without the plugin. Core must not import optional plugin storage or implementation directly.
 
 ## Release compatibility
 
-Use a CLI, registry and starter from a matched release. Descriptor version 4 describes how to read plugin metadata. A plugin’s `version` identifies a publisher release. Neither guarantees that an older app still has the imports, props or lifecycle behavior the plugin expects.
+Use a CLI, registry and starter from a matched release. Check the files generated by `chat-js registry add plugin` before following the [plugin walkthrough](/plugins/build).
+
+| If your plugin scaffold contains | Follow this convention |
+| --- | --- |
+| `src/app-ui.ts` (CLI `1.0.0-beta.17` with registry `0.2.0-beta.25`) | Use that release’s default export for app UI and `layout-ui.ts` for the shell. Its database client exports `db`. |
+| `src/chat.slots.tsx` | Use the named components described here. The [database client](/reference/slots/server#database-access) exports `getDb`. |
+
+When moving to named slots, split the old UI object by surface. Move shell components to `layout.slots.tsx`, Markdown providers to `markdown.ts` and dynamic result presenters to `tool-results.ts`. Rebuild the descriptor and check the target app’s mounts. Running `sync` alone cannot migrate the app or plugin source.
+
+Descriptor version 4 describes how to read plugin metadata. A plugin’s `version` identifies a publisher release. Neither guarantees that an older app still has the imports, props or lifecycle behavior the plugin expects.
 
 Treat the documented files, [named exports](/reference/application-apis), mounts and callback behavior as the supported surface for that release. Generated registrations belong to the CLI. Private imports and the maintainer ownership inventory carry no compatibility promise. Before supporting a different starter release, [check the item against that app](/registry/create#check-an-installed-app) and exercise it in a disposable installation.

@@ -1,7 +1,6 @@
-import path from "node:path";
 import ts from "typescript";
 import { projectConfig } from "./project-imports";
-import { pluginRoutes } from "../../../registry/plugin-entry";
+import { installedSlots } from "./installed-plugins";
 import type { PluginDefinition } from "../../../registry/metadata";
 
 const excluded = [
@@ -18,10 +17,7 @@ const excluded = [
 ];
 const slotModule =
   /(?:^|\/)(?<surface>integrations\/[^/]+\/slots)(?:\.tsx?)?$/u;
-const moduleName = (source: string) =>
-  source.endsWith("/chatjs/core/ui/slots")
-    ? "slots"
-    : slotModule.exec(source)?.groups?.surface;
+const moduleName = (source: string) => slotModule.exec(source)?.groups?.surface;
 const slotResolver = (cwd: string) => {
   const { options } = projectConfig(cwd);
   const prefixes = Object.keys(options.paths ?? {})
@@ -102,58 +98,20 @@ const readBindings = (
   return { ast, local, namespaces };
 };
 
-const binding = (
-  node: ts.Expression,
-  { local, namespaces }: NonNullable<ReturnType<typeof readBindings>>
-): string | undefined => {
-  if (ts.isIdentifier(node)) {
-    return local.get(node.text);
-  }
-  if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
-    const surface = namespaces.get(node.expression.text);
-    if (surface !== undefined) {
-      return `${surface}#${node.name.text}`;
-    }
-  }
-  return undefined;
-};
-
 const requiredMounts = (
   cwd: string,
   plugins: readonly PluginDefinition[],
-  resolver: SlotResolver,
   proposed?: ReadonlyMap<string, string>
 ) => {
   const required = new Map<string, Set<string>>();
   for (const plugin of plugins) {
-    for (const { file } of pluginRoutes(plugin)) {
-      if (file !== "app-ui.ts" && file !== "layout-ui.ts") {
-        continue;
+    for (const { names, surface } of installedSlots(cwd, plugin, proposed)) {
+      for (const name of names) {
+        const key = `integrations/${surface}/slots#${name}`;
+        const consumers = required.get(key) ?? new Set<string>();
+        consumers.add(plugin.id);
+        required.set(key, consumers);
       }
-      const bindings = readBindings(
-        path.join(cwd, "chatjs/plugins", plugin.id, file),
-        resolver,
-        proposed
-      );
-      if (!bindings) {
-        continue;
-      }
-      const visit = (node: ts.Node): void => {
-        if (
-          ts.isCallExpression(node) &&
-          binding(node.expression, bindings) === "slots#slot"
-        ) {
-          const target = node.arguments.at(0);
-          const name = target && binding(target, bindings);
-          if (name !== undefined && !name.startsWith("slots#")) {
-            const consumers = required.get(name) ?? new Set<string>();
-            consumers.add(plugin.id);
-            required.set(name, consumers);
-          }
-        }
-        ts.forEachChild(node, visit);
-      };
-      visit(bindings.ast);
     }
   }
   return required;
@@ -239,7 +197,7 @@ export const inspectPluginMounts = (
     return [];
   }
   const resolver = slotResolver(cwd);
-  const required = requiredMounts(cwd, plugins, resolver, proposed);
+  const required = requiredMounts(cwd, plugins, proposed);
   if (!required.size) {
     return [];
   }

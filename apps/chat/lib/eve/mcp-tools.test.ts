@@ -34,7 +34,7 @@ vi.mock("@/chatjs/plugins/mcp/setup", () => ({
   requireMcpCredentials: mocks.requireCredentials,
 }));
 
-vi.mock("@/chatjs/plugins/mcp/db/mcp-queries", () => ({
+vi.mock("@/chatjs/plugins/mcp/database/mcp-queries", () => ({
   getMcpConnectorById: mocks.get,
   getMcpConnectorsByUserId: mocks.list,
 }));

@@ -6,7 +6,7 @@
   "requiresApp": "chat",
   "files": [
     "app/(chat)/share/[id]/page.tsx",
-    "chatjs/plugins/sharing/app-ui.ts",
+    "chatjs/plugins/sharing/chat.slots.tsx",
     "chatjs/plugins/sharing/conversation/lifecycle.ts",
     "chatjs/plugins/sharing/public-conversation.ts",
     "chatjs/plugins/sharing/router.ts",

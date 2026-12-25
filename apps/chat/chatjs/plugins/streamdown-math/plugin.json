@@ -3,6 +3,6 @@
   "id": "streamdown-math",
   "kind": "plugin",
   "requiresCapabilities": ["markdown"],
-  "files": ["chatjs/plugins/streamdown-math/app-ui.ts"],
+  "files": ["chatjs/plugins/streamdown-math/markdown.ts"],
   "streamdown": ["math"]
 }

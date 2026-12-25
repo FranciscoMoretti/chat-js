@@ -166,7 +166,7 @@ test("a PDF uploaded through the composer reaches the model and opens after relo
             [
               "--no-env-file",
               "-e",
-              'import { db } from "./lib/db/client"; import { deleteFilesByUrls } from "./lib/file-storage"; try { await deleteFilesByUrls([process.argv[1]]); } finally { await db.$client.end({ timeout: 5 }); }',
+              'import { getDb } from "./lib/db/client"; import { deleteFilesByUrls } from "./lib/file-storage"; try { await deleteFilesByUrls([process.argv[1]]); } finally { await getDb().$client.end({ timeout: 5 }); }',
               file.url,
             ],
             { timeout: 30_000, killSignal: "SIGKILL" }

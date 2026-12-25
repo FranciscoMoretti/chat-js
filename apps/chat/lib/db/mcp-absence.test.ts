@@ -7,11 +7,11 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import {
   mcpConnector,
   mcpOAuthSession,
-} from "@/chatjs/plugins/mcp/db/mcp-schema";
+} from "@/chatjs/plugins/mcp/database/tables";
 
 const postgres = new PGlite();
 const database = drizzle(postgres);
-vi.mock("./client", () => ({ db: database }));
+vi.mock("./client", () => ({ getDb: () => database }));
 vi.mock("@/chatjs/plugins/mcp/validate-env", () => ({
   readMcpEncryptionKey: () => Buffer.alloc(32, 1).toString("base64"),
 }));
@@ -20,7 +20,7 @@ const {
   getMcpConnectorById,
   getMcpConnectorByNameId,
   getSessionByState,
-} = await import("../../chatjs/plugins/mcp/db/mcp-queries");
+} = await import("../../chatjs/plugins/mcp/database/mcp-queries");
 
 const claim = async (state: string, userId = "owner") =>
   await consumePendingOAuthSession({ state, userId, cancel: false });

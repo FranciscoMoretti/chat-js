@@ -1,10 +1,10 @@
 import { lockEveFamilies } from "./eve-family-lock";
-import { chat } from "@/integrations/chat/server";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { isFileStorageKey } from "@/lib/file-url";
 
-import { db } from "./client";
+import type { Database } from "./client";
+import { getDb } from "./client";
 import { eveConversation, eveFileReference, eveStoredFile } from "./schema";
 
 // The locked query already read the registered storage identity. Opening
@@ -23,72 +23,16 @@ const lockedFile =
   };
 
 const FIRST_ROW_INDEX = 0;
-const SINGLE_ROW_LIMIT = 1;
 const MAXIMUM_ATTACHMENT_REFERENCES = 16;
 
 // Native capabilities used by locked storage writes and reservations.
-type FileTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type FileTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type FileLockTransaction = Readonly<
   Pick<FileTransaction, "execute" | "select">
 >;
 type FileWriteTransaction = Readonly<
   Pick<FileTransaction, "execute" | "insert" | "select">
 >;
-
-/**
- * Legacy keys have no EVE row; only EVE deletion fences deny an existing URL.
- * @param {string} key - Storage key whose durable deletion fence is checked.
- * @returns {Promise<boolean>} Whether an existing managed file is no longer active.
- */
-const isEveFileUnavailable = async (key: string): Promise<boolean> => {
-  const [file] = await db
-    .select({ state: eveStoredFile.state })
-    .from(eveStoredFile)
-    .where(eq(eveStoredFile.key, key));
-  return file !== undefined && file.state !== "active";
-};
-
-/**
- * Recheck durable access on every download, including URLs disclosed by old shares.
- * @param {string} key - Storage key requested by the download.
- * @param {string | undefined} ownerId - Signed-in owner, when the request is authenticated.
- * @returns {Promise<{ allowed: boolean; managed: boolean }>} Access decision and whether the key is managed by EVE.
- */
-const canReadEveFile = async (
-  key: string,
-  ownerId?: string
-): Promise<{ allowed: boolean; managed: boolean }> => {
-  const fileRows = await db
-    .select()
-    .from(eveStoredFile)
-    .where(eq(eveStoredFile.key, key));
-  const file = fileRows.at(FIRST_ROW_INDEX);
-  if (!file) {
-    return { allowed: true, managed: false };
-  }
-  if (file.state !== "active") {
-    return { allowed: false, managed: true };
-  }
-  if (file.ownerId === ownerId) {
-    return { allowed: true, managed: true };
-  }
-  const [reference] = await db
-    .select({ key: eveFileReference.key })
-    .from(eveFileReference)
-    .innerJoin(
-      eveConversation,
-      eq(eveConversation.id, eveFileReference.branchId)
-    )
-    .where(
-      and(
-        eq(eveFileReference.key, key),
-        eq(eveConversation.state, "bound"),
-        sql`(${eveConversation.ownerId} = ${ownerId ?? null} or ${chat.publicReadFilter()})`
-      )
-    )
-    .limit(SINGLE_ROW_LIMIT);
-  return { allowed: Boolean(reference), managed: true };
-};
 
 /**
  * Reserve a fresh upload before storage I/O; never overwrite an existing key.
@@ -102,7 +46,7 @@ const reserveEveUpload = async (
   if (!(ownerId && isFileStorageKey(key))) {
     throw new Error("Invalid upload ownership reservation.");
   }
-  await db.insert(eveStoredFile).values({ key, ownerId });
+  await getDb().insert(eveStoredFile).values({ key, ownerId });
 };
 
 /**
@@ -117,7 +61,7 @@ const writeEveUpload = async <Result>(
   key: string,
   write: (lookup: StorageLookup) => Promise<Result>
 ): Promise<Result> =>
-  await db.transaction(async (tx: FileLockTransaction) => {
+  await getDb().transaction(async (tx: FileLockTransaction) => {
     await lockEveFamilies(tx, [ownerId]);
     const fileRows = await tx
       .select({ key: eveStoredFile.key, storageKey: eveStoredFile.storageKey })
@@ -148,8 +92,11 @@ const registerEveStoredFile = async (
   if (!(ownerId && isFileStorageKey(key))) {
     throw new Error("Invalid file ownership registration.");
   }
-  await db.insert(eveStoredFile).values({ key, ownerId }).onConflictDoNothing();
-  const savedRows = await db
+  await getDb()
+    .insert(eveStoredFile)
+    .values({ key, ownerId })
+    .onConflictDoNothing();
+  const savedRows = await getDb()
     .select({ ownerId: eveStoredFile.ownerId, state: eveStoredFile.state })
     .from(eveStoredFile)
     .where(eq(eveStoredFile.key, key));
@@ -179,7 +126,7 @@ const referenceEveFiles = async (
   ) {
     throw new Error("Invalid attachment references.");
   }
-  await db.transaction(async (tx: FileWriteTransaction) => {
+  await getDb().transaction(async (tx: FileWriteTransaction) => {
     // Serializes with deletion and fork reservation, before observing state.
     await lockEveFamilies(tx, [ownerId]);
     const conversationRows = await tx
@@ -238,7 +185,7 @@ const assertEveFilesOwned = async (
   ) {
     throw new Error("Invalid attachment references.");
   }
-  const files = await db
+  const files = await getDb()
     .select({ key: eveStoredFile.key })
     .from(eveStoredFile)
     .where(
@@ -269,7 +216,7 @@ const reserveEveGeneratedFile = async (
   if (!isFileStorageKey(key)) {
     throw new Error("Invalid storage key.");
   }
-  await db.transaction(async (tx: FileWriteTransaction) => {
+  await getDb().transaction(async (tx: FileWriteTransaction) => {
     await lockEveFamilies(tx, [ownerId]);
     const conversationRows = await tx
       .select({ id: eveConversation.id })
@@ -325,7 +272,7 @@ const withEveConversationFile = async <Result>(
   key: string,
   access: (lookup: StorageLookup) => Promise<Result>
 ): Promise<Result> =>
-  await db.transaction(async (tx: FileLockTransaction) => {
+  await getDb().transaction(async (tx: FileLockTransaction) => {
     await lockEveFamilies(tx, [ownerId]);
     const referenceRows = await tx
       .select({
@@ -358,8 +305,6 @@ const withEveConversationFile = async <Result>(
 
 export {
   assertEveFilesOwned,
-  canReadEveFile,
-  isEveFileUnavailable,
   referenceEveFiles,
   registerEveStoredFile,
   reserveEveGeneratedFile,

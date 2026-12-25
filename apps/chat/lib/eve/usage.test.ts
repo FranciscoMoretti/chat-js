@@ -3,7 +3,7 @@ import type { SessionStreamEvent } from "eve/client";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { recordEveUsage } from "../db/eve-billing";
 
-import { ingestEveUsage } from "./usage";
+import { ingestEveUsage, ingestSessionUsage } from "./usage";
 
 const billing = vi.hoisted((): { debit?: () => unknown } => ({
   debit: vi.fn(),
@@ -16,12 +16,17 @@ const logError = vi.hoisted(() => vi.fn());
 vi.mock("../logger", () => ({
   createModuleLogger: () => ({ error: logError }),
 }));
-vi.mock("../db/eve-subagents", () => ({ registerEveSubagent: register }));
+const childBinding = vi.hoisted(() => vi.fn());
+vi.mock("../db/eve-subagents", () => ({
+  getEveSubagent: childBinding,
+  registerEveSubagent: register,
+}));
 vi.mock("../db/eve-billing", () => ({ recordEveUsage: record }));
 beforeEach(() => {
   billing.debit = vi.fn();
   record.mockReset();
   register.mockReset();
+  childBinding.mockReset();
   logError.mockReset();
 });
 it.each(["completed", "failed"] as const)(
@@ -170,6 +175,43 @@ it.each([{}, { answer: "ordinary data", costUsd: 5 }, null])(
     expect(logError).not.toHaveBeenCalled();
   }
 );
+it("requires the stored child binding before charging a live receipt", async () => {
+  const session = {
+    id: "child",
+    parent: {
+      sessionId: "parent",
+      rootSessionId: "root",
+      callId: "call",
+      turn: { id: "parent-turn", sequence: 7 },
+    },
+  };
+  const event = toolEvent({
+    kind: "chatjs.tool-result",
+    version: 1,
+    status: "success",
+    output: null,
+    usage: { costUsd: 0.02 },
+  });
+  await expect(ingestSessionUsage("owner", session, event)).rejects.toThrow(
+    "owner binding"
+  );
+  expect(record).not.toHaveBeenCalled();
+  childBinding.mockResolvedValue({
+    rootSessionId: "root",
+    rootTurnId: "root-turn",
+  });
+  record.mockResolvedValue(true);
+  await ingestSessionUsage("owner", session, event);
+  expect(childBinding).toHaveBeenCalledWith("owner", "child");
+  expect(record).toHaveBeenCalledExactlyOnceWith({
+    ownerId: "owner",
+    sessionId: "root",
+    turnId: "root-turn",
+    eventId: "eve-tool:child:call-external",
+    costUsd: 0.02,
+  });
+});
+
 it("attributes independent child tool receipts to the root turn", async () => {
   const attribution = { sessionId: "root", turnId: "turn_7" };
   await ingestEveUsage(

@@ -1,5 +1,5 @@
-import delivery from "../src/plugins/slack-delivery/apps/board/app-ui";
-import { Plugins } from "@/chatjs/core/ui/slots";
+import { BoardDeliveryControls as Delivery } from "../src/plugins/slack-delivery/apps/board/board.slots";
+import { Plugins, slot } from "@/chatjs/core/ui/slots";
 import {
   BoardDeliveryControls,
   ThreadSearch,
@@ -11,7 +11,7 @@ import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { page } from "vitest/browser";
 import { expect, test, vi } from "vitest";
-import appUi from "../src/plugins/search/apps/board/app-ui";
+import { ThreadSearch as SearchView } from "../src/plugins/search/apps/board/board.slots";
 import "../../../apps/chat/tests/visual/sandbox.css";
 
 const flush = async () => {
@@ -59,7 +59,13 @@ test("Board mounts the registered search dialog and clears it on removal", async
     await renderRoot(
       root,
       <QueryClientProvider client={client}>
-        <Plugins plugins={enabled ? [appUi] : []}>
+        <Plugins
+          plugins={
+            enabled
+              ? [{ id: "search", slots: [slot(ThreadSearch, SearchView)] }]
+              : []
+          }
+        >
           <Search onLoad={onLoad} />
         </Plugins>
       </QueryClientProvider>
@@ -128,7 +134,18 @@ test("Board renders Slack delivery through plugins only for synced channels", as
     await renderRoot(
       root,
       <QueryClientProvider client={client}>
-        <Plugins plugins={enabled ? [delivery] : []}>
+        <Plugins
+          plugins={
+            enabled
+              ? [
+                  {
+                    id: "slack-delivery",
+                    slots: [slot(BoardDeliveryControls, Delivery)],
+                  },
+                ]
+              : []
+          }
+        >
           <BoardDeliveryControls
             request={lookup}
             channel={channel}

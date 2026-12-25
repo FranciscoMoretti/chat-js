@@ -1,3 +1,10 @@
+import { resolveAuxiliaryModel } from "../eve/model-selection";
+import { agentConfig } from "../agent-config";
+import {
+  isEveRootTitlePending,
+  replaceEveRootFallbackTitle,
+  settleEveRootFallbackTitle,
+} from "../db/eve-title";
 import type { SingleCreation } from "./creation-contract";
 import { after } from "next/server";
 import { chat } from "@/integrations/chat/server";
@@ -20,16 +27,10 @@ export const runChatAfterCreate = async (
     await chat.afterCreate({
       ...context,
       title: {
-        resolveModel: async () => {
-          const { resolveAuxiliaryModel } =
-            await import("../eve/model-selection");
-          const { agentConfig } = await import("../agent-config");
-          return await resolveAuxiliaryModel(agentConfig.workflows.title);
-        },
-        isPending: async () => {
-          const { isEveRootTitlePending } = await import("../db/eve-title");
-          return await isEveRootTitlePending(ownerId, branchId, fallback);
-        },
+        resolveModel: async () =>
+          await resolveAuxiliaryModel(agentConfig.workflows.title),
+        isPending: async () =>
+          await isEveRootTitlePending(ownerId, branchId, fallback),
         suggest: async (value) => {
           const normalized = compactTitle(
             value.replaceAll(surroundingQuotes, "")
@@ -37,8 +38,6 @@ export const runChatAfterCreate = async (
           if (!normalized) {
             return false;
           }
-          const { replaceEveRootFallbackTitle } =
-            await import("../db/eve-title");
           return await replaceEveRootFallbackTitle(
             ownerId,
             branchId,
@@ -55,7 +54,6 @@ export const runChatAfterCreate = async (
     );
   }
   try {
-    const { settleEveRootFallbackTitle } = await import("../db/eve-title");
     await settleEveRootFallbackTitle(ownerId, branchId, fallback);
   } catch (error) {
     log.warn(

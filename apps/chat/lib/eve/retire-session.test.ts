@@ -31,8 +31,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../env", () => ({ env: mocks.env }));
 vi.mock("./connection-env", () => ({ getEveEnv: () => mocks.env }));
 vi.mock("./readiness", () => ({ assertAgentConfigured: vi.fn() }));
-vi.mock("../db/eve-queries", () => ({
+vi.mock("../db/eve-deletion", () => ({
   beginEveConversationDeletion: mocks.begin,
+}));
+vi.mock("../db/eve-session-binding", () => ({
   getDeletingEveConversationForSession: mocks.deleting,
 }));
 vi.mock("./lifecycle/provider", () => ({

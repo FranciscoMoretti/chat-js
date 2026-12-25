@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock(
   "./client",
   (): {
-    db: {
+    getDb: () => {
       $client: { end: typeof mocks.end };
       execute: (
         query: ReadonlyNativeSurface<SQL>
@@ -35,12 +35,12 @@ vi.mock(
       return result.rows;
     });
     return {
-      db: {
+      getDb: () => ({
         $client: { end: mocks.end },
         execute: mocks.execute,
         select: database.select.bind(database),
         transaction: database.transaction.bind(database),
-      },
+      }),
     };
   }
 );

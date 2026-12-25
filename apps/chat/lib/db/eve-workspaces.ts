@@ -1,10 +1,11 @@
 import { and, eq, sql } from "drizzle-orm";
-import { db } from "./client";
+import type { Database } from "./client";
+import { getDb } from "./client";
 import { eveConversation, eveWorkspace } from "./schema";
 
 /** Caller holds the owner-family fence through conversation reservation. */
 export const reserveConversationWorkspace = async (
-  tx: Pick<typeof db, "execute" | "select" | "insert">,
+  tx: Pick<Database, "execute" | "select" | "insert">,
   ownerId: string,
   sourceBranchId?: string
 ): Promise<string> => {
@@ -54,7 +55,7 @@ export const readOwnedWorkspace = async (
   ownerId: string,
   workspaceId: string
 ) => {
-  const [workspace] = await db
+  const [workspace] = await getDb()
     .select({ id: eveWorkspace.id, state: eveWorkspace.state })
     .from(eveWorkspace)
     .where(

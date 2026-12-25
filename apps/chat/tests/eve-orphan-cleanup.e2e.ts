@@ -4,10 +4,10 @@ import { eq, inArray } from "drizzle-orm";
 import postgres from "postgres";
 import { expect, test, vi } from "vitest";
 
-import { db } from "../lib/db/client";
+import { getDb } from "../lib/db/client";
 import { prepareEveOrphanedFilePurge } from "../lib/db/eve-orphaned-files";
 import { referenceEveFiles, reserveEveUpload } from "../lib/db/eve-files";
-import { createEveConversation } from "../lib/db/eve-queries";
+import { createEveConversation } from "../lib/db/eve-creation";
 import {
   eveConversation,
   eveDispatch,
@@ -54,18 +54,20 @@ test("the complete sweep preserves legacy/referenced files and recovers failed d
   );
   const old = new Date("2025-01-01");
   const cutoff = new Date("2026-01-01");
-  await db.insert(user).values({
-    email: `${owner}@test.invalid`,
-    id: owner,
-    name: "Orphan sweep fixture",
-  });
+  await getDb()
+    .insert(user)
+    .values({
+      email: `${owner}@test.invalid`,
+      id: owner,
+      name: "Orphan sweep fixture",
+    });
   try {
     await Promise.all(
       [orphan, referenced, young].map(async (key) => {
         await reserveEveUpload(owner, key);
       })
     );
-    await db
+    await getDb()
       .update(eveStoredFile)
       .set({ createdAt: old })
       .where(eq(eveStoredFile.ownerId, owner));
@@ -84,7 +86,7 @@ test("the complete sweep preserves legacy/referenced files and recovers failed d
     await expect(cleanupEveOrphanedFiles(cutoff)).rejects.toThrow("incomplete");
     expect(storage.objects.has(orphan)).toBe(true);
     const state = async () => {
-      const storedFiles = await db
+      const storedFiles = await getDb()
         .select({ state: eveStoredFile.state })
         .from(eveStoredFile)
         .where(eq(eveStoredFile.key, orphan));
@@ -115,14 +117,16 @@ test("the complete sweep preserves legacy/referenced files and recovers failed d
   } finally {
     storage.objects.clear();
     storage.fail = false;
-    await db
+    await getDb()
       .delete(eveFileReference)
       .where(eq(eveFileReference.ownerId, owner));
-    await db.delete(eveDispatch).where(eq(eveDispatch.ownerId, owner));
-    await db.delete(eveConversation).where(eq(eveConversation.ownerId, owner));
-    await db.delete(eveStoredFile).where(eq(eveStoredFile.ownerId, owner));
-    await db.delete(eveWorkspace).where(eq(eveWorkspace.ownerId, owner));
-    await db.delete(user).where(eq(user.id, owner));
+    await getDb().delete(eveDispatch).where(eq(eveDispatch.ownerId, owner));
+    await getDb()
+      .delete(eveConversation)
+      .where(eq(eveConversation.ownerId, owner));
+    await getDb().delete(eveStoredFile).where(eq(eveStoredFile.ownerId, owner));
+    await getDb().delete(eveWorkspace).where(eq(eveWorkspace.ownerId, owner));
+    await getDb().delete(user).where(eq(user.id, owner));
   }
 });
 
@@ -139,21 +143,25 @@ test("a multi-owner fence waits for family writers and rechecks references befor
   const cutoff = new Date("2026-01-01");
   const query = postgres(env.DATABASE_URL, { max: 2 });
   let pendingPurge: ReturnType<typeof prepareEveOrphanedFilePurge> | undefined;
-  await db.insert(user).values(
-    owners.map((id) => ({
-      email: `${id}@test.invalid`,
-      id,
-      name: "Multi-owner orphan fixture",
-    }))
-  );
+  await getDb()
+    .insert(user)
+    .values(
+      owners.map((id) => ({
+        email: `${id}@test.invalid`,
+        id,
+        name: "Multi-owner orphan fixture",
+      }))
+    );
   try {
-    await db.insert(eveChat).values({
+    await getDb().insert(eveChat).values({
       id: branchId,
       ownerId: owners[1],
       title: "Retain attachment",
     });
-    await db.insert(eveWorkspace).values({ id: branchId, ownerId: owners[1] });
-    await db.insert(eveConversation).values({
+    await getDb()
+      .insert(eveWorkspace)
+      .values({ id: branchId, ownerId: owners[1] });
+    await getDb().insert(eveConversation).values({
       workspaceId: branchId,
       chatId: branchId,
       id: branchId,
@@ -163,13 +171,15 @@ test("a multi-owner fence waits for family writers and rechecks references befor
       sessionId: branchId,
       state: "bound",
     });
-    await db.insert(eveStoredFile).values(
-      keys.map((key, index) => ({
-        createdAt: new Date("2025-01-01"),
-        key,
-        ownerId: owners[index],
-      }))
-    );
+    await getDb()
+      .insert(eveStoredFile)
+      .values(
+        keys.map((key, index) => ({
+          createdAt: new Date("2025-01-01"),
+          key,
+          ownerId: owners[index],
+        }))
+      );
     await query.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtextextended(${`eve-family:${owners[0]}`}, 0))`;
       pendingPurge = prepareEveOrphanedFilePurge(keys, cutoff);
@@ -193,7 +203,7 @@ test("a multi-owner fence waits for family writers and rechecks references befor
     await expect(pendingPurge).resolves.toEqual([
       { key: keys[0], ownerId: owners[0] },
     ]);
-    const files = await db
+    const files = await getDb()
       .select({ key: eveStoredFile.key, state: eveStoredFile.state })
       .from(eveStoredFile)
       .where(inArray(eveStoredFile.key, keys));
@@ -216,16 +226,20 @@ test("a multi-owner fence waits for family writers and rechecks references befor
     await pendingPurge?.catch(() => {
       // Drain any failed purge before removing its fixtures.
     });
-    await db
+    await getDb()
       .delete(eveFileReference)
       .where(inArray(eveFileReference.ownerId, owners));
-    await db.delete(eveConversation).where(eq(eveConversation.id, branchId));
-    await db.delete(eveChat).where(eq(eveChat.id, branchId));
-    await db
+    await getDb()
+      .delete(eveConversation)
+      .where(eq(eveConversation.id, branchId));
+    await getDb().delete(eveChat).where(eq(eveChat.id, branchId));
+    await getDb()
       .delete(eveStoredFile)
       .where(inArray(eveStoredFile.ownerId, owners));
-    await db.delete(eveWorkspace).where(inArray(eveWorkspace.ownerId, owners));
-    await db.delete(user).where(inArray(user.id, owners));
+    await getDb()
+      .delete(eveWorkspace)
+      .where(inArray(eveWorkspace.ownerId, owners));
+    await getDb().delete(user).where(inArray(user.id, owners));
     await query.end();
   }
 });

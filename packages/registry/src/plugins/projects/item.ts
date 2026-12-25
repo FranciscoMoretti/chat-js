@@ -1,7 +1,6 @@
 import { definePluginItem } from "../../../authoring";
 
 export default definePluginItem({
-  id: "projects",
   title: "Projects",
   description: "Projects, chat organization, and shared project instructions",
   dependencies: [
@@ -31,5 +30,4 @@ export default definePluginItem({
   ],
   uiBase: "base",
   requiresApp: "chat",
-  databaseSchemas: ["chatjs/plugins/projects/db/project-schema.ts"],
 });

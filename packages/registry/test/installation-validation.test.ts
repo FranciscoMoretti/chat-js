@@ -85,10 +85,10 @@ for (const selection of [
       expect(dependencies?.[`@streamdown/${adapter}`] !== undefined).toBe(
         selected
       );
-      expect(files.has(`chatjs/plugins/${id}/app-ui.ts`)).toBe(selected);
+      expect(files.has(`chatjs/plugins/${id}/markdown.ts`)).toBe(selected);
       expect(
         decode("chatjs/generated/installed-app-ui.ts").includes(
-          `/plugins/${id}/app-ui`
+          `/plugins/${id}/markdown`
         )
       ).toBe(selected);
     }
@@ -174,11 +174,11 @@ test("Search installs only its Board slot and shared search UI", async () => {
   );
   expect(files.has("chatjs/plugins/search/commands/backfill.ts")).toBe(false);
   expect(files.has("chatjs/plugins/search/router.ts")).toBe(false);
-  expect(files.has("chatjs/plugins/search/search-schema.ts")).toBe(false);
+  expect(files.has("chatjs/plugins/search/database/tables.ts")).toBe(false);
   expect(files.has("chatjs/plugins/search/board-search.tsx")).toBe(true);
   expect(files.has("agent/hooks/search.ts")).toBe(false);
   expect(files.get("chatjs/generated/installed-app-ui.ts")).toContain(
-    "plugins/search/app-ui"
+    "plugins/search/board.slots"
   );
   expect(files.has("chatjs/generated/installed-chat.ts")).toBe(false);
 }, 60_000);
@@ -317,7 +317,7 @@ test("plugin removal and reinstall preserve a type-correct app with retained sch
     await recordInstalledSource(root, [...output.files.keys()]);
     const transcript = "chatjs/shared/chat/chat-transcript.tsx";
     const sessions = "chatjs/shared/chat/scoped-sessions.ts";
-    const renderer = "chatjs/plugins/mcp/result-view.ts";
+    const renderer = "chatjs/plugins/mcp/tool-results.ts";
     const operations = "chatjs/shared/chat/session-operations.ts";
     expect(output.files.has(renderer)).toBe(true);
     expect(output.files.has(operations)).toBe(true);
@@ -353,7 +353,7 @@ test("plugin removal and reinstall preserve a type-correct app with retained sch
       new TextDecoder().decode(
         removed.get("chatjs/generated/installed-database.ts")
       )
-    ).toContain("project-schema.ts");
+    ).toContain("chatjs/plugins/projects/database/tables.ts");
     const pluginSources = new Map(
       [...output.files].filter(
         ([file]) =>

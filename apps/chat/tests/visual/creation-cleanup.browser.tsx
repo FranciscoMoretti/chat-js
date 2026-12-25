@@ -4,8 +4,9 @@ import type { ComponentProps } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 
-import { Plugins } from "@/chatjs/core/ui/slots";
-import parallelResponses from "@/chatjs/plugins/parallel-responses/app-ui";
+import { Plugins, slot } from "@/chatjs/core/ui/slots";
+import { MessageResponses } from "@/integrations/chat/slots";
+import { MessageResponses as Responses } from "@/chatjs/plugins/parallel-responses/chat.slots";
 import type { EveComposer } from "@/components/eve/eve-composer";
 import { NewConversation } from "@/components/eve/new-conversation";
 import {
@@ -217,7 +218,14 @@ test("restored parallel creation retries the original request without rebuilding
   );
   runtime.resolve.mockRejectedValue(new Error("Still unconfirmed"));
   const fixture = await mount(
-    <Plugins plugins={[parallelResponses]}>
+    <Plugins
+      plugins={[
+        {
+          id: "parallel-responses",
+          slots: [slot(MessageResponses, Responses)],
+        },
+      ]}
+    >
       <NewConversation ownerId="test-owner" />
     </Plugins>
   );

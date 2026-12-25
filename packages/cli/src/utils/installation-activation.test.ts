@@ -94,8 +94,9 @@ test("plugin filenames report real generated targets and only existing customiza
       contractVersion: 4,
       requiresApp: "chat",
       files: [
-        "app-ui.ts",
-        "layout-ui.ts",
+        "chat.slots.tsx",
+        "tool-results.ts",
+        "layout.slots.tsx",
         "conversation/turn-models.ts",
         "conversation/submit.ts",
         "conversation/create.ts",
@@ -125,7 +126,7 @@ test("Board search only reports registrations supported by its host", () => {
       requiresApp: "board",
       files: [
         "chatjs/plugins/search/board-search.tsx",
-        "chatjs/plugins/search/app-ui.ts",
+        "chatjs/plugins/search/board.slots.tsx",
         "chatjs/plugins/search/helpers/conversation/lifecycle.ts",
       ],
     },

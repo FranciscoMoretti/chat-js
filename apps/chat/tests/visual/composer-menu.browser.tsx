@@ -1,7 +1,12 @@
-import { Plugins } from "@/chatjs/core/ui/slots";
-import attachmentUploadsClient from "@/chatjs/plugins/attachment-uploads/app-ui";
-import mcpClient from "@/chatjs/plugins/mcp/app-ui";
-import modelPreferencesClient from "@/chatjs/plugins/model-preferences/app-ui";
+import { Plugins, slot } from "@/chatjs/core/ui/slots";
+import {
+  ComposerAttachments,
+  ComposerExtensions,
+  ModelSettingsLink,
+} from "@/integrations/chat/slots";
+import { ComposerAttachments as Uploads } from "@/chatjs/plugins/attachment-uploads/chat.slots";
+import { ComposerExtensions as Connectors } from "@/chatjs/plugins/mcp/chat.slots";
+import { ModelSettingsLink as ModelsLink } from "@/chatjs/plugins/model-preferences/chat.slots";
 import { renderRoot, unmountRoot } from "./primitive-mount";
 import { disableAutoSnapshot, takeSnapshot } from "@uiverify/vitest";
 import React, { act, useState } from "react";
@@ -271,9 +276,21 @@ const mount = async (
 
   const plugins = state.featuresEnabled
     ? [
-        ...(state.uploadsInstalled ? [attachmentUploadsClient] : []),
-        ...(state.connectorsInstalled ? [mcpClient] : []),
-        modelPreferencesClient,
+        ...(state.uploadsInstalled
+          ? [
+              {
+                id: "attachment-uploads",
+                slots: [slot(ComposerAttachments, Uploads)],
+              },
+            ]
+          : []),
+        ...(state.connectorsInstalled
+          ? [{ id: "mcp", slots: [slot(ComposerExtensions, Connectors)] }]
+          : []),
+        {
+          id: "model-preferences",
+          slots: [slot(ModelSettingsLink, ModelsLink)],
+        },
       ]
     : [];
   await renderRoot(

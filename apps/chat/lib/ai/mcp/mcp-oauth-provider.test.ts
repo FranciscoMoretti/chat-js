@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { McpOAuthClientProvider } from "../../../chatjs/plugins/mcp/oauth/mcp-oauth-provider";
-import type { McpOAuthSession } from "@/chatjs/plugins/mcp/db/mcp-schema";
+import type { McpOAuthSession } from "@/chatjs/plugins/mcp/database/tables";
 import { auth } from "@ai-sdk/mcp";
 
 const sdkIssuer = "http://127.0.0.1:3799";
@@ -29,7 +29,7 @@ vi.mock("../../../chatjs/plugins/mcp/oauth/mcp-fetch", () => ({
   mcpFetch: mocks.fetch,
 }));
 
-vi.mock("@/chatjs/plugins/mcp/db/mcp-queries", () => ({
+vi.mock("@/chatjs/plugins/mcp/database/mcp-queries", () => ({
   getAuthenticatedSession: mocks.read,
   getSessionByState: mocks.read,
   saveTokensAndCleanup: mocks.save,

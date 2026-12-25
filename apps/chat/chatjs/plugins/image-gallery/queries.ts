@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { ImageArtifact } from "@/chatjs/shared/artifacts/images";
-import { db } from "@/lib/db/client";
+import { getDb } from "@/lib/db/client";
 import { withOwnedBranch } from "@/lib/db/owned-branches";
 import { ownedChatBranches } from "@/lib/db/owned-chats";
-import { imageGalleryEntry as entries } from "./image-gallery-schema";
+import { imageGalleryEntry as entries } from "./database/tables";
 import type { GalleryFormat, GalleryOrder } from "./gallery-types";
 
 export const saveImages = async (
@@ -68,7 +68,7 @@ export const listImages = async (
   // rows in the same millisecond remain correctly ordered.
   const sort = oldest ? asc : desc;
   const anchor = cursorSchema.safeParse(cursor?.split("|"));
-  const rows = await db
+  const rows = await getDb()
     .select({
       id: entries.id,
       name: entries.name,

@@ -23,11 +23,12 @@
 
 ## Plugin architecture
 
-- Follow [Conventions, Slots and APIs](apps/docs/core/composition.mdx). Explain what the existing mechanisms cannot express before adding one. Use the runtime's native bindings and derive slot ownership from [declared entries](apps/docs/reference/plugin-api.mdx#entry-points).
-- Default-export one contribution per entry and group related operations on it. Keep app mounts in `integrations/` and single-model defaults in Chat. Follow the [variant rules](apps/docs/plugins/build.mdx#supporting-multiple-apps) and the [native tool UI contract](apps/docs/reference/plugin-api.mdx#native-tool-ui).
+- Follow [Slots and APIs](apps/docs/core/composition.mdx). Explain what the existing mechanisms cannot express before adding one. Use the runtime's native bindings and derive slot ownership from [declared entries](apps/docs/reference/plugin-api.mdx#entry-points).
+- Default-export one contribution per fixed plugin entry. For [named slot modules](apps/docs/reference/slots/client.mdx#named-slot-modules), export one component per matching app slot. Keep app mounts in `integrations/` and single-model defaults in Chat. Let the builder infer plugin IDs, app targets from variant folders and [schema paths](apps/docs/reference/plugin-api.mdx#storage-and-installation). Keep explicit app constraints on app-specific code under `src/` alone. Follow the [variant rules](apps/docs/plugins/build.mdx#supporting-multiple-apps) and the [native tool UI contract](apps/docs/reference/plugin-api.mdx#native-tool-ui).
 - Keep optional files, result formats and naming in the item. Install [shared source](packages/registry/DEVELOPMENT.md#shared-source) only with its consumers. Avoid host branches on plugin IDs. Plugins must never import private app code or `chatjs/generated/`.
 - Document requirements, contributions, interchangeable providers, authority, failures and removal. Specify [slot behavior](apps/docs/reference/slots/server.mdx#slot-contracts), including order, defaults, conflicts and transaction boundaries.
 - Bind owner, branch and transaction once when known. Scope paid work to the authenticated user and claim the event before execution. Recheck mutable access on writes and keep transactions out of deferred work. A settled EVE hook may publish independently but cannot rewrite saved output.
+- Prefer static imports. Follow the [module loading rules](packages/registry/DEVELOPMENT.md#module-loading). Verify discovery without credentials and exercise the configured operation separately. For web starters, check the empty app as well as the reference app.
 - Keep transport parsing and API binding in the integration. Keep feature decisions callable with minimal inputs and [test them in isolation](apps/docs/plugins/build.mdx#test-an-operation-in-isolation) with ordinary TypeScript objects. Share repository-only fixtures when multiple tests need them.
 - Use feature-specific typed outcomes when callers take different actions or report different diagnostics. Surface unexpected failures at the owning boundary. Never expose authorization details or repeat paid work to recover an optional enhancement.
 - Run `bun architecture:inventory --check` and review new dependencies and unnecessary exceptions. Follow the [installation checklist](apps/docs/plugins/build.mdx#verification-checklist) for empty and isolated installs, removal, reinstall and safe rendering of saved results.
@@ -35,6 +36,8 @@
 ## Agent guidance
 
 - Repository rules follow [agents.md](https://agents.md/) and live in `AGENTS.md` files. The nearest file in the directory tree adds to or overrides this file for its subtree.
+- When a public convention changes, check the [release boundary](apps/docs/reference/plugin-api.mdx#release-compatibility), the CLI’s own guidance and the starter README. Verify them in the generated project.
+- Keep repo instructions (`AGENTS.md` and `.agents/`) out of generated starters. Only install EVE runtime skills selected for the project. Never remove a developer’s own instructions or skills.
 - On-demand workflows live in `.agents/skills/<name>/SKILL.md` and follow the [Agent Skills specification](https://agentskills.io/specification).
 - Prefer concrete code and evidence over high-level advice. Keep communication concise.
 - Remove unused code rather than preserving compatibility aliases or dead exports.
