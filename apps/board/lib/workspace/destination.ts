@@ -1,3 +1,4 @@
+import type { Destination } from "../dispatch-wake";
 import { accessEnvSchema, accessPolicy } from "../app-access";
 import { restrictedAccess } from "../access-config";
 import { bindHandles } from "./mentions";
@@ -15,12 +16,6 @@ const appAccess = accessPolicy(
   restrictedAccess,
   accessEnvSchema.parse(process.env)
 );
-
-export interface Destination {
-  workspace: string;
-  userId: string;
-  membershipId: string;
-}
 
 export const currentDestination = async ({
   workspace,

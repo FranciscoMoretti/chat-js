@@ -2,7 +2,7 @@ import { workerClient } from "../../lib/board/board-client";
 import { agentBoard } from "./vb-tool";
 import { createHash } from "node:crypto";
 
-import type { Destination } from "../../lib/workspace/destination";
+import type { Destination } from "../../lib/dispatch-wake";
 
 export interface BoardAnswer {
   destination?: Destination;

@@ -3,7 +3,7 @@ import { reserveDemoUsage } from "../../lib/workspace/rate-limit";
 import type { LanguageModelMiddleware } from "ai";
 import { wrapLanguageModel } from "ai";
 import { getDb } from "../../lib/db/client";
-import type { Destination } from "../../lib/workspace/destination";
+import type { Destination } from "../../lib/dispatch-wake";
 import { currentDestination } from "../../lib/workspace/destination";
 import {
   resolveConfiguredModel,

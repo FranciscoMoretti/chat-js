@@ -3,7 +3,11 @@ import { setTimeout as delay } from "node:timers/promises";
 import { escapeLiteral } from "pg";
 import type { Sql } from "postgres";
 
-import type { Destination } from "./workspace/destination";
+export interface Destination {
+  workspace: string;
+  userId: string;
+  membershipId: string;
+}
 
 export interface AgentMessage {
   destination?: Destination;
