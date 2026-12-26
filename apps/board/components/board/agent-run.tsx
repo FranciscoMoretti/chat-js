@@ -20,7 +20,9 @@ const labels = {
 const RunStatus = ({
   thread,
   mention,
+  privateAgent,
 }: {
+  privateAgent: boolean;
   thread: string;
   mention: string;
 }) => {
@@ -79,7 +81,11 @@ const RunStatus = ({
         {(run.status === "running" || run.status === "starting") && (
           <Loader2 aria-hidden className="size-3.5 animate-spin" />
         )}
-        <output>{labels[run.status]}</output>
+        <output>
+          {privateAgent && run.status === "running"
+            ? "Agent is typing…"
+            : labels[run.status]}
+        </output>
         {control && (
           <Button
             size="sm"
@@ -103,7 +109,9 @@ export const BoardAgentRun = ({
   root,
   replies,
   preview,
+  privateAgent,
 }: {
+  privateAgent: boolean;
   root: MessageView;
   replies: MessageView[];
   preview: boolean;
@@ -115,6 +123,11 @@ export const BoardAgentRun = ({
     message.text.includes("@")
   );
   return mention ? (
-    <RunStatus key={root.id} thread={root.id} mention={mention.id} />
+    <RunStatus
+      privateAgent={privateAgent}
+      key={root.id}
+      thread={root.id}
+      mention={mention.id}
+    />
   ) : null;
 };

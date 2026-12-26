@@ -17,12 +17,14 @@ test("only prose mentions of the Board agent, its project or @agent request a re
     "Before ``a `nested` example`` and then @agent",
     "An unmatched `` delimiter leaves @agent in prose",
     "Hey @agent!",
+    "Ask @[vercel:project:123+agent](today)",
     "@My-Project, help",
   ]) {
     expect(matches(text)).toBe(true);
   }
   for (const text of [
     "@[vercel:project:123+someone]",
+    "![sample][@agent] [profile][@agent]\n\n[@agent]: https://example.com",
     "@agent-b",
     "@agent/person",
     "@other/agent",

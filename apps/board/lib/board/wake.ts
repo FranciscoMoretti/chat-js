@@ -178,7 +178,12 @@ export const deliverWake = async (
     destination
       ? `workspace-${createHash("sha256")
           .update(
-            JSON.stringify([destination.workspace, destination.userId, thread])
+            JSON.stringify([
+              destination.workspace,
+              destination.userId,
+              destination.membershipId,
+              thread,
+            ])
           )
           .digest("hex")}`
       : `thread-${thread}`,

@@ -1,8 +1,43 @@
 "use client";
 
+import { canAssign } from "../../lib/workspace/member";
+import type { BoardMember } from "../../lib/workspace/member";
+import { readableMentions } from "../../lib/workspace/mentions";
 import { useBoardMembers, useBoardTasks } from "./use-board-view";
-import type { BoardClient, TaskFields } from "./client";
+import type { BoardClient, TaskFields } from "../../lib/board/client/transport";
 import { Button } from "@/components/ui/button";
+
+export const Assignees = ({
+  board,
+  members,
+  current,
+}: {
+  board: BoardClient;
+  members: BoardMember[];
+  current?: string | null;
+}) => {
+  const people = members.filter((member) =>
+    canAssign(member, board.capabilities)
+  );
+  const byName = Object.groupBy(people, (member) => member.name);
+  return (
+    <>
+      {current !== undefined &&
+        current !== null &&
+        !people.some((person) => person.actor === current) && (
+          <option disabled value={current}>
+            Reassignment required
+          </option>
+        )}
+      {people.map((member) => (
+        <option value={member.actor} key={member.actor}>
+          {member.name}
+          {(byName[member.name]?.length ?? 0) > 1 && ` · @${member.handle}`}
+        </option>
+      ))}
+    </>
+  );
+};
 
 export const TaskOptions = ({
   board,
@@ -16,7 +51,6 @@ export const TaskOptions = ({
   id?: string;
 }) => {
   const members = useBoardMembers(board);
-  const byName = Object.groupBy(members, (member) => member.name);
   const tasks = useBoardTasks(board, "open");
   const choices =
     tasks.data?.pages
@@ -34,12 +68,7 @@ export const TaskOptions = ({
         }}
       >
         <option value="">Unassigned</option>
-        {members.map((member) => (
-          <option value={member.actor} key={member.actor}>
-            {member.name}
-            {(byName[member.name]?.length ?? 0) > 1 && ` · @${member.handle}`}
-          </option>
-        ))}
+        <Assignees board={board} members={members} />
       </select>
       <select
         className="hover:bg-muted field-sizing-content h-7 max-w-full min-w-0 truncate rounded-md border bg-transparent px-2 text-xs font-medium"
@@ -56,7 +85,11 @@ export const TaskOptions = ({
           .filter(({ message }) => !needs.includes(message.id))
           .map(({ message }) => (
             <option key={message.id} value={message.id}>
-              #{message.id} {message.text.split("\n")[0].replaceAll("**", "")}
+              #{message.id}{" "}
+              {readableMentions(
+                message.text.split("\n")[0].replaceAll("**", ""),
+                members
+              )}
             </option>
           ))}
       </select>

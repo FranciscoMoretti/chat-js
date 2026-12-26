@@ -1,16 +1,18 @@
 "use client";
 import type { ReactNode } from "react";
+import { searchReaders } from "../../lib/board/client/search";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ListFilter } from "@/components/app-icons";
+import { channelLabel } from "../../lib/workspace/channel";
 import type { WorkspaceChannel } from "../../lib/workspace/channel";
-import type { BoardLocation, Navigate } from "./location";
-import { inboxLists } from "./location";
+import type { BoardLocation, Navigate } from "../../lib/board/client/location";
+import { inboxLists } from "../../lib/board/client/location";
 import type { MessageView, ThreadSummaryView } from "@vercel/board";
 import { useQuery } from "@tanstack/react-query";
 import { queryRoot, useBoardMembers } from "./use-board-view";
-import type { BoardClient } from "./client";
+import type { BoardClient } from "../../lib/board/client/transport";
 
 export const selectStyle =
   "bg-background max-w-full min-w-0 truncate rounded-md border px-2 py-1.5 text-sm";
@@ -51,6 +53,12 @@ export const ViewFilters = ({
   if (view === "activity") {
     fields.unshift("channel");
   }
+  const channelName = (path: string) =>
+    board.capabilities.personal
+      ? `#${channelLabel(path, channels.find((item) => item.path === path)?.details)}`
+      : path;
+  const selectedChannel =
+    location.channel === undefined ? undefined : channelName(location.channel);
   const active = fields.filter((field) => location[field] !== undefined);
   const names = {
     channel: "Channel",
@@ -83,8 +91,8 @@ export const ViewFilters = ({
         {tabs === false && (
           <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
             {view === "activity"
-              ? `Latest activity in ${location.channel ?? "all workspace channels"}`
-              : location.channel}
+              ? `Latest activity in ${selectedChannel ?? "all workspace channels"}`
+              : selectedChannel}
             {view === "channel" &&
               current?.threads !== undefined &&
               current.messages !== undefined && (
@@ -127,8 +135,10 @@ export const ViewFilters = ({
             >
               <span className="truncate">
                 {names[field]} ·{" "}
-                {members.find((member) => member.actor === location[field])
-                  ?.name ?? location[field]}
+                {field === "channel"
+                  ? selectedChannel
+                  : (members.find((member) => member.actor === location[field])
+                      ?.name ?? location[field])}
               </span>{" "}
               ×
             </Button>
@@ -179,7 +189,7 @@ export const ViewFilters = ({
                   {field === "channel"
                     ? channels.map(({ path }) => (
                         <option key={path} value={path}>
-                          {path}
+                          {channelName(path)}
                         </option>
                       ))
                     : members.map((member) => (
@@ -211,16 +221,21 @@ export const ReplyMatch = ({
   onOpen: (message: MessageView) => void;
   summary: ThreadSummaryView;
 }) => {
+  const members = useBoardMembers(board);
   const { text, label, from } = location;
   const match = useQuery({
     queryKey: [
       ...queryRoot,
       "match",
       summary.message.id,
-      { text, label, from },
+      { text, label, from, members },
     ],
     queryFn: async ({ signal }) =>
-      await board.findReply(summary, { text, label, from }, signal),
+      await searchReaders(board, members).findReply(
+        summary,
+        { text, label, from },
+        signal
+      ),
   });
   const reply = match.data;
   if (

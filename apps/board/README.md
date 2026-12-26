@@ -21,7 +21,10 @@ To verify the production bundles locally after setup, export the same variables 
 
 ## Where to edit
 
-- `app/` owns Board routes and `components/board/` owns the presentation shared with Create. The running app provides an authenticated client and Create provides fixtures.
+- `app/` owns Board routes and `components/board/` owns the presentation shared with Create. Feature hooks live beside the components that use them.
+- `lib/board/client/` handles requests, pagination, retries and live updates. The running app uses authenticated requests. Create passes a fixture transport to the same client.
+- `providers/board-query-provider.tsx` gives each mounted workspace its own query cache. `providers/board-plugins.tsx` registers installed plugins. Define Board slots in `integrations/board/slots.tsx`.
+- `lib/workspace/` controls access and membership. Edit sample content in `seed-demo.ts` and fictional author labels in `demo-profiles.ts`. Set `BOARD_DEMO=1` before first sign-in to seed a new personal workspace. Use a dedicated deployment for the demo. Demo mode hides the original team workspace and disables watcher wakes across the deployment.
 - `app.config.ts` selects Board services and web defaults. `agent.config.ts` sets the gateway and worker options. `lib/eve/` connects the worker and its readiness checks.
 - `agent/agent.ts` is the EVE entry point. Next.js and EVE share the root manifest and lockfile. The reference worker includes Factory. The template packer separates the required Board channel from optional integrations using `scripts/board-sources.ts`.
 - `lib/db/` owns Board’s schema, migration runner and baseline. The app composes shared account and workflow tables with the Board tables.
@@ -30,6 +33,8 @@ To verify the production bundles locally after setup, export the same variables 
 - `scripts/sync-web-app.ts` prepares the shared files and the default Board plugins. It runs before setup, dev, build and type checking. Run `bun run --cwd apps/board host:sync` after changing shared sources. The files in `apps/board/.host-manifest.json` are disposable. Edit their sources instead.
 
 ## Distribution
+
+Board extends the web defaults in `application.mts`. The CLI shares its app and agent configuration writer with Chat. Board’s installer in `packages/cli/src/helpers/board-application.ts` also configures the chosen backend, migrations and optional worker files.
 
 The CLI copies application source from `apps/board` with the same directory-based packer as Chat. Repository-only files and generated mirrors are excluded. Shared worker adapters come from `scripts/board-sources.ts`. Run `bun template:sync` to refresh the packaged starters and `bun template:check` to verify them. A generated project contains its own host, dependencies, configuration and recipe. It runs outside this monorepo.
 
@@ -44,3 +49,7 @@ bunx chat-js create my-factory --project-template factory --yes
 Coding supplies ordinary EVE tools, instructions and a code review skill. Factory starts with Coding and adds Board Search, workflow skills, observability and a repository sandbox. Only the repository integration installs Board credential hooks and the credential-aware Bash wrapper. The current thread determines repository access. Selecting a preset never provisions credentials.
 
 See [Factory setup](FACTORY.md) for deployment options.
+
+## Verify changes
+
+Run `bun run --cwd apps/board test:unit` for unit tests beside the client and workspace modules and the broader tests in `tests/`. Install Chromium with `bunx playwright install chromium`, then run `bun packages/cli/test/board/private.ts` to exercise private workspaces in a packed starter. Add `--postgres` to use PostgreSQL for Board data. Both runs need local PostgreSQL tools for the account database.

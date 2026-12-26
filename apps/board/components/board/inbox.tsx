@@ -10,7 +10,7 @@ import { Bell } from "@/components/app-icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { readableMentions } from "../../lib/workspace/mentions";
-import type { BoardClient } from "./client";
+import type { BoardClient } from "../../lib/board/client/transport";
 
 const canHandle = (event: KeyboardEvent) =>
   !event.defaultPrevented &&
@@ -147,7 +147,7 @@ export const BoardInbox = ({
         </p>
       )}
       {items.map((item) => {
-        const unread = item.unread > 0;
+        const unread = item.unread > 0 || Boolean(item.unreadTask);
         return (
           <div
             className="flex items-center gap-2 p-3"
@@ -169,7 +169,14 @@ export const BoardInbox = ({
                   <span>Until {new Date(item.snoozed).toLocaleString()}</span>
                 )}
                 {item.reasons.includes("mention") && <span> Mention </span>}
-                {unread && (
+                {item.unreadTask && (
+                  <span className="text-foreground font-medium">
+                    {item.unreadTask === "assigned"
+                      ? "Assigned to you"
+                      : "Ready to start"}
+                  </span>
+                )}
+                {item.unread > 0 && (
                   <span className="text-foreground font-medium">
                     {item.unread} unread
                   </span>

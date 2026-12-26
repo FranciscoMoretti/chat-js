@@ -55,7 +55,7 @@ Support open-source ChatJS development and infrastructure. [Sponsor ChatJS](http
 
 ## Installation and migration
 
-Install the ChatJS 1.0 beta with the `chat-js` package. Apps are usable, but APIs and generated source may change substantially before 1.0. Use `npx chat-js@beta` for the examples below. This CLI supports Base UI, Radix UI, and UI SDK (Beta) with registry `0.2.0-beta.26`.
+Install the ChatJS 1.0 beta with the `chat-js` package. Apps are usable, but APIs and generated source may change substantially before 1.0. Use `npx chat-js@beta` for the examples below. This CLI supports Base UI, Radix UI, and UI SDK (Beta) with registry `0.2.0-beta.27`.
 
 Pass native shadcn visual options after `--`:
 
@@ -96,7 +96,9 @@ Existing ChatJS applications need a source migration; upgrading the CLI does not
 
 Migrate callers together with primitives. Base UI menu actions use `onClick` and custom triggers use `render`; Radix uses `onSelect` and `asChild`. Passing Radix `onSelect` to a Base UI menu may compile without running the action. Use each library's native composition and ordinary links styled with `buttonVariants` for navigation. Preserve EVE message IDs, scroll anchoring, draft/IME behavior, approval dispatch before specialized renderers, and document revision actions. Verify these flows in your app before removing the old wrappers. Markdown still uses Streamdown; tool-specific renderers remain installed source.
 
-This CLI pins new apps to `@chat-js/registry@0.2.0-beta.26`. Matching registry builds provide the root Base UI namespace plus `/base/{name}.json`, `/radix/{name}.json`, and `/ui-sdk/{name}.json`. Create selects the namespace for the app’s base. Subsequent `add` and `sync` use that namespace and verify compatibility with the app’s native style.
+For an existing Board, back up the application database and Board storage together. Compare your app with a fresh Board starter, including the worker and migrations. Apply the workspace handle migration with `bun run db:migrate` before starting the new version. Follow the [Board upgrade guide](https://www.chatjs.dev/docs/deployment/board#upgrade-and-isolate-workspaces).
+
+This CLI pins new apps to `@chat-js/registry@0.2.0-beta.27`. Matching registry builds provide the root Base UI namespace plus `/base/{name}.json`, `/radix/{name}.json`, and `/ui-sdk/{name}.json`. Create selects the namespace for the app’s base. Subsequent `add` and `sync` use that namespace and verify compatibility with the app’s native style.
 
 When publishing a registry, use `chat-js registry init studio --name "Studio AI"` to keep the public name separate from file paths. In the registry, use `chat-js registry add gateway studio` for the item ID. New plugins use named components in `chat.slots.tsx`, `board.slots.tsx` or `layout.slots.tsx`. Upgrade the app mounts and plugin source together before running `chat-js sync`.
 

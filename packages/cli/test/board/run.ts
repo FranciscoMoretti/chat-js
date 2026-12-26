@@ -49,7 +49,8 @@ try {
           extraHTTPHeaders: { "Accept-Encoding": "identity" },
           viewport: { width: 1440, height: 920 },
         };
-        const page = await browser.newPage(pageOptions);
+        const ownerContext = await browser.newContext(pageOptions);
+        const page = await ownerContext.newPage();
         const member = await browser.newPage(pageOptions);
         for (const tab of [page, member]) {
           tab.setDefaultTimeout(15_000);
@@ -89,7 +90,11 @@ try {
         expect(await directory.json()).toEqual(
           expect.arrayContaining([
             expect.objectContaining({ actor: identity.actor, kind: "person" }),
-            expect.objectContaining({ name: "Team Member", kind: "person" }),
+            expect.objectContaining({
+              name: "Team Member",
+              handle: "dev-user",
+              kind: "person",
+            }),
             expect.objectContaining({ handle: "agent", kind: "agent" }),
           ])
         );

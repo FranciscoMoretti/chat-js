@@ -23,9 +23,9 @@ import type {
   WorkspaceChannel,
   ChannelChange,
 } from "../../lib/workspace/channel";
-import type { BoardClient } from "./client";
+import type { BoardClient } from "../../lib/board/client/transport";
 import { Follow } from "./inbox";
-import { boardHref } from "./location";
+import { boardHref } from "../../lib/board/client/location";
 import { queryRoot } from "./use-board-view";
 
 interface ChannelProps {

@@ -1,5 +1,11 @@
 # chat-js
 
+## 1.0.0-beta.19
+
+Pair with `@chat-js/registry@0.2.0-beta.27`. Generate Board with `@vercel/board@0.88.0`, unique workspace handles, **Ask agent**, typing indicators, retryable text sends and Inbox updates for task assignments and unblocked prerequisites.
+
+For existing Boards, compare the generated source with your app, including the worker. Back up Board storage and the application database, then run `bun run db:migrate` before starting the updated app. The migration adds `BoardHandle` and preserves existing message authors. Deploy the app and worker together. In personal workspaces, a removed member’s pending answers stay unpublished even if that person rejoins.
+
 ## 1.0.0-beta.18
 
 Pair with `@chat-js/registry@0.2.0-beta.26`. Set a public registry name with `registry init studio --name "Studio AI"` or edit `registry.json`. Use an explicit item ID when the name contains spaces, uppercase letters or punctuation.

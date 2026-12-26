@@ -2,6 +2,7 @@ import {
   authenticatedBoardThread,
   deliveryThread,
   privateDestination,
+  wakeContext,
 } from "../agent/lib/board";
 import { expect, test } from "bun:test";
 import { board } from "@vercel/board";
@@ -23,6 +24,13 @@ test("the worker's Board CLI cannot edit or delete another profile's messages", 
   }
 });
 
+test("only team wakes can omit the entire private destination", () => {
+  const thread = "12";
+  expect(wakeContext.parse({ board: { thread } }).board.thread).toBe(thread);
+  const destination = { workspace: crypto.randomUUID(), userId: "owner" };
+  expect(() => wakeContext.parse({ board: { thread, destination } })).toThrow();
+});
+
 test("private replies bind the original workspace and account without legacy tool access", () => {
   const workspace = crypto.randomUUID();
   const identity = {
@@ -33,16 +41,23 @@ test("private replies bind the original workspace and account without legacy too
       boardThread: "12",
       boardWorkspace: workspace,
       boardUser: "owner",
+      boardMembership: "first",
     },
   };
   const session = { auth: { current: identity, initiator: identity } };
   expect(deliveryThread(session)).toBe("12");
   expect(authenticatedBoardThread(session)).toBeUndefined();
-  expect(privateDestination(session)).toEqual({ workspace, userId: "owner" });
+  expect(privateDestination(session)).toEqual({
+    workspace,
+    userId: "owner",
+    membershipId: "first",
+  });
   expect(() => privateDestination({ ...session, parent: {} })).toThrow();
   for (const change of [
     { boardWorkspace: crypto.randomUUID() },
     { boardUser: "another" },
+    { boardMembership: "rejoined" },
+    { boardMembership: "" },
   ]) {
     const current = {
       ...identity,

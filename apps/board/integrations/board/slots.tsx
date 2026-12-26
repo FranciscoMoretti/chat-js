@@ -3,20 +3,21 @@
 import type { MessageView } from "@vercel/board";
 import type { RefObject } from "react";
 import { defineSlot } from "@/chatjs/core/ui/slots";
-import type { BoardClient } from "../../components/board/client";
+import type { BoardSearchReaders } from "../../lib/board/client/search";
+import type { BoardClient } from "../../lib/board/client/transport";
 
 export const ThreadSearch = defineSlot<{
   readonly channelPrefix: string;
   readonly queryRoot: readonly string[];
   readonly channels: readonly { path: string; label: string }[];
   readonly selected?: string;
-  readonly findReply: BoardClient["findReply"];
+  readonly findReply: BoardSearchReaders["findReply"];
   readonly shortcuts: readonly {
     id: string;
     title: string;
     open: () => void;
   }[];
-  readonly loadThreads: BoardClient["threads"];
+  readonly loadThreads: BoardSearchReaders["loadThreads"];
   readonly onClose: () => void;
   readonly onSelect: (
     message: Pick<MessageView, "id" | "channel"> & { target?: string }

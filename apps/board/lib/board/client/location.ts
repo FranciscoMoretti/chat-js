@@ -1,4 +1,4 @@
-import { workspaceUrl } from "../../lib/workspace/url";
+import { workspaceUrl } from "../../workspace/url";
 
 export const taskStates = [
   "open",

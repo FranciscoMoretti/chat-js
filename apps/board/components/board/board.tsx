@@ -2,11 +2,8 @@
 
 import { workspaceKey } from "../../lib/workspace/policy";
 
-import {
-  QueryClient,
-  QueryClientProvider,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { BoardQueryProvider } from "../../providers/board-query-provider";
 import { compileAccess } from "@vercel/board/access";
 import type { MessageView } from "@vercel/board";
 import {
@@ -20,14 +17,14 @@ import {
 import type { ComponentProps, Ref } from "react";
 import type { AccountMenu } from "@/components/account-menu";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { makeBoardClient } from "./client";
-import type { BoardClient } from "./client";
+import { makeBoardClient } from "../../lib/board/client/transport";
+import type { BoardClient } from "../../lib/board/client/transport";
 import { useBoardEvents, messageHref } from "./use-board-events";
 import { destinations, Jump } from "./jump";
 import { BoardDrafts, clearBoardDrafts } from "./drafts";
 import { BoardContent } from "./content";
-import { boardHref, boardLocation } from "./location";
-import type { BoardLocation, Navigate } from "./location";
+import { boardHref, boardLocation } from "../../lib/board/client/location";
+import type { BoardLocation, Navigate } from "../../lib/board/client/location";
 import { channelLabel } from "../../lib/workspace/channel";
 import { BoardLiveEvents, ThreadSearch } from "@/integrations/board/slots";
 import type { WorkspaceMenu } from "./workspace-switcher";
@@ -35,7 +32,8 @@ import { BoardSidebar } from "./sidebar";
 import { BoardThread } from "./thread";
 import { ChannelDetails } from "./channel-details";
 import { NewChannel } from "./new-channel";
-import { queryRoot, useBoardView } from "./use-board-view";
+import { searchReaders, searchText } from "../../lib/board/client/search";
+import { queryRoot, useBoardMembers, useBoardView } from "./use-board-view";
 
 interface BoardProps {
   name: string;
@@ -75,12 +73,24 @@ const BoardPanel = ({
   board: BoardClient;
   installed: boolean;
 }) => {
+  const members = useBoardMembers(board);
   const hasSearch = ThreadSearch.useHasContent();
   const cache = useQueryClient();
   const [location, setLocation] = useState(initialLocation);
   const [searchOpen, setSearchOpen] = useState(false);
   const [jump, setJump] = useState(false);
   const live = useBoardEvents(installed);
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (installed && board.hasLiveClaims()) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [board, installed]);
   const returnFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (location.thread !== undefined) {
@@ -91,7 +101,11 @@ const BoardPanel = ({
   }, [location.thread]);
   const [detailsPath, setDetailsPath] = useState<string>();
   const [newChannelOpen, setNewChannelOpen] = useState(false);
-  const data = useBoardView(board, location, channelPrefix);
+  const data = useBoardView(
+    board,
+    { ...location, text: searchText(location.text, members) },
+    channelPrefix
+  );
   const detailsChannel = data.channels.find(
     (item) => item.path === detailsPath
   );
@@ -315,8 +329,15 @@ const BoardPanel = ({
       {hasSearch && searchOpen && (
         <ThreadSearch
           channelPrefix={channelPrefix}
-          queryRoot={[...queryRoot, data.me?.actor ?? ""]}
-          findReply={board.findReply}
+          // Both the SDK query and the result text depend on the directory.
+          // A search started during sign-in must refresh once handles arrive.
+          queryRoot={[
+            ...queryRoot,
+            "search",
+            data.me?.actor ?? "",
+            JSON.stringify(members),
+          ]}
+          {...searchReaders(board, members)}
           shortcuts={destinations(data.channels).map(
             ({ id, title, location: destination }) => ({
               id,
@@ -326,7 +347,6 @@ const BoardPanel = ({
               },
             })
           )}
-          loadThreads={board.threads}
           channels={data.channels.map(({ path, details }) => ({
             path,
             label: channelLabel(path, details),
@@ -369,21 +389,18 @@ const BoardPanel = ({
 export const Board = ({ fixture, directUploads, ...props }: BoardProps) => {
   // Installed Boards own their client. Preview scenes share their fixture client.
   // oxlint-disable-next-line react/hook-use-state
-  const [client] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  );
-  // oxlint-disable-next-line react/hook-use-state
   const [board] = useState(
     () =>
       fixture ??
       makeBoardClient({
         directUploads,
-        canSchedule: props.menu?.active.capabilities.scheduling ?? true,
+        capabilities: props.menu?.active.capabilities,
+        authorLabels: props.menu?.active.authorLabels,
       })
   );
   return (
-    <QueryClientProvider client={client}>
+    <BoardQueryProvider>
       <BoardPanel {...props} board={board} installed={fixture === undefined} />
-    </QueryClientProvider>
+    </BoardQueryProvider>
   );
 };

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { BoardPlugins } from "@/components/board/plugins";
+import { BoardPlugins } from "@/providers/board-plugins";
 import { Board } from "@/components/board/board";
 import { useAccountControl } from "@/components/sidebar-user-nav";
 import { SessionProvider } from "@/providers/session-provider";

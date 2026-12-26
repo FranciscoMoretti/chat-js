@@ -4,7 +4,7 @@ import { createContext, use, useEffect, useMemo, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
 import { z } from "zod";
-import type { TaskFields } from "./client";
+import type { TaskFields } from "../../lib/board/client/transport";
 
 interface Draft {
   title?: string;

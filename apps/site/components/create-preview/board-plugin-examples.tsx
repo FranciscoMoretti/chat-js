@@ -4,7 +4,7 @@ import { Bell, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { z } from "zod";
 import { FileViewerActions } from "@/integrations/files/slots";
-import type { BoardLocation } from "@/components/board/location";
+import type { BoardLocation } from "@/lib/board/client/location";
 import { boardPreviewSchema } from "./board-project";
 import type { BoardPreviewExample } from "./board-project";
 import fixtures from "./board-preview-fixtures.mts";

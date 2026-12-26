@@ -5,6 +5,7 @@ const threadId = z.string().regex(/^(?:[1-9]\d*|msg_[a-zA-Z0-9_-]+)$/u);
 const destination = z.object({
   workspace: z.uuid(),
   userId: z.string().min(1),
+  membershipId: z.string().min(1),
 });
 export const wakeContext = z.object({
   board: z.object({
@@ -71,13 +72,15 @@ export const privateDestination = (session: BoardSession) => {
   if (
     first?.boardWorkspace !== undefined &&
     (first.boardWorkspace !== data.boardWorkspace ||
-      first.boardUser !== data.boardUser)
+      first.boardUser !== data.boardUser ||
+      first.boardMembership !== data.boardMembership)
   ) {
     throw new Error("Workspace identity changed.");
   }
   return destination.parse({
     workspace: data.boardWorkspace,
     userId: data.boardUser,
+    membershipId: data.boardMembership,
   });
 };
 

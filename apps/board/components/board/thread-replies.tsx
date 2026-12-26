@@ -6,24 +6,28 @@ import {
   AgentReplyActions,
   BoardThreadTitle,
 } from "@/integrations/board/slots";
+import { readableMentions } from "../../lib/workspace/mentions";
+import type { BoardClient } from "../../lib/board/client/transport";
 import { BoardMessage } from "./message";
 import { useBoardDraft } from "./drafts";
 import { useBoardMembers } from "./use-board-view";
 
 export const ThreadTitle = ({
   root,
-  preview,
+  board,
 }: {
   root: MessageView;
-  preview: boolean;
+  board: BoardClient;
 }) => {
+  const members = useBoardMembers(board);
+  const text = readableMentions(root.text, members);
   const hasTitle = BoardThreadTitle.useHasContent();
   return (
     <p className="text-muted-foreground truncate text-xs">
       {hasTitle ? (
-        <BoardThreadTitle root={root} preview={preview} />
+        <BoardThreadTitle root={{ ...root, text }} preview={board.preview} />
       ) : (
-        root.text.split("\n")[0].replaceAll("**", "")
+        text.split("\n")[0].replaceAll("**", "")
       )}
     </p>
   );

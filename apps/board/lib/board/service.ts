@@ -1,3 +1,4 @@
+import { withEventDeadline } from "./event-backend.ts";
 import { isDemoDeployment } from "../workspace/demo.ts";
 import { createBoardBackend } from "../../hosting/backend.ts";
 import { sync } from "./sync.ts";
@@ -83,5 +84,5 @@ const options = {
 } satisfies BoardOptions;
 
 export const boardService = backend
-  ? board({ ...options, backend })
+  ? board({ ...options, backend: withEventDeadline(backend) })
   : board(options);

@@ -2,6 +2,7 @@
 
 import { startTransition, useState, useLayoutEffect, useRef } from "react";
 
+import { hasAgentAlias } from "../../lib/workspace/mentions";
 import { channelLabel } from "../../lib/workspace/channel";
 import type { WorkspaceChannel } from "../../lib/workspace/channel";
 import { ScheduleList } from "./schedules";
@@ -23,13 +24,14 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { BoardChannelActions } from "@/integrations/board/slots";
 import { queryRoot } from "./use-board-view";
+import { useBoardDraft } from "./drafts";
 import { BoardComposer } from "./composer";
 import { ActivityList } from "./activity-list";
 import { BoardStatus } from "./status";
 import { BoardMessage } from "./message";
 import { ChannelGlyph } from "./channel-glyph";
-import type { BoardClient } from "./client";
-import type { BoardLocation, Navigate } from "./location";
+import type { BoardClient } from "../../lib/board/client/transport";
+import type { BoardLocation, Navigate } from "../../lib/board/client/location";
 import type { useBoardView } from "./use-board-view";
 
 const emptyViews = {
@@ -241,6 +243,35 @@ const FeedStatus = ({
     </>
   );
 };
+const AskAgent = ({
+  message,
+  open,
+}: {
+  message: MessageView;
+  open: () => void;
+}) => {
+  const { draft, edit } = useBoardDraft(message.channel, message.id);
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      disabled={draft.busy || draft.scheduling}
+      onClick={() => {
+        if (!hasAgentAlias(draft.text)) {
+          edit({
+            text: draft.text.includes("\n")
+              ? `@agent\n${draft.text}`
+              : `@agent ${draft.text}`,
+          });
+        }
+        open();
+      }}
+    >
+      Ask agent
+    </Button>
+  );
+};
+
 const FeedEntries = ({
   location,
   board,
@@ -312,6 +343,17 @@ const FeedEntries = ({
             me={me}
             canReact={access?.can("react", message.channel) ?? false}
             replies={replies}
+            replyActions={
+              access?.can("post", message.channel) === true &&
+              !message.deleted && (
+                <AskAgent
+                  message={message}
+                  open={() => {
+                    onOpen(message);
+                  }}
+                />
+              )
+            }
             onOpen={() => {
               onOpen(message);
             }}
@@ -450,6 +492,7 @@ const BoardFeed = (
           channel={channel}
           channelName={title}
           readOnly={access?.can("post", channel) !== true}
+          onQueued={latest}
           onSent={() => {
             latest();
             refresh();
@@ -525,7 +568,7 @@ export const BoardContent = (props: ContentProps) => {
               <BoardChannelActions
                 key={channel}
                 channel={channel}
-                queryRoot={[...queryRoot, data.me.actor]}
+                queryRoot={[...queryRoot, "channel", channel, data.me.actor]}
                 loadThreads={board.threads}
                 loadThread={board.thread}
                 attachmentUrl={board.attachmentUrl}

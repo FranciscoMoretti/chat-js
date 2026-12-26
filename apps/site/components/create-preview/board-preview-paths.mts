@@ -1,4 +1,4 @@
-import type { BoardLocation } from "@/components/board/location";
+import type { BoardLocation } from "@/lib/board/client/location";
 
 export const fixtureThread = "10";
 export const boardPreviewScenes: Readonly<Record<string, BoardLocation>> = {

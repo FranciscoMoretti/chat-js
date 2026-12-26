@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { BoardLocation } from "@/components/board/location";
+import type { BoardLocation } from "@/lib/board/client/location";
 import type { UiPlugin } from "@/chatjs/core/ui/slots";
 import {
   AgentReplyActions,

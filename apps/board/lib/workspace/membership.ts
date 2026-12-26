@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "../db/client";
 import { user } from "../db/auth-schema";
 import { invitation, member, workspaces } from "./schema";
+import { demoProfiles } from "./demo-profiles";
 import { isDemoDeployment } from "./demo";
 import type { Workspace } from "./policy";
 import {
@@ -18,9 +19,11 @@ type Account = Pick<
 export const workspacePrefix = (id: string, legacy: string) =>
   id === legacyId ? legacy : `w-${id}`;
 
+type Membership = Workspace & { membershipId?: string };
+
 const legacyMembership = async (
   account: Account
-): Promise<Workspace | null> => {
+): Promise<Membership | null> => {
   if (isDemoDeployment()) {
     return null;
   }
@@ -43,10 +46,12 @@ const legacyMembership = async (
 const memberships = async (
   account: Account,
   id?: string
-): Promise<Workspace[]> => {
+): Promise<Membership[]> => {
   const rows = await getDb()
     .select({
       id: workspaces.id,
+      membershipId: member.id,
+      demo: workspaces.demo,
       role: member.role,
       image: user.image,
       name: user.name,
@@ -62,11 +67,13 @@ const memberships = async (
     );
   return rows.map((row) => ({
     id: row.id,
+    membershipId: row.membershipId,
     name: row.name.trim()
       ? `${row.name.trim().split(/\s+/u)[0]}’s workspace`
       : "My workspace",
     image: row.image,
     role: row.role === "owner" ? "owner" : "member",
+    authorLabels: row.demo ? demoProfiles : undefined,
     capabilities: workspaceCapabilities(row.id),
   }));
 };
@@ -115,7 +122,9 @@ export const workspaceList = async (account: Account) => {
   if (legacy) {
     personal.push(legacy);
   }
-  return personal;
+  return personal.map(
+    ({ membershipId: _membershipId, ...workspace }) => workspace
+  );
 };
 
 export const workspaceFor = async (account: Account, id: string) => {

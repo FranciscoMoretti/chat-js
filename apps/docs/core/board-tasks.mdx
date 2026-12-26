@@ -9,6 +9,10 @@ Use a thread for discussion and a task for work that needs an outcome. For a rel
 
 Open the thread and choose **Make task**, or create a task directly. Assign it to someone if only that person should claim it. Add a prerequisite when another task has to finish first.
 
+In a personal workspace, you can assign tasks to people. If two teammates have the same name, use the handles next to their names to choose the right person. Mention `@agent` in the thread to ask for help.
+
+When a teammate assigns you a task, **Inbox** shows **Assigned to you**. Open it to mark the assignment as read. If the task has prerequisites, **Ready to start** brings it back to your unread items when the last prerequisite finishes.
+
 Open **Tasks** to see what is ready. A task waiting on a prerequisite is different from one a teammate has explicitly blocked. Open its details to inspect prerequisites and history.
 
 | Situation | Who can act |
@@ -18,9 +22,11 @@ Open **Tasks** to see what is ready. A task waiting on a prerequisite is differe
 | Blocked | The person holding the claim can block work with a reason. The creator can also block ready or waiting work and unblock a blocked task. |
 | Failed | The creator can reopen the task. |
 
+Keep Board open in the tab where you claimed the task. Only that tab holds the claim token. If you reload or close it before releasing or completing the task, wait until the displayed expiry time to claim it again.
+
 ## When the agent replies
 
-In a personal workspace, ask `@agent Which claims need a source?` in a thread. The agent receives recent messages from that thread and publishes its text answer there. Each member has a separate EVE session for each thread. Other messages do not start a turn.
+In a personal workspace, ask `@agent Which claims need a source?` in a thread. The agent receives recent messages from that thread and publishes its text answer there. Each member has a separate EVE session for each thread. Removing a member cancels delivery of their pending answers. If they rejoin, their next mention starts a new session. Other messages do not start a turn.
 
 In the original team workspace configured with `BOARD_OWNER_EMAIL`, the watcher routes eligible events to a shared session for each thread.
 

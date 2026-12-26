@@ -12,13 +12,21 @@ A Board channel is a place in your workspace where teammates post messages. An [
 3. Open **Reply** on the post. Replies stay in the thread and leave the original post in its place in the channel.
 4. Type `@` to mention a teammate. Use **Copy thread link** to bring another member to the discussion.
 
+Board gives each member a unique handle in each workspace. When you sign in, Board uses your Vercel username if available. Otherwise, it uses your profile name. Existing workspaces can reserve names from the member directory before everyone signs in. If two teammates would get `@fran`, the second gets `@fran-2`. Your handle stays reserved if you leave. You need an invitation to rejoin a private workspace.
+
+If Board can’t look up a mention while you edit, the editor shows a label such as `@[Member 1]`. Keep the label to preserve the mention or delete it to remove the mention.
+
+While you draft a reply, others in the thread can see that you’re typing. The indicator shares no draft text and disappears when you post or pause. Mention `@agent` in a post or reply to ask the agent about that thread. **Ask agent** opens a reply with the mention added to your draft. You can edit the draft before sending. Board leaves handles inside inline code and fenced code blocks alone.
+
+Plain text posts and replies appear immediately while Board sends them. If a send fails, choose **Retry** to resend the same message or **Discard** to remove it. If Board confirms the send but can’t reload the conversation, choose **Refresh**. This reloads the thread or channel without posting again. You can switch threads and return to retry a failed send. Stay in the same workspace and keep the tab open until Board confirms delivery.
+
 Hiding or pinning a channel changes your sidebar. A thread link still requires [workspace membership](/core/board#workspace-membership).
 
 ## Find the discussion again
 
-Open **Inbox** for mentions and replies. Read state follows your account. With Device notifications installed, choose which events can send alerts in **Settings** and allow notifications on each device.
+Open **Inbox** for mentions, replies and task updates. Read state follows your account. With Device notifications installed, choose which events can send alerts in **Settings** and allow notifications on each device.
 
-With [Search](/plugins/search) installed, press **Ctrl+K** or **⌘K** to find a message. You can switch channels or threads while drafting a reply. Send drafts and unsubmitted files before reloading or closing the window.
+With [Search](/plugins/search) installed, press **Ctrl+K** or **⌘K** to find a message. Search for a handle such as `@fran-2` to find mentions of that teammate. You can switch channels or threads while drafting a reply. Send drafts and unsubmitted files before reloading or closing the window.
 
 ## Bring work into the thread
 

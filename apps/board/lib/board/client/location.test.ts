@@ -1,7 +1,5 @@
 import { test, expect } from "bun:test";
-import { boardLocation, boardHref } from "../components/board/location";
-import { matchesLabel, parseLabels } from "../components/board/labels";
-import { makeBoardClient } from "../components/board/client";
+import { boardLocation, boardHref } from "./location";
 
 test("task and inbox links preserve filters and selection independently", () => {
   for (const href of [
@@ -37,40 +35,4 @@ test("channel links round-trip Unicode names without accepting path separators",
   for (const part of ["..", "docs/web", ""]) {
     expect(boardLocation(["c", "workspace", part]).view).toBe("missing");
   }
-});
-
-test("label values can include equals and reserved keys cannot be submitted", () => {
-  expect(parseLabels("priority=high, value=a=b")).toEqual({
-    priority: "high",
-    value: "a=b",
-  });
-  expect(matchesLabel("type=a=b|c", { type: "a=b" })).toBe(true);
-  expect(matchesLabel("type=c", { type: "a=b" }, { type: "c" })).toBe(true);
-  expect(matchesLabel("type=a", { type: "a=b" })).toBe(false);
-  expect(() => parseLabels("board.task=completed")).toThrow();
-});
-test("member inbox filters and task filters apply on every server page", async () => {
-  const reads: URLSearchParams[] = [];
-  const client = makeBoardClient({
-    request: async (request) => {
-      reads.push(new URL(request.url).searchParams);
-      return await Promise.resolve(Response.json({ tasks: [], cursor: "" }));
-    },
-  });
-  const { signal } = new AbortController();
-  await client.inbox("cursor", signal, "snoozed");
-  await client.tasks("blocked", "next", signal, {
-    channel: "workspace/docs",
-    for: "member+agent",
-  });
-  expect(Object.fromEntries(reads[0])).toEqual({
-    before: "cursor",
-    snoozed: "true",
-  });
-  expect(Object.fromEntries(reads[1])).toMatchObject({
-    after: "next",
-    for: "member+agent",
-    state: "blocked",
-    channel: "workspace/docs",
-  });
 });

@@ -87,6 +87,7 @@ describe("VercelGateway", () => {
         ...modelCatalogResponse,
         data: [
           model,
+          { ...model, id: "vercel/auto", pricing: undefined },
           {
             ...model,
             id: "openai/blocked",
@@ -113,8 +114,10 @@ describe("VercelGateway", () => {
     expect(init?.signal).toBeInstanceOf(AbortSignal);
     expect(models.map((entry) => entry.id)).toEqual([
       "openai/gpt-test",
+      "vercel/auto",
       "openai/unknown",
     ]);
+    expect(models.find(({ id }) => id === "vercel/auto")?.pricing).toEqual({});
   });
 
   it("skips unsupported models before validating supported model metadata", async () => {

@@ -1,3 +1,5 @@
+import { canAssign } from "@/lib/workspace/member";
+import { bindMemberHandles } from "@/lib/workspace/mentions";
 import { withMembershipLock } from "@/lib/workspace/membership-lock";
 import { emailKey } from "@/lib/workspace/policy";
 import { after } from "next/server";
@@ -22,9 +24,9 @@ const attachmentPath = /^\/attachments\/[a-zA-Z0-9_-]+$/u;
 const inlineMedia =
   /^(?:image\/(?:avif|gif|jpeg|png|webp)|video\/(?:mp4|webm)|text\/plain)(?:;|$)/iu;
 const reads =
-  /^(?:\/(?:me|me\/inbox(?:\/follows)?|members|channels|threads|tasks|events|schedules)|\/messages\/(?:\d+|msg_[a-zA-Z0-9_-]+))$/u;
+  /^(?:\/(?:me|me\/inbox(?:\/(?:follows|events))?|members|channels|threads|tasks|events|typing|schedules)|\/messages\/(?:\d+|msg_[a-zA-Z0-9_-]+))$/u;
 const writes =
-  /^(?:\/(?:me\/inbox(?:\/(?:read|remove|follow|unfollow|snooze))?|channel-settings|channels|messages|tasks|schedules|attachments)|\/messages\/(?:\d+|msg_[a-zA-Z0-9_-]+)\/(?:edit|delete|reactions|labels)|\/tasks\/(?:\d+|msg_[a-zA-Z0-9_-]+)\/(?:claim|renew|release|complete|cancel|fail|reopen|block|unblock|assign|needs)|\/schedules\/[a-zA-Z0-9_-]+\/cancel|\/attachments\/uploads(?:\/[a-zA-Z0-9_-]+)?)$/u;
+  /^(?:\/(?:me\/inbox(?:\/(?:read|remove|follow|unfollow|snooze))?|channel-settings|channels|messages|tasks|schedules|attachments)|\/messages\/(?:\d+|msg_[a-zA-Z0-9_-]+)\/(?:edit|delete|reactions|labels|typing)|\/tasks\/(?:\d+|msg_[a-zA-Z0-9_-]+)\/(?:claim|renew|release|complete|cancel|fail|reopen|block|unblock|assign|needs)|\/schedules\/[a-zA-Z0-9_-]+\/cancel|\/attachments\/uploads(?:\/[a-zA-Z0-9_-]+)?)$/u;
 const sharedHeaders = {
   "cache-control": "private, no-store",
   "x-content-type-options": "nosniff",
@@ -52,7 +54,39 @@ const validAssignment = async (member: BoardAccess, body: Uint8Array) => {
   }
   const recipient = input.for;
   const directory = await workspaceDirectory(member);
-  return directory.some(({ actor }) => actor === recipient);
+  return directory.some(
+    (person) =>
+      person.actor === recipient &&
+      canAssign(person, member.workspace.capabilities)
+  );
+};
+
+// Manual @handles use the same workspace-bound IDs as picker selections.
+const bindTypedMentions = async (
+  member: BoardAccess,
+  body: Uint8Array<ArrayBuffer>
+) => {
+  const raw = new TextDecoder().decode(body);
+  if (!raw.includes("@")) {
+    return body;
+  }
+  let input: unknown;
+  try {
+    input = JSON.parse(raw);
+  } catch {
+    return body;
+  }
+  if (
+    input === null ||
+    typeof input !== "object" ||
+    !("text" in input) ||
+    typeof input.text !== "string"
+  ) {
+    return body;
+  }
+  const people = await workspaceDirectory(member);
+  input.text = bindMemberHandles(input.text, people);
+  return new TextEncoder().encode(JSON.stringify(input));
 };
 
 const channelsPage = z.object({
@@ -138,6 +172,44 @@ const submit = async (
       )
     : await forward();
 
+const typing = async (
+  request: Request,
+  member: BoardAccess,
+  path: string,
+  url: URL
+) => {
+  const { signal } = request;
+  if (request.method === "POST") {
+    // The SDK checks read and post permissions on the target thread. Never
+    // pass drafts, arbitrary status text or a caller-selected lease.
+    return await requestBoard(member, path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lease: 6 }),
+      signal,
+    });
+  }
+  const channel = url.searchParams.get("channel");
+  if (channel === null || !channel.startsWith(prefixFor(member.workspace.id))) {
+    return error(400, "invalid_channel", "Choose a workspace channel.");
+  }
+  const cursor = url.searchParams.get("after");
+  const query = new URLSearchParams({ channel });
+  if (cursor !== null && cursor !== "") {
+    query.set("after", cursor);
+    query.set("wait", "20");
+  }
+  const result = await requestBoard(member, `/typing?${query.toString()}`, {
+    signal,
+  });
+  const denied = await member.revalidate();
+  if (denied) {
+    await result.body?.cancel();
+    return denied;
+  }
+  return result;
+};
+
 const forwardRequest = async (
   request: Request,
   url: URL,
@@ -184,7 +256,14 @@ const forwardRequest = async (
     }
     const forward = async () =>
       await requestBoard(member, path + url.search, {
-        body,
+        body:
+          body &&
+          (path === "/messages" ||
+            path.endsWith("/edit") ||
+            path === "/tasks" ||
+            path === "/schedules")
+            ? await bindTypedMentions(member, body)
+            : body,
         headers: request.headers,
         method: request.method,
         signal: request.signal,
@@ -210,7 +289,8 @@ const handle = async (request: Request): Promise<Response> => {
   const path = url.pathname.slice(apiPrefix.length);
   const reading = request.method === "GET";
   const attachment = reading && attachmentPath.test(path);
-  const eventStream = reading && path === "/events";
+  const eventStream =
+    reading && (path === "/events" || path === "/me/inbox/events");
   if (reading ? !attachment && !reads.test(path) : !writes.test(path)) {
     return error(404, "not_found", "This Board operation is unavailable.");
   }
@@ -239,6 +319,18 @@ const handle = async (request: Request): Promise<Response> => {
       "forbidden",
       "Scheduling is unavailable in private workspaces."
     );
+  }
+  if (path.endsWith("/typing")) {
+    try {
+      return forwardResponse(
+        request,
+        await typing(request, member, path, url),
+        false,
+        false
+      );
+    } catch {
+      return error(502, "unreachable", "Board typing is unavailable.");
+    }
   }
   if (path === "/channel-settings") {
     return await changeChannel(request, member);

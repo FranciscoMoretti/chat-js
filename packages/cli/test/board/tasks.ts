@@ -126,6 +126,20 @@ export const verifyTasks = async (owner: Page, member: Page) => {
   expect(forbidden.status()).toBe(403);
   await open(owner, prerequisite);
   await button(panel(owner), "Claim").click();
+  await expect(button(panel(owner), "Complete")).toBeEnabled();
+  await owner
+    .locator('[data-slot="sidebar-footer"]')
+    .getByRole("button")
+    .first()
+    .click();
+  const warning = owner
+    .waitForEvent("dialog", { timeout: 5000 })
+    .then(async (dialog) => {
+      await dialog.dismiss();
+      return dialog.type();
+    });
+  await owner.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  expect(await warning).toBe("beforeunload");
   await button(panel(owner), "Complete").click();
   await expect(button(panel(member), "Claim")).toBeVisible();
   await open(owner, id);

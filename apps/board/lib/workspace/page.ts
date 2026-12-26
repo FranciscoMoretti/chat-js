@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAppSession } from "../auth";
+import { claimWorkspaceHandle } from "./claim-handles";
 import { boardAccount } from "../board-account";
 import { initializeWorkspace } from "./initialize";
 import { legacyId } from "./policy";
@@ -38,6 +39,7 @@ export const pageWorkspace = async (
       ? (legacy ?? personal)
       : choices.find((item) => item.id === selector);
   if (active) {
+    await claimWorkspaceHandle(active.id, account, await headers());
     await boardAccount(account);
     await initializeWorkspace(active.id);
   }

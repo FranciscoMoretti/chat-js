@@ -5,7 +5,7 @@ import { local } from "@vercel/board/backend-local";
 import {
   channelPage,
   channelPageSize,
-} from "../../board/components/board/channel-page";
+} from "../../board/lib/board/client/channel-page";
 import fixtures from "../components/create-preview/board-preview-fixtures.mts";
 
 const boardChannel = "/create/preview?item=preview-board-channel";
@@ -179,6 +179,30 @@ test("Optional Board Search pages results in the selected channel", async ({
     0
   );
   await uiVerify.snapshot("Board without plugins");
+  const jump = page.getByRole("dialog", { name: "Jump to" });
+  await expect(jump).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(jump).toBeHidden();
+  // The native agent action still opens an addressed draft without any plugins.
+  await page
+    .getByRole("button", { name: "Ask agent", exact: true })
+    .first()
+    .click();
+  const reply = page.getByRole("textbox", { name: "Reply", exact: true });
+  await expect(reply).toHaveValue("@agent ");
+  await uiVerify.snapshot("Board agent draft without plugins");
+  await reply.fill("@agent:status");
+  await page
+    .getByRole("button", { name: "Ask agent", exact: true })
+    .first()
+    .click();
+  await expect(reply).toHaveValue("@agent @agent:status");
+  await reply.fill("~~~md\n@agent\n~~~");
+  await page
+    .getByRole("button", { name: "Ask agent", exact: true })
+    .first()
+    .click();
+  await expect(reply).toHaveValue("@agent\n~~~md\n@agent\n~~~");
 
   await page.goto(`${boardChannel}&board-fixture=search-pages`);
   await page.getByRole("button", { name: "Search Board" }).click();
@@ -466,13 +490,87 @@ test("Board completes mentions in the current editor and keeps the thread open o
   await page.screenshot({ path: testInfo.outputPath("board-mentions.png") });
   await page.keyboard.press("Enter");
   await expect(reply).toHaveValue("Ask @ada ");
-  await reply.pressSequentially("about release notes");
+  await reply.press("Backspace");
+  await reply.pressSequentially("(today) about release notes");
   await page.keyboard.press("Enter");
   await expect(
-    page.getByText("Ask @ada about release notes", { exact: true })
+    page.getByText("Ask @ada(today) about release notes", { exact: true })
   ).toBeVisible();
+  const sent = page
+    .getByRole("article")
+    .filter({ hasText: "Ask @ada(today) about release notes" })
+    .last();
+  const actions = sent.getByRole("button", { name: "Message actions" });
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Copy text" }).click();
+  await expect
+    .poll(
+      async () =>
+        await page.evaluate(async () => await navigator.clipboard.readText())
+    )
+    .toBe("Ask @ada(today) about release notes");
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Edit message" }).click();
+  const edit = sent.getByRole("textbox", { name: "Edit message" });
+  await expect(edit).toHaveValue("Ask @ada(today) about release notes");
+  await uiVerify.snapshot("Board edits public mentions");
+  await edit.fill("Ask @ada(today) about release notes please");
+  await sent.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(sent).toContainText(
+    "Ask @ada(today) about release notes please"
+  );
   await reply.fill("Email ada@example.com");
   await expect(menu).toHaveCount(0);
+  await page.getByRole("button", { name: "Search Board" }).click();
+  const search = page.getByRole("dialog", { name: "Search Board" });
+  await search
+    .getByRole("combobox", { name: "Search Board messages" })
+    .fill("@ada");
+  await expect(search).toContainText("Ask @ada(today) about release notes");
+  await expect(search).not.toContainText("board:client:");
+  await uiVerify.snapshot("Board searches public mentions");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByPlaceholder("Find in threads").fill("@ada");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(
+    page.getByRole("button", {
+      name: "Matching reply · Ask @ada(today) about release notes",
+    })
+  ).toBeVisible();
+  await uiVerify.snapshot("Board filters by mention");
+});
+
+test("Board preserves a former member mention when editing nearby text", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto(boardThread);
+  const reply = page.getByRole("textbox", { name: "Reply", exact: true });
+  await reply.fill("Ask @[workspace+m-fran-0123456789abcdef] for notes");
+  await reply.press("Enter");
+  const sent = page
+    .getByRole("article")
+    .filter({ hasText: "Ask Former member for notes" })
+    .last();
+  await sent.getByRole("button", { name: "Message actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit message" }).click();
+  const editor = page.getByRole("textbox", { name: "Edit message" });
+  await expect(editor).toHaveValue("Ask @[Member 1] for notes");
+  await uiVerify.snapshot("Board edits an unavailable mention");
+  await editor.screenshot({ path: testInfo.outputPath("former-mention.png") });
+  await editor.fill("Ask @[Member 1] for release notes");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const updated = page
+    .getByRole("article")
+    .filter({ hasText: "Ask Former member for release notes" })
+    .last();
+  await updated.getByRole("button", { name: "Message actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit message" }).click();
+  await expect(editor).toHaveValue("Ask @[Member 1] for release notes");
 });
 
 test("Board assigns a task and schedules a thread reminder", async ({
@@ -569,7 +667,9 @@ test("Board keeps stable links and lets owners organize channel details", async 
   await expect(
     page.getByText("Publishing guides and release notes", { exact: true })
   ).toBeVisible();
-  await expect(page.getByPlaceholder("Message #Documentation…")).toBeVisible();
+  await expect(
+    page.getByPlaceholder("Message #Documentation or mention @agent…")
+  ).toBeVisible();
   await page.getByRole("button", { name: "Search Board" }).click();
   const filter = page
     .getByRole("dialog", { name: "Search Board" })

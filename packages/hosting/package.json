@@ -9,7 +9,7 @@
   "dependencies": {
     "@chat-adapter/github": "4.45.0",
     "@chat-adapter/slack": "4.45.0",
-    "@vercel/board": "0.67.0",
+    "@vercel/board": "0.88.0",
     "chat": "4.45.0",
     "files-sdk": "2.5.0"
   },

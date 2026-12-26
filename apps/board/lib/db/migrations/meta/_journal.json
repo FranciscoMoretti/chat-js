@@ -64,6 +64,13 @@
       "when": 1798068985182,
       "tag": "0008_pending_schedule_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798226918604,
+      "tag": "0009_workspace_handles",
+      "breakpoints": true
     }
   ]
 }

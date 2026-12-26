@@ -4,7 +4,7 @@ import { Plus } from "@/components/app-icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { BoardClient } from "./client";
+import type { BoardClient } from "../../lib/board/client/transport";
 
 const validChannel = /^[a-z0-9][a-z0-9_-]*(?:\/[a-z0-9][a-z0-9_-]*)*$/u;
 export const NewChannel = ({

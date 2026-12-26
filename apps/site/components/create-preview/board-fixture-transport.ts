@@ -1,4 +1,4 @@
-import { matchesLabel } from "../../../board/components/board/labels";
+import { matchesLabel } from "../../../board/lib/board/client/labels";
 import { channelChange } from "../../../board/lib/workspace/channel";
 import type { ChannelChange } from "../../../board/lib/workspace/channel";
 import type {
@@ -142,6 +142,8 @@ const createTask = (by: Me, post: PostInput): TaskView => ({
   owner: by.principal,
   by: by.actor,
   for: post.for,
+  assignedBy: actorFor(by),
+  needsBy: post.needs.length ? actorFor(by) : null,
   epoch: 0,
   blocked: null,
   result: null,
@@ -592,6 +594,7 @@ export const createBoardFixtureTransport = ({
           message: first.re === null ? null : id,
           ...state,
           reasons: ["thread"],
+          unreadTask: null,
           at: last.createdAt,
           version: last.version,
         },
@@ -895,6 +898,12 @@ export const createBoardFixtureTransport = ({
     const until = new Date(time + input.lease * 1000).toISOString();
     const update = (kind: string, values: Partial<TaskView>) => {
       const next = { ...task, ...values };
+      if (kind === "assigned") {
+        next.assignedBy = actorFor(identity);
+      }
+      if (kind === "needs") {
+        next.needsBy = next.needs.length ? actorFor(identity) : null;
+      }
       if (next.claim === null) {
         claimTokens.delete(id);
       }

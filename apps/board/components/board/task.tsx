@@ -6,9 +6,17 @@ import type { TaskView } from "@vercel/board";
 import { ListTodo } from "@/components/app-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { readableMentions } from "../../lib/workspace/mentions";
+import { Assignees } from "./task-options";
+import { memberName } from "../../lib/workspace/member";
 import type { BoardMember } from "../../lib/workspace/member";
-import type { BoardClient, TaskAction } from "./client";
-import { useBoardThread, queryRoot, useBoardTasks } from "./use-board-view";
+import type { BoardClient, TaskAction } from "../../lib/board/client/transport";
+import {
+  useBoardMembers,
+  useBoardThread,
+  queryRoot,
+  useBoardTasks,
+} from "./use-board-view";
 
 interface TaskProps {
   board: BoardClient;
@@ -18,10 +26,6 @@ interface TaskProps {
 
 type Send = (action: TaskAction) => void;
 type Reason = "block" | "fail" | "cancel";
-
-const nameOf = (members: BoardMember[], actor: string) =>
-  members.find((member) => member.actor === actor)?.name ??
-  actor.split("+").at(-1);
 
 const TaskHistory = ({
   board,
@@ -66,7 +70,7 @@ const TaskHistory = ({
           const recipient = task?.for;
           const description =
             event.type === "task.assigned"
-              ? `assigned to ${recipient !== null && recipient !== undefined ? nameOf(members, recipient) : "anyone"}`
+              ? `assigned to ${recipient !== null && recipient !== undefined ? memberName(members, recipient, board.authorLabels) : "anyone"}`
               : event.type.slice(5).replaceAll("_", " ");
           const reason = task?.blocked?.reason ?? task?.reason;
 
@@ -79,7 +83,9 @@ const TaskHistory = ({
                 {event.createdAt.slice(0, 16).replace("T", " ")} UTC
               </time>
               <span>
-                {actor !== undefined && nameOf(members, actor)} {description}
+                {actor !== undefined &&
+                  memberName(members, actor, board.authorLabels)}{" "}
+                {description}
                 {reason !== undefined && reason !== null ? ` · ${reason}` : ""}
               </span>
             </li>
@@ -110,6 +116,7 @@ const Dependencies = ({
   id,
   send,
 }: TaskProps & { send: Send }) => {
+  const members = useBoardMembers(board);
   const choices = useBoardTasks(board, "all");
   const options =
     choices.data?.pages.flatMap((page) =>
@@ -129,7 +136,7 @@ const Dependencies = ({
         return (
           <div key={need} className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate">
-              #{need} {prerequisite?.text}
+              #{need} {readableMentions(prerequisite?.text ?? "", members)}
             </span>
             <span className="text-muted-foreground">
               {prerequisite?.task?.state}
@@ -170,7 +177,8 @@ const Dependencies = ({
           </option>
           {eligible.map((option) => (
             <option key={option.id} value={option.id}>
-              #{option.id} {option.text.split("\n")[0]}
+              #{option.id}{" "}
+              {readableMentions(option.text.split("\n")[0], members)}
             </option>
           ))}
         </select>
@@ -298,6 +306,7 @@ const Dependency = ({
   id: string;
   open: (id: string) => void;
 }) => {
+  const members = useBoardMembers(board);
   const query = useBoardThread(board, id);
   const post = query.data?.message;
   return (
@@ -309,7 +318,7 @@ const Dependency = ({
       }}
     >
       #{id} · {post?.task?.state ?? (query.error ? "Unavailable" : "Loading…")}{" "}
-      {post?.text}
+      {readableMentions(post?.text ?? "", members)}
     </button>
   );
 };
@@ -334,14 +343,15 @@ const TaskSummary = ({
       (member) => member.actor === task.for && member.kind === "agent"
     ) && (
       <p className="text-muted-foreground">
-        Mention @agent in a reply to start work. Assignment alone doesn’t start
-        a run.
+        {board.capabilities.watcher
+          ? "Mention @agent in a reply to start work. Assignment alone doesn’t start a run."
+          : "Reassign this task to a teammate. The agent can answer questions here but cannot claim tasks."}
       </p>
     )}
     {task.claim && (
       <p>
-        Claimed by {nameOf(members, task.claim.actor)} until{" "}
-        {task.claim.until.slice(11, 16)} UTC
+        Claimed by {memberName(members, task.claim.actor, board.authorLabels)}{" "}
+        until {task.claim.until.slice(11, 16)} UTC
       </p>
     )}
     {task.needs.length > 0 && (
@@ -358,14 +368,14 @@ const TaskSummary = ({
       </div>
     )}
     <p className="text-muted-foreground">
-      Owner · {nameOf(members, task.by)}
+      Owner · {memberName(members, task.by, board.authorLabels)}
       {task.state === "ready" &&
         task.for !== null &&
         task.for !== actor &&
         " · Only the assignee can claim this task."}
       {task.claim?.actor === actor &&
         !claimed &&
-        " · Manage the claim from the tab that claimed it."}
+        " · Only the original tab can manage this claim. After a reload, wait for it to expire."}
     </p>
   </>
 );
@@ -422,7 +432,9 @@ export const TaskControls = ({
         <span className="font-medium capitalize">{task.state}</span>
         <span className="text-muted-foreground">#{id}</span>
         <span>
-          {task.for === null ? "Unassigned" : nameOf(members, task.for)}
+          {task.for === null
+            ? "Unassigned"
+            : memberName(members, task.for, board.authorLabels)}
         </span>
         <Button
           size="sm"
@@ -494,11 +506,11 @@ export const TaskControls = ({
                   }}
                 >
                   <option value="">Anyone</option>
-                  {members.map((member) => (
-                    <option key={member.actor} value={member.actor}>
-                      {member.name}
-                    </option>
-                  ))}
+                  <Assignees
+                    board={board}
+                    members={members}
+                    current={task.for}
+                  />
                 </select>
               </label>
               {directory.error && <p role="alert">{directory.error.message}</p>}

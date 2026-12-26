@@ -48,26 +48,27 @@ export default eveChannel({
   // The thread a wake-up names is kept on the session, where the agent's tools read it.
   onMessage(ctx) {
     const auth = defaultEveAuth(ctx);
-    const board = wakeContext.safeParse(ctx.eve.clientContext).data?.board;
+    // A stale private delivery must never fall back to a deployment-wide turn.
+    const { board } = wakeContext.parse(ctx.eve.clientContext);
     return {
-      auth:
-        auth && board
-          ? {
-              ...auth,
-              attributes: {
-                ...auth.attributes,
-                boardThread: board.thread,
-                ...(board.destination && {
-                  boardWorkspace: board.destination.workspace,
-                  boardUser: board.destination.userId,
-                }),
-              },
-            }
-          : auth,
+      auth: auth
+        ? {
+            ...auth,
+            attributes: {
+              ...auth.attributes,
+              boardThread: board.thread,
+              ...(board.destination && {
+                boardWorkspace: board.destination.workspace,
+                boardUser: board.destination.userId,
+                boardMembership: board.destination.membershipId,
+              }),
+            },
+          }
+        : auth,
       // EVE preserves channel-imported history separately on each consumed delivery,
       // even when a batch shares the most recent session auth and model context.
       history:
-        auth && board?.directMention === true
+        auth && board.directMention === true
           ? [
               {
                 id: directMentionHistoryId(auth, board.thread),
