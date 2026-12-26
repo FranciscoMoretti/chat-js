@@ -1,5 +1,31 @@
 import { expect, test } from "bun:test";
-import { boardRefresh, shouldRefresh } from "./refresh";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { boardRefresh, refreshViews, shouldRefresh } from "./refresh";
+
+test("an event during the first thread load reads the thread again", async () => {
+  const cache = new QueryClient();
+  const queryKey = ["board", "thread", "123"];
+  const first = Promise.withResolvers<string>();
+  let reads = 0;
+  const observer = new QueryObserver(cache, {
+    queryKey,
+    queryFn: async () => {
+      reads += 1;
+      return reads === 1 ? await first.promise : "new";
+    },
+  });
+  const unsubscribe = observer.subscribe(() => {});
+  try {
+    const pending = refreshViews(cache, new Set(["thread:123"]), true);
+    first.resolve("old");
+    await pending;
+    expect(cache.getQueryData(queryKey)).toBe("new");
+    expect(reads).toBe(2);
+  } finally {
+    unsubscribe();
+    cache.clear();
+  }
+});
 
 test("continuous events refresh during the burst, coalesce during a slow read and stop on unmount", async () => {
   const controller = new AbortController();

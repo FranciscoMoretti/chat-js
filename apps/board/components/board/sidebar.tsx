@@ -307,7 +307,28 @@ export const BoardSidebar = ({
           )}
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="border-t">
+      <SidebarFooter
+        className="border-t"
+        onClickCapture={(event) => {
+          // Next client navigation bypasses the tab's beforeunload warning.
+          if (
+            board.preview ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            !(event.target instanceof Element)
+          ) {
+            return;
+          }
+          const link = event.target.closest("a");
+          if (link?.pathname === "/settings" && board.hasLiveClaims()) {
+            event.preventDefault();
+            window.location.assign(link.href);
+          }
+        }}
+      >
         <AccountMenu {...account} />
       </SidebarFooter>
     </Sidebar>

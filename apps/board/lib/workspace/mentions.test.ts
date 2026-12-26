@@ -98,6 +98,12 @@ test("Markdown examples and URLs survive mention edits and do not address the ag
   expect(hasAgentAlias("~~~md\n@agent\n~~~")).toBe(false);
   expect(hasAgentAlias("[profile](https://social.example/@agent)")).toBe(false);
   expect(hasAgentAlias("Ask @agent!")).toBe(true);
+  expect(hasAgentAlias("@agent:status")).toBe(false);
+  expect(hasAgentAlias("[Ask @agent](https://example.com)")).toBe(true);
+  const source = `[Ask @[${actor}] and \`@ada\`](https://social.example/@ada)`;
+  const edit = editMentions(source, people);
+  expect(edit.text).toBe("[Ask @ada and `@ada`](https://social.example/@ada)");
+  expect(edit.serialize(edit.text)).toBe(source);
 });
 
 test("parentheses after a mention do not turn the stored actor into a Markdown link", () => {

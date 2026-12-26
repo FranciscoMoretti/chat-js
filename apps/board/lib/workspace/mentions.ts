@@ -28,30 +28,40 @@ const mapProse = (
 ): string => {
   const prose: string[] = [];
   let start = 0;
+  const protect = (from: number, to: number) => {
+    prose.push(
+      map(text.slice(start, from)),
+      mode === "detect" ? " " : text.slice(from, to)
+    );
+    start = to;
+  };
   const visit = (node: MarkdownNode) => {
-    if (
-      node.type === "code" ||
-      node.type === "inlineCode" ||
-      (mode !== "display" &&
-        (node.type === "link" ||
-          node.type === "image" ||
-          node.type === "definition"))
-    ) {
-      // Never bind handles in URLs. On display, only code is literal:
-      // the Markdown parser sees the [actor] in @[actor](today) as a link.
-      const from = node.position?.start.offset;
-      const to = node.position?.end.offset;
-      if (from !== undefined && to !== undefined) {
-        prose.push(
-          map(text.slice(start, from)),
-          mode === "detect" ? " " : text.slice(from, to)
-        );
-        start = to;
+    const from = node.position?.start.offset;
+    const to = node.position?.end.offset;
+    if (from !== undefined && to !== undefined) {
+      if (node.type === "link" && text[from] === "[") {
+        // Labels are prose, including the actor in @[actor](today).
+        // Keep the closing bracket with the label and skip the destination.
+        for (const child of node.children ?? []) {
+          visit(child);
+        }
+        const end = node.children?.at(-1)?.position?.end.offset ?? from + 1;
+        protect(end + 1, to);
+        return;
       }
-    } else {
-      for (const child of node.children ?? []) {
-        visit(child);
+      if (
+        node.type === "code" ||
+        node.type === "inlineCode" ||
+        node.type === "link" ||
+        node.type === "image" ||
+        node.type === "definition"
+      ) {
+        protect(from, to);
+        return;
       }
+    }
+    for (const child of node.children ?? []) {
+      visit(child);
     }
   };
   visit(fromMarkdown(text));
@@ -59,15 +69,15 @@ const mapProse = (
   return prose.join("");
 };
 
+const handlePattern =
+  /(?<![\w@./-])@(?<alias>[\p{L}\p{N}](?:[\p{L}\p{N}._-]*[\p{L}\p{N}])?)(?!:\S|[\p{L}\p{N}_/-]|\.(?=[\p{L}\p{N}]))/gu;
+
 // Bind a selection to an actor ID even if the display name changes before send.
 const expandMentions = (text: string, selected: ReadonlyMap<string, string>) =>
-  text.replaceAll(
-    /(?<![\w@./-])@(?<alias>[\p{L}\p{N}](?:[\p{L}\p{N}._-]*[\p{L}\p{N}])?)(?!:\S|[\p{L}\p{N}_/-]|\.(?=[\p{L}\p{N}]))/gu,
-    (token: string, key: string) => {
-      const actor = selected.get(key.toLowerCase());
-      return actor === undefined ? token : `@[${actor}]`;
-    }
-  );
+  text.replaceAll(handlePattern, (token: string, key: string) => {
+    const actor = selected.get(key.toLowerCase());
+    return actor === undefined ? token : `@[${actor}]`;
+  });
 
 export const bindHandles = (
   text: string,
@@ -80,8 +90,8 @@ export const bindHandles = (
 
 export const hasAgentAlias = (text: string) =>
   text.includes("@") &&
-  /(?:^|\s)@agent(?![\p{L}\p{N}_/-]|\.[\p{L}\p{N}])/iu.test(
-    mapProse(text, (part) => part, "detect")
+  [...mapProse(text, (part) => part, "detect").matchAll(handlePattern)].some(
+    (match) => match[1].toLowerCase() === "agent"
   );
 
 export const bindMemberHandles = (

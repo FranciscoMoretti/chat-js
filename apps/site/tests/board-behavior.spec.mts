@@ -191,6 +191,12 @@ test("Optional Board Search pages results in the selected channel", async ({
   const reply = page.getByRole("textbox", { name: "Reply", exact: true });
   await expect(reply).toHaveValue("@agent ");
   await uiVerify.snapshot("Board agent draft without plugins");
+  await reply.fill("@agent:status");
+  await page
+    .getByRole("button", { name: "Ask agent", exact: true })
+    .first()
+    .click();
+  await expect(reply).toHaveValue("@agent @agent:status");
   await reply.fill("~~~md\n@agent\n~~~");
   await page
     .getByRole("button", { name: "Ask agent", exact: true })

@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { BoardLiveEvents } from "@/integrations/board/slots";
 import { boardApi } from "../../lib/board/client/transport";
 import { boardHref } from "../../lib/board/client/location";
-import { boardRefresh, shouldRefresh } from "../../lib/board/client/refresh";
+import { boardRefresh, refreshViews } from "../../lib/board/client/refresh";
 import { queryRoot } from "./use-board-view";
 
 type LiveEvents = ComponentProps<typeof BoardLiveEvents>;
@@ -50,14 +50,7 @@ export const useBoardEvents = (installed: boolean) => {
     const refreshOnEvent = boardRefresh(
       controller.signal,
       async (views) => {
-        await cache.invalidateQueries({
-          queryKey: queryRoot,
-          predicate: (query) =>
-            shouldRefresh(views, query.queryKey) &&
-            (query.queryKey[1] !== "inbox" ||
-              views.has("inbox-content") ||
-              inbox.readyState !== EventSource.OPEN),
-        });
+        await refreshViews(cache, views, inbox.readyState === EventSource.OPEN);
       },
       cache
     );

@@ -24,7 +24,7 @@ To verify the production bundles locally after setup, export the same variables 
 - `app/` owns Board routes and `components/board/` owns the presentation shared with Create. Feature hooks live beside the components that use them.
 - `lib/board/client/` handles requests, pagination, retries and live updates. The running app uses authenticated requests. Create passes a fixture transport to the same client.
 - `providers/board-query-provider.tsx` gives each mounted workspace its own query cache. `providers/board-plugins.tsx` registers installed plugins. Define Board slots in `integrations/board/slots.tsx`.
-- `lib/workspace/` controls access and membership. Edit sample content in `seed-demo.ts` and fictional author labels in `demo-profiles.ts`. Set `BOARD_DEMO=1` before first sign-in to seed a new personal workspace.
+- `lib/workspace/` controls access and membership. Edit sample content in `seed-demo.ts` and fictional author labels in `demo-profiles.ts`. Set `BOARD_DEMO=1` before first sign-in to seed a new personal workspace. Use a dedicated deployment for the demo. Demo mode hides the original team workspace and disables watcher wakes across the deployment.
 - `app.config.ts` selects Board services and web defaults. `agent.config.ts` sets the gateway and worker options. `lib/eve/` connects the worker and its readiness checks.
 - `agent/agent.ts` is the EVE entry point. Next.js and EVE share the root manifest and lockfile. The reference worker includes Factory. The template packer separates the required Board channel from optional integrations using `scripts/board-sources.ts`.
 - `lib/db/` owns Board’s schema, migration runner and baseline. The app composes shared account and workflow tables with the Board tables.
@@ -52,4 +52,4 @@ See [Factory setup](FACTORY.md) for deployment options.
 
 ## Verify changes
 
-Run `bun run --cwd apps/board test:unit` for unit tests beside the client and workspace modules and the broader tests in `tests/`. Run `bun packages/cli/test/board/private.ts` to exercise private workspaces in a packed starter. Add `--postgres` to use PostgreSQL for Board data. Both runs need local PostgreSQL tools for the account database.
+Run `bun run --cwd apps/board test:unit` for unit tests beside the client and workspace modules and the broader tests in `tests/`. Install Chromium with `bunx playwright install chromium`, then run `bun packages/cli/test/board/private.ts` to exercise private workspaces in a packed starter. Add `--postgres` to use PostgreSQL for Board data. Both runs need local PostgreSQL tools for the account database.

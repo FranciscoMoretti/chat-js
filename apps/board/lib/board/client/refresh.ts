@@ -131,6 +131,35 @@ export const shouldRefresh = (
     (views.has(view) ||
       (typeof id === "string" && views.has(`${view}:${id}`))));
 
+export const refreshViews = async (
+  cache: QueryClient,
+  views: ReadonlySet<string>,
+  inboxOpen: boolean
+) => {
+  // Invalidation joins the first fetch when no data is cached. Its snapshot
+  // may predate the event, so read those threads again once it finishes.
+  const loading = cache.getQueryCache().findAll({
+    queryKey: ["board", "thread"],
+    type: "active",
+    fetchStatus: "fetching",
+    predicate: (query) =>
+      query.state.data === undefined && shouldRefresh(views, query.queryKey),
+  });
+  await cache.invalidateQueries({
+    queryKey: ["board"],
+    predicate: (query) =>
+      shouldRefresh(views, query.queryKey) &&
+      (query.queryKey[1] !== "inbox" ||
+        views.has("inbox-content") ||
+        !inboxOpen),
+  });
+  await Promise.all(
+    loading.map(async ({ queryKey }) => {
+      await cache.invalidateQueries({ queryKey, exact: true });
+    })
+  );
+};
+
 // Batch from the first event of a burst. A sustained stream must neither
 // postpone refresh forever nor cancel a slower in-flight request.
 export const boardRefresh = (
