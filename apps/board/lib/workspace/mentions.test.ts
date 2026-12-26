@@ -1,6 +1,11 @@
 import { claimHandle } from "./handles";
 import { expect, test } from "bun:test";
-import { bindHandles, mentionAt, readableMentions } from "./mentions";
+import {
+  bindHandles,
+  editMentions,
+  mentionAt,
+  readableMentions,
+} from "./mentions";
 
 test("selected mentions bind only the full selected handle, including after a line break", () => {
   const actor = "project:docs+m-ada";
@@ -53,4 +58,25 @@ test("picking a handle never binds examples inside inline or fenced code", () =>
     new Map([["ada", "workspace+m-ada"]])
   );
   expect(text).toBe(`Hi @[workspace+m-ada], try ${code}`);
+});
+
+test("edits preserve unresolved mentions without exposing or confusing actor IDs", () => {
+  const actor = "workspace+m-fran-0123456789abcdef";
+  const other = "workspace+m-ada-0123456789abcdef";
+  const source = `Keep @[Member 1] and @[${actor}] with @[${other}]`;
+  const draft = editMentions(source, []);
+  expect(draft.text).toBe("Keep @[Member 1] and @[Member 2] with @[Member 3]");
+  expect(draft.serialize(draft.text.replace("Keep", "See"))).toBe(
+    source.replace("Keep", "See")
+  );
+  expect(draft.serialize("Only @[Member 3]")).toBe(`Only @[${other}]`);
+  const people = [
+    { actor, name: "Fran", handle: "fran", kind: "person" as const },
+  ];
+  const edit = editMentions(source, people);
+  expect(edit.text).toBe("Keep @[Member 1] and @fran with @[Member 2]");
+  expect(edit.serialize(edit.text)).toBe(source);
+  expect(readableMentions(draft.serialize("Hello @[Member 2]"), people)).toBe(
+    "Hello @fran"
+  );
 });

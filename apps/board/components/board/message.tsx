@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { BoardMessageActions } from "@/integrations/board/slots";
 import { MessageSquare, Plus } from "@/components/app-icons";
 import { authorName } from "../../lib/workspace/member";
-import { readableMentions } from "../../lib/workspace/mentions";
+import { editMentions, readableMentions } from "../../lib/workspace/mentions";
 import { useBoardMembers } from "./use-board-view";
 import {
   DropdownMenu,
@@ -260,7 +260,9 @@ export const BoardMessage = ({
   lastReply?: string;
 }) => {
   const [labels, setLabels] = useState<string>();
-  const [draft, setDraft] = useState<{ text: string; revision: number }>();
+  const [draft, setDraft] = useState<
+    ReturnType<typeof editMentions> & { revision: number }
+  >();
   const [deleteRevision, setDeleteRevision] = useState<number>();
   const members = useBoardMembers(board);
   const owner = me?.actor === message.by.actor;
@@ -303,7 +305,7 @@ export const BoardMessage = ({
                       async () =>
                         await board.edit(
                           { id: message.id, revision: draft.revision },
-                          draft.text.trim()
+                          draft.serialize(draft.text.trim())
                         ),
                       {
                         onSuccess: () => {
@@ -444,7 +446,7 @@ export const BoardMessage = ({
                       setDraft(
                         (current) =>
                           current ?? {
-                            text,
+                            ...editMentions(message.text, members),
                             revision: message.revision,
                           }
                       );

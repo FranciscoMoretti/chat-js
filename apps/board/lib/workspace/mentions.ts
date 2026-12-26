@@ -88,9 +88,10 @@ const internalProfile = /^m-[a-z0-9-]+-[a-f0-9]{16}$/u;
 export const safeProfileName = (profile: string) =>
   internalProfile.test(profile) ? "Former member" : profile;
 
-export const readableMentions = (
+const formatMentions = (
   text: string,
-  people: readonly BoardMember[]
+  people: readonly BoardMember[],
+  missing: (token: string) => string
 ) =>
   text.replaceAll(
     /@(?:\[(?<actor>[^\]\s]+)\]|(?<profile>m-[a-z0-9-]+-[a-f0-9]{16})(?![a-z0-9-]))/gu,
@@ -105,7 +106,41 @@ export const readableMentions = (
       }
       return profile !== undefined ||
         internalProfile.test(actor?.split("+").at(-1) ?? "")
-        ? "Former member"
+        ? missing(token)
         : token;
     }
   );
+
+export const readableMentions = (
+  text: string,
+  people: readonly BoardMember[]
+) => formatMentions(text, people, () => "Former member");
+
+// Keep the directory snapshot that opened the editor. Unresolved mentions need
+// distinct, removable labels even if the directory loads or changes mid-edit.
+export const editMentions = (
+  source: string,
+  people: readonly BoardMember[]
+) => {
+  const tokens = new Map<string, string>();
+  const placeholder = /@\[Member \d+\]/gu;
+  const literal = new Set(source.match(placeholder));
+  let next = 1;
+  const text = formatMentions(source, people, (token) => {
+    let label: string;
+    do {
+      label = `@[Member ${next}]`;
+      next += 1;
+    } while (literal.has(label));
+    tokens.set(label, token);
+    return label;
+  });
+  return {
+    text,
+    serialize: (draft: string) =>
+      bindMemberHandles(draft, people).replaceAll(
+        placeholder,
+        (label) => tokens.get(label) ?? label
+      ),
+  };
+};

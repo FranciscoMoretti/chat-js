@@ -501,7 +501,9 @@ test("Board completes mentions in the current editor and keeps the thread open o
   const edit = sent.getByRole("textbox", { name: "Edit message" });
   await expect(edit).toHaveValue("Ask @ada about release notes");
   await uiVerify.snapshot("Board edits public mentions");
-  await sent.getByRole("button", { name: "Cancel", exact: true }).click();
+  await edit.fill("Ask @ada about release notes please");
+  await sent.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(sent).toContainText("Ask @ada about release notes please");
   await reply.fill("Email ada@example.com");
   await expect(menu).toHaveCount(0);
   await page.getByRole("button", { name: "Search Board" }).click();
@@ -522,6 +524,38 @@ test("Board completes mentions in the current editor and keeps the thread open o
     })
   ).toBeVisible();
   await uiVerify.snapshot("Board filters by mention");
+});
+
+test("Board preserves a former member mention when editing nearby text", async ({
+  page,
+  uiVerify,
+}, testInfo) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.clock.setFixedTime(new Date(fixtures.time));
+  await page.goto(boardThread);
+  const reply = page.getByRole("textbox", { name: "Reply", exact: true });
+  await reply.fill("Ask @[workspace+m-fran-0123456789abcdef] for notes");
+  await reply.press("Enter");
+  const sent = page
+    .getByRole("article")
+    .filter({ hasText: "Ask Former member for notes" })
+    .last();
+  await sent.getByRole("button", { name: "Message actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit message" }).click();
+  const editor = page.getByRole("textbox", { name: "Edit message" });
+  await expect(editor).toHaveValue("Ask @[Member 1] for notes");
+  await uiVerify.snapshot("Board edits an unavailable mention");
+  await editor.screenshot({ path: testInfo.outputPath("former-mention.png") });
+  await editor.fill("Ask @[Member 1] for release notes");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const updated = page
+    .getByRole("article")
+    .filter({ hasText: "Ask Former member for release notes" })
+    .last();
+  await updated.getByRole("button", { name: "Message actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit message" }).click();
+  await expect(editor).toHaveValue("Ask @[Member 1] for release notes");
 });
 
 test("Board assigns a task and schedules a thread reminder", async ({
