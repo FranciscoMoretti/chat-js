@@ -99,3 +99,22 @@ test("Markdown examples and URLs survive mention edits and do not address the ag
   expect(hasAgentAlias("[profile](https://social.example/@agent)")).toBe(false);
   expect(hasAgentAlias("Ask @agent!")).toBe(true);
 });
+
+test("parentheses after a mention do not turn the stored actor into a Markdown link", () => {
+  const actor = "workspace+m-ada-0123456789abcdef";
+  const people = [
+    { actor, name: "Ada", handle: "ada", kind: "person" as const },
+  ];
+  const source = "Ask @ada(today) or [visit](https://social.example/@ada)";
+  const stored = bindHandles(source, new Map([["ada", actor]]));
+  expect(stored).toBe(
+    `Ask @[${actor}](today) or [visit](https://social.example/@ada)`
+  );
+  expect(readableMentions(stored, people)).toBe(source);
+  expect(readableMentions(stored, [])).toBe(
+    "Ask Former member(today) or [visit](https://social.example/@ada)"
+  );
+  const draft = editMentions(stored, people);
+  expect(draft.text).toBe(source);
+  expect(draft.serialize(draft.text)).toBe(stored);
+});

@@ -24,7 +24,7 @@ interface MarkdownNode {
 const mapProse = (
   text: string,
   map: (part: string) => string,
-  keepCode: boolean
+  mode: "bind" | "detect" | "display"
 ): string => {
   const prose: string[] = [];
   let start = 0;
@@ -32,17 +32,19 @@ const mapProse = (
     if (
       node.type === "code" ||
       node.type === "inlineCode" ||
-      node.type === "link" ||
-      node.type === "image" ||
-      node.type === "definition"
+      (mode !== "display" &&
+        (node.type === "link" ||
+          node.type === "image" ||
+          node.type === "definition"))
     ) {
-      // Leave literal examples and Markdown destinations intact.
+      // Never bind handles in URLs. On display, only code is literal:
+      // the Markdown parser sees the [actor] in @[actor](today) as a link.
       const from = node.position?.start.offset;
       const to = node.position?.end.offset;
       if (from !== undefined && to !== undefined) {
         prose.push(
           map(text.slice(start, from)),
-          keepCode ? text.slice(from, to) : " "
+          mode === "detect" ? " " : text.slice(from, to)
         );
         start = to;
       }
@@ -70,16 +72,16 @@ const expandMentions = (text: string, selected: ReadonlyMap<string, string>) =>
 export const bindHandles = (
   text: string,
   handles: ReadonlyMap<string, string>,
-  keepCode = true
+  mode: "bind" | "detect" = "bind"
 ) =>
   text.includes("@")
-    ? mapProse(text, (part) => expandMentions(part, handles), keepCode)
+    ? mapProse(text, (part) => expandMentions(part, handles), mode)
     : text;
 
 export const hasAgentAlias = (text: string) =>
   text.includes("@") &&
   /(?:^|\s)@agent(?![\p{L}\p{N}_/-]|\.[\p{L}\p{N}])/iu.test(
-    mapProse(text, (part) => part, false)
+    mapProse(text, (part) => part, "detect")
   );
 
 export const bindMemberHandles = (
@@ -129,7 +131,7 @@ const formatMentions = (
   missing: (token: string) => string
 ) =>
   text.includes("@[") || text.includes("@m-")
-    ? mapProse(text, (part) => formatPart(part, people, missing), true)
+    ? mapProse(text, (part) => formatPart(part, people, missing), "display")
     : text;
 
 export const readableMentions = (

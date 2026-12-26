@@ -16,6 +16,6 @@ export const mentionsAgent = (
     ["agent", actor],
     [project.toLowerCase(), actor],
   ]);
-  const prose = bindHandles(text, aliases, false);
+  const prose = bindHandles(text, aliases, "detect");
   return mentionedActors(prose).some((id) => id === principal || id === actor);
 };

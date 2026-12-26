@@ -484,14 +484,15 @@ test("Board completes mentions in the current editor and keeps the thread open o
   await page.screenshot({ path: testInfo.outputPath("board-mentions.png") });
   await page.keyboard.press("Enter");
   await expect(reply).toHaveValue("Ask @ada ");
-  await reply.pressSequentially("about release notes");
+  await reply.press("Backspace");
+  await reply.pressSequentially("(today) about release notes");
   await page.keyboard.press("Enter");
   await expect(
-    page.getByText("Ask @ada about release notes", { exact: true })
+    page.getByText("Ask @ada(today) about release notes", { exact: true })
   ).toBeVisible();
   const sent = page
     .getByRole("article")
-    .filter({ hasText: "Ask @ada about release notes" })
+    .filter({ hasText: "Ask @ada(today) about release notes" })
     .last();
   const actions = sent.getByRole("button", { name: "Message actions" });
   await actions.click();
@@ -501,15 +502,17 @@ test("Board completes mentions in the current editor and keeps the thread open o
       async () =>
         await page.evaluate(async () => await navigator.clipboard.readText())
     )
-    .toBe("Ask @ada about release notes");
+    .toBe("Ask @ada(today) about release notes");
   await actions.click();
   await page.getByRole("menuitem", { name: "Edit message" }).click();
   const edit = sent.getByRole("textbox", { name: "Edit message" });
-  await expect(edit).toHaveValue("Ask @ada about release notes");
+  await expect(edit).toHaveValue("Ask @ada(today) about release notes");
   await uiVerify.snapshot("Board edits public mentions");
-  await edit.fill("Ask @ada about release notes please");
+  await edit.fill("Ask @ada(today) about release notes please");
   await sent.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(sent).toContainText("Ask @ada about release notes please");
+  await expect(sent).toContainText(
+    "Ask @ada(today) about release notes please"
+  );
   await reply.fill("Email ada@example.com");
   await expect(menu).toHaveCount(0);
   await page.getByRole("button", { name: "Search Board" }).click();
@@ -517,7 +520,7 @@ test("Board completes mentions in the current editor and keeps the thread open o
   await search
     .getByRole("combobox", { name: "Search Board messages" })
     .fill("@ada");
-  await expect(search).toContainText("Ask @ada about release notes");
+  await expect(search).toContainText("Ask @ada(today) about release notes");
   await expect(search).not.toContainText("board:client:");
   await uiVerify.snapshot("Board searches public mentions");
   await page.keyboard.press("Escape");
@@ -526,7 +529,7 @@ test("Board completes mentions in the current editor and keeps the thread open o
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(
     page.getByRole("button", {
-      name: "Matching reply · Ask @ada about release notes",
+      name: "Matching reply · Ask @ada(today) about release notes",
     })
   ).toBeVisible();
   await uiVerify.snapshot("Board filters by mention");
