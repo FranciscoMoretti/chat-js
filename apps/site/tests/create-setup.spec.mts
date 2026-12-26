@@ -724,6 +724,7 @@ test("External providers retain their addresses through sharing, export and remo
   const gateway = url.replace("registry.json", "openai-gateway.json");
   const sandbox = url.replace("registry.json", "docker-sandbox.json");
   const model = "studio-chat";
+  const description = "Route chat requests through your Studio account.";
   const items = [
     {
       address: gateway,
@@ -769,7 +770,7 @@ test("External providers retain their addresses through sharing, export and remo
   ].map((item) => ({
     ...item,
     source: "Studio",
-    description: "External provider",
+    description: item.address === gateway ? description : "External provider",
     dependencies: [],
   }));
   await page.route("**/api/eve-catalog", async (route) => {
@@ -820,8 +821,12 @@ test("External providers retain their addresses through sharing, export and remo
   await expect(dialog).toBeHidden();
   await page.keyboard.press("Escape");
   const external = page.getByRole("radio", { name: "Studio Gateway" });
+  const tile = page.locator("label").filter({ has: external });
+  await expect(tile).toContainText(description);
+  await expect(tile).not.toContainText("studio.example");
   await external.check();
   await expect(external).toBeChecked();
+  await expect(page.getByText(description, { exact: true })).toHaveCount(1);
   await uiVerify.snapshot("External model gateway in Agent");
   await expect
     .poll(
