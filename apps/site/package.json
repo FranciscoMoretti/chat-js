@@ -70,7 +70,7 @@
   },
   "config": {
     "publishedCliSupportsRestrictedAccess": true,
-    "publishedCliVersion": "1.0.0-beta.18"
+    "publishedCliVersion": "1.0.0-beta.19"
   },
   "engines": {
     "node": ">=22"
