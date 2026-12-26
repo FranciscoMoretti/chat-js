@@ -523,7 +523,11 @@ test("Board Setup shares and exports the chosen backend", async ({
   await expect(authentication).toContainText(
     "Choose at least one sign-in provider."
   );
-  await expect(authentication.locator("label")).toHaveCount(3);
+  await expect(
+    authentication
+      .getByRole("group", { name: "Sign-in methods" })
+      .getByRole("checkbox")
+  ).toHaveCount(3);
   await authentication.getByText("Google", { exact: true }).click();
   await expect(
     authentication.getByRole("checkbox", { name: "Google OAuth" })
