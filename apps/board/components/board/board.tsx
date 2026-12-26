@@ -329,7 +329,14 @@ const BoardPanel = ({
       {hasSearch && searchOpen && (
         <ThreadSearch
           channelPrefix={channelPrefix}
-          queryRoot={[...queryRoot, "search", data.me?.actor ?? ""]}
+          // Both the SDK query and the result text depend on the directory.
+          // A search started during sign-in must refresh once handles arrive.
+          queryRoot={[
+            ...queryRoot,
+            "search",
+            data.me?.actor ?? "",
+            JSON.stringify(members),
+          ]}
           {...searchReaders(board, members)}
           shortcuts={destinations(data.channels).map(
             ({ id, title, location: destination }) => ({

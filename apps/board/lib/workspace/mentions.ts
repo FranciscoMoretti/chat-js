@@ -29,8 +29,14 @@ const mapProse = (
   const prose: string[] = [];
   let start = 0;
   const visit = (node: MarkdownNode) => {
-    if (node.type === "code" || node.type === "inlineCode") {
-      // The parser provides source offsets for both fenced blocks and inline spans.
+    if (
+      node.type === "code" ||
+      node.type === "inlineCode" ||
+      node.type === "link" ||
+      node.type === "image" ||
+      node.type === "definition"
+    ) {
+      // Leave literal examples and Markdown destinations intact.
       const from = node.position?.start.offset;
       const to = node.position?.end.offset;
       if (from !== undefined && to !== undefined) {
@@ -54,7 +60,7 @@ const mapProse = (
 // Bind a selection to an actor ID even if the display name changes before send.
 const expandMentions = (text: string, selected: ReadonlyMap<string, string>) =>
   text.replaceAll(
-    /(?<![\w@.-])@(?<alias>[\p{L}\p{N}](?:[\p{L}\p{N}._-]*[\p{L}\p{N}])?)(?!:\S|[\p{L}\p{N}_/-]|\.(?=[\p{L}\p{N}]))/gu,
+    /(?<![\w@./-])@(?<alias>[\p{L}\p{N}](?:[\p{L}\p{N}._-]*[\p{L}\p{N}])?)(?!:\S|[\p{L}\p{N}_/-]|\.(?=[\p{L}\p{N}]))/gu,
     (token: string, key: string) => {
       const actor = selected.get(key.toLowerCase());
       return actor === undefined ? token : `@[${actor}]`;
@@ -69,6 +75,12 @@ export const bindHandles = (
   text.includes("@")
     ? mapProse(text, (part) => expandMentions(part, handles), keepCode)
     : text;
+
+export const hasAgentAlias = (text: string) =>
+  text.includes("@") &&
+  /(?:^|\s)@agent(?![\p{L}\p{N}_/-]|\.[\p{L}\p{N}])/iu.test(
+    mapProse(text, (part) => part, false)
+  );
 
 export const bindMemberHandles = (
   text: string,
@@ -88,7 +100,7 @@ const internalProfile = /^m-[a-z0-9-]+-[a-f0-9]{16}$/u;
 export const safeProfileName = (profile: string) =>
   internalProfile.test(profile) ? "Former member" : profile;
 
-const formatMentions = (
+const formatPart = (
   text: string,
   people: readonly BoardMember[],
   missing: (token: string) => string
@@ -110,6 +122,15 @@ const formatMentions = (
         : token;
     }
   );
+
+const formatMentions = (
+  text: string,
+  people: readonly BoardMember[],
+  missing: (token: string) => string
+) =>
+  text.includes("@[") || text.includes("@m-")
+    ? mapProse(text, (part) => formatPart(part, people, missing), true)
+    : text;
 
 export const readableMentions = (
   text: string,

@@ -228,7 +228,7 @@ export const ReplyMatch = ({
       ...queryRoot,
       "match",
       summary.message.id,
-      { text, label, from },
+      { text, label, from, members },
     ],
     queryFn: async ({ signal }) =>
       await searchReaders(board, members).findReply(

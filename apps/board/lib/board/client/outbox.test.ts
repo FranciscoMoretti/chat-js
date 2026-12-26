@@ -195,3 +195,43 @@ test("a partial task event invalidates the thread without replacing its cached m
   controller.abort();
   cache.clear();
 });
+
+test("a confirmed post survives refresh failure and retry only reloads the channel", async () => {
+  const cache = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  let writes = 0;
+  const board = makeBoardClient({
+    request: async () => {
+      writes += 1;
+      return await Promise.resolve(Response.json({ message: root }));
+    },
+  });
+  let offline = true;
+  const channelKey = ["board", "channel", channel];
+  cache.setQueryData(channelKey, []);
+  const observer = new QueryObserver(cache, {
+    queryKey: channelKey,
+    staleTime: Infinity,
+    queryFn: async () =>
+      offline
+        ? await Promise.reject(new Error("Offline"))
+        : await Promise.resolve([root]),
+  });
+  const leave = observer.subscribe(() => {});
+  const post = {
+    channel,
+    input: { id: "posted", text: root.text, attachments: [] },
+  };
+  await sendText(cache, board, post);
+  const key = outboxKey(channel);
+  const confirmed = { ...post, sent: true, error: "Offline" };
+  expect(cache.getQueryData(key)).toEqual([confirmed]);
+  offline = false;
+  await sendText(cache, board, confirmed);
+  expect(writes).toBe(1);
+  expect(cache.getQueryData(channelKey)).toEqual([root]);
+  expect(cache.getQueryData(key)).toEqual([]);
+  leave();
+  cache.clear();
+});

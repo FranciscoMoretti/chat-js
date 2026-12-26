@@ -2,6 +2,7 @@
 
 import { startTransition, useState, useLayoutEffect, useRef } from "react";
 
+import { hasAgentAlias } from "../../lib/workspace/mentions";
 import { channelLabel } from "../../lib/workspace/channel";
 import type { WorkspaceChannel } from "../../lib/workspace/channel";
 import { ScheduleList } from "./schedules";
@@ -256,8 +257,12 @@ const AskAgent = ({
       variant="ghost"
       disabled={draft.busy || draft.scheduling}
       onClick={() => {
-        if (!/(?:^|\s)@agent(?![\p{L}\p{N}_-])/iu.test(draft.text)) {
-          edit({ text: `@agent ${draft.text}` });
+        if (!hasAgentAlias(draft.text)) {
+          edit({
+            text: draft.text.includes("\n")
+              ? `@agent\n${draft.text}`
+              : `@agent ${draft.text}`,
+          });
         }
         open();
       }}

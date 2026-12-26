@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import {
   bindHandles,
   editMentions,
+  hasAgentAlias,
   mentionAt,
   readableMentions,
 } from "./mentions";
@@ -79,4 +80,22 @@ test("edits preserve unresolved mentions without exposing or confusing actor IDs
   expect(readableMentions(draft.serialize("Hello @[Member 2]"), people)).toBe(
     "Hello @fran"
   );
+});
+
+test("Markdown examples and URLs survive mention edits and do not address the agent", () => {
+  const actor = "workspace+m-ada-0123456789abcdef";
+  const people = [
+    { actor, handle: "ada", name: "Ada", kind: "person" as const },
+  ];
+  const sample = `Try \`@[${
+    actor
+  }]\` and [profile](https://social.example/@ada) or https://social.example/@ada`;
+  const draft = editMentions(sample, people);
+  expect(draft.text).toBe(sample);
+  expect(draft.serialize(`Hi @ada! ${draft.text}`)).toBe(
+    `Hi @[${actor}]! ${sample}`
+  );
+  expect(hasAgentAlias("~~~md\n@agent\n~~~")).toBe(false);
+  expect(hasAgentAlias("[profile](https://social.example/@agent)")).toBe(false);
+  expect(hasAgentAlias("Ask @agent!")).toBe(true);
 });

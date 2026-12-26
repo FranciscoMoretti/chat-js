@@ -41,11 +41,15 @@ export const PendingPosts = ({
             </p>
           )}
           {post.error === undefined ? (
-            <span className="text-xs">Sending…</span>
+            <span className="text-xs">
+              {post.sent === true ? "Refreshing…" : "Sending…"}
+            </span>
           ) : (
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span role="alert" className="text-destructive">
-                Unsent · {post.error}
+                {post.sent === true
+                  ? "Sent · Couldn’t refresh"
+                  : `Unsent · ${post.error}`}
               </span>
               <Button
                 size="sm"
@@ -54,7 +58,7 @@ export const PendingPosts = ({
                   void sendText(cache, board, post);
                 }}
               >
-                Retry
+                {post.sent === true ? "Refresh" : "Retry"}
               </Button>
               <Button
                 size="sm"
@@ -63,7 +67,7 @@ export const PendingPosts = ({
                   discard(cache, post);
                 }}
               >
-                Discard
+                {post.sent === true ? "Dismiss" : "Discard"}
               </Button>
             </div>
           )}

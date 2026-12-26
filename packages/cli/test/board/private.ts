@@ -754,14 +754,63 @@ try {
         // The SDK stores actor IDs. An installed search must accept a public
         // handle and return the agent's reply without showing the stored ID.
         const reader = await ownerContext.newPage();
+        // Keep the directory in flight until the initial text search completes.
+        // The same open search must recover without a second keystroke.
+        const directoryReady = Promise.withResolvers<boolean>();
+        await reader.route(
+          "**/api/workspace/board/members?*",
+          async (request) => {
+            await directoryReady.promise;
+            await request.continue();
+          }
+        );
         await reader.goto(sharedThread);
         await reader.getByRole("button", { name: "Search Board" }).click();
         const search = reader.getByRole("dialog", { name: "Search Board" });
-        await search
-          .getByRole("combobox", { name: "Search Board messages" })
-          .fill("@fran");
+        const firstSearch = reader.waitForResponse((response) => {
+          const requested = new URL(response.url());
+          return (
+            requested.pathname.endsWith("/board/threads") &&
+            requested.searchParams.has("text")
+          );
+        });
+        try {
+          await search
+            .getByRole("combobox", { name: "Search Board messages" })
+            .fill("@fran");
+          await firstSearch;
+        } finally {
+          directoryReady.resolve(true);
+        }
         await expect(search).toContainText(`Hi @fran! ${answer}`);
         await expect(search).not.toContainText("@[");
+        await reader.keyboard.press("Escape");
+        await reader.getByRole("button", { name: "Close thread" }).click();
+        const threadsRoute = "**/api/workspace/board/threads?*";
+        await reader.route(threadsRoute, async (request) => {
+          await request.fulfill({
+            status: 503,
+            json: { error: { message: "Offline" } },
+          });
+        });
+        const message = reader.getByRole("textbox", {
+          name: "Message",
+          exact: true,
+        });
+        await message.fill("Sent before going offline");
+        await message.press("Enter");
+        const retained = reader.getByTestId("pending-posts");
+        await expect(retained).toContainText("Sent · Couldn’t refresh");
+        await retained.screenshot({
+          animations: "disabled",
+          path: path.join(output, "refresh.png"),
+        });
+        await reader.unroute(threadsRoute);
+        await retained.getByRole("button", { name: "Refresh" }).click();
+        await expect(retained).toHaveCount(0);
+        await expect(
+          reader.getByText("Sent before going offline", { exact: true })
+        ).toHaveCount(1);
         await reader.close();
         if (restricted) {
           const usage =

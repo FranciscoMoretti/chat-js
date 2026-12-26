@@ -24,13 +24,18 @@ export const useClaimClock = (messages: MessageView[], preview: boolean) => {
         /* No live claims. */
       };
     }
-    const timer = setTimeout(
-      () => {
-        setNow(Date.now());
-        void cache.invalidateQueries({ queryKey: ["board", "tasks"] });
-      },
-      Math.max(0, next - Date.now()) + 1
-    );
+    let timer: ReturnType<typeof setTimeout>;
+    const check = () => {
+      const current = Date.now();
+      // Recompute the delay if the system clock changed while waiting.
+      if (current < next) {
+        timer = setTimeout(check, Math.min(next - current, 2_147_483_647));
+        return;
+      }
+      setNow(current);
+      void cache.invalidateQueries({ queryKey: ["board", "tasks"] });
+    };
+    check();
     return () => {
       clearTimeout(timer);
     };

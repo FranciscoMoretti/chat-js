@@ -11,6 +11,7 @@ export interface Pending {
   input: MessageInput;
   error?: string;
   echoed?: boolean;
+  sent?: boolean;
 }
 export const outboxKey = (channel: string, thread?: string) => [
   "outbox",
@@ -77,23 +78,28 @@ export const sendText = async (
 ) => {
   const { channel, thread, input } = post;
   const target = outboxKey(channel, thread);
+  let sent = post.sent === true;
   cache.setQueryData<Pending[]>(target, (rows = []) => [
     ...rows.filter((row) => row.input.id !== input.id),
-    { channel, thread, input },
+    { channel, thread, input, sent },
   ]);
   try {
-    const { message } = await board.post(
-      thread === undefined ? { channel } : { re: thread },
-      input
-    );
-    const merged = reconcileMessage(cache, message);
+    let merged = false;
+    if (!sent) {
+      const { message } = await board.post(
+        thread === undefined ? { channel } : { re: thread },
+        input
+      );
+      sent = true;
+      merged = reconcileMessage(cache, message);
+    }
     if (thread === undefined || !merged) {
       // A root and its ordering come from the server, including filtered pages.
       const key =
         thread === undefined
           ? ["board", "channel", channel]
           : ["board", "thread", thread];
-      await cache.invalidateQueries({ queryKey: key });
+      await cache.invalidateQueries({ queryKey: key }, { throwOnError: true });
     }
     discard(cache, post);
   } catch (error) {
@@ -102,7 +108,7 @@ export const sendText = async (
     cache.setQueryData<Pending[]>(target, (rows) =>
       rows?.map((row) =>
         row.input.id === input.id
-          ? { channel, thread, input, error: detail }
+          ? { channel, thread, input, error: detail, ...(sent && { sent }) }
           : row
       )
     );

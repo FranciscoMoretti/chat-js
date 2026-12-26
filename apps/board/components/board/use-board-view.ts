@@ -61,10 +61,14 @@ export const useBoardTasks = (
   board: BoardClient,
   state: string,
   enabled = true,
-  filters: Filters = {}
+  filters: Filters = {},
+  refreshReady = false
 ) =>
   useInfiniteQuery({
     queryKey: [...queryRoot, "tasks", state, filters],
+    // An unloaded claim can expire without a feed event.
+    refetchInterval:
+      refreshReady && state === "ready" && !board.preview ? 30_000 : false,
     queryFn: async ({ pageParam, signal }) =>
       await board.tasks(state, pageParam, signal, filters),
     initialPageParam: "",
@@ -151,13 +155,14 @@ export const useBoardView = (
     initialPageParam: null,
     getNextPageParam: (page) => page.older,
   });
+  const open = useBoardTasks(board, "open");
   const tasks = useBoardTasks(
     board,
     location.state ?? "open",
     view === "tasks",
-    { owner, for: assignee, label, channel }
+    { owner, for: assignee, label, channel },
+    open.hasNextPage
   );
-  const open = useBoardTasks(board, "open");
   const inbox = useInbox(board, location.show);
   const schedules = usePersonalSchedules(board, me.data?.actor);
   const entries = () => {
