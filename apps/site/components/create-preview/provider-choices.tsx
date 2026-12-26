@@ -109,8 +109,10 @@ export const ProviderChoices = ({
       choice.value !== "fs" ||
       hostingTarget === "self-hosted"
   );
+  const isExternalGateway = (choice: (typeof choices)[number]) =>
+    kind === "gateway" && choice.source !== undefined;
   const selectedDescription = choices.find(
-    (choice) => choice.value === value
+    (choice) => choice.value === value && !isExternalGateway(choice)
   )?.hint;
   // A compact starting set is presentation only; every catalog provider remains selectable.
   const hasMore =
@@ -152,7 +154,11 @@ export const ProviderChoices = ({
             id={`${kind}-${choice.value}`}
             value={choice.value}
             title={choice.label}
-            caption={choice.source ?? providerCaptions[choice.value] ?? title}
+            caption={
+              isExternalGateway(choice)
+                ? choice.hint.trim() || "External gateway"
+                : (choice.source ?? providerCaptions[choice.value] ?? title)
+            }
             icon={
               choice.icon ??
               (kind === "storage"
@@ -254,7 +260,7 @@ export const StorageOptions = () => {
 };
 
 export const ModelGateway = () => (
-  <div id="agent-gateway" className="mb-5">
+  <div id="agent-gateway" className="mb-5 wrap-anywhere">
     <h3 className="mb-3 text-sm font-medium">{createCatalog.gateway.label}</h3>
     <ProviderChoices kind="gateway" title={createCatalog.gateway.label} />
   </div>

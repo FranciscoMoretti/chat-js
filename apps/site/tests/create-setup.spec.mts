@@ -724,36 +724,48 @@ test("External providers retain their addresses through sharing, export and remo
   const gateway = url.replace("registry.json", "openai-gateway.json");
   const sandbox = url.replace("registry.json", "docker-sandbox.json");
   const model = "studio-chat";
-  const items = [
-    {
-      address: gateway,
-      name: "openai-gateway",
-      title: "Studio Gateway",
-      definition: {
-        contractVersion: 1,
-        id: "openai",
-        kind: "gateway",
-        capabilities: { image: false, video: false },
-        envRequirements: [{ options: [["STUDIO_API_KEY"]] }],
-        optionalEnv: [],
-        defaults: {
-          curatedDefaults: [model],
-          disabledModels: [],
-          providerOrder: [],
-          roles: { fast: model, balanced: model, smart: model },
-          workflows: {
-            chat: model,
-            title: model,
-            pdf: model,
-            chatImageCompatible: model,
-          },
+  const description = "Route chat requests through your Studio account.";
+  const studioGateway = {
+    address: gateway,
+    name: "openai-gateway",
+    title: "Studio Gateway",
+    description,
+    definition: {
+      contractVersion: 1,
+      id: "openai",
+      kind: "gateway",
+      capabilities: { image: false, video: false },
+      envRequirements: [{ options: [["STUDIO_API_KEY"]] }],
+      optionalEnv: [],
+      defaults: {
+        curatedDefaults: [model],
+        disabledModels: [],
+        providerOrder: [],
+        roles: { fast: model, balanced: model, smart: model },
+        workflows: {
+          chat: model,
+          title: model,
+          pdf: model,
+          chatImageCompatible: model,
         },
       },
+    },
+  };
+  const items = [
+    studioGateway,
+    {
+      ...studioGateway,
+      address: url.replace("registry.json", "backup-gateway.json"),
+      name: "backup-gateway",
+      title: "Backup Gateway",
+      description: "   ",
+      definition: { ...studioGateway.definition, id: "backup" },
     },
     {
       address: sandbox,
       name: "docker-sandbox",
       title: "Studio Sandbox",
+      description: "External provider",
       definition: {
         contractVersion: 1,
         id: "docker",
@@ -769,7 +781,6 @@ test("External providers retain their addresses through sharing, export and remo
   ].map((item) => ({
     ...item,
     source: "Studio",
-    description: "External provider",
     dependencies: [],
   }));
   await page.route("**/api/eve-catalog", async (route) => {
@@ -780,7 +791,7 @@ test("External providers retain their addresses through sharing, export and remo
       json: {
         title: "Studio",
         chatjs: items,
-        listed: [gateway, sandbox],
+        listed: items.map((item) => item.address),
         eve: [],
         skipped: 0,
       },
@@ -820,8 +831,16 @@ test("External providers retain their addresses through sharing, export and remo
   await expect(dialog).toBeHidden();
   await page.keyboard.press("Escape");
   const external = page.getByRole("radio", { name: "Studio Gateway" });
+  const tile = page.locator("label").filter({ has: external });
+  await expect(tile).toContainText(description);
+  await expect(tile).not.toContainText("studio.example");
+  const backup = page.getByRole("radio", { name: "Backup Gateway" });
+  await expect(page.locator("label").filter({ has: backup })).toContainText(
+    "External gateway"
+  );
   await external.check();
   await expect(external).toBeChecked();
+  await expect(page.getByText(description, { exact: true })).toHaveCount(1);
   await uiVerify.snapshot("External model gateway in Agent");
   await expect
     .poll(
