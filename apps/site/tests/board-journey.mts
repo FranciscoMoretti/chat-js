@@ -130,13 +130,33 @@ export const exerciseBoard = async (
   await expect(complete).toBeEnabled();
   await thread.getByRole("button", { name: "Close thread" }).click();
   await openTask.click();
+  await expect(complete).toBeEnabled();
+  const warnsOnLeave = async () =>
+    await page.evaluate(
+      () =>
+        !window.dispatchEvent(new Event("beforeunload", { cancelable: true }))
+    );
   if (installed) {
-    await page.reload();
+    expect(await warnsOnLeave()).toBe(true);
+    const other = await page.context().newPage();
+    try {
+      await other.goto(page.url());
+      await expect(
+        other.getByText(/Only the original tab can manage this claim/u)
+      ).toBeVisible(afterReload);
+      await expect(
+        other.getByRole("button", { name: "Complete", exact: true })
+      ).toHaveCount(0);
+    } finally {
+      await other.close();
+    }
   }
-  await expect(complete).toBeEnabled(installed ? afterReload : undefined);
   await thread.getByLabel("Task result").fill("Checked on desktop and mobile");
   await complete.click();
   await expect(thread.getByText("Checked on desktop and mobile")).toBeVisible();
+  if (installed) {
+    expect(await warnsOnLeave()).toBe(false);
+  }
   await expect(
     thread.getByRole("article").getByText("completed", { exact: true })
   ).toBeVisible();

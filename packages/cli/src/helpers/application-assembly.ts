@@ -21,7 +21,7 @@ interface Stage {
   selection: InstallationSelection;
   recipe?: AgentRecipe;
 }
-type WebConfiguration = Stage & {
+export type WebConfiguration = Stage & {
   app: string;
   agent: string;
   gateway: string;

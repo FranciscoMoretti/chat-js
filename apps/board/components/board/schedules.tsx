@@ -2,8 +2,13 @@
 
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import type { BoardClient } from "./client";
-import { queryRoot, usePersonalSchedules } from "./use-board-view";
+import type { BoardClient } from "../../lib/board/client/transport";
+import { readableMentions } from "../../lib/workspace/mentions";
+import {
+  queryRoot,
+  useBoardMembers,
+  usePersonalSchedules,
+} from "./use-board-view";
 
 interface ScheduleProps {
   board: BoardClient;
@@ -18,6 +23,7 @@ export const BoardSchedules = ({
   thread,
   onChanged,
 }: ScheduleProps) => {
+  const members = useBoardMembers(board);
   const me = useQuery({
     queryKey: [...queryRoot, "me"],
     queryFn: async ({ signal }) => await board.me(signal),
@@ -42,13 +48,16 @@ export const BoardSchedules = ({
       {schedules.map((item) => (
         <div key={item.id} className="mt-2 flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <p className="truncate">{item.text || item.attachments[0]?.name}</p>
+            <p className="truncate">
+              {readableMentions(item.text, members) ||
+                item.attachments[0]?.name}
+            </p>
             <p className="text-muted-foreground">
               {item.next?.slice(0, 16).replace("T", " ")} UTC
             </p>
           </div>
           <Button
-            aria-label={`Cancel scheduled message ${item.text}`}
+            aria-label={`Cancel scheduled message ${readableMentions(item.text, members)}`}
             size="sm"
             variant="outline"
             disabled={cancel.isPending}
@@ -80,6 +89,7 @@ export const ScheduleList = ({
   onChanged: () => void;
   toggle: () => void;
 }) => {
+  const members = useBoardMembers(board);
   const items = usePersonalSchedules(board, actor, all);
   const cancel = useMutation({
     mutationFn: async (id: string) => await board.cancelSchedule(id),
@@ -110,7 +120,8 @@ export const ScheduleList = ({
             }}
           >
             <span className="block truncate font-medium">
-              {item.text || item.attachments[0]?.name}
+              {readableMentions(item.text, members) ||
+                item.attachments[0]?.name}
             </span>
             <span className="text-muted-foreground text-xs">
               #{item.channel} · {item.state}{" "}

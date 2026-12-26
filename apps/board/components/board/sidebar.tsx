@@ -5,7 +5,7 @@ import type { WorkspaceChannel } from "../../lib/workspace/channel";
 import { useState } from "react";
 import type { ComponentProps } from "react";
 import { ChannelMenuItems } from "./channel-details";
-import type { BoardClient } from "./client";
+import type { BoardClient } from "../../lib/board/client/transport";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -37,7 +37,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
-import type { BoardLocation } from "./location";
+import type { BoardLocation } from "../../lib/board/client/location";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 import type { WorkspaceMenu } from "./workspace-switcher";
 import { ChannelGlyph } from "./channel-glyph";

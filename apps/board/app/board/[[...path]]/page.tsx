@@ -1,6 +1,6 @@
 import { config } from "@/lib/config";
 import { Suspense } from "react";
-import { boardLocation } from "@/components/board/location";
+import { boardLocation } from "@/lib/board/client/location";
 import { directUploads } from "@/lib/board-storage";
 import { redirect } from "next/navigation";
 import { pageWorkspace } from "@/lib/workspace/page";

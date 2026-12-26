@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/command";
 import { channelLabel } from "../../lib/workspace/channel";
 import type { WorkspaceChannel } from "../../lib/workspace/channel";
-import type { BoardLocation, Navigate } from "./location";
+import type { BoardLocation, Navigate } from "../../lib/board/client/location";
 
 export const destinations = (
   channels: WorkspaceChannel[]

@@ -16,6 +16,8 @@ export interface Workspace {
   name: string;
   image: string | null;
   role: "owner" | "member";
+  // Display labels for historical authors, never addressable accounts.
+  authorLabels?: readonly { profile: string; name: string }[];
   capabilities: ReturnType<typeof workspaceCapabilities>;
 }
 

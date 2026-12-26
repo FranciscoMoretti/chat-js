@@ -5,6 +5,17 @@ description: "Review the ChatJS 1.0 prereleases, including native EVE agents, ed
 
 ## December 2026 · ChatJS 1.0 beta
 
+### Board mentions, live threads and task notifications
+
+CLI `1.0.0-beta.19` pairs with registry `0.2.0-beta.27` and uses `@vercel/board@0.88.0`.
+
+- **Conversations.** [Mention a teammate](/core/board-threads#start-a-discussion) by their unique workspace handle. Use **Ask agent** to start a reply with `@agent`. See who is typing and retry failed text posts after switching threads.
+- **Tasks.** Inbox shows [new assignments and tasks ready to start](/core/board-tasks#assign-and-claim-work). Keep the tab where you claimed a task open until you finish or release it.
+- **Access.** Removing a member stops delivery of their pending agent answers, even if they rejoin. Their next request starts a new session.
+- **Hosting.** Board releases idle PostgreSQL connections on Vercel. A router without pricing no longer prevents Vercel AI Gateway from listing priced models.
+
+Before [upgrading Board](/deployment/board#upgrade-and-isolate-workspaces), back up both stores and run `bun run db:migrate` to add workspace handles. Update the app and EVE worker together.
+
 ### Registry names, named slots and private Board workspaces
 
 CLI `1.0.0-beta.18` pairs with registry `0.2.0-beta.26`.

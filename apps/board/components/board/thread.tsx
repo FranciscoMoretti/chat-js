@@ -1,10 +1,10 @@
 "use client";
 
 import { startTransition, useState, useRef, useLayoutEffect } from "react";
-import type { BoardLocation, Navigate } from "./location";
+import type { BoardLocation, Navigate } from "../../lib/board/client/location";
 import { Reader, Follow } from "./inbox";
 import { TaskOptions } from "./task-options";
-import type { TaskFields, BoardClient } from "./client";
+import type { TaskFields, BoardClient } from "../../lib/board/client/transport";
 import { toast } from "sonner";
 import { ChevronLeft, Copy } from "@/components/app-icons";
 import type { ReactNode } from "react";
@@ -12,6 +12,9 @@ import type { Me, MessageView } from "@vercel/board";
 import type { Access } from "@vercel/board/access";
 import { Button } from "@/components/ui/button";
 import { ThreadReplies, ThreadTitle } from "./thread-replies";
+import { currentMessage } from "../../lib/board/client/leases";
+import { useClaimClock } from "./use-claim-clock";
+import { ThreadTyping } from "./typing";
 import { BoardAgentRun } from "./agent-run";
 import { BoardComposer } from "./composer";
 import { BoardMessage, MakeTaskButton } from "./message";
@@ -217,7 +220,7 @@ const ThreadHeader = ({
           <h2 className="truncate text-sm font-semibold">
             {root?.task ? "Task" : "Thread"} · #{channel.split("/").at(-1)}
           </h2>
-          {root && <ThreadTitle root={root} preview={board.preview} />}
+          {root && <ThreadTitle root={root} board={board} />}
         </div>
         {root && (
           <Follow
@@ -337,11 +340,13 @@ export const BoardThread = ({
   onClose: () => void;
 }) => {
   const thread = useBoardThread(board, id);
-  const { message: root, cursor, replies: posts = [] } = thread.data ?? {};
+  const { message, cursor, replies: posts = [] } = thread.data ?? {};
+  const clock = useClaimClock(message ? [message] : [], board.preview);
+  const root = message && currentMessage(message, clock);
   const channel = root?.channel ?? "";
   const canPost = access?.can("post", channel) === true;
   const canReact = access?.can("react", channel) === true;
-  const replies = posts.filter((message) => !message.deleted);
+  const replies = posts.filter((reply) => !reply.deleted);
   const { panel, unavailable } = useThreadFocus(location, id, root, replies);
   return (
     <ThreadPane>
@@ -413,9 +418,19 @@ export const BoardThread = ({
       </div>
       {root && (
         <>
+          {me && !board.preview && !root.deleted && (
+            <ThreadTyping
+              key={root.id}
+              board={board}
+              channel={root.channel}
+              thread={root.id}
+              actor={me.actor}
+            />
+          )}
           <BoardAgentRun
             root={root}
             replies={replies}
+            privateAgent={board.capabilities.personal}
             preview={board.preview}
           />
           <BoardComposer

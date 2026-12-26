@@ -1,12 +1,15 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { PendingPosts } from "./pending-posts";
+import { sendText } from "../../lib/board/client/outbox";
 import { TaskOptions } from "./task-options";
-import { parseLabels } from "./labels";
+import { parseLabels } from "../../lib/board/client/labels";
 import { selectStyle } from "./filters";
 import { BoardSchedules } from "./schedules";
 import { startTransition, useRef } from "react";
 import { Clock, ListTodo } from "@/components/app-icons";
-import { expandMentions } from "../../lib/workspace/mentions";
+import { bindHandles } from "../../lib/workspace/mentions";
 import { useBoardMentions } from "./mentions";
 import {
   BoardAttachmentControls,
@@ -16,8 +19,8 @@ import { useBoardDraft } from "./drafts";
 import { Composer } from "@/components/composer/composer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { boardFileCount } from "./client";
-import type { BoardClient } from "./client";
+import { boardFileCount } from "../../lib/board/client/transport";
+import type { BoardClient } from "../../lib/board/client/transport";
 import { DraftBoardAttachment } from "./attachments";
 
 const ComposerStatus = ({
@@ -273,6 +276,7 @@ export const useComposition = ({
   thread,
   readOnly,
   onSent,
+  onQueued,
   state,
   queue = false,
 }: {
@@ -281,9 +285,11 @@ export const useComposition = ({
   thread?: string;
   readOnly: boolean;
   onSent: () => void;
+  onQueued?: () => void;
   state: ReturnType<typeof useBoardDraft>;
   queue?: boolean;
 }) => {
+  const cache = useQueryClient();
   const { draft, edit, update } = state;
   const { files, busy, scheduling, sendAt, boardOnly } = draft;
   const task = queue || draft.task;
@@ -341,7 +347,7 @@ export const useComposition = ({
       const destination = thread === undefined ? { channel } : { re: thread };
       const input = {
         id,
-        text: expandMentions(body, draft.mentions),
+        text: bindHandles(body, draft.mentions),
         attachments,
         noSync: boardOnly,
         labels,
@@ -354,6 +360,12 @@ export const useComposition = ({
         });
       } else if (task) {
         await board.createTask(destination, input, draft.fields);
+      } else if (!board.preview && files.length === 0) {
+        void sendText(cache, board, { channel, thread, input });
+        onQueued?.();
+        update();
+        sending.current = false;
+        return;
       } else {
         await board.post(destination, input);
       }
@@ -425,7 +437,7 @@ export const useComposition = ({
           edit={edit}
           task={task}
           canToggle={thread === undefined}
-          canSchedule={board.canSchedule}
+          canSchedule={board.capabilities.scheduling}
         />
       )}
       <BoardDeliveryControls
@@ -458,6 +470,7 @@ export const BoardComposer = ({
   thread,
   readOnly,
   onSent,
+  onQueued,
 }: {
   board: BoardClient;
   channel: string;
@@ -465,14 +478,26 @@ export const BoardComposer = ({
   thread?: string;
   readOnly: boolean;
   onSent: () => void;
+  onQueued?: () => void;
 }) => {
+  const lastTyping = useRef<{ thread: string; at: number } | null>(null);
   const state = useBoardDraft(channel, thread);
   const { draft } = state;
   const { files, busy, scheduling, sendAt } = draft;
   const placeholder =
-    channelName === undefined ? "Reply to thread…" : `Message #${channelName}…`;
+    channelName === undefined
+      ? "Reply or mention @agent…"
+      : `Message #${channelName} or mention @agent…`;
   const { target, mentions, options, send, attachments, tools } =
-    useComposition({ board, channel, thread, readOnly, onSent, state });
+    useComposition({
+      board,
+      channel,
+      thread,
+      readOnly,
+      onSent,
+      onQueued,
+      state,
+    });
   return (
     <div
       ref={target}
@@ -492,6 +517,14 @@ export const BoardComposer = ({
           onChanged={onSent}
         />
       )}
+      {!board.preview && (
+        <PendingPosts
+          board={board}
+          channel={channel}
+          thread={thread}
+          readOnly={readOnly}
+        />
+      )}
       {mentions.menu}
       {options}
       <Composer
@@ -500,7 +533,29 @@ export const BoardComposer = ({
         draft={draft.text}
         editorRef={mentions.editor}
         onEditorKeyDown={mentions.handleEditorKeyDown}
-        onDraftChange={mentions.handleDraftChange}
+        onDraftChange={(text) => {
+          mentions.handleDraftChange(text);
+          if (
+            thread === undefined ||
+            readOnly ||
+            board.preview ||
+            scheduling ||
+            !text.trim()
+          ) {
+            return;
+          }
+          const now = Date.now();
+          if (
+            lastTyping.current?.thread === thread &&
+            now - lastTyping.current.at < 3000
+          ) {
+            return;
+          }
+          lastTyping.current = { thread, at: now };
+          void board.typing(thread).catch(() => {
+            // Ephemeral presence must never interrupt a reply.
+          });
+        }}
         onSubmit={() => {
           startTransition(send);
         }}

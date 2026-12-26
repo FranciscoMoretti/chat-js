@@ -2,8 +2,10 @@ import { workerClient } from "../../lib/board/board-client";
 import { agentBoard } from "./vb-tool";
 import { createHash } from "node:crypto";
 
+import type { Destination } from "../../lib/workspace/destination";
+
 export interface BoardAnswer {
-  destination?: { workspace: string; userId: string };
+  destination?: Destination;
   sessionId: string;
   turnId: string;
   thread: string;
@@ -67,7 +69,7 @@ export const writeAnswer = async (answer: BoardAnswer) => {
   const { destination } = answer;
   if (destination) {
     // Private workspace delivery requires a database. Service delivery does not.
-    const { workspaceReply } = await import("../../lib/workspace/agent");
+    const { workspaceReply } = await import("../../lib/workspace/destination");
     await publishBoardText({ ...answer, reply: workspaceReply(destination) });
     return;
   }

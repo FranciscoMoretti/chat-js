@@ -4,7 +4,8 @@ import { agentProfile } from "@/lib/local-board";
 import { boardPrincipal } from "./board";
 import { getDb } from "@/lib/db/client";
 import { user } from "@/lib/db/auth-schema";
-import { boardAccounts } from "@/lib/account-schema";
+import { reserveHandles } from "./claim-handles";
+import { boardAccounts, boardHandles } from "@/lib/account-schema";
 import { legacyEmails } from "./settings";
 import { member as membership } from "./schema";
 import type { BoardAccess } from "./access";
@@ -26,10 +27,19 @@ export const workspaceDirectory = async (
     .select({
       email: user.email,
       name: user.name,
-      handle: boardAccounts.handle,
+      id: user.id,
+      profile: boardAccounts.handle,
+      handle: boardHandles.handle,
     })
     .from(boardAccounts)
     .innerJoin(user, eq(user.id, boardAccounts.userId))
+    .leftJoin(
+      boardHandles,
+      and(
+        eq(boardHandles.workspace, member.workspace.id),
+        eq(boardHandles.userId, user.id)
+      )
+    )
     .where(
       and(
         eq(user.emailVerified, true),
@@ -45,6 +55,14 @@ export const workspaceDirectory = async (
       )
     )
     .orderBy(user.name, boardAccounts.handle);
+  const admitted = people.filter(({ email }) =>
+    appAccess.allows({ email, emailVerified: true })
+  );
+  // Upgrade existing directories before showing any names for the first time.
+  const handles = await reserveHandles(
+    member.workspace.id,
+    admitted.filter((person) => person.handle === null)
+  );
   return [
     {
       actor: `${principal}+${agentProfile}`,
@@ -52,13 +70,17 @@ export const workspaceDirectory = async (
       handle: agentProfile,
       kind: "agent",
     },
-    ...people
-      .filter(({ email }) => appAccess.allows({ email, emailVerified: true }))
-      .map(({ name, handle }) => ({
+    ...admitted.map(({ id, name, profile, handle }) => {
+      const claimed = handle ?? handles.get(id);
+      if (claimed === undefined) {
+        throw new Error("Board handle missing.");
+      }
+      return {
         name,
-        handle,
+        handle: claimed,
         kind: "person" as const,
-        actor: `${principal}+${handle}`,
-      })),
+        actor: `${principal}+${profile}`,
+      };
+    }),
   ];
 };

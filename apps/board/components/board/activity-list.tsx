@@ -6,8 +6,8 @@ import { MessageSquare } from "@/components/app-icons";
 import { readableMentions } from "../../lib/workspace/mentions";
 import { authorName } from "../../lib/workspace/member";
 import { useBoardMembers } from "./use-board-view";
-import type { BoardLocation } from "./location";
-import type { BoardClient } from "./client";
+import type { BoardLocation } from "../../lib/board/client/location";
+import type { BoardClient } from "../../lib/board/client/transport";
 import { ReplyMatch } from "./filters";
 
 const activityTime = new Intl.DateTimeFormat("en", {
@@ -37,7 +37,7 @@ export const ActivityList = ({
       {items.map((summary) => {
         const { message, last, replies } = summary;
         const post = last ?? message;
-        const name = authorName(post, members);
+        const name = authorName(post, members, board.authorLabels);
         const subject = readableMentions(
           message.text.split("\n")[0].replaceAll("**", ""),
           members

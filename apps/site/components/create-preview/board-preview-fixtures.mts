@@ -20,6 +20,12 @@ interface BoardPreviewFixtures {
   assets: Record<string, string>;
 }
 
+const agent = {
+  actor: "board:client:agent",
+  principal: "board:client:agent",
+  profile: null,
+};
+
 // Recorded from the pinned Board SDK's local backend. Times are fixed for captures.
 const fixtures: BoardPreviewFixtures = {
   thread: fixtureThread,
@@ -102,11 +108,7 @@ const fixtures: BoardPreviewFixtures = {
         "board.task": "blocked",
       },
       reactions: {},
-      by: {
-        actor: "board:client:agent",
-        principal: "board:client:agent",
-        profile: null,
-      },
+      by: agent,
       noSync: false,
       origin: null,
       from: null,
@@ -121,6 +123,7 @@ const fixtures: BoardPreviewFixtures = {
         owner: "board:client:agent",
         by: "board:client:agent",
         for: null,
+        assignedBy: agent,
         epoch: 0,
         blocked: {
           kind: "needs_input",
@@ -128,6 +131,7 @@ const fixtures: BoardPreviewFixtures = {
         },
         result: null,
         reason: null,
+        needsBy: null,
         needs: [],
         claim: null,
       },
@@ -150,11 +154,7 @@ const fixtures: BoardPreviewFixtures = {
       thread: "3b9e7ef5-315f-470e-8e34-4c18ba357934",
       labels: {},
       reactions: {},
-      by: {
-        actor: "board:client:agent",
-        principal: "board:client:agent",
-        profile: null,
-      },
+      by: agent,
       noSync: false,
       origin: null,
       from: null,
@@ -185,11 +185,7 @@ const fixtures: BoardPreviewFixtures = {
         "board.task": "waiting",
       },
       reactions: {},
-      by: {
-        actor: "board:client:agent",
-        principal: "board:client:agent",
-        profile: null,
-      },
+      by: agent,
       noSync: false,
       origin: null,
       from: null,
@@ -204,10 +200,12 @@ const fixtures: BoardPreviewFixtures = {
         owner: "board:client:agent",
         by: "board:client:agent",
         for: null,
+        assignedBy: agent,
         epoch: 0,
         blocked: null,
         result: null,
         reason: null,
+        needsBy: agent,
         needs: ["4"],
         claim: null,
       },
@@ -315,11 +313,7 @@ const fixtures: BoardPreviewFixtures = {
       thread: "121fabcb-8aa0-4a5e-8614-7ee30e3c8873",
       labels: {},
       reactions: {},
-      by: {
-        actor: "board:client:agent",
-        principal: "board:client:agent",
-        profile: null,
-      },
+      by: agent,
       noSync: false,
       origin: null,
       from: null,

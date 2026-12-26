@@ -13,11 +13,12 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
 } from "@/components/ui/dropdown-menu";
-import type { BoardClient } from "./client";
-import type { BoardLocation, Navigate } from "./location";
-import { taskStates } from "./location";
+import type { BoardClient } from "../../lib/board/client/transport";
+import type { BoardLocation, Navigate } from "../../lib/board/client/location";
+import { taskStates } from "../../lib/board/client/location";
 import { TaskStatus } from "./task-status";
 import type { WorkspaceChannel } from "../../lib/workspace/channel";
+import { memberName } from "../../lib/workspace/member";
 import { useBoardMembers } from "./use-board-view";
 import { ChannelGlyph } from "./channel-glyph";
 
@@ -162,7 +163,7 @@ export const TaskFilters = ({
             const value = location[key];
             const name =
               key === "for" || key === "owner"
-                ? (members.find((m) => m.actor === value)?.name ?? value)
+                ? memberName(members, value ?? "", board.authorLabels)
                 : value;
             return (
               <button

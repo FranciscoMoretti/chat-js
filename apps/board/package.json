@@ -13,7 +13,7 @@
     "setup": "bun run host:sync && tsx scripts/eve-setup.ts --validate && bun run db:migrate && tsx scripts/eve-setup.ts",
     "eve:build": "tsx scripts/build-eve.ts",
     "test:types": "(test -n \"$TURBO_HASH\" || bun run host:sync) && next typegen . && tsc --noEmit",
-    "test:unit": "(test -n \"$TURBO_HASH\" || bun run host:sync) && bun test ./tests"
+    "test:unit": "(test -n \"$TURBO_HASH\" || bun run host:sync) && bun test ./lib ./tests"
   },
   "dependencies": {
     "@agent-browser/eve": "0.43.0",
@@ -29,7 +29,7 @@
     "@t3-oss/env-nextjs": "^0.13.8",
     "@tanstack/react-query": "^5.104.1",
     "@vercel/blob": "2.8.0",
-    "@vercel/board": "0.67.0",
+    "@vercel/board": "0.88.0",
     "@vercel/connect": "2.9.2",
     "@vercel/functions": "3.7.5",
     "@vercel/oidc": "3.2.0",

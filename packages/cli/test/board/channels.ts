@@ -47,7 +47,7 @@ export const verifyChannels = async (owner: Page, member: Page) => {
     member.getByText("Writing and reviewing docs", { exact: true })
   ).toBeVisible();
   await expect(
-    member.getByPlaceholder(`Message #${channelTitle}…`)
+    member.getByPlaceholder(`Message #${channelTitle} or mention @agent…`)
   ).toBeVisible();
   await member.getByRole("button", { name: "Search Board" }).click();
   const filter = member

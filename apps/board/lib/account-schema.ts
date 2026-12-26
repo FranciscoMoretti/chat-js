@@ -3,6 +3,7 @@ import {
   pgSchema,
   pgTable,
   primaryKey,
+  uniqueIndex,
   serial,
   text,
   timestamp,
@@ -19,6 +20,26 @@ export const boardAccounts = pgTable("BoardAccount", {
     .references(() => user.id, { onDelete: "cascade" }),
   handle: text("handle").notNull().unique(),
 });
+
+// A public name is a durable reservation, never an access grant. It survives
+// removal and rejoining, including in the original email-based workspace.
+export const boardHandles = pgTable(
+  "BoardHandle",
+  {
+    workspace: text("workspace").notNull(),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    handle: text("handle").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspace, table.userId] }),
+    uniqueIndex("board_handle_workspace_name").on(
+      table.workspace,
+      table.handle
+    ),
+  ]
+);
 
 export const boardWakeReceipt = pgTable(
   "BoardWakeReceipt",

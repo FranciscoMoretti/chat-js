@@ -1,11 +1,8 @@
-import { workspaceCapabilities } from "../../lib/workspace/policy";
-import { workspaceUrl } from "../../lib/workspace/url";
-import { matchesLabel } from "./labels";
-import type {
-  ChannelChange,
-  WorkspaceChannel,
-} from "../../lib/workspace/channel";
-import type { BoardMember } from "../../lib/workspace/member";
+import { legacyId, workspaceCapabilities } from "../../workspace/policy";
+import { workspaceUrl } from "../../workspace/url";
+import type { ChannelChange, WorkspaceChannel } from "../../workspace/channel";
+import type { Workspace } from "../../workspace/policy";
+import type { BoardMember } from "../../workspace/member";
 import { z } from "zod";
 import type {
   Attachment,
@@ -18,7 +15,7 @@ import type {
   TasksPage,
   ThreadsPage,
   ThreadView,
-  ThreadSummaryView,
+  TypingPage,
   UploadTicket,
 } from "@vercel/board";
 
@@ -32,19 +29,10 @@ export const boardTaskPageSize = 100;
 const inlineLimit = 4 * 1024 * 1024;
 const jsonHeaders = { "content-type": "application/json" };
 const boardError = z.object({ error: z.object({ message: z.string() }) });
-const taskClaimSchema = z.object({ epoch: z.number(), token: z.string() });
-type TaskClaim = z.infer<typeof taskClaimSchema>;
-const taskClaimKey = (id: string, actor: string) => {
-  const key = `chatjs:board-claim:${actor}:${id}`;
-  const workspace =
-    typeof window === "undefined"
-      ? null
-      : new URLSearchParams(window.location.search).get("workspace");
-  return workspace === null || !workspaceCapabilities(workspace).personal
-    ? key
-    : `${key}:${workspace}`;
-};
-
+interface TaskClaim {
+  epoch: number;
+  token: string;
+}
 type WorkspacePage = Omit<ChannelsPage, "channels"> & {
   channels: WorkspaceChannel[];
 };
@@ -80,7 +68,7 @@ interface ReadOptions extends Filters {
   limit?: number;
   text?: string;
 }
-interface MessageInput {
+export interface MessageInput {
   text: string;
   id: string;
   attachments: string[];
@@ -102,50 +90,28 @@ export const makeBoardClient = ({
     : window.location.origin,
   request = fetch,
   directUploads = request !== fetch,
-  canSchedule = true,
+  capabilities = workspaceCapabilities(legacyId),
+  authorLabels,
   fileUrl,
 }: {
   origin?: string;
   directUploads?: boolean;
-  canSchedule?: boolean;
+  capabilities?: Workspace["capabilities"];
+  authorLabels?: Workspace["authorLabels"];
   request?: (request: Request) => Promise<Response>;
   fileUrl?: (id: string) => string | undefined;
 }) => {
   const fileLimit = directUploads ? directLimit : inlineLimit;
-  const taskClaims = new Map<string, TaskClaim>();
+  // One client per mounted Board. A claim credential lives only in this tab.
+  const taskClaims = new Map<
+    string,
+    { proof: TaskClaim; expires: number; actor: string }
+  >();
   const taskClaim = (id: string, actor: string) => {
-    const key = taskClaimKey(id, actor);
-    const cached = taskClaims.get(key);
-    if (cached !== undefined || request !== fetch) {
-      return cached;
-    }
-    try {
-      const value = sessionStorage.getItem(key);
-      return value === null
-        ? undefined
-        : taskClaimSchema.safeParse(JSON.parse(value)).data;
-    } catch {
-      return cached;
-    }
-  };
-  const rememberClaim = (id: string, actor: string, claim?: TaskClaim) => {
-    const key = taskClaimKey(id, actor);
-    if (claim === undefined) {
-      taskClaims.delete(key);
-    } else {
-      taskClaims.set(key, claim);
-    }
-    if (request === fetch) {
-      try {
-        if (claim === undefined) {
-          sessionStorage.removeItem(key);
-        } else {
-          sessionStorage.setItem(key, JSON.stringify(claim));
-        }
-      } catch {
-        // Storage can be disabled. Keep the claim for the current Board mount.
-      }
-    }
+    const claim = taskClaims.get(id);
+    return claim?.actor === actor && claim.expires > Date.now()
+      ? claim.proof
+      : undefined;
   };
   const call = async <T>(
     path: string,
@@ -191,33 +157,19 @@ export const makeBoardClient = ({
     });
   const thread = async (id: string, signal: AbortSignal) =>
     await call<ThreadView>(`/messages/${encodeURIComponent(id)}`, { signal });
-  // A thread search may only return the root and newest reply. Resolve older
-  // matches on demand. Never infer a reply target from a root-only result.
-  const findReply = async (
-    { message, replies, last }: ThreadSummaryView,
-    filters: Filters,
-    signal: AbortSignal
-  ) => {
-    const matches = (post: MessageView) =>
-      !post.deleted &&
-      (filters.text === undefined ||
-        post.text.toLowerCase().includes(filters.text.toLowerCase())) &&
-      (filters.from === undefined || post.by.actor === filters.from) &&
-      (filters.label === undefined ||
-        matchesLabel(filters.label, post.labels, message.labels));
-    if (!replies || matches(message)) {
-      return null;
-    }
-    if (last && matches(last)) {
-      return last;
-    }
-    const detail = await thread(message.id, signal);
-    return detail.replies.findLast(matches) ?? null;
-  };
   return {
     request,
     preview: request !== fetch,
-    canSchedule,
+    typing: async (threadId: string) =>
+      await write(`/messages/${encodeURIComponent(threadId)}/typing`, {}),
+    listTyping: async (channel: string, signal: AbortSignal, after?: string) =>
+      await call<TypingPage>(
+        "/typing",
+        { signal },
+        after === undefined ? { channel } : { channel, after }
+      ),
+    capabilities,
+    authorLabels,
     inbox: async (before: string, signal: AbortSignal, show = "all") =>
       await call<InboxPage>(
         "/me/inbox",
@@ -307,7 +259,6 @@ export const makeBoardClient = ({
         }
       ),
     thread,
-    findReply,
     tasks: async (
       state: string,
       after: string,
@@ -410,6 +361,14 @@ export const makeBoardClient = ({
     react: async (id: string, emoji: string, remove: boolean) =>
       await write(`/messages/${id}/reactions`, { emoji, remove }),
     taskClaim,
+    hasLiveClaims: () => {
+      for (const claim of taskClaims.values()) {
+        if (claim.expires > Date.now()) {
+          return true;
+        }
+      }
+      return false;
+    },
     taskAction: async (
       id: string,
       actor: string,
@@ -426,7 +385,16 @@ export const makeBoardClient = ({
         { ...fields, ...proof }
       );
       const claim = action === "renew" ? held : result.claim;
-      rememberClaim(id, actor, claim);
+      const lease = result.task.task?.claim;
+      if (claim && lease?.actor === actor) {
+        taskClaims.set(id, {
+          proof: claim,
+          expires: request === fetch ? Date.parse(lease.until) : Infinity,
+          actor,
+        });
+      } else {
+        taskClaims.delete(id);
+      }
     },
     attachmentUrl: (id: string) =>
       fileUrl?.(id) ??

@@ -1,6 +1,6 @@
 {
   "name": "@chat-js/registry",
-  "version": "0.2.0-beta.26",
+  "version": "0.2.0-beta.27",
   "private": false,
   "description": "ChatJS tool and gateway registry items",
   "keywords": [
@@ -81,7 +81,7 @@
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@vercel/blob": "2.4.0",
-    "@vercel/board": "0.67.0",
+    "@vercel/board": "0.88.0",
     "@vercel/oidc": "3.2.0",
     "ai": "7.0.172",
     "ajv": "8.18.0",

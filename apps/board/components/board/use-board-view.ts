@@ -2,16 +2,20 @@
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ThreadSummaryView } from "@vercel/board";
-import type { BoardLocation } from "./location";
-import { boardTaskPageSize } from "./client";
-import type { BoardClient, Filters } from "./client";
-import { channelPage, channelPageSize } from "./channel-page";
-import { activityPage } from "./activity-page";
-import type { ActivityCursor } from "./activity-page";
-import type { ChannelCursor } from "./channel-page";
+import type { BoardLocation } from "../../lib/board/client/location";
+import { boardTaskPageSize } from "../../lib/board/client/transport";
+import type { BoardClient, Filters } from "../../lib/board/client/transport";
+import {
+  channelPage,
+  channelPageSize,
+} from "../../lib/board/client/channel-page";
+import { currentMessage } from "../../lib/board/client/leases";
+import { useClaimClock } from "./use-claim-clock";
+import { activityPage } from "../../lib/board/client/activity-page";
+import type { ActivityCursor } from "../../lib/board/client/activity-page";
+import type { ChannelCursor } from "../../lib/board/client/channel-page";
 
 export const queryRoot = ["board"] as const;
-const pollMs = 15_000;
 
 const uniqueThreads = (summaries: ThreadSummaryView[]) => [
   ...new Map(
@@ -51,7 +55,6 @@ const useChannelThreads = (
     initialPageParam: null,
     getNextPageParam: (page) => page.older,
     enabled: enabled && channel !== undefined,
-    refetchInterval: pollMs,
   });
 
 export const useBoardTasks = (
@@ -70,7 +73,6 @@ export const useBoardTasks = (
         ? page.cursor
         : null,
     enabled,
-    refetchInterval: pollMs,
   });
 
 const useInbox = (board: BoardClient, show = "all") => {
@@ -80,7 +82,6 @@ const useInbox = (board: BoardClient, show = "all") => {
       await board.inbox(pageParam, signal, show),
     initialPageParam: "",
     getNextPageParam: (page) => page.older,
-    refetchInterval: pollMs,
   });
   return {
     unread: inbox.data?.pages[0]?.unread ?? 0,
@@ -100,11 +101,10 @@ export const usePersonalSchedules = (
 ) =>
   useQuery({
     queryKey: [...queryRoot, "personal", actor, all],
-    enabled: actor !== undefined,
+    enabled: actor !== undefined && board.capabilities.scheduling,
     queryFn: async ({ signal }) =>
       await board.personalSchedules(actor ?? "", all, signal),
-    staleTime: pollMs,
-    refetchInterval: pollMs,
+    staleTime: 15_000,
   });
 
 export const useBoardView = (
@@ -119,7 +119,6 @@ export const useBoardView = (
   const channelList = useQuery({
     queryKey: [...queryRoot, "channels"],
     queryFn: async ({ signal }) => await board.channels(signal),
-    refetchInterval: pollMs,
   });
   const channels = channelList.data ?? [];
   const { view, channel, owner, for: assignee, label, from, text } = location;
@@ -151,7 +150,6 @@ export const useBoardView = (
     enabled: view === "activity" && channelList.isSuccess,
     initialPageParam: null,
     getNextPageParam: (page) => page.older,
-    refetchInterval: pollMs,
   });
   const tasks = useBoardTasks(
     board,
@@ -162,6 +160,25 @@ export const useBoardView = (
   const open = useBoardTasks(board, "open");
   const inbox = useInbox(board, location.show);
   const schedules = usePersonalSchedules(board, me.data?.actor);
+  const entries = () => {
+    if (view === "tasks") {
+      return tasks.data?.pages.flatMap((page) => page.tasks);
+    }
+    if (view === "activity") {
+      return activity.data?.pages.flatMap((page) => page.threads.toReversed());
+    }
+    return threads.data?.pages.toReversed().flatMap((page) => page.threads);
+  };
+  const rows = uniqueThreads(entries() ?? []);
+  const clock = useClaimClock(
+    [
+      ...rows.map((row) => row.message),
+      ...(open.data?.pages.flatMap((page) =>
+        page.tasks.map((row) => row.message)
+      ) ?? []),
+    ],
+    board.preview
+  );
   const base = {
     me: me.data,
     channels,
@@ -191,19 +208,20 @@ export const useBoardView = (
     return { ...base, ...status(null, false) };
   }
   const list = { channel: threads, activity, tasks }[view];
-  const entries = () => {
-    if (view === "tasks") {
-      return tasks.data?.pages.flatMap((page) => page.tasks);
-    }
-    if (view === "activity") {
-      return activity.data?.pages.flatMap((page) => page.threads.toReversed());
-    }
-    return threads.data?.pages.toReversed().flatMap((page) => page.threads);
-  };
   return {
     ...base,
     ...status(list.error, list.isPending),
-    summaries: uniqueThreads(entries() ?? []),
+    summaries: rows
+      .map((row) => ({
+        ...row,
+        message: currentMessage(row.message, clock),
+      }))
+      .filter(
+        (row) =>
+          view !== "tasks" ||
+          location.state !== "claimed" ||
+          row.message.task?.state === "claimed"
+      ),
     more: list.hasNextPage
       ? { fetch: list.fetchNextPage, pending: list.isFetchingNextPage }
       : undefined,
@@ -214,7 +232,6 @@ export const useBoardThread = (board: BoardClient, id: string) =>
   useQuery({
     queryKey: [...queryRoot, "thread", id],
     queryFn: async ({ signal }) => await board.thread(id, signal),
-    refetchInterval: pollMs,
   });
 
 export const useBoardMembers = (board: BoardClient) => {

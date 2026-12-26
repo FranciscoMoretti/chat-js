@@ -1,3 +1,4 @@
+import { withEventDeadline } from "../board/event-backend";
 import { storeCache } from "./store-cache";
 import { board } from "@vercel/board";
 import { local } from "@vercel/board/backend-local";
@@ -160,7 +161,7 @@ const openStore = async (id: string) => {
     : await postgresBackend(name);
   const service = board({
     name,
-    backend,
+    backend: withEventDeadline(backend),
     basePath: "/api/board",
     url: new URL("/api/board", process.env.APP_URL).href,
     authenticate: ({ credential }) =>

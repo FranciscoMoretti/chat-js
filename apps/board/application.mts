@@ -1,14 +1,17 @@
-import { defineApplication } from "../../packages/registry/define-application";
+import {
+  defineApplication,
+  defineWebApplication,
+} from "../../packages/registry/define-application";
 
 const gateway = "lib/gateway.ts";
-const boardBackends = ["managed", "postgres"] as const;
-export const application = defineApplication((z) => ({
-  selection: z.strictObject({
-    kind: z.literal("board"),
-    backend: z.enum(boardBackends).default("managed"),
-  }),
+const skill = (id: string, title: string) => ({
+  id: `skill/${id}`,
+  title,
+  description: "Board workflow skill.",
+});
+const web = defineWebApplication("board", {
   label: "Board",
-  installer: "custom",
+  interactiveApproval: false,
   plugins: {
     capabilities: ["file-viewer-actions", "markdown", "desktop"],
     defaults: [
@@ -20,10 +23,18 @@ export const application = defineApplication((z) => ({
       "device-notifications",
     ],
   },
+});
+
+// Board ships versioned migrations and a selectable backend.
+export const application = defineApplication((z) => ({
+  ...web,
+  selection: web.selection.extend({
+    backend: z.enum(["managed", "postgres"]).default("managed"),
+  }),
+  installer: "custom",
   dependencies: ["database", "board"],
   infrastructure: {
-    database: true,
-    files: true,
+    ...web.infrastructure,
     sandbox: false,
     managedBackend: {
       name: "managed",
@@ -101,14 +112,10 @@ export const application = defineApplication((z) => ({
     channelNote:
       "Choose Slack here for direct EVE replies. Slack sync mirrors threads only from the original team workspace.",
   },
-  registryTools: false,
-  modelPicker: false,
   setup: [
     "Sign in with a verified email to open your private workspace.",
     "Generate separate BOARD_SECRET and BOARD_WORKER_SECRET values with openssl rand -hex 32.",
   ],
-  web: true,
-  template: "board-app",
   packages: [
     "@agent-browser/eve",
     "@ai-sdk/gateway",
@@ -126,7 +133,6 @@ export const application = defineApplication((z) => ({
     "mdast-util-from-markdown",
     "pg",
   ],
-  interactiveApproval: false,
   optional: [
     {
       // The UI demo recorder and the browser tools must share a named session.
@@ -152,57 +158,17 @@ export const application = defineApplication((z) => ({
       title: "OpenTelemetry",
       description: "Record agent turns and outgoing requests in Agent Runs.",
     },
-    {
-      id: "skill/add-service",
-      title: "Add Service",
-      description: "Board workflow skill.",
-    },
-    { id: "skill/board", title: "Board", description: "Board workflow skill." },
-    {
-      id: "skill/check-ins",
-      title: "Check Ins",
-      description: "Board workflow skill.",
-    },
-    {
-      id: "skill/feedback",
-      title: "Feedback",
-      description: "Board workflow skill.",
-    },
-    {
-      id: "skill/onboard-repo",
-      title: "Onboard Repo",
-      description: "Board workflow skill.",
-    },
-    {
-      id: "skill/open-pr",
-      title: "Open PR",
-      description: "Board workflow skill.",
-    },
-    {
-      id: "skill/pr-lifecycle",
-      title: "PR Lifecycle",
-      description: "Board workflow skill.",
-    },
-    {
-      id: "skill/reproduce-bug",
-      title: "Reproduce Bug",
-      description: "Board workflow skill.",
-    },
-    {
-      id: "skill/review-pr",
-      title: "Review PR",
-      description: "Board workflow skill.",
-    },
-    {
-      id: "skill/try-it",
-      title: "Try It",
-      description: "Board workflow skill.",
-    },
-    {
-      id: "skill/ui-demo",
-      title: "UI Demo",
-      description: "Board workflow skill.",
-    },
+    skill("add-service", "Add Service"),
+    skill("board", "Board"),
+    skill("check-ins", "Check Ins"),
+    skill("feedback", "Feedback"),
+    skill("onboard-repo", "Onboard Repo"),
+    skill("open-pr", "Open PR"),
+    skill("pr-lifecycle", "PR Lifecycle"),
+    skill("reproduce-bug", "Reproduce Bug"),
+    skill("review-pr", "Review PR"),
+    skill("try-it", "Try It"),
+    skill("ui-demo", "UI Demo"),
     {
       id: "integration/board-github",
       packages: ["@chat-adapter/github", "@vercel/connect"],
@@ -241,7 +207,7 @@ export const application = defineApplication((z) => ({
         reason:
           "Renew credentials for the authenticated Board thread before running EVE bash.",
       },
-      packages: ["@vercel/sandbox"],
+      packages: ["@vercel/sandbox", "just-bash"],
       requires: "integration/board-github",
       files: [
         "FACTORY.md",

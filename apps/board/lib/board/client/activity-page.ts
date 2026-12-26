@@ -1,6 +1,6 @@
 import type { ThreadSummaryView } from "@vercel/board";
-import type { BoardClient, Filters } from "./client";
-import { UnsupportedReadError } from "./client";
+import type { BoardClient, Filters } from "./transport";
+import { UnsupportedReadError } from "./transport";
 
 interface Stream {
   path: string;

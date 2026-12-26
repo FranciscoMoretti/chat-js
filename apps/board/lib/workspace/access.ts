@@ -72,6 +72,7 @@ export const authorizeBoard = async (
     }
     return current.user.id === member.user.id &&
       current.workspace.id === member.workspace.id &&
+      current.workspace.membershipId === member.workspace.membershipId &&
       current.role === member.role
       ? null
       : denied(403, "The signed-in account has changed.");

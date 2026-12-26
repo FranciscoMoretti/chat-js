@@ -16,7 +16,7 @@ import { channelLabel } from "../../lib/workspace/channel";
 import type { WorkspaceChannel } from "../../lib/workspace/channel";
 import { useBoardDraft } from "./drafts";
 import { useComposition } from "./composer";
-import type { BoardClient } from "./client";
+import type { BoardClient } from "../../lib/board/client/transport";
 import { TaskOptions } from "./task-options";
 
 interface Props {

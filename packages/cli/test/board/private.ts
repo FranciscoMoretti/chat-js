@@ -25,8 +25,10 @@ const gateway = model({
   script: (messages, tools) => {
     expect(tools).toHaveLength(0);
     expect(messages).toContain("private release");
+    expect(messages).not.toMatch(/m-fran-[a-f0-9]{16}/u);
+    expect(messages).toContain(calls === 0 ? "@fran-2" : "@fran");
     calls += 1;
-    return calls === 1 ? revokedAnswer : answer;
+    return calls === 1 ? revokedAnswer : `Hi @fran! ${answer}`;
   },
 });
 const output = path.resolve(
@@ -45,7 +47,8 @@ try {
           extraHTTPHeaders: { "Accept-Encoding": "identity" },
           viewport: { width: 1280, height: 820 },
         };
-        const owner = await browser.newPage(options);
+        const ownerContext = await browser.newContext(options);
+        const owner = await ownerContext.newPage();
         const teammate = await browser.newPage(options);
         for (const page of [owner, teammate]) {
           page.setDefaultTimeout(readyTimeout);
@@ -78,7 +81,7 @@ try {
           }
           const address =
             page === teammate ? "alex@example.test" : "fran@company.example";
-          await db`UPDATE "user" SET email=${address},name=${page === teammate ? "Alex" : "Fran"} WHERE email='dev@localhost'`;
+          await db`UPDATE "user" SET email=${address},name=${page === teammate ? "Frán" : "Fran"} WHERE email='dev@localhost'`;
           await Promise.all([page.goto("/board"), page.request.get("/board")]);
           await page.waitForURL((target) =>
             target.searchParams.has("workspace")
@@ -120,12 +123,49 @@ try {
         await expect(teammate.getByText(/We’re a fictional team/u)).toHaveCount(
           1
         );
+        await expect(
+          teammate.getByText("Maya · Demo", { exact: true }).first()
+        ).toBeVisible();
         await teammate.screenshot({
           animations: "disabled",
           style: "[data-sonner-toaster],time{visibility:hidden}",
           path: path.join(output, "demo.png"),
         });
         expect(first).not.toBe(second);
+        await teammate.goto(`/board/inbox?workspace=${first}`);
+        const news = teammate.getByRole("region", {
+          name: "Inbox",
+          exact: true,
+        });
+        const approval = news.getByRole("button", {
+          name: /Approve the welcome screen copy$/u,
+        });
+        const rollout = news.getByRole("button", {
+          name: /Enable the first 10%/u,
+        });
+        await expect(approval).toContainText("Assigned to you");
+        await approval.click();
+        const controls = teammate.getByRole("group", {
+          name: "Task",
+          exact: true,
+        });
+        await controls.getByRole("button", { name: /^claim$/iu }).click();
+        await expect(
+          controls.getByRole("button", { name: /^complete$/iu })
+        ).toBeVisible();
+        await expect(controls).toContainText("Maya · Demo");
+        await teammate.screenshot({
+          animations: "disabled",
+          style: "[data-sonner-toaster],time{visibility:hidden}",
+          path: path.join(output, "demo-claim.png"),
+        });
+        await controls.getByRole("button", { name: /^complete$/iu }).click();
+        await expect(rollout).toContainText("Ready to start", {
+          timeout: 10_000,
+        });
+        await expect(
+          controls.getByRole("button", { name: /^complete$/iu })
+        ).toHaveCount(0);
         if (!restricted) {
           await teammate.goto("about:blank");
           env.BOARD_DEMO = "0";
@@ -202,7 +242,9 @@ try {
           "/board/channels",
           "/board/members",
           "/board/events",
+          "/board/typing",
           "/board/me/inbox",
+          "/board/me/inbox/events",
           download,
         ]) {
           // oxlint-disable-next-line no-await-in-loop
@@ -245,6 +287,27 @@ try {
           });
           expect(outside.status()).toBe(400);
         }
+        // Upgrade a directory that predates public handles. A member joining
+        // later with the same name must never take the displayed reservation.
+        await db`DELETE FROM "BoardHandle" WHERE workspace=${second}`;
+        const loadMembers = async () => {
+          const response = await owner.request.get(route("/board/members"), {
+            headers,
+          });
+          expect(response.ok()).toBe(true);
+          return z
+            .array(z.object({ handle: z.string() }))
+            .parse(await response.json())
+            .map((person) => person.handle);
+        };
+        const upgraded = await Promise.all([loadMembers(), loadMembers()]);
+        expect(upgraded).toEqual([
+          ["agent", "fran"],
+          ["agent", "fran"],
+        ]);
+        const reserved =
+          await db`SELECT handle FROM "BoardHandle" WHERE workspace=${second}`;
+        expect([...reserved]).toEqual([{ handle: "fran" }]);
         const pendingEmail = "cancel@company.example";
         const change = async (action: "invite" | "revoke") =>
           await owner.request.post(settings, {
@@ -286,11 +349,255 @@ try {
           teammate.getByText("private release", { exact: true }).first()
         ).toBeVisible();
         await teammate
+          .getByRole("button", { name: "general", exact: true })
+          .click();
+        const draft = teammate.getByRole("textbox", {
+          name: "Message",
+          exact: true,
+        });
+        await draft.fill("@fran");
+        const picker = teammate.getByRole("group", {
+          name: "Mention a member",
+        });
+        await expect(picker.getByRole("button")).toHaveCount(2);
+        await expect(picker).toContainText("@fran-2");
+        await picker.screenshot({
+          animations: "disabled",
+          path: path.join(output, "handles.png"),
+        });
+        await draft.fill("");
+        await draft.press("Escape");
+        const ask = teammate.getByRole("button", {
+          name: "Ask agent",
+          exact: true,
+        });
+        await ask.click();
+        const answerDraft = teammate.getByRole("textbox", {
+          name: "Reply",
+          exact: true,
+        });
+        await expect(answerDraft).toHaveValue("@agent ");
+        await answerDraft.fill("Check this");
+        await ask.click();
+        await expect(answerDraft).toHaveValue("@agent Check this");
+        await teammate.screenshot({
+          animations: "disabled",
+          style: "[data-sonner-toaster],time{visibility:hidden}",
+          path: path.join(output, "ask-agent.png"),
+        });
+        await answerDraft.fill("");
+        const sharedChannel = `w-${second}/general`;
+        const sharedThread = `/board/c/${sharedChannel}?workspace=${second}&thread=${root}`;
+        const writer = await ownerContext.newPage();
+        await Promise.all([
+          writer.goto(sharedThread),
+          teammate.goto(sharedThread),
+        ]);
+        const reply = writer.getByRole("textbox", {
+          name: "Reply",
+          exact: true,
+        });
+        await expect(
+          teammate.getByRole("textbox", { name: "Reply", exact: true })
+        ).toBeVisible();
+        await expect(teammate.getByText(/#general · 1 thread/u)).toBeVisible();
+        const signal = writer.waitForResponse((response) =>
+          response.url().includes(`/messages/${root}/typing`)
+        );
+        await reply.fill("Confidential draft");
+        const sent = await signal;
+        expect(sent.ok(), await sent.text()).toBe(true);
+        expect(sent.request().postData()).toBe("{}");
+        const typing = teammate.getByText("Fran is typing…", { exact: true });
+        await expect(typing).toBeVisible();
+        await expect(writer.getByText("Fran is typing…")).toHaveCount(0);
+        await teammate.screenshot({
+          animations: "disabled",
+          style: "[data-sonner-toaster],time{visibility:hidden}",
+          path: path.join(output, "typing.png"),
+        });
+        const otherTyping = await teammate.request.get(
+          `${route("/board/typing", first)}&channel=${sharedChannel}`,
+          { headers }
+        );
+        expect(otherTyping.status()).toBe(400);
+        await expect(typing).toHaveCount(0, { timeout: 12_000 });
+        await reply.fill("");
+        const pause = Promise.withResolvers<boolean>();
+        await writer.route(
+          "**/api/workspace/board/messages?*",
+          async (request) => {
+            await pause.promise;
+            await request.fulfill({
+              status: 503,
+              json: { error: { message: "Try again later" } },
+            });
+          },
+          { times: 1 }
+        );
+        await reply.fill("The draft looks good");
+        await reply.press("Enter");
+        const pending = writer.getByTestId("pending-posts");
+        await expect(pending).toContainText("Sending…");
+        await expect(reply).toHaveValue("");
+        await writer.screenshot({
+          animations: "disabled",
+          style: "[data-sonner-toaster],time{visibility:hidden}",
+          path: path.join(output, "sending.png"),
+        });
+        pause.resolve(true);
+        await expect(pending).toContainText("Try again later");
+        await writer.screenshot({
+          animations: "disabled",
+          style: "[data-sonner-toaster],time{visibility:hidden}",
+          path: path.join(output, "retry.png"),
+        });
+        await pending.getByRole("button", { name: "Retry" }).click();
+        await expect(pending).toHaveCount(0);
+        await expect(
+          teammate.getByText("The draft looks good", { exact: true })
+        ).toHaveCount(1);
+        await writer.close();
+        await teammate.goto(`/board/inbox?workspace=${second}`);
+        const inboxView = teammate.getByRole("region", {
+          name: "Inbox",
+          exact: true,
+        });
+        await expect(inboxView).toBeVisible();
+        const me = await teammate.request.get(route("/board/me"), { headers });
+        const { actor } = z
+          .object({ actor: z.string() })
+          .parse(await me.json());
+        const taskDirectory = await owner.request.get(route("/board/members"), {
+          headers,
+        });
+        const agent = z
+          .array(z.object({ actor: z.string(), kind: z.string() }))
+          .parse(await taskDirectory.json())
+          .find((person) => person.kind === "agent");
+        if (!agent) {
+          throw new Error("Missing agent in the mention directory.");
+        }
+        const agentTask = await owner.request.post(route("/board/tasks"), {
+          headers,
+          data: {
+            channel: sharedChannel,
+            text: "Cannot execute",
+            for: agent.actor,
+          },
+        });
+        expect(agentTask.status()).toBe(400);
+        const prerequisite = await owner.request.post(route("/board/tasks"), {
+          headers,
+          data: {
+            channel: sharedChannel,
+            text: "Draft release notes",
+            claim: true,
+          },
+        });
+        expect(prerequisite.ok(), await prerequisite.text()).toBe(true);
+        const { task, claim } = z
+          .object({
+            task: z.object({ id: z.string() }),
+            claim: z.object({ epoch: z.number(), token: z.string() }),
+          })
+          .parse(await prerequisite.json());
+        const assigned = await owner.request.post(route("/board/tasks"), {
+          headers,
+          data: {
+            channel: sharedChannel,
+            text: "Review release notes",
+            needs: [task.id],
+            for: actor,
+          },
+        });
+        expect(assigned.ok(), await assigned.text()).toBe(true);
+        const row = inboxView.getByRole("button", {
+          name: /Review release notes/u,
+        });
+        await expect(row).toContainText("Assigned to you", { timeout: 10_000 });
+        await expect(row).not.toContainText("0 unread");
+        await expect(
+          teammate.getByLabel("1 unread", { exact: true })
+        ).toBeVisible();
+        const assignedId = z
+          .object({ task: z.object({ id: z.string() }) })
+          .parse(await assigned.json()).task.id;
+        const reassign = await owner.request.post(
+          route(`/board/tasks/${assignedId}/assign`),
+          {
+            headers,
+            data: { for: agent.actor },
+          }
+        );
+        expect(reassign.status()).toBe(400);
+        const markElsewhere = async (unread: boolean) => {
+          const response = await teammate.request.post(
+            route("/board/me/inbox/read"),
+            { headers, data: { id: assignedId, unread } }
+          );
+          expect(response.ok()).toBe(true);
+        };
+        await markElsewhere(false);
+        await expect(row).not.toContainText("Assigned to you", {
+          timeout: 5000,
+        });
+        await markElsewhere(true);
+        await expect(row).toContainText("1 unread", { timeout: 5000 });
+        await row.click();
+        await expect(row).not.toContainText("1 unread");
+        await teammate.reload();
+        await expect(row).toBeVisible();
+        await expect(row).not.toContainText("Assigned to you");
+        await teammate.getByRole("button", { name: "Close thread" }).click();
+        const completed = await owner.request.post(
+          route(`/board/tasks/${task.id}/complete`),
+          { headers, data: claim }
+        );
+        expect(completed.ok(), await completed.text()).toBe(true);
+        await expect(row).toContainText("Ready to start", { timeout: 10_000 });
+        await teammate.screenshot({
+          animations: "disabled",
+          style: "[data-sonner-toaster],time{visibility:hidden}",
+          path: path.join(output, "task-inbox.png"),
+        });
+        await row.click();
+        await expect(row).not.toContainText("Ready to start");
+        const review = await ownerContext.newPage();
+        try {
+          await db`UPDATE "user" SET name='Fran' WHERE email='alex@example.test'`;
+          await review.goto(
+            `/board/c/${sharedChannel}?workspace=${second}&thread=${assignedId}`
+          );
+          await review.getByRole("button", { name: "Task details" }).click();
+          const assignee = review.getByLabel("Assigned to");
+          await expect(assignee.locator("option")).toHaveText([
+            "Anyone",
+            /Fran · @fran(?:-2)?$/u,
+            /Fran · @fran(?:-2)?$/u,
+          ]);
+          await expect(assignee.locator("option:checked")).toHaveText(
+            "Fran · @fran-2"
+          );
+          await expect(
+            assignee.getByRole("option", { name: "Fran · @fran", exact: true })
+          ).toHaveCount(1);
+          await review.screenshot({
+            animations: "disabled",
+            style: "[data-sonner-toaster],time{visibility:hidden}",
+            path: path.join(output, "assignees.png"),
+          });
+        } finally {
+          await review.close();
+          await db`UPDATE "user" SET name='Frán' WHERE email='alex@example.test'`;
+        }
+        await teammate.goto(link);
+        await teammate
           .getByRole("button", { name: /’s workspace/u })
           .first()
           .click();
         await expect(
-          teammate.getByRole("menuitem", { name: "Alex’s workspace" })
+          teammate.getByRole("menuitem", { name: "Frán’s workspace" })
         ).toBeVisible();
         await teammate.screenshot({
           animations: "disabled",
@@ -298,7 +605,7 @@ try {
           path: path.join(output, "switcher.png"),
         });
         await teammate
-          .getByRole("menuitem", { name: "Alex’s workspace" })
+          .getByRole("menuitem", { name: "Frán’s workspace" })
           .click();
         await expect(teammate).toHaveURL(new RegExp(first, "u"));
         await expect(
@@ -310,8 +617,23 @@ try {
         const admitted = await teammate.request.get(threads, { headers });
         expect(admitted.status()).toBe(200);
         const members =
-          await db`SELECT role FROM "member" WHERE "organizationId"=${second}`;
-        expect(members).toHaveLength(2);
+          await db`SELECT handle FROM "BoardHandle" WHERE "workspace"=${second} ORDER BY handle`;
+        expect([...members]).toEqual([
+          { handle: "fran" },
+          { handle: "fran-2" },
+        ]);
+        const personal =
+          await db`SELECT handle FROM "BoardHandle" WHERE "workspace"=${first}`;
+        expect(personal[0]?.handle).toBe("fran");
+        const typed = await teammate.request.post(messages, {
+          headers,
+          data: { re: root, text: "Hi @FRAN!" },
+        });
+        expect(typed.ok(), await typed.text()).toBe(true);
+        const ownerActor = z
+          .object({ message: z.object({ text: z.string() }) })
+          .parse(await typed.json()).message.text;
+        expect(ownerActor).toMatch(/^Hi @\[[^\]]+\]!$/u);
         await owner.reload();
         await expect(owner.getByText("Member", { exact: true })).toBeVisible();
         const escalation = await teammate.request.post(settings, {
@@ -329,15 +651,70 @@ try {
         });
         expect(delayed.ok()).toBe(true);
         await expect.poll(() => requestStarted, { timeout: 60_000 }).toBe(true);
+        const presence = `${route("/board/typing")}&channel=${sharedChannel}`;
+        const snapshot = await teammate.request.get(presence, { headers });
+        const { cursor } = z
+          .object({ cursor: z.string() })
+          .parse(await snapshot.json());
+        // A read already waiting for a change must lose access on revocation.
+        const waiting = teammate.request.get(
+          `${presence}&after=${encodeURIComponent(cursor)}`,
+          { headers }
+        );
+        const observer = await ownerContext.newPage();
+        await observer.goto(sharedThread);
+        await expect(observer.getByText("Agent is typing…")).toBeVisible();
+        await observer.screenshot({
+          animations: "disabled",
+          style: "[data-sonner-toaster],time{visibility:hidden}",
+          path: path.join(output, "agent-typing.png"),
+        });
+        await observer.close();
         const revoke = await owner.request.post(settings, {
           headers,
           data: { action: "revoke", email: "alex@example.test" },
         });
         expect(revoke.status()).toBe(200);
-        resume.resolve(true);
+        const wakeReader = await owner.request.post(
+          route(`/board/messages/${root}/typing`),
+          { headers, data: {} }
+        );
+        expect(wakeReader.ok()).toBe(true);
+        const revokedRead = await waiting;
+        expect(revokedRead.status()).toBe(403);
+        expect(await loadMembers()).toEqual(["agent", "fran"]);
+        const kept =
+          await db`SELECT handle FROM "BoardHandle" WHERE workspace=${second} ORDER BY handle`;
+        expect([...kept]).toEqual([...members]);
         const run = `/api/board-runs/${root}?workspace=${second}`;
         const revokedRun = await teammate.request.get(run, { headers });
         expect(revokedRun.status()).toBe(403);
+        const refused = await teammate.request.get(threads, { headers });
+        expect(refused.status()).toBe(403);
+        const revokedTyping = await teammate.request.post(
+          route(`/board/messages/${root}/typing`),
+          { headers, data: {} }
+        );
+        expect(revokedTyping.status()).toBe(403);
+        const lost = await teammate.request.get(route(download), { headers });
+        expect(lost.status()).toBe(403);
+        const denied = await teammate.request.post(messages, {
+          headers,
+          data: { re: root, text: "denied" },
+        });
+        expect(denied.status()).toBe(403);
+        if (restricted) {
+          // Rejoining before generation completes must not reactivate the old turn.
+          const reissued = await owner.request.post(settings, {
+            headers,
+            data: { action: "invite", email: "alex@example.test" },
+          });
+          expect(reissued.ok()).toBe(true);
+          await teammate.request.get(link);
+          const rejoined = await teammate.request.get(threads, { headers });
+          expect(rejoined.ok()).toBe(true);
+        }
+        resume.resolve(true);
         await expect
           .poll(
             async () => {
@@ -347,15 +724,6 @@ try {
             { timeout: 60_000 }
           )
           .toMatch(/"(?:completed|cancelled|failed)"/u);
-        const refused = await teammate.request.get(threads, { headers });
-        expect(refused.status()).toBe(403);
-        const lost = await teammate.request.get(route(download), { headers });
-        expect(lost.status()).toBe(403);
-        const denied = await teammate.request.post(messages, {
-          headers,
-          data: { re: root, text: "denied" },
-        });
-        expect(denied.status()).toBe(403);
         const mention = await owner.request.post(messages, {
           headers,
           data: {
@@ -382,6 +750,19 @@ try {
           { headers }
         );
         expect(await finalThread.text()).not.toContain(revokedAnswer);
+        expect(await finalThread.text()).toContain(`${ownerActor} ${answer}`);
+        // The SDK stores actor IDs. An installed search must accept a public
+        // handle and return the agent's reply without showing the stored ID.
+        const reader = await ownerContext.newPage();
+        await reader.goto(sharedThread);
+        await reader.getByRole("button", { name: "Search Board" }).click();
+        const search = reader.getByRole("dialog", { name: "Search Board" });
+        await search
+          .getByRole("combobox", { name: "Search Board messages" })
+          .fill("@fran");
+        await expect(search).toContainText(`Hi @fran! ${answer}`);
+        await expect(search).not.toContainText("@[");
+        await reader.close();
         if (restricted) {
           const usage =
             await db`SELECT used FROM "BoardAgentBudget" WHERE key='daily-cents'`;

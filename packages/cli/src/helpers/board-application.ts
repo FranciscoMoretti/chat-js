@@ -2,7 +2,7 @@ import { resolveInfrastructure } from "../../../registry/infrastructure";
 import type { HostingTarget } from "../../../registry/infrastructure";
 import { applications } from "../../../registry/applications";
 import { requireTemplateDir } from "./template-directory";
-import { writeAgentConfiguration } from "./agent-configuration";
+import { writeWebConfiguration } from "./web-assembly";
 import { appendFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { z } from "zod";
@@ -158,7 +158,6 @@ const configureBoardDependencies = async (
     await readFile(manifestPath, "utf-8"),
     "Board manifest"
   );
-  const deps = requireJsonObject(manifest.dependencies, "Board dependencies");
   const optional = new Set<string>();
   const enabled = new Set<string>();
   for (const item of applications.board.optional) {
@@ -171,16 +170,13 @@ const configureBoardDependencies = async (
       }
     }
   }
-  manifest.dependencies = Object.fromEntries(
-    Object.entries(deps).filter(
-      ([key]) => !optional.has(key) || enabled.has(key)
-    )
-  );
-  if (!selected.includes("integration/board-repository")) {
-    delete requireJsonObject(
-      manifest.devDependencies,
-      "Board dev dependencies"
-    )["just-bash"];
+  for (const section of ["dependencies", "devDependencies"]) {
+    const dependencies = requireJsonObject(manifest[section], section);
+    manifest[section] = Object.fromEntries(
+      Object.entries(dependencies).filter(
+        ([name]) => !optional.has(name) || enabled.has(name)
+      )
+    );
   }
   await writeJson(manifestPath, manifest);
 };
@@ -267,22 +263,17 @@ export const assembly: Assembly<"board"> = {
   web: {
     product: "board",
     migrations: (artifacts) => artifacts,
-    async configure({ cwd, selection, app, agent, defaultModel, recipe }) {
+    async configure(input) {
+      const { cwd, selection, defaultModel, recipe } = input;
       if (selection.app?.kind !== "board") {
         throw new Error("Missing Board backend selection.");
       }
       const { target } = resolveInfrastructure(selection);
-      await writeFile(
-        path.join(cwd, "app.config.ts"),
-        `${app}\n${renderBoardApplication(selection.app, target)}\n`
-      );
-      await writeAgentConfiguration(
-        cwd,
-        {
-          ...selection.agent,
-          model: selection.agent?.model ?? defaultModel,
-        },
-        { aiSource: agent }
+      await writeWebConfiguration(
+        input,
+        applications.board,
+        renderBoardApplication(selection.app, target),
+        defaultModel
       );
       await configureBoardApplication(
         cwd,

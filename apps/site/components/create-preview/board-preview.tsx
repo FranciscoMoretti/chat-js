@@ -3,8 +3,8 @@
 import { useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { makeBoardClient } from "@/components/board/client";
-import type { BoardLocation, Navigate } from "@/components/board/location";
+import { makeBoardClient } from "@/lib/board/client/transport";
+import type { BoardLocation, Navigate } from "@/lib/board/client/location";
 import type { BoardExampleRequest } from "./board-plugin-examples";
 import {
   agentReply,

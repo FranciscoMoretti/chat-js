@@ -7,10 +7,11 @@ import {
   ChevronRight,
   MessageSquare,
 } from "@/components/app-icons";
+import { memberName } from "../../lib/workspace/member";
 import { readableMentions } from "../../lib/workspace/mentions";
 import { useBoardMembers } from "./use-board-view";
-import type { BoardClient } from "./client";
-import { taskStates } from "./location";
+import type { BoardClient } from "../../lib/board/client/transport";
+import { taskStates } from "../../lib/board/client/location";
 import { TaskStatus } from "./task-status";
 
 const taskDate = new Intl.DateTimeFormat("en", {
@@ -74,8 +75,7 @@ const TaskGroup = ({
           const assignee =
             actor === null
               ? undefined
-              : (members.find((m) => m.actor === actor)?.name ??
-                actor.split("+").at(-1));
+              : memberName(members, actor, board.authorLabels);
           const owner = task.claim
             ? `${assignee} until ${new Date(task.claim.until).toLocaleString()}`
             : (assignee ?? "Unassigned");

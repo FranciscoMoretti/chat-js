@@ -4,9 +4,9 @@ import { useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import type { BoardMember } from "../../lib/workspace/member";
-import { mentionAt, mentionLabel } from "../../lib/workspace/mentions";
+import { mentionAt } from "../../lib/workspace/mentions";
 import { useBoardMembers } from "./use-board-view";
-import type { BoardClient } from "./client";
+import type { BoardClient } from "../../lib/board/client/transport";
 
 export const useBoardMentions = (
   board: BoardClient,
@@ -33,16 +33,7 @@ export const useBoardMentions = (
       return;
     }
     const names = new Map(selected);
-    const alias = mentionLabel(member);
-    let key = alias;
-    let suffix = 1;
-    while (
-      (names.has(key) && names.get(key) !== member.actor) ||
-      (key === "agent" && member.kind !== "agent")
-    ) {
-      suffix += 1;
-      key = `${alias}-${suffix}`;
-    }
+    const key = member.handle;
     if (member.kind === "person") {
       names.set(key, member.actor);
     }
@@ -107,7 +98,7 @@ export const useBoardMentions = (
           >
             <span className="truncate">{person.name}</span>
             <span className="text-muted-foreground truncate text-xs">
-              @{mentionLabel(person)}
+              @{person.handle}
             </span>
           </Button>
         ))}

@@ -1,7 +1,7 @@
-import { activityPage } from "../../../board/components/board/activity-page";
+import { activityPage } from "../../../board/lib/board/client/activity-page";
 import { expect, test } from "bun:test";
 import { z } from "zod";
-import { makeBoardClient } from "@/components/board/client";
+import { makeBoardClient } from "@/lib/board/client/transport";
 import { createBoardFixtureTransport } from "./board-fixture-transport";
 import fixtures from "./board-preview-fixtures.mts";
 
@@ -107,7 +107,13 @@ test("the Factory preview handles Board message and task commands", async () => 
     })
   );
   expect(await call(`/messages/${dependent.id}`)).toMatchObject({
-    message: { task: { state: "waiting" } },
+    message: {
+      task: {
+        state: "waiting",
+        assignedBy: { actor: fixtures.identity.actor },
+        needsBy: { actor: fixtures.identity.actor },
+      },
+    },
   });
   const { claim } = z
     .object({

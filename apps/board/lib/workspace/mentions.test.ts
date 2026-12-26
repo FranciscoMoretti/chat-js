@@ -1,0 +1,56 @@
+import { claimHandle } from "./handles";
+import { expect, test } from "bun:test";
+import { bindHandles, mentionAt, readableMentions } from "./mentions";
+
+test("selected mentions bind only the full selected handle, including after a line break", () => {
+  const actor = "project:docs+m-ada";
+  const draft = "Hi @ada and @adalyn\n@ada";
+  const text = bindHandles(draft, new Map([["ada", actor]]));
+  expect(text).toBe(`Hi @[${actor}] and @adalyn\n@[${actor}]`);
+  expect(
+    readableMentions(text, [
+      { actor, kind: "person", name: "Ada", handle: "ada" },
+    ])
+  ).toBe(draft);
+  expect(mentionAt("ada@example", 11)).toBeNull();
+  expect(mentionAt("hi @Ada", 7)).toEqual({ start: 3, end: 7, query: "ada" });
+});
+
+test("workspace handles reserve the agent, normalize names, and never reuse a suffix", () => {
+  const taken = new Set(["agent", "fran-2"]);
+  expect(claimHandle("Frán", taken)).toBe("fran");
+  expect(claimHandle("FRAN", taken)).toBe("fran-3");
+  expect(claimHandle("Agent", taken)).toBe("agent-2");
+  expect(claimHandle("张", taken)).toBe("member");
+  expect(claimHandle("Fran", new Set())).toBe("fran");
+});
+
+test("mentions keep the original actor and show the public handle, including old agent replies", () => {
+  const profile = "m-fran-example-0123456789abcdef";
+  const actor = `workspace+${profile}`;
+  const people = [
+    {
+      actor,
+      name: "Fran Example",
+      handle: "fran-2",
+      kind: "person" as const,
+    },
+  ];
+  expect(readableMentions(`Hi @${profile}!`, people)).toBe("Hi @fran-2!");
+  expect(readableMentions(`Hi @[${actor}]`, people)).toBe("Hi @fran-2");
+  expect(readableMentions(`Hi @[${actor}]`, [])).toBe("Hi Former member");
+  const text =
+    "Ask @Fran-2. Keep `@fran-2`, fran@fran-2.com, @fran-2/agent and @fran-22";
+  expect(bindHandles(text, new Map([["fran-2", actor]]))).toBe(
+    text.replace("@Fran-2", `@[${actor}]`)
+  );
+});
+
+test("picking a handle never binds examples inside inline or fenced code", () => {
+  const code = "`@ada`\n\n```txt\n@ada\n```";
+  const text = bindHandles(
+    `Hi @ada, try ${code}`,
+    new Map([["ada", "workspace+m-ada"]])
+  );
+  expect(text).toBe(`Hi @[workspace+m-ada], try ${code}`);
+});

@@ -10,7 +10,7 @@ import { workerDependencies } from "@/lib/eve/worker-dependencies";
 import { checkReadiness } from "@/lib/readiness";
 import { checkWorker } from "@/lib/eve/health";
 import { sync } from "@/lib/board/sync";
-import { BoardPlugins } from "@/components/board/plugins";
+import { BoardPlugins } from "@/providers/board-plugins";
 import { WorkspaceForm } from "./workspace-form";
 
 const OwnerHealth = async () => {

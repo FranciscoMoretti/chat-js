@@ -20,6 +20,9 @@ const logIndex = ({ id }: MessageView) =>
 const position = (message: MessageView) =>
   logIndex(message) ?? Date.parse(message.createdAt);
 
+export const compareMessages = (a: MessageView, b: MessageView) =>
+  position(a) - position(b) || a.id.localeCompare(b.id, "en");
+
 const unreadBound = (activity: MessageView) => {
   const index = logIndex(activity);
   // Log positions are unique. Managed pages can split a timestamp tie.
@@ -62,10 +65,8 @@ export const channelPage = async (
     }
   }
 
-  const ordered = [...pending.values()].toSorted(
-    (a, b) =>
-      position(a.message) - position(b.message) ||
-      a.message.id.localeCompare(b.message.id, "en")
+  const ordered = [...pending.values()].toSorted((a, b) =>
+    compareMessages(a.message, b.message)
   );
   const threads = ordered.splice(-channelPageSize);
   return {

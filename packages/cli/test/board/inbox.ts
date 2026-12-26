@@ -4,19 +4,21 @@ import type { Page } from "playwright/test";
 export const verifyInbox = async (owner: Page, member: Page) => {
   await owner.goto("/board/c/workspace/docs");
   const message = owner.getByRole("textbox", { name: "Message", exact: true });
+  // The fixture renamed Dev User to Team Member after the first sign-in.
+  // Search uses the new display name, and the original handle stays bound.
   await message.fill("Notes for @team");
   const choices = owner.getByRole("group", { name: "Mention a member" });
   await choices.getByRole("button", { name: /Team Member/u }).click();
-  await expect(message).toHaveValue("Notes for @team-member ");
+  await expect(message).toHaveValue("Notes for @dev-user ");
   await owner.reload();
-  await expect(message).toHaveValue("Notes for @team-member ");
+  await expect(message).toHaveValue("Notes for @dev-user ");
   await owner.getByRole("button", { name: "Send", exact: true }).click();
   await expect(
-    owner.getByText("Notes for @team-member", { exact: true })
+    owner.getByText("Notes for @dev-user", { exact: true })
   ).toBeVisible();
   await member.goto("/board/inbox");
   const inbox = member.getByRole("region", { name: "Inbox", exact: true });
-  const row = inbox.getByRole("button", { name: /Notes for @team-member/u });
+  const row = inbox.getByRole("button", { name: /Notes for @dev-user/u });
   await expect(row).toContainText("1 unread");
   await row.click();
   await expect(

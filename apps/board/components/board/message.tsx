@@ -15,17 +15,17 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { parseLabels } from "./labels";
+import { parseLabels } from "../../lib/board/client/labels";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { boardHref } from "./location";
+import { boardHref } from "../../lib/board/client/location";
 import { Response } from "@/components/ai-elements/response";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { BoardAttachment } from "./attachments";
-import type { BoardClient } from "./client";
+import type { BoardClient } from "../../lib/board/client/transport";
 
 const messageTime = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
@@ -41,6 +41,7 @@ const copy = async (value: string) => {
 };
 const MessageActions = ({
   message,
+  text,
   me,
   replies,
   replyActions,
@@ -54,6 +55,7 @@ const MessageActions = ({
   onDelete,
 }: {
   message: MessageView;
+  text: string;
   me?: Me;
   replies?: number;
   replyActions?: ReactNode;
@@ -99,7 +101,7 @@ const MessageActions = ({
           <DropdownMenuItem onClick={onSave}>Add to Inbox</DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {
-              void copy(message.text);
+              void copy(text);
             }}
           >
             Copy text
@@ -262,7 +264,8 @@ export const BoardMessage = ({
   const [deleteRevision, setDeleteRevision] = useState<number>();
   const members = useBoardMembers(board);
   const owner = me?.actor === message.by.actor;
-  const name = authorName(message, members);
+  const name = authorName(message, members, board.authorLabels);
+  const text = readableMentions(message.text, members);
   const mutation = useMutation({
     mutationFn: async (operation: () => Promise<unknown>) => await operation(),
     onSuccess: onChanged,
@@ -288,7 +291,7 @@ export const BoardMessage = ({
           <>
             {draft === undefined ? (
               <Response mode="static" className="min-w-0 text-sm break-words">
-                {readableMentions(message.text, members)}
+                {text}
               </Response>
             ) : (
               <form
@@ -407,6 +410,7 @@ export const BoardMessage = ({
               </span>
             )}
             <MessageActions
+              text={text}
               message={message}
               me={me}
               replies={replies}
@@ -440,7 +444,7 @@ export const BoardMessage = ({
                       setDraft(
                         (current) =>
                           current ?? {
-                            text: message.text,
+                            text,
                             revision: message.revision,
                           }
                       );

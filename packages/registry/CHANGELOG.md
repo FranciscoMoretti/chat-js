@@ -1,5 +1,11 @@
 # @chat-js/registry
 
+## 0.2.0-beta.27
+
+Pair with `chat-js@1.0.0-beta.19`. Board uses `@vercel/board@0.88.0` for live workspace updates, typing and task notifications. The starter resolves workspace handles in mentions and search, keeps task claim tokens in memory and rechecks membership before publishing private agent replies. Apply the new handle migration with `bun run db:migrate`.
+
+Vercel AI Gateway keeps priced models available when a router omits pricing. Board releases idle PostgreSQL connections before Vercel functions suspend.
+
 ## 0.2.0-beta.26
 
 Pair with `chat-js@1.0.0-beta.18`. Built-in gateways, plugins, tools and sandboxes use the public authoring API. Publish app variants from one directory and distribute native EVE tools alongside ChatJS items.

@@ -1,3 +1,4 @@
+import { fromMarkdown } from "mdast-util-from-markdown";
 import type { BoardMember } from "./member";
 
 export const mentionAt = (text: string, caret: number) => {
@@ -14,35 +15,97 @@ export const mentionAt = (text: string, caret: number) => {
   };
 };
 
-// Bind a selection to an actor ID even if the display name changes before send.
-export const mentionLabel = (member: BoardMember) =>
-  member.kind === "agent"
-    ? "agent"
-    : member.name
-        .toLowerCase()
-        .replaceAll(/[^\p{L}\p{N}]+/gu, "-")
-        .replaceAll(/^-|-$/gu, "") || "member";
+interface MarkdownNode {
+  type: string;
+  position?: { start: { offset?: number }; end: { offset?: number } };
+  children?: readonly MarkdownNode[];
+}
 
-export const expandMentions = (
+const mapProse = (
   text: string,
-  selected: ReadonlyMap<string, string>
-) =>
+  map: (part: string) => string,
+  keepCode: boolean
+): string => {
+  const prose: string[] = [];
+  let start = 0;
+  const visit = (node: MarkdownNode) => {
+    if (node.type === "code" || node.type === "inlineCode") {
+      // The parser provides source offsets for both fenced blocks and inline spans.
+      const from = node.position?.start.offset;
+      const to = node.position?.end.offset;
+      if (from !== undefined && to !== undefined) {
+        prose.push(
+          map(text.slice(start, from)),
+          keepCode ? text.slice(from, to) : " "
+        );
+        start = to;
+      }
+    } else {
+      for (const child of node.children ?? []) {
+        visit(child);
+      }
+    }
+  };
+  visit(fromMarkdown(text));
+  prose.push(map(text.slice(start)));
+  return prose.join("");
+};
+
+// Bind a selection to an actor ID even if the display name changes before send.
+const expandMentions = (text: string, selected: ReadonlyMap<string, string>) =>
   text.replaceAll(
-    /(?<![\w@.-])@(?<alias>[\p{L}\p{N}_-]+)/gu,
+    /(?<![\w@.-])@(?<alias>[\p{L}\p{N}](?:[\p{L}\p{N}._-]*[\p{L}\p{N}])?)(?!:\S|[\p{L}\p{N}_/-]|\.(?=[\p{L}\p{N}]))/gu,
     (token: string, key: string) => {
-      const actor = selected.get(key);
+      const actor = selected.get(key.toLowerCase());
       return actor === undefined ? token : `@[${actor}]`;
     }
   );
+
+export const bindHandles = (
+  text: string,
+  handles: ReadonlyMap<string, string>,
+  keepCode = true
+) =>
+  text.includes("@")
+    ? mapProse(text, (part) => expandMentions(part, handles), keepCode)
+    : text;
+
+export const bindMemberHandles = (
+  text: string,
+  members: readonly BoardMember[]
+) =>
+  bindHandles(
+    text,
+    new Map(
+      members
+        .filter((person) => person.kind === "person")
+        .map((person) => [person.handle, person.actor])
+    )
+  );
+
+// Older agent replies sometimes quoted a bare SDK profile instead of an exact mention.
+const internalProfile = /^m-[a-z0-9-]+-[a-f0-9]{16}$/u;
+export const safeProfileName = (profile: string) =>
+  internalProfile.test(profile) ? "Former member" : profile;
 
 export const readableMentions = (
   text: string,
   people: readonly BoardMember[]
 ) =>
   text.replaceAll(
-    /@\[(?<actor>[^\]\s]+)\]/gu,
-    (token: string, actor: string) => {
-      const member = people.find((person) => person.actor === actor);
-      return member ? `@${mentionLabel(member)}` : token;
+    /@(?:\[(?<actor>[^\]\s]+)\]|(?<profile>m-[a-z0-9-]+-[a-f0-9]{16})(?![a-z0-9-]))/gu,
+    (token: string, actor?: string, profile?: string) => {
+      const member = people.find((person) =>
+        actor === undefined
+          ? person.actor.endsWith(`+${profile}`)
+          : person.actor === actor
+      );
+      if (member) {
+        return `@${member.handle}`;
+      }
+      return profile !== undefined ||
+        internalProfile.test(actor?.split("+").at(-1) ?? "")
+        ? "Former member"
+        : token;
     }
   );
