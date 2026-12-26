@@ -124,3 +124,16 @@ test("parentheses after a mention do not turn the stored actor into a Markdown l
   expect(draft.text).toBe(source);
   expect(draft.serialize(draft.text)).toBe(stored);
 });
+
+test("Markdown reference keys are not recipients, even when they look like handles", () => {
+  const references =
+    "![sample][@agent] [@agent][] [@agent] [Talk to @ada][@agent]\n\n[@agent]: https://example.com";
+  const handles = new Map([
+    ["agent", "workspace+agent"],
+    ["ada", "workspace+ada"],
+  ]);
+  expect(hasAgentAlias(references)).toBe(false);
+  expect(bindHandles(references, handles)).toBe(
+    references.replace("@ada", "@[workspace+ada]")
+  );
+});

@@ -17,9 +17,22 @@ export const mentionAt = (text: string, caret: number) => {
 
 interface MarkdownNode {
   type: string;
+  referenceType?: string;
   position?: { start: { offset?: number }; end: { offset?: number } };
   children?: readonly MarkdownNode[];
 }
+
+// Only explicit link labels can contain prose. Shortcut and collapsed
+// labels double as reference keys, so keep those intact.
+const literalNodes = new Set([
+  "code",
+  "inlineCode",
+  "link",
+  "linkReference",
+  "imageReference",
+  "image",
+  "definition",
+]);
 
 const mapProse = (
   text: string,
@@ -39,7 +52,10 @@ const mapProse = (
     const from = node.position?.start.offset;
     const to = node.position?.end.offset;
     if (from !== undefined && to !== undefined) {
-      if (node.type === "link" && text[from] === "[") {
+      if (
+        (node.type === "link" && text[from] === "[") ||
+        (node.type === "linkReference" && node.referenceType === "full")
+      ) {
         // Labels are prose, including the actor in @[actor](today).
         // Keep the closing bracket with the label and skip the destination.
         for (const child of node.children ?? []) {
@@ -49,13 +65,7 @@ const mapProse = (
         protect(end + 1, to);
         return;
       }
-      if (
-        node.type === "code" ||
-        node.type === "inlineCode" ||
-        node.type === "link" ||
-        node.type === "image" ||
-        node.type === "definition"
-      ) {
+      if (literalNodes.has(node.type)) {
         protect(from, to);
         return;
       }

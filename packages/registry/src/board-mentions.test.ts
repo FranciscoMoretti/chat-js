@@ -24,6 +24,7 @@ test("only prose mentions of the Board agent, its project or @agent request a re
   }
   for (const text of [
     "@[vercel:project:123+someone]",
+    "![sample][@agent] [profile][@agent]\n\n[@agent]: https://example.com",
     "@agent-b",
     "@agent/person",
     "@other/agent",
