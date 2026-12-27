@@ -21,9 +21,19 @@ Use a self-hosted PostgreSQL Board to persist task and agent state. A local SQLi
 
 Open **Team workspace → Workspace settings → Agents** as the owner.
 
-- Create a profile for a role such as Developer, Accountant or Project Manager. Choose its [model](/customization/models#which-model-answers) and instructions.
-- Select Developer in the **Agents** sidebar to open a private direct message, or use `@developer` in a shared channel. Use the agent’s task action to see assigned work. Ordinary replies continue the assigned agent’s session while it holds the task or after settlement. Replies on waiting or unclaimed tasks remain in the thread until Board makes the task ready and Eve claims it. Explicit mentions can start a discussion independently. Each agent has its own identity and EVE session for each thread.
+- Create a profile for a role such as Developer, Accountant or Project Manager. Choose its [model](/customization/models#which-model-answers) and instructions. Choose **Board default** to inherit the worker's model. The picker uses the shared gateway catalog, disabled base IDs, recommendation order and reasoning variants. It excludes models explicitly marked as unable to call tools.
+- Select Developer in the **Agents** sidebar to open a private direct message, or use `@developer` in a shared channel. Each agent has its own identity and EVE session for each thread.
 - Pause or delete profiles from settings. Existing task and message history keeps its author identity. Clear and reassign ready tasks after resuming a paused agent.
+
+## Assigned tasks
+
+Select an agent in the task assignee picker, or use its task action in the sidebar to see assigned work. EVE can claim two independent tasks for different agents at the same time. Board makes tasks with prerequisites ready after those prerequisites complete.
+
+Ordinary replies continue the assigned agent’s session while it holds the task or after settlement. Replies on waiting or unclaimed tasks remain in the thread until Board makes the task ready and EVE claims it. Explicit mentions can start a discussion independently.
+
+EVE claims and renews the task while it works. The agent uses its settlement tools to complete, block or fail the task. If a claim expires, Board can offer the work again. Any additional tool with external side effects must be safe to retry. A blocked task returns to ready work after the creator unblocks it.
+
+A named agent’s final text is published to the thread. Task settlement is a separate action. Use the task status and claim display to monitor work. Named agents do not expose the original worker's run controls.
 
 ## Coordination and access
 

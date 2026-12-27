@@ -61,7 +61,7 @@ If the worker reports an unavailable model, [check discovery and credentials](/g
 
 ## Visibility and preferences
 
-Chat can restrict model access for signed-in conversations, even without a picker. Board and standalone agents do not read `webModels`. Board’s named-agent model picker uses the same gateway catalog, disabled base IDs, recommendation order and reasoning variants. It excludes models whose catalog explicitly declares that they cannot call tools.
+Chat can restrict model access for signed-in conversations, even without a picker. Board and standalone agents do not read `webModels`. See [Multi-Agent model selection](/plugins/multi-agent#manage-agents) for named profiles in Board.
 
 To offer a specific set of models to signed-in users, set the properties inside the existing typed `webModels` declaration in `integrations/models.ts`.
 
