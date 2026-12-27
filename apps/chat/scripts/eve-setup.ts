@@ -15,6 +15,8 @@ const SETUP_MODE_ARGUMENT_INDEX = 2;
 const MAXIMUM_SETUP_ARGUMENT_COUNT = 3;
 const READINESS_CONNECTION_TIMEOUT_MILLISECONDS = 30_000;
 const NO_MISSING_TABLES = 0;
+const BOARD_WORKFLOW_POSTGRES_VERSION = "5.9.0";
+const BOARD_WORKFLOW_MIGRATION_BOUNDARY = "1790985600000";
 
 config({ path: [".env.worktree.local", ".env.local"], quiet: true });
 
@@ -165,8 +167,9 @@ const run = async (): Promise<void> => {
         .parse(JSON.parse(readFileSync("package.json", "utf-8")));
       const boardBoundary =
         manifest.chatjs?.app === "board" &&
-        manifest.dependencies["@workflow/world-postgres"] === "5.9.0"
-          ? "1790985600000"
+        manifest.dependencies["@workflow/world-postgres"] ===
+          BOARD_WORKFLOW_POSTGRES_VERSION
+          ? BOARD_WORKFLOW_MIGRATION_BOUNDARY
           : undefined;
       await assertPostgresLifecycleCompatibility(connection, boardBoundary);
       reportSchemaReadiness(
