@@ -215,7 +215,7 @@ export const ProjectForm = ({
 }: React.ComponentProps<typeof Button> & {
   readonly onConfigureSetup: ConfigureSetup;
 }) => {
-  const { ui } = useInstallation();
+  const { ui, isPresetPending } = useInstallation();
 
   const [open, setOpen] = React.useState(false);
   const [params, setParams] = useDesignSystemSearchParams();
@@ -251,7 +251,7 @@ export const ProjectForm = ({
     );
   };
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open && !isPresetPending} onOpenChange={setOpen}>
       <DialogTrigger
         render={<Button id="create-get-code" className={cn(className)} />}
       >

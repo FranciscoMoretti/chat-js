@@ -76,17 +76,21 @@ import {
 } from "@/vendor/shadcn-create/styles/base-nova/ui/dialog";
 import { Button } from "@/vendor/shadcn-create/styles/base-nova/ui/button";
 
-const WorkerCode = () => (
-  <Dialog>
-    <DialogTrigger render={<Button id="create-get-code" />}>
-      Get Code
-    </DialogTrigger>
-    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-auto">
-      <DialogTitle className="sr-only">Install the worker</DialogTitle>
-      <Worker />
-    </DialogContent>
-  </Dialog>
-);
+const WorkerCode = () => {
+  const { isPresetPending } = useInstallation();
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open && !isPresetPending} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button id="create-get-code" />}>
+        Get Code
+      </DialogTrigger>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-auto">
+        <DialogTitle className="sr-only">Install the worker</DialogTitle>
+        <Worker />
+      </DialogContent>
+    </Dialog>
+  );
+};
 const sections = [
   { id: "app", label: "App", Icon: LayoutGrid },
   { id: "agent", label: "Agent", Icon: Bot },
