@@ -91,6 +91,7 @@ type InstallationContextValue = Readonly<{
   applyFactory: () => void;
   setBackend: (backend: Parameters<typeof selectBackend>[1]) => void;
   exportable: InstallationSelection | null;
+  isPresetPending: boolean;
   model: string;
   invalidModel?: string;
   setModel: (model: string) => void;
@@ -187,7 +188,10 @@ export const InstallationProvider = ({
   // committed preset from the router so a completed write cannot leave the UI
   // showing the previous selection.
   const search = useSearchParams();
-  const [appPreset, setAppPreset] = useOptimistic(search.get("app"));
+  const savedPreset = search.get("app");
+  const [appPreset, setAppPreset] = useOptimistic(savedPreset);
+  // Get Code must agree with a link copied as soon as the dialog opens.
+  const isPresetPending = appPreset !== savedPreset;
   const [presetUndo, setPresetUndo] = useState<PresetUndo>();
   const [invalidModel, setInvalidModel] = useState<string>();
   const imported = useMemo(() => {
@@ -404,6 +408,7 @@ export const InstallationProvider = ({
     "";
   const value = useMemo<InstallationContextValue>(
     () => ({
+      isPresetPending,
       exportable:
         invalidModel === undefined ? (resolution?.exportable ?? null) : null,
       setBackend: (backend) => {
@@ -601,6 +606,7 @@ export const InstallationProvider = ({
     [
       activeUi,
       appPreset,
+      isPresetPending,
       presetUndo,
       catalog,
       externalEveItems,
