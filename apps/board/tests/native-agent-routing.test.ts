@@ -34,7 +34,7 @@ const base = {
 const self = { actor: principal };
 
 test("one task selects its assignee and its initial post cannot also wake the same agent", async () => {
-  const task = { ...base, task: { for: actor(developer) } };
+  const task = { ...base, task: { for: actor(developer), state: "ready" } };
   const match = { kind: "task" as const, task, self };
   const targets = await nativeTargets(match, members, principal, "workspace/");
   expect(targets.map((target) => target.profile)).toEqual([
@@ -57,7 +57,7 @@ test("one task selects its assignee and its initial post cannot also wake the sa
 });
 
 test("task opening mentions exclude only the assigned agent", async () => {
-  const task = { ...base, task: { for: actor(developer) } };
+  const task = { ...base, task: { for: actor(developer), state: "ready" } };
   const targets = await nativeTargets(
     {
       kind: "message",
@@ -76,7 +76,7 @@ test("task opening mentions exclude only the assigned agent", async () => {
 });
 
 test("human followups continue the current assignee unless explicitly addressed elsewhere", async () => {
-  const task = { ...base, task: { for: actor(developer) } };
+  const task = { ...base, task: { for: actor(developer), state: "completed" } };
   const reply = {
     kind: "message" as const,
     message: { ...base, id: "43", re: task.id },
@@ -125,6 +125,51 @@ test("human followups continue the current assignee unless explicitly addressed 
       "workspace/"
     )
   ).toEqual([]);
+});
+
+test("an unaddressed reply cannot start work before a task is held", async () => {
+  const reply = { ...base, id: "43", re: base.id };
+  const match = (state: string, claim?: { actor: string; until: string }) => ({
+    kind: "message" as const,
+    message: reply,
+    self,
+    mentions: [],
+    thread: async () =>
+      await Promise.resolve({
+        ...base,
+        task: { for: actor(developer), state, claim },
+      }),
+  });
+  const pending = await Promise.all(
+    ["waiting", "ready", "blocked"].map(
+      async (state) =>
+        await nativeTargets(match(state), members, principal, "workspace/")
+    )
+  );
+  expect(pending).toEqual([[], [], []]);
+  expect(
+    await nativeTargets(
+      match("claimed", {
+        actor: actor(developer),
+        until: new Date(0).toISOString(),
+      }),
+      members,
+      principal,
+      "workspace/"
+    )
+  ).toEqual([]);
+  const held = await nativeTargets(
+    match("claimed", {
+      actor: actor(developer),
+      until: new Date(Date.now() + 60_000).toISOString(),
+    }),
+    members,
+    principal,
+    "workspace/"
+  );
+  expect(held.map(({ profile }) => profile)).toEqual([
+    agentProfileHandle(developer.id),
+  ]);
 });
 
 test("a mention separates sessions by agent and rejects another workspace or agent-generated messages", async () => {

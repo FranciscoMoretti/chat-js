@@ -13,11 +13,15 @@ const inFlight = new Set<string>();
 const releaseBoth = Promise.withResolvers<boolean>();
 const starts = new Map<string, number>();
 const unexpectedTurns: string[] = [];
+let tasksReleased = false;
 const interrupted = Promise.withResolvers<boolean>();
 const releaseInterrupted = Promise.withResolvers<boolean>();
 let interruptedCalls = 0;
 const gateway = model({
   intercept: async (body) => {
+    if (!tasksReleased && body.includes("Native waiting follow-up")) {
+      unexpectedTurns.push("waiting task reply");
+    }
     if (
       body.includes("Native worker interruption") &&
       !body.includes("Completed native task")
@@ -587,6 +591,15 @@ try {
           two,
         ]);
         expect(await state(dependent)).toBe("waiting");
+        const waitingReply = await page.request.post(
+          "/api/workspace/board/messages",
+          { headers, data: { re: dependent, text: "Native waiting follow-up" } }
+        );
+        expect(waitingReply.status()).toBe(201);
+        await Bun.sleep(2500);
+        expect(unexpectedTurns).toEqual([]);
+        expect(await state(dependent)).toBe("waiting");
+        tasksReleased = true;
         releaseBoth.resolve(true);
         await expect
           .poll(

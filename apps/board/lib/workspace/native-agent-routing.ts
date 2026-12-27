@@ -4,13 +4,35 @@ import { directAgentProfile, parseDirectChannel } from "./direct.ts";
 import { mentionsAgent } from "../board/mentions.ts";
 import { projectName } from "../project.ts";
 
+interface TaskContext {
+  for: string | null;
+  state: string;
+  claim?: { actor: string; until: string } | null;
+}
+
+/** Ordinary replies can continue an active claim or discuss settled work. A
+ * waiting, unclaimed or expired task must first pass Board's ready-task path. */
+export const canContinueAssignedTask = (task: TaskContext | undefined) => {
+  if (!task || task.for === null) {
+    return false;
+  }
+  if (["completed", "failed", "canceled"].includes(task.state)) {
+    return true;
+  }
+  return (
+    task.state === "claimed" &&
+    task.claim?.actor === task.for &&
+    Date.parse(task.claim.until) > Date.now()
+  );
+};
+
 interface Message {
   id: string;
   text: string;
   re: string | null;
   channel: string;
   by: { actor: string; principal: string; profile: string | null };
-  task?: { for: string | null };
+  task?: TaskContext;
 }
 
 type Match =
@@ -104,7 +126,9 @@ export const nativeTargets = async (
         match.mentions.includes(actor(agent))
       );
     } else {
-      recipients = candidates.filter((agent) => actor(agent) === assignee);
+      recipients = canContinueAssignedTask(task)
+        ? candidates.filter((agent) => actor(agent) === assignee)
+        : [];
     }
   }
   const thread = message.re ?? message.id;

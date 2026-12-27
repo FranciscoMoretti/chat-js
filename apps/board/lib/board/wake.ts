@@ -12,6 +12,7 @@ import {
   nativeAuthorActive,
 } from "../workspace/agent-profiles.ts";
 import { nativeAgentsEnabled } from "../workspace/native-agents.ts";
+import { canContinueAssignedTask } from "../workspace/native-agent-routing.ts";
 import { mentionsAgent } from "./mentions.ts";
 import { boardPrincipalId, usesBoardServiceAuth } from "../local-board.ts";
 
@@ -71,10 +72,12 @@ const namedAgentThread = async (
   ) {
     return false;
   }
-  // An initial task belongs to its named assignee even when paused. For a
-  // follow-up, release the legacy watcher to handle unavailable assignees.
+  // Pending named work remains with Board even if its agent is paused. Once
+  // work has started or settled, the legacy watcher may handle an unavailable
+  // assignee's conversation.
   return (
     message.re === null ||
+    !canContinueAssignedTask(root.task) ||
     (await activeAgentProfile(assignee.split("+").at(-1) ?? "")) !== null
   );
 };
