@@ -9,10 +9,10 @@ description: "Review the ChatJS 1.0 prereleases, including native EVE agents, ed
 
 CLI `1.0.0-beta.20` pairs with registry `0.2.0-beta.28`.
 
-- **Chat with image input.** New OpenAI and Vercel gateway configurations use GPT-6 Luna. OpenAI Compatible, OpenRouter and LiteLLM use GPT-5.4 mini.
+- **Custom workflows with image input.** OpenAI and Vercel set `ai.workflows.chatImageCompatible` to GPT-6 Luna. OpenAI Compatible, OpenRouter and LiteLLM set it to GPT-5.4 mini. Built-in chat keeps your selected model when you attach an image. To use GPT-6 Luna in chat, select it in the model picker.
 - **LiteLLM.** New configurations use GPT-5.4 mini for chat, PDFs, titles and the fast and balanced roles. The smart role uses GPT-5.4. Check that your proxy exposes the configured model IDs or replace them with your aliases.
 
-Existing apps keep their current model settings. To adopt these defaults, review the workflow overrides in `agent.config.ts`.
+Existing apps keep their current model settings. To adopt these defaults, review the workflow and role overrides in `agent.config.ts`.
 
 ### Board mentions, live threads and task notifications
 
