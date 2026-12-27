@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.28
+
+Pair with `chat-js@1.0.0-beta.20`. The OpenAI and Vercel gateways use GPT-6 Luna for `chatImageCompatible`. OpenAI Compatible, OpenRouter and LiteLLM use GPT-5.4 mini. LiteLLM also uses GPT-5.4 mini for chat, PDFs, titles and the fast and balanced roles, and GPT-5.4 for the smart role. Map those IDs to available models on your proxy.
+
 ## 0.2.0-beta.27
 
 Pair with `chat-js@1.0.0-beta.19`. Board uses `@vercel/board@0.88.0` for live workspace updates, typing and task notifications. The starter resolves workspace handles in mentions and search, keeps task claim tokens in memory and rechecks membership before publishing private agent replies. Apply the new handle migration with `bun run db:migrate`.

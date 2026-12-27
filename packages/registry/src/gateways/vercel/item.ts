@@ -32,7 +32,7 @@ export default defineGatewayItem({
     },
     workflows: {
       chat: "openai/gpt-5-mini",
-      chatImageCompatible: "openai/gpt-4o-mini",
+      chatImageCompatible: "openai/gpt-6-luna",
       pdf: "openai/gpt-5-mini",
       title: "openai/gpt-5-nano",
     },
