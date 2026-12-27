@@ -56,6 +56,12 @@ const gateway = model({
         input: { result: "Completed native task" },
       };
     }
+    if (body.includes("Native takeover request")) {
+      return "Native takeover answer";
+    }
+    if (body.includes("Native assigned task follow-up")) {
+      return "Native assigned followup answer";
+    }
     return "Native agent answer";
   },
 });
@@ -247,6 +253,70 @@ const verifyDirectMessages = async (
     await teammate.close();
     await db.end();
   }
+};
+
+const verifyTaskConversation = async (
+  page: Page,
+  headers: Record<string, string>,
+  task: (name: string, text: string) => Promise<string>,
+  state: (id: string) => Promise<string>,
+  members: readonly { name: string; actor: string }[]
+) => {
+  const id = await task(
+    "Developer",
+    "Native task with a second participant @accountant"
+  );
+  const replies = async () => {
+    const response = await page.request.get(
+      `/api/workspace/board/messages/${id}`,
+      { headers }
+    );
+    return z
+      .object({
+        replies: z.array(
+          z.object({ text: z.string(), by: z.object({ actor: z.string() }) })
+        ),
+      })
+      .parse(await response.json()).replies;
+  };
+  const answers = async (answer: string) => {
+    const messages = await replies();
+    return messages
+      .filter(({ text }) => text.includes(answer))
+      .map(({ by }) => by.actor);
+  };
+  const developer = members.find(({ name }) => name === "Developer")?.actor;
+  const accountant = members.find(({ name }) => name === "Accountant")?.actor;
+  await expect
+    .poll(async () => await state(id), { timeout: 45_000 })
+    .toBe("completed");
+  await expect
+    .poll(async () => await answers("Native agent answer"), { timeout: 45_000 })
+    .toContain(accountant);
+  const followup = await page.request.post("/api/workspace/board/messages", {
+    headers,
+    data: { re: id, text: "Native assigned task follow-up" },
+  });
+  expect(followup.status()).toBe(201);
+  await expect
+    .poll(async () => await answers("Native assigned followup answer"), {
+      timeout: 45_000,
+    })
+    .toEqual([developer]);
+  const takeover = await page.request.post("/api/workspace/board/messages", {
+    headers,
+    data: { re: id, text: "@agent Native takeover request" },
+  });
+  expect(takeover.status()).toBe(201);
+  const legacy = members.find(({ name }) => name === "Agent")?.actor;
+  await expect
+    .poll(async () => await answers("Native takeover answer"), {
+      timeout: 45_000,
+    })
+    .toEqual([legacy]);
+  // Let the independent native watcher drain the same message before checking absence of a duplicate.
+  await Bun.sleep(2500);
+  expect(await answers("Native takeover answer")).toEqual([legacy]);
 };
 
 const verifyIdleRelease = async (
@@ -530,6 +600,7 @@ try {
         expect(inFlight.size).toBe(2);
         expect([...starts.values()]).toEqual([1, 1]);
         expect(unexpectedTurns).toEqual([]);
+        await verifyTaskConversation(page, headers, task, state, members);
         const legacy = await page.request.post(
           "/api/workspace/board/messages",
           {

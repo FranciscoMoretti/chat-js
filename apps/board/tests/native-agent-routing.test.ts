@@ -26,6 +26,7 @@ const actor = (item: SavedAgent) =>
   `${principal}+${agentProfileHandle(item.id)}`;
 const base = {
   id: "42",
+  text: "",
   re: null,
   channel: "workspace/docs",
   by: { actor: "board+m-human", principal, profile: "m-human" },
@@ -49,6 +50,77 @@ test("one task selects its assignee and its initial post cannot also wake the sa
         thread: async () => await Promise.resolve(task),
       },
       members,
+      principal,
+      "workspace/"
+    )
+  ).toEqual([]);
+});
+
+test("task opening mentions exclude only the assigned agent", async () => {
+  const task = { ...base, task: { for: actor(developer) } };
+  const targets = await nativeTargets(
+    {
+      kind: "message",
+      message: task,
+      self,
+      mentions: [actor(developer), actor(accountant)],
+      thread: async () => await Promise.resolve(task),
+    },
+    members,
+    principal,
+    "workspace/"
+  );
+  expect(targets.map(({ profile }) => profile)).toEqual([
+    agentProfileHandle(accountant.id),
+  ]);
+});
+
+test("human followups continue the current assignee unless explicitly addressed elsewhere", async () => {
+  const task = { ...base, task: { for: actor(developer) } };
+  const reply = {
+    kind: "message" as const,
+    message: { ...base, id: "43", re: task.id },
+    self,
+    mentions: [],
+    thread: async () => await Promise.resolve(task),
+  };
+  const targets = await nativeTargets(reply, members, principal, "workspace/");
+  expect(targets.map(({ profile }) => profile)).toEqual([
+    agentProfileHandle(developer.id),
+  ]);
+  expect(targets[0]?.sessionAddress).toBe(`${developer.id}:${task.id}`);
+  const explicit = await nativeTargets(
+    { ...reply, mentions: [actor(accountant)] },
+    members,
+    principal,
+    "workspace/"
+  );
+  expect(explicit.map(({ profile }) => profile)).toEqual([
+    agentProfileHandle(accountant.id),
+  ]);
+  expect(
+    await nativeTargets(
+      { ...reply, mentions: [`${principal}+agent`] },
+      members,
+      principal,
+      "workspace/"
+    )
+  ).toEqual([]);
+  expect(
+    await nativeTargets(
+      {
+        ...reply,
+        message: { ...reply.message, text: "@agent please take over" },
+      },
+      members,
+      principal,
+      "workspace/"
+    )
+  ).toEqual([]);
+  expect(
+    await nativeTargets(
+      reply,
+      [{ ...developer, paused: true }, accountant],
       principal,
       "workspace/"
     )

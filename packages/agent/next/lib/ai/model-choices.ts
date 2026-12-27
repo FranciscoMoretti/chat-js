@@ -2,17 +2,15 @@ import type { ModelData } from "./model-data";
 
 export type LanguageModelChoice = ModelData & { readonly apiModelId: string };
 
-interface ModelChoicePolicy {
-  readonly disabledModels: readonly string[];
-  readonly curatedDefaults: readonly string[];
-  readonly providerOrder: readonly string[];
-}
-
 // Both web applications use the gateway ID for inference and a distinct
 // selection ID for reasoning. Application-specific eligibility stays with each app.
 export const languageModelChoices = (
   models: readonly ModelData[],
-  policy: ModelChoicePolicy
+  policy: {
+    readonly disabledModels: readonly string[];
+    readonly curatedDefaults: readonly string[];
+    readonly providerOrder: readonly string[];
+  }
 ): LanguageModelChoice[] => {
   const recommended = new Set(policy.curatedDefaults);
   const disabled = new Set(policy.disabledModels);

@@ -1,9 +1,12 @@
 import { agentProfileHandle, isNamedAgent } from "./agent-profile.ts";
 import type { SavedAgent } from "./agent-profile.ts";
 import { directAgentProfile, parseDirectChannel } from "./direct.ts";
+import { mentionsAgent } from "../board/mentions.ts";
+import { projectName } from "../project.ts";
 
 interface Message {
   id: string;
+  text: string;
   re: string | null;
   channel: string;
   by: { actor: string; principal: string; profile: string | null };
@@ -51,8 +54,8 @@ const directTargets = (
   ];
 };
 
-// Only explicit mentions and task assignments wake a named agent. A task's
-// initial post belongs to the task event, so it cannot also start a second turn.
+// Explicit mentions and task assignments choose named agents. Human followups
+// without an explicit recipient continue the assignee's thread session.
 export const nativeTargets = async (
   match: Match,
   agents: readonly SavedAgent[],
@@ -85,17 +88,24 @@ export const nativeTargets = async (
       return [];
     }
     const { task } = await match.thread();
-    if (
-      message.re === null &&
-      task?.for !== null &&
-      task?.for !== undefined &&
-      isNamedAgent(task.for.split("+").at(-1) ?? "")
+    const assignee = task?.for;
+    if (message.re === null) {
+      // The task event starts the assignee. Other agents explicitly mentioned
+      // in the opening post still receive their own conversation turn.
+      recipients = candidates.filter(
+        (agent) =>
+          actor(agent) !== assignee && match.mentions.includes(actor(agent))
+      );
+    } else if (
+      match.mentions.length > 0 ||
+      mentionsAgent(message.text, principal, projectName())
     ) {
-      return [];
+      recipients = candidates.filter((agent) =>
+        match.mentions.includes(actor(agent))
+      );
+    } else {
+      recipients = candidates.filter((agent) => actor(agent) === assignee);
     }
-    recipients = candidates.filter((agent) =>
-      match.mentions.includes(actor(agent))
-    );
   }
   const thread = message.re ?? message.id;
   return recipients.map((agent) => {

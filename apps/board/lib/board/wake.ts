@@ -7,6 +7,10 @@ import { workerDispatch } from "../eve/worker-dispatch.ts";
 import { byAgent, NAME, ORIGIN, wakeToken } from "./identity.ts";
 import { mentionedActors } from "@vercel/board/schemas";
 import { isNamedAgent } from "../workspace/agent-profile.ts";
+import {
+  activeAgentProfile,
+  nativeAuthorActive,
+} from "../workspace/agent-profiles.ts";
 import { nativeAgentsEnabled } from "../workspace/native-agents.ts";
 import { mentionsAgent } from "./mentions.ts";
 import { boardPrincipalId, usesBoardServiceAuth } from "../local-board.ts";
@@ -48,12 +52,31 @@ const namedAgentThread = async (
   message: MessageView,
   thread: string
 ) => {
-  if (named(message.by.actor) || mentionedActors(message.text).some(named)) {
+  if (named(message.by.actor)) {
     return true;
+  }
+  if (message.by.principal !== boardPrincipalId) {
+    return false;
+  }
+  if (mentionedActors(message.text).some(named)) {
+    return await nativeAuthorActive(message.by.profile);
   }
   const { message: root } = await board.thread(thread, { limit: 1 });
   const assignee = root.task?.for;
-  return assignee !== null && assignee !== undefined && named(assignee);
+  if (
+    assignee === null ||
+    assignee === undefined ||
+    !named(assignee) ||
+    !(await nativeAuthorActive(message.by.profile))
+  ) {
+    return false;
+  }
+  // An initial task belongs to its named assignee even when paused. For a
+  // follow-up, release the legacy watcher to handle unavailable assignees.
+  return (
+    message.re === null ||
+    (await activeAgentProfile(assignee.split("+").at(-1) ?? "")) !== null
+  );
 };
 
 export const wakeAgent = async (
