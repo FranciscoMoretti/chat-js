@@ -5,14 +5,7 @@ import type { MessageView, WatcherContext } from "@vercel/board";
 import { createModuleLogger } from "../logger.ts";
 import { workerDispatch } from "../eve/worker-dispatch.ts";
 import { byAgent, NAME, ORIGIN, wakeToken } from "./identity.ts";
-import { mentionedActors } from "@vercel/board/schemas";
-import { isNamedAgent } from "../workspace/agent-profile.ts";
-import {
-  activeAgentProfile,
-  nativeAuthorActive,
-} from "../workspace/agent-profiles.ts";
 import { nativeAgentsEnabled } from "../workspace/native-agents.ts";
-import { canContinueAssignedTask } from "../workspace/native-agent-routing.ts";
 import { mentionsAgent } from "./mentions.ts";
 import { boardPrincipalId, usesBoardServiceAuth } from "../local-board.ts";
 
@@ -45,43 +38,6 @@ export const wakePrompt = (
   )}`;
 };
 
-const named = (actor: string) =>
-  actor.startsWith(`${boardPrincipalId}+`) &&
-  isNamedAgent(actor.split("+").at(-1) ?? "");
-const namedAgentThread = async (
-  board: WatcherContext["board"],
-  message: MessageView,
-  thread: string
-) => {
-  if (named(message.by.actor)) {
-    return true;
-  }
-  if (message.by.principal !== boardPrincipalId) {
-    return false;
-  }
-  if (mentionedActors(message.text).some(named)) {
-    return await nativeAuthorActive(message.by.profile);
-  }
-  const { message: root } = await board.thread(thread, { limit: 1 });
-  const assignee = root.task?.for;
-  if (
-    assignee === null ||
-    assignee === undefined ||
-    !named(assignee) ||
-    !(await nativeAuthorActive(message.by.profile))
-  ) {
-    return false;
-  }
-  // Pending named work remains with Board even if its agent is paused. Once
-  // work has started or settled, the legacy watcher may handle an unavailable
-  // assignee's conversation.
-  return (
-    message.re === null ||
-    !canContinueAssignedTask(root.task) ||
-    (await activeAgentProfile(assignee.split("+").at(-1) ?? "")) !== null
-  );
-};
-
 export const wakeAgent = async (
   { event, board }: WatcherContext,
   deliver: Deliver
@@ -109,12 +65,12 @@ export const wakeAgent = async (
         usesBoardServiceAuth() ? boardPrincipalId : principal,
         NAME
       );
-    if (
-      !directMention &&
-      nativeAgentsEnabled() &&
-      (await namedAgentThread(board, message, thread))
-    ) {
-      return;
+    if (!directMention && nativeAgentsEnabled()) {
+      // Keep the optional profile lookup out of the default Factory watcher.
+      const { namedAgentThread } = await import("./native-agent-wake.ts");
+      if (await namedAgentThread(board, message, thread)) {
+        return;
+      }
     }
     text = wakePrompt(message, directMention);
   } else if (event.type === "reaction.added") {

@@ -131,7 +131,18 @@ try {
           await page.screenshot({ path: `${captures}/live-reply.png` });
         }
         console.log("Member replies reached the owner in real time");
-        await exerciseBoard(page);
+        try {
+          await exerciseBoard(page);
+        } catch (error) {
+          console.error("Installed Board browser errors:", failures);
+          console.error("Installed Board URL:", page.url());
+          const snapshot = await page
+            .locator("body")
+            .ariaSnapshot({ timeout: 2000 })
+            .catch(() => "Page snapshot unavailable");
+          console.error("Installed Board page:", snapshot.slice(0, 12_000));
+          throw error;
+        }
         console.log("parity complete");
         await verifyTasks(page, member);
         console.log(
