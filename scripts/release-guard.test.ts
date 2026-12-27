@@ -278,6 +278,13 @@ test("the release workflow publishes the CLI and registry versions in this check
   });
 });
 
+test("the CLI README identifies the registry paired with this release", async () => {
+  const readme = await Bun.file(
+    new URL("../packages/cli/README.md", import.meta.url)
+  ).text();
+  expect(readme).toContain(`@chat-js/registry@${registry.version}`);
+});
+
 test("changesets keep ignored and managed packages separate", async () => {
   const directory = path.resolve(import.meta.dir, "../.changeset");
   const entries = await readdir(directory);
