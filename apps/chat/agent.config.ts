@@ -27,7 +27,7 @@ export default defineConfig({
       },
     },
     workflows: {
-      chatImageCompatible: "openai/gpt-4o-mini",
+      chatImageCompatible: "openai/gpt-6-luna",
     },
   },
 });

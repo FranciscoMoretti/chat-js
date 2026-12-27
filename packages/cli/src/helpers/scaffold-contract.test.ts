@@ -45,6 +45,7 @@ describe("scaffold contracts", () => {
       for (const removed of ["documents", "urlRetrieval", "webSearch"]) {
         expect(output).not.toContain(`${removed}: {`);
       }
+      expect(output).not.toMatch(/"(?:openai\/)?gpt-4/u);
       expect(output).not.toContain("maxSearchQueries:");
       expect(output).not.toContain("followupSuggestions");
       expect(app).not.toContain("parallelResponses");
@@ -55,7 +56,7 @@ describe("scaffold contracts", () => {
     expect(openaiCompatible).not.toMatch(/video:\s*\{[^}]*enabled:/mu);
 
     const litellm = buildConfigFor("litellm").agent;
-    expect(litellm).toContain('chat: "openai/gpt-4o-mini"');
+    expect(litellm).toContain('chat: "openai/gpt-5.4-mini"');
     expect(litellm).not.toMatch(/image:\s*\{[^}]*enabled:/mu);
     expect(litellm).not.toMatch(/video:\s*\{[^}]*enabled:/mu);
   });

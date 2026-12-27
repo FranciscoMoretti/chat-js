@@ -27,7 +27,7 @@ export default defineGatewayItem({
     },
     workflows: {
       chat: "gpt-5-mini",
-      chatImageCompatible: "gpt-4o-mini",
+      chatImageCompatible: "gpt-6-luna",
       pdf: "gpt-5-mini",
       title: "gpt-5-nano",
     },

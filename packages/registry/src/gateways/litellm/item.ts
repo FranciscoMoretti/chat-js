@@ -11,8 +11,8 @@ export default defineGatewayItem({
   },
   defaults: {
     curatedDefaults: [
-      "openai/gpt-4o-mini",
-      "openai/gpt-4o",
+      "openai/gpt-5.4-mini",
+      "openai/gpt-5.4",
       "openai/gpt-5-mini",
       "openai/gpt-5-nano",
     ],
@@ -20,15 +20,15 @@ export default defineGatewayItem({
     providerOrder: ["openai"],
     roles: {
       guest: "openai/gpt-5-nano",
-      fast: "openai/gpt-4o-mini",
-      balanced: "openai/gpt-4o-mini",
-      smart: "openai/gpt-4o",
+      fast: "openai/gpt-5.4-mini",
+      balanced: "openai/gpt-5.4-mini",
+      smart: "openai/gpt-5.4",
     },
     workflows: {
-      chat: "openai/gpt-4o-mini",
-      chatImageCompatible: "openai/gpt-4o-mini",
-      pdf: "openai/gpt-4o-mini",
-      title: "openai/gpt-4o-mini",
+      chat: "openai/gpt-5.4-mini",
+      chatImageCompatible: "openai/gpt-5.4-mini",
+      pdf: "openai/gpt-5.4-mini",
+      title: "openai/gpt-5.4-mini",
     },
   },
   envRequirements: [

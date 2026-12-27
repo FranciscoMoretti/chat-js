@@ -20,8 +20,8 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
         contractVersion: 1,
         defaults: {
           curatedDefaults: [
-            "openai/gpt-4o-mini",
-            "openai/gpt-4o",
+            "openai/gpt-5.4-mini",
+            "openai/gpt-5.4",
             "openai/gpt-5-mini",
             "openai/gpt-5-nano",
           ],
@@ -29,15 +29,15 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
           providerOrder: ["openai"],
           roles: {
             guest: "openai/gpt-5-nano",
-            fast: "openai/gpt-4o-mini",
-            balanced: "openai/gpt-4o-mini",
-            smart: "openai/gpt-4o",
+            fast: "openai/gpt-5.4-mini",
+            balanced: "openai/gpt-5.4-mini",
+            smart: "openai/gpt-5.4",
           },
           workflows: {
-            chat: "openai/gpt-4o-mini",
-            chatImageCompatible: "openai/gpt-4o-mini",
-            pdf: "openai/gpt-4o-mini",
-            title: "openai/gpt-4o-mini",
+            chat: "openai/gpt-5.4-mini",
+            chatImageCompatible: "openai/gpt-5.4-mini",
+            pdf: "openai/gpt-5.4-mini",
+            title: "openai/gpt-5.4-mini",
           },
         },
         envRequirements: [{ options: [["LITELLM_BASE_URL"]] }],
@@ -82,7 +82,7 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
           },
           workflows: {
             chat: "gpt-5-mini",
-            chatImageCompatible: "gpt-4o-mini",
+            chatImageCompatible: "gpt-6-luna",
             pdf: "gpt-5-mini",
             title: "gpt-5-nano",
           },
@@ -129,7 +129,7 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
           },
           workflows: {
             chat: "gpt-5-mini",
-            chatImageCompatible: "gpt-4o-mini",
+            chatImageCompatible: "gpt-5.4-mini",
             pdf: "gpt-5-mini",
             title: "gpt-5-nano",
           },
@@ -181,7 +181,7 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
           },
           workflows: {
             chat: "openai/gpt-5-mini",
-            chatImageCompatible: "openai/gpt-4o-mini",
+            chatImageCompatible: "openai/gpt-5.4-mini",
             pdf: "openai/gpt-5-mini",
             title: "openai/gpt-5-nano",
           },
@@ -233,7 +233,7 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
           },
           workflows: {
             chat: "openai/gpt-5-mini",
-            chatImageCompatible: "openai/gpt-4o-mini",
+            chatImageCompatible: "openai/gpt-6-luna",
             pdf: "openai/gpt-5-mini",
             title: "openai/gpt-5-nano",
           },

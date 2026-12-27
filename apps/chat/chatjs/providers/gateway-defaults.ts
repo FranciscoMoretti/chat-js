@@ -25,7 +25,7 @@ const gatewayModelDefaults = {
   },
   workflows: {
     chat: "google/gemini-2.5-flash-lite",
-    chatImageCompatible: "openai/gpt-4o-mini",
+    chatImageCompatible: "openai/gpt-6-luna",
     pdf: "openai/gpt-5-mini",
     title: "openai/gpt-5-nano",
   },
