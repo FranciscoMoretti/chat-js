@@ -1,6 +1,32 @@
 import { expect } from "playwright/test";
 import type { Page } from "playwright/test";
 
+const reportNavigation = async (page: Page) => {
+  console.error("Board navigation URL:", page.url());
+  const snapshot = await page
+    .locator("body")
+    .ariaSnapshot({ timeout: 2000 })
+    .catch(() => "Page snapshot unavailable");
+  console.error("Board navigation page:", snapshot.slice(0, 12_000));
+  const documentState = await page
+    .evaluate(() => ({
+      readyState: document.readyState,
+      scripts: Array.from(document.scripts, (script) => script.src).filter(
+        Boolean
+      ),
+      resources: performance
+        .getEntriesByType("resource")
+        .filter(
+          (entry) =>
+            entry instanceof PerformanceResourceTiming &&
+            entry.initiatorType === "script"
+        )
+        .map((entry) => ({ name: entry.name, duration: entry.duration })),
+    }))
+    .catch(() => "Document unavailable");
+  console.error("Board navigation document:", documentState);
+};
+
 // Run the same interaction and ordering checks in the Create preview and a packed installation.
 export const exerciseBoard = async (
   page: Page,
@@ -72,8 +98,13 @@ export const exerciseBoard = async (
           await page.evaluate(async () => await navigator.clipboard.readText())
       )
       .toBe(page.url());
-    await page.reload();
-    await expect(reply).toBeVisible(afterReload);
+    try {
+      await page.reload();
+      await expect(reply).toBeVisible(afterReload);
+    } catch (error) {
+      await reportNavigation(page);
+      throw error;
+    }
     await thread
       .getByTestId("reply-composer")
       .locator('input[type="file"]')
@@ -147,6 +178,9 @@ export const exerciseBoard = async (
       await expect(
         other.getByRole("button", { name: "Complete", exact: true })
       ).toHaveCount(0);
+    } catch (error) {
+      await reportNavigation(other);
+      throw error;
     } finally {
       await other.close();
     }

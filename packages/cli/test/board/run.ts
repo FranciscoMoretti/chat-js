@@ -42,6 +42,7 @@ try {
       const db = postgres(databaseUrl);
       try {
         const failures: string[] = [];
+        const navigationErrors: string[] = [];
         // Playwright's request client under Bun can stall after receiving
         // gzip response headers. Check the same payloads without compression.
         const pageOptions = {
@@ -52,17 +53,39 @@ try {
         const ownerContext = await browser.newContext(pageOptions);
         const page = await ownerContext.newPage();
         const member = await browser.newPage(pageOptions);
-        for (const tab of [page, member]) {
+        const observe = (tab: typeof page) => {
           tab.setDefaultTimeout(15_000);
           // The first page after each restart includes Next's cold compilation.
           tab.setDefaultNavigationTimeout(60_000);
           tab.on("pageerror", ({ message }) => failures.push(message));
+          tab.on("console", (message) => {
+            if (message.type() === "error") {
+              navigationErrors.push(`${tab.url()} ${message.text()}`);
+            }
+          });
+          tab.on("requestfailed", (request) => {
+            if (["document", "script"].includes(request.resourceType())) {
+              navigationErrors.push(
+                `${request.failure()?.errorText} ${request.url()}`
+              );
+            }
+          });
           tab.on("response", (response) => {
             if (response.status() >= 500) {
               failures.push(`${response.status()} ${response.url()}`);
             }
+            if (
+              response.status() >= 400 &&
+              ["document", "script"].includes(response.request().resourceType())
+            ) {
+              navigationErrors.push(`${response.status()} ${response.url()}`);
+            }
           });
+        };
+        for (const tab of [page, member]) {
+          observe(tab);
         }
+        ownerContext.on("page", observe);
         await seed(page.request, board);
         console.log("seed complete");
         // Give the first real development session a verified invited account in the
@@ -135,12 +158,7 @@ try {
           await exerciseBoard(page);
         } catch (error) {
           console.error("Installed Board browser errors:", failures);
-          console.error("Installed Board URL:", page.url());
-          const snapshot = await page
-            .locator("body")
-            .ariaSnapshot({ timeout: 2000 })
-            .catch(() => "Page snapshot unavailable");
-          console.error("Installed Board page:", snapshot.slice(0, 12_000));
+          console.error("Installed Board navigation errors:", navigationErrors);
           throw error;
         }
         console.log("parity complete");
