@@ -19,6 +19,7 @@
     ],
     "paths": {
       "@/*": ["./*", "../chat/*"],
+      "@/integrations/board/agents": ["../board/integrations/board/agents.ts"],
       "@/integrations/board/slots": ["../board/integrations/board/slots.tsx"],
       "@/lib/workspace/url": ["../board/lib/workspace/url.ts"],
       "@/lib/board/client/*": ["../board/lib/board/client/*"],

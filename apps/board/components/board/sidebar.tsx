@@ -3,6 +3,10 @@
 import { channelLabel } from "../../lib/workspace/channel";
 import type { WorkspaceChannel } from "../../lib/workspace/channel";
 import { useState } from "react";
+import { toast } from "sonner";
+import { BoardSidebarAgents } from "@/integrations/board/slots";
+import type { BoardMember } from "../../lib/workspace/member";
+import { isDirectChannel } from "../../lib/workspace/direct";
 import type { ComponentProps } from "react";
 import { ChannelMenuItems } from "./channel-details";
 import type { BoardClient } from "../../lib/board/client/transport";
@@ -42,6 +46,88 @@ import { WorkspaceSwitcher } from "./workspace-switcher";
 import type { WorkspaceMenu } from "./workspace-switcher";
 import { ChannelGlyph } from "./channel-glyph";
 
+const AgentSection = ({
+  board,
+  channels,
+  members,
+  location,
+  refresh,
+  open,
+  workspaceMenu,
+  onOpenSettings,
+  closeMobile,
+}: {
+  board: BoardClient;
+  channels: WorkspaceChannel[];
+  members: readonly BoardMember[];
+  location: BoardLocation;
+  refresh: () => void;
+  open: (location: BoardLocation) => void;
+  workspaceMenu?: WorkspaceMenu;
+  onOpenSettings?: (section: string) => void;
+  closeMobile: () => void;
+}) => {
+  if (!board.capabilities.watcher) {
+    return null;
+  }
+  const openAgent = async (agent: BoardMember) => {
+    const path = agent.direct;
+    if (path === undefined) {
+      return;
+    }
+    try {
+      if (!channels.some((item) => item.path === path)) {
+        await board.createChannel(path);
+        refresh();
+      }
+      const conversation = await board.threads(
+        { channel: path, limit: 1 },
+        new AbortController().signal
+      );
+      open({
+        view: "channel",
+        channel: path,
+        thread: conversation.threads[0]?.message.id,
+      });
+    } catch {
+      const latest = await board
+        .channels(new AbortController().signal)
+        .catch(() => []);
+      if (latest.some((item) => item.path === path)) {
+        refresh();
+        open({ view: "channel", channel: path });
+      } else {
+        toast.error("Could not open the direct message. Try again.");
+      }
+    }
+  };
+  return (
+    <BoardSidebarAgents
+      agents={members}
+      active={location.channel}
+      onOpen={(agent) => {
+        void openAgent(agent);
+      }}
+      onTasks={(agent) => {
+        open({ view: "tasks", for: agent.actor });
+      }}
+      onManage={
+        onOpenSettings
+          ? () => {
+              closeMobile();
+              onOpenSettings("agents");
+            }
+          : undefined
+      }
+      manageHref={
+        workspaceMenu?.active.role === "owner"
+          ? `/settings?workspace=${workspaceMenu.active.id}#agents`
+          : undefined
+      }
+    />
+  );
+};
+
 export const BoardSidebar = ({
   menu: workspaceMenu,
   name,
@@ -50,6 +136,8 @@ export const BoardSidebar = ({
   onDetails,
   account,
   channels,
+  members,
+  onOpenSettings,
   unread,
   hasScheduledMessages,
   count,
@@ -68,6 +156,8 @@ export const BoardSidebar = ({
   onDetails: (channel: string) => void;
   account: ComponentProps<typeof AccountMenu>;
   channels: WorkspaceChannel[];
+  members: readonly BoardMember[];
+  onOpenSettings?: (section: string) => void;
   unread: number;
   hasScheduledMessages: boolean;
   count?: number;
@@ -89,11 +179,12 @@ export const BoardSidebar = ({
     const index = order.indexOf(path.split("/").slice(1).join("/"));
     return index === -1 ? order.length : index;
   };
+  const sharedChannels = channels.filter(({ path }) => !isDirectChannel(path));
   const orderedChannels =
     workspaceMenu?.active.capabilities.personal === true
-      ? channels.toSorted((a, b) => rank(a.path) - rank(b.path))
-      : channels;
-  const hidden = channels.filter(({ position }) => position === "hidden");
+      ? sharedChannels.toSorted((a, b) => rank(a.path) - rank(b.path))
+      : sharedChannels;
+  const hidden = sharedChannels.filter(({ position }) => position === "hidden");
   const [menu, setMenu] = useState<string>();
   const renderChannel = (channel: WorkspaceChannel) => {
     const { path, details, position } = channel;
@@ -278,7 +369,7 @@ export const BoardSidebar = ({
                 ({ position }) => position !== "hidden" && position !== "pinned"
               )
               .map(renderChannel)}
-            {!channels.length && (
+            {!sharedChannels.length && (
               <p className="text-muted-foreground px-2 text-xs">
                 {loading ? "Loading channels…" : "No channels yet."}
               </p>
@@ -306,6 +397,19 @@ export const BoardSidebar = ({
             </details>
           )}
         </SidebarGroup>
+        <AgentSection
+          board={board}
+          channels={channels}
+          members={members}
+          location={location}
+          refresh={refresh}
+          open={open}
+          workspaceMenu={workspaceMenu}
+          onOpenSettings={onOpenSettings}
+          closeMobile={() => {
+            setOpenMobile(false);
+          }}
+        />
       </SidebarContent>
       <SidebarFooter
         className="border-t"

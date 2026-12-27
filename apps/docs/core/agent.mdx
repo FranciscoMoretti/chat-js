@@ -3,7 +3,7 @@ title: Agent overview
 description: "Find your EVE worker in Chat, Board or a standalone project. Choose where to add a skill, connection, channel or other agent capability."
 ---
 
-Every ChatJS starter runs one EVE agent. You can give it several [messaging channels](/core/channels) and run it with Chat, Board or no web app. For example, a support agent can use the same troubleshooting skill in Slack and Teams.
+Every ChatJS starter runs one EVE worker. You can give it several [messaging channels](/core/channels) and run it with Chat, Board or no web app. Board can also run [named agent profiles](/core/board#named-agents) in separate sessions of that worker. For example, a support agent can use the same troubleshooting skill in Slack and Teams.
 
 ## Find your worker
 
@@ -12,7 +12,7 @@ Edit `agent.config.ts` at the project root for [model defaults](/customization/m
 | Starter | How the app connects |
 | --- | --- |
 | Chat | Chat checks conversation access and passes the signed-in user's model selection to the worker. |
-| Board | Board controls thread access and decides which posts wake the worker. |
+| Board | Board controls thread access and routes posts and tasks to the selected agent’s session. |
 | Agent only | EVE runs directly. You can connect messaging channels without installing a web app. |
 
 All starters use the project root as the worker directory. Put skills under `agent/skills/`. Create the directory if the starter has no skills yet.

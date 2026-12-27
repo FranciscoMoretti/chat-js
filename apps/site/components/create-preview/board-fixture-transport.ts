@@ -1,6 +1,7 @@
 import { matchesLabel } from "../../../board/lib/board/client/labels";
 import { channelChange } from "../../../board/lib/workspace/channel";
 import type { ChannelChange } from "../../../board/lib/workspace/channel";
+import type { BoardMember } from "../../../board/lib/workspace/member";
 import type {
   Attachment,
   ChannelView,
@@ -304,24 +305,38 @@ const matching = (
   );
 };
 
-const directory = () =>
-  Response.json(
-    fixtures.actors.map(({ id, name, handle }) =>
+const directory = (extra: readonly BoardMember[]) =>
+  Response.json([
+    ...fixtures.actors.map(({ id, name, handle }) =>
       handle === "agent"
         ? { actor: id, name: "Agent", handle: "agent", kind: "agent" }
         : { actor: id, name, handle, kind: "person" }
-    )
-  );
+    ),
+    ...extra,
+  ]);
+const fixtureCan = (readOnly: boolean, members: readonly BoardMember[]) => {
+  const can: Record<string, ("read" | "post" | "react" | "label")[]> = {
+    "workspace/": readOnly ? ["read"] : ["read", "post", "react", "label"],
+  };
+  for (const agent of members) {
+    if (agent.available === true && agent.direct !== undefined) {
+      can[agent.direct] = readOnly ? ["read"] : ["read", "post", "react"];
+    }
+  }
+  return can;
+};
 export const createBoardFixtureTransport = ({
   readOnly,
   rejectReplies,
   historySize = 0,
   searchPageSize,
+  additionalMembers = () => [],
 }: Readonly<{
   readOnly: boolean;
   rejectReplies: boolean;
   historySize?: number;
   searchPageSize?: number;
+  additionalMembers?: () => readonly BoardMember[];
 }>) => {
   const identity: Me = readOnly
     ? { ...fixtures.identity, can: { "workspace/": ["read"] } }
@@ -500,12 +515,20 @@ export const createBoardFixtureTransport = ({
       });
     const page = visible.slice(0, limit);
     return {
-      channels: page.map((item) => ({
-        ...item,
-        canManage: true,
-        position: "normal",
-        ...preferences.get(item.path),
-      })),
+      channels: page.map((item) => {
+        const direct = additionalMembers().find(
+          (agent) => agent.direct === item.path
+        );
+        return {
+          ...item,
+          canManage: direct === undefined,
+          position: "normal",
+          ...preferences.get(item.path),
+          ...(direct && {
+            details: { name: direct.name, topic: "Private conversation" },
+          }),
+        };
+      }),
       cursor: String(cursor),
       next: visible.length > page.length ? (page.at(-1)?.path ?? null) : null,
     };
@@ -649,10 +672,11 @@ export const createBoardFixtureTransport = ({
         return Response.json({ follows: [...follows.values()], older: null });
       }
       case "/me": {
-        return Response.json(identity);
+        const can = fixtureCan(readOnly, additionalMembers());
+        return Response.json({ ...identity, can });
       }
       case "/members": {
-        return directory();
+        return directory(additionalMembers());
       }
       case "/actors": {
         return Response.json({ actors: fixtures.actors });
@@ -992,6 +1016,26 @@ export const createBoardFixtureTransport = ({
     }
     const retry = post.id !== undefined && sent.has(post.id);
     const message = writeMessage(post, by);
+    const direct = additionalMembers().find(
+      (agent) => agent.available === true && agent.direct === message.channel
+    );
+    if (!retry && direct !== undefined) {
+      writeMessage(
+        postInput.parse({
+          re: message.re ?? message.id,
+          text: `Thanks, I can help with that.`,
+          noSync: true,
+        }),
+        {
+          ...by,
+          actor: direct.actor,
+          principal: direct.actor,
+          profile: null,
+          handle: direct.handle,
+          name: direct.name,
+        }
+      );
+    }
     if (!retry && message.re === fixtures.decision) {
       writeMessage(
         {

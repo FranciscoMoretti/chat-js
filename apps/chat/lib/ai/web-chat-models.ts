@@ -1,8 +1,10 @@
 import { webModels } from "@/integrations/models";
 import { agentConfig, agentModel } from "@/lib/agent-config";
 import type { ModelData } from "./model-data";
+import { languageModelChoices } from "./model-choices";
+import type { LanguageModelChoice } from "./model-choices";
 
-type AppModelDefinition = ModelData & { readonly apiModelId: string };
+type AppModelDefinition = LanguageModelChoice;
 
 const getConfiguredWebChatModel = (
   defaultModelId: string = agentModel
@@ -17,41 +19,12 @@ const isWebChatModelAllowed = (modelId: string): boolean => {
   );
 };
 
-const providerRank = (provider: string): number => {
-  const index = agentConfig.providerOrder.indexOf(provider);
-  return index === -1 ? agentConfig.providerOrder.length : index;
-};
-
-const recommendedIds = new Set<string>(agentConfig.curatedDefaults);
-const disabledIds = new Set<string>(agentConfig.disabledModels);
-
 const buildWebChatModels = (
   models: readonly ModelData[]
 ): AppModelDefinition[] =>
-  models
-    .flatMap((model: Readonly<ModelData>): AppModelDefinition[] => {
-      if (
-        model.type !== "language" ||
-        !model.output.text ||
-        disabledIds.has(model.id)
-      ) {
-        return [];
-      }
-      const standard = { ...model, apiModelId: model.id, reasoning: false };
-      return model.reasoning
-        ? [
-            { ...model, apiModelId: model.id, id: `${model.id}-reasoning` },
-            standard,
-          ]
-        : [standard];
-    })
-    .filter((model) => isWebChatModelAllowed(model.id))
-    .toSorted(
-      (left, right) =>
-        Number(recommendedIds.has(right.apiModelId)) -
-          Number(recommendedIds.has(left.apiModelId)) ||
-        providerRank(left.owned_by) - providerRank(right.owned_by)
-    );
+  languageModelChoices(models, agentConfig).filter((model) =>
+    isWebChatModelAllowed(model.id)
+  );
 
 const getDefaultWebChatModelId = (
   models: readonly Pick<AppModelDefinition, "apiModelId" | "id">[],

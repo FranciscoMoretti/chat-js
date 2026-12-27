@@ -37,7 +37,8 @@ export interface PostgresLifecycleQuery {
 }
 
 export const assertPostgresLifecycleCompatibility = async (
-  connection: PostgresLifecycleQuery
+  connection: PostgresLifecycleQuery,
+  expectedWorkflowBoundary = workflowMigrationBoundary
 ): Promise<void> => {
   const [workflow] = await connection`
     select max(created_at)::text as boundary from workflow_drizzle.workflow_migrations
@@ -46,7 +47,7 @@ export const assertPostgresLifecycleCompatibility = async (
     select max(id) as boundary from graphile_worker.migrations
   `;
   if (
-    workflow?.boundary !== workflowMigrationBoundary ||
+    workflow?.boundary !== expectedWorkflowBoundary ||
     graphile?.boundary !== graphileMigrationBoundary
   ) {
     throw new Error(

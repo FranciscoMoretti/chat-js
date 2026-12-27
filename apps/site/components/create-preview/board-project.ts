@@ -15,11 +15,18 @@ const boardExample = (item: PreviewCatalogItem) => {
     : publicBoardPreviewSchema.safeParse(example).data;
 };
 
+export const boardAgentsPreviewScene = "preview-board-agents";
+
 export default {
   scenes: [
     { name: "preview-board-thread", title: "Thread" },
     { name: "preview-board-channel", title: "Channel" },
     { name: "preview-board-tasks", title: "Tasks" },
+    {
+      name: boardAgentsPreviewScene,
+      title: "Agents",
+      plugin: "multi-agent",
+    },
   ],
   desktopFrame: true,
   example: boardExample,

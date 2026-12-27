@@ -1,7 +1,8 @@
+import { nativeAgentsEnabled } from "@/lib/workspace/native-agents";
 import { canAssign } from "@/lib/workspace/member";
 import { bindMemberHandles } from "@/lib/workspace/mentions";
 import { withMembershipLock } from "@/lib/workspace/membership-lock";
-import { emailKey } from "@/lib/workspace/policy";
+import { emailKey, legacyId } from "@/lib/workspace/policy";
 import { after } from "next/server";
 import type { MessageView } from "@vercel/board";
 import { requestAnswer } from "@/lib/workspace/agent";
@@ -210,6 +211,26 @@ const typing = async (
   return result;
 };
 
+const scopeRequestQuery = async (
+  url: URL,
+  path: string,
+  member: BoardAccess,
+  reading: boolean
+) => {
+  const prefix = prefixFor(member.workspace.id);
+  url.searchParams.delete("workspace");
+  const direct = member.workspace.id === legacyId && nativeAgentsEnabled();
+  if (path === "/channels" && reading && !direct) {
+    url.searchParams.set("prefix", prefix);
+  }
+  if (path === "/events" && !direct && !url.searchParams.has("channel")) {
+    url.searchParams.set("channel", prefix);
+  }
+  if (reading && path === "/schedules") {
+    url.searchParams.set("by", await memberActor(member));
+  }
+};
+
 const forwardRequest = async (
   request: Request,
   url: URL,
@@ -219,17 +240,7 @@ const forwardRequest = async (
   attachment: boolean,
   eventStream: boolean
 ) => {
-  const prefix = prefixFor(member.workspace.id);
-  url.searchParams.delete("workspace");
-  if (path === "/channels" && reading) {
-    url.searchParams.set("prefix", prefix);
-  }
-  if (path === "/events" && !url.searchParams.has("channel")) {
-    url.searchParams.set("channel", prefix);
-  }
-  if (reading && path === "/schedules") {
-    url.searchParams.set("by", await memberActor(member));
-  }
+  await scopeRequestQuery(url, path, member, reading);
   const body = reading
     ? undefined
     : await limitedBody(

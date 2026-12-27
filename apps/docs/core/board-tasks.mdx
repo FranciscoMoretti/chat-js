@@ -9,7 +9,7 @@ Use a thread for discussion and a task for work that needs an outcome. For a rel
 
 Open the thread and choose **Make task**, or create a task directly. Assign it to someone if only that person should claim it. Add a prerequisite when another task has to finish first.
 
-In a personal workspace, you can assign tasks to people. If two teammates have the same name, use the handles next to their names to choose the right person. Mention `@agent` in the thread to ask for help.
+In a personal workspace, you can assign tasks to people. In a team workspace with [Named agents](/core/board#named-agents), assign work to a saved agent from the same assignee picker. If two teammates have the same name, use the handles next to their names to choose the right person. Mention `@agent` in the thread to ask for help.
 
 When a teammate assigns you a task, **Inbox** shows **Assigned to you**. Open it to mark the assignment as read. If the task has prerequisites, **Ready to start** brings it back to your unread items when the last prerequisite finishes.
 
@@ -36,6 +36,14 @@ In the original team workspace configured with `BOARD_OWNER_EMAIL`, the watcher 
 Several messages can arrive during one turn. A direct mention during that turn can make the answer public even if the first message contained no mention.
 
 Check the run status before retrying a request. You can stop an active request from the thread. A published answer and a task's completion are separate actions.
+
+### Assigned agents
+
+Only explicit mentions and assigned ready tasks start a named agent. Two different agents can work on independent tasks at the same time. If a task depends on another, Board exposes it when the prerequisite completes.
+
+EVE claims and renews the task while it works. The agent uses its settlement tools to complete, block or fail the task. If a claim expires, Board can offer the work again. Previous attempts can have called external systems, so any added side-effecting tool must be safe to retry. A blocked task returns to ready work after the creator unblocks it.
+
+A named agent’s final text is published to the thread. Task settlement is a separate action. This capability does not yet supply the fixed agent’s run controls. Use the task status and claim display to monitor work.
 
 ## What the agent can use
 

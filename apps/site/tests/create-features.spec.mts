@@ -1334,3 +1334,122 @@ for (const width of [1440, 390]) {
     });
   });
 }
+
+test("Multi-Agent previews agent management when enabled", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const installation = installationSelectionSchema.parse({
+    app: { kind: "board", backend: "postgres" },
+    hosting: { target: "self-hosted" },
+    storage: { source: "fs" },
+    plugins: [],
+  });
+  await page.goto(`/create?app=${encodeAppPreset(installation)}`);
+  await page.getByRole("tab", { name: "Features", exact: true }).click();
+  const feature = page.getByRole("checkbox", {
+    name: "Multi-Agent",
+    exact: true,
+  });
+  const scenes = page.getByRole("tablist", { name: "Preview scene" });
+  const agentScene = scenes.getByRole("tab", { name: "Agents", exact: true });
+  const preview = page.frameLocator('iframe[title="Preview"]');
+  const sidebarAgents = preview.getByRole("group", {
+    name: "Agents",
+    exact: true,
+  });
+  await expect(feature).not.toBeChecked();
+  await expect(agentScene).toHaveCount(0);
+  await expect(sidebarAgents).toHaveCount(0);
+  await feature.check();
+  await expect(feature).toBeChecked();
+  await expect(
+    scenes.getByRole("tab", { name: "Thread", exact: true })
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    sidebarAgents.getByRole("button", { name: "Developer", exact: true })
+  ).toBeVisible();
+  await expect(
+    sidebarAgents.getByRole("button", { name: "Accountant", exact: true })
+  ).toBeVisible();
+  await expect(
+    sidebarAgents.getByRole("button", { name: "Project Manager", exact: true })
+  ).toBeVisible();
+  await uiVerify.snapshot("Board Multi-Agent sidebar");
+  await sidebarAgents
+    .getByRole("button", { name: "Developer", exact: true })
+    .click();
+  await expect(
+    preview.getByText("Private direct message", { exact: true })
+  ).toBeVisible();
+  const dmComposer = preview.getByTestId("channel-composer");
+  await expect(dmComposer.getByRole("textbox")).toHaveAttribute(
+    "placeholder",
+    "Message Developer…"
+  );
+  await dmComposer.getByRole("textbox").fill("Review this privately.");
+  await dmComposer.getByRole("button", { name: "Send", exact: true }).click();
+  const directThread = preview.getByRole("region", {
+    name: "Thread",
+    exact: true,
+  });
+  await expect(
+    directThread.getByText("Review this privately.", { exact: true })
+  ).toBeVisible();
+  await expect(
+    directThread.getByText("Thanks, I can help with that.", { exact: true })
+  ).toBeVisible();
+  await uiVerify.snapshot("Board Multi-Agent direct message");
+  await sidebarAgents
+    .getByRole("button", { name: "View tasks for Developer" })
+    .click();
+  await expect(
+    preview.getByRole("button", { name: "Remove Assignee filter" })
+  ).toContainText("Developer");
+  await sidebarAgents
+    .getByRole("button", { name: "Manage agents", exact: true })
+    .click();
+  await expect(agentScene).toHaveAttribute("aria-selected", "true");
+  const agents = preview.locator("#agents");
+  await expect(agents.getByText("Developer", { exact: true })).toBeVisible();
+  await expect(agents.getByText("Accountant", { exact: true })).toBeVisible();
+  await expect(
+    agents.getByText("Project Manager", { exact: true })
+  ).toBeVisible();
+  await feature.scrollIntoViewIfNeeded();
+  await uiVerify.snapshot("Board Multi-Agent management preview");
+  await agents.getByRole("button", { name: "New agent" }).click();
+  await agents.getByLabel("Name").fill("Researcher");
+  await agents.getByLabel("Instructions").fill("Research a task.");
+  await agents.getByRole("button", { name: "Create agent" }).click();
+  await expect(agents.getByText("Researcher", { exact: true })).toBeVisible();
+  await scenes.getByRole("tab", { name: "Tasks", exact: true }).click();
+  await expect(
+    sidebarAgents.getByRole("button", { name: "Researcher", exact: true })
+  ).toBeVisible();
+  await preview.getByRole("button", { name: "New task", exact: true }).click();
+  const task = preview.getByRole("dialog", { name: "New task" });
+  const assignee = task.getByLabel("Task assignee");
+  await expect(
+    assignee.getByRole("option", { name: "Developer", exact: true })
+  ).toHaveCount(1);
+  await assignee.selectOption({ label: "Researcher" });
+  await expect(assignee.locator("option:checked")).toHaveText("Researcher");
+  await uiVerify.snapshot("Board Multi-Agent task assignee");
+  await agentScene.click();
+  await expect(agents.getByText("Researcher", { exact: true })).toBeVisible();
+  await feature.uncheck();
+  await expect(agentScene).toHaveCount(0);
+  await expect(agents).toBeHidden();
+  await expect(sidebarAgents).toHaveCount(0);
+  await expect(
+    scenes.getByRole("tab", { name: "Tasks", exact: true })
+  ).toHaveAttribute("aria-selected", "true");
+  await preview.getByRole("button", { name: "New task", exact: true }).click();
+  await expect(
+    assignee.getByRole("option", { name: "Researcher", exact: true })
+  ).toHaveCount(0);
+  await uiVerify.snapshot("Board Multi-Agent disabled");
+});

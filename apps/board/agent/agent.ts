@@ -1,4 +1,5 @@
 import { resolveConfiguredModel } from "../lib/eve/resolve-model";
+import { nativeProfile } from "./lib/native-profile";
 import { privateDestination } from "./lib/board";
 import { defineAgent } from "eve";
 import { defineDynamic } from "eve/models";
@@ -12,6 +13,12 @@ export default defineAgent(
       model: defineDynamic(async (ctx) => {
         const modelId =
           (process.env.AGENT_MODEL?.trim() ?? "") || agentOptions.model;
+        const profile = nativeProfile(ctx);
+        if (profile !== null) {
+          const { nativeModel } = await import("./lib/native-model");
+          const model = await nativeModel(profile, modelId);
+          return { ...model, reasoning: agentOptions.reasoning };
+        }
         const destination = privateDestination(ctx.session);
         if (destination) {
           const { workspaceModel } = await import("./lib/private-model");

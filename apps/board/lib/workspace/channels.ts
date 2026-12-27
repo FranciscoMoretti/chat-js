@@ -1,6 +1,10 @@
 import type { ChannelsPage } from "@vercel/board";
 import { and, eq, inArray } from "drizzle-orm";
 import { prefixFor } from "./store";
+import { parseDirectChannel } from "./direct";
+import { listAgentDirectory } from "./agent-profiles";
+import { agentProfileHandle } from "./agent-profile";
+import { legacyId } from "./policy";
 import { getDb } from "@/lib/db/client";
 import type { BoardAccess } from "./access";
 import { requestBoard } from "./board";
@@ -35,17 +39,30 @@ export const describeChannels = async (
   const byPath = new Map(
     details.map(({ path, name, topic }) => [path, { name, topic }])
   );
+  const agents =
+    member.workspace.id === legacyId &&
+    paths.some((path) => parseDirectChannel(path) !== null)
+      ? await listAgentDirectory(legacyId)
+      : [];
   const positions = new Map(
     preferences.map(({ path, position }) => [path, position])
   );
   return {
     ...page,
-    channels: page.channels.map((item): WorkspaceChannel => ({
-      ...item,
-      canManage: member.role === "owner",
-      details: byPath.get(item.path),
-      position: positions.get(item.path) ?? "normal",
-    })),
+    channels: page.channels.map((item): WorkspaceChannel => {
+      const direct = parseDirectChannel(item.path);
+      const agent =
+        direct &&
+        agents.find(({ id }) => agentProfileHandle(id) === direct.agent);
+      return {
+        ...item,
+        canManage: direct === null && member.role === "owner",
+        details: direct
+          ? { name: agent?.name ?? "Agent", topic: "Private conversation" }
+          : byPath.get(item.path),
+        position: positions.get(item.path) ?? "normal",
+      };
+    }),
   };
 };
 

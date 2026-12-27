@@ -7,6 +7,7 @@ import { account } from "../db/auth-schema";
 import { getAuth } from "../auth";
 import { projectName } from "../project";
 import { claimHandle } from "./handles";
+import { boardAgents } from "./schema";
 import { boardHandles } from "../account-schema";
 
 const logger = createModuleLogger("board.handles");
@@ -71,10 +72,15 @@ export const reserveHandles = async (workspace: string, people: Person[]) => {
       .from(boardHandles)
       .where(eq(boardHandles.workspace, workspace));
     const names = new Map(rows.map((row) => [row.userId, row.handle]));
+    const agents = await tx
+      .select({ handle: boardAgents.handle })
+      .from(boardAgents)
+      .where(eq(boardAgents.workspace, workspace));
     const taken = new Set([
       "agent",
       projectName().toLowerCase(),
       ...names.values(),
+      ...agents.map((agent) => agent.handle),
     ]);
     const additions = people
       .filter((person) => !names.has(person.id))

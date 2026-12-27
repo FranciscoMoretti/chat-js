@@ -112,7 +112,11 @@ export const bindMemberHandles = (
     text,
     new Map(
       members
-        .filter((person) => person.kind === "person")
+        .filter(
+          (person) =>
+            person.available !== false &&
+            (person.kind === "person" || person.handle !== "agent")
+        )
         .map((person) => [person.handle, person.actor])
     )
   );

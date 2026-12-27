@@ -1,6 +1,7 @@
 import { assertPostgresLifecycleCompatibility } from "@/lib/eve/lifecycle/postgres/compatibility";
 import { config } from "dotenv";
-import { statSync } from "node:fs";
+import { statSync, readFileSync } from "node:fs";
+import { z } from "zod";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { installEvePostgresQueueFence } from "@/lib/eve/lifecycle/postgres/eve-queue-fence";
@@ -155,7 +156,19 @@ const run = async (): Promise<void> => {
         await installEvePostgresResourceFence(connection);
         await installEvePostgresQueueFence(connection, "workflow_flows");
       }
-      await assertPostgresLifecycleCompatibility(connection);
+      // Board uses the newer native runtime; Chat's cleanup compatibility remains pinned.
+      const manifest = z
+        .object({
+          chatjs: z.object({ app: z.string() }).optional(),
+          dependencies: z.record(z.string(), z.string()),
+        })
+        .parse(JSON.parse(readFileSync("package.json", "utf-8")));
+      const boardBoundary =
+        manifest.chatjs?.app === "board" &&
+        manifest.dependencies["@workflow/world-postgres"] === "5.9.0"
+          ? "1790985600000"
+          : undefined;
+      await assertPostgresLifecycleCompatibility(connection, boardBoundary);
       reportSchemaReadiness(
         await connection`
           select name from unnest(${requiredEveTables()}::text[]) as name

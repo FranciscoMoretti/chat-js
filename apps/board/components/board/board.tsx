@@ -40,6 +40,7 @@ interface BoardProps {
   account: ComponentProps<typeof AccountMenu>;
   initialLocation: BoardLocation;
   navigationRef?: Ref<Navigate>;
+  onOpenSettings?: (section: string) => void;
   channelPrefix: string;
   menu?: WorkspaceMenu;
   fixture?: BoardClient;
@@ -66,6 +67,7 @@ const BoardPanel = ({
   account,
   initialLocation,
   navigationRef,
+  onOpenSettings,
   channelPrefix,
   installed,
   userId,
@@ -256,6 +258,8 @@ const BoardPanel = ({
           setJump(true);
         }}
         channels={data.channels}
+        members={members}
+        onOpenSettings={onOpenSettings}
         unread={data.unread}
         hasScheduledMessages={data.hasScheduledMessages}
         location={location}

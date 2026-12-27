@@ -149,6 +149,7 @@ const inspect = async (app: WebApplicationId) => {
             edge.names.some(
               (name) =>
                 name !== "hasProjectSelection" &&
+                name !== "hasBoardAgentRuntime" &&
                 !(
                   file.path === "integrations/tools/catalog.ts" &&
                   name === "nativeToolControls"

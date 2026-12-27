@@ -10,7 +10,7 @@ export const CommandGroup = previewPrimitive<
 export const CommandItem = previewPrimitive<
   Pick<
     ComponentProps<typeof base.CommandItem>,
-    "children" | "className" | "value"
+    "children" | "className" | "keywords" | "value"
   > & { readonly onSelect?: () => void }
 >(base.CommandItem, base.CommandItem, sdk.CommandItem);
 
@@ -34,8 +34,6 @@ export const CommandEmpty = previewPrimitive<{ children: React.ReactNode }>(
   base.CommandEmpty,
   sdk.CommandEmpty
 );
-export const Command = previewPrimitive<{ children: React.ReactNode }>(
-  base.Command,
-  base.Command,
-  sdk.Command
-);
+export const Command = previewPrimitive<
+  Pick<ComponentProps<typeof base.Command>, "children" | "className">
+>(base.Command, base.Command, sdk.Command);

@@ -106,7 +106,7 @@ export default {
         source(
           appUi,
           `"use client";
-export { ${controls ? "WorkspaceSearch" : "Studio"} as ${slot}${controls ? ", Studio as BoardLiveEvents, Studio as BoardNotificationControls, Studio as BoardMessageActions, Studio as BoardDeliveryControls, Studio as BoardAttachmentControls, Studio as BoardChannelActions, Studio as BoardThreadTitle, Studio as AgentReplyActions" : ""} } from "./${name}";
+export { ${controls ? "WorkspaceSearch" : "Studio"} as ${slot}${controls ? ", Studio as BoardLiveEvents, Studio as BoardNotificationControls, Studio as BoardMessageActions, Studio as BoardDeliveryControls, Studio as BoardAttachmentControls, Studio as BoardChannelActions, Studio as BoardThreadTitle, Studio as AgentReplyActions, Studio as BoardAgentSettings" : ""} } from "./${name}";
 `
         ),
         source(
@@ -210,8 +210,8 @@ export const StudioMount = (props: ComponentProps<typeof Place>) =>
       const threadSlots =
         host === "board"
           ? `
-import { BoardThreadTitle, AgentReplyActions, BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions } from "@/integrations/board/slots";
-for (const Mount of [BoardThreadTitle, AgentReplyActions, BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions]) {
+import { BoardThreadTitle, AgentReplyActions, BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions, BoardAgentSettings } from "@/integrations/board/slots";
+for (const Mount of [BoardThreadTitle, AgentReplyActions, BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions, BoardAgentSettings]) {
   strictEqual(renderToStaticMarkup(h(Plugins,{plugins:installedAppPlugins},h(Mount))), '${output}');
 }`
           : "";

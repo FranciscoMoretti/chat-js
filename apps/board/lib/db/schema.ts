@@ -18,6 +18,7 @@ export {
   member,
   organizationInvitation,
   agentBudget,
+  boardAgents,
 } from "../workspace/schema";
 export { boardWriteWindow } from "../workspace/rate-limit-schema";
 export {

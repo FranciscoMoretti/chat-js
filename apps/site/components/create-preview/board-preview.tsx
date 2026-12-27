@@ -13,6 +13,9 @@ import {
   exampleLocation,
 } from "./board-plugin-examples";
 import { Board } from "@/components/board/board";
+import { BoardAgentSettings } from "@/integrations/board/slots";
+import { createBoardAgentFixture } from "./board-agent-fixture";
+import { boardAgentsPreviewScene } from "./board-project";
 import { applications } from "../../../../packages/registry/applications";
 import {
   installationSelectionSchema,
@@ -71,14 +74,20 @@ const PreviewBoardContent = ({
   usePreviewHighlight(example);
   // One in-memory Board per preview, including writes between scene changes.
   // oxlint-disable-next-line react/hook-use-state
-  const [{ fixture, board }] = useState(() => {
+  const [{ fixture, board, agents }] = useState(() => {
+    const agentFixture = createBoardAgentFixture();
     const transport = createBoardFixtureTransport({
       historySize: scenario === "long-channel" ? 50 : 0,
       readOnly: scenario === "read-only",
       rejectReplies: scenario === "reply-error",
       searchPageSize: scenario === "search-pages" ? 1 : undefined,
+      additionalMembers: agentFixture.members,
     });
-    return { fixture: transport, board: makeBoardClient(transport) };
+    return {
+      fixture: transport,
+      board: makeBoardClient(transport),
+      agents: agentFixture,
+    };
   });
   useEffect(() => {
     let examples: BoardExampleRequest[] = [];
@@ -133,6 +142,13 @@ const PreviewBoardContent = ({
             ...selection.data.plugins,
             ...targetPlugins(selection.data),
           ];
+          agents.setEnabled(
+            scenario !== "without-plugins" &&
+              enabled.some(
+                (source) =>
+                  source === "multi-agent" || source === "@chatjs/multi-agent"
+              )
+          );
           setPlugins(enabled);
           const available =
             exampleList.safeParse(event.data.examples).data ?? [];
@@ -149,44 +165,78 @@ const PreviewBoardContent = ({
       window.removeEventListener("message", receive);
       fixture.dispose();
     };
-  }, [fixture, visit]);
+  }, [agents, fixture, scenario, visit]);
   const initialLocation =
     boardPreviewScenes[scene] ?? boardPreviewScenes["preview-board-channel"];
   useEffect(() => {
     // The toolbar echoes a requested scene. Keep the specific example open.
-    if (requestedScene.current !== scene) {
+    if (scene !== boardAgentsPreviewScene && requestedScene.current !== scene) {
       navigation.current?.(initialLocation);
     }
     requestedScene.current = null;
   }, [initialLocation, scene]);
+  const multiAgent =
+    scenario !== "without-plugins" &&
+    plugins.some(
+      (source) => source === "multi-agent" || source === "@chatjs/multi-agent"
+    );
   return (
     <PreviewAppPlugins
       clients={clients}
       enabled={scenario === "without-plugins" ? [] : plugins}
     >
-      <Board
-        navigationRef={navigation}
-        name="Board"
-        fixture={board}
-        channelPrefix="workspace/"
-        initialLocation={initialLocation}
-        account={{
-          user: {
-            email: "preview@example.invalid",
-            name: fixtures.identity.name,
-          },
-          isPending: false,
-          theme: resolvedTheme,
-          onThemeChange: setTheme,
-          onSignIn: () => {
-            /* Preview uses the fixture account. */
-          },
-          onSignOut: () => {
-            /* Preview uses the fixture account. */
-          },
-        }}
-      />
-      {example && (
+      {scene === boardAgentsPreviewScene ? (
+        <main className="h-dvh overflow-y-auto">
+          <div className="mx-auto max-w-2xl space-y-8 px-5 py-8 sm:py-14">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Workspace settings
+            </h1>
+            {multiAgent && (
+              <BoardAgentSettings
+                initial={agents.list()}
+                available
+                request={agents.request}
+              />
+            )}
+          </div>
+        </main>
+      ) : (
+        <Board
+          key={multiAgent ? "named" : "default"}
+          navigationRef={navigation}
+          onOpenSettings={(section) => {
+            if (section === "agents") {
+              window.parent.postMessage(
+                {
+                  type: "chatjs:create-select-scene",
+                  item: boardAgentsPreviewScene,
+                },
+                window.location.origin
+              );
+            }
+          }}
+          name="Board"
+          fixture={board}
+          channelPrefix="workspace/"
+          initialLocation={initialLocation}
+          account={{
+            user: {
+              email: "preview@example.invalid",
+              name: fixtures.identity.name,
+            },
+            isPending: false,
+            theme: resolvedTheme,
+            onThemeChange: setTheme,
+            onSignIn: () => {
+              /* Preview uses the fixture account. */
+            },
+            onSignOut: () => {
+              /* Preview uses the fixture account. */
+            },
+          }}
+        />
+      )}
+      {scene !== boardAgentsPreviewScene && example && (
         <BoardExample
           key={example.key}
           example={example.example}

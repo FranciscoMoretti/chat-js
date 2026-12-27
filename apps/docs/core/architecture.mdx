@@ -3,13 +3,13 @@ title: Architecture
 description: "Learn how ChatJS combines an EVE agent, optional web UI, messaging channels and hosting, and decide where to add a new capability."
 ---
 
-Every ChatJS project starts with **one EVE worker**. You can run it on its own, connect it to messaging services, or give it a web application. The CLI assembles the selected source files in your project. You own the result.
+Every ChatJS project starts with **one EVE worker**. Board can use that worker for several named agent profiles, each with its own model, instructions and session history. You can run it on its own, connect it to messaging services, or give it a web application. The CLI assembles the selected source files in your project. You own the result.
 
 ## How a request reaches the agent
 
 ```mermaid
 flowchart TD
-    accTitle: Two ways to reach the same agent
+    accTitle: Two ways to reach the same worker
     accDescr: An application server reaches the worker through the EVE HTTP channel. A messaging service reaches the same worker through its own channel.
     App[App server] --> HTTP[EVE HTTP channel]
     Service[Messaging service] --> Channel[Service channel]

@@ -4,6 +4,12 @@ import { existsSync } from "node:fs";
 import { once } from "node:events";
 import nodePath from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import {
+  nativeAgentWakePath,
+  nativeAgentProtocolPath,
+  nativeAgentRegistration,
+  nativeAgentsEnabled,
+} from "../lib/workspace/native-agents.ts";
 import { workerCli } from "./worker-cli.mts";
 import {
   isLocalBoardServer,
@@ -14,6 +20,12 @@ import {
 
 if (existsSync(".env.local")) {
   process.loadEnvFile(".env.local");
+}
+
+if (nativeAgentsEnabled() && !existsSync("agent/extensions/board.ts")) {
+  throw new Error(
+    "Restore the Multi-Agent plugin’s native Board extension and run chat-js sync."
+  );
 }
 
 const build = process.argv.includes("--build");
@@ -170,7 +182,7 @@ const closed = children.map(async (child) => {
 });
 
 const restoreBoardTimers = async () => {
-  // Opening the Board on startup re-arms pending Postgres schedules, even with no browser open.
+  // Open the Board on startup so its backend is ready before worker delivery.
   const deadline = AbortSignal.timeout(120_000);
   const running = () =>
     !stopping && !deadline.aborted && next.exitCode === null;
@@ -189,7 +201,7 @@ const restoreBoardTimers = async () => {
         signal: AbortSignal.timeout(5000),
       });
       if (status.ok) {
-        console.log("Board is ready. Pending schedules were loaded.");
+        console.log("Board is ready.");
         return;
       }
     } catch {
@@ -203,7 +215,54 @@ const restoreBoardTimers = async () => {
   }
 };
 
-if (selfHostedBoard) {
+// The self-hosted match API has durable pull semantics but no webhook.
+// Keep the transport loop in the existing supervisor; Eve owns claim processing.
+const pullNativeMatches = async () => {
+  await restoreBoardTimers();
+  const registered = await fetch(
+    `${boardOrigin}${nativeAgentProtocolPath}/watchers`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${env.BOARD_TOKEN}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(nativeAgentRegistration()),
+      signal: AbortSignal.timeout(10_000),
+    }
+  );
+  if (!registered.ok) {
+    throw new Error(`Native Board registration failed (${registered.status}).`);
+  }
+  console.log("Native Board agents are ready.");
+  while (next.exitCode === null && worker.exitCode === null) {
+    try {
+      // eslint-disable-next-line no-await-in-loop -- One wake at a time.
+      await fetch(`${workerOrigin}${nativeAgentWakePath}/wake`, {
+        method: "POST",
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      // A restarted worker will pull the outstanding matches on the next wake.
+    }
+    // eslint-disable-next-line no-await-in-loop -- Local Board does not send wake webhooks.
+    await delay(1000);
+  }
+};
+
+const runNativeAgents = async () => {
+  try {
+    await pullNativeMatches();
+  } catch (error) {
+    console.error(error);
+    stop();
+    process.exitCode = 1;
+  }
+};
+if (nativeAgentsEnabled()) {
+  void runNativeAgents();
+}
+if (selfHostedBoard && !nativeAgentsEnabled()) {
   try {
     await restoreBoardTimers();
   } catch (error) {

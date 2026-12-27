@@ -7,13 +7,14 @@ import { AgentReplyActions as plugin2_AgentReplyActions } from "../../../../pack
 import { AgentReplyActions as plugin3_AgentReplyActions } from "../../../../packages/registry/src/plugins/followup-suggestions/apps/board/board.slots";
 import * as filesSlots from "@/integrations/files/slots";
 import { FileViewerActions as plugin4_FileViewerActions } from "../../../chat/chatjs/plugins/image-viewer/files.slots";
-import { BoardMessageActions as plugin5_BoardMessageActions } from "../../../../packages/registry/src/plugins/reactions/apps/board/board.slots";
-import { ThreadSearch as plugin6_ThreadSearch } from "../../../../packages/registry/src/plugins/search/apps/board/board.slots";
-import { BoardDeliveryControls as plugin7_BoardDeliveryControls } from "../../../../packages/registry/src/plugins/slack-delivery/apps/board/board.slots";
-import { FileViewerActions as plugin8_FileViewerActions } from "../../../chat/chatjs/plugins/spreadsheet-viewer/files.slots";
-import plugin9_streamdown from "../../../chat/chatjs/plugins/streamdown-math/markdown";
-import plugin10_streamdown from "../../../chat/chatjs/plugins/streamdown-mermaid/markdown";
-import { FileViewerActions as plugin11_FileViewerActions } from "../../../chat/chatjs/plugins/video-viewer/files.slots";
+import { BoardAgentSettings as plugin5_BoardAgentSettings, BoardSidebarAgents as plugin5_BoardSidebarAgents } from "../../../../packages/registry/src/plugins/multi-agent/src/board.slots";
+import { BoardMessageActions as plugin6_BoardMessageActions } from "../../../../packages/registry/src/plugins/reactions/apps/board/board.slots";
+import { ThreadSearch as plugin7_ThreadSearch } from "../../../../packages/registry/src/plugins/search/apps/board/board.slots";
+import { BoardDeliveryControls as plugin8_BoardDeliveryControls } from "../../../../packages/registry/src/plugins/slack-delivery/apps/board/board.slots";
+import { FileViewerActions as plugin9_FileViewerActions } from "../../../chat/chatjs/plugins/spreadsheet-viewer/files.slots";
+import plugin10_streamdown from "../../../chat/chatjs/plugins/streamdown-math/markdown";
+import plugin11_streamdown from "../../../chat/chatjs/plugins/streamdown-mermaid/markdown";
+import { FileViewerActions as plugin12_FileViewerActions } from "../../../chat/chatjs/plugins/video-viewer/files.slots";
 
 export const previewClients = [
   { id: "ai-titles", slots: [slot(boardSlots.BoardThreadTitle, plugin0_BoardThreadTitle)] },
@@ -21,11 +22,12 @@ export const previewClients = [
   { id: "feedback", slots: [slot(boardSlots.AgentReplyActions, plugin2_AgentReplyActions)] },
   { id: "followup-suggestions", slots: [slot(boardSlots.AgentReplyActions, plugin3_AgentReplyActions)] },
   { id: "image-viewer", slots: [slot(filesSlots.FileViewerActions, plugin4_FileViewerActions)] },
-  { id: "reactions", slots: [slot(boardSlots.BoardMessageActions, plugin5_BoardMessageActions)] },
-  { id: "search", slots: [slot(boardSlots.ThreadSearch, plugin6_ThreadSearch)] },
-  { id: "slack-delivery", slots: [slot(boardSlots.BoardDeliveryControls, plugin7_BoardDeliveryControls)] },
-  { id: "spreadsheet-viewer", slots: [slot(filesSlots.FileViewerActions, plugin8_FileViewerActions)] },
-  { id: "streamdown-math", slots: [], streamdown: plugin9_streamdown },
-  { id: "streamdown-mermaid", slots: [], streamdown: plugin10_streamdown },
-  { id: "video-viewer", slots: [slot(filesSlots.FileViewerActions, plugin11_FileViewerActions)] },
+  { id: "multi-agent", slots: [slot(boardSlots.BoardAgentSettings, plugin5_BoardAgentSettings), slot(boardSlots.BoardSidebarAgents, plugin5_BoardSidebarAgents)] },
+  { id: "reactions", slots: [slot(boardSlots.BoardMessageActions, plugin6_BoardMessageActions)] },
+  { id: "search", slots: [slot(boardSlots.ThreadSearch, plugin7_ThreadSearch)] },
+  { id: "slack-delivery", slots: [slot(boardSlots.BoardDeliveryControls, plugin8_BoardDeliveryControls)] },
+  { id: "spreadsheet-viewer", slots: [slot(filesSlots.FileViewerActions, plugin9_FileViewerActions)] },
+  { id: "streamdown-math", slots: [], streamdown: plugin10_streamdown },
+  { id: "streamdown-mermaid", slots: [], streamdown: plugin11_streamdown },
+  { id: "video-viewer", slots: [slot(filesSlots.FileViewerActions, plugin12_FileViewerActions)] },
 ];

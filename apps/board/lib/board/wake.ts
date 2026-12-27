@@ -5,6 +5,9 @@ import type { MessageView, WatcherContext } from "@vercel/board";
 import { createModuleLogger } from "../logger.ts";
 import { workerDispatch } from "../eve/worker-dispatch.ts";
 import { byAgent, NAME, ORIGIN, wakeToken } from "./identity.ts";
+import { mentionedActors } from "@vercel/board/schemas";
+import { isNamedAgent } from "../workspace/agent-profile.ts";
+import { nativeAgentsEnabled } from "../workspace/native-agents.ts";
 import { mentionsAgent } from "./mentions.ts";
 import { boardPrincipalId, usesBoardServiceAuth } from "../local-board.ts";
 
@@ -37,6 +40,22 @@ export const wakePrompt = (
   )}`;
 };
 
+const named = (actor: string) =>
+  actor.startsWith(`${boardPrincipalId}+`) &&
+  isNamedAgent(actor.split("+").at(-1) ?? "");
+const namedAgentThread = async (
+  board: WatcherContext["board"],
+  message: MessageView,
+  thread: string
+) => {
+  if (named(message.by.actor) || mentionedActors(message.text).some(named)) {
+    return true;
+  }
+  const { message: root } = await board.thread(thread, { limit: 1 });
+  const assignee = root.task?.for;
+  return assignee !== null && assignee !== undefined && named(assignee);
+};
+
 export const wakeAgent = async (
   { event, board }: WatcherContext,
   deliver: Deliver
@@ -64,6 +83,13 @@ export const wakeAgent = async (
         usesBoardServiceAuth() ? boardPrincipalId : principal,
         NAME
       );
+    if (
+      !directMention &&
+      nativeAgentsEnabled() &&
+      (await namedAgentThread(board, message, thread))
+    ) {
+      return;
+    }
     text = wakePrompt(message, directMention);
   } else if (event.type === "reaction.added") {
     const me = await own(board);

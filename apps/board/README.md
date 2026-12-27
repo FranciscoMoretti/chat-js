@@ -53,3 +53,13 @@ See [Factory setup](FACTORY.md) for deployment options.
 ## Verify changes
 
 Run `bun run --cwd apps/board test:unit` for unit tests beside the client and workspace modules and the broader tests in `tests/`. Install Chromium with `bunx playwright install chromium`, then run `bun packages/cli/test/board/private.ts` to exercise private workspaces in a packed starter. Add `--postgres` to use PostgreSQL for Board data. Both runs need local PostgreSQL tools for the account database.
+
+### Native Board agents
+
+Select Multi-Agent (`multi-agent`) under App → Features when creating a project, or install it with `bunx chat-js add multi-agent`. The plugin installs the native EVE extension and agent settings. Configure `BOARD_OWNER_EMAIL` to use the team workspace and run `bun run setup`. On a self-hosted PostgreSQL Board or a local development Board (`BOARD_LOCAL=1`), the workspace owner can create, rename, pause and delete agent profiles in Settings. Each profile has a configurable model and instructions, a stable mention handle and an independent session per thread.
+
+The supervisor registers the native Board watcher and wakes `@eve/board` as matches arrive. Eve obtains and renews task claims and settles tasks using native Board operations. PostgreSQL stores application-owned profile policies and provides a persistent Board backend. Named agents receive explicit mentions and assigned ready tasks. They can answer and settle work using the thread context and native settlement tools. The existing Factory agent continues to handle its configured workflow.
+
+Managed Vercel Board does not yet enable named agents because its current watcher registration is shared with sync. Named agents appear in the team sidebar with private direct messages scoped to the signed-in user and agent. Personal workspace routing, external tools and execution harness selection remain outside this capability. The default Board scheduler keeps pending lease timers in the Board process on both SQLite and self-hosted PostgreSQL. An abandoned worker claim expires and is retried while the coordinator stays running. After a coordinator restart, inspect outstanding claims and clear and reassign work after its lease expires.
+
+Verify an installed project with `bun packages/cli/test/board/native-agents.ts` or add `--postgres --install-existing` for self-hosted PostgreSQL installation, removal and reinstall coverage. Both use a temporary database and model fixture.

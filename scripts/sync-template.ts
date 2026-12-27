@@ -166,15 +166,22 @@ const applyTemplateTransforms = async (
       recursive: true,
     });
   }
-  await vendorPatchedPackage({
-    destination,
-    packageDir: await resolvePackageDirectory(
-      "@workflow/world-postgres",
-      join(rootDir, "apps", product)
-    ),
-    packageName: "@workflow/world-postgres",
-    patchPath: join(rootDir, "patches", "workflow-world-postgres@5.1.1.patch"),
-  });
+  // The newer Board workflow package includes the upstream offset optimization.
+  if (product === "chat") {
+    await vendorPatchedPackage({
+      destination,
+      packageDir: await resolvePackageDirectory(
+        "@workflow/world-postgres",
+        join(rootDir, "apps", product)
+      ),
+      packageName: "@workflow/world-postgres",
+      patchPath: join(
+        rootDir,
+        "patches",
+        "workflow-world-postgres@5.1.1.patch"
+      ),
+    });
+  }
 
   await stampTemplateManifest(destination);
 };

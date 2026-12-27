@@ -10,6 +10,7 @@ import { BoardSchedules } from "./schedules";
 import { startTransition, useRef } from "react";
 import { Clock, ListTodo } from "@/components/app-icons";
 import { bindHandles } from "../../lib/workspace/mentions";
+import { isDirectChannel } from "../../lib/workspace/direct";
 import { useBoardMentions } from "./mentions";
 import {
   BoardAttachmentControls,
@@ -21,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { boardFileCount } from "../../lib/board/client/transport";
 import type { BoardClient } from "../../lib/board/client/transport";
+import type { MessageView } from "@vercel/board";
 import { DraftBoardAttachment } from "./attachments";
 
 const ComposerStatus = ({
@@ -284,7 +286,7 @@ export const useComposition = ({
   channel: string;
   thread?: string;
   readOnly: boolean;
-  onSent: () => void;
+  onSent: (message?: MessageView) => void;
   onQueued?: () => void;
   state: ReturnType<typeof useBoardDraft>;
   queue?: boolean;
@@ -352,6 +354,7 @@ export const useComposition = ({
         noSync: boardOnly,
         labels,
       };
+      let posted: MessageView | undefined;
       if (scheduling) {
         await board.schedule(destination, input, {
           at: new Date(sendAt).toISOString(),
@@ -360,17 +363,22 @@ export const useComposition = ({
         });
       } else if (task) {
         await board.createTask(destination, input, draft.fields);
-      } else if (!board.preview && files.length === 0) {
+      } else if (
+        !board.preview &&
+        files.length === 0 &&
+        !isDirectChannel(channel)
+      ) {
         void sendText(cache, board, { channel, thread, input });
         onQueued?.();
         update();
         sending.current = false;
         return;
       } else {
-        await board.post(destination, input);
+        const result = await board.post(destination, input);
+        posted = result.message;
       }
       update();
-      onSent();
+      onSent(posted);
     } catch (error) {
       update({
         busy: false,
@@ -430,8 +438,8 @@ export const useComposition = ({
           edit({ files: [...files, ...added], error });
         }}
       />
-      <LabelsButton draft={draft} edit={edit} />
-      {!queue && (
+      {!isDirectChannel(channel) && <LabelsButton draft={draft} edit={edit} />}
+      {!queue && !isDirectChannel(channel) && (
         <ComposeMode
           draft={draft}
           edit={edit}
@@ -440,16 +448,18 @@ export const useComposition = ({
           canSchedule={board.capabilities.scheduling}
         />
       )}
-      <BoardDeliveryControls
-        request={board.request}
-        channel={channel}
-        thread={thread}
-        disabled={busy}
-        boardOnly={boardOnly}
-        onBoardOnlyChange={(value) => {
-          edit({ boardOnly: value });
-        }}
-      />
+      {!isDirectChannel(channel) && (
+        <BoardDeliveryControls
+          request={board.request}
+          channel={channel}
+          thread={thread}
+          disabled={busy}
+          boardOnly={boardOnly}
+          onBoardOnlyChange={(value) => {
+            edit({ boardOnly: value });
+          }}
+        />
+      )}
     </div>
   );
   return {
@@ -477,17 +487,21 @@ export const BoardComposer = ({
   channelName?: string;
   thread?: string;
   readOnly: boolean;
-  onSent: () => void;
+  onSent: (message?: MessageView) => void;
   onQueued?: () => void;
 }) => {
   const lastTyping = useRef<{ thread: string; at: number } | null>(null);
   const state = useBoardDraft(channel, thread);
   const { draft } = state;
   const { files, busy, scheduling, sendAt } = draft;
-  const placeholder =
+  let placeholder =
     channelName === undefined
       ? "Reply or mention @agent…"
       : `Message #${channelName} or mention @agent…`;
+  if (isDirectChannel(channel)) {
+    placeholder =
+      channelName === undefined ? "Reply…" : `Message ${channelName}…`;
+  }
   const { target, mentions, options, send, attachments, tools } =
     useComposition({
       board,

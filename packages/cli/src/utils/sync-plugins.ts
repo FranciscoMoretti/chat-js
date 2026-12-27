@@ -321,7 +321,7 @@ export const installedPluginConfig = { ${config.map(({ name }) => name).join(", 
     ],
     [
       "installed",
-      `${app === "chat" ? `export const nativeToolControls: readonly string[] = ${JSON.stringify(names)};\nexport const hasProjectSelection = ${projects.length > 0};\n` : ""}export const installedPlugins: ReadonlySet<string> = new Set(${plugins.length > 0 ? JSON.stringify(plugins.map((plugin) => plugin.id)) : ""});`,
+      `${app === "chat" ? `export const nativeToolControls: readonly string[] = ${JSON.stringify(names)};\nexport const hasProjectSelection = ${projects.length > 0};\n` : ""}export const installedPlugins: ReadonlySet<string> = new Set(${plugins.length > 0 ? JSON.stringify(plugins.map((plugin) => plugin.id)) : ""});${app === "board" ? `\nexport const hasBoardAgentRuntime: boolean = ${plugins.some((plugin) => plugin.files.includes("agent/extensions/board.ts"))};` : ""}`,
     ],
   ];
   for (const { file, registration } of pluginEntriesForApp(app)) {

@@ -1,3 +1,7 @@
+import { nativeAgentsEnabled } from "./native-agents";
+import { listAgentDirectory } from "./agent-profiles";
+import { agentProfileHandle } from "./agent-profile";
+import { directChannel } from "./direct";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { appAccess } from "@/lib/auth";
 import { agentProfile } from "@/lib/local-board";
@@ -9,7 +13,7 @@ import { boardAccounts, boardHandles } from "@/lib/account-schema";
 import { legacyEmails } from "./settings";
 import { member as membership } from "./schema";
 import type { BoardAccess } from "./access";
-import { legacyId, ownerEmail } from "./policy";
+import { emailKey, legacyId, ownerEmail } from "./policy";
 import type { BoardMember } from "./member";
 
 // Only verified accounts with a bound Board profile can be addressed.
@@ -58,11 +62,21 @@ export const workspaceDirectory = async (
   const admitted = people.filter(({ email }) =>
     appAccess.allows({ email, emailVerified: true })
   );
+  const humanProfile = admitted.find(
+    ({ id }) => id === member.user.id
+  )?.profile;
+  const direct =
+    nativeAgentsEnabled() &&
+    member.workspace.id === legacyId &&
+    humanProfile !== undefined;
+  const ownerId = admitted.find(({ email }) => emailKey(email) === owner)?.id;
   // Upgrade existing directories before showing any names for the first time.
   const handles = await reserveHandles(
     member.workspace.id,
     admitted.filter((person) => person.handle === null)
   );
+  const agents =
+    member.workspace.id === legacyId ? await listAgentDirectory(legacyId) : [];
   return [
     {
       actor: `${principal}+${agentProfile}`,
@@ -70,6 +84,25 @@ export const workspaceDirectory = async (
       handle: agentProfile,
       kind: "agent",
     },
+    ...agents.map((agent) => {
+      const profile = agentProfileHandle(agent.id);
+      const available =
+        nativeAgentsEnabled() &&
+        !agent.paused &&
+        !agent.deleted &&
+        agent.createdBy === ownerId;
+      const named = {
+        actor: `${principal}+${profile}`,
+        handle: agent.handle,
+        available,
+        name: agent.name,
+        kind: "agent" as const,
+        ...(direct &&
+          humanProfile !== undefined &&
+          available && { direct: directChannel(humanProfile, profile) }),
+      };
+      return named;
+    }),
     ...admitted.map(({ id, name, profile, handle }) => {
       const claimed = handle ?? handles.get(id);
       if (claimed === undefined) {
