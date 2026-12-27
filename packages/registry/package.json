@@ -65,6 +65,7 @@
     "@base-ui/react": "^1.9.0",
     "@better-auth/electron": "1.6.2",
     "@chat-js/registry-validation": "workspace:*",
+    "@eve/board": "0.7.0",
     "@hookform/resolvers": "^5.2.1",
     "@modelcontextprotocol/sdk": "^1.24.3",
     "@openrouter/ai-sdk-provider": "3.0.0",
