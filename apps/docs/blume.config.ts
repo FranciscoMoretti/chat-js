@@ -212,6 +212,7 @@ export default defineConfig({
                 "/plugins/mcp",
                 "/plugins/model-picker",
                 "/plugins/model-preferences",
+                "/plugins/multi-agent",
                 "/plugins/parallel-responses",
                 "/plugins/projects",
                 "/plugins/search",

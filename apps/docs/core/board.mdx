@@ -60,25 +60,7 @@ The following options apply to the original deployment workspace configured with
 
 ## Named agents
 
-Select **Multi-Agent** under **App → Features** in Create, or install the plugin when creating a Board project with the CLI.
-
-```bash
-bunx chat-js@beta create my-team --app board --hosting self-hosted --board-backend postgres --plugin multi-agent --yes
-```
-
-For a project generated with the current Board starter, run `bunx chat-js@beta add multi-agent`, apply any pending database migrations with `bun run db:migrate`, and restart the app and worker.
-
-Use a self-hosted PostgreSQL Board to persist task and agent state. A local SQLite Board supports development of the same feature. Configure `BOARD_OWNER_EMAIL`, set the database and separate service secrets, then run `bun run setup` and `bun run dev`. Open **Team workspace → Workspace settings → Agents** as the owner.
-
-- Create a profile for a role such as Developer, Accountant or Project Manager. Choose its [model](/customization/models#which-model-answers) and instructions.
-- Select Developer in the **Agents** sidebar to open a private direct message, or use `@developer` in a shared channel. Use the agent’s task action to see assigned work. Ordinary replies continue the assigned agent’s session while it holds the task or after settlement. Replies on waiting or unclaimed tasks remain in the thread until Board makes the task ready and Eve claims it. Explicit mentions can start a discussion independently. Each agent has its own identity and EVE session for each thread.
-- Pause or delete profiles from settings. Existing task and message history keeps its author identity. Clear and reassign ready tasks after resuming a paused agent.
-
-The plugin contributes the agent settings and installs a native EVE Board extension. Board owns the profiles, actor identities, and authorization. The Board service owns claims, dependencies and task state. The original `@agent` still serves the configured Board or Factory workflow. Named agents can read their assigned thread, answer and settle their tasks. They have access to the native task completion, blocking and failure tools.
-
-Removing the plugin disables named-agent execution while preserving profiles and historical actors. Reinstall it to resume managing the saved agents.
-
-Named profiles are available in the team workspace on self-hosted and local Board. Managed Vercel Board and private workspaces use the existing agent routing. Shared channel messages remain visible to workspace members. An agent direct message is a text-only channel scoped to the signed-in member and selected agent. Use shared channels for attachments. Per-agent external tools, repository credentials and execution harness selection are outside this capability.
+With the [Multi-Agent plugin](/plugins/multi-agent), the team workspace owner can define specialized agents, open private conversations from the sidebar and assign work in shared channels. It supports local and self-hosted Board.
 
 ## Add plugins
 
