@@ -5,6 +5,15 @@ description: "Review the ChatJS 1.0 prereleases, including native EVE agents, ed
 
 ## December 2026 · ChatJS 1.0 beta
 
+### Updated gateway defaults
+
+CLI `1.0.0-beta.20` pairs with registry `0.2.0-beta.28`.
+
+- **Chat with image input.** New OpenAI and Vercel gateway configurations use GPT-6 Luna. OpenAI Compatible, OpenRouter and LiteLLM use GPT-5.4 mini.
+- **LiteLLM.** New configurations use GPT-5.4 mini for chat, PDFs, titles and the fast and balanced roles. The smart role uses GPT-5.4. Check that your proxy exposes the configured model IDs or replace them with your aliases.
+
+Existing apps keep their current model settings. To adopt these defaults, review the workflow overrides in `agent.config.ts`.
+
 ### Board mentions, live threads and task notifications
 
 CLI `1.0.0-beta.19` pairs with registry `0.2.0-beta.27` and uses `@vercel/board@0.88.0`.

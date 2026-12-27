@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.20
+
+Pair with `@chat-js/registry@0.2.0-beta.28`. New projects use GPT-6 Luna or GPT-5.4 mini for chat with image input, depending on the gateway. LiteLLM defaults to GPT-5.4 mini for chat. Existing projects keep their model choices. Check your proxy aliases before changing `agent.config.ts`.
+
 ## 1.0.0-beta.19
 
 Pair with `@chat-js/registry@0.2.0-beta.27`. Generate Board with `@vercel/board@0.88.0`, unique workspace handles, **Ask agent**, typing indicators, retryable text sends and Inbox updates for task assignments and unblocked prerequisites.
