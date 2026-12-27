@@ -855,4 +855,7 @@ test("Multi-Agent is selected and installed as a Board plugin", async () => {
   const plan = await planFromCatalog(input);
   const plugin = plan.plugins.find((item) => item.id === "multi-agent");
   expect(plugin?.files).toContain("agent/extensions/board.ts");
+  expect(plugin?.files).toContain(
+    "chatjs/plugins/multi-agent/board/agent-runtime.ts"
+  );
 });

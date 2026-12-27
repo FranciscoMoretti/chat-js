@@ -1,5 +1,5 @@
 import { nativeProfile } from "../lib/native-profile";
-import { activeAgentProfile } from "../../lib/workspace/agent-profiles";
+import { nativeAgentGrant } from "../../lib/workspace/native-agent-grants";
 import { directReply } from "../lib/direct-reply";
 import { defineDynamic } from "eve";
 import { defineInstructions } from "eve/instructions";
@@ -9,10 +9,11 @@ import { NAME } from "../../lib/board/identity";
 export default defineDynamic(async (ctx) => {
   const profile = nativeProfile(ctx);
   if (profile !== null) {
-    const agent = await activeAgentProfile(profile);
-    if (!agent) {
+    const grant = await nativeAgentGrant(profile);
+    if (!grant) {
       throw new Error("Board agent is unavailable.");
     }
+    const { agent } = grant;
     return defineInstructions({
       content: `You are ${agent.name}. ${agent.instructions}\nRespond in the current thread. If you hold a task, finish with complete_task, block_task, or fail_task using the outcome. Never invent evidence of external actions.`,
     });

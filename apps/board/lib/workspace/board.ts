@@ -110,9 +110,16 @@ export const profileRequest = async (
     throw new Error("The Board service is not configured.");
   }
   headers.set("authorization", `Bearer ${token}`);
+  // Report the member's full conversation permissions from /me. The app
+  // validates channel creation; Board denies task and schedule writes here.
+  const directWrite =
+    /^\/(?:me|channels|messages(?:\/[^/]+\/(?:edit|delete|reactions|typing))?)$/u.test(
+      path.split("?")[0] ?? ""
+    );
+  const directCan = directWrite ? "read,post,react" : "read";
   headers.set(
     "x-board-can",
-    `${prefix}=read,post,react,label${direct ? `;${directPrefix}${account.handle}/=read,post,react` : ""}`
+    `${prefix}=read,post,react,label${direct ? `;${directPrefix}${account.handle}/=${directCan}` : ""}`
   );
   headers.set(
     "x-board-profile",

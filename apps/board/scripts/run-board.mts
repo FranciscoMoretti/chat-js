@@ -22,12 +22,6 @@ if (existsSync(".env.local")) {
   process.loadEnvFile(".env.local");
 }
 
-if (nativeAgentsEnabled() && !existsSync("agent/extensions/board.ts")) {
-  throw new Error(
-    "Restore the Multi-Agent plugin’s native Board extension and run chat-js sync."
-  );
-}
-
 const build = process.argv.includes("--build");
 const production = build || process.argv.includes("--production");
 const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");
@@ -113,19 +107,21 @@ const env: NodeJS.ProcessEnv = {
 // The EVE and Next CLIs both launch child processes. Own each process group so
 // a stopped CLI cannot leave its server running on the next launch.
 const detached = process.platform !== "win32";
-const worker = spawn(
-  process.execPath,
-  [
-    workerCli,
-    production ? "start" : "dev",
-    "--host",
-    "127.0.0.1",
-    "--port",
-    workerPort,
-    ...(production ? [] : ["--no-ui"]),
-  ],
-  { stdio: "inherit", detached, env }
-);
+const startWorker = () =>
+  spawn(
+    process.execPath,
+    [
+      workerCli,
+      production ? "start" : "dev",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      workerPort,
+      ...(production ? [] : ["--no-ui"]),
+    ],
+    { stdio: "inherit", detached, env }
+  );
+let worker = startWorker();
 const next = spawn(
   process.execPath,
   [
@@ -138,28 +134,33 @@ const next = spawn(
   ],
   { stdio: "inherit", detached, env }
 );
-const children = [worker, next];
-const signalChildren = (signal: NodeJS.Signals) => {
-  for (const child of children) {
-    if (!detached || child.pid === undefined) {
-      child.kill(signal);
-      continue;
-    }
-    try {
-      process.kill(-child.pid, signal);
-    } catch (error) {
-      // A process group disappears as soon as its last server exits.
-      if (!(
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ESRCH"
-      )) {
-        throw error;
-      }
+const signalChild = (
+  child: ReturnType<typeof startWorker>,
+  signal: NodeJS.Signals
+) => {
+  if (!detached || child.pid === undefined) {
+    child.kill(signal);
+    return;
+  }
+  try {
+    process.kill(-child.pid, signal);
+  } catch (error) {
+    // A process group disappears as soon as its last server exits.
+    if (!(
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "ESRCH"
+    )) {
+      throw error;
     }
   }
 };
+const signalChildren = (signal: NodeJS.Signals) => {
+  signalChild(worker, signal);
+  signalChild(next, signal);
+};
 let stopping = false;
+const isRunning = () => !stopping;
 const stop = () => {
   if (stopping) {
     return;
@@ -172,14 +173,39 @@ const stop = () => {
 };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
-const closed = children.map(async (child) => {
-  await once(child, "exit");
-  const status = child.exitCode ?? 0;
+// Keep the Board coordinator and its lease timers alive across worker exits.
+// Restarting Eve is safe: the SDK retains matches and claims expire in Board.
+const superviseWorker = async () => {
+  while (isRunning()) {
+    const startedAt = Date.now();
+    // eslint-disable-next-line no-await-in-loop -- At most one Eve worker runs.
+    await once(worker, "exit");
+    if (stopping) {
+      return;
+    }
+    const status = worker.exitCode ?? 1;
+    if (!nativeAgentsEnabled()) {
+      process.exitCode = status || 1;
+      stop();
+      return;
+    }
+    signalChild(worker, "SIGKILL");
+    console.warn("Eve worker exited; restarting while Board remains running.");
+    // eslint-disable-next-line no-await-in-loop -- Back off before restarting a failed worker.
+    await delay(Date.now() - startedAt < 10_000 ? 5000 : 1000);
+    if (!stopping) {
+      worker = startWorker();
+    }
+  }
+};
+const monitorNext = async () => {
+  await once(next, "exit");
   if (!stopping) {
-    process.exitCode = status === 0 && child === worker ? 1 : status;
+    process.exitCode = next.exitCode ?? 1;
     stop();
   }
-});
+};
+const closed = [superviseWorker(), monitorNext()];
 
 const restoreBoardTimers = async () => {
   // Open the Board on startup so its backend is ready before worker delivery.
@@ -217,6 +243,11 @@ const restoreBoardTimers = async () => {
 
 // The self-hosted match API has durable pull semantics but no webhook.
 // Keep the transport loop in the existing supervisor; Eve owns claim processing.
+const wakeNative = async () =>
+  await fetch(`${workerOrigin}${nativeAgentWakePath}/wake`, {
+    method: "POST",
+    signal: AbortSignal.timeout(10_000),
+  });
 const pullNativeMatches = async () => {
   await restoreBoardTimers();
   const registered = await fetch(
@@ -234,18 +265,37 @@ const pullNativeMatches = async () => {
   if (!registered.ok) {
     throw new Error(`Native Board registration failed (${registered.status}).`);
   }
-  console.log("Native Board agents are ready.");
-  while (next.exitCode === null && worker.exitCode === null) {
+  // A running Eve process may still be restoring its compiled mount after a
+  // restart. Retry transport/server failures, surface an invalid mount, and
+  // keep the coordinator alive through the retry window.
+  let ready = false;
+  let failedSince = Date.now();
+  while (isRunning()) {
+    let response: Response | null = null;
     try {
-      // eslint-disable-next-line no-await-in-loop -- One wake at a time.
-      await fetch(`${workerOrigin}${nativeAgentWakePath}/wake`, {
-        method: "POST",
-        signal: AbortSignal.timeout(10_000),
-      });
+      // eslint-disable-next-line no-await-in-loop -- Drain matches serially through Eve.
+      response = await wakeNative();
     } catch {
-      // A restarted worker will pull the outstanding matches on the next wake.
+      // Transport failures are expected while the worker restarts.
     }
-    // eslint-disable-next-line no-await-in-loop -- Local Board does not send wake webhooks.
+    if (response?.ok === true) {
+      if (!ready) {
+        console.log("Native Board agents are ready.");
+      }
+      ready = true;
+      failedSince = Date.now();
+    } else {
+      if (ready) {
+        console.warn("Native Board wake unavailable; retrying.");
+      }
+      ready = false;
+      if (Date.now() - failedSince > 120_000) {
+        throw new Error(
+          `Native Board wake endpoint unavailable (${response?.status ?? "transport"}). Check the installed Board agent runtime.`
+        );
+      }
+    }
+    // eslint-disable-next-line no-await-in-loop -- Native local wakes are polled.
     await delay(1000);
   }
 };

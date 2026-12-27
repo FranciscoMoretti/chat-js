@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.29
+
+Pair with `chat-js@1.0.0-beta.21`. Board adds Multi-Agent settings and sidebar slots, private agent conversations and a native Eve runtime binding. Plugins contribute `board/agent-runtime.ts` to declare the app wake endpoint explicitly. Ordinary Eve extensions remain independently discoverable.
+
 ## 0.2.0-beta.28
 
 Pair with `chat-js@1.0.0-beta.20`. The OpenAI and Vercel gateways use GPT-6 Luna for `chatImageCompatible`. OpenAI Compatible, OpenRouter and LiteLLM use GPT-5.4 mini. LiteLLM also uses GPT-5.4 mini for chat, PDFs, titles and the fast and balanced roles, and GPT-5.4 for the smart role. Map those IDs to available models on your proxy.

@@ -3,12 +3,12 @@ import {
   nativeAgentsEnabled,
   nativeAgentBoardUrl,
   nativeAgentWakePath,
-  activeAgentProfile,
   listAgentProfiles,
   nativeAuthorActive,
   nativeTargets,
   legacyId,
   nativeProfile,
+  isNativeSettlement,
   channel,
   boardPrincipalId,
   nativeAgentGrant,
@@ -34,11 +34,10 @@ export default boardExtension({
       channel: source,
       session: { auth: { current: auth } },
     });
-    if (profile === null || !(await activeAgentProfile(profile))) {
-      return false;
-    }
     return (
-      tool === "complete_task" || tool === "block_task" || tool === "fail_task"
+      profile !== null &&
+      isNativeSettlement(tool) &&
+      (await nativeAgentGrant(profile)) !== null
     );
   },
   multiTenant: {

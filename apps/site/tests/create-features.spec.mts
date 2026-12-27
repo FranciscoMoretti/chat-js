@@ -1345,7 +1345,7 @@ test("Multi-Agent previews agent management when enabled", async ({
     app: { kind: "board", backend: "postgres" },
     hosting: { target: "self-hosted" },
     storage: { source: "fs" },
-    plugins: [],
+    plugins: ["attachment-uploads"],
   });
   await page.goto(`/create?app=${encodeAppPreset(installation)}`);
   await page.getByRole("tab", { name: "Features", exact: true }).click();
@@ -1363,6 +1363,11 @@ test("Multi-Agent previews agent management when enabled", async ({
   await expect(feature).not.toBeChecked();
   await expect(agentScene).toHaveCount(0);
   await expect(sidebarAgents).toHaveCount(0);
+  await expect(
+    preview
+      .getByTestId("reply-composer")
+      .getByRole("button", { name: "Attach files" })
+  ).toBeVisible();
   await feature.check();
   await expect(feature).toBeChecked();
   await expect(
@@ -1385,6 +1390,9 @@ test("Multi-Agent previews agent management when enabled", async ({
     preview.getByText("Private direct message", { exact: true })
   ).toBeVisible();
   const dmComposer = preview.getByTestId("channel-composer");
+  await expect(
+    dmComposer.getByRole("button", { name: "Attach files" })
+  ).toHaveCount(0);
   await expect(dmComposer.getByRole("textbox")).toHaveAttribute(
     "placeholder",
     "Message Developer…"

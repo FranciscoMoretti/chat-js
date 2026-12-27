@@ -213,6 +213,7 @@ export const ${name}: readonly UiPlugin[] = [${rows.join(", ")}];`;
   const submitter = contributors("conversation/submit.ts").at(0);
   const toolUi = entries("tool-ui.ts", "ToolUi");
   const names = toolUi.map(({ plugin }) => plugin.nativeTool?.name);
+  const boardRuntime = entries("board/agent-runtime.ts", "BoardRuntime");
   const contents: Record<Exclude<PluginEntry, UiEntry>, string> = {
     "tool-ui.ts": `${imports(toolUi)}
 import type { ValidatedToolRenderer } from "@/chatjs/core/tools/define-renderer";
@@ -305,6 +306,9 @@ export const installedPluginConfig = { ${config.map(({ name }) => name).join(", 
     "instrumentation.ts": renderInstrumentation(
       contributors("instrumentation.ts")
     ),
+    "board/agent-runtime.ts": `${boardRuntime.map(({ plugin, name }) => `import ${name} from "../plugins/${plugin.id}/board/agent-runtime.ts";`).join("\n")}
+import type { BoardAgentRuntime } from "@/integrations/board/native-agent-runtime";
+export const installedBoardAgentRuntime: BoardAgentRuntime | null = ${boardRuntime[0]?.name ?? "null"};`,
     "conversation/uploads.ts": typedList(
       uploads,
       "installedUploads",
@@ -321,7 +325,7 @@ export const installedPluginConfig = { ${config.map(({ name }) => name).join(", 
     ],
     [
       "installed",
-      `${app === "chat" ? `export const nativeToolControls: readonly string[] = ${JSON.stringify(names)};\nexport const hasProjectSelection = ${projects.length > 0};\n` : ""}export const installedPlugins: ReadonlySet<string> = new Set(${plugins.length > 0 ? JSON.stringify(plugins.map((plugin) => plugin.id)) : ""});${app === "board" ? `\nexport const hasBoardAgentRuntime: boolean = ${plugins.some((plugin) => plugin.files.includes("agent/extensions/board.ts"))};` : ""}`,
+      `${app === "chat" ? `export const nativeToolControls: readonly string[] = ${JSON.stringify(names)};\nexport const hasProjectSelection = ${projects.length > 0};\n` : ""}export const installedPlugins: ReadonlySet<string> = new Set(${plugins.length > 0 ? JSON.stringify(plugins.map((plugin) => plugin.id)) : ""});`,
     ],
   ];
   for (const { file, registration } of pluginEntriesForApp(app)) {

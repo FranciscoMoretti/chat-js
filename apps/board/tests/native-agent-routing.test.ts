@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { nativeApprovalProfile } from "../agent/lib/native-profile";
 import { nativeTargets } from "../lib/workspace/native-agent-routing";
 import { agentProfileHandle } from "../lib/workspace/agent-profile";
 import type { SavedAgent } from "../lib/workspace/agent-profile";
@@ -124,6 +125,24 @@ test("private direct messages route only their member to the selected agent's sc
     agentKey: target.slice(-14),
   });
   expect(delivery?.can).toEqual({ [channel]: ["read", "post", "react"] });
+  expect(
+    nativeApprovalProfile({
+      authenticator: "board-watcher",
+      attributes: delivery?.authAttributes ?? {},
+    })
+  ).toBe(delivery?.profile);
+  expect(
+    nativeApprovalProfile({
+      authenticator: "board-watcher",
+      attributes: { chatjsAgentId: developer.id },
+    })
+  ).toBeNull();
+  expect(
+    nativeApprovalProfile({
+      authenticator: "other-channel",
+      attributes: delivery?.authAttributes ?? {},
+    })
+  ).toBeNull();
   expect(
     await nativeTargets(
       {

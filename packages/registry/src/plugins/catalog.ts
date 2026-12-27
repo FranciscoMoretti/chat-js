@@ -1564,6 +1564,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         type: "registry:file",
         target: "~/chatjs/plugins/multi-agent/board.slots.tsx",
       },
+      {
+        path: "src/plugins/multi-agent/src/board/agent-runtime.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/multi-agent/board/agent-runtime.ts",
+      },
     ],
     meta: {
       chatjs: {
@@ -1575,6 +1580,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         files: [
           "agent/extensions/board.ts",
           "chatjs/plugins/multi-agent/board.slots.tsx",
+          "chatjs/plugins/multi-agent/board/agent-runtime.ts",
         ],
       },
     },

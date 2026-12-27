@@ -40,12 +40,13 @@ const directTargets = (
   ) {
     return [];
   }
+  const profile = directAgentProfile(direct.human, direct.agent);
   return [
     {
-      profile: directAgentProfile(direct.human, direct.agent),
+      profile,
       can: { [message.channel]: ["read", "post", "react"] as const },
       sessionAddress: `${agent.id}:direct:${direct.human}:${message.re ?? message.id}`,
-      authAttributes: { chatjsAgentId: agent.id },
+      authAttributes: { chatjsAgentId: agent.id, chatjsBoardProfile: profile },
     },
   ];
 };
@@ -97,10 +98,13 @@ export const nativeTargets = async (
     );
   }
   const thread = message.re ?? message.id;
-  return recipients.map((agent) => ({
-    profile: agentProfileHandle(agent.id),
-    can: { [prefix]: ["read", "post", "react", "label"] as const },
-    sessionAddress: `${agent.id}:${thread}`,
-    authAttributes: { chatjsAgentId: agent.id },
-  }));
+  return recipients.map((agent) => {
+    const profile = agentProfileHandle(agent.id);
+    return {
+      profile,
+      can: { [prefix]: ["read", "post", "react", "label"] as const },
+      sessionAddress: `${agent.id}:${thread}`,
+      authAttributes: { chatjsAgentId: agent.id, chatjsBoardProfile: profile },
+    };
+  });
 };

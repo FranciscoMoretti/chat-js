@@ -293,8 +293,11 @@ export const useComposition = ({
 }) => {
   const cache = useQueryClient();
   const { draft, edit, update } = state;
-  const { files, busy, scheduling, sendAt, boardOnly } = draft;
-  const task = queue || draft.task;
+  const { busy, sendAt, boardOnly } = draft;
+  const direct = isDirectChannel(channel);
+  const files = direct ? [] : draft.files;
+  const scheduling = !direct && draft.scheduling;
+  const task = !direct && (queue || draft.task);
   const body = queue
     ? [draft.title?.trim(), draft.text.trim()].filter(Boolean).join("\n\n")
     : draft.text.trim();
@@ -324,7 +327,7 @@ export const useComposition = ({
     };
     update({ attempt, error: undefined, busy: true });
     try {
-      const labels = parseLabels(draft.labels);
+      const labels = direct ? undefined : parseLabels(draft.labels);
       const { id, uploaded } = attempt;
       const results = await Promise.allSettled(
         files.map(async (file) => {
@@ -351,7 +354,7 @@ export const useComposition = ({
         id,
         text: bindHandles(body, draft.mentions),
         attachments,
-        noSync: boardOnly,
+        noSync: direct || boardOnly,
         labels,
       };
       let posted: MessageView | undefined;
@@ -363,11 +366,7 @@ export const useComposition = ({
         });
       } else if (task) {
         await board.createTask(destination, input, draft.fields);
-      } else if (
-        !board.preview &&
-        files.length === 0 &&
-        !isDirectChannel(channel)
-      ) {
+      } else if (!board.preview && files.length === 0 && !direct) {
         void sendText(cache, board, { channel, thread, input });
         onQueued?.();
         update();
@@ -422,7 +421,7 @@ export const useComposition = ({
       ))}
     </div>
   );
-  const tools = !readOnly && (
+  const tools = !readOnly && !direct && (
     <div className="flex min-w-0 items-center gap-1">
       <BoardAttachmentControls
         target={target}
@@ -438,8 +437,8 @@ export const useComposition = ({
           edit({ files: [...files, ...added], error });
         }}
       />
-      {!isDirectChannel(channel) && <LabelsButton draft={draft} edit={edit} />}
-      {!queue && !isDirectChannel(channel) && (
+      <LabelsButton draft={draft} edit={edit} />
+      {!queue && (
         <ComposeMode
           draft={draft}
           edit={edit}
@@ -448,18 +447,16 @@ export const useComposition = ({
           canSchedule={board.capabilities.scheduling}
         />
       )}
-      {!isDirectChannel(channel) && (
-        <BoardDeliveryControls
-          request={board.request}
-          channel={channel}
-          thread={thread}
-          disabled={busy}
-          boardOnly={boardOnly}
-          onBoardOnlyChange={(value) => {
-            edit({ boardOnly: value });
-          }}
-        />
-      )}
+      <BoardDeliveryControls
+        request={board.request}
+        channel={channel}
+        thread={thread}
+        disabled={busy}
+        boardOnly={boardOnly}
+        onBoardOnlyChange={(value) => {
+          edit({ boardOnly: value });
+        }}
+      />
     </div>
   );
   return {
@@ -493,12 +490,14 @@ export const BoardComposer = ({
   const lastTyping = useRef<{ thread: string; at: number } | null>(null);
   const state = useBoardDraft(channel, thread);
   const { draft } = state;
-  const { files, busy, scheduling, sendAt } = draft;
+  const { busy, sendAt } = draft;
+  const direct = isDirectChannel(channel);
+  const scheduling = !direct && draft.scheduling;
   let placeholder =
     channelName === undefined
       ? "Reply or mention @agent…"
       : `Message #${channelName} or mention @agent…`;
-  if (isDirectChannel(channel)) {
+  if (direct) {
     placeholder =
       channelName === undefined ? "Reply…" : `Message ${channelName}…`;
   }
@@ -523,7 +522,7 @@ export const BoardComposer = ({
       }}
       data-testid={thread === undefined ? "channel-composer" : "reply-composer"}
     >
-      {!readOnly && (
+      {!readOnly && !direct && (
         <BoardSchedules
           board={board}
           channel={channel}
@@ -543,7 +542,7 @@ export const BoardComposer = ({
       {options}
       <Composer
         label={thread === undefined ? "Message" : "Reply"}
-        placeholder={draft.task ? "Describe the task…" : placeholder}
+        placeholder={!direct && draft.task ? "Describe the task…" : placeholder}
         draft={draft.text}
         editorRef={mentions.editor}
         onEditorKeyDown={mentions.handleEditorKeyDown}
@@ -577,7 +576,7 @@ export const BoardComposer = ({
         status={busy ? "submitted" : "ready"}
         maxLength={10_000}
         readOnly={readOnly}
-        hasAttachments={files.length > 0}
+        hasAttachments={!direct && draft.files.length > 0}
         attachments={attachments}
         tools={tools}
       />

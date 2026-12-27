@@ -14,12 +14,15 @@ export const nativeAgentGrant = async (profile: string) => {
       return null;
     }
     return {
+      agent,
       path: directChannel(human, agentProfileHandle(agent.id)),
       permissions: ["read", "post", "react"] as const,
     };
   }
-  return (await activeAgentProfile(profile))
+  const agent = await activeAgentProfile(profile);
+  return agent
     ? {
+        agent,
         path: `${channel()}/`,
         permissions: ["read", "post", "react", "label"] as const,
       }

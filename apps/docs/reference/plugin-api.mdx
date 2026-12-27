@@ -53,6 +53,7 @@ The authentication form and sign-out handler share one owner. `chat-js sync` war
 | `conversation/turn-models.ts` | `default` | Chat | provide | Model picker with optional selection and recovery callbacks (`TurnModelContribution`) |
 | `conversation/submit.ts` | `default` | Chat | override | Optional turn behavior (`TurnContribution`) |
 | `conversation/create.ts` | `default` | Chat | override | Creation and saved requests (`CreationContribution`) |
+| `board/agent-runtime.ts` | `default` | Board | provide | Native Eve wake endpoint (`BoardAgentRuntime`) |
 | `conversation/uploads.ts` | `default` | Chat | provide | Attachment handling |
 
 Keep `conversation/lifecycle.ts` and `billing.ts` free of web routers and Next.js request helpers. EVE also loads these entries.
@@ -153,6 +154,8 @@ Use a CLI, registry and starter from a matched release. Check the files generate
 | --- | --- |
 | `src/app-ui.ts` (CLI `1.0.0-beta.17` with registry `0.2.0-beta.25`) | Use that release’s default export for app UI and `layout-ui.ts` for the shell. Its database client exports `db`. |
 | `src/chat.slots.tsx` (CLI `1.0.0-beta.18` with registry `0.2.0-beta.26`) | Use the named components described here. The [database client](/reference/slots/server#database-access) exports `getDb`. |
+
+The Board agent runtime entry (`board/agent-runtime.ts`) and the `BoardAgentSettings` and `BoardSidebarAgents` slots require CLI `1.0.0-beta.21`, registry `0.2.0-beta.29` and the corresponding Board starter. An ordinary Eve Board extension needs only its native `agent/extensions/` entry.
 
 When moving to named slots, split the old UI object by surface. Move shell components to `layout.slots.tsx`, Markdown providers to `markdown.ts` and dynamic result presenters to `tool-results.ts`. Rebuild the descriptor and check the target app’s mounts. Running `sync` alone cannot migrate the app or plugin source.
 

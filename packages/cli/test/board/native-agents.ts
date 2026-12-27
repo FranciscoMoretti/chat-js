@@ -8,12 +8,26 @@ import type { InstalledBoard } from "./runtime";
 
 const selfHosted = process.argv.includes("--postgres");
 const installExisting = process.argv.includes("--install-existing");
+const dmOnly = process.argv.includes("--dm-only");
 const inFlight = new Set<string>();
 const releaseBoth = Promise.withResolvers<boolean>();
 const starts = new Map<string, number>();
 const unexpectedTurns: string[] = [];
+const interrupted = Promise.withResolvers<boolean>();
+const releaseInterrupted = Promise.withResolvers<boolean>();
+let interruptedCalls = 0;
 const gateway = model({
   intercept: async (body) => {
+    if (
+      body.includes("Native worker interruption") &&
+      !body.includes("Completed native task")
+    ) {
+      interruptedCalls += 1;
+      if (interruptedCalls === 1) {
+        interrupted.resolve(true);
+        await releaseInterrupted.promise;
+      }
+    }
     const marker = /Native independent (?<marker>one|two)/u.exec(body)?.groups
       ?.marker;
     if (marker !== undefined && !body.includes("Completed native task")) {
@@ -30,6 +44,9 @@ const gateway = model({
     return null;
   },
   script: (body, tools) => {
+    if (body.includes("Native idle without settlement")) {
+      return "Leaving task open";
+    }
     const completion = tools.find((tool) =>
       tool.name.endsWith("complete_task")
     );
@@ -69,14 +86,49 @@ const verifyDirectMessages = async (
         .parse(await directory.json())
         .find(({ name }) => name === "Developer")?.direct
     );
+  await expect(
+    page.getByTestId("channel-composer").getByRole("textbox")
+  ).toBeEditable();
   const sent = await page.request.post("/api/workspace/board/messages", {
     headers,
-    data: { channel, text: "Native private message" },
+    data: {
+      channel,
+      text: "Native private message",
+      id: "private-thread-key",
+      path: 123,
+      noSync: false,
+    },
   });
   expect(sent.status(), await sent.text()).toBe(201);
-  const { id } = z
-    .object({ message: z.object({ id: z.string() }) })
+  const { id, noSync } = z
+    .object({ message: z.object({ id: z.string(), noSync: z.boolean() }) })
     .parse(await sent.json()).message;
+  expect(noSync).toBe(true);
+  const file = await page.request.post("/api/workspace/board/messages", {
+    headers,
+    data: { re: id, text: "Private file", attachments: ["attachment-id"] },
+  });
+  expect(file.status()).toBe(400);
+  expect(await file.text()).toContain("Direct messages support text only.");
+  const aliased = await page.request.post("/api/workspace/board/messages", {
+    headers,
+    data: { re: "private-thread-key", text: "Invalid thread reference" },
+  });
+  expect(aliased.status()).toBe(400);
+  const attempts = await Promise.all(
+    [{ channel, text: "Private task" }, { re: id }].map(
+      async (data) =>
+        await page.request.post("/api/workspace/board/tasks", { headers, data })
+    )
+  );
+  for (const denied of attempts) {
+    expect(denied.ok()).toBe(false);
+  }
+  const schedule = await page.request.post("/api/workspace/board/schedules", {
+    headers,
+    data: { channel, text: "Private schedule", in: "5m" },
+  });
+  expect(schedule.ok()).toBe(false);
   await expect
     .poll(
       async () => {
@@ -101,6 +153,32 @@ const verifyDirectMessages = async (
       { timeout: 45_000 }
     )
     .toEqual([expect.stringContaining("+dm-")]);
+  const thread = await page.request.get(`/api/workspace/board/messages/${id}`, {
+    headers,
+  });
+  const { replies } = z
+    .object({
+      replies: z.array(z.object({ by: z.object({ actor: z.string() }) })),
+    })
+    .parse(await thread.json());
+  const profile = z.string().parse(
+    replies
+      .find(({ by }) => by.actor.includes("+dm-"))
+      ?.by.actor.split("+")
+      .at(-1)
+  );
+  const agentFile = await page.request.post("/api/board/native/messages", {
+    headers: {
+      authorization: `Bearer ${env.BOARD_SECRET}`,
+      "x-board-profile": profile,
+    },
+    data: {
+      re: id,
+      text: "Agent private file",
+      attachments: ["attachment-id"],
+    },
+  });
+  expect(agentFile.status()).toBe(400);
   await page.goto("about:blank");
   const db = postgres(z.string().parse(env.DATABASE_URL));
   const teammate = await browser.newPage({
@@ -168,6 +246,105 @@ const verifyDirectMessages = async (
   } finally {
     await teammate.close();
     await db.end();
+  }
+};
+
+const verifyIdleRelease = async (
+  page: Page,
+  headers: Record<string, string>,
+  task: (name: string, text: string) => Promise<string>,
+  developerActor: string | undefined
+) => {
+  const idle = await task("Developer", "Native idle without settlement");
+  const developerProfile = developerActor?.split("+").at(-1);
+  await expect
+    .poll(
+      async () => {
+        const response = await page.request.get(
+          `/api/workspace/board/messages/${idle}`,
+          { headers }
+        );
+        const root = z
+          .object({
+            message: z.object({
+              labels: z.record(z.string(), z.string()),
+              task: z.object({ state: z.string(), epoch: z.number() }),
+            }),
+          })
+          .parse(await response.json()).message;
+        return {
+          state: root.task.state,
+          epoch: root.task.epoch,
+          released: root.labels[`eve-released-by-${developerProfile}`],
+        };
+      },
+      { timeout: 30_000 }
+    )
+    .toEqual({
+      state: "ready",
+      epoch: expect.any(Number),
+      released: "1",
+    });
+};
+
+const verifyWorkerCrash = async (
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  task: (name: string, text: string) => Promise<string>,
+  state: (id: string) => Promise<string>
+) => {
+  // Kill the actual supervised Eve process during a native held task.
+  // Board must remain available and the restarted worker must finish it.
+  const crash = await task("Developer", "Native worker interruption");
+  await Promise.race([
+    interrupted.promise,
+    Bun.sleep(45_000).then(() => {
+      throw new Error("Worker never started interrupted task");
+    }),
+  ]);
+  expect(await state(crash)).toBe("claimed");
+  const workerPid = async () => {
+    const command = Bun.spawn(["ps", "-axo", "pid=,args="], {
+      stdout: "pipe",
+    });
+    const output = await new Response(command.stdout).text();
+    const pids = output
+      .split("\n")
+      .filter(
+        (line) =>
+          line.includes(`${cwd}/node_modules/eve/bin/eve.js`) &&
+          line.includes(`--port ${env.WORKER_PORT}`)
+      )
+      .map((line) => Number(line.trim().split(/\s+/u)[0]));
+    return pids.length === 1 ? pids[0] : undefined;
+  };
+  const exitedWorker = await workerPid();
+  expect(exitedWorker).toBeDefined();
+  process.kill(z.number().parse(exitedWorker), "SIGKILL");
+  releaseInterrupted.resolve(true);
+  await expect
+    .poll(
+      async () => {
+        const pid = await workerPid();
+        return pid !== undefined && pid !== exitedWorker;
+      },
+      { timeout: 30_000 }
+    )
+    .toBe(true);
+  expect(await state(crash)).toMatch(/^(?:claimed|ready|completed)$/u);
+  await expect
+    .poll(async () => await state(crash), { timeout: 360_000 })
+    .toBe("completed");
+};
+
+const capture = async (
+  page: Page,
+  name: string,
+  options: Parameters<Page["screenshot"]>[0] = {}
+) => {
+  const dir = process.env.BOARD_CAPTURE_DIR;
+  if (dir !== undefined && dir !== "") {
+    await page.screenshot({ ...options, path: `${dir}/${name}.png` });
   }
 };
 
@@ -253,13 +430,7 @@ try {
         };
         await create("Developer");
         await create("Accountant");
-        const captures = process.env.BOARD_CAPTURE_DIR;
-        if (captures !== undefined && captures !== "") {
-          await page.screenshot({
-            path: `${captures}/native-agents.png`,
-            fullPage: true,
-          });
-        }
+        await capture(page, "native-agents", { fullPage: true });
         const headers = { origin: url, "x-chatjs-board": "1" };
         const denied = await page.request.get("/api/board/native/me", {
           headers,
@@ -432,7 +603,16 @@ try {
           .toEqual([
             members.find((member) => member.name === "Developer")?.actor,
           ]);
+        await verifyIdleRelease(
+          page,
+          headers,
+          task,
+          members.find((member) => member.name === "Developer")?.actor
+        );
         await verifyDirectMessages(page, browser, url, env);
+        if (dmOnly) {
+          return;
+        }
         // An independent process claims the task and then exits.
         // The Board coordinator stays up and its real lease timer expires.
         await page.goto("/settings?workspace=legacy");
@@ -468,29 +648,34 @@ try {
         // Then an independent worker claims through the running coordinator and exits.
         await Bun.sleep(3000);
         await edit(false);
-        const holder = Bun.spawn(
-          [
-            "bun",
-            "--eval",
-            `const response = await fetch(process.env.TEST_CLAIM_URL, {
+        const contend = () =>
+          Bun.spawn(
+            [
+              "bun",
+              "--eval",
+              `const response = await fetch(process.env.TEST_CLAIM_URL, {
               method: "POST",
               headers: { authorization: "Bearer " + process.env.BOARD_SECRET, "x-board-profile": process.env.TEST_PROFILE, "content-type": "application/json" },
               body: JSON.stringify({ lease: 30 })
             });
-            if (!response.ok) { console.error(await response.text()); process.exit(1); }`,
-          ],
-          {
-            cwd,
-            env: {
-              ...env,
-              TEST_PROFILE: profile,
-              TEST_CLAIM_URL: `${url}/api/board/native/tasks/${recovery}/claim`,
-            },
-            stdout: "ignore",
-            stderr: "inherit",
-          }
+            process.exit(response.ok ? 0 : response.status === 409 ? 2 : 1);`,
+            ],
+            {
+              cwd,
+              env: {
+                ...env,
+                TEST_PROFILE: profile,
+                TEST_CLAIM_URL: `${url}/api/board/native/tasks/${recovery}/claim`,
+              },
+              stdout: "ignore",
+              stderr: "inherit",
+            }
+          );
+        const contenders = [contend(), contend()];
+        const results = await Promise.all(
+          contenders.map(async (holder) => await holder.exited)
         );
-        expect(await holder.exited).toBe(0);
+        expect(results.toSorted((a, b) => a - b)).toEqual([0, 2]);
         const original = await taskInfo(recovery);
         expect(original.claim?.actor).toBe(developer?.actor);
         await expect
@@ -498,6 +683,7 @@ try {
           .toBe("completed");
         const recovered = await taskInfo(recovery);
         expect(recovered.epoch).toBeGreaterThan(original.epoch);
+        await verifyWorkerCrash(cwd, env, task, state);
         await page.goto("/settings?workspace=legacy");
         await agents.getByRole("button", { name: "Edit Developer" }).click();
         await agents
@@ -507,12 +693,9 @@ try {
         await expect(
           picker.getByRole("option", { name: /gpt-5-nano/u })
         ).toBeVisible();
-        if (captures !== undefined && captures !== "") {
-          await page.screenshot({
-            path: `${captures}/native-agent-model-picker.png`,
-            animations: "disabled",
-          });
-        }
+        await capture(page, "native-agent-model-picker", {
+          animations: "disabled",
+        });
         const searchModel = picker.getByPlaceholder("Search models...");
         await searchModel.fill("gpt-5-nano");
         await searchModel.press("Enter");
@@ -554,20 +737,10 @@ try {
           .toBe(true);
         await page.reload();
         await agents.getByRole("button", { name: "Edit Accountant" }).click();
-        if (captures !== undefined && captures !== "") {
-          await page.screenshot({
-            path: `${captures}/native-agent-editor.png`,
-            fullPage: true,
-          });
-        }
+        await capture(page, "native-agent-editor", { fullPage: true });
         await agents.getByRole("button", { name: "Delete agent" }).click();
         const confirmation = page.getByRole("dialog");
-        if (captures !== undefined && captures !== "") {
-          await page.screenshot({
-            path: `${captures}/native-agent-delete.png`,
-            fullPage: true,
-          });
-        }
+        await capture(page, "native-agent-delete", { fullPage: true });
         await confirmation
           .getByRole("button", { name: "Delete agent" })
           .click();

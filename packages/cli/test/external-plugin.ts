@@ -63,6 +63,7 @@ const publisher = (version: string) => {
     const view = `${root}/${name}.ts`;
     const controls = host === "board";
     const settings = `${root}/settings.ts`;
+    const runtime = `${root}/board/agent-runtime.ts`;
     const picker = `${root}/conversation/turn-models.ts`;
     const descriptor = {
       contractVersion: 4,
@@ -70,7 +71,7 @@ const publisher = (version: string) => {
       kind: "plugin",
       version,
       requiresApp: host,
-      files: [appUi, view, controls ? settings : picker],
+      files: [appUi, view, ...(controls ? [settings, runtime] : [picker])],
     };
     items.set(name, {
       name,
@@ -81,6 +82,11 @@ const publisher = (version: string) => {
         source(`${root}/plugin.json`, JSON.stringify(descriptor)),
         ...(controls
           ? [
+              source(
+                runtime,
+                `import type { BoardAgentRuntime } from "@/integrations/board/native-agent-runtime";
+export default {wakePath: "/eve/v1/studio-test"} satisfies BoardAgentRuntime;`
+              ),
               source(
                 settings,
                 `import { authorizeBoard } from "@/lib/workspace/access";
@@ -210,6 +216,8 @@ export const StudioMount = (props: ComponentProps<typeof Place>) =>
       const threadSlots =
         host === "board"
           ? `
+import { installedBoardAgentRuntime } from "./chatjs/generated/installed-board-agent-runtime";
+strictEqual(installedBoardAgentRuntime?.wakePath, ${version === undefined ? "undefined" : '"/eve/v1/studio-test"'});
 import { BoardThreadTitle, AgentReplyActions, BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions, BoardAgentSettings } from "@/integrations/board/slots";
 for (const Mount of [BoardThreadTitle, AgentReplyActions, BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions, BoardAgentSettings]) {
   strictEqual(renderToStaticMarkup(h(Plugins,{plugins:installedAppPlugins},h(Mount))), '${output}');

@@ -7,13 +7,15 @@ export {
   nativeAgentWakePath,
 } from "../../lib/workspace/native-agents.ts";
 export {
-  activeAgentProfile,
   listAgentProfiles,
   nativeAuthorActive,
 } from "../../lib/workspace/agent-profiles.ts";
 export { nativeTargets } from "../../lib/workspace/native-agent-routing.ts";
 export { legacyId } from "../../lib/workspace/policy.ts";
-export { nativeProfile } from "../../agent/lib/native-profile.ts";
+export {
+  nativeProfile,
+  isNativeSettlement,
+} from "../../agent/lib/native-profile.ts";
 
 export { nativeAgentGrant } from "../../lib/workspace/native-agent-grants.ts";
 export { directPrefix } from "../../lib/workspace/direct.ts";

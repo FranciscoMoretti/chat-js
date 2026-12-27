@@ -5,16 +5,16 @@ import {
   loadEveModelDefinition,
   resolveConfiguredModel,
 } from "../../lib/eve/resolve-model";
-import { activeAgentProfile } from "../../lib/workspace/agent-profiles";
+import { nativeAgentGrant } from "../../lib/workspace/native-agent-grants";
 
-const settlement = /^(?:board__)?(?:complete_task|block_task|fail_task)$/u;
+import { isNativeSettlement } from "./native-profile";
 
 export const nativeModel = async (profile: string, defaultModel: string) => {
-  const current = await activeAgentProfile(profile);
+  const current = await nativeAgentGrant(profile);
   if (!current) {
     throw new Error("Board agent is unavailable.");
   }
-  const modelId = current.model ?? defaultModel;
+  const modelId = current.agent.model ?? defaultModel;
   const definition = await loadEveModelDefinition(
     modelId,
     agentConfig.disabledModels
@@ -29,12 +29,12 @@ export const nativeModel = async (profile: string, defaultModel: string) => {
   const middleware: LanguageModelMiddleware = {
     specificationVersion: "v4",
     transformParams: async ({ params }) => {
-      if (!(await activeAgentProfile(profile))) {
+      if (!(await nativeAgentGrant(profile))) {
         throw new Error("Board agent is unavailable.");
       }
       const tools =
         params.tools?.filter(
-          (tool) => tool.type === "function" && settlement.test(tool.name)
+          (tool) => tool.type === "function" && isNativeSettlement(tool.name)
         ) ?? [];
       return {
         ...params,
@@ -46,7 +46,8 @@ export const nativeModel = async (profile: string, defaultModel: string) => {
       const result = await doGenerate();
       if (
         result.content.some(
-          (part) => part.type === "tool-call" && !settlement.test(part.toolName)
+          (part) =>
+            part.type === "tool-call" && !isNativeSettlement(part.toolName)
         )
       ) {
         throw new Error("Board tool unavailable.");
@@ -63,7 +64,7 @@ export const nativeModel = async (profile: string, defaultModel: string) => {
               if (
                 (part.type === "tool-call" ||
                   part.type === "tool-input-start") &&
-                !settlement.test(part.toolName)
+                !isNativeSettlement(part.toolName)
               ) {
                 throw new Error("Board tool unavailable.");
               }
