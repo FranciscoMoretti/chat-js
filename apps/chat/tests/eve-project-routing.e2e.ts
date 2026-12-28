@@ -91,7 +91,7 @@ test("assigned Eve conversations resolve through project URLs and remain accessi
     });
     await expect(recovery).toBeVisible();
     await expect(recovery).toContainText(
-      "This browser does not have the original request."
+      "Open the tab where you sent your message"
     );
     await recovery.screenshot({
       animations: "disabled",

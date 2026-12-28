@@ -9,6 +9,10 @@ import { EveUsageReconciliationBusyError } from "../eve/usage-reconciliation-bus
 
 import { CreationRejectedError } from "./creation-contract";
 
+class CreationNoticeError extends Error {
+  override name = "CreationNoticeError";
+}
+
 /** A timeout is ambiguous: callers must retain the operation until it is bound.
  * @param {z.infer<typeof createConversationInput>} operation - Immutable creation intent reused for admission and recovery retries.
  * @returns {Promise<z.infer<typeof conversationBinding>>} The conversation and native session identities accepted for this operation.
@@ -16,6 +20,7 @@ import { CreationRejectedError } from "./creation-contract";
 const requestConversation = async (
   operation: ReadonlyNativeSurface<z.infer<typeof createConversationInput>>
 ): Promise<z.infer<typeof conversationBinding>> => {
+  let retriedSpendingCheck = false;
   const controller = new AbortController();
   const deadline = setTimeout(() => {
     controller.abort();
@@ -28,6 +33,14 @@ const requestConversation = async (
         method: "POST",
         signal: controller.signal,
       });
+      if (response.status === 402) {
+        throw new CreationNoticeError(
+          "You’re out of credits. Add credits to try again."
+        );
+      }
+      if (response.status === 401) {
+        throw new CreationNoticeError("Sign in again to send your message.");
+      }
       const body: unknown = await response.json();
       if (!response.ok) {
         const failure = z
@@ -37,6 +50,20 @@ const requestConversation = async (
             error: z.string(),
           })
           .parse(body);
+        // Reuse the admission delay once for a failed pre-dispatch check.
+        // A generic 503 may follow dispatch and must never trigger replay.
+        if (
+          response.status === 503 &&
+          failure.code === "spending_check_unavailable"
+        ) {
+          if (retriedSpendingCheck) {
+            throw new CreationNoticeError(
+              "We couldn’t start this chat. Your message is saved in this tab."
+            );
+          }
+          retriedSpendingCheck = true;
+          throw new EveUsageReconciliationBusyError();
+        }
         if (
           response.status === 503 &&
           failure.code === "usage_reconciliation_busy"
@@ -69,4 +96,10 @@ const requestConversation = async (
     clearTimeout(deadline);
   }
 };
-export { requestConversation };
+
+const creationRetryMessage = (error?: unknown): string =>
+  error instanceof CreationNoticeError
+    ? error.message
+    : "We couldn’t confirm your message was sent. It’s saved in this tab.";
+
+export { requestConversation, creationRetryMessage };

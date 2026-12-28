@@ -1,3 +1,4 @@
+import { ClientError } from "eve/client";
 import type * as DispatchModule from "@/lib/db/eve-dispatch";
 import { beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -11,6 +12,7 @@ import { createEveConversationOperation } from "./create-conversation-operation"
 import { EveUsageReconciliationBusyError } from "./usage-reconciliation-busy";
 
 const mocks = vi.hoisted(() => ({
+  log: vi.fn(),
   canSpend: vi.fn(),
   prepareMessage: vi.fn<() => Promise<string>>(),
   creation: vi.fn(),
@@ -24,6 +26,9 @@ const mocks = vi.hoisted(() => ({
       ) => Promise<{ sessionId: string }>
     >(),
   source: vi.fn(),
+}));
+vi.mock("@/lib/logger", () => ({
+  createModuleLogger: () => ({ error: mocks.log }),
 }));
 vi.mock("./readiness", () => ({ assertAgentConfigured: vi.fn() }));
 vi.mock("./server", () => ({
@@ -199,3 +204,56 @@ it("preserves creation identity when billing recovery is busy", async () => {
 vi.mock("./reconcile-workspace-turn", () => ({
   reconcileEveWorkspaceTurn: vi.fn(),
 }));
+
+it("identifies a failed spending check before dispatch without exposing details", async () => {
+  mocks.reconcile.mockRejectedValue(new Error("private detail"));
+  const response = await createEveConversationOperation("owner", input);
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({
+    code: "spending_check_unavailable",
+    error: "We couldn’t start this chat. Please try again.",
+  });
+  expect(mocks.reserve).not.toHaveBeenCalled();
+  expect(mocks.request).not.toHaveBeenCalled();
+});
+
+it("records the worker status and operation without logging the response or headers", async () => {
+  mocks.reconcile.mockRejectedValue(
+    new ClientError(
+      410,
+      JSON.stringify({
+        code: "session_expired",
+        error: "private response",
+      }),
+      { authorization: "private token" }
+    )
+  );
+  await createEveConversationOperation("owner", input);
+  expect(mocks.log).toHaveBeenCalledWith(
+    expect.objectContaining({
+      operationId: input.operationId,
+      stage: "reconcile",
+      status: 410,
+      code: "session_expired",
+    }),
+    "Conversation admission failed"
+  );
+  expect(JSON.stringify(mocks.log.mock.calls)).not.toContain("private");
+});
+
+it("distinguishes a failed balance query and preserves the nested SQLSTATE", async () => {
+  mocks.canSpend.mockRejectedValue(
+    new Error("private query", {
+      cause: Object.assign(new Error("private parameters"), { code: "42P01" }),
+    })
+  );
+  await createEveConversationOperation("owner", input);
+  expect(mocks.log).toHaveBeenCalledWith(
+    expect.objectContaining({
+      stage: "balance",
+      code: "42P01",
+    }),
+    "Conversation admission failed"
+  );
+  expect(JSON.stringify(mocks.log.mock.calls)).not.toContain("private");
+});

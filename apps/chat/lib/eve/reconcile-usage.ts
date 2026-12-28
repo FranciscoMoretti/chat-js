@@ -1,3 +1,4 @@
+import { AdmissionError } from "./admission-diagnostics";
 import { reconcileEveSubagentUsage } from "./reconcile-subagent-usage";
 import { requireEveDeletionLifecycle } from "./deletion-lifecycle";
 import { retireEveSessionForDeletion } from "./retire-session";
@@ -43,18 +44,32 @@ const reconcileEveUsage = async (
   let streamIndex = startIndex;
   let unresolved = false;
   let latestActivity: SessionStreamEvent | undefined;
-  for await (const event of session.stream({
-    follow: false,
-    signal: AbortSignal.timeout(STREAM_READ_TIMEOUT_MS),
-    startIndex,
-  })) {
-    if (event.type === "delivery.consumed" || event.type === "turn.settled") {
-      latestActivity = event;
+  let stage = "usage_stream";
+  try {
+    for await (const event of session.stream({
+      follow: false,
+      signal: AbortSignal.timeout(STREAM_READ_TIMEOUT_MS),
+      startIndex,
+    })) {
+      if (event.type === "delivery.consumed" || event.type === "turn.settled") {
+        latestActivity = event;
+      }
+      stage = "ingest_usage";
+      const priced = await ingestEveUsage(ownerId, sessionId, event);
+      stage = "usage_stream";
+      if (!priced) {
+        unresolved = true;
+      }
     }
-    const priced = await ingestEveUsage(ownerId, sessionId, event);
-    if (!priced) {
-      unresolved = true;
-    }
+  } catch (error) {
+    throw new AdmissionError(
+      {
+        stage,
+        sessionId,
+        cursor: startIndex,
+      },
+      error
+    );
   }
   ({ streamIndex } = session.state);
   if (!(await reconcileEveSubagentUsage(ownerId, sessionId, replayUnpriced))) {
@@ -84,15 +99,19 @@ const reconcileAllOwnerUsage = async (
   unpricedSessions: Readonly<ReadonlySet<string>> = new Set<string>()
 ): Promise<void> => {
   const ownerBindings = await listEveOwnerBindings(ownerId);
-  if (
-    ownerBindings.some(
-      (row) =>
-        (row.state !== "bound" && row.state !== "deleting") ||
-        typeof row.sessionId !== "string" ||
-        row.sessionId === ""
-    )
-  ) {
-    throw new Error(
+  const invalid = ownerBindings.find(
+    (row) =>
+      (row.state !== "bound" && row.state !== "deleting") ||
+      typeof row.sessionId !== "string" ||
+      row.sessionId === ""
+  );
+  if (invalid) {
+    throw new AdmissionError(
+      {
+        stage: "unresolved_binding",
+        branchId: invalid.id,
+        state: invalid.state,
+      },
       "Resolve uncertain session creation before starting more work."
     );
   }
@@ -135,7 +154,15 @@ const reconcileAllOwnerUsage = async (
         ? positions.get(row.sessionId)
         : undefined;
     if (length !== undefined && length < row.usageStreamIndex) {
-      throw new Error("Eve stream is shorter than its durable billing cursor.");
+      throw new AdmissionError(
+        {
+          stage: "stream_rewound",
+          branchId: row.id,
+          cursor: row.usageStreamIndex,
+          streamLength: length,
+        },
+        "Eve stream is shorter than its durable billing cursor."
+      );
     }
   }
   // Compare exact durable positions, not activity timestamps or terminal events:
@@ -144,12 +171,21 @@ const reconcileAllOwnerUsage = async (
   for (const child of children) {
     const length = positions.get(child.sessionId);
     if (length !== undefined && length < child.usageStreamIndex) {
-      throw new Error(
+      throw new AdmissionError(
+        {
+          stage: "child_stream_rewound",
+          sessionId: child.sessionId,
+          cursor: child.usageStreamIndex,
+          streamLength: length,
+        },
         "Eve child stream is shorter than its durable billing cursor."
       );
     }
     if (typeof child.rootSessionId !== "string" || child.rootSessionId === "") {
-      throw new Error("Native child has no owned root session.");
+      throw new AdmissionError(
+        { stage: "missing_root", sessionId: child.sessionId },
+        "Native child has no owned root session."
+      );
     }
     if (length !== child.usageStreamIndex) {
       rootsWithPendingChildren.add(child.rootSessionId);
@@ -191,7 +227,22 @@ const reconcileAllOwnerUsage = async (
           );
         }
       } catch (error) {
-        failure ??= { cause: error };
+        failure ??= {
+          cause:
+            error instanceof AdmissionError
+              ? new AdmissionError(
+                  { ...error.context, branchId: next.value.id },
+                  error.cause
+                )
+              : new AdmissionError(
+                  {
+                    stage: "usage_read",
+                    branchId: next.value.id,
+                    sessionId: next.value.sessionId ?? undefined,
+                  },
+                  error
+                ),
+        };
       }
     }
   };

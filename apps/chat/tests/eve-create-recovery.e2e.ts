@@ -192,10 +192,12 @@ test("an unresolved project conversation recovers after its project is deleted",
   );
   await page.goto(`/chat/${reservation?.id}`);
   const recovery = page.getByRole("region", { name: "Conversation recovery" });
-  await expect(recovery).toContainText("does not have the original request");
-  await expect(
-    recovery.getByRole("button", { name: "Retry creation" })
-  ).toHaveCount(0);
+  await expect(recovery).toContainText(
+    "Open the tab where you sent your message"
+  );
+  await expect(recovery.getByRole("button", { name: "Try again" })).toHaveCount(
+    0
+  );
   await recovery.screenshot({
     path: testInfo.outputPath("recovery-missing.png"),
   });
@@ -218,9 +220,9 @@ test("an unresolved project conversation recovers after its project is deleted",
     },
     { times: 1 }
   );
-  await recovery.getByRole("button", { name: "Retry creation" }).click();
+  await recovery.getByRole("button", { name: "Try again" }).click();
   await expect(recovery.getByRole("alert")).toHaveText(
-    "Temporary recovery failure"
+    "We couldn’t confirm your message was sent. It’s saved in this tab."
   );
   expect(
     await page.evaluate(
@@ -241,9 +243,9 @@ test("an unresolved project conversation recovers after its project is deleted",
     },
     { times: 1 }
   );
-  await recovery.getByRole("button", { name: "Retry creation" }).click();
+  await recovery.getByRole("button", { name: "Try again" }).click();
   await expect(
-    recovery.getByRole("button", { name: "Recovering…" })
+    recovery.getByRole("button", { name: "Trying again…" })
   ).toBeDisabled();
   await recovery.screenshot({
     path: testInfo.outputPath("recovery-pending-mobile.png"),
@@ -309,8 +311,10 @@ test("a missing project preserves an unreserved request until definitive rejecti
     },
     { times: 1 }
   );
-  await recovery.getByRole("button", { name: "Retry creation" }).click();
-  await expect(recovery.getByRole("alert")).toHaveText("Temporary failure");
+  await recovery.getByRole("button", { name: "Try again" }).click();
+  await expect(recovery.getByRole("alert")).toHaveText(
+    "We couldn’t confirm your message was sent. It’s saved in this tab."
+  );
   await expect(
     recovery.getByRole("button", { name: "Continue without project" })
   ).toHaveCount(0);
@@ -335,7 +339,7 @@ test("a missing project preserves an unreserved request until definitive rejecti
     },
     { times: 1 }
   );
-  await recovery.getByRole("button", { name: "Retry creation" }).click();
+  await recovery.getByRole("button", { name: "Try again" }).click();
   await expect(
     recovery.getByRole("button", { name: "Continue without project" })
   ).toBeVisible();

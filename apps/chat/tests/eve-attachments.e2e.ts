@@ -485,7 +485,7 @@ test("an uncertain creation retains its attachment summary and immutable request
   ).toBeEnabled();
   await page.getByRole("button", { exact: true, name: "Send" }).click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "Failed to fetch" })
+    page.getByRole("alert").filter({ hasText: "It’s saved in this tab." })
   ).toBeVisible();
   const recovery = page.getByRole("region", { name: "Conversation recovery" });
   await expect(
@@ -513,10 +513,10 @@ test("an uncertain creation retains its attachment summary and immutable request
     page.getByRole("group", { name: "Message composer", exact: true })
   ).toHaveCount(0);
   await recovery
-    .getByRole("button", { exact: true, name: "Retry creation" })
+    .getByRole("button", { exact: true, name: "Try again" })
     .click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "Failed to fetch" })
+    page.getByRole("alert").filter({ hasText: "It’s saved in this tab." })
   ).toBeVisible();
   expect(requests).toHaveLength(2);
   expect(requests[1]).toBe(requests[0]);
