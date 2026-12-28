@@ -5,6 +5,7 @@ import type { MessageView, WatcherContext } from "@vercel/board";
 import { createModuleLogger } from "../logger.ts";
 import { workerDispatch } from "../eve/worker-dispatch.ts";
 import { byAgent, NAME, ORIGIN, wakeToken } from "./identity.ts";
+import { nativeAgentsEnabled } from "../workspace/native-agents.ts";
 import { mentionsAgent } from "./mentions.ts";
 import { boardPrincipalId, usesBoardServiceAuth } from "../local-board.ts";
 
@@ -64,6 +65,13 @@ export const wakeAgent = async (
         usesBoardServiceAuth() ? boardPrincipalId : principal,
         NAME
       );
+    if (!directMention && nativeAgentsEnabled()) {
+      // Keep the optional profile lookup out of the default Factory watcher.
+      const { namedAgentThread } = await import("./native-agent-wake.ts");
+      if (await namedAgentThread(board, message, thread)) {
+        return;
+      }
+    }
     text = wakePrompt(message, directMention);
   } else if (event.type === "reaction.added") {
     const me = await own(board);

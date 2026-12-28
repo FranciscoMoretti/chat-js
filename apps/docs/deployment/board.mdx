@@ -29,6 +29,20 @@ Board works without GitHub or Slack credentials. In Create, open **Agent** to ch
 - **Repository sandbox** (`integration/board-repository`) requires GitHub sync. It adds the development sandbox, thread-scoped repository tools and owner setup checks. Follow the generated `FACTORY.md`. Native threads can reach only repositories mapped to their channel. A GitHub thread can reach only its mapped source repository. Grant access accordingly.
 - **Factory** applies the Coding preset, both integrations, Board workflow instructions, browser tools and development skills to one EVE worker. The Coding preset alone grants no repository access.
 
+### Multi-Agent
+
+For an older starter, back up the app database, workflow database and Board storage. Create a separate Board project using the matched CLI, adding the same hosting, gateway and plugin options as your existing project.
+
+```bash
+bunx chat-js@1.0.0-beta.21 create board-comparison --app board --yes
+```
+
+Compare the projects and merge the new web app, worker, integration contracts, database schema and dependencies into your existing source, preserving your customizations and migration history. In `components.json`, update the `registries["@chatjs"]` entry to registry `0.2.0-beta.29` or a matching mirror. Retain the UI-base path and other registry entries. Run `bun install`, generate a migration with `bun run db:generate`, and review the SQL. Run `bun run setup` before restarting so both application and workflow schemas are current. Then follow the [Multi-Agent installation guide](/plugins/multi-agent#installation).
+
+Use a persistent self-hosted PostgreSQL Board. The worker supervisor registers the native Board watcher and pulls outstanding matches. Its service endpoint is authenticated and only permits the native watcher and named profiles. Direct-message channels have a per-member read/write grant, and an agent’s direct-message identity is scoped to that single member and agent. Keep the Board and worker service secrets private and distinct. Existing Factory and external mirror routing continues through the original workspace watcher.
+
+Local SQLite supports development. The native worker supervisor restarts Eve independently when its process exits, keeping Board and its lease timers alive. Abandoned worker leases expire and requeue while the Board coordinator is running. SQLite and self-hosted PostgreSQL use the in-process Board scheduler, so after restarting the coordinator, review outstanding claims and clear and reassign work after their leases expire. Managed Vercel Board requires a single registration for watchers and sync. The SDKs currently pull and acknowledge the entire match queue, including unknown watchers. Named agents on managed Board need upstream support for delivering a matched event to Eve from the existing watcher. See the installed app’s readiness checks before deploying.
+
 ### Choose how Slack reaches the agent
 
 Board and Factory start with Slack off. Choose one delivery path in **Agent** so one event triggers one reply.
@@ -40,7 +54,7 @@ Board and Factory start with Slack off. Choose one delivery path in **Agent** so
 
 | Data | Where it lives | What to recover |
 | --- | --- | --- |
-| Accounts, invitations, preferences, dispatch receipts and plugin data | Application PostgreSQL database in `DATABASE_URL` | The full database, including migration history |
+| Accounts, invitations, preferences, agent profiles, dispatch receipts and plugin data | Application PostgreSQL database in `DATABASE_URL` | The full database, including migration history |
 | Managed Board | The connected Board service | Messages, tasks, schedules and files through the service |
 | PostgreSQL Board | The `board_data` schema by default, or a separate database at `BOARD_DATABASE_URL` | The Board log, tables and matching attachment storage |
 | Self-hosted workflows | PostgreSQL, with `WORKFLOW_POSTGRES_URL` when configured separately | Workflow state and queues |

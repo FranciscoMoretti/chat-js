@@ -20,7 +20,8 @@ import { BoardComposer } from "./composer";
 import { BoardMessage, MakeTaskButton } from "./message";
 import { BoardStatus } from "./status";
 import { TaskControls } from "./task";
-import { useBoardThread } from "./use-board-view";
+import { useBoardThread, useBoardMembers } from "./use-board-view";
+import { isDirectChannel } from "../../lib/workspace/direct";
 
 const canMakeTask = (message: MessageView) => !message.task && !message.deleted;
 
@@ -47,7 +48,13 @@ const CopyThreadLink = ({ link }: { link?: string }) =>
     </Button>
   );
 
-const ThreadPane = ({ children }: { children: ReactNode }) => {
+const ThreadPane = ({
+  children,
+  direct = false,
+}: {
+  children: ReactNode;
+  direct?: boolean;
+}) => {
   const [size, setSize] = useState(42);
   const clamp = (n: number) => {
     setSize(Math.max(35, Math.min(65, n)));
@@ -55,36 +62,38 @@ const ThreadPane = ({ children }: { children: ReactNode }) => {
   return (
     <section
       aria-label="Thread"
-      style={{ width: `${String(size)}%` }}
+      style={{ width: direct ? "100%" : `${String(size)}%` }}
       className="relative flex min-h-0 min-w-0 flex-col border-s max-lg:w-full!"
     >
-      <button
-        type="button"
-        aria-label="Resize thread"
-        title="Drag or use left and right arrows to resize"
-        className="hover:bg-ring focus:bg-ring absolute inset-y-0 -start-0.5 z-10 hidden w-1 cursor-col-resize touch-none lg:block"
-        onKeyDown={(event) => {
-          if (event.key === "ArrowLeft") {
-            clamp(size + 3);
-          }
-          if (event.key === "ArrowRight") {
-            clamp(size - 3);
-          }
-        }}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerMove={(event) => {
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
-            return;
-          }
-          const rect =
-            event.currentTarget.parentElement?.parentElement?.getBoundingClientRect();
-          if (rect) {
-            clamp((100 * (rect.right - event.clientX)) / rect.width);
-          }
-        }}
-      />
+      {!direct && (
+        <button
+          type="button"
+          aria-label="Resize thread"
+          title="Drag or use left and right arrows to resize"
+          className="hover:bg-ring focus:bg-ring absolute inset-y-0 -start-0.5 z-10 hidden w-1 cursor-col-resize touch-none lg:block"
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft") {
+              clamp(size + 3);
+            }
+            if (event.key === "ArrowRight") {
+              clamp(size - 3);
+            }
+          }}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+              return;
+            }
+            const rect =
+              event.currentTarget.parentElement?.parentElement?.getBoundingClientRect();
+            if (rect) {
+              clamp((100 * (rect.right - event.clientX)) / rect.width);
+            }
+          }}
+        />
+      )}
       {children}
     </section>
   );
@@ -186,6 +195,10 @@ const ThreadHeader = ({
   link?: string;
 }) => {
   const channel = root?.channel ?? "";
+  const direct = isDirectChannel(channel);
+  const people = useBoardMembers(board);
+  const agentName =
+    people.find((person) => person.direct === channel)?.name ?? "Agent";
   const [taskError, setTaskError] = useState<string>();
   const [taskPending, setTaskPending] = useState(false);
   const [options, setOptions] = useState(false);
@@ -218,9 +231,17 @@ const ThreadHeader = ({
         </Button>
         <div className="min-w-24 flex-1">
           <h2 className="truncate text-sm font-semibold">
-            {root?.task ? "Task" : "Thread"} · #{channel.split("/").at(-1)}
+            {direct
+              ? agentName
+              : `${root?.task ? "Task" : "Thread"} · #${channel.split("/").at(-1)}`}
           </h2>
-          {root && <ThreadTitle root={root} board={board} />}
+          {direct ? (
+            <p className="text-muted-foreground text-xs">
+              Private direct message
+            </p>
+          ) : (
+            root && <ThreadTitle root={root} board={board} />
+          )}
         </div>
         {root && (
           <Follow
@@ -230,7 +251,7 @@ const ThreadHeader = ({
           />
         )}
         <CopyThreadLink link={link} />
-        {root && canPost && canMakeTask(root) && (
+        {root && canPost && !direct && canMakeTask(root) && (
           <>
             <Button
               size="icon-sm"
@@ -349,7 +370,9 @@ export const BoardThread = ({
   const replies = posts.filter((reply) => !reply.deleted);
   const { panel, unavailable } = useThreadFocus(location, id, root, replies);
   return (
-    <ThreadPane>
+    <ThreadPane
+      direct={isDirectChannel(location.channel) || isDirectChannel(channel)}
+    >
       <ThreadHeader
         root={root}
         board={board}

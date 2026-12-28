@@ -11,6 +11,9 @@ import { checkReadiness } from "@/lib/readiness";
 import { checkWorker } from "@/lib/eve/health";
 import { sync } from "@/lib/board/sync";
 import { BoardPlugins } from "@/providers/board-plugins";
+import { BoardAgentSettings } from "@/integrations/board/slots";
+import { nativeAgentsEnabled } from "@/lib/workspace/native-agents";
+import { listAgentProfiles } from "@/lib/workspace/agent-profiles";
 import { WorkspaceForm } from "./workspace-form";
 
 const OwnerHealth = async () => {
@@ -104,6 +107,14 @@ const Settings = async ({ searchParams }: Props) => {
       </p>
       <BoardPlugins>
         <WorkspaceForm initial={await workspaceSettings(account, active)} />
+        {active.capabilities.watcher && active.role === "owner" && (
+          <BoardAgentSettings
+            available={nativeAgentsEnabled()}
+            initial={
+              nativeAgentsEnabled() ? await listAgentProfiles(active.id) : []
+            }
+          />
+        )}
       </BoardPlugins>
       {active.capabilities.integrations && active.role === "owner" && (
         <Suspense fallback={<p>Checking workspace health…</p>}>

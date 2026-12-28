@@ -44,6 +44,15 @@ jobs:
           bun packages/cli/test/board/operations.ts
       - name: Local Board and EVE worker
         run: bun packages/cli/test/board/run.ts
+      - name: Native multi-agent Board
+        env:
+          BOARD_CAPTURE_DIR: ${{ runner.temp }}/board-captures
+        run: |
+          mkdir -p "$BOARD_CAPTURE_DIR"
+          bun packages/cli/test/board/native-agents.ts
+      - name: Native multi-agent Board on Postgres
+        if: github.event_name != 'pull_request'
+        run: bun packages/cli/test/board/native-agents.ts --postgres --install-existing
       - name: Private workspaces, invitations and EVE
         run: bun packages/cli/test/board/private.ts
       - name: Private workspaces on Postgres

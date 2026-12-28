@@ -22,8 +22,9 @@ export const useBoardMentions = (
     ? members
         .filter(
           (member) =>
-            member.name.toLowerCase().includes(search.query) ||
-            member.handle.includes(search.query)
+            member.available !== false &&
+            (member.name.toLowerCase().includes(search.query) ||
+              member.handle.includes(search.query))
         )
         .slice(0, 6)
     : [];
@@ -34,7 +35,7 @@ export const useBoardMentions = (
     }
     const names = new Map(selected);
     const key = member.handle;
-    if (member.kind === "person") {
+    if (member.kind === "person" || member.handle !== "agent") {
       names.set(key, member.actor);
     }
     const before = `${text.slice(0, search.start)}@${key} `;

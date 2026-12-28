@@ -1540,6 +1540,53 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     type: "registry:item",
   },
   {
+    name: "multi-agent",
+    title: "Multi-Agent",
+    description:
+      "Create named agents with their own models, instructions and Board task claims.",
+    dependencies: ["@eve/board@0.7.0", "lucide-react", "sonner", "zod"],
+    registryDependencies: [
+      "button",
+      "command",
+      "dialog",
+      "input",
+      "textarea",
+      "sidebar",
+    ],
+    files: [
+      {
+        path: "src/plugins/multi-agent/src/adapters/agent/extensions/board.ts",
+        type: "registry:file",
+        target: "~/agent/extensions/board.ts",
+      },
+      {
+        path: "src/plugins/multi-agent/src/board.slots.tsx",
+        type: "registry:file",
+        target: "~/chatjs/plugins/multi-agent/board.slots.tsx",
+      },
+      {
+        path: "src/plugins/multi-agent/src/board/agent-runtime.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/multi-agent/board/agent-runtime.ts",
+      },
+    ],
+    meta: {
+      chatjs: {
+        contractVersion: 4,
+        uiBase: "base",
+        id: "multi-agent",
+        kind: "plugin",
+        requiresApp: "board",
+        files: [
+          "agent/extensions/board.ts",
+          "chatjs/plugins/multi-agent/board.slots.tsx",
+          "chatjs/plugins/multi-agent/board/agent-runtime.ts",
+        ],
+      },
+    },
+    type: "registry:item",
+  },
+  {
     name: "parallel-responses",
     title: "Parallel Responses",
     description:

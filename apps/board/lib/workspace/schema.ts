@@ -103,3 +103,28 @@ export const agentBudget = pgTable("BoardAgentBudget", {
   window: timestamp("window", { withTimezone: true }).notNull(),
   used: integer("used").notNull(),
 });
+
+export const boardAgents = pgTable(
+  "BoardAgent",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspace: text("workspace").notNull(),
+    createdBy: text("createdBy").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    name: text("name").notNull(),
+    handle: text("handle").notNull(),
+    instructions: text("instructions").notNull(),
+    model: text("model"),
+    paused: boolean("paused").default(false).notNull(),
+    deleted: boolean("deleted").default(false).notNull(),
+    revision: integer("revision").default(1).notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("board_agent_workspace").on(table.workspace),
+    uniqueIndex("board_agent_handle").on(table.workspace, table.handle),
+  ]
+);

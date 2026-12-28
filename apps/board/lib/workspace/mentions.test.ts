@@ -2,6 +2,7 @@ import { claimHandle } from "./handles";
 import { expect, test } from "bun:test";
 import {
   bindHandles,
+  bindMemberHandles,
   editMentions,
   hasAgentAlias,
   mentionAt,
@@ -135,5 +136,29 @@ test("Markdown reference keys are not recipients, even when they look like handl
   expect(hasAgentAlias(references)).toBe(false);
   expect(bindHandles(references, handles)).toBe(
     references.replace("@ada", "@[workspace+ada]")
+  );
+});
+
+test("named agents bind to their stable actor while paused agents keep historical names", () => {
+  const agents = [
+    {
+      actor: "board+agent-developer",
+      name: "Developer",
+      handle: "developer",
+      kind: "agent" as const,
+    },
+    {
+      actor: "board+agent-accountant",
+      name: "Accountant",
+      handle: "accountant",
+      kind: "agent" as const,
+      available: false,
+    },
+  ];
+  expect(bindMemberHandles("@developer and @accountant", agents)).toBe(
+    "@[board+agent-developer] and @accountant"
+  );
+  expect(readableMentions("@[board+agent-accountant]", agents)).toBe(
+    "@accountant"
   );
 });

@@ -7,6 +7,11 @@ import {
   usesBoardServiceAuth,
   verifyBoardWorker,
 } from "../../../../lib/local-board";
+import {
+  nativeAgentsEnabled,
+  nativeAgentProtocolPath,
+} from "../../../../lib/workspace/native-agents";
+import { nativeAgentProtocol } from "../../../../lib/board/native-agent-protocol";
 import { channel } from "../../../../lib/project";
 
 export const maxDuration = 300;
@@ -34,12 +39,28 @@ const handle = async (request: Request): Promise<Response> => {
   if (!verifyBoardWorker(credential ?? null)) {
     return new Response("Unauthorized", { status: 401 });
   }
-  if (!selfHostedBoard) {
+  if (path.startsWith(`${nativeAgentProtocolPath}/`)) {
+    const forwarded = await nativeAgentProtocol(request);
+    return forwarded instanceof Response
+      ? forwarded
+      : await boardService.fetch(forwarded);
+  }
+  if (!selfHostedBoard && !nativeAgentsEnabled()) {
+    return await boardService.fetch(request);
+  }
+  if (
+    !selfHostedBoard &&
+    !/^\/api\/board\/(?:messages|tasks|channels|threads|me|events|typing|attachments|schedules)(?:\/|$)/u.test(
+      path
+    )
+  ) {
     return await boardService.fetch(request);
   }
   const headers = new Headers(request.headers);
   headers.set("x-board-can", `${channel()}/=read,post,react,label`);
-  headers.set("x-board-profile", agentProfile);
+  if (selfHostedBoard) {
+    headers.set("x-board-profile", agentProfile);
+  }
   const forwarded = new Request(request.url, {
     method: request.method,
     headers,

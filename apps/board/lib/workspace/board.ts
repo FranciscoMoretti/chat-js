@@ -9,6 +9,8 @@ import { boardAccount } from "../board-account";
 import { agentProfile, boardPrincipalId } from "../local-board";
 
 import { legacyId } from "./policy";
+import { directPrefix } from "./direct";
+import { nativeAgentsEnabled } from "./native-agents";
 import type { BoardAccess } from "./access";
 
 const scoped = (id: string) => {
@@ -57,7 +59,8 @@ export const requestBoard = async (
     init,
     init.method !== undefined && init.method !== "GET"
       ? member.revalidate
-      : undefined
+      : undefined,
+    member.workspace.id === legacyId && nativeAgentsEnabled()
   );
 };
 
@@ -66,7 +69,8 @@ export const profileRequest = async (
   account: { handle: string; avatar?: string },
   path: string,
   init: RequestInit = {},
-  revalidate?: () => Promise<Response | null>
+  revalidate?: () => Promise<Response | null>,
+  direct = false
 ) => {
   const prefix = prefixFor(id);
   const supplied = new Headers(init.headers);
@@ -106,7 +110,17 @@ export const profileRequest = async (
     throw new Error("The Board service is not configured.");
   }
   headers.set("authorization", `Bearer ${token}`);
-  headers.set("x-board-can", `${prefix}=read,post,react,label`);
+  // Report the member's full conversation permissions from /me. The app
+  // validates channel creation; Board denies task and schedule writes here.
+  const directWrite =
+    /^\/(?:me|channels|messages(?:\/[^/]+\/(?:edit|delete|reactions|typing))?)$/u.test(
+      path.split("?")[0] ?? ""
+    );
+  const directCan = directWrite ? "read,post,react" : "read";
+  headers.set(
+    "x-board-can",
+    `${prefix}=read,post,react,label${direct ? `;${directPrefix}${account.handle}/=${directCan}` : ""}`
+  );
   headers.set(
     "x-board-profile",
     account.avatar === undefined

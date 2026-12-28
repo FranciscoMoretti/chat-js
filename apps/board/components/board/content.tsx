@@ -3,6 +3,7 @@
 import { startTransition, useState, useLayoutEffect, useRef } from "react";
 
 import { hasAgentAlias } from "../../lib/workspace/mentions";
+import { isDirectChannel } from "../../lib/workspace/direct";
 import { channelLabel } from "../../lib/workspace/channel";
 import type { WorkspaceChannel } from "../../lib/workspace/channel";
 import { ScheduleList } from "./schedules";
@@ -63,6 +64,7 @@ interface ContentProps {
   location: BoardLocation;
   data: ReturnType<typeof useBoardView>;
   navigate: Navigate;
+  navigateAfterPost: Navigate;
   live?: boolean;
   onDetails: (channel: string) => void;
   onOpen: (message: MessageView) => void;
@@ -82,7 +84,8 @@ const BoardHeader = ({
 }: ContentProps & { title: string; current?: WorkspaceChannel }) => {
   const { view } = location;
   const { me, channel } = data;
-  const { Icon } = headers[view];
+  const direct = isDirectChannel(channel);
+  const Icon = direct ? MessageSquare : headers[view].Icon;
   return (
     <header className="flex min-h-14 shrink-0 items-center gap-2 border-b px-3">
       <SidebarTrigger />
@@ -91,7 +94,7 @@ const BoardHeader = ({
           className="flex min-w-0 items-center gap-2 text-sm font-semibold"
           aria-label={title}
         >
-          {current && me && readableChannel(channel, access) ? (
+          {!direct && current && me && readableChannel(channel, access) ? (
             <Button
               variant="ghost"
               size="sm"
@@ -113,7 +116,12 @@ const BoardHeader = ({
             </>
           )}
         </h1>
-        {current?.details && current.details.topic !== "" && (
+        {direct && (
+          <p className="text-muted-foreground text-xs">
+            Private direct message
+          </p>
+        )}
+        {!direct && current?.details && current.details.topic !== "" && (
           <p
             className="text-muted-foreground truncate text-xs"
             title={current.details.topic}
@@ -126,7 +134,8 @@ const BoardHeader = ({
         <NewTask
           board={board}
           channels={data.channels.filter(
-            (c) => access?.can("post", c.path) === true
+            (c) =>
+              !isDirectChannel(c.path) && access?.can("post", c.path) === true
           )}
           preferred={location.channel}
           refresh={refresh}
@@ -344,6 +353,7 @@ const FeedEntries = ({
             canReact={access?.can("react", message.channel) ?? false}
             replies={replies}
             replyActions={
+              !isDirectChannel(message.channel) &&
               access?.can("post", message.channel) === true &&
               !message.deleted && (
                 <AskAgent
@@ -493,9 +503,16 @@ const BoardFeed = (
           channelName={title}
           readOnly={access?.can("post", channel) !== true}
           onQueued={latest}
-          onSent={() => {
+          onSent={(message) => {
             latest();
             refresh();
+            if (isDirectChannel(channel) && message !== undefined) {
+              props.navigateAfterPost({
+                view: "channel",
+                channel,
+                thread: message.id,
+              });
+            }
           }}
         />
       )}
@@ -535,7 +552,8 @@ export const BoardContent = (props: ContentProps) => {
     <section
       className={cn(
         "flex min-h-0 min-w-0 flex-1 flex-col",
-        location.thread !== undefined && "hidden lg:flex"
+        location.thread !== undefined &&
+          (isDirectChannel(channel) ? "hidden" : "hidden lg:flex")
       )}
       aria-label={title}
     >

@@ -41,7 +41,6 @@ const shellFiles = [
   "next.config.ts",
   "postcss.config.mjs",
   "app/layout.tsx",
-  "vendor",
 ];
 const nativeOwned = new Set([
   "components.json",
@@ -69,10 +68,11 @@ export const scaffoldNativeProject = async (
       "Template components.json"
     );
     await mkdir(path.join(cwd, "app"), { recursive: true });
-    const frameworkFiles =
-      packageManager === "pnpm"
-        ? [...shellFiles, "pnpm-workspace.yaml"]
-        : shellFiles;
+    const frameworkFiles = [
+      ...shellFiles,
+      ...(app === "chat" ? ["vendor"] : []),
+      ...(packageManager === "pnpm" ? ["pnpm-workspace.yaml"] : []),
+    ];
     await Promise.all(
       frameworkFiles.map(async (file) => {
         await cp(path.join(core, file), path.join(cwd, file), {

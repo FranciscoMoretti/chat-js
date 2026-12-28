@@ -1,5 +1,9 @@
 # chat-js
 
+## 1.0.0-beta.21
+
+Pair with `@chat-js/registry@0.2.0-beta.29`. Add the optional Multi-Agent plugin to local and self-hosted Board projects. Workspace owners can create named agents with model choices and instructions, open private conversations in the sidebar, mention agents in shared channels and assign tasks. Eve and Board coordinate task claims and execution. Existing projects should compare against a fresh Board starter, update their app and worker together and run `bun run db:migrate` before installing.
+
 ## 1.0.0-beta.20
 
 Pair with `@chat-js/registry@0.2.0-beta.28`. New projects set `ai.workflows.chatImageCompatible` to GPT-6 Luna or GPT-5.4 mini for custom workflows, depending on the gateway. Built-in chat keeps your selected model for attachments. LiteLLM defaults to GPT-5.4 mini for chat. Existing projects keep their model choices. Check your proxy aliases before changing `agent.config.ts`.

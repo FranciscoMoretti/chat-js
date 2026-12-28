@@ -10,6 +10,7 @@
 ## Project configuration and releases
 
 - Share starter capabilities, defaults and selection changes between Create and the CLI through `packages/registry/`. Test both paths in `scripts/create-parity.test.ts`. Keep preview state out of the installed recipe.
+- When an optional feature adds or changes visible application UI, define its Create preview acceptance test before implementation and confirm it exposes the missing behavior. Verify enabling and disabling the feature changes the actual preview, or opens a representative scene using the installed UI with local fixtures. A screenshot of the selection checkbox alone is insufficient. Keep simulated data and actions in the Create preview.
 - Apply the [dependency rules](apps/docs/reference/plugin-api.mdx#storage-and-installation) through [the shared traversal](packages/registry/installation-graph.ts). Never infer a registry source from a required plugin ID.
 - Use [develop-plugin](.agents/skills/develop-plugin/SKILL.md) for plugin work and [release-chatjs](.agents/skills/release-chatjs/SKILL.md) for matched CLI and registry betas.
 

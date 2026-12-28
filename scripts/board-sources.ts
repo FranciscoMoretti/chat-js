@@ -28,6 +28,8 @@ export const boardAgentRoot = "agent";
 const channelFiles = new Set([
   "agent.ts",
   "channels/eve.ts",
+  "lib/native-profile.ts",
+  "lib/native-model.ts",
   "instructions/board.ts",
   "lib/board.ts",
   "lib/direct-reply.ts",

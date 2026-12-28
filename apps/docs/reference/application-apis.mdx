@@ -138,7 +138,10 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 | Import from | Starter | Named exports |
 | --- | --- | --- |
 | `@/integrations/account/slots` | Chat and Board | `AccountSummary` |
-| `@/integrations/board/slots` | Board | `ThreadSearch`, `BoardThreadTitle`, `AgentReplyActions`, `BoardDeliveryControls`, `BoardAttachmentControls`, `BoardChannelActions`, `BoardMessageActions`, `BoardNotificationControls`, `BoardLiveEvents` |
+| `@/integrations/board/agents` | Board | `agentChange`, `agentModelChoices`, `savedAgent`, `AgentChange`, `SavedAgent`, `BoardAgentRequest`, `workspaceUrl` |
+| `@/integrations/board/native-agent-runtime` | Board | `BoardAgentRuntime` |
+| `@/integrations/board/native-agents` | Board | `nativeAgentsEnabled`, `nativeAgentBoardUrl`, `nativeAgentWakePath`, `nativeAgentGrant`, `directPrefix`, `listAgentProfiles`, `nativeAuthorActive`, `nativeTargets`, `legacyId`, `nativeProfile`, `isNativeSettlement`, `channel`, `boardPrincipalId` |
+| `@/integrations/board/slots` | Board | `BoardAgentSettings`, `BoardSidebarAgents`, `ThreadSearch`, `BoardThreadTitle`, `AgentReplyActions`, `BoardDeliveryControls`, `BoardAttachmentControls`, `BoardChannelActions`, `BoardMessageActions`, `BoardNotificationControls`, `BoardLiveEvents` |
 | `@/integrations/chat/slots` | Chat | `SidebarActions`, `SidebarSections`, `ChatActions`, `ChatBreadcrumbs`, `ChatHeaderActions`, `MessageActions`, `MessageResponses`, `ChatSuggestions`, `ComposerAttachments`, `ComposerExtensions`, `SettingsLinks`, `ModelSettingsLink`, `MessageActionItem` |
 | `@/integrations/files/slots` | Chat and Board | `FileReference`, `FileViewerProps`, `FileViewerActions` |
 | `@/integrations/layout/slots` | Chat and Board | `LayoutEffects` |

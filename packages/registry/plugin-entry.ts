@@ -153,6 +153,13 @@ export const pluginEntries = [
     registration: "installed-creation",
     exclusive: "the creation handler",
   }),
+  entry("board/agent-runtime.ts", {
+    app: "board",
+    composition: "provide",
+    registration: "installed-board-agent-runtime",
+    integration: "board/native-agent-runtime",
+    exclusive: "Board agent runtime",
+  }),
   entry("conversation/uploads.ts", {
     app: "chat",
     composition: "provide",

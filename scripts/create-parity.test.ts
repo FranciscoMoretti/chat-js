@@ -843,3 +843,19 @@ test("shared source explanations preserve each selected consumer across both pla
     true
   );
 });
+
+test("Multi-Agent is selected and installed as a Board plugin", async () => {
+  const input = {
+    ...selectApplication(startingInstallation, "board").selection,
+    plugins: ["multi-agent"],
+  };
+  const draft = resolveInstallationSelection(input, catalog);
+  expect(draft.issues).toEqual([]);
+  expect(draft.exportable?.plugins).toContain("multi-agent");
+  const plan = await planFromCatalog(input);
+  const plugin = plan.plugins.find((item) => item.id === "multi-agent");
+  expect(plugin?.files).toContain("agent/extensions/board.ts");
+  expect(plugin?.files).toContain(
+    "chatjs/plugins/multi-agent/board/agent-runtime.ts"
+  );
+});

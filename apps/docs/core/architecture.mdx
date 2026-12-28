@@ -9,7 +9,7 @@ Every ChatJS project starts with **one EVE worker**. You can run it on its own, 
 
 ```mermaid
 flowchart TD
-    accTitle: Two ways to reach the same agent
+    accTitle: Two ways to reach the same worker
     accDescr: An application server reaches the worker through the EVE HTTP channel. A messaging service reaches the same worker through its own channel.
     App[App server] --> HTTP[EVE HTTP channel]
     Service[Messaging service] --> Channel[Service channel]
@@ -20,6 +20,8 @@ flowchart TD
 ```
 
 Your application server can check access and send requests through the [EVE HTTP channel](/reference/file-conventions#eve-worker). The app decides which session to use and what the user sees.
+
+For example, Board's optional [Multi-Agent plugin](/plugins/multi-agent) uses separate sessions of that worker for named agent profiles.
 
 Messaging services can reach the same worker independently. Each [channel](/core/channels) handles replies to its own conversations. Adding a channel does not broadcast the agent’s other replies to that service.
 

@@ -71,6 +71,13 @@
       "when": 1798226918604,
       "tag": "0009_workspace_handles",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798363001273,
+      "tag": "0010_board_agents",
+      "breakpoints": true
     }
   ]
 }

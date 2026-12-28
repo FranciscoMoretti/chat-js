@@ -2,6 +2,8 @@
 
 import type { MessageView } from "@vercel/board";
 import type { RefObject } from "react";
+import type { BoardAgentRequest, SavedAgent } from "./agents";
+import type { BoardMember } from "../../lib/workspace/member";
 import { defineSlot } from "@/chatjs/core/ui/slots";
 import type { BoardSearchReaders } from "../../lib/board/client/search";
 import type { BoardClient } from "../../lib/board/client/transport";
@@ -87,4 +89,19 @@ export const BoardLiveEvents = defineSlot<{
   readonly messageHref: (
     message: Pick<MessageView, "channel" | "id" | "re">
   ) => string;
+}>();
+
+export const BoardAgentSettings = defineSlot<{
+  readonly initial: readonly SavedAgent[];
+  readonly available: boolean;
+  readonly request?: BoardAgentRequest;
+}>();
+
+export const BoardSidebarAgents = defineSlot<{
+  readonly agents: readonly BoardMember[];
+  readonly active?: string;
+  readonly onOpen: (agent: BoardMember) => void;
+  readonly onTasks: (agent: BoardMember) => void;
+  readonly onManage?: () => void;
+  readonly manageHref?: string;
 }>();

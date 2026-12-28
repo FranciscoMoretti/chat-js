@@ -1,7 +1,9 @@
+import { nativeAgentsEnabled } from "@/lib/workspace/native-agents";
+import { directPrefix, isDirectChannel } from "@/lib/workspace/direct";
 import { canAssign } from "@/lib/workspace/member";
 import { bindMemberHandles } from "@/lib/workspace/mentions";
 import { withMembershipLock } from "@/lib/workspace/membership-lock";
-import { emailKey } from "@/lib/workspace/policy";
+import { emailKey, legacyId } from "@/lib/workspace/policy";
 import { after } from "next/server";
 import type { MessageView } from "@vercel/board";
 import { requestAnswer } from "@/lib/workspace/agent";
@@ -87,6 +89,77 @@ const bindTypedMentions = async (
   const people = await workspaceDirectory(member);
   input.text = bindMemberHandles(input.text, people);
   return new TextEncoder().encode(JSON.stringify(input));
+};
+
+// Private conversations have no external mirror. Validate their destination
+// at the same authenticated boundary used by shared Board posts.
+const directPost = async (
+  member: BoardAccess,
+  body: Uint8Array<ArrayBuffer>,
+  path: string
+) => {
+  if (member.workspace.id !== legacyId || !nativeAgentsEnabled()) {
+    return body;
+  }
+  let input: unknown;
+  try {
+    input = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    return error(400, "invalid_message", "Choose a valid Board destination.");
+  }
+  const result = z.looseObject({}).safeParse(input);
+  if (!result.success) {
+    return error(400, "invalid_message", "Choose a valid Board destination.");
+  }
+  const { data } = result;
+  const destination = path === "/channels" ? data.path : data.channel;
+  let channel = typeof destination === "string" ? destination : undefined;
+  if (path === "/messages" && channel === undefined) {
+    // The workspace API addresses existing threads by their canonical Board ID.
+    if (
+      typeof data.re !== "string" ||
+      !/^(?:[1-9]\d*|msg_[a-zA-Z0-9_-]+)$/u.test(data.re)
+    ) {
+      return error(400, "invalid_message", "Choose an existing Board thread.");
+    }
+    const thread = await requestBoard(member, `/messages/${data.re}`);
+    if (!thread.ok) {
+      return error(
+        thread.status,
+        "thread_unavailable",
+        "This Board thread is unavailable."
+      );
+    }
+    const { message } = z
+      .object({ message: z.object({ channel: z.string() }) })
+      .parse(await thread.json());
+    ({ channel } = message);
+  }
+  if (channel === undefined || !channel.startsWith(directPrefix)) {
+    return body;
+  }
+  const directory = await workspaceDirectory(member);
+  if (!directory.some((agent) => agent.direct === channel)) {
+    return error(
+      403,
+      "forbidden",
+      "Choose an available agent in your workspace."
+    );
+  }
+  if (path === "/channels") {
+    return body;
+  }
+  if (
+    data.attachments !== undefined &&
+    (!Array.isArray(data.attachments) || data.attachments.length > 0)
+  ) {
+    return error(
+      400,
+      "private_attachments",
+      "Direct messages support text only."
+    );
+  }
+  return new TextEncoder().encode(JSON.stringify({ ...data, noSync: true }));
 };
 
 const channelsPage = z.object({
@@ -190,7 +263,14 @@ const typing = async (
     });
   }
   const channel = url.searchParams.get("channel");
-  if (channel === null || !channel.startsWith(prefixFor(member.workspace.id))) {
+  const direct =
+    member.workspace.id === legacyId &&
+    nativeAgentsEnabled() &&
+    isDirectChannel(channel ?? undefined);
+  if (
+    channel === null ||
+    (!direct && !channel.startsWith(prefixFor(member.workspace.id)))
+  ) {
     return error(400, "invalid_channel", "Choose a workspace channel.");
   }
   const cursor = url.searchParams.get("after");
@@ -210,6 +290,26 @@ const typing = async (
   return result;
 };
 
+const scopeRequestQuery = async (
+  url: URL,
+  path: string,
+  member: BoardAccess,
+  reading: boolean
+) => {
+  const prefix = prefixFor(member.workspace.id);
+  url.searchParams.delete("workspace");
+  const direct = member.workspace.id === legacyId && nativeAgentsEnabled();
+  if (path === "/channels" && reading && !direct) {
+    url.searchParams.set("prefix", prefix);
+  }
+  if (path === "/events" && !direct && !url.searchParams.has("channel")) {
+    url.searchParams.set("channel", prefix);
+  }
+  if (reading && path === "/schedules") {
+    url.searchParams.set("by", await memberActor(member));
+  }
+};
+
 const forwardRequest = async (
   request: Request,
   url: URL,
@@ -219,17 +319,7 @@ const forwardRequest = async (
   attachment: boolean,
   eventStream: boolean
 ) => {
-  const prefix = prefixFor(member.workspace.id);
-  url.searchParams.delete("workspace");
-  if (path === "/channels" && reading) {
-    url.searchParams.set("prefix", prefix);
-  }
-  if (path === "/events" && !url.searchParams.has("channel")) {
-    url.searchParams.set("channel", prefix);
-  }
-  if (reading && path === "/schedules") {
-    url.searchParams.set("by", await memberActor(member));
-  }
+  await scopeRequestQuery(url, path, member, reading);
   const body = reading
     ? undefined
     : await limitedBody(
@@ -254,16 +344,23 @@ const forwardRequest = async (
         "This Board item belongs to another member."
       );
     }
+    const scopedBody =
+      body && (path === "/messages" || path === "/channels")
+        ? await directPost(member, body, path)
+        : body;
+    if (scopedBody instanceof Response) {
+      return scopedBody;
+    }
     const forward = async () =>
       await requestBoard(member, path + url.search, {
         body:
-          body &&
+          scopedBody &&
           (path === "/messages" ||
             path.endsWith("/edit") ||
             path === "/tasks" ||
             path === "/schedules")
-            ? await bindTypedMentions(member, body)
-            : body,
+            ? await bindTypedMentions(member, scopedBody)
+            : scopedBody,
         headers: request.headers,
         method: request.method,
         signal: request.signal,

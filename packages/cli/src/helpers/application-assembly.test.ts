@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { applications, applicationIds } from "../../../registry/applications";
+import {
+  applications,
+  applicationIds,
+  pluginItemFor,
+} from "../../../registry/applications";
 import { installationSelectionSchema } from "../../../registry/installation";
 import {
   agentCapability,
@@ -11,18 +15,17 @@ import chatPackage from "../../../../apps/chat/package.json";
 import boardPackage from "../../../../apps/board/package.json";
 import standalone from "../../../agent/scaffold/package.json";
 import registry from "../../../registry/package.json";
-import root from "../../../../package.json";
 
-test("starters and generated registry items target the same EVE version", () => {
+test("Chat and standalone starters target the registry EVE version, Board meets its extension peer", () => {
   const versions = [
-    root.overrides.eve,
     registry.devDependencies.eve,
     preset.runtime,
     chatPackage.dependencies.eve,
-    boardPackage.dependencies.eve,
     standalone.dependencies.eve,
   ];
   expect(new Set(versions).size).toBe(1);
+  expect(boardPackage.dependencies.eve).toBe("1.28.0");
+  expect(boardPackage.devDependencies["@eve/board"]).toBe("0.7.0");
 });
 
 test.each(applicationIds)(
@@ -200,4 +203,18 @@ test("only a Board repository sandbox overrides the selected bash entry", () => 
   );
   expect(project.capabilities.selected).toContain("tool/bash");
   expect(project.capabilities.native).toEqual(["tool/glob"]);
+});
+
+test("Multi-Agent is a Board plugin that includes the native EVE adapter", () => {
+  const selection = installationSelectionSchema.parse({
+    app: { kind: "board" },
+    plugins: ["multi-agent"],
+  });
+  const plan = planApplication(selection, "bun");
+  const plugin = pluginItemFor(applications.board, "multi-agent");
+  expect(plan.selection.plugins).toContain("multi-agent");
+  expect(plan.capabilities.native).toEqual([]);
+  expect(plugin?.meta.chatjs.files).toContain("agent/extensions/board.ts");
+  expect(plugin?.dependencies).toContain("@eve/board@0.7.0");
+  expect(pluginItemFor(applications.chat, "multi-agent")).toBeUndefined();
 });

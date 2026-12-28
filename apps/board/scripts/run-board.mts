@@ -4,6 +4,12 @@ import { existsSync } from "node:fs";
 import { once } from "node:events";
 import nodePath from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import {
+  nativeAgentWakePath,
+  nativeAgentProtocolPath,
+  nativeAgentRegistration,
+  nativeAgentsEnabled,
+} from "../lib/workspace/native-agents.ts";
 import { workerCli } from "./worker-cli.mts";
 import {
   isLocalBoardServer,
@@ -101,19 +107,21 @@ const env: NodeJS.ProcessEnv = {
 // The EVE and Next CLIs both launch child processes. Own each process group so
 // a stopped CLI cannot leave its server running on the next launch.
 const detached = process.platform !== "win32";
-const worker = spawn(
-  process.execPath,
-  [
-    workerCli,
-    production ? "start" : "dev",
-    "--host",
-    "127.0.0.1",
-    "--port",
-    workerPort,
-    ...(production ? [] : ["--no-ui"]),
-  ],
-  { stdio: "inherit", detached, env }
-);
+const startWorker = () =>
+  spawn(
+    process.execPath,
+    [
+      workerCli,
+      production ? "start" : "dev",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      workerPort,
+      ...(production ? [] : ["--no-ui"]),
+    ],
+    { stdio: "inherit", detached, env }
+  );
+let worker = startWorker();
 const next = spawn(
   process.execPath,
   [
@@ -126,28 +134,33 @@ const next = spawn(
   ],
   { stdio: "inherit", detached, env }
 );
-const children = [worker, next];
-const signalChildren = (signal: NodeJS.Signals) => {
-  for (const child of children) {
-    if (!detached || child.pid === undefined) {
-      child.kill(signal);
-      continue;
-    }
-    try {
-      process.kill(-child.pid, signal);
-    } catch (error) {
-      // A process group disappears as soon as its last server exits.
-      if (!(
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ESRCH"
-      )) {
-        throw error;
-      }
+const signalChild = (
+  child: ReturnType<typeof startWorker>,
+  signal: NodeJS.Signals
+) => {
+  if (!detached || child.pid === undefined) {
+    child.kill(signal);
+    return;
+  }
+  try {
+    process.kill(-child.pid, signal);
+  } catch (error) {
+    // A process group disappears as soon as its last server exits.
+    if (!(
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "ESRCH"
+    )) {
+      throw error;
     }
   }
 };
+const signalChildren = (signal: NodeJS.Signals) => {
+  signalChild(worker, signal);
+  signalChild(next, signal);
+};
 let stopping = false;
+const isRunning = () => !stopping;
 const stop = () => {
   if (stopping) {
     return;
@@ -160,17 +173,42 @@ const stop = () => {
 };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
-const closed = children.map(async (child) => {
-  await once(child, "exit");
-  const status = child.exitCode ?? 0;
+// Keep the Board coordinator and its lease timers alive across worker exits.
+// Restarting Eve is safe: the SDK retains matches and claims expire in Board.
+const superviseWorker = async () => {
+  while (isRunning()) {
+    const startedAt = Date.now();
+    // eslint-disable-next-line no-await-in-loop -- At most one Eve worker runs.
+    await once(worker, "exit");
+    if (stopping) {
+      return;
+    }
+    const status = worker.exitCode ?? 1;
+    if (!nativeAgentsEnabled()) {
+      process.exitCode = status || 1;
+      stop();
+      return;
+    }
+    signalChild(worker, "SIGKILL");
+    console.warn("Eve worker exited; restarting while Board remains running.");
+    // eslint-disable-next-line no-await-in-loop -- Back off before restarting a failed worker.
+    await delay(Date.now() - startedAt < 10_000 ? 5000 : 1000);
+    if (!stopping) {
+      worker = startWorker();
+    }
+  }
+};
+const monitorNext = async () => {
+  await once(next, "exit");
   if (!stopping) {
-    process.exitCode = status === 0 && child === worker ? 1 : status;
+    process.exitCode = next.exitCode ?? 1;
     stop();
   }
-});
+};
+const closed = [superviseWorker(), monitorNext()];
 
 const restoreBoardTimers = async () => {
-  // Opening the Board on startup re-arms pending Postgres schedules, even with no browser open.
+  // Open the Board on startup so its backend is ready before worker delivery.
   const deadline = AbortSignal.timeout(120_000);
   const running = () =>
     !stopping && !deadline.aborted && next.exitCode === null;
@@ -189,7 +227,7 @@ const restoreBoardTimers = async () => {
         signal: AbortSignal.timeout(5000),
       });
       if (status.ok) {
-        console.log("Board is ready. Pending schedules were loaded.");
+        console.log("Board is ready.");
         return;
       }
     } catch {
@@ -203,7 +241,78 @@ const restoreBoardTimers = async () => {
   }
 };
 
-if (selfHostedBoard) {
+// The self-hosted match API has durable pull semantics but no webhook.
+// Keep the transport loop in the existing supervisor; Eve owns claim processing.
+const wakeNative = async () =>
+  await fetch(`${workerOrigin}${nativeAgentWakePath}/wake`, {
+    method: "POST",
+    signal: AbortSignal.timeout(10_000),
+  });
+const pullNativeMatches = async () => {
+  await restoreBoardTimers();
+  const registered = await fetch(
+    `${boardOrigin}${nativeAgentProtocolPath}/watchers`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${env.BOARD_TOKEN}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(nativeAgentRegistration()),
+      signal: AbortSignal.timeout(10_000),
+    }
+  );
+  if (!registered.ok) {
+    throw new Error(`Native Board registration failed (${registered.status}).`);
+  }
+  // A running Eve process may still be restoring its compiled mount after a
+  // restart. Retry transport/server failures, surface an invalid mount, and
+  // keep the coordinator alive through the retry window.
+  let ready = false;
+  let failedSince = Date.now();
+  while (isRunning()) {
+    let response: Response | null = null;
+    try {
+      // eslint-disable-next-line no-await-in-loop -- Drain matches serially through Eve.
+      response = await wakeNative();
+    } catch {
+      // Transport failures are expected while the worker restarts.
+    }
+    if (response?.ok === true) {
+      if (!ready) {
+        console.log("Native Board agents are ready.");
+      }
+      ready = true;
+      failedSince = Date.now();
+    } else {
+      if (ready) {
+        console.warn("Native Board wake unavailable; retrying.");
+      }
+      ready = false;
+      if (Date.now() - failedSince > 120_000) {
+        throw new Error(
+          `Native Board wake endpoint unavailable (${response?.status ?? "transport"}). Check the installed Board agent runtime.`
+        );
+      }
+    }
+    // eslint-disable-next-line no-await-in-loop -- Native local wakes are polled.
+    await delay(1000);
+  }
+};
+
+const runNativeAgents = async () => {
+  try {
+    await pullNativeMatches();
+  } catch (error) {
+    console.error(error);
+    stop();
+    process.exitCode = 1;
+  }
+};
+if (nativeAgentsEnabled()) {
+  void runNativeAgents();
+}
+if (selfHostedBoard && !nativeAgentsEnabled()) {
   try {
     await restoreBoardTimers();
   } catch (error) {

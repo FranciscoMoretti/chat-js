@@ -98,7 +98,7 @@ Migrate callers together with primitives. Base UI menu actions use `onClick` and
 
 For an existing Board, back up the application database and Board storage together. Compare your app with a fresh Board starter, including the worker and migrations. Apply the workspace handle migration with `bun run db:migrate` before starting the new version. Follow the [Board upgrade guide](https://www.chatjs.dev/docs/deployment/board#upgrade-and-isolate-workspaces).
 
-This CLI pins new apps to `@chat-js/registry@0.2.0-beta.28`. Matching registry builds provide the root Base UI namespace plus `/base/{name}.json`, `/radix/{name}.json`, and `/ui-sdk/{name}.json`. Create selects the namespace for the app’s base. Subsequent `add` and `sync` use that namespace and verify compatibility with the app’s native style.
+This CLI pins new apps to `@chat-js/registry@0.2.0-beta.29`. Matching registry builds provide the root Base UI namespace plus `/base/{name}.json`, `/radix/{name}.json`, and `/ui-sdk/{name}.json`. Create selects the namespace for the app’s base. Subsequent `add` and `sync` use that namespace and verify compatibility with the app’s native style.
 
 When publishing a registry, use `chat-js registry init studio --name "Studio AI"` to keep the public name separate from file paths. In the registry, use `chat-js registry add gateway studio` for the item ID. New plugins use named components in `chat.slots.tsx`, `board.slots.tsx` or `layout.slots.tsx`. Upgrade the app mounts and plugin source together before running `chat-js sync`.
 

@@ -8,6 +8,15 @@
       "@/agent/lib/publish-answer": [
         "../../apps/board/agent/lib/publish-answer.ts"
       ],
+      "@/integrations/board/agents": [
+        "../../apps/board/integrations/board/agents.ts"
+      ],
+      "@/integrations/board/native-agent-runtime": [
+        "../../apps/board/integrations/board/native-agent-runtime.ts"
+      ],
+      "@/integrations/board/native-agents": [
+        "../../apps/board/integrations/board/native-agents.ts"
+      ],
       "@/integrations/board/slots": [
         "../../apps/board/integrations/board/slots.tsx"
       ],

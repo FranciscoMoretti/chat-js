@@ -477,6 +477,7 @@
     "lib/ai/app-model-id.ts",
     "lib/ai/gateways/registry.ts",
     "lib/ai/model-catalog.ts",
+    "lib/ai/model-choices.ts",
     "lib/ai/model-data.ts",
     "lib/ai/to-model-data.ts",
     "lib/ai/tool-renderer-registry.ts",
