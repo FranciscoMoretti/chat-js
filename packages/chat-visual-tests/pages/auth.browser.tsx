@@ -5,6 +5,7 @@ import DeviceLoginPage from "@/app/(auth)/device-login/page";
 import LoginPage from "@/app/(auth)/login/page";
 import RegisterPage from "@/app/(auth)/register/page";
 import { ELECTRON_AUTH_CLIENT_ID } from "@/chatjs/shared/chat/electron-protocol";
+import { ElectronAuthHandler } from "@/chatjs/plugins/desktop/auth-handler";
 
 import { session } from "./fixtures";
 import { renderRoute } from "./render";
@@ -98,4 +99,35 @@ test("device login once the desktop app has the session", async () => {
     { path: "/device-login", search: "done=1" }
   );
   await expect.element(page.getByText("You're signed in")).toBeVisible();
+});
+
+test("the desktop app finalizes sign-in after the browser handoff", async () => {
+  const subscribe = vi.fn().mockReturnValue(vi.fn());
+  vi.stubGlobal("requestAuth", () => null);
+  vi.stubGlobal("onAuthenticated", subscribe);
+  vi.stubGlobal("onUserUpdated", subscribe);
+  vi.stubGlobal("onAuthError", subscribe);
+  vi.stubGlobal("electronAPI", {
+    getAuthState: vi
+      .fn()
+      .mockResolvedValue({ status: "finishing", message: "Finishing sign-in" }),
+    onAuthStateChanged: subscribe,
+  });
+  await renderRoute(
+    <>
+      <LoginPage />
+      <ElectronAuthHandler />
+    </>,
+    { path: "/login" }
+  );
+  await expect
+    .element(page.getByText("Finishing sign-in", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      page.getByText("Your browser has returned to the desktop app.", {
+        exact: false,
+      })
+    )
+    .toBeVisible();
 });

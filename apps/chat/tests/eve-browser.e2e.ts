@@ -431,7 +431,7 @@ test("unknown conversations and removed legacy APIs are unavailable", async ({
   );
 });
 
-test("ChatJS editor supports Enter, multiline drafts and composition", async ({
+test("Chat editor supports Enter, multiline drafts and composition", async ({
   page,
 }) => {
   const errors: string[] = [];

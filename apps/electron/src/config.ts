@@ -1,11 +1,26 @@
 import branding from "../branding.json";
 import { app } from "electron";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
 
 const ELECTRON_AUTH_CLIENT_ID = branding.auth.clientId;
 const ELECTRON_AUTH_CALLBACK_PATH = branding.auth.callbackPath;
 const ELECTRON_AUTH_COOKIE_PREFIX = branding.auth.cookiePrefix;
 
 const APP_NAME = branding.appName;
+
+// Preserve an explicitly configured profile across display-name changes before
+// the auth client or Electron's single-instance lock reads userData.
+if (
+  app.isPackaged &&
+  "profileName" in branding &&
+  typeof branding.profileName === "string" &&
+  !app.commandLine.hasSwitch("user-data-dir")
+) {
+  const profilePath = path.join(app.getPath("appData"), branding.profileName);
+  mkdirSync(profilePath, { recursive: true });
+  app.setPath("userData", profilePath);
+}
 
 const APP_SCHEME = branding.appPrefix;
 

@@ -37,7 +37,7 @@ const ElectronAuthOverlay = ({
     detailMessage = "Complete sign-in in your browser, then come back here.";
   } else if (state.status === "finishing") {
     detailMessage =
-      "Your browser has returned to ChatJS. We're finalizing the session now.";
+      "Your browser has returned to the desktop app. We're finalizing the session now.";
   } else {
     const { detail } = state;
     detailMessage =

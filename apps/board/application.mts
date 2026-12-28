@@ -50,7 +50,7 @@ export const application = defineApplication((z) => ({
         postgres: {
           label: "Bring your own Postgres",
           databaseNote:
-            "ChatJS and Board share one PostgreSQL database by default. Each personal workspace uses a separate schema. Set BOARD_DATABASE_URL only if you want a separate Board database.",
+            "Chat and Board share one PostgreSQL database by default. Each personal workspace uses a separate schema. Set BOARD_DATABASE_URL only if you want a separate Board database.",
           caption: "Your database",
           description: "On Vercel, Queues handles Board schedules and retries.",
         },

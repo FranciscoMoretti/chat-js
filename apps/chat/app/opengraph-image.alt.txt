@@ -1,1 +1,1 @@
-ChatJS — The building blocks for your AI app
+Chat, powered by ChatJS

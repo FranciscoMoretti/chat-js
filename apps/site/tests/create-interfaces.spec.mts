@@ -122,6 +122,7 @@ test("Chat app controls use the selected icon library", async ({
   });
   await page.goto(`/create/preview?item=preview-02&preset=${preset}`);
   const chat = page.getByTestId("chat-preview");
+  await expect(chat.getByText("Chat", { exact: true }).first()).toBeVisible();
   await expect(
     chat.getByRole("link", { name: /^New Chat/u }).locator("svg")
   ).toHaveClass(/tabler-icon-plus/u);
@@ -554,7 +555,7 @@ test("Board Setup shares and exports the chosen backend", async ({
 
   await postgres.check();
   await expect(page.getByTestId("setup-scroll")).toContainText(
-    "ChatJS and Board share one PostgreSQL database by default."
+    "Chat and Board share one PostgreSQL database by default."
   );
   await expect(page).toHaveURL(/[?&]app=agent1_/u);
   await expect(

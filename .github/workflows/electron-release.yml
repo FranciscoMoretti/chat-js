@@ -163,6 +163,11 @@ jobs:
             ].join("\n"));
           '
 
+      - name: Preserve the existing Chat desktop profile
+        if: inputs.application != 'board'
+        shell: bash
+        run: echo "DESKTOP_PROFILE_NAME=ChatJS" >> "$GITHUB_ENV"
+
       - name: Verify desktop identity and security contracts
         working-directory: apps/electron
         run: bun test
@@ -224,8 +229,8 @@ jobs:
           fi
 
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            APP_NAME=ChatJS
-            RELEASE_TITLE="@chat-js/electron $RELEASE_VERSION"
+            APP_NAME=Chat
+            RELEASE_TITLE="Chat Desktop $RELEASE_VERSION"
             RELEASE_FLAGS=()
             if [ "$APPLICATION" = "board" ]; then
               APP_NAME=Board
@@ -250,6 +255,8 @@ jobs:
             sed -i "s/APP_NAME/$APP_NAME/g" /tmp/desktop-release-notes.md
             if [ "$APPLICATION" = "board" ]; then
               printf '\nConnects to https://board.chatjs.dev. Automatic updates are disabled.\n' >> /tmp/desktop-release-notes.md
+            else
+              printf '\nConnects to https://chat.chatjs.dev. This version replaces the former ChatJS desktop app. On macOS, remove the old ChatJS.app from Applications after installing Chat. Your existing local profile is reused, and you may need to sign in again.\n' >> /tmp/desktop-release-notes.md
             fi
             gh release create "$RELEASE_TAG" \
               --title "$RELEASE_TITLE" \

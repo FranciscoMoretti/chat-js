@@ -7,7 +7,7 @@ In [Chat](/core/chat), a conversation is the item you reopen from the sidebar. E
 
 ## Branching
 
-Edit an earlier user message to try a different question, or regenerate an answer to get another response. ChatJS starts a branch from the selected point in the history. You can revisit the original answer and its later messages.
+Edit an earlier user message to try a different question, or regenerate an answer to get another response. Chat starts a branch from the selected point in the history. You can revisit the original answer and its later messages.
 
 <Frame>
   <video
@@ -38,6 +38,6 @@ Each model call records its own usage. The optional [Credits plugin](/plugins/cr
 
 ## Follow up while a reply is running
 
-In an account chat, send a clarification while the selected response is streaming to steer the active turn. ChatJS sends the follow-up to that branch using its active model. To compare models on a new turn, wait for the current turn to finish. See [Streaming and recovery](/core/execution) for interrupted sends and cancellation.
+In an account chat, send a clarification while the selected response is streaming to steer the active turn. Chat sends the follow-up to that branch using its active model. To compare models on a new turn, wait for the current turn to finish. See [Streaming and recovery](/core/execution) for interrupted sends and cancellation.
 
 For a separate AI SDK app that needs a message tree and concurrent runs, see the [standalone thread package](/threads).

@@ -65,7 +65,7 @@ For an inline custom square, use `squareSvg(name, metadata, index, uniqueId)` fr
 
 ## Social images and banners
 
-The approved wave composition uses the headline **The building blocks for your AI app**. The dark version is the default social preview for Site, Chat, and the Docs introduction. Docs and the repository README display the matching white version in light mode. Other docs pages retain their page-specific generated cards with the Carbon logo and palette.
+The approved wave composition uses the headline **The building blocks for your AI app**. The dark version is the default social preview for Site and the Docs introduction. Chat uses `assets/social/chat-og.png` with its own product name and ChatJS framework attribution. Docs and the repository README display the matching white version in light mode. Other docs pages retain their page-specific generated cards with the Carbon logo and palette.
 
 The generator center-crops the masters proportionally to each target size without stretching. Social filenames describe the **background** (`dark` or `white`), unlike the transparent-logo naming convention above.
 

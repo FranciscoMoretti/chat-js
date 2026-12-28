@@ -74,6 +74,25 @@ test("brand sync exports social sizes and removes only retired artwork", async (
         })
       )
     );
+    const chatSocial = await readFile(
+      path.join(brand, "assets/social/chat-og.png")
+    );
+    const chatImage = await readFile(
+      path.join(fixture, "apps/chat/app/opengraph-image.png")
+    );
+    assert.ok(chatSocial.equals(chatImage));
+    assert.ok(
+      !chatImage.equals(
+        await readFile(path.join(brand, "assets/social/og-dark.png"))
+      )
+    );
+    assert.equal(
+      await readFile(
+        path.join(fixture, "apps/chat/app/opengraph-image.alt.txt"),
+        "utf-8"
+      ),
+      "Chat, powered by ChatJS\n"
+    );
     const mirrored = path.join(fixture, "apps/site/public/home/blocks");
     await writeFile(
       path.join(mirrored, "notes.txt"),

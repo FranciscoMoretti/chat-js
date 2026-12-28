@@ -273,17 +273,32 @@ await Promise.all(
     if (theme === "dark") {
       const jpeg = await sharp(og).jpeg({ quality: 90 }).toBuffer();
       appCopy("site/app/opengraph-image.jpg", jpeg);
-      appCopy("chat/app/opengraph-image.png", og);
       appCopy("docs/public/images/opengraph-image.jpg", jpeg);
     }
   })
 );
-for (const app of ["site", "chat"]) {
-  appCopy(
-    `${app}/app/opengraph-image.alt.txt`,
-    encode("ChatJS — The building blocks for your AI app\n")
-  );
-}
+appCopy(
+  "site/app/opengraph-image.alt.txt",
+  encode("ChatJS — The building blocks for your AI app\n")
+);
+
+const chatCard = svg(
+  1200,
+  630,
+  `<rect width="1200" height="630" fill="${colors.background}"/>
+<g transform="translate(92 86) scale(3.8)" fill="${colors.foreground}"><path d="${mark.path}"/></g>
+<text x="92" y="360" fill="${colors.foreground}" font-family="Arial,sans-serif" font-weight="600" font-size="144">Chat</text>
+<text x="100" y="425" fill="${colors.muted}" font-family="Arial,sans-serif" font-size="36">Your space for AI conversations.</text>
+<path d="M100 520H1100" stroke="${colors.border}"/>
+<text x="100" y="566" fill="${colors.muted}" font-family="Arial,sans-serif" font-size="24">Powered by ChatJS</text>`
+);
+const chatOg = await sharp(Buffer.from(chatCard)).png().toBuffer();
+asset("social/chat-og.png", chatOg);
+appCopy("chat/app/opengraph-image.png", chatOg);
+appCopy(
+  "chat/app/opengraph-image.alt.txt",
+  encode("Chat, powered by ChatJS\n")
+);
 
 const stale: string[] = [];
 await Promise.all(

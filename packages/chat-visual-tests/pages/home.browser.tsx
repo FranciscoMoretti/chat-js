@@ -229,7 +229,7 @@ test("home signed in lists projects and chat history", async () => {
   await expect
     .element(page.getByText("How can I help you today?"))
     .toBeVisible();
-  const appMark = page.getByRole("link", { name: "ChatJS", exact: true });
+  const appMark = page.getByRole("link", { name: "Chat", exact: true });
   await expect.element(appMark).toBeVisible();
   await expect
     .poll(() => {

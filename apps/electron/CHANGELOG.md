@@ -1,5 +1,11 @@
 # @chat-js/electron
 
+## 0.3.4
+
+### Patch Changes
+
+- Name the Chat reference desktop app Chat, including its installer and menus. Preserve the previous local profile and protocol for the public Chat release.
+
 ## 0.3.3
 
 ### Patch Changes

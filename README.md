@@ -10,7 +10,7 @@
 
 **The building blocks for your AI app.**
 
-Choose an interface, configure your agent, and add the tools you need. The source is yours to edit.
+ChatJS is a framework for building AI applications. Chat and Board are its reference apps. Choose an interface, configure your agent, and add the tools you need. The source is yours to edit.
 
 [**Create an app**](https://www.chatjs.dev/create) · [**Try Chat**](https://chat.chatjs.dev) · [**Try Board**](https://board.chatjs.dev) · [**Read the docs**](https://www.chatjs.dev/docs)
 
