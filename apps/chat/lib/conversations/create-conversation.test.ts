@@ -159,3 +159,13 @@ it("retries a failed spending check only once with the same message", async () =
   expect(fetchMock).toHaveBeenCalledTimes(2);
   expect(fetchMock.mock.calls[1]?.[1].body).toBe(JSON.stringify(operation));
 });
+
+it("shows a sign-in notice for the route's empty unauthorized response", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(new Response(null, { status: 401 }))
+  );
+  await expect(requestConversation(operation)).rejects.toThrow(
+    "Sign in again to send your message."
+  );
+});

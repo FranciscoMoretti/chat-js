@@ -44,7 +44,7 @@ const reconcileEveUsage = async (
   let streamIndex = startIndex;
   let unresolved = false;
   let latestActivity: SessionStreamEvent | undefined;
-  let eventLine: number | undefined;
+  let stage = "usage_stream";
   try {
     for await (const event of session.stream({
       follow: false,
@@ -54,9 +54,9 @@ const reconcileEveUsage = async (
       if (event.type === "delivery.consumed" || event.type === "turn.settled") {
         latestActivity = event;
       }
-      eventLine = event.meta.position.line;
+      stage = "ingest_usage";
       const priced = await ingestEveUsage(ownerId, sessionId, event);
-      eventLine = undefined;
+      stage = "usage_stream";
       if (!priced) {
         unresolved = true;
       }
@@ -64,9 +64,9 @@ const reconcileEveUsage = async (
   } catch (error) {
     throw new AdmissionError(
       {
-        stage: eventLine === undefined ? "usage_stream" : "ingest_usage",
+        stage,
         sessionId,
-        cursor: eventLine ?? startIndex,
+        cursor: startIndex,
       },
       error
     );

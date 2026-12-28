@@ -33,6 +33,14 @@ const requestConversation = async (
         method: "POST",
         signal: controller.signal,
       });
+      if (response.status === 402) {
+        throw new CreationNoticeError(
+          "You’re out of credits. Add credits to try again."
+        );
+      }
+      if (response.status === 401) {
+        throw new CreationNoticeError("Sign in again to send your message.");
+      }
       const body: unknown = await response.json();
       if (!response.ok) {
         const failure = z
@@ -71,14 +79,6 @@ const requestConversation = async (
             failure.code,
             response.status
           );
-        }
-        if (response.status === 402) {
-          throw new CreationNoticeError(
-            "You’re out of credits. Add credits to try again."
-          );
-        }
-        if (response.status === 401) {
-          throw new CreationNoticeError("Sign in again to send your message.");
         }
         throw new Error(failure.error);
       }
