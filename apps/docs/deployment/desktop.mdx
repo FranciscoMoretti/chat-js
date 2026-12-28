@@ -59,7 +59,23 @@ Install your project's dependencies and run the matching command from `electron/
 
 ### macOS
 
-Use a macOS host for the [DMG maker](https://js.electronforge.io/modules/_electron-forge_maker-dmg.html). The scaffold includes the required Forge makers. Ad-hoc signing is configured in `electron/forge.config.ts` in the current source. It signs the final universal app and requires no Apple Developer Program membership. To distribute without a Gatekeeper exception, configure Developer ID signing and notarization.
+Use a macOS host for the [DMG maker](https://js.electronforge.io/modules/_electron-forge_maker-dmg.html). The scaffold includes the required Forge makers. To sign your final universal app without Apple Developer Program membership, add the following `osxSign` option to `packagerConfig` in `electron/forge.config.ts`.
+
+```ts
+osxSign: {
+  continueOnError: false,
+  identity: "-",
+  identityValidation: false,
+  optionsForFile: () => ({
+    hardenedRuntime: false,
+    timestamp: "none",
+  }),
+  preAutoEntitlements: false,
+  preEmbedProvisioningProfile: false,
+},
+```
+
+This uses ad-hoc signing through Electron Packager, and it is already configured in the ChatJS 0.3.3 reference companion. To distribute without a Gatekeeper exception, configure Developer ID signing and notarization.
 
 ```bash
 cd electron
