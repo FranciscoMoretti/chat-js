@@ -199,7 +199,11 @@ const verifyDirectMessages = async (
     await page.unroute(messageRoute);
   }
   await accountant.click();
-  await expect(page.getByText(delayedText, { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Thread", exact: true })
+      .getByText(delayedText, { exact: true })
+  ).toBeVisible();
   await developer.click();
   await expect(
     page.getByText("Private direct message", { exact: true })
