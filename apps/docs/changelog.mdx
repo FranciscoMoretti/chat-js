@@ -13,7 +13,7 @@ CLI `1.0.0-beta.21` pairs with registry `0.2.0-beta.29`.
 - **Coordination.** Eve and Board manage sessions, claims, task dependencies and settlement. The Board worker supervisor restarts Eve independently after a crash.
 - **Plugin authors.** Declare the application wake path with `board/agent-runtime.ts` when contributing a Board agent runtime. Standard Eve extensions retain their native discovery paths.
 
-For an existing Board, compare with a fresh starter, back up the app database and Board storage, update the app and worker together, run `bun run db:migrate`, and restart before installing Multi-Agent. Managed Vercel Board remains supported through its existing single-agent routing.
+For an existing Board, compare with a fresh starter, back up the app database, workflow database and Board storage, and update the app and worker together. Upgrade `@workflow/world-postgres` from `5.1.1` to `5.9.0` when using PostgreSQL workflows. Run `bun run setup` to apply the application and workflow migrations before restarting. Then install Multi-Agent. Managed Vercel Board remains supported through its existing single-agent routing.
 
 ### Updated gateway defaults
 

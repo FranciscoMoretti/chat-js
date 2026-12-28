@@ -64,6 +64,7 @@ interface ContentProps {
   location: BoardLocation;
   data: ReturnType<typeof useBoardView>;
   navigate: Navigate;
+  navigateAfterPost: Navigate;
   live?: boolean;
   onDetails: (channel: string) => void;
   onOpen: (message: MessageView) => void;
@@ -506,7 +507,11 @@ const BoardFeed = (
             latest();
             refresh();
             if (isDirectChannel(channel) && message !== undefined) {
-              props.navigate({ view: "channel", channel, thread: message.id });
+              props.navigateAfterPost({
+                view: "channel",
+                channel,
+                thread: message.id,
+              });
             }
           }}
         />

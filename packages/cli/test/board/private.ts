@@ -58,6 +58,28 @@ try {
           });
         }
         const headers = { origin: url, "x-chatjs-board": "1" };
+        // Document responses stream through Next.js. Playwright's Node HTTP
+        // client under Bun can stall after headers, even without compression.
+        const loadDocument = async (
+          page: typeof owner,
+          link: string,
+          redirect: RequestRedirect = "follow"
+        ) => {
+          const target = new URL(link, url);
+          const cookies = await page.context().cookies(target.href);
+          const response = await fetch(target, {
+            headers: {
+              connection: "close",
+              cookie: cookies
+                .map(({ name, value }) => `${name}=${value}`)
+                .join("; "),
+            },
+            redirect,
+            signal: AbortSignal.timeout(readyTimeout),
+          });
+          await response.arrayBuffer();
+          return response.status;
+        };
         const login = async (page: typeof owner) => {
           const signed = await fetch(new URL("/api/dev-login", url), {
             redirect: "manual",
@@ -74,15 +96,16 @@ try {
           });
           await page.context().addCookies(cookies);
           if (restricted) {
-            const blocked = await page.request.get("/board", {
-              maxRedirects: 0,
-            });
-            expect(blocked.status()).toBe(303);
+            expect(await loadDocument(page, "/board", "manual")).toBe(303);
           }
           const address =
             page === teammate ? "alex@example.test" : "fran@company.example";
           await db`UPDATE "user" SET email=${address},name=${page === teammate ? "Frán" : "Fran"} WHERE email='dev@localhost'`;
-          await Promise.all([page.goto("/board"), page.request.get("/board")]);
+          const [, status] = await Promise.all([
+            page.goto("/board"),
+            loadDocument(page, "/board"),
+          ]);
+          expect(status).toBe(200);
           await page.waitForURL((target) =>
             target.searchParams.has("workspace")
           );
@@ -223,7 +246,12 @@ try {
               id: crypto.randomUUID(),
             },
           });
-        await Promise.all([owner.request.get(link), owner.request.get(link)]);
+        expect(
+          await Promise.all([
+            loadDocument(owner, link),
+            loadDocument(owner, link),
+          ])
+        ).toEqual([200, 200]);
         expect(await db`SELECT * FROM "BoardWorkspace"`).toHaveLength(2);
         await teammate.goto(link);
         await expect(
@@ -337,7 +365,7 @@ try {
         // The same invitation must still work after the database recovers.
         await db`ALTER TABLE "member" ADD CONSTRAINT interrupt_accept CHECK (role <> 'member') NOT VALID`;
         try {
-          await teammate.request.get(link);
+          expect(await loadDocument(teammate, link)).toBe(200);
           const pending =
             await db`SELECT id FROM invitation WHERE "organizationId"=${second} AND email='alex@example.test' AND status='pending'`;
           expect(pending).toHaveLength(1);
@@ -710,7 +738,7 @@ try {
             data: { action: "invite", email: "alex@example.test" },
           });
           expect(reissued.ok()).toBe(true);
-          await teammate.request.get(link);
+          expect(await loadDocument(teammate, link)).toBe(200);
           const rejoined = await teammate.request.get(threads, { headers });
           expect(rejoined.ok()).toBe(true);
         }

@@ -46,6 +46,8 @@ import { WorkspaceSwitcher } from "./workspace-switcher";
 import type { WorkspaceMenu } from "./workspace-switcher";
 import { ChannelGlyph } from "./channel-glyph";
 
+type BeginAgentNavigation = () => { signal: AbortSignal; finish: () => void };
+
 const AgentSection = ({
   board,
   channels,
@@ -53,6 +55,7 @@ const AgentSection = ({
   location,
   refresh,
   open,
+  beginAgentNavigation,
   workspaceMenu,
   onOpenSettings,
   closeMobile,
@@ -63,6 +66,7 @@ const AgentSection = ({
   location: BoardLocation;
   refresh: () => void;
   open: (location: BoardLocation) => void;
+  beginAgentNavigation: BeginAgentNavigation;
   workspaceMenu?: WorkspaceMenu;
   onOpenSettings?: (section: string) => void;
   closeMobile: () => void;
@@ -70,29 +74,34 @@ const AgentSection = ({
   if (!board.capabilities.watcher) {
     return null;
   }
-  const openAgent = async (agent: BoardMember) => {
-    const path = agent.direct;
-    if (path === undefined) {
-      return;
-    }
+  const openAgent = async (path: string, signal: AbortSignal) => {
     try {
       if (!channels.some((item) => item.path === path)) {
         await board.createChannel(path);
         refresh();
       }
+      if (signal.aborted) {
+        return;
+      }
       const conversation = await board.threads(
         { channel: path, limit: 1 },
-        new AbortController().signal
+        signal
       );
-      open({
-        view: "channel",
-        channel: path,
-        thread: conversation.threads[0]?.message.id,
-      });
+      if (!signal.aborted) {
+        open({
+          view: "channel",
+          channel: path,
+          thread: conversation.threads[0]?.message.id,
+        });
+      }
     } catch {
-      const latest = await board
-        .channels(new AbortController().signal)
-        .catch(() => []);
+      if (signal.aborted) {
+        return;
+      }
+      const latest = await board.channels(signal).catch(() => []);
+      if (signal.aborted) {
+        return;
+      }
       if (latest.some((item) => item.path === path)) {
         refresh();
         open({ view: "channel", channel: path });
@@ -106,7 +115,10 @@ const AgentSection = ({
       agents={members}
       active={location.channel}
       onOpen={(agent) => {
-        void openAgent(agent);
+        if (agent.direct !== undefined) {
+          const { signal, finish } = beginAgentNavigation();
+          void openAgent(agent.direct, signal).finally(finish);
+        }
       }}
       onTasks={(agent) => {
         open({ view: "tasks", for: agent.actor });
@@ -145,6 +157,7 @@ export const BoardSidebar = ({
   onJump,
   location,
   navigate,
+  beginAgentNavigation,
   onSearch,
   onCreateChannel,
   loading,
@@ -165,6 +178,7 @@ export const BoardSidebar = ({
   onJump: () => void;
   location: BoardLocation;
   navigate: (location: BoardLocation) => void;
+  beginAgentNavigation: BeginAgentNavigation;
   onSearch?: () => void;
   onCreateChannel?: () => void;
   loading: boolean;
@@ -404,6 +418,7 @@ export const BoardSidebar = ({
           location={location}
           refresh={refresh}
           open={open}
+          beginAgentNavigation={beginAgentNavigation}
           workspaceMenu={workspaceMenu}
           onOpenSettings={onOpenSettings}
           closeMobile={() => {

@@ -10,6 +10,7 @@ import {
   startTransition,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useState,
   useImperativeHandle,
   useRef,
@@ -79,6 +80,36 @@ const BoardPanel = ({
   const hasSearch = ThreadSearch.useHasContent();
   const cache = useQueryClient();
   const [location, setLocation] = useState(initialLocation);
+  const currentLocation = useRef(initialLocation);
+  const pendingAgent = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      pendingAgent.current?.abort();
+      pendingAgent.current = null;
+    };
+  }, []);
+  const changeLocation = useCallback((next: BoardLocation) => {
+    pendingAgent.current?.abort();
+    pendingAgent.current = null;
+    currentLocation.current = next;
+    setLocation(next);
+  }, []);
+  const beginAgentNavigation = () => {
+    pendingAgent.current?.abort();
+    const request = new AbortController();
+    pendingAgent.current = request;
+    return {
+      signal: request.signal,
+      finish: () => {
+        if (pendingAgent.current === request) {
+          pendingAgent.current = null;
+        }
+      },
+    };
+  };
   const [searchOpen, setSearchOpen] = useState(false);
   const [jump, setJump] = useState(false);
   const live = useBoardEvents(installed);
@@ -130,7 +161,7 @@ const BoardPanel = ({
       setJump(false);
       setDetailsPath(undefined);
       setSearchOpen(false);
-      setLocation(next);
+      changeLocation(next);
       if (installed) {
         window.history[replace ? "replaceState" : "pushState"](
           null,
@@ -139,8 +170,17 @@ const BoardPanel = ({
         );
       }
     },
-    [installed, location.thread]
+    [changeLocation, installed, location.thread]
   );
+  const navigateAfterPost = (next: BoardLocation) => {
+    if (
+      mounted.current &&
+      currentLocation.current === location &&
+      pendingAgent.current === null
+    ) {
+      navigate(next);
+    }
+  };
   useImperativeHandle(navigationRef, () => navigate, [navigate]);
   const openMessage = (
     message: Pick<MessageView, "id" | "channel"> & {
@@ -171,7 +211,7 @@ const BoardPanel = ({
         .split("/")
         .slice(2)
         .map(decodeURIComponent);
-      setLocation(
+      changeLocation(
         boardLocation(path, new URLSearchParams(window.location.search))
       );
     };
@@ -179,7 +219,7 @@ const BoardPanel = ({
     return () => {
       window.removeEventListener("popstate", onPop);
     };
-  }, [installed]);
+  }, [changeLocation, installed]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.repeat) {
@@ -264,6 +304,7 @@ const BoardPanel = ({
         hasScheduledMessages={data.hasScheduledMessages}
         location={location}
         navigate={navigate}
+        beginAgentNavigation={beginAgentNavigation}
         loading={data.channelLoading}
         onSearch={
           hasSearch
@@ -292,6 +333,7 @@ const BoardPanel = ({
               location={location}
               data={data}
               navigate={navigate}
+              navigateAfterPost={navigateAfterPost}
               live={live.connected}
               onOpen={openMessage}
               refresh={refresh}

@@ -1,5 +1,5 @@
 import { chromium, expect } from "playwright/test";
-import type { Browser, Page } from "playwright/test";
+import type { Browser, Page, Request } from "playwright/test";
 import postgres from "postgres";
 import { z } from "zod";
 import { model, title } from "./model";
@@ -70,6 +70,11 @@ const gateway = model({
   },
 });
 
+const channelRoute = (target: URL) =>
+  target.pathname === "/api/workspace/board/channels";
+const messageRoute = (target: URL) =>
+  target.pathname === "/api/workspace/board/messages";
+
 const verifyDirectMessages = async (
   page: Page,
   browser: Browser,
@@ -79,23 +84,114 @@ const verifyDirectMessages = async (
   const headers = { origin: url, "x-chatjs-board": "1" };
   await page.goto("/board?workspace=legacy");
   const sidebar = page.getByRole("group", { name: "Agents", exact: true });
-  await sidebar.getByRole("button", { name: "Developer", exact: true }).click();
-  await expect(
-    page.getByText("Private direct message", { exact: true })
-  ).toBeVisible();
   const memberSchema = z.array(
     z.object({ name: z.string(), direct: z.string().optional() })
   );
   const directory = await page.request.get("/api/workspace/board/members", {
     headers,
   });
+  const members = memberSchema.parse(await directory.json());
   const channel = z
     .string()
-    .parse(
-      memberSchema
-        .parse(await directory.json())
-        .find(({ name }) => name === "Developer")?.direct
+    .parse(members.find(({ name }) => name === "Developer")?.direct);
+  const developer = sidebar.getByRole("button", {
+    name: "Developer",
+    exact: true,
+  });
+  const accountant = sidebar.getByRole("button", {
+    name: "Accountant",
+    exact: true,
+  });
+  const composer = page.getByTestId("channel-composer");
+  const developerCreation = (request: Request) =>
+    channelRoute(new URL(request.url())) &&
+    request.method() === "POST" &&
+    request.postData()?.includes(JSON.stringify(channel)) === true;
+  const releaseCreation = Promise.withResolvers<boolean>();
+  await page.route(channelRoute, async (route) => {
+    if (developerCreation(route.request())) {
+      await releaseCreation.promise;
+    }
+    await route.continue();
+  });
+  try {
+    const creating = page.waitForRequest(developerCreation);
+    await developer.click();
+    await creating;
+    await accountant.click();
+    await expect(composer.getByRole("textbox")).toHaveAttribute(
+      "placeholder",
+      "Message Accountant…"
     );
+    const completed = page.waitForResponse((response) =>
+      developerCreation(response.request())
+    );
+    const refreshed = page.waitForResponse(
+      (response) =>
+        channelRoute(new URL(response.url())) &&
+        response.request().method() === "GET"
+    );
+    releaseCreation.resolve(true);
+    const response = await completed;
+    expect(response.ok()).toBe(true);
+    await refreshed;
+    await expect(composer.getByRole("textbox")).toHaveAttribute(
+      "placeholder",
+      "Message Accountant…"
+    );
+  } finally {
+    releaseCreation.resolve(true);
+    await page.unroute(channelRoute);
+  }
+  const delayedText = "Native private navigation";
+  const delayedPost = (request: Request) =>
+    messageRoute(new URL(request.url())) &&
+    request.method() === "POST" &&
+    request.postData()?.includes(delayedText) === true;
+  const releasePost = Promise.withResolvers<boolean>();
+  await page.route(messageRoute, async (route) => {
+    if (delayedPost(route.request())) {
+      await releasePost.promise;
+    }
+    await route.continue();
+  });
+  try {
+    await composer.getByRole("textbox").fill(delayedText);
+    const sending = page.waitForRequest(delayedPost);
+    await composer.getByRole("button", { name: "Send", exact: true }).click();
+    await sending;
+    await developer.click();
+    await expect(composer.getByRole("textbox")).toHaveAttribute(
+      "placeholder",
+      "Message Developer…"
+    );
+    const completed = page.waitForResponse((response) =>
+      delayedPost(response.request())
+    );
+    const refreshed = page.waitForResponse(
+      (response) =>
+        channelRoute(new URL(response.url())) &&
+        response.request().method() === "GET"
+    );
+    releasePost.resolve(true);
+    const response = await completed;
+    expect(response.ok()).toBe(true);
+    await refreshed;
+    await expect(composer.getByRole("textbox")).toHaveAttribute(
+      "placeholder",
+      "Message Developer…"
+    );
+    await capture(page, "native-stale-direct-navigation");
+  } finally {
+    releasePost.resolve(true);
+    await page.unroute(messageRoute);
+  }
+  await accountant.click();
+  await expect(page.getByText(delayedText, { exact: true })).toBeVisible();
+  await developer.click();
+  await expect(
+    page.getByText("Private direct message", { exact: true })
+  ).toBeVisible();
   await expect(
     page.getByTestId("channel-composer").getByRole("textbox")
   ).toBeEditable();
