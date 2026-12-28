@@ -37,7 +37,10 @@ export const loadWithNetworkRetry = async (
 ) => {
   let networkChanged = false;
   const failed = (request: Request) => {
-    if (request.failure()?.errorText === "net::ERR_NETWORK_CHANGED") {
+    if (
+      ["document", "script"].includes(request.resourceType()) &&
+      request.failure()?.errorText === "net::ERR_NETWORK_CHANGED"
+    ) {
       networkChanged = true;
     }
   };
