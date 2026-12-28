@@ -74,6 +74,8 @@ const channelRoute = (target: URL) =>
   target.pathname === "/api/workspace/board/channels";
 const messageRoute = (target: URL) =>
   target.pathname === "/api/workspace/board/messages";
+// Only the Playwright API request client needs the Bun HTTP workaround.
+const apiEncoding = { "Accept-Encoding": "identity" };
 
 const verifyDirectMessages = async (
   page: Page,
@@ -81,9 +83,23 @@ const verifyDirectMessages = async (
   url: string,
   env: NodeJS.ProcessEnv
 ) => {
-  const headers = { origin: url, "x-chatjs-board": "1" };
+  const headers = { ...apiEncoding, origin: url, "x-chatjs-board": "1" };
+  await page.goto("about:blank");
   await page.goto("/board?workspace=legacy");
   const sidebar = page.getByRole("group", { name: "Agents", exact: true });
+  const developer = sidebar.getByRole("button", {
+    name: "Developer",
+    exact: true,
+  });
+  try {
+    await expect(developer).toBeVisible({ timeout: 30_000 });
+  } catch (error) {
+    console.error(
+      "Native Board page:",
+      await page.locator("body").ariaSnapshot()
+    );
+    throw error;
+  }
   const memberSchema = z.array(
     z.object({ name: z.string(), direct: z.string().optional() })
   );
@@ -94,10 +110,6 @@ const verifyDirectMessages = async (
   const channel = z
     .string()
     .parse(members.find(({ name }) => name === "Developer")?.direct);
-  const developer = sidebar.getByRole("button", {
-    name: "Developer",
-    exact: true,
-  });
   const accountant = sidebar.getByRole("button", {
     name: "Accountant",
     exact: true,
@@ -275,6 +287,7 @@ const verifyDirectMessages = async (
   );
   const agentFile = await page.request.post("/api/board/native/messages", {
     headers: {
+      ...apiEncoding,
       authorization: `Bearer ${env.BOARD_SECRET}`,
       "x-board-profile": profile,
     },
@@ -289,7 +302,6 @@ const verifyDirectMessages = async (
   const db = postgres(z.string().parse(env.DATABASE_URL));
   const teammate = await browser.newPage({
     baseURL: url,
-    extraHTTPHeaders: { "Accept-Encoding": "identity" },
   });
   try {
     await db`update "user" set email='owner-preview@example.test' where email='dev@localhost'`;
@@ -585,7 +597,6 @@ try {
         const page = await browser.newPage({
           baseURL: url,
           viewport: { width: 1280, height: 900 },
-          extraHTTPHeaders: { "Accept-Encoding": "identity" },
         });
         page.setDefaultTimeout(30_000);
         await page.goto("/api/dev-login");
@@ -601,7 +612,7 @@ try {
         await create("Developer");
         await create("Accountant");
         await capture(page, "native-agents", { fullPage: true });
-        const headers = { origin: url, "x-chatjs-board": "1" };
+        const headers = { ...apiEncoding, origin: url, "x-chatjs-board": "1" };
         const denied = await page.request.get("/api/board/native/me", {
           headers,
         });
@@ -609,7 +620,10 @@ try {
         const forbidden = await page.request.post(
           "/api/board/native/channels",
           {
-            headers: { authorization: `Bearer ${env.BOARD_SECRET}` },
+            headers: {
+              ...apiEncoding,
+              authorization: `Bearer ${env.BOARD_SECRET}`,
+            },
             data: { path: "workspace/unauthorized" },
           }
         );
@@ -808,6 +822,7 @@ try {
         const developer = members.find((member) => member.name === "Developer");
         const human = members.find((member) => member.kind === "person");
         const workerHeaders = {
+          ...apiEncoding,
           authorization: `Bearer ${env.BOARD_SECRET}`,
           "x-board-profile": z.string().parse(human?.actor.split("+").at(-1)),
         };

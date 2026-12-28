@@ -31,7 +31,7 @@ Board works without GitHub or Slack credentials. In Create, open **Agent** to ch
 
 ### Multi-Agent
 
-Follow the [Multi-Agent installation guide](/plugins/multi-agent#installation). Back up the app database, workflow database and Board storage before updating the Board worker and its Workflow PostgreSQL dependency together. Run `bun run setup` before restarting so both database schemas are current.
+Back up the app database, workflow database and Board storage before updating the Board worker and its Workflow PostgreSQL dependency together. Run `bun run setup` before restarting so both database schemas are current. Then follow the [Multi-Agent installation guide](/plugins/multi-agent#installation).
 
 Use a persistent self-hosted PostgreSQL Board. The worker supervisor registers the native Board watcher and pulls outstanding matches. Its service endpoint is authenticated and only permits the native watcher and named profiles. Direct-message channels have a per-member read/write grant, and an agent’s direct-message identity is scoped to that single member and agent. Keep the Board and worker service secrets private and distinct. Existing Factory and external mirror routing continues through the original workspace watcher.
 

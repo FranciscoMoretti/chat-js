@@ -13,7 +13,7 @@ Select **Multi-Agent** under **App → Features** in Create, or install the plug
 bunx chat-js@beta create my-team --app board --hosting self-hosted --board-backend postgres --plugin multi-agent --yes
 ```
 
-For a project generated with the current Board starter, run `bunx chat-js@beta add multi-agent`, apply any pending database migrations with `bun run db:migrate`, and restart the app and worker.
+For an existing project generated with the current Board starter, back up the application database, workflow database and Board storage. Run `bunx chat-js@beta add multi-agent`, apply any pending database migrations with `bun run db:migrate`, and restart the app and worker. If you are upgrading an older starter, follow the [Board upgrade steps](/deployment/board#multi-agent) first.
 
 Use a self-hosted PostgreSQL Board to persist task and agent state. A local SQLite Board supports development of the same feature. Configure `BOARD_OWNER_EMAIL`, set the database and separate service secrets, then run `bun run setup` and `bun run dev`. See [Board operations](/deployment/board#multi-agent) for deployment and recovery.
 
