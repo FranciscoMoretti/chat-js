@@ -74,10 +74,11 @@ const ownsEveSession = async (
 const listEveOwnerBindings = async (
   ownerId: string
 ): Promise<
-  Pick<ConversationRow, "sessionId" | "state" | "usageStreamIndex">[]
+  Pick<ConversationRow, "id" | "sessionId" | "state" | "usageStreamIndex">[]
 > =>
   await getDb()
     .select({
+      id: eveConversation.id,
       sessionId: eveConversation.sessionId,
       state: eveConversation.state,
       usageStreamIndex: eveConversation.usageStreamIndex,

@@ -175,13 +175,13 @@ test("creation cleanup warning survives the recovery handoff without resending a
     await expect
       .element(page.getByRole("alert"))
       .toHaveTextContent(
-        "The rejected request could not be cleared. Keep this tab for recovery."
+        "We couldn’t clear your message. Keep this tab open and try again."
       );
     await expect
-      .element(page.getByRole("button", { name: "Clear rejected request" }))
+      .element(page.getByRole("button", { name: "Clear saved message" }))
       .toBeEnabled();
     await expect
-      .element(page.getByRole("button", { name: "Retry creation" }))
+      .element(page.getByRole("button", { name: "Try again" }))
       .not.toBeInTheDocument();
     await expect
       .element(page.getByRole("button", { name: "Continue without project" }))
@@ -192,9 +192,7 @@ test("creation cleanup warning survives the recovery handoff without resending a
       .screenshot();
     removal.mockRestore();
     await act(async () => {
-      await page
-        .getByRole("button", { name: "Clear rejected request" })
-        .click();
+      await page.getByRole("button", { name: "Clear saved message" }).click();
     });
     await expect
       .element(page.getByRole("textbox", { name: "Message" }))
@@ -238,11 +236,11 @@ test("restored parallel creation retries the original request without rebuilding
       .not.toBeInTheDocument();
     expect(runtime.resolve).not.toHaveBeenCalled();
     await act(async () => {
-      await page.getByRole("button", { name: "Retry creation" }).click();
+      await page.getByRole("button", { name: "Try again" }).click();
     });
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("Still unconfirmed");
+      .toHaveTextContent("It’s saved in this tab.");
     expect(runtime.resolve.mock.calls).toEqual([
       [sessionStorage, "test-owner", saved, undefined],
     ]);

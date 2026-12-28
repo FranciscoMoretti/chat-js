@@ -516,7 +516,7 @@ test("conversation whose creation was never confirmed", async () => {
   });
   await expect
     .element(
-      page.getByText("This browser does not have the original request.", {
+      page.getByText("Open the tab where you sent your message", {
         exact: false,
       })
     )
@@ -697,7 +697,7 @@ test("conversation whose creation is unconfirmed, with the request saved here", 
   await expect
     .element(
       page.getByText(
-        "Conversation creation is unconfirmed. Retry the saved request to recover it."
+        "We couldn’t confirm your message was sent. It’s saved in this tab."
       )
     )
     .toBeVisible();

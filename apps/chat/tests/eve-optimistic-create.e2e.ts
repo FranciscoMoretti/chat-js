@@ -115,13 +115,13 @@ for (const project of [false, true]) {
         name: "Conversation recovery",
       });
       await expect(recovery.getByRole("alert")).toHaveText(
-        "Test creation unavailable"
+        "We couldn’t confirm your message was sent. It’s saved in this tab."
       );
       await expect(recovery).toContainText("Optimistic first message");
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(recovery).toContainText("Optimistic first message");
       const retried = page.waitForRequest("**/api/agent-conversations");
-      await recovery.getByRole("button", { name: "Retry creation" }).click();
+      await recovery.getByRole("button", { name: "Try again" }).click();
       const replay = await retried;
       expect(replay.postData()).toBe(firstBody);
     } finally {

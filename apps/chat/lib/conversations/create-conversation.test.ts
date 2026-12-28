@@ -139,3 +139,23 @@ it("automatically retries busy creation with the same operation identity", async
     )
   ).toEqual([JSON.stringify(operation), JSON.stringify(operation)]);
 });
+
+it("retries a failed spending check only once with the same message", async () => {
+  vi.useFakeTimers();
+  const unavailable = Response.json(
+    { code: "spending_check_unavailable", error: "Unavailable" },
+    { status: 503 }
+  );
+  const fetchMock = vi
+    .fn<(_url: string, init: RequestInit) => Promise<Response>>()
+    .mockResolvedValueOnce(unavailable.clone())
+    .mockResolvedValueOnce(unavailable);
+  vi.stubGlobal("fetch", fetchMock);
+  const result = expect(requestConversation(operation)).rejects.toThrow(
+    "We couldn’t start this chat."
+  );
+  await vi.advanceTimersByTimeAsync(30_000);
+  await result;
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(fetchMock.mock.calls[1]?.[1].body).toBe(JSON.stringify(operation));
+});

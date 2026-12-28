@@ -17,7 +17,7 @@ import { readLogicalChatId } from "./eve-test-chat-identity";
 assertEveTestDatabase(env.DATABASE_URL);
 
 const conversationUrl = /\/chat\/[^/]+$/u;
-const connectionFailure = /fetch|failed/iu;
+const connectionFailure = "It’s saved in this tab.";
 
 const capture = async (
   page: Readonly<Pick<Page, "screenshot">>,
@@ -218,9 +218,7 @@ test("lost creation reply retries the same conversation and access checks reject
     throw new Error("Missing branch identity from the accepted creation.");
   }
   const chatId = await readLogicalChatId(page.request, acceptedId);
-  await page
-    .getByRole("button", { exact: true, name: "Retry creation" })
-    .click();
+  await page.getByRole("button", { exact: true, name: "Try again" }).click();
   await expect(page).toHaveURL(`${baseURL}/chat/${chatId}`);
   await expect(
     page.getByText("Verified: retained intent", { exact: true })
@@ -485,20 +483,20 @@ test("stalled creation shows recovery and retries the retained operation", async
     await composer.fill("retained timeout message");
     await page.getByRole("button", { exact: true, name: "Send" }).click();
     await expect(
-      page.getByRole("alert").filter({ hasText: "The request timed out" })
-    ).toContainText("The request timed out", { timeout: 35_000 });
+      page.getByRole("alert").filter({ hasText: "It’s saved in this tab." })
+    ).toContainText("It’s saved in this tab.", { timeout: 35_000 });
     const recovery = page.getByRole("region", {
       name: "Conversation recovery",
     });
     await expect(recovery).toContainText("retained timeout message");
-    const retry = recovery.getByRole("button", { name: "Retry creation" });
+    const retry = recovery.getByRole("button", { name: "Try again" });
     await expect(retry).toBeEnabled();
     await capture(page, "creation-timeout");
     stalled.resolve();
     await retry.click();
     await expect(
-      page.getByRole("alert").filter({ hasText: "Worker is unavailable" })
-    ).toContainText("Worker is unavailable");
+      page.getByRole("alert").filter({ hasText: "It’s saved in this tab." })
+    ).toContainText("It’s saved in this tab.");
     expect(attempts).toHaveLength(2);
     expect(attempts[1]).toEqual(attempts[0]);
   } finally {
