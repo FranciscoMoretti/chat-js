@@ -5,7 +5,6 @@
 ### Patch Changes
 
 - Ad-hoc sign macOS desktop builds after combining Apple Silicon and Intel binaries, verify the distributed app signature, and document first-launch approval for builds without Apple Developer ID signing.
-- Extract the desktop web integration into an optional plugin and generate the companion's runtime configuration during prebuild.
 - Limit links opened in the system browser to HTTP and HTTPS, including OAuth popups.
 - Handle Windows installer events before normal app startup and create and remove Squirrel shortcuts.
 

@@ -5,15 +5,11 @@ description: "Package the Electron companion for your hosted ChatJS app, apply y
 
 Add the [Electron companion](/plugins/desktop) with `bunx chat-js@beta add --electron` in Chat or Board and deploy the web app first. The companion loads your hosted app. It needs a reachable server for authentication, messages, files and agent replies.
 
-## Board beta builds
+## Reference desktop downloads
 
-For the reference Board, open **Actions → Publish Desktop Artifacts → Run workflow** in the ChatJS repository. Choose **board** and supply the HTTPS origin of your deployed Board. For example, use `https://board.example.com` without a login or thread path. The hosted app must include Desktop and use the reference `board` protocol prefix.
+Find ChatJS and Board desktop installers in the [ChatJS GitHub releases](https://github.com/FranciscoMoretti/chat-js/releases). The macOS packages support Apple Silicon and Intel. Windows and Linux packages support x64.
 
-Download the `board-unsigned-*` artifacts from the workflow run. The workflow builds a universal macOS app for Apple Silicon and Intel, plus Windows x64 and Linux x64 packages for testing. The macOS packages use ad-hoc signing without an Apple Developer ID or notarization. Automatic updates are disabled for these Board builds.
-
-To publish the public Board companion, run the workflow on `main` with `https://board.chatjs.dev` and select **Publish the companion for https://board.chatjs.dev as a prerelease**. Its release tag is separate from Chat's. Other Board origins produce workflow artifacts for testing.
-
-If you changed the app name or protocol prefix, package your own companion using the steps below. Chat reference releases and your Board installation have separate app identities and sign-in schemes.
+The downloads connect to the public [Chat](https://chat.chatjs.dev) and [Board](https://board.chatjs.dev) demos. For your own deployment, package a companion with its app identity, protocol and HTTPS origin using the steps below.
 
 ## Auto-Updates
 
