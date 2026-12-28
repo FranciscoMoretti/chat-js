@@ -156,6 +156,18 @@ const createForgeConfig = (): ForgeConfig => {
         /^\/(?!(?:$|package\.json$|branding\.json$|dist(?:$|\/(?:main|preload)\.js$)|build(?:$|\/icon\.png$)))/u,
       ],
       name: appName,
+      // Sign the final universal bundle without requiring a Developer ID.
+      osxSign: {
+        continueOnError: false,
+        identity: "-",
+        identityValidation: false,
+        optionsForFile: () => ({
+          hardenedRuntime: false,
+          timestamp: "none",
+        }),
+        preAutoEntitlements: false,
+        preEmbedProvisioningProfile: false,
+      },
       protocols: [
         {
           name: `${appName} Auth`,

@@ -16,11 +16,15 @@ on:
       board_origin:
         description: Deployed HTTPS Board origin for unsigned test builds
         type: string
+      publish_public_board:
+        description: Publish the companion for https://board.chatjs.dev as a prerelease
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-concurrency: ${{ github.workflow }}-${{ github.ref }}
+concurrency: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.application || 'chat' }}
 
 jobs:
   prepare:
@@ -38,6 +42,10 @@ jobs:
       - id: versions
         name: Determine release version
         shell: bash
+        env:
+          APPLICATION: ${{ inputs.application || 'chat' }}
+          BOARD_ORIGIN: ${{ inputs.board_origin }}
+          PUBLISH_PUBLIC_BOARD: ${{ inputs.publish_public_board }}
         run: |
           VERSION=$(python3 - <<'PY'
           import json
@@ -47,6 +55,15 @@ jobs:
           )
 
           SHOULD_RELEASE=true
+          RELEASE_TAG="@chat-js/electron@$VERSION"
+
+          if [ "$PUBLISH_PUBLIC_BOARD" = "true" ]; then
+            if [ "$APPLICATION" != "board" ] || [ "$BOARD_ORIGIN" != "https://board.chatjs.dev" ] || [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "Public Board releases require the main branch and https://board.chatjs.dev." >&2
+              exit 1
+            fi
+            RELEASE_TAG="board-desktop-v$VERSION"
+          fi
 
           if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
             PREVIOUS_VERSION=$(python3 - <<'PY'
@@ -75,7 +92,7 @@ jobs:
 
           {
             echo "version=$VERSION"
-            echo "tag=@chat-js/electron@$VERSION"
+            echo "tag=$RELEASE_TAG"
             echo "should_release=$SHOULD_RELEASE"
           } >> "$GITHUB_OUTPUT"
 
@@ -154,6 +171,16 @@ jobs:
         working-directory: apps/electron
         run: bun run make --platform=${{ matrix.platform }} --arch=${{ matrix.arch }}
 
+      - name: Verify the distributed macOS app signature
+        if: matrix.platform == 'darwin'
+        working-directory: apps/electron
+        shell: bash
+        run: |
+          unpacked=$(mktemp -d)
+          trap 'rm -rf "$unpacked"' EXIT
+          ditto -x -k out/make/zip/darwin/universal/*.zip "$unpacked"
+          codesign --verify --deep --strict --verbose=2 "$unpacked"/*.app
+
       - name: Upload release assets
         uses: actions/upload-artifact@v4
         with:
@@ -166,7 +193,7 @@ jobs:
     permissions:
       contents: write
     needs: [prepare, build]
-    if: needs.prepare.outputs.should_release == 'true' && inputs.application != 'board'
+    if: needs.prepare.outputs.should_release == 'true' && (inputs.application != 'board' || inputs.publish_public_board)
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -183,6 +210,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          APPLICATION: ${{ inputs.application || 'chat' }}
         run: |
           TAG_SHA=$(git rev-list -n 1 "refs/tags/$RELEASE_TAG" 2>/dev/null || true)
           if [ -n "$TAG_SHA" ] && [ "$TAG_SHA" != "$GITHUB_SHA" ]; then
@@ -196,10 +224,37 @@ jobs:
           fi
 
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            APP_NAME=ChatJS
+            RELEASE_TITLE="@chat-js/electron $RELEASE_VERSION"
+            RELEASE_FLAGS=()
+            if [ "$APPLICATION" = "board" ]; then
+              APP_NAME=Board
+              RELEASE_TITLE="Board Desktop $RELEASE_VERSION (beta)"
+              RELEASE_FLAGS=(--prerelease --latest=false)
+            fi
+            cat > /tmp/desktop-release-notes.md <<'MARKDOWN'
+          ## macOS installation
+
+          Open `APP_NAME-mac.dmg`, drag APP_NAME into Applications, then open it.
+          These builds are ad-hoc signed and have no Apple Developer ID or notarization.
+          If macOS blocks the first launch, follow Apple's [Open Anyway instructions](https://support.apple.com/en-us/102445).
+
+          If that option is unavailable, run `shasum -a 256 ~/Downloads/APP_NAME-mac.dmg` and compare it with the matching entry in `SHA256SUMS.txt` attached to this release. For a verified copy, remove the quarantine attribute from the app you just installed:
+
+          ```sh
+          xattr -d com.apple.quarantine /Applications/APP_NAME.app
+          ```
+
+          Open APP_NAME again. See the [desktop distribution guide](https://chatjs.dev/docs/deployment/desktop) for more details.
+          MARKDOWN
+            sed -i "s/APP_NAME/$APP_NAME/g" /tmp/desktop-release-notes.md
+            if [ "$APPLICATION" = "board" ]; then
+              printf '\nConnects to https://board.chatjs.dev. Automatic updates are disabled.\n' >> /tmp/desktop-release-notes.md
+            fi
             gh release create "$RELEASE_TAG" \
-              --title "@chat-js/electron $RELEASE_VERSION" \
-              --notes "Desktop artifact release for @chat-js/electron $RELEASE_VERSION." \
-              --target "$GITHUB_SHA"
+              --title "$RELEASE_TITLE" \
+              --notes-file /tmp/desktop-release-notes.md \
+              --target "$GITHUB_SHA" "${RELEASE_FLAGS[@]}"
           fi
 
       - name: Upload release assets
@@ -208,9 +263,13 @@ jobs:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         shell: bash
         run: |
-          mapfile -t files < <(find /tmp/electron-release-assets -type f)
+          mapfile -t files < <(find /tmp/electron-release-assets -type f | sort)
           if [ "${#files[@]}" -eq 0 ]; then
             echo "No release assets found."
             exit 1
           fi
-          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+          checksums=/tmp/SHA256SUMS.txt
+          for file in "${files[@]}"; do
+            (cd "$(dirname "$file")" && sha256sum "$(basename "$file")")
+          done > "$checksums"
+          gh release upload "$RELEASE_TAG" "${files[@]}" "$checksums" --clobber

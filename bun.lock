@@ -213,7 +213,7 @@
     },
     "apps/electron": {
       "name": "@chat-js/electron",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "devDependencies": {
         "@better-auth/electron": "1.6.2",
         "@electron-forge/cli": "^7.11.1",

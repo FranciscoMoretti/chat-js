@@ -1,5 +1,13 @@
 # @chat-js/electron
 
+## 0.3.3
+
+### Patch Changes
+
+- Ad-hoc sign macOS desktop builds after combining Apple Silicon and Intel binaries, verify the distributed app signature, and document first-launch approval for builds without Apple Developer ID signing.
+- Limit links opened in the system browser to HTTP and HTTPS, including OAuth popups.
+- Handle Windows installer events before normal app startup and create and remove Squirrel shortcuts.
+
 ## 0.3.2
 
 ### Patch Changes

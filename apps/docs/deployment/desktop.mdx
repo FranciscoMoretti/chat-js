@@ -5,13 +5,11 @@ description: "Package the Electron companion for your hosted ChatJS app, apply y
 
 Add the [Electron companion](/plugins/desktop) with `bunx chat-js@beta add --electron` in Chat or Board and deploy the web app first. The companion loads your hosted app. It needs a reachable server for authentication, messages, files and agent replies.
 
-## Board beta builds
+## Reference desktop downloads
 
-For the reference Board, open **Actions → Publish Desktop Artifacts → Run workflow** in the ChatJS repository. Choose **board** and supply the HTTPS origin of your deployed Board. For example, use `https://board.example.com` without a login or thread path. The hosted app must include Desktop and use the reference `board` protocol prefix.
+Find ChatJS and Board desktop installers in the [ChatJS GitHub releases](https://github.com/FranciscoMoretti/chat-js/releases). The macOS packages support Apple Silicon and Intel. Windows and Linux packages support x64.
 
-Download the `board-unsigned-*` artifacts from the workflow run. The workflow builds macOS universal, Windows x64 and Linux x64 packages for testing. It skips release tags, publication and automatic updates for Board. A successful build alone does not establish that the app has been signed or tested on each OS.
-
-If you changed the app name or protocol prefix, package your own companion using the steps below. Chat reference releases and your Board installation have separate app identities and sign-in schemes.
+The downloads connect to the public [Chat](https://chat.chatjs.dev) and [Board](https://board.chatjs.dev) demos. For your own deployment, package a companion with its app identity, protocol and HTTPS origin using the steps below.
 
 ## Auto-Updates
 
@@ -24,7 +22,7 @@ DESKTOP_UPDATE_REPOSITORY=your-org/board-desktop bun run make:mac
 
 The companion embeds the repository at build time. Changing the launch environment cannot redirect an installed build to a different feed. Before each release, increment `version` in `electron/package.json` and match the release tag to that packaged version. For example, use `v1.2.3` for version `1.2.3`. Follow the [update service's asset naming conventions](https://github.com/electron/update.electronjs.org#asset-naming-convention). ChatJS package-scoped release tags are unsuitable for this feed.
 
-macOS updates require a signed app. On Windows, test the installation produced by the Squirrel.Windows installer. Linux updates use your package repository or a new `.deb` or `.rpm`. See [Electron's platform requirements](https://www.electronjs.org/docs/latest/api/auto-updater).
+Automatic macOS updates require a Developer ID signature. On Windows, test the installation produced by the Squirrel.Windows installer. Linux updates use your package repository or a new `.deb` or `.rpm`. See [Electron's platform requirements](https://www.electronjs.org/docs/latest/api/auto-updater).
 
 ## Customization
 
@@ -61,7 +59,23 @@ Install your project's dependencies and run the matching command from `electron/
 
 ### macOS
 
-Use a macOS host for the [DMG maker](https://js.electronforge.io/modules/_electron-forge_maker-dmg.html). The scaffold includes the required Forge makers. Signing additionally needs the configuration described below.
+Use a macOS host for the [DMG maker](https://js.electronforge.io/modules/_electron-forge_maker-dmg.html). The scaffold includes the required Forge makers. To sign your final universal app without Apple Developer Program membership, add the following `osxSign` option to `packagerConfig` in `electron/forge.config.ts`.
+
+```ts
+osxSign: {
+  continueOnError: false,
+  identity: "-",
+  identityValidation: false,
+  optionsForFile: () => ({
+    hardenedRuntime: false,
+    timestamp: "none",
+  }),
+  preAutoEntitlements: false,
+  preEmbedProvisioningProfile: false,
+},
+```
+
+This uses ad-hoc signing through Electron Packager, and it is already configured in the ChatJS 0.3.3 reference companion. To distribute without a Gatekeeper exception, configure Developer ID signing and notarization.
 
 ```bash
 cd electron
@@ -69,6 +83,20 @@ bun run make:mac
 ```
 
 Produces `.dmg` and `.zip` artifacts.
+
+#### Install a macOS beta
+
+1. Download the DMG from your trusted release page and drag the app into Applications.
+2. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security**, choose **Open Anyway**, and confirm. See [Apple's instructions](https://support.apple.com/en-us/102445).
+3. If the approval option is unavailable, confirm the downloaded DMG's SHA-256 matches the entry in `SHA256SUMS.txt` attached to the release. Run `shasum -a 256 ~/Downloads/ChatJS-mac.dmg` (use the actual file path). For a trusted copy of ChatJS, remove the quarantine attribute from the installed app and try opening it again.
+
+   ```sh
+   xattr -d com.apple.quarantine /Applications/ChatJS.app
+   ```
+
+   For Board, use `/Applications/Board.app`. For your own app, use its installed app name. This overrides Gatekeeper's quarantine check for that app.
+
+You can launch the app normally after macOS accepts it. Automatic updates remain unavailable without Developer ID signing.
 
 ### Windows
 
