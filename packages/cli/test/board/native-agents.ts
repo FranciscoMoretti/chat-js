@@ -205,12 +205,11 @@ const verifyDirectMessages = async (
       .getByText(delayedText, { exact: true })
   ).toBeVisible();
   await developer.click();
-  await expect(
-    page.getByText("Private direct message", { exact: true })
-  ).toBeVisible();
-  await expect(
-    page.getByTestId("channel-composer").getByRole("textbox")
-  ).toBeEditable();
+  await expect(composer.getByRole("textbox")).toHaveAttribute(
+    "placeholder",
+    "Message Developer…"
+  );
+  await expect(composer.getByRole("textbox")).toBeEditable();
   const sent = await page.request.post("/api/workspace/board/messages", {
     headers,
     data: {
