@@ -25,8 +25,10 @@ A channel can handle these steps directly when you run an agent without a web ap
 | Starter | Session scope | Visible results |
 | --- | --- | --- |
 | [Chat](/core/conversations) | One session per branch | The selected branch’s messages and streaming answer |
-| [Board](/core/board-tasks#when-the-agent-replies) | Team workspace: one session per active thread, or one per named agent and thread. Personal workspace: one per member and thread. | Published posts and replies, even when the agent runs silently in the background |
+| [Board](/core/board-tasks#when-the-agent-replies) | Team workspace: one session per active thread. Personal workspace: one per member and thread. | Published posts and replies, even when the agent runs silently in the background |
 | [Agent only](/core/channels) | The configured channel or client identifies a conversation | Replies delivered by that channel or client |
+
+The optional [Multi-Agent plugin](/plugins/multi-agent) adds separate sessions per named agent and thread in Board's team workspace.
 
 ## Build another interface
 

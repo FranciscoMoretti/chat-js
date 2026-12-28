@@ -3,7 +3,7 @@ title: Architecture
 description: "Learn how ChatJS combines an EVE agent, optional web UI, messaging channels and hosting, and decide where to add a new capability."
 ---
 
-Every ChatJS project starts with **one EVE worker**. Board can use that worker for several named agent profiles, each with its own model, instructions and session history. You can run it on its own, connect it to messaging services, or give it a web application. The CLI assembles the selected source files in your project. You own the result.
+Every ChatJS project starts with **one EVE worker**. You can run it on its own, connect it to messaging services, or give it a web application. The CLI assembles the selected source files in your project. You own the result.
 
 ## How a request reaches the agent
 
@@ -20,6 +20,8 @@ flowchart TD
 ```
 
 Your application server can check access and send requests through the [EVE HTTP channel](/reference/file-conventions#eve-worker). The app decides which session to use and what the user sees.
+
+For example, Board's optional [Multi-Agent plugin](/plugins/multi-agent) uses separate sessions of that worker for named agent profiles.
 
 Messaging services can reach the same worker independently. Each [channel](/core/channels) handles replies to its own conversations. Adding a channel does not broadcast the agent’s other replies to that service.
 
