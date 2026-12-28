@@ -5,6 +5,7 @@ import { z } from "zod";
 import { model, title } from "./model";
 import { withBoard } from "./runtime";
 import type { InstalledBoard } from "./runtime";
+import { loadWithNetworkRetry } from "../../../../apps/site/tests/board-journey.mts";
 
 const selfHosted = process.argv.includes("--postgres");
 const installExisting = process.argv.includes("--install-existing");
@@ -85,21 +86,20 @@ const verifyDirectMessages = async (
 ) => {
   const headers = { ...apiEncoding, origin: url, "x-chatjs-board": "1" };
   await page.goto("about:blank");
-  await page.goto("/board?workspace=legacy");
   const sidebar = page.getByRole("group", { name: "Agents", exact: true });
   const developer = sidebar.getByRole("button", {
     name: "Developer",
     exact: true,
   });
-  try {
-    await expect(developer).toBeVisible({ timeout: 30_000 });
-  } catch (error) {
-    console.error(
-      "Native Board page:",
-      await page.locator("body").ariaSnapshot()
-    );
-    throw error;
-  }
+  await loadWithNetworkRetry(
+    page,
+    async () => {
+      await page.goto("/board?workspace=legacy");
+    },
+    async () => {
+      await expect(developer).toBeVisible({ timeout: 30_000 });
+    }
+  );
   const memberSchema = z.array(
     z.object({ name: z.string(), direct: z.string().optional() })
   );
