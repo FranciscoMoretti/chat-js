@@ -239,7 +239,7 @@ jobs:
           These builds are ad-hoc signed and have no Apple Developer ID or notarization.
           If macOS blocks the first launch, follow Apple's [Open Anyway instructions](https://support.apple.com/en-us/102445).
 
-          If that option is unavailable, run `shasum -a 256 ~/Downloads/APP_NAME-mac.dmg` and compare it with the SHA-256 on this release. For a verified copy, remove the quarantine attribute from the app you just installed:
+          If that option is unavailable, run `shasum -a 256 ~/Downloads/APP_NAME-mac.dmg` and compare it with the matching entry in `SHA256SUMS.txt` attached to this release. For a verified copy, remove the quarantine attribute from the app you just installed:
 
           ```sh
           xattr -d com.apple.quarantine /Applications/APP_NAME.app
@@ -263,9 +263,13 @@ jobs:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         shell: bash
         run: |
-          mapfile -t files < <(find /tmp/electron-release-assets -type f)
+          mapfile -t files < <(find /tmp/electron-release-assets -type f | sort)
           if [ "${#files[@]}" -eq 0 ]; then
             echo "No release assets found."
             exit 1
           fi
-          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+          checksums=/tmp/SHA256SUMS.txt
+          for file in "${files[@]}"; do
+            (cd "$(dirname "$file")" && sha256sum "$(basename "$file")")
+          done > "$checksums"
+          gh release upload "$RELEASE_TAG" "${files[@]}" "$checksums" --clobber

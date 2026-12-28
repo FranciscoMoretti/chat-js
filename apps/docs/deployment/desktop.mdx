@@ -76,7 +76,7 @@ Produces `.dmg` and `.zip` artifacts.
 
 1. Download the DMG from your trusted release page and drag the app into Applications.
 2. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security**, choose **Open Anyway**, and confirm. See [Apple's instructions](https://support.apple.com/en-us/102445).
-3. If the approval option is unavailable, confirm the downloaded DMG's SHA-256 matches the digest on its release page with `shasum -a 256 ~/Downloads/ChatJS-mac.dmg` (use the actual file path). For a trusted copy of ChatJS, remove the quarantine attribute from the installed app and try opening it again.
+3. If the approval option is unavailable, confirm the downloaded DMG's SHA-256 matches the entry in `SHA256SUMS.txt` attached to the release. Run `shasum -a 256 ~/Downloads/ChatJS-mac.dmg` (use the actual file path). For a trusted copy of ChatJS, remove the quarantine attribute from the installed app and try opening it again.
 
    ```sh
    xattr -d com.apple.quarantine /Applications/ChatJS.app
