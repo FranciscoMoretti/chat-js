@@ -1212,9 +1212,9 @@ test("Portable presets replace only their own items and remain editable", async 
   ).not.toBeChecked();
   await page.getByRole("tab", { name: "Setup", exact: true }).click();
   await page.getByRole("button", { name: "Requirements" }).click();
-  await expect(
-    page.getByRole("group", { name: "Integration setup" })
-  ).toHaveCount(0);
+  const setup = page.getByRole("group", { name: "Integration setup" });
+  await expect(setup).toContainText("chatjs/eve-setup.md");
+  await expect(setup.getByRole("listitem")).toHaveCount(0);
 });
 
 test("Custom Agent categories stay distinct from workspace sections and inherited keys", async ({

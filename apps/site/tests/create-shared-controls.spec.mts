@@ -12,6 +12,7 @@ const installation = {
     "credits",
     "model-preferences",
     "attachment-uploads",
+    "research-reports",
   ],
   tools: ["deep-research", "attach-workspace-file"],
   storage: { source: "vercel-blob" },
