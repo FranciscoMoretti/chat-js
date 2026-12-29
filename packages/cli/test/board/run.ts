@@ -108,10 +108,10 @@ try {
           }
         );
         expect(displayedIcon).toBe(await appIcon.text());
-        await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
-          "content",
-          board.url
-        );
+        const shareUrl = await page
+          .locator('meta[property="og:url"]')
+          .getAttribute("content");
+        expect(URL.parse(shareUrl ?? "")?.origin).toBe(board.url);
         const me = `${board.url}/api/workspace/board/me`;
         const headers = { "x-chatjs-board": "1" };
         const memberResponse = await member.request.get(me, { headers });

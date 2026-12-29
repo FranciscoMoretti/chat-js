@@ -37,6 +37,25 @@ export const getBaseUrl = (): string => {
 
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
+/** Keep share links on the deployed app even when the scaffold has a local URL. */
+export const getMetadataBaseUrl = (configuredUrl: string): string => {
+  const env = originEnv.parse(process.env);
+  if (isNonEmptyString(env.APP_URL)) {
+    return env.APP_URL;
+  }
+  if (env.VERCEL_ENV === "preview") {
+    return getBaseUrl();
+  }
+  const host = new URL(configuredUrl).hostname;
+  if (host !== "your-domain.com" && !loopbackHosts.has(host)) {
+    return configuredUrl;
+  }
+  const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return env.VERCEL_ENV === "production" && isNonEmptyString(productionHost)
+    ? `https://${productionHost}`
+    : getBaseUrl();
+};
+
 export const getAuthBaseUrl = (configuredUrl: string): string => {
   const env = originEnv.parse(process.env);
   if (isNonEmptyString(env.APP_URL)) {
