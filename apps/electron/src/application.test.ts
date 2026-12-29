@@ -44,7 +44,7 @@ const launch = async (argv: string[] = [], restore = false) => {
     getAppPath: () => import.meta.dir,
     requestSingleInstanceLock: () => true,
     setAsDefaultProtocolClient: () => true,
-    setName: () => {},
+    setName: mock(() => {}),
     whenReady: async () => {},
   });
   const frame = { origin: appUrl, url: appUrl };
@@ -102,6 +102,7 @@ const launch = async (argv: string[] = [], restore = false) => {
   type Invoke = (event: unknown, options?: unknown) => unknown;
   const handlers = new Map<string, Invoke>();
   const openExternal = mock(async (_url: string) => {});
+  const setToolTip = mock(() => {});
   const electron = {
     app,
     // oxlint-disable-next-line eslint/prefer-arrow-callback -- Electron calls the mock with new.
@@ -118,7 +119,7 @@ const launch = async (argv: string[] = [], restore = false) => {
     shell: { openExternal },
     // oxlint-disable-next-line eslint/prefer-arrow-callback -- Electron calls the mock with new.
     Tray: mock(function Tray() {
-      return { on() {}, setContextMenu() {}, setToolTip() {} };
+      return { on() {}, setContextMenu() {}, setToolTip };
     }),
   };
   const abort = new AbortController();
@@ -174,6 +175,8 @@ const launch = async (argv: string[] = [], restore = false) => {
   return {
     abort,
     app,
+    browserWindow: electron.BrowserWindow,
+    setToolTip,
     authClient,
     contents,
     cookies,
@@ -187,6 +190,21 @@ const launch = async (argv: string[] = [], restore = false) => {
     win,
   };
 };
+
+test("the app, initial window and tray use the product name after startup", async () => {
+  const { app, browserWindow, setToolTip } = await launch();
+  expect(app.setName).toHaveBeenCalledWith("Test Chat");
+  expect(app.setName.mock.invocationCallOrder[0]).toBeLessThan(
+    browserWindow.mock.invocationCallOrder[0]
+  );
+  expect(browserWindow).toHaveBeenCalledWith(
+    expect.objectContaining({
+      title: "Test Chat",
+      icon: path.join(import.meta.dir, "build", "icon.png"),
+    })
+  );
+  expect(setToolTip).toHaveBeenCalledWith("Test Chat");
+});
 
 test("main-frame navigation and redirects stay on the configured app origin", async () => {
   const { contents } = await launch();

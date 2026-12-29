@@ -42,7 +42,7 @@ export const application = defineApplication((z) => ({
       choices: {
         managed: {
           label: "Vercel-managed",
-          databaseNote: "PostgreSQL is required for ChatJS accounts.",
+          databaseNote: "PostgreSQL is required for user accounts.",
           caption: "Team Board",
           description:
             "Vercel stores Board conversations and tasks and runs scheduled work.",
@@ -50,7 +50,7 @@ export const application = defineApplication((z) => ({
         postgres: {
           label: "Bring your own Postgres",
           databaseNote:
-            "Chat and Board share one PostgreSQL database by default. Each personal workspace uses a separate schema. Set BOARD_DATABASE_URL only if you want a separate Board database.",
+            "Board uses DATABASE_URL for app data and workspace storage by default. Each personal workspace uses a separate schema. Set BOARD_DATABASE_URL to store workspaces in a separate database.",
           caption: "Your database",
           description: "On Vercel, Queues handles Board schedules and retries.",
         },

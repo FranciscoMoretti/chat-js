@@ -7,7 +7,14 @@ Add the [Electron companion](/plugins/desktop) with `bunx chat-js@beta add --ele
 
 ## Reference desktop downloads
 
-Find Chat and Board desktop installers in the [ChatJS GitHub releases](https://github.com/FranciscoMoretti/chat-js/releases). The macOS packages support Apple Silicon and Intel. Windows and Linux packages support x64.
+Open the latest [Chat Desktop release](https://github.com/FranciscoMoretti/chat-js/releases?q=%22Chat+Desktop%22) or [Board Desktop release](https://github.com/FranciscoMoretti/chat-js/releases?q=%22Board+Desktop%22) and choose your platform. The macOS packages support Apple Silicon and Intel. Windows and Linux packages support x64.
+
+| App | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| Chat | `Chat-mac.dmg` | `Chat-windows.exe` | `Chat-linux.deb` or `Chat-linux.rpm` |
+| Board | `Board-mac.dmg` | `Board-windows.exe` | `Board-linux.deb` or `Board-linux.rpm` |
+
+If you're upgrading from `ChatJS.app` on macOS, quit it before opening `Chat.app`. Chat reuses your local profile. Once you’ve checked that Chat opens, you can remove the old app.
 
 The downloads connect to the public [Chat](https://chat.chatjs.dev) and [Board](https://board.chatjs.dev) demos. For your own deployment, package a companion with its app identity, protocol and HTTPS origin using the steps below.
 

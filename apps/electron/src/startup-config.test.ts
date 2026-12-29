@@ -56,8 +56,6 @@ const runStartup = ({
   encryption = true,
   backend = "unknown",
   platform = "darwin",
-  profileName,
-  customUserData,
 }: Readonly<{
   isPackaged: boolean;
   nodeEnv?: string;
@@ -65,34 +63,13 @@ const runStartup = ({
   encryption?: boolean;
   backend?: string;
   platform?: string;
-  profileName?: string;
-  customUserData?: string;
 }>) => {
-  const appData = path.resolve("fixture-app-data");
-  let userData = customUserData ?? path.join(appData, branding.appName);
-  const mkdirSync = mock(() => {});
-  const setPath = mock((_key: string, value: string) => {
-    userData = value;
-  });
-  const app = {
-    commandLine: {
-      hasSwitch: (name: string) =>
-        name === "user-data-dir" && customUserData !== undefined,
-    },
-    isPackaged,
-    getPath: (key: string) => (key === "appData" ? appData : userData),
-    setPath,
-  };
   const stored = new Map<string, unknown>();
   const protectedStorage = {
     getItem: mock((key: string) => stored.get(key) ?? null),
     setItem: mock((key: string, value: unknown) => stored.set(key, value)),
   };
-  let storagePath: string | undefined;
-  const storage = mock(() => {
-    storagePath = userData;
-    return protectedStorage;
-  });
+  const storage = mock(() => protectedStorage);
   const safeStorage = {
     isEncryptionAvailable: mock(() => encryption),
     getSelectedStorageBackend: mock(() => backend),
@@ -113,13 +90,13 @@ const runStartup = ({
   );
   const modules = new Map<string, unknown>([
     ["node:crypto", { createHash }],
-    ["../branding.json", { ...branding, profileName }],
-    ["node:fs", { mkdirSync }],
+    ["../branding.json", branding],
+    ["node:fs", { mkdirSync: () => {} }],
     ["node:path", path],
     ["better-auth/client", { createAuthClient }],
     ["@better-auth/electron/client", { electronClient }],
     ["@better-auth/electron/storage", { storage }],
-    ["electron", { app, safeStorage }],
+    ["electron", { app: { isPackaged }, safeStorage }],
   ]);
 
   const missing = (_signedIn?: boolean): boolean => {
@@ -149,31 +126,8 @@ const runStartup = ({
     storage,
     safeStorage,
     runtime,
-    appData,
-    mkdirSync,
-    setPath,
-    storagePath,
   };
 };
-
-test("renamed packaged app reuses its configured profile before auth storage opens", () => {
-  const result = runStartup({ isPackaged: true, profileName: "ChatJS" });
-  const legacy = path.join(result.appData, "ChatJS");
-  expect(result.mkdirSync).toHaveBeenCalledWith(legacy, { recursive: true });
-  expect(result.setPath).toHaveBeenCalledWith("userData", legacy);
-  expect(result.storagePath).toBe(legacy);
-});
-
-test("a configured profile leaves an explicit user-data directory alone", () => {
-  const customUserData = path.resolve("isolated-profile");
-  const result = runStartup({
-    isPackaged: true,
-    profileName: "ChatJS",
-    customUserData,
-  });
-  expect(result.setPath).not.toHaveBeenCalled();
-  expect(result.storagePath).toBe(customUserData);
-});
 
 test.each([
   {

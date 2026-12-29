@@ -14,7 +14,9 @@ The release flow is:
 4. The npm release workflow publishes the public packages versioned by Changesets. Its Changesets publish command excludes the `chat-js` CLI during beta
 5. The desktop artifact workflow reads the new `apps/electron/package.json` version, builds macOS, Windows, and Linux artifacts, and publishes them to GitHub Releases under the package-scoped tag `@chat-js/electron@<version>`
 
-This workflow publishes downloadable installers. Its package-scoped tags are skipped by the default updater's [SemVer release filter](https://github.com/electron/update.electronjs.org/blob/main/src/updates.ts), so these releases do not provide automatic updates through `update.electronjs.org`. For your own app, use compatible tags such as `v1.2.3` and the platform requirements in [Desktop Distribution](https://www.chatjs.dev/docs/deployment/desktop).
+The Chat release is titled **Chat Desktop**. To publish **Board Desktop**, run the desktop workflow on `main` with `application=board`, `board_origin=https://board.chatjs.dev` and `publish_public_board=true`. This creates the prerelease `board-desktop-v<version>`. Keep the product names in the release titles so the product-specific searches in `apps/docs/deployment/desktop.mdx` keep working. Verify that the public files match `SHA256SUMS.txt` and the mounted volume, bundle and icon belong to the selected app.
+
+The workflow publishes downloadable installers. Its package-scoped tags are skipped by the default updater's [SemVer release filter](https://github.com/electron/update.electronjs.org/blob/main/src/updates.ts), so these releases do not provide automatic updates through `update.electronjs.org`. For your own app, use compatible tags such as `v1.2.3` and the platform requirements in [Desktop Distribution](https://www.chatjs.dev/docs/deployment/desktop).
 
 That keeps versioning, changelogs, and release triggering consistent for packages managed by Changesets. The publish destinations are:
 

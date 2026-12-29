@@ -9,18 +9,27 @@ const ELECTRON_AUTH_COOKIE_PREFIX = branding.auth.cookiePrefix;
 
 const APP_NAME = branding.appName;
 
-// Preserve an explicitly configured profile across display-name changes before
-// the auth client or Electron's single-instance lock reads userData.
-if (
-  app.isPackaged &&
-  "profileName" in branding &&
-  typeof branding.profileName === "string" &&
-  !app.commandLine.hasSwitch("user-data-dir")
-) {
+// Run synchronously before loading the auth client or acquiring the app lock.
+export const initializeDesktopProfile = (): void => {
+  if (
+    !app.isPackaged ||
+    !("profileName" in branding) ||
+    typeof branding.profileName !== "string"
+  ) {
+    return;
+  }
+  // Electron takes the macOS Keychain and Linux keyring lookup names from
+  // the app name before ready. The UI restores APP_NAME as soon as it is ready.
+  if (process.platform === "darwin" || process.platform === "linux") {
+    app.setName(branding.profileName);
+  }
+  if (app.commandLine.hasSwitch("user-data-dir")) {
+    return;
+  }
   const profilePath = path.join(app.getPath("appData"), branding.profileName);
   mkdirSync(profilePath, { recursive: true });
   app.setPath("userData", profilePath);
-}
+};
 
 const APP_SCHEME = branding.appPrefix;
 

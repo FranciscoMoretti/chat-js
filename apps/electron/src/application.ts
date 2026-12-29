@@ -687,6 +687,8 @@ const openDeepLink = async (value: string): Promise<void> => {
 const createWindow = (): BrowserWindow => {
   const win = new BrowserWindow({
     ...WINDOW_DEFAULTS,
+    title: APP_NAME,
+    icon: getAppAssetPath("build", "icon.png"),
     ...(process.platform === "darwin" || process.platform === "win32"
       ? { titleBarStyle: "default" as const }
       : { titleBarOverlay: true, titleBarStyle: "hidden" as const }),

@@ -579,7 +579,7 @@ test("Board Setup shares and exports the chosen backend", async ({
 
   await postgres.check();
   await expect(page.getByTestId("setup-scroll")).toContainText(
-    "Chat and Board share one PostgreSQL database by default."
+    "Board uses DATABASE_URL for app data and workspace storage by default."
   );
   await expect(page).toHaveURL(/[?&]app=agent1_/u);
   await expect(
@@ -671,7 +671,7 @@ test("Board Setup shares and exports the chosen backend", async ({
     checklist.getByRole("heading", { name: "File storage" })
   ).toBeVisible();
   await expect(checklist).toContainText(
-    "Set BOARD_DATABASE_URL only if you want a separate Board database."
+    "Set BOARD_DATABASE_URL to store workspaces in a separate database."
   );
   await expect(checklist).toContainText("Cloudflare R2");
   await expect(checklist).toContainText("R2_ACCOUNT_ID");
