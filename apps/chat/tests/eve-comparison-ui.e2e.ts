@@ -149,24 +149,18 @@ test("new-chat recovery survives an ambiguous reply and reload without a new ope
     .getByLabel("Message", { exact: true })
     .fill("Keep this exact request");
   await page.getByRole("button", { exact: true, name: "Send" }).click();
-  await expect(
-    page.getByRole("button", { name: "Retry creation" })
-  ).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
   expect(submissions).toHaveLength(1);
   await page.reload();
-  await expect(
-    page.getByRole("button", { name: "Retry creation" })
-  ).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
   await page.screenshot({
     animations: "disabled",
     path: testInfo.outputPath("new-chat-recovery.png"),
   });
-  await page.getByRole("button", { name: "Retry creation" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await expect.poll(() => submissions.length).toBe(2);
   expect(submissions[1]).toEqual(submissions[0]);
-  await expect(
-    page.getByRole("button", { name: "Retry creation" })
-  ).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
 });
 
 test("refresh during a duplicate-model submission recovers the same operation and edit count", async ({
@@ -221,7 +215,7 @@ test("refresh during a duplicate-model submission recovers the same operation an
   } finally {
     reloaded.resolve(true);
   }
-  await page.getByRole("button", { name: "Retry creation" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   const firstGroup = await admitted.promise;
   const recoveredGroup = await recovered.promise;
   expect(firstGroup.candidates).toHaveLength(2);

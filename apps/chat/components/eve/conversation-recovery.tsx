@@ -11,6 +11,7 @@ import React, { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createClientSnapshot } from "@/components/client-snapshot";
 
 import { Button } from "@/components/ui/button";
+import { creationRetryMessage } from "@/lib/conversations/create-conversation";
 import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import { eveMessageTitle } from "@/lib/eve/message-input";
 import {
@@ -32,15 +33,30 @@ const recoveryStatus = (
 ): string => {
   if (rejected) {
     return canClear
-      ? "The original request was rejected. Clear the saved request before sending again."
-      : `The original request was rejected. You can continue with the saved message outside this ${label}.`;
+      ? "Clear the saved message to edit it and try again."
+      : `This ${label} is unavailable. You can still send your message in a new chat.`;
   }
   if (!loaded) {
-    return "Checking the saved request…";
+    return "Looking for your message…";
   }
   return pending
-    ? "Conversation creation is unconfirmed. Retry the saved request to recover it."
-    : "This browser does not have the original request. Return to the tab where you sent it, or check again if creation is still running.";
+    ? creationRetryMessage()
+    : "Open the tab where you sent your message, or check again in a moment.";
+};
+
+const recoveryNotice = (
+  busy: boolean,
+  failure: string,
+  status: string
+): ReactJSX.Element => {
+  if (busy) {
+    return <output className="block">Checking your chat…</output>;
+  }
+  return failure ? (
+    <p role="alert">{failure}</p>
+  ) : (
+    <output className="block">{status}</output>
+  );
 };
 
 const matchesSavedRequest = (
@@ -133,7 +149,7 @@ export const ConversationRecovery = ({
             return {
               ...current,
               loaded: true,
-              failure: "The saved request could not be restored.",
+              failure: "We couldn’t load your saved message.",
             };
           }
         }
@@ -198,12 +214,9 @@ export const ConversationRecovery = ({
             context !== undefined
           ) {
             setRejected(true);
+            return;
           }
-          setFailure(
-            error instanceof Error
-              ? error.message
-              : "Unable to recover. Try again."
-          );
+          setFailure(creationRetryMessage(error));
         }
       },
       () => {
@@ -224,9 +237,9 @@ export const ConversationRecovery = ({
         pending.operationId
       );
       globalThis.location.assign("/");
-    } catch (error) {
+    } catch {
       setFailure(
-        error instanceof Error ? error.message : "Unable to restore the draft."
+        "We couldn’t move your message. Check your draft in New Chat."
       );
     }
   };
@@ -240,6 +253,8 @@ export const ConversationRecovery = ({
     return <p className="text-muted-foreground text-sm">{emptyMessage}</p>;
   }
 
+  const notice =
+    failure || (rejected && !onClearRejected ? "" : initialFailure);
   const status = recoveryStatus(
     loaded,
     pending !== undefined,
@@ -255,12 +270,9 @@ export const ConversationRecovery = ({
       <p className="break-words whitespace-pre-wrap">
         {pending ? eveMessageTitle(pending.message) : firstMessage}
       </p>
-      <output className="block">{status}</output>
-      {(failure || initialFailure) && (
-        <p role="alert">{failure || initialFailure}</p>
-      )}
+      {recoveryNotice(busy, notice, status)}
       {rejected && onClearRejected && (
-        <Button onClick={onClearRejected}>Clear rejected request</Button>
+        <Button onClick={onClearRejected}>Clear saved message</Button>
       )}
       {rejected && !onClearRejected && context !== undefined ? (
         <Button onClick={continueWithoutContext}>
@@ -278,7 +290,7 @@ export const ConversationRecovery = ({
             });
           }}
         >
-          {busy ? "Recovering…" : "Retry creation"}
+          {busy ? "Trying again…" : "Try again"}
         </Button>
       ) : null}
       {!pending && (

@@ -1,5 +1,6 @@
 import type { z } from "zod";
 
+import { admissionErrorDetails } from "./admission-diagnostics";
 import { canStartPaidTurn } from "@/lib/eve/spending-admission";
 import { assertEveFilesOwned } from "@/lib/db/eve-files";
 import { getEveCreation } from "@/lib/db/eve-creation";
@@ -35,6 +36,7 @@ export const createEveConversationOperation = async (
   let preparedMessage:
     | Awaited<ReturnType<typeof prepareEveMessage>>
     | undefined;
+  let checkingSpending = false;
   try {
     const existing = await getEveCreation(ownerId, input.operationId);
     if (existing?.state === "deleting" || existing?.state === "deleted") {
@@ -47,7 +49,7 @@ export const createEveConversationOperation = async (
         { status: 404 }
       );
     }
-    if (!(existing !== undefined)) {
+    if (existing === undefined) {
       try {
         await loadEveModelDefinition(input.modelId);
         await assertEveFilesOwned(ownerId, eveMessageFileKeys(input.message));
@@ -61,6 +63,7 @@ export const createEveConversationOperation = async (
           { status: 400 }
         );
       }
+      checkingSpending = true;
       if (!(await canStartPaidTurn(ownerId))) {
         return Response.json(
           { error: "Insufficient credits" },
@@ -74,7 +77,10 @@ export const createEveConversationOperation = async (
     }
     logger.error(
       {
-        errorType: error instanceof Error ? error.name : "unknown",
+        ...admissionErrorDetails(
+          error,
+          checkingSpending ? "reconcile" : "lookup"
+        ),
         operationId: input.operationId,
       },
       "Conversation admission failed"
@@ -87,8 +93,8 @@ export const createEveConversationOperation = async (
     }
     return Response.json(
       {
-        error:
-          "Usage reconciliation is unavailable. Try again before starting a new conversation.",
+        ...(checkingSpending && { code: "spending_check_unavailable" }),
+        error: "We couldn’t start this chat. Please try again.",
       },
       { status: 503 }
     );

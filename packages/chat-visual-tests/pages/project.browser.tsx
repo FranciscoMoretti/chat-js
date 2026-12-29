@@ -157,7 +157,7 @@ test("project restores its pending payload using a storage-only scope", async ()
   await renderRoute(project, request);
   await expect.element(page.getByText("Keep this launch plan")).toBeVisible();
   await expect
-    .element(page.getByRole("button", { name: "Retry creation" }))
+    .element(page.getByRole("button", { name: "Try again" }))
     .toBeVisible();
 });
 

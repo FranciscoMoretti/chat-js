@@ -543,10 +543,17 @@ test("signed-in creation retry saves the follow-up even if the destination draft
   await page.getByRole("button", { name: "Send", exact: true }).click();
   const followUp = "Can you also check last month?";
   await composer.fill(followUp);
-  startup.resolve(Response.json({ error: "Try again" }, { status: 502 }));
-  await page
-    .getByRole("button", { name: "Retry creation", exact: true })
-    .click();
+  const detail =
+    "Usage reconciliation is unavailable. Try again before starting a new conversation.";
+  startup.resolve(Response.json({ error: detail }, { status: 503 }));
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent(
+      "We couldn’t confirm your message was sent. It’s saved in this tab."
+    );
+  await expect.element(page.getByText(detail)).not.toBeInTheDocument();
+  await page.screenshot({ path: "__screenshots__/new-chat-retry.png" });
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect.element(composer).toHaveValue(followUp);
   await expect
     .element(page.getByRole("button", { name: "Send", exact: true }))

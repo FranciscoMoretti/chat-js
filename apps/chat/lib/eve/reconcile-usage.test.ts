@@ -149,11 +149,15 @@ it("stops scheduling on failure and waits for in-flight billing reads", async ()
 it("rejects uncertain ownership bindings before reading any stream", async () => {
   mocks.bindings.mockResolvedValue([
     { sessionId: "owned", state: "bound" },
-    { sessionId: null, state: "uncertain" },
+    { id: "old-branch", sessionId: null, state: "uncertain" },
   ]);
-  await expect(reconcileEveOwnerUsage("owner")).rejects.toThrow(
-    "Resolve uncertain session creation"
-  );
+  await expect(reconcileEveOwnerUsage("owner")).rejects.toMatchObject({
+    context: {
+      stage: "unresolved_binding",
+      branchId: "old-branch",
+      state: "uncertain",
+    },
+  });
   expect(mocks.read).not.toHaveBeenCalled();
   expect(mocks.positions).not.toHaveBeenCalled();
 });
@@ -486,4 +490,32 @@ it("keeps new work fenced if deletion usage cannot be settled", async () => {
   );
   expect(mocks.positions).not.toHaveBeenCalled();
   expect(mocks.read).not.toHaveBeenCalled();
+});
+
+it("attributes a failed managed sweep to the failing read after the others drain", async () => {
+  mocks.env.VERCEL = "1";
+  mocks.managed.mockImplementationOnce(async (_owner, reconcile) => {
+    await reconcile(true, new Set());
+  });
+  mocks.bindings.mockResolvedValue([
+    { id: "first", sessionId: "broken", state: "bound", usageStreamIndex: 17 },
+    {
+      id: "second",
+      sessionId: "healthy",
+      state: "bound",
+      usageStreamIndex: 20,
+    },
+  ]);
+  mocks.cursor.mockResolvedValueOnce(17).mockResolvedValueOnce(20);
+  mocks.read
+    .mockRejectedValueOnce(new Error("lost stream"))
+    .mockResolvedValueOnce(undefined);
+  await expect(reconcileEveOwnerUsage("owner")).rejects.toMatchObject({
+    context: {
+      stage: "usage_stream",
+      branchId: "first",
+      sessionId: "broken",
+      cursor: 17,
+    },
+  });
 });

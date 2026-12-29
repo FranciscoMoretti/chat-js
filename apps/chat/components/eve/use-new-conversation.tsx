@@ -25,6 +25,7 @@ import { useTurnModels } from "./use-turn-models";
 
 import { ThinkingMessage } from "@/components/thinking-message";
 import type { UiToolName } from "@/lib/ai/types";
+import { creationRetryMessage } from "@/lib/conversations/create-conversation";
 import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import { draftMessage, restoreDraft } from "@/lib/eve/draft";
 import {
@@ -226,15 +227,17 @@ export const useNewConversation = ({
             } catch {
               setCleanupRejected(true);
               setFailure(
-                "The rejected request could not be cleared. Keep this tab for recovery."
+                "We couldn’t clear your message. Keep this tab open and try again."
               );
               return;
             }
           }
+          if (store.getSnapshot().operation) {
+            setFailure(creationRetryMessage(error));
+            return;
+          }
           setFailure(
-            error instanceof Error
-              ? error.message
-              : "Unable to start. Retain this operation before retrying."
+            error instanceof Error ? error.message : "Please try again."
           );
         }
       },
@@ -254,7 +257,7 @@ export const useNewConversation = ({
       setFailure("");
     } catch {
       setFailure(
-        "The rejected request could not be cleared. Keep this tab for recovery."
+        "We couldn’t clear your message. Keep this tab open and try again."
       );
     }
   };

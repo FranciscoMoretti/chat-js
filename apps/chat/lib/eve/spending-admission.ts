@@ -1,3 +1,4 @@
+import { AdmissionError } from "./admission-diagnostics";
 import { billing } from "@/integrations/billing";
 import { reconcileEveOwnerUsage } from "./reconcile-usage";
 
@@ -7,5 +8,9 @@ export const canStartPaidTurn = async (
   sessionId?: string
 ): Promise<boolean> => {
   await reconcileEveOwnerUsage(ownerId, sessionId);
-  return await billing.canSpend(ownerId);
+  try {
+    return await billing.canSpend(ownerId);
+  } catch (error) {
+    throw new AdmissionError({ stage: "balance" }, error);
+  }
 };
