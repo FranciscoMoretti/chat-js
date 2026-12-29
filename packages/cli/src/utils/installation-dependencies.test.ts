@@ -402,17 +402,33 @@ test("preserves an exact dependency when the installer adds a save prefix", asyn
       JSON.stringify({ dependencies: { eve: "1.6.0", other: "1.0.0" } })
     );
     const finish = await prepareDependencyUpdate(cwd, {
-      items: [],
+      items: [
+        {
+          name: "desktop",
+          type: "registry:item",
+          dependencies: ["@better-auth/electron@1.7.32"],
+        },
+      ],
       providerChanges: [],
       replacements: [],
     });
     await writeFile(
       manifest,
-      JSON.stringify({ dependencies: { eve: "^1.6.0", other: "^2.0.0" } })
+      JSON.stringify({
+        dependencies: {
+          eve: "^1.6.0",
+          other: "^2.0.0",
+          "@better-auth/electron": "^1.7.32",
+        },
+      })
     );
     await finish();
     expect(JSON.parse(await readFile(manifest, "utf-8"))).toEqual({
-      dependencies: { eve: "1.6.0", other: "^2.0.0" },
+      dependencies: {
+        eve: "1.6.0",
+        other: "^2.0.0",
+        "@better-auth/electron": "1.7.32",
+      },
     });
   } finally {
     await rm(cwd, { force: true, recursive: true });

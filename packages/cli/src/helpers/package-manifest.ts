@@ -56,7 +56,8 @@ export const BETTER_AUTH_PACKAGES = [
   "better-auth",
 ] as const;
 
-const toExactVersion = (range: string): string => range.replace(/^[~^]/u, "");
+export const toExactVersion = (range: string): string =>
+  range.replace(/^[~^]/u, "");
 
 const resolveBetterAuthVersion = (
   packageJson: Readonly<{

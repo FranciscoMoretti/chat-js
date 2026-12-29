@@ -8,6 +8,7 @@ import { readPluginDescriptors } from "./installed-plugins";
 import {
   BETTER_AUTH_PACKAGES,
   parsePackageJson,
+  toExactVersion,
 } from "../helpers/package-manifest";
 import { requireTemplateDir } from "../helpers/template-directory";
 import { preflight } from "./preflight";
@@ -120,7 +121,10 @@ export const checkDesktopAuth = async (
         manifest.overrides,
       ]) {
         const pin = group?.[name];
-        if (pin !== undefined && pin !== version) {
+        if (
+          pin !== undefined &&
+          (typeof pin !== "string" || toExactVersion(pin) !== version)
+        ) {
           throw new Error(
             `Desktop requires ${name}@${version} in ${label}. Align Better Auth dependencies and overrides in the app and companion, reinstall both and rebuild Electron before retrying.`
           );

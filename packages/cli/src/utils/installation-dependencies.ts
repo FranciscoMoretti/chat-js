@@ -6,6 +6,7 @@ import path from "node:path";
 import type { planInstallation } from "./installation-plan";
 
 import { z } from "zod";
+import { BETTER_AUTH_PACKAGES } from "../helpers/package-manifest";
 import { preflight } from "./preflight";
 
 const exactVersion = /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/u;
@@ -218,7 +219,20 @@ export const prepareDependencyUpdate = async (
       delete receipt.items[`${kind}:${previous}`];
     }
   }
+  const pins = { ...before.dependencies };
   for (const item of plan.items) {
+    // Keep new Desktop packages aligned with existing scaffold pins, even
+    // when the installer saves a caret range for a newly added dependency.
+    for (const specifier of item.dependencies ?? []) {
+      const name = dependencyName(specifier);
+      const version = specifier.slice(name.length + 1);
+      if (
+        exactVersion.test(version) &&
+        BETTER_AUTH_PACKAGES.some((pkg) => pkg === name)
+      ) {
+        pins[name] = version;
+      }
+    }
     const descriptor = z
       .object({ id: z.string(), kind: z.string() })
       .safeParse(item.meta?.chatjs);
@@ -232,7 +246,7 @@ export const prepareDependencyUpdate = async (
   }
   return async (): Promise<void> => {
     const manifest = await readManifest(cwd);
-    preserveDependencyPins(before.dependencies, manifest.dependencies);
+    preserveDependencyPins(pins, manifest.dependencies);
     const required = new Set(Object.values(receipt.items).flat());
     for (const name of required) {
       const version =
