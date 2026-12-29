@@ -285,7 +285,7 @@ it("distinguishes a failed balance query and preserves the nested SQLSTATE", asy
 });
 
 vi.mock("../db/eve-creation-phase", () => ({
-  creationPhase: vi.fn().mockResolvedValue("preparing"),
+  creationPhase: () => "preparing",
 }));
 
 it("retains a retry identity when attachment preparation fails after reservation", async () => {
@@ -294,5 +294,6 @@ it("retains a retry identity when attachment preparation fails after reservation
   const response = await createEveConversationOperation("owner", input);
   expect(response.status).toBe(409);
   expect(await response.json()).not.toHaveProperty("creationRejected");
+  expect(mocks.creation).toHaveBeenCalledOnce();
   expect(mocks.reserve).not.toHaveBeenCalled();
 });
