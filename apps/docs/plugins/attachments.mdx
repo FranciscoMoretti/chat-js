@@ -50,12 +50,15 @@ Sign in and choose **Attach files** from the composer menu. On mobile, **Take ph
 
 ### Supported file types
 
-| Type   | Extensions              | Processing          |
-| ------ | ----------------------- | ------------------- |
-| Images | `.png`, `.jpg`, `.jpeg` | Model image input   |
-| PDFs   | `.pdf`                  | Document processing |
+| Type | Extensions | Processing |
+| --- | --- | --- |
+| Images | `.png`, `.jpg`, `.jpeg` | Model image input |
+| PDFs | `.pdf` | Document processing |
+| Workspace files | Markdown, source code, spreadsheets, archives and other formats | EVE stages the file in the sandbox |
 
 Choose a model that supports the attached file types. The composer blocks sending an image or PDF when the selected model does not support that input.
+
+For example, attach `notes.md` and ask the agent to summarize it. The agent uses its sandbox tools to read workspace files. What it can do with a file depends on the tools and software installed in the sandbox. Chat keeps the original filename and serves workspace files as downloads.
 
 ### Options
 
@@ -66,6 +69,7 @@ import type { AppConfig } from "@/lib/web-config";
 
 export default {
   attachments: {
+    allowWorkspaceFiles: true,
     maxBytes: 1024 * 1024,
     maxDimension: 2048,
     acceptedTypes: {
@@ -76,6 +80,8 @@ export default {
   },
 } satisfies AppConfig;
 ```
+
+New Chat projects enable `allowWorkspaceFiles`. Omit it or set it to `false` in an explicit attachment configuration to restrict uploads to `acceptedTypes`.
 
 `maxBytes` limits the uploaded size after compression. `maxDimension` limits image width and height when compressing JPEG or PNG files that exceed `maxBytes`. Images already within the byte limit are uploaded unchanged, even if their dimensions are larger.
 

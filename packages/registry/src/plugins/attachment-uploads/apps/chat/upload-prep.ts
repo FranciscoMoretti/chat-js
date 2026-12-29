@@ -1,5 +1,6 @@
 // Utilities for client-side file preparation prior to upload
 
+import { workspaceFile } from "./workspace-file";
 import { fileBatch } from "@/chatjs/plugins/attachment-uploads/file-batch";
 import imageCompression from "browser-image-compression";
 
@@ -78,6 +79,7 @@ export const processFilesForUpload = async (
   options: Readonly<{
     maxBytes: number;
     maxDimension: number;
+    allowWorkspaceFiles?: boolean;
     acceptedTypes: Readonly<Record<string, readonly string[]>>;
   }>,
   attachmentCount = 0
@@ -102,7 +104,11 @@ export const processFilesForUpload = async (
 
   for (const file of files) {
     if (!Object.hasOwn(options.acceptedTypes, file.type)) {
-      unsupportedFiles.push(file);
+      if (options.allowWorkspaceFiles === true) {
+        prepared.push(workspaceFile(file));
+      } else {
+        unsupportedFiles.push(file);
+      }
     } else if (file.type.startsWith("image/")) {
       // oxlint-disable-next-line no-await-in-loop -- Compress one image at a time to bound browser worker and memory use.
       const maybeCompressed = await compressImageIfNeeded(file, options);
@@ -120,7 +126,7 @@ export const processFilesForUpload = async (
     unsupportedFiles,
     error:
       batch.rejected.length > 0 || unsupportedFiles.length > 0
-        ? "Some files could not be attached. Use images or PDFs within the upload size limit."
+        ? "Some files could not be attached. Check the file type and size."
         : undefined,
   };
 };

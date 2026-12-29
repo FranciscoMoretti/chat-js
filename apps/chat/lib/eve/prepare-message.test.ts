@@ -7,7 +7,10 @@ vi.mock("../file-storage", () => ({ downloadFile: mocks.download }));
 vi.mock("../url", () => ({ getBaseUrl: () => "https://chat.example.com" }));
 vi.mock("./model-selection", () => ({ loadEveModelDefinition: mocks.model }));
 vi.mock("../config", () => ({
-  config: { attachments: { maxBytes: 1024 }, features: { attachments: true } },
+  config: {
+    attachments: { maxBytes: 1024, allowWorkspaceFiles: true },
+    features: { attachments: true },
+  },
 }));
 
 const attachment = {
@@ -65,3 +68,25 @@ test("reads verified bytes from storage and rejects mismatched types and unsuppo
     "does not support"
   );
 });
+
+test.each([
+  ["notes.md", "text/markdown"],
+  ["data.csv", "application/octet-stream"],
+])(
+  "passes owned %s to EVE without requiring vision",
+  async (filename, mediaType) => {
+    mocks.model.mockResolvedValue({ input: { image: false, pdf: false } });
+    mocks.download.mockResolvedValue(new Blob(["data"], { type: mediaType }));
+    const part = {
+      ...attachment,
+      data: "/api/files/abcdefghijklmnopqrstuvwx",
+      filename,
+      mediaType,
+    };
+    await expect(
+      prepareEveMessage(eveMessageInput.parse([part]), "text")
+    ).resolves.toEqual([
+      { ...part, data: `https://chat.example.com${part.data}` },
+    ]);
+  }
+);

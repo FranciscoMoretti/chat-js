@@ -191,6 +191,31 @@ test("renders imported EVE attachments and completed tools", async () => {
     .toBeVisible();
 });
 
+test("a restored Markdown file can be sent from the composer", async () => {
+  sessionStorage.setItem(
+    `chatjs.eve.composer:${invoicesConversation.ownerId}:${invoicesConversation.chatId}`,
+    JSON.stringify({
+      attachments: [
+        {
+          contentType: "text/markdown",
+          digest: "fixture",
+          name: "notes.md",
+          url: "/api/files/abcdefghijklmnopqrstuvwx",
+        },
+      ],
+      text: "Summarize the notes",
+    })
+  );
+  await renderRoute(conversation, request);
+  await expect
+    .element(page.getByText("notes.md", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Send", exact: true }))
+    .toBeEnabled();
+  await page.screenshot({ path: "__screenshots__/workspace-attachment.png" });
+});
+
 test("active native turn swaps Stop for Send when a follow-up is drafted", async () => {
   sessionStorage.setItem(
     `chatjs.eve.composer:${invoicesConversation.ownerId}:${invoicesConversation.chatId}`,

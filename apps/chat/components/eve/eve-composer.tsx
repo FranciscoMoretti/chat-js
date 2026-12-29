@@ -1,5 +1,6 @@
 "use client";
 
+import { supportsAttachment } from "@/lib/eve/attachment-type";
 import { attachmentUploads } from "@/integrations/chat/uploads";
 
 import type {
@@ -34,12 +35,7 @@ const unsupportedAttachments = (
   files: readonly Readonly<DraftAttachment>[]
 ): boolean =>
   models.some((model) =>
-    files.some((file) => {
-      if (file.contentType === "application/pdf") {
-        return !(model?.input.pdf === true);
-      }
-      return !(model?.input.image === true);
-    })
+    files.some((file) => !supportsAttachment(file.contentType, model?.input))
   );
 
 const isUnavailableTool = (

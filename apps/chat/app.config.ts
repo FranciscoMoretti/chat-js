@@ -12,6 +12,7 @@ export default {
   appPrefix: "chatjs",
   appUrl: "https://chat.chatjs.dev",
   attachments: {
+    allowWorkspaceFiles: true,
     acceptedTypes: {
       "application/pdf": [".pdf"],
       "image/jpeg": [".jpg", ".jpeg"],

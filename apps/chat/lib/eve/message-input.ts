@@ -1,3 +1,4 @@
+import { attachmentType } from "./attachment-type";
 import { z } from "zod";
 
 import { keyFromFileUrl } from "@/lib/file-url";
@@ -27,7 +28,7 @@ const filePart = z
           value.startsWith("/api/files/") && keyFromFileUrl(value) !== null,
         "Use a file uploaded in this app."
       ),
-    mediaType: z.enum(["image/jpeg", "image/png", "application/pdf"]),
+    mediaType: attachmentType,
     filename: z.string().min(MIN_CONTENT_LENGTH).max(MAX_FILENAME_LENGTH),
   })
   .strict();

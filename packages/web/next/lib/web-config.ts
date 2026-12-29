@@ -12,6 +12,10 @@ const createAcceptedAttachmentTypesSchema = (): z.ZodObject<{
   });
 
 const attachmentsConfigObjectSchema = z.object({
+  allowWorkspaceFiles: z
+    .boolean()
+    .optional()
+    .describe("Stage other file formats in the agent sandbox"),
   acceptedTypes: createAcceptedAttachmentTypesSchema().describe(
     "Accepted MIME types with their file extensions"
   ),
@@ -24,6 +28,7 @@ const attachmentsConfigObjectSchema = z.object({
 
 const BYTES_PER_KIBIBYTE = 1024;
 const ATTACHMENTS_DEFAULTS = {
+  allowWorkspaceFiles: true,
   acceptedTypes: {
     "application/pdf": [".pdf"],
     "image/jpeg": [".jpg", ".jpeg"],

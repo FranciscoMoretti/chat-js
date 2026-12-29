@@ -139,6 +139,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/attachment-uploads/upload.ts",
       },
       {
+        path: "src/plugins/attachment-uploads/apps/chat/workspace-file.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/attachment-uploads/workspace-file.ts",
+      },
+      {
         path: "src/plugins/attachment-uploads/src/file-batch.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/attachment-uploads/file-batch.ts",
@@ -165,6 +170,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/attachment-uploads/routes/upload.ts",
           "chatjs/plugins/attachment-uploads/upload-prep.ts",
           "chatjs/plugins/attachment-uploads/upload.ts",
+          "chatjs/plugins/attachment-uploads/workspace-file.ts",
           "chatjs/plugins/attachment-uploads/file-batch.ts",
           "chatjs/plugins/attachment-uploads/use-attachment-picker.ts",
         ],

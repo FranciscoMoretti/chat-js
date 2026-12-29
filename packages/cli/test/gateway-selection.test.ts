@@ -1443,8 +1443,8 @@ ${
 const photo = new File(["sample"], "flowers.jpg", { type: "image/jpeg" });
 const markdown = new File(["note"], "notes.md", { type: "text/markdown" });
 const prepared = await processFilesForUpload([photo, markdown], web.attachments);
-assert.deepEqual(prepared.files, [photo]);
-assert.ok(prepared.error);`
+assert.deepEqual(prepared.files, [photo, markdown]);
+assert.equal(prepared.error, undefined);`
     : `const ai = applyDefaults(config).ai;
 assert.equal(aiConfigSchema.safeParse({ ...ai, tools: { ...ai.tools, video: {} } }).success, false);
 assert.equal(aiConfigSchema.safeParse({ ...ai, tools: { ...ai.tools, video: { default: "unsupported" } } }).success, false);`

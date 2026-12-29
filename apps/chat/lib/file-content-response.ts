@@ -1,3 +1,4 @@
+import { isWorkspaceFile } from "./eve/attachment-type";
 import {
   downloadFile,
   getFileMetadata,
@@ -106,6 +107,9 @@ const createDownloadResponse = async (
     "Content-Type": file.type || "application/octet-stream",
     "X-Content-Type-Options": "nosniff",
   });
+  if (isWorkspaceFile(file.type)) {
+    headers.set("Content-Disposition", "attachment");
+  }
   if (range && typeof fullSize === "number") {
     headers.set(
       "Content-Range",

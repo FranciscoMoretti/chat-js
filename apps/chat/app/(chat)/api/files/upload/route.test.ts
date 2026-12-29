@@ -17,6 +17,7 @@ const MULTIPART_REQUEST_OVERHEAD_BYTES = 11;
 const EXPECTED_MULTIPART_CHUNK_COUNT = 2;
 
 const mocks = vi.hoisted(() => ({
+  allowWorkspaceFiles: false,
   register: vi.fn(),
   upload: vi.fn(),
   lookup: (id: string) => `owned/${id}`,
@@ -28,7 +29,13 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/config", () => ({
   config: {
-    attachments: { acceptedTypes: { "image/png": [".png"] }, maxBytes: 10 },
+    attachments: {
+      get allowWorkspaceFiles() {
+        return mocks.allowWorkspaceFiles;
+      },
+      acceptedTypes: { "image/png": [".png"] },
+      maxBytes: 10,
+    },
   },
 }));
 vi.mock("@/lib/env", () => ({
@@ -51,6 +58,7 @@ vi.mock("@/lib/file-storage", () => ({
 const key = "abcdefghijklmnopqrstuvwx.png";
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.allowWorkspaceFiles = false;
   mocks.upload.mockResolvedValue({
     contentType: "image/png",
     pathname: "fixture.png",
@@ -230,3 +238,31 @@ test("accepts a file at the configured byte limit with multipart overhead", asyn
   );
   expect(response.status).toBe(HTTP_STATUS.ok);
 });
+
+test.each([
+  ["notes.md", "text/plain", "text/markdown"],
+  ["archive.zip", "application/zip", "application/octet-stream"],
+  ["page.html", "text/html", "application/octet-stream"],
+  ["icon.svg", "image/svg+xml", "application/octet-stream"],
+])(
+  "stores %s with a safe media type even on direct POST",
+  async (name, type, stored) => {
+    mocks.allowWorkspaceFiles = true;
+    const form = new FormData();
+    form.append("file", new Blob(["fixture"], { type }), name);
+    const response = await POST(
+      new Request("http://localhost/api/files/upload", {
+        method: "POST",
+        body: form,
+      })
+    );
+    expect(response.status).toBe(HTTP_STATUS.ok);
+    expect(mocks.upload).toHaveBeenCalledWith(
+      key,
+      name,
+      expect.any(ArrayBuffer),
+      stored,
+      { lookup: mocks.lookup }
+    );
+  }
+);
