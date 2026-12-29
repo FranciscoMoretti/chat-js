@@ -14,7 +14,7 @@ import { TurnModelPicker } from "@/chatjs/generated/installed-turn-models";
 import { SignedOutScreen } from "@/integrations/auth/signed-out";
 import { ConversationRecovery } from "./conversation-recovery";
 import { EveRuntimeRoute } from "./eve-runtime-provider";
-import { NewConversation } from "./new-conversation";
+import { HomeConversation } from "./new-conversation";
 
 const creationRecoveryScope = (
   selected: Awaited<ReturnType<typeof getEveChatPageConversation>> | undefined
@@ -78,7 +78,7 @@ export const EveChatPage = async ({
   }
 
   let content = (
-    <NewConversation key={principal.ownerId} ownerId={principal.ownerId} />
+    <HomeConversation key={principal.ownerId} ownerId={principal.ownerId} />
   );
   if (selected) {
     content = (

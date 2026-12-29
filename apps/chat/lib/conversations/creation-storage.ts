@@ -4,8 +4,9 @@ import type { StorageAccess } from "./creation-contract";
 import { z } from "zod";
 
 export type CreationScope =
-  | { branchId: string; context?: never }
-  | { context: ChatCreationScope; branchId?: never };
+  | { branchId: string; context?: never; draftId?: never }
+  | { draftId: string; context?: never; branchId?: never }
+  | { context: ChatCreationScope; branchId?: never; draftId?: never };
 
 export const creationKey = (
   ownerId: string,
@@ -15,6 +16,8 @@ export const creationKey = (
 
   if (scope && isNonEmptyString(scope.branchId)) {
     suffix = `:fork:${scope.branchId}`;
+  } else if (scope && isNonEmptyString(scope.draftId)) {
+    suffix = `:draft:${scope.draftId}`;
   } else if (scope?.context) {
     suffix = `:${scope.context.key}`;
   }

@@ -11,6 +11,7 @@ import ChatLayout from "@/app/(chat)/layout";
 import HomePage from "@/app/(chat)/page";
 import { SessionContext } from "@/providers/session-context";
 import {
+  readCreationRequest,
   readCreationFollowUp,
   saveCreationFollowUp,
 } from "@/lib/conversations/pending-create";
@@ -776,4 +777,99 @@ test("expired guest chat shows the New chat action beside the notice", async () 
   await notice.click();
   await expect.element(composer).not.toHaveFocus();
   await page.screenshot({ path: "__screenshots__/guest-expired.png" });
+});
+
+test("New Chat separates a failed first send from the next request", async () => {
+  const { fetch } = globalThis;
+  const bodies: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (input !== "/api/agent-conversations") {
+      return await fetch(input, init);
+    }
+    if (typeof init?.body === "string") {
+      bodies.push(init.body);
+    }
+    return Response.json({}, { status: 503 });
+  });
+  await renderRoute(home, signedIn);
+  const composer = page.getByTestId("multimodal-input");
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  const retry = page.getByRole("button", { name: "Try again" });
+  await composer.fill("First request");
+  await send.click();
+  await expect.element(retry).toBeVisible();
+  const first = readCreationRequest(sessionStorage, session.user.id);
+  if (!first) {
+    throw new Error("Missing first request");
+  }
+  const link = page.getByRole("link", { name: /New Chat/u });
+  document.addEventListener(
+    "click",
+    (event) => {
+      event.preventDefault();
+    },
+    {
+      once: true,
+    }
+  );
+  await link.click();
+  await expect.element(retry).not.toBeInTheDocument();
+  await expect.element(composer).toHaveValue("");
+  await composer.fill("Second request");
+  await expect.element(send).toBeEnabled();
+  await captureVariants("fresh-after-failed-send");
+  await send.click();
+  await expect.element(retry).toBeVisible();
+  expect(bodies).toHaveLength(2);
+  expect(bodies[1]).toContain("Second request");
+  expect(bodies[1]).not.toContain("First request");
+  expect(
+    readCreationRequest(sessionStorage, session.user.id)?.operationId
+  ).not.toBe(first.operationId);
+  expect(
+    readCreationRequest(sessionStorage, session.user.id, {
+      draftId: first.operationId,
+    })
+  ).toEqual(first);
+  await userEvent.keyboard("{Control>}{Shift>}O{/Shift}{/Control}");
+  await expect.element(retry).not.toBeInTheDocument();
+  await expect.element(composer).toHaveValue("");
+});
+
+test("New Chat separates the next composer from a late first response", async () => {
+  const { fetch } = globalThis;
+  const startup = Promise.withResolvers<Response>();
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+    input === "/api/agent-conversations"
+      ? await startup.promise
+      : await fetch(input, init)
+  );
+  await renderRoute(home, { ...signedIn, trpc: invoicesTrpc });
+  const composer = page.getByTestId("multimodal-input");
+  await composer.fill("First pending request");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.element(page.getByText("First pending request")).toBeVisible();
+  await composer.fill("Follow-up for first request");
+  const first = readCreationRequest(sessionStorage, session.user.id);
+  if (!first) {
+    throw new Error("Missing first request");
+  }
+  await userEvent.keyboard("{Control>}{Shift>}O{/Shift}{/Control}");
+  await expect.element(composer).toHaveValue("");
+  await composer.fill("Unrelated draft");
+  const push = vi.spyOn(globalThis.history, "pushState");
+  const response = Response.json({
+    id: invoicesConversation.id,
+    sessionId: invoicesConversation.sessionId,
+  });
+  const parsed = vi.spyOn(response, "json");
+  startup.resolve(response);
+  await expect.poll(() => parsed.mock.calls.length).toBe(1);
+  await expect.element(composer).toHaveValue("Unrelated draft");
+  expect(
+    readCreationFollowUp(sessionStorage, session.user.id, {
+      draftId: first.operationId,
+    })
+  ).toBe("Follow-up for first request");
+  expect(push).not.toHaveBeenCalled();
 });

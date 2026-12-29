@@ -32,6 +32,11 @@ export interface OpenRequest {
   readonly getFollowUpDraft?: () => string;
 }
 
+export const NewChatContext = createContext({
+  revision: 0,
+  isCurrent: (): boolean => true,
+});
+
 export const EveRuntimeContext = createContext<
   ((runtime: OpenRequest, navigate?: boolean) => Promise<void>) | null
 >(null);

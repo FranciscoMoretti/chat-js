@@ -36,6 +36,36 @@ const saveCreationFollowUp = (
   }
 };
 
+/** Detach only the home request. Its history entry and any server-created
+ * conversation can still retry the exact same operation in this tab. */
+export const parkHomeCreation = (
+  storage: StorageAccess,
+  ownerId: string
+): string | undefined => {
+  const home = creationKey(ownerId);
+  const raw = storage.getItem(home);
+  const followUp = readCreationFollowUp(storage, ownerId);
+  if (raw === null && !followUp) {
+    return undefined;
+  }
+  let draftId: string;
+  try {
+    draftId =
+      readCreationRequest(storage, ownerId)?.operationId ?? crypto.randomUUID();
+  } catch {
+    // A malformed request must not permanently block a fresh composer.
+    draftId = crypto.randomUUID();
+  }
+  const scope = { draftId };
+  if (raw !== null) {
+    storage.setItem(creationKey(ownerId, scope), raw);
+  }
+  saveCreationFollowUp(storage, ownerId, followUp, scope);
+  storage.removeItem(home);
+  saveCreationFollowUp(storage, ownerId, "");
+  return draftId;
+};
+
 const hasPendingCreation = (
   storage: StorageAccess,
   ownerId: string,

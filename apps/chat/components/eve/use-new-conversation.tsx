@@ -41,7 +41,7 @@ import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import type { EveComposer } from "./eve-composer";
 import { ConversationRecovery } from "./conversation-recovery";
 import { EveInitialMessage } from "./eve-initial-message";
-import { useEveRuntime } from "./eve-logical-context";
+import { NewChatContext, useEveRuntime } from "./eve-logical-context";
 import { useEveAttachments } from "./use-eve-attachments";
 
 const retainedModels = (
@@ -59,18 +59,24 @@ const retainedModels = (
 
 export const useNewConversation = ({
   ownerId,
+  draftId,
   creationInput,
   onPendingChange,
 }: {
   readonly ownerId: string;
+  readonly draftId?: string;
   readonly creationInput?: Readonly<{ projectId?: string }>;
   readonly onPendingChange?: (pending: boolean) => void;
 }) => {
   const openRuntime = useEveRuntime();
+  const navigation = React.useContext(NewChatContext);
   const scope = useMemo((): CreationScope | undefined => {
     const context = projectCreationScope(creationInput);
-    return context ? { context } : undefined;
-  }, [creationInput]);
+    if (context) {
+      return { context };
+    }
+    return hasText(draftId) ? { draftId } : undefined;
+  }, [creationInput, draftId]);
   const { modelIds, modelSelection } = useTurnModels(selectedModelIds);
   const files = useEveAttachments();
   const { setAttachments } = files;
@@ -205,15 +211,24 @@ export const useNewConversation = ({
             operation,
             scope
           );
+          if (!navigation.isCurrent()) {
+            return;
+          }
           await openRuntime({
             ...binding,
             operation,
             ownerId,
             getFollowUpDraft: () => store.getSnapshot().followUpDraft,
           });
+          if (!navigation.isCurrent()) {
+            return;
+          }
           navigating = true;
           saveCreationFollowUp(sessionStorage, ownerId, "", scope);
         } catch (error) {
+          if (!navigation.isCurrent()) {
+            return;
+          }
           if (
             error instanceof CreationRejectedError &&
             error.code === "project_not_found" &&

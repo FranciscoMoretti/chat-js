@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   hasPendingCreation,
+  parkHomeCreation,
   moveRejectedContextCreation,
   prepareCreation,
   readCreation,
@@ -154,4 +155,23 @@ it("keeps owner-scoped unresolved forks discoverable, including damaged drafts",
   expect(hasPendingCreation(storage, "other", { branchId })).toBe(false);
   storage.setItem(`chatjs.eve.pending:owner:fork:${branchId}`, "damaged");
   expect(hasPendingCreation(storage, "owner", { branchId })).toBe(true);
+});
+
+it("detaches home recovery by operation without moving another owner or fork", () => {
+  const storage = storageFixture();
+  const fork = { branchId: crypto.randomUUID() };
+  const edit = prepareCreation(storage, "owner", "edit", undefined, fork);
+  const other = prepareCreation(storage, "other", "different owner");
+  const first = prepareCreation(storage, "owner", "first");
+  saveCreationFollowUp(storage, "owner", "follow-up");
+  expect(parkHomeCreation(storage, "owner")).toBe(first.operationId);
+  expect(parkHomeCreation(storage, "owner")).toBeUndefined();
+  expect(readCreationFollowUp(storage, "owner")).toBe("");
+  const next = prepareCreation(storage, "owner", "second");
+  expect(next.operationId).not.toBe(first.operationId);
+  const archived = { draftId: first.operationId };
+  expect(readCreation(storage, "owner", archived)).toEqual(first);
+  expect(readCreationFollowUp(storage, "owner", archived)).toBe("follow-up");
+  expect(readCreation(storage, "owner", fork)).toEqual(edit);
+  expect(readCreation(storage, "other")).toEqual(other);
 });

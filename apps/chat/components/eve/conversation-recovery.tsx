@@ -17,6 +17,7 @@ import { MessageFailure } from "./eve-chat-error";
 import { Spinner } from "@/components/ui/spinner";
 import { EveInitialMessage } from "./eve-initial-message";
 import {
+  hasPendingCreation,
   moveRejectedContextCreation,
   readCreationFollowUp,
   readCreationRequest,
@@ -24,7 +25,7 @@ import {
 } from "@/lib/conversations/pending-create";
 import type { CreationScope } from "@/lib/conversations/pending-create";
 import { resolveCreationRequest } from "@/lib/conversations/resolve-creation-request";
-import { useEveRuntime } from "./eve-logical-context";
+import { NewChatContext, useEveRuntime } from "./eve-logical-context";
 
 const recoveryStatus = (
   loaded: boolean,
@@ -103,7 +104,7 @@ export const ConversationRecovery = ({
   operationId,
   firstMessage,
   missingRequestMessage,
-  scope,
+  scope: sourceScope,
   initiallyRejected = false,
   initialFailure = "",
   onClearRejected,
@@ -117,7 +118,8 @@ export const ConversationRecovery = ({
   readonly initialFailure?: string;
   readonly onClearRejected?: () => void;
 }): ReactJSX.Element => {
-  const context = scope?.context;
+  const navigation = React.useContext(NewChatContext);
+  const context = sourceScope?.context;
   const contextLabel = context?.label ?? "context";
   const [, startEventAction] = React.useTransition();
   const router = useRouter();
@@ -127,6 +129,7 @@ export const ConversationRecovery = ({
   const store = useMemo(
     () =>
       createClientSnapshot<{
+        scope?: Readonly<CreationScope>;
         pending: ReturnType<typeof readCreationRequest>;
         rejected: boolean;
         loaded: boolean;
@@ -140,10 +143,21 @@ export const ConversationRecovery = ({
         },
         (current) => {
           try {
+            // A server-created chat may be opened after New Chat detached
+            // its local request. Prefer the exact operation over the home slot.
+            const scope =
+              !sourceScope &&
+              hasText(operationId) &&
+              hasPendingCreation(sessionStorage, ownerId, {
+                draftId: operationId,
+              })
+                ? { draftId: operationId }
+                : sourceScope;
             const saved = readCreationRequest(sessionStorage, ownerId, scope);
             return {
               ...current,
               loaded: true,
+              scope,
               pending: matchesSavedRequest(saved, operationId, scope)
                 ? saved
                 : undefined,
@@ -157,14 +171,14 @@ export const ConversationRecovery = ({
           }
         }
       ),
-    [ownerId, operationId, scope, initiallyRejected]
+    [ownerId, operationId, sourceScope, initiallyRejected]
   );
   const recovery = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getServerSnapshot
   );
-  const { pending, rejected, loaded, failure } = recovery;
+  const { pending, rejected, loaded, failure, scope } = recovery;
   const { setRejected, setFailure } = useMemo(
     () => ({
       setRejected: (value: boolean): void => {
@@ -199,6 +213,9 @@ export const ConversationRecovery = ({
             pending,
             scope
           );
+          if (!navigation.isCurrent()) {
+            return;
+          }
           if (hasText(followUpDraft)) {
             await openRuntime({
               ...binding,
@@ -206,6 +223,9 @@ export const ConversationRecovery = ({
               ownerId,
               getFollowUpDraft: () => followUpDraft,
             });
+            if (!navigation.isCurrent()) {
+              return;
+            }
             saveCreationFollowUp(sessionStorage, ownerId, "", scope);
           } else {
             globalThis.location.assign(`/chat/${binding.id}`);
