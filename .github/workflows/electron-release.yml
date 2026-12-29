@@ -159,16 +159,15 @@ jobs:
               "DESKTOP_APP_NAME=" + app.appName,
               "DESKTOP_APP_PREFIX=" + app.appPrefix,
               "DESKTOP_ORIGIN=" + app.appUrl,
+              "DESKTOP_ICON_PATH=board-icon.png",
               "",
             ].join("\n"));
           '
 
-      - name: Configure the Chat icon and existing desktop profile
+      - name: Preserve the existing Chat desktop profile
         if: inputs.application != 'board'
         shell: bash
-        run: |
-          echo "DESKTOP_PROFILE_NAME=ChatJS" >> "$GITHUB_ENV"
-          echo "DESKTOP_ICON_PATH=../../packages/brand/assets/icons/chat-icon-512.png" >> "$GITHUB_ENV"
+        run: echo "DESKTOP_PROFILE_NAME=ChatJS" >> "$GITHUB_ENV"
 
       - name: Verify desktop identity and security contracts
         working-directory: apps/electron

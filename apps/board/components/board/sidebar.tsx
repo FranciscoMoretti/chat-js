@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import boardIcon from "../../app/icon.svg";
 import { channelLabel } from "../../lib/workspace/channel";
 import type { WorkspaceChannel } from "../../lib/workspace/channel";
 import { useState } from "react";
@@ -20,7 +22,6 @@ import {
   Ellipsis,
   CircleDot,
   ListFilter,
-  Braces,
   ListTodo,
   Plus,
   Pin,
@@ -270,9 +271,13 @@ export const BoardSidebar = ({
           <WorkspaceSwitcher {...workspaceMenu} />
         ) : (
           <div className="flex items-center gap-2 px-1 pt-1">
-            <span className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center rounded-lg">
-              <Braces className="size-4" />
-            </span>
+            <Image
+              alt=""
+              className="size-8 shrink-0"
+              height={32}
+              src={boardIcon}
+              width={32}
+            />
             <div className="min-w-0">
               <span className="block truncate text-sm font-semibold">
                 {name}

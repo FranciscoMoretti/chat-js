@@ -449,6 +449,7 @@ const applyAdd = async (
         setup.electron === "create"
           ? async () => {
               await scaffoldElectron(cwd, {
+                app: plan.selection.app?.kind ?? "chat",
                 packageManager: inferPackageManager(cwd),
                 projectName: path.basename(cwd),
               });

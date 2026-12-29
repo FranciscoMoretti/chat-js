@@ -9,7 +9,15 @@ export const chatMark = {
   viewBox: "0 0 30 30",
   compactPath:
     "M0 3h30v18H12v3H9v3H6v-6H0zM3 9v6h6v-6zm9 0v6h6v-6zm9 0v6h6v-6z",
-  path: "M0 3h30v21H12v3H9v3H6v-6H0zM3 10.5v6h6v-6zm9 0v6h6v-6zm9 0v6h6v-6z",
+  path: "M1 3h28v20H13v3H9v3H5v-6H1zM5 10.5v5h5v-5zm7.5 0v5h5v-5zm7.5 0v5h5v-5z",
+} as const;
+
+/** Three lanes of cards on the same eight-unit tiles as the framework C. */
+export const boardMark = {
+  viewBox: "0 0 30 30",
+  compactPath:
+    "M0 0h8v9H0zm11 0h8v9h-8zm11 0h8v9h-8zM0 12h8v18H0zm11 0h8v9h-8zm11 0h8v12h-8z",
+  path: "M1 1h8v8H1zm10 0h8v8h-8zm10 0h8v8h-8zM1 11h8v18H1zm10 0h8v8h-8zm10 0h8v13h-8z",
 } as const;
 
 export const colors = {

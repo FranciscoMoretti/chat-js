@@ -335,6 +335,7 @@ const scaffoldProject = async (
   );
   if (withElectron) {
     await scaffoldElectron(project.targetDir, {
+      app,
       packageManager,
       projectName: project.projectName,
     });

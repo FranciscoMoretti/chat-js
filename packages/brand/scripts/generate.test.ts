@@ -76,9 +76,16 @@ test("brand sync exports social sizes and removes only retired artwork", async (
     );
     await Promise.all(
       ["icon.svg", "apple-icon.png", "favicon.ico"].map(async (file) => {
-        const chat = await readFile(path.join(fixture, "apps/chat/app", file));
-        const site = await readFile(path.join(fixture, "apps/site/app", file));
-        assert.ok(!chat.equals(site), `Chat and ChatJS share ${file}`);
+        const icons = await Promise.all(
+          ["site", "chat", "board"].map(
+            async (app) =>
+              await readFile(
+                path.join(fixture, "apps", app, "app", file),
+                "base64"
+              )
+          )
+        );
+        assert.equal(new Set(icons).size, 3, `Repeated application ${file}`);
       })
     );
     const chatSocial = await readFile(

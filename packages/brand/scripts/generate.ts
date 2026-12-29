@@ -2,7 +2,14 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { chatMark, colors, foundations, mark, markSvg } from "../src/identity";
+import {
+  boardMark,
+  chatMark,
+  colors,
+  foundations,
+  mark,
+  markSvg,
+} from "../src/identity";
 import { squareSvg, wavePaths } from "../src/square";
 import wordmark from "../sources/wordmark.json";
 
@@ -94,15 +101,22 @@ const exportIcon = async (
   return icon;
 };
 const icon = await exportIcon("chatjs", mark.path, "favicon.ico");
-await exportIcon(
-  "chat",
-  chatMark.path,
-  "chat-favicon.ico",
-  chatMark.compactPath
-);
-asset(
-  "marks/chat-mark-light.svg",
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${chatMark.viewBox}" fill="${colors.foreground}"><path d="${chatMark.path}"/></svg>`
+await Promise.all(
+  Object.entries({
+    chat: chatMark,
+    board: boardMark,
+  }).map(async ([name, artwork]) => {
+    await exportIcon(
+      name,
+      artwork.path,
+      `${name}-favicon.ico`,
+      artwork.compactPath
+    );
+    asset(
+      `marks/${name}-mark-light.svg`,
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${artwork.viewBox}" fill="${colors.foreground}"><path d="${artwork.path}"/></svg>`
+    );
+  })
 );
 
 const squares: string[] = [];
@@ -247,16 +261,19 @@ await Promise.all(
 for (const [source, ...destinations] of [
   ["marks/chatjs-mark-mono.svg", "site/public/logo.svg"],
   ["marks/chatjs-mark-light.svg", "videos/public/brand/chatjs-logo.svg"],
-  ["marks/chat-mark-light.svg", "chat/logo.svg"],
   ["logos/chatjs-logo-dark.svg", "docs/public/logo/light.svg"],
   ["logos/chatjs-logo-light.svg", "docs/public/logo/dark.svg"],
   ["icons/chatjs-icon.svg", "site/app/icon.svg", "docs/public/favicon.svg"],
   ["icons/chatjs-icon-180.png", "site/app/apple-icon.png"],
   ["icons/favicon.ico", "site/app/favicon.ico"],
-  ["icons/chat-icon.svg", "chat/app/icon.svg"],
-  ["icons/chat-icon-180.png", "chat/app/apple-icon.png"],
-  ["icons/chat-favicon.ico", "chat/app/favicon.ico"],
-  ["icons/chatjs-icon-512.png", "electron/icon.png"],
+  ...["chat", "board"].flatMap((name) => [
+    [`marks/${name}-mark-light.svg`, `${name}/logo.svg`],
+    [`icons/${name}-icon.svg`, `${name}/app/icon.svg`],
+    [`icons/${name}-icon-180.png`, `${name}/app/apple-icon.png`],
+    [`icons/${name}-favicon.ico`, `${name}/app/favicon.ico`],
+  ]),
+  ["icons/chat-icon-512.png", "electron/icon.png"],
+  ["icons/board-icon-512.png", "electron/board-icon.png"],
 ]) {
   const data = outputs.get(path.join(root, "assets", source));
   if (!data) {
@@ -298,12 +315,20 @@ appCopy(
   encode("ChatJS — The building blocks for your AI app\n")
 );
 
-const chatOg = await readFile(path.join(root, "sources/social/chat.png"));
-asset("social/chat-og.png", chatOg);
-appCopy("chat/app/opengraph-image.png", chatOg);
-appCopy(
-  "chat/app/opengraph-image.alt.txt",
-  encode("Chat, powered by ChatJS\n")
+await Promise.all(
+  Object.entries({ chat: "Chat", board: "Board" }).map(
+    async ([name, title]) => {
+      const card = await readFile(
+        path.join(root, `sources/social/${name}.png`)
+      );
+      asset(`social/${name}-og.png`, card);
+      appCopy(`${name}/app/opengraph-image.png`, card);
+      appCopy(
+        `${name}/app/opengraph-image.alt.txt`,
+        encode(`${title}, powered by ChatJS\n`)
+      );
+    }
+  )
 );
 
 const stale: string[] = [];

@@ -6,7 +6,8 @@ import {
 } from "../../../packages/registry/applications";
 import sitePackage from "../package.json" with { type: "json" };
 import { expect, test } from "@uiverify/playwright";
-import type { Page } from "playwright/test";
+import type { Locator, Page } from "playwright/test";
+import { readFile } from "node:fs/promises";
 import {
   parseEveCatalog,
   parseSkillsCatalog,
@@ -27,6 +28,27 @@ const publishedCli = `chat-js@${sitePackage.config.publishedCliVersion}`;
 
 const createPreview = (page: Page) =>
   page.frameLocator('iframe[title="Preview"]');
+
+// Both previews share the Site origin, where /icon.svg belongs to the framework.
+const expectAppIcon = async (header: Locator, app: "chat" | "board") => {
+  const icon = header.locator("img");
+  await expect(icon).toBeVisible();
+  const expected = await readFile(
+    new URL(`../../${app}/app/icon.svg`, import.meta.url),
+    "utf-8"
+  );
+  await expect
+    .poll(
+      async () =>
+        await icon.evaluate((image: HTMLImageElement) => image.naturalWidth)
+    )
+    .toBeGreaterThan(0);
+  const source = await icon.evaluate(async (image: HTMLImageElement) => {
+    const response = await fetch(image.currentSrc);
+    return await response.text();
+  });
+  expect(source).toBe(expected);
+};
 
 const showExample = async (page: Page, title: string) => {
   await page
@@ -123,6 +145,7 @@ test("Chat app controls use the selected icon library", async ({
   await page.goto(`/create/preview?item=preview-02&preset=${preset}`);
   const chat = page.getByTestId("chat-preview");
   await expect(chat.getByText("Chat", { exact: true }).first()).toBeVisible();
+  await expectAppIcon(chat.locator('[data-slot="sidebar-header"]'), "chat");
   await expect(
     chat.getByRole("link", { name: /^New Chat/u }).locator("svg")
   ).toHaveClass(/tabler-icon-plus/u);
@@ -142,6 +165,7 @@ test("Create appends messages to the bottom of the Board channel", async ({
   await page.goto("/create?tab=appearance&ui=board&item=preview-board-channel");
 
   const preview = createPreview(page);
+  await expectAppIcon(preview.locator('[data-slot="sidebar-header"]'), "board");
   await preview.getByRole("button", { name: "rsi", exact: true }).click();
   const channel = preview.getByRole("region", {
     name: "rsi",

@@ -1,11 +1,22 @@
-import type { WebApplicationId } from "../../../registry/applications";
+import type {
+  ApplicationId,
+  WebApplicationId,
+} from "../../../registry/applications";
 import { applications } from "../../../registry/applications";
 import { selectCoreDependencies } from "../../../registry/core-dependencies";
 import { registry } from "../../../registry/registry";
 import { itemClaims } from "../../../registry/src/installation-ownership";
 import { targetPath } from "../../../registry/src/file-ownership";
 import { requireTemplateDir } from "./template-directory";
-import { cp, mkdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  cp,
+  mkdir,
+  readFile,
+  rm,
+  rmdir,
+  writeFile,
+} from "node:fs/promises";
 import {
   isJsonObject,
   isStringArray,
@@ -298,6 +309,7 @@ const scaffoldFromTemplate = async (
 };
 
 interface ElectronScaffoldOptions {
+  readonly app?: ApplicationId;
   readonly projectName: string;
   readonly packageManager?: PackageManager;
 }
@@ -334,10 +346,23 @@ const scaffoldElectron = async (
   try {
     const template = requireTemplateDir("electron");
     await cp(template, destination, {
-      filter: (file) =>
-        shouldCopyElectronFile(pathModule.relative(template, file)),
+      filter: (file) => {
+        const name = pathModule.relative(template, file);
+        return (
+          name !== "icon.png" &&
+          name !== "board-icon.png" &&
+          shouldCopyElectronFile(name)
+        );
+      },
       recursive: true,
     });
+    await copyFile(
+      pathModule.join(
+        template,
+        opts.app === "board" ? "board-icon.png" : "icon.png"
+      ),
+      pathModule.join(destination, "icon.png")
+    );
     const packageJsonPath = pathModule.join(destination, "package.json");
     const packageJsonSource = await readFile(packageJsonPath, "utf-8");
     const packageJson = normalizeScaffoldedPackageJson(

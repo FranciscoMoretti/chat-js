@@ -7,7 +7,6 @@ import { useCallback, useState } from "react";
 import type { AnchorHTMLAttributes } from "react";
 import superjson, { serialize } from "superjson";
 import { afterEach, beforeEach, vi } from "vitest";
-import { commands } from "vitest/browser";
 
 import type * as QueryClientModule from "@/trpc/query-client";
 
@@ -22,7 +21,6 @@ freeze.textContent = FREEZE_MOTION_CSS;
 document.head.append(freeze);
 // Motion animates height and scroll in JavaScript, where the CSS freeze cannot reach.
 MotionGlobalConfig.skipAnimations = true;
-await commands.appIcon();
 // The root layout's <body> class, which renderRoute mounts inside of.
 document.body.classList.add("antialiased");
 

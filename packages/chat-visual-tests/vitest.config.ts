@@ -1,6 +1,5 @@
 import { realpathSync } from "node:fs";
 import type { Page } from "playwright";
-import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import registry from "../registry/visual/vitest.config";
@@ -11,7 +10,6 @@ const packedApp =
   process.env.CHATJS_PACKED_CHAT === undefined
     ? undefined
     : realpathSync(process.env.CHATJS_PACKED_CHAT);
-const appIcon = `${packedApp ?? `${root}apps/chat`}/app/icon.svg`;
 
 // Resolve every application import from the temporary installation. Only the
 // test harness itself (including primitive-mount) lives in this workspace.
@@ -79,13 +77,6 @@ export default defineConfig({
       ...registry.test?.browser,
       commands: {
         ...registry.test?.browser?.commands,
-        // Next serves app/icon.svg at /icon.svg, which the sidebar shows as the logo.
-        appIcon: async ({ page }: { readonly page: Page }): Promise<void> => {
-          const body = await readFile(appIcon, "utf-8");
-          await page.route("**/icon.svg", async (route): Promise<void> => {
-            await route.fulfill({ body, contentType: "image/svg+xml" });
-          });
-        },
         galleryImage: async (
           { page }: { readonly page: Page },
           key: string,

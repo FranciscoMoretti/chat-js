@@ -3,6 +3,7 @@
 import { PanelLeft } from "@/components/app-icons";
 
 import Image from "next/image";
+import chatIcon from "../app/icon.svg";
 
 import { InternalLink } from "@/components/internal-link";
 import React from "react";
@@ -35,7 +36,7 @@ export const SidebarTopRow = (): ReactJSX.Element => {
               alt=""
               className="h-5 w-5"
               height={20}
-              src="/icon.svg"
+              src={chatIcon}
               width={20}
             />
             {config.appName}
@@ -54,7 +55,7 @@ export const SidebarTopRow = (): ReactJSX.Element => {
             alt={config.appName}
             className="h-5 w-5 transition-opacity duration-150 group-hover/sidebar:opacity-0"
             height={20}
-            src="/icon.svg"
+            src={chatIcon}
             width={20}
           />
           <PanelLeft className="absolute size-4 opacity-0 transition-opacity duration-150 group-hover/sidebar:opacity-100" />

@@ -16,7 +16,7 @@ const cleanupGeneratedIcons = () => {
 };
 
 describe("generate-icons", () => {
-  test.each([undefined, "../../packages/brand/assets/icons/chat-icon-512.png"])(
+  test.each([undefined, "board-icon.png"])(
     "writes Forge-compatible assets for icon %s",
     (icon) => {
       cleanupGeneratedIcons();
