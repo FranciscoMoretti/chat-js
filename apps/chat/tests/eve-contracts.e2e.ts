@@ -1,3 +1,4 @@
+import { listEveUsageBindings } from "../lib/db/eve-usage-bindings";
 import { recordEveConversationActivity } from "../lib/db/owned-chats";
 import { z } from "zod";
 import { userCredit } from "@/chatjs/plugins/credits/database/tables";
@@ -38,7 +39,6 @@ import {
 } from "../lib/db/eve-creation";
 import {
   getDeletingEveConversationForSession,
-  listEveOwnerBindings,
   ownsEveSession,
 } from "../lib/db/eve-session-binding";
 import {
@@ -107,7 +107,7 @@ test("automatic recovery skips retired roots, children, and unfinished creations
     registerEveSubagent(owner, currentSessionId, crypto.randomUUID(), "turn_0"),
   ]);
 
-  const bindings = await listEveOwnerBindings(owner);
+  const bindings = await listEveUsageBindings(owner);
   expect(bindings).toContainEqual(
     expect.objectContaining({ sessionId: currentSessionId })
   );
@@ -120,6 +120,17 @@ test("automatic recovery skips retired roots, children, and unfinished creations
   expect(await listEveSubagents(owner, retiredSessionId)).toMatchObject([
     { sessionId: retiredChild.sessionId },
   ]);
+  await getDb()
+    .insert(eveDispatch)
+    .values(
+      fixtures.slice(2).map(({ id }): typeof eveDispatch.$inferInsert => ({
+        ownerId: owner,
+        branchId: id,
+        operationId: id,
+        kind: "create",
+        intent: {},
+      }))
+    );
   const pending = await listPendingEveCreations(owner);
   expect(pending.map((row) => row.operationId)).toEqual([currentPending]);
   expect(await getEveCreation(owner, retiredPending)).toMatchObject({
@@ -138,6 +149,14 @@ test("automatic recovery skips retired roots, children, and unfinished creations
   ).rejects.toMatchObject({ code: "conversation_retired" });
   expect(dispatch).not.toHaveBeenCalled();
 
+  await getDb()
+    .delete(eveDispatch)
+    .where(
+      inArray(
+        eveDispatch.branchId,
+        fixtures.slice(2).map((row) => row.id)
+      )
+    );
   await getDb()
     .delete(eveConversation)
     .where(
@@ -548,7 +567,7 @@ test.each(["deleting", "deleted"] as const)(
       })
     ).rejects.toThrow("not available");
     expect(starts).toBe(1);
-    const ownerBindingsAfterDeletion = await listEveOwnerBindings(owner);
+    const ownerBindingsAfterDeletion = await listEveUsageBindings(owner);
     expect(
       ownerBindingsAfterDeletion.some(
         (row) => row.sessionId === bound.sessionId

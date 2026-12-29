@@ -1,3 +1,4 @@
+import { supportsAttachment, isWorkspaceFile } from "./attachment-type";
 import type { ReadonlyEveMessageInput } from "./readonly-message-types";
 import type { UserContent } from "ai";
 import { config } from "@/lib/config";
@@ -25,11 +26,11 @@ export const prepareEveMessage = async (
     if (part.type === "text") {
       content.push(part);
     } else {
-      const supported =
-        part.mediaType === "application/pdf"
-          ? model.input.pdf
-          : model.input.image;
-      if (!supported) {
+      if (
+        !supportsAttachment(part.mediaType, model.input) ||
+        (isWorkspaceFile(part.mediaType) &&
+          config.attachments.allowWorkspaceFiles !== true)
+      ) {
         throw new Error(
           "The selected model does not support this attachment type."
         );

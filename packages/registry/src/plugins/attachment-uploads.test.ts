@@ -111,3 +111,25 @@ test("Board batch limits reject empty and oversized files without replacing acce
   expect(batch.overflow).toBe(true);
   expect(fileBatch([valid], 4, 0).files).toEqual([]);
 });
+
+test("workspace uploads retain filenames, bytes and limits with missing or unsafe browser types", async () => {
+  const input = [
+    new File(["# hello"], "Notes.MD"),
+    new File(["a,b"], "sales.csv", { type: "text/csv" }),
+    new File(["<svg/>"], "icon.svg", { type: "image/svg+xml" }),
+    new File(["too large for this test"], "big.zip"),
+  ];
+  const result = await processFilesForUpload(input, {
+    ...options,
+    allowWorkspaceFiles: true,
+  });
+  expect(result.files.map((file) => [file.name, file.type])).toEqual([
+    ["Notes.MD", "text/markdown"],
+    ["sales.csv", "application/octet-stream"],
+    ["icon.svg", "application/octet-stream"],
+  ]);
+  expect(
+    await Promise.all(result.files.map(async (file) => await file.text()))
+  ).toEqual(["# hello", "a,b", "<svg/>"]);
+  expect(result.stillOversized).toEqual([input[3]]);
+});

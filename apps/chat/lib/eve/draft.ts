@@ -1,3 +1,4 @@
+import { attachmentType } from "./attachment-type";
 import { z } from "zod";
 
 import { eveMessageInput } from "./message-input";
@@ -8,7 +9,7 @@ const HEX_RADIX = 16;
 const HEX_BYTE_WIDTH = 2;
 
 const draftAttachment = z.object({
-  contentType: z.enum(["image/jpeg", "image/png", "application/pdf"]),
+  contentType: attachmentType,
   digest: z.string(),
   name: z.string(),
   url: z.string(),

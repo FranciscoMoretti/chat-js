@@ -1,5 +1,7 @@
 "use client";
 
+import { config } from "@/lib/config";
+import { isWorkspaceFile, supportsAttachment } from "@/lib/eve/attachment-type";
 import { attachmentUploads } from "@/integrations/chat/uploads";
 
 import type {
@@ -27,20 +29,31 @@ const uploadsOmitted = (): void => {
   // Uploads are omitted from this installation.
 };
 
-const unsupportedAttachments = (
+const attachmentProblem = (
   models: readonly ReturnType<
     ReturnType<typeof useChatModels>["getModelById"]
   >[],
-  files: readonly Readonly<DraftAttachment>[]
-): boolean =>
-  models.some((model) =>
-    files.some((file) => {
-      if (file.contentType === "application/pdf") {
-        return !(model?.input.pdf === true);
-      }
-      return !(model?.input.image === true);
-    })
-  );
+  files: readonly Readonly<DraftAttachment>[],
+  pending?: boolean
+): string | null => {
+  if (files.length === 0) {
+    return null;
+  }
+  if (
+    config.attachments.allowWorkspaceFiles !== true &&
+    files.some((file) => isWorkspaceFile(file.contentType))
+  ) {
+    return "Workspace files are disabled. Remove the file to send your message.";
+  }
+  if (pending === true) {
+    return "Wait for the active model before sending attachments.";
+  }
+  return models.some((model) =>
+    files.some((file) => !supportsAttachment(file.contentType, model?.input))
+  )
+    ? "The selected model does not support all attached files."
+    : null;
+};
 
 const isUnavailableTool = (
   tool: UiToolName | null,
@@ -85,11 +98,10 @@ const CapableComposer = ({
   const models = (modelIds ?? [selected]).map((modelId) =>
     getModelById(modelId)
   );
-  const unsupported =
-    !(props.readOnly === true) &&
-    (attachmentModelPending === true
-      ? files.attachments.length > 0
-      : unsupportedAttachments(models, files.attachments));
+  const attachmentWarning =
+    props.readOnly === true
+      ? null
+      : attachmentProblem(models, files.attachments, attachmentModelPending);
   const available = useAvailableTools();
   const unavailableTool =
     turnOptionsLocked !== true && isUnavailableTool(selectedTool, available);
@@ -121,7 +133,16 @@ const CapableComposer = ({
             uploadQueue={files.uploadQueue}
           />
         }
-        disabled={locked || unsupported || unavailableTool}
+        disabled={locked || attachmentWarning !== null || unavailableTool}
+        message={
+          attachmentWarning === null ? (
+            props.message
+          ) : (
+            <p className="text-destructive text-sm" role="alert">
+              {attachmentWarning}
+            </p>
+          )
+        }
         hasAttachments={files.attachments.length > 0}
 
         tools={
@@ -151,13 +172,6 @@ const CapableComposer = ({
         <p className="text-destructive text-sm" role="alert">
           The selected tool is unavailable. Clear it or choose another tool
           before sending.
-        </p>
-      )}
-      {unsupported && (
-        <p className="text-destructive text-sm" role="alert">
-          {attachmentModelPending === true
-            ? "Wait for the active model before sending attachments."
-            : "The selected model does not support all attached files."}
         </p>
       )}
     </fieldset>

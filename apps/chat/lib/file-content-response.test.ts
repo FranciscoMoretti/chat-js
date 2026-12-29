@@ -21,6 +21,25 @@ vi.mock("@/chatjs/providers/storage", async () => {
 });
 
 describe("file content response", () => {
+  it.each(["text/markdown", "application/octet-stream"])(
+    "downloads %s without browser sniffing",
+    async (mediaType) => {
+      const key = createFileId();
+      const uploaded = await uploadFileAtKey(
+        key,
+        "notes.md",
+        "# notes",
+        mediaType
+      );
+      const response = await createFileContentResponse(
+        new Request(new URL(uploaded.url, "https://chat.example")),
+        key
+      );
+      assert.equal(response.headers.get("Content-Disposition"), "attachment");
+      assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+      assert.equal(await response.text(), "# notes");
+    }
+  );
   it("serves uploaded files when Next Image adds a deployment ID", async () => {
     const uploaded = await uploadFileAtKey(
       createFileId(),

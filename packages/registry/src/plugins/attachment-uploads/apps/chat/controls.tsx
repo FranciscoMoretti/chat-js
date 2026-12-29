@@ -34,7 +34,11 @@ const AttachFilesControl = ({
           toast(loginPrompt);
           return;
         }
-        onAttach(Object.keys(config.attachments.acceptedTypes).join(","));
+        onAttach(
+          config.attachments.allowWorkspaceFiles === true
+            ? ""
+            : Object.keys(config.attachments.acceptedTypes).join(",")
+        );
       }}
     >
       <Paperclip />

@@ -1,3 +1,4 @@
+import { creationPhase } from "../db/eve-creation-phase";
 import type { z } from "zod";
 
 import { admissionErrorDetails } from "./admission-diagnostics";
@@ -49,12 +50,24 @@ export const createEveConversationOperation = async (
         { status: 404 }
       );
     }
-    if (existing === undefined) {
+    if (
+      existing === undefined ||
+      (existing.state !== "bound" &&
+        (await creationPhase(ownerId, existing.id)) === "preparing")
+    ) {
       try {
         await loadEveModelDefinition(input.modelId);
         await assertEveFilesOwned(ownerId, eveMessageFileKeys(input.message));
         preparedMessage = await prepareEveMessage(input.message, input.modelId);
       } catch {
+        // A concurrent request may have dispatched while preparation awaited storage.
+        // Keep the retry identity until a receipt or an atomic rejection resolves it.
+        if (existing !== undefined) {
+          return Response.json(
+            { error: "We couldn’t confirm this message. Try again." },
+            { status: 409 }
+          );
+        }
         return Response.json(
           {
             creationRejected: true,

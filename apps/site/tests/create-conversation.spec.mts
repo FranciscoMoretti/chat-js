@@ -58,9 +58,19 @@ for (const base of ["base"] as const) {
       await uiVerify.snapshot("conversation");
       if (index === 0) {
         await page.locator('input[type="file"]').setInputFiles({
-          name: "unsupported.md",
+          name: "notes.md",
           mimeType: "text/markdown",
-          buffer: Buffer.from("Preview"),
+          buffer: Buffer.from("# Preview"),
+        });
+        await expect(page.getByText("notes.md", { exact: true })).toBeVisible({
+          timeout: 5000,
+        });
+        await uiVerify.snapshot("Markdown attachment");
+        await page.getByRole("button", { name: "Remove attachment" }).click();
+        await page.locator('input[type="file"]').setInputFiles({
+          name: "large.zip",
+          mimeType: "application/zip",
+          buffer: Buffer.alloc(1_048_577),
         });
         await expect(
           page.getByText(/Some files could not be attached/u)
@@ -68,7 +78,7 @@ for (const base of ["base"] as const) {
         await expect(
           page.getByRole("button", { name: "Remove attachment" })
         ).toHaveCount(0);
-        await uiVerify.snapshot("unsupported attachment");
+        await uiVerify.snapshot("oversized attachment");
       }
       await attachPreviewFile(page);
       await expect(

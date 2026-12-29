@@ -999,7 +999,7 @@ test("installed uploads handle picker, paste and drop; omitted uploads leave no 
     await expect
       .element(
         page.getByText(
-          "Some files could not be attached. Use images or PDFs within the upload size limit."
+          "Some files could not be attached. Check the file type and size."
         )
       )
       .toBeVisible();

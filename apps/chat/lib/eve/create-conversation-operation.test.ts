@@ -283,3 +283,17 @@ it("distinguishes a failed balance query and preserves the nested SQLSTATE", asy
   );
   expect(JSON.stringify(mocks.log.mock.calls)).not.toContain("private");
 });
+
+vi.mock("../db/eve-creation-phase", () => ({
+  creationPhase: () => "preparing",
+}));
+
+it("retains a retry identity when attachment preparation fails after reservation", async () => {
+  mocks.creation.mockResolvedValue({ id: "reserved", state: "creating" });
+  mocks.prepareMessage.mockRejectedValue(new Error("storage unavailable"));
+  const response = await createEveConversationOperation("owner", input);
+  expect(response.status).toBe(409);
+  expect(await response.json()).not.toHaveProperty("creationRejected");
+  expect(mocks.creation).toHaveBeenCalledOnce();
+  expect(mocks.reserve).not.toHaveBeenCalled();
+});

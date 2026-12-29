@@ -93,6 +93,7 @@
     "chatjs/plugins/attachment-uploads/upload-prep.ts",
     "chatjs/plugins/attachment-uploads/upload.ts",
     "chatjs/plugins/attachment-uploads/use-attachment-picker.ts",
+    "chatjs/plugins/attachment-uploads/workspace-file.ts",
     "chatjs/plugins/credits/account.slots.tsx",
     "chatjs/plugins/credits/balance.tsx",
     "chatjs/plugins/credits/billing.ts",

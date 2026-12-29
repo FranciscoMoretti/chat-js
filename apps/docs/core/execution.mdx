@@ -39,6 +39,8 @@ Cancellation is an asynchronous command. The interface tracks a pending stop rat
 
 The conversation interface retains recovery state for unconfirmed creation and delivery. Use the recovery controls to retry or recover the saved operation rather than starting a second conversation to replace an uncertain result.
 
+Chat records a dispatch claim before it asks EVE to start a session. A draft that failed during preparation has no claim. You can start another chat or retry the draft, which checks access and credits again. Starting another chat never sends the draft. If a claim exists and the reply was lost, Chat waits for a verified session binding before admitting new paid work.
+
 ## Usage and retries
 
 Chat records each model attempt under a unique ID and supported tool calls under their session and call IDs. It reconciles tool receipts against the EVE event stream. Replaying the same receipt does not duplicate usage. A new model attempt can incur new usage. If reconciliation fails, Chat can prevent new work.

@@ -16,7 +16,7 @@ import { getEveConnectionOptions } from "./connection-options";
 import { getEveStreamPositions } from "./stream-positions";
 import { ingestEveActivity } from "./activity";
 import { ingestEveUsage } from "./usage";
-import { listEveOwnerBindings } from "@/lib/db/eve-session-binding";
+import { listEveUsageBindings } from "@/lib/db/eve-usage-bindings";
 import { recoverEveCreations } from "./recover-creations";
 import { resolveWorkflowWorld } from "./world-config";
 import { tryEveAccountingWrite } from "./accounting-log";
@@ -98,7 +98,7 @@ const reconcileAllOwnerUsage = async (
   ownerId: string,
   unpricedSessions: Readonly<ReadonlySet<string>> = new Set<string>()
 ): Promise<void> => {
-  const ownerBindings = await listEveOwnerBindings(ownerId);
+  const ownerBindings = await listEveUsageBindings(ownerId);
   const invalid = ownerBindings.find(
     (row) =>
       (row.state !== "bound" && row.state !== "deleting") ||

@@ -14,6 +14,7 @@ import { insertEveConversationFixtures } from "./eve-conversation-fixture";
 import { assertEveTestDatabase } from "./eve-test-database";
 
 const native = vi.hoisted(() => ({
+  canSpend: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
   positions: vi.fn<typeof getEvePostgresStreamPositions>(),
   request: vi.fn(),
 }));
@@ -32,7 +33,7 @@ vi.mock("../lib/eve/conversation-title", () => ({
 
 vi.mock("../integrations/billing", () => ({
   billing: {
-    canSpend: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
+    canSpend: native.canSpend,
     debit: undefined,
   },
 }));
@@ -332,4 +333,52 @@ test("a verified hook atomically repairs creation and dispatch after a lost resp
   });
   expect(next.status).toBe(200);
   expect(native.request).toHaveBeenCalledTimes(2);
+});
+
+test("an unexpected preparation failure cannot dispatch or block a different chat", async () => {
+  const owner = crypto.randomUUID();
+  owners.push(owner);
+  await getDb()
+    .insert(user)
+    .values({ email: `${owner}@test.invalid`, id: owner, name: "Isolation" });
+  const operationId = crypto.randomUUID();
+  const dispatch = vi
+    .fn<() => Promise<{ sessionId: string }>>()
+    .mockResolvedValue({ sessionId: crypto.randomUUID() });
+  const command = { message: "first", operationId, modelId: "openai/gpt-4o" };
+  native.request.mockReset();
+  await expect(
+    createEveConversation(owner, operationId, command.message, dispatch, {
+      initialRequest: command,
+      initialModelId: command.modelId,
+      fileKeys: ["invalid/key"],
+    })
+  ).rejects.toThrow("Invalid attachment references");
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(await getEveCreation(owner, operationId)).toMatchObject({
+    state: "creating",
+    sessionId: null,
+  });
+  // An explicit retry of unsent work must pass spending admission again.
+  native.canSpend.mockResolvedValueOnce(false);
+  const denied = await createEveConversationOperation(owner, command);
+  expect(denied.status).toBe(402);
+  expect(native.request).not.toHaveBeenCalled();
+  native.request.mockResolvedValueOnce(
+    Response.json({
+      deliveryId: "other-delivery",
+      sessionId: `wrun_${crypto.randomUUID()}`,
+    })
+  );
+  const next = await createEveConversationOperation(owner, {
+    ...command,
+    message: "second",
+    operationId: crypto.randomUUID(),
+  });
+  expect(next.status).toBe(200);
+  expect(native.request).toHaveBeenCalledTimes(1);
+  expect(await getEveCreation(owner, operationId)).toMatchObject({
+    state: "creating",
+    sessionId: null,
+  });
 });

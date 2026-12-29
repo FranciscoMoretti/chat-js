@@ -1,4 +1,5 @@
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
+import { workspaceFile } from "../workspace-file";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -30,6 +31,7 @@ const FileSchema = z.object({
     )
     .refine(
       (file: Readonly<Pick<Blob, "type">>): boolean =>
+        config.attachments.allowWorkspaceFiles === true ||
         Object.hasOwn(config.attachments.acceptedTypes, file.type),
       {
         error: "Unsupported file type",
@@ -106,7 +108,11 @@ const validateUploadForm = (
     };
   }
 
-  return { file };
+  return {
+    file: Object.hasOwn(config.attachments.acceptedTypes, file.type)
+      ? file
+      : workspaceFile(file),
+  };
 };
 
 export const POST = async (
