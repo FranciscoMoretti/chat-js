@@ -5,6 +5,7 @@ import {
   applications,
 } from "../../../packages/registry/applications";
 import sitePackage from "../package.json" with { type: "json" };
+import { boardMark, chatMark } from "@chatjs/brand/identity";
 import { expect, test } from "@uiverify/playwright";
 import type { Locator, Page } from "playwright/test";
 import { readFile } from "node:fs/promises";
@@ -78,6 +79,11 @@ for (const id of webApplicationIds) {
     await expect(
       page.getByRole("radio", { name: applications[id].label, exact: true })
     ).toBeChecked();
+    if (id === "chat" || id === "board") {
+      await expect(
+        page.locator(`label[for="app-ui-${id}"] svg path`).first()
+      ).toHaveAttribute("d", id === "chat" ? chatMark.path : boardMark.path);
+    }
     const desktop = page.getByRole("checkbox", {
       name: "Electron desktop app",
     });
@@ -1264,13 +1270,23 @@ test("Create exports a Slack-only agent without an application", async ({
   });
   await page.goto(`/create?tab=app&app=${app}`);
   await page.getByRole("radio", { name: "No web app" }).click();
-  await page.getByRole("button", { name: "Choose messaging channels" }).click();
-  // Hold the queued URL write while the editor already shows Slack.
-  await page.clock.pauseAt(new Date("2026-01-01T00:05:00Z"));
+  // Commit the tab change on the frozen clock. The next URL write is then
+  // throttled, even if the browser runs zero-delay timers immediately.
+  const openChannels = async (name: string, time: string) => {
+    await page.clock.pauseAt(new Date(time));
+    await page.getByRole("button", { name }).click();
+    await page.clock.runFor(1);
+    return await configurationUrl(page, "tab=channels");
+  };
+  const workerUrl = await openChannels(
+    "Choose messaging channels",
+    "2026-01-01T00:05:00Z"
+  );
   await page.getByRole("checkbox", { name: "Slack", exact: true }).check();
   await page.getByRole("tab", { name: "App", exact: true }).click();
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   const command = page.getByTestId("agent-command");
+  expect(page.url()).toBe(workerUrl);
   await expect(command).toHaveCount(0);
   await page.clock.resume();
   await expect(command).toContainText(`${publishedCli} create my-agent`);
@@ -1300,11 +1316,14 @@ test("Create exports a Slack-only agent without an application", async ({
   await expect(
     page.getByRole("region", { name: "Selected channels" })
   ).toContainText("Slack");
-  await page.getByRole("button", { name: "Edit channels" }).click();
-  await page.clock.pauseAt(new Date("2026-01-01T00:10:00Z"));
+  const beforeRemoval = await openChannels(
+    "Edit channels",
+    "2026-01-01T00:10:00Z"
+  );
   await page.getByRole("checkbox", { name: "Slack", exact: true }).uncheck();
   await page.getByRole("button", { name: "Get Code", exact: true }).click();
   const chatCommand = page.getByTestId("create-command");
+  expect(page.url()).toBe(beforeRemoval);
   await expect(chatCommand).toHaveCount(0);
   await page.clock.resume();
   await expect(chatCommand).toContainText(`${publishedCli} create my-chat`);

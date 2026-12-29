@@ -562,7 +562,8 @@ test("plugin toggles mount real MCP, sharing and follow-up UI without backends",
   await expect(
     preview.getByRole("button", { name: "Composer options" })
   ).toHaveCount(0);
-  await page.getByRole("checkbox", { name: "Mcp", exact: true }).check();
+  const mcp = page.getByRole("checkbox", { name: "MCP", exact: true });
+  await mcp.check();
   const openConnectors = async () => {
     await preview.getByRole("button", { name: "Composer options" }).click();
     await preview
@@ -579,11 +580,11 @@ test("plugin toggles mount real MCP, sharing and follow-up UI without backends",
   await page.screenshot({ path: testInfo.outputPath("mcp.png") });
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
-  await page.getByRole("checkbox", { name: "Mcp", exact: true }).uncheck();
+  await mcp.uncheck();
   await expect(
     preview.getByRole("button", { name: "Composer options" })
   ).toHaveCount(0);
-  await page.getByRole("checkbox", { name: "Mcp", exact: true }).check();
+  await mcp.check();
   await openConnectors();
   await expect(connector).not.toBeChecked();
   await preview.getByRole("menuitem", { name: "Manage connectors" }).click();
@@ -877,7 +878,7 @@ test("Guest Chat switches preview identity and uses a temporary local conversati
   const before = await frame.boundingBox();
   await page.getByRole("tab", { name: "Features", exact: true }).click();
   const plugin = page.getByRole("checkbox", {
-    name: "Guest Chat",
+    name: "Guest chat",
     exact: true,
   });
   const guestMode = page.getByRole("button", { name: "Guest", exact: true });

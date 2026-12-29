@@ -3,6 +3,7 @@ import {
   decodeAppPreset,
   encodeAppPreset,
 } from "../../../packages/registry/app-preset";
+import { expect } from "@uiverify/playwright";
 import type { Page, FrameLocator } from "playwright/test";
 
 export const uploadsPreset = encodeAppPreset(
@@ -33,7 +34,7 @@ export const selectPreviewTools = async (page: Page) => {
         type: "chatjs:create-installation",
         installation: {
           gateway: "vercel",
-          plugins: [],
+          plugins: ["research-reports"],
           tools: ["deep-research"],
         },
         mode: theme,
@@ -41,6 +42,14 @@ export const selectPreviewTools = async (page: Page) => {
       window.location.origin
     );
   }, mode);
+  await expect(
+    page.getByText("Launch research", { exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByText("Research complete. Report saved in the agent workspace.", {
+      exact: true,
+    })
+  ).toBeVisible();
 };
 
 /** Decode built-in choices from the CLI output; public config stays explicit. */

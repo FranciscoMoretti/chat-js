@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { boardMark, chatMark } from "@chatjs/brand/identity";
 import type { Page, Locator } from "playwright";
 import { readInstallationInput } from "../../../packages/registry/app-preset";
 import { siteLinks } from "../lib/site-config";
@@ -90,6 +91,14 @@ const checkNavigation = async (
     await chat.waitFor();
     assert.equal(await chat.getAttribute("href"), siteLinks.demo);
     assert.equal(await board.getAttribute("href"), siteLinks.boardDemo);
+    assert.equal(
+      await chat.locator(".demo-app-icon path").getAttribute("d"),
+      chatMark.path
+    );
+    assert.equal(
+      await board.locator(".demo-app-icon path").getAttribute("d"),
+      boardMark.path
+    );
     assert.equal(await board.getAttribute("target"), "_blank");
     assert.equal(await chat.getAttribute("target"), "_blank");
     await trigger.press("Tab");

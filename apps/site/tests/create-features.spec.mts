@@ -339,7 +339,7 @@ test("namespaced selections and missing providers remain editable", async ({
   await gateway.getByRole("radio", { name: "Vercel AI Gateway" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(
-    gateway.getByRole("radio", { name: "OpenAI", exact: true })
+    gateway.getByRole("radio", { name: "LiteLLM", exact: true })
   ).toBeChecked();
   await page.getByRole("tab", { name: "Setup", exact: true }).click();
   await selectChoice(page, "File storage", "No persistent storage");
@@ -1191,17 +1191,17 @@ for (const media of ["image", "video"]) {
       }
       await page.getByRole("tab", { name: "Agent", exact: true }).click();
       const tools = page.locator("#agent-tool");
-      await expect(
-        tools.getByRole("checkbox", { name: `Generate ${title}`, exact: true })
-      ).toBeChecked();
+      const tool = tools.getByRole("checkbox", {
+        name: `Generate ${media}`,
+        exact: true,
+      });
+      await expect(tool).toBeChecked();
       await expect(
         page
           .locator("#agent-application")
-          .getByRole("checkbox", { name: `Generate ${title}`, exact: true })
+          .getByRole("checkbox", { name: `Generate ${media}`, exact: true })
       ).toHaveCount(0);
-      await tools
-        .getByRole("checkbox", { name: `Generate ${title}`, exact: true })
-        .scrollIntoViewIfNeeded();
+      await tool.scrollIntoViewIfNeeded();
       await uiVerify.snapshot(`${media} generation in native Tools category`);
       await page.screenshot({ path: testInfo.outputPath(`${media}-tool.png`) });
       await page.getByRole("tab", { name: "App", exact: true }).click();

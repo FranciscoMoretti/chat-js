@@ -321,6 +321,49 @@ const checkActiveSection = (source: Document, page: (typeof pages)[number]) => {
   }
 };
 
+const checkAppCards = async (
+  source: Document,
+  frame: HTMLIFrameElement,
+  page: (typeof pages)[number]
+) => {
+  if (page.name !== "home" && page.name !== "desktop-distribution") {
+    return;
+  }
+  await Promise.all(
+    ["chat", "board"].map(async (app) => {
+      const icon = source.querySelector<HTMLImageElement>(
+        `main a[data-blume-card] img[src="/docs/logo/${app}.svg"]`
+      );
+      expect(icon).not.toBeNull();
+      await icon?.decode();
+      expect(icon?.closest("a")?.href.toLowerCase()).toContain(
+        page.name === "home" ? `/core/${app}` : `${app}+desktop`
+      );
+    })
+  );
+  if (page.name === "desktop-distribution") {
+    await source.fonts.ready;
+    frame.style.width = "320px";
+    const cards = source.querySelectorAll("main [data-blume-card]");
+    expect(cards).toHaveLength(2);
+    for (const card of cards) {
+      const files = card.querySelectorAll("code");
+      expect(files).toHaveLength(4);
+      let previous: DOMRect | undefined;
+      for (const file of files) {
+        expect(file.getClientRects(), file.textContent ?? "").toHaveLength(1);
+        const row = file.getBoundingClientRect();
+        if (previous) {
+          expect(row.top).toBeGreaterThan(previous.top);
+          expect(row.top - previous.top).toBeLessThan(row.height * 2);
+        }
+        previous = row;
+      }
+    }
+    frame.style.width = "100vw";
+  }
+};
+
 for (const page of pages) {
   test(`docs ${page.name}`, async () => {
     document.head.replaceChildren();
@@ -389,6 +432,8 @@ for (const page of pages) {
       "Reference",
       "Packages",
     ]);
+
+    await checkAppCards(source, frame, page);
 
     if (page.name === "home") {
       checkThemeToggle(source);

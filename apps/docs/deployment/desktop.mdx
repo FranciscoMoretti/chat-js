@@ -7,12 +7,30 @@ Add the [Electron companion](/plugins/desktop) with `bunx chat-js@beta add --ele
 
 ## Reference desktop downloads
 
-Open the latest [Chat Desktop release](https://github.com/FranciscoMoretti/chat-js/releases?q=%22Chat+Desktop%22) or [Board Desktop release](https://github.com/FranciscoMoretti/chat-js/releases?q=%22Board+Desktop%22) and choose your platform. The macOS packages support Apple Silicon and Intel. Windows and Linux packages support x64.
+Choose an app to open its releases, then download the file for your platform. The macOS packages support Apple Silicon and Intel. Windows and Linux packages support x64.
 
-| App | macOS | Windows | Linux |
-| --- | --- | --- | --- |
-| Chat | `Chat-mac.dmg` | `Chat-windows.exe` | `Chat-linux.deb` or `Chat-linux.rpm` |
-| Board | `Board-mac.dmg` | `Board-windows.exe` | `Board-linux.deb` or `Board-linux.rpm` |
+<CardGroup cols={2}>
+  <Card
+    title="Chat Desktop"
+    icon="/logo/chat.svg"
+    href="https://github.com/FranciscoMoretti/chat-js/releases?q=%22Chat+Desktop%22"
+  >
+    <div>macOS · `Chat-mac.dmg`</div>
+    <div>Windows · `Chat-windows.exe`</div>
+    <div>Linux (DEB) · `Chat-linux.deb`</div>
+    <div>Linux (RPM) · `Chat-linux.rpm`</div>
+  </Card>
+  <Card
+    title="Board Desktop"
+    icon="/logo/board.svg"
+    href="https://github.com/FranciscoMoretti/chat-js/releases?q=%22Board+Desktop%22"
+  >
+    <div>macOS · `Board-mac.dmg`</div>
+    <div>Windows · `Board-windows.exe`</div>
+    <div>Linux (DEB) · `Board-linux.deb`</div>
+    <div>Linux (RPM) · `Board-linux.rpm`</div>
+  </Card>
+</CardGroup>
 
 If you're upgrading from `ChatJS.app` on macOS, quit it before opening `Chat.app`. Chat reuses your local profile. Once you’ve checked that Chat opens, you can remove the old app.
 

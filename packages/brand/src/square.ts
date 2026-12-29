@@ -1,4 +1,4 @@
-import { colors } from "./identity";
+import { colors, escapeSvg } from "./identity";
 
 const positions = [
   [0, 0],
@@ -29,13 +29,6 @@ const capabilityPatterns: Record<string, number> = {
   Plugins: 6,
 };
 
-const escapeText = (value: string) =>
-  value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-
 /** The approved Carbon / Focus field, sampled continuously across the C. */
 export const wavePaths = (index: number, phase = 0.3): string => {
   const [offsetX, offsetY] = positions[((index % 7) + 7) % 7];
@@ -65,5 +58,5 @@ export const squareSvg = (
   id: string
 ): string => {
   const field = wavePaths(capabilityPatterns[name] ?? index);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none" class="carbon-square" aria-hidden="true"><defs><linearGradient id="${escapeText(id)}" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop offset=".3" stop-color="${colors.shade}" stop-opacity="0"/><stop offset=".8" stop-color="${colors.shade}"/></linearGradient></defs><rect class="square-surface" width="160" height="160" fill="${colors.surface}"/><g class="square-field" style="color:${colors.pattern};opacity:.7"><svg width="160" height="160" viewBox="0 0 108 108" fill="none" stroke="currentColor" stroke-width=".85" overflow="hidden">${field}</svg></g><rect class="square-shade" width="160" height="160" fill="url(#${escapeText(id)})"/><text class="square-meta" x="13" y="112" style="font:8px Plex,monospace;letter-spacing:.7px;fill:${colors.muted}">${escapeText(meta.toUpperCase())}</text><text class="square-name" x="13" y="138" style="font:470 14px Geist,Arial,sans-serif;letter-spacing:-.25px;fill:${colors.foreground}">${escapeText(name)}</text></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none" class="carbon-square" aria-hidden="true"><defs><linearGradient id="${escapeSvg(id)}" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop offset=".3" stop-color="${colors.shade}" stop-opacity="0"/><stop offset=".8" stop-color="${colors.shade}"/></linearGradient></defs><rect class="square-surface" width="160" height="160" fill="${colors.surface}"/><g class="square-field" style="color:${colors.pattern};opacity:.7"><svg width="160" height="160" viewBox="0 0 108 108" fill="none" stroke="currentColor" stroke-width=".85" overflow="hidden">${field}</svg></g><rect class="square-shade" width="160" height="160" fill="url(#${escapeSvg(id)})"/><text class="square-meta" x="13" y="112" style="font:8px Plex,monospace;letter-spacing:.7px;fill:${colors.muted}">${escapeSvg(meta.toUpperCase())}</text><text class="square-name" x="13" y="138" style="font:470 14px Geist,Arial,sans-serif;letter-spacing:-.25px;fill:${colors.foreground}">${escapeSvg(name)}</text></svg>`;
 };

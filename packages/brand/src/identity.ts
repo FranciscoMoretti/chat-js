@@ -40,5 +40,12 @@ export const foundations = [
   { id: "storage", name: "Storage", meta: "As needed" },
 ] as const;
 
-export const markSvg = (fill = "currentColor") =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${mark.viewBox}" fill="${fill.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}"><path d="${mark.path}"/></svg>`;
+export const escapeSvg = (value: string) =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+export const markSvg = (fill = "currentColor", path: string = mark.path) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${mark.viewBox}" fill="${escapeSvg(fill)}"><path d="${escapeSvg(path)}"/></svg>`;

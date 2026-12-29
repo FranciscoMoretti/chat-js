@@ -44,7 +44,7 @@ The generator updates these application assets:
 - `apps/site/public/home/fonts/`, copied from the brand font sources.
 - `apps/site/public/logo.svg`, plus the browser icons and social preview in `apps/site/app/`.
 - The app marks, browser icons and social previews in `apps/chat/` and `apps/board/`.
-- The Docs wordmarks, favicon, light/dark introduction banners, and introduction social image in `apps/docs/public/`.
+- The Docs wordmarks, Chat and Board download icons, favicon, light/dark introduction banners, and introduction social image in `apps/docs/public/`.
 - The Chat and Board desktop icons in `apps/electron/icon.png` and `apps/electron/board-icon.png`. Board release builds set `DESKTOP_ICON_PATH=board-icon.png`. The CLI copies the selected icon to `electron/icon.png` in each scaffold.
 - The Remotion mark in `apps/videos/public/brand/`.
 

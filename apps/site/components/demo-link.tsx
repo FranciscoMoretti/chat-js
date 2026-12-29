@@ -1,13 +1,21 @@
 "use client";
 
+import { boardMark, chatMark } from "@chatjs/brand/identity";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { BrandMark } from "@/components/brand-mark";
 import { siteLinks } from "@/lib/site-config";
 
 const demos = [
-  { name: "Chat", description: "Personal AI assistant", href: siteLinks.demo },
+  {
+    name: "Chat",
+    path: chatMark.path,
+    description: "Personal AI assistant",
+    href: siteLinks.demo,
+  },
   {
     name: "Board",
+    path: boardMark.path,
     description: "Collaborative workspace",
     href: siteLinks.boardDemo,
   },
@@ -60,7 +68,7 @@ const DemoMenu = () => {
         Demos <ChevronDown size={14} aria-hidden="true" />
       </button>
       <div hidden={!open} id={id} className="demo-options">
-        {demos.map(({ name, description, href }) => (
+        {demos.map(({ name, path, description, href }) => (
           <a
             href={href}
             key={name}
@@ -70,6 +78,7 @@ const DemoMenu = () => {
               setOpen(false);
             }}
           >
+            <BrandMark className="demo-app-icon" path={path} />
             <span>
               {name}
               <ArrowUpRight aria-hidden="true" size={14} />
