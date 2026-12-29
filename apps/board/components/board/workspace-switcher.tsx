@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import boardIcon from "../../app/icon.svg";
 import { Check, ChevronDown, Settings } from "@/components/app-icons";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -10,6 +12,16 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import type { Workspace } from "../../lib/workspace/policy";
+
+export const BoardIcon = () => (
+  <Image
+    alt=""
+    className="size-8 shrink-0"
+    height={32}
+    src={boardIcon}
+    width={32}
+  />
+);
 
 export interface WorkspaceMenu {
   active: Workspace;
@@ -27,7 +39,7 @@ const WorkspaceAvatar = ({ item }: { item: Workspace }) => (
 export const WorkspaceSwitcher = ({ active, choices }: WorkspaceMenu) => (
   <DropdownMenu>
     <DropdownMenuTrigger className="hover:bg-sidebar-accent flex min-w-0 items-center gap-2 rounded-md p-1 text-sm font-semibold">
-      <WorkspaceAvatar item={active} />
+      <BoardIcon />
       <span className="truncate">{active.name}</span>
       <ChevronDown className="ms-auto size-4 shrink-0" />
     </DropdownMenuTrigger>

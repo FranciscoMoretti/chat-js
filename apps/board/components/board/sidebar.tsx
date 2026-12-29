@@ -1,7 +1,5 @@
 "use client";
 
-import Image from "next/image";
-import boardIcon from "../../app/icon.svg";
 import { channelLabel } from "../../lib/workspace/channel";
 import type { WorkspaceChannel } from "../../lib/workspace/channel";
 import { useState } from "react";
@@ -43,7 +41,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import type { BoardLocation } from "../../lib/board/client/location";
-import { WorkspaceSwitcher } from "./workspace-switcher";
+import { BoardIcon, WorkspaceSwitcher } from "./workspace-switcher";
 import type { WorkspaceMenu } from "./workspace-switcher";
 import { ChannelGlyph } from "./channel-glyph";
 
@@ -271,13 +269,7 @@ export const BoardSidebar = ({
           <WorkspaceSwitcher {...workspaceMenu} />
         ) : (
           <div className="flex items-center gap-2 px-1 pt-1">
-            <Image
-              alt=""
-              className="size-8 shrink-0"
-              height={32}
-              src={boardIcon}
-              width={32}
-            />
+            <BoardIcon />
             <div className="min-w-0">
               <span className="block truncate text-sm font-semibold">
                 {name}

@@ -15,15 +15,20 @@ import { LayoutPlugins } from "@/components/layout-plugins";
 import { config } from "@/lib/config";
 import { cn } from "@/lib/utils";
 import { env } from "@/lib/env";
+import { getBaseUrl } from "@/lib/url";
+
+const appUrl =
+  env.APP_URL ??
+  (config.appUrl === "https://your-domain.com" ? getBaseUrl() : config.appUrl);
 
 const metadata: Metadata = {
   description: config.appDescription,
-  metadataBase: new URL(config.appUrl),
+  metadataBase: new URL(appUrl),
   openGraph: {
     description: config.appDescription,
     siteName: config.appName,
     title: config.appTitle ?? config.appName,
-    url: config.appUrl,
+    url: appUrl,
   },
   title: config.appTitle ?? config.appName,
 };

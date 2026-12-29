@@ -23,6 +23,11 @@ export const verifyDurableWorker = async (
   expect(dev.status).toBe(404);
   await context.addCookies([{ ...session, name: "better-auth.session_token" }]);
   await owner.goto("/board/c/workspace/docs");
+  // Next serves file-based Open Graph images on localhost during development.
+  const shareImage = await owner
+    .locator('meta[property="og:image"]')
+    .getAttribute("content");
+  expect(URL.parse(shareImage ?? "")?.origin).toBe(board.url);
   const main = owner.getByRole("region", { name: channelTitle, exact: true });
   const text = "@agent Check a deployment";
   await main.getByRole("textbox", { name: "Message", exact: true }).fill(text);
