@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNull, isNotNull } from "drizzle-orm";
+import { creationDispatched } from "./eve-creation-phase";
+import { and, eq, inArray, isNull, isNotNull, not } from "drizzle-orm";
 import { EveCopyNotReadyError } from "@/lib/eve/copy-transcript";
 import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import { EveForkBoundaryError } from "@/lib/eve/fork-boundary-error";
@@ -30,11 +31,12 @@ export const markEveCreationFailure = async (
           // have captured one since this attempt released the source locks.
           rejected
             ? and(
+                not(creationDispatched()),
                 isNotNull(eveConversation.parentBranchId),
                 isNull(eveConversation.initialSeed),
                 isNull(eveConversation.sessionId)
               )
-            : undefined
+            : creationDispatched()
         )
       )
       .returning({ id: eveConversation.id });

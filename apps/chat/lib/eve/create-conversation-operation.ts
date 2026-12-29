@@ -1,3 +1,4 @@
+import { creationPhase } from "../db/eve-creation-phase";
 import type { z } from "zod";
 
 import { admissionErrorDetails } from "./admission-diagnostics";
@@ -49,7 +50,11 @@ export const createEveConversationOperation = async (
         { status: 404 }
       );
     }
-    if (existing === undefined) {
+    if (
+      existing === undefined ||
+      (existing.state !== "bound" &&
+        (await creationPhase(ownerId, existing.id)) === "preparing")
+    ) {
       try {
         await loadEveModelDefinition(input.modelId);
         await assertEveFilesOwned(ownerId, eveMessageFileKeys(input.message));

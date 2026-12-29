@@ -1,3 +1,4 @@
+import { creationDispatched } from "./eve-creation-phase";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 import { and, eq, or, sql } from "drizzle-orm";
 import type { Database } from "./client";
@@ -411,21 +412,25 @@ const createEveConversation = async (
 };
 
 /**
- * Only interrupted message commands are replayable here; copies and deletion have separate journals.
+ * Only claimed creates can incur usage. Unsent preparations stay available for explicit retry.
  * @param {string} ownerId - Owner whose creating and uncertain message commands need recovery.
- * @returns {Promise<ConversationRow[]>} Durable message reservations eligible for replay; copies and deletion are excluded.
+ * @returns {Promise<Pick<ConversationRow, "operationId" | "state">[]>} Dispatched creations awaiting a binding.
  */
 const listPendingEveCreations = async (
   ownerId: string
-): Promise<ConversationRow[]> =>
+): Promise<Pick<ConversationRow, "operationId" | "state">[]> =>
   await getDb()
-    .select()
+    .select({
+      operationId: eveConversation.operationId,
+      state: eveConversation.state,
+    })
     .from(eveConversation)
     .where(
       and(
         eq(eveConversation.ownerId, ownerId),
         eq(eveConversation.creationKind, "message"),
         eq(eveConversation.recoveryEnabled, true),
+        creationDispatched(),
         or(
           eq(eveConversation.state, "creating"),
           eq(eveConversation.state, "uncertain")

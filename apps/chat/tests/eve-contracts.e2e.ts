@@ -120,6 +120,17 @@ test("automatic recovery skips retired roots, children, and unfinished creations
   expect(await listEveSubagents(owner, retiredSessionId)).toMatchObject([
     { sessionId: retiredChild.sessionId },
   ]);
+  await getDb()
+    .insert(eveDispatch)
+    .values(
+      fixtures.slice(2).map(({ id }): typeof eveDispatch.$inferInsert => ({
+        ownerId: owner,
+        branchId: id,
+        operationId: id,
+        kind: "create",
+        intent: {},
+      }))
+    );
   const pending = await listPendingEveCreations(owner);
   expect(pending.map((row) => row.operationId)).toEqual([currentPending]);
   expect(await getEveCreation(owner, retiredPending)).toMatchObject({
@@ -138,6 +149,14 @@ test("automatic recovery skips retired roots, children, and unfinished creations
   ).rejects.toMatchObject({ code: "conversation_retired" });
   expect(dispatch).not.toHaveBeenCalled();
 
+  await getDb()
+    .delete(eveDispatch)
+    .where(
+      inArray(
+        eveDispatch.branchId,
+        fixtures.slice(2).map((row) => row.id)
+      )
+    );
   await getDb()
     .delete(eveConversation)
     .where(

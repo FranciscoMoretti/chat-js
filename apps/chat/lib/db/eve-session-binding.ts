@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { creationDispatched } from "./eve-creation-phase";
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 import { EveSessionMappingError } from "@/lib/eve/session-mapping-error";
 import { getDb } from "./client";
@@ -88,7 +89,14 @@ const listEveOwnerBindings = async (
       and(
         eq(eveConversation.ownerId, ownerId),
         eq(eveConversation.recoveryEnabled, true),
-        ne(eveConversation.state, "deleted")
+        ne(eveConversation.state, "deleted"),
+        // A preparation without a claim cannot have produced native usage.
+        or(
+          ne(eveConversation.creationKind, "message"),
+          inArray(eveConversation.state, ["bound", "deleting"]),
+          isNotNull(eveConversation.sessionId),
+          creationDispatched()
+        )
       )
     );
 /**
