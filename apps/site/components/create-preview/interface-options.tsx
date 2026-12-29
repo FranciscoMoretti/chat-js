@@ -1,6 +1,8 @@
 "use client";
 
-import { Bot, Columns3, MessagesSquare } from "lucide-react";
+import { boardMark, chatMark } from "@chatjs/brand/identity";
+import { Bot } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
 import {
   Field,
   FieldContent,
@@ -26,11 +28,11 @@ import { useInstallation } from "./installation-provider";
 import { interfaceLabel } from "../create-interfaces";
 
 const interfaceDetails: Partial<
-  Record<ApplicationId, { icon: typeof MessagesSquare; caption: string }>
+  Record<ApplicationId, { path?: string; caption: string }>
 > = {
-  chat: { icon: MessagesSquare, caption: "Agent chats and history" },
-  none: { icon: Bot, caption: "Run an EVE worker without a web app" },
-  board: { icon: Columns3, caption: "Channels, tasks, and threads" },
+  chat: { path: chatMark.path, caption: "Agent chats and history" },
+  none: { caption: "Run an EVE worker without a web app" },
+  board: { path: boardMark.path, caption: "Channels, tasks, and threads" },
 };
 
 type InterfacePickerProps = Readonly<{
@@ -56,8 +58,7 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
       }}
     >
       {applicationIds.map((value) => {
-        const { icon: Icon, caption } = interfaceDetails[value] ?? {
-          icon: Bot,
+        const { path, caption } = interfaceDetails[value] ?? {
           caption: "Web app with an EVE worker",
         };
         const id = `app-ui-${value}`;
@@ -73,9 +74,13 @@ export const InterfacePicker = ({ ui, setUi }: InterfacePickerProps) => (
             >
               <span
                 aria-hidden="true"
-                className="text-muted-foreground flex size-5 shrink-0 items-center justify-center"
+                className="flex size-5 shrink-0 items-center justify-center"
               >
-                <Icon className="size-4" />
+                {path === undefined ? (
+                  <Bot className="text-muted-foreground size-4" />
+                ) : (
+                  <BrandMark className="size-4.5" path={path} />
+                )}
               </span>
               <FieldContent className="min-w-0">
                 <FieldTitle>

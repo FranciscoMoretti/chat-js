@@ -225,7 +225,7 @@
   inset-block-start: calc(100% + 8px);
   inset-inline-end: 0;
   padding: 5px;
-  width: 224px;
+  width: 248px;
   background: var(--carbon-surface);
   border: 1px solid var(--carbon-line);
   border-radius: 12px;
@@ -234,15 +234,26 @@
     0 1px 4px #0001;
 }
 .carbon-page nav .demo-options a {
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 12px;
   border-radius: 8px;
   padding: 9px 11px;
   color: var(--carbon-foreground);
   font-size: 14px;
   line-height: 20px;
+}
+.demo-app-icon {
+  grid-row: span 2;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 18.75%;
+  background: #0b0b0a;
+  color: #e8e8df;
+  box-shadow: 0 0 0 1px #80807530;
 }
 .demo-options a > span {
   display: inline-flex;
@@ -251,7 +262,7 @@
   font-weight: 550;
 }
 .demo-options small,
-.demo-options svg {
+.demo-options span svg {
   color: var(--carbon-muted);
   font-size: 13px;
   line-height: 18px;

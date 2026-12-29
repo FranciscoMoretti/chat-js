@@ -114,7 +114,7 @@ await Promise.all(
     );
     asset(
       `marks/${name}-mark-light.svg`,
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${artwork.viewBox}" fill="${colors.foreground}"><path d="${artwork.path}"/></svg>`
+      markSvg(colors.foreground, artwork.path)
     );
   })
 );
@@ -268,7 +268,11 @@ for (const [source, ...destinations] of [
   ["icons/favicon.ico", "site/app/favicon.ico"],
   ...["chat", "board"].flatMap((name) => [
     [`marks/${name}-mark-light.svg`, `${name}/logo.svg`],
-    [`icons/${name}-icon.svg`, `${name}/app/icon.svg`],
+    [
+      `icons/${name}-icon.svg`,
+      `${name}/app/icon.svg`,
+      `docs/public/logo/${name}.svg`,
+    ],
     [`icons/${name}-icon-180.png`, `${name}/app/apple-icon.png`],
     [`icons/${name}-favicon.ico`, `${name}/app/favicon.ico`],
   ]),

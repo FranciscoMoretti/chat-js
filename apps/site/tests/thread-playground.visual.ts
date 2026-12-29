@@ -64,7 +64,9 @@ try {
   const header = page.locator("header.carbon-nav");
   const fits = await header.evaluate((element) => {
     const { left, right } = element.getBoundingClientRect();
-    const controls = [...element.querySelectorAll("a, button")];
+    const controls = [...element.querySelectorAll("a, button")].filter(
+      (control) => !control.closest("[hidden]")
+    );
     return controls.every((control) => {
       const bounds = control.getBoundingClientRect();
       return (
@@ -74,6 +76,17 @@ try {
   });
   assert.ok(fits, "All navigation controls must fit the narrow header");
   await header.screenshot({ path: `${output}threads-header-mobile.png` });
+  if (process.env.NEXT_PUBLIC_BOARD_DEMO_LIVE !== "0") {
+    const demos = header.getByRole("button", { name: "Demos" });
+    await demos.press("Enter");
+    const menu = header.locator(".demo-options");
+    await menu.waitFor();
+    const bounds = await menu.boundingBox();
+    assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320);
+    await menu.screenshot({ path: `${output}threads-demos-mobile.png` });
+    await demos.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+  }
   await page.setViewportSize({ width: 1440, height: 1200 });
   const intro = page.locator("main > section").first();
   assert.match(

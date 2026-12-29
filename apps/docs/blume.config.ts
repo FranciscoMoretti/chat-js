@@ -1,3 +1,4 @@
+import { boardMark, chatMark, markSvg } from "@chatjs/brand/identity";
 import { githubSponsorsUrl, sponsors } from "@chatjs/brand/sponsors";
 import { defineConfig } from "blume";
 
@@ -56,12 +57,12 @@ export default defineConfig({
     featured: [
       {
         href: "https://chat.chatjs.dev",
-        icon: "sparkles",
+        icon: markSvg("currentColor", chatMark.compactPath),
         label: "Chat",
       },
       {
         href: "https://board.chatjs.dev",
-        icon: "layout-dashboard",
+        icon: markSvg("currentColor", boardMark.compactPath),
         label: "Board",
       },
       {
