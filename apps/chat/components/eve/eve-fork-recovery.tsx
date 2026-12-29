@@ -3,6 +3,10 @@
 import React from "react";
 import type { JSX as ReactJSX } from "react";
 
+import { creationRetryMessage } from "@/lib/conversations/create-conversation";
+import type { ReadonlyEveMessageInput } from "@/lib/eve/readonly-message-types";
+import { MessageFailure } from "./eve-chat-error";
+import { EveInitialMessage } from "./eve-initial-message";
 import { Button } from "@/components/ui/button";
 
 /** Only exceptional recovery needs extra chrome; successful forks stay in the transcript. */
@@ -12,7 +16,10 @@ export const EveForkRecovery = ({
 }: {
   readonly fork: {
     readonly retry: () => Promise<void>;
-    readonly recovery?: { readonly message: string; readonly label: string };
+    readonly recovery?: {
+      readonly message: ReadonlyEveMessageInput;
+      readonly label: string;
+    };
     readonly rejected: boolean;
     readonly busy: boolean;
     readonly error: string;
@@ -25,15 +32,7 @@ export const EveForkRecovery = ({
 }): ReactJSX.Element => {
   const [, startEventAction] = React.useTransition();
   const handleRetry = fork.retry;
-  const recoveryLabel = fork.rejected
-    ? "Clear rejected request"
-    : fork.recovery?.label;
-  let recoveryStatus =
-    "Response creation is unconfirmed. Recover the saved request before sending again.";
-  if (fork.rejected) {
-    recoveryStatus =
-      "The original request was rejected. Clear the saved request before sending again.";
-  }
+  const recoveryLabel = fork.rejected ? "Clear draft" : fork.recovery?.label;
   return (
     <>
       {fork.family.isError && (
@@ -52,24 +51,30 @@ export const EveForkRecovery = ({
       {fork.busy && <output className="sr-only">Creating response…</output>}
       {!fork.busy && ((showError && fork.error) || fork.recovery) && (
         <section aria-label="Version recovery" className="space-y-2 text-sm">
-          {showError && fork.error && <p role="alert">{fork.error}</p>}
+          {!fork.recovery && showError && fork.error && (
+            <MessageFailure message={fork.error} />
+          )}
           {fork.recovery && (
             <>
-              <p>{recoveryStatus}</p>
-              <p className="whitespace-pre-wrap">{fork.recovery.message}</p>
-              <Button
-                disabled={fork.busy}
+              <EveInitialMessage message={fork.recovery.message} />
+              <div className="flex items-center justify-end gap-2">
+                <MessageFailure
+                  message={fork.error || creationRetryMessage()}
+                />
+                <Button
+                  variant="outline"
 
-                onClick={() => {
-                  const completion = handleRetry();
-                  startEventAction(async () => {
-                    await completion;
-                  });
-                }}
-                size="sm"
-              >
-                {recoveryLabel}
-              </Button>
+                  onClick={() => {
+                    const completion = handleRetry();
+                    startEventAction(async () => {
+                      await completion;
+                    });
+                  }}
+                  size="sm"
+                >
+                  {recoveryLabel}
+                </Button>
+              </div>
             </>
           )}
         </section>

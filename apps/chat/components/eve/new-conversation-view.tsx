@@ -28,24 +28,28 @@ export const NewConversationView = ({
   readonly contextual: boolean;
   readonly submission: ComposerSubmission;
 }): ReactNode => {
-  if (submission.recovery !== undefined) {
-    return submission.recovery;
-  }
+  const { recovery } = submission;
   const input = (
     <>
       {composer}
-      {hasText(submission.error) && <EveChatError message={submission.error} />}
+      {!recovery && hasText(submission.error) && (
+        <EveChatError message={submission.error} />
+      )}
     </>
   );
-  if (submission.pending) {
+  if (submission.pending || recovery) {
     return (
       <ChatConversationBody>
         <MessageScrollerProvider autoScroll>
           <MessageScroller className="flex-1">
             <MessageScrollerViewport>
-              <MessageScrollerContent className="mx-auto w-full max-w-3xl p-4">
-                {submission.preview}
-                <output className="sr-only">Sending…</output>
+              <MessageScrollerContent className="mx-auto w-full max-w-3xl">
+                {recovery ?? (
+                  <div className="flex flex-col gap-8 p-4">
+                    {submission.preview}
+                    <output className="sr-only">Sending…</output>
+                  </div>
+                )}
               </MessageScrollerContent>
             </MessageScrollerViewport>
             <MessageScrollerButton />

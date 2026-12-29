@@ -21,7 +21,7 @@ import type { EveForkInput } from "@/lib/conversations/contracts";
 import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import type { DraftAttachment } from "@/lib/eve/draft";
 import { draftMessage, restoreDraft } from "@/lib/eve/draft";
-import { eveMessageTitle } from "@/lib/eve/message-input";
+import { creationRetryMessage } from "@/lib/conversations/create-conversation";
 import type { EveMessageInput } from "@/lib/eve/message-input";
 import { eveMessageTool } from "@/lib/eve/message-tool-selection";
 import {
@@ -113,7 +113,7 @@ export const useEveFork = (
             loaded: true,
             restoreFailed: true,
             failure:
-              "The saved version request could not be restored. Keep this tab for recovery.",
+              "We couldn’t load your edit. Refresh the page to try again.",
           };
           try {
             const operation: Operation | undefined = readCreationRequest(
@@ -259,11 +259,13 @@ export const useEveFork = (
             try {
               clearRejectedRequest();
             } catch {
-              setFailure(
-                "The rejected version request could not be cleared. Keep this tab for recovery."
-              );
+              setFailure("We couldn’t clear this draft. Try again.");
               return;
             }
+          }
+          if (store.getSnapshot().pending) {
+            setFailure(creationRetryMessage(error));
+            return;
           }
           setFailure(
             error instanceof Error
@@ -440,11 +442,8 @@ export const useEveFork = (
     pending,
     recovery: pending
       ? {
-          message: eveMessageTitle(pending.message),
-          label:
-            "modelIds" in pending
-              ? "Recover parallel responses"
-              : "Recover version",
+          message: pending.message,
+          label: "modelIds" in pending ? "Retry replies" : "Retry version",
         }
       : undefined,
     rejected,
@@ -454,9 +453,7 @@ export const useEveFork = (
           try {
             clearRejectedRequest();
           } catch {
-            setFailure(
-              "The rejected version request could not be cleared. Keep this tab for recovery."
-            );
+            setFailure("We couldn’t clear this draft. Try again.");
           }
         } else if (pending) {
           await execute(pending);

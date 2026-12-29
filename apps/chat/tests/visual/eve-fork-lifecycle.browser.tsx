@@ -357,7 +357,7 @@ describe("useEveFork", () => {
       expect(required(fork).editingMessageId).toBe("import:imported:0");
       expect(required(fork).pending).toBeDefined();
       expect(required(fork).error).toBe(
-        "The rejected version request could not be cleared. Keep this tab for recovery."
+        "We couldn’t clear this draft. Try again."
       );
       expect(removeItem).toHaveBeenCalledOnce();
       expect(required(fork).busy).toBe(false);

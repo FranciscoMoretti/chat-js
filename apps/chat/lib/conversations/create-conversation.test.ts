@@ -152,7 +152,7 @@ it("retries a failed spending check only once with the same message", async () =
     .mockResolvedValueOnce(unavailable);
   vi.stubGlobal("fetch", fetchMock);
   const result = expect(requestConversation(operation)).rejects.toThrow(
-    "We couldn’t start this chat."
+    "Message not sent."
   );
   await vi.advanceTimersByTimeAsync(30_000);
   await result;

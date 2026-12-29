@@ -6,6 +6,7 @@ import { hasText, nonEmptyText } from "@/components/text-value";
 import { useEveAgent } from "eve/react";
 import React, { useEffect, useRef, useState } from "react";
 import type { ComponentType, JSX as ReactJSX, ReactNode } from "react";
+import { CircleAlert } from "lucide-react";
 import { z } from "zod";
 
 import { ChatTranscript } from "@/chatjs/shared/chat/chat-transcript";
@@ -18,6 +19,20 @@ import { GUEST_POLICY } from "../guest-policy";
 
 import type { TurnModelPickerProps } from "@/chatjs/core/chat/turn-model-picker";
 import { EveComposer } from "@/components/eve/eve-composer";
+
+const GuestFailure = ({
+  message,
+}: {
+  readonly message: string;
+}): ReactJSX.Element => (
+  <p role="alert" className="mb-3 flex items-center gap-2 text-sm">
+    <CircleAlert
+      className="text-destructive size-4 shrink-0"
+      aria-hidden="true"
+    />
+    {message}
+  </p>
+);
 
 const keepGuestModel = (): void => {
   // Guest sessions always use the model in their binding.
@@ -91,11 +106,7 @@ const GuestConversationView = ({
       )}
     </ChatTranscript>
     <div className="mx-auto w-full max-w-3xl p-4">
-      {hasText(failure) && (
-        <p role="alert" className="text-destructive mb-3 text-sm">
-          {failure}
-        </p>
-      )}
+      {hasText(failure) && <GuestFailure message={failure} />}
       {expired && (
         <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border px-3 py-2">
           <output className="text-muted-foreground text-sm">
@@ -185,10 +196,8 @@ const GuestConversation = ({
         text,
         agent.status === "busy" ? { turnPolicy: "steer" } : undefined
       );
-    } catch (error) {
-      setCommandError(
-        error instanceof Error ? error.message : "Message could not be sent."
-      );
+    } catch {
+      setCommandError("Check the chat before sending again.");
       setDraft((current) => restoreFailedDraft(text, current));
     }
     pending.current = false;
@@ -239,9 +248,9 @@ const GuestConversation = ({
   );
   const failure =
     nonEmptyText(commandError) ??
-    nonEmptyText(agent.error?.message) ??
-    (latestTurn?.type === "turn.settled"
-      ? latestTurn.data.error?.message
+    (agent.error ||
+    (latestTurn?.type === "turn.settled" && latestTurn.data.error)
+      ? "Reply interrupted. Please try again."
       : undefined);
   return (
     <GuestConversationView
@@ -294,11 +303,7 @@ const GuestWelcomeView = ({
   readonly onSend: () => void;
 }): ReactJSX.Element => (
   <ChatWelcomeView>
-    {hasText(error) && (
-      <p role="alert" className="text-destructive mb-3 text-sm">
-        {error}
-      </p>
-    )}
+    {hasText(error) && <GuestFailure message={error} />}
     <EveComposer
       autoFocus
       modelPicker={
@@ -353,13 +358,11 @@ const GuestChatScreen = ({
         return;
       }
       setBinding(created);
-    } catch (error) {
+    } catch {
       if (generation.current !== currentGeneration) {
         return;
       }
-      setCommandError(
-        error instanceof Error ? error.message : "Could not start chat."
-      );
+      setCommandError("Could not start chat. Please try again.");
       setDraft((current) => restoreFailedDraft(draft, current));
     }
     if (generation.current === currentGeneration) {

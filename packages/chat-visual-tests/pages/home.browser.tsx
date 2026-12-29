@@ -507,6 +507,29 @@ test("home shows a rejected new conversation as a chat alert", async () => {
   await page.screenshot({ path: "__screenshots__/new-conversation-error.png" });
 });
 
+test.each([
+  { status: 401, message: "Sign in again to send your message." },
+  { status: 402, message: "You’re out of credits. Add credits to try again." },
+])(
+  "creation keeps actionable guidance visible for $status",
+  async ({ status, message }) => {
+    const { fetch } = globalThis;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+      input === "/api/agent-conversations"
+        ? new Response(null, { status })
+        : await fetch(input, init)
+    );
+    await renderRoute(home, { ...signedIn, trpc: invoicesTrpc });
+    await page.getByTestId("multimodal-input").fill("Show my invoices.");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    const guidance = page
+      .getByRole("alert")
+      .getByText(message, { exact: true });
+    await expect.element(guidance).toBeVisible();
+    await expect.element(guidance).not.toHaveClass("sr-only");
+  }
+);
+
 test("signed-in creation retry saves the follow-up even if the destination draft is unreadable", async () => {
   const { fetch } = globalThis;
   const startup = Promise.withResolvers<Response>();
@@ -521,7 +544,11 @@ test("signed-in creation retry saves the follow-up even if the destination draft
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     if (input === "/api/agent-conversations") {
       requests += 1;
-      return requests === 1 ? await startup.promise : Response.json(binding);
+      if (requests <= 2) {
+        const unavailable = await startup.promise;
+        return unavailable.clone();
+      }
+      return Response.json(binding);
     }
     return await fetch(input, init);
   });
@@ -545,13 +572,31 @@ test("signed-in creation retry saves the follow-up even if the destination draft
   await composer.fill(followUp);
   const detail =
     "Usage reconciliation is unavailable. Try again before starting a new conversation.";
-  startup.resolve(Response.json({ error: detail }, { status: 503 }));
+  startup.resolve(
+    Response.json(
+      { code: "spending_check_unavailable", error: detail },
+      { status: 503 }
+    )
+  );
   await expect
     .element(page.getByRole("alert"))
-    .toHaveTextContent(
-      "We couldn’t confirm your message was sent. It’s saved in this tab."
-    );
+    .toHaveTextContent("Message not sent.");
   await expect.element(page.getByText(detail)).not.toBeInTheDocument();
+  await expect.element(composer).toHaveValue(followUp);
+  const recovery = page.getByRole("region", { name: "Conversation recovery" });
+  await expect.element(recovery).toBeVisible();
+  const alert = recovery.getByRole("alert").element();
+  expect(alert.querySelector("svg")).not.toBeNull();
+  expect(alert.querySelector(".sr-only")?.textContent).toBe(
+    "Message not sent."
+  );
+  expect(
+    recovery.element().querySelector('[data-role="user"] [data-slot="bubble"]')
+      ?.textContent
+  ).toBe("Summarize this month's invoices.");
+  await expect
+    .element(page.getByRole("button", { name: "Send", exact: true }))
+    .toBeDisabled();
   await page.screenshot({ path: "__screenshots__/new-chat-retry.png" });
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect.element(composer).toHaveValue(followUp);
@@ -560,7 +605,7 @@ test("signed-in creation retry saves the follow-up even if the destination draft
     .toBeEnabled();
   expect(route.path).toBe(`/chat/${invoicesConversation.chatId}`);
   expect(savedAtNavigation).toContain(followUp);
-  expect(requests).toBe(2);
+  expect(requests).toBe(3);
 });
 
 test("guest chat keeps a follow-up draft through session startup and streaming", async () => {
@@ -665,7 +710,13 @@ test("guest startup failure keeps the original message and newer draft", async (
   await composer.fill("What is a directed graph?");
   await send.click();
   await composer.fill("Include a concrete example.");
-  bootstrap.resolve(Response.json({ error: "Try again" }, { status: 502 }));
+  bootstrap.reject(new Error("Private gateway failure"));
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent("Could not start chat. Please try again.");
+  await expect
+    .element(page.getByText("Private gateway failure"))
+    .not.toBeInTheDocument();
   await expect
     .element(composer)
     .toHaveValue("What is a directed graph?\n\nInclude a concrete example.");

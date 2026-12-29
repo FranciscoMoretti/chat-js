@@ -42,3 +42,9 @@ Search web runtime logs for `Conversation admission failed` on `POST /api/agent-
 Read `stage` before attributing the failure to billing. For example, `unresolved_binding` identifies the older branch and its state. A failure at `usage_stream` identifies the branch, native session and starting cursor for the failed read, even when other reads finish later. At `ingest_usage`, the read reached an event but processing it failed. The cursor still identifies the start of the read. A failure at `balance` means reconciliation completed and the spending policy failed.
 
 For worker failures, check the HTTP status and recognized EVE code. For database failures, check the SQLSTATE, including codes from nested driver errors. Missing codes mean the cause supplied no recognized code. Keep message content, response bodies, headers and SQL parameters out of incident reports. A historical entry containing only `errorType: Error` cannot distinguish these cases.
+
+### After a domain change
+
+Check `GET /api/health` on the public app after deployment. Expect HTTP 200 and `{"status":"ready"}`. Checking only `/eve/v1/health` on the new domain misses a stale `EVE_INTERNAL_ORIGIN` because the app may still call the previous domain.
+
+For `redirect_refused`, correlate the failed read with CDN request records by time and session path. Check the hostname and HTTP status. A 308 can occur before the worker runs, leaving no worker runtime log. Point the internal origin directly at the trusted worker and redeploy. Keep redirects disabled for authenticated requests. Verify readiness again before retrying the original operation.

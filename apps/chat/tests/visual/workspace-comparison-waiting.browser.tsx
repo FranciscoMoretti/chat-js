@@ -81,7 +81,7 @@ test.each([true, false])(
         await vi.advanceTimersByTimeAsync(0);
       });
       expect(harness.container.textContent).toContain(
-        "Waiting for the shared workspace"
+        "Waiting for the workspace"
       );
       if (!autoOnly) {
         expect(harness.container.querySelector("button")?.disabled).toBe(true);
@@ -91,10 +91,10 @@ test.each([true, false])(
         await vi.advanceTimersByTimeAsync(5000);
       });
       expect(harness.container.textContent).toContain(
-        "This response is not confirmed"
+        "Couldn’t load the reply."
       );
       expect(harness.container.querySelector("button")?.disabled).toBe(false);
-      expect(harness.container.textContent).toContain("Lost reply");
+      expect(harness.container.textContent).not.toContain("Lost reply");
       await act(async () => {
         await vi.advanceTimersByTimeAsync(15_000);
       });

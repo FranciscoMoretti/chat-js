@@ -39,13 +39,18 @@ const workerCodes = new Set([
   "session_not_ready",
 ]);
 const infrastructureCode =
-  /^(?:[A-Z0-9]{5}|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT)$/u;
+  /^(?:[A-Z0-9]{5}|CONNECT_TIMEOUT|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|UND_ERR_CONNECT_TIMEOUT)$/u;
 
 // A driver error can include SQL parameters, and ClientError carries headers
 // and the entire response. Only project known diagnostic fields from causes.
 const failureCode = (error: unknown) => {
   let cause = error;
   for (let depth = 0; depth < 4 && cause instanceof Error; depth += 1) {
+    // Node fetch nests this error under TypeError and EVE's stream error.
+    // Keep redirect targets and gateway credentials out of the log.
+    if (cause.message === "unexpected redirect") {
+      return { errorType: cause.name, code: "redirect_refused" };
+    }
     if (cause instanceof ClientError) {
       return {
         errorType: "ClientError",
