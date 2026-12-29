@@ -82,7 +82,10 @@ const resetInstallableTools = async (destination: string): Promise<void> => {
 };
 const writePnpmWorkspaceConfig = async (
   destination: string,
-  options: { readonly blockExoticSubdeps?: boolean } = {}
+  options: {
+    readonly blockExoticSubdeps?: boolean;
+    readonly overrides?: Readonly<Record<string, string>>;
+  } = {}
 ): Promise<void> => {
   const packageLines = ["packages:", "  - ."];
   const buildPackages = PNPM_BUILD_SCRIPT_ALLOWLIST.map((name) =>
@@ -105,6 +108,9 @@ const writePnpmWorkspaceConfig = async (
     pathModule.join(destination, "pnpm-workspace.yaml"),
     `${[
       ...packageLines,
+      ...(options.overrides
+        ? [`overrides: ${JSON.stringify(options.overrides)}`]
+        : []),
       "minimumReleaseAge: 0",
       ...pnpm10Lines,
       ...pnpm11Lines,
@@ -141,10 +147,6 @@ const normalizeWebAppFiles = async (
       vercelJsonPath,
       `${JSON.stringify(vercelJson, null, JSON_INDENTATION_SPACES)}\n`
     );
-  }
-
-  if (packageManager === "pnpm") {
-    await writePnpmWorkspaceConfig(destination);
   }
 
   await resetInstallableTools(destination);
@@ -259,9 +261,25 @@ const scaffoldFromTemplate = async (
     packageJson.devDependencies ?? {},
     applications[app]
   );
+  // Typography pins an older parser. pnpm and Yarn ignore npm overrides.
+  const parser = packageJson.overrides?.["postcss-selector-parser"];
+  const overrides =
+    typeof parser === "string"
+      ? { "postcss-selector-parser": parser }
+      : undefined;
+  if (packageManager === "pnpm") {
+    await writePnpmWorkspaceConfig(destination, { overrides });
+  }
+  const manifest =
+    packageManager === "yarn" && overrides
+      ? {
+          ...packageJson,
+          resolutions: { ...packageJson.resolutions, ...overrides },
+        }
+      : packageJson;
   await writeFile(
     packageJsonPath,
-    `${JSON.stringify(packageJson, null, JSON_INDENTATION_SPACES)}\n`
+    `${JSON.stringify(manifest, null, JSON_INDENTATION_SPACES)}\n`
   );
   const componentsPath = pathModule.join(destination, "components.json");
   const components = parseJsonObject(

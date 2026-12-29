@@ -542,6 +542,16 @@ describe("scaffoldFromTemplate", (): void => {
     ).toEqual([]);
     expect(packageJson.scripts["db:migrate"]).toBe("tsx lib/db/migrate.ts");
   });
+  it("keeps the patched parser in Yarn starters", async () => {
+    process.env.npm_config_user_agent = "yarn/1.22.22";
+    const destination = makeTempDir("chat-app-yarn");
+    await scaffoldFromTemplate(destination, { packageManager: "yarn" });
+    const manifest = parsePackageJson(
+      await readFile(pathModule.join(destination, "package.json"), "utf-8")
+    );
+    expect(manifest.resolutions?.["postcss-selector-parser"]).toBe("7.2.1");
+  });
+
   it("allows known native package build scripts for pnpm scaffolds", async (): Promise<void> => {
     process.env.npm_config_user_agent = "pnpm/10.33.1";
     const destination = makeTempDir("chat-app-pnpm");
@@ -563,6 +573,7 @@ describe("scaffoldFromTemplate", (): void => {
 
     expect(packageJson.packageManager).toBe("pnpm@10.33.1");
     expect(Bun.YAML.parse(workspaceConfig)).toMatchObject({
+      overrides: { "postcss-selector-parser": "7.2.1" },
       minimumReleaseAge: 0,
     });
     expect(workspaceConfig).toContain("onlyBuiltDependencies:");

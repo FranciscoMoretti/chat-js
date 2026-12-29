@@ -13,6 +13,7 @@ interface PackageJson {
   dependencies?: DependencyMap | null;
   devDependencies?: DependencyMap | null;
   overrides?: Record<string, unknown> | null;
+  resolutions?: Record<string, unknown> | null;
 }
 
 const isStringMap = (value: unknown): value is Record<string, string> =>
@@ -29,6 +30,9 @@ const isPackageJson = (
   (value.overrides === undefined ||
     value.overrides === null ||
     isJsonObject(value.overrides)) &&
+  (value.resolutions === undefined ||
+    value.resolutions === null ||
+    isJsonObject(value.resolutions)) &&
   (value.packageManager === undefined ||
     typeof value.packageManager === "string") &&
   (value.type === undefined ||
