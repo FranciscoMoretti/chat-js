@@ -1,3 +1,4 @@
+import { FilesError } from "files-sdk";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { POST } from "./route";
@@ -17,10 +18,14 @@ const MULTIPART_REQUEST_OVERHEAD_BYTES = 11;
 const EXPECTED_MULTIPART_CHUNK_COUNT = 2;
 
 const mocks = vi.hoisted(() => ({
+  log: vi.fn(),
   allowWorkspaceFiles: false,
   register: vi.fn(),
   upload: vi.fn(),
   lookup: (id: string) => `owned/${id}`,
+}));
+vi.mock("@/lib/logger", () => ({
+  createModuleLogger: () => ({ error: mocks.log }),
 }));
 vi.mock("next/headers", () => ({ headers: (): Headers => new Headers() }));
 
@@ -92,7 +97,9 @@ test("does not return a usable upload when ownership registration fails", async 
   mocks.register.mockRejectedValue(new Error("database unavailable"));
   const response = await POST(request());
   expect(response.status).toBe(HTTP_STATUS.internalServerError);
-  expect(await response.json()).toEqual({ error: "Upload failed" });
+  expect(await response.json()).toEqual({
+    error: "We couldn’t attach this file. Try again.",
+  });
   expect(mocks.upload).not.toHaveBeenCalled();
 });
 
@@ -266,3 +273,43 @@ test.each([
     );
   }
 );
+
+test("a storage outage gives actionable guidance and logs only safe provider metadata", async () => {
+  class BlobStoreSuspendedError extends Error {
+    override name = "BlobStoreSuspendedError";
+  }
+  mocks.allowWorkspaceFiles = true;
+  mocks.upload.mockRejectedValue(
+    new FilesError(
+      "Provider",
+      "private provider details",
+      new BlobStoreSuspendedError("secret")
+    )
+  );
+  const form = new FormData();
+  form.append(
+    "file",
+    new Blob(["private"], { type: "text/markdown" }),
+    "private.md"
+  );
+  const response = await POST(
+    new Request("http://localhost/api/files/upload", {
+      body: form,
+      method: "POST",
+    })
+  );
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({
+    code: "storage_unavailable",
+    error:
+      "File uploads are temporarily unavailable. Paste the text into your message or try again later.",
+  });
+  expect(mocks.log).toHaveBeenCalledExactlyOnceWith(
+    {
+      errorType: "FilesError",
+      storageCode: "Provider",
+      providerError: "BlobStoreSuspendedError",
+    },
+    "Attachment upload failed"
+  );
+});

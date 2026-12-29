@@ -20,7 +20,7 @@ import { allowRemoteTools, eveTurnTool, filterEveTools } from "./turn-tools";
 
 beforeEach(() => {
   vi.stubEnv("AI_GATEWAY_API_KEY", "test-only");
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "test-only");
+  vi.stubEnv("AWS_ENDPOINT_URL_S3", "test-only");
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -188,10 +188,10 @@ it("guest automatic and explicit turns retain only configured anonymous tools", 
 });
 
 it("rejects unconfigured image generation without disabling native research", async () => {
-  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+  vi.stubEnv("AWS_ENDPOINT_URL_S3", "");
   await contextStorage.run(new ContextContainer(), async () => {
     await expect(startTurn("generateImage")).rejects.toThrow(
-      "BLOB_READ_WRITE_TOKEN"
+      "AWS_ENDPOINT_URL_S3"
     );
     await startTurn();
     expect(
@@ -215,7 +215,7 @@ it("keeps selected research independent of the workspace attachment tool", async
     expect(filterEveTools({ deepResearch: tools.deepResearch })).toEqual({
       deepResearch: tools.deepResearch,
     });
-    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+    vi.stubEnv("AWS_ENDPOINT_URL_S3", "");
     expect(filterEveTools(tools)).toEqual({ deepResearch: tools.deepResearch });
   });
 });

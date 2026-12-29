@@ -357,7 +357,7 @@ const demoInstallation = installationSelectionSchema.parse({
   ],
   gateway: "vercel",
   sandbox: "default",
-  storage: { source: "vercel-blob" },
+  storage: { source: "neon", options: { bucket: "chatjs-demo-files" } },
   tools: [
     "generate-image",
     "generate-video",

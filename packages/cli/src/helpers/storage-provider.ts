@@ -115,7 +115,7 @@ const configureStorageProvider = async (
   await writeFile(
     path.join(destination, "chatjs/providers/storage-options.ts"),
     generatedRegistrationSource(`import type { EnvRequirement } from "@/lib/config-requirements";
-import type { createStorageAdapter } from "@/chatjs/providers/storage";
+import type { createStorageAdapter } from "./storage";
 
 export const storageOptions = ${serializedConfigValue(options)} satisfies Parameters<typeof createStorageAdapter>[0];
 export const storageId = ${serializedConfigValue(definition.id)};

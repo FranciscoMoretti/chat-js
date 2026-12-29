@@ -1,85 +1,20 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
+import { createStorageAdapter } from "./storage";
+import { storageOptions } from "./storage-options";
 
-import { createStorageAdapter } from "@/chatjs/providers/storage";
-
-const mocks = vi.hoisted(() => ({
-  issue: vi.fn(),
-  presign: vi.fn(),
-}));
-vi.mock("@vercel/blob", () => ({
-  issueSignedToken: mocks.issue,
-  presignUrl: mocks.presign,
-}));
-afterEach(() => {
-  vi.useRealTimers();
-  vi.clearAllMocks();
-});
-
-test.each([
-  { token: "server-secret" },
-  { oidcToken: "oidc-secret", storeId: "store_fixture" },
-])(
-  "the Files SDK signs private reads with configured credentials %j",
-  async (
-    credentials: Readonly<{
-      token?: string;
-      oidcToken?: string;
-      storeId?: string;
-    }>
-  ) => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-09-25T00:00:00Z"));
-    const token = {
-      clientSigningToken: "secret",
-      delegationToken: "delegation",
-    };
-    mocks.issue.mockResolvedValue(token);
-    mocks.presign.mockResolvedValue({
-      presignedUrl: "https://private.example/signed",
-    });
-    const adapter = createStorageAdapter(credentials);
-    expect(adapter.signedUrl).toHaveProperty("supported", true);
-    expect(await adapter.url("chat/objects/object-key")).toBe(
-      "https://private.example/signed"
-    );
-    const validUntil = Date.now() + 300_000;
-    expect(mocks.issue).toHaveBeenCalledWith(
-      expect.objectContaining({
-        ...credentials,
-        operations: ["get"],
-        pathname: "chat/objects/object-key",
-        validUntil,
-      })
-    );
-    expect(mocks.presign).toHaveBeenCalledWith(token, {
-      access: "private",
-      operation: "get",
-      pathname: "chat/objects/object-key",
-      validUntil,
-    });
-  }
-);
-test("the Files SDK honors a caller's shorter expiry and cancellation signal", async () => {
-  const { signal } = new AbortController();
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date("2026-09-25T00:00:00Z"));
-  mocks.issue.mockResolvedValue({
-    clientSigningToken: "secret",
-    delegationToken: "delegation",
+test("the demo signs private Neon reads for the selected bucket", async () => {
+  const adapter = createStorageAdapter({
+    ...storageOptions,
+    endpoint: "https://storage.example.com",
+    accessKeyId: "test",
+    secretAccessKey: "fixture",
+    region: "eu-central-1",
   });
-  mocks.presign.mockResolvedValue({
-    presignedUrl: "https://private.example/signed",
-  });
-  await createStorageAdapter({ token: "server-secret" }).url("one-object", {
-    expiresIn: 60,
-    signal,
-  });
-  expect(mocks.issue).toHaveBeenCalledWith(
-    expect.objectContaining({
-      abortSignal: signal,
-      operations: ["get"],
-      pathname: "one-object",
-      validUntil: Date.now() + 60_000,
-    })
+  const url = new URL(
+    await adapter.url("chat/objects/test", { expiresIn: 300 })
   );
+  expect(url.origin).toBe("https://storage.example.com");
+  expect(url.pathname).toBe("/chatjs-demo-files/chat/objects/test");
+  expect(url.searchParams.get("X-Amz-Expires")).toBe("300");
+  expect(url.searchParams.has("X-Amz-Signature")).toBe(true);
 });

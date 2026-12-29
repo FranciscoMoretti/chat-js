@@ -115,10 +115,29 @@ const validateUploadForm = (
   };
 };
 
+// Provider messages can include signed URLs and user-controlled filenames.
+const uploadStorageFailure = (error: unknown) => {
+  if (
+    !(error instanceof Error) ||
+    error.name !== "FilesError" ||
+    !("code" in error) ||
+    error.code !== "Provider"
+  ) {
+    return null;
+  }
+  return {
+    errorType: "FilesError",
+    storageCode: error.code,
+    providerError:
+      error.cause instanceof Error ? error.cause.constructor.name : "unknown",
+  };
+};
+
 export const POST = async (
   request: ReadonlyNativeSurface<Request>
 ): Promise<
   | ReturnType<typeof requestTooLarge>
+  | NextResponse<{ code: string; error: string }>
   | NextResponse<Awaited<ReturnType<typeof uploadOwnedAttachment>>>
 > => {
   const userId = await getAccountUserId(await headers());
@@ -166,11 +185,28 @@ export const POST = async (
       );
       return NextResponse.json(data);
     } catch (error) {
+      const failure = uploadStorageFailure(error);
+      if (failure) {
+        logger.error(failure, "Attachment upload failed");
+        return NextResponse.json(
+          {
+            code: "storage_unavailable",
+            error:
+              file.type === "text/markdown"
+                ? "File uploads are temporarily unavailable. Paste the text into your message or try again later."
+                : "File uploads are temporarily unavailable. Try again later.",
+          },
+          { status: 503 }
+        );
+      }
       logger.error(
         { errorType: error instanceof Error ? error.name : "unknown" },
         "Attachment upload failed"
       );
-      return NextResponse.json({ error: "Upload failed" }, { status: 500 });
+      return NextResponse.json(
+        { error: "We couldn’t attach this file. Try again." },
+        { status: 500 }
+      );
     }
   } catch {
     return NextResponse.json(

@@ -1,15 +1,14 @@
 import type { EnvRequirement } from "@/lib/config-requirements";
-import type { createStorageAdapter } from "@/chatjs/providers/storage";
+import type { createStorageAdapter } from "./storage";
 
-const storageOptions = {} satisfies Parameters<typeof createStorageAdapter>[0];
-const storageId = "vercel-blob";
+const storageOptions = {
+  bucket: "chatjs-demo-files",
+} satisfies Parameters<typeof createStorageAdapter>[0];
+const storageId = "neon";
 const storageEnvRequirements: EnvRequirement[] = [
   {
-    description: "Vercel Blob credentials",
-    options: [
-      ["BLOB_READ_WRITE_TOKEN"],
-      ["VERCEL_OIDC_TOKEN", "BLOB_STORE_ID"],
-    ],
+    description: "Neon configuration",
+    options: [["AWS_ENDPOINT_URL_S3"]],
   },
 ];
 export { storageOptions, storageId, storageEnvRequirements };
