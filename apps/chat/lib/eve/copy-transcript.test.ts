@@ -455,3 +455,36 @@ it("copies native completed calls without carrying execution identities", () => 
     );
   }
 });
+
+it.each(["cancelled", "failed"] as const)(
+  "edits the prompt of a %s reply without copying the interrupted turn",
+  (outcome) => {
+    const events = importedHistory([]).slice(0, -1);
+    events.push({
+      type: "turn.settled",
+      meta: meta(4),
+      data: { turnId: "import-turn", outcome },
+    });
+    expect(capture(events, [], "import:user").seed.messages).toEqual([]);
+    const steering = {
+      type: "delivery.consumed",
+      meta: meta(5),
+      data: {
+        deliveryId: "steer",
+        turnId: "import-turn",
+        parts: [{ kind: "text", text: "Follow-up" }],
+      },
+    } satisfies SessionStreamEvent;
+    expect(() =>
+      capture(
+        [...events.slice(0, -1), steering, ...events.slice(-1)],
+        [],
+        "steer:user"
+      )
+    ).toThrow(EveCopyNotReadyError);
+    expect(() => capture(events)).toThrow(EveCopyNotReadyError);
+    expect(() => capture([...events, admitted], [], "import:user")).toThrow(
+      EveCopyNotReadyError
+    );
+  }
+);

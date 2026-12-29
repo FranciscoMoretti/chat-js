@@ -61,3 +61,14 @@ test("never reconstructs an admitted command from historical columns", async () 
   );
   expect(mocks.execute).not.toHaveBeenCalled();
 });
+
+test("continues after an edit was definitively retired before dispatch", async () => {
+  mocks.execute.mockResolvedValue(
+    Response.json(
+      { code: "fork_source_not_ready", creationRejected: true },
+      { status: 400 }
+    )
+  );
+  await expect(recoverEveCreations("owner")).resolves.toBeUndefined();
+  expect(mocks.execute).toHaveBeenCalledOnce();
+});

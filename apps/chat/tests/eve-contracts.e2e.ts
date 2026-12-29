@@ -977,3 +977,35 @@ test("completed-copy capture fences a concurrent send and admits only one worksp
   expect(rejected?.reason).toBeInstanceOf(EveWorkspaceBusyError);
   expect(copyDispatch.mock.calls.length + send.mock.calls.length).toBe(1);
 });
+
+test("an unavailable edit never blocks new chats or dispatches its message", async () => {
+  const source = await createEveConversation(
+    owner,
+    crypto.randomUUID(),
+    "Source",
+    createEveTestSession
+  );
+  const { readCompletedEveCopyTranscript } =
+    await import("../lib/eve/completed-copy-source");
+  const { EveCopyNotReadyError } = await import("../lib/eve/copy-transcript");
+  vi.mocked(readCompletedEveCopyTranscript).mockRejectedValueOnce(
+    new EveCopyNotReadyError()
+  );
+  const operationId = crypto.randomUUID();
+  const dispatch = vi.fn(createEveTestSession);
+  await expect(
+    createEveConversation(owner, operationId, "Replacement", dispatch, {
+      fork: { branchId: source.id, beforeMessageId: "original:user" },
+      forkKind: "edit",
+    })
+  ).rejects.toMatchObject({ code: "fork_source_not_ready" });
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(await getEveCreation(owner, operationId)).toMatchObject({
+    state: "deleted",
+    sessionId: null,
+  });
+  expect(await listPendingEveCreations(owner)).not.toContainEqual(
+    expect.objectContaining({ operationId })
+  );
+  expect(await ownsEveSession(owner, source.sessionId)).toBe(true);
+});
