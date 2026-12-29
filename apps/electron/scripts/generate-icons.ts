@@ -6,7 +6,7 @@ import path from "node:path";
 const LOSSLESS_COLOR_COUNT = 0;
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const src = path.join(root, "icon.png");
+const src = path.resolve(root, process.env.DESKTOP_ICON_PATH ?? "icon.png");
 const buildDir = path.join(root, "build");
 const outputBase = path.join(buildDir, "icon");
 

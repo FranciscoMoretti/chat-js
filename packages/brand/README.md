@@ -1,6 +1,6 @@
 # ChatJS brand
 
-The approved Carbon identity lives here. This is a private, framework-independent workspace package; applications consume the same mark and square renderer rather than maintaining their own drawings.
+The approved Carbon identity lives here. This is a private, framework-independent workspace package; it generates the seven-square C for the framework and a speech bubble with square dots for Chat.
 
 ![ChatJS brand overview](assets/overview.png)
 
@@ -8,15 +8,15 @@ The approved Carbon identity lives here. This is a private, framework-independen
 
 | Location | Contents | Edit directly? |
 | --- | --- | --- |
-| `src/identity.ts` | Seven-square C, neutral palette, foundation labels | Yes |
+| `src/identity.ts` | Framework and Chat marks, neutral palette, foundation labels | Yes |
 | `src/square.ts` | Carbon wave geometry, square surface, typography and label placement | Yes |
 | `src/browser.ts` | Shared runtime for the homepage's two standalone animations | Yes |
 | `sources/wordmark.json` | Outlined Geist SemiBold wordmark, independent of installed fonts | Yes |
 | `sources/fonts/` | Fonts used in exported squares, with their licenses | Source files |
-| `sources/social/` | Approved dark and white wave-banner raster masters | Source files |
-| `assets/marks/` | Transparent C in light, dark and `currentColor` | Generated |
+| `sources/social/` | Approved wave banners and Chat social card | Source files |
+| `assets/marks/` | Transparent C in light, dark and `currentColor`, plus the light Chat mark | Generated |
 | `assets/logos/` | Horizontal C + ChatJS lockups, all vector outlines | Generated |
-| `assets/icons/` | App icon, PNGs from 16–1024px, multi-size favicon | Generated |
+| `assets/icons/` | Framework and Chat icons, PNGs from 16–1024px and multi-size favicons | Generated |
 | `assets/patterns/` | Seven unlabelled vector wave fields | Generated |
 | `assets/squares/` | Seven named foundation squares with embedded fonts | Generated |
 | `assets/compositions/` | The complete C made from named squares | Generated |
@@ -45,7 +45,7 @@ The generator updates these application assets:
 - `apps/site/public/logo.svg`, plus the browser icons and social preview in `apps/site/app/`.
 - The Chat app mark, browser icons and social preview in `apps/chat/`.
 - The Docs wordmarks, favicon, light/dark introduction banners, and introduction social image in `apps/docs/public/`.
-- The Electron source icon in `apps/electron/icon.png`. The existing desktop packaging script generates its native formats.
+- The default Electron icon in `apps/electron/icon.png` for Board and standalone scaffolds. To reproduce the Chat release locally, run `DESKTOP_ICON_PATH=../../packages/brand/assets/icons/chat-icon-512.png DESKTOP_PROFILE_NAME=ChatJS bun run make:mac` in `apps/electron`.
 - The Remotion mark in `apps/videos/public/brand/`.
 
 The Site homepage, Threads page and Create UI use the same React mark from `@chatjs/brand/identity`. The Chat and Electron icons are copied assets so a scaffold can ship them without depending on this private workspace.

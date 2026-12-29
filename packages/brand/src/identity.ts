@@ -4,6 +4,14 @@ export const mark = {
   path: "M1 1h8v8H1zm10 0h8v8h-8zm10 0h8v8h-8zM1 11h8v8H1zm0 10h8v8H1zm10 0h8v8h-8zm10 0h8v8h-8z",
 } as const;
 
+/** The compact bubble drops one row to keep the dots sharp at 16px. */
+export const chatMark = {
+  viewBox: "0 0 30 30",
+  compactPath:
+    "M0 3h30v18H12v3H9v3H6v-6H0zM3 9v6h6v-6zm9 0v6h6v-6zm9 0v6h6v-6z",
+  path: "M0 3h30v21H12v3H9v3H6v-6H0zM3 10.5v6h6v-6zm9 0v6h6v-6zm9 0v6h6v-6z",
+} as const;
+
 export const colors = {
   background: "#0b0b0a",
   surface: "#121211",
