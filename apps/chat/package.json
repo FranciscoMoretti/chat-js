@@ -135,6 +135,7 @@
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@types/react-test-renderer": "19.1.0",
+    "@vercel/blob": "2.4.0",
     "drizzle-kit": "^0.31.9",
     "just-bash": "^3.6.0",
     "oxfmt": "0.83.0",
