@@ -60,10 +60,12 @@ const retainedModels = (
 
 export const useNewConversation = ({
   ownerId,
+  resume,
   creationInput,
   onPendingChange,
 }: {
   readonly ownerId: string;
+  readonly resume?: Readonly<{ operationId: string; firstMessage: string }>;
   readonly creationInput?: Readonly<{ projectId?: string }>;
   readonly onPendingChange?: (pending: boolean) => void;
 }) => {
@@ -73,10 +75,16 @@ export const useNewConversation = ({
     () => projectCreationScope(creationInput),
     [creationInput]
   );
+  const restoreScope = useMemo((): CreationScope | undefined => {
+    if (project) {
+      return { context: project };
+    }
+    return resume ? { operationId: resume.operationId } : undefined;
+  }, [project, resume]);
   const [operationId, setOperationId] = useState(() => crypto.randomUUID());
   const scope = useMemo(
-    (): CreationScope => (project ? { context: project } : { operationId }),
-    [project, operationId]
+    (): CreationScope => restoreScope ?? { operationId },
+    [restoreScope, operationId]
   );
   const { modelIds, modelSelection } = useTurnModels(selectedModelIds);
   const files = useEveAttachments();
@@ -104,20 +112,19 @@ export const useNewConversation = ({
           failure: "",
         },
         (current) => {
-          if (!project) {
+          if (!restoreScope) {
             return current;
           }
-          const projectScope = { context: project };
           try {
             const pending = readCreationRequest(
               sessionStorage,
               ownerId,
-              projectScope
+              restoreScope
             );
             const savedFollowUp = readCreationFollowUp(
               sessionStorage,
               ownerId,
-              projectScope
+              restoreScope
             );
             if (!pending) {
               return {
@@ -143,7 +150,7 @@ export const useNewConversation = ({
           }
         }
       ),
-    [ownerId, project, setAttachments]
+    [ownerId, restoreScope, setAttachments]
   );
   const {
     draft,
@@ -194,7 +201,7 @@ export const useNewConversation = ({
     }
   };
   const submit = async (): Promise<void> => {
-    if (lock.current || retained) {
+    if (lock.current || retained || resume) {
       return;
     }
     lock.current = true;
@@ -307,14 +314,15 @@ export const useNewConversation = ({
       );
     }
   };
+  const activeOperationId = (resume ?? retainedOperation)?.operationId;
   const recovery =
-    contextRejected || (retained && !busy) ? (
+    hasText(activeOperationId) && !busy ? (
       <ConversationRecovery
-        firstMessage={draft}
+        firstMessage={resume?.firstMessage ?? draft}
         initiallyRejected={contextRejected || cleanupRejected}
         initialFailure={failure}
         onClearRejected={cleanupRejected ? clearRejected : undefined}
-        operationId={retainedOperation?.operationId}
+        operationId={activeOperationId}
         ownerId={ownerId}
         scope={scope}
       />
@@ -353,7 +361,9 @@ export const useNewConversation = ({
     readOnly: retained && !busy,
   } satisfies Omit<ComponentProps<typeof EveComposer>, "onSubmit">;
   return {
-    contextual: scope?.context !== undefined,
+    activeOperationId,
+    retained,
+    contextual: scope.context !== undefined,
     composer,
     submission: {
       submit,

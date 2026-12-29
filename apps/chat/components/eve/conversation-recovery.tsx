@@ -121,7 +121,6 @@ export const ConversationRecovery = ({
   const navigation = React.useContext(NewChatContext);
   const context = scope?.context;
   const contextLabel = context?.label ?? "context";
-  const [, startEventAction] = React.useTransition();
   const router = useRouter();
   const openRuntime = useEveRuntime();
   const lock = useRef(false);
@@ -302,10 +301,7 @@ export const ConversationRecovery = ({
             size="sm"
             disabled={busy}
             onClick={() => {
-              const completion = retry();
-              startEventAction(async () => {
-                await completion;
-              });
+              void retry();
             }}
           >
             {busy ? (

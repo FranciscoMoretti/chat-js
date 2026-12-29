@@ -53,7 +53,14 @@ const readCreationRequest = (
   const stored = storage.getItem(creationKey(ownerId, scope));
 
   if (stored !== null && stored !== "") {
-    return creationHandler.parse(JSON.parse(stored));
+    const saved = creationHandler.parse(JSON.parse(stored));
+    if (
+      scope.operationId !== undefined &&
+      saved.operationId !== scope.operationId
+    ) {
+      return undefined;
+    }
+    return saved;
   }
   return undefined;
 };

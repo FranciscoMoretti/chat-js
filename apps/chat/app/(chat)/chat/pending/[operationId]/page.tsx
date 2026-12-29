@@ -4,7 +4,7 @@ import React, { Suspense } from "react";
 import { z } from "zod";
 import { ChatLoadingShell } from "@/components/chat-loading-shell";
 import { ChatHeaderView } from "@/components/chat-header-view";
-import { ConversationRecovery } from "@/components/eve/conversation-recovery";
+import { NewConversation } from "@/components/eve/new-conversation";
 import { getEveCreation } from "@/lib/db/eve-creation";
 import { resolveEvePrincipal } from "@/lib/eve/principal";
 
@@ -39,12 +39,10 @@ const PendingConversation = async ({
   return (
     <section className="flex h-full min-h-0 flex-col">
       <ChatHeaderView breadcrumb={null} />
-      <ConversationRecovery
+      <NewConversation
         key={operationId}
-        firstMessage={existing?.firstMessage ?? ""}
         ownerId={principal.ownerId}
-        operationId={operationId}
-        scope={{ operationId }}
+        resume={{ operationId, firstMessage: existing?.firstMessage ?? "" }}
       />
     </section>
   );

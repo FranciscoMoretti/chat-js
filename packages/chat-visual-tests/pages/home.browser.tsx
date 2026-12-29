@@ -192,6 +192,7 @@ test("home with Guest Chat installed has a fixed inexpensive model", async () =>
     .element(page.getByRole("button", { name: "Composer options" }))
     .not.toBeInTheDocument();
   expect(document.querySelector('input[type="file"]')).toBeNull();
+  await expect.element(headerSignIn()).toBeVisible();
   await page.viewport(390, 844);
   const layout = document.querySelector('[data-slot="chat-conversation"]');
   expect(layout?.getBoundingClientRect().height).toBe(844);

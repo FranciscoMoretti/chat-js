@@ -134,3 +134,14 @@ it("keeps overlapping operations and follow-ups isolated by owner and operation"
   expect(readCreationFollowUp(storage, "owner", second)).toBe("");
   expect(storage.getItem("chatjs.eve.pending:owner")).toBeNull();
 });
+
+it("cannot restore a different operation stored at the addressed key", () => {
+  const storage = storageFixture();
+  const request = prepareCreation(storage, "owner", "Different operation");
+  const operationId = crypto.randomUUID();
+  storage.setItem(
+    `chatjs.eve.pending:owner:operation:${operationId}`,
+    JSON.stringify(request)
+  );
+  expect(readCreation(storage, "owner", { operationId })).toBeUndefined();
+});

@@ -777,6 +777,9 @@ test("pending creation reload recovers only the addressed message", async () => 
     session.user.id,
     "Recover this message"
   );
+  saveCreationFollowUp(sessionStorage, session.user.id, "Only this follow-up", {
+    operationId,
+  });
   prepareCreation(sessionStorage, session.user.id, "Another attempt");
   await renderRoute(
     <ChatLayout>
@@ -795,6 +798,9 @@ test("pending creation reload recovers only the addressed message", async () => 
   await expect
     .element(page.getByText("Another attempt"))
     .not.toBeInTheDocument();
+  await expect
+    .element(page.getByTestId("multimodal-input"))
+    .toHaveValue("Only this follow-up");
   await captureVariants("pending-creation");
 });
 
