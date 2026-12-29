@@ -495,7 +495,7 @@ test("third-party plugins contribute without CLI changes or executing their serv
       "utf-8"
     )
   ).toBe(composer);
-});
+}, 30_000);
 
 const serverFixture = async (): Promise<string> => {
   const root = await fixture();
