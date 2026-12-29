@@ -25,7 +25,7 @@ const filePart = z
       .refine(
         (value) =>
           value.startsWith("/api/files/") && keyFromFileUrl(value) !== null,
-        "Use a ChatJS upload"
+        "Use a file uploaded in this app."
       ),
     mediaType: z.enum(["image/jpeg", "image/png", "application/pdf"]),
     filename: z.string().min(MIN_CONTENT_LENGTH).max(MAX_FILENAME_LENGTH),

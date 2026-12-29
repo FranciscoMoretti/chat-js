@@ -95,9 +95,7 @@ export const authorizeConversationFileAccess = async (
     current?.authenticator !== "chatjs-gateway" ||
     current.principalId !== initiator?.principalId
   ) {
-    throw new Error(
-      "File access requires the current ChatJS conversation owner's authority."
-    );
+    throw new Error("File access requires the conversation owner's authority.");
   }
   return await resolveEveConversationScope(
     current.principalId,
