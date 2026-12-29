@@ -75,25 +75,39 @@ test("lost creation replies retain the exact ordered operation across changed co
     resolveCreationRequest(storage, "owner", operation)
   ).rejects.toThrow("Lost reply");
   expect(
-    prepareSelectedCreation(storage, "owner", "Changed draft", [
-      "different-model",
-    ])
+    prepareSelectedCreation(
+      storage,
+      "owner",
+      "Changed draft",
+      ["different-model"],
+      { operationId: operation.operationId }
+    )
   ).toEqual(operation);
-  expect(readCreationRequest(storage, "owner")).toEqual(operation);
+  expect(
+    readCreationRequest(storage, "owner", {
+      operationId: operation.operationId,
+    })
+  ).toEqual(operation);
   expect(fetcher.mock.calls[0][0]).toBe("/api/trpc/parallelResponses.submit");
   expect(fetcher.mock.calls[0][1]?.body).toBe(
     JSON.stringify({ json: operation })
   );
-  expect(() => prepareCreation(storage, "owner", "Another request")).toThrow(
-    "Recover the saved request"
-  );
+  expect(() =>
+    prepareCreation(storage, "owner", "Another request", undefined, {
+      operationId: operation.operationId,
+    })
+  ).toThrow("Recover the saved request");
 });
 
 test("partial binding moves recovery before releasing the composer and preserves a subsequent draft", async () => {
   const { storage, operation, result } = fixture();
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(rpcResponse(result)));
   await resolveCreationRequest(storage, "owner", operation);
-  expect(readCreationRequest(storage, "owner")).toBeUndefined();
+  expect(
+    readCreationRequest(storage, "owner", {
+      operationId: operation.operationId,
+    })
+  ).toBeUndefined();
   expect(readResponseGroupDraft(storage, "owner", result.id)).toEqual(
     operation
   );
@@ -112,7 +126,9 @@ test("partial binding moves recovery before releasing the composer and preserves
   };
   retainResponseGroupDraft(storage, "owner", operation, complete);
   expect(readResponseGroupDraft(storage, "owner", result.id)).toBeUndefined();
-  expect(readCreationRequest(storage, "owner")).toEqual(next);
+  expect(
+    readCreationRequest(storage, "owner", { operationId: next.operationId })
+  ).toEqual(next);
 });
 
 test("storage failure cannot release an unresolved request", async () => {
@@ -129,7 +145,11 @@ test("storage failure cannot release an unresolved request", async () => {
   await expect(
     resolveCreationRequest(failing, "owner", operation)
   ).rejects.toThrow("Storage full");
-  expect(readCreationRequest(storage, "owner")).toEqual(operation);
+  expect(
+    readCreationRequest(storage, "owner", {
+      operationId: operation.operationId,
+    })
+  ).toEqual(operation);
 });
 
 test("all rejected candidates are definitive while a mixed uncertain result keeps its request", async () => {
@@ -294,7 +314,11 @@ test("a saved comparison survives recovery with the plugin removed", async () =>
   expect(() => single.parse(operation)).toThrow("Restore the original plugins");
   await expect(single.resolve(storage, "owner", operation)).rejects.toThrow();
   expect(fetcher).not.toHaveBeenCalled();
-  expect(readCreationRequest(storage, "owner")).toEqual(operation);
+  expect(
+    readCreationRequest(storage, "owner", {
+      operationId: operation.operationId,
+    })
+  ).toEqual(operation);
 });
 
 test("an edit cannot replace a pending single fork with a comparison", () => {

@@ -95,19 +95,17 @@ test("a lost native creation reply recovers the same session from the retained c
   await page.evaluate(
     ({ ownerId, pending }) => {
       sessionStorage.setItem(
-        `chatjs.eve.pending:${ownerId}`,
+        `chatjs.eve.pending:${ownerId}:operation:${pending.operationId}`,
         JSON.stringify(pending)
       );
     },
     { ownerId: session.user.id, pending: operation }
   );
-  await page.reload();
-  await expect(page.locator('[aria-label="Message"]')).toHaveText(
-    operation.message
-  );
-  await page.getByRole("button", { exact: true, name: "Send" }).click();
+  await page.goto(`/chat/pending/${operation.operationId}`);
+  await expect(page.getByText(operation.message)).toBeVisible();
+  await page.getByRole("button", { exact: true, name: "Try again" }).click();
   await expect(page).toHaveURL(
-    new URL(`/chat/${reservation?.id}`, page.url()).href
+    new URL(`/chat/${reservation?.chatId}`, page.url()).href
   );
   await expect(page.getByText("Ready", { exact: true })).toBeVisible({
     timeout: 90_000,
@@ -124,8 +122,8 @@ test("a lost native creation reply recovers the same session from the retained c
   ).toHaveLength(1);
   expect(
     await page.evaluate(
-      (ownerId) => sessionStorage.getItem(`chatjs.eve.pending:${ownerId}`),
-      session.user.id
+      (key) => sessionStorage.getItem(key),
+      `chatjs.eve.pending:${session.user.id}:operation:${operation.operationId}`
     )
   ).toBeNull();
 });
@@ -350,17 +348,17 @@ test("a missing project preserves an unreserved request until definitive rejecti
   await recovery
     .getByRole("button", { name: "Continue without project" })
     .click();
-  await expect(page).toHaveURL(new URL("/", page.url()).href);
-  await expect(page.locator('[aria-label="Message"]')).toHaveText(
-    operation.message
-  );
+  await expect(page).toHaveURL(/\/chat\/pending\//u);
+  await expect(page.getByText(operation.message)).toBeVisible();
   const saved = await page.evaluate(
     ({
       key: savedStorageKey,
       ownerId,
     }): { next: unknown; old: string | null } => ({
       next: JSON.parse(
-        sessionStorage.getItem(`chatjs.eve.pending:${ownerId}`) ?? "null"
+        sessionStorage.getItem(
+          `chatjs.eve.pending:${ownerId}:operation:${location.pathname.slice("/chat/pending/".length)}`
+        ) ?? "null"
       ),
       old: sessionStorage.getItem(savedStorageKey),
     }),

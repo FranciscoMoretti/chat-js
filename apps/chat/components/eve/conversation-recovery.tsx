@@ -1,4 +1,5 @@
 "use client";
+import { pendingChatPath } from "@/lib/conversations/creation-storage";
 import { projectCreationScope } from "@/lib/conversations/project-creation";
 
 import { withTaskCleanup } from "@/components/task-cleanup";
@@ -24,7 +25,7 @@ import {
 } from "@/lib/conversations/pending-create";
 import type { CreationScope } from "@/lib/conversations/pending-create";
 import { resolveCreationRequest } from "@/lib/conversations/resolve-creation-request";
-import { useEveRuntime } from "./eve-logical-context";
+import { NewChatContext, useEveRuntime } from "./eve-logical-context";
 
 const recoveryStatus = (
   loaded: boolean,
@@ -117,9 +118,9 @@ export const ConversationRecovery = ({
   readonly initialFailure?: string;
   readonly onClearRejected?: () => void;
 }): ReactJSX.Element => {
+  const navigation = React.useContext(NewChatContext);
   const context = scope?.context;
   const contextLabel = context?.label ?? "context";
-  const [, startEventAction] = React.useTransition();
   const router = useRouter();
   const openRuntime = useEveRuntime();
   const lock = useRef(false);
@@ -140,6 +141,9 @@ export const ConversationRecovery = ({
         },
         (current) => {
           try {
+            if (!scope) {
+              return { ...current, loaded: true };
+            }
             const saved = readCreationRequest(sessionStorage, ownerId, scope);
             return {
               ...current,
@@ -178,7 +182,7 @@ export const ConversationRecovery = ({
   );
 
   const retry = async (): Promise<void> => {
-    if (!pending || lock.current) {
+    if (!pending || !scope || lock.current) {
       return;
     }
     lock.current = true;
@@ -188,6 +192,7 @@ export const ConversationRecovery = ({
     await withTaskCleanup(
       async () => {
         try {
+          const sourcePath = globalThis.location.pathname;
           const followUpDraft = readCreationFollowUp(
             sessionStorage,
             ownerId,
@@ -199,6 +204,12 @@ export const ConversationRecovery = ({
             pending,
             scope
           );
+          if (
+            !navigation.isCurrent() ||
+            sourcePath !== globalThis.location.pathname
+          ) {
+            return;
+          }
           if (hasText(followUpDraft)) {
             await openRuntime({
               ...binding,
@@ -206,9 +217,12 @@ export const ConversationRecovery = ({
               ownerId,
               getFollowUpDraft: () => followUpDraft,
             });
+            if (!navigation.isCurrent()) {
+              return;
+            }
             saveCreationFollowUp(sessionStorage, ownerId, "", scope);
           } else {
-            globalThis.location.assign(`/chat/${binding.id}`);
+            globalThis.location.replace(`/chat/${binding.id}`);
           }
         } catch (error) {
           if (
@@ -233,13 +247,13 @@ export const ConversationRecovery = ({
       return;
     }
     try {
-      moveRejectedContextCreation(
+      const next = moveRejectedContextCreation(
         sessionStorage,
         ownerId,
         context,
         pending.operationId
       );
-      globalThis.location.assign("/");
+      globalThis.location.assign(pendingChatPath(next.operationId));
     } catch {
       setFailure(
         "We couldn’t move your message. Check your draft in New Chat."
@@ -287,10 +301,7 @@ export const ConversationRecovery = ({
             size="sm"
             disabled={busy}
             onClick={() => {
-              const completion = retry();
-              startEventAction(async () => {
-                await completion;
-              });
+              void retry();
             }}
           >
             {busy ? (

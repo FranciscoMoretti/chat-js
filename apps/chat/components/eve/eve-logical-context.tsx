@@ -28,9 +28,17 @@ export interface OpenRequest {
   readonly ownerId: string;
   readonly chatId?: string;
   readonly title?: string;
-  readonly operation?: { readonly message: ReadonlyEveMessageInput };
+  readonly operation?: {
+    readonly operationId?: string;
+    readonly message: ReadonlyEveMessageInput;
+  };
   readonly getFollowUpDraft?: () => string;
 }
+
+export const NewChatContext = createContext({
+  revision: 0,
+  isCurrent: (): boolean => true,
+});
 
 export const EveRuntimeContext = createContext<
   ((runtime: OpenRequest, navigate?: boolean) => Promise<void>) | null

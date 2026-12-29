@@ -68,9 +68,11 @@ describe("rejected project draft recovery", () => {
     });
     expect(next.operationId).not.toBe(original.operationId);
     expect(next.projectId).toBeUndefined();
-    expect(readCreation(storage, "owner")).toEqual(next);
+    expect(readCreation(storage, "owner", next)).toEqual(next);
     expect(readCreation(storage, "owner", { context })).toBeUndefined();
-    expect(readCreationFollowUp(storage, "owner")).toBe("And next month too");
+    expect(readCreationFollowUp(storage, "owner", next)).toBe(
+      "And next month too"
+    );
     expect(readCreationFollowUp(storage, "owner", { context })).toBe("");
   });
   it("preserves both requests if another root draft exists", () => {
@@ -90,16 +92,14 @@ describe("rejected project draft recovery", () => {
       undefined,
       { projectId }
     );
-    expect(() =>
-      moveRejectedContextCreation(
-        storage,
-        "owner",
-        context,
-        original.operationId
-      )
-    ).toThrow("Finish the saved request");
-    expect(readCreation(storage, "owner")).toEqual(ordinary);
-    expect(readCreation(storage, "owner", { context })).toEqual(original);
+    const next = moveRejectedContextCreation(
+      storage,
+      "owner",
+      context,
+      original.operationId
+    );
+    expect(readCreation(storage, "owner", ordinary)).toEqual(ordinary);
+    expect(readCreation(storage, "owner", next)).toEqual(next);
     expect(() =>
       moveRejectedContextCreation(
         storage,
@@ -108,40 +108,6 @@ describe("rejected project draft recovery", () => {
         original.operationId
       )
     ).toThrow("saved request changed");
-  });
-
-  it("preserves the project request when New Chat has a standalone draft", () => {
-    const storage = storageFixture();
-    const projectId = crypto.randomUUID();
-    const context = { key: `project:${projectId}`, label: "project" };
-    const scope = { context };
-    const original = prepareCreation(
-      storage,
-      "owner",
-      "Project message",
-      undefined,
-      scope,
-      undefined,
-      { projectId }
-    );
-    saveCreationFollowUp(storage, "owner", "Project follow-up", scope);
-    saveCreationFollowUp(storage, "owner", "Unrelated New Chat draft");
-    expect(() =>
-      moveRejectedContextCreation(
-        storage,
-        "owner",
-        context,
-        original.operationId
-      )
-    ).toThrow("Send or clear the draft");
-    expect(readCreationFollowUp(storage, "owner")).toBe(
-      "Unrelated New Chat draft"
-    );
-    expect(readCreationFollowUp(storage, "owner", scope)).toBe(
-      "Project follow-up"
-    );
-    expect(readCreation(storage, "owner", scope)).toEqual(original);
-    expect(readCreation(storage, "owner")).toBeUndefined();
   });
 });
 
@@ -154,4 +120,28 @@ it("keeps owner-scoped unresolved forks discoverable, including damaged drafts",
   expect(hasPendingCreation(storage, "other", { branchId })).toBe(false);
   storage.setItem(`chatjs.eve.pending:owner:fork:${branchId}`, "damaged");
   expect(hasPendingCreation(storage, "owner", { branchId })).toBe(true);
+});
+
+it("keeps overlapping operations and follow-ups isolated by owner and operation", () => {
+  const storage = storageFixture();
+  const first = prepareCreation(storage, "owner", "first");
+  saveCreationFollowUp(storage, "owner", "follow-up", first);
+  const second = prepareCreation(storage, "owner", "second");
+  expect(second.operationId).not.toBe(first.operationId);
+  expect(readCreation(storage, "owner", first)).toEqual(first);
+  expect(readCreation(storage, "other", first)).toBeUndefined();
+  expect(readCreationFollowUp(storage, "owner", first)).toBe("follow-up");
+  expect(readCreationFollowUp(storage, "owner", second)).toBe("");
+  expect(storage.getItem("chatjs.eve.pending:owner")).toBeNull();
+});
+
+it("cannot restore a different operation stored at the addressed key", () => {
+  const storage = storageFixture();
+  const request = prepareCreation(storage, "owner", "Different operation");
+  const operationId = crypto.randomUUID();
+  storage.setItem(
+    `chatjs.eve.pending:owner:operation:${operationId}`,
+    JSON.stringify(request)
+  );
+  expect(readCreation(storage, "owner", { operationId })).toBeUndefined();
 });

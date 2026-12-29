@@ -58,6 +58,7 @@ for (const scene of [
 test("native route loading and identity failure", async () => {
   const state = await mountNative(
     <EveRuntimeRoute
+      creationOperationId="fixture-operation"
       chatId="fixture-chat"
       id="fixture-chat"
       ownerId="fixture-user"

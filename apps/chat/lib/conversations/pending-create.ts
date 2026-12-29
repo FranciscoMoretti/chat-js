@@ -19,14 +19,14 @@ type SelectedCreationScope = CreationScope & {
 const readCreationFollowUp = (
   storage: StorageAccess,
   ownerId: string,
-  scope?: Readonly<CreationScope>
+  scope: Readonly<CreationScope>
 ): string => storage.getItem(`${creationKey(ownerId, scope)}:follow-up`) ?? "";
 
 const saveCreationFollowUp = (
   storage: StorageAccess,
   ownerId: string,
   text: string,
-  scope?: Readonly<CreationScope>
+  scope: Readonly<CreationScope>
 ): void => {
   const key = `${creationKey(ownerId, scope)}:follow-up`;
   if (text) {
@@ -39,7 +39,7 @@ const saveCreationFollowUp = (
 const hasPendingCreation = (
   storage: StorageAccess,
   ownerId: string,
-  scope?: Readonly<CreationScope>
+  scope: Readonly<CreationScope>
 ): boolean => {
   const stored = storage.getItem(creationKey(ownerId, scope));
   return stored !== null && stored !== "";
@@ -48,12 +48,19 @@ const hasPendingCreation = (
 const readCreationRequest = (
   storage: StorageAccess,
   ownerId: string,
-  scope?: Readonly<CreationScope>
+  scope: Readonly<CreationScope>
 ): SelectedCreation | undefined => {
   const stored = storage.getItem(creationKey(ownerId, scope));
 
   if (stored !== null && stored !== "") {
-    return creationHandler.parse(JSON.parse(stored));
+    const saved = creationHandler.parse(JSON.parse(stored));
+    if (
+      scope.operationId !== undefined &&
+      saved.operationId !== scope.operationId
+    ) {
+      return undefined;
+    }
+    return saved;
   }
   return undefined;
 };
@@ -61,7 +68,7 @@ const readCreationRequest = (
 const readCreation = (
   storage: StorageAccess,
   ownerId: string,
-  scope?: Readonly<CreationScope>
+  scope: Readonly<CreationScope>
 ): z.output<typeof createConversationInput> | undefined => {
   const request = readCreationRequest(storage, ownerId, scope);
   if (!request) {
@@ -76,17 +83,21 @@ const readCreation = (
   return single.data;
 };
 
+const freshScope = (): SelectedCreationScope => ({
+  operationId: crypto.randomUUID(),
+});
+
 const prepareCreation = (
   storage: StorageAccess,
   ownerId: string,
   draft: ReadonlyEveMessageInput,
   modelId?: string,
-  context?: Readonly<
+  context: Readonly<
     CreationScope & {
       fork?: Readonly<EveForkInput>;
       forkKind?: EveForkKind;
     }
-  >,
+  > = freshScope(),
   selectedTool?: UiToolName,
   creationInput: Readonly<{ projectId?: string }> = {}
 ): z.output<typeof createConversationInput> => {
@@ -96,11 +107,11 @@ const prepareCreation = (
     return stored;
   }
   const pending = createConversationInput.safeParse({
-    fork: context?.fork,
-    forkKind: context?.forkKind,
+    fork: context.fork,
+    forkKind: context.forkKind,
     message: draft,
     modelId,
-    operationId: crypto.randomUUID(),
+    operationId: context.operationId ?? crypto.randomUUID(),
     projectId: creationInput.projectId,
     selectedTool,
   });
@@ -116,20 +127,21 @@ const prepareSelectedCreation = (
   ownerId: string,
   draft: ReadonlyEveMessageInput,
   modelIds: readonly string[],
-  scope?: Readonly<SelectedCreationScope>,
+  scope: Readonly<SelectedCreationScope> = freshScope(),
   selectedTool?: UiToolName,
   creationInput: Readonly<{ projectId?: string }> = {}
 ): SelectedCreation => {
   const saved = readCreationRequest(storage, ownerId, scope);
-  if (saved && !scope?.fork) {
+  if (saved && !scope.fork) {
     return saved;
   }
   const request = creationHandler.prepare(
     {
-      operationId: saved?.operationId ?? crypto.randomUUID(),
+      operationId:
+        saved?.operationId ?? scope.operationId ?? crypto.randomUUID(),
       message: draft,
-      fork: scope?.fork,
-      forkKind: scope?.forkKind,
+      fork: scope.fork,
+      forkKind: scope.forkKind,
       projectId: creationInput.projectId,
       selectedTool,
     },
@@ -145,14 +157,14 @@ const prepareSelectedCreation = (
 const finishCreation = (
   storage: StorageAccess,
   ownerId: string,
-  scope?: Readonly<CreationScope>
+  scope: Readonly<CreationScope>
 ): void => {
   storage.removeItem(creationKey(ownerId, scope));
 };
 
 /**
- * Moves a definitively rejected project request into New Chat under a fresh operation.
- * @param {StorageAccess} storage - Browser storage holding the original project draft and any New Chat draft.
+ * Moves a definitively rejected project request to a dedicated recovery URL under a fresh operation.
+ * @param {StorageAccess} storage - Browser storage holding the original project draft and its follow-up.
  * @param {string} ownerId - Owner whose pending draft namespace must be preserved.
  * @param {string} context - Original plugin scope containing the rejected request.
  * @param {string} operationId - Original operation checked before moving or deleting its stored draft.
@@ -172,25 +184,16 @@ const moveRejectedContextCreation = (
   ) {
     throw new Error("The saved request changed. Reload before continuing.");
   }
-  if (readCreationRequest(storage, ownerId)) {
-    throw new Error(
-      "Finish the saved request in New Chat before recovering this draft."
-    );
-  }
-  if (readCreationFollowUp(storage, ownerId)) {
-    throw new Error(
-      "Send or clear the draft in New Chat before recovering this project draft."
-    );
-  }
   const next = creationHandler.parse({
     ...pending,
     projectId: undefined,
     operationId: crypto.randomUUID(),
   });
-  storage.setItem(creationKey(ownerId), JSON.stringify(next));
+  const destination = { operationId: next.operationId };
+  storage.setItem(creationKey(ownerId, destination), JSON.stringify(next));
   const followUp = readCreationFollowUp(storage, ownerId, scope);
   if (followUp) {
-    saveCreationFollowUp(storage, ownerId, followUp);
+    saveCreationFollowUp(storage, ownerId, followUp, destination);
     saveCreationFollowUp(storage, ownerId, "", scope);
   }
   finishCreation(storage, ownerId, scope);

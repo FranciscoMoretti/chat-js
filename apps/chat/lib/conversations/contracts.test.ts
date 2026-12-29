@@ -119,9 +119,11 @@ describe("Eve command recovery", () => {
       "hello",
       "openai/gpt-4.1-mini"
     );
-    expect(prepareCreation(storage, "alice", "edited", "other-model")).toEqual(
-      first
-    );
+    expect(
+      prepareCreation(storage, "alice", "edited", "other-model", {
+        operationId: first.operationId,
+      })
+    ).toEqual(first);
     expect(prepareCreation(storage, "bob", "other").message).toBe("other");
   });
   it("surfaces callback-only failures and catches up after cancellation", async () => {
