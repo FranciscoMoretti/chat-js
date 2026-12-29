@@ -344,10 +344,21 @@ const checkAppCards = async (
   if (page.name === "desktop-distribution") {
     await source.fonts.ready;
     frame.style.width = "320px";
-    const files = source.querySelectorAll("main [data-blume-card] code");
-    expect(files).toHaveLength(8);
-    for (const file of files) {
-      expect(file.getClientRects(), file.textContent ?? "").toHaveLength(1);
+    const cards = source.querySelectorAll("main [data-blume-card]");
+    expect(cards).toHaveLength(2);
+    for (const card of cards) {
+      const files = card.querySelectorAll("code");
+      expect(files).toHaveLength(4);
+      let previous: DOMRect | undefined;
+      for (const file of files) {
+        expect(file.getClientRects(), file.textContent ?? "").toHaveLength(1);
+        const row = file.getBoundingClientRect();
+        if (previous) {
+          expect(row.top).toBeGreaterThan(previous.top);
+          expect(row.top - previous.top).toBeLessThan(row.height * 2);
+        }
+        previous = row;
+      }
     }
     frame.style.width = "100vw";
   }
