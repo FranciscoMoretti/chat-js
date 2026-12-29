@@ -211,12 +211,7 @@ const prepareEveCopyTranscript = (
 } => {
   const { view } = conversationOf(events);
   const lastTurn = turns(view).at(-1);
-  if (
-    !idle(view) ||
-    activeTurn(view) ||
-    (lastTurn && lastTurn.outcome !== "completed") ||
-    session(view).outcome === "failed"
-  ) {
+  if (!idle(view) || activeTurn(view) || session(view).outcome === "failed") {
     throw new EveCopyNotReadyError();
   }
   const transcript = sharedEveMessages(events, receipts, resolveFile);
@@ -229,6 +224,25 @@ const prepareEveCopyTranscript = (
     (boundaryIndex < 0 || transcript[boundaryIndex]?.role !== "user")
   ) {
     throw new EveForkBoundaryError();
+  }
+  if (lastTurn && lastTurn.outcome !== "completed") {
+    // Only a prefix ending before the interrupted turn is safe. In particular,
+    // editing its prompt discards the stopped reply, while a full copy or a
+    // later steering message could include partial output.
+    const firstInput = events.find(
+      (event) =>
+        event.type === "delivery.consumed" &&
+        event.data.turnId === lastTurn.turnId
+    );
+    if (
+      firstInput?.type !== "delivery.consumed" ||
+      boundaryIndex >
+        transcript.findIndex(
+          (message) => message.id === `${firstInput.data.deliveryId}:user`
+        )
+    ) {
+      throw new EveCopyNotReadyError();
+    }
   }
   const messages: Seed["messages"] = transcript
     .slice(0, boundaryIndex)

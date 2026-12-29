@@ -67,6 +67,19 @@ export const recoverEveCreations = async (ownerId: string): Promise<void> => {
       const body: unknown = await response.json().catch((): void => {
         // The conflict schema below rejects an absent JSON body.
       });
+      if (
+        response.status === 400 &&
+        z
+          .object({
+            creationRejected: z.literal(true),
+            code: z.literal("fork_source_not_ready"),
+          })
+          .safeParse(body).success
+      ) {
+        // The reservation was atomically retired before dispatch. Continue
+        // accounting for all other sessions, including the original turn.
+        continue;
+      }
       const conflict = z
         .object({ code: z.literal("creation_in_progress") })
         .safeParse(body);

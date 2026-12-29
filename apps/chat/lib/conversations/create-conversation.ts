@@ -52,6 +52,14 @@ const requestConversation = async (
             error: z.string(),
           })
           .parse(body);
+        if (
+          response.status === 503 &&
+          failure.code === "creation_recovery_unavailable"
+        ) {
+          throw new CreationNoticeError(
+            "An earlier message is still pending. Try again in a moment."
+          );
+        }
         // Reuse the admission delay once for a failed pre-dispatch check.
         // A generic 503 may follow dispatch and must never trigger replay.
         if (

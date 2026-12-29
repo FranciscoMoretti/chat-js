@@ -510,13 +510,25 @@ test("home shows a rejected new conversation as a chat alert", async () => {
 test.each([
   { status: 401, message: "Sign in again to send your message." },
   { status: 402, message: "You’re out of credits. Add credits to try again." },
+  {
+    status: 503,
+    message: "An earlier message is still pending. Try again in a moment.",
+  },
 ])(
   "creation keeps actionable guidance visible for $status",
   async ({ status, message }) => {
     const { fetch } = globalThis;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
       input === "/api/agent-conversations"
-        ? new Response(null, { status })
+        ? new Response(
+            status === 503
+              ? JSON.stringify({
+                  code: "creation_recovery_unavailable",
+                  error: "Private details",
+                })
+              : null,
+            { status }
+          )
         : await fetch(input, init)
     );
     await renderRoute(home, { ...signedIn, trpc: invoicesTrpc });
