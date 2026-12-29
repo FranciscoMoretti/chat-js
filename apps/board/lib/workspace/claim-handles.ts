@@ -14,7 +14,7 @@ const logger = createModuleLogger("board.handles");
 
 const vercelName = async (userId: string, headers: Headers) => {
   const rows = await getDb()
-    .select({ accountId: account.accountId })
+    .select({ id: account.id, subject: account.accountId })
     .from(account)
     .where(and(eq(account.userId, userId), eq(account.providerId, "vercel")));
   const linked = rows.at(0);
@@ -24,7 +24,7 @@ const vercelName = async (userId: string, headers: Headers) => {
   // Better Auth checks the session owns the linked account. An expired provider
   // session must not block workspace access.
   const info = await getAuth()
-    .api.accountInfo({ headers, query: linked })
+    .api.accountInfo({ headers, query: { accountId: linked.id } })
     .catch((error: unknown) => {
       const code = error instanceof APIError ? error.body?.code : undefined;
       if (
@@ -44,7 +44,7 @@ const vercelName = async (userId: string, headers: Headers) => {
   const profile = z
     .object({
       data: z.object({
-        sub: z.literal(linked.accountId),
+        sub: z.literal(linked.subject),
         preferred_username: z.string().trim().min(1),
       }),
     })

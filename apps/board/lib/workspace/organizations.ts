@@ -20,6 +20,15 @@ const createOrganizations = () =>
         allowUserToCreateOrganization: false,
         disableOrganizationDeletion: true,
         requireEmailVerificationOnInvitation: true,
+        // Board provisions workspaces and owns the required ownerId column.
+        // Invitation requests must never supply or change it.
+        schema: {
+          organization: {
+            additionalFields: {
+              ownerId: { type: "string", required: true, input: false },
+            },
+          },
+        },
       }),
     ],
   });

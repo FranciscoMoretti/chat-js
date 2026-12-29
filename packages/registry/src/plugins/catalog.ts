@@ -294,8 +294,8 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     description:
       "Electron authentication, browser handoff and renderer integration",
     dependencies: [
-      "@better-auth/electron@1.6.2",
-      "better-auth@1.6.2",
+      "@better-auth/electron@1.7.32",
+      "better-auth@1.7.32",
       "lucide-react",
       "sonner",
     ],

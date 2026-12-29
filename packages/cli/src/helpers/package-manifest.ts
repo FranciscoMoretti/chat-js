@@ -50,13 +50,14 @@ const parsePackageJson = (
 const USER_AGENT_VERSION_CAPTURE = 1;
 
 const ESBUILD_VERSION = "^0.28.0";
-const BETTER_AUTH_PACKAGES = [
+export const BETTER_AUTH_PACKAGES = [
   "@better-auth/core",
   "@better-auth/electron",
   "better-auth",
 ] as const;
 
-const toExactVersion = (range: string): string => range.replace(/^[~^]/u, "");
+export const toExactVersion = (range: string): string =>
+  range.replace(/^[~^]/u, "");
 
 const resolveBetterAuthVersion = (
   packageJson: Readonly<{

@@ -5,6 +5,12 @@ import { electronPlugin } from "../../../registry/installation";
 import { hasPluginEntry } from "../../../registry/plugin-entry";
 import type { PluginDefinition } from "../../../registry/metadata";
 import { readPluginDescriptors } from "./installed-plugins";
+import {
+  BETTER_AUTH_PACKAGES,
+  parsePackageJson,
+  toExactVersion,
+} from "../helpers/package-manifest";
+import { requireTemplateDir } from "../helpers/template-directory";
 import { preflight } from "./preflight";
 
 const target = z.object({
@@ -86,5 +92,54 @@ export const checkElectronIntegration = async (
     throw new Error(
       "The Electron companion requires the Desktop web integration. Run chat-js add --electron to restore it, or move electron/ outside this app before removing Desktop."
     );
+  }
+};
+
+// Adding Desktop replaces the provider but preserves an existing companion.
+// Mixed versions use different origin headers during the browser handoff.
+export const checkDesktopAuth = async (
+  cwd: string,
+  items: readonly { readonly dependencies?: readonly string[] }[],
+  electron?: "create" | "keep"
+) => {
+  const prefix = "@better-auth/electron@";
+  const version = items
+    .flatMap((item) => item.dependencies ?? [])
+    .find((name) => name.startsWith(prefix))
+    ?.slice(prefix.length);
+  if (version === undefined || version === "") {
+    return;
+  }
+  const checkManifest = async (directory: string, label: string) => {
+    const manifest = parsePackageJson(
+      await readFile(path.join(directory, "package.json"), "utf-8")
+    );
+    for (const name of BETTER_AUTH_PACKAGES) {
+      for (const group of [
+        manifest.dependencies,
+        manifest.devDependencies,
+        manifest.overrides,
+      ]) {
+        const pin = group?.[name];
+        if (
+          pin !== undefined &&
+          (typeof pin !== "string" || toExactVersion(pin) !== version)
+        ) {
+          throw new Error(
+            `Desktop requires ${name}@${version} in ${label}. Align Better Auth dependencies and overrides in the app and companion, reinstall both and rebuild Electron before retrying.`
+          );
+        }
+      }
+    }
+  };
+  await preflight(cwd, ["package.json"]);
+  await checkManifest(cwd, "package.json");
+  if (electron === "create") {
+    await checkManifest(
+      requireTemplateDir("electron"),
+      "the CLI Electron template"
+    );
+  } else if (await electronInstalled(cwd)) {
+    await checkManifest(path.join(cwd, "electron"), "electron/package.json");
   }
 };
