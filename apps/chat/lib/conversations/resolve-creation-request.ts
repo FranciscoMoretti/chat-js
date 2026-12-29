@@ -12,6 +12,11 @@ export const resolveCreationRequest = async (
   scope?: ReadonlyNativeSurface<CreationScope>
 ) => {
   const binding = await creationHandler.resolve(storage, ownerId, operation);
-  finishCurrentCreation(storage, ownerId, operation.operationId, scope);
+  finishCurrentCreation(
+    storage,
+    ownerId,
+    operation.operationId,
+    scope ?? { operationId: operation.operationId }
+  );
   return binding;
 };

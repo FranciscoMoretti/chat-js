@@ -26,7 +26,7 @@ const creationRecoveryScope = (
   if (context) {
     return { context };
   }
-  return undefined;
+  return selected ? { operationId: selected.operationId } : undefined;
 };
 
 export const EveChatPage = async ({
@@ -71,6 +71,7 @@ export const EveChatPage = async ({
         id={selected.id}
         chatId={selected.chatId}
         sessionId={selected.sessionId}
+        creationOperationId={selected.operationId}
         ownerId={principal.ownerId}
         title={selected.title}
       />

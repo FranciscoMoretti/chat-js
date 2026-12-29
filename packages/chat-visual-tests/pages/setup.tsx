@@ -126,6 +126,9 @@ vi.mock("@/chatjs/plugins/desktop/desktop-auth-client", () => ({
   },
 }));
 
+vi.mock("@/lib/db/eve-creation", () => ({
+  getEveCreation: () => Promise.resolve(route.server.conversation),
+}));
 vi.mock("@/lib/db/eve-queries", () => ({
   getEveChatPageConversation: () => Promise.resolve(route.server.conversation),
   listEveConversations: (

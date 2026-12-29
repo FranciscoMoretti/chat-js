@@ -28,7 +28,10 @@ export interface OpenRequest {
   readonly ownerId: string;
   readonly chatId?: string;
   readonly title?: string;
-  readonly operation?: { readonly message: ReadonlyEveMessageInput };
+  readonly operation?: {
+    readonly operationId?: string;
+    readonly message: ReadonlyEveMessageInput;
+  };
   readonly getFollowUpDraft?: () => string;
 }
 

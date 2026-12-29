@@ -5,6 +5,7 @@ import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { TrpcFixtureError, route } from "./route";
 
+import PendingPage from "@/app/(chat)/chat/pending/[operationId]/page";
 import ChatPage from "@/app/(chat)/chat/[chatId]/page";
 import ChatLayout from "@/app/(chat)/layout";
 import SharePage from "@/app/(chat)/share/[id]/page";
@@ -13,6 +14,8 @@ import { retainResponseGroupDraft } from "@/chatjs/plugins/parallel-responses/cr
 import {
   prepareCreation,
   prepareSelectedCreation,
+  saveCreationFollowUp,
+  readCreationFollowUp,
 } from "@/lib/conversations/pending-create";
 import { eveMessageDelivery } from "@/lib/eve/message-delivery";
 import type * as InstalledToolUI from "@/integrations/tools/ui";
@@ -190,6 +193,25 @@ test("renders imported EVE attachments and completed tools", async () => {
   await expect
     .element(page.getByText("Historical lookup result retained."))
     .toBeVisible();
+});
+
+test("reopening a chat after late binding restores only its own follow-up", async () => {
+  const { ownerId, operationId } = invoicesConversation;
+  const other = { operationId: crypto.randomUUID() };
+  saveCreationFollowUp(sessionStorage, ownerId, "Follow up after leaving", {
+    operationId,
+  });
+  saveCreationFollowUp(sessionStorage, ownerId, "Another chat", other);
+  await renderRoute(conversation, request);
+  await expect
+    .element(page.getByTestId("multimodal-input"))
+    .toHaveValue("Follow up after leaving");
+  expect(readCreationFollowUp(sessionStorage, ownerId, { operationId })).toBe(
+    ""
+  );
+  expect(readCreationFollowUp(sessionStorage, ownerId, other)).toBe(
+    "Another chat"
+  );
 });
 
 const restoreMarkdown = async (): Promise<void> => {
@@ -748,6 +770,33 @@ const unconfirmed = {
   sessionId: null,
   state: "uncertain" as const,
 };
+
+test("pending creation reload recovers only the addressed message", async () => {
+  const { operationId } = prepareCreation(
+    sessionStorage,
+    session.user.id,
+    "Recover this message"
+  );
+  prepareCreation(sessionStorage, session.user.id, "Another attempt");
+  await renderRoute(
+    <ChatLayout>
+      <PendingPage params={Promise.resolve({ operationId })} />
+    </ChatLayout>,
+    {
+      ...signedIn,
+      path: `/chat/pending/${operationId}`,
+      params: { operationId },
+    }
+  );
+  await expect
+    .element(page.getByRole("button", { name: "Try again" }))
+    .toBeVisible();
+  await expect.element(page.getByText("Recover this message")).toBeVisible();
+  await expect
+    .element(page.getByText("Another attempt"))
+    .not.toBeInTheDocument();
+  await captureVariants("pending-creation");
+});
 
 test("conversation whose creation is unconfirmed, with the request saved here", async () => {
   const saved = prepareCreation(

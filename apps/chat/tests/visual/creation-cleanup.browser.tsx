@@ -13,8 +13,8 @@ import {
   prepareSelectedCreation,
   readCreationFollowUp,
   readCreationRequest,
-  saveCreationFollowUp,
 } from "@/lib/conversations/pending-create";
+import { ConversationRecovery } from "@/components/eve/conversation-recovery";
 import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import { mount, unmount } from "@/tests/visual/primitive-mount";
 
@@ -85,7 +85,6 @@ vi.mock("@/components/eve/eve-composer", () => ({
 
 test("creation shows progress before a deferred request completes", async () => {
   sessionStorage.clear();
-  saveCreationFollowUp(sessionStorage, "test-owner", "Keep this draft");
   const pending = Promise.withResolvers<never>();
   runtime.resolve.mockReturnValue(pending.promise);
   const fixture = await mount(<NewConversation ownerId="test-owner" />);
@@ -105,6 +104,7 @@ test("creation shows progress before a deferred request completes", async () => 
       .element(page.getByRole("button", { name: "Send" }))
       .toBeDisabled();
     expect(runtime.resolve).toHaveBeenCalledOnce();
+    const operationId = location.pathname.slice("/chat/pending/".length);
     await takeSnapshot("creation-pending-request");
     await page.getByRole("main").screenshot();
     await act(async () => {
@@ -129,9 +129,9 @@ test("creation shows progress before a deferred request completes", async () => 
         .getByRole("textbox", { name: "Message" })
         .fill("Edit the rejected request");
     });
-    expect(readCreationFollowUp(sessionStorage, "test-owner")).toBe(
-      "Keep this follow-up"
-    );
+    expect(
+      readCreationFollowUp(sessionStorage, "test-owner", { operationId })
+    ).toBe("Keep this follow-up");
   } finally {
     await act(async () => {
       pending.reject(new CreationRejectedError("Test cleanup"));
@@ -221,16 +221,18 @@ test("restored parallel creation retries the original request without rebuilding
         },
       ]}
     >
-      <NewConversation ownerId="test-owner" />
+      <ConversationRecovery
+        firstMessage=""
+        ownerId="test-owner"
+        operationId={saved.operationId}
+        scope={{ operationId: saved.operationId }}
+      />
     </Plugins>
   );
   try {
     await expect
       .element(page.getByRole("region", { name: "Conversation recovery" }))
       .toHaveTextContent("Keep both copies of this model");
-    await expect
-      .element(page.getByRole("textbox", { name: "Message" }))
-      .toHaveValue("");
     expect(runtime.resolve).not.toHaveBeenCalled();
     await act(async () => {
       await page.getByRole("button", { name: "Try again" }).click();
@@ -239,9 +241,13 @@ test("restored parallel creation retries the original request without rebuilding
       .element(page.getByRole("alert"))
       .toHaveTextContent("We couldn’t confirm delivery.");
     expect(runtime.resolve.mock.calls).toEqual([
-      [sessionStorage, "test-owner", saved, undefined],
+      [sessionStorage, "test-owner", saved, { operationId: saved.operationId }],
     ]);
-    expect(readCreationRequest(sessionStorage, "test-owner")).toEqual(saved);
+    expect(
+      readCreationRequest(sessionStorage, "test-owner", {
+        operationId: saved.operationId,
+      })
+    ).toEqual(saved);
     expect(runtime.open).not.toHaveBeenCalled();
   } finally {
     sessionStorage.clear();

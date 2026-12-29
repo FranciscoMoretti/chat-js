@@ -1,4 +1,5 @@
 "use client";
+import { pendingChatPath } from "@/lib/conversations/creation-storage";
 import { projectCreationScope } from "@/lib/conversations/project-creation";
 import type { CreationScope } from "@/lib/conversations/pending-create";
 
@@ -59,24 +60,24 @@ const retainedModels = (
 
 export const useNewConversation = ({
   ownerId,
-  draftId,
   creationInput,
   onPendingChange,
 }: {
   readonly ownerId: string;
-  readonly draftId?: string;
   readonly creationInput?: Readonly<{ projectId?: string }>;
   readonly onPendingChange?: (pending: boolean) => void;
 }) => {
   const openRuntime = useEveRuntime();
   const navigation = React.useContext(NewChatContext);
-  const scope = useMemo((): CreationScope | undefined => {
-    const context = projectCreationScope(creationInput);
-    if (context) {
-      return { context };
-    }
-    return hasText(draftId) ? { draftId } : undefined;
-  }, [creationInput, draftId]);
+  const project = useMemo(
+    () => projectCreationScope(creationInput),
+    [creationInput]
+  );
+  const [operationId, setOperationId] = useState(() => crypto.randomUUID());
+  const scope = useMemo(
+    (): CreationScope => (project ? { context: project } : { operationId }),
+    [project, operationId]
+  );
   const { modelIds, modelSelection } = useTurnModels(selectedModelIds);
   const files = useEveAttachments();
   const { setAttachments } = files;
@@ -103,12 +104,20 @@ export const useNewConversation = ({
           failure: "",
         },
         (current) => {
+          if (!project) {
+            return current;
+          }
+          const projectScope = { context: project };
           try {
-            const pending = readCreationRequest(sessionStorage, ownerId, scope);
+            const pending = readCreationRequest(
+              sessionStorage,
+              ownerId,
+              projectScope
+            );
             const savedFollowUp = readCreationFollowUp(
               sessionStorage,
               ownerId,
-              scope
+              projectScope
             );
             if (!pending) {
               return {
@@ -134,7 +143,7 @@ export const useNewConversation = ({
           }
         }
       ),
-    [ownerId, scope, setAttachments]
+    [ownerId, project, setAttachments]
   );
   const {
     draft,
@@ -174,6 +183,16 @@ export const useNewConversation = ({
   useEffect(() => {
     onPendingChange?.(busy || retained);
   }, [busy, retained, onPendingChange]);
+  const clearRequest = (): void => {
+    finishCreation(sessionStorage, ownerId, scope);
+    store.set("operation", undefined);
+    if (!project) {
+      setOperationId(crypto.randomUUID());
+      if (globalThis.location.pathname === pendingChatPath(operationId)) {
+        globalThis.history.replaceState(null, "", "/");
+      }
+    }
+  };
   const submit = async (): Promise<void> => {
     if (lock.current || retained) {
       return;
@@ -201,6 +220,17 @@ export const useNewConversation = ({
             selectedTool: operation.selectedTool ?? null,
             operation,
           }));
+          if (!project) {
+            // As in EVE, keep the mounted composer through dispatch. This URL
+            // has its own page, so never snapshot the home route tree into it.
+            History.prototype.replaceState.call(
+              globalThis.history,
+              { operationId: operation.operationId },
+              "",
+              pendingChatPath(operation.operationId)
+            );
+          }
+          const sourcePath = globalThis.location.pathname;
           if (recoveredFollowUp) {
             saveCreationFollowUp(sessionStorage, ownerId, "", scope);
             store.set("recoveredFollowUp", false);
@@ -211,7 +241,10 @@ export const useNewConversation = ({
             operation,
             scope
           );
-          if (!navigation.isCurrent()) {
+          if (
+            !navigation.isCurrent() ||
+            globalThis.location.pathname !== sourcePath
+          ) {
             return;
           }
           await openRuntime({
@@ -237,8 +270,7 @@ export const useNewConversation = ({
             setContextRejected(true);
           } else if (error instanceof CreationRejectedError) {
             try {
-              finishCreation(sessionStorage, ownerId, scope);
-              store.set("operation", undefined);
+              clearRequest();
             } catch {
               setCleanupRejected(true);
               setFailure(
@@ -266,8 +298,7 @@ export const useNewConversation = ({
   };
   const clearRejected = (): void => {
     try {
-      finishCreation(sessionStorage, ownerId, scope);
-      store.set("operation", undefined);
+      clearRequest();
       setCleanupRejected(false);
       setFailure("");
     } catch {

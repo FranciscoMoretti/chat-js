@@ -24,9 +24,13 @@ describe("multipart draft recovery", () => {
       },
     ]);
     const original = prepareCreation(storage, "owner", message, "model");
-    expect(readCreation(storage, "owner")).toEqual(original);
-    expect(prepareCreation(storage, "owner", "edited", "other")).toEqual(
-      original
-    );
+    expect(
+      readCreation(storage, "owner", { operationId: original.operationId })
+    ).toEqual(original);
+    expect(
+      prepareCreation(storage, "owner", "edited", "other", {
+        operationId: original.operationId,
+      })
+    ).toEqual(original);
   });
 });
