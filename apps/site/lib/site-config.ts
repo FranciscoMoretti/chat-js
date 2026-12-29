@@ -6,7 +6,6 @@ const siteConfig = {
   demoUrl: "https://chat.chatjs.dev",
   description:
     "The building blocks for your AI app. A working chat, your choice of models, tools and plugins. Code you own.",
-  desktopUrl: "https://github.com/franciscomoretti/chat-js/releases/latest",
   docsUrl: "https://chatjs.dev/docs",
   githubUrl: "https://github.com/franciscomoretti/chat-js",
   keywords: [
@@ -30,12 +29,12 @@ const docsNavigationHref = "/docs";
 const siteLinks = {
   demo: siteConfig.demoUrl,
   boardDemo: "https://board.chatjs.dev",
-  desktop: siteConfig.desktopUrl,
+  desktop: `${siteConfig.docsUrl}/deployment/desktop#reference-desktop-downloads`,
   docs: siteConfig.docsUrl,
-  docsDesktop: `${siteConfig.docsUrl}/platforms/desktop`,
-  docsDesktopLinux: `${siteConfig.docsUrl}/platforms/desktop#linux`,
-  docsDesktopMac: `${siteConfig.docsUrl}/platforms/desktop#macos`,
-  docsDesktopWindows: `${siteConfig.docsUrl}/platforms/desktop#windows`,
+  docsDesktop: `${siteConfig.docsUrl}/deployment/desktop`,
+  docsDesktopLinux: `${siteConfig.docsUrl}/deployment/desktop#linux`,
+  docsDesktopMac: `${siteConfig.docsUrl}/deployment/desktop#macos`,
+  docsDesktopWindows: `${siteConfig.docsUrl}/deployment/desktop#windows`,
   docsGettingStarted: `${siteConfig.docsUrl}/quickstart`,
   docsSitemap: `${siteConfig.docsUrl}/sitemap.xml`,
   github: siteConfig.githubUrl,

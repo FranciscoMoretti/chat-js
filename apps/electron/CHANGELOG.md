@@ -1,5 +1,11 @@
 # @chat-js/electron
 
+## 0.3.5
+
+### Patch Changes
+
+- Name the Chat desktop app Chat across its installers, windows and menus. Give Chat and Board distinct app icons and preserve the previous Chat profile and protocol.
+
 ## 0.3.4
 
 ### Patch Changes

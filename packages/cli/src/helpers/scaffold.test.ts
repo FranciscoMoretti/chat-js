@@ -655,6 +655,27 @@ describe("scaffoldFromGit", (): void => {
 });
 
 describe("scaffoldElectron", (): void => {
+  it.each(["chat", "board"] as const)(
+    "installs the %s icon independently of the project name",
+    async (app) => {
+      const projectDir = makeTempDir("desktop-icon");
+      await scaffoldFromTemplate(projectDir, { app });
+      await scaffoldElectron(projectDir, { app, projectName: "studio" });
+      const desktop = pathModule.join(projectDir, "electron");
+      expect(await readFile(pathModule.join(desktop, "icon.png"))).toEqual(
+        await readFile(
+          pathModule.resolve(
+            import.meta.dirname,
+            `../../../brand/assets/icons/${app}-icon-512.png`
+          )
+        )
+      );
+      expect(existsSync(pathModule.join(desktop, "board-icon.png"))).toBe(
+        false
+      );
+    }
+  );
+
   it("cleans up an incomplete companion so installation can be retried", async () => {
     const projectDir = makeTempDir("electron-rollback");
     await scaffoldFromTemplate(projectDir);

@@ -13,6 +13,7 @@
 /app/globals.css
 /app/chatjs.css
 /app/editor.css
+/app/icon.svg.d.ts
 /app/layout.tsx
 /chatjs/
 /components.json

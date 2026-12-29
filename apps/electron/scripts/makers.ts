@@ -15,6 +15,8 @@ export const makers = (branding: {
     new MakerDMG(
       {
         name: `${appName}-mac`,
+        title: appName,
+        icon: "./build/icon.icns",
       },
       ["darwin"]
     ),
@@ -22,7 +24,10 @@ export const makers = (branding: {
       {
         description: `${appName} desktop application`,
         name: appPrefix,
+        title: appName,
         setupExe: `${appName}-windows.exe`,
+        setupIcon: "./build/icon.ico",
+        iconUrl: new URL("/favicon.ico", branding.appUrl).href,
       },
       ["win32"]
     ),

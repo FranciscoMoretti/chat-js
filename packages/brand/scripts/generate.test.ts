@@ -74,6 +74,39 @@ test("brand sync exports social sizes and removes only retired artwork", async (
         })
       )
     );
+    await Promise.all(
+      ["icon.svg", "apple-icon.png", "favicon.ico"].map(async (file) => {
+        const icons = await Promise.all(
+          ["site", "chat", "board"].map(
+            async (app) =>
+              await readFile(
+                path.join(fixture, "apps", app, "app", file),
+                "base64"
+              )
+          )
+        );
+        assert.equal(new Set(icons).size, 3, `Repeated application ${file}`);
+      })
+    );
+    const chatSocial = await readFile(
+      path.join(brand, "assets/social/chat-og.png")
+    );
+    const chatImage = await readFile(
+      path.join(fixture, "apps/chat/app/opengraph-image.png")
+    );
+    assert.ok(chatSocial.equals(chatImage));
+    assert.ok(
+      !chatImage.equals(
+        await readFile(path.join(brand, "assets/social/og-dark.png"))
+      )
+    );
+    assert.equal(
+      await readFile(
+        path.join(fixture, "apps/chat/app/opengraph-image.alt.txt"),
+        "utf-8"
+      ),
+      "Chat, powered by ChatJS\n"
+    );
     const mirrored = path.join(fixture, "apps/site/public/home/blocks");
     await writeFile(
       path.join(mirrored, "notes.txt"),

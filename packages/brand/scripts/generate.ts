@@ -2,7 +2,14 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { colors, foundations, mark, markSvg } from "../src/identity";
+import {
+  boardMark,
+  chatMark,
+  colors,
+  foundations,
+  mark,
+  markSvg,
+} from "../src/identity";
 import { squareSvg, wavePaths } from "../src/square";
 import wordmark from "../sources/wordmark.json";
 
@@ -41,44 +48,76 @@ for (const [name, fill] of [
   asset(`logos/chatjs-logo-${name}.svg`, lockup);
 }
 
-const icon = svg(
-  512,
-  512,
-  `<rect width="512" height="512" rx="96" fill="${colors.background}"/><g transform="translate(96 96) scale(${320 / 30})" fill="${colors.foreground}"><path d="${mark.path}"/></g>`
-);
-asset("icons/chatjs-icon.svg", icon);
+const iconSvg = (artwork: string) =>
+  svg(
+    512,
+    512,
+    `<rect width="512" height="512" rx="96" fill="${colors.background}"/><g transform="translate(96 96) scale(${320 / 30})" fill="${colors.foreground}"><path d="${artwork}"/></g>`
+  );
+const exportIcon = async (
+  name: string,
+  artwork: string,
+  favicon: string,
+  compactArtwork = artwork
+) => {
+  const icon = iconSvg(artwork);
+  asset(`icons/${name}-icon.svg`, icon);
+  await Promise.all(
+    [16, 32, 48, 180, 192, 512, 1024].map(async (size) => {
+      asset(
+        `icons/${name}-icon-${size}.png`,
+        await sharp(Buffer.from(size === 16 ? iconSvg(compactArtwork) : icon))
+          .resize(size, size)
+          .png()
+          .toBuffer()
+      );
+    })
+  );
+  // ICO supports PNG payloads; include native 16/32/48 sizes for browser chrome.
+  const iconSizes = [16, 32, 48];
+  const header = Buffer.alloc(6 + iconSizes.length * 16);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(iconSizes.length, 4);
+  let offset = header.length;
+  const payloads = iconSizes.map((size, index) => {
+    const data = outputs.get(
+      path.join(root, `assets/icons/${name}-icon-${size}.png`)
+    );
+    if (!data) {
+      throw new Error(`Missing icon ${size}`);
+    }
+    const entry = 6 + index * 16;
+    header[entry] = size;
+    header[entry + 1] = size;
+    header.writeUInt16LE(1, entry + 4);
+    header.writeUInt16LE(32, entry + 6);
+    header.writeUInt32LE(data.length, entry + 8);
+    header.writeUInt32LE(offset, entry + 12);
+    offset += data.length;
+    return data;
+  });
+  asset(`icons/${favicon}`, Buffer.concat([header, ...payloads]));
+
+  return icon;
+};
+const icon = await exportIcon("chatjs", mark.path, "favicon.ico");
 await Promise.all(
-  [16, 32, 48, 180, 192, 512, 1024].map(async (size) => {
+  Object.entries({
+    chat: chatMark,
+    board: boardMark,
+  }).map(async ([name, artwork]) => {
+    await exportIcon(
+      name,
+      artwork.path,
+      `${name}-favicon.ico`,
+      artwork.compactPath
+    );
     asset(
-      `icons/chatjs-icon-${size}.png`,
-      await sharp(Buffer.from(icon)).resize(size, size).png().toBuffer()
+      `marks/${name}-mark-light.svg`,
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${artwork.viewBox}" fill="${colors.foreground}"><path d="${artwork.path}"/></svg>`
     );
   })
 );
-// ICO supports PNG payloads; include native 16/32/48 sizes for browser chrome.
-const iconSizes = [16, 32, 48];
-const header = Buffer.alloc(6 + iconSizes.length * 16);
-header.writeUInt16LE(1, 2);
-header.writeUInt16LE(iconSizes.length, 4);
-let offset = header.length;
-const payloads = iconSizes.map((size, index) => {
-  const data = outputs.get(
-    path.join(root, `assets/icons/chatjs-icon-${size}.png`)
-  );
-  if (!data) {
-    throw new Error(`Missing icon ${size}`);
-  }
-  const entry = 6 + index * 16;
-  header[entry] = size;
-  header[entry + 1] = size;
-  header.writeUInt16LE(1, entry + 4);
-  header.writeUInt16LE(32, entry + 6);
-  header.writeUInt32LE(data.length, entry + 8);
-  header.writeUInt32LE(offset, entry + 12);
-  offset += data.length;
-  return data;
-});
-asset("icons/favicon.ico", Buffer.concat([header, ...payloads]));
 
 const squares: string[] = [];
 for (const [index, item] of foundations.entries()) {
@@ -221,26 +260,20 @@ await Promise.all(
 );
 for (const [source, ...destinations] of [
   ["marks/chatjs-mark-mono.svg", "site/public/logo.svg"],
-  [
-    "marks/chatjs-mark-light.svg",
-    "chat/logo.svg",
-    "videos/public/brand/chatjs-logo.svg",
-  ],
+  ["marks/chatjs-mark-light.svg", "videos/public/brand/chatjs-logo.svg"],
   ["logos/chatjs-logo-dark.svg", "docs/public/logo/light.svg"],
   ["logos/chatjs-logo-light.svg", "docs/public/logo/dark.svg"],
-  [
-    "icons/chatjs-icon.svg",
-    "site/app/icon.svg",
-    "chat/app/icon.svg",
-    "docs/public/favicon.svg",
-  ],
-  [
-    "icons/chatjs-icon-180.png",
-    "site/app/apple-icon.png",
-    "chat/app/apple-icon.png",
-  ],
-  ["icons/favicon.ico", "site/app/favicon.ico", "chat/app/favicon.ico"],
-  ["icons/chatjs-icon-512.png", "electron/icon.png"],
+  ["icons/chatjs-icon.svg", "site/app/icon.svg", "docs/public/favicon.svg"],
+  ["icons/chatjs-icon-180.png", "site/app/apple-icon.png"],
+  ["icons/favicon.ico", "site/app/favicon.ico"],
+  ...["chat", "board"].flatMap((name) => [
+    [`marks/${name}-mark-light.svg`, `${name}/logo.svg`],
+    [`icons/${name}-icon.svg`, `${name}/app/icon.svg`],
+    [`icons/${name}-icon-180.png`, `${name}/app/apple-icon.png`],
+    [`icons/${name}-favicon.ico`, `${name}/app/favicon.ico`],
+  ]),
+  ["icons/chat-icon-512.png", "electron/icon.png"],
+  ["icons/board-icon-512.png", "electron/board-icon.png"],
 ]) {
   const data = outputs.get(path.join(root, "assets", source));
   if (!data) {
@@ -273,17 +306,30 @@ await Promise.all(
     if (theme === "dark") {
       const jpeg = await sharp(og).jpeg({ quality: 90 }).toBuffer();
       appCopy("site/app/opengraph-image.jpg", jpeg);
-      appCopy("chat/app/opengraph-image.png", og);
       appCopy("docs/public/images/opengraph-image.jpg", jpeg);
     }
   })
 );
-for (const app of ["site", "chat"]) {
-  appCopy(
-    `${app}/app/opengraph-image.alt.txt`,
-    encode("ChatJS — The building blocks for your AI app\n")
-  );
-}
+appCopy(
+  "site/app/opengraph-image.alt.txt",
+  encode("ChatJS — The building blocks for your AI app\n")
+);
+
+await Promise.all(
+  Object.entries({ chat: "Chat", board: "Board" }).map(
+    async ([name, title]) => {
+      const card = await readFile(
+        path.join(root, `sources/social/${name}.png`)
+      );
+      asset(`social/${name}-og.png`, card);
+      appCopy(`${name}/app/opengraph-image.png`, card);
+      appCopy(
+        `${name}/app/opengraph-image.alt.txt`,
+        encode(`${title}, powered by ChatJS\n`)
+      );
+    }
+  )
+);
 
 const stale: string[] = [];
 await Promise.all(

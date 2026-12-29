@@ -7,7 +7,14 @@ Add the [Electron companion](/plugins/desktop) with `bunx chat-js@beta add --ele
 
 ## Reference desktop downloads
 
-Find ChatJS and Board desktop installers in the [ChatJS GitHub releases](https://github.com/FranciscoMoretti/chat-js/releases). The macOS packages support Apple Silicon and Intel. Windows and Linux packages support x64.
+Open the latest [Chat Desktop release](https://github.com/FranciscoMoretti/chat-js/releases?q=%22Chat+Desktop%22) or [Board Desktop release](https://github.com/FranciscoMoretti/chat-js/releases?q=%22Board+Desktop%22) and choose your platform. The macOS packages support Apple Silicon and Intel. Windows and Linux packages support x64.
+
+| App | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| Chat | `Chat-mac.dmg` | `Chat-windows.exe` | `Chat-linux.deb` or `Chat-linux.rpm` |
+| Board | `Board-mac.dmg` | `Board-windows.exe` | `Board-linux.deb` or `Board-linux.rpm` |
+
+If you're upgrading from `ChatJS.app` on macOS, quit it before opening `Chat.app`. Chat reuses your local profile. Once you’ve checked that Chat opens, you can remove the old app.
 
 The downloads connect to the public [Chat](https://chat.chatjs.dev) and [Board](https://board.chatjs.dev) demos. For your own deployment, package a companion with its app identity, protocol and HTTPS origin using the steps below.
 
@@ -75,7 +82,7 @@ osxSign: {
 },
 ```
 
-This uses ad-hoc signing through Electron Packager, and it is already configured in the ChatJS 0.3.3 reference companion. To distribute without a Gatekeeper exception, configure Developer ID signing and notarization.
+This uses ad-hoc signing through Electron Packager, and it is already configured in the Chat and Board reference releases starting with version 0.3.3. To distribute without a Gatekeeper exception, configure Developer ID signing and notarization.
 
 ```bash
 cd electron
@@ -88,10 +95,10 @@ Produces `.dmg` and `.zip` artifacts.
 
 1. Download the DMG from your trusted release page and drag the app into Applications.
 2. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security**, choose **Open Anyway**, and confirm. See [Apple's instructions](https://support.apple.com/en-us/102445).
-3. If the approval option is unavailable, confirm the downloaded DMG's SHA-256 matches the entry in `SHA256SUMS.txt` attached to the release. Run `shasum -a 256 ~/Downloads/ChatJS-mac.dmg` (use the actual file path). For a trusted copy of ChatJS, remove the quarantine attribute from the installed app and try opening it again.
+3. If the approval option is unavailable, confirm the downloaded DMG's SHA-256 matches the entry in `SHA256SUMS.txt` attached to the release. Run `shasum -a 256 ~/Downloads/Chat-mac.dmg` (use the actual file path). For a trusted copy of Chat, remove the quarantine attribute from the installed app and try opening it again.
 
    ```sh
-   xattr -d com.apple.quarantine /Applications/ChatJS.app
+   xattr -d com.apple.quarantine /Applications/Chat.app
    ```
 
    For Board, use `/Applications/Board.app`. For your own app, use its installed app name. This overrides Gatekeeper's quarantine check for that app.

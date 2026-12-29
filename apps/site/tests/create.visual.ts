@@ -159,10 +159,7 @@ try {
   await expect(home).toHaveText("");
   await expect(home.locator("svg")).toHaveCSS("width", "24px");
   await expect(
-    frame
-      .getByTestId("chat-preview")
-      .getByText("ChatJS", { exact: true })
-      .first()
+    frame.getByTestId("chat-preview").getByText("Chat", { exact: true }).first()
   ).toBeVisible();
   await capture("create-default");
   assert.notEqual(

@@ -15,15 +15,18 @@ import { LayoutPlugins } from "@/components/layout-plugins";
 import { config } from "@/lib/config";
 import { cn } from "@/lib/utils";
 import { env } from "@/lib/env";
+import { getMetadataBaseUrl } from "@/lib/url";
+
+const appUrl = getMetadataBaseUrl(config.appUrl);
 
 const metadata: Metadata = {
   description: config.appDescription,
-  metadataBase: new URL(config.appUrl),
+  metadataBase: new URL(appUrl),
   openGraph: {
     description: config.appDescription,
     siteName: config.appName,
     title: config.appTitle ?? config.appName,
-    url: config.appUrl,
+    url: appUrl,
   },
   title: config.appTitle ?? config.appName,
 };

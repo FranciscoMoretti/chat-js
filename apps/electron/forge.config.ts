@@ -110,8 +110,8 @@ const createForgeConfig = (): ForgeConfig => {
         }
       },
       packageAfterCopy: async (_config, directory) => {
-        // Electron derives the user-data directory (including session storage)
-        // from the packaged product name before the main script loads.
+        // Keep the internal package ID stable. Electron and the Linux launchers
+        // read their display name and description from the bundled manifest.
         const manifest = path.join(directory, "package.json");
         const source: unknown = JSON.parse(await readFile(manifest, "utf-8"));
         if (source === null || typeof source !== "object") {
@@ -123,6 +123,7 @@ const createForgeConfig = (): ForgeConfig => {
             ...source,
             name: appPrefix,
             productName: appName,
+            description: `${appName} desktop application`,
             homepage: branding.appUrl,
           })
         );

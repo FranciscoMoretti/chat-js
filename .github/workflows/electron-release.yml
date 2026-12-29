@@ -98,6 +98,8 @@ jobs:
 
   build:
     name: Build ${{ matrix.label }}
+    env:
+      PRODUCT: ${{ inputs.application == 'board' && 'Board' || 'Chat' }}
     needs: prepare
     if: needs.prepare.outputs.should_release == 'true'
     runs-on: ${{ matrix.os }}
@@ -141,7 +143,7 @@ jobs:
         if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot rpm
+          sudo apt-get install -y cpio fakeroot rpm rpm2cpio
 
       - name: Configure unsigned Board companion
         if: inputs.application == 'board'
@@ -159,9 +161,15 @@ jobs:
               "DESKTOP_APP_NAME=" + app.appName,
               "DESKTOP_APP_PREFIX=" + app.appPrefix,
               "DESKTOP_ORIGIN=" + app.appUrl,
+              "DESKTOP_ICON_PATH=board-icon.png",
               "",
             ].join("\n"));
           '
+
+      - name: Preserve the existing Chat desktop profile
+        if: inputs.application != 'board'
+        shell: bash
+        run: echo "DESKTOP_PROFILE_NAME=ChatJS" >> "$GITHUB_ENV"
 
       - name: Verify desktop identity and security contracts
         working-directory: apps/electron
@@ -171,15 +179,52 @@ jobs:
         working-directory: apps/electron
         run: bun run make --platform=${{ matrix.platform }} --arch=${{ matrix.arch }}
 
-      - name: Verify the distributed macOS app signature
+      - name: Verify macOS installer, app identity and signature
         if: matrix.platform == 'darwin'
         working-directory: apps/electron
         shell: bash
         run: |
-          unpacked=$(mktemp -d)
-          trap 'rm -rf "$unpacked"' EXIT
-          ditto -x -k out/make/zip/darwin/universal/*.zip "$unpacked"
-          codesign --verify --deep --strict --verbose=2 "$unpacked"/*.app
+          mount=$(mktemp -d)
+          hdiutil attach "out/make/$PRODUCT-mac.dmg" -nobrowse -readonly -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          test "$(diskutil info -plist "$mount" | plutil -extract VolumeName raw -o - -)" = "$PRODUCT"
+          cmp "$mount/.VolumeIcon.icns" build/icon.icns
+          ditto -x -k out/make/zip/darwin/universal/*.zip "$RUNNER_TEMP/zip"
+          for bundle in "$mount/$PRODUCT.app" "$RUNNER_TEMP/zip/$PRODUCT.app"; do
+            plist="$bundle/Contents/Info.plist"
+            for field in CFBundleName CFBundleDisplayName CFBundleExecutable; do
+              test "$(plutil -extract "$field" raw -o - "$plist")" = "$PRODUCT"
+            done
+            icon=$(plutil -extract CFBundleIconFile raw -o - "$plist")
+            cmp "$bundle/Contents/Resources/$icon" build/icon.icns
+            codesign --verify --deep --strict "$bundle"
+          done
+
+      - name: Verify Windows setup and executable identity
+        if: matrix.platform == 'win32'
+        working-directory: apps/electron
+        shell: pwsh
+        run: |
+          Get-Item "out/make/squirrel.windows/x64/$env:PRODUCT-windows.exe" -ErrorAction Stop | Out-Null
+          $prefix = (Get-Content branding.json -Raw | ConvertFrom-Json).appPrefix
+          $app = Get-Item "out/$env:PRODUCT-win32-x64/$prefix.exe" -ErrorAction Stop
+          if ($app.VersionInfo.ProductName -cne $env:PRODUCT -or $app.VersionInfo.FileDescription -cne $env:PRODUCT) {
+            throw "Unexpected Windows product name or description"
+          }
+
+      - name: Verify Linux launchers and name the downloads
+        if: matrix.platform == 'linux'
+        working-directory: apps/electron
+        shell: bash
+        run: |
+          mv out/make/deb/x64/*.deb "out/make/$PRODUCT-linux.deb"
+          mv out/make/rpm/x64/*.rpm "out/make/$PRODUCT-linux.rpm"
+          dpkg-deb -x "out/make/$PRODUCT-linux.deb" "$RUNNER_TEMP/deb"
+          mkdir "$RUNNER_TEMP/rpm"
+          rpm2cpio "out/make/$PRODUCT-linux.rpm" | (cd "$RUNNER_TEMP/rpm" && cpio -idm)
+          for package in deb rpm; do
+            grep -Fx "Name=$PRODUCT" "$RUNNER_TEMP/$package"/usr/share/applications/*.desktop
+          done
 
       - name: Upload release assets
         uses: actions/upload-artifact@v4
@@ -224,15 +269,18 @@ jobs:
           fi
 
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            APP_NAME=ChatJS
-            RELEASE_TITLE="@chat-js/electron $RELEASE_VERSION"
+            APP_NAME=Chat
+            RELEASE_TITLE="Chat Desktop $RELEASE_VERSION"
             RELEASE_FLAGS=()
             if [ "$APPLICATION" = "board" ]; then
               APP_NAME=Board
               RELEASE_TITLE="Board Desktop $RELEASE_VERSION (beta)"
               RELEASE_FLAGS=(--prerelease --latest=false)
             fi
-            cat > /tmp/desktop-release-notes.md <<'MARKDOWN'
+            DOWNLOAD="https://github.com/$GITHUB_REPOSITORY/releases/download/${RELEASE_TAG//\//%2F}/$APP_NAME"
+            echo "[macOS]($DOWNLOAD-mac.dmg) · [Windows]($DOWNLOAD-windows.exe) · [Linux DEB]($DOWNLOAD-linux.deb) · [Linux RPM]($DOWNLOAD-linux.rpm)" > /tmp/desktop-release-notes.md
+            cat >> /tmp/desktop-release-notes.md <<'MARKDOWN'
+
           ## macOS installation
 
           Open `APP_NAME-mac.dmg`, drag APP_NAME into Applications, then open it.
@@ -250,6 +298,8 @@ jobs:
             sed -i "s/APP_NAME/$APP_NAME/g" /tmp/desktop-release-notes.md
             if [ "$APPLICATION" = "board" ]; then
               printf '\nConnects to https://board.chatjs.dev. Automatic updates are disabled.\n' >> /tmp/desktop-release-notes.md
+            else
+              printf '\nConnects to https://chat.chatjs.dev. If you installed ChatJS.app on macOS, quit it before opening Chat. After checking that Chat works, you can remove the old app. Chat reuses your local profile. You may need to sign in again.\n' >> /tmp/desktop-release-notes.md
             fi
             gh release create "$RELEASE_TAG" \
               --title "$RELEASE_TITLE" \
@@ -263,9 +313,11 @@ jobs:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         shell: bash
         run: |
-          mapfile -t files < <(find /tmp/electron-release-assets -type f | sort)
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "No release assets found."
+          # Keep Squirrel's internal updater feed in Actions. Public downloads are
+          # standalone installers and the universal macOS archive.
+          mapfile -t files < <(find /tmp/electron-release-assets -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' -o -name '*.deb' -o -name '*.rpm' \) | sort)
+          if [ "${#files[@]}" -ne 5 ]; then
+            echo "Expected a DMG, ZIP, EXE, DEB and RPM."
             exit 1
           fi
           checksums=/tmp/SHA256SUMS.txt

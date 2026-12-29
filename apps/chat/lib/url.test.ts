@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { authSessionOptions } from "./auth-session-options";
-import { getAuthBaseUrl, getBaseUrl } from "./url";
+import { getAuthBaseUrl, getBaseUrl, getMetadataBaseUrl } from "./url";
 
 beforeEach(() => {
   vi.stubEnv("APP_URL", undefined);
@@ -31,6 +31,28 @@ it("shares the configured URL between account callbacks and hosted routes", () =
 
   vi.stubEnv("APP_URL", "https://explicit.example.com");
   expect(getAuthBaseUrl(scaffoldDefault)).toBe("https://explicit.example.com");
+});
+
+it.each([
+  "http://localhost:3000",
+  "http://127.0.0.1:3229",
+  "https://your-domain.com",
+])("resolves deployed metadata for the starter URL %s", (url) => {
+  expect(getMetadataBaseUrl(url)).toBe("https://branch.example.com");
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "project.example.com");
+  expect(getMetadataBaseUrl(url)).toBe("https://project.example.com");
+  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", undefined);
+  expect(getMetadataBaseUrl(url)).toBe("https://deployment.example.com");
+  vi.stubEnv("APP_URL", "https://public.example.com");
+  expect(getMetadataBaseUrl(url)).toBe("https://public.example.com");
+});
+
+it("preserves a configured public domain on self-hosted installations", () => {
+  vi.stubEnv("VERCEL_ENV", undefined);
+  expect(getMetadataBaseUrl("https://custom.example.com")).toBe(
+    "https://custom.example.com"
+  );
 });
 
 afterEach(() => vi.unstubAllEnvs());

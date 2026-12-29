@@ -20,7 +20,6 @@ import {
   Ellipsis,
   CircleDot,
   ListFilter,
-  Braces,
   ListTodo,
   Plus,
   Pin,
@@ -42,7 +41,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import type { BoardLocation } from "../../lib/board/client/location";
-import { WorkspaceSwitcher } from "./workspace-switcher";
+import { BoardIcon, WorkspaceSwitcher } from "./workspace-switcher";
 import type { WorkspaceMenu } from "./workspace-switcher";
 import { ChannelGlyph } from "./channel-glyph";
 
@@ -270,9 +269,7 @@ export const BoardSidebar = ({
           <WorkspaceSwitcher {...workspaceMenu} />
         ) : (
           <div className="flex items-center gap-2 px-1 pt-1">
-            <span className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center rounded-lg">
-              <Braces className="size-4" />
-            </span>
+            <BoardIcon />
             <div className="min-w-0">
               <span className="block truncate text-sm font-semibold">
                 {name}

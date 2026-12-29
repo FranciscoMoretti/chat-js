@@ -1,6 +1,6 @@
 # ChatJS brand
 
-The approved Carbon identity lives here. This is a private, framework-independent workspace package; applications consume the same mark and square renderer rather than maintaining their own drawings.
+The approved Carbon identity lives here. This private workspace generates the seven-square C for the framework, a speech bubble with square dots for Chat and three columns of task cards for Board.
 
 ![ChatJS brand overview](assets/overview.png)
 
@@ -8,15 +8,15 @@ The approved Carbon identity lives here. This is a private, framework-independen
 
 | Location | Contents | Edit directly? |
 | --- | --- | --- |
-| `src/identity.ts` | Seven-square C, neutral palette, foundation labels | Yes |
+| `src/identity.ts` | Framework, Chat and Board marks, neutral palette, foundation labels | Yes |
 | `src/square.ts` | Carbon wave geometry, square surface, typography and label placement | Yes |
 | `src/browser.ts` | Shared runtime for the homepage's two standalone animations | Yes |
 | `sources/wordmark.json` | Outlined Geist SemiBold wordmark, independent of installed fonts | Yes |
 | `sources/fonts/` | Fonts used in exported squares, with their licenses | Source files |
-| `sources/social/` | Approved dark and white wave-banner raster masters | Source files |
-| `assets/marks/` | Transparent C in light, dark and `currentColor` | Generated |
+| `sources/social/` | Approved wave banners and app social cards | Source files |
+| `assets/marks/` | Transparent C in light, dark and `currentColor`, plus light Chat and Board marks | Generated |
 | `assets/logos/` | Horizontal C + ChatJS lockups, all vector outlines | Generated |
-| `assets/icons/` | App icon, PNGs from 16–1024px, multi-size favicon | Generated |
+| `assets/icons/` | Framework, Chat and Board icons, PNGs from 16–1024px and multi-size favicons | Generated |
 | `assets/patterns/` | Seven unlabelled vector wave fields | Generated |
 | `assets/squares/` | Seven named foundation squares with embedded fonts | Generated |
 | `assets/compositions/` | The complete C made from named squares | Generated |
@@ -43,12 +43,12 @@ The generator updates these application assets:
 - `apps/site/public/home/blocks/`, with the component-preview masters, their miniature illustrations, and the Carbon tile texture.
 - `apps/site/public/home/fonts/`, copied from the brand font sources.
 - `apps/site/public/logo.svg`, plus the browser icons and social preview in `apps/site/app/`.
-- The Chat app mark, browser icons and social preview in `apps/chat/`.
+- The app marks, browser icons and social previews in `apps/chat/` and `apps/board/`.
 - The Docs wordmarks, favicon, light/dark introduction banners, and introduction social image in `apps/docs/public/`.
-- The Electron source icon in `apps/electron/icon.png`. The existing desktop packaging script generates its native formats.
+- The Chat and Board desktop icons in `apps/electron/icon.png` and `apps/electron/board-icon.png`. Board release builds set `DESKTOP_ICON_PATH=board-icon.png`. The CLI copies the selected icon to `electron/icon.png` in each scaffold.
 - The Remotion mark in `apps/videos/public/brand/`.
 
-The Site homepage, Threads page and Create UI use the same React mark from `@chatjs/brand/identity`. The Chat and Electron icons are copied assets so a scaffold can ship them without depending on this private workspace.
+The Site homepage, Threads page and Create UI use the same React mark from `@chatjs/brand/identity`. App icons are copied assets so a scaffold can ship them without depending on this private workspace.
 
 ## Using the assets
 
@@ -65,7 +65,7 @@ For an inline custom square, use `squareSvg(name, metadata, index, uniqueId)` fr
 
 ## Social images and banners
 
-The approved wave composition uses the headline **The building blocks for your AI app**. The dark version is the default social preview for Site, Chat, and the Docs introduction. Docs and the repository README display the matching white version in light mode. Other docs pages retain their page-specific generated cards with the Carbon logo and palette.
+The approved wave composition uses the headline **The building blocks for your AI app**. The dark version is the default social preview for Site and the Docs introduction. Chat and Board use `assets/social/chat-og.png` and `assets/social/board-og.png` with their own product names and ChatJS attribution. Docs and the repository README display the matching white version in light mode. Other docs pages retain their page-specific generated cards with the Carbon logo and palette.
 
 The generator center-crops the masters proportionally to each target size without stretching. Social filenames describe the **background** (`dark` or `white`), unlike the transparent-logo naming convention above.
 

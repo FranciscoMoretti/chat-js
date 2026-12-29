@@ -18,6 +18,10 @@ beforeAll(async () => {
       {
         name: "observe-application-startup",
         setup(build) {
+          build.onResolve(
+            { filter: /^\.\.\/branding\.json$/u },
+            ({ path: request }) => ({ external: true, path: request })
+          );
           build.onLoad({ filter: /[/\\]application\.ts$/u }, () => ({
             contents: "globalThis.startApplication();",
             loader: "js",
@@ -41,6 +45,9 @@ const launch = async (
   const updater = new EventEmitter();
   const quit = mock(() => {});
   const logError = mock(() => {});
+  const setName = mock(() => {});
+  const setPath = mock(() => {});
+  const mkdirSync = mock(() => {});
   const startApplication = mock(() => {});
   const spawn = mock(() => {
     if (spawnError) {
@@ -63,13 +70,35 @@ const launch = async (
     require(id: string): unknown {
       switch (id) {
         case "electron": {
-          return { app: { quit } };
+          return {
+            app: {
+              commandLine: {
+                hasSwitch: (key: string) => args.includes(`--${key}`),
+              },
+              getPath: () => "app-data",
+              isPackaged: true,
+              quit,
+              setName,
+              setPath,
+            },
+          };
+        }
+        case "../branding.json": {
+          return {
+            appName: "Chat",
+            appPrefix: "chatjs",
+            auth: {},
+            profileName: "ChatJS",
+          };
+        }
+        case "node:fs": {
+          return { mkdirSync };
         }
         case "node:child_process": {
           return { spawn };
         }
         case "node:path": {
-          return path.win32;
+          return platform === "win32" ? path.win32 : path.posix;
         }
         default: {
           return nodeRequire(id);
@@ -80,16 +109,60 @@ const launch = async (
   });
   // Let the bundled application's dynamic import finish.
   await setImmediate();
-  return { logError, quit, spawn, startApplication, updater };
+  return {
+    logError,
+    quit,
+    spawn,
+    startApplication,
+    updater,
+    setName,
+    setPath,
+    mkdirSync,
+  };
 };
+
+test.each(["darwin", "linux", "win32"] as const)(
+  "%s keeps the existing profile before starting the application",
+  async (platform) => {
+    const { setName, setPath, mkdirSync, startApplication } = await launch(
+      platform,
+      []
+    );
+    const paths = platform === "win32" ? path.win32 : path.posix;
+    const profile = paths.join("app-data", "ChatJS");
+    expect(mkdirSync).toHaveBeenCalledWith(profile, { recursive: true });
+    expect(setPath).toHaveBeenCalledWith("userData", profile);
+    expect(setPath.mock.invocationCallOrder[0]).toBeLessThan(
+      startApplication.mock.invocationCallOrder[0]
+    );
+    if (platform === "win32") {
+      expect(setName).not.toHaveBeenCalled();
+    } else {
+      expect(setName).toHaveBeenCalledWith("ChatJS");
+      expect(setName.mock.invocationCallOrder[0]).toBeLessThan(
+        startApplication.mock.invocationCallOrder[0]
+      );
+    }
+  }
+);
+
+test("profile migration respects an explicit user-data directory", async () => {
+  const { setPath, mkdirSync } = await launch("darwin", [
+    "--user-data-dir",
+    "/tmp/isolated",
+  ]);
+  expect(setPath).not.toHaveBeenCalled();
+  expect(mkdirSync).not.toHaveBeenCalled();
+});
 
 test.each(["--squirrel-install", "--squirrel-updated", "--squirrel-uninstall"])(
   "%s completes shortcut work before quitting, without starting the app",
   async (event) => {
-    const { quit, spawn, startApplication, updater } = await launch("win32", [
-      event,
-      "1.2.3",
-    ]);
+    const { quit, spawn, startApplication, updater, setPath } = await launch(
+      "win32",
+      [event, "1.2.3"]
+    );
+    expect(setPath).not.toHaveBeenCalled();
     const operation =
       event === "--squirrel-uninstall" ? "removeShortcut" : "createShortcut";
     expect(spawn).toHaveBeenCalledWith(

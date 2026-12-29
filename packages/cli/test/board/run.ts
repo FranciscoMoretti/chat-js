@@ -96,6 +96,22 @@ try {
           await db`update "user" set email='member@example.com', name='Team Member' where email='dev@localhost' returning id`;
         expect(rows).toHaveLength(1);
         const identity = await signIn(page, board.url);
+        const icon = page.locator('[data-slot="sidebar-header"] img');
+        await expect(icon).toBeVisible();
+        const appIcon = await page.request.get("/icon.svg");
+        expect(appIcon.ok()).toBe(true);
+        const displayedIcon = await icon.evaluate(
+          async (image: HTMLImageElement) => {
+            await image.decode();
+            const response = await fetch(image.currentSrc);
+            return await response.text();
+          }
+        );
+        expect(displayedIcon).toBe(await appIcon.text());
+        const shareUrl = await page
+          .locator('meta[property="og:url"]')
+          .getAttribute("content");
+        expect(URL.parse(shareUrl ?? "")?.origin).toBe(board.url);
         const me = `${board.url}/api/workspace/board/me`;
         const headers = { "x-chatjs-board": "1" };
         const memberResponse = await member.request.get(me, { headers });

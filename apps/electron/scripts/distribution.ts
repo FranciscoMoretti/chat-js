@@ -28,12 +28,16 @@ const validateIdentity = (appName: string, appPrefix: string) => {
 export const distribution = (defaults: Identity, env: NodeJS.ProcessEnv) => {
   const appName = env.DESKTOP_APP_NAME ?? defaults.appName;
   const appPrefix = env.DESKTOP_APP_PREFIX ?? defaults.appPrefix;
+  const profileName = env.DESKTOP_PROFILE_NAME;
   const origin = env.DESKTOP_ORIGIN ?? defaults.appUrl;
   if (!URL.canParse(origin)) {
     throw new Error("Set a valid desktop URL.");
   }
   const url = new URL(origin);
   validateIdentity(appName, appPrefix);
+  if (profileName !== undefined) {
+    validateIdentity(profileName, appPrefix);
+  }
   const local =
     url.protocol === "http:" &&
     ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
@@ -64,6 +68,7 @@ export const distribution = (defaults: Identity, env: NodeJS.ProcessEnv) => {
     appName,
     appPrefix,
     appUrl: url.origin,
+    ...(profileName === undefined ? {} : { profileName }),
     ...(updateRepository === undefined ? {} : { updateRepository }),
   };
 };

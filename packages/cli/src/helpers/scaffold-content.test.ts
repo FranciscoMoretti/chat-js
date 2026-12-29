@@ -70,12 +70,13 @@ test.each([
       "scripts/with-db.sh",
     ],
     filter: shouldCopyChatAppFile,
-    name: "ChatJS",
+    name: "Chat",
   },
   {
     excluded: [
       "release/app.zip",
       "out/ChatJS.app/Contents/Resources/app.asar",
+      "out/Chat.app/Contents/Resources/app.asar",
       "branding.json",
     ],
     filter: shouldCopyElectronFile,

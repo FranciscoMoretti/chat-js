@@ -25,6 +25,26 @@ test("an unsigned Board companion uses the selected app identity and never infer
     distribution(app, { DESKTOP_UPDATE_REPOSITORY: "acme/board-desktop" })
   ).toMatchObject({ updateRepository: "acme/board-desktop" });
 });
+test("a display-name change can explicitly retain its previous profile", () => {
+  expect(
+    distribution(
+      {
+        appName: "Chat",
+        appPrefix: "chatjs",
+        appUrl: "https://chat.example.com",
+      },
+      { DESKTOP_PROFILE_NAME: "ChatJS" }
+    )
+  ).toEqual({
+    appName: "Chat",
+    appPrefix: "chatjs",
+    appUrl: "https://chat.example.com",
+    profileName: "ChatJS",
+  });
+  expect(() =>
+    distribution(app, { DESKTOP_PROFILE_NAME: "../other" })
+  ).toThrow();
+});
 test.each([
   "http://public.example.org",
   "https://a:b@trusted.example.org",

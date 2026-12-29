@@ -4,7 +4,7 @@ import path from "node:path";
 import { Script } from "node:vm";
 
 const branding = {
-  appName: "ChatJS",
+  appName: "Chat",
   appPrefix: "chatjs",
   appUrl: "https://chat.example.test",
   auth: {
@@ -91,6 +91,8 @@ const runStartup = ({
   const modules = new Map<string, unknown>([
     ["node:crypto", { createHash }],
     ["../branding.json", branding],
+    ["node:fs", { mkdirSync: () => {} }],
+    ["node:path", path],
     ["better-auth/client", { createAuthClient }],
     ["@better-auth/electron/client", { electronClient }],
     ["@better-auth/electron/storage", { storage }],
@@ -275,10 +277,18 @@ test.each([
           platform,
           env: { DESKTOP_UPDATE_REPOSITORY: "evil/launch-override" },
         },
-        require: (id: string) =>
-          id === "electron"
-            ? { app: { isPackaged } }
-            : { ...branding, updateRepository },
+        require: (id: string) => {
+          if (id === "electron") {
+            return { app: { isPackaged } };
+          }
+          if (id === "node:path") {
+            return path;
+          }
+          if (id === "node:fs") {
+            return { mkdirSync: () => {} };
+          }
+          return { ...branding, updateRepository };
+        },
       });
       return loaded.exports.UPDATE_REPOSITORY;
     };

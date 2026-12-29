@@ -7,11 +7,9 @@ export const application = {
 const MAX_ATTACHMENT_BYTES = 1_048_576;
 
 export default {
-  appDescription:
-    "Build and deploy AI chat applications in minutes. ChatJS provides authentication, streaming, tool calling, and all the features you need for production-ready AI conversations.",
-  appName: "ChatJS",
+  appDescription: "Chat with AI, explore ideas, and work with files and tools.",
+  appName: "Chat",
   appPrefix: "chatjs",
-  appTitle: "ChatJS - The prod ready AI chat app",
   appUrl: "https://chat.chatjs.dev",
   attachments: {
     acceptedTypes: {

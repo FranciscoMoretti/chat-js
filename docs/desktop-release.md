@@ -1,6 +1,6 @@
 # Desktop release workflow
 
-The [Publish Desktop Artifacts workflow](../.github/workflows/electron-release.yml) publishes the Chat reference companion when the Electron package version changes on `main`.
+The [Publish Desktop Artifacts workflow](../.github/workflows/electron-release.yml) publishes the Chat reference companion when the Electron package version changes on `main`. It preserves the original Chat desktop profile with `DESKTOP_PROFILE_NAME` and the existing protocol prefix across the display-name change.
 
 To release the public Board companion, open the workflow in GitHub Actions and run it on `main`. Select `board`, set `board_origin` to `https://board.chatjs.dev`, and enable `publish_public_board`. This publishes a separate `board-desktop-v<version>` prerelease and leaves the latest stable release untouched. Automatic updates are disabled.
 

@@ -7,7 +7,7 @@ In [Chat](/core/chat), the browser connects to EVE through the authenticated Cha
 
 ## Starting a conversation
 
-For a new conversation, the composer records a durable creation request before asking ChatJS to create the EVE session. The page then navigates to `/chat/:id`. If the request is interrupted, the retained request can recover or retry. An uncertain network response does not establish whether creation succeeded.
+For a new conversation, the composer records a durable creation request before asking Chat to create the EVE session. The page then navigates to `/chat/:id`. If the request is interrupted, the retained request can recover or retry. An uncertain network response does not establish whether creation succeeded.
 
 ## Streaming and reconnecting
 
@@ -25,7 +25,7 @@ flowchart TD
     Chat -.->|Stream| UI
 ```
 
-EVE owns the transcript, execution state, approvals, and stream position. When you reopen a chat, ChatJS reconnects and restores those messages and execution state. Application records supply the sidebar, ownership, and other installed app capabilities without mirroring the native transcript.
+EVE owns the transcript, execution state, approvals, and stream position. When you reopen a chat, Chat reconnects and restores those messages and execution state. Application records supply the sidebar, ownership, and other installed app capabilities without mirroring the native transcript.
 
 Changing the selected branch changes the path you view. The active turn can continue while you view another branch. Comparison candidates sharing the workspace take turns. See [Conversations](/core/conversations) for branches and response groups.
 

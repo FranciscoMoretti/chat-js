@@ -1,4 +1,4 @@
-# ChatJS cleanup job
+# Chat cleanup job
 
 Cleanup belongs to the application. Deployment providers schedule the same authenticated `GET /api/cron/cleanup` job; they do not implement retention or deletion themselves.
 
