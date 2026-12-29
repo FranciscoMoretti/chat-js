@@ -1,5 +1,9 @@
 # @chat-js/registry
 
+## 0.2.0-beta.30
+
+Pair with `chat-js@1.0.0-beta.22`. Desktop sign-in, file tools and image editing refer to the current app and conversation. Chat’s Attachment Uploads plugin preserves filenames and bytes when staging workspace files for EVE. Update the Chat starter alongside the plugin for the matching message validation. Guest Chat now declares its icon dependency.
+
 ## 0.2.0-beta.29
 
 Pair with `chat-js@1.0.0-beta.21`. Board adds Multi-Agent settings and sidebar slots, private agent conversations and a native Eve runtime binding. Plugins contribute `board/agent-runtime.ts` to declare the app wake endpoint explicitly. Ordinary Eve extensions remain independently discoverable.

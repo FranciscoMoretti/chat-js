@@ -5,6 +5,16 @@ description: "Review the ChatJS 1.0 prereleases, including native EVE agents, ed
 
 ## December 2026 · ChatJS 1.0 beta
 
+### Chat and Board app icons
+
+CLI `1.0.0-beta.22` pairs with registry `0.2.0-beta.30`.
+
+- **App identity.** Chat and Board use distinct icons in the sidebar, browser and [desktop companion](/deployment/desktop). Creating a desktop app or adding Electron to an existing web app copies the matching icon. Your project name still sets the app name.
+- **Chat recovery.** Retry a failed message or edit a message after stopping a reply. Chat keeps unsent requests separate from work that EVE has started.
+- **Workspace files.** [Attachment Uploads](/plugins/attachments) can stage Markdown and other files for EVE. Update the Chat starter and plugin together so the app accepts the new file types.
+
+Existing projects keep their branding. To adopt the new icons, compare the `app/` icons and `electron/icon.png` with a fresh starter for the same app. [Regenerate the desktop icons](/deployment/desktop#app-icon) before packaging.
+
 ### Named Board agents
 
 CLI `1.0.0-beta.21` pairs with registry `0.2.0-beta.29`.

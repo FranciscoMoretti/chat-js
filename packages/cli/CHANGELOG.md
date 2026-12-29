@@ -1,5 +1,11 @@
 # chat-js
 
+## 1.0.0-beta.22
+
+Pair with `@chat-js/registry@0.2.0-beta.30`. Chat and Board now use distinct icons in the sidebar, browser and desktop companion. Both `create --electron` and `add --electron` copy the selected app’s icon. The project name still determines the app name. Existing projects keep their branding.
+
+Chat retains failed messages for retry, lets you edit a message after stopping a reply and accepts Markdown and other workspace files. Upgrade the Chat starter and Attachment Uploads together so the app can validate and stage the new file types.
+
 ## 1.0.0-beta.21
 
 Pair with `@chat-js/registry@0.2.0-beta.29`. Add the optional Multi-Agent plugin to local and self-hosted Board projects. Workspace owners can create named agents with model choices and instructions, open private conversations in the sidebar, mention agents in shared channels and assign tasks. Eve and Board coordinate task claims and execution. Existing projects should compare against a fresh Board starter, update their app and worker together and run `bun run db:migrate` before installing.
