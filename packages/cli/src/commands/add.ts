@@ -18,7 +18,7 @@ import {
   addProviderKeys,
   createCatalog,
 } from "../../../registry/create-catalog";
-import { planElectron } from "#cli/utils/electron-target";
+import { checkDesktopAuth, planElectron } from "#cli/utils/electron-target";
 import { scaffoldElectron } from "#cli/helpers/scaffold";
 import { assertUiCompatibility } from "#cli/utils/ui-compatibility";
 import { readInstalledPlugins } from "#cli/utils/installed-plugins";
@@ -441,6 +441,7 @@ const applyAdd = async (
       "The Electron companion changed during review. Run add again."
     );
   }
+  await checkDesktopAuth(cwd, plan.items, setup.electron);
   await installPlan(
     cwd,
     plan,
@@ -583,6 +584,7 @@ export const add = selectionCommand("add")
           ...(await readInstalledTools(cwd)),
         ]);
         const setup = await prepareAdd(cwd, items, options);
+        await checkDesktopAuth(cwd, setup.plan.items, setup.electron);
         if (!(await reviewAdd(cwd, setup, options))) {
           return;
         }
