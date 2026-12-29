@@ -25,7 +25,7 @@ const fetchImageBuffer = async (
     !(typeof key === "string" && key !== "")
   ) {
     throw new Error(
-      "Image editing only accepts uploaded ChatJS files or inline images."
+      "Image editing only accepts inline images or files uploaded in this app."
     );
   }
   return await readFile(key);
