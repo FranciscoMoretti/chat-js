@@ -65,7 +65,7 @@ test("rejected send survives reload as an unsent draft and can be restored and s
       page.getByText("Message not sent", { exact: true })
     ).toBeVisible();
     await expect(
-      page.getByText("Message delivery is unconfirmed", { exact: true })
+      page.getByText("We couldn’t confirm delivery", { exact: true })
     ).toHaveCount(0);
     await expect(
       page.getByRole("button", { exact: true, name: "Reconnect" })
@@ -175,7 +175,7 @@ test("rejected send survives reload as an unsent draft and can be restored and s
   await composer.fill("Retain ambiguous delivery");
   await page.getByRole("button", { exact: true, name: "Send" }).click();
   await expect(
-    page.getByText("Message delivery is unconfirmed", { exact: true })
+    page.getByText("We couldn’t confirm delivery", { exact: true })
   ).toBeVisible();
   await expect(
     page.getByRole("button", { exact: true, name: "Reconnect" })

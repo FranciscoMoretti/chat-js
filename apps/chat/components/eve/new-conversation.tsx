@@ -12,6 +12,7 @@ export const NewConversation = (
   const { composer, contextual, submission } = useNewConversation(props);
   return (
     <NewConversationView
+      inlineRecovery
       contextual={contextual}
       submission={submission}
       composer={

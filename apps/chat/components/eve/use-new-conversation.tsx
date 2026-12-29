@@ -169,7 +169,7 @@ export const useNewConversation = ({
     onPendingChange?.(busy || retained);
   }, [busy, retained, onPendingChange]);
   const submit = async (): Promise<void> => {
-    if (lock.current) {
+    if (lock.current || retained) {
       return;
     }
     lock.current = true;
@@ -278,9 +278,9 @@ export const useNewConversation = ({
     status: busy ? "submitted" : "ready",
     disabled: busy,
     allowDraftWhileBusy: true,
-    draft: busy ? followUpDraft : draft,
+    draft: busy || retained ? followUpDraft : draft,
     capabilities: {
-      files: busy ? { ...files, attachments: [] } : files,
+      files: busy || retained ? { ...files, attachments: [] } : files,
       selectedTool,
       onToolChange: setSelectedTool,
     },

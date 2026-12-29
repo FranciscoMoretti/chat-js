@@ -1,3 +1,4 @@
+import { AdmissionError } from "./admission-diagnostics";
 import { ClientError } from "eve/client";
 import type * as DispatchModule from "@/lib/db/eve-dispatch";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -214,6 +215,31 @@ it("identifies a failed spending check before dispatch without exposing details"
     error: "We couldn’t start this chat. Please try again.",
   });
   expect(mocks.reserve).not.toHaveBeenCalled();
+  expect(mocks.request).not.toHaveBeenCalled();
+});
+
+it("identifies a refused worker redirect without logging its target", async () => {
+  mocks.reconcile.mockRejectedValue(
+    new AdmissionError(
+      { stage: "usage_stream", cursor: 12 },
+      new Error("private worker URL", {
+        cause: new TypeError("fetch failed", {
+          cause: new Error("unexpected redirect"),
+        }),
+      })
+    )
+  );
+  const response = await createEveConversationOperation("owner", input);
+  expect(response.status).toBe(503);
+  expect(mocks.log).toHaveBeenCalledWith(
+    expect.objectContaining({
+      operationId: input.operationId,
+      stage: "usage_stream",
+      code: "redirect_refused",
+    }),
+    "Conversation admission failed"
+  );
+  expect(JSON.stringify(mocks.log.mock.calls)).not.toContain("private");
   expect(mocks.request).not.toHaveBeenCalled();
 });
 

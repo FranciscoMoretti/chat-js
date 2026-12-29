@@ -1,5 +1,11 @@
 # @chat-js/electron
 
+## 0.3.4
+
+### Patch Changes
+
+- Refresh the desktop window once sign-in completes so the account appears without restarting. Allow another sign-in attempt if the browser token exchange stalls or fails.
+
 ## 0.3.3
 
 ### Patch Changes

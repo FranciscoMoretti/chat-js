@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { JSX as ReactJSX } from "react";
 import React, { useEffect, useRef, useState } from "react";
 
+import { CircleAlert, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   advanceWaitingResponseGroup,
@@ -18,6 +19,8 @@ import {
   retainResponseGroupDraft,
 } from "./create-response-group";
 import { useTRPC } from "@/trpc/react";
+
+const replyUnavailable = "Couldn’t load the reply.";
 
 export const EveLogicalGroupRecovery = ({
   groupId,
@@ -54,7 +57,7 @@ export const EveLogicalGroupRecovery = ({
           );
           if (!saved) {
             setFailure(
-              "Return to the tab where you sent this comparison to retry its saved request."
+              "Try again in the tab where you started this comparison."
             );
             return;
           }
@@ -71,12 +74,8 @@ export const EveLogicalGroupRecovery = ({
           await queryClient.invalidateQueries({
             queryKey: trpc.eve.branches.pathKey(),
           });
-        } catch (error) {
-          setFailure(
-            error instanceof Error
-              ? error.message
-              : "Comparison recovery failed."
-          );
+        } catch {
+          setFailure(replyUnavailable);
         }
       },
       () => {
@@ -119,14 +118,10 @@ export const EveLogicalGroupRecovery = ({
                   });
                 }
               }
-            } catch (error) {
+            } catch {
               if (!disposed) {
                 setWaiting(false);
-                setFailure(
-                  error instanceof Error
-                    ? error.message
-                    : "Comparison progress is unconfirmed. Retry the saved request."
-                );
+                setFailure(replyUnavailable);
               }
             }
           },
@@ -152,14 +147,25 @@ export const EveLogicalGroupRecovery = ({
   if (autoOnly && !waiting && !hasText(failure) && !busy) {
     return null;
   }
+  const notice = failure ?? rejection ?? replyUnavailable;
   return (
-    <section aria-label="Comparison recovery">
-      <p>
-        {waiting
-          ? "Waiting for the shared workspace. Responses continue automatically in this tab."
-          : (rejection ?? "This response is not confirmed.")}
-      </p>
-      {hasText(failure) && <p role="alert">{failure}</p>}
+    <section
+      aria-label="Comparison recovery"
+      className="flex flex-wrap items-center gap-2"
+    >
+      {waiting || busy ? (
+        <output className="inline-flex items-center gap-2 text-sm">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          {waiting ? "Waiting for the workspace…" : "Trying again…"}
+        </output>
+      ) : (
+        <span role="alert" className="inline-flex items-center gap-2 text-sm">
+          <CircleAlert className="text-destructive size-4" aria-hidden="true" />
+          <span className={notice === replyUnavailable ? "sr-only" : undefined}>
+            {notice}
+          </span>
+        </span>
+      )}
       {(!autoOnly || hasText(failure) || busy) && (
         <Button
           disabled={busy || waiting}

@@ -48,9 +48,6 @@ vi.mock("next/navigation", () => ({
     refresh: vi.fn(),
   }),
 }));
-vi.mock("@/components/eve/eve-initial-message", () => ({
-  EveInitialMessage: (): React.JSX.Element => <p>Creating conversation…</p>,
-}));
 vi.mock("@/components/eve/eve-composer", () => ({
   EveComposer: ({
     disabled,
@@ -102,7 +99,7 @@ test("creation shows progress before a deferred request completes", async () => 
       await page.getByRole("button", { name: "Send" }).click();
     });
     await expect
-      .element(page.getByText("Creating conversation…"))
+      .element(page.getByText("Keep this draft", { exact: true }))
       .toBeVisible();
     await expect
       .element(page.getByRole("button", { name: "Send" }))
@@ -233,14 +230,14 @@ test("restored parallel creation retries the original request without rebuilding
       .toHaveTextContent("Keep both copies of this model");
     await expect
       .element(page.getByRole("textbox", { name: "Message" }))
-      .not.toBeInTheDocument();
+      .toHaveValue("");
     expect(runtime.resolve).not.toHaveBeenCalled();
     await act(async () => {
       await page.getByRole("button", { name: "Try again" }).click();
     });
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("It’s saved in this tab.");
+      .toHaveTextContent("We couldn’t confirm delivery.");
     expect(runtime.resolve.mock.calls).toEqual([
       [sessionStorage, "test-owner", saved, undefined],
     ]);

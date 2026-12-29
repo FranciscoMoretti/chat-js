@@ -2,7 +2,7 @@ import { takeSnapshot } from "@uiverify/vitest";
 import { conversationOf, SessionNotActiveError } from "eve/client";
 import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { route } from "./route";
+import { TrpcFixtureError, route } from "./route";
 
 import ChatPage from "@/app/(chat)/chat/[chatId]/page";
 import ChatLayout from "@/app/(chat)/layout";
@@ -620,7 +620,7 @@ test("a lost connection offers Reconnect even after a failed reply", async () =>
 
 test.each([
   {
-    title: "Message delivery is unconfirmed",
+    title: "We couldn’t confirm delivery",
     action: "Reconnect",
   },
   {
@@ -674,6 +674,27 @@ test.each([
   }
 );
 
+test("chat load failure hides server details and offers reload", async () => {
+  const detail = "Internal query failed";
+  await renderRoute(conversation, {
+    ...request,
+    trpc: {
+      ...invoicesTrpc,
+      "eve.branches": new TrpcFixtureError("INTERNAL_SERVER_ERROR", detail),
+    },
+  });
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent("Couldn’t load this chat.");
+  await expect
+    .element(page.getByRole("button", { name: "Reload", exact: true }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText(detail, { exact: false }))
+    .not.toBeInTheDocument();
+  await page.screenshot({ path: "__screenshots__/chat-load-error.png" });
+});
+
 const unconfirmed = {
   ...invoicesConversation,
   sessionId: null,
@@ -695,11 +716,7 @@ test("conversation whose creation is unconfirmed, with the request saved here", 
     },
   });
   await expect
-    .element(
-      page.getByText(
-        "We couldn’t confirm your message was sent. It’s saved in this tab."
-      )
-    )
+    .element(page.getByText("We couldn’t confirm delivery."))
     .toBeVisible();
 });
 
@@ -1093,11 +1110,12 @@ test("lost branch response keeps source recovery visible instead of selecting th
     },
   });
   await expect
-    .element(page.getByRole("button", { name: "Recover version" }))
+    .element(page.getByRole("button", { name: "Retry version" }))
     .toBeVisible();
   await expect
     .element(page.getByRole("region", { name: "Version recovery" }))
     .toHaveTextContent("Replacement awaiting recovery");
+  await page.screenshot({ path: "__screenshots__/version-retry.png" });
 });
 
 test("a rejected recovered edit reopens the inline editor with its draft", async () => {
@@ -1135,7 +1153,7 @@ test("a rejected recovered edit reopens the inline editor with its draft", async
         : await fetcher(input, init)
     );
   try {
-    await page.getByRole("button", { name: "Recover version" }).click();
+    await page.getByRole("button", { name: "Retry version" }).click();
     const editor = page
       .getByRole("log")
       .getByRole("textbox", { name: "Message" });
@@ -1477,17 +1495,16 @@ test.each(["waiting", "lost reply", "rejected"])(
     } else if (state === "lost reply") {
       await expect
         .element(page.getByRole("alert"))
-        .toHaveTextContent("Comparison progress is unconfirmed.");
+        .toHaveTextContent("Couldn’t load the reply.");
+      await expect
+        .element(page.getByText(/Comparison progress is unconfirmed/u))
+        .not.toBeInTheDocument();
       await expect
         .element(page.getByRole("button", { name: "Retry response" }))
         .toBeVisible();
     } else {
       await expect
-        .element(
-          page.getByText(
-            "Waiting for the shared workspace. Responses continue automatically in this tab."
-          )
-        )
+        .element(page.getByText("Waiting for the workspace…"))
         .toBeVisible();
     }
   }

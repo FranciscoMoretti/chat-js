@@ -23,6 +23,8 @@ import React, {
 } from "react";
 import type { JSX as ReactJSX } from "react";
 
+import { MessageFailure } from "./eve-chat-error";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { LogicalChat } from "@/lib/eve/logical-chat";
 import { eveMessageTitle } from "@/lib/eve/message-input";
@@ -267,7 +269,7 @@ const RuntimeSlot = ({
                 <EveInitialMessage message={runtime.operation.message} />
               )}
               {family.error ? (
-                <p role="alert">{family.error.message}</p>
+                <ChatLoadFailure />
               ) : (
                 <div className="flex flex-1 items-center justify-center">
                   <Spinner aria-label="Loading conversation" />
@@ -397,6 +399,21 @@ const EveRuntimeProvider = ({
   );
 };
 
+const ChatLoadFailure = (): ReactJSX.Element => (
+  <div className="flex flex-1 items-center justify-center gap-2">
+    <MessageFailure message="Couldn’t load this chat." />
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => {
+        globalThis.location.reload();
+      }}
+    >
+      Reload
+    </Button>
+  </div>
+);
+
 const EveRuntimeRoute = ({
   id,
   sessionId,
@@ -405,19 +422,19 @@ const EveRuntimeRoute = ({
   title,
 }: OpenRequest): ReactJSX.Element => {
   const open = useEveRuntime();
-  const [failure, setFailure] = useState<string>();
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     const registerRoute = async (): Promise<void> => {
       try {
         await open({ chatId, id, ownerId, sessionId, title }, false);
-      } catch (error: unknown) {
-        setFailure(String(error));
+      } catch {
+        setFailed(true);
       }
     };
     void registerRoute();
   }, [open, id, sessionId, ownerId, chatId, title]);
-  if (typeof failure === "string" && failure !== "") {
-    return <p role="alert">{failure}</p>;
+  if (failed) {
+    return <ChatLoadFailure />;
   }
   return (
     <div className="flex h-full items-center justify-center">

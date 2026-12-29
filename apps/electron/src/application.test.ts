@@ -59,6 +59,7 @@ const launch = async (argv: string[] = [], restore = false) => {
     isLoadingMainFrame: mock(() => false),
     mainFrame: frame,
     openDevTools: () => {},
+    reloadIgnoringCache: mock(() => {}),
     send: () => {},
     // oxlint-disable-next-line unicorn/prefer-event-target -- Electron sessions use event emitters.
     session: Object.assign(new EventEmitter(), { cookies }),
@@ -81,7 +82,13 @@ const launch = async (argv: string[] = [], restore = false) => {
     webContents: contents,
   });
   const authClient = {
-    authenticate: mock(async () => {}),
+    authenticate: mock(
+      async (_options: {
+        token: string;
+        fetchOptions: { signal: AbortSignal };
+      }): Promise<{ error: { status: number } | null }> =>
+        await Promise.resolve({ error: null })
+    ),
     getCookie: () => `${cookieName}=${token}; chatjs.state=state`,
     getSession: mock(
       // oxlint-disable-next-line typescript/promise-function-async -- The mock returns an already resolved promise.
@@ -336,7 +343,10 @@ test("a stalled session check reaches the polling deadline and allows another si
   ]);
   await setImmediate();
   timers.shift()?.();
-  expect(authClient.authenticate).toHaveBeenCalledWith({ token: "first" });
+  expect(authClient.authenticate).toHaveBeenCalledWith({
+    token: "first",
+    fetchOptions: { signal: abort.signal },
+  });
   expect(startDeadline).toHaveBeenCalledWith(8000);
   expect(authClient.getSession).toHaveBeenCalledWith({
     fetchOptions: { signal: abort.signal },
@@ -347,6 +357,7 @@ test("a stalled session check reaches the polling deadline and allows another si
     status: "timed-out",
   });
 
+  expect(contents.reloadIgnoringCache).not.toHaveBeenCalled();
   contents.executeJavaScript.mockClear();
   contents.isLoadingMainFrame.mockReturnValue(false);
   contents.emit("did-finish-load");
@@ -470,4 +481,82 @@ test("a returning user restores the HttpOnly cookie before opening their first t
   expect(cookies.set.mock.invocationCallOrder[0]).toBeLessThan(
     win.loadURL.mock.invocationCallOrder[0]
   );
+});
+
+test.each([false, true])(
+  "desktop refresh waits for session cookies (cancelled: %s)",
+  async (cancelled) => {
+    const { app, contents, cookies, invoke, timers } = await launch();
+    const write = Promise.withResolvers<undefined>();
+    cookies.set.mockImplementationOnce(async () => {
+      await write.promise;
+    });
+    await invoke("better-auth:requestAuth");
+    app.emit(
+      "open-url",
+      { preventDefault() {} },
+      "chatjs://auth/callback#token=example"
+    );
+    await setImmediate();
+    timers.shift()?.();
+    await setImmediate();
+    expect(cookies.set).toHaveBeenCalled();
+    expect(contents.reloadIgnoringCache).not.toHaveBeenCalled();
+    if (cancelled) {
+      await invoke("chatjs:cancel-auth-flow");
+    }
+    write.resolve(undefined);
+    await setImmediate();
+    expect(contents.reloadIgnoringCache).toHaveBeenCalledTimes(
+      cancelled ? 0 : 1
+    );
+    expect(await invoke("chatjs:get-auth-state")).toMatchObject({
+      status: "idle",
+    });
+  }
+);
+
+test("a stalled token exchange exits finishing and allows retry", async () => {
+  const { abort, app, authClient, contents, invoke, timers } = await launch();
+  authClient.authenticate.mockImplementationOnce(async ({ fetchOptions }) => {
+    await once(fetchOptions.signal, "abort");
+    throw new Error("Deadline exceeded");
+  });
+  await invoke("better-auth:requestAuth");
+  app.emit(
+    "open-url",
+    { preventDefault() {} },
+    "chatjs://auth/callback#token=example"
+  );
+  await setImmediate();
+  expect(await invoke("chatjs:get-auth-state")).toMatchObject({
+    status: "finishing",
+  });
+  abort.abort();
+  await setImmediate();
+  expect(await invoke("chatjs:get-auth-state")).toMatchObject({
+    status: "error",
+  });
+  expect(timers).toHaveLength(0);
+  expect(contents.reloadIgnoringCache).not.toHaveBeenCalled();
+  await invoke("better-auth:requestAuth");
+  expect(authClient.requestAuth).toHaveBeenCalledTimes(2);
+});
+
+test("a rejected exchange never restores a previous account", async () => {
+  const { app, authClient, contents, invoke, timers } = await launch();
+  authClient.authenticate.mockResolvedValueOnce({ error: { status: 401 } });
+  await invoke("better-auth:requestAuth");
+  app.emit(
+    "open-url",
+    { preventDefault() {} },
+    "chatjs://auth/callback#token=expired"
+  );
+  await setImmediate();
+  expect(await invoke("chatjs:get-auth-state")).toMatchObject({
+    status: "error",
+  });
+  expect(timers).toHaveLength(0);
+  expect(authClient.getSession).not.toHaveBeenCalled();
+  expect(contents.reloadIgnoringCache).not.toHaveBeenCalled();
 });

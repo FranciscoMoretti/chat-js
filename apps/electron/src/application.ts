@@ -486,7 +486,13 @@ const authenticateFromDeepLink = async (parsed: URL): Promise<boolean> => {
       message: "Finishing sign-in...",
       status: "finishing",
     });
-    await electronAuthClient.authenticate({ token });
+    const result = await electronAuthClient.authenticate({
+      token,
+      fetchOptions: { signal: AbortSignal.timeout(AUTH_SESSION_TIMEOUT_MS) },
+    });
+    if (result.error) {
+      throw new Error("Desktop session exchange failed");
+    }
     return true;
   } catch {
     console.error("[electron-main] deep link authentication failed");
@@ -583,6 +589,15 @@ const scheduleAuthRefresh = (): void => {
           message: null,
           status: "idle",
         });
+        // The browser callback can refresh the guest page before the final
+        // cookie write. Load the current route with the confirmed session.
+        if (
+          authFlowId === currentAuthFlowId &&
+          targetWindow === mainWindow &&
+          !targetWindow.isDestroyed()
+        ) {
+          targetWindow.webContents.reloadIgnoringCache();
+        }
       } catch {
         if (authFlowId !== currentAuthFlowId) {
           return;
