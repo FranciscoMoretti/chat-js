@@ -22,13 +22,18 @@ import {
 export const NewConversationView = ({
   composer,
   contextual,
+  inlineRecovery = false,
   submission,
 }: {
   readonly composer: ReactNode;
   readonly contextual: boolean;
+  readonly inlineRecovery?: boolean;
   readonly submission: ComposerSubmission;
 }): ReactNode => {
   const { recovery } = submission;
+  if (recovery && !inlineRecovery) {
+    return recovery;
+  }
   const input = (
     <>
       {composer}

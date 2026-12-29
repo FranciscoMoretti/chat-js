@@ -3,6 +3,7 @@ import {
   creationRetryMessage,
   messageNotSent,
 } from "@/lib/conversations/create-conversation";
+import { cn } from "@/lib/utils";
 import { CircleAlert } from "@/components/app-icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -46,11 +47,10 @@ export const MessageFailure = ({
       className="text-destructive size-4 shrink-0"
     />
     <span
-      className={
-        message === messageNotSent || message === creationRetryMessage()
-          ? "sr-only"
-          : undefined
-      }
+      className={cn(
+        (message === messageNotSent || message === creationRetryMessage()) &&
+          "sr-only"
+      )}
     >
       {message}
     </span>
