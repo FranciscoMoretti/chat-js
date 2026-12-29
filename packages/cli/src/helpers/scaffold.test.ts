@@ -440,11 +440,11 @@ describe("scaffoldFromTemplate", (): void => {
       { cwd: destination }
     );
     expect(packageJson.packageManager).toBe(`bun@${Bun.version}`);
-    expect(packageJson.dependencies["@better-auth/core"]).toBe("1.6.2");
+    expect(packageJson.dependencies["@better-auth/core"]).toBe("1.7.32");
     expect(packageJson.dependencies["@better-auth/electron"]).toBeUndefined();
-    expect(packageJson.dependencies["better-auth"]).toBe("1.6.2");
+    expect(packageJson.dependencies["better-auth"]).toBe("1.7.32");
     expect(packageJson.dependencies["@chat-js/thread"]).toBeUndefined();
-    expect(packageJson.overrides?.["@better-auth/core"]).toBe("1.6.2");
+    expect(packageJson.overrides?.["@better-auth/core"]).toBe("1.7.32");
     expect(packageJson.scripts?.build).toBe(
       "tsx lib/db/migrate.ts --deployment && tsx scripts/build-eve.ts --next-host && next build"
     );
@@ -1007,8 +1007,8 @@ describe("scaffoldElectron", (): void => {
     expect(
       parseJsonObject(packageJsonSource, "Electron package.json").pnpm
     ).toBeUndefined();
-    expect(packageJson.devDependencies["@better-auth/electron"]).toBe("1.6.2");
-    expect(packageJson.devDependencies["better-auth"]).toBe("1.6.2");
+    expect(packageJson.devDependencies["@better-auth/electron"]).toBe("1.7.32");
+    expect(packageJson.devDependencies["better-auth"]).toBe("1.7.32");
     expect(packageJson.devDependencies.esbuild).toBeDefined();
     const rootPackageJsonSource = await readFile(
       pathModule.join(projectDir, "package.json"),
@@ -1046,7 +1046,7 @@ describe("scaffoldElectron", (): void => {
       expect(script).not.toContain("bun ");
       expect(script).not.toContain("bunx");
     }
-    expect(packageJson.overrides?.["@better-auth/core"]).toBe("1.6.2");
+    expect(packageJson.overrides?.["@better-auth/core"]).toBe("1.7.32");
     expect(
       existsSync(pathModule.join(projectDir, "electron", "README.md"))
     ).toBe(false);

@@ -27,7 +27,6 @@ const codeVerifier = "test-verifier-with-enough-entropy-for-a-local-fixture";
 const query = {
   client_id: ELECTRON_AUTH_CLIENT_ID,
   code_challenge: createHash("sha256").update(codeVerifier).digest("base64url"),
-  code_challenge_method: "s256",
   state: "desktop-state",
 };
 
@@ -74,29 +73,33 @@ it("transfers a browser login through PKCE and accepts only the current desktop 
     .getSetCookie()
     .map((value) => value.split(";")[0])
     .join("; ");
-  const transfer = await auth.handler(
-    new Request(
-      `${baseURL}/api/auth/electron/transfer-user?${new URLSearchParams(query)}`,
-      {
-        body: "{}",
-        headers: {
-          "content-type": "application/json",
-          cookie,
-          origin: baseURL,
-        },
-        method: "POST",
-      }
-    )
-  );
-  expect(transfer.status).toBe(200);
-  const { electron_authorization_code: token } = z
-    .object({ electron_authorization_code: z.string() })
-    .parse(await transfer.json());
-  expect(transfer.headers.get("set-cookie")).toContain(
-    `${ELECTRON_AUTH_COOKIE_PREFIX}.${ELECTRON_AUTH_CLIENT_ID}=`
-  );
+  const issueToken = async () => {
+    const transfer = await auth.handler(
+      new Request(
+        `${baseURL}/api/auth/electron/transfer-user?${new URLSearchParams(query)}`,
+        {
+          body: "{}",
+          headers: {
+            "content-type": "application/json",
+            cookie,
+            origin: baseURL,
+          },
+          method: "POST",
+        }
+      )
+    );
+    expect(transfer.status).toBe(200);
+    const { electron_authorization_code: token } = z
+      .object({ electron_authorization_code: z.string() })
+      .parse(await transfer.json());
+    expect(transfer.headers.get("set-cookie")).toContain(
+      `${ELECTRON_AUTH_COOKIE_PREFIX}.${ELECTRON_AUTH_CLIENT_ID}=`
+    );
+    return token;
+  };
   const exchange = async (
-    origin: string,
+    token: string,
+    origin = `${ELECTRON_APP_SCHEME}:/`,
     verifier = codeVerifier,
     state = query.state
   ): Promise<Response> =>
@@ -105,31 +108,37 @@ it("transfers a browser login through PKCE and accepts only the current desktop 
         body: JSON.stringify({ code_verifier: verifier, state, token }),
         headers: {
           "content-type": "application/json",
-          "electron-origin": origin,
+          origin,
         },
         method: "POST",
       })
     );
-  const rejectedOrigin = await exchange(`${ELECTRON_APP_SCHEME}://`);
+  const first = await issueToken();
+  const rejectedOrigin = await exchange(first, `${ELECTRON_APP_SCHEME}://`);
   expect(rejectedOrigin.status).toBe(403);
-  const rejectedVerifier = await exchange(
-    `${ELECTRON_APP_SCHEME}:/`,
-    "wrong-verifier"
-  );
+  const rejectedVerifier = await exchange(first, undefined, "wrong-verifier");
   expect(rejectedVerifier.status).toBe(400);
+  // A failed exchange also consumes its one-time code.
+  const reusedAfterVerifierFailure = await exchange(first);
+  expect(reusedAfterVerifierFailure.status).toBe(404);
+  const second = await issueToken();
   const rejectedState = await exchange(
-    `${ELECTRON_APP_SCHEME}:/`,
+    second,
+    undefined,
     codeVerifier,
     "wrong-state"
   );
   expect(rejectedState.status).toBe(400);
-  const session = await exchange(`${ELECTRON_APP_SCHEME}:/`);
+  const reusedAfterStateFailure = await exchange(second);
+  expect(reusedAfterStateFailure.status).toBe(404);
+  const token = await issueToken();
+  const session = await exchange(token);
   expect(session.status).toBe(200);
   expect(session.headers.get("set-cookie")).toContain("session_token=");
   expect(await session.json()).toMatchObject({
     user: { email: "desktop@example.test" },
   });
-  const consumedTransfer = await exchange(`${ELECTRON_APP_SCHEME}:/`);
+  const consumedTransfer = await exchange(token);
   expect(consumedTransfer.status).toBe(404);
 });
 afterEach(() => {

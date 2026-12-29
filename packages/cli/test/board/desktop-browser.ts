@@ -90,7 +90,8 @@ const signIn = async (desktop: ElectronApplication, page: Page) => {
     const login = new URL(browserUrl);
     assert.equal(login.origin, origin);
     assert.equal(login.searchParams.get("client_id"), "electron");
-    assert.equal(login.searchParams.get("code_challenge_method"), "S256");
+    // The native client now enforces S256 without a negotiable method.
+    assert.equal(login.searchParams.has("code_challenge_method"), false);
     assert.match(
       login.searchParams.get("code_challenge") ?? "",
       /^[A-Za-z0-9_-]{43}=?$/u
