@@ -159,7 +159,8 @@
     "commander": "^14.0.0",
     "files-sdk": {
       "ai": "$ai"
-    }
+    },
+    "postcss-selector-parser": "7.2.1"
   },
   "engines": {
     "node": ">=24"
