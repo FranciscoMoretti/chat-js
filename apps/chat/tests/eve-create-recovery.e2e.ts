@@ -222,7 +222,7 @@ test("an unresolved project conversation recovers after its project is deleted",
   );
   await recovery.getByRole("button", { name: "Try again" }).click();
   await expect(recovery.getByRole("alert")).toHaveText(
-    "We couldn’t confirm your message was sent. It’s saved in this tab."
+    "We couldn’t confirm delivery."
   );
   expect(
     await page.evaluate(
@@ -313,7 +313,7 @@ test("a missing project preserves an unreserved request until definitive rejecti
   );
   await recovery.getByRole("button", { name: "Try again" }).click();
   await expect(recovery.getByRole("alert")).toHaveText(
-    "We couldn’t confirm your message was sent. It’s saved in this tab."
+    "We couldn’t confirm delivery."
   );
   await expect(
     recovery.getByRole("button", { name: "Continue without project" })

@@ -17,7 +17,7 @@ import { readLogicalChatId } from "./eve-test-chat-identity";
 assertEveTestDatabase(env.DATABASE_URL);
 
 const conversationUrl = /\/chat\/[^/]+$/u;
-const connectionFailure = "It’s saved in this tab.";
+const connectionFailure = "We couldn’t confirm delivery.";
 
 const capture = async (
   page: Readonly<Pick<Page, "screenshot">>,
@@ -483,8 +483,8 @@ test("stalled creation shows recovery and retries the retained operation", async
     await composer.fill("retained timeout message");
     await page.getByRole("button", { exact: true, name: "Send" }).click();
     await expect(
-      page.getByRole("alert").filter({ hasText: "It’s saved in this tab." })
-    ).toContainText("It’s saved in this tab.", { timeout: 35_000 });
+      page.getByRole("alert").filter({ hasText: connectionFailure })
+    ).toContainText(connectionFailure, { timeout: 35_000 });
     const recovery = page.getByRole("region", {
       name: "Conversation recovery",
     });
@@ -495,8 +495,8 @@ test("stalled creation shows recovery and retries the retained operation", async
     stalled.resolve();
     await retry.click();
     await expect(
-      page.getByRole("alert").filter({ hasText: "It’s saved in this tab." })
-    ).toContainText("It’s saved in this tab.");
+      page.getByRole("alert").filter({ hasText: connectionFailure })
+    ).toContainText(connectionFailure);
     expect(attempts).toHaveLength(2);
     expect(attempts[1]).toEqual(attempts[0]);
   } finally {
@@ -588,8 +588,10 @@ test("reload retains text when the send never reaches the server", async ({
   await page.reload();
   const recovery = page
     .getByRole("alert")
-    .filter({ hasText: "Message delivery is unconfirmed" });
-  await expect(recovery).toContainText("Your draft is saved in this tab.");
+    .filter({ hasText: "We couldn’t confirm delivery" });
+  await expect(recovery).toContainText(
+    "Reconnect to check before sending again."
+  );
   await expect(recovery).toContainText("retained before delivery");
   await expect(
     page.getByText("Verified: hello", { exact: true })

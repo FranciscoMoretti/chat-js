@@ -115,7 +115,7 @@ for (const project of [false, true]) {
         name: "Conversation recovery",
       });
       await expect(recovery.getByRole("alert")).toHaveText(
-        "We couldn’t confirm your message was sent. It’s saved in this tab."
+        "We couldn’t confirm delivery."
       );
       await expect(recovery).toContainText("Optimistic first message");
       await page.reload({ waitUntil: "domcontentloaded" });

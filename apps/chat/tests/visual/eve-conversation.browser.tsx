@@ -94,9 +94,9 @@ test("conversation retains its draft across rerenders and shows delivery recover
     });
     const recovery = page
       .getByRole("alert")
-      .filter({ hasText: "Message delivery is unconfirmed" });
+      .filter({ hasText: "We couldn’t confirm delivery" });
     await expect
-      .element(recovery.getByText("Message delivery is unconfirmed"))
+      .element(recovery.getByText("We couldn’t confirm delivery"))
       .toBeVisible();
     await expect
       .element(recovery.getByRole("button", { name: "Reconnect" }))

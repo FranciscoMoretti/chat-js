@@ -343,7 +343,7 @@ const EveConversationEditor = ({
   const handleEditToolChange = fork.setSelectedTool;
   return (
     <ChatMessageEditor
-      error={fork.error}
+      error={fork.recovery ? undefined : fork.error}
       composer={
         <EveComposer
           autoFocus
@@ -403,10 +403,10 @@ const EveDeliveryRecovery = ({
   const rejected = hasText(rejection);
   const message = rejected
     ? rejection
-    : "Your draft is saved in this tab. Sending it again may create a duplicate.";
+    : "Reconnect to check before sending again.";
   return (
     <EveChatError
-      title={rejected ? "Message not sent" : "Message delivery is unconfirmed"}
+      title={rejected ? "Message not sent" : "We couldn’t confirm delivery"}
       message={
         rejected && pendingMessage.retryable === true
           ? "Chat is temporarily busy. Try sending again."

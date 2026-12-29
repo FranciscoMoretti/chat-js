@@ -76,7 +76,10 @@ test("native route loading and identity failure", async () => {
     });
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("Fixture unavailable");
+      .toHaveTextContent("Couldn’t load this chat.");
+    await expect
+      .element(page.getByText("Fixture unavailable", { exact: false }))
+      .not.toBeInTheDocument();
     await takeSnapshot("route-failure");
   } finally {
     await unmount(state.fixture);

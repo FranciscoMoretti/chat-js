@@ -113,26 +113,22 @@ test("rejected fork cleanup remains visible and retries only storage removal", a
     await page.getByRole("button", { name: "Submit version" }).click();
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent(
-        "The rejected version request could not be cleared. Keep this tab for recovery."
-      );
+      .toHaveTextContent("We couldn’t clear this draft. Try again.");
     await expect
-      .element(page.getByRole("button", { name: "Clear rejected request" }))
+      .element(page.getByRole("button", { name: "Clear draft" }))
       .toBeEnabled();
     await expect
-      .element(page.getByRole("button", { name: "Recover version" }))
+      .element(page.getByRole("button", { name: "Retry version" }))
       .not.toBeInTheDocument();
     await takeSnapshot("fork-rejected-cleanup");
     await page.getByRole("region", { name: "Version recovery" }).screenshot();
-    await page.getByRole("button", { name: "Clear rejected request" }).click();
+    await page.getByRole("button", { name: "Clear draft" }).click();
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent(
-        "The rejected version request could not be cleared. Keep this tab for recovery."
-      );
+      .toHaveTextContent("We couldn’t clear this draft. Try again.");
     expect(mocks.resolveCreationRequest).toHaveBeenCalledOnce();
     removal.mockRestore();
-    await page.getByRole("button", { name: "Clear rejected request" }).click();
+    await page.getByRole("button", { name: "Clear draft" }).click();
     await expect
       .element(page.getByRole("region", { name: "Version recovery" }))
       .not.toBeInTheDocument();

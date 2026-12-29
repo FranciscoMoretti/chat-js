@@ -485,15 +485,15 @@ test("an uncertain creation retains its attachment summary and immutable request
   ).toBeEnabled();
   await page.getByRole("button", { exact: true, name: "Send" }).click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "It’s saved in this tab." })
+    page.getByRole("alert").filter({ hasText: "We couldn’t confirm delivery." })
   ).toBeVisible();
   const recovery = page.getByRole("region", { name: "Conversation recovery" });
   await expect(
-    recovery.getByText("eve-square.png", { exact: true })
+    recovery.getByRole("button", { name: "eve-square.png", exact: true })
   ).toBeVisible();
   await expect(
-    page.getByRole("group", { name: "Message composer", exact: true })
-  ).toHaveCount(0);
+    page.getByRole("button", { name: "Send", exact: true })
+  ).toBeDisabled();
   expect(requests).toHaveLength(1);
   expect(JSON.parse(requests[0])).toMatchObject({
     message: [
@@ -507,16 +507,16 @@ test("an uncertain creation retains its attachment summary and immutable request
   });
   await page.reload();
   await expect(
-    recovery.getByText("eve-square.png", { exact: true })
+    recovery.getByRole("button", { name: "eve-square.png", exact: true })
   ).toBeVisible();
   await expect(
-    page.getByRole("group", { name: "Message composer", exact: true })
-  ).toHaveCount(0);
+    page.getByRole("button", { name: "Send", exact: true })
+  ).toBeDisabled();
   await recovery
     .getByRole("button", { exact: true, name: "Try again" })
     .click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "It’s saved in this tab." })
+    page.getByRole("alert").filter({ hasText: "We couldn’t confirm delivery." })
   ).toBeVisible();
   expect(requests).toHaveLength(2);
   expect(requests[1]).toBe(requests[0]);

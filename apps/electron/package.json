@@ -1,6 +1,6 @@
 {
   "name": "@chat-js/electron",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "private": true,
   "description": "Desktop companion for ChatJS applications",
   "homepage": "https://chat.chatjs.dev",

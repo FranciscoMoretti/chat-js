@@ -1,10 +1,16 @@
 # @chat-js/electron
 
+## 0.3.5
+
+### Patch Changes
+
+- Name the Chat desktop app Chat across its installers, windows and menus. Give Chat and Board distinct app icons and preserve the previous Chat profile and protocol.
+
 ## 0.3.4
 
 ### Patch Changes
 
-- Name the Chat reference desktop app Chat, including its installer and menus. Preserve the previous local profile and protocol for the public Chat release.
+- Refresh the desktop window once sign-in completes so the account appears without restarting. Allow another sign-in attempt if the browser token exchange stalls or fails.
 
 ## 0.3.3
 

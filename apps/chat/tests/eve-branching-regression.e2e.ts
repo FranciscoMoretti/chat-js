@@ -234,14 +234,14 @@ test("branch boundaries survive edits, regeneration, reload and multiple tabs wi
   );
   await editor.getByRole("button", { name: "Send", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Recover version", exact: true })
+    page.getByRole("button", { name: "Retry version", exact: true })
   ).toBeEnabled();
   await page.reload();
   await expect(
-    page.getByRole("button", { name: "Recover version", exact: true })
+    page.getByRole("button", { name: "Retry version", exact: true })
   ).toBeVisible({ timeout: 15_000 });
   await page
-    .getByRole("button", { name: "Recover version", exact: true })
+    .getByRole("button", { name: "Retry version", exact: true })
     .click();
   await expect(assistants(page).last()).toContainText(/recovered/iu, {
     timeout: 60_000,

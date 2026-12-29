@@ -13,7 +13,9 @@ import { createClientSnapshot } from "@/components/client-snapshot";
 import { Button } from "@/components/ui/button";
 import { creationRetryMessage } from "@/lib/conversations/create-conversation";
 import { CreationRejectedError } from "@/lib/conversations/creation-contract";
-import { eveMessageTitle } from "@/lib/eve/message-input";
+import { MessageFailure } from "./eve-chat-error";
+import { Spinner } from "@/components/ui/spinner";
+import { EveInitialMessage } from "./eve-initial-message";
 import {
   moveRejectedContextCreation,
   readCreationFollowUp,
@@ -46,17 +48,18 @@ const recoveryStatus = (
 
 const recoveryNotice = (
   busy: boolean,
-  failure: string,
-  status: string
-): ReactJSX.Element => {
+  notice: string,
+  status: string,
+  pending: boolean,
+  rejected: boolean
+): ReactJSX.Element | null => {
   if (busy) {
-    return <output className="block">Checking your chat…</output>;
+    return null;
   }
-  return failure ? (
-    <p role="alert">{failure}</p>
-  ) : (
-    <output className="block">{status}</output>
-  );
+  if (notice || (pending && !rejected)) {
+    return <MessageFailure message={notice || status} />;
+  }
+  return <output>{status}</output>;
 };
 
 const matchesSavedRequest = (
@@ -267,43 +270,51 @@ export const ConversationRecovery = ({
       aria-label="Conversation recovery"
       className="mx-auto w-full max-w-3xl space-y-4 p-4"
     >
-      <p className="break-words whitespace-pre-wrap">
-        {pending ? eveMessageTitle(pending.message) : firstMessage}
-      </p>
-      {recoveryNotice(busy, notice, status)}
-      {rejected && onClearRejected && (
-        <Button onClick={onClearRejected}>Clear saved message</Button>
-      )}
-      {rejected && !onClearRejected && context !== undefined ? (
-        <Button onClick={continueWithoutContext}>
-          Continue without {contextLabel}
-        </Button>
-      ) : null}
-      {!rejected && pending ? (
-        <Button
-          disabled={busy}
-
-          onClick={() => {
-            const completion = retry();
-            startEventAction(async () => {
-              await completion;
-            });
-          }}
-        >
-          {busy ? "Trying again…" : "Try again"}
-        </Button>
-      ) : null}
-      {!pending && (
-        <Button
-          disabled={!loaded}
-          onClick={() => {
-            router.refresh();
-          }}
-          variant="outline"
-        >
-          Check again
-        </Button>
-      )}
+      <EveInitialMessage message={pending ? pending.message : firstMessage} />
+      <div className="text-muted-foreground flex flex-wrap items-center justify-end gap-2 text-sm">
+        {recoveryNotice(busy, notice, status, pending !== undefined, rejected)}
+        {rejected && onClearRejected && (
+          <Button onClick={onClearRejected}>Clear saved message</Button>
+        )}
+        {rejected && !onClearRejected && context !== undefined ? (
+          <Button onClick={continueWithoutContext}>
+            Continue without {contextLabel}
+          </Button>
+        ) : null}
+        {!rejected && pending ? (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              const completion = retry();
+              startEventAction(async () => {
+                await completion;
+              });
+            }}
+          >
+            {busy ? (
+              <>
+                <Spinner aria-hidden="true" />
+                Trying again…
+              </>
+            ) : (
+              "Try again"
+            )}
+          </Button>
+        ) : null}
+        {!pending && (
+          <Button
+            disabled={!loaded}
+            onClick={() => {
+              router.refresh();
+            }}
+            variant="outline"
+          >
+            Check again
+          </Button>
+        )}
+      </div>
     </section>
   );
 };

@@ -9,6 +9,8 @@ import { EveUsageReconciliationBusyError } from "../eve/usage-reconciliation-bus
 
 import { CreationRejectedError } from "./creation-contract";
 
+export const messageNotSent = "Message not sent.";
+
 class CreationNoticeError extends Error {
   override name = "CreationNoticeError";
 }
@@ -57,9 +59,7 @@ const requestConversation = async (
           failure.code === "spending_check_unavailable"
         ) {
           if (retriedSpendingCheck) {
-            throw new CreationNoticeError(
-              "We couldn’t start this chat. Your message is saved in this tab."
-            );
+            throw new CreationNoticeError(messageNotSent);
           }
           retriedSpendingCheck = true;
           throw new EveUsageReconciliationBusyError();
@@ -86,10 +86,7 @@ const requestConversation = async (
     });
   } catch (error) {
     if (controller.signal.aborted) {
-      throw new Error(
-        "The request timed out. Your message is saved. Retry to check the same conversation.",
-        { cause: error }
-      );
+      throw new Error("The request timed out.", { cause: error });
     }
     throw error;
   } finally {
@@ -100,6 +97,6 @@ const requestConversation = async (
 const creationRetryMessage = (error?: unknown): string =>
   error instanceof CreationNoticeError
     ? error.message
-    : "We couldn’t confirm your message was sent. It’s saved in this tab.";
+    : "We couldn’t confirm delivery.";
 
 export { requestConversation, creationRetryMessage };
