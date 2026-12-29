@@ -1,3 +1,4 @@
+import { config } from "@/lib/config";
 import { takeSnapshot } from "@uiverify/vitest";
 import { conversationOf, SessionNotActiveError } from "eve/client";
 import { expect, test, vi } from "vitest";
@@ -191,7 +192,7 @@ test("renders imported EVE attachments and completed tools", async () => {
     .toBeVisible();
 });
 
-test("a restored Markdown file can be sent from the composer", async () => {
+const restoreMarkdown = async (): Promise<void> => {
   sessionStorage.setItem(
     `chatjs.eve.composer:${invoicesConversation.ownerId}:${invoicesConversation.chatId}`,
     JSON.stringify({
@@ -210,10 +211,32 @@ test("a restored Markdown file can be sent from the composer", async () => {
   await expect
     .element(page.getByText("notes.md", { exact: true }))
     .toBeVisible();
+};
+test("a restored Markdown file can be sent from the composer", async () => {
+  await restoreMarkdown();
   await expect
     .element(page.getByRole("button", { name: "Send", exact: true }))
     .toBeEnabled();
   await page.screenshot({ path: "__screenshots__/workspace-attachment.png" });
+});
+test("disabled workspace files can be removed from a restored draft", async () => {
+  const previous = config.attachments.allowWorkspaceFiles;
+  config.attachments.allowWorkspaceFiles = false;
+  try {
+    await restoreMarkdown();
+    const send = page.getByRole("button", { name: "Send", exact: true });
+    await expect.element(send).toBeDisabled();
+    await expect
+      .element(page.getByText(/Workspace files are disabled/u))
+      .toBeVisible();
+    await page.screenshot({ path: "__screenshots__/workspace-disabled.png" });
+    await page
+      .getByRole("button", { name: "Remove attachment", exact: true })
+      .click();
+    await expect.element(send).toBeEnabled();
+  } finally {
+    config.attachments.allowWorkspaceFiles = previous;
+  }
 });
 
 test("active native turn swaps Stop for Send when a follow-up is drafted", async () => {

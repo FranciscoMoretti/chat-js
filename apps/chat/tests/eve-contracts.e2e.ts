@@ -1,3 +1,4 @@
+import { listEveUsageBindings } from "../lib/db/eve-usage-bindings";
 import { recordEveConversationActivity } from "../lib/db/owned-chats";
 import { z } from "zod";
 import { userCredit } from "@/chatjs/plugins/credits/database/tables";
@@ -38,7 +39,6 @@ import {
 } from "../lib/db/eve-creation";
 import {
   getDeletingEveConversationForSession,
-  listEveOwnerBindings,
   ownsEveSession,
 } from "../lib/db/eve-session-binding";
 import {
@@ -107,7 +107,7 @@ test("automatic recovery skips retired roots, children, and unfinished creations
     registerEveSubagent(owner, currentSessionId, crypto.randomUUID(), "turn_0"),
   ]);
 
-  const bindings = await listEveOwnerBindings(owner);
+  const bindings = await listEveUsageBindings(owner);
   expect(bindings).toContainEqual(
     expect.objectContaining({ sessionId: currentSessionId })
   );
@@ -567,7 +567,7 @@ test.each(["deleting", "deleted"] as const)(
       })
     ).rejects.toThrow("not available");
     expect(starts).toBe(1);
-    const ownerBindingsAfterDeletion = await listEveOwnerBindings(owner);
+    const ownerBindingsAfterDeletion = await listEveUsageBindings(owner);
     expect(
       ownerBindingsAfterDeletion.some(
         (row) => row.sessionId === bound.sessionId

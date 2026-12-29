@@ -1,5 +1,4 @@
-import { creationDispatched } from "./eve-creation-phase";
-import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 import { EveSessionMappingError } from "@/lib/eve/session-mapping-error";
 import { getDb } from "./client";
@@ -72,33 +71,6 @@ const ownsEveSession = async (
   sessionId: string
 ): Promise<boolean> =>
   Boolean(await getBoundEveConversationForSession(ownerId, sessionId));
-const listEveOwnerBindings = async (
-  ownerId: string
-): Promise<
-  Pick<ConversationRow, "id" | "sessionId" | "state" | "usageStreamIndex">[]
-> =>
-  await getDb()
-    .select({
-      id: eveConversation.id,
-      sessionId: eveConversation.sessionId,
-      state: eveConversation.state,
-      usageStreamIndex: eveConversation.usageStreamIndex,
-    })
-    .from(eveConversation)
-    .where(
-      and(
-        eq(eveConversation.ownerId, ownerId),
-        eq(eveConversation.recoveryEnabled, true),
-        ne(eveConversation.state, "deleted"),
-        // A preparation without a claim cannot have produced native usage.
-        or(
-          ne(eveConversation.creationKind, "message"),
-          inArray(eveConversation.state, ["bound", "deleting"]),
-          isNotNull(eveConversation.sessionId),
-          creationDispatched()
-        )
-      )
-    );
 /**
  * Internal cleanup only; does not grant browser or conversation access.
  * @param {string} ownerId - Owner whose deleting session mapping is inspected.
@@ -229,7 +201,6 @@ export {
   bindAcceptedEveCreation,
   getBoundEveConversationForSession,
   getDeletingEveConversationForSession,
-  listEveOwnerBindings,
   ownsEveSession,
   readEveSessionMapping,
 };

@@ -60,6 +60,14 @@ export const createEveConversationOperation = async (
         await assertEveFilesOwned(ownerId, eveMessageFileKeys(input.message));
         preparedMessage = await prepareEveMessage(input.message, input.modelId);
       } catch {
+        // A concurrent request may have dispatched while preparation awaited storage.
+        // Keep the retry identity until a receipt or an atomic rejection resolves it.
+        if (existing !== undefined) {
+          return Response.json(
+            { error: "We couldn’t confirm this message. Try again." },
+            { status: 409 }
+          );
+        }
         return Response.json(
           {
             creationRejected: true,
