@@ -19,11 +19,10 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { part: core, shard: "" }
           - { part: chat, shard: "1/3" }
-          - { part: chat, shard: "2/3" }
+          - { part: core, shard: "2/3" }
           - { part: chat, shard: "3/3" }
-    name: PR feedback (${{ matrix.job.shard || matrix.job.part }})
+    name: PR feedback (${{ matrix.job.part }} ${{ matrix.job.shard }})
     runs-on: ubuntu-24.04-arm
     env:
       BASE: ${{ github.event.pull_request.base.sha }}
@@ -53,10 +52,13 @@ jobs:
           node24=("$RUNNER_TOOL_CACHE"/node/24.*/arm64/bin)
           "${node24[0]}/node" --version
           echo "${node24[0]}" >> "$GITHUB_PATH"
-          bun install --frozen-lockfile --ignore-scripts \
-            --filter chatjs-monorepo --filter @chatjs/board --filter @chatjs/chat \
-            --filter @chatjs/site --filter @chat-js/thread --filter chat-js \
-            --filter @chat-js/registry --filter @chat-js/registry-validation
+          # Chat tests also exercise registry gateways directly.
+          packages=(--filter @chatjs/chat --filter @chat-js/registry)
+          if [[ "$PART" == core ]]; then
+            packages+=(--filter chatjs-monorepo --filter @chatjs/board --filter @chatjs/site
+              --filter @chat-js/thread --filter chat-js --filter @chat-js/registry-validation)
+          fi
+          bun install --frozen-lockfile --ignore-scripts "${packages[@]}"
       - name: Check the proposed merge
         if: matrix.job.part == 'core' || steps.scope.outputs.chat != 'false'
         env:

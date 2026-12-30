@@ -80,7 +80,8 @@ const checkChat = async () => {
   }
 };
 
-// Local checks run the whole selection. CI assigns Chat to separate jobs.
+// One Chat shard shares the core job. Local checks still run the
+// whole selection in one process.
 const checkCore = async () => {
   await Promise.all([
     run("bun", "run", "--cwd", "apps/board", "host:sync"),
@@ -126,7 +127,7 @@ const checkCore = async () => {
       "./scripts/pr-feedback-scope.test.ts",
       "./scripts/playwright-task-graph.test.ts"
     ),
-    part !== "--core" && checkChat(),
+    checkChat(),
   ]);
 };
 
