@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         image: [ubuntu-24.04, ubuntu-24.04-arm]
-        trial: [1, 2, 3, 4, 5]
+        trial: [1, 2, 3]
     name: Feedback (${{ matrix.image }}, ${{ matrix.trial }})
     runs-on: ${{ matrix.image }}
     env:

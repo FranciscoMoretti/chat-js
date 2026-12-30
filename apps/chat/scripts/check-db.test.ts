@@ -47,5 +47,3 @@ it("reports failed endpoint names without exposing connection credentials", () =
     rmSync(cwd, { force: true, recursive: true });
   }
 });
-
-// Exercise a Chat-only change in the hosted timing fixture.
