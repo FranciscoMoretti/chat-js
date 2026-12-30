@@ -15,6 +15,8 @@ import {
   nativeAgentProtocolPath,
 } from "../../../../lib/workspace/native-agents";
 import { nativeAgentProtocol } from "../../../../lib/board/native-agent-protocol";
+import { allowParticipantWrite } from "../../../../lib/workspace/rate-limit";
+import { getDb } from "../../../../lib/db/client";
 import { channel } from "../../../../lib/project";
 
 export const maxDuration = 300;
@@ -40,7 +42,16 @@ const participantResponse = async (
     return new Response("Unauthorized", { status: 401 });
   }
   const scoped = await participantRequest(request, participant);
-  return scoped instanceof Response ? scoped : await boardService.fetch(scoped);
+  if (scoped instanceof Response) {
+    return scoped;
+  }
+  if (
+    scoped.method === "POST" &&
+    !(await allowParticipantWrite(getDb().$client, participant.identity.id))
+  ) {
+    return new Response(null, { status: 429 });
+  }
+  return await boardService.fetch(scoped);
 };
 const handle = async (request: Request): Promise<Response> => {
   const path = new URL(request.url).pathname;

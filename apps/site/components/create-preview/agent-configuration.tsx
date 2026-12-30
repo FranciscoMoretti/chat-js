@@ -109,12 +109,12 @@ export const AgentConfiguration = ({
       <EveCatalog
         modelSection={
           <ConfigurationSection
-            beforeTitle={<AgentConnection />}
             id="model"
             prefix="agent"
             title="Model"
             icon={<AgentCategoryIcon category="model" />}
           >
+            <AgentConnection />
             {web && <ModelGateway />}
             <div className="grid gap-5 md:grid-cols-2">
               <Field>

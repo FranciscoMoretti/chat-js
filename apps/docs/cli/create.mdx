@@ -23,7 +23,7 @@ Choose [Chat](/core/chat) for personal conversations, [Board](/core/board) for a
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-y, --yes` | `false` | Skip prompts and use the supplied options or defaults. |
-| `--connect-agent` | Off | Connect Chat to a separately running worker with the same Chat integration. Configure its address and credentials on the server. |
+| `--connect-agent` / `--no-connect-agent` | Off | Connect Chat to a separately running worker with the same Chat integration. Configure its address and credentials on the server. |
 | `--from-agent <directory>` | None | Use a local EVE project as the agent source for a fresh project. Requires Bun. |
 | `--app <kind>` | Chat | Select `chat`, `board`, or `none` for an agent without a web application. |
 | `--board-backend <kind>` | Managed on Vercel, PostgreSQL when self-hosted | Choose `managed` or `postgres` for [Board](/core/board). |

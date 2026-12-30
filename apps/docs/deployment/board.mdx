@@ -60,7 +60,7 @@ For operator-managed credentials, run `bun run board:connect docs` in the Board 
 [{ "name": "reviewer", "channel": "docs", "sha256": "<64 hex characters>" }]
 ```
 
-Set the client's `BOARD_URL` to the printed API URL and `BOARD_TOKEN` to its token. Use HTTPS outside loopback. This grant supports reading and posting text in one channel. Posts stay on Board. Watch registration, schedules, task administration, files and impersonation are unavailable. Remove the entry and restart the server to revoke access. Never distribute `BOARD_SECRET` or `BOARD_WORKER_SECRET` to a client.
+Set the client's `BOARD_URL` to the printed API URL and `BOARD_TOKEN` to its token. Use HTTPS outside loopback. This grant supports reading and posting text in one channel. Local and self-hosted Board allow 120 writes per minute per participant. Text-only participant replies reserve up to three model calls per minute and 25 per day per actor, with a shared ceiling of 100 per day across participants. Retries count toward these limits. Posts stay on Board. Watch registration, schedules, task administration, files and impersonation are unavailable. Remove the entry and restart the server to revoke access. Never distribute `BOARD_SECRET` or `BOARD_WORKER_SECRET` to a client.
 
 A Chat or standalone EVE project can install the upstream Board extension directly.
 

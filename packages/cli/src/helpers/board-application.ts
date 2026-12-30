@@ -183,13 +183,17 @@ const configureBoardDependencies = async (
   await writeJson(manifestPath, manifest);
 };
 
-const renderBoardSync = (selected: readonly string[]) => {
+const renderBoardSync = (
+  selected: readonly string[],
+  files: readonly string[]
+) => {
+  const repository = files.includes("lib/board/github-access.ts");
   const providers = applications.board.optional.flatMap((item) =>
     "syncProvider" in item && selected.includes(item.id)
       ? [item.syncProvider]
       : []
   );
-  const access = selected.includes("integration/board-repository")
+  const access = repository
     ? 'export { verifyGitHubWriter } from "./github-access.ts";'
     : "export const verifyGitHubWriter = async (_root: unknown, _sender: unknown) => false;";
   if (!providers.length) {
@@ -199,7 +203,7 @@ const renderBoardSync = (selected: readonly string[]) => {
     'import { isLocalBoardServer, selfHostedBoard } from "../local-board.ts";',
     ...providers.map((name) => `import { ${name}Sync } from "./${name}.ts";`),
   ];
-  if (selected.includes("integration/board-repository")) {
+  if (repository) {
     lines.push(
       "",
       providers.includes("slack")
@@ -228,11 +232,11 @@ const prepareBoardWorker = async (
   if (!recipe) {
     await configureBoardDependencies(cwd, selected);
   }
+  const files = boardModules(selected);
   await writeFile(
     path.join(cwd, "lib/board/sync.ts"),
-    renderBoardSync(selected)
+    renderBoardSync(selected, files)
   );
-  const files = boardModules(selected);
   if (!files.length) {
     return;
   }

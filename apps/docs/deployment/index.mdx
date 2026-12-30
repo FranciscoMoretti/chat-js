@@ -26,6 +26,8 @@ By default, Chat mounts EVE with Next.js. To run the web server separately, sele
 
 For a self-hosted worker, use `bun run eve:build` and `bun run eve:start --port 4100` from the same project. The worker binds to loopback. Use a private HTTPS proxy for access from another machine. Allow the Chat server to reach only `/eve/v1/*` through that proxy. Keep internal routes such as `/.well-known/workflow/*` private. Configure any messaging webhook separately. Run only the web service in the web deployment. Never send a worker token to a third-party endpoint.
 
+When Guest Chat is installed, the web server relays guest commands and streams to the worker using the visitor’s session credential. Keep the guest plugin installed on both services.
+
 ### Share the worker across channels
 
 For a worker that also serves Slack and participates in Board, select the Slack channel and EVE’s `extension/board` in the worker project. Configure the channel credentials there and [grant access to a Board channel](/deployment/board#connect-an-independent-agent). An external participant can read and post within its grant. Board retains its own worker for workspace operations.

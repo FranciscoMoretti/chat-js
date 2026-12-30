@@ -63,6 +63,7 @@ const initial: readonly SavedAgent[] = [
 ];
 
 export const createBoardAgentFixture = () => {
+  let managed = false;
   const profiles = new Map(initial.map((profile) => [profile.id, profile]));
   const deleted = new Set<string>();
   let next = profiles.size + 1;
@@ -127,7 +128,8 @@ export const createBoardAgentFixture = () => {
   };
   return {
     request,
-    setEnabled: (value: boolean) => {
+    configure: (hosted: boolean, value: boolean) => {
+      managed = hosted;
       enabled = value;
       installed ||= value;
     },
@@ -139,10 +141,12 @@ export const createBoardAgentFixture = () => {
             kind: "agent",
             name: profile.name,
             handle: profile.handle,
-            direct: directChannel(
-              "m-preview-0000000000000000",
-              agentProfileHandle(profile.id)
-            ),
+            direct: managed
+              ? undefined
+              : directChannel(
+                  "m-preview-0000000000000000",
+                  agentProfileHandle(profile.id)
+                ),
             available: enabled && !profile.paused && !deleted.has(profile.id),
           }))
         : [],

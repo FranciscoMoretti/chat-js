@@ -5,12 +5,12 @@ import { readBoardJson } from "@/lib/workspace/body";
 import { verifyChannel } from "@/lib/workspace/channels";
 import { usesBoardServiceAuth } from "@/lib/local-board";
 import { channel } from "@/lib/project";
-import { participantName } from "@/lib/board/participants";
+import { participantName, participantChannel } from "@/lib/board/participants";
 import { issueConnection, revokeConnection } from "@/lib/board/connections";
 
 const grant = z.strictObject({
   name: participantName,
-  channel: participantName,
+  channel: participantChannel,
 });
 const revoke = z.strictObject({ id: z.uuid() });
 const handle = async (request: Request) => {

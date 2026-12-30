@@ -4,6 +4,11 @@ import { useState, useTransition } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  channelNameLimit,
+  channelNamePattern,
+  validChannel,
+} from "../../lib/workspace/channel-name";
 import { workspaceUrl } from "@/lib/workspace/url";
 
 const handlePattern = String.raw`[a-z][a-z0-9\-]{0,22}`;
@@ -119,7 +124,8 @@ export const ExternalAgents = ({
               if (initial === null) {
                 if (
                   !new RegExp(`^${projectPattern}$`, "u").test(name) ||
-                  !new RegExp(`^${handlePattern}$`, "u").test(channel)
+                  !validChannel.test(channel) ||
+                  channel.length > channelNameLimit
                 ) {
                   setError("Check the project and channel names.");
                   return;
@@ -154,8 +160,8 @@ export const ExternalAgents = ({
               <Input
                 name="channel"
                 required
-                pattern={handlePattern}
-                maxLength={23}
+                pattern={channelNamePattern}
+                maxLength={channelNameLimit}
                 placeholder="docs"
               />
             </label>

@@ -12,6 +12,7 @@ const calls: string[][] = [];
 const gateway = model({
   script(body, tools) {
     if (body.includes("outside-check")) {
+      assert.ok(body.includes("outside-check ambient"));
       calls.push(tools.map((tool) => tool.name));
       return "Received outside-check";
     }
@@ -82,6 +83,12 @@ const checkSettings = async (url: string, dbURL: string) => {
     expect(post.ok).toBe(true);
     const saved = await post.text();
     expect(saved).toContain("local:user:");
+    const [usage] =
+      await db`select used from "BoardAgentBudget" where key='participant:total'`;
+    expect(usage?.used).toBe(1);
+    await db`update "BoardAgentBudget" set used=120, "window"=date_trunc('minute',statement_timestamp()) where key like 'participant:write:%'`;
+    const limited = await send("workspace/docs");
+    expect(limited.status).toBe(429);
     const duplicate = await page.request.post("/api/workspace/connections", {
       headers: { origin: url },
       data: { name: "researcher", channel: "docs" },

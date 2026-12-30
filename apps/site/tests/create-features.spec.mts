@@ -1361,7 +1361,7 @@ test("Multi-Agent previews agent management when enabled", async ({
     exact: true,
   });
   await expect(feature).not.toBeChecked();
-  await expect(agentScene).toHaveCount(0);
+  await expect(agentScene).toBeVisible();
   await expect(sidebarAgents).toHaveCount(0);
   await expect(
     preview
@@ -1465,8 +1465,11 @@ test("Multi-Agent previews agent management when enabled", async ({
   await agentScene.click();
   await expect(agents.getByText("Researcher", { exact: true })).toBeVisible();
   await feature.uncheck();
-  await expect(agentScene).toHaveCount(0);
+  await expect(agentScene).toBeVisible();
   await expect(agents).toBeHidden();
+  await expect(external).toBeVisible();
+  await uiVerify.snapshot("Board external agents without Multi-Agent");
+  await scenes.getByRole("tab", { name: "Tasks", exact: true }).click();
   await expect(sidebarAgents).toHaveCount(0);
   await expect(
     scenes.getByRole("tab", { name: "Tasks", exact: true })
@@ -1488,6 +1491,17 @@ test("Board prepares a managed grant for an external project", async ({
     plugins: ["multi-agent"],
   });
   await page.goto(`/create?app=${encodeAppPreset(installation)}`);
+  const preview = page.frameLocator('iframe[title="Preview"]');
+  const developer = preview.getByRole("button", {
+    name: "Developer",
+    exact: true,
+  });
+  await expect(developer).toHaveAttribute("title", "View tasks for Developer");
+  await developer.click();
+  await expect(
+    preview.getByRole("button", { name: "Remove Assignee filter" })
+  ).toContainText("Developer");
+  await uiVerify.snapshot("Board managed agent tasks");
   await page
     .getByRole("tablist", { name: "Preview scene" })
     .getByRole("tab", { name: "Agents", exact: true })
@@ -1498,10 +1512,10 @@ test("Board prepares a managed grant for an external project", async ({
   await expect(external).toBeVisible();
   await external.getByRole("button", { name: "Connect agent" }).click();
   await external.getByLabel("Vercel project").fill("prj_review");
-  await external.getByLabel("Channel").fill("docs");
+  await external.getByLabel("Channel").fill("engineering/2026_releases");
   await external.getByRole("button", { name: "Show command" }).click();
   await expect(external.getByRole("code")).toContainText(
-    "grants create --project prj_review --environment production --can 'workspace/docs=read,post'"
+    "grants create --project prj_review --environment production --can 'workspace/engineering/2026_releases=read,post'"
   );
   await expect(external.getByLabel("Board token")).toHaveCount(0);
   await uiVerify.snapshot("Board managed project connection");

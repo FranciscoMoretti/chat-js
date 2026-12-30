@@ -1,7 +1,10 @@
 import { agentConfig } from "../../../lib/agent-config";
 import { requireAgent, profileOptions, isNativeSettlement } from "./profile";
 import { isDemoDeployment } from "../../../lib/workspace/demo";
-import { reserveDemoUsage } from "../../../lib/workspace/rate-limit";
+import {
+  reserveDemoUsage,
+  reserveParticipantUsage,
+} from "../../../lib/workspace/rate-limit";
 import type { LanguageModelMiddleware } from "ai";
 import { wrapLanguageModel } from "ai";
 import { getDb } from "../../../lib/db/client";
@@ -62,6 +65,9 @@ export const restrictedModel = async (
       const bytes = Buffer.byteLength(JSON.stringify(params.prompt));
       if (bytes > inputLimit) {
         throw new Error("Board thread is too long.");
+      }
+      if (scope.kind === "participant") {
+        await reserveParticipantUsage(getDb().$client, scope.actor);
       }
       if (demo && destination) {
         const { pricing } = await loadEveModelDefinition(id, []);

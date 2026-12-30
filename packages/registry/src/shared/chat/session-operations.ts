@@ -60,14 +60,15 @@ export type SessionOperation =
   | { kind: "cancel"; sessionId: string; turnId?: string }
   | { kind: "end"; sessionId: string; reason?: string };
 
-const readOperation = async (
-  request: ReadonlyNativeSurface<Request>
+export const readOperation = async (
+  request: ReadonlyNativeSurface<Request>,
+  prefix = ""
 ): Promise<SessionOperation | null> => {
   const url = new URL(request.url);
-  if (!url.pathname.startsWith(sessionEndpoint)) {
+  if (!url.pathname.startsWith(prefix + sessionEndpoint)) {
     return null;
   }
-  const suffix = url.pathname.slice(sessionEndpoint.length);
+  const suffix = url.pathname.slice(prefix.length + sessionEndpoint.length);
   const path = sessionPath.exec(suffix);
   const sessionId = path?.groups?.id;
   const action = path?.groups?.action;

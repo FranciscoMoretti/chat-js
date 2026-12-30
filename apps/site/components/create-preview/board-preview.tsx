@@ -140,15 +140,16 @@ const PreviewBoardContent = ({
           event.data.installation
         );
         if (selection.success && selection.data.app?.kind === "board") {
-          setManaged(
-            selection.data.app.backend === "managed" &&
-              selection.data.hosting?.target !== "self-hosted"
-          );
+          const hosted =
+            selection.data.app.backend !== "postgres" &&
+            selection.data.hosting?.target !== "self-hosted";
+          setManaged(hosted);
           const enabled = [
             ...selection.data.plugins,
             ...targetPlugins(selection.data),
           ];
-          agents.setEnabled(
+          agents.configure(
+            hosted,
             scenario !== "without-plugins" &&
               enabled.some(
                 (source) =>
@@ -227,7 +228,7 @@ const PreviewBoardContent = ({
         </main>
       ) : (
         <Board
-          key={multiAgent ? "named" : "default"}
+          key={JSON.stringify([multiAgent, managed])}
           navigationRef={navigation}
           onOpenSettings={(section) => {
             if (section === "agents") {

@@ -1,8 +1,8 @@
 import { channel } from "../lib/project.ts";
 import { usesBoardServiceAuth } from "../lib/local-board.ts";
-import { participantName } from "../lib/board/participants.ts";
+import { participantChannel } from "../lib/board/participants.ts";
 
-const name = participantName.parse(process.argv[2] ?? "rsi");
+const name = participantChannel.parse(process.argv[2] ?? "rsi");
 console.log(`Channel: ${channel(name)}`);
 if (usesBoardServiceAuth()) {
   const url = new URL(

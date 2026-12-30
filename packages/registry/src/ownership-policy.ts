@@ -295,6 +295,8 @@ const integrationImports: Readonly<
   "chatjs/shared/chat/scoped-sessions.ts": {
     owner: "scoped-sessions",
     uses: {
+      "lib/eve/relay-response.ts": ["relayResponse"],
+      "lib/eve/worker-host.ts": ["connectAgent"],
       "lib/eve/connection-options.ts": ["getEveConnectionOptions"],
       "lib/eve/worker-dispatch.ts": ["workerDispatch"],
       "lib/eve/request-policy.ts": ["sameOrigin"],

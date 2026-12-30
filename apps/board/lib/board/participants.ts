@@ -4,12 +4,18 @@ import { channel } from "../project.ts";
 import { readBoardJson } from "../workspace/body.ts";
 import { isDemoDeployment } from "../workspace/demo.ts";
 
+import { validChannel, channelNameLimit } from "../workspace/channel-name.ts";
+
+export const participantChannel = z
+  .string()
+  .max(channelNameLimit)
+  .regex(validChannel);
 export const participantName = z.string().regex(/^[a-z][a-z0-9-]{0,22}$/u);
 const participants = z
   .array(
     z.strictObject({
       name: participantName,
-      channel: participantName,
+      channel: participantChannel,
       sha256: z.string().regex(/^[a-f0-9]{64}$/u),
     })
   )

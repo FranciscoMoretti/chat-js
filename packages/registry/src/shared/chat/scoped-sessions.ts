@@ -1,6 +1,9 @@
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 import { env } from "@/lib/env";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
+import { relayResponse } from "@/lib/eve/relay-response";
+import { connectAgent } from "@/lib/eve/worker-host";
+import { readOperation } from "./session-operations";
 import { sameOrigin } from "@/lib/eve/request-policy";
 import { Client, ClientError } from "eve/client";
 import { getEveConnectionOptions } from "@/lib/eve/connection-options";
@@ -58,7 +61,10 @@ export const prepareBrowserSession = (
     return "unconfigured";
   }
   const { origin } = new URL(host);
-  return { open: async (input: OpenSessionInput) => await open(input, origin) };
+  return {
+    connected: connectAgent,
+    open: async (input: OpenSessionInput) => await open(input, origin),
+  };
 };
 
 export const openScopedSession = async (input: OpenSessionInput) =>
@@ -100,4 +106,47 @@ export const retireScopedSession = async (
       throw error;
     }
   }
+};
+
+// Forward only an existing session's native operations. The worker applies the
+// session policy and reserves usage exactly once, with the browser credential.
+export const relayBrowserSession = async (
+  request: Request,
+  prefix: string,
+  access: Pick<SessionAccess, "credential" | "ownerId"> & { sessionId: string }
+) => {
+  if (
+    !connectAgent ||
+    !sameOrigin(request, new URL(env.APP_URL ?? request.url).origin)
+  ) {
+    return new Response(null, { status: 403 });
+  }
+  const operation = await readOperation(request, prefix);
+  if (
+    !operation ||
+    operation.kind === "create" ||
+    operation.sessionId !== access.sessionId
+  ) {
+    return new Response(null, { status: 403 });
+  }
+  const url = new URL(request.url);
+  const { baseUrl, headers, redirect } = getEveConnectionOptions(
+    access.ownerId
+  );
+  const response = await fetch(
+    new URL(url.pathname.slice(prefix.length) + url.search, baseUrl),
+    {
+      method: request.method,
+      signal: request.signal,
+      cache: "no-store",
+      redirect,
+      headers: {
+        ...headers,
+        authorization: `Bearer ${access.credential}`,
+        "content-type": "application/json",
+      },
+      body: request.method === "POST" ? await request.arrayBuffer() : undefined,
+    }
+  );
+  return relayResponse(response);
 };

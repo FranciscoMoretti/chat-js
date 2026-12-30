@@ -47,7 +47,7 @@ export type BoardScope =
       thread: string;
       destination: z.infer<typeof destination>;
     }
-  | { kind: "participant"; thread: string }
+  | { kind: "participant"; thread: string; actor: string }
   | { kind: "agent"; profile: string; agentId: string }
   | { kind: "invalid" };
 
@@ -124,7 +124,7 @@ export const boardCaller = (
   if (data.boardParticipant !== undefined) {
     return typeof data.boardParticipant === "string" &&
       data.boardParticipant !== ""
-      ? { kind: "participant", thread }
+      ? { kind: "participant", thread, actor: data.boardParticipant }
       : invalid;
   }
   return { kind: "team", thread };

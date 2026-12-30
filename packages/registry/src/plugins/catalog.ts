@@ -814,6 +814,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/agent/instrumentation/guest-retention.ts",
       },
       {
+        path: "src/plugins/guest-chat/src/adapters/app/api/eve-guest/[...path]/route.ts",
+        type: "registry:file",
+        target: "~/app/api/eve-guest/[...path]/route.ts",
+      },
+      {
         path: "src/plugins/guest-chat/src/adapters/app/api/eve-guest/route.ts",
         type: "registry:file",
         target: "~/app/api/eve-guest/route.ts",
@@ -888,6 +893,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         type: "registry:file",
         target: "~/chatjs/plugins/guest-chat/routes/create-session.ts",
       },
+      {
+        path: "src/plugins/guest-chat/src/routes/relay-session.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/guest-chat/routes/relay-session.ts",
+      },
     ],
     meta: {
       preview: "guest",
@@ -900,6 +910,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         files: [
           "chatjs/plugins/guest-chat/README.md",
           "agent/instrumentation/guest-retention.ts",
+          "app/api/eve-guest/[...path]/route.ts",
           "app/api/eve-guest/route.ts",
           "chatjs/plugins/guest-chat/auth/session-profile.ts",
           "chatjs/plugins/guest-chat/auth/signed-out.tsx",
@@ -915,6 +926,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/guest-chat/guest-scheduler.ts",
           "chatjs/plugins/guest-chat/instrumentation.ts",
           "chatjs/plugins/guest-chat/routes/create-session.ts",
+          "chatjs/plugins/guest-chat/routes/relay-session.ts",
         ],
         databaseSchemas: ["chatjs/plugins/guest-chat/database/tables.ts"],
         sessionAuthenticator: "chatjs-disposable-guest",

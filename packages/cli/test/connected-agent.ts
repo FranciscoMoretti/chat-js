@@ -20,6 +20,7 @@ export const testConnectedAgent = (root: string, cli: string) => {
     expect(await readFile(path.join(app, "HOSTING.md"), "utf-8")).toContain(
       "Connect to the running agent"
     );
+    await run(app, ["node", cli, "add", "guest-chat", "--yes"]);
     await run(app, ["bun", "run", "test:types"]);
     const validate = ["bun", "run", "eve:setup", "--validate"];
     const environment = {
@@ -77,6 +78,28 @@ export const testConnectedAgent = (root: string, cli: string) => {
           ["/eve/v1/session/test/stream","Bearer "+secret,"owner"],
           ["/eve/v1/redirect","Bearer "+secret,"owner"],
         ]);
+        process.env.AUTH_SECRET=secret;
+        process.env.DATABASE_URL="postgres://localhost/test";
+        const {GET,POST}=await import("./app/api/eve-guest/[...path]/route.ts");
+        const {issueGuestCredential,newGuestClaims}=await import("./chatjs/plugins/guest-chat/guest-credential.ts");
+        const claims={...newGuestClaims("fixture"),sessionId:"guest"};
+        const credential="Bearer "+issueGuestCredential(claims);
+        const guest=(path,body,token=credential,origin=process.env.APP_URL)=> {
+          const request=new Request(process.env.APP_URL+"/api/eve-guest/eve/v1/session/"+path,{
+            method:body?"POST":"GET",body,headers:{origin,authorization:token,"x-chatjs-owner":"spoofed"}
+          });
+          return body?POST(request):GET(request);
+        };
+        assert.equal((await guest("other/stream")).status,403);
+        assert.equal((await guest("guest/stream",undefined,"Bearer "+secret)).status,401);
+        assert.equal((await guest("guest/stream",undefined,credential,"https://untrusted.test")).status,403);
+        assert.equal((await guest("guest/stream?unknown=1")).status,403);
+        assert.equal(received.length,3);
+        assert.equal((await guest("guest",JSON.stringify({message:"hi"}))).status,200);
+        assert.equal(await (await guest("guest/stream?includeTailIndex=1")).text(),"data: fixture\\n\\n");
+        assert.equal((await guest("guest/cancel","{}")).status,200);
+        assert.equal((await guest("guest/end","{}")).status,200);
+        assert.deepEqual(received.splice(3),["","/stream","/cancel","/end"].map(suffix=>["/eve/v1/session/guest"+suffix,credential,claims.ownerId]));
         delete process.env.EVE_INTERNAL_ORIGIN;
         await assert.rejects(eveRequest("owner","/eve/v1/session"),/separate worker origin/);
         assert.equal(received.length,3);

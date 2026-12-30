@@ -1,3 +1,4 @@
+import { applications } from "../../../registry/applications";
 import { appendFile, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -39,7 +40,13 @@ export const renderHostingGuide = (selection: InstallationSelection) => {
     plan.selfHosted
       ? "Run on a persistent Node.js 24 server. Build with the project's build script and run the start script behind HTTPS."
       : "Deploy the project to Vercel. Set production environment variables in project settings.",
-    selection.eve?.includes("integration/board-repository") === true &&
+    board &&
+      applications.board.optional.some(
+        (item) =>
+          "files" in item &&
+          item.files.some((file) => file === "FACTORY.md") &&
+          selection.eve?.includes(item.id) === true
+      ) &&
       "See FACTORY.md for the repository sandbox and thread permissions.",
     plan.storage === "fs" &&
       !board &&
