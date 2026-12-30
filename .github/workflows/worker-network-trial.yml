@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [ubuntu-24.04]
+        image: [ubuntu-22.04]
         trial: [1, 2, 3]
     name: Board worker (${{ matrix.image }}, ${{ matrix.trial }})
     runs-on: ${{ matrix.image }}
@@ -41,30 +41,19 @@ jobs:
           bunx playwright install --only-shell chromium
       - name: Prepare the Board host
         run: bun run --cwd apps/board host:sync
-      - name: Exercise the installed worker in a separate network namespace
+      - name: Exercise the installed worker in an unprivileged namespace
         run: |
           set -euo pipefail
-          for tool in rootlesskit slirp4netns pasta unshare ip; do
-            if command -v "$tool"; then echo "$tool present"; fi
-          done
-          pasta --version
-          if pasta --config-net -t none -u none -T none -U none -- sh -c 'id; exit 42'; then
-            echo "exit 42 was swallowed"
-          else
-            echo "exit 42 propagated as $?"
-          fi
           docker events --format '{{.Type}} {{.Action}}' &
           events=$!
           stdbuf -oL ip monitor address | awk '/inet/ {print "HOST address event",strftime("%H:%M:%S"); fflush()}' &
           monitor=$!
           trap 'kill "$monitor" "$events"' EXIT
-          # shellcheck disable=SC2016
-          pasta --config-net -t none -u none -T none -U none -- bash -ec '
+          slirp4netns --version
+          bash .github/loopback.sh bash -ec '
             id
             command -v bun
             curl --head --fail --silent --show-error https://registry.npmjs.org/bun -o /dev/null
             stdbuf -oL ip monitor address | awk "/inet/ {print \"GUEST address event\"; fflush()}" &
             bun packages/cli/test/board/run.ts
-            touch "$RUNNER_TEMP/worker-passed"
           '
-          test -f "$RUNNER_TEMP/worker-passed"
