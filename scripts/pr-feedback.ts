@@ -73,7 +73,6 @@ const checkChat = async () => {
       "--cwd",
       "apps/chat",
       "test:unit",
-      "--pool=threads",
       ...(shard === undefined ? [] : [`--shard=${shard}`]),
       ...(broad ? [] : ["--changed", base])
     );

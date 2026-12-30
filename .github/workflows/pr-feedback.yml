@@ -24,6 +24,8 @@ jobs:
           - { part: chat, shard: "3/3" }
     name: PR feedback (${{ matrix.job.part }} ${{ matrix.job.shard }})
     runs-on: ubuntu-24.04-arm
+    # Bound this early signal independently of the full Required workflow.
+    timeout-minutes: 1
     env:
       BASE: ${{ github.event.pull_request.base.sha }}
       PART: ${{ matrix.job.part }}
