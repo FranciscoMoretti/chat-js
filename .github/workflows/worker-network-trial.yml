@@ -1,4 +1,4 @@
-name: Worker network trial
+name: Agent network trial
 on:
   push:
     branches: [codex/board-worker-network-trial]
@@ -12,7 +12,8 @@ jobs:
       matrix:
         image: [ubuntu-22.04]
         trial: [1, 2, 3]
-    name: Board worker (${{ matrix.image }}, ${{ matrix.trial }})
+        network: [standard, isolated]
+    name: Board agents (${{ matrix.network }}, ${{ matrix.trial }})
     runs-on: ${{ matrix.image }}
     timeout-minutes: 35
     steps:
@@ -41,12 +42,18 @@ jobs:
           bunx playwright install --only-shell chromium
       - name: Prepare the Board host
         run: bun run --cwd apps/board host:sync
-      - name: Assert a failed command still fails with the original status
+      - name: Measure installed Board agents and address changes
+        env:
+          NETWORK: ${{ matrix.network }}
+          BOARD_CAPTURE_DIR: ${{ runner.temp }}/board-captures
         run: |
-          result=0
-          before=$(readlink /proc/self/ns/net)
-          bash .github/scripts/board-network.sh bash -ec 'test "$(id -u)" != 0; exit 37' || result=$?
-          test "$result" = 37
-          test "$before" = "$(readlink /proc/self/ns/net)"
-      - name: Local Board and EVE worker
-        run: bash .github/scripts/board-network.sh bun packages/cli/test/board/run.ts
+          set -euo pipefail
+          mkdir -p "$BOARD_CAPTURE_DIR"
+          stdbuf -oL ip monitor address >"$RUNNER_TEMP/network-events" &
+          monitor=$!
+          trap 'kill "$monitor"; echo "HOST-ADDRESS-CHANGES $(wc -l < "$RUNNER_TEMP/network-events")"' EXIT
+          prefix=()
+          if [[ "$NETWORK" == isolated ]]; then
+            prefix=(bash .github/scripts/board-network.sh)
+          fi
+          "${prefix[@]}" bun packages/cli/test/board/native-agents.ts

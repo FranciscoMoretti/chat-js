@@ -364,6 +364,13 @@ const verifyDirectMessages = async (
         await tx`update "user" set email='dev@localhost' where email='owner-preview@example.test'`;
       });
     }
+    teammate.on("requestfailed", (request) => {
+      if (request.failure()?.errorText !== "net::ERR_ABORTED") {
+        console.log("TEAMMATE-REQUEST", request.resourceType(), request.failure()?.errorText);
+      }
+    });
+    teammate.on("pageerror", (error) => console.log("TEAMMATE-PAGE", error.name));
+    const opened = performance.now();
     await verifyBoardNavigation(teammate, async () => {
       const [directoryResponse] = await Promise.all([
         teammate.waitForResponse(
@@ -372,6 +379,7 @@ const verifyDirectMessages = async (
         ),
         teammate.goto("/board?workspace=legacy"),
       ]);
+      console.log("TEAMMATE-DIRECTORY", directoryResponse.status(), Math.round(performance.now()-opened));
       expect(directoryResponse.status()).toBe(200);
       await expect(
         teammate
@@ -379,6 +387,7 @@ const verifyDirectMessages = async (
           .getByRole("button", { name: "Developer", exact: true })
       ).toBeVisible();
     });
+    console.log("TEAMMATE-READY", Math.round(performance.now()-opened));
     const otherDirectory = await teammate.request.get(
       "/api/workspace/board/members",
       { headers }
