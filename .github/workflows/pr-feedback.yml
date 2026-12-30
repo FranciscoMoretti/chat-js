@@ -20,8 +20,8 @@ jobs:
       matrix:
         job:
           - { part: chat, shard: "1/3" }
-          - { part: chat, shard: "2/3" }
-          - { part: core, shard: "3/3" }
+          - { part: core, shard: "2/3" }
+          - { part: chat, shard: "3/3" }
     name: PR feedback (${{ matrix.job.part }} ${{ matrix.job.shard }})
     runs-on: ubuntu-24.04-arm
     env:
