@@ -47,3 +47,7 @@ it("reports failed endpoint names without exposing connection credentials", () =
     rmSync(cwd, { force: true, recursive: true });
   }
 });
+
+it("measures red reporting when just one file changed", () => {
+  expect(1).toBe(2);
+});
