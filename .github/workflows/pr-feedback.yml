@@ -26,7 +26,6 @@ jobs:
         with:
           # GitHub's test merge and its two parents are enough for the diff.
           fetch-depth: 2
-          filter: blob:none
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -44,7 +43,7 @@ jobs:
       - name: Check the proposed merge
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          # Vitest should never need old blobs to classify renames.
+          # Skip similarity analysis for removed and added files.
           GIT_CONFIG_COUNT: "1"
           GIT_CONFIG_KEY_0: diff.renames
           GIT_CONFIG_VALUE_0: "false"

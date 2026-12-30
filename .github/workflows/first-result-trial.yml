@@ -10,10 +10,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        strategy: [baseline, overlap]
-        trial: [1, 2, 3]
-    name: Feedback (${{ matrix.strategy }}, ${{ matrix.trial }})
-    runs-on: ubuntu-24.04
+        image: [ubuntu-24.04, ubuntu-24.04-arm]
+        trial: [1, 2, 3, 4, 5]
+    name: Feedback (${{ matrix.image }}, ${{ matrix.trial }})
+    runs-on: ${{ matrix.image }}
     env:
       NO_COLOR: "1"
       TURBO_TELEMETRY_DISABLED: "1"
@@ -30,7 +30,7 @@ jobs:
           no-cache: true
       - name: Install without lifecycle scripts
         run: |
-          node24=("$RUNNER_TOOL_CACHE"/node/24.*/x64/bin)
+          node24=("$RUNNER_TOOL_CACHE"/node/24.*/"${RUNNER_ARCH,,}"/bin)
           "${node24[0]}/node" --version
           echo "${node24[0]}" >> "$GITHUB_PATH"
           bun install --frozen-lockfile --ignore-scripts \
@@ -38,6 +38,4 @@ jobs:
             --filter @chatjs/site --filter @chat-js/thread --filter chat-js \
             --filter @chat-js/registry --filter @chat-js/registry-validation
       - name: Check branch against parent
-        env:
-          SCRIPT: ${{ matrix.strategy == 'overlap' && 'overlap' || 'pr-feedback' }}
-        run: bun "scripts/$SCRIPT.ts" "$(git rev-parse HEAD^1)"
+        run: bun scripts/pr-feedback.ts "$(git rev-parse HEAD^1)"
