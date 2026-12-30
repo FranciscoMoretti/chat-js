@@ -1,3 +1,6 @@
+import { authenticateParticipant } from "../../../../lib/board/connections";
+import { participantRequest } from "../../../../lib/board/participants";
+import { hostedProtocol } from "../../../../lib/board/hosted-protocol";
 import { directWebhook } from "../../../../lib/board/webhook";
 import { boardService } from "../../../../lib/board/service";
 import { sync } from "../../../../lib/board/sync";
@@ -16,28 +19,48 @@ import { channel } from "../../../../lib/project";
 
 export const maxDuration = 300;
 
+const webhookResponse = async (request: Request, path: string) => {
+  if (
+    !/^\/api\/board\/webhooks\/(?:github|slack)$/u.test(path) ||
+    !Object.hasOwn(sync, path.slice("/api/board/webhooks/".length))
+  ) {
+    return new Response(null, { status: 404 });
+  }
+  const webhook = await directWebhook(request);
+  return webhook instanceof Response
+    ? webhook
+    : await boardService.fetch(webhook);
+};
+const participantResponse = async (
+  request: Request,
+  credential: string | null
+) => {
+  const participant = await authenticateParticipant(credential);
+  if (!participant) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+  const scoped = await participantRequest(request, participant);
+  return scoped instanceof Response ? scoped : await boardService.fetch(scoped);
+};
 const handle = async (request: Request): Promise<Response> => {
+  const path = new URL(request.url).pathname;
   if (!usesBoardServiceAuth()) {
+    if (
+      path === nativeAgentProtocolPath ||
+      path.startsWith(`${nativeAgentProtocolPath}/`)
+    ) {
+      return await hostedProtocol(request, boardService);
+    }
     return await boardService.fetch(request);
   }
-  const path = new URL(request.url).pathname;
-  if (
-    request.method === "POST" &&
-    /^\/api\/board\/webhooks\/(?:github|slack)$/u.test(path)
-  ) {
-    if (!Object.hasOwn(sync, path.slice("/api/board/webhooks/".length))) {
-      return new Response(null, { status: 404 });
-    }
-    const webhook = await directWebhook(request);
-    return webhook instanceof Response
-      ? webhook
-      : await boardService.fetch(webhook);
+  if (request.method === "POST" && path.startsWith("/api/board/webhooks/")) {
+    return await webhookResponse(request, path);
   }
   const credential = request.headers
     .get("authorization")
     ?.match(/^Bearer (?<token>.+)$/iu)?.groups?.token;
   if (!verifyBoardWorker(credential ?? null)) {
-    return new Response("Unauthorized", { status: 401 });
+    return await participantResponse(request, credential ?? null);
   }
   if (path.startsWith(`${nativeAgentProtocolPath}/`)) {
     const forwarded = await nativeAgentProtocol(request);

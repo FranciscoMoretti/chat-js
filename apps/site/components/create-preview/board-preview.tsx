@@ -12,6 +12,7 @@ import {
   exampleList,
   exampleLocation,
 } from "./board-plugin-examples";
+import { ExternalAgents } from "@/components/board/external-agents";
 import { Board } from "@/components/board/board";
 import { BoardAgentSettings } from "@/integrations/board/slots";
 import { createBoardAgentFixture } from "./board-agent-fixture";
@@ -47,6 +48,7 @@ const PreviewBoardContent = ({
   scene: string;
 }) => {
   const { resolvedTheme, setTheme } = useTheme();
+  const [managed, setManaged] = useState(false);
   const [plugins, setPlugins] = useState<readonly string[]>(
     applications.board.plugins.defaults
   );
@@ -138,6 +140,10 @@ const PreviewBoardContent = ({
           event.data.installation
         );
         if (selection.success && selection.data.app?.kind === "board") {
+          setManaged(
+            selection.data.app.backend === "managed" &&
+              selection.data.hosting?.target !== "self-hosted"
+          );
           const enabled = [
             ...selection.data.plugins,
             ...targetPlugins(selection.data),
@@ -198,6 +204,25 @@ const PreviewBoardContent = ({
                 request={agents.request}
               />
             )}
+            <ExternalAgents
+              key={String(managed)}
+              initial={managed ? null : []}
+              prefix="workspace"
+              request={async (change) =>
+                await Promise.resolve(
+                  "id" in change
+                    ? new Response(null, { status: 204 })
+                    : Response.json({
+                        token: "preview-only",
+                        connection: {
+                          id: change.name,
+                          name: change.name,
+                          path: `workspace/${change.channel}`,
+                        },
+                      })
+                )
+              }
+            />
           </div>
         </main>
       ) : (

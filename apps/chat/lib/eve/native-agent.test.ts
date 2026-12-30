@@ -1,32 +1,32 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import type * as EveModels from "eve/models";
-import { defineDynamic } from "eve/models";
+import { dynamicEvaluate } from "@eve-test/dist/src/dynamic/definition.js";
 import { MockLanguageModelV4 } from "ai/test";
 import { testDynamicContext } from "../../tests/helpers/eve-dynamic-context";
-import { applicationModel } from "./application-model";
+import agent from "../../agent/agent";
 
 const mocks = vi.hoisted(() => ({
   resolve: vi.fn(),
   defaultModel: vi.fn(),
   billing: { debit: undefined },
+  profileModel: vi.fn(),
   modelSettings: { modelIds: ["test/allowed"], model: "test/preferred" },
 }));
-vi.mock("eve/models", async (original) => {
-  const actual = await original<typeof EveModels>();
-  return { ...actual, defineDynamic: vi.fn(actual.defineDynamic) };
-});
+vi.mock("@/lib/agent-config", () => ({ agentModel: "test/native" }));
+const resolve = dynamicEvaluate(agent.model);
 vi.mock("@/integrations/models", () => ({
   webModels: mocks.modelSettings,
 }));
 vi.mock("@/integrations/billing", () => ({ billing: mocks.billing }));
 vi.mock("@/chatjs/generated/installed-session-profiles", () => ({
-  installedSessionProfiles: [],
+  installedSessionProfiles: [
+    { authenticator: "chatjs-guest", resolveModel: mocks.profileModel },
+  ],
 }));
 vi.mock("./model-selection", () => ({
   loadDefaultEveWebModelId: mocks.defaultModel,
   resolveEveModel: mocks.resolve,
 }));
-vi.mock("./session-model", () => {
+vi.mock("../../agent/lib/chat/session-model", () => {
   throw new Error("Unmetered agents must not load session accounting.");
 });
 vi.mock("./tool-availability", () => ({
@@ -53,11 +53,6 @@ beforeEach(() => {
 test.each(["slack-webhook", "discord", "schedule", undefined])(
   "native caller %s resolves the native model without a ChatJS account or ledger",
   async (authenticator) => {
-    applicationModel("test/native");
-    const resolve = vi.mocked(defineDynamic).mock.lastCall?.[0];
-    if (!resolve) {
-      throw new Error("Missing model definition");
-    }
     const identity = {
       authenticator: authenticator ?? "runtime",
       principalId: "native-caller",
@@ -79,11 +74,6 @@ test.each(["slack-webhook", "discord", "schedule", undefined])(
 );
 
 test("web model selection rejects models outside an explicit list", async () => {
-  applicationModel("test/native");
-  const resolve = vi.mocked(defineDynamic).mock.lastCall?.[0];
-  if (!resolve) {
-    throw new Error("Missing model definition");
-  }
   const identity = {
     authenticator: "chatjs-gateway",
     principalId: "owner",
@@ -104,11 +94,6 @@ test("web model selection rejects models outside an explicit list", async () => 
 });
 
 test("web chat without billing resolves its model without an accounting adapter", async () => {
-  applicationModel("test/native");
-  const resolve = vi.mocked(defineDynamic).mock.lastCall?.[0];
-  if (!resolve) {
-    throw new Error("Missing model definition");
-  }
   const model = new MockLanguageModelV4({ modelId: "test/allowed" });
   mocks.resolve.mockResolvedValue({ model });
   const identity = {
@@ -135,11 +120,6 @@ test("an empty list lets the gateway resolve a discovered web model", async () =
   mocks.resolve.mockResolvedValue({
     model: new MockLanguageModelV4({ modelId }),
   });
-  applicationModel("test/native");
-  const resolve = vi.mocked(defineDynamic).mock.lastCall?.[0];
-  if (!resolve) {
-    throw new Error("Missing model definition");
-  }
   const identity = {
     authenticator: "chatjs-gateway",
     principalId: "owner",
@@ -156,4 +136,45 @@ test("an empty list lets the gateway resolve a discovered web model", async () =
   );
   expect(mocks.resolve).toHaveBeenCalledWith(modelId);
   expect(mocks.defaultModel).not.toHaveBeenCalled();
+});
+
+test("the guest profile owns selection and a failure never falls back to native execution", async () => {
+  const identity = {
+    authenticator: "chatjs-guest",
+    principalId: "guest",
+    principalType: "user",
+    attributes: {},
+  };
+  const ctx = testDynamicContext({
+    session: { id: "guest", auth: { current: identity, initiator: identity } },
+  });
+  const selection = {
+    model: new MockLanguageModelV4({ modelId: "test/guest" }),
+  };
+  mocks.profileModel
+    .mockResolvedValueOnce(selection)
+    .mockRejectedValueOnce(new Error("Access revoked"));
+  expect(await resolve(ctx)).toBe(selection);
+  expect(mocks.profileModel).toHaveBeenCalledWith(ctx, "test/native");
+  await expect(resolve(ctx)).rejects.toThrow("Access revoked");
+  expect(mocks.resolve).not.toHaveBeenCalled();
+});
+
+test("a missing session profile cannot fall through to the native model", async () => {
+  const identity = {
+    authenticator: "chatjs-removed",
+    principalId: "guest",
+    principalType: "user",
+    attributes: {},
+  };
+  await expect(
+    resolve(
+      testDynamicContext({
+        session: {
+          id: "removed",
+          auth: { current: identity, initiator: identity },
+        },
+      })
+    )
+  ).rejects.toThrow("not installed");
 });

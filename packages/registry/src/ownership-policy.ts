@@ -8,8 +8,8 @@ import type { RegistryItem } from "shadcn/schema";
 import type { OwnedFile } from "./file-ownership";
 
 export const boardContracts: Readonly<Record<string, readonly string[]>> = {
-  "agent/lib/board.ts": ["authenticatedBoardThread"],
-  "agent/lib/publish-answer.ts": ["publishBoardAnswer"],
+  "agent/lib/board/session.ts": ["authenticatedBoardThread"],
+  "agent/lib/board/publish-answer.ts": ["publishBoardAnswer"],
   "lib/workspace/url.ts": ["workspaceUrl"],
   "lib/workspace/access.ts": ["authorizeBoard"],
   "lib/workspace/body.ts": ["readBoardJson"],
@@ -24,21 +24,6 @@ export const boardContracts: Readonly<Record<string, readonly string[]>> = {
     "workspaceUrl",
   ],
   "integrations/board/native-agent-runtime.ts": ["BoardAgentRuntime"],
-  "integrations/board/native-agents.ts": [
-    "nativeAgentsEnabled",
-    "nativeAgentBoardUrl",
-    "nativeAgentWakePath",
-    "nativeAgentGrant",
-    "directPrefix",
-    "listAgentProfiles",
-    "nativeAuthorActive",
-    "nativeTargets",
-    "legacyId",
-    "nativeProfile",
-    "isNativeSettlement",
-    "channel",
-    "boardPrincipalId",
-  ],
   "integrations/board/slots.tsx": [
     "BoardAgentSettings",
     "BoardSidebarAgents",

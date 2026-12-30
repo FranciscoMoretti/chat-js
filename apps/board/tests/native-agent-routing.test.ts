@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
-import { nativeApprovalProfile } from "../agent/lib/native-profile";
-import { nativeTargets } from "../lib/workspace/native-agent-routing";
+import { boardCaller } from "../agent/lib/board/session";
+import { nativeTargets as route } from "../lib/workspace/native-agent-routing";
+import runtime from "../../../packages/registry/src/plugins/multi-agent/src/board/agent-runtime";
+
 import { agentProfileHandle } from "../lib/workspace/agent-profile";
 import type { SavedAgent } from "../lib/workspace/agent-profile";
 import {
@@ -8,6 +10,12 @@ import {
   directChannel,
   parseDirectAgentProfile,
 } from "../lib/workspace/direct";
+
+const nativeTargets = async (
+  match: Parameters<typeof route>[0],
+  agents: readonly SavedAgent[],
+  prefix: string
+) => await route(match, agents, prefix, (event) => runtime.resolve(event));
 
 const principal = "board";
 const agent = (id: string): SavedAgent => ({
@@ -36,7 +44,7 @@ const self = { actor: principal };
 test("one task selects its assignee and its initial post cannot also wake the same agent", async () => {
   const task = { ...base, task: { for: actor(developer), state: "ready" } };
   const match = { kind: "task" as const, task, self };
-  const targets = await nativeTargets(match, members, principal, "workspace/");
+  const targets = await nativeTargets(match, members, "workspace/");
   expect(targets.map((target) => target.profile)).toEqual([
     agentProfileHandle(developer.id),
   ]);
@@ -50,7 +58,6 @@ test("one task selects its assignee and its initial post cannot also wake the sa
         thread: async () => await Promise.resolve(task),
       },
       members,
-      principal,
       "workspace/"
     )
   ).toEqual([]);
@@ -67,7 +74,6 @@ test("task opening mentions exclude only the assigned agent", async () => {
       thread: async () => await Promise.resolve(task),
     },
     members,
-    principal,
     "workspace/"
   );
   expect(targets.map(({ profile }) => profile)).toEqual([
@@ -84,7 +90,7 @@ test("human followups continue the current assignee unless explicitly addressed 
     mentions: [],
     thread: async () => await Promise.resolve(task),
   };
-  const targets = await nativeTargets(reply, members, principal, "workspace/");
+  const targets = await nativeTargets(reply, members, "workspace/");
   expect(targets.map(({ profile }) => profile)).toEqual([
     agentProfileHandle(developer.id),
   ]);
@@ -92,7 +98,6 @@ test("human followups continue the current assignee unless explicitly addressed 
   const explicit = await nativeTargets(
     { ...reply, mentions: [actor(accountant)] },
     members,
-    principal,
     "workspace/"
   );
   expect(explicit.map(({ profile }) => profile)).toEqual([
@@ -102,7 +107,6 @@ test("human followups continue the current assignee unless explicitly addressed 
     await nativeTargets(
       { ...reply, mentions: [`${principal}+agent`] },
       members,
-      principal,
       "workspace/"
     )
   ).toEqual([]);
@@ -113,7 +117,6 @@ test("human followups continue the current assignee unless explicitly addressed 
         message: { ...reply.message, text: "@agent please take over" },
       },
       members,
-      principal,
       "workspace/"
     )
   ).toEqual([]);
@@ -121,7 +124,6 @@ test("human followups continue the current assignee unless explicitly addressed 
     await nativeTargets(
       reply,
       [{ ...developer, paused: true }, accountant],
-      principal,
       "workspace/"
     )
   ).toEqual([]);
@@ -142,8 +144,7 @@ test("an unaddressed reply cannot start work before a task is held", async () =>
   });
   const pending = await Promise.all(
     ["waiting", "ready", "blocked"].map(
-      async (state) =>
-        await nativeTargets(match(state), members, principal, "workspace/")
+      async (state) => await nativeTargets(match(state), members, "workspace/")
     )
   );
   expect(pending).toEqual([[], [], []]);
@@ -154,7 +155,6 @@ test("an unaddressed reply cannot start work before a task is held", async () =>
         until: new Date(0).toISOString(),
       }),
       members,
-      principal,
       "workspace/"
     )
   ).toEqual([]);
@@ -164,7 +164,6 @@ test("an unaddressed reply cannot start work before a task is held", async () =>
       until: new Date(Date.now() + 60_000).toISOString(),
     }),
     members,
-    principal,
     "workspace/"
   );
   expect(held.map(({ profile }) => profile)).toEqual([
@@ -180,12 +179,10 @@ test("a mention separates sessions by agent and rejects another workspace or age
     mentions: [actor(developer), actor(accountant)],
     thread: async () => await Promise.resolve(base),
   };
-  const targets = await nativeTargets(match, members, principal, "workspace/");
+  const targets = await nativeTargets(match, members, "workspace/");
   const addresses = targets.map((target) => target.sessionAddress);
   expect(new Set(addresses).size).toBe(2);
-  expect(await nativeTargets(match, members, principal, "private/")).toEqual(
-    []
-  );
+  expect(await nativeTargets(match, members, "private/")).toEqual([]);
   expect(
     await nativeTargets(
       {
@@ -200,7 +197,6 @@ test("a mention separates sessions by agent and rejects another workspace or age
         },
       },
       members,
-      principal,
       "workspace/"
     )
   ).toEqual([]);
@@ -208,7 +204,6 @@ test("a mention separates sessions by agent and rejects another workspace or age
     await nativeTargets(
       match,
       members.map((item) => ({ ...item, paused: true })),
-      principal,
       "workspace/"
     )
   ).toEqual([]);
@@ -230,35 +225,30 @@ test("private direct messages route only their member to the selected agent's sc
     mentions: [],
     thread: async () => await Promise.resolve(message),
   };
-  const [delivery] = await nativeTargets(
-    match,
-    members,
-    principal,
-    "workspace/"
-  );
+  const [delivery] = await nativeTargets(match, members, "workspace/");
   expect(delivery?.profile).toBe(directAgentProfile(human, target));
   expect(parseDirectAgentProfile(delivery?.profile ?? "")).toEqual({
     humanKey: human.slice(-14),
     agentKey: target.slice(-14),
   });
   expect(delivery?.can).toEqual({ [channel]: ["read", "post", "react"] });
+  const watcher = {
+    principalId: human,
+    principalType: "user",
+    authenticator: "board-watcher",
+    attributes: delivery?.authAttributes ?? {},
+  };
+  expect(boardCaller(watcher)).toEqual({
+    kind: "agent",
+    profile: delivery?.profile,
+    agentId: developer.id,
+  });
   expect(
-    nativeApprovalProfile({
-      authenticator: "board-watcher",
-      attributes: delivery?.authAttributes ?? {},
-    })
-  ).toBe(delivery?.profile);
+    boardCaller({ ...watcher, attributes: { chatjsAgentId: developer.id } })
+      ?.kind
+  ).toBe("invalid");
   expect(
-    nativeApprovalProfile({
-      authenticator: "board-watcher",
-      attributes: { chatjsAgentId: developer.id },
-    })
-  ).toBeNull();
-  expect(
-    nativeApprovalProfile({
-      authenticator: "other-channel",
-      attributes: delivery?.authAttributes ?? {},
-    })
+    boardCaller({ ...watcher, authenticator: "other-channel" })
   ).toBeNull();
   expect(
     await nativeTargets(
@@ -270,8 +260,20 @@ test("private direct messages route only their member to the selected agent's sc
         },
       },
       members,
-      principal,
       "workspace/"
     )
+  ).toEqual([]);
+});
+
+test("a provider cannot redirect a task or wake a disabled profile", async () => {
+  const task = { ...base, task: { for: actor(developer), state: "ready" } };
+  const match = { kind: "task" as const, task, self };
+  expect(
+    await route(match, members, "workspace/", () => [actor(accountant)])
+  ).toEqual([]);
+  expect(
+    await route(match, [{ ...developer, paused: true }], "workspace/", () => [
+      actor(developer),
+    ])
   ).toEqual([]);
 });

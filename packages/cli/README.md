@@ -29,6 +29,10 @@ chat-js create my-factory --project-template factory --yes
 
 All three starters accept `general`, `coding` and `research`. Presets expand into editable EVE items. You can add items with `--eve-item` and change them in the interactive Agent menu. The generated recipe records the resulting choices. Coding uses the agent sandbox without granting repository access. The Factory project template adds Board and its thread-scoped repository integration. Configure provider credentials locally.
 
+Use `chat-js create my-web --app chat --connect-agent --yes` for a web server that connects to an existing worker from the same Chat project. Set `EVE_INTERNAL_ORIGIN` and `EVE_GATEWAY_SECRET` on the server and follow `HOSTING.md`. The worker must have the matching Chat integration and data access.
+
+With Bun, use `chat-js create my-chat --from-agent ./my-agent --app chat --yes` to assemble a fresh project from a standalone agent. Keep your agent modules under `agent/` and use a literal model in `agentOptions` or an inline `defineAgent` call. Reuse the resulting project as a source to change apps again. Each destination has its own authentication, configuration and running worker. Keep the original source for recipe replay.
+
 Choose the existing app's gateway interactively, or pass a built-in name, external registry item URL, or local JSON path:
 
 ```sh

@@ -42,7 +42,7 @@ const {
   boardSources,
   boardOptionalFiles,
   boardAgentRoot,
-  isBoardChannelFile,
+  isBoardChannelSource,
   isBoardChannelPath,
 } = await import("./board-sources");
 const {
@@ -261,7 +261,7 @@ const copyBoardIntegrations = async (destination: string) => {
     filter: (file) => {
       const name = relative(root, file).split(path.sep).join("/");
       return (
-        !isBoardChannelFile(name) &&
+        !isBoardChannelSource(name) &&
         shouldCopyProductFile("board", `${boardAgentRoot}/${name}`, host)
       );
     },

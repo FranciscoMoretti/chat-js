@@ -15,6 +15,8 @@ bun run setup
 bun run dev
 ```
 
+If `chatjs.connectAgent` is true in `package.json`, Next.js skips starting an agent. Point `EVE_INTERNAL_ORIGIN` at a separate worker running the same Chat integration and share `EVE_GATEWAY_SECRET` between the two servers. Follow `HOSTING.md` and run `bun run eve:check`. Deploy agent changes separately.
+
 ## Where to make changes
 
 | To change | Start here |

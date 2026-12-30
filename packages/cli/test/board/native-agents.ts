@@ -78,6 +78,45 @@ const messageRoute = (target: URL) =>
 // Only the Playwright API request client needs the Bun HTTP workaround.
 const apiEncoding = { "Accept-Encoding": "identity" };
 
+// Managed Board exposes named task assignees without granting a private DM.
+const verifyTaskSidebar = async (
+  page: Page,
+  headers: Record<string, string>
+) => {
+  const members = "**/api/workspace/board/members*";
+  const response = await page.request.get(
+    "/api/workspace/board/members?workspace=legacy",
+    { headers }
+  );
+  const entries = z
+    .array(z.looseObject({ direct: z.string().optional() }))
+    .parse(await response.json());
+  const json = entries.map((entry) => ({ ...entry, direct: undefined }));
+  await page.route(members, async (route) => {
+    await route.fulfill({ json });
+  });
+  try {
+    await page.goto("/board?workspace=legacy");
+    const sidebar = page.getByRole("group", { name: "Agents", exact: true });
+    const developer = sidebar.getByRole("button", {
+      name: "Developer",
+      exact: true,
+    });
+    await expect(developer).toHaveAttribute(
+      "title",
+      "View tasks for Developer"
+    );
+    await capture(page, "native-task-sidebar");
+    await developer.click();
+    await expect(page).toHaveURL(/tasks/u);
+    await expect(
+      page.getByText("Private direct message", { exact: true })
+    ).toHaveCount(0);
+  } finally {
+    await page.unroute(members);
+    await page.goto("/settings?workspace=legacy");
+  }
+};
 const verifyDirectMessages = async (
   page: Page,
   browser: Browser,
@@ -541,9 +580,9 @@ const installIntoExisting = async (
     const manifest = z
       .object({ dependencies: z.record(z.string(), z.string()) })
       .parse(await Bun.file(`${cwd}/package.json`).json());
-    expect(manifest.dependencies["@eve/board"]).toBeUndefined();
+    expect(manifest.dependencies["@eve/board"]).toBe("0.7.0");
     expect(await Bun.file(`${cwd}/agent/extensions/board.ts`).exists()).toBe(
-      false
+      true
     );
     await restart("development", {
       command: "add",
@@ -616,6 +655,7 @@ try {
         await create("Accountant");
         await capture(page, "native-agents", { fullPage: true });
         const headers = { ...apiEncoding, origin: url, "x-chatjs-board": "1" };
+        await verifyTaskSidebar(page, headers);
         const denied = await page.request.get("/api/board/native/me", {
           headers,
         });

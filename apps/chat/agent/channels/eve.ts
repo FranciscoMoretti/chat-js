@@ -1,8 +1,8 @@
-import { authenticateEveGateway } from "../../lib/eve/gateway-auth";
-import { fetchEveChannelFile } from "../../lib/eve/channel-files";
+import { authenticateEveGateway } from "../lib/chat/gateway-auth";
+import { fetchEveChannelFile } from "../lib/chat/channel-files";
 import { resolveEveBranchHistory } from "../../lib/db/eve-branch-history";
 import { eveChannel } from "eve/channels/eve";
-import { nativeBranchHistory } from "../../lib/eve/branch-history";
+import { nativeBranchHistory } from "../lib/chat/branch-history";
 
 export default eveChannel({
   auth: [

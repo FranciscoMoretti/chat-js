@@ -1,3 +1,4 @@
+import { defineDynamic } from "eve";
 import { defineTool } from "eve/tools";
 import { workerClient } from "../../lib/board/board-client.ts";
 import {
@@ -5,23 +6,26 @@ import {
   directReply,
   replyAfterAttachment,
   sendDirectAttachment,
-} from "../lib/direct-reply";
-import { authenticatedBoardThread } from "../lib/board";
+} from "../lib/board/direct-reply";
+import { authenticatedBoardThread } from "../lib/board/session";
 import {
   agentBoard,
   directTurnRefusals,
   inputSchema,
   runVb,
-} from "../lib/vb-tool.ts";
+} from "../lib/board/vb-tool.ts";
 
 // Run each command through the authenticated Board client outside the sandbox.
-export default defineTool({
+const vb = defineTool({
   description: `vb, the board's CLI, without the sandbox: runs one vb command (read, reply, react, label, typing, download, schedule, …) against the board and returns what vb prints. args are vb's arguments; ["help"] lists them all. --attach reads and download writes the sandbox's files.`,
   inputSchema,
   execute: async (input, ctx) => {
     const thread = authenticatedBoardThread(ctx.session);
     if (thread === undefined) {
       return "Board access requires an authenticated Board thread.";
+    }
+    if (ctx.session.auth.current?.attributes.githubSender !== undefined) {
+      return "Use the native Board tools for this GitHub thread.";
     }
     const turn = ctx.session.turn.id;
     const mode = directReply(turn);
@@ -67,3 +71,10 @@ export default defineTool({
     return result.text;
   },
 });
+
+export default defineDynamic((ctx) =>
+  authenticatedBoardThread(ctx.session) === undefined ||
+  ctx.session.auth.current?.attributes.githubSender !== undefined
+    ? null
+    : vb
+);

@@ -69,19 +69,7 @@ export const describeChannels = async (
 const error = (status: number, message: string) =>
   Response.json({ error: { message } }, { status });
 
-export const changeChannel = async (request: Request, member: BoardAccess) => {
-  const body = await readBoardJson(request);
-  if (body instanceof Response) {
-    return body;
-  }
-  const input = channelChange.safeParse(body);
-  if (!input.success) {
-    return error(400, "Check the channel name, topic and sidebar choice.");
-  }
-  const { path, position, details } = input.data;
-  if (details && member.role !== "owner") {
-    return error(403, "Only the workspace owner can edit channel details.");
-  }
+export const verifyChannel = async (member: BoardAccess, path: string) => {
   if (!path.startsWith(prefixFor(member.workspace.id))) {
     return error(404, "Channel not found.");
   }
@@ -99,7 +87,23 @@ export const changeChannel = async (request: Request, member: BoardAccess) => {
   if (page.channels[0]?.path !== path) {
     return error(404, "Channel not found.");
   }
-  const denied = await member.revalidate();
+  return await member.revalidate();
+};
+
+export const changeChannel = async (request: Request, member: BoardAccess) => {
+  const body = await readBoardJson(request);
+  if (body instanceof Response) {
+    return body;
+  }
+  const input = channelChange.safeParse(body);
+  if (!input.success) {
+    return error(400, "Check the channel name, topic and sidebar choice.");
+  }
+  const { path, position, details } = input.data;
+  if (details && member.role !== "owner") {
+    return error(403, "Only the workspace owner can edit channel details.");
+  }
+  const denied = await verifyChannel(member, path);
   if (denied) {
     return denied;
   }

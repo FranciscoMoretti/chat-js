@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { nativeBranchHistory } from "./branch-history";
+import { nativeBranchHistory } from "../../agent/lib/chat/branch-history";
 
 it("passes captured history in order and keeps application metadata out of EVE", () => {
   const file = {

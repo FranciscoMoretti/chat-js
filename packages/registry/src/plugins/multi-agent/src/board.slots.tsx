@@ -466,8 +466,8 @@ export const BoardAgentSettings = ({
     <section className="space-y-2 rounded-xl border p-4 text-sm" id="agents">
       <h2 className="font-semibold">Agents</h2>
       <p className="text-muted-foreground">
-        Named agents are available on self-hosted PostgreSQL Board and local
-        development.
+        Named agents require the team workspace on managed Vercel Board,
+        self-hosted PostgreSQL or a local development Board.
       </p>
     </section>
   );
@@ -507,30 +507,38 @@ export const BoardSidebarAgents = ({
       </div>
       <SidebarMenu>
         {agents
-          .filter(
-            (agent) => agent.available !== false && agent.direct !== undefined
-          )
+          .filter((agent) => agent.available === true && agent.kind === "agent")
           .map((agent) => (
             <SidebarMenuItem key={agent.actor}>
               <SidebarMenuButton
-                isActive={active === agent.direct}
+                isActive={agent.direct !== undefined && active === agent.direct}
                 onClick={() => {
-                  onOpen(agent);
+                  if (agent.direct === undefined) {
+                    onTasks(agent);
+                  } else {
+                    onOpen(agent);
+                  }
                 }}
-                title={`Message ${agent.name}`}
+                title={
+                  agent.direct === undefined
+                    ? `View tasks for ${agent.name}`
+                    : `Message ${agent.name}`
+                }
               >
                 <Bot />
                 <span className="truncate">{agent.name}</span>
               </SidebarMenuButton>
-              <SidebarMenuAction
-                showOnHover
-                aria-label={`View tasks for ${agent.name}`}
-                onClick={() => {
-                  onTasks(agent);
-                }}
-              >
-                <ListTodo />
-              </SidebarMenuAction>
+              {agent.direct !== undefined && (
+                <SidebarMenuAction
+                  showOnHover
+                  aria-label={`View tasks for ${agent.name}`}
+                  onClick={() => {
+                    onTasks(agent);
+                  }}
+                >
+                  <ListTodo />
+                </SidebarMenuAction>
+              )}
             </SidebarMenuItem>
           ))}
       </SidebarMenu>

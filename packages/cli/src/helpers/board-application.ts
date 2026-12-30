@@ -58,6 +58,8 @@ const configureBoardApplication = async (
     scripts["board:build"] = "node scripts/run-board.mts --build";
     scripts.start = "node scripts/run-board.mts --production";
   }
+  scripts["board:connect"] =
+    "node --env-file-if-exists=.env.local scripts/board-connect.mts";
   scripts["board:seed"] = "node --env-file=.env.local scripts/seed-board.ts";
 
   const deployment = parseJsonObject(
@@ -187,8 +189,11 @@ const renderBoardSync = (selected: readonly string[]) => {
       ? [item.syncProvider]
       : []
   );
+  const access = selected.includes("integration/board-repository")
+    ? 'export { verifyGitHubWriter } from "./github-access.ts";'
+    : "export const verifyGitHubWriter = async (_root: unknown, _sender: unknown) => false;";
   if (!providers.length) {
-    return "export const sync = {};\n";
+    return `${access}\nexport const sync = {};\n`;
   }
   const lines = [
     'import { isLocalBoardServer, selfHostedBoard } from "../local-board.ts";',
@@ -204,6 +209,7 @@ const renderBoardSync = (selected: readonly string[]) => {
   }
   return [
     ...lines,
+    access,
     "",
     'const hostedMode = isLocalBoardServer() ? "preview" : "managed";',
     'const mode = selfHostedBoard ? "self-hosted" : hostedMode;',

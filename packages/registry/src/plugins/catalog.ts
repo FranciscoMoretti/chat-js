@@ -1550,7 +1550,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     title: "Multi-Agent",
     description:
       "Create named agents with their own models, instructions and Board task claims.",
-    dependencies: ["@eve/board@0.7.0", "lucide-react", "sonner", "zod"],
+    dependencies: ["lucide-react", "sonner", "zod"],
     registryDependencies: [
       "button",
       "command",
@@ -1560,11 +1560,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
       "sidebar",
     ],
     files: [
-      {
-        path: "src/plugins/multi-agent/src/adapters/agent/extensions/board.ts",
-        type: "registry:file",
-        target: "~/agent/extensions/board.ts",
-      },
       {
         path: "src/plugins/multi-agent/src/board.slots.tsx",
         type: "registry:file",
@@ -1584,7 +1579,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresApp: "board",
         files: [
-          "agent/extensions/board.ts",
           "chatjs/plugins/multi-agent/board.slots.tsx",
           "chatjs/plugins/multi-agent/board/agent-runtime.ts",
         ],

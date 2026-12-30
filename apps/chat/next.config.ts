@@ -1,3 +1,4 @@
+import { connectAgent } from "./lib/eve/worker-host";
 import type { NextConfig } from "next";
 import { withEve } from "eve/next";
 
@@ -37,7 +38,9 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
 };
 
-export default withEve(nextConfig, {
-  eveRoot: ".",
-  devServerTimeoutMs: 600_000,
-});
+export default connectAgent
+  ? nextConfig
+  : withEve(nextConfig, {
+      eveRoot: ".",
+      devServerTimeoutMs: 600_000,
+    });

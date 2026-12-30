@@ -164,7 +164,7 @@ test("Board distributes new product modules and keeps local state and mirrored U
   for (const file of [
     "app/calendar/page.tsx",
     "lib/new-feature.ts",
-    "agent/lib/git/git",
+    "agent/lib/repository/git/git",
   ]) {
     expect(include(file)).toBe(true);
   }

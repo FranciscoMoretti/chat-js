@@ -5,7 +5,7 @@ export default definePluginItem({
   description:
     "Create named agents with their own models, instructions and Board task claims.",
   requiresApp: "board",
-  dependencies: ["@eve/board@0.7.0", "lucide-react", "sonner", "zod"],
+  dependencies: ["lucide-react", "sonner", "zod"],
   registryDependencies: [
     "button",
     "command",

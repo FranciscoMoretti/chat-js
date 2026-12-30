@@ -5,6 +5,7 @@ export const ConfigurationSection = ({
   title,
   icon,
   description,
+  beforeTitle,
   children,
   action,
   prefix = "setup",
@@ -14,6 +15,7 @@ export const ConfigurationSection = ({
   readonly title: string;
   readonly icon?: ReactNode;
   readonly description?: string;
+  readonly beforeTitle?: ReactNode;
   readonly children: ReactNode;
   readonly action?: ReactNode;
 }) => (
@@ -22,6 +24,7 @@ export const ConfigurationSection = ({
     aria-label={title}
     className="create-configuration-section"
   >
+    {beforeTitle}
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">

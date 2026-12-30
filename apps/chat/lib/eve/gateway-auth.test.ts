@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { authenticateEveGateway } from "./gateway-auth";
+import { authenticateEveGateway } from "../../agent/lib/chat/gateway-auth";
 
 vi.mock("@/integrations/tools/catalog", () => ({
   selectableToolNames: new Set(["fixtureTool"]),

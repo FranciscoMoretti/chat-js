@@ -14,6 +14,10 @@ import {
   installMigrations,
 } from "#cli/helpers/application-assembly";
 import { registryResolution } from "#cli/registry/resolution-context";
+import {
+  readPortableAgent,
+  installPortableAgent,
+} from "#cli/helpers/portable-agent";
 import { parseAgentRecipe, writeAgentRecipe } from "#cli/helpers/agent-recipe";
 import type { AgentRecipe } from "#cli/helpers/agent-recipe";
 import {
@@ -122,6 +126,7 @@ const createOptionsSchema = z.object({
   appPreset: z.string().optional(),
   installation: z.string().optional(),
   fromGit: z.string().optional(),
+  fromAgent: z.string().min(1).optional(),
   target: z.string().optional(),
   yes: z.boolean(),
 });
@@ -268,11 +273,13 @@ const configureCreate = async (
         ...options,
         app: createOptionsSchema.shape.app.parse(starter),
       });
+  // An imported agent already owns its model, defaults and approval policy.
+  const skipAgentMenu = preset || options.fromAgent !== undefined;
   if (!applications[selection.app?.kind ?? "chat"].web) {
     if (appearance.length > 0) {
       throw new Error("Choose an app to apply shadcn appearance options.");
     }
-    if (options.yes || preset) {
+    if (options.yes || skipAgentMenu) {
       return { agentOnly: selection };
     }
     const reviewed = await promptCreateMenu(
@@ -288,7 +295,7 @@ const configureCreate = async (
     );
     return { agentOnly: reviewed.setup };
   }
-  if (preset) {
+  if (skipAgentMenu) {
     if (!options.yes && selection.auth === undefined) {
       selection.auth = await promptAuth();
     }
@@ -530,6 +537,55 @@ const printNextSteps = (
   logger.break();
 };
 
+const sourceForCreation = async (
+  options: Readonly<CreateOptions>,
+  packageManager: PackageManager,
+  targetDir: string,
+  recipe?: AgentRecipe
+) => {
+  if (
+    options.fromAgent !== undefined &&
+    (packageManager !== "bun" ||
+      options.agentPreset ||
+      options.agentConfig ||
+      options.projectTemplate ||
+      options.disabledDefaultTool)
+  ) {
+    throw new Error(
+      "Use Bun for --from-agent and keep agent defaults in the source project. Choose app, channels and hosting separately."
+    );
+  }
+  if (options.fromAgent !== undefined) {
+    const relative = path.relative(options.fromAgent, targetDir);
+    if (!relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)) {
+      throw new Error("Choose a destination outside the source agent project.");
+    }
+  }
+  const source =
+    options.fromAgent === undefined
+      ? undefined
+      : await readPortableAgent(options.fromAgent);
+  if (recipe && recipe.portable?.digest !== source?.digest) {
+    throw new Error(
+      "Replay this recipe with the unchanged original --from-agent directory. Agent source is never embedded in a recipe."
+    );
+  }
+  if (!source) {
+    return { input: options, source };
+  }
+  // Executable agent policy always comes from the verified local source.
+  const input = recipe
+    ? {
+        ...options,
+        installation: JSON.stringify({
+          ...recipe.selection,
+          agent: source.selection,
+        }),
+      }
+    : { ...options, agentConfig: source.selection };
+  return { input, source };
+};
+
 const createProject = async (
   options: Readonly<CreateOptions>,
   shadcnArgs: readonly string[],
@@ -562,11 +618,23 @@ const createProject = async (
     logger.info("Follow the repository’s setup instructions.");
     return;
   }
-  const configured = await configureCreate(options, project, shadcnArgs);
+  const { input, source } = await sourceForCreation(
+    options,
+    packageManager,
+    project.targetDir,
+    recipe
+  );
+  const configured = await configureCreate(input, project, shadcnArgs);
   const selection =
     "agentOnly" in configured
       ? configured.agentOnly
       : configured.setup.plan.selection;
+  const application = applications[selection.app?.kind ?? "chat"];
+  if (source?.interactive === true && !application.interactiveApproval) {
+    throw new Error(
+      `${application.label} runs unattended. Use a policy with explicit non-interactive decisions or choose a starter that supports user approval.`
+    );
+  }
   const initial = planApplication(selection, packageManager);
   logger.break();
   logger.info(`Creating ${project.projectName}…`);
@@ -624,6 +692,9 @@ const createProject = async (
           )
         );
       }
+      const portable = source
+        ? await installPortableAgent(stage, source)
+        : undefined;
       if (recipe && webSetup) {
         const lockfile = recipe.native.find((file) => file.path === "bun.lock");
         if (!lockfile) {
@@ -634,7 +705,10 @@ const createProject = async (
       }
       if (packageManager === "bun") {
         await writeAgentRecipe(stage, {
-          selection: plan.selection,
+          selection: portable
+            ? { ...plan.selection, agent: undefined }
+            : plan.selection,
+          portable,
           appearance:
             "appearance" in configured ? [...configured.appearance] : [],
           capabilities: webSetup?.plan.resolvedItems ?? [],
@@ -682,6 +756,10 @@ const createProject = async (
 };
 
 export const create = selectionCommand("create")
+  .option(
+    "--from-agent <directory>",
+    "assemble a fresh project around a local EVE agent (Bun)"
+  )
   .option("--app <app>", `Choose a starter (${applicationIds.join(", ")})`)
   .option(
     "--agent-preset <name>",
@@ -721,7 +799,8 @@ export const create = selectionCommand("create")
         if (options.recipe !== undefined) {
           const conflicts = Object.entries(options).filter(
             ([key, value]) =>
-              !["recipe", "target", "yes"].includes(key) && value !== undefined
+              !["recipe", "fromAgent", "target", "yes"].includes(key) &&
+              value !== undefined
           );
           if (conflicts.length > 0 || shadcnArgs.length > 0) {
             throw new Error(
@@ -741,6 +820,7 @@ export const create = selectionCommand("create")
                   target,
                   yes: options.yes,
                   installation: JSON.stringify(recipe.selection),
+                  fromAgent: options.fromAgent,
                 },
                 recipe.appearance,
                 recipe

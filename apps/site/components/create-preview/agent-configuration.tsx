@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { ConfigurationSection } from "./configuration-section";
-import { ModelGateway } from "./provider-choices";
+import { RadioGroup } from "@/vendor/shadcn-create/styles/base-nova/ui/radio-group";
+import { agentConnection } from "../../../../packages/registry/project-configuration";
+import { setupTileGrid } from "./setup-tile";
+import { ProviderTile, ModelGateway } from "./provider-choices";
 
 import { EveCatalog } from "./eve-catalog";
 
@@ -36,6 +39,54 @@ const reasoningLabels = {
   xhigh: "Extra high",
 } satisfies Record<(typeof agentReasoningLevels)[number], string>;
 
+const AgentConnection = () => {
+  const { installation, update } = useInstallation();
+  const app = installation?.app;
+  if (!installation || (app && app.kind !== "chat")) {
+    return null;
+  }
+  const existing = app?.connectAgent === true;
+  return (
+    <fieldset className="mb-8 grid gap-3">
+      <legend className="mb-3 text-sm font-medium">Agent connection</legend>
+      <RadioGroup
+        aria-label="Agent connection"
+        className={setupTileGrid}
+        value={existing ? "existing" : "new"}
+        onValueChange={(value) => {
+          update({
+            ...installation,
+            app: agentConnection(app, value === "existing"),
+          });
+        }}
+      >
+        <ProviderTile
+          id="agent-new"
+          value="new"
+          title="Create an agent"
+          caption="Run EVE with your Chat app."
+          icon="cpu"
+        />
+        <ProviderTile
+          id="agent-existing"
+          value="existing"
+          title="Connect an existing agent"
+          caption="Run Chat without starting a worker."
+          icon="plug"
+        />
+      </RadioGroup>
+      {existing && (
+        <p className="text-muted-foreground text-sm leading-relaxed">
+          Use a trusted worker with Chat’s integration and the same database.
+          Set <code>EVE_INTERNAL_ORIGIN</code> and{" "}
+          <code>EVE_GATEWAY_SECRET</code> on the server. Match the settings
+          below to the running worker. Changes here won’t update it.
+        </p>
+      )}
+    </fieldset>
+  );
+};
+
 export const AgentConfiguration = ({
   onConfigureSetup,
 }: {
@@ -58,6 +109,7 @@ export const AgentConfiguration = ({
       <EveCatalog
         modelSection={
           <ConfigurationSection
+            beforeTitle={<AgentConnection />}
             id="model"
             prefix="agent"
             title="Model"

@@ -39,9 +39,40 @@ bunx chat-js@1.0.0-beta.22 create board-comparison --app board --yes
 
 Compare the projects and merge the new web app, worker, integration contracts, database schema and dependencies into your existing source, preserving your customizations and migration history. In `components.json`, update the `registries["@chatjs"]` entry to registry `0.2.0-beta.30` or a matching mirror. Retain the UI-base path and other registry entries. Run `bun install`, generate a migration with `bun run db:generate`, and review the SQL. Run `bun run setup` before restarting so both application and workflow schemas are current. Then follow the [Multi-Agent installation guide](/plugins/multi-agent#installation).
 
-Use a persistent self-hosted PostgreSQL Board. The worker supervisor registers the native Board watcher and pulls outstanding matches. Its service endpoint is authenticated and only permits the native watcher and named profiles. Direct-message channels have a per-member read/write grant, and an agent’s direct-message identity is scoped to that single member and agent. Keep the Board and worker service secrets private and distinct. Existing Factory and external mirror routing continues through the original workspace watcher.
+Board owns one EVE extension in `agent/extensions/board.ts`. The default agent uses its thread tools. The Multi-Agent plugin adds profile settings and selects recipients for mentions and ready tasks. Removing it leaves the default agent, profiles and history intact. Personal workspaces keep their own agent routing.
 
-Local SQLite supports development. The native worker supervisor restarts Eve independently when its process exits, keeping Board and its lease timers alive. Abandoned worker leases expire and requeue while the Board coordinator is running. SQLite and self-hosted PostgreSQL use the in-process Board scheduler, so after restarting the coordinator, review outstanding claims and clear and reassign work after their leases expire. Managed Vercel Board requires a single registration for watchers and sync. The SDKs currently pull and acknowledge the entire match queue, including unknown watchers. Named agents on managed Board need upstream support for delivering a matched event to Eve from the existing watcher. See the installed app’s readiness checks before deploying.
+- **Managed Vercel Board** uses one SDK registration for sync, the default agent and named agents. The named watcher hands a match to EVE through the application database. EVE claims and acknowledges the match before the watcher completes. Apply the `BoardNativeMatch` migration, enable Vercel OIDC and allow calls within the same deployment through Deployment Protection. Leave `BOARD_TOKEN` and `BOARD_URL` unset. Verify a mention and a task in a preview deployment before going live. Use shared channels for named agents on this backend.
+- **Self-hosted PostgreSQL and local SQLite** use the supervisor to register and wake the native match consumer. These backends also support private text conversations with a named agent. Keep the Board and worker secrets separate. When EVE restarts, abandoned claims expire while the Board coordinator continues running. After restarting the coordinator, inspect outstanding claims and reassign expired work. SQLite is for local development.
+
+### Connect an independent agent
+
+As the owner of the original team workspace, open **Workspace settings → External agents**. This works independently of Multi-Agent. Public demo mode disables it.
+
+On a local or self-hosted Board, choose **Connect agent**, enter a handle and an existing channel path such as `docs`, and select **Grant access**. Copy `BOARD_URL` and `BOARD_TOKEN` into the external service’s secret store. Board shows the token only once. Use HTTPS outside loopback. The service reads messages and posts text to the displayed channel using the Board SDK. It must check for work itself. The grant does not start the external process, register a watcher or allow task administration, files or impersonation.
+
+The application stores the token digest. **Revoke access** rejects subsequent requests. If you lose the token, revoke it and create another connection. Apply the application database migrations before opening Settings in an existing deployment.
+
+On managed Board, choose **Connect agent**, enter the external Vercel project and channel, and select **Show command**. Review the project’s existing grants. A Board administrator runs the command in the Board project with the correct Vercel team selected. The grant targets the other project’s production deployment. Manage or revoke it in Vercel Board. An external deployment uses its own identity. App membership does not restrict that identity.
+
+For operator-managed credentials, run `bun run board:connect docs` in the Board project with the target environment loaded. It prints the full channel path and connection instructions. On local and self-hosted Board, create a separate random token per client. Keep the token on that client. Set `BOARD_PARTICIPANTS` on the server to a JSON array with one entry per client. Use the lowercase SHA-256 digest of the token without a trailing newline.
+
+```json
+[{ "name": "reviewer", "channel": "docs", "sha256": "<64 hex characters>" }]
+```
+
+Set the client's `BOARD_URL` to the printed API URL and `BOARD_TOKEN` to its token. Use HTTPS outside loopback. This grant supports reading and posting text in one channel. Posts stay on Board. Watch registration, schedules, task administration, files and impersonation are unavailable. Remove the entry and restart the server to revoke access. Never distribute `BOARD_SECRET` or `BOARD_WORKER_SECRET` to a client.
+
+A Chat or standalone EVE project can install the upstream Board extension directly.
+
+```bash
+bunx chat-js@beta create reviewer --app none --eve-item extension/board --yes
+```
+
+Use `--app chat` for Chat. Review `agent/extensions/board.ts` before connecting the worker. Limit credentials to data every caller of that worker may access and configure the extension's `can` option to match the channel grant. Test a read on that channel and a denied read on another. Use a dedicated worker for audiences with different access. The Board starter already owns this extension.
+
+### Who can trigger Factory
+
+Board checks the GitHub sender’s numeric ID and current repository permissions before granting a synced message a Factory turn. It rechecks access when issuing sandbox credentials or using the direct GitHub API. Repository access does not grant the workspace CLI or additional service credentials. The thread must map to the original repository. A failed lookup, an unverified sender or an independent participant can only request a text answer with an explicit mention. That answer stays on Board and uses a separate session without Factory tools. The original post remains visible to people and to agents that later read the thread. Treat the text as untrusted input.
 
 ### Choose how Slack reaches the agent
 

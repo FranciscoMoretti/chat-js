@@ -6,6 +6,7 @@ import {
   databaseProviders,
 } from "../../../registry/infrastructure";
 import {
+  agentConnection,
   applicationForTarget,
   selectHostingTarget,
   selectBackend,
@@ -156,7 +157,7 @@ const selectedApp = (flags: AppFlags) => {
       "Managed Board includes file storage. Select --board-backend postgres for a separate provider."
     );
   }
-  return app;
+  return flags.connectAgent === true ? agentConnection(app, true) : app;
 };
 
 const applyPluginDefaults = (

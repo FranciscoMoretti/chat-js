@@ -6,20 +6,20 @@ import {
   nativeAuthorActive,
 } from "../workspace/agent-profiles.ts";
 import { canContinueAssignedTask } from "../workspace/native-agent-routing.ts";
-import { boardPrincipalId } from "../local-board.ts";
 
-const named = (actor: string) =>
-  actor.startsWith(`${boardPrincipalId}+`) &&
-  isNamedAgent(actor.split("+").at(-1) ?? "");
 export const namedAgentThread = async (
   board: WatcherContext["board"],
   message: MessageView,
-  thread: string
+  thread: string,
+  principal: string
 ) => {
+  const named = (actor: string) =>
+    actor.startsWith(`${principal}+`) &&
+    isNamedAgent(actor.split("+").at(-1) ?? "");
   if (named(message.by.actor)) {
     return true;
   }
-  if (message.by.principal !== boardPrincipalId) {
+  if (message.by.principal !== principal) {
     return false;
   }
   if (mentionedActors(message.text).some(named)) {

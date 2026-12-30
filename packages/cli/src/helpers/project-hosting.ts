@@ -13,6 +13,7 @@ const boardSetup = (plan: ReturnType<typeof resolveInfrastructure>) => {
   }
   return [
     "## Board workspace",
+    "Run `bun run board:connect docs` for the team channel path and independent client setup. See [Board operations](https://www.chatjs.dev/docs/deployment/board#connect-an-independent-agent) for grants, credentials and revocation.",
     "Each verified account gets a private workspace. BOARD_OWNER_EMAIL is only needed for the original shared Board. Generate separate BOARD_SECRET and BOARD_WORKER_SECRET values with `openssl rand -hex 32` for each. Keep secrets out of source control. Invite teammates from Workspace settings and send the workspace link yourself. Board does not send email.",
     "Run `bun run setup` before `bun run dev`. The web app starts the EVE worker. Use the printed app URL for sign-in and keep the worker port private.",
     plan.app.backend === "managed" &&
@@ -21,6 +22,13 @@ const boardSetup = (plan: ReturnType<typeof resolveInfrastructure>) => {
       "For production set APP_URL to your HTTPS origin. Build with `bun run board:build` and serve with `bun run start`. Test /api/health and send an @agent mention. If tools need the default sandbox, provide Docker at build time and runtime.",
   ];
 };
+
+const workerConnectionGuide = (
+  plan: ReturnType<typeof resolveInfrastructure>
+) =>
+  plan.app.kind === "chat" &&
+  plan.app.connectAgent &&
+  "## Connect to the running agent\n\nNext.js runs only the Chat web app. Set EVE_INTERNAL_ORIGIN to the trusted worker’s HTTPS origin (HTTP only on loopback) and EVE_GATEWAY_SECRET to the gateway secret shared by these two services. Use a worker from the same Chat project with matching agent code, account database, workflow backend, storage and billing configuration. A plain EVE or Board endpoint cannot serve as Chat’s account gateway. Restrict the private proxy to /eve/v1/* for Chat and keep Workflow delivery routes private. Run `bun run eve:check` and send a test message. Worker changes require a separate deployment.";
 
 export const renderHostingGuide = (selection: InstallationSelection) => {
   const plan = resolveInfrastructure(selection);
@@ -42,6 +50,7 @@ export const renderHostingGuide = (selection: InstallationSelection) => {
     selection.restrictAccess === true &&
       "Set AUTH_ALLOWED_DOMAINS or AUTH_ALLOWED_EMAILS on the server before signing in. Use comma-separated exact domains or addresses. AUTH_BLOCKED_EMAILS overrides both lists. Run `bun run check-env` to check your settings.",
     ...boardSetup(plan),
+    workerConnectionGuide(plan),
     plan.database &&
       `## PostgreSQL · ${databaseChoices[plan.database].label}\n\n${databaseChoices[plan.database].note} Set ${persistentWorker ? "WORKFLOW_POSTGRES_URL" : "DATABASE_URL"} and run the ${persistentWorker ? "db:migrate" : "setup"} script before starting.`,
     board &&
