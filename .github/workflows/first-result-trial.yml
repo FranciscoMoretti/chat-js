@@ -10,57 +10,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [all, related]
         trial: [1, 2, 3]
-    name: Feedback (${{ matrix.scope }}, ${{ matrix.trial }})
+    name: Feedback (${{ matrix.trial }})
     runs-on: ubuntu-24.04
     env:
       NO_COLOR: "1"
       TURBO_TELEMETRY_DISABLED: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          persist-credentials: false
-          filter: blob:none
+          # GitHub's test merge and its two parents are enough for the diff.
           fetch-depth: 2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 24
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+          filter: blob:none
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.5.0
-      - name: Frozen install without lifecycle scripts
-        run: >-
-          bun install --frozen-lockfile --ignore-scripts --filter chatjs-monorepo --filter @chatjs/board --filter @chat-js/thread --filter @chat-js/registry-validation --filter @chatjs/chat --filter @chatjs/site --filter chat-js --filter @chat-js/registry
-      - name: Prepare workspace sources
+      - name: Install without lifecycle scripts
         run: |
-          bun run --cwd apps/board host:sync &
-          host=$!
-          bun run --cwd packages/thread build
-          wait "$host"
-      - name: Test, check and lint in parallel
-        run: |
-          set -euo pipefail
-          git diff --no-renames --name-only HEAD~1 HEAD
-          targets=(apps/chat apps/board apps/site packages/cli packages/registry scripts packages/thread)
-          opts=()
-          if [[ "${{ matrix.scope }}" = related ]]; then
-            targets=(apps/board scripts)
-            opts=(--changed=HEAD~1)
-          fi
-          node --test apps/board/tests/agent-claim.node.mts &
-          claim=$!
-          bun test --randomize --isolate=modules "${opts[@]}" ./apps/board/lib ./apps/board/tests ./scripts/cleanup-preview-database.test.ts ./scripts/release-guard.test.ts ./scripts/dev-health.test.ts ./scripts/vercel-preview-environment.test.ts ./scripts/vercel-preview-build.test.ts ./scripts/chat-ci-scope.test.ts ./scripts/playwright-task-graph.test.ts &
-          unit=$!
-          (for dir in "${targets[@]}"; do bun check --no-script -p "$dir" --no-pretty --all -i; done) &
-          types=$!
-          files=(apps/board/tests/agent-claim.node.mts scripts/dev-health.test.ts)
-          node_modules/.bin/oxlint "${files[@]}" &
-          lint=$!
-          node_modules/.bin/oxfmt --check "${files[@]}" package.json .github/workflows/first-result-trial.yml
-          bun scripts/check-project-boundaries.ts
-          failed=0
-          for pid in "$claim" "$unit" "$types" "$lint"; do
-            if ! wait "$pid"; then failed=1; fi
-          done
-          exit "$failed"
+          node24=("$RUNNER_TOOL_CACHE"/node/24.*/x64/bin)
+          "${node24[0]}/node" --version
+          echo "${node24[0]}" >> "$GITHUB_PATH"
+          bun install --frozen-lockfile --ignore-scripts \
+            --filter chatjs-monorepo --filter @chatjs/board --filter @chatjs/chat \
+            --filter @chatjs/site --filter @chat-js/thread --filter chat-js \
+            --filter @chat-js/registry --filter @chat-js/registry-validation
+      - name: Check branch against parent
+        run: bun scripts/pr-feedback.ts "$(git rev-parse HEAD^1)"
