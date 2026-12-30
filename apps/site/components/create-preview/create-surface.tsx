@@ -144,13 +144,13 @@ const usePreviewScene = (
 ) => {
   const [params, setParams] = useDesignSystemSearchParams();
   const items = preview ? visibleScenes(preview, plugins) : [];
-  const selected =
-    preview?.scenes.find(({ name }) => name === params.item) ??
-    preview?.scenes[0];
+  const selected = preview?.scenes.find(({ name }) => name === params.item);
   const [lastScene, setLastScene] = useState<Scene | undefined>(
     selected?.plugin === undefined ? selected : undefined
   );
-  if (selected?.plugin === undefined && lastScene !== selected) {
+  // An interface can display its default while the URL names another
+  // interface's scene. Only an explicit selection changes the return tab.
+  if (selected && selected.plugin === undefined && lastScene !== selected) {
     setLastScene(selected);
   }
   // Disabling a plugin must return directly to the previous scene. Even one
@@ -158,7 +158,7 @@ const usePreviewScene = (
   const disabled = selected !== undefined && !items.includes(selected);
   const fallback =
     lastScene && items.includes(lastScene) ? lastScene : preview?.scenes[0];
-  const item = disabled ? fallback : selected;
+  const item = disabled ? fallback : (selected ?? preview?.scenes[0]);
   useEffect(() => {
     if (disabled && item) {
       void setParams({ item: item.name }, { history: "replace" });
