@@ -277,9 +277,13 @@ test("Image Gallery opens a sample Library and returns to the previous scene", a
   await expect(libraryScene).toHaveCount(0);
   await expect(library).toBeHidden();
   await expect(draft).toHaveValue("Keep this draft");
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("item") === "preview"
+  );
 
   // Visiting Board without choosing a scene should preserve Chat's return tab.
   await toggle.check();
+  await expect(libraryScene).toHaveAttribute("aria-selected", "false");
   await libraryScene.click();
   await expect(library).toBeVisible();
   await page.getByRole("tab", { name: "Interface", exact: true }).click();
