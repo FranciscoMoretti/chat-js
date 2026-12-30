@@ -25,6 +25,8 @@ For example, Board's optional [Multi-Agent plugin](/plugins/multi-agent) uses se
 
 Messaging services can reach the same worker independently. Each [channel](/core/channels) handles replies to its own conversations. Adding a channel does not broadcast the agent’s other replies to that service.
 
+You can [reuse agent source](/cli/create#examples) in separate projects or [connect to a running worker](/deployment#connect-a-running-worker). Copying source gives each project its own runtime. Connecting to a worker shares execution while each channel keeps its own identity and conversation boundaries.
+
 ## Where to make a change
 
 | Part | What it controls | Example |
@@ -48,6 +50,7 @@ ChatJS is designed for the developer who will maintain the project after the fir
 4. **Start with a concrete problem.** A direct function call is often enough. Introduce a [slot](/core/composition#slots) when an application needs a specific place for extensions to contribute.
 5. **Keep the first install and the next change easy.** Start with the features you need. You should be able to customize a layout today and install a plugin later without giving up those edits.
 6. **Account for the cost of dependencies.** Weigh the code a library saves against what you will have to learn, configure, debug and upgrade. Keep optional dependencies with the features that use them.
+7. **Author the agent independently.** Applications integrate with your EVE agent, channels connect to it, and hosting runs it. You should be able to change any of the three without rewriting the agent’s core behavior. An integration changes behavior only for sessions it owns. Other channels keep the agent’s configured model and tool policy. If the integration cannot verify a session it owns, stop the operation instead of falling back to broader permissions.
 
 ## Native capabilities and application plugins
 

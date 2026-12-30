@@ -1,7 +1,7 @@
 import { observePublication } from "@/chatjs/plugins/research-reports/publication";
 import { defineState } from "eve/context";
 import { defineHook } from "eve/hooks";
-import { publishBoardAnswer } from "@/agent/lib/publish-answer";
+import { publishBoardAnswer } from "@/agent/lib/board/publish-answer";
 import { publishBoardReport, reportDestination } from "./report";
 
 type Destination = NonNullable<ReturnType<typeof reportDestination>>;

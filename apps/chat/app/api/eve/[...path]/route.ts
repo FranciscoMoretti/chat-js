@@ -32,7 +32,7 @@ import {
 import { parseSessionRequest, sameOrigin } from "@/lib/eve/request-policy";
 import { eveRequest } from "@/lib/eve/server";
 import { EveSteerRejectedError } from "@/lib/eve/steer-rejected";
-import { relayResponse } from "./relay-response";
+import { relayResponse } from "@/lib/eve/relay-response";
 import { conversationOf } from "eve/client";
 import { z } from "zod";
 

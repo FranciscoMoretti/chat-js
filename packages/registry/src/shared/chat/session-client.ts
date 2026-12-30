@@ -1,12 +1,13 @@
 import { sessionEndpoint } from "@/lib/eve/session-requests";
 
 export const endSessionOnUnload = async (binding: {
+  readonly baseUrl?: string;
   readonly sessionId: string;
   readonly credential: string;
 }): Promise<void> => {
   try {
     await fetch(
-      `${sessionEndpoint}/${encodeURIComponent(binding.sessionId)}/end`,
+      `${binding.baseUrl ?? ""}${sessionEndpoint}/${encodeURIComponent(binding.sessionId)}/end`,
       {
         body: "{}",
         headers: {

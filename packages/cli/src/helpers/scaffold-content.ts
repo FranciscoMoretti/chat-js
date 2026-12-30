@@ -232,7 +232,6 @@ const normalizePackageManifest = async (
     "@electric-sql/pglite",
     "@playwright/test",
     "@types/pg",
-    "@eve/board",
     "@types/react-test-renderer",
     "react-test-renderer",
     "vite-tsconfig-paths",

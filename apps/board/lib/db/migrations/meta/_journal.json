@@ -78,6 +78,20 @@
       "when": 1798363001273,
       "tag": "0010_board_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798576415408,
+      "tag": "0011_board_native_match",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798579119159,
+      "tag": "0012_board_connections",
+      "breakpoints": true
     }
   ]
 }

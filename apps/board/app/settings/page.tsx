@@ -1,3 +1,7 @@
+import { ExternalAgents } from "@/components/board/external-agents";
+import { channel } from "@/lib/project";
+import { usesBoardServiceAuth } from "@/lib/local-board";
+import { listConnections } from "@/lib/board/connections";
 import { pageWorkspace } from "@/lib/workspace/page";
 import { NoAccess } from "@/components/board/no-access";
 import Link from "next/link";
@@ -116,6 +120,13 @@ const Settings = async ({ searchParams }: Props) => {
           />
         )}
       </BoardPlugins>
+      {active.capabilities.integrations && active.role === "owner" && (
+        <ExternalAgents
+          initial={usesBoardServiceAuth() ? await listConnections() : null}
+          prefix={channel()}
+          previewBoard={process.env.VERCEL_ENV !== "production"}
+        />
+      )}
       {active.capabilities.integrations && active.role === "owner" && (
         <Suspense fallback={<p>Checking workspace health…</p>}>
           <OwnerHealth />

@@ -80,13 +80,13 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 
 ## Board server access
 
-| Import from                  | Starter | Named exports              |
-| ---------------------------- | ------- | -------------------------- |
-| `@/agent/lib/board`          | Board   | `authenticatedBoardThread` |
-| `@/agent/lib/publish-answer` | Board   | `publishBoardAnswer`       |
-| `@/lib/workspace/access`     | Board   | `authorizeBoard`           |
-| `@/lib/workspace/body`       | Board   | `readBoardJson`            |
-| `@/lib/workspace/thread`     | Board   | `readBoardThread`          |
+| Import from                        | Starter | Named exports              |
+| ---------------------------------- | ------- | -------------------------- |
+| `@/agent/lib/board/publish-answer` | Board   | `publishBoardAnswer`       |
+| `@/agent/lib/board/session`        | Board   | `authenticatedBoardThread` |
+| `@/lib/workspace/access`           | Board   | `authorizeBoard`           |
+| `@/lib/workspace/body`             | Board   | `readBoardJson`            |
+| `@/lib/workspace/thread`           | Board   | `readBoardThread`          |
 
 ## Configuration
 
@@ -140,7 +140,6 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 | `@/integrations/account/slots` | Chat and Board | `AccountSummary` |
 | `@/integrations/board/agents` | Board | `agentChange`, `agentModelChoices`, `savedAgent`, `AgentChange`, `SavedAgent`, `BoardAgentRequest`, `workspaceUrl` |
 | `@/integrations/board/native-agent-runtime` | Board | `BoardAgentRuntime` |
-| `@/integrations/board/native-agents` | Board | `nativeAgentsEnabled`, `nativeAgentBoardUrl`, `nativeAgentWakePath`, `nativeAgentGrant`, `directPrefix`, `listAgentProfiles`, `nativeAuthorActive`, `nativeTargets`, `legacyId`, `nativeProfile`, `isNativeSettlement`, `channel`, `boardPrincipalId` |
 | `@/integrations/board/slots` | Board | `BoardAgentSettings`, `BoardSidebarAgents`, `ThreadSearch`, `BoardThreadTitle`, `AgentReplyActions`, `BoardDeliveryControls`, `BoardAttachmentControls`, `BoardChannelActions`, `BoardMessageActions`, `BoardNotificationControls`, `BoardLiveEvents` |
 | `@/integrations/chat/slots` | Chat | `SidebarActions`, `SidebarSections`, `ChatActions`, `ChatBreadcrumbs`, `ChatHeaderActions`, `MessageActions`, `MessageResponses`, `ChatSuggestions`, `ComposerAttachments`, `ComposerExtensions`, `SettingsLinks`, `ModelSettingsLink`, `MessageActionItem` |
 | `@/integrations/files/slots` | Chat and Board | `FileReference`, `FileViewerProps`, `FileViewerActions` |

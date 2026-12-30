@@ -1,3 +1,4 @@
+import type { GitHubSender } from "./board/trigger.ts";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { escapeLiteral } from "pg";
@@ -15,6 +16,8 @@ export interface AgentMessage {
   key: string;
   text: string;
   directMention?: boolean;
+  participant?: string;
+  githubSender?: GitHubSender;
   post?: string;
 }
 interface Receipt {

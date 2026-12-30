@@ -19,6 +19,7 @@ import { gatewayEnvRequirements } from "@/chatjs/providers/gateway-defaults";
 import { getEveRuntimeEnvOptions } from "@/lib/env-runtime-options";
 import { isPlaywrightTestEnvironment } from "@/lib/playwright-test-environment";
 import { config as loadEnvConfig } from "dotenv";
+import { workerOrigin } from "@/lib/eve/worker-host";
 import { resolveEveEnvironment } from "@/lib/eve/environment";
 import { z } from "zod";
 import {
@@ -139,6 +140,16 @@ const validateEveEnvironment = (
     .object(getEveRuntimeEnvOptions(env))
     .safeParse(resolveEveEnvironment(env));
   if (eveOptions.success) {
+    try {
+      workerOrigin(eveOptions.data.EVE_INTERNAL_ORIGIN, env);
+    } catch {
+      return [
+        {
+          feature: "Eve",
+          missing: ["EVE_INTERNAL_ORIGIN must identify the separate worker."],
+        },
+      ];
+    }
     return [];
   }
   return [

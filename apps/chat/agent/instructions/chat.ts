@@ -1,5 +1,5 @@
 import { isAccountSession } from "../../lib/eve/session-identity";
-import { findSessionProfile } from "../../lib/eve/session-profile";
+import { findSessionProfile } from "../lib/chat/session-profile";
 import { defineDynamic, defineInstructions } from "eve/instructions";
 import { systemPrompt } from "../../lib/ai/prompts";
 

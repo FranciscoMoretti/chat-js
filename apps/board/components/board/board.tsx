@@ -3,7 +3,6 @@
 import { workspaceKey } from "../../lib/workspace/policy";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { BoardQueryProvider } from "../../providers/board-query-provider";
 import { compileAccess } from "@vercel/board/access";
 import type { MessageView } from "@vercel/board";
 import {
@@ -445,8 +444,6 @@ export const Board = ({ fixture, directUploads, ...props }: BoardProps) => {
       })
   );
   return (
-    <BoardQueryProvider>
-      <BoardPanel {...props} board={board} installed={fixture === undefined} />
-    </BoardQueryProvider>
+    <BoardPanel {...props} board={board} installed={fixture === undefined} />
   );
 };

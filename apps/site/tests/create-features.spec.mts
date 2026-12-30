@@ -1361,8 +1361,10 @@ test("Multi-Agent previews agent management when enabled", async ({
     exact: true,
   });
   await expect(feature).not.toBeChecked();
-  await expect(agentScene).toHaveCount(0);
+  await expect(agentScene).toBeVisible();
   await expect(sidebarAgents).toHaveCount(0);
+  const draft = preview.getByTestId("reply-composer").getByRole("textbox");
+  await draft.fill("Keep this reply while changing the agent directory");
   await expect(
     preview
       .getByTestId("reply-composer")
@@ -1382,6 +1384,9 @@ test("Multi-Agent previews agent management when enabled", async ({
   await expect(
     sidebarAgents.getByRole("button", { name: "Project Manager", exact: true })
   ).toBeVisible();
+  await expect(draft).toHaveValue(
+    "Keep this reply while changing the agent directory"
+  );
   await uiVerify.snapshot("Board Multi-Agent sidebar");
   await sidebarAgents
     .getByRole("button", { name: "Developer", exact: true })
@@ -1428,6 +1433,22 @@ test("Multi-Agent previews agent management when enabled", async ({
   ).toBeVisible();
   await feature.scrollIntoViewIfNeeded();
   await uiVerify.snapshot("Board Multi-Agent management preview");
+  const external = preview.getByRole("region", { name: "External agents" });
+  await external.getByRole("button", { name: "Connect agent" }).click();
+  await external.getByLabel("Agent handle").fill("reviewer");
+  await external.getByLabel("Channel").fill("docs");
+  await uiVerify.snapshot("Board external agent access");
+  await external.getByRole("button", { name: "Grant access" }).click();
+  await expect(
+    external.getByText("workspace/docs", { exact: true })
+  ).toBeVisible();
+  await expect(external.getByLabel("Board token")).toHaveValue("preview-only");
+  await uiVerify.snapshot("Board external agent connection");
+  await external.getByRole("button", { name: "Revoke access" }).click();
+  await expect(external.getByLabel("Board token")).toHaveCount(0);
+  await expect(
+    external.getByText("workspace/docs", { exact: true })
+  ).toHaveCount(0);
   await agents.getByRole("button", { name: "New agent" }).click();
   await agents.getByLabel("Name").fill("Researcher");
   await agents.getByLabel("Instructions").fill("Research a task.");
@@ -1449,8 +1470,11 @@ test("Multi-Agent previews agent management when enabled", async ({
   await agentScene.click();
   await expect(agents.getByText("Researcher", { exact: true })).toBeVisible();
   await feature.uncheck();
-  await expect(agentScene).toHaveCount(0);
+  await expect(agentScene).toBeVisible();
   await expect(agents).toBeHidden();
+  await expect(external).toBeVisible();
+  await uiVerify.snapshot("Board external agents without Multi-Agent");
+  await scenes.getByRole("tab", { name: "Tasks", exact: true }).click();
   await expect(sidebarAgents).toHaveCount(0);
   await expect(
     scenes.getByRole("tab", { name: "Tasks", exact: true })
@@ -1460,4 +1484,44 @@ test("Multi-Agent previews agent management when enabled", async ({
     assignee.getByRole("option", { name: "Researcher", exact: true })
   ).toHaveCount(0);
   await uiVerify.snapshot("Board Multi-Agent disabled");
+});
+
+test("Board prepares a managed grant for an external project", async ({
+  page,
+  uiVerify,
+}) => {
+  uiVerify.disableAutoSnapshot();
+  const installation = installationSelectionSchema.parse({
+    app: { kind: "board", backend: "managed" },
+    plugins: ["multi-agent"],
+  });
+  await page.goto(`/create?app=${encodeAppPreset(installation)}`);
+  const preview = page.frameLocator('iframe[title="Preview"]');
+  const developer = preview.getByRole("button", {
+    name: "Developer",
+    exact: true,
+  });
+  await expect(developer).toHaveAttribute("title", "View tasks for Developer");
+  await developer.click();
+  await expect(
+    preview.getByRole("button", { name: "Remove Assignee filter" })
+  ).toContainText("Developer");
+  await uiVerify.snapshot("Board managed agent tasks");
+  await page
+    .getByRole("tablist", { name: "Preview scene" })
+    .getByRole("tab", { name: "Agents", exact: true })
+    .click();
+  const external = page
+    .frameLocator('iframe[title="Preview"]')
+    .getByRole("region", { name: "External agents" });
+  await expect(external).toBeVisible();
+  await external.getByRole("button", { name: "Connect agent" }).click();
+  await external.getByLabel("Vercel project").fill("prj_review");
+  await external.getByLabel("Channel").fill("engineering/2026_releases");
+  await external.getByRole("button", { name: "Show command" }).click();
+  await expect(external.getByRole("code")).toContainText(
+    "grants create --project prj_review --environment production --can 'workspace/engineering/2026_releases=read,post'"
+  );
+  await expect(external.getByLabel("Board token")).toHaveCount(0);
+  await uiVerify.snapshot("Board managed project connection");
 });

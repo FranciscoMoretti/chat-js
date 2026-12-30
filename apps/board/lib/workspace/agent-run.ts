@@ -134,13 +134,19 @@ export const agentRun = async (
   if (!run || !post || post.deleted) {
     return command ? new Response(null, { status: 404 }) : Response.json(null);
   }
-  const owns =
-    member.role === "owner" || post.by.actor === (await memberActor(member));
+  const actor = await memberActor(member);
+  const owns = member.role === "owner" || post.by.actor === actor;
   const signal = AbortSignal.timeout(15_000);
   const current = await observe(run, signal);
-  const control = owns
-    ? controlFor(current.status, post.editedAt !== null)
-    : null;
+  // Never reclassify a synced sender or another agent as a workspace
+  // member just because an owner pressed Retry.
+  const retryable =
+    !member.workspace.capabilities.watcher ||
+    post.by.actor.startsWith(`${actor.split("+")[0]}+m-`);
+  const control =
+    owns && (current.status === "running" || retryable)
+      ? controlFor(current.status, post.editedAt !== null)
+      : null;
   if (!command) {
     return Response.json(
       boardRun.parse({

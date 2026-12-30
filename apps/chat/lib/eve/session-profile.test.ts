@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { findSessionProfile } from "./session-profile";
+import { findSessionProfile } from "../../agent/lib/chat/session-profile";
 
 const mocks = vi.hoisted(() => ({
   profiles: new Array<{ authenticator: string; instructions: string }>(),

@@ -1,4 +1,4 @@
-import { nativeAgentsEnabled } from "@/lib/workspace/native-agents";
+import { nativeDirectEnabled } from "@/lib/workspace/native-agents";
 import { directPrefix, isDirectChannel } from "@/lib/workspace/direct";
 import { canAssign } from "@/lib/workspace/member";
 import { bindMemberHandles } from "@/lib/workspace/mentions";
@@ -98,7 +98,7 @@ const directPost = async (
   body: Uint8Array<ArrayBuffer>,
   path: string
 ) => {
-  if (member.workspace.id !== legacyId || !nativeAgentsEnabled()) {
+  if (member.workspace.id !== legacyId || !nativeDirectEnabled()) {
     return body;
   }
   let input: unknown;
@@ -265,7 +265,7 @@ const typing = async (
   const channel = url.searchParams.get("channel");
   const direct =
     member.workspace.id === legacyId &&
-    nativeAgentsEnabled() &&
+    nativeDirectEnabled() &&
     isDirectChannel(channel ?? undefined);
   if (
     channel === null ||
@@ -298,7 +298,7 @@ const scopeRequestQuery = async (
 ) => {
   const prefix = prefixFor(member.workspace.id);
   url.searchParams.delete("workspace");
-  const direct = member.workspace.id === legacyId && nativeAgentsEnabled();
+  const direct = member.workspace.id === legacyId && nativeDirectEnabled();
   if (path === "/channels" && reading && !direct) {
     url.searchParams.set("prefix", prefix);
   }

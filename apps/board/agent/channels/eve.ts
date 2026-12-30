@@ -1,11 +1,4 @@
-import { extractBearerToken, verifyVercelOidc } from "eve/channels/auth";
-import type { AuthFn } from "eve/channels/auth";
-import {
-  boardPrincipalId,
-  usesBoardServiceAuth,
-  verifyBoardWake,
-} from "../../lib/local-board";
-
+import { authenticateBoardWake } from "../lib/board/auth";
 import { defaultEveAuth, eveChannel } from "eve/channels/eve";
 import { reply } from "eve/events";
 import {
@@ -13,50 +6,39 @@ import {
   directReply,
   directMentionHistoryId,
   replyAfterDelivery,
-} from "../lib/direct-reply";
-import { publishBoardAnswer } from "../lib/publish-answer";
+} from "../lib/board/direct-reply";
+import { publishBoardAnswer } from "../lib/board/publish-answer";
 import {
   deliveryThread,
-  privateDestination,
-  boardRuntime,
+  boardSession,
   wakeContext,
-} from "../lib/board";
+} from "../lib/board/session";
 
-const workerAuth: AuthFn = async (request) => {
-  const token = extractBearerToken(request.headers.get("authorization"));
-  if (usesBoardServiceAuth()) {
-    if (!verifyBoardWake(token)) {
-      return null;
-    }
-    return {
-      principalId: boardPrincipalId,
-      principalType: "service",
-      authenticator: "board",
-      attributes: {},
-    };
-  }
-  const verified = await verifyVercelOidc(token);
-  return verified.ok && boardRuntime(verified.sessionAuth)
-    ? verified.sessionAuth
-    : null;
-};
-
-// Where the board's watcher reaches the agent. A message that lands during a turn steers it (eve's
-// default), so a burst of replies costs no extra turns.
+// Each delivery has its own caller. Never let a later message steer a
+// running turn that already has repository or service credentials.
 export default eveChannel({
-  auth: [workerAuth],
+  auth: [authenticateBoardWake],
+  turnPolicy: "queue",
   // The thread a wake-up names is kept on the session, where the agent's tools read it.
   onMessage(ctx) {
     const auth = defaultEveAuth(ctx);
     // A stale private delivery must never fall back to a deployment-wide turn.
     const { board } = wakeContext.parse(ctx.eve.clientContext);
     return {
+      turnPolicy: "queue",
       auth: auth
         ? {
             ...auth,
             attributes: {
               ...auth.attributes,
               boardThread: board.thread,
+              ...(board.directMention === true && { boardDirect: "1" }),
+              ...(board.participant !== undefined && {
+                boardParticipant: board.participant,
+              }),
+              ...(board.githubSender && {
+                githubSender: JSON.stringify(board.githubSender),
+              }),
               ...(board.destination && {
                 boardWorkspace: board.destination.workspace,
                 boardUser: board.destination.userId,
@@ -92,11 +74,14 @@ export default eveChannel({
     },
     async "turn.settled"({ data }, { view, session }) {
       const mode = directReply(data.turnId);
+      const scope = boardSession(session);
       if (
         data.outcome !== "completed" ||
         !mode ||
         mode.attached ||
-        deliveryThread(session) !== mode.thread
+        !scope ||
+        !("thread" in scope) ||
+        scope.thread !== mode.thread
       ) {
         return;
       }
@@ -117,7 +102,8 @@ export default eveChannel({
         sessionId: session.id,
         turnId: data.turnId,
         thread: mode.thread,
-        destination: privateDestination(session) ?? undefined,
+        destination: scope.kind === "workspace" ? scope.destination : undefined,
+        noSync: scope.kind === "participant",
         text,
       });
     },

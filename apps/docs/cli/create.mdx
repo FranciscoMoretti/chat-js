@@ -23,6 +23,8 @@ Choose [Chat](/core/chat) for personal conversations, [Board](/core/board) for a
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-y, --yes` | `false` | Skip prompts and use the supplied options or defaults. |
+| `--connect-agent` / `--no-connect-agent` | Off | Connect Chat to a separately running worker with the same Chat integration. Configure its address and credentials on the server. |
+| `--from-agent <directory>` | None | Use a local EVE project as the agent source for a fresh project. Requires Bun. |
 | `--app <kind>` | Chat | Select `chat`, `board`, or `none` for an agent without a web application. |
 | `--board-backend <kind>` | Managed on Vercel, PostgreSQL when self-hosted | Choose `managed` or `postgres` for [Board](/core/board). |
 | `--hosting <target>` | Vercel | Choose `vercel` or `self-hosted`. |
@@ -112,6 +114,30 @@ bunx chat-js@beta create my-agent --app none --channel slack --yes
 ```
 
 The generated project contains `agent.config.ts` and editable EVE source under `agent/`. It omits `app.config.ts`. Configure the channel credentials before receiving Slack messages. The agent-only install skips shadcn setup.
+
+**Connect Chat to a running agent**
+
+Choose **Agent → Connect an existing agent** in Create or use the equivalent flag in a local CLI build.
+
+```bash
+bun run chat-js create research-web --app chat --connect-agent --yes
+```
+
+Use this with a trusted worker running the same Chat integration. Next.js skips mounting and building a second worker. You still get the editable agent source for a separate deployment. The CLI does not fetch the worker’s code or change its settings. Follow [Connect a running worker](/deployment#connect-a-running-worker) to configure the server and verify the connection.
+
+**Reuse an agent in another application**
+
+With a local CLI build that supports `--from-agent`, start from a standalone ChatJS project or a trusted EVE project with a `package.json` and a self-contained `agent/agent.ts`. A native entry must call `defineAgent` with an inline object and a literal model ID. Keep local helpers under `agent/` and declare package imports in `dependencies`.
+
+```bash
+bun run chat-js create research-chat --from-agent ./research --app chat --yes
+bun run chat-js create research-board --from-agent ./research-chat --app board --yes
+bun run chat-js create research-worker --from-agent ./research-board --app none --yes
+```
+
+Each command creates a separate project. Your tools, skills, instructions, connections and supported agent defaults travel with the source. Each destination supplies its own application integration, HTTP authentication and hosting configuration. Select any additional channels for that destination. Review the files under `agent/` for embedded credentials before copying them. Configure environment variables in each project. Sessions, stored data and running processes stay in the original deployment.
+
+You can reuse a project created this way as the next source. The CLI stops on conflicts such as modified application bindings, custom HTTP authentication, dynamic model selection or incompatible dependencies. Board runs unattended, so the CLI accepts only approval callbacks it can verify will never prompt a user. For recipe replay, pass the same unchanged source with `--from-agent`. The recipe records a fingerprint of your source and does not contain its implementation.
 
 **Interactive setup (recommended)**
 

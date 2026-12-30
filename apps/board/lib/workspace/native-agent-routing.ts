@@ -1,8 +1,19 @@
+import type { BoardTargetResolver } from "@eve/board/channel";
+import { installedBoardAgentRuntime } from "../../chatjs/generated/installed-board-agent-runtime.ts";
+import { nativeAgentsEnabled } from "./native-agents.ts";
+import { listAgentDirectory, nativeAuthorActive } from "./agent-profiles.ts";
+import { legacyId } from "./policy.ts";
+import type { BoardAgentRuntime } from "../../integrations/board/native-agent-runtime";
 import { agentProfileHandle, isNamedAgent } from "./agent-profile.ts";
-import type { SavedAgent } from "./agent-profile.ts";
+
 import { directAgentProfile, parseDirectChannel } from "./direct.ts";
 import { mentionsAgent } from "../board/mentions.ts";
-import { projectName } from "../project.ts";
+import { channel, projectName } from "../project.ts";
+
+interface Candidate {
+  id: string;
+  paused: boolean;
+}
 
 interface TaskContext {
   for: string | null;
@@ -47,21 +58,27 @@ type Match =
 
 const directTargets = (
   match: Match,
-  agents: readonly SavedAgent[],
+  agents: readonly Candidate[],
   principal: string,
-  direct: { human: string; agent: string }
+  direct: { human: string; agent: string },
+  resolve: BoardAgentRuntime["resolve"]
 ) => {
   if (match.kind !== "message") {
     return [];
   }
   const { message } = match;
+  const recipient = `${principal}+${direct.agent}`;
   const agent = agents.find(
     (item) => !item.paused && agentProfileHandle(item.id) === direct.agent
   );
   if (
     message.by.principal !== principal ||
     message.by.profile !== direct.human ||
-    agent === undefined
+    agent === undefined ||
+    !resolve({
+      kind: "direct",
+      recipient,
+    }).includes(recipient)
   ) {
     return [];
   }
@@ -80,25 +97,30 @@ const directTargets = (
 // without an explicit recipient continue the assignee's thread session.
 export const nativeTargets = async (
   match: Match,
-  agents: readonly SavedAgent[],
-  principal: string,
-  prefix: string
+  agents: readonly Candidate[],
+  prefix: string,
+  resolve: BoardAgentRuntime["resolve"]
 ) => {
+  const principal = match.self.actor;
   const message = match.kind === "task" ? match.task : match.message;
   const direct = parseDirectChannel(message.channel);
   if (direct) {
-    return directTargets(match, agents, principal, direct);
+    return directTargets(match, agents, principal, direct, resolve);
   }
   if (!message.channel.startsWith(prefix)) {
     return [];
   }
   const candidates = agents.filter((agent) => !agent.paused);
-  const actor = (agent: SavedAgent) =>
+  const actor = (agent: Candidate) =>
     `${principal}+${agentProfileHandle(agent.id)}`;
-  let recipients: readonly SavedAgent[];
+  let selected: readonly string[];
   if (match.kind === "task") {
-    recipients = candidates.filter(
-      (agent) => actor(agent) === match.task.task?.for
+    const recipient = match.task.task?.for;
+    if (recipient === undefined || recipient === null) {
+      return [];
+    }
+    selected = resolve({ kind: "task", recipient }).filter(
+      (id) => id === recipient
     );
   } else {
     if (
@@ -110,27 +132,18 @@ export const nativeTargets = async (
       return [];
     }
     const { task } = await match.thread();
-    const assignee = task?.for;
-    if (message.re === null) {
-      // The task event starts the assignee. Other agents explicitly mentioned
-      // in the opening post still receive their own conversation turn.
-      recipients = candidates.filter(
-        (agent) =>
-          actor(agent) !== assignee && match.mentions.includes(actor(agent))
-      );
-    } else if (
-      match.mentions.length > 0 ||
-      mentionsAgent(message.text, principal, projectName())
-    ) {
-      recipients = candidates.filter((agent) =>
-        match.mentions.includes(actor(agent))
-      );
-    } else {
-      recipients = canContinueAssignedTask(task)
-        ? candidates.filter((agent) => actor(agent) === assignee)
-        : [];
-    }
+    selected = resolve({
+      kind: "message",
+      reply: message.re !== null,
+      mentions: match.mentions,
+      mentionsDefault: mentionsAgent(message.text, principal, projectName()),
+      assignee: task?.for ?? null,
+      canContinue: canContinueAssignedTask(task),
+    });
   }
+  const recipients = candidates.filter((agent) =>
+    selected.includes(actor(agent))
+  );
   const thread = message.re ?? message.id;
   return recipients.map((agent) => {
     const profile = agentProfileHandle(agent.id);
@@ -141,4 +154,25 @@ export const nativeTargets = async (
       authAttributes: { chatjsAgentId: agent.id, chatjsBoardProfile: profile },
     };
   });
+};
+
+export const resolveBoardMatch: BoardTargetResolver = async (match) => {
+  const runtime = installedBoardAgentRuntime;
+  if (!nativeAgentsEnabled() || !runtime) {
+    return [];
+  }
+  if (
+    match.kind === "message" &&
+    (match.message.by.principal !== match.self.actor ||
+      !(await nativeAuthorActive(match.message.by.profile)))
+  ) {
+    return [];
+  }
+  const directory = await listAgentDirectory(legacyId);
+  return await nativeTargets(
+    match,
+    directory.filter((agent) => !agent.deleted),
+    `${channel()}/`,
+    runtime.resolve
+  );
 };

@@ -3,6 +3,7 @@ import { planFromCatalog } from "./create-planner.fixture";
 import { pluginItem } from "../packages/registry/plugin-item";
 import {
   pickerOptionsFor,
+  installationSelectionSchema,
   defaultAuthProviders,
 } from "../packages/registry/installation";
 import {
@@ -30,6 +31,7 @@ import {
 import { expect, test } from "bun:test";
 import { startingInstallation } from "../apps/site/components/create-model";
 import {
+  agentConnection,
   selectApplication,
   selectHostingTarget,
   selectGateway,
@@ -854,8 +856,72 @@ test("Multi-Agent is selected and installed as a Board plugin", async () => {
   expect(draft.exportable?.plugins).toContain("multi-agent");
   const plan = await planFromCatalog(input);
   const plugin = plan.plugins.find((item) => item.id === "multi-agent");
-  expect(plugin?.files).toContain("agent/extensions/board.ts");
+  expect(plugin?.files).not.toContain("agent/extensions/board.ts");
   expect(plugin?.files).toContain(
     "chatjs/plugins/multi-agent/board/agent-runtime.ts"
   );
+});
+
+test("the native Board extension is portable and cannot replace Board's own mount", async () => {
+  const extension = "extension/board";
+  await Promise.all(
+    (["chat", "none"] as const).map(async (app) => {
+      const cli = await createSelectionFromFlags(".", {
+        app,
+        eveItem: [extension],
+      });
+      const { selection } = selectApplication(startingInstallation, app);
+      const installed = replay({ ...selection, eve: [extension] });
+      expect(resolveProject(installed).capabilities.native).toContain(
+        extension
+      );
+      expect(resolveProject(cli).capabilities.native).toContain(extension);
+      expect(installed.plugins).not.toContain("multi-agent");
+    })
+  );
+  const board = {
+    ...selectApplication(startingInstallation, "board").selection,
+    eve: [extension],
+  };
+  expect(() => resolveInstallationSelection(board, catalog)).toThrow(
+    /already supplies/u
+  );
+  expect(() =>
+    readCreateInstallation({ appPreset: encodeAppPreset(board) })
+  ).toThrow(/already supplies/u);
+});
+
+test("an existing agent is a Chat connection choice shared by Create, CLI and recipe replay", async () => {
+  const app = agentConnection(undefined, true);
+  const cli = await createSelectionFromFlags(".", {
+    app: "chat",
+    connectAgent: true,
+    channel: ["slack"],
+    eveItem: ["extension/board"],
+  });
+  const selected = replay({
+    ...startingInstallation,
+    app,
+    channels: ["slack"],
+    eve: ["extension/board"],
+  });
+  expect(cli.app).toEqual(selected.app);
+  expect(selected.app).toEqual({ kind: "chat", connectAgent: true });
+  expect(resolveProject(cli).capabilities.native).toEqual(["extension/board"]);
+  const away = selectApplication(selected, "none");
+  expect(away.selection.app).toEqual({ kind: "none" });
+  expect(
+    selectApplication(away.selection, "chat", away.inactive).selection.app
+  ).toEqual(app);
+  expect(agentConnection(app, false)).toEqual({ kind: "chat" });
+  for (const other of ["board", "none"] as const) {
+    expect(
+      createSelectionFromFlags(".", { app: other, connectAgent: true })
+    ).rejects.toThrow("requires the Chat application");
+    expect(() =>
+      installationSelectionSchema.parse({
+        app: { kind: other, connectAgent: true },
+      })
+    ).toThrow();
+  }
 });

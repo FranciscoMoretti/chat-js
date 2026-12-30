@@ -4,9 +4,11 @@
     "types": ["node", "next", "bun"],
     "allowImportingTsExtensions": true,
     "paths": {
-      "@/agent/lib/board": ["../../apps/board/agent/lib/board.ts"],
-      "@/agent/lib/publish-answer": [
-        "../../apps/board/agent/lib/publish-answer.ts"
+      "@/agent/lib/board/session": [
+        "../../apps/board/agent/lib/board/session.ts"
+      ],
+      "@/agent/lib/board/publish-answer": [
+        "../../apps/board/agent/lib/board/publish-answer.ts"
       ],
       "@/integrations/board/agents": [
         "../../apps/board/integrations/board/agents.ts"

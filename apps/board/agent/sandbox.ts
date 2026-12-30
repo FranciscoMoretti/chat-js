@@ -26,7 +26,7 @@ command -v gh >/dev/null || {
 command -v ffmpeg >/dev/null || { npm install -g ffmpeg-static@${FFMPEG_STATIC} >/dev/null 2>&1 \\
   && ln -sf "$(npm root -g)/ffmpeg-static/ffmpeg" /usr/local/bin/ffmpeg; } || true`;
 
-/** The sandbox's git (agent/lib/git), ahead of /usr/bin/git: a push to GitHub goes through its API, so GitHub signs it. */
+/** The sandbox's git (agent/lib/repository/git), ahead of /usr/bin/git: a push to GitHub goes through its API, so GitHub signs it. */
 const GIT = `set -e
 test -x /usr/bin/git
 sudo install -D -m 755 /tmp/factory-git-dispatch /usr/local/lib/factory/git
@@ -34,9 +34,12 @@ sudo install -D -m 644 /tmp/factory-git-push.mjs /usr/local/lib/factory/git-push
 sudo ln -sf /usr/local/lib/factory/git /usr/local/bin/git
 [ "$(command -v git)" = /usr/local/bin/git ]`;
 
-/** A file of agent/lib/git, read from the checkout: prepare runs at build, in the project. */
+/** A file of agent/lib/repository/git, read from the checkout: prepare runs at build, in the project. */
 const gitFile = async (name: string) =>
-  await readFile(nodePath.join(process.cwd(), "agent/lib/git", name), "utf-8");
+  await readFile(
+    nodePath.join(process.cwd(), "agent/lib/repository/git", name),
+    "utf-8"
+  );
 
 const useLocalSandbox =
   isLocalBoardServer() && process.env.BOARD_LOCAL_SANDBOX !== "1";

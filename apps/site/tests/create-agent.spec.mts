@@ -1427,3 +1427,44 @@ test("Channels keep visible icons while the catalog and logos load or fail", asy
   await expect(channels.getByRole("alert")).toHaveCount(0);
   await expect(channels.getByRole("status")).toHaveCount(0);
 });
+
+for (const width of [1440, 390]) {
+  test(`Chat worker connection exports a choice without credentials at ${width}px`, async ({
+    page,
+    uiVerify,
+  }) => {
+    uiVerify.disableAutoSnapshot();
+    await page.setViewportSize({ width, height: 960 });
+    await page.route("**/api/eve-catalog", async (route) => {
+      await route.fulfill({ json: parseEveCatalog(catalogFixture) });
+    });
+    await page.goto("/create?tab=agent");
+    const local = page.getByRole("radio", {
+      name: "Create an agent",
+      exact: true,
+    });
+    const existing = page.getByRole("radio", {
+      name: "Connect an existing agent",
+      exact: true,
+    });
+    await expect(local).toBeChecked({ timeout: 15_000 });
+    await expect(existing).toBeInViewport();
+    await uiVerify.snapshot("Chat with a new worker");
+    await existing.click();
+    await expect(
+      page.getByText(/Use a trusted worker with Chat/u)
+    ).toBeVisible();
+    await uiVerify.snapshot("Chat with an existing worker");
+    await page.getByRole("button", { name: "Get Code", exact: true }).click();
+    const command = await page.getByTestId("create-command").textContent();
+    expect(command).not.toContain("EVE_GATEWAY_SECRET");
+    const recipe = commandAppPreset(command);
+    expect(recipe.app).toEqual({ kind: "chat", connectAgent: true });
+    await page.goto(`/create?tab=agent&app=${encodeAppPreset(recipe)}`);
+    await expect(existing).toBeChecked();
+    await local.click();
+    await expect(page.getByText(/Use a trusted worker with Chat/u)).toHaveCount(
+      0
+    );
+  });
+}

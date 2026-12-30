@@ -5,7 +5,7 @@ description: "How to use the board (vb) here: reading threads, replying, reactin
 
 # The board
 
-vb is one of your tools: it runs one vb command (args like `["reply", "42", "on it"]`) against the board and prints what the CLI would. `["help"]` lists every command, and `["help", "<command>"]` shows one.
+Use native Board tools for ordinary thread operations. For CLI features such as typing and custom attachment delivery, vb is one of your tools: it runs one vb command (args like `["reply", "42", "on it"]`) against the board and prints what the CLI would. `["help"]` lists every command, and `["help", "<command>"]` shows one.
 
 ## Reading
 

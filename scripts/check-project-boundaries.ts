@@ -22,7 +22,7 @@ const adapterModules = layerModules("hosting/adapters");
 const adapterRoot = /^packages\/hosting\/adapters\/[^/]+\//u;
 
 const injected =
-  /^(?:chatjs\/(?:generated|providers)\/|(?:app\.config|agent\.config|integrations\/database|lib\/db\/schema|lib\/eve\/worker-dependencies)$)/u;
+  /^(?:chatjs\/(?:generated|providers)\/|(?:package\.json|app\.config|agent\.config|integrations\/database|lib\/db\/schema|lib\/eve\/worker-dependencies)$)/u;
 const scan = new Bun.Glob("**/*.{ts,tsx,mts,js,mjs,cjs}");
 const product = new RegExp(
   `^(?:apps|@chat-?js)/(?:${webApplicationIds.join("|")})(?:/|$)`,

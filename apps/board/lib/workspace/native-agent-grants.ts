@@ -1,3 +1,4 @@
+import { nativeDirectEnabled } from "./native-agents.ts";
 import { channel } from "../project.ts";
 import { activeAgentProfile, nativeDirectHuman } from "./agent-profiles.ts";
 import { directChannel, parseDirectAgentProfile } from "./direct.ts";
@@ -6,6 +7,9 @@ import { agentProfileHandle } from "./agent-profile.ts";
 export const nativeAgentGrant = async (profile: string) => {
   const direct = parseDirectAgentProfile(profile);
   if (direct) {
+    if (!nativeDirectEnabled()) {
+      return null;
+    }
     const [agent, human] = await Promise.all([
       activeAgentProfile(profile),
       nativeDirectHuman(direct.humanKey),

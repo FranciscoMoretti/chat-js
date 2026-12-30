@@ -85,7 +85,7 @@ const publisher = (version: string) => {
               source(
                 runtime,
                 `import type { BoardAgentRuntime } from "@/integrations/board/native-agent-runtime";
-export default {wakePath: "/eve/v1/studio-test"} satisfies BoardAgentRuntime;`
+export default {wakePath: "/eve/v1/studio-test", resolve: event => event.kind === "task" ? [event.recipient] : [], configure: ({model, instructions}) => ({model, instructions: "Studio " + instructions})} satisfies BoardAgentRuntime;`
               ),
               source(
                 settings,
@@ -218,6 +218,8 @@ export const StudioMount = (props: ComponentProps<typeof Place>) =>
           ? `
 import { installedBoardAgentRuntime } from "./chatjs/generated/installed-board-agent-runtime";
 strictEqual(installedBoardAgentRuntime?.wakePath, ${version === undefined ? "undefined" : '"/eve/v1/studio-test"'});
+strictEqual(installedBoardAgentRuntime?.resolve({kind:"task",recipient:"test"})[0], ${version === undefined ? "undefined" : '"test"'});
+strictEqual(installedBoardAgentRuntime?.configure({name:"Reviewer",model:null,instructions:"review"}).instructions, ${version === undefined ? "undefined" : '"Studio review"'});
 import { BoardThreadTitle, AgentReplyActions, BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions, BoardAgentSettings } from "@/integrations/board/slots";
 for (const Mount of [BoardThreadTitle, AgentReplyActions, BoardLiveEvents, BoardNotificationControls, BoardMessageActions, BoardDeliveryControls, BoardAttachmentControls, BoardChannelActions, BoardAgentSettings]) {
   strictEqual(renderToStaticMarkup(h(Plugins,{plugins:installedAppPlugins},h(Mount))), '${output}');
