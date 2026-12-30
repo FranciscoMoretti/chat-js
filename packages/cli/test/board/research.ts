@@ -101,6 +101,9 @@ const verify = async (page: Page, subject: string) => {
     headers: {
       ...headers,
       origin: new URL(page.url()).origin,
+      // Bun's Playwright client can stall after the gzip 201 headers.
+      // Keep compression enabled in the browser and for CSV downloads.
+      "Accept-Encoding": "identity",
       "content-type": "text/csv",
       "x-board-filename": filename,
     },
