@@ -51,6 +51,7 @@ jobs:
       - name: Check the proposed merge
         if: matrix.job.part == 'core' || steps.scope.outputs.chat != 'false'
         env:
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile
           # Skip similarity analysis for removed and added files.
           GIT_CONFIG_COUNT: "1"
           GIT_CONFIG_KEY_0: diff.renames
