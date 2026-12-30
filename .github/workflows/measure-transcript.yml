@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        trial: [1, 2, 3]
+        trial: [1, 2, 4]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -31,4 +31,6 @@ jobs:
         run: node_modules/.bin/playwright install --with-deps chromium
       - name: Measure anchoring on fresh mounted transcripts
         working-directory: packages/registry
+        env:
+          TEST_CPU_RATE: ${{ matrix.trial }}
         run: bun run test:visual conversation-native.browser.tsx -t 'native transcript follows streaming'

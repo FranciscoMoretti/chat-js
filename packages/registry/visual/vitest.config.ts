@@ -152,6 +152,8 @@ export default defineConfig({
               });
             }
           );
+          const cdp = await page.context().newCDPSession(page);
+          await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.TEST_CPU_RATE) });
           pagesWithVisualAssets.add(page);
         },
       },

@@ -61,7 +61,7 @@ const MessageListFixture = ({
   </TooltipProvider>
 );
 
-test.each(Array.from({length:16}, (_,index)=>index))("native transcript follows streaming %i", async (sample) => {
+test.each(Array.from({length:20}, (_,index)=>index))("native transcript follows streaming %i", async (sample) => {
   const fixture = await mount(<MessageListFixture items={messages} />);
   try {
     const viewport = fixture.container.querySelector(
@@ -104,11 +104,13 @@ test.each(Array.from({length:16}, (_,index)=>index))("native transcript follows 
     await expect
       .element(page.getByRole("button", { name: "Scroll to end" }))
       .toBeEnabled();
+    let scrollEnded = false;
+    viewport.addEventListener("scrollend", () => { if (atEnd()) scrollEnded=true; });
     await act(async () => {
       await page.getByRole("button", { name: "Scroll to end" }).click();
     });
     await expect.poll(atEnd).toBe(true);
-
+    console.log("END OBSERVATION", sample, scrollEnded, viewport.scrollTop, viewport.scrollHeight - viewport.clientHeight);
     act(() => {
       viewport.dispatchEvent(
         new WheelEvent("wheel", { deltaY: -1000, bubbles: true })
