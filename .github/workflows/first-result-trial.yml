@@ -10,12 +10,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pool: [threads, vmThreads]
+        shard: [1, 2]
         trial: [1, 2, 3]
-    name: Feedback (${{ matrix.pool }}, ${{ matrix.trial }})
+    name: Feedback (${{ matrix.shard }}, ${{ matrix.trial }})
     runs-on: ubuntu-24.04-arm
     env:
-      TEST_POOL: ${{ matrix.pool }}
+      SLICE: ${{ matrix.shard }}
       NO_COLOR: "1"
       TURBO_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
@@ -39,4 +39,9 @@ jobs:
             --filter @chatjs/site --filter @chat-js/thread --filter chat-js \
             --filter @chat-js/registry --filter @chat-js/registry-validation
       - name: Check branch against parent
-        run: bun scripts/pr-feedback.ts "$(git rev-parse HEAD^1)"
+        run: |
+          if [[ "$SLICE" == 1 ]]; then
+            bun scripts/pr-feedback.ts "$(git rev-parse HEAD^1)"
+          else
+            bun run --cwd apps/chat test:unit --shard=2/2
+          fi

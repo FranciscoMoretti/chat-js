@@ -7,6 +7,13 @@ const base = process.argv.at(2);
 if (base === undefined || !/^[\da-f]{40}$/u.test(base)) {
   throw new Error("Pass the full SHA of the base commit.");
 }
+// A force push can revert changes made only on the remote. Test runners
+// that compare against the merge base cannot see those paths.
+const incremental = process.argv.includes("--incremental");
+const rewritten =
+  incremental &&
+  Bun.spawnSync(["git", "merge-base", "--is-ancestor", base, "HEAD"])
+    .exitCode !== 0;
 const paths = execFileSync(
   "git",
   ["diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"],
@@ -23,6 +30,7 @@ const changed = (dir: string) =>
 // Dependency tracing cannot see generated code, dynamic lookups or config.
 // Treat removals, shared inputs and unrecognized paths as broad changes.
 const broad =
+  rewritten ||
   paths.length === 0 ||
   paths.length !== present.length ||
   paths.some(
@@ -36,12 +44,14 @@ const broad =
 // Vitest parses newline-delimited Git output. Quoted names need a full
 // Chat run, as do deleted files whose import edges are already gone.
 const fullChat =
+  rewritten ||
   paths.some(
     (file) =>
       JSON.stringify(file) !== `"${file}"` ||
       Buffer.byteLength(file) !== file.length ||
       file.includes("\u007F")
-  ) || paths.length !== present.length;
+  ) ||
+  paths.length !== present.length;
 
 const failures: string[] = [];
 const run = async (...cmd: string[]) => {
@@ -54,6 +64,9 @@ const run = async (...cmd: string[]) => {
 
 const checkProjects = async () => {
   const check = ["bun", "check", "--no-script", "--no-pretty"];
+  if (incremental) {
+    check.push("-i");
+  }
   if (broad) {
     await run(...check, "-b", "tsconfig.feedback.json");
     return;
@@ -124,8 +137,7 @@ await Promise.all([
       "--cwd",
       "apps/chat",
       "test:unit",
-      "--pool",
-      process.env.TEST_POOL ?? "forks",
+      "--shard=1/2",
       ...(fullChat ? [] : ["--changed", base])
     ),
 ]);
