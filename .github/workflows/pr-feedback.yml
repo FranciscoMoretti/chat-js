@@ -43,6 +43,10 @@ jobs:
       - name: Check the proposed merge
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
+          # Vitest should never need old blobs to classify renames.
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: diff.renames
+          GIT_CONFIG_VALUE_0: "false"
         run: |
           test "$(git rev-parse HEAD^1)" = "$BASE"
           bun scripts/pr-feedback.ts "$BASE"

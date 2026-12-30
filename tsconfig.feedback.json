@@ -1,0 +1,29 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./apps/board"
+    },
+    {
+      "path": "./apps/chat"
+    },
+    {
+      "path": "./apps/site"
+    },
+    {
+      "path": "./packages/cli"
+    },
+    {
+      "path": "./packages/registry"
+    },
+    {
+      "path": "./packages/registry-validation"
+    },
+    {
+      "path": "./packages/thread"
+    },
+    {
+      "path": "./scripts"
+    }
+  ]
+}

@@ -18,16 +18,6 @@ const present = paths.filter(
   (file) => lstatSync(file, { throwIfNoEntry: false })?.isFile() === true
 );
 
-const projects = [
-  "apps/board",
-  "apps/chat",
-  "apps/site",
-  "packages/cli",
-  "packages/registry",
-  "packages/registry-validation",
-  "packages/thread",
-  "scripts",
-];
 const changed = (dir: string) =>
   paths.some((file) => file.startsWith(`${dir}/`));
 // Dependency tracing cannot see generated code, dynamic lookups or config.
@@ -43,6 +33,16 @@ const broad =
       )
   );
 
+// Vitest parses newline-delimited Git output. Quoted names need a full
+// Chat run, as do deleted files whose import edges are already gone.
+const fullChat =
+  paths.some(
+    (file) =>
+      JSON.stringify(file) !== `"${file}"` ||
+      Buffer.byteLength(file) !== file.length ||
+      file.includes("\u007F")
+  ) || paths.length !== present.length;
+
 const failures: string[] = [];
 const run = async (...cmd: string[]) => {
   const result = await Bun.spawn(cmd, { stdout: "inherit", stderr: "inherit" })
@@ -52,23 +52,23 @@ const run = async (...cmd: string[]) => {
   }
 };
 
-const checkProjects = async () =>
+const checkProjects = async () => {
+  const check = ["bun", "check", "--no-script", "--no-pretty"];
+  if (broad) {
+    await run(...check, "-b", "tsconfig.feedback.json");
+    return;
+  }
   await Promise.all(
-    projects
-      .filter((dir) => broad || changed(dir))
+    ["apps/board", "apps/chat", "apps/site"]
+      .filter(changed)
       .map(async (dir) => {
-        await run(
-          "bun",
-          "check",
-          "--threads=1",
-          "--no-script",
-          "--no-pretty",
-          "-p",
-          dir
-        );
+        await run(...check, "-p", dir);
       })
   );
+};
 
+// All changed files can legitimately be excluded by the repository configs.
+const matches = ["--no-error-on-unmatched-pattern", "--"];
 const source = present.filter((file) => /\.[cm]?[jt]sx?$/u.test(file));
 const formatted = present.filter((file) =>
   /\.(?:[cm]?[jt]sx?|css|jsonc?|md|html|ya?ml)$/u.test(file)
@@ -79,13 +79,13 @@ await Promise.all([
     run("bun", "run", "--cwd", "packages/thread", "build"),
   run("node", "--test", "apps/board/tests/agent-claim.node.mts"),
   formatted.length > 0 &&
-    run("node_modules/.bin/oxfmt", "--check", "--", ...formatted),
+    run("node_modules/.bin/oxfmt", "--check", ...matches, ...formatted),
 ]);
 
 await Promise.all([
   checkProjects(),
   run("bun", "scripts/check-project-boundaries.ts"),
-  source.length > 0 && run("node_modules/.bin/oxlint", "--", ...source),
+  source.length > 0 && run("node_modules/.bin/oxlint", ...matches, ...source),
   run(
     "bun",
     "test",
@@ -97,10 +97,8 @@ await Promise.all([
     "./apps/board/tests",
     "./apps/site/components",
     "./apps/site/lib",
-    "./apps/site/tests/home-assets.test.ts",
     "./packages/hosting/board",
-    "./packages/hosting/readiness.test.ts",
-    "./packages/chat-visual-tests/pages/coverage.test.ts"
+    "./packages/hosting/readiness.test.ts"
   ),
   run(
     "bun",
@@ -108,6 +106,9 @@ await Promise.all([
     "--randomize",
     "--only-failures",
     "--isolate=modules",
+    // Route and asset coverage discovers files at runtime, outside the import graph.
+    "./apps/site/tests/home-assets.test.ts",
+    "./packages/chat-visual-tests/pages/coverage.test.ts",
     "./scripts/cleanup-preview-database.test.ts",
     "./scripts/release-guard.test.ts",
     "./scripts/dev-health.test.ts",
@@ -117,7 +118,14 @@ await Promise.all([
     "./scripts/playwright-task-graph.test.ts"
   ),
   changed("apps/chat") &&
-    run("bun", "run", "--cwd", "apps/chat", "test:unit", "--changed", base),
+    run(
+      "bun",
+      "run",
+      "--cwd",
+      "apps/chat",
+      "test:unit",
+      ...(fullChat ? [] : ["--changed", base])
+    ),
 ]);
 
 if (failures.length) {

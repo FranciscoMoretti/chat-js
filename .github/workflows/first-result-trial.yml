@@ -10,10 +10,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        connections: [64, 128]
         trial: [1, 2, 3]
-    name: Feedback (${{ matrix.connections }}, ${{ matrix.trial }})
-    runs-on: ubuntu-24.04
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    name: Feedback (${{ matrix.runner }}, ${{ matrix.trial }})
+    runs-on: ${{ matrix.runner }}
     env:
       NO_COLOR: "1"
       TURBO_TELEMETRY_DISABLED: "1"
@@ -30,10 +30,10 @@ jobs:
           bun-version: 1.5.0
       - name: Install without lifecycle scripts
         run: |
-          node24=("$RUNNER_TOOL_CACHE"/node/24.*/x64/bin)
+          node24=("$RUNNER_TOOL_CACHE"/node/24.*/"${RUNNER_ARCH,,}"/bin)
           "${node24[0]}/node" --version
           echo "${node24[0]}" >> "$GITHUB_PATH"
-          bun install --network-concurrency=${{ matrix.connections }} --frozen-lockfile --ignore-scripts \
+          bun install --frozen-lockfile --ignore-scripts \
             --filter chatjs-monorepo --filter @chatjs/board --filter @chatjs/chat \
             --filter @chatjs/site --filter @chat-js/thread --filter chat-js \
             --filter @chat-js/registry --filter @chat-js/registry-validation
