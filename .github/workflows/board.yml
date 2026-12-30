@@ -37,9 +37,15 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Install browser and isolated database prerequisites
         run: |
-          bunx playwright install --with-deps chromium
-          sudo apt-get install -y postgresql xvfb
-          pg_config --bindir >> "$GITHUB_PATH"
+          # The hosted image supplies Postgres and Xvfb. Verify them before
+          # creating fixtures, without updating apt or installing extra fonts.
+          pg_bin="$(pg_config --bindir)"
+          for tool in initdb pg_ctl createdb pg_dump pg_restore; do
+            "$pg_bin/$tool" --version
+          done
+          echo "$pg_bin" >> "$GITHUB_PATH"
+          command -v xvfb-run
+          bunx playwright install --only-shell chromium
       - name: Install additional browsers
         if: github.event_name != 'pull_request'
         run: bunx playwright install --with-deps firefox webkit
