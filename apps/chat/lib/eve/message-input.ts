@@ -54,7 +54,7 @@ const eveMessageTitle = (
   message: string | readonly Readonly<EveMessageInputPart>[]
 ): string => {
   if (typeof message === "string") {
-    return message;
+    return message.toUpperCase();
   }
   const text = message.find((part) => part.type === "text");
   if (text) {
