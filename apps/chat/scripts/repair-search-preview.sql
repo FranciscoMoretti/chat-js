@@ -25,5 +25,3 @@ BEGIN
       AND hash = '7e6be9466a37bdfe7d71ed3ccfbae93c26e50b31f80314b49a2ad298c6f6ab60';
 END $$;
 COMMIT;
-
--- Exercise selection for runtime SQL read by a Chat test.
