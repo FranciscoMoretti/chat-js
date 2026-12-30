@@ -15,9 +15,15 @@ concurrency:
 
 jobs:
   feedback:
-    name: Changed code and core contracts
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [core, chat]
+    name: PR feedback (${{ matrix.part }})
+    runs-on: ubuntu-24.04-arm
     env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      PART: ${{ matrix.part }}
       NO_COLOR: "1"
       TURBO_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
@@ -27,13 +33,24 @@ jobs:
           # GitHub's test merge and its two parents are enough for the diff.
           fetch-depth: 2
           persist-credentials: false
+      - name: Select the Chat shard only for Chat changes
+        id: scope
+        run: |
+          test "$(git rev-parse HEAD^1)" = "$BASE"
+          if [[ "$PART" == chat ]] && git diff --no-renames --quiet "$BASE" HEAD -- apps/chat/; then
+            echo "No Chat changes"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        if: steps.scope.outputs.run == 'true'
         with:
           bun-version: 1.5.0
           no-cache: true
       - name: Install without lifecycle scripts
+        if: steps.scope.outputs.run == 'true'
         run: |
-          node24=("$RUNNER_TOOL_CACHE"/node/24.*/x64/bin)
+          node24=("$RUNNER_TOOL_CACHE"/node/24.*/arm64/bin)
           "${node24[0]}/node" --version
           echo "${node24[0]}" >> "$GITHUB_PATH"
           bun install --frozen-lockfile --ignore-scripts \
@@ -41,12 +58,10 @@ jobs:
             --filter @chatjs/site --filter @chat-js/thread --filter chat-js \
             --filter @chat-js/registry --filter @chat-js/registry-validation
       - name: Check the proposed merge
+        if: steps.scope.outputs.run == 'true'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
           # Skip similarity analysis for removed and added files.
           GIT_CONFIG_COUNT: "1"
           GIT_CONFIG_KEY_0: diff.renames
           GIT_CONFIG_VALUE_0: "false"
-        run: |
-          test "$(git rev-parse HEAD^1)" = "$BASE"
-          bun scripts/pr-feedback.ts "$BASE"
+        run: bun scripts/pr-feedback.ts "$BASE" "--$PART"

@@ -6,16 +6,16 @@ permissions:
   contents: read
 
 jobs:
-  timing:
+  feedback:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        part: [core, chat]
         trial: [1, 2, 3]
-    name: Feedback (${{ matrix.shard }}, ${{ matrix.trial }})
+    name: Feedback (${{ matrix.part }}, ${{ matrix.trial }})
     runs-on: ubuntu-24.04-arm
     env:
-      SLICE: ${{ matrix.shard }}
+      PART: ${{ matrix.part }}
       NO_COLOR: "1"
       TURBO_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
@@ -25,23 +25,36 @@ jobs:
           # GitHub's test merge and its two parents are enough for the diff.
           fetch-depth: 2
           persist-credentials: false
+      - name: Select the Chat shard only for Chat changes
+        id: scope
+        run: |
+          BASE=$(git rev-parse HEAD^1)
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+          if [[ "$PART" == chat ]] && git diff --no-renames --quiet "$BASE" HEAD -- apps/chat/; then
+            echo "No Chat changes"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        if: steps.scope.outputs.run == 'true'
         with:
           bun-version: 1.5.0
           no-cache: true
       - name: Install without lifecycle scripts
+        if: steps.scope.outputs.run == 'true'
         run: |
-          node24=("$RUNNER_TOOL_CACHE"/node/24.*/"${RUNNER_ARCH,,}"/bin)
+          node24=("$RUNNER_TOOL_CACHE"/node/24.*/arm64/bin)
           "${node24[0]}/node" --version
           echo "${node24[0]}" >> "$GITHUB_PATH"
           bun install --frozen-lockfile --ignore-scripts \
             --filter chatjs-monorepo --filter @chatjs/board --filter @chatjs/chat \
             --filter @chatjs/site --filter @chat-js/thread --filter chat-js \
             --filter @chat-js/registry --filter @chat-js/registry-validation
-      - name: Check branch against parent
-        run: |
-          if [[ "$SLICE" == 2 ]]; then
-            bun scripts/pr-feedback.ts "$(git rev-parse HEAD^1)"
-          else
-            bun run --cwd apps/chat test:unit --shard=1/2
-          fi
+      - name: Check the proposed merge
+        if: steps.scope.outputs.run == 'true'
+        env:
+          # Skip similarity analysis for removed and added files.
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: diff.renames
+          GIT_CONFIG_VALUE_0: "false"
+        run: bun scripts/pr-feedback.ts "$BASE" "--$PART"

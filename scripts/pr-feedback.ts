@@ -86,61 +86,72 @@ const source = present.filter((file) => /\.[cm]?[jt]sx?$/u.test(file));
 const formatted = present.filter((file) =>
   /\.(?:[cm]?[jt]sx?|css|jsonc?|md|html|ya?ml)$/u.test(file)
 );
-await Promise.all([
-  run("bun", "run", "--cwd", "apps/board", "host:sync"),
-  (broad || changed("apps/site")) &&
-    run("bun", "run", "--cwd", "packages/thread", "build"),
-  run("node", "--test", "apps/board/tests/agent-claim.node.mts"),
-  formatted.length > 0 &&
-    run("node_modules/.bin/oxfmt", "--check", ...matches, ...formatted),
-]);
-
-await Promise.all([
-  checkProjects(),
-  run("bun", "scripts/check-project-boundaries.ts"),
-  source.length > 0 && run("node_modules/.bin/oxlint", ...matches, ...source),
-  run(
-    "bun",
-    "test",
-    "--randomize",
-    "--only-failures",
-    "--isolate=modules",
-    ...(broad ? [] : [`--changed=${base}`]),
-    "./apps/board/lib",
-    "./apps/board/tests",
-    "./apps/site/components",
-    "./apps/site/lib",
-    "./packages/hosting/board",
-    "./packages/hosting/readiness.test.ts"
-  ),
-  run(
-    "bun",
-    "test",
-    "--randomize",
-    "--only-failures",
-    "--isolate=modules",
-    // Route and asset coverage discovers files at runtime, outside the import graph.
-    "./apps/site/tests/home-assets.test.ts",
-    "./packages/chat-visual-tests/pages/coverage.test.ts",
-    "./scripts/cleanup-preview-database.test.ts",
-    "./scripts/release-guard.test.ts",
-    "./scripts/dev-health.test.ts",
-    "./scripts/vercel-preview-environment.test.ts",
-    "./scripts/vercel-preview-build.test.ts",
-    "./scripts/chat-ci-scope.test.ts",
-    "./scripts/playwright-task-graph.test.ts"
-  ),
-  changed("apps/chat") &&
-    run(
+const part = process.argv.at(3);
+const checkChat = async (shard?: "1/2" | "2/2") => {
+  if (changed("apps/chat")) {
+    await run(
       "bun",
       "run",
       "--cwd",
       "apps/chat",
       "test:unit",
-      "--shard=2/2",
+      ...(shard ? [`--shard=${shard}`] : []),
       ...(fullChat ? [] : ["--changed", base])
+    );
+  }
+};
+
+// The lighter Chat shard shares the core job. Local checks still run the
+// whole selection in one process.
+const checkCore = async () => {
+  await Promise.all([
+    run("bun", "run", "--cwd", "apps/board", "host:sync"),
+    (broad || changed("apps/site")) &&
+      run("bun", "run", "--cwd", "packages/thread", "build"),
+    run("node", "--test", "apps/board/tests/agent-claim.node.mts"),
+    formatted.length > 0 &&
+      run("node_modules/.bin/oxfmt", "--check", ...matches, ...formatted),
+  ]);
+
+  await Promise.all([
+    checkProjects(),
+    run("bun", "scripts/check-project-boundaries.ts"),
+    source.length > 0 && run("node_modules/.bin/oxlint", ...matches, ...source),
+    run(
+      "bun",
+      "test",
+      "--randomize",
+      "--only-failures",
+      "--isolate=modules",
+      ...(broad ? [] : [`--changed=${base}`]),
+      "./apps/board/lib",
+      "./apps/board/tests",
+      "./apps/site/components",
+      "./apps/site/lib",
+      "./packages/hosting/board",
+      "./packages/hosting/readiness.test.ts"
     ),
-]);
+    run(
+      "bun",
+      "test",
+      "--randomize",
+      "--only-failures",
+      "--isolate=modules",
+      // Route and asset coverage discovers files at runtime, outside the import graph.
+      "./apps/site/tests/home-assets.test.ts",
+      "./packages/chat-visual-tests/pages/coverage.test.ts",
+      "./scripts/cleanup-preview-database.test.ts",
+      "./scripts/release-guard.test.ts",
+      "./scripts/dev-health.test.ts",
+      "./scripts/vercel-preview-environment.test.ts",
+      "./scripts/vercel-preview-build.test.ts",
+      "./scripts/chat-ci-scope.test.ts",
+      "./scripts/playwright-task-graph.test.ts"
+    ),
+    checkChat(part === "--core" ? "2/2" : undefined),
+  ]);
+};
+await (part === "--chat" ? checkChat("1/2") : checkCore());
 
 if (failures.length) {
   throw new Error(`Reproduce locally with Bun 1.5.0\n${failures.join("\n")}`);
