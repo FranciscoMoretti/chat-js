@@ -25,23 +25,18 @@ jobs:
           # GitHub's test merge and its two parents are enough for the diff.
           fetch-depth: 2
           persist-credentials: false
-      - name: Select the Chat shard only for Chat changes
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.0
+          no-cache: true
+      - name: Select both Chat shards from the same diff
         id: scope
         run: |
           BASE=$(git rev-parse HEAD^1)
           echo "BASE=$BASE" >> "$GITHUB_ENV"
-          if [[ "$PART" == chat ]] && git diff --no-renames --quiet "$BASE" HEAD -- apps/chat/; then
-            echo "No Chat changes"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        if: steps.scope.outputs.run == 'true'
-        with:
-          bun-version: 1.5.0
-          no-cache: true
+          bun scripts/pr-feedback.ts "$BASE" --scope >> "$GITHUB_OUTPUT"
       - name: Install without lifecycle scripts
-        if: steps.scope.outputs.run == 'true'
+        if: matrix.part == 'core' || steps.scope.outputs.chat != 'false'
         run: |
           node24=("$RUNNER_TOOL_CACHE"/node/24.*/arm64/bin)
           "${node24[0]}/node" --version
@@ -51,7 +46,7 @@ jobs:
             --filter @chatjs/site --filter @chat-js/thread --filter chat-js \
             --filter @chat-js/registry --filter @chat-js/registry-validation
       - name: Check the proposed merge
-        if: steps.scope.outputs.run == 'true'
+        if: matrix.part == 'core' || steps.scope.outputs.chat != 'false'
         env:
           # Skip similarity analysis for removed and added files.
           GIT_CONFIG_COUNT: "1"

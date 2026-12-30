@@ -5,7 +5,7 @@ import { z } from "zod";
 import { model, title } from "./model";
 import { withBoard } from "./runtime";
 import type { InstalledBoard } from "./runtime";
-import { loadWithNetworkRetry } from "../../../../apps/site/tests/board-journey.mts";
+import { verifyBoardNavigation } from "../../../../apps/site/tests/board-journey.mts";
 
 const selfHosted = process.argv.includes("--postgres");
 const installExisting = process.argv.includes("--install-existing");
@@ -130,15 +130,10 @@ const verifyDirectMessages = async (
     name: "Developer",
     exact: true,
   });
-  await loadWithNetworkRetry(
-    page,
-    async () => {
-      await page.goto("/board?workspace=legacy");
-    },
-    async () => {
-      await expect(developer).toBeVisible({ timeout: 30_000 });
-    }
-  );
+  await verifyBoardNavigation(page, async () => {
+    await page.goto("/board?workspace=legacy");
+    await expect(developer).toBeVisible({ timeout: 30_000 });
+  });
   const memberSchema = z.array(
     z.object({ name: z.string(), direct: z.string().optional() })
   );
@@ -369,12 +364,21 @@ const verifyDirectMessages = async (
         await tx`update "user" set email='dev@localhost' where email='owner-preview@example.test'`;
       });
     }
-    await teammate.goto("/board?workspace=legacy");
-    await expect(
-      teammate
-        .getByRole("group", { name: "Agents", exact: true })
-        .getByRole("button", { name: "Developer", exact: true })
-    ).toBeVisible();
+    await verifyBoardNavigation(teammate, async () => {
+      const [directoryResponse] = await Promise.all([
+        teammate.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === "/api/workspace/board/members"
+        ),
+        teammate.goto("/board?workspace=legacy"),
+      ]);
+      expect(directoryResponse.status()).toBe(200);
+      await expect(
+        teammate
+          .getByRole("group", { name: "Agents", exact: true })
+          .getByRole("button", { name: "Developer", exact: true })
+      ).toBeVisible();
+    });
     const otherDirectory = await teammate.request.get(
       "/api/workspace/board/members",
       { headers }
@@ -641,9 +645,25 @@ try {
           viewport: { width: 1280, height: 900 },
         });
         page.setDefaultTimeout(30_000);
-        await page.goto("/api/dev-login");
-        await page.goto("/settings?workspace=legacy");
         const agents = page.locator("#agents");
+        const openAgentSettings = async () => {
+          await verifyBoardNavigation(page, async () => {
+            await page.goto("/settings?workspace=legacy");
+            // Settings streams independently of the shell. React sets onclick
+            // during hydration, while server-rendered buttons already look enabled.
+            const createButton = agents.getByRole("button", {
+              name: "New agent",
+            });
+            await expect
+              .poll(
+                async () =>
+                  await createButton.evaluate((button) => typeof button.onclick)
+              )
+              .toBe("function");
+          });
+        };
+        await page.goto("/api/dev-login");
+        await openAgentSettings();
         const create = async (name: string) => {
           await agents.getByRole("button", { name: "New agent" }).click();
           await agents.getByLabel("Name").fill(name);
@@ -852,7 +872,7 @@ try {
         }
         // An independent process claims the task and then exits.
         // The Board coordinator stays up and its real lease timer expires.
-        await page.goto("/settings?workspace=legacy");
+        await openAgentSettings();
         const edit = async (paused: boolean) => {
           await agents.getByRole("button", { name: "Edit Developer" }).click();
           await agents.getByLabel("Pause agent").setChecked(paused);
@@ -922,7 +942,7 @@ try {
         const recovered = await taskInfo(recovery);
         expect(recovered.epoch).toBeGreaterThan(original.epoch);
         await verifyWorkerCrash(cwd, env, task, state);
-        await page.goto("/settings?workspace=legacy");
+        await openAgentSettings();
         await agents.getByRole("button", { name: "Edit Developer" }).click();
         await agents
           .getByRole("button", { name: /Model Board default/u })

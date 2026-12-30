@@ -104,10 +104,21 @@ test("native transcript follows streaming, releases manual scroll, and preserves
     await expect
       .element(page.getByRole("button", { name: "Scroll to end" }))
       .toBeEnabled();
-    await act(async () => {
-      await page.getByRole("button", { name: "Scroll to end" }).click();
-    });
-    await expect.poll(atEnd).toBe(true);
+    // The last frames of a smooth scroll can already be inside the three-pixel
+    // tolerance. Finish that gesture before simulating the next wheel event.
+    let settledAtEnd = false;
+    const onScrollEnd = () => {
+      settledAtEnd = atEnd();
+    };
+    viewport.addEventListener("scrollend", onScrollEnd);
+    try {
+      await act(async () => {
+        await page.getByRole("button", { name: "Scroll to end" }).click();
+      });
+      await expect.poll(() => settledAtEnd && atEnd()).toBe(true);
+    } finally {
+      viewport.removeEventListener("scrollend", onScrollEnd);
+    }
 
     act(() => {
       viewport.dispatchEvent(

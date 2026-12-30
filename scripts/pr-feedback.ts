@@ -2,6 +2,7 @@
 // test runners, and installed apps (including a real worker crash).
 import { execFileSync } from "node:child_process";
 import { lstatSync } from "node:fs";
+import { feedbackScope } from "./pr-feedback-scope";
 
 const base = process.argv.at(2);
 if (base === undefined || !/^[\da-f]{40}$/u.test(base)) {
@@ -25,33 +26,10 @@ const present = paths.filter(
   (file) => lstatSync(file, { throwIfNoEntry: false })?.isFile() === true
 );
 
-const changed = (dir: string) =>
-  paths.some((file) => file.startsWith(`${dir}/`));
-// Dependency tracing cannot see generated code, dynamic lookups or config.
-// Treat removals, shared inputs and unrecognized paths as broad changes.
-const broad =
-  rewritten ||
-  paths.length === 0 ||
-  paths.length !== present.length ||
-  paths.some(
-    (file) =>
-      !/^apps\/(?:board|chat|site)\//u.test(file) ||
-      /(?:^|\/)(?:migrations|generated|fixtures)\/|(?:config|schema|\.d)\.|\.json$/u.test(
-        file
-      )
-  );
-
-// Vitest parses newline-delimited Git output. Quoted names need a full
-// Chat run, as do deleted files whose import edges are already gone.
-const fullChat =
-  rewritten ||
-  paths.some(
-    (file) =>
-      JSON.stringify(file) !== `"${file}"` ||
-      Buffer.byteLength(file) !== file.length ||
-      file.includes("\u007F")
-  ) ||
-  paths.length !== present.length;
+const { broad, chat, projects } = feedbackScope(
+  paths,
+  rewritten || paths.length !== present.length
+);
 
 const failures: string[] = [];
 const run = async (...cmd: string[]) => {
@@ -72,11 +50,9 @@ const checkProjects = async () => {
     return;
   }
   await Promise.all(
-    ["apps/board", "apps/chat", "apps/site"]
-      .filter(changed)
-      .map(async (dir) => {
-        await run(...check, "-p", dir);
-      })
+    projects.map(async (dir) => {
+      await run(...check, "-p", dir);
+    })
   );
 };
 
@@ -86,9 +62,10 @@ const source = present.filter((file) => /\.[cm]?[jt]sx?$/u.test(file));
 const formatted = present.filter((file) =>
   /\.(?:[cm]?[jt]sx?|css|jsonc?|md|html|ya?ml)$/u.test(file)
 );
+
 const part = process.argv.at(3);
 const checkChat = async (shard?: "1/2" | "2/2") => {
-  if (changed("apps/chat")) {
+  if (chat) {
     await run(
       "bun",
       "run",
@@ -96,7 +73,7 @@ const checkChat = async (shard?: "1/2" | "2/2") => {
       "apps/chat",
       "test:unit",
       ...(shard ? [`--shard=${shard}`] : []),
-      ...(fullChat ? [] : ["--changed", base])
+      ...(broad ? [] : ["--changed", base])
     );
   }
 };
@@ -106,8 +83,7 @@ const checkChat = async (shard?: "1/2" | "2/2") => {
 const checkCore = async () => {
   await Promise.all([
     run("bun", "run", "--cwd", "apps/board", "host:sync"),
-    (broad || changed("apps/site")) &&
-      run("bun", "run", "--cwd", "packages/thread", "build"),
+    run("bun", "run", "--cwd", "packages/thread", "build"),
     run("node", "--test", "apps/board/tests/agent-claim.node.mts"),
     formatted.length > 0 &&
       run("node_modules/.bin/oxfmt", "--check", ...matches, ...formatted),
@@ -146,12 +122,20 @@ const checkCore = async () => {
       "./scripts/vercel-preview-environment.test.ts",
       "./scripts/vercel-preview-build.test.ts",
       "./scripts/chat-ci-scope.test.ts",
+      "./scripts/pr-feedback-scope.test.ts",
       "./scripts/playwright-task-graph.test.ts"
     ),
     checkChat(part === "--core" ? "2/2" : undefined),
   ]);
 };
-await (part === "--chat" ? checkChat("1/2") : checkCore());
+
+if (part === "--scope") {
+  console.log(`chat=${chat}`);
+} else if (part === "--chat") {
+  await checkChat("1/2");
+} else {
+  await checkCore();
+}
 
 if (failures.length) {
   throw new Error(`Reproduce locally with Bun 1.5.0\n${failures.join("\n")}`);

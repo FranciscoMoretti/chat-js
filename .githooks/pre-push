@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+dir=$(dirname "$0")/..
+previous=$(readlink "$dir/previous")
+refs=$(mktemp)
+trap 'rm -f "$refs"' EXIT
+cat >"$refs"
+if [ -x "$previous/pre-push" ]; then
+  "$previous/pre-push" "$@" <"$refs"
+fi
+if [ ! -f .githooks/pre-push ] || [ ! -f scripts/pr-feedback.ts ]; then
+  exit 0
+fi
+
+export PATH="$dir/node_modules/.bin:$PATH"
+while read -r _ tip target old; do
+  case "$target" in refs/heads/*) ;; *) continue ;; esac
+  case "$tip" in *[!0]*) ;; *) continue ;; esac
+  if [ "$tip" != "$(git rev-parse HEAD)" ] || ! git diff --quiet HEAD --; then
+    echo "Check out the commit being pushed with a clean tracked tree for local feedback." >&2
+    exit 1
+  fi
+  # A rewritten branch may remove files that exist only on the remote tip.
+  case "$old" in
+    *[!0]*)
+      base=$(git rev-parse --verify "$old^{commit}") || {
+        echo "Fetch $1 before pushing so the changed tests can be selected." >&2
+        exit 1
+      }
+      ;;
+    *)
+      # An empty fork or a URL may not have a remote-tracking main.
+      if ! base=$(git merge-base "$tip" "refs/remotes/$1/main" 2>/dev/null); then
+        echo "No shared main found. Checking the full tree." >&2
+        base=$(git hash-object -t tree --stdin </dev/null)
+      fi
+      ;;
+  esac
+  bun scripts/pr-feedback.ts "$base" --incremental </dev/null
+done <"$refs"

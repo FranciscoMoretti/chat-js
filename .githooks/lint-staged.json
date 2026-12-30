@@ -1,0 +1,7 @@
+{
+  "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}": [
+    "node_modules/.bin/oxfmt --write --no-error-on-unmatched-pattern --",
+    "node_modules/.bin/oxlint --no-error-on-unmatched-pattern --"
+  ],
+  "*.{css,json,jsonc,md,html,yml,yaml}": "node_modules/.bin/oxfmt --write --no-error-on-unmatched-pattern --"
+}
