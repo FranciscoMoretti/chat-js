@@ -1,0 +1,145 @@
+// Early feedback only. Required keeps its full lint rules, tsc, original
+// test runners, and installed apps (including a real worker crash).
+import { execFileSync } from "node:child_process";
+import { lstatSync } from "node:fs";
+
+const base = process.argv.at(2);
+if (base === undefined || !/^[\da-f]{40}$/u.test(base)) {
+  throw new Error("Pass the full SHA of the base commit.");
+}
+const paths = execFileSync(
+  "git",
+  ["diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"],
+  { encoding: "utf-8" }
+)
+  .split("\0")
+  .filter(Boolean);
+const present = paths.filter(
+  (file) => lstatSync(file, { throwIfNoEntry: false })?.isFile() === true
+);
+
+const changed = (dir: string) =>
+  paths.some((file) => file.startsWith(`${dir}/`));
+// Dependency tracing cannot see generated code, dynamic lookups or config.
+// Treat removals, shared inputs and unrecognized paths as broad changes.
+const broad =
+  paths.length === 0 ||
+  paths.length !== present.length ||
+  paths.some(
+    (file) =>
+      !/^apps\/(?:board|chat|site)\//u.test(file) ||
+      /(?:^|\/)(?:migrations|generated|fixtures)\/|(?:config|schema|\.d)\.|\.json$/u.test(
+        file
+      )
+  );
+
+// Vitest parses newline-delimited Git output. Quoted names need a full
+// Chat run, as do deleted files whose import edges are already gone.
+const fullChat =
+  paths.some(
+    (file) =>
+      JSON.stringify(file) !== `"${file}"` ||
+      Buffer.byteLength(file) !== file.length ||
+      file.includes("\u007F")
+  ) || paths.length !== present.length;
+
+const failures: string[] = [];
+const run = async (...cmd: string[]) => {
+  const result = await Bun.spawn(cmd, { stdout: "inherit", stderr: "inherit" })
+    .exited;
+  if (result !== 0) {
+    failures.push(cmd.map((arg) => Bun.$.escape(arg)).join(" "));
+  }
+};
+
+const checkProjects = async () => {
+  const check = ["bun", "check", "--no-script", "--no-pretty"];
+  if (broad) {
+    await run(...check, "-b", "tsconfig.feedback.json");
+    return;
+  }
+  await Promise.all(
+    ["apps/board", "apps/chat", "apps/site"]
+      .filter(changed)
+      .map(async (dir) => {
+        await run(...check, "-p", dir);
+      })
+  );
+};
+
+// All changed files can legitimately be excluded by the repository configs.
+const matches = ["--no-error-on-unmatched-pattern", "--"];
+const source = present.filter((file) => /\.[cm]?[jt]sx?$/u.test(file));
+const formatted = present.filter((file) =>
+  /\.(?:[cm]?[jt]sx?|css|jsonc?|md|html|ya?ml)$/u.test(file)
+);
+// The Board tests need the generated host. Only the project checks depend
+// on the thread package's emitted declarations.
+const host = run("bun", "run", "--cwd", "apps/board", "host:sync");
+const thread =
+  broad || changed("apps/site")
+    ? run("bun", "run", "--cwd", "packages/thread", "build")
+    : Promise.resolve();
+
+const checkCode = async () => {
+  await Promise.all([host, thread]);
+  await Promise.all([
+    checkProjects(),
+    run("bun", "scripts/check-project-boundaries.ts"),
+    source.length > 0 && run("node_modules/.bin/oxlint", ...matches, ...source),
+    changed("apps/chat") &&
+      run(
+        "bun",
+        "run",
+        "--cwd",
+        "apps/chat",
+        "test:unit",
+        ...(fullChat ? [] : ["--changed", base])
+      ),
+  ]);
+};
+const checkBoard = async () => {
+  await host;
+  await run(
+    "bun",
+    "test",
+    "--randomize",
+    "--only-failures",
+    "--isolate=modules",
+    ...(broad ? [] : [`--changed=${base}`]),
+    "./apps/board/lib",
+    "./apps/board/tests",
+    "./apps/site/components",
+    "./apps/site/lib",
+    "./packages/hosting/board",
+    "./packages/hosting/readiness.test.ts"
+  );
+};
+await Promise.all([
+  checkCode(),
+  checkBoard(),
+  run("node", "--test", "apps/board/tests/agent-claim.node.mts"),
+  formatted.length > 0 &&
+    run("node_modules/.bin/oxfmt", "--check", ...matches, ...formatted),
+  run(
+    "bun",
+    "test",
+    "--randomize",
+    "--only-failures",
+    "--isolate=modules",
+    // Route and asset coverage discovers files at runtime, outside the import graph.
+    "./apps/site/tests/home-assets.test.ts",
+    "./packages/chat-visual-tests/pages/coverage.test.ts",
+    "./scripts/cleanup-preview-database.test.ts",
+    "./scripts/release-guard.test.ts",
+    "./scripts/dev-health.test.ts",
+    "./scripts/vercel-preview-environment.test.ts",
+    "./scripts/vercel-preview-build.test.ts",
+    "./scripts/chat-ci-scope.test.ts",
+    "./scripts/playwright-task-graph.test.ts"
+  ),
+]);
+
+if (failures.length) {
+  throw new Error(`Reproduce locally with Bun 1.5.0\n${failures.join("\n")}`);
+}
