@@ -92,9 +92,7 @@ class OpenAIGateway
     return provider.image(modelId);
   }
 
-  public readonly createVideoModel = (): never => {
-    throw new Error("Deliberate failure in the external gateway");
-  };
+  public readonly createVideoModel = null;
 
   private getApiKey(): string | undefined {
     return this.env.OPENAI_API_KEY;
