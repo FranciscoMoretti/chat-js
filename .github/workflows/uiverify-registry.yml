@@ -6,6 +6,7 @@ name: UI Verify Registry
 # The upload scopes the actual rendering to the tools the diff
 # affects (via the archive's dependency graph), so the broad trigger stays cheap.
 on:
+  workflow_call:
   push:
     branches: [main]
     paths:

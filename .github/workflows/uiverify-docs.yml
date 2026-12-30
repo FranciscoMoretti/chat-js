@@ -1,6 +1,7 @@
 name: UI Verify Docs
 
 on:
+  workflow_call:
   push:
     branches: [main]
     paths:

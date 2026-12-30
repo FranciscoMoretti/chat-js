@@ -1,7 +1,7 @@
 name: Installed Board
 
 on:
-  pull_request:
+  workflow_call:
   workflow_dispatch:
   schedule:
     - cron: "32 4 * * *"

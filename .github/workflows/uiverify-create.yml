@@ -1,6 +1,7 @@
 name: UI Verify Create
 
 on:
+  workflow_call:
   push:
     branches: [main]
     paths:
