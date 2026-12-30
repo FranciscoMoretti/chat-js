@@ -19,10 +19,11 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { part: chat, shard: "1/4" }
-          - { part: chat, shard: "2/4" }
-          - { part: chat, shard: "3/4" }
-          - { part: core, shard: "4/4" }
+          - { part: chat, shard: "1/5" }
+          - { part: chat, shard: "2/5" }
+          - { part: chat, shard: "3/5" }
+          - { part: chat, shard: "4/5" }
+          - { part: core, shard: "5/5" }
     name: PR feedback (${{ matrix.job.part }} ${{ matrix.job.shard }})
     runs-on: ubuntu-24.04-arm
     # Bound this early signal independently of the full Required workflow.
