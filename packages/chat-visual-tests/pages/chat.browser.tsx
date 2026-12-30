@@ -1144,6 +1144,9 @@ test.each(Array.from({length:12}, (_,i)=>i))("completed native activity shows ti
   await activity.click();
   record("closed");
   await expect.element(activity).toHaveAttribute("aria-expanded", "false");
+  // Clicking the offscreen summary to collapse it scrolls the transcript up.
+  // Return to the end from the focused button before capturing the variants.
+  await userEvent.keyboard("{End}");
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   record("settled");
   sizes.disconnect();
