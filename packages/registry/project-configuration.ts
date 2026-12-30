@@ -24,6 +24,19 @@ type App = NonNullable<InstallationSelection["app"]>;
 type Backend = ReturnType<typeof resolveInfrastructure>["backend"];
 
 // Explicit flag values are validated as supplied. Only omitted choices get defaults.
+/** The Chat integration owns the account protocol used by a separate worker. */
+export const agentConnection = (
+  app: App | undefined,
+  existing: boolean
+): App => {
+  if (app && app.kind !== "chat") {
+    throw new Error(
+      "Connecting an existing Chat worker requires the Chat application."
+    );
+  }
+  return existing ? { kind: "chat", connectAgent: true } : { kind: "chat" };
+};
+
 export const applicationForTarget = (
   kind: ApplicationId,
   hosting?: ProjectHosting,

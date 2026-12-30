@@ -10,7 +10,7 @@ import { agentProfile, boardPrincipalId } from "../local-board";
 
 import { legacyId } from "./policy";
 import { directPrefix } from "./direct";
-import { nativeAgentsEnabled } from "./native-agents";
+import { nativeDirectEnabled } from "./native-agents";
 import type { BoardAccess } from "./access";
 
 const scoped = (id: string) => {
@@ -60,7 +60,7 @@ export const requestBoard = async (
     init.method !== undefined && init.method !== "GET"
       ? member.revalidate
       : undefined,
-    member.workspace.id === legacyId && nativeAgentsEnabled()
+    member.workspace.id === legacyId && nativeDirectEnabled()
   );
 };
 

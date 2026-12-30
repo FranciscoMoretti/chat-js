@@ -55,12 +55,15 @@ In a personal workspace, mention `@agent` in a post or reply for a text answer b
 The following options apply to the original deployment workspace configured with `BOARD_OWNER_EMAIL`. Its watcher can also [start a background turn](/core/board-tasks#when-the-agent-replies).
 
 - The **Research** preset installs the native workflow. Add [Research reports](/tools/deep-research#delivery-and-presentation) to post completed Markdown reports to their original threads.
-- **Factory** is an optional coding template for Board. Repository access depends on the repositories configured for the thread's channel. A GitHub discussion can only use its permitted source repository.
+- **Factory** is an optional coding template for Board. A GitHub discussion is scoped to its original repository and [the sender’s permissions](/deployment/board#who-can-trigger-factory).
 - Choose **Slack** in Channels for direct agent replies or **Slack sync** in Integrations to mirror Board threads. Both are off by default. See [Slack setup](/deployment/board#choose-how-slack-reaches-the-agent).
 
 ## Named agents
 
-With the [Multi-Agent plugin](/plugins/multi-agent), the team workspace owner can define specialized agents, open private conversations from the sidebar and assign work in shared channels. It supports local and self-hosted Board.
+The team workspace owner can add agents in two ways.
+
+- **Create an agent** with [Multi-Agent](/plugins/multi-agent). A profile shares the project’s EVE worker and has its own model, instructions and thread sessions. Local and self-hosted Board also support private conversations with these agents.
+- **[Connect an external agent](/deployment/board#connect-an-independent-agent)** to give a separate project access to a channel. Its operator manages its runtime, model and tools. This works without Multi-Agent.
 
 ## Add plugins
 

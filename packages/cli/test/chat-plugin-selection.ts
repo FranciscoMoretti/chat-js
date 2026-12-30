@@ -426,7 +426,7 @@ import { installedChat } from "./chatjs/generated/installed-chat";
 import { chat } from "./integrations/chat/server";
 import { installedSessionProfiles } from "./chatjs/generated/installed-session-profiles";
 import { installedCleanupTasks } from "./chatjs/generated/installed-cleanup";
-import { findSessionProfile } from "./lib/eve/session-profile";
+import { findSessionProfile } from "./agent/lib/chat/session-profile";
 import { requireAccountSession } from "./lib/eve/session-identity";
 assert.equal(installedSessionProfiles.length, ${selection === "guest-chat" ? 1 : 0});
 assert.equal(installedCleanupTasks.length, ${selection === "guest-chat" ? 1 : 0});

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { getEveEnv } from "./connection-env";
 import { getEveDeploymentHeaders } from "./deployment-headers";
+import { workerOrigin } from "./worker-host";
 import { workerApi } from "./worker-endpoint";
 
 const MINIMUM_WORKFLOW_ID_LENGTH = 1;
@@ -12,7 +13,10 @@ const eveHealth = z.object({
 });
 
 export const checkWorker = async (signal: AbortSignal): Promise<void> => {
-  const url = new URL(`${workerApi}/health`, getEveEnv().EVE_INTERNAL_ORIGIN);
+  const url = new URL(
+    `${workerApi}/health`,
+    workerOrigin(getEveEnv().EVE_INTERNAL_ORIGIN)
+  );
   const response = await fetch(url, {
     cache: "no-store",
     headers: getEveDeploymentHeaders(url),

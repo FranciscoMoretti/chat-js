@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { assertEveFilesOwned } from "../db/eve-files";
-import { fetchEveChannelFile } from "./channel-files";
+import { fetchEveChannelFile } from "../../agent/lib/chat/channel-files";
 
 const mocks = vi.hoisted(() => ({
   download: vi.fn(),

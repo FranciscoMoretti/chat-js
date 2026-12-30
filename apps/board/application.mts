@@ -118,6 +118,7 @@ export const application = defineApplication((z) => ({
   ],
   packages: [
     "@agent-browser/eve",
+    "@eve/board",
     "@ai-sdk/gateway",
     "@chat-adapter/github",
     "@chat-adapter/slack",
@@ -216,13 +217,11 @@ export const application = defineApplication((z) => ({
         "lib/launcher.ts",
         "lib/onboard.ts",
         "lib/github.ts",
+        "lib/board/github-access.ts",
         "lib/board/services.ts",
         gateway,
         "agent/sandbox.ts",
-        "agent/lib/git",
-        "agent/lib/credentials.ts",
-        "agent/lib/tokens.ts",
-        "agent/lib/policy.ts",
+        "agent/lib/repository",
         "agent/hooks/credentials.ts",
         "agent/tools/setup_steps.ts",
         "agent/tools/github_issue.ts",
@@ -233,7 +232,7 @@ export const application = defineApplication((z) => ({
     },
     {
       id: "instructions/board-workflow",
-      files: ["agent/instructions/factory.ts", "agent/lib/instructions.ts"],
+      files: ["agent/instructions/factory.ts", "agent/lib/factory"],
       requires: "integration/board-repository",
       title: "Board workflow",
       description:

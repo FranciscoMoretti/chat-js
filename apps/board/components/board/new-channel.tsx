@@ -6,7 +6,11 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { BoardClient } from "../../lib/board/client/transport";
 
-const validChannel = /^[a-z0-9][a-z0-9_-]*(?:\/[a-z0-9][a-z0-9_-]*)*$/u;
+import {
+  validChannel,
+  channelNameLimit,
+} from "../../lib/workspace/channel-name";
+
 export const NewChannel = ({
   board,
   prefix,
@@ -79,7 +83,7 @@ export const NewChannel = ({
               setName(event.target.value);
             }}
             placeholder="release-notes"
-            maxLength={90}
+            maxLength={channelNameLimit}
           />
           <p className="text-muted-foreground text-sm break-all">
             #{channel} · Shared with all workspace members. Hiding a channel

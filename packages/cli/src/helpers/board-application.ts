@@ -58,6 +58,8 @@ const configureBoardApplication = async (
     scripts["board:build"] = "node scripts/run-board.mts --build";
     scripts.start = "node scripts/run-board.mts --production";
   }
+  scripts["board:connect"] =
+    "node --env-file-if-exists=.env.local scripts/board-connect.mts";
   scripts["board:seed"] = "node --env-file=.env.local scripts/seed-board.ts";
 
   const deployment = parseJsonObject(
@@ -181,20 +183,27 @@ const configureBoardDependencies = async (
   await writeJson(manifestPath, manifest);
 };
 
-const renderBoardSync = (selected: readonly string[]) => {
+const renderBoardSync = (
+  selected: readonly string[],
+  files: readonly string[]
+) => {
+  const repository = files.includes("lib/board/github-access.ts");
   const providers = applications.board.optional.flatMap((item) =>
     "syncProvider" in item && selected.includes(item.id)
       ? [item.syncProvider]
       : []
   );
+  const access = repository
+    ? 'export { verifyGitHubWriter } from "./github-access.ts";'
+    : "export const verifyGitHubWriter = async (_root: unknown, _sender: unknown) => false;";
   if (!providers.length) {
-    return "export const sync = {};\n";
+    return `${access}\nexport const sync = {};\n`;
   }
   const lines = [
     'import { isLocalBoardServer, selfHostedBoard } from "../local-board.ts";',
     ...providers.map((name) => `import { ${name}Sync } from "./${name}.ts";`),
   ];
-  if (selected.includes("integration/board-repository")) {
+  if (repository) {
     lines.push(
       "",
       providers.includes("slack")
@@ -204,6 +213,7 @@ const renderBoardSync = (selected: readonly string[]) => {
   }
   return [
     ...lines,
+    access,
     "",
     'const hostedMode = isLocalBoardServer() ? "preview" : "managed";',
     'const mode = selfHostedBoard ? "self-hosted" : hostedMode;',
@@ -222,11 +232,11 @@ const prepareBoardWorker = async (
   if (!recipe) {
     await configureBoardDependencies(cwd, selected);
   }
+  const files = boardModules(selected);
   await writeFile(
     path.join(cwd, "lib/board/sync.ts"),
-    renderBoardSync(selected)
+    renderBoardSync(selected, files)
   );
-  const files = boardModules(selected);
   if (!files.length) {
     return;
   }

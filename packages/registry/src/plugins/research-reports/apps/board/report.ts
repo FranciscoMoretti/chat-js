@@ -3,7 +3,7 @@ import {
   reportKey,
 } from "@/chatjs/plugins/research-reports/publication";
 import type { ReportCall } from "@/chatjs/plugins/research-reports/publication";
-import { authenticatedBoardThread } from "@/agent/lib/board";
+import { authenticatedBoardThread } from "@/agent/lib/board/session";
 
 type Session = Parameters<typeof authenticatedBoardThread>[0] & { id: string };
 export const reportDestination = (

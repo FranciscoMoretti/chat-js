@@ -1,9 +1,10 @@
-import { authenticatedBoardThread } from "../lib/board";
+import { defineDynamic } from "eve";
+import { authenticatedBoardThread } from "../lib/board/session";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { boardInternalOrigin, ownToken } from "../../lib/board/identity.ts";
 
-export default defineTool({
+const setupSteps = defineTool({
   description:
     "The factory's setup, checked now. `steps`: setup sections for the selected hosting and integrations and its tasks, done or not, with the exact commands and links. `repos`: how many are onboarded, and how many more the GitHub app is on (`waiting`). With `repo`, `asked` says where that repo shows when it's onboarded already, or whether the GitHub app is on it (`app`: true, false, or null when that couldn't be told), which your own GitHub access can't tell. A mapping or installation here does not verify that the current thread has a working credential or permission for a write. Use it whenever someone asks about setting the factory up, and quote its commands as they are.",
   inputSchema: z.object({
@@ -39,3 +40,7 @@ export default defineTool({
     return response.ok ? body : `The setup checks answered ${response.status}.`;
   },
 });
+
+export default defineDynamic((ctx) =>
+  authenticatedBoardThread(ctx.session) === undefined ? null : setupSteps
+);

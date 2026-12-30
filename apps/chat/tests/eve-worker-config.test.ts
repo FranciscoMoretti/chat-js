@@ -1,7 +1,7 @@
 import { afterAll, expect, test, vi } from "vitest";
 import { agentConfig } from "@/lib/agent-config";
-import { resolveAccountedEveModel } from "@/lib/eve/session-model";
-import { findSessionProfile } from "@/lib/eve/session-profile";
+import { resolveAccountedEveModel } from "@/agent/lib/chat/session-model";
+import { findSessionProfile } from "@/agent/lib/chat/session-profile";
 
 vi.hoisted(() => {
   vi.stubEnv("DATABASE_URL", "");

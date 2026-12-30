@@ -30,6 +30,7 @@ const gateway = model({
     }
   },
   intercept: scenario.intercept,
+  script: scenario.script,
 });
 try {
   await withBoard(

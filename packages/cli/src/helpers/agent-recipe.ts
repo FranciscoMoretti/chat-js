@@ -1,4 +1,5 @@
 import { eveSourceSchema, validateEveSources } from "./eve-integrations";
+import { portableReceipt } from "./portable-agent";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -70,6 +71,7 @@ const recipeSchema = z.strictObject({
   capabilities: z.array(resolvedItemSchema),
   native: z.array(nativeFileSchema),
   eve: eveSourceSchema.optional(),
+  portable: portableReceipt.optional(),
   artifacts: z.array(fileSchema).optional(),
 });
 export type AgentRecipe = z.infer<typeof recipeSchema>;
@@ -138,7 +140,10 @@ export const parseAgentRecipe = (value: unknown): AgentRecipe => {
 /** Only fresh generation writes a recipe. Developer edits and secrets are never exported. */
 export const writeAgentRecipe = async (
   cwd: string,
-  input: Pick<AgentRecipe, "selection" | "appearance" | "capabilities" | "eve">
+  input: Pick<
+    AgentRecipe,
+    "selection" | "appearance" | "capabilities" | "eve" | "portable"
+  >
 ): Promise<void> => {
   const id = input.selection.app?.kind ?? "chat";
   const files = applications[id].web

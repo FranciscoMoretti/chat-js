@@ -25,7 +25,7 @@ test("Chat and standalone starters target the registry EVE version, Board meets 
   ];
   expect(new Set(versions).size).toBe(1);
   expect(boardPackage.dependencies.eve).toBe("1.28.0");
-  expect(boardPackage.devDependencies["@eve/board"]).toBe("0.7.0");
+  expect(boardPackage.dependencies["@eve/board"]).toBe("0.7.0");
 });
 
 test.each(applicationIds)(
@@ -205,7 +205,7 @@ test("only a Board repository sandbox overrides the selected bash entry", () => 
   expect(project.capabilities.native).toEqual(["tool/glob"]);
 });
 
-test("Multi-Agent is a Board plugin that includes the native EVE adapter", () => {
+test("Multi-Agent contributes routing to the starter’s single EVE Board mount", () => {
   const selection = installationSelectionSchema.parse({
     app: { kind: "board" },
     plugins: ["multi-agent"],
@@ -214,7 +214,10 @@ test("Multi-Agent is a Board plugin that includes the native EVE adapter", () =>
   const plugin = pluginItemFor(applications.board, "multi-agent");
   expect(plan.selection.plugins).toContain("multi-agent");
   expect(plan.capabilities.native).toEqual([]);
-  expect(plugin?.meta.chatjs.files).toContain("agent/extensions/board.ts");
-  expect(plugin?.dependencies).toContain("@eve/board@0.7.0");
+  expect(plugin?.meta.chatjs.files).toContain(
+    "chatjs/plugins/multi-agent/board/agent-runtime.ts"
+  );
+  expect(plugin?.meta.chatjs.files).not.toContain("agent/extensions/board.ts");
+  expect(plugin?.dependencies).not.toContain("@eve/board@0.7.0");
   expect(pluginItemFor(applications.chat, "multi-agent")).toBeUndefined();
 });

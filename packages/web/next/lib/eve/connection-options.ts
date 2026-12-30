@@ -1,3 +1,4 @@
+import { connectAgent, workerOrigin } from "./worker-host";
 import { getEveEnv } from "./connection-env";
 import { getEveDeploymentHeaders } from "./deployment-headers";
 
@@ -16,14 +17,19 @@ export const getEveConnectionOptions = (
   baseUrl: string;
   redirect: "error";
 } => {
-  const url = URL.parse(host);
+  // Scoped browser sessions may supply the web deployment as a local hint.
+  // A separate worker must always receive requests at its configured origin.
+  const baseUrl = workerOrigin(
+    connectAgent ? getEveEnv().EVE_INTERNAL_ORIGIN : host
+  );
+  const url = URL.parse(baseUrl);
   return {
     auth: { bearer: getEveEnv().EVE_GATEWAY_SECRET },
     headers: {
       "x-chatjs-owner": ownerId,
       ...(url === null ? {} : getEveDeploymentHeaders(url)),
     },
-    baseUrl: host,
+    baseUrl,
     redirect: "error",
   };
 };

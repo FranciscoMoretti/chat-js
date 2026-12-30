@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
+import { BoardQueryProvider } from "@/providers/board-query-provider";
 import { BoardPlugins } from "@/providers/board-plugins";
 import { Board } from "@/components/board/board";
 import { useAccountControl } from "@/components/sidebar-user-nav";
@@ -30,7 +31,9 @@ const SignedInBoard = (props: InstalledBoardProps) => {
 export const InstalledBoard = (props: InstalledBoardProps) => (
   <SessionProvider>
     <BoardPlugins>
-      <SignedInBoard {...props} />
+      <BoardQueryProvider>
+        <SignedInBoard {...props} />
+      </BoardQueryProvider>
     </BoardPlugins>
   </SessionProvider>
 );

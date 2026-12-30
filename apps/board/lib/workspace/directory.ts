@@ -1,4 +1,4 @@
-import { nativeAgentsEnabled } from "./native-agents";
+import { nativeAgentsEnabled, nativeDirectEnabled } from "./native-agents";
 import { listAgentDirectory } from "./agent-profiles";
 import { agentProfileHandle } from "./agent-profile";
 import { directChannel } from "./direct";
@@ -66,7 +66,7 @@ export const workspaceDirectory = async (
     ({ id }) => id === member.user.id
   )?.profile;
   const direct =
-    nativeAgentsEnabled() &&
+    nativeDirectEnabled() &&
     member.workspace.id === legacyId &&
     humanProfile !== undefined;
   const ownerId = admitted.find(({ email }) => emailKey(email) === owner)?.id;

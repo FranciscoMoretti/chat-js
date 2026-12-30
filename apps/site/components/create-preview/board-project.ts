@@ -25,7 +25,6 @@ export default {
     {
       name: boardAgentsPreviewScene,
       title: "Agents",
-      plugin: "multi-agent",
     },
   ],
   desktopFrame: true,

@@ -7,7 +7,7 @@ Paths start at the root of your generated project. **Identify the reader before 
 
 ## Project identity
 
-The CLI reads `chatjs.app` in `package.json` before resolving installed plugins. Chat uses `"chat"`, Board uses `"board"` and an agent-only project uses `"none"`. Board also records its backend in `chatjs.backend`.
+The CLI reads `chatjs.app` in `package.json` before resolving installed plugins. Chat uses `"chat"`, Board uses `"board"` and an agent-only project uses `"none"`. Board also records its backend in `chatjs.backend`. Chat sets `chatjs.connectAgent` to `true` when [using a separately running worker](/deployment#connect-a-running-worker). The web build and server read this setting. Keep the worker origin and credentials in the server environment.
 
 ```json
 { "chatjs": { "app": "board", "backend": "postgres" } }
@@ -41,6 +41,8 @@ All starters use the project root as the worker directory. The exact files prese
 | `agent/tools/*.ts` | Native tools, workflows or dynamic definitions. Chat's `installed.ts` loads eligible tools for the session. |
 | `agent/skills/<name>/SKILL.md` | Instructions for a skill the agent can load on demand. |
 | `agent/sandbox.ts` | The selected sandbox definition when installed. |
+
+EVE discovers the entries above. They import ordinary helpers from `agent/lib/`. Chat keeps account sessions and web model selection in `agent/lib/chat/`. Board keeps thread authorization and delivery in `agent/lib/board/`. Repository access and Factory instructions install separately under `agent/lib/repository/` and `agent/lib/factory/`. When moving a helper, update its imports and check whether a plugin uses its [public API](/reference/application-apis).
 
 Run `bun run eve info --json` from the project root after moving native entries. Verify the discovered worker, tools and channels. See [Agent overview](/core/agent#choose-where-to-add-a-capability) for connections, extensions, memory and instrumentation.
 

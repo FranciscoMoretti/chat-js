@@ -814,6 +814,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/agent/instrumentation/guest-retention.ts",
       },
       {
+        path: "src/plugins/guest-chat/src/adapters/app/api/eve-guest/[...path]/route.ts",
+        type: "registry:file",
+        target: "~/app/api/eve-guest/[...path]/route.ts",
+      },
+      {
         path: "src/plugins/guest-chat/src/adapters/app/api/eve-guest/route.ts",
         type: "registry:file",
         target: "~/app/api/eve-guest/route.ts",
@@ -888,6 +893,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         type: "registry:file",
         target: "~/chatjs/plugins/guest-chat/routes/create-session.ts",
       },
+      {
+        path: "src/plugins/guest-chat/src/routes/relay-session.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/guest-chat/routes/relay-session.ts",
+      },
     ],
     meta: {
       preview: "guest",
@@ -900,6 +910,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         files: [
           "chatjs/plugins/guest-chat/README.md",
           "agent/instrumentation/guest-retention.ts",
+          "app/api/eve-guest/[...path]/route.ts",
           "app/api/eve-guest/route.ts",
           "chatjs/plugins/guest-chat/auth/session-profile.ts",
           "chatjs/plugins/guest-chat/auth/signed-out.tsx",
@@ -915,6 +926,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/guest-chat/guest-scheduler.ts",
           "chatjs/plugins/guest-chat/instrumentation.ts",
           "chatjs/plugins/guest-chat/routes/create-session.ts",
+          "chatjs/plugins/guest-chat/routes/relay-session.ts",
         ],
         databaseSchemas: ["chatjs/plugins/guest-chat/database/tables.ts"],
         sessionAuthenticator: "chatjs-disposable-guest",
@@ -1550,7 +1562,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
     title: "Multi-Agent",
     description:
       "Create named agents with their own models, instructions and Board task claims.",
-    dependencies: ["@eve/board@0.7.0", "lucide-react", "sonner", "zod"],
+    dependencies: ["lucide-react", "sonner", "zod"],
     registryDependencies: [
       "button",
       "command",
@@ -1560,11 +1572,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
       "sidebar",
     ],
     files: [
-      {
-        path: "src/plugins/multi-agent/src/adapters/agent/extensions/board.ts",
-        type: "registry:file",
-        target: "~/agent/extensions/board.ts",
-      },
       {
         path: "src/plugins/multi-agent/src/board.slots.tsx",
         type: "registry:file",
@@ -1584,7 +1591,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         kind: "plugin",
         requiresApp: "board",
         files: [
-          "agent/extensions/board.ts",
           "chatjs/plugins/multi-agent/board.slots.tsx",
           "chatjs/plugins/multi-agent/board/agent-runtime.ts",
         ],

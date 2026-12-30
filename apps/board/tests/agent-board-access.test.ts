@@ -1,12 +1,12 @@
 import {
   authenticatedBoardThread,
   deliveryThread,
-  privateDestination,
+  boardSession,
   wakeContext,
-} from "../agent/lib/board";
+} from "../agent/lib/board/session";
 import { expect, test } from "bun:test";
 import { board } from "@vercel/board";
-import { runVb } from "../agent/lib/vb-tool";
+import { runVb } from "../agent/lib/board/vb-tool";
 
 const files = () => {
   throw new Error("Unexpected sandbox access");
@@ -47,12 +47,16 @@ test("private replies bind the original workspace and account without legacy too
   const session = { auth: { current: identity, initiator: identity } };
   expect(deliveryThread(session)).toBe("12");
   expect(authenticatedBoardThread(session)).toBeUndefined();
-  expect(privateDestination(session)).toEqual({
-    workspace,
-    userId: "owner",
-    membershipId: "first",
+  expect(boardSession(session)).toEqual({
+    kind: "workspace",
+    thread: "12",
+    destination: {
+      workspace,
+      userId: "owner",
+      membershipId: "first",
+    },
   });
-  expect(() => privateDestination({ ...session, parent: {} })).toThrow();
+  expect(boardSession({ ...session, parent: {} })?.kind).toBe("invalid");
   for (const change of [
     { boardWorkspace: crypto.randomUUID() },
     { boardUser: "another" },
@@ -63,8 +67,8 @@ test("private replies bind the original workspace and account without legacy too
       ...identity,
       attributes: { ...identity.attributes, ...change },
     };
-    expect(() =>
-      privateDestination({ auth: { current, initiator: identity } })
-    ).toThrow();
+    expect(boardSession({ auth: { current, initiator: identity } })?.kind).toBe(
+      "invalid"
+    );
   }
 });

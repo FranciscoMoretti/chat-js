@@ -42,6 +42,40 @@ export const reserveDemoUsage = async (
     { key: `day:${userId}`, period: "day", quantity: 1, max: 25 },
     { key: "daily-cents", period: "day", quantity: cents, max: limit },
   ];
+  await reserveUsage(sql, budgets);
+};
+
+// External principals have no user row. Use the shared atomic budget table,
+// with separate keys so a participant cannot exhaust a member's allowance.
+export const allowParticipantWrite = async (sql: Sql, principal: string) => {
+  const rows = await sql`
+    INSERT INTO "BoardAgentBudget" AS b ("key","window","used")
+    VALUES (${`participant:write:${principal}`},date_trunc('minute',statement_timestamp()),1)
+    ON CONFLICT ("key") DO UPDATE SET
+      "window"=greatest(b."window",excluded."window"),
+      used=CASE WHEN b."window"<excluded."window" THEN 1 ELSE b.used+1 END
+    WHERE b."window"<excluded."window" OR b.used<${writesPerMinute}
+    RETURNING 1`;
+  return rows.length === 1;
+};
+
+export const reserveParticipantUsage = async (sql: Sql, actor: string) => {
+  await reserveUsage(sql, [
+    {
+      key: `participant:minute:${actor}`,
+      period: "minute",
+      quantity: 1,
+      max: 3,
+    },
+    { key: `participant:day:${actor}`, period: "day", quantity: 1, max: 25 },
+    { key: "participant:total", period: "day", quantity: 1, max: 100 },
+  ]);
+};
+
+const reserveUsage = async (
+  sql: Sql,
+  budgets: { key: string; period: string; quantity: number; max: number }[]
+) => {
   await sql.begin(async (tx) => {
     for (const { key, period, quantity, max } of budgets) {
       // eslint-disable-next-line no-await-in-loop -- Lock in a consistent order within the transaction.
@@ -54,7 +88,7 @@ export const reserveDemoUsage = async (
         WHERE b."window"<excluded."window" OR b.used+excluded.used<=${max}
         RETURNING 1`;
       if (!rows.length) {
-        throw new Error("Board demo usage limit reached.");
+        throw new Error("Board usage limit reached.");
       }
     }
   });

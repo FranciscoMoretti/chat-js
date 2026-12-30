@@ -4,7 +4,7 @@ import {
   publishBoardReport,
   reportDestination,
 } from "./plugins/research-reports/apps/board/report";
-import { publishBoardText } from "../../../apps/board/agent/lib/publish-text";
+import { publishBoardText } from "../../../apps/board/agent/lib/board/publish-text";
 import { resolveProject } from "../project-plan";
 import { pluginItems } from "./plugins/catalog";
 import research from "./tools/deep-research/item";
