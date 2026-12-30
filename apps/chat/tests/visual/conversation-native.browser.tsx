@@ -105,11 +105,15 @@ test.each(Array.from({length:20}, (_,index)=>index))("native transcript follows 
       .element(page.getByRole("button", { name: "Scroll to end" }))
       .toBeEnabled();
     let scrollEnded = false;
-    viewport.addEventListener("scrollend", () => { if (atEnd()) scrollEnded=true; });
+    const onScrollEnd = () => {
+      scrollEnded = atEnd();
+    };
+    viewport.addEventListener("scrollend", onScrollEnd);
     await act(async () => {
       await page.getByRole("button", { name: "Scroll to end" }).click();
     });
-    await expect.poll(atEnd).toBe(true);
+    await expect.poll(() => scrollEnded && atEnd()).toBe(true);
+    viewport.removeEventListener("scrollend", onScrollEnd);
     console.log("END OBSERVATION", sample, scrollEnded, viewport.scrollTop, viewport.scrollHeight - viewport.clientHeight);
     act(() => {
       viewport.dispatchEvent(
