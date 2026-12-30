@@ -40,8 +40,8 @@ jobs:
             --filter @chat-js/registry --filter @chat-js/registry-validation
       - name: Check branch against parent
         run: |
-          if [[ "$SLICE" == 1 ]]; then
+          if [[ "$SLICE" == 2 ]]; then
             bun scripts/pr-feedback.ts "$(git rev-parse HEAD^1)"
           else
-            bun run --cwd apps/chat test:unit --shard=2/2
+            bun run --cwd apps/chat test:unit --shard=1/2
           fi

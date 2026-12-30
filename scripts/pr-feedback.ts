@@ -137,7 +137,7 @@ await Promise.all([
       "--cwd",
       "apps/chat",
       "test:unit",
-      "--shard=1/2",
+      "--shard=2/2",
       ...(fullChat ? [] : ["--changed", base])
     ),
 ]);
