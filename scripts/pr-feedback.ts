@@ -64,7 +64,8 @@ const formatted = present.filter((file) =>
 );
 
 const part = process.argv.at(3);
-const checkChat = async (shard?: "1/2" | "2/2") => {
+const shard = process.argv.at(4);
+const checkChat = async () => {
   if (chat) {
     await run(
       "bun",
@@ -78,7 +79,7 @@ const checkChat = async (shard?: "1/2" | "2/2") => {
   }
 };
 
-// The lighter Chat shard shares the core job. Local checks still run the
+// One Chat shard shares the core job. Local checks still run the
 // whole selection in one process.
 const checkCore = async () => {
   await Promise.all([
@@ -125,14 +126,14 @@ const checkCore = async () => {
       "./scripts/pr-feedback-scope.test.ts",
       "./scripts/playwright-task-graph.test.ts"
     ),
-    checkChat(part === "--core" ? "2/2" : undefined),
+    checkChat(),
   ]);
 };
 
 if (part === "--scope") {
   console.log(`chat=${chat}`);
 } else if (part === "--chat") {
-  await checkChat("1/2");
+  await checkChat();
 } else {
   await checkCore();
 }

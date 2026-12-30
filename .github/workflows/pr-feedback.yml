@@ -18,12 +18,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [core, chat]
-    name: PR feedback (${{ matrix.part }})
+        job:
+          - { part: chat, shard: "1/3" }
+          - { part: chat, shard: "2/3" }
+          - { part: core, shard: "3/3" }
+    name: PR feedback (${{ matrix.job.part }} ${{ matrix.job.shard }})
     runs-on: ubuntu-24.04-arm
     env:
       BASE: ${{ github.event.pull_request.base.sha }}
-      PART: ${{ matrix.part }}
+      PART: ${{ matrix.job.part }}
+      SHARD: ${{ matrix.job.shard }}
       NO_COLOR: "1"
       TURBO_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
@@ -37,13 +41,13 @@ jobs:
         with:
           bun-version: 1.5.0
           no-cache: true
-      - name: Select both Chat shards from the same diff
+      - name: Select all Chat shards from the same diff
         id: scope
         run: |
           test "$(git rev-parse HEAD^1)" = "$BASE"
           bun scripts/pr-feedback.ts "$BASE" --scope >> "$GITHUB_OUTPUT"
       - name: Install without lifecycle scripts
-        if: matrix.part == 'core' || steps.scope.outputs.chat != 'false'
+        if: matrix.job.part == 'core' || steps.scope.outputs.chat != 'false'
         run: |
           node24=("$RUNNER_TOOL_CACHE"/node/24.*/arm64/bin)
           "${node24[0]}/node" --version
@@ -53,10 +57,10 @@ jobs:
             --filter @chatjs/site --filter @chat-js/thread --filter chat-js \
             --filter @chat-js/registry --filter @chat-js/registry-validation
       - name: Check the proposed merge
-        if: matrix.part == 'core' || steps.scope.outputs.chat != 'false'
+        if: matrix.job.part == 'core' || steps.scope.outputs.chat != 'false'
         env:
           # Skip similarity analysis for removed and added files.
           GIT_CONFIG_COUNT: "1"
           GIT_CONFIG_KEY_0: diff.renames
           GIT_CONFIG_VALUE_0: "false"
-        run: bun scripts/pr-feedback.ts "$BASE" "--$PART"
+        run: bun scripts/pr-feedback.ts "$BASE" "--$PART" "$SHARD"
