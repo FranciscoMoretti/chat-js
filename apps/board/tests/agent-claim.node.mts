@@ -21,7 +21,7 @@ await test("only the new agent session can complete a reclaimed task", async (co
   const run = async (holder: string, action: string, ...args: string[]) =>
     await runVb(
       agentBoard(client),
-      ["tasks", action, task.id, ...args],
+      ["--json", "tasks", action, task.id, ...args],
       files,
       holder
     );
@@ -34,14 +34,14 @@ await test("only the new agent session can complete a reclaimed task", async (co
   context.mock.timers.setTime(start + 299_999);
   const early = await run("next", "claim");
   assert.equal(early.ok, false);
-  assert.match(early.text, /Someone holds it/u);
+  assert.match(early.text, /"reason":\s*"task_claimed"/u);
 
   context.mock.timers.setTime(start + 300_000);
   const replacement = await run("next", "claim");
   assert.equal(replacement.ok, true, replacement.text);
   const stale = await run("first", "complete", "stale");
   assert.equal(stale.ok, false);
-  assert.match(stale.text, /Lost the claim/u);
+  assert.match(stale.text, /"reason":\s*"claim_lost"/u);
   const completed = await run("next", "complete", "recovered");
   assert.equal(completed.ok, true, completed.text);
   const { message } = await client.thread(task.id);
