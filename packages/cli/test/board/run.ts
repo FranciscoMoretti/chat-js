@@ -41,9 +41,9 @@ try {
       }
       const browser = await chromium.launch();
       const db = postgres(databaseUrl);
+      const failures: string[] = [];
+      const navigationErrors: string[] = [];
       try {
-        const failures: string[] = [];
-        const navigationErrors: string[] = [];
         // Playwright's request client under Bun can stall after receiving
         // gzip response headers. Check the same payloads without compression.
         const pageOptions = {
@@ -65,6 +65,9 @@ try {
             }
           });
           tab.on("requestfailed", (request) => {
+            if (request.failure()?.errorText !== "net::ERR_ABORTED") {
+              console.log("BOARD-NET", request.method(), new URL(request.url()).pathname, request.failure()?.errorText);
+            }
             if (["document", "script"].includes(request.resourceType())) {
               navigationErrors.push(
                 `${request.failure()?.errorText} ${request.url()}`
@@ -72,6 +75,10 @@ try {
             }
           });
           tab.on("response", (response) => {
+            const path = new URL(response.url()).pathname;
+            if (path.includes("/tasks/") && response.request().method() === "POST") {
+              console.log("BOARD-TASK", path, response.status(), response.request().postDataJSON()?.result !== undefined);
+            }
             if (response.status() >= 500) {
               failures.push(`${response.status()} ${response.url()}`);
             }
@@ -171,13 +178,7 @@ try {
           await page.screenshot({ path: `${captures}/live-reply.png` });
         }
         console.log("Member replies reached the owner in real time");
-        try {
-          await exerciseBoard(page);
-        } catch (error) {
-          console.error("Installed Board browser errors:", failures);
-          console.error("Installed Board navigation errors:", navigationErrors);
-          throw error;
-        }
+        await exerciseBoard(page);
         console.log("parity complete");
         await verifyTasks(page, member);
         console.log(
@@ -276,6 +277,8 @@ try {
         }
         expect(failures).toEqual([]);
       } catch (error) {
+        console.error("Installed Board browser errors:", failures);
+        console.error("Installed Board navigation errors:", navigationErrors);
         const output = process.env.BOARD_CAPTURE_DIR;
         if (output !== undefined && output !== "") {
           await Promise.allSettled(
