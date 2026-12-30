@@ -299,6 +299,12 @@ test("Image Gallery opens a sample Library and returns to the previous scene", a
   await expect(
     scenes.getByRole("tab", { name: "New chat", exact: true })
   ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    preview.getByRole("heading", {
+      name: "How can I help you today?",
+      exact: true,
+    })
+  ).toBeVisible();
   await expect(draft).toBeVisible();
   await uiVerify.snapshot("New chat after leaving the Library through Board");
 });
