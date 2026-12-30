@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { usePreviewControls } from "./preview-controls";
 import { Monitor, Smartphone, ChevronDown, ChevronUp } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useIsMobile } from "../../../chat/hooks/use-mobile";
 import { Preview } from "@/vendor/shadcn-create/components/preview";
 import { HistoryButtons } from "@/vendor/shadcn-create/components/history-buttons";
@@ -138,6 +139,9 @@ const PreviewToolbar = ({
 
 export const CreateSurface = () => {
   const [params, setParams] = useDesignSystemSearchParams();
+  // Optimistic plugin updates can replay the previous scene and dismiss an
+  // open example. Only navigate the preview when the URL changes.
+  const selectedScene = useSearchParams().get("item");
   const { resolution, ui, activeSelection } = useInstallation();
   const { folded, setFolded, guest, setGuest, guestEnabled, supported } =
     usePreviewControls();
@@ -185,7 +189,7 @@ export const CreateSurface = () => {
     activeSelection?.targets?.includes("electron") === true;
   const items = visibleScenes(preview, resolution?.selection.plugins ?? []);
   const item =
-    items.find(({ name }) => name === params.item) ?? preview.scenes[0];
+    items.find(({ name }) => name === selectedScene) ?? preview.scenes[0];
   return (
     <Tabs
       render={<main {...stage} />}

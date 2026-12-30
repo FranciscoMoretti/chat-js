@@ -1979,11 +1979,16 @@ test("Board shows a local notification example only on request", async ({
   await expect(sample).toBeVisible();
   await uiVerify.snapshot("Board sample notification");
   await page.getByRole("tab", { name: "Tasks", exact: true }).click();
+  const tasks = preview.getByRole("heading", { name: "Tasks", exact: true });
+  await expect(tasks).toBeVisible();
   await expect(sample).toHaveCount(0);
   await notifications.uncheck();
   await notifications.check();
   await expect(sample).toHaveCount(0);
   await showExample(page, "Device notifications");
+  await expect(sample).toBeVisible();
+  await expect(tasks).toBeVisible();
+  await uiVerify.snapshot("Board sample notification over Tasks");
   await sample.getByText("Thread reply").click();
   await expect(sample).toHaveCount(0);
   await expect(
