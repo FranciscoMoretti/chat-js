@@ -15,7 +15,12 @@ concurrency:
 
 jobs:
   board:
-    name: Installed Board
+    name: Installed Board (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep scheduled and manual runs together for the shared screenshot archive.
+        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["worker","agents","workspace"]' || '["all"]') }}
     runs-on: ubuntu-22.04
     timeout-minutes: 35
     steps:
@@ -38,13 +43,16 @@ jobs:
       - name: Install additional browsers
         if: github.event_name != 'pull_request'
         run: bunx playwright install --with-deps firefox webkit
+      - name: Generate the Board host
+        run: bun run --cwd apps/board host:sync
       - name: Board backup, upgrade and restore
-        run: |
-          bun run --cwd apps/board host:sync
-          bun packages/cli/test/board/operations.ts
+        if: matrix.suite == 'worker' || matrix.suite == 'all'
+        run: bun packages/cli/test/board/operations.ts
       - name: Local Board and EVE worker
+        if: matrix.suite == 'worker' || matrix.suite == 'all'
         run: bun packages/cli/test/board/run.ts
       - name: Native multi-agent Board
+        if: matrix.suite == 'agents' || matrix.suite == 'all'
         env:
           BOARD_CAPTURE_DIR: ${{ runner.temp }}/board-captures
         run: |
@@ -54,13 +62,16 @@ jobs:
         if: github.event_name != 'pull_request'
         run: bun packages/cli/test/board/native-agents.ts --postgres --install-existing
       - name: Private workspaces, invitations and EVE
+        if: matrix.suite == 'workspace' || matrix.suite == 'all'
         run: bun packages/cli/test/board/private.ts
       - name: Private workspaces on Postgres
         if: github.event_name != 'pull_request'
         run: bun packages/cli/test/board/private.ts --postgres
       - name: Board research reports
+        if: matrix.suite == 'workspace' || matrix.suite == 'all'
         run: bun packages/cli/test/board/research.ts
       - name: Board desktop
+        if: matrix.suite == 'workspace' || matrix.suite == 'all'
         run: xvfb-run -a bun packages/cli/test/board/desktop.ts
       - name: Self-hosted Postgres Board
         if: github.event_name != 'pull_request'
