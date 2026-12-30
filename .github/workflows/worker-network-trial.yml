@@ -1,4 +1,4 @@
-name: Agent network trial
+name: Desktop notification trial
 on:
   push:
     branches: [codex/board-worker-network-trial]
@@ -12,8 +12,8 @@ jobs:
       matrix:
         image: [ubuntu-22.04]
         trial: [1, 2, 3]
-        network: [standard, isolated]
-    name: Board agents (${{ matrix.network }}, ${{ matrix.trial }})
+        mode: [immediate, hydrated]
+    name: Board desktop (${{ matrix.mode }}, ${{ matrix.trial }})
     runs-on: ${{ matrix.image }}
     timeout-minutes: 35
     steps:
@@ -42,18 +42,7 @@ jobs:
           bunx playwright install --only-shell chromium
       - name: Prepare the Board host
         run: bun run --cwd apps/board host:sync
-      - name: Measure installed Board agents and address changes
+      - name: Exercise the notification control in packaged Electron
         env:
-          NETWORK: ${{ matrix.network }}
-          BOARD_CAPTURE_DIR: ${{ runner.temp }}/board-captures
-        run: |
-          set -euo pipefail
-          mkdir -p "$BOARD_CAPTURE_DIR"
-          stdbuf -oL ip monitor address >"$RUNNER_TEMP/network-events" &
-          monitor=$!
-          trap 'kill "$monitor"; echo "HOST-ADDRESS-CHANGES $(wc -l < "$RUNNER_TEMP/network-events")"' EXIT
-          prefix=()
-          if [[ "$NETWORK" == isolated ]]; then
-            prefix=(bash .github/scripts/board-network.sh)
-          fi
-          "${prefix[@]}" bun packages/cli/test/board/native-agents.ts
+          BOARD_CLICK_MODE: ${{ matrix.mode }}
+        run: xvfb-run -a bun packages/cli/test/board/desktop.ts

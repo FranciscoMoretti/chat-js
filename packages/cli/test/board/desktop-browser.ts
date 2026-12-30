@@ -167,6 +167,7 @@ const verifyNotifications = async (
     class Alert extends EventTarget {
       static permission = "granted";
       static requestPermission() {
+        document.documentElement.dataset.asked = "yes";
         return this.permission;
       }
       constructor(title: string) {
@@ -185,8 +186,31 @@ const verifyNotifications = async (
     }
     Object.defineProperty(window, "Notification", { value: Alert });
   });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.addInitScript(() => {
+    window.addEventListener("click", (event) => {
+      if(event.target instanceof HTMLElement){
+        const button=event.target.closest("button");
+        document.documentElement.dataset.listener=String(typeof button?.onclick);
+      }
+    }, true);
+  });
+  page.on("requestfailed", (request) => {
+    if (request.failure()?.errorText !== "net::ERR_ABORTED") {
+      console.log("DESKTOP-FAIL",request.resourceType(),request.failure()?.errorText);
+    }
+  });
   await page.goto(`${origin}/settings`);
-  await page.getByRole("button", { name: "Enable notifications" }).click();
+  const enable = page.getByRole("button", { name: "Enable notifications" });
+  console.log("DESKTOP-START", process.env.BOARD_CLICK_MODE, await enable.evaluate(button=>typeof button.onclick));
+  if (process.env.BOARD_CLICK_MODE === "hydrated") {
+    await expect.poll(async () => await enable.evaluate(button=>typeof button.onclick)).toBe("function");
+  }
+  await enable.click();
+  console.log("DESKTOP-CLICK", await page.evaluate(()=>[document.documentElement.dataset.listener, document.documentElement.dataset.asked]));
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  await cdp.detach();
   await page.getByRole("button", { name: "Disable notifications" }).waitFor();
   const events = page.waitForResponse(
     (response) => response.url() === `${origin}/api/workspace/board/events`
