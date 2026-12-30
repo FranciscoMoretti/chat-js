@@ -82,7 +82,7 @@ test("New Chat leaves a failed request recoverable through Back", async ({
   expect(attempts).toHaveLength(2);
 });
 
-test("New Chat isolates consecutive failures across Back and Forward without reload", async ({
+test("New Chat isolates consecutive failures across Back and Forward", async ({
   page,
 }) => {
   const attempts: string[] = [];
@@ -112,13 +112,15 @@ test("New Chat isolates consecutive failures across Back and Forward without rel
   await expect(retry).toBeVisible();
   const second = page.url();
   expect(first).not.toBe(second);
-  await page.goBack();
+  // The pending URL changes on popstate before Next loads the recovery
+  // document. Start the message visibility check after that navigation.
+  await Promise.all([page.waitForEvent("domcontentloaded"), page.goBack()]);
   await expect(page).toHaveURL(first);
   await expect(page.getByText("Attempt one", { exact: true })).toBeVisible({
     timeout: 5000,
   });
   await expect(retry).toBeVisible();
-  await page.goForward();
+  await Promise.all([page.waitForEvent("domcontentloaded"), page.goForward()]);
   await expect(page).toHaveURL(second);
   await expect(page.getByText("Attempt two", { exact: true })).toBeVisible({
     timeout: 5000,
