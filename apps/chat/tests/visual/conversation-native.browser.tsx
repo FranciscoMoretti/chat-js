@@ -61,7 +61,7 @@ const MessageListFixture = ({
   </TooltipProvider>
 );
 
-test("native transcript follows streaming, releases manual scroll, and preserves prepended history and logical identity", async () => {
+test.each(Array.from({length:20}, (_,index)=>index))("native transcript follows streaming %i", async (sample) => {
   const fixture = await mount(<MessageListFixture items={messages} />);
   try {
     const viewport = fixture.container.querySelector(
@@ -104,10 +104,21 @@ test("native transcript follows streaming, releases manual scroll, and preserves
     await expect
       .element(page.getByRole("button", { name: "Scroll to end" }))
       .toBeEnabled();
-    await act(async () => {
-      await page.getByRole("button", { name: "Scroll to end" }).click();
-    });
-    await expect.poll(atEnd).toBe(true);
+    // The last frames of a smooth scroll can already be inside the three-pixel
+    // tolerance. Finish that gesture before simulating the next wheel event.
+    let settledAtEnd = false;
+    const onScrollEnd = () => {
+      settledAtEnd = atEnd();
+    };
+    viewport.addEventListener("scrollend", onScrollEnd);
+    try {
+      await act(async () => {
+        await page.getByRole("button", { name: "Scroll to end" }).click();
+      });
+      await expect.poll(() => settledAtEnd && atEnd()).toBe(true);
+    } finally {
+      viewport.removeEventListener("scrollend", onScrollEnd);
+    }
 
     act(() => {
       viewport.dispatchEvent(
@@ -122,6 +133,17 @@ test("native transcript follows streaming, releases manual scroll, and preserves
     if (!(existing instanceof HTMLElement)) {
       throw new TypeError("Missing history anchor");
     }
+    // Keyboard focus can reach the button while it is sliding back into view.
+    // Only the transcript should scroll, never its surrounding frame.
+    const button = page.getByRole("button", { name: "Scroll to end" }).element();
+    if (!(button instanceof HTMLButtonElement)) {
+      throw new TypeError("Missing scroll control");
+    }
+    const viewportTop = viewport.getBoundingClientRect().top;
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    console.log("FOCUS SHIFT",sample,viewport.getBoundingClientRect().top - viewportTop);
+    expect(viewport.getBoundingClientRect().top).toBe(viewportTop);
     const anchorTop = existing.getBoundingClientRect().top;
     await renderRoot(
       fixture.root,
@@ -158,6 +180,7 @@ test("native transcript follows streaming, releases manual scroll, and preserves
       )
       .toBeGreaterThanOrEqual(3);
     const settledDrift = existing.getBoundingClientRect().top - anchorTop;
+    console.log("HISTORY SHIFT", sample,settledDrift);
     expect(Math.abs(settledDrift)).toBeLessThan(3);
     act(() => {
       viewport.scrollTop += settledDrift;
@@ -165,7 +188,7 @@ test("native transcript follows streaming, releases manual scroll, and preserves
     await expect
       .poll(() => Math.abs(existing.getBoundingClientRect().top - anchorTop))
       .toBeLessThan(1);
-    await takeSnapshot("native-conversation-history-and-streaming");
+    await takeSnapshot(`native-conversation-history-and-streaming-${sample}`);
     await page.elementLocator(fixture.container).screenshot();
 
     const logical: readonly ReadonlyEveMessage[] = [
