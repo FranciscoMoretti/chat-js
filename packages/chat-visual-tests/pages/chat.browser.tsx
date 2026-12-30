@@ -1114,25 +1114,13 @@ test.each(Array.from({length:12}, (_,i)=>i))("completed native activity shows ti
   await expect
     .element(page.getByText("Response submitted", { exact: true }))
     .not.toBeInTheDocument();
-  const viewport = document.querySelector<HTMLElement>('[data-slot="message-scroller-viewport"]')!;
-  const points:any[]=[];
-  const start=performance.now();
-  const button=activity.element();
-  const record = (key:string)=>points.push([key,Math.round(performance.now()-start),viewport.scrollTop,viewport.clientHeight,viewport.scrollHeight,button.getBoundingClientRect().top,button.getAttribute("aria-expanded"),viewport.getAttribute("data-scrollable"),viewport.hasAttribute("data-autoscrolling")]);
-  for(const type of ["scroll", "scrollend", "mousedown","pointerdown","click","focusin"])viewport.addEventListener(type,()=>record(type),true);
-  const sizes=new ResizeObserver(()=>record("layout"));
-  sizes.observe(viewport.querySelector('[data-slot="message-scroller-content"]')!);
-  record("initial");
   await page.screenshot({
     path: "__screenshots__/native-activity-summary.png",
   });
-  record("click1");
   await activity.click();
-  record("click2");
   await page
     .getByRole("button", { name: "lookup_invoices Error", exact: true })
     .click();
-  record("opened");
   await expect
     .element(page.getByText("Invoice lookup is unavailable."))
     .toBeVisible();
@@ -1140,9 +1128,7 @@ test.each(Array.from({length:12}, (_,i)=>i))("completed native activity shows ti
   await page.screenshot({
     path: "__screenshots__/native-activity-expanded.png",
   });
-  record("click3");
   await activity.click();
-  record("closed");
   await expect.element(activity).toHaveAttribute("aria-expanded", "false");
   // Clicking the offscreen summary can scroll the transcript up. Only press
   // End when it will scroll, since a no-op keypress releases auto-follow.
@@ -1155,10 +1141,7 @@ test.each(Array.from({length:12}, (_,i)=>i))("completed native activity shows ti
   if (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight >= 2) {
     await userEvent.keyboard("{End}");
   }
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  record("settled");
-  sizes.disconnect();
-  console.log("ACTIVITY",sample,JSON.stringify(points));
+
 });
 
 test.each([
