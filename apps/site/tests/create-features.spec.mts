@@ -1363,6 +1363,8 @@ test("Multi-Agent previews agent management when enabled", async ({
   await expect(feature).not.toBeChecked();
   await expect(agentScene).toBeVisible();
   await expect(sidebarAgents).toHaveCount(0);
+  const draft = preview.getByTestId("reply-composer").getByRole("textbox");
+  await draft.fill("Keep this reply while changing the agent directory");
   await expect(
     preview
       .getByTestId("reply-composer")
@@ -1382,6 +1384,9 @@ test("Multi-Agent previews agent management when enabled", async ({
   await expect(
     sidebarAgents.getByRole("button", { name: "Project Manager", exact: true })
   ).toBeVisible();
+  await expect(draft).toHaveValue(
+    "Keep this reply while changing the agent directory"
+  );
   await uiVerify.snapshot("Board Multi-Agent sidebar");
   await sidebarAgents
     .getByRole("button", { name: "Developer", exact: true })

@@ -62,7 +62,7 @@ const initial: readonly SavedAgent[] = [
   },
 ];
 
-export const createBoardAgentFixture = () => {
+export const createBoardAgentFixture = (refresh: () => void) => {
   let managed = false;
   const profiles = new Map(initial.map((profile) => [profile.id, profile]));
   const deleted = new Set<string>();
@@ -101,6 +101,7 @@ export const createBoardAgentFixture = () => {
         return new Response(null, { status: 409 });
       }
       deleted.add(id);
+      refresh();
       return new Response(null, { status: 204 });
     }
     const { existing, ...fields } = agentChange.parse(body);
@@ -124,14 +125,19 @@ export const createBoardAgentFixture = () => {
       revision: (current?.revision ?? 0) + 1,
     });
     profiles.set(profile.id, profile);
+    refresh();
     return Response.json(profile);
   };
   return {
     request,
     configure: (hosted: boolean, value: boolean) => {
+      const changed = enabled !== value || (value && managed !== hosted);
       managed = hosted;
       enabled = value;
       installed ||= value;
+      if (changed) {
+        refresh();
+      }
     },
     list: () => [...profiles.values()].filter(({ id }) => !deleted.has(id)),
     members: (): BoardMember[] =>

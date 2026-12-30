@@ -165,6 +165,8 @@ Board rechecks authorization before execution. Without the provider, named agent
 
 The Board agent runtime entry (`board/agent-runtime.ts`) and the `BoardAgentSettings` and `BoardSidebarAgents` slots first shipped in CLI `1.0.0-beta.21` and registry `0.2.0-beta.29`. Use the matching Board starter for your release. An ordinary Eve Board extension needs only its native `agent/extensions/` entry.
 
+Guest Chat's connected-worker relay requires the matching Chat starter and `@chatjs/scoped-sessions` item, even when you run the worker inside Next.js. If your starter lacks `lib/eve/worker-host.ts` or `lib/eve/relay-response.ts`, install Guest Chat from the registry version paired with your starter. To adopt the relay, update the starter and shared session code together, then verify guest send, streaming, cancellation and cleanup.
+
 For workspace file uploads, use the Chat starter from CLI `1.0.0-beta.22` with registry `0.2.0-beta.30`. The updated Attachment Uploads plugin stages files that earlier Chat message validators reject.
 
 When moving to named slots, split the old UI object by surface. Move shell components to `layout.slots.tsx`, Markdown providers to `markdown.ts` and dynamic result presenters to `tool-results.ts`. Rebuild the descriptor and check the target app’s mounts. Running `sync` alone cannot migrate the app or plugin source.

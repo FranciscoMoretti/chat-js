@@ -13,6 +13,9 @@ import {
   exampleLocation,
 } from "./board-plugin-examples";
 import { ExternalAgents } from "@/components/board/external-agents";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryRoot } from "@/components/board/use-board-view";
+import { BoardQueryProvider } from "../../../board/providers/board-query-provider";
 import { Board } from "@/components/board/board";
 import { BoardAgentSettings } from "@/integrations/board/slots";
 import { createBoardAgentFixture } from "./board-agent-fixture";
@@ -48,6 +51,7 @@ const PreviewBoardContent = ({
   scene: string;
 }) => {
   const { resolvedTheme, setTheme } = useTheme();
+  const cache = useQueryClient();
   const [managed, setManaged] = useState(false);
   const [plugins, setPlugins] = useState<readonly string[]>(
     applications.board.plugins.defaults
@@ -77,7 +81,17 @@ const PreviewBoardContent = ({
   // One in-memory Board per preview, including writes between scene changes.
   // oxlint-disable-next-line react/hook-use-state
   const [{ fixture, board, agents }] = useState(() => {
-    const agentFixture = createBoardAgentFixture();
+    // Cancel an older fetch but retain the cached actor. Clearing it would
+    // reset the draft provider as if a different user had signed in.
+    const refresh = async (key: "me" | "members") => {
+      const query = { queryKey: [...queryRoot, key] };
+      await cache.cancelQueries(query);
+      await cache.invalidateQueries(query);
+    };
+    const agentFixture = createBoardAgentFixture(() => {
+      void refresh("me");
+      void refresh("members");
+    });
     const transport = createBoardFixtureTransport({
       historySize: scenario === "long-channel" ? 50 : 0,
       readOnly: scenario === "read-only",
@@ -228,7 +242,6 @@ const PreviewBoardContent = ({
         </main>
       ) : (
         <Board
-          key={JSON.stringify([multiAgent, managed])}
           navigationRef={navigation}
           onOpenSettings={(section) => {
             if (section === "agents") {
@@ -283,10 +296,8 @@ export default function BoardPreview() {
   const [{ item }] = usePreviewDesignSystem();
   const scenario = useSearchParams().get("board-fixture");
   return (
-    <PreviewBoardContent
-      key={scenario ?? "normal"}
-      scenario={scenario}
-      scene={item}
-    />
+    <BoardQueryProvider key={scenario ?? "normal"}>
+      <PreviewBoardContent scenario={scenario} scene={item} />
+    </BoardQueryProvider>
   );
 }
