@@ -125,6 +125,35 @@ test("Board restrictions run before an agent's approval policy for unrelated too
   expect(calls).toEqual(["custom", "custom"]);
 });
 
+test("a team workflow child can run the project model without Board authority", async () => {
+  const parent = {
+    sessionId: "parent",
+    rootSessionId: "parent",
+    callId: "call",
+    turn: { id: "turn", sequence: 0 },
+  };
+  const auth = { current: board, initiator: board };
+  const session = { id: "child", parent, auth };
+  const channel: DynamicContext["channel"] = { kind: "subagent", metadata: {} };
+  const ctx = { ...context(auth), session, channel };
+  expect(boardSession(session, channel)).toBeNull();
+  expect(await dynamicEvaluate(instructions)(ctx)).toBeNull();
+  expect(dynamicEvaluate(vb)(ctx)).toBeNull();
+  expect(dynamicEvaluate(githubIssue)(ctx)).toBeNull();
+  expect(await authorizeBoardTool({ auth: board, channel, tool: "read" })).toBe(
+    false
+  );
+  for (const current of [participant, workspace]) {
+    expect(
+      boardSession({ ...session, auth: { current, initiator: current } })?.kind
+    ).toBe("invalid");
+    expect(
+      boardSession({ ...session, auth: { current: board, initiator: current } })
+        ?.kind
+    ).toBe("invalid");
+  }
+});
+
 test("native and team sessions use the configured gateway, invalid Board identities stop before model selection", async () => {
   const model = new MockLanguageModelV4({ modelId: "fixture/default" });
   const resolve = spyOn(gateway, "resolveConfiguredModel").mockResolvedValue({

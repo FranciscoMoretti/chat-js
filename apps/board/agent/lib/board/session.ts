@@ -154,13 +154,15 @@ export const boardSession = (
   if (!scope) {
     return boardCaller(initiator) ? invalid : null;
   }
-  if (
-    scope.kind === "invalid" ||
-    !current ||
-    !initiator ||
-    (parent !== undefined && parent !== null)
-  ) {
+  if (scope.kind === "invalid" || !current || !initiator) {
     return invalid;
+  }
+  if (parent !== undefined && parent !== null) {
+    // EVE workflow children inherit the caller, not the parent's Board grant.
+    // Only a verified team delivery may delegate ordinary agent work.
+    return scope.kind === "team" && sameDelivery(current, initiator)
+      ? null
+      : invalid;
   }
   if (scope.kind === "agent") {
     // Senders may change within a task. The assigned agent may not.

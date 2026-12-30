@@ -9,6 +9,10 @@ export const authorizeBoardTool: BoardToolAuthorize = async ({
   channel,
   tool,
 }) => {
+  // EVE's extension callback has the channel but no session parent.
+  if (channel.kind === "subagent") {
+    return false;
+  }
   const scope = boardCaller(auth, channel);
   if (scope?.kind === "agent") {
     // @eve/board supplies its local tool name before EVE namespaces it.
