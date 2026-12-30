@@ -1144,9 +1144,17 @@ test.each(Array.from({length:12}, (_,i)=>i))("completed native activity shows ti
   await activity.click();
   record("closed");
   await expect.element(activity).toHaveAttribute("aria-expanded", "false");
-  // Clicking the offscreen summary to collapse it scrolls the transcript up.
-  // Return to the end from the focused button before capturing the variants.
-  await userEvent.keyboard("{End}");
+  // Clicking the offscreen summary can scroll the transcript up. Only press
+  // End when it will scroll, since a no-op keypress releases auto-follow.
+  const viewport = activity
+    .element()
+    .closest<HTMLElement>('[data-slot="message-scroller-viewport"]');
+  if (!viewport) {
+    throw new Error("Missing transcript viewport");
+  }
+  if (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight >= 2) {
+    await userEvent.keyboard("{End}");
+  }
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   record("settled");
   sizes.disconnect();
