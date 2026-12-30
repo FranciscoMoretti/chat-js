@@ -124,6 +124,8 @@ await Promise.all([
       "--cwd",
       "apps/chat",
       "test:unit",
+      "--pool",
+      process.env.TEST_POOL ?? "forks",
       ...(fullChat ? [] : ["--changed", base])
     ),
 ]);

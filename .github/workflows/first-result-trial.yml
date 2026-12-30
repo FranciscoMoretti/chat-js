@@ -10,11 +10,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [ubuntu-24.04, ubuntu-24.04-arm]
+        pool: [threads, vmThreads]
         trial: [1, 2, 3]
-    name: Feedback (${{ matrix.image }}, ${{ matrix.trial }})
-    runs-on: ${{ matrix.image }}
+    name: Feedback (${{ matrix.pool }}, ${{ matrix.trial }})
+    runs-on: ubuntu-24.04-arm
     env:
+      TEST_POOL: ${{ matrix.pool }}
       NO_COLOR: "1"
       TURBO_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
