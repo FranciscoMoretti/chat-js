@@ -1,0 +1,52 @@
+name: PR feedback
+
+on:
+  pull_request:
+    paths-ignore:
+      - "docs/**/*.md"
+      - "README.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: feedback-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  feedback:
+    name: Changed code and core contracts
+    runs-on: ubuntu-24.04
+    env:
+      NO_COLOR: "1"
+      TURBO_TELEMETRY_DISABLED: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # GitHub's test merge and its two parents are enough for the diff.
+          fetch-depth: 2
+          filter: blob:none
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.0
+      - name: Install without lifecycle scripts
+        run: |
+          node24=("$RUNNER_TOOL_CACHE"/node/24.*/x64/bin)
+          "${node24[0]}/node" --version
+          echo "${node24[0]}" >> "$GITHUB_PATH"
+          bun install --frozen-lockfile --ignore-scripts \
+            --filter chatjs-monorepo --filter @chatjs/board --filter @chatjs/chat \
+            --filter @chatjs/site --filter @chat-js/thread --filter chat-js \
+            --filter @chat-js/registry --filter @chat-js/registry-validation
+      - name: Check the proposed merge
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          # Vitest should never need old blobs to classify renames.
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: diff.renames
+          GIT_CONFIG_VALUE_0: "false"
+        run: |
+          test "$(git rev-parse HEAD^1)" = "$BASE"
+          bun scripts/pr-feedback.ts "$BASE"
