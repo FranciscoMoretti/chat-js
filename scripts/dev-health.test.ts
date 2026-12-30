@@ -98,7 +98,7 @@ test("still rejects unavailable infrastructure even when authentication routing 
 test("external cancellation aborts both pending HTTP probes", async (): Promise<void> => {
   const cancellation = new AbortController();
   const requested = Promise.withResolvers<undefined>();
-  const release = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<undefined>();
   const BOTH_ENDPOINTS = 2;
   let requests = 0;
   const server = Bun.serve({

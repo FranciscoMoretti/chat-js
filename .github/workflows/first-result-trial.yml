@@ -10,10 +10,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        scope: [all, related]
         trial: [1, 2, 3]
-    name: Feedback (${{ matrix.os }}, ${{ matrix.trial }})
-    runs-on: ${{ matrix.os }}
+    name: Feedback (${{ matrix.scope }}, ${{ matrix.trial }})
+    runs-on: ubuntu-24.04
     env:
       NO_COLOR: "1"
       TURBO_TELEMETRY_DISABLED: "1"
@@ -30,7 +30,8 @@ jobs:
         with:
           bun-version: 1.5.0
       - name: Frozen install without lifecycle scripts
-        run: bun install --frozen-lockfile --ignore-scripts
+        run: >-
+          bun install --frozen-lockfile --ignore-scripts --filter chatjs-monorepo --filter @chatjs/board --filter @chat-js/thread --filter @chat-js/registry-validation --filter @chatjs/chat --filter @chatjs/site --filter chat-js --filter @chat-js/registry
       - name: Prepare workspace sources
         run: |
           bun run --cwd apps/board host:sync &
@@ -41,17 +42,25 @@ jobs:
         run: |
           set -euo pipefail
           git diff --no-renames --name-only HEAD~1 HEAD
-          bun test --randomize --isolate=modules ./apps/board/lib ./apps/board/tests ./scripts/cleanup-preview-database.test.ts ./scripts/release-guard.test.ts ./scripts/dev-health.test.ts ./scripts/vercel-preview-environment.test.ts ./scripts/vercel-preview-build.test.ts ./scripts/chat-ci-scope.test.ts ./scripts/playwright-task-graph.test.ts &
+          targets=(apps/chat apps/board apps/site packages/cli packages/registry scripts packages/thread)
+          opts=()
+          if [[ "${{ matrix.scope }}" = related ]]; then
+            targets=(apps/board scripts)
+            opts=(--changed=HEAD~1)
+          fi
+          node --test apps/board/tests/agent-claim.node.mts &
+          claim=$!
+          bun test --randomize --isolate=modules "${opts[@]}" ./apps/board/lib ./apps/board/tests ./scripts/cleanup-preview-database.test.ts ./scripts/release-guard.test.ts ./scripts/dev-health.test.ts ./scripts/vercel-preview-environment.test.ts ./scripts/vercel-preview-build.test.ts ./scripts/chat-ci-scope.test.ts ./scripts/playwright-task-graph.test.ts &
           unit=$!
-          (for dir in apps/chat apps/board apps/site packages/cli packages/registry scripts packages/thread; do bun check --no-script -p "$dir" --no-pretty --all -i; done) &
+          (for dir in "${targets[@]}"; do bun check --no-script -p "$dir" --no-pretty --all -i; done) &
           types=$!
-          files=(apps/board/lib/board/client/refresh.ts apps/chat/lib/db/eve-creation.ts scripts/chat-ci-scope.ts packages/registry/src/demo-loop.test.ts scripts/dev-health.test.ts)
+          files=(apps/board/tests/agent-claim.node.mts scripts/dev-health.test.ts)
           node_modules/.bin/oxlint "${files[@]}" &
           lint=$!
           node_modules/.bin/oxfmt --check "${files[@]}" package.json .github/workflows/first-result-trial.yml
           bun scripts/check-project-boundaries.ts
           failed=0
-          for pid in "$unit" "$types" "$lint"; do
+          for pid in "$claim" "$unit" "$types" "$lint"; do
             if ! wait "$pid"; then failed=1; fi
           done
           exit "$failed"
