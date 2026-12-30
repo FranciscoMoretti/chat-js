@@ -1,8 +1,9 @@
 "use client";
 import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
+import type { PreviewDefinition, Scene } from "../create-project";
 import { usePreviewControls } from "./preview-controls";
 import { Monitor, Smartphone, ChevronDown, ChevronUp } from "lucide-react";
-import { useSearchParams } from "next/navigation";
 import { useIsMobile } from "../../../chat/hooks/use-mobile";
 import { Preview } from "@/vendor/shadcn-create/components/preview";
 import { HistoryButtons } from "@/vendor/shadcn-create/components/history-buttons";
@@ -137,21 +138,50 @@ const PreviewToolbar = ({
   );
 };
 
-export const CreateSurface = () => {
+const usePreviewScene = (
+  preview: PreviewDefinition | undefined,
+  plugins: readonly string[]
+) => {
   const [params, setParams] = useDesignSystemSearchParams();
-  // Optimistic plugin updates can replay the previous scene and dismiss an
-  // open example. Only navigate the preview when the URL changes.
-  const selectedScene = useSearchParams().get("item");
+  const items = preview ? visibleScenes(preview, plugins) : [];
+  const selected =
+    preview?.scenes.find(({ name }) => name === params.item) ??
+    preview?.scenes[0];
+  const [lastScene, setLastScene] = useState<Scene | undefined>(
+    selected?.plugin === undefined ? selected : undefined
+  );
+  if (selected?.plugin === undefined && lastScene !== selected) {
+    setLastScene(selected);
+  }
+  // Disabling a plugin must return directly to the previous scene. Even one
+  // intermediate navigation to the default conversation discards its draft.
+  const disabled = selected !== undefined && !items.includes(selected);
+  const fallback =
+    lastScene && items.includes(lastScene) ? lastScene : preview?.scenes[0];
+  const item = disabled ? fallback : selected;
+  useEffect(() => {
+    if (disabled && item) {
+      void setParams({ item: item.name }, { history: "replace" });
+    }
+  }, [disabled, item, setParams]);
+  return { items, item, params, setParams };
+};
+
+export const CreateSurface = () => {
   const { resolution, ui, activeSelection } = useInstallation();
   const { folded, setFolded, guest, setGuest, guestEnabled, supported } =
     usePreviewControls();
   const preview = previewFor(ui);
+  const { items, item, params, setParams } = usePreviewScene(
+    supported ? preview : undefined,
+    resolution?.selection.plugins ?? []
+  );
   const stage = {
     className: "builder-stage create-stage",
     "data-folded": folded,
     "aria-label": "Application preview",
   };
-  if (!preview || !supported) {
+  if (!preview || !item) {
     return (
       <main {...stage}>
         <PreviewToolbar folded={folded} setFolded={setFolded} />
@@ -187,9 +217,6 @@ export const CreateSurface = () => {
     preview.desktopFrame === true &&
     params.size <= 100 &&
     activeSelection?.targets?.includes("electron") === true;
-  const items = visibleScenes(preview, resolution?.selection.plugins ?? []);
-  const item =
-    items.find(({ name }) => name === selectedScene) ?? preview.scenes[0];
   return (
     <Tabs
       render={<main {...stage} />}
@@ -243,12 +270,7 @@ export const CreateSurface = () => {
             {interfaceLabel(ui)}
           </header>
         )}
-        <Preview
-          scenes={preview.scenes}
-          enabled={items}
-          item={item.name}
-          guest={guest}
-        />
+        <Preview enabled={items} item={item.name} guest={guest} />
       </TabsContent>
     </Tabs>
   );

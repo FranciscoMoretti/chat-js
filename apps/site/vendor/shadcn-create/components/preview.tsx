@@ -3,7 +3,7 @@
 import * as React from "react"
 
 import { CMD_K_FORWARD_TYPE } from "@/vendor/shadcn-create/components/action-menu"
-import type { Scene, PreviewDefinition } from "@/components/create-project"
+import type { Scene } from "@/components/create-project"
 import { usePreviewControls } from "@/components/create-preview/preview-controls"
 import { PreviewSync } from "@/components/create-preview/preview-sync"
 import { PreviewRecovery } from "@/components/create-preview/preview-recovery"
@@ -38,8 +38,7 @@ function isSameParams(
   )
 }
 
-export function Preview({ scenes, enabled, item, guest }: {
-  readonly scenes: PreviewDefinition["scenes"]
+export function Preview({ enabled, item, guest }: {
   readonly enabled: readonly Scene[]
   readonly item: string
   readonly guest: boolean
@@ -48,18 +47,6 @@ export function Preview({ scenes, enabled, item, guest }: {
   const override = usePreviewOverrideValue()
   const { iframeRef } = usePreviewControls()
   const lastSentParamsRef = React.useRef<typeof params | null>(null)
-  const lastScene = React.useRef(scenes[0].name)
-
-  React.useEffect(() => {
-    const selected = scenes.find((scene) => scene.name === params.item)
-    if (!selected) return
-    if (!selected.plugin) {
-      lastScene.current = selected.name
-    } else if (!enabled.includes(selected)) {
-      const fallback = enabled.find((scene) => scene.name === lastScene.current)
-      void setParams({ item: fallback?.name ?? scenes[0].name }, { history: "replace" })
-    }
-  }, [enabled, params.item, scenes, setParams])
 
   // Hover previews overlay the committed params without touching the URL —
   // clearing the override re-sends the committed params, reverting the preview.
