@@ -10,8 +10,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        connections: [64, 128]
         trial: [1, 2, 3]
-    name: Feedback (${{ matrix.trial }})
+    name: Feedback (${{ matrix.connections }}, ${{ matrix.trial }})
     runs-on: ubuntu-24.04
     env:
       NO_COLOR: "1"
@@ -32,7 +33,7 @@ jobs:
           node24=("$RUNNER_TOOL_CACHE"/node/24.*/x64/bin)
           "${node24[0]}/node" --version
           echo "${node24[0]}" >> "$GITHUB_PATH"
-          bun install --frozen-lockfile --ignore-scripts \
+          bun install --network-concurrency=${{ matrix.connections }} --frozen-lockfile --ignore-scripts \
             --filter chatjs-monorepo --filter @chatjs/board --filter @chatjs/chat \
             --filter @chatjs/site --filter @chat-js/thread --filter chat-js \
             --filter @chat-js/registry --filter @chat-js/registry-validation
