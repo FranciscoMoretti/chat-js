@@ -5,13 +5,7 @@ import { takeSnapshot } from "@uiverify/vitest";
 import { ChatMessageList } from "@/components/chat/chat-message-list";
 import { AttachmentList } from "@/components/attachment-list";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import {
-  MessageScroller,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-  MessageScrollerContent,
-  MessageScrollerButton,
-} from "@/components/ui/message-scroller";
+import { TranscriptViewport } from "@/components/chat/transcript-viewport";
 import type { ReadonlyEveMessage } from "@/lib/eve/readonly-message-types";
 import { mount, renderRoot, unmount } from "./primitive-mount";
 import "./sandbox.css";
@@ -42,21 +36,14 @@ const MessageListFixture = ({
     {/* Offscreen rows skip layout (content-visibility: auto) and keep their real height only once painted, which varies; lay every row out. */}
     <style>{`[data-slot="message-scroller-item"] { content-visibility: visible; }`}</style>
     <div style={{ width: 640, height: 420 }}>
-      <MessageScrollerProvider autoScroll>
-        <MessageScroller>
-          <MessageScrollerViewport>
-            <MessageScrollerContent className="p-4">
+      <TranscriptViewport preserveScrollOnPrepend>
               <ChatMessageList
                 disabled={false}
                 isReadonly
                 messages={items}
                 messageKey={(message) => message.metadata?.turnId ?? message.id}
               />
-            </MessageScrollerContent>
-          </MessageScrollerViewport>
-          <MessageScrollerButton />
-        </MessageScroller>
-      </MessageScrollerProvider>
+      </TranscriptViewport>
     </div>
   </TooltipProvider>
 );

@@ -46,7 +46,7 @@ export const NewConversationView = ({
     return (
       <ChatConversationBody>
         <MessageScrollerProvider autoScroll>
-          <MessageScroller className="flex-1">
+          <MessageScroller className="flex-1 overflow-clip">
             <MessageScrollerViewport>
               <MessageScrollerContent className="mx-auto w-full max-w-3xl">
                 {recovery ?? (
