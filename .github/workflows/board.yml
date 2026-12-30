@@ -50,7 +50,7 @@ jobs:
         run: bun packages/cli/test/board/operations.ts
       - name: Local Board and EVE worker
         if: matrix.suite == 'worker' || matrix.suite == 'all'
-        run: bun packages/cli/test/board/run.ts
+        run: bash .github/scripts/board-network.sh bun packages/cli/test/board/run.ts
       - name: Native multi-agent Board
         if: matrix.suite == 'agents' || matrix.suite == 'all'
         env:
