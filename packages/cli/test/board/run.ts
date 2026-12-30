@@ -40,9 +40,9 @@ try {
       }
       const browser = await chromium.launch();
       const db = postgres(databaseUrl);
+      const failures: string[] = [];
+      const navigationErrors: string[] = [];
       try {
-        const failures: string[] = [];
-        const navigationErrors: string[] = [];
         // Playwright's request client under Bun can stall after receiving
         // gzip response headers. Check the same payloads without compression.
         const pageOptions = {
@@ -170,13 +170,7 @@ try {
           await page.screenshot({ path: `${captures}/live-reply.png` });
         }
         console.log("Member replies reached the owner in real time");
-        try {
-          await exerciseBoard(page);
-        } catch (error) {
-          console.error("Installed Board browser errors:", failures);
-          console.error("Installed Board navigation errors:", navigationErrors);
-          throw error;
-        }
+        await exerciseBoard(page);
         console.log("parity complete");
         await verifyTasks(page, member);
         console.log(
@@ -275,6 +269,8 @@ try {
         }
         expect(failures).toEqual([]);
       } catch (error) {
+        console.error("Installed Board browser errors:", failures);
+        console.error("Installed Board navigation errors:", navigationErrors);
         const output = process.env.BOARD_CAPTURE_DIR;
         if (output !== undefined && output !== "") {
           await Promise.allSettled(
