@@ -1,11 +1,10 @@
 name: Playwright
 
 on:
-  pull_request:
-
-concurrency:
-  group: playwright-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  workflow_call:
+    outputs:
+      affected:
+        value: ${{ jobs.affected.outputs.run }}
 
 env:
   FLASHWRIGHT_SESSION: "0"
@@ -32,6 +31,10 @@ jobs:
           TURBO_SCM_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == merge_group ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if ! git diff --quiet "$TURBO_SCM_BASE...$TURBO_SCM_HEAD" -- .github/workflows/playwright.yml .github/actions/setup-chat-playwright; then
             echo "run=true" >>"$GITHUB_OUTPUT"
             exit 0
@@ -69,7 +72,7 @@ jobs:
           --health-cmd "pg_isready -U chatjs -d chatjs_ci" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       CI_PLAYWRIGHT: "true"
-      AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+      AUTH_SECRET: playwright-isolated-auth-secret-for-ci
       DATABASE_URL: postgres://chatjs:chatjs@127.0.0.1:55432/chatjs_ci
       WORKFLOW_POSTGRES_URL: postgres://chatjs:chatjs@127.0.0.1:55432/chatjs_ci
       EVE_ALLOW_REMOTE_DATABASE_TESTS: "true"
@@ -78,7 +81,6 @@ jobs:
       # Public test-only AES-256 key for the isolated MCP fixture.
       MCP_ENCRYPTION_KEY: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
       EVE_INTERNAL_ORIGIN: http://localhost:3000
-      BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,7 +96,7 @@ jobs:
         working-directory: apps/chat
         env:
           PLAYWRIGHT: "True"
-        run: node node_modules/@playwright/test/cli.js test --config playwright.eve-ci-app.config.ts --workers=2 --reporter=list,html
+        run: node node_modules/@playwright/test/cli.js test --config playwright.eve-ci-app.config.ts --retries=0 --trace=retain-on-failure --workers=2 --reporter=list,html
       - uses: actions/upload-artifact@v4
         if: always() && !cancelled()
         with:

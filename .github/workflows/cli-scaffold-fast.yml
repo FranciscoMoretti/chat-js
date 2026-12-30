@@ -1,7 +1,7 @@
 name: CLI Scaffold Fast
 
 on:
-  pull_request:
+  workflow_call:
   workflow_dispatch:
 
 permissions:

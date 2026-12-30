@@ -41,19 +41,12 @@ jobs:
           bunx playwright install --only-shell chromium
       - name: Prepare the Board host
         run: bun run --cwd apps/board host:sync
-      - name: Exercise the installed worker in an unprivileged namespace
+      - name: Assert a failed command still fails with the original status
         run: |
-          set -euo pipefail
-          docker events --format '{{.Type}} {{.Action}}' &
-          events=$!
-          stdbuf -oL ip monitor address | awk '/inet/ {print "HOST address event",strftime("%H:%M:%S"); fflush()}' &
-          monitor=$!
-          trap 'kill "$monitor" "$events"' EXIT
-          slirp4netns --version
-          bash .github/loopback.sh bash -ec '
-            id
-            command -v bun
-            curl --head --fail --silent --show-error https://registry.npmjs.org/bun -o /dev/null
-            stdbuf -oL ip monitor address | awk "/inet/ {print \"GUEST address event\"; fflush()}" &
-            bun packages/cli/test/board/run.ts
-          '
+          result=0
+          before=$(readlink /proc/self/ns/net)
+          bash .github/scripts/board-network.sh bash -ec 'test "$(id -u)" != 0; exit 37' || result=$?
+          test "$result" = 37
+          test "$before" = "$(readlink /proc/self/ns/net)"
+      - name: Local Board and EVE worker
+        run: bash .github/scripts/board-network.sh bun packages/cli/test/board/run.ts

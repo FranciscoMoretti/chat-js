@@ -1,11 +1,7 @@
 name: Unit
 
 on:
-  pull_request:
-
-concurrency:
-  group: unit-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  workflow_call:
 
 jobs:
   unit:
@@ -26,6 +22,10 @@ jobs:
           TURBO_SCM_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == merge_group ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           TURBO_VERSION="$(node -p "require('./package.json').devDependencies.turbo")"
           if npx -y "turbo@${TURBO_VERSION}" query affected --tasks test:unit demo:check --exit-code >/tmp/unit-query.json 2>/tmp/unit-query.log; then
             echo "run=false" >>"$GITHUB_OUTPUT"
@@ -44,13 +44,6 @@ jobs:
           bun-version: 1.3.1
       - name: Test maintainer preview configuration
         run: bun test scripts/vercel-preview-environment.test.ts ./scripts/vercel-preview-build.test.ts ./scripts/cleanup-preview-database.test.ts
-      - uses: actions/cache@v4
-        if: steps.affected.outputs.run == 'true'
-        with:
-          path: .turbo
-          key: ${{ runner.os }}-turbo-unit-${{ hashFiles('bun.lock') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-turbo-unit-${{ hashFiles('bun.lock') }}-
       - uses: ./.github/actions/cache-electron
       - run: bun install --frozen-lockfile
       - name: Test release safety and recovery
@@ -63,4 +56,4 @@ jobs:
         env:
           TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
           TURBO_SCM_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: bunx turbo run test:unit demo:check --affected
+        run: bunx turbo run test:unit demo:check ${{ github.event_name == 'pull_request' && '--affected' || '' }}
