@@ -51,8 +51,6 @@ const { eveEventSearchText } =
   await import("@/chatjs/plugins/search/search-text");
 const { indexEveSearchText, searchEveConversations } =
   await import("@/chatjs/plugins/search/search-queries");
-const { scanBoundConversations, runConversationBackfill } =
-  await import("@/chatjs/shared/chat/conversation-maintenance");
 const { completeEveConversationDeletion } = await import("./eve-deletion");
 const chat = "00000000-0000-4000-8000-000000000001";
 const branch = "00000000-0000-4000-8000-000000000002";
@@ -100,33 +98,35 @@ beforeAll(async () => {
     [branch, chat, titleBranch, titleChat, otherBranch, otherChat]
   );
 }, DATABASE_SETUP_TIMEOUT_MS);
-it("maintenance pages across owners and skips unbound rows without duplicates", async ({
-  onTestFinished,
-}) => {
-  // Vitest can finish a timed-out test before its async body unwinds.
-  onTestFinished(async () => {
-    await postgres.exec(
-      `delete from "EveConversation" where "sessionId" like 'scan-%'`
-    );
-  });
+it("maintenance pages across owners and skips unbound rows without duplicates", async () => {
+  const { scanBoundConversations } =
+    await import("@/chatjs/shared/chat/conversation-maintenance");
   await postgres.query(
     `insert into "EveConversation" ("workspaceId",id,"chatId","ownerId","firstMessage","operationId","sessionId",state)
     select $1, gen_random_uuid(), $1,'alice','',gen_random_uuid(),'scan-' || i,case when i=51 then 'deleting' else 'bound' end from generate_series(1,51) i`,
     [chat]
   );
-  const rows = await Array.fromAsync(scanBoundConversations());
-  const ids = rows.map((row) => row.branchId);
-  expect(ids).toHaveLength(53);
-  expect(ids).toEqual([...new Set(ids)].toSorted());
-  expect(rows).toContainEqual({
-    branchId: otherBranch,
-    ownerId: "bob",
-    sessionId: otherBranch,
-  });
-  expect(rows.some((row) => row.sessionId === "scan-51")).toBe(false);
+  try {
+    const rows = await Array.fromAsync(scanBoundConversations());
+    const ids = rows.map((row) => row.branchId);
+    expect(ids).toHaveLength(53);
+    expect(ids).toEqual([...new Set(ids)].toSorted());
+    expect(rows).toContainEqual({
+      branchId: otherBranch,
+      ownerId: "bob",
+      sessionId: otherBranch,
+    });
+    expect(rows.some((row) => row.sessionId === "scan-51")).toBe(false);
+  } finally {
+    await postgres.exec(
+      `delete from "EveConversation" where "sessionId" like 'scan-%'`
+    );
+  }
 });
 
 it("a failed branch leaves the command retryable and continues through other accounts before shutdown", async () => {
+  const { runConversationBackfill } =
+    await import("@/chatjs/shared/chat/conversation-maintenance");
   const index = vi
     .fn<() => Promise<void>>()
     .mockResolvedValue()

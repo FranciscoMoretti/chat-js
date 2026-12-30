@@ -2,10 +2,10 @@ import {
   authenticatedBoardThread,
   boardRuntime,
   wakeContext,
-} from "../../../apps/board/agent/lib/board";
+} from "../../../apps/board/agent/lib/board/session";
 import { expect, test } from "bun:test";
 import { channel } from "../../../apps/board/lib/project";
-import { directTurnRefusals } from "../../../apps/board/agent/lib/vb-tool";
+import { directTurnRefusals } from "../../../apps/board/agent/lib/board/vb-tool";
 import { mentionsAgent } from "../../../apps/board/lib/board/mentions";
 
 test("only prose mentions of the Board agent, its project or @agent request a reply", () => {

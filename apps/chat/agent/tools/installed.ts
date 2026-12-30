@@ -1,7 +1,7 @@
 import { missingToolConfiguration } from "../../lib/eve/tool-configuration";
 import type { DynamicContext } from "eve";
 import { isAccountSession } from "../../lib/eve/session-identity";
-import { findSessionProfile } from "../../lib/eve/session-profile";
+import { findSessionProfile } from "../lib/chat/session-profile";
 import { defineDynamic } from "eve/tools";
 
 import { eveImageContext } from "../../lib/eve/image-context";

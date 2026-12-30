@@ -71,6 +71,30 @@ export const workerScenario = () => {
     return null;
   };
 
+  const nativeRequest = "Check the status of the native relay";
+  const nativeAnswer = "Confirmed through the native Board tool";
+  const seen: string[] = [];
+  const script = (body: string, tools: readonly { name: string }[]) => {
+    if (!body.includes(nativeRequest) || seen.length >= 2) {
+      return answer;
+    }
+    const operation = seen.length === 0 ? "read" : "reply";
+    const tool = tools.find(({ name }) => name.endsWith(`board__${operation}`));
+    if (!tool) {
+      console.error(
+        "Missing Board tool",
+        operation,
+        tools.map(({ name }) => name)
+      );
+      return answer;
+    }
+    seen.push(operation);
+    return {
+      name: tool.name,
+      input: operation === "read" ? {} : { text: nativeAnswer },
+    };
+  };
+
   const verify = async (owner: Page, member: Page) => {
     const quiet = await post(member, ambient);
     await expect.poll(() => ambientSeen).toBe(true);
@@ -139,6 +163,12 @@ export const workerScenario = () => {
     await expect(thread(owner).getByRole("article")).toHaveCount(1);
     const ambientStatus = await owner.request.get(`/api/board-runs/${quiet}`);
     expect(await ambientStatus.json()).toBeNull();
+    const native = await post(member, nativeRequest);
+    await open(owner, native);
+    await expect(
+      thread(owner).getByText(nativeAnswer, { exact: true })
+    ).toHaveCount(1, { timeout: 30_000 });
+    expect(seen).toEqual(["read", "reply"]);
   };
-  return { intercept, verify };
+  return { intercept, verify, script };
 };

@@ -1,3 +1,4 @@
+import { connectAgent } from "@/lib/eve/worker-host";
 import { resolveWorkflowWorld } from "@/lib/eve/world-config";
 import { config } from "dotenv";
 import { spawnSync } from "node:child_process";
@@ -26,10 +27,11 @@ if (backendCheck.status !== PROCESS_SUCCESS_STATUS) {
 
 // withEve registers a separate Vercel service that builds and prewarms the
 // worker. Local next start and explicit eve:build still need the worker here.
-const vercelBuildsWorker =
-  process.env.VERCEL === "1" && process.argv.includes("--next-host");
+const skipWorkerBuild =
+  (connectAgent || process.env.VERCEL === "1") &&
+  process.argv.includes("--next-host");
 
-if (!vercelBuildsWorker) {
+if (!skipWorkerBuild) {
   const result = spawnSync(process.execPath, [workerCli, "build"], {
     stdio: "inherit",
   });

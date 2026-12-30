@@ -28,6 +28,7 @@
     "app/(chat)/share/[id]/page.tsx",
     "app/api/auth/[...all]/route.ts",
     "app/api/dev-login/route.ts",
+    "app/api/eve-guest/[...path]/route.ts",
     "app/api/eve-guest/route.ts",
     "app/api/health/route.ts",
     "app/api/mcp/oauth/callback/route.ts",
@@ -158,6 +159,7 @@
     "chatjs/plugins/guest-chat/instrumentation.ts",
     "chatjs/plugins/guest-chat/plugin.json",
     "chatjs/plugins/guest-chat/routes/create-session.ts",
+    "chatjs/plugins/guest-chat/routes/relay-session.ts",
     "chatjs/plugins/image-gallery/backfill.ts",
     "chatjs/plugins/image-gallery/chat.slots.tsx",
     "chatjs/plugins/image-gallery/commands/backfill.ts",
@@ -523,6 +525,7 @@
     "lib/eve/tool-ui-state.ts",
     "lib/eve/worker-dispatch.ts",
     "lib/eve/worker-endpoint.ts",
+    "lib/eve/worker-host.ts",
     "lib/eve/world-config.ts",
     "lib/is-non-empty-string.ts",
     "lib/logger.ts",
@@ -553,6 +556,7 @@
     "scripts/eve-setup-config.ts",
     "scripts/eve-setup.ts",
     "scripts/installed-environment-validation.ts",
+    "scripts/setup-workflows.ts",
     "scripts/worker-cli.mts"
   ],
   "version": 1

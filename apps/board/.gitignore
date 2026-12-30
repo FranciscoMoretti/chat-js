@@ -76,6 +76,7 @@
 /scripts/build-eve.ts
 /scripts/check-workflow-backend.ts
 /scripts/eve-setup*.ts
+/scripts/setup-workflows.ts
 /scripts/worker-cli.mts
 /scripts/app-icon-catalog.json
 /scripts/configure-app-icons.mts

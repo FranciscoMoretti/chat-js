@@ -3,7 +3,7 @@ import { conversationOf } from "eve/client";
 import { emptySessionView, foldEvents } from "eve/events";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { resolveAccountedEveModel } from "./session-model";
+import { resolveAccountedEveModel } from "../../agent/lib/chat/session-model";
 
 const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),

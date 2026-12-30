@@ -39,6 +39,7 @@ const keepGuestModel = (): void => {
 };
 
 const bindingSchema = z.object({
+  baseUrl: z.literal("/api/eve-guest").optional(),
   credential: z.string(),
   expiresAt: z.number(),
   sessionId: z.string(),
@@ -166,6 +167,7 @@ const GuestConversation = ({
   readonly initialDraft: string;
 }): ReactJSX.Element => {
   const agent = useEveAgent({
+    baseUrl: binding.baseUrl,
     auth: { bearer: binding.credential },
     initialSession: { sessionId: binding.sessionId, streamIndex: 0 },
   });

@@ -100,6 +100,7 @@ export const POST = async (
   }
   return Response.json(
     {
+      baseUrl: session.connected ? "/api/eve-guest" : undefined,
       credential: issueGuestCredential({ ...claims, sessionId }),
       expiresAt: claims.expiresAt,
       sessionId,

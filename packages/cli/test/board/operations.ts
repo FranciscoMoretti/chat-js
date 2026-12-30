@@ -1,4 +1,5 @@
 // Run with Bun and PostgreSQL's client and server tools on PATH. No production credentials.
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,6 +7,16 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
+import { createHash } from "node:crypto";
+import type { BoardEventView } from "@vercel/board";
+import {
+  handoff,
+  managedMatches,
+} from "../../../../apps/board/lib/board/managed-matches";
+import {
+  participantFor,
+  participantRequest,
+} from "../../../../apps/board/lib/board/participants";
 import { board } from "@vercel/board";
 import { postgres as boardPostgres } from "@vercel/board/backend-postgres";
 import postgres from "postgres";
@@ -58,7 +69,11 @@ const migrate = async (url: string, count?: number) => {
   );
 };
 
-const workspace = (url: string, folder: string, schema = "board_data") => {
+const workspaceBackend = (
+  url: string,
+  folder: string,
+  schema = "board_data"
+) => {
   const blob = createBoardStorage({
     provider: "fs",
     diskDirectory: path.join(root, folder),
@@ -74,7 +89,146 @@ const workspace = (url: string, folder: string, schema = "board_data") => {
     connectionString: connection.href,
     autoMigrate: true,
   });
+  return backend;
+};
+const workspace = (...args: Parameters<typeof workspaceBackend>) => {
+  const backend = workspaceBackend(...args);
   return { backend, client: board({ backend }) };
+};
+
+const verifyParticipation = async (url: string) => {
+  const sql = postgres(url);
+  const backend = workspaceBackend(url, "participation");
+  try {
+    const secret = crypto.randomUUID();
+    const config = JSON.stringify([
+      {
+        name: "auditor",
+        channel: "docs",
+        sha256: createHash("sha256").update(secret).digest("hex"),
+      },
+    ]);
+    const grant = participantFor(secret, config);
+    assert.ok(grant);
+    const received = Promise.withResolvers<BoardEventView>();
+    const service = board({
+      backend,
+      basePath: "/api/board",
+      url: "http://localhost/api/board",
+      authenticate: ({ credential }) =>
+        participantFor(credential, config)?.identity,
+      watch: {
+        named: {
+          tail: grant.channel,
+          run: ({ event }) => {
+            if (event.type === "message.posted") {
+              received.resolve(event);
+            }
+          },
+        },
+      },
+    });
+    const send = async (resource: string, body?: unknown) => {
+      const scoped = await participantRequest(
+        new Request(`http://localhost/api/board/${resource}`, {
+          headers: {
+            authorization: `Bearer ${secret}`,
+            "x-board-profile": "agent",
+            "x-board-can": "*=all",
+          },
+          ...(body === undefined
+            ? {}
+            : { method: "POST", body: JSON.stringify(body) }),
+        }),
+        grant
+      );
+      return scoped instanceof Response ? scoped : await service.fetch(scoped);
+    };
+    const other = await service.post("workspace/other", "private");
+    const deniedRead = await send(`messages/${other.id}`);
+    const deniedReply = await send("messages", {
+      re: other.id,
+      text: "unexpected",
+    });
+    assert.ok(deniedRead.status >= 400);
+    assert.ok(deniedReply.status >= 400);
+    const posted = await send("messages", {
+      channel: grant.channel,
+      text: "Independent agent",
+    });
+    assert.equal(posted.status, 201, await posted.text());
+    const event = await Promise.race([
+      received.promise,
+      delay(5000).then(() => {
+        throw new Error("No watcher match");
+      }),
+    ]);
+    assert.equal(event.message?.by.principal, grant.identity.id);
+    assert.equal(event.message?.by.profile, null);
+    const pull = async (deployment: string) => {
+      const response = await managedMatches(
+        sql,
+        deployment,
+        "/watchers/matches",
+        new Request("https://example.com")
+      );
+      return z
+        .object({
+          matches: z.array(
+            z.object({
+              id: z.string(),
+              lease: z.string(),
+              event: z.object({
+                cursor: z.string(),
+                message: z.object({ text: z.string() }),
+              }),
+            })
+          ),
+        })
+        .parse(await response.json());
+    };
+    let wakes = 0;
+    const wake = async () => {
+      wakes += 1;
+      assert.deepEqual(await pull("another"), { matches: [] });
+      const { matches } = await pull("current");
+      assert.equal(matches.length, 1);
+      const [match] = matches;
+      assert.equal(match.event.message.text, "Independent agent");
+      assert.equal(match.event.cursor, event.cursor);
+      assert.deepEqual(await pull("current"), { matches: [] });
+      const ack = async (lease: string) =>
+        await managedMatches(
+          sql,
+          "current",
+          `/watchers/matches/${match.id}/ack`,
+          new Request("https://example.com", {
+            method: "POST",
+            body: JSON.stringify({ lease }),
+          })
+        );
+      const stale = await ack("stale");
+      assert.equal(stale.status, 409);
+      const valid = await ack(match.lease);
+      assert.equal(valid.status, 200);
+    };
+    await assert.rejects(
+      handoff(sql, "current", event, async () => {
+        await pull("current");
+        throw new Error("crash");
+      }),
+      /crash/u
+    );
+    await handoff(sql, "current", event, wake);
+    await handoff(sql, "current", event, wake);
+    assert.equal(wakes, 1);
+    const retained =
+      await sql`SELECT * FROM "BoardNativeMatch" WHERE "event" IS NOT NULL`;
+    assert.equal(retained.length, 0);
+  } finally {
+    await sql.end();
+    await backend.close();
+  }
 };
 
 const prepare = async (url: string) => {
@@ -267,6 +421,7 @@ try {
     const before = await prepare(pg.url);
     const restored = await backupAndRestore(pg.url);
     await verify(restored, before);
+    await verifyParticipation(restored);
     console.log(
       "Board dispatch, PostgreSQL recovery, migration, write budgets and scheduler passed."
     );

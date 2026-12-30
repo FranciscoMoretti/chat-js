@@ -31,6 +31,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("EVE deployment authentication", () => {
+  it("refuses an absolute or protocol-relative path before sending any credentials", async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetcher);
+    await expect(
+      eveRequest("owner", "//another.example/eve/v1/session")
+    ).rejects.toThrow("outside");
+    await expect(
+      eveRequest("owner", "https://another.example/eve/v1/session")
+    ).rejects.toThrow("outside");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
   it("authenticates internal requests to this project's protected preview", async () => {
     mocks.env.VERCEL = "1";
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response());

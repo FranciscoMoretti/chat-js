@@ -1096,7 +1096,8 @@ test("the native optimistic answer and its sibling's submitted answer both lock 
     .toBeEnabled();
 });
 
-test("completed native activity shows timing and keeps the original tool details", async () => {
+test.each(Array.from({length:12}, (_,i)=>i))("completed native activity shows timing and keeps the original tool details %i", async (sample) => {
+  window.__probe=sample;
   await renderRoute(conversation, {
     ...request,
     events: completedActivityEvents,

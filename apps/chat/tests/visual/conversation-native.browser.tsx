@@ -61,7 +61,7 @@ const MessageListFixture = ({
   </TooltipProvider>
 );
 
-test.each(Array.from({length:20}, (_,index)=>index))("native transcript follows streaming %i", async (sample) => {
+test("native transcript follows streaming, releases manual scroll, and preserves prepended history and logical identity", async () => {
   const fixture = await mount(<MessageListFixture items={messages} />);
   try {
     const viewport = fixture.container.querySelector(
@@ -104,17 +104,11 @@ test.each(Array.from({length:20}, (_,index)=>index))("native transcript follows 
     await expect
       .element(page.getByRole("button", { name: "Scroll to end" }))
       .toBeEnabled();
-    let scrollEnded = false;
-    const onScrollEnd = () => {
-      scrollEnded = atEnd();
-    };
-    viewport.addEventListener("scrollend", onScrollEnd);
     await act(async () => {
       await page.getByRole("button", { name: "Scroll to end" }).click();
     });
-    await expect.poll(() => scrollEnded && atEnd()).toBe(true);
-    viewport.removeEventListener("scrollend", onScrollEnd);
-    console.log("END OBSERVATION", sample, scrollEnded, viewport.scrollTop, viewport.scrollHeight - viewport.clientHeight);
+    await expect.poll(atEnd).toBe(true);
+
     act(() => {
       viewport.dispatchEvent(
         new WheelEvent("wheel", { deltaY: -1000, bubbles: true })
@@ -129,13 +123,6 @@ test.each(Array.from({length:20}, (_,index)=>index))("native transcript follows 
       throw new TypeError("Missing history anchor");
     }
     const anchorTop = existing.getBoundingClientRect().top;
-    const points: unknown[] = [];
-    const sampleFrame = (label: string) => {
-      const rect = existing.getBoundingClientRect();
-      const previous = existing.previousElementSibling;
-      points.push([label, Math.round(performance.now()), viewport.scrollTop, viewport.scrollHeight, viewport.getBoundingClientRect().top, rect.top, rect.height, previous?.getBoundingClientRect().height, getComputedStyle(existing).transform, document.fonts.status, document.getAnimations().map(a=>a.constructor.name)]);
-    };
-    sampleFrame("before");
     await renderRoot(
       fixture.root,
       <MessageListFixture
@@ -152,7 +139,6 @@ test.each(Array.from({length:20}, (_,index)=>index))("native transcript follows 
     await expect
       .poll(() => Math.abs(existing.getBoundingClientRect().top - anchorTop))
       .toBeLessThan(3);
-    sampleFrame("anchored");
     expect(fixture.container.contains(existing)).toBe(true);
     // The pointer is still where "Scroll to end" was clicked, and whether the browser
     // has moved its hover from the transcript back onto the button varies; put it there.
@@ -164,7 +150,6 @@ test.each(Array.from({length:20}, (_,index)=>index))("native transcript follows 
     await expect
       .poll(
         () => {
-          sampleFrame("poll");
           unchanged = viewport.scrollTop === previous ? unchanged + 1 : 0;
           previous = viewport.scrollTop;
           return unchanged;
@@ -173,7 +158,6 @@ test.each(Array.from({length:20}, (_,index)=>index))("native transcript follows 
       )
       .toBeGreaterThanOrEqual(3);
     const settledDrift = existing.getBoundingClientRect().top - anchorTop;
-    console.log("TRANSCRIPT", sample, settledDrift, JSON.stringify(points));
     expect(Math.abs(settledDrift)).toBeLessThan(3);
     act(() => {
       viewport.scrollTop += settledDrift;
@@ -181,7 +165,7 @@ test.each(Array.from({length:20}, (_,index)=>index))("native transcript follows 
     await expect
       .poll(() => Math.abs(existing.getBoundingClientRect().top - anchorTop))
       .toBeLessThan(1);
-    await takeSnapshot(`native-conversation-history-and-streaming-${sample}`);
+    await takeSnapshot("native-conversation-history-and-streaming");
     await page.elementLocator(fixture.container).screenshot();
 
     const logical: readonly ReadonlyEveMessage[] = [

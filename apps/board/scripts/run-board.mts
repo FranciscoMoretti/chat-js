@@ -8,7 +8,7 @@ import {
   nativeAgentWakePath,
   nativeAgentProtocolPath,
   nativeAgentRegistration,
-  nativeAgentsEnabled,
+  nativeDirectEnabled,
 } from "../lib/workspace/native-agents.ts";
 import { workerCli } from "./worker-cli.mts";
 import {
@@ -184,7 +184,7 @@ const superviseWorker = async () => {
       return;
     }
     const status = worker.exitCode ?? 1;
-    if (!nativeAgentsEnabled()) {
+    if (!nativeDirectEnabled()) {
       process.exitCode = status || 1;
       stop();
       return;
@@ -309,10 +309,10 @@ const runNativeAgents = async () => {
     process.exitCode = 1;
   }
 };
-if (nativeAgentsEnabled()) {
+if (nativeDirectEnabled()) {
   void runNativeAgents();
 }
-if (selfHostedBoard && !nativeAgentsEnabled()) {
+if (selfHostedBoard && !nativeDirectEnabled()) {
   try {
     await restoreBoardTimers();
   } catch (error) {

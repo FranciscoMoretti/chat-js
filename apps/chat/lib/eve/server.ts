@@ -31,7 +31,13 @@ const eveRequest = async (
   ) {
     headers.set("content-type", "application/json");
   }
-  return await fetch(new URL(path, connection.baseUrl), {
+  const url = new URL(path, connection.baseUrl);
+  if (url.origin !== new URL(connection.baseUrl).origin) {
+    throw new Error(
+      "Cannot send a gateway request outside the configured worker origin."
+    );
+  }
+  return await fetch(url, {
     ...init,
     cache: "no-store",
     headers,

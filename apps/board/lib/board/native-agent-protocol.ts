@@ -1,10 +1,12 @@
 import {
+  managedBoard,
   nativeAgentsEnabled,
   nativeAgentProtocolPath,
   nativeAgentRegistration,
 } from "../workspace/native-agents";
 import { nativeAgentGrant } from "../workspace/native-agent-grants";
 import { directPrefix, parseDirectAgentProfile } from "../workspace/direct";
+import { agentProfile } from "../local-board";
 import { channel } from "../project";
 import { z } from "zod";
 
@@ -15,6 +17,15 @@ const textOnlyPost = z.looseObject({
 });
 const ack = /^\/watchers\/matches\/[a-zA-Z0-9_-]+\/ack$/u;
 
+// Board asks for its unprofiled principal before deriving an idempotent post ID.
+const deploymentIdentity = (
+  request: Request,
+  path: string,
+  profile: string | null
+) => request.method === "GET" && path === "/me" && profile === null;
+const isReceipt = (request: Request, path: string) =>
+  (request.method === "GET" && path === "/watchers/matches") ||
+  (request.method === "POST" && ack.test(path));
 const scopedAgentBody = async (
   request: Request,
   path: string,
@@ -55,9 +66,6 @@ const scopedAgentBody = async (
 export const nativeAgentProtocol = async (
   request: Request
 ): Promise<Request | Response> => {
-  if (!nativeAgentsEnabled()) {
-    return new Response(null, { status: 404 });
-  }
   const url = new URL(request.url);
   const path = url.pathname
     .slice(nativeAgentProtocolPath.length)
@@ -68,12 +76,25 @@ export const nativeAgentProtocol = async (
   headers.delete("x-board-can");
   url.pathname = `/api/board${path}`;
   const registration = request.method === "POST" && path === "/watchers";
-  const watcher =
-    registration ||
-    (request.method === "GET" && path === "/watchers/matches") ||
-    (request.method === "POST" && ack.test(path));
+  const watcher = registration || isReceipt(request, path);
+  if (
+    path.startsWith("/watchers") &&
+    (profile !== null || request.headers.has("x-board-can"))
+  ) {
+    return new Response(null, { status: 403 });
+  }
   let body: BodyInit | null = request.body;
-  if (profile !== null) {
+  // @eve/board sends a narrowed handle for ordinary tools and an
+  // unprofiled, unnarrowed handle for the deployment's match consumer.
+  if (profile === null && request.headers.has("x-board-can")) {
+    headers.set("x-board-profile", agentProfile);
+    headers.set("x-board-can", `${channel()}/=read,post,react,label`);
+  } else if (
+    !nativeAgentsEnabled() &&
+    !deploymentIdentity(request, path, profile)
+  ) {
+    return new Response(null, { status: 404 });
+  } else if (profile !== null) {
     const scoped = await scopedAgentBody(request, path, profile, headers);
     if (scoped instanceof Response) {
       return scoped;
@@ -87,6 +108,9 @@ export const nativeAgentProtocol = async (
     headers.set("x-board-can", `${channel()}/=read;${directPrefix}=read`);
   }
   if (registration) {
+    if (managedBoard()) {
+      return new Response(null, { status: 403 });
+    }
     headers.delete("content-length");
     headers.set("content-type", "application/json");
     return new Request(url, {

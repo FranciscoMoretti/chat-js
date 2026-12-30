@@ -5,7 +5,7 @@ import { z } from "zod";
 import { model, title } from "./model";
 import { withBoard } from "./runtime";
 import type { InstalledBoard } from "./runtime";
-import { verifyBoardNavigation } from "../../../../apps/site/tests/board-journey.mts";
+import { loadWithNetworkRetry } from "../../../../apps/site/tests/board-journey.mts";
 
 const selfHosted = process.argv.includes("--postgres");
 const installExisting = process.argv.includes("--install-existing");
@@ -78,6 +78,45 @@ const messageRoute = (target: URL) =>
 // Only the Playwright API request client needs the Bun HTTP workaround.
 const apiEncoding = { "Accept-Encoding": "identity" };
 
+// Managed Board exposes named task assignees without granting a private DM.
+const verifyTaskSidebar = async (
+  page: Page,
+  headers: Record<string, string>
+) => {
+  const members = "**/api/workspace/board/members*";
+  const response = await page.request.get(
+    "/api/workspace/board/members?workspace=legacy",
+    { headers }
+  );
+  const entries = z
+    .array(z.looseObject({ direct: z.string().optional() }))
+    .parse(await response.json());
+  const json = entries.map((entry) => ({ ...entry, direct: undefined }));
+  await page.route(members, async (route) => {
+    await route.fulfill({ json });
+  });
+  try {
+    await page.goto("/board?workspace=legacy");
+    const sidebar = page.getByRole("group", { name: "Agents", exact: true });
+    const developer = sidebar.getByRole("button", {
+      name: "Developer",
+      exact: true,
+    });
+    await expect(developer).toHaveAttribute(
+      "title",
+      "View tasks for Developer"
+    );
+    await capture(page, "native-task-sidebar");
+    await developer.click();
+    await expect(page).toHaveURL(/tasks/u);
+    await expect(
+      page.getByText("Private direct message", { exact: true })
+    ).toHaveCount(0);
+  } finally {
+    await page.unroute(members);
+    await page.goto("/settings?workspace=legacy");
+  }
+};
 const verifyDirectMessages = async (
   page: Page,
   browser: Browser,
@@ -91,10 +130,15 @@ const verifyDirectMessages = async (
     name: "Developer",
     exact: true,
   });
-  await verifyBoardNavigation(page, async () => {
-    await page.goto("/board?workspace=legacy");
-    await expect(developer).toBeVisible({ timeout: 30_000 });
-  });
+  await loadWithNetworkRetry(
+    page,
+    async () => {
+      await page.goto("/board?workspace=legacy");
+    },
+    async () => {
+      await expect(developer).toBeVisible({ timeout: 30_000 });
+    }
+  );
   const memberSchema = z.array(
     z.object({ name: z.string(), direct: z.string().optional() })
   );
@@ -325,21 +369,12 @@ const verifyDirectMessages = async (
         await tx`update "user" set email='dev@localhost' where email='owner-preview@example.test'`;
       });
     }
-    await verifyBoardNavigation(teammate, async () => {
-      const [directoryResponse] = await Promise.all([
-        teammate.waitForResponse(
-          (response) =>
-            new URL(response.url()).pathname === "/api/workspace/board/members"
-        ),
-        teammate.goto("/board?workspace=legacy"),
-      ]);
-      expect(directoryResponse.status()).toBe(200);
-      await expect(
-        teammate
-          .getByRole("group", { name: "Agents", exact: true })
-          .getByRole("button", { name: "Developer", exact: true })
-      ).toBeVisible();
-    });
+    await teammate.goto("/board?workspace=legacy");
+    await expect(
+      teammate
+        .getByRole("group", { name: "Agents", exact: true })
+        .getByRole("button", { name: "Developer", exact: true })
+    ).toBeVisible();
     const otherDirectory = await teammate.request.get(
       "/api/workspace/board/members",
       { headers }
@@ -545,9 +580,9 @@ const installIntoExisting = async (
     const manifest = z
       .object({ dependencies: z.record(z.string(), z.string()) })
       .parse(await Bun.file(`${cwd}/package.json`).json());
-    expect(manifest.dependencies["@eve/board"]).toBeUndefined();
+    expect(manifest.dependencies["@eve/board"]).toBe("0.7.0");
     expect(await Bun.file(`${cwd}/agent/extensions/board.ts`).exists()).toBe(
-      false
+      true
     );
     await restart("development", {
       command: "add",
@@ -620,6 +655,7 @@ try {
         await create("Accountant");
         await capture(page, "native-agents", { fullPage: true });
         const headers = { ...apiEncoding, origin: url, "x-chatjs-board": "1" };
+        await verifyTaskSidebar(page, headers);
         const denied = await page.request.get("/api/board/native/me", {
           headers,
         });

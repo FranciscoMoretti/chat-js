@@ -25,27 +25,22 @@ export const boardOptionalFiles = new Set<string>(
 // Only these modules form the Board channel. All other reference worker
 // modules are staged only for explicitly selected Board capabilities.
 export const boardAgentRoot = "agent";
-const channelFiles = new Set([
+const channelSources = [
+  "lib/board",
   "agent.ts",
+  "extensions/board.ts",
   "channels/eve.ts",
-  "lib/native-profile.ts",
-  "lib/native-model.ts",
   "instructions/board.ts",
-  "lib/board.ts",
-  "lib/direct-reply.ts",
-  "lib/publish-answer.ts",
-  "lib/publish-workflow.ts",
-  "lib/publish-text.ts",
-  "lib/private-model.ts",
-  "lib/vb-tool.ts",
   "tools/agent.ts",
   "tools/end_turn.ts",
   "tools/vb.ts",
-]);
-export const isBoardChannelFile = (relative: string) =>
-  channelFiles.has(relative);
+];
+export const isBoardChannelSource = (relative: string) =>
+  channelSources.some(
+    (source) => relative === source || relative.startsWith(`${source}/`)
+  );
 
-// EVE treats even an empty directory under skills/ as an installed skill.
+// Include the parents of channel sources without adding empty optional skill directories.
 export const isBoardChannelPath = (relative: string) =>
-  isBoardChannelFile(relative) ||
-  [...channelFiles].some((file) => file.startsWith(`${relative}/`));
+  isBoardChannelSource(relative) ||
+  channelSources.some((source) => source.startsWith(`${relative}/`));

@@ -1,3 +1,6 @@
+import { defineDynamic } from "eve";
+import { verifyGitHubWriter } from "../../lib/board/github-access";
+import { senderFrom } from "../../lib/board/trigger";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { repoChannels } from "../../lib/board/channels";
@@ -6,8 +9,8 @@ import { directGitHubToken, threadRepos } from "../../lib/github";
 import { selfHostedBoard } from "../../lib/local-board";
 import { repoName } from "../../lib/onboard";
 import { workerClient } from "../../lib/board/board-client";
-import { authenticatedBoardThread } from "../lib/board";
-import { agentBoard } from "../lib/vb-tool";
+import { authenticatedBoardThread } from "../lib/board/session";
+import { agentBoard } from "../lib/board/vb-tool";
 
 const repo = z.string().transform((name, ctx) => {
   const parsed = repoName(name);
@@ -22,7 +25,7 @@ const repo = z.string().transform((name, ctx) => {
 });
 const number = z.number().int().positive();
 
-export default defineTool({
+const githubIssue = defineTool({
   description:
     "Read, open, or comment on a GitHub issue through the self-hosted Factory’s GitHub App. The current Board thread determines which repositories are available.",
   inputSchema: z.discriminatedUnion("action", [
@@ -60,6 +63,10 @@ export default defineTool({
       return "That repository is outside this thread’s GitHub scope.";
     }
     const read = input.action === "read";
+    const sender = senderFrom(ctx.session.auth.current?.attributes);
+    if (sender && !(await verifyGitHubWriter(message, sender))) {
+      return "Repository access is unavailable.";
+    }
     const token = await directGitHubToken(
       config,
       target,
@@ -108,3 +115,7 @@ export default defineTool({
     };
   },
 });
+
+export default defineDynamic((ctx) =>
+  authenticatedBoardThread(ctx.session) === undefined ? null : githubIssue
+);

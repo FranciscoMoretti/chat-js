@@ -174,7 +174,8 @@ const purposes: Record<PluginEntry, string> = {
   "navigation.ts": "Whether the app handles modified navigation",
   "auth/form.tsx": "Authentication form wrapper",
   "auth/sign-out.ts": "Sign-out handler",
-  "board/agent-runtime.ts": "Native Eve wake endpoint (`BoardAgentRuntime`)",
+  "board/agent-runtime.ts":
+    "Named agent routing, profile configuration and EVE wake path (`BoardAgentRuntime`)",
   "conversation/uploads.ts": "Attachment handling",
   "conversation/model-visibility.ts": "Model picker visibility",
   "configuration-schema.ts": "Defaults and validation in `ai.tools`",

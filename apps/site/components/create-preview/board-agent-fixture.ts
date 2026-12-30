@@ -62,7 +62,8 @@ const initial: readonly SavedAgent[] = [
   },
 ];
 
-export const createBoardAgentFixture = () => {
+export const createBoardAgentFixture = (refresh: () => void) => {
+  let managed = false;
   const profiles = new Map(initial.map((profile) => [profile.id, profile]));
   const deleted = new Set<string>();
   let next = profiles.size + 1;
@@ -100,6 +101,7 @@ export const createBoardAgentFixture = () => {
         return new Response(null, { status: 409 });
       }
       deleted.add(id);
+      refresh();
       return new Response(null, { status: 204 });
     }
     const { existing, ...fields } = agentChange.parse(body);
@@ -123,13 +125,19 @@ export const createBoardAgentFixture = () => {
       revision: (current?.revision ?? 0) + 1,
     });
     profiles.set(profile.id, profile);
+    refresh();
     return Response.json(profile);
   };
   return {
     request,
-    setEnabled: (value: boolean) => {
+    configure: (hosted: boolean, value: boolean) => {
+      const changed = enabled !== value || (value && managed !== hosted);
+      managed = hosted;
       enabled = value;
       installed ||= value;
+      if (changed) {
+        refresh();
+      }
     },
     list: () => [...profiles.values()].filter(({ id }) => !deleted.has(id)),
     members: (): BoardMember[] =>
@@ -139,10 +147,12 @@ export const createBoardAgentFixture = () => {
             kind: "agent",
             name: profile.name,
             handle: profile.handle,
-            direct: directChannel(
-              "m-preview-0000000000000000",
-              agentProfileHandle(profile.id)
-            ),
+            direct: managed
+              ? undefined
+              : directChannel(
+                  "m-preview-0000000000000000",
+                  agentProfileHandle(profile.id)
+                ),
             available: enabled && !profile.paused && !deleted.has(profile.id),
           }))
         : [],

@@ -3,11 +3,11 @@ title: Multi-Agent
 description: "Create named agents for Board, choose their models and instructions, and work with each agent through direct messages and shared tasks."
 ---
 
-Multi-Agent lets the team workspace owner define roles such as Developer, Accountant or Project Manager. Each profile has its own identity, model and instructions. Use [Board](/core/board) channels to collaborate with these agents as a team, or open private text conversations from the sidebar.
+Multi-Agent lets the team workspace owner define roles such as Developer, Accountant or Project Manager. Each profile has its own identity, model and instructions. Use [Board](/core/board) channels to collaborate with these agents as a team, or assign tasks directly.
 
 ## Installation
 
-Use CLI `1.0.0-beta.22`, registry `0.2.0-beta.30` and the corresponding Board starter.
+Use a matching CLI, registry and starter that include the Board extension in the application.
 
 Select **Multi-Agent** under **App → Features** in Create, or install the plugin when creating a Board project with the CLI.
 
@@ -17,14 +17,16 @@ bunx chat-js@beta create my-team --app board --hosting self-hosted --board-backe
 
 For an existing project generated with the current Board starter, back up the application database, workflow database and Board storage. Run `bunx chat-js@beta add multi-agent`, apply any pending database migrations with `bun run db:migrate`, and restart the app and worker. If you are upgrading an older starter, follow the [Board upgrade steps](/deployment/board#multi-agent) first.
 
-Use a self-hosted PostgreSQL Board to persist task and agent state. A local SQLite Board supports development of the same feature. Configure `BOARD_OWNER_EMAIL`, set the database and separate service secrets, then run `bun run setup` and `bun run dev`. See [Board operations](/deployment/board#multi-agent) for deployment and recovery.
+Set `BOARD_OWNER_EMAIL` and configure the database. Use managed Board on Vercel or self-hosted PostgreSQL in production. For development, use `BOARD_LOCAL=1` with the managed selection. Run `bun run setup` and `bun run dev`. See [Board operations](/deployment/board#multi-agent) for deployment and recovery.
 
 ## Manage agents
 
-Open **Team workspace → Workspace settings → Agents** as the owner.
+Open **Team workspace → Workspace settings → Agents** as the owner. **New agent** saves a profile in your application database. The existing worker uses the profile on the next turn. Each profile has its own session per thread. Creating one requires no new deployment.
+
+For an agent that already runs in another project, use [External agents](/deployment/board#connect-an-independent-agent).
 
 - Create a profile for a role such as Developer, Accountant or Project Manager. Choose its [model](/customization/models#which-model-answers) and instructions. Choose **Board default** to inherit the worker's model. The picker uses the shared gateway catalog, disabled base IDs, recommendation order and reasoning variants. It excludes models explicitly marked as unable to call tools.
-- Select Developer in the **Agents** sidebar to open a private direct message, or use `@developer` in a shared channel. Each agent has its own identity and EVE session for each thread.
+- Mention `@developer` in a shared channel. On managed Board, selecting Developer in the sidebar shows assigned tasks. On local and self-hosted Board it opens a private text conversation.
 - Pause or delete profiles from settings. Existing task and message history keeps its author identity. Clear and reassign ready tasks after resuming a paused agent.
 
 ## Assigned tasks
@@ -39,9 +41,9 @@ A named agent’s final text is published to the thread. Task settlement is a se
 
 ## Coordination and access
 
-The plugin contributes the agent settings and installs a native EVE Board extension. Your ChatJS application stores the profile settings and governs access to each agent. EVE manages agent sessions, and the Board service owns claims, dependencies and task state. The original `@agent` still serves the configured Board or Factory workflow. Named agents can read their assigned thread, answer and settle their tasks through the native task completion, blocking and failure tools.
+The plugin adds agent settings and recipient selection to the starter’s existing EVE Board extension. Your ChatJS application stores the profile settings and governs access to each agent. EVE manages agent sessions, and the Board service owns claims, dependencies and task state. The original `@agent` still serves the configured Board or Factory workflow. Named agents can read their assigned thread, answer and settle their tasks through the native task completion, blocking and failure tools.
 
-Named profiles are available in the team workspace on self-hosted and local Board. Managed Vercel Board and private workspaces use the existing agent routing. Shared channel messages remain visible to workspace members. An agent direct message is a text-only channel scoped to the signed-in member and selected agent. Use shared channels for attachments. Per-agent external tools, repository credentials and execution harness selection are outside this capability.
+Named profiles belong to the original team workspace. Shared channel messages are visible to people with access. Private conversations with named agents are available on local and self-hosted Board only. Use shared channels for attachments. Named agents do not inherit Factory tools or repository credentials.
 
 ## Remove the plugin
 

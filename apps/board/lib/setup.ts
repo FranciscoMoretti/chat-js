@@ -571,7 +571,7 @@ const repositoryTasks = async (
     ]);
   }
   // GitHub lists an app's repos with every permission false, so ask for what the agent's turns ask
-  // for (agent/lib/credentials.ts): a token for this repo alone, here one that can write to it, which
+  // for (agent/lib/repository/credentials.ts): a token for this repo alone, here one that can write to it, which
   // GitHub only issues when the app may.
   const scope = githubScope([repo.full_name], ["contents:write"]);
   const writable =

@@ -1,5 +1,6 @@
 import {
   index,
+  jsonb,
   pgSchema,
   pgTable,
   primaryKey,
@@ -69,3 +70,25 @@ export const boardWakeLease = pgTable(
   },
   (table) => [primaryKey({ columns: [table.board, table.thread] })]
 );
+
+// A managed watcher holds its upstream match until EVE acknowledges it.
+// The rendezvous row is scoped to one deployment, never an agent transcript.
+export const boardNativeMatch = pgTable("BoardNativeMatch", {
+  id: text("id").primaryKey(),
+  deployment: text("deployment").notNull(),
+  event: jsonb("event"),
+  lease: text("lease"),
+  expires: timestamp("expires", { withTimezone: true }).notNull(),
+});
+
+// Only the digest is retained. Each connection has a stable Board identity
+// and grants read/post access to a single canonical team channel.
+export const boardConnections = pgTable("BoardConnection", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  path: text("path").notNull(),
+  digest: text("digest").notNull().unique(),
+  createdBy: text("createdBy")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+});

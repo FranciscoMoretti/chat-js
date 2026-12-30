@@ -11,6 +11,13 @@ import {
 // App-specific flags stay at the CLI boundary. Read the choices from the starter.
 const fields = {
   ...createCatalog,
+  connectAgent: {
+    label: "the connection to an existing Chat worker",
+    kind: "toggle",
+    schema: z.boolean(),
+    description:
+      "Connect Chat to a separately running Chat-compatible EVE worker.",
+  },
   boardBackend: {
     kind: "single",
     schema: applications.board.selection.shape.backend.unwrap(),
@@ -21,7 +28,11 @@ type Fields = typeof fields;
 export const createFlag = (key: keyof Fields): string =>
   `--${key.replaceAll(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)}`;
 
-const createKeys = [...createFieldKeys, "boardBackend"] as const;
+const createKeys = [
+  ...createFieldKeys,
+  "boardBackend",
+  "connectAgent",
+] as const;
 export type CreateSelectionFlags = {
   readonly [K in keyof Fields]?: z.output<Fields[K]["schema"]>;
 };

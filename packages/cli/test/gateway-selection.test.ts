@@ -31,6 +31,8 @@ import {
 } from "./native-tool-fixture";
 import { run } from "./run-command";
 import { testChatPluginSelections } from "./chat-plugin-selection";
+import { testPortableAgent } from "./portable-agent";
+import { testConnectedAgent } from "./connected-agent";
 import { testExternalPlugin } from "./external-plugin";
 
 const originalRegistryUrl = process.env.CHATJS_REGISTRY_URL;
@@ -695,6 +697,9 @@ it("creates a Board with Search and viewers and replays the worker and migration
   await Promise.all(
     [
       "hooks/credentials.ts",
+      "lib/repository/credentials.ts",
+      "lib/repository/git/git",
+      "lib/factory/instructions.ts",
       "sandbox.ts",
       "tools/bash.ts",
       "instructions/factory.ts",
@@ -708,6 +713,9 @@ it("creates a Board with Search and viewers and replays the worker and migration
   await Promise.all(
     [
       "channels/eve.ts",
+      "lib/board/auth.ts",
+      "lib/board/model.ts",
+      "lib/board/approval.ts",
       "tools/vb.ts",
       "instructions/board.ts",
       "tools/end_turn.ts",
@@ -1945,5 +1953,7 @@ if (process.env.CHATJS_BOARD_MATRIX === "1") {
   testBoardPluginSelections(root, cliEntry);
 }
 testExternalPlugin(root, cliEntry);
+testPortableAgent(root, cliEntry);
+testConnectedAgent(root, cliEntry);
 
 testFullInstallation(root, cliEntry);

@@ -137,6 +137,8 @@ const settled = async (
       )
     )
     .toBe(true);
+  const start = performance.now()
+  const points:any[] = [];
   let previous = "";
   let unchanged = 0;
   await expect
@@ -163,12 +165,15 @@ const settled = async (
           sidebarReady && transcriptReady && current === previous
             ? unchanged + 1
             : 0;
+        const data = [...document.querySelectorAll<HTMLElement>('[data-slot="message-scroller-viewport"]')].map(e=>[e.scrollTop,e.clientHeight,e.scrollHeight,e.scrollHeight-e.clientHeight-e.scrollTop]);
+        const prev = previous.split(";");const item = current.split(";").findIndex((box,i)=>box!==prev[i])
+        points.push([Math.round(performance.now()-start),unchanged,sidebarReady,transcriptReady,data,item,item===-1?null:document.body.querySelectorAll("*")[item]?.tagName])
         previous = current;
         return unchanged;
       },
       { interval: 50 }
     )
-    .toBeGreaterThanOrEqual(3);
+    .toBeGreaterThanOrEqual(3).finally(()=>console.log("CHATPROBE", window.__probe, width, theme, JSON.stringify(points)));
 };
 
 /** Captures the rendered page at every viewport and theme (`desktop-light`, `mobile-dark`, …). */
