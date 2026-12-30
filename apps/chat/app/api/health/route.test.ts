@@ -69,6 +69,8 @@ test("reports ready only with database and Eve available", async () => {
 });
 
 test("bounds a stalled database check", async () => {
+  const deadline = Promise.withResolvers<null>();
+  vi.mocked(timers.setTimeout).mockReturnValueOnce(deadline.promise);
   database.mockReturnValue(Promise.withResolvers<never>().promise);
   vi.stubGlobal(
     "fetch",
@@ -78,8 +80,19 @@ test("bounds a stalled database check", async () => {
         Response.json({ ok: true, status: "ready", workflowId: "test" })
       )
   );
-  const resolvedResult4 = await GET();
-  expect(resolvedResult4.status).toBe(HTTP_STATUS.serviceUnavailable);
+  const request = GET();
+  const [timeout] = vi.mocked(timers.setTimeout).mock.calls;
+  const readinessTimeoutMs = 4500;
+  expect(timeout?.[0]).toBe(readinessTimeoutMs);
+  expect(timeout?.[2]?.signal?.aborted).toBe(false);
+  // Let the other dependencies settle before releasing the deadline.
+  await expect(
+    Promise.race([request, timers.setImmediate("pending")])
+  ).resolves.toBe("pending");
+  deadline.resolve(null);
+  const response = await request;
+  expect(response.status).toBe(HTTP_STATUS.serviceUnavailable);
+  expect(timeout?.[2]?.signal?.aborted).toBe(true);
 }, 10_000);
 
 const unavailableStatus = 503;

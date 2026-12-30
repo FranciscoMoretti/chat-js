@@ -5,6 +5,7 @@ on:
 permissions:
   contents: read
 
+# Measure the full shared selection with the two slowest files optimized.
 jobs:
   feedback:
     strategy:
