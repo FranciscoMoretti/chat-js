@@ -11,10 +11,11 @@ jobs:
       fail-fast: false
       matrix:
         job:
+          - { part: core, shard: "" }
           - { part: chat, shard: "1/3" }
-          - { part: core, shard: "2/3" }
+          - { part: chat, shard: "2/3" }
           - { part: chat, shard: "3/3" }
-    name: Feedback (${{ matrix.job.shard }})
+    name: Feedback (${{ matrix.job.shard || matrix.job.part }})
     runs-on: ubuntu-24.04-arm
     env:
       PART: ${{ matrix.job.part }}
