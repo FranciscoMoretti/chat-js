@@ -5,7 +5,7 @@ import { z } from "zod";
 import { model, title } from "./model";
 import { withBoard } from "./runtime";
 import type { InstalledBoard } from "./runtime";
-import { loadWithNetworkRetry } from "../../../../apps/site/tests/board-journey.mts";
+import { verifyBoardNavigation } from "../../../../apps/site/tests/board-journey.mts";
 
 const selfHosted = process.argv.includes("--postgres");
 const installExisting = process.argv.includes("--install-existing");
@@ -130,15 +130,10 @@ const verifyDirectMessages = async (
     name: "Developer",
     exact: true,
   });
-  await loadWithNetworkRetry(
-    page,
-    async () => {
-      await page.goto("/board?workspace=legacy");
-    },
-    async () => {
-      await expect(developer).toBeVisible({ timeout: 30_000 });
-    }
-  );
+  await verifyBoardNavigation(page, async () => {
+    await page.goto("/board?workspace=legacy");
+    await expect(developer).toBeVisible({ timeout: 30_000 });
+  });
   const memberSchema = z.array(
     z.object({ name: z.string(), direct: z.string().optional() })
   );
@@ -369,21 +364,21 @@ const verifyDirectMessages = async (
         await tx`update "user" set email='dev@localhost' where email='owner-preview@example.test'`;
       });
     }
-    // The fresh browser context still needs to hydrate and load its own
-    // directory before the agent buttons can render.
-    const [directoryResponse] = await Promise.all([
-      teammate.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === "/api/workspace/board/members"
-      ),
-      teammate.goto("/board?workspace=legacy"),
-    ]);
-    expect(directoryResponse.status()).toBe(200);
-    await expect(
-      teammate
-        .getByRole("group", { name: "Agents", exact: true })
-        .getByRole("button", { name: "Developer", exact: true })
-    ).toBeVisible();
+    await verifyBoardNavigation(teammate, async () => {
+      const [directoryResponse] = await Promise.all([
+        teammate.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === "/api/workspace/board/members"
+        ),
+        teammate.goto("/board?workspace=legacy"),
+      ]);
+      expect(directoryResponse.status()).toBe(200);
+      await expect(
+        teammate
+          .getByRole("group", { name: "Agents", exact: true })
+          .getByRole("button", { name: "Developer", exact: true })
+      ).toBeVisible();
+    });
     const otherDirectory = await teammate.request.get(
       "/api/workspace/board/members",
       { headers }
