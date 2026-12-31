@@ -20,7 +20,7 @@ const resolve = async (id: unknown = reservationId, deliveryId = "delivery") =>
   await resolveEveConversationScope(
     "owner",
     "native",
-    AbortSignal.timeout(1000),
+    new AbortController().signal,
     id,
     deliveryId
   );
@@ -93,7 +93,7 @@ it("uses the existing reverse binding for sessions created before the attribute 
     await resolveEveConversationScope(
       "owner",
       "native",
-      AbortSignal.timeout(1000)
+      new AbortController().signal
     )
   ).toEqual({ branchId: reservationId, ownerId: "owner" });
 });
@@ -111,7 +111,7 @@ it("leaves pending copies to their resource journal", async () => {
 it("does not call missing pre-attribute identity corruption", async () => {
   mocks.read.mockResolvedValue(null);
   await expect(
-    resolveEveConversationScope("owner", "native", AbortSignal.timeout(1000))
+    resolveEveConversationScope("owner", "native", new AbortController().signal)
   ).rejects.toMatchObject({ code: "identity_pending" });
 });
 
@@ -123,7 +123,7 @@ it("rejects malformed context and missing authentication before reading storage"
     resolveEveConversationScope(
       undefined,
       "native",
-      AbortSignal.timeout(1000),
+      new AbortController().signal,
       reservationId
     )
   ).rejects.toMatchObject({ code: "unauthenticated" });
