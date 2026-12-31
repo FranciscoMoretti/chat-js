@@ -2,6 +2,23 @@ import { describe, expect, it, mock } from "bun:test";
 
 import { cleanupPreviewDatabase } from "./cleanup-preview-database.mjs";
 
+it("runs the default branch cleanup on public PR closure and manual retries", async () => {
+  const source = await Bun.file(
+    new URL(
+      "../.github/workflows/preview-database-cleanup.yml",
+      import.meta.url
+    )
+  ).text();
+  const workflow = Bun.YAML.parse(source);
+  expect(workflow).toHaveProperty("on.pull_request.types", ["closed"]);
+  expect(workflow).not.toHaveProperty("on.pull_request_target");
+  expect(workflow).toHaveProperty("on.workflow_dispatch.inputs.pull_request");
+  expect(workflow).toHaveProperty(
+    "jobs.cleanup.steps.0.with.ref",
+    `refs/heads/\${{ github.event.repository.default_branch }}`
+  );
+});
+
 const preview: Branch = {
   created_at: "2026-09-28T00:00:00Z",
   id: "br-preview",

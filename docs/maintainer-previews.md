@@ -43,6 +43,8 @@ The `Preview database cleanup` workflow deletes `preview/<git-branch>` when a sa
 
 The repository secret `NEON_PREVIEW_API_KEY` must contain a Neon API key scoped to that preview project. The project and parent IDs are fixed in `scripts/cleanup-preview-database.mjs`; update them deliberately when replacing the preview resource. No production credential is needed. The workflow becomes active after this change is merged into the default branch.
 
-Failed cleanups can be retried using **Actions → Preview database cleanup → Run workflow**, supplying the closed PR number. Reopening a PR requires a fresh Vercel deployment to create its database again. Old preview deployments lose database access after cleanup; this intentionally discards their test data.
+Cleanup uses the standard `pull_request` closed event. Leave GitHub’s default restriction on `pull_request_target` in place. [GitHub can skip pull request workflows when a PR has merge conflicts](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request).
+
+If a closed PR has a missing or failed cleanup, use **Actions → Preview database cleanup → Run workflow** on the default branch and enter the closed PR number. The same safety checks apply. Old preview deployments lose database access after cleanup, which discards their test data. Reopening a PR requires a fresh Vercel deployment to create its database again.
 
 Vercel retention remains a fallback, but does not guarantee prompt deletion. See the [Neon cleanup guide](https://neon.com/docs/guides/vercel-branch-cleanup).
