@@ -432,24 +432,36 @@ try {
         const signal = writer.waitForResponse((response) =>
           response.url().includes(`/messages/${root}/typing`)
         );
+        const refresh = teammate.waitForRequest((request) => {
+          const { pathname, searchParams } = new URL(request.url());
+          return (
+            pathname === "/api/workspace/board/typing" &&
+            searchParams.get("channel") === sharedChannel &&
+            searchParams.get("active") === "1" &&
+            Boolean(searchParams.get("after"))
+          );
+        });
         await reply.fill("Confidential draft");
         const sent = await signal;
         expect(sent.ok(), await sent.text()).toBe(true);
         expect(sent.request().postData()).toBe("{}");
         const typing = teammate.getByText("Fran is typing…", { exact: true });
-        await expect(typing).toBeVisible();
+        await Promise.all([expect(typing).toBeVisible(), refresh]);
         await expect(writer.getByText("Fran is typing…")).toHaveCount(0);
-        await teammate.screenshot({
-          animations: "disabled",
-          style: "[data-sonner-toaster],time{visibility:hidden}",
-          path: path.join(output, "typing.png"),
-        });
+        const captureTyping = async (name: string) =>
+          await teammate.screenshot({
+            animations: "disabled",
+            style: "[data-sonner-toaster],time{visibility:hidden}",
+            path: path.join(output, name),
+          });
+        await captureTyping("typing.png");
         const otherTyping = await teammate.request.get(
           `${route("/board/typing", first)}&channel=${sharedChannel}`,
           { headers }
         );
         expect(otherTyping.status()).toBe(400);
         await expect(typing).toHaveCount(0, { timeout: 12_000 });
+        await captureTyping("typing-expired.png");
         await reply.fill("");
         const pause = Promise.withResolvers<boolean>();
         await writer.route(

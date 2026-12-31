@@ -62,6 +62,10 @@ export interface TaskFields {
   for?: string;
   needs?: string[];
 }
+export interface TypingCursor {
+  cursor: string;
+  active: boolean;
+}
 interface ReadOptions extends Filters {
   channel: string;
   before?: string;
@@ -162,11 +166,19 @@ export const makeBoardClient = ({
     preview: request !== fetch,
     typing: async (threadId: string) =>
       await write(`/messages/${encodeURIComponent(threadId)}/typing`, {}),
-    listTyping: async (channel: string, signal: AbortSignal, after?: string) =>
+    listTyping: async (
+      channel: string,
+      signal: AbortSignal,
+      previous?: TypingCursor
+    ) =>
       await call<TypingPage>(
         "/typing",
         { signal },
-        after === undefined ? { channel } : { channel, after }
+        {
+          channel,
+          ...(previous && { after: previous.cursor }),
+          ...(previous?.active === true && { active: "1" }),
+        }
       ),
     capabilities,
     authorLabels,
