@@ -1,4 +1,4 @@
-export const feedbackScope = (paths: readonly string[], missing: boolean) => {
+export const feedbackScope = (paths: readonly string[], forceFull: boolean) => {
   const changed = (dir: string) =>
     paths.some((file) => file.startsWith(`${dir}/`));
   // Only narrow changes that the module graphs can trace. Non-source files
@@ -6,7 +6,7 @@ export const feedbackScope = (paths: readonly string[], missing: boolean) => {
   // or a Git-quoted name can also be invisible to a changed-test query.
   const broad =
     paths.length === 0 ||
-    missing ||
+    forceFull ||
     paths.some(
       (file) =>
         !/^apps\/(?:board|chat|site)\/.*\.[cm]?[jt]sx?$/u.test(file) ||

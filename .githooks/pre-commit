@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+dir=$(dirname "$0")/..
+previous=$(readlink "$dir/previous")
+if [ -x "$previous/pre-commit" ]; then
+  "$previous/pre-commit" "$@"
+fi
+
+# Switching branches must never disable the developer's own hooks.
+if [ -f .githooks/lint-staged.json ]; then
+  exec "$dir/node_modules/.bin/lint-staged" --quiet --config .githooks/lint-staged.json
+fi

@@ -8,6 +8,13 @@ const base = process.argv.at(2);
 if (base === undefined || !/^[\da-f]{40}$/u.test(base)) {
   throw new Error("Pass the full SHA of the base commit.");
 }
+// A force push can revert changes made only on the remote. Test runners
+// that compare against the merge base cannot see those paths.
+const incremental = process.argv.includes("--incremental");
+const rewritten =
+  incremental &&
+  Bun.spawnSync(["git", "merge-base", "--is-ancestor", base, "HEAD"])
+    .exitCode !== 0;
 const paths = execFileSync(
   "git",
   ["diff", "--no-renames", "--name-only", "-z", base, "HEAD", "--"],
@@ -21,7 +28,7 @@ const present = paths.filter(
 
 const { broad, chat, projects } = feedbackScope(
   paths,
-  paths.length !== present.length
+  rewritten || paths.length !== present.length
 );
 
 const failures: string[] = [];
@@ -35,6 +42,9 @@ const run = async (...cmd: string[]) => {
 
 const checkProjects = async () => {
   const check = ["bun", "check", "--no-script", "--no-pretty"];
+  if (incremental) {
+    check.push("-i");
+  }
   if (broad) {
     await run(...check, "-b", "tsconfig.feedback.json");
     return;
