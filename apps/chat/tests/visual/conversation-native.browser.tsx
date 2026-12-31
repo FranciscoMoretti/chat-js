@@ -5,13 +5,7 @@ import { takeSnapshot } from "@uiverify/vitest";
 import { ChatMessageList } from "@/components/chat/chat-message-list";
 import { AttachmentList } from "@/components/attachment-list";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import {
-  MessageScroller,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-  MessageScrollerContent,
-  MessageScrollerButton,
-} from "@/components/ui/message-scroller";
+import { TranscriptViewport } from "@/components/chat/transcript-viewport";
 import type { ReadonlyEveMessage } from "@/lib/eve/readonly-message-types";
 import { mount, renderRoot, unmount } from "./primitive-mount";
 import "./sandbox.css";
@@ -42,21 +36,14 @@ const MessageListFixture = ({
     {/* Offscreen rows skip layout (content-visibility: auto) and keep their real height only once painted, which varies; lay every row out. */}
     <style>{`[data-slot="message-scroller-item"] { content-visibility: visible; }`}</style>
     <div style={{ width: 640, height: 420 }}>
-      <MessageScrollerProvider autoScroll>
-        <MessageScroller>
-          <MessageScrollerViewport>
-            <MessageScrollerContent className="p-4">
-              <ChatMessageList
-                disabled={false}
-                isReadonly
-                messages={items}
-                messageKey={(message) => message.metadata?.turnId ?? message.id}
-              />
-            </MessageScrollerContent>
-          </MessageScrollerViewport>
-          <MessageScrollerButton />
-        </MessageScroller>
-      </MessageScrollerProvider>
+      <TranscriptViewport preserveScrollOnPrepend>
+        <ChatMessageList
+          disabled={false}
+          isReadonly
+          messages={items}
+          messageKey={(message) => message.metadata?.turnId ?? message.id}
+        />
+      </TranscriptViewport>
     </div>
   </TooltipProvider>
 );
@@ -104,10 +91,21 @@ test("native transcript follows streaming, releases manual scroll, and preserves
     await expect
       .element(page.getByRole("button", { name: "Scroll to end" }))
       .toBeEnabled();
-    await act(async () => {
-      await page.getByRole("button", { name: "Scroll to end" }).click();
-    });
-    await expect.poll(atEnd).toBe(true);
+    // The last frames of a smooth scroll can already be inside the three-pixel
+    // tolerance. Finish that gesture before simulating the next wheel event.
+    let settledAtEnd = false;
+    const onScrollEnd = () => {
+      settledAtEnd = atEnd();
+    };
+    viewport.addEventListener("scrollend", onScrollEnd);
+    try {
+      await act(async () => {
+        await page.getByRole("button", { name: "Scroll to end" }).click();
+      });
+      await expect.poll(() => settledAtEnd && atEnd()).toBe(true);
+    } finally {
+      viewport.removeEventListener("scrollend", onScrollEnd);
+    }
 
     act(() => {
       viewport.dispatchEvent(
@@ -122,6 +120,18 @@ test("native transcript follows streaming, releases manual scroll, and preserves
     if (!(existing instanceof HTMLElement)) {
       throw new TypeError("Missing history anchor");
     }
+    // Keyboard focus can reach the button while it is sliding back into view.
+    // Only the transcript should scroll, never its surrounding frame.
+    const button = page
+      .getByRole("button", { name: "Scroll to end" })
+      .element();
+    if (!(button instanceof HTMLButtonElement)) {
+      throw new TypeError("Missing scroll control");
+    }
+    const viewportTop = viewport.getBoundingClientRect().top;
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    expect(viewport.getBoundingClientRect().top).toBe(viewportTop);
     const anchorTop = existing.getBoundingClientRect().top;
     await renderRoot(
       fixture.root,

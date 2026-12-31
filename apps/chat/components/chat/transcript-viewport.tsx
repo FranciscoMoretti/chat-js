@@ -17,7 +17,7 @@ export const TranscriptViewport = ({
   readonly preserveScrollOnPrepend?: boolean;
 }) => (
   <MessageScrollerProvider autoScroll>
-    <MessageScroller className="flex-1">
+    <MessageScroller className="flex-1 overflow-clip">
       <MessageScrollerViewport
         preserveScrollOnPrepend={preserveScrollOnPrepend}
       >
