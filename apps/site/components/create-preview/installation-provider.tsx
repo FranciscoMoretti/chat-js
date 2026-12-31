@@ -141,6 +141,7 @@ const InstallationContext = createContext<InstallationContextValue | null>(
 );
 
 const noChannels: ProjectChannel[] = [];
+const uiParser = parseAsStringLiteral(applicationIds);
 const noSources: NonNullable<InstallationSelection["registrySources"]> = [];
 const registryKey = (sources: readonly RegistrySource[]) =>
   ["external-registry-catalogs", sources.map(registryDiscoveryUrl)] as const;
@@ -176,7 +177,7 @@ export const InstallationProvider = ({
   const [params, setParams] = useQueryStates({
     app: parseAsString,
     tab: parseAsString,
-    ui: parseAsStringLiteral(applicationIds),
+    ui: uiParser,
     inactive: parseAsJson((input) => inactiveSettingsSchema.parse(input)),
     // Test-only fault injection. Excluded from the installation command.
     __previewScenario: parseAsStringLiteral([
@@ -189,9 +190,13 @@ export const InstallationProvider = ({
   // showing the previous selection.
   const search = useSearchParams();
   const savedPreset = search.get("app");
+  const savedUi = uiParser.parse(search.get("ui") ?? "");
   const [appPreset, setAppPreset] = useOptimistic(savedPreset);
+  // A pending tab write can replay the old UI and remount the focused editor.
+  // Keep the UI and its preset in the same transition until the router commits.
+  const [requestedUi, setRequestedUi] = useOptimistic(savedUi);
   // Get Code must agree with a link copied as soon as the dialog opens.
-  const isPresetPending = appPreset !== savedPreset;
+  const isPresetPending = appPreset !== savedPreset || requestedUi !== savedUi;
   const [presetUndo, setPresetUndo] = useState<PresetUndo>();
   const [invalidModel, setInvalidModel] = useState<string>();
   const imported = useMemo(() => {
@@ -201,14 +206,19 @@ export const InstallationProvider = ({
     }
     return readInstallationSelection(query, gateways, storageProviders);
   }, [appPreset, gateways, storageProviders]);
-  const activeUi = params.ui ?? imported?.app?.kind ?? "chat";
-  const { installation, inactive } = useMemo(() => {
+  const {
+    ui: activeUi,
+    installation,
+    inactive,
+  } = useMemo(() => {
+    const ui = requestedUi ?? imported?.app?.kind ?? "chat";
+    const settings = params.inactive ?? {};
     if (!imported) {
-      return { installation: null, inactive: params.inactive ?? {} };
+      return { ui, installation: null, inactive: settings };
     }
-    const result = selectApplication(imported, activeUi, params.inactive ?? {});
-    return { installation: result.selection, inactive: result.inactive };
-  }, [imported, activeUi, params.inactive]);
+    const result = selectApplication(imported, ui, settings);
+    return { ui, installation: result.selection, inactive: result.inactive };
+  }, [imported, requestedUi, params.inactive]);
   const saveInstallation = useCallback(
     (
       selection: InstallationSelection,
@@ -259,6 +269,9 @@ export const InstallationProvider = ({
       });
       startTransition(async () => {
         setAppPreset(app);
+        if (changes.ui !== undefined) {
+          setRequestedUi(changes.ui);
+        }
         await committed;
       });
       return true;
@@ -270,6 +283,7 @@ export const InstallationProvider = ({
       invalidModel,
       setAppPreset,
       setParams,
+      setRequestedUi,
     ]
   );
   const hostingTarget = installation?.hosting?.target ?? "vercel";

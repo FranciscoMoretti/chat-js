@@ -17,6 +17,7 @@ vi.mock("@/lib/eve/lifecycle/postgres/eve-stream-positions", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.env.WORKFLOW_POSTGRES_URL = "postgres://localhost/workflow";
   mocks.env.VERCEL = "";
   mocks.env.VERCEL_ENV = "";
 });

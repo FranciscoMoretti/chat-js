@@ -5,14 +5,16 @@ import { inspect } from "node:util";
 import { expect, it, vi } from "vitest";
 import { safeProviderErrors } from "./provider-errors";
 
+// inspect includes stack paths, which can contain "private" on macOS.
+const providerSecret = "q7n9x2k";
 const failure = new APICallError({
-  message: "private upstream message",
-  url: "https://provider.invalid/?key=private",
-  requestBodyValues: { prompt: "private question" },
-  responseBody: "private response",
-  responseHeaders: { secret: "private token" },
-  data: { details: "private data" },
-  cause: new Error("private cause"),
+  message: `${providerSecret} upstream message`,
+  url: `https://provider.invalid/?key=${providerSecret}`,
+  requestBodyValues: { prompt: `${providerSecret} question` },
+  responseBody: `${providerSecret} response`,
+  responseHeaders: { secret: `${providerSecret} token` },
+  data: { details: `${providerSecret} data` },
+  cause: new Error(`${providerSecret} cause`),
   statusCode: 429,
   isRetryable: true,
 });
@@ -27,8 +29,18 @@ const expectFailure = async (operation: PromiseLike<unknown>) => {
 };
 const checkFailure = (error: unknown) => {
   expect(APICallError.isInstance(error)).toBe(true);
-  expect(error).toMatchObject({ statusCode: 429, isRetryable: true });
-  expect(inspect(error, { depth: null })).not.toContain("private");
+  expect(error).toMatchObject({
+    message: "Model provider request failed",
+    statusCode: 429,
+    isRetryable: true,
+    url: "",
+    requestBodyValues: undefined,
+    responseBody: undefined,
+    responseHeaders: undefined,
+    data: undefined,
+    cause: undefined,
+  });
+  expect(inspect(error, { depth: null })).not.toContain(providerSecret);
 };
 it("keeps HTTP status and retryability without any raw provider error or nested cause", async () => {
   const model = wrapLanguageModel({

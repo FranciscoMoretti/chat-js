@@ -65,6 +65,8 @@ const formatted = present.filter((file) =>
 
 const part = process.argv.at(3);
 const shard = process.argv.at(4);
+// Include the order in the reproduction command. Bun accepts a 32-bit seed.
+const seed = String(Math.floor(Date.now() / 1000));
 const checkChat = async () => {
   if (chat) {
     await run(
@@ -73,6 +75,9 @@ const checkChat = async () => {
       "--cwd",
       "apps/chat",
       "test:unit",
+      // Shuffle cases inside each file while Vitest schedules slower files first.
+      "--sequence.shuffle.tests",
+      `--sequence.seed=${seed}`,
       ...(shard === undefined ? [] : [`--shard=${shard}`]),
       ...(broad ? [] : ["--changed", base])
     );
@@ -98,6 +103,7 @@ const checkCore = async () => {
       "bun",
       "test",
       "--randomize",
+      `--seed=${seed}`,
       "--only-failures",
       "--isolate=modules",
       ...(broad ? [] : [`--changed=${base}`]),
@@ -112,6 +118,7 @@ const checkCore = async () => {
       "bun",
       "test",
       "--randomize",
+      `--seed=${seed}`,
       "--only-failures",
       "--isolate=modules",
       // Route and asset coverage discovers files at runtime, outside the import graph.

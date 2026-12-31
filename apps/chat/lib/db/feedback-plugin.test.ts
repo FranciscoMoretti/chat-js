@@ -1,7 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 const postgres = new PGlite();
 vi.mock("./client", () => ({ getDb: () => drizzle(postgres) }));
@@ -34,9 +34,21 @@ beforeAll(async () => {
       ('${chatId}','${branchId}','${chatId}','owner','${branchId}','Test','branch','bound');
   `);
 }, 30_000);
+beforeEach(async () => {
+  await postgres.exec(`
+    DELETE FROM "EveVote";
+    UPDATE "EveChat" SET "activeBranchId"=NULL;
+    UPDATE "EveConversation" SET state='bound';
+  `);
+});
 afterAll(async () => {
   await postgres.close();
 });
+
+const seedVotes = async () => {
+  await saveEveMessageVote("owner", chatId, "same-message", true, "root");
+  await saveEveMessageVote("owner", branchId, "same-message", false, "branch");
+};
 
 test("votes keep exact conversation identity and never reorder the logical chat", async () => {
   expect(
@@ -61,6 +73,7 @@ test("votes keep exact conversation identity and never reorder the logical chat"
   );
 });
 test("reads and writes require the owner and a currently bound conversation", async () => {
+  await seedVotes();
   expect(
     await saveEveMessageVote(
       "foreign",
@@ -80,6 +93,10 @@ test("reads and writes require the owner and a currently bound conversation", as
   expect(await getEveMessageVotes("owner", branchId)).toEqual([]);
 });
 test("deleting one branch cleans its votes while preserving the surviving chat and its votes", async () => {
+  await seedVotes();
+  await postgres.exec(
+    `UPDATE "EveConversation" SET state='deleting' WHERE id='${branchId}'`
+  );
   await completeEveConversationDeletion("owner", branchId);
   const votes = await postgres.query('SELECT "branchId" FROM "EveVote"');
   expect(votes.rows).toEqual([{ branchId: chatId }]);
