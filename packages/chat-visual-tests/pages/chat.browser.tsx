@@ -456,6 +456,7 @@ test("mobile conversation can reveal the transcript below the composer", async (
   await expect
     .element(page.getByRole("button", { name: "Scroll to end", exact: true }))
     .toBeVisible();
+  const viewportTop = viewport.getBoundingClientRect().top;
   await takeSnapshot("mobile-transcript-scrolled-up");
   await page
     .getByRole("button", { name: "Scroll to end", exact: true })
@@ -465,6 +466,7 @@ test("mobile conversation can reveal the transcript below the composer", async (
       () => viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight
     )
     .toBeLessThan(2);
+  expect(viewport.getBoundingClientRect().top).toBe(viewportTop);
 });
 
 test("display receipts settle with a fresh native agent wrapper", async () => {
