@@ -75,14 +75,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.3.1
-      - uses: actions/cache@v4
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
-          restore-keys: ${{ runner.os }}-bun-
+          no-cache: ${{ github.ref != 'refs/heads/main' }}
       - uses: ./.github/actions/cache-electron
       - run: bun install --frozen-lockfile
       - name: Select compatibility checks
@@ -147,9 +143,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.3.1
+          no-cache: ${{ github.ref != 'refs/heads/main' }}
       - name: Enable Corepack
         run: corepack enable
       - name: Pin npm
@@ -157,11 +154,6 @@ jobs:
           # npm 10 crashes resolving vitest@^4 after Vitest 5 (npm/cli#9787)
           npm install --global npm@11
           npm --version
-      - uses: actions/cache@v4
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
-          restore-keys: ${{ runner.os }}-bun-
       - uses: ./.github/actions/cache-electron
       - run: bun install --frozen-lockfile
       - uses: actions/download-artifact@v4

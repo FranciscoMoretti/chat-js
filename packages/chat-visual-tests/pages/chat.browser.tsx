@@ -1129,6 +1129,17 @@ test("completed native activity shows timing and keeps the original tool details
   });
   await activity.click();
   await expect.element(activity).toHaveAttribute("aria-expanded", "false");
+  // Clicking the offscreen summary can scroll the transcript up. Only press
+  // End when it will scroll, since a no-op keypress releases auto-follow.
+  const viewport = activity
+    .element()
+    .closest<HTMLElement>('[data-slot="message-scroller-viewport"]');
+  if (!viewport) {
+    throw new Error("Missing transcript viewport");
+  }
+  if (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight >= 2) {
+    await userEvent.keyboard("{End}");
+  }
 });
 
 test.each([

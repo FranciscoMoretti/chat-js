@@ -369,7 +369,16 @@ const verifyDirectMessages = async (
         await tx`update "user" set email='dev@localhost' where email='owner-preview@example.test'`;
       });
     }
-    await teammate.goto("/board?workspace=legacy");
+    // The fresh browser context still needs to hydrate and load its own
+    // directory before the agent buttons can render.
+    const [directoryResponse] = await Promise.all([
+      teammate.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/workspace/board/members"
+      ),
+      teammate.goto("/board?workspace=legacy"),
+    ]);
+    expect(directoryResponse.status()).toBe(200);
     await expect(
       teammate
         .getByRole("group", { name: "Agents", exact: true })
