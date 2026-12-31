@@ -15,9 +15,21 @@ concurrency:
 
 jobs:
   feedback:
-    name: Changed code and core contracts
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        job:
+          - { part: chat, shard: "1/4" }
+          - { part: chat, shard: "2/4" }
+          - { part: chat, shard: "3/4" }
+          - { part: core, shard: "4/4" }
+    name: PR feedback (${{ matrix.job.part }} ${{ matrix.job.shard }})
+    runs-on: ubuntu-24.04-arm
+    # Bound this early signal independently of the full Required workflow.
+    timeout-minutes: 1
     env:
+      PART: ${{ matrix.job.part }}
+      SHARD: ${{ matrix.job.shard }}
       NO_COLOR: "1"
       TURBO_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
@@ -31,23 +43,11 @@ jobs:
         with:
           bun-version: 1.5.0
           no-cache: true
-      - name: Install without lifecycle scripts
-        run: |
-          node24=("$RUNNER_TOOL_CACHE"/node/24.*/x64/bin)
-          "${node24[0]}/node" --version
-          echo "${node24[0]}" >> "$GITHUB_PATH"
-          bun install --frozen-lockfile --ignore-scripts \
-            --filter chatjs-monorepo --filter @chatjs/board --filter @chatjs/chat \
-            --filter @chatjs/site --filter @chat-js/thread --filter chat-js \
-            --filter @chat-js/registry --filter @chat-js/registry-validation
-      - name: Check the proposed merge
+      - name: Select all Chat shards from the same diff
+        id: scope
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           STACKED: ${{ github.event.pull_request.stack != null }}
-          # Skip similarity analysis for removed and added files.
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: diff.renames
-          GIT_CONFIG_VALUE_0: "false"
         run: |
           base="$(git rev-parse HEAD^1)"
           if [[ "$base" != "$PR_BASE" ]]; then
@@ -55,4 +55,27 @@ jobs:
             test "$STACKED" = true
             test "$(git rev-parse HEAD^1^2)" = "$PR_BASE"
           fi
-          bun scripts/pr-feedback.ts "$base"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          bun scripts/pr-feedback.ts "$base" --scope >> "$GITHUB_OUTPUT"
+      - name: Install without lifecycle scripts
+        if: matrix.job.part == 'core' || steps.scope.outputs.chat != 'false'
+        run: |
+          node24=("$RUNNER_TOOL_CACHE"/node/24.*/arm64/bin)
+          "${node24[0]}/node" --version
+          echo "${node24[0]}" >> "$GITHUB_PATH"
+          # Chat tests also exercise registry gateways directly.
+          packages=(--filter @chatjs/chat --filter @chat-js/registry)
+          if [[ "$PART" == core ]]; then
+            packages+=(--filter chatjs-monorepo --filter @chatjs/board --filter @chatjs/site
+              --filter @chat-js/thread --filter chat-js --filter @chat-js/registry-validation)
+          fi
+          bun install --frozen-lockfile --ignore-scripts "${packages[@]}"
+      - name: Check the proposed merge
+        if: matrix.job.part == 'core' || steps.scope.outputs.chat != 'false'
+        env:
+          BASE: ${{ steps.scope.outputs.base }}
+          # Skip similarity analysis for removed and added files.
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: diff.renames
+          GIT_CONFIG_VALUE_0: "false"
+        run: bun scripts/pr-feedback.ts "$BASE" "--$PART" "$SHARD"
