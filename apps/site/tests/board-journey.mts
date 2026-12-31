@@ -27,37 +27,25 @@ const reportNavigation = async (page: Page) => {
   console.error("Board navigation document:", documentState);
 };
 
-// A CI runner network change can interrupt Next's script downloads after the
-// document has returned HTTP 200. Retry that navigation only, keeping the
-// same browser and assertions. All other failures propagate immediately.
-export const loadWithNetworkRetry = async (
+// A script download can fail after the document returns HTTP 200. Record
+// those failures alongside the page snapshot and preserve the original error.
+export const verifyBoardNavigation = async (
   page: Page,
-  load: () => Promise<void>,
-  ready: () => Promise<void>
+  navigate: () => Promise<void>
 ) => {
-  let networkChanged = false;
+  const failures: string[] = [];
   const failed = (request: Request) => {
-    if (
-      ["document", "script"].includes(request.resourceType()) &&
-      request.failure()?.errorText === "net::ERR_NETWORK_CHANGED"
-    ) {
-      networkChanged = true;
+    if (["document", "script"].includes(request.resourceType())) {
+      failures.push(
+        `${request.failure()?.errorText} ${new URL(request.url()).pathname}`
+      );
     }
   };
   page.on("requestfailed", failed);
   try {
-    try {
-      await load();
-      await ready();
-    } catch (error) {
-      if (!networkChanged) {
-        throw error;
-      }
-      console.warn("Retrying Board navigation after ERR_NETWORK_CHANGED");
-      await load();
-      await ready();
-    }
+    await navigate();
   } catch (error) {
+    console.error("Board navigation failures:", failures);
     await reportNavigation(page);
     throw error;
   } finally {
@@ -136,15 +124,10 @@ export const exerciseBoard = async (
           await page.evaluate(async () => await navigator.clipboard.readText())
       )
       .toBe(page.url());
-    await loadWithNetworkRetry(
-      page,
-      async () => {
-        await page.reload();
-      },
-      async () => {
-        await expect(reply).toBeVisible(afterReload);
-      }
-    );
+    await verifyBoardNavigation(page, async () => {
+      await page.reload();
+      await expect(reply).toBeVisible(afterReload);
+    });
     await thread
       .getByTestId("reply-composer")
       .locator('input[type="file"]')
@@ -211,17 +194,12 @@ export const exerciseBoard = async (
     expect(await warnsOnLeave()).toBe(true);
     const other = await page.context().newPage();
     try {
-      await loadWithNetworkRetry(
-        other,
-        async () => {
-          await other.goto(page.url());
-        },
-        async () => {
-          await expect(
-            other.getByText(/Only the original tab can manage this claim/u)
-          ).toBeVisible(afterReload);
-        }
-      );
+      await verifyBoardNavigation(other, async () => {
+        await other.goto(page.url());
+        await expect(
+          other.getByText(/Only the original tab can manage this claim/u)
+        ).toBeVisible(afterReload);
+      });
       await expect(
         other.getByRole("button", { name: "Complete", exact: true })
       ).toHaveCount(0);

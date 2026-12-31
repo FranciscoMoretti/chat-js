@@ -4,6 +4,7 @@ name: UI Verify Chat
 # packages/registry/visual and the shared harness in src/tools/_shared), so a
 # change there can move a page too. The upload uses the module graph to render affected pages.
 on:
+  workflow_call:
   push:
     branches: [main]
     paths:

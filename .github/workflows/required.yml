@@ -2,91 +2,111 @@ name: Required
 
 on:
   pull_request:
+  merge_group:
+
+permissions:
+  contents: read
 
 concurrency:
-  group: required-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: required-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  docs:
+    uses: ./.github/workflows/docs.yml
+  lint:
+    uses: ./.github/workflows/lint.yml
+  typecheck:
+    uses: ./.github/workflows/typecheck.yml
+  unit:
+    uses: ./.github/workflows/unit.yml
+  playwright:
+    uses: ./.github/workflows/playwright.yml
+  scaffold:
+    uses: ./.github/workflows/cli-scaffold-fast.yml
+  native:
+    uses: ./.github/workflows/native.yml
+  board:
+    uses: ./.github/workflows/board.yml
+
+  # PRs retain their own path-filtered captures and compatibility checks.
+  # Merge groups exercise every combination and capture without publishing.
+  compatibility:
+    if: github.event_name == 'merge_group'
+    uses: ./.github/workflows/cli-scaffold.yml
+    with:
+      full: true
+  chat-visual:
+    if: github.event_name == 'merge_group'
+    uses: ./.github/workflows/uiverify-chat.yml
+  create-visual:
+    if: github.event_name == 'merge_group'
+    uses: ./.github/workflows/uiverify-create.yml
+  docs-visual:
+    if: github.event_name == 'merge_group'
+    uses: ./.github/workflows/uiverify-docs.yml
+  registry-visual:
+    if: github.event_name == 'merge_group'
+    uses: ./.github/workflows/uiverify-registry.yml
+
   gate:
     name: Required
-    runs-on: ubuntu-22.04
+    if: always()
+    needs:
+      - docs
+      - lint
+      - typecheck
+      - unit
+      - playwright
+      - scaffold
+      - native
+      - board
+      - compatibility
+      - chat-visual
+      - create-visual
+      - docs-visual
+      - registry-visual
+    runs-on: ubuntu-24.04
     permissions:
       actions: read
     steps:
-      - name: Require latest workflow attempts
+      - name: Require every scheduled suite and matrix entry
         uses: actions/github-script@v7
         env:
-          TARGET_SHA: ${{ github.event.pull_request.head.sha }}
-          TARGET_BRANCH: ${{ github.event.pull_request.head.ref }}
+          RESULTS: ${{ toJSON(needs) }}
         with:
           script: |
-            // A stack update can trigger two runs on the same head. Judge the
-            // latest run and attempt, not cancelled checks from its predecessor.
+            const merge = context.eventName === "merge_group";
+            const results = JSON.parse(process.env.RESULTS);
             const required = [
-              { file: "docs.yml", jobs: ["Docs"], allowSkipped: true },
-              { file: "lint.yml", jobs: ["Lint"], allowSkipped: true },
-              { file: "typecheck.yml", jobs: ["Typecheck"], allowSkipped: true },
-              { file: "unit.yml", jobs: ["Unit"], allowSkipped: true },
-              { file: "playwright.yml", jobs: ["Playwright", "Playwright fixtures"], allowSkipped: true },
-              {
-                file: "cli-scaffold-fast.yml",
-                jobs: ["CLI Scaffold Fast (packed-install)", "CLI Scaffold Fast (registry)", "CLI Scaffold Fast (ui-sdk)"],
-                allowSkipped: false,
-              },
-              { file: "native.yml", jobs: ["Native Lifecycle"], allowSkipped: false },
-              {
-                file: "board.yml",
-                jobs: ["Installed Board (worker)", "Installed Board (agents)", "Installed Board (workspace)"],
-                allowSkipped: false,
-              },
+              "docs", "lint", "typecheck", "unit", "playwright", "scaffold", "native", "board",
+              ...(merge ? ["compatibility", "chat-visual", "create-visual", "docs-visual", "registry-visual"] : []),
             ];
-            const latestRuns = async () => {
-              const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
-                ...context.repo,
-                head_sha: process.env.TARGET_SHA,
-                event: "pull_request",
-                per_page: 100,
-              });
-              return required.map(({ file }) => runs
-                .filter((run) => run.path === `.github/workflows/${file}` &&
-                  run.head_sha === process.env.TARGET_SHA &&
-                  run.head_branch === process.env.TARGET_BRANCH)
-                .sort((left, right) => right.id - left.id)[0]);
-            };
-            const deadline = Date.now() + 45 * 60 * 1000;
-            while (Date.now() < deadline) {
-              const runs = await latestRuns();
-              if (runs.every((run) => run?.status === "completed")) {
-                const results = await Promise.all(runs.map(async (run, index) => {
-                  const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, {
-                    ...context.repo,
-                    run_id: run.id,
-                    attempt_number: run.run_attempt,
-                    per_page: 100,
-                  });
-                  const requirement = required[index];
-                  const allowed = (conclusion) => conclusion === "success" ||
-                    (requirement.allowSkipped && conclusion === "skipped");
-                  return requirement.jobs.map((name) => {
-                    const job = jobs.find((entry) => entry.name === name);
-                    return {
-                      passed: allowed(run.conclusion) && job?.status === "completed" && allowed(job.conclusion),
-                      description: `${name}: run ${run.id}, attempt ${run.run_attempt}, workflow ${run.conclusion}, job ${job?.conclusion ?? "missing"}`,
-                    };
-                  });
-                }));
-                // A newer run or rerun can start while the job results are read.
-                const current = await latestRuns();
-                if (current.every((run, index) => run?.id === runs[index].id &&
-                  run.run_attempt === runs[index].run_attempt && run.status === "completed")) {
-                  const checks = results.flat();
-                  for (const check of checks) core.info(check.description);
-                  const failures = checks.filter((check) => !check.passed);
-                  if (failures.length) core.setFailed(failures.map((result) => result.description).join("\n"));
-                  return;
-                }
-              }
-              await new Promise((resolve) => setTimeout(resolve, 10_000));
+            for (const suite of required) {
+              const result = results[suite]?.result;
+              if (result !== "success") core.setFailed(`${suite}: ${result ?? "missing"}`);
             }
-            core.setFailed("Timed out waiting for the latest required workflow attempts");
+
+            // A smaller matrix can still succeed. Check the actual jobs once,
+            // scoped to this run, including successful siblings of a partial rerun.
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+              ...context.repo, run_id: context.runId, filter: "latest", per_page: 100,
+            });
+            const check = (name, allowSkip = false) => {
+              const job = jobs.find((entry) => entry.name.endsWith(" / " + name));
+              if (job?.conclusion === "success" || (allowSkip && job?.conclusion === "skipped")) return;
+              core.setFailed(`${name}: ${job?.conclusion ?? "missing"}`);
+            };
+            for (const name of ["Docs", "Lint", "Typecheck", "Unit", "Native Lifecycle"]) check(name);
+            const unaffected = !merge && results.playwright?.outputs?.affected === "false";
+            for (const name of ["Playwright", "Playwright fixtures"]) check(name, unaffected);
+            for (const suite of ["packed-install", "registry", "ui-sdk"]) check(`CLI Scaffold Fast (${suite})`);
+            for (const suite of merge ? ["all"] : ["worker", "agents", "workspace"]) check(`Installed Board (${suite})`);
+            if (merge) {
+              for (const app of ["chat", "create", "docs", "registry"]) check(`uiverify-${app}`);
+              check("Board plugin lifecycle");
+              check("Scaffold prepare");
+              for (const manager of ["bun", "npm", "pnpm", "yarn"]) {
+                for (const electron of [false, true]) check(`Scaffold (${manager}, electron=${electron})`);
+              }
+            }
