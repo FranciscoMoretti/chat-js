@@ -14,7 +14,7 @@
     "setup": "bun run host:sync && tsx scripts/eve-setup.ts --validate && bun run db:migrate && tsx scripts/eve-setup.ts",
     "eve:build": "tsx scripts/build-eve.ts",
     "test:types": "(test -n \"$TURBO_HASH\" || bun run host:sync) && next typegen . && tsc --noEmit",
-    "test:unit": "(test -n \"$TURBO_HASH\" || bun run host:sync) && bun test ./lib ./tests"
+    "test:unit": "(test -n \"$TURBO_HASH\" || bun run host:sync) && bun test ./lib ./tests && node --test tests/agent-claim.node.mts"
   },
   "dependencies": {
     "@agent-browser/eve": "0.43.0",

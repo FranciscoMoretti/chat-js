@@ -75,7 +75,11 @@ const gateway = model({
     return summary;
   },
 });
-const headers = { "x-chatjs-board": "1" };
+const boardHeaders = { "x-chatjs-board": "1" };
+// Bun's Playwright client can stall after gzip headers on reads and writes.
+// Leave browser traffic, CSV downloads and the anonymous fetch unchanged.
+const apiEncoding = { "Accept-Encoding": "identity" };
+const headers = { ...boardHeaders, ...apiEncoding };
 const channel = "workspace/docs";
 const agentReply = z.object({
   text: z.string(),
@@ -101,9 +105,6 @@ const verify = async (page: Page, subject: string) => {
     headers: {
       ...headers,
       origin: new URL(page.url()).origin,
-      // Bun's Playwright client can stall after the gzip 201 headers.
-      // Keep compression enabled in the browser and for CSV downloads.
-      "Accept-Encoding": "identity",
       "content-type": "text/csv",
       "x-board-filename": filename,
     },
@@ -199,10 +200,10 @@ try {
           `/api/workspace/board/messages/${a.id}`,
           board.url
         );
-        const anonymous = await fetch(endpoint, { headers });
+        const anonymous = await fetch(endpoint, { headers: boardHeaders });
         expect(anonymous.status).toBe(401);
         const revoked = await owner.request.post("/api/workspace", {
-          headers: { origin: board.url },
+          headers: { ...apiEncoding, origin: board.url },
           data: { action: "revoke", email: "member@example.com" },
         });
         expect(revoked.ok()).toBe(true);

@@ -101,10 +101,6 @@
     "zod": "4.5.4"
   },
   "overrides": {
-    "//astro": "Pinned to Blume's Astro version so workspace hoisting cannot bind Blume integrations to an incompatible copy.",
-    "//css-select": "Older css-select adapters rely on isTag from domutils. Use the adapter compatible with domutils 4.",
-    "//domutils": "epub-gen-memory and htmlparser2 still request unpatched domutils 2.",
-    "//postcss-selector-parser": "Tailwind Typography pins 6.0.10. Keep its parser aligned with the patched CSS tooling.",
     "astro": "7.3.1",
     "css-select": "7.0.0",
     "domutils": "4.1.2",
@@ -114,6 +110,12 @@
     "node": ">=24"
   },
   "packageManager": "bun@1.3.1",
+  "overrideReasons": {
+    "astro": "Pinned to Blume's Astro version so workspace hoisting cannot bind Blume integrations to an incompatible copy.",
+    "css-select": "Older css-select adapters rely on isTag from domutils. Use the adapter compatible with domutils 4.",
+    "domutils": "epub-gen-memory and htmlparser2 still request unpatched domutils 2.",
+    "postcss-selector-parser": "Tailwind Typography pins 6.0.10. Keep its parser aligned with the patched CSS tooling."
+  },
   "patchedDependencies": {
     "@workflow/world-postgres@5.1.1": "patches/workflow-world-postgres@5.1.1.patch"
   }
