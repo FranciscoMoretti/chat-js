@@ -35,7 +35,11 @@ jobs:
                 allowSkipped: false,
               },
               { file: "native.yml", jobs: ["Native Lifecycle"], allowSkipped: false },
-              { file: "board.yml", jobs: ["Installed Board"], allowSkipped: false },
+              {
+                file: "board.yml",
+                jobs: ["Installed Board (worker)", "Installed Board (agents)", "Installed Board (workspace)"],
+                allowSkipped: false,
+              },
             ];
             const latestRuns = async () => {
               const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {

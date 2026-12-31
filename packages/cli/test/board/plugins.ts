@@ -96,8 +96,20 @@ export const findAttachments = async (page: Page) => {
   const url = new URL(href, page.url());
   const anonymous = await fetch(url);
   expect(anonymous.status).toBe(401);
-  const download = await page.request.get(url.href);
-  expect(await download.body()).toEqual(
+  // Bun's Playwright request client can stall on a chunked response after
+  // receiving HTTP 200. Read a fresh copy through the signed-in browser.
+  const download = await page.evaluate(async (address) => {
+    const response = await fetch(address, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+    });
+    return {
+      status: response.status,
+      bytes: [...new Uint8Array(await response.arrayBuffer())],
+    };
+  }, url.href);
+  expect(download.status).toBe(200);
+  expect(Buffer.from(download.bytes)).toEqual(
     Buffer.from(await Bun.file(path.join(sample, "flowers.jpg")).arrayBuffer())
   );
 };
