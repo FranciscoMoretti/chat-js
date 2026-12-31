@@ -1866,6 +1866,11 @@ test("Board Feedback rates only agent replies without contacting a server in Cre
   await expect(up).toHaveCount(0);
   await expect(preview.getByText(/At 320 px/u).first()).toBeVisible();
   await page.getByRole("tab", { name: "Channel", exact: true }).click();
+  // The channel's reply button is clickable even while the thread is open.
+  // Wait for the preview to close the thread before asking it to reopen.
+  await expect(
+    preview.getByRole("region", { name: "Thread", exact: true })
+  ).toHaveCount(0);
   await preview.getByRole("button", { name: "1 reply", exact: true }).click();
   await expect(draft).toHaveValue("Keep this draft");
   expect(requests).toEqual([]);
