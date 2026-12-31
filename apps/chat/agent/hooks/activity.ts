@@ -1,21 +1,27 @@
-import type { HookContext } from "eve/hooks";
 import { defineHook } from "eve/hooks";
-import { ingestEveActivity } from "../../lib/eve/activity";
-import { isAccountSession } from "../../lib/eve/session-identity";
+import type { HookContext } from "eve/hooks";
+import { callChatApp } from "../../lib/eve/call-chat-app";
+import { rootAccountOwner } from "../../lib/eve/session-identity";
+
+/** Commit time, never progress arrival time, determines conversation activity. */
+const recordActivity = async (
+  _event: unknown,
+  { session, now }: Pick<HookContext, "session" | "now">
+) => {
+  const ownerId = rootAccountOwner(session);
+  if (ownerId !== null) {
+    await callChatApp("activity", {
+      kind: "conversation",
+      ownerId,
+      sessionId: session.id,
+      at: now.toISOString(),
+    });
+  }
+};
 
 export default defineHook({
   events: {
-    "*": async (
-      event: Parameters<typeof ingestEveActivity>[2],
-      { session, now }: Pick<HookContext, "session" | "now">
-    ) => {
-      if (!isAccountSession(session)) {
-        return;
-      }
-      const ownerId = session.auth.initiator?.principalId;
-      if (typeof ownerId === "string" && ownerId !== "") {
-        await ingestEveActivity(ownerId, session.id, event, now);
-      }
-    },
+    "delivery.consumed": recordActivity,
+    "turn.settled": recordActivity,
   },
 });

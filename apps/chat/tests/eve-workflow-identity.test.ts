@@ -1,11 +1,20 @@
 import { createRequire } from "node:module";
 import { expect, test } from "vitest";
-import { applyWorkflowTransform } from "@eve-test/dist/src/internal/workflow-bundle/workflow-builders.js";
+import path from "node:path";
+import { z } from "zod";
 
 const require = createRequire(import.meta.url);
-const entryPath = require
-  .resolve("eve")
-  .replace(/public\/index\.js$/u, "execution/session/entry.js");
+const source = path.dirname(require.resolve("eve"));
+const entryPath = path.join(source, "hosts/workflow/session/entry.js");
+const { applyWorkflowTransform } = z
+  .object({
+    applyWorkflowTransform: z.function({
+      input: [z.string(), z.string(), z.string(), z.string(), z.string()],
+    }),
+  })
+  .parse(
+    require(path.join(source, "internal/workflow-build/workflow-builders.js"))
+  );
 
 test.each(["workflow", "metadata", "client"] satisfies (
   | "workflow"
@@ -21,8 +30,14 @@ test.each(["workflow", "metadata", "client"] satisfies (
       entryPath,
       process.cwd()
     );
-    expect(
-      result.workflowManifest.workflows?.["entry.js"]?.workflowEntry?.workflowId
-    ).toBe("workflow//eve//workflowEntry");
+    expect(result).toMatchObject({
+      workflowManifest: {
+        workflows: {
+          "entry.js": {
+            workflowEntry: { workflowId: "workflow//eve//workflowEntry" },
+          },
+        },
+      },
+    });
   }
 );

@@ -1,9 +1,9 @@
-import { defineDynamic } from "eve/models";
+import { bindSessionPolicy } from "../lib/eve/session-policy";
 import { resolveConfiguredModel } from "../lib/eve/resolve-model";
 import { defineAgent } from "eve";
 import { projectAgent } from "../lib/eve/project-agent";
 import { agentOptions } from "../agent.config";
-import { boardApproval } from "./lib/board/approval";
+import { allowBoardTool } from "./lib/board/approval";
 import { boardModel } from "./lib/board/model";
 
 const { reasoning } = agentOptions;
@@ -15,10 +15,9 @@ const resolveModel = async (id: string) =>
 
 export default defineAgent(
   projectAgent(
-    {
-      ...agentOptions,
-      approval: boardApproval(agentOptions),
-      model: defineDynamic(async (ctx) => {
+    bindSessionPolicy(agentOptions, {
+      allowTool: allowBoardTool,
+      model: async (ctx) => {
         const model =
           (process.env.AGENT_MODEL?.trim() ?? "") || agentOptions.model;
         const override = await boardModel(
@@ -32,8 +31,8 @@ export default defineAgent(
             reasoning,
           }
         );
-      }),
-    },
+      },
+    }),
     { unattended: true }
   )
 );

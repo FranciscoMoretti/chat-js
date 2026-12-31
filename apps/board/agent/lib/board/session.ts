@@ -1,24 +1,10 @@
-import { agentProfileHandle } from "../../../lib/workspace/agent-profile";
-import { parseDirectAgentProfile } from "../../../lib/workspace/direct";
-import { githubSender } from "../../../lib/board/trigger";
+import { matchesAgentProfile } from "../../../lib/board/agent-identity";
+import type { RestrictedScope } from "../../../lib/board/agent-identity";
+import {
+  destinationSchema,
+  threadId,
+} from "../../../chatjs/shared/board/thread-protocol";
 import { z } from "zod";
-
-export const threadId = z.string().regex(/^(?:[1-9]\d*|msg_[a-zA-Z0-9_-]+)$/u);
-
-const destination = z.object({
-  workspace: z.uuid(),
-  userId: z.string().min(1),
-  membershipId: z.string().min(1),
-});
-export const wakeContext = z.object({
-  board: z.object({
-    thread: threadId,
-    destination: destination.optional(),
-    githubSender: githubSender.optional(),
-    participant: z.string().min(1).optional(),
-    directMention: z.boolean().optional(),
-  }),
-});
 
 interface Identity {
   attributes: Readonly<Record<string, string | readonly string[]>>;
@@ -42,13 +28,7 @@ interface Channel {
 
 export type BoardScope =
   | { kind: "team"; thread: string }
-  | {
-      kind: "workspace";
-      thread: string;
-      destination: z.infer<typeof destination>;
-    }
-  | { kind: "participant"; thread: string; actor: string }
-  | { kind: "agent"; profile: string; agentId: string }
+  | RestrictedScope
   | { kind: "invalid" };
 
 const invalid = { kind: "invalid" } as const;
@@ -57,28 +37,50 @@ const invalid = { kind: "invalid" } as const;
 // the profile selected by the Board router must also match that channel.
 const watcherScope = (auth: Identity, channel?: Channel): BoardScope => {
   const profile = auth.attributes.chatjsBoardProfile;
+  const author = auth.attributes.profile;
   const agentId = z.uuid().safeParse(auth.attributes.chatjsAgentId).data;
   if (
     agentId === undefined ||
     typeof profile !== "string" ||
+    typeof auth.attributes.principal !== "string" ||
+    typeof author !== "string" ||
+    !author.startsWith("m-") ||
+    auth.principalId !== `${auth.attributes.principal}+${author}` ||
+    !threadId.safeParse(auth.attributes.thread_id).success ||
+    (channel && channel.metadata.boardThread !== auth.attributes.thread_id) ||
     (channel && channel.metadata.boardProfile !== profile)
   ) {
     return invalid;
   }
-  const handle = agentProfileHandle(agentId);
-  if (
-    profile !== handle &&
-    parseDirectAgentProfile(profile)?.agentKey !== handle.slice(-14)
-  ) {
+  if (!matchesAgentProfile({ profile, agentId, author })) {
     return invalid;
   }
-  return { kind: "agent", profile, agentId };
+  return { kind: "agent", profile, agentId, author };
 };
 
 const hasDestination = (data: Identity["attributes"]) =>
+  data.boardAgentId !== undefined ||
   data.boardWorkspace !== undefined ||
   data.boardUser !== undefined ||
   data.boardMembership !== undefined;
+
+const workspaceScope = (
+  data: Identity["attributes"],
+  thread: string
+): BoardScope => {
+  const parsed = destinationSchema.safeParse({
+    workspace: data.boardWorkspace,
+    ...(data.boardAgentId !== undefined && { agentId: data.boardAgentId }),
+    userId: data.boardUser,
+    membershipId: data.boardMembership,
+  });
+  return parsed.success &&
+    data.boardParticipant === undefined &&
+    typeof data.boardAddress === "string" &&
+    /^[a-f0-9]{64}$/u.test(data.boardAddress)
+    ? { kind: "workspace", thread, destination: parsed.data }
+    : invalid;
+};
 
 // The extension receives the current caller only. Full EVE session callbacks
 // also check the original delivery below. An unrelated channel has no scope.
@@ -112,14 +114,7 @@ export const boardCaller = (
     return invalid;
   }
   if (hasDestination(data)) {
-    const parsed = destination.safeParse({
-      workspace: data.boardWorkspace,
-      userId: data.boardUser,
-      membershipId: data.boardMembership,
-    });
-    return parsed.success && data.boardParticipant === undefined
-      ? { kind: "workspace", thread, destination: parsed.data }
-      : invalid;
+    return workspaceScope(data, thread);
   }
   if (data.boardParticipant !== undefined) {
     return typeof data.boardParticipant === "string" &&
@@ -141,8 +136,8 @@ const sameDelivery = (current: Identity, initiator: Identity) => {
       first.boardThread === data.boardThread) &&
     first.boardParticipant === data.boardParticipant &&
     first.boardWorkspace === data.boardWorkspace &&
-    first.boardUser === data.boardUser &&
-    first.boardMembership === data.boardMembership
+    first.boardAddress === data.boardAddress &&
+    first.boardAgentId === data.boardAgentId
   );
 };
 
@@ -167,6 +162,7 @@ export const boardSession = (
   if (scope.kind === "agent") {
     // Senders may change within a task. The assigned agent may not.
     return initiator.authenticator === "board-watcher" &&
+      initiator.attributes.thread_id === current.attributes.thread_id &&
       initiator.attributes.chatjsAgentId === scope.agentId &&
       initiator.attributes.chatjsBoardProfile === scope.profile
       ? scope

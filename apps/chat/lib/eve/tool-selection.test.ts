@@ -219,3 +219,31 @@ it("keeps selected research independent of the workspace attachment tool", async
     expect(filterEveTools(tools)).toEqual({ deepResearch: tools.deepResearch });
   });
 });
+
+it("uses Chat storage readiness only for connected account tools and still checks the worker gateway", async () => {
+  vi.stubEnv("CHAT_APP_ORIGIN", "https://chat.example.test");
+  vi.stubEnv("AWS_ENDPOINT_URL_S3", "");
+  await contextStorage.run(new ContextContainer(), async () => {
+    await startTurn("generateImage");
+    const tools = {
+      generateImage: {},
+      generateVideo: {},
+      import_file: {},
+      attach_workspace_file: {},
+      deepResearch: {},
+    };
+    expect(filterEveTools(tools, true)).toEqual({ generateImage: {} });
+    await startTurn();
+    expect(filterEveTools(tools, true)).toEqual(tools);
+    vi.stubEnv("AWS_ENDPOINT_URL_S3", "local-only");
+    expect(filterEveTools(tools, false)).toEqual({ deepResearch: {} });
+    vi.stubEnv("AI_GATEWAY_API_KEY", "");
+    vi.stubEnv("VERCEL_OIDC_TOKEN", "");
+    expect(filterEveTools(tools, true)).toEqual({
+      import_file: {},
+      attach_workspace_file: {},
+      deepResearch: {},
+    });
+    await expect(startTurn("generateVideo")).rejects.toThrow("unavailable");
+  });
+});

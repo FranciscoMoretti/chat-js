@@ -216,9 +216,7 @@ it("expands presets without a runtime mode or automatic repository access", asyn
   expect(factory.app).toEqual(factoryProject.app);
   expect(factory.eve).toContain("integration/board-repository");
   expect(factory.eve).not.toContain("tool/bash");
-  expect(capabilityPolicy("board").selectable).toEqual(
-    eveDefaultToolIds.filter((id) => id !== "tool/agent")
-  );
+  expect(capabilityPolicy("board").selectable).toEqual(eveDefaultToolIds);
 });
 
 it("resolves Board desktop flags and rejects unsupported agent settings", async () => {

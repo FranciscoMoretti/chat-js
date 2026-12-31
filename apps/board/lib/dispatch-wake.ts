@@ -8,6 +8,7 @@ export interface Destination {
   workspace: string;
   userId: string;
   membershipId: string;
+  agentId?: string;
 }
 
 export interface AgentMessage {
@@ -16,18 +17,22 @@ export interface AgentMessage {
   key: string;
   text: string;
   directMention?: boolean;
+  ambient?: true;
   participant?: string;
+  memberProfile?: string;
   githubSender?: GitHubSender;
   post?: string;
 }
 interface Receipt {
+  operation: string;
+  address: string;
   sessionId: string;
   deliveryId: string;
 }
 export type Deliver = (
   message: AgentMessage,
   signal: AbortSignal
-) => Promise<void> | Promise<Receipt>;
+) => Promise<void> | Promise<Receipt | null>;
 
 const attemptTimeoutMs = 30_000;
 // Allow time for an on-time owner to write its receipt before a replacement can start.
@@ -119,18 +124,30 @@ export const dispatchBoardWake =
           ]);
           accepted = result ?? undefined;
         }
-        const direct =
-          message.directMention === true &&
+        const tracked =
+          (message.directMention === true || message.ambient === true) &&
           message.post !== undefined &&
           accepted
-            ? [message.post, accepted.sessionId, accepted.deliveryId]
+            ? [
+                message.post,
+                accepted.sessionId,
+                accepted.deliveryId,
+                JSON.stringify({
+                  operation: accepted.operation,
+                  ambient: message.ambient,
+                  address: accepted.address,
+                  destination: message.destination,
+                  participant: message.participant,
+                  memberProfile: message.memberProfile,
+                }),
+              ]
                 .map(escapeLiteral)
                 .join(", ")
-            : "NULL, NULL, NULL";
+            : "NULL, NULL, NULL, NULL";
         const completed =
           await hasRows(`WITH released AS (${release}), accepted AS (
-        INSERT INTO "BoardWakeReceipt" ("board", "thread", "cursor", "post", "sessionId", "deliveryId")
-        SELECT "board", "thread", ${cursor}, ${direct} FROM released ON CONFLICT DO NOTHING
+        INSERT INTO "BoardWakeReceipt" ("board", "thread", "cursor", "post", "sessionId", "deliveryId", "routing")
+        SELECT "board", "thread", ${cursor}, ${tracked} FROM released ON CONFLICT DO NOTHING
       ) SELECT 1 FROM released`);
         if (!completed) {
           throw new Error("Board dispatch lease was reclaimed");

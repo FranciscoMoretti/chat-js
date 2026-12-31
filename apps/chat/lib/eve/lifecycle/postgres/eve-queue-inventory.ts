@@ -47,7 +47,7 @@ const readQueueMessages = async (
   );
 
 /**
- * Internal metadata-only inventory for Workflow Postgres 5.1.1's Graphile
+ * Internal metadata-only inventory for Workflow Postgres 5.9.0's Graphile
  * transport. Caller authorizes run IDs and supplies its configured queue task.
  * Includes resilient child creation even when its run row does not exist yet.
  * This read neither locks nor removes jobs; later cleanup must recheck ownership.

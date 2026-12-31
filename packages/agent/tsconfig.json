@@ -11,5 +11,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["channels/**/*.ts", "scaffold/**/*.ts"]
+  "include": ["bindings/**/*.ts", "channels/**/*.ts", "scaffold/**/*.ts"]
 }

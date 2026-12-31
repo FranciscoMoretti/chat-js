@@ -25,6 +25,7 @@ const agent = (id: string): SavedAgent => ({
   model: null,
   instructions: "",
   paused: false,
+  sharedWith: [],
   revision: 1,
 });
 const developer = agent("00000000-0000-4000-8000-000000000001");
@@ -94,7 +95,7 @@ test("human followups continue the current assignee unless explicitly addressed 
   expect(targets.map(({ profile }) => profile)).toEqual([
     agentProfileHandle(developer.id),
   ]);
-  expect(targets[0]?.sessionAddress).toBe(`${developer.id}:${task.id}`);
+  expect(targets[0]?.sessionAddress).toBe(`legacy:${developer.id}:${task.id}`);
   const explicit = await nativeTargets(
     { ...reply, mentions: [actor(accountant)] },
     members,
@@ -233,15 +234,21 @@ test("private direct messages route only their member to the selected agent's sc
   });
   expect(delivery?.can).toEqual({ [channel]: ["read", "post", "react"] });
   const watcher = {
-    principalId: human,
+    principalId: message.by.actor,
     principalType: "user",
     authenticator: "board-watcher",
-    attributes: delivery?.authAttributes ?? {},
+    attributes: {
+      ...delivery?.authAttributes,
+      profile: human,
+      principal,
+      thread_id: message.id,
+    },
   };
   expect(boardCaller(watcher)).toEqual({
     kind: "agent",
     profile: delivery?.profile,
     agentId: developer.id,
+    author: human,
   });
   expect(
     boardCaller({ ...watcher, attributes: { chatjsAgentId: developer.id } })

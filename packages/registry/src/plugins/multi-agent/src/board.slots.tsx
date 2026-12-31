@@ -43,7 +43,10 @@ import {
   SidebarMenuAction,
 } from "@/components/ui/sidebar";
 import type { ComponentProps } from "react";
-import type { BoardSidebarAgents as SidebarAgentsSlot } from "@/integrations/board/slots";
+import type {
+  BoardAgentSettings as SettingsSlot,
+  BoardSidebarAgents as SidebarAgentsSlot,
+} from "@/integrations/board/slots";
 import { toast } from "sonner";
 
 const requestAgents: BoardAgentRequest = async (resource, init) =>
@@ -183,13 +186,17 @@ const ModelField = ({
   );
 };
 
+type Audiences = ComponentProps<typeof SettingsSlot>["audiences"];
+
 const AgentEditor = ({
+  audiences,
   agent,
   request,
   save,
   pending,
   cancel,
 }: {
+  audiences: Audiences;
   agent?: SavedAgent;
   request: BoardAgentRequest;
   save: (fields: AgentChange) => void;
@@ -210,6 +217,7 @@ const AgentEditor = ({
             instructions: data.get("instructions"),
             model: data.get("model"),
             paused: data.has("paused"),
+            sharedWith: data.getAll("audience"),
             ...(agent && {
               existing: { id: agent.id, revision: agent.revision },
             }),
@@ -241,9 +249,47 @@ const AgentEditor = ({
           rows={5}
           maxLength={8000}
           defaultValue={agent?.instructions ?? ""}
-          placeholder="Describe what this agent should do on assigned tasks."
+          placeholder="How should the agent help in your private conversations?"
         />
       </label>
+      <p className="text-muted-foreground text-xs">
+        Only your own direct messages use these instructions.
+      </p>
+      <fieldset className="space-y-2 rounded-lg border p-3">
+        <legend className="px-1 text-sm font-medium">Share agent</legend>
+        <p className="text-muted-foreground text-xs">
+          Private by default. Choose who can talk to this agent. Your
+          conversations, files, tools and instructions stay private.
+        </p>
+        {(["workspace", "person"] as const).map((kind) => {
+          const choices = audiences.filter((item) => item.kind === kind);
+          return choices.length ? (
+            <div key={kind} className="grid gap-1.5">
+              <p className="text-muted-foreground text-xs font-medium">
+                {kind === "workspace"
+                  ? "Workspace members"
+                  : "Direct messages only"}
+              </p>
+              {choices.map((item) => (
+                <label
+                  key={item.id}
+                  className="flex items-center gap-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    className="accent-primary"
+                    form={form}
+                    name="audience"
+                    value={item.id}
+                    defaultChecked={agent?.sharedWith.includes(item.id)}
+                  />
+                  {item.name}
+                </label>
+              ))}
+            </div>
+          ) : null;
+        })}
+      </fieldset>
       <label className="flex items-center gap-2 text-sm">
         <input
           form={form}
@@ -275,9 +321,11 @@ const AgentEditor = ({
 };
 
 const AgentsForm = ({
+  audiences,
   initial,
   request,
 }: {
+  audiences: Audiences;
   initial: readonly SavedAgent[];
   request: BoardAgentRequest;
 }) => {
@@ -362,8 +410,8 @@ const AgentsForm = ({
         </Button>
       </div>
       <p className="text-muted-foreground text-sm">
-        Create agents that respond to mentions and assigned tasks using their
-        own model and instructions.
+        Choose who can message each agent. Share with the team to enable
+        mentions and assigned tasks.
       </p>
       <ul className="divide-y">
         {agents.map((agent) => (
@@ -376,6 +424,7 @@ const AgentsForm = ({
               <div className="text-muted-foreground truncate text-xs">
                 @{agent.handle} · {agent.model ?? "Board default"}
                 {agent.paused && " · Paused"}
+                {agent.sharedWith.length ? " · Shared" : " · Private"}
               </div>
             </div>
             <Button
@@ -395,6 +444,7 @@ const AgentsForm = ({
       {editing !== undefined && (
         <>
           <AgentEditor
+            audiences={audiences}
             key={editing}
             request={request}
             agent={agents.find((agent) => agent.id === editing)}
@@ -452,16 +502,18 @@ const AgentsForm = ({
 };
 
 export const BoardAgentSettings = ({
+  audiences,
   initial,
   available,
   request = requestAgents,
 }: {
+  audiences: Audiences;
   initial: readonly SavedAgent[];
   available: boolean;
   request?: BoardAgentRequest;
 }) =>
   available ? (
-    <AgentsForm initial={initial} request={request} />
+    <AgentsForm audiences={audiences} initial={initial} request={request} />
   ) : (
     <section className="space-y-2 rounded-xl border p-4 text-sm" id="agents">
       <h2 className="font-semibold">Agents</h2>
@@ -507,7 +559,11 @@ export const BoardSidebarAgents = ({
       </div>
       <SidebarMenu>
         {agents
-          .filter((agent) => agent.available === true && agent.kind === "agent")
+          .filter(
+            (agent) =>
+              (agent.available === true || agent.direct !== undefined) &&
+              agent.kind === "agent"
+          )
           .map((agent) => (
             <SidebarMenuItem key={agent.actor}>
               <SidebarMenuButton
@@ -528,7 +584,7 @@ export const BoardSidebarAgents = ({
                 <Bot />
                 <span className="truncate">{agent.name}</span>
               </SidebarMenuButton>
-              {agent.direct !== undefined && (
+              {agent.available === true && agent.direct !== undefined && (
                 <SidebarMenuAction
                   showOnHover
                   aria-label={`View tasks for ${agent.name}`}

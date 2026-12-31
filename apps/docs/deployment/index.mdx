@@ -19,16 +19,22 @@ By default, Chat mounts EVE with Next.js. To run the web server separately, sele
 
 **Use a worker you operate from the same Chat project.** Chat depends on its EVE HTTP channel to check account ownership, reserve conversations, resolve files and record usage. A plain EVE endpoint or Board’s built-in worker lacks those bindings. If you have standalone source, start with [`--from-agent`](/cli/create#examples) to assemble a Chat project around it.
 
-1. Match the worker and web releases, plugins, model configuration, database, workflow backend and file storage. Review migrations before running setup against an existing database. Use shared private storage for files across machines.
-2. Set `EVE_INTERNAL_ORIGIN` on the web server to the worker’s HTTPS origin without a path. For a local worker you can use HTTP on loopback. Set the same `EVE_GATEWAY_SECRET` on both services. Use a separate `AUTH_SECRET` for web sign-in. Keep these values out of public URLs and browser code.
-3. Run `bun run check-env` and `bun run eve:check`. The latter checks health and workflow readiness. Verify credentials and integration compatibility by sending a message from Chat, reloading the conversation and confirming another account cannot open it.
-4. Deploy worker changes separately. The Chat web build skips worker compilation and never starts a replacement if the connection fails. Restore the worker and retry the original operation.
+1. Match the Chat release, channel, plugins and gateway type. Generate a dedicated `EVE_GATEWAY_SECRET` for the pair. Pin the worker’s origin in `EVE_INTERNAL_ORIGIN` on Chat and the web server’s origin in `CHAT_APP_ORIGIN` on the worker. Use HTTPS except on loopback. Leave the callback origin unset for a bundled worker.
+2. On Chat, configure `DATABASE_URL`, authentication and file storage. Run `bun run setup` and start the web server. The model list comes from the worker. Plugins that generate content inside Chat, such as AI Titles, need their own gateway credentials.
+3. For a self-hosted worker, use a checkout with `chatjs.connectAgent` unset. Give it `WORKFLOW_POSTGRES_URL`, the model provider credentials and the secrets for its tools and channels. Run `bun run eve:setup`, `bunx eve build` and `bun run eve:start --port 4100`. The worker can run without Chat’s database, storage or sign-in credentials.
+4. On Chat, run `bun run check-env` and `bun run eve:check`. The channel calls back to Chat to verify the connection and workflow backend. Send a message, reload it and verify another account cannot open it. Deploy changes to the worker separately.
 
-For a self-hosted worker, use `bun run eve:build` and `bun run eve:start --port 4100` from the same project. The worker binds to loopback. Use a private HTTPS proxy for access from another machine. Allow the Chat server to reach only `/eve/v1/*` through that proxy. Keep internal routes such as `/.well-known/workflow/*` private. Configure any messaging webhook separately. Run only the web service in the web deployment. Never send a worker token to a third-party endpoint.
+Allow Chat to reach the worker’s `/eve/v1/*` routes through a private proxy. Allow the worker to reach `POST /api/agent/chat`. Keep Workflow delivery routes private. Size both servers and proxies for your largest supported attachment, including base64 encoding overhead. Requests over the hosting limit fail.
 
-When Guest Chat is installed, the web server relays guest commands and streams to the worker using the visitor’s session credential. Keep the guest plugin installed on both services.
+Chat checks access, binds sessions to conversations and manages files and credits. Guest Chat checks each scoped command against the web app’s policy. If the web service is unavailable, Chat operations fail closed. Other channels can continue with their own credentials and policies.
+
+The worker owns workflow migrations and erasure. On supported PostgreSQL workers, Chat revokes access, settles usage and waits for confirmed cleanup before completing deletion. Managed Workflow lacks a verified erasure operation. Ending a session alone leaves stored data.
 
 ### Share the worker across channels
+
+To serve both web apps from one worker, install [Board threads](/plugins/board-threads) on the Chat worker and choose **Connect an existing agent** in Board. Board delivers direct mentions and publishes text replies. Keep Board’s own worker if you need its repository tools, background work or named agents.
+
+### Grant access to an independent agent
 
 For a worker that also serves Slack and participates in Board, select the Slack channel and EVE’s `extension/board` in the worker project. Configure the channel credentials there and [grant access to a Board channel](/deployment/board#connect-an-independent-agent). An external participant can read and post within its grant. Board retains its own worker for workspace operations.
 

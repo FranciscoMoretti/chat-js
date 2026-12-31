@@ -1,15 +1,17 @@
+import { agentBoard } from "../../lib/board/agent-profile";
 import { defineDynamic } from "eve";
 import { defineTool } from "eve/tools";
 import { workerClient } from "../../lib/board/board-client.ts";
 import {
   boardReplyState,
   directReply,
+} from "../../chatjs/shared/board/direct-reply";
+import {
   replyAfterAttachment,
   sendDirectAttachment,
 } from "../lib/board/direct-reply";
 import { authenticatedBoardThread } from "../lib/board/session";
 import {
-  agentBoard,
   directTurnRefusals,
   inputSchema,
   runVb,

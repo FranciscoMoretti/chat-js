@@ -1,5 +1,6 @@
 import { lockEveFamilies } from "./eve-family-lock";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, notExists } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import { isFileStorageKey } from "@/lib/file-url";
 
@@ -258,17 +259,58 @@ const reserveEveGeneratedFile = async (
   });
 };
 
+type FileScope =
+  | string
+  | {
+      readonly sessionId: string;
+      readonly reservationId?: string;
+      readonly allowPending: boolean;
+    };
+
+const conversationFileScope = (tx: FileLockTransaction, scope: FileScope) => {
+  const bound = eq(eveConversation.state, "bound");
+  if (typeof scope === "string") {
+    return and(eq(eveConversation.id, scope), bound);
+  }
+  const session = and(bound, eq(eveConversation.sessionId, scope.sessionId));
+  if (scope.reservationId === undefined) {
+    return session;
+  }
+  // EVE can stage the first attachment before turn.started binds the session.
+  // Only the verified creation command's own pre-claimed references qualify.
+  if (!scope.allowPending) {
+    return and(session, eq(eveConversation.id, scope.reservationId));
+  }
+  const existing = alias(eveConversation, "existing");
+  return and(
+    eq(eveConversation.id, scope.reservationId),
+    or(
+      session,
+      and(
+        inArray(eveConversation.state, ["creating", "uncertain"]),
+        isNull(eveConversation.sessionId),
+        notExists(
+          tx
+            .select({ id: existing.id })
+            .from(existing)
+            .where(eq(existing.sessionId, scope.sessionId))
+        )
+      )
+    )
+  );
+};
+
 /**
  * Serialize file access with conversation deletion after validating the active conversation reference.
  * @param {string} ownerId - Owner whose family lock protects file access.
- * @param {string} branchId - Bound conversation whose file reference is rechecked.
+ * @param {FileScope} scope - Bound conversation or authenticated channel session.
  * @param {string} key - Active conversation file reference to validate.
  * @param {(lookup: StorageLookup) => Promise<Result>} access - Storage operation admitted while the deletion fence is locked.
  * @returns {Promise<Result>} The storage operation result after the transaction completes.
  */
 const withEveConversationFile = async <Result>(
   ownerId: string,
-  branchId: string,
+  scope: FileScope,
   key: string,
   access: (lookup: StorageLookup) => Promise<Result>
 ): Promise<Result> =>
@@ -289,11 +331,10 @@ const withEveConversationFile = async <Result>(
         and(
           eq(eveFileReference.key, key),
           eq(eveStoredFile.state, "active"),
-          eq(eveFileReference.branchId, branchId),
+          conversationFileScope(tx, scope),
           eq(eveFileReference.ownerId, ownerId),
           eq(eveStoredFile.ownerId, ownerId),
-          eq(eveConversation.ownerId, ownerId),
-          eq(eveConversation.state, "bound")
+          eq(eveConversation.ownerId, ownerId)
         )
       );
     const reference = referenceRows.at(FIRST_ROW_INDEX);

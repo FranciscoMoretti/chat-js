@@ -183,6 +183,7 @@ const pluginDefinitionSchema = z.strictObject({
     .optional(),
   requiresPlugins: z.array(pluginIdSchema).optional(),
   requiresStorage: z.literal(true).optional(),
+  requiresGateway: z.literal(true).optional(),
   sessionAuthenticator: z.string().min(1).optional(),
   streamdown: z
     .array(z.enum(["math", "mermaid"]))

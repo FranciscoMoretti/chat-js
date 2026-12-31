@@ -14,8 +14,6 @@ import { eveConversation, eveUsage } from "../lib/db/schema";
 import { env } from "../lib/env";
 import { agentConfig } from "../lib/agent-config";
 import { getEveConnectionOptions } from "../lib/eve/connection-options";
-// Preload the server's lazy Postgres adapter in Playwright's TypeScript loader.
-import "../lib/eve/lifecycle/postgres/eve-stream-positions";
 import { reconcileEveUsage } from "../lib/eve/reconcile-usage";
 import { hasEveToolReceipt, toolResultSchema } from "../lib/eve/tool-result";
 import { ResearchUpdateSchema } from "@/chatjs/plugins/research-reports/research-updates-schema";

@@ -20,7 +20,25 @@ const shared = (
   })),
 });
 
+export const boardThreadFiles = [
+  "shared/board/thread-protocol.ts",
+  "shared/board/thread-channel.ts",
+  "shared/board/thread-model.ts",
+  "shared/board/direct-reply.ts",
+] as const;
+
+export const boardDependencies = ["ai", "zod", "@ai-sdk/provider"];
+
+export const connectedBoardFiles = [
+  ...boardThreadFiles,
+  "shared/board/connection.ts",
+  "shared/board/participation.ts",
+] as const;
+
 export const sharedItems = [
+  shared("board-thread-channel", connectedBoardFiles, {
+    dependencies: boardDependencies,
+  }),
   shared(
     "board-generation",
     ["shared/board/generation-queries.ts", "shared/board/generation-client.ts"],
@@ -54,10 +72,9 @@ export const sharedItems = [
     { dependencies: ["drizzle-orm"] }
   ),
   shared("electron-protocol", ["shared/chat/electron-protocol.ts"]),
-  shared("generated-files", [
-    "shared/chat/generated-files.ts",
-    "shared/chat/generated-key.ts",
-  ]),
+  shared("generated-files", ["shared/chat/generated-files.ts"], {
+    dependencies: ["files-sdk"],
+  }),
   shared(
     "media-generation",
     [

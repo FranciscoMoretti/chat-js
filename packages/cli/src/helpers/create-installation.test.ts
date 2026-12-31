@@ -130,12 +130,14 @@ test("Board validates embedded disable overrides in JSON and saved presets", () 
     tools: [],
     plugins: [],
   } satisfies InstallationSelection;
-  expect(() =>
-    readCreateInstallation({ installation: JSON.stringify(selection) })
-  ).toThrow("tool/agent is not a selectable default tool");
-  expect(() =>
-    readCreateInstallation({ appPreset: serializeAppPreset(selection) })
-  ).toThrow("tool/agent is not a selectable default tool");
+  for (const input of [
+    { installation: JSON.stringify(selection) },
+    { appPreset: serializeAppPreset(selection) },
+  ]) {
+    expect(readCreateInstallation(input).agent?.disabledDefaultTools).toEqual([
+      "tool/agent",
+    ]);
+  }
   expect(
     readCreateInstallation({
       installation: JSON.stringify({

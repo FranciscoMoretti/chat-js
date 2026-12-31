@@ -19,6 +19,7 @@ import { gatewayEnvRequirements } from "@/chatjs/providers/gateway-defaults";
 import { getEveRuntimeEnvOptions } from "@/lib/env-runtime-options";
 import { isPlaywrightTestEnvironment } from "@/lib/playwright-test-environment";
 import { config as loadEnvConfig } from "dotenv";
+import { workerChannel } from "@/lib/eve/worker-dependencies";
 import { workerOrigin } from "@/lib/eve/worker-host";
 import { resolveEveEnvironment } from "@/lib/eve/environment";
 import { z } from "zod";
@@ -136,6 +137,14 @@ const validateDatabaseEnvironment = (
 const validateEveEnvironment = (
   env: Readonly<NodeJS.ProcessEnv>
 ): ValidationError[] => {
+  if (workerChannel) {
+    try {
+      workerChannel.origin();
+      return [];
+    } catch {
+      return [{ feature: "Eve", missing: [workerChannel.configuration] }];
+    }
+  }
   const eveOptions = z
     .object(getEveRuntimeEnvOptions(env))
     .safeParse(resolveEveEnvironment(env));
@@ -171,12 +180,11 @@ const validateConfiguredEnvironment = (
   const databaseErrors = validateDatabaseEnvironment(env);
   const eveErrors = validateEveEnvironment(env);
   const baseUrlError = validateBaseUrl(env);
-  const gatewayError = validateGatewayKey(env);
+
   return [
     ...eveErrors,
     ...databaseErrors,
     ...(baseUrlError ? [baseUrlError] : []),
-    ...(gatewayError ? [gatewayError] : []),
   ];
 };
 
@@ -190,10 +198,15 @@ const checkEnv = async (): Promise<void> => {
   }
 
   const configuredErrors = validateConfiguredEnvironment(env);
+  const external = workerChannel !== null;
   const [tools, plugins] = await Promise.all([
     inspectInstalledItems("chatjs/tools", env),
     inspectInstalledItems("chatjs/plugins", env),
   ]);
+  const gatewayError =
+    !external || plugins.some((plugin) => plugin.requiresGateway)
+      ? validateGatewayKey(env)
+      : null;
   const storageError = [...tools, ...plugins].some(
     (item) => item.requiresStorage
   )
@@ -201,9 +214,10 @@ const checkEnv = async (): Promise<void> => {
     : null;
   const errors = [
     ...configuredErrors,
+    ...(gatewayError ? [gatewayError] : []),
     ...validateAuthentication(env),
     ...(storageError ? [storageError] : []),
-    ...tools.map(({ name, missing }) => ({
+    ...(external ? [] : tools).map(({ name, missing }) => ({
       feature: `tools.${name}`,
       missing,
     })),

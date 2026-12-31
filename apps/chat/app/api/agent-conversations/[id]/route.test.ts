@@ -31,6 +31,7 @@ vi.mock("@/lib/eve/delete-local-conversation", () => ({
   deleteLocalEveConversationFamily: mocks.remove,
 }));
 vi.mock("@/lib/env", () => ({ env: mocks.env }));
+vi.mock("@/lib/eve/connection-env", () => ({ getEveEnv: () => mocks.env }));
 const id = "5c57c1d6-5540-4c6d-9d03-064a33528a5d";
 const context = { params: Promise.resolve({ id }) };
 const request = (

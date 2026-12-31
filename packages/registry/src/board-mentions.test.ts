@@ -1,7 +1,7 @@
+import { wakeContext } from "./shared/board/thread-protocol";
 import {
   authenticatedBoardThread,
   boardRuntime,
-  wakeContext,
 } from "../../../apps/board/agent/lib/board/session";
 import { expect, test } from "bun:test";
 import { channel } from "../../../apps/board/lib/project";

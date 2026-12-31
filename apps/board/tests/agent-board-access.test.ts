@@ -1,8 +1,8 @@
+import { wakeContext } from "../chatjs/shared/board/thread-protocol";
 import {
   authenticatedBoardThread,
   deliveryThread,
   boardSession,
-  wakeContext,
 } from "../agent/lib/board/session";
 import { expect, test } from "bun:test";
 import { board } from "@vercel/board";
@@ -31,7 +31,7 @@ test("only team wakes can omit the entire private destination", () => {
   expect(() => wakeContext.parse({ board: { thread, destination } })).toThrow();
 });
 
-test("private replies bind the original workspace and account without legacy tool access", () => {
+test("private replies bind a shared thread and authorize each current member independently", () => {
   const workspace = crypto.randomUUID();
   const identity = {
     authenticator: "board",
@@ -39,6 +39,7 @@ test("private replies bind the original workspace and account without legacy too
     principalId: "worker",
     attributes: {
       boardThread: "12",
+      boardAddress: "a".repeat(64),
       boardWorkspace: workspace,
       boardUser: "owner",
       boardMembership: "first",
@@ -57,12 +58,29 @@ test("private replies bind the original workspace and account without legacy too
     },
   });
   expect(boardSession({ ...session, parent: {} })?.kind).toBe("invalid");
-  for (const change of [
+  const second = {
+    ...identity,
+    attributes: {
+      ...identity.attributes,
+      boardUser: "another",
+      boardMembership: "second",
+    },
+  };
+  expect(
+    boardSession({ auth: { current: second, initiator: identity } })
+  ).toMatchObject({
+    kind: "workspace",
+    destination: { userId: "another", membershipId: "second" },
+  });
+  const invalidChanges: Record<string, string>[] = [
     { boardWorkspace: crypto.randomUUID() },
-    { boardUser: "another" },
-    { boardMembership: "rejoined" },
+    { boardUser: "" },
+    { boardAddress: "" },
+    { boardAddress: "b".repeat(64) },
+    { boardAgentId: crypto.randomUUID() },
     { boardMembership: "" },
-  ]) {
+  ];
+  for (const change of invalidChanges) {
     const current = {
       ...identity,
       attributes: { ...identity.attributes, ...change },

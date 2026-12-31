@@ -1,10 +1,10 @@
 import { FatalError, getStepMetadata, RetryableError } from "eve/workflow";
-import type { BoardAnswer } from "./publish-text";
+import type { BoardAnswer } from "../../../lib/board/publish-text";
 
 // oxlint-disable-next-line eslint/func-style -- EVE workflow and step directives require function declarations.
 async function postAnswer(answer: BoardAnswer) {
   "use step";
-  const { writeAnswer } = await import("./publish-text");
+  const { writeAnswer } = await import("../../../lib/board/publish-text");
   try {
     await writeAnswer(answer);
   } catch (error) {

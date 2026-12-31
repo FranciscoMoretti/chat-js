@@ -1,13 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import type { assertEveFilesOwned } from "../db/eve-files";
-import { fetchEveChannelFile } from "../../agent/lib/chat/channel-files";
+import type { callChatApp } from "./call-chat-app";
+import { fetchEveChannelFile } from "./channel-files";
 
-const mocks = vi.hoisted(() => ({
-  download: vi.fn(),
-  owned: vi.fn<typeof assertEveFilesOwned>(),
-}));
-vi.mock("../db/eve-files", () => ({ assertEveFilesOwned: mocks.owned }));
-vi.mock("../file-storage", () => ({ downloadFile: mocks.download }));
+const request = vi.hoisted(() => vi.fn<typeof callChatApp>());
+vi.mock("./call-chat-app", () => ({ callChatApp: request }));
 
 const key = "abcdefghijklmnopqrstuvwx.png";
 const owner = {
@@ -22,24 +18,30 @@ const context = {
   session: { id: "native-session", auth: { current: owner, initiator: owner } },
   state: {},
 };
+const response = {
+  sessionId: context.session.id,
+  ownerId: owner.principalId,
+  key,
+  mediaType: "image/png",
+  content: Buffer.from("image bytes").toString("base64"),
+};
 beforeEach(() => {
-  vi.clearAllMocks();
-  mocks.owned.mockResolvedValue();
-  mocks.download.mockResolvedValue(
-    new Blob(["image bytes"], { type: "image/png" })
-  );
+  request.mockReset();
+  request.mockResolvedValue(response);
 });
 
-it("checks the destination owner before reading local storage, regardless of the supplied host", async () => {
+it("requests scoped bytes without forwarding the supplied host", async () => {
   const result = await fetchEveChannelFile(
     `https://untrusted.example/api/files/${key}`,
     context
   );
-  expect(mocks.owned).toHaveBeenCalledWith(owner.principalId, [key]);
-  expect(mocks.download).toHaveBeenCalledWith(key);
-  expect(mocks.owned.mock.invocationCallOrder[0]).toBeLessThan(
-    mocks.download.mock.invocationCallOrder[0]
-  );
+  expect(request).toHaveBeenCalledExactlyOnceWith("files", {
+    kind: "attachment",
+    ownerId: owner.principalId,
+    sessionId: context.session.id,
+    key,
+    reservationId: undefined,
+  });
   if (!result) {
     throw new Error("Expected channel file");
   }
@@ -48,18 +50,16 @@ it("checks the destination owner before reading local storage, regardless of the
 });
 
 it("never reads a foreign or deleted file after an ownership rejection", async () => {
-  mocks.owned.mockRejectedValue(new Error("Not owned"));
+  request.mockRejectedValue(new Error("Not owned"));
   await expect(
     fetchEveChannelFile(`/api/files/${key}`, context)
   ).rejects.toThrow("Not owned");
-  expect(mocks.download).not.toHaveBeenCalled();
 });
 it("does not resolve files without authenticated session context", async () => {
   await expect(fetchEveChannelFile(`/api/files/${key}`)).rejects.toThrow(
     "authenticated owner"
   );
-  expect(mocks.owned).not.toHaveBeenCalled();
-  expect(mocks.download).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
 });
 it.each([
   "https://foreign.example/private",
@@ -69,8 +69,7 @@ it.each([
   "leaves unrelated or malformed URL %s to the channel policy",
   async (url) => {
     expect(await fetchEveChannelFile(url, context)).toBeNull();
-    expect(mocks.owned).not.toHaveBeenCalled();
-    expect(mocks.download).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
   }
 );
 
@@ -79,10 +78,43 @@ it("does not interpret a native-channel principal as a web account", async () =>
     fetchEveChannelFile(`/api/files/${key}`, {
       session: {
         id: "native",
-        auth: { current: { ...owner, authenticator: "slack-webhook" } },
+        auth: {
+          current: { ...owner, authenticator: "slack-webhook" },
+          initiator: owner,
+        },
       },
     })
   ).rejects.toThrow("authenticated owner");
-  expect(mocks.owned).not.toHaveBeenCalled();
-  expect(mocks.download).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+});
+
+it.each([
+  { ...response, sessionId: "other" },
+  { ...response, ownerId: "other" },
+  { ...response, key: "abcdefghijklmnopqrstuvwx.txt" },
+  { ...response, content: "https://example.com/storage" },
+  null,
+])(
+  "rejects malformed or unrelated file responses without public fallback",
+  async (value) => {
+    request.mockResolvedValueOnce(value);
+    await expect(
+      fetchEveChannelFile(`/api/files/${key}`, context)
+    ).rejects.toThrow();
+  }
+);
+
+it("does not let reconnect change the account that owns an attachment", async () => {
+  await expect(
+    fetchEveChannelFile(`/api/files/${key}`, {
+      session: {
+        id: context.session.id,
+        auth: {
+          current: owner,
+          initiator: { ...owner, principalId: "another" },
+        },
+      },
+    })
+  ).rejects.toThrow("authenticated owner");
+  expect(request).not.toHaveBeenCalled();
 });

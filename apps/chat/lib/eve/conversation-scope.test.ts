@@ -1,5 +1,10 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { testHookContext } from "../../tests/helpers/eve-hook-context";
+import conversation from "../../agent/hooks/conversation";
+import * as worker from "./call-chat-app";
+import { confirmChatBinding } from "./operations/binding";
+import { EveSessionMappingError } from "./session-mapping-error";
 import { resolveEveConversationScope } from "./conversation-scope";
 
 const mocks = vi.hoisted(() => ({
@@ -15,10 +20,13 @@ const resolve = async (id: unknown = reservationId, deliveryId = "delivery") =>
   await resolveEveConversationScope(
     "owner",
     "native",
-    AbortSignal.timeout(1000),
+    new AbortController().signal,
     id,
     deliveryId
   );
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.read.mockResolvedValue({
@@ -85,13 +93,14 @@ it("uses the existing reverse binding for sessions created before the attribute 
     await resolveEveConversationScope(
       "owner",
       "native",
-      AbortSignal.timeout(1000)
+      new AbortController().signal
     )
   ).toEqual({ branchId: reservationId, ownerId: "owner" });
 });
 it("leaves pending copies to their resource journal", async () => {
   mocks.read.mockResolvedValue({
     creationKind: "copy",
+    sessionId: null,
     id: reservationId,
     ownerId: "owner",
     state: "creating",
@@ -102,7 +111,7 @@ it("leaves pending copies to their resource journal", async () => {
 it("does not call missing pre-attribute identity corruption", async () => {
   mocks.read.mockResolvedValue(null);
   await expect(
-    resolveEveConversationScope("owner", "native", AbortSignal.timeout(1000))
+    resolveEveConversationScope("owner", "native", new AbortController().signal)
   ).rejects.toMatchObject({ code: "identity_pending" });
 });
 
@@ -114,9 +123,123 @@ it("rejects malformed context and missing authentication before reading storage"
     resolveEveConversationScope(
       undefined,
       "native",
-      AbortSignal.timeout(1000),
+      new AbortController().signal,
       reservationId
     )
   ).rejects.toMatchObject({ code: "unauthenticated" });
+  expect(mocks.read).not.toHaveBeenCalled();
+});
+
+it("replays a lost confirmation without rebinding and checks deletion on every call", async () => {
+  await resolve();
+  const bound = {
+    id: reservationId,
+    ownerId: "owner",
+    sessionId: "native",
+    state: "bound",
+  };
+  mocks.read
+    .mockResolvedValueOnce(bound)
+    .mockResolvedValueOnce({ ...bound, state: "deleting" });
+  expect(await resolve()).toEqual({
+    branchId: reservationId,
+    ownerId: "owner",
+  });
+  await expect(resolve()).rejects.toMatchObject({ code: "identity_deleted" });
+  expect(mocks.bind).toHaveBeenCalledOnce();
+});
+
+it("preserves transaction conflicts without swallowing unexpected failures", async () => {
+  mocks.bind.mockRejectedValueOnce(
+    new EveSessionMappingError("binding_conflict")
+  );
+  await expect(resolve()).rejects.toMatchObject({ code: "binding_conflict" });
+  mocks.bind.mockRejectedValueOnce(new Error("storage unavailable"));
+  await expect(resolve()).rejects.toThrow("storage unavailable");
+});
+
+it("ignores inherited reservation and delivery evidence on a child turn", async () => {
+  const context = testHookContext();
+  await expect(
+    conversation.events?.["turn.started"]?.(
+      {
+        type: "turn.started",
+        data: {
+          turnId: "turn_0",
+          cause: { deliveryId: "delivery" },
+          follows: null,
+        },
+      },
+      {
+        ...context,
+        session: {
+          ...context.session,
+          id: "child",
+          auth: {
+            current: null,
+            initiator: {
+              attributes: { chatjsReservationId: reservationId },
+              authenticator: "chatjs-gateway",
+              principalId: "owner",
+              principalType: "user",
+            },
+          },
+          parent: {
+            sessionId: "parent",
+            rootSessionId: "root",
+            callId: "call",
+            turn: { id: "turn_0", sequence: 0 },
+          },
+        },
+      }
+    )
+  ).rejects.toMatchObject({ code: "identity_pending" });
+  expect(mocks.read).toHaveBeenCalledWith({ sessionId: "root" });
+  expect(mocks.bind).not.toHaveBeenCalled();
+});
+
+it("requires a valid app request and checks cancellation before the write", async () => {
+  const input = {
+    ownerId: "owner",
+    sessionId: "native",
+    reservationId,
+    deliveryId: "delivery",
+  };
+  await expect(
+    confirmChatBinding({ ...input, reservationId: "invalid" })
+  ).rejects.toThrow();
+  await expect(
+    confirmChatBinding({ ...input, sessionId: "" })
+  ).rejects.toThrow();
+  expect(mocks.read).not.toHaveBeenCalled();
+  const controller = new AbortController();
+  mocks.read.mockImplementationOnce(() => {
+    controller.abort(new Error("cancelled"));
+    return {
+      id: reservationId,
+      ownerId: "owner",
+      sessionId: null,
+      state: "uncertain",
+      creationKind: "message",
+    };
+  });
+  await expect(confirmChatBinding(input, controller.signal)).rejects.toThrow(
+    "cancelled"
+  );
+  expect(mocks.bind).not.toHaveBeenCalled();
+});
+
+it.each([
+  { ownerId: "other" },
+  { sessionId: "other" },
+  { branchId: "01912345-1234-7123-8123-123456789abd" },
+])("rejects a mismatched Chat confirmation %j", async (change) => {
+  vi.spyOn(worker, "callChatApp").mockResolvedValue({
+    ownerId: "owner",
+    sessionId: "native",
+    branchId: reservationId,
+    ...change,
+  });
+  await expect(resolve()).rejects.toMatchObject({ code: "binding_conflict" });
   expect(mocks.read).not.toHaveBeenCalled();
 });

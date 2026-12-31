@@ -1,3 +1,4 @@
+import { reserveAmbientUsage } from "../../../apps/board/lib/workspace/rate-limit";
 import { rejects } from "node:assert/strict";
 import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
@@ -32,7 +33,7 @@ const databaseTest = (
     const second = postgres(databaseUrl, options);
     try {
       await admin`create schema ${admin(schema)}`;
-      await admin`create table ${admin(schema)}."BoardWakeReceipt" ("board" text, "thread" text, "cursor" text, "post" text, "sessionId" text, "deliveryId" text, primary key ("board","thread","cursor"))`;
+      await admin`create table ${admin(schema)}."BoardWakeReceipt" ("board" text, "thread" text, "cursor" text, "post" text, "sessionId" text, "deliveryId" text, "routing" jsonb, primary key ("board","thread","cursor"))`;
       await admin`create table ${admin(schema)}."BoardWakeLease" ("board" text, "thread" text, "owner" text not null, "expiresAt" timestamptz not null, primary key ("board","thread"))`;
       await run(admin, first, second, schema);
     } finally {
@@ -250,5 +251,127 @@ databaseTest(
     expect(await first`select "cursor" from "BoardWakeReceipt"`).toMatchObject([
       { cursor: "replacement" },
     ]);
+  }
+);
+
+databaseTest(
+  "replaying a mention cannot redirect its accepted receipt",
+  async (_admin, first, second) => {
+    const signal = AbortSignal.timeout(5000);
+    const destination = {
+      workspace: randomUUID(),
+      userId: "owner",
+      membershipId: "original",
+    };
+    const accepted = {
+      sessionId: "session",
+      deliveryId: "delivery",
+      address: "workspace",
+      operation: "operation",
+    };
+    const message = {
+      thread: "thread",
+      key: "mention",
+      post: "post",
+      text: "original",
+      directMention: true,
+      destination,
+    };
+    const wake = dispatchBoardWake(
+      () => first,
+      "board",
+      async () => {
+        await delay(0);
+        return accepted;
+      }
+    );
+    await wake(message, signal);
+    const retry = dispatchBoardWake(
+      () => second,
+      "board",
+      () => {
+        throw new Error("duplicate delivery");
+      }
+    );
+    await retry(
+      {
+        ...message,
+        destination: { ...destination, membershipId: "replacement" },
+      },
+      signal
+    );
+    expect(await first`select "routing" from "BoardWakeReceipt"`).toMatchObject(
+      [
+        {
+          routing: {
+            destination,
+            address: accepted.address,
+            operation: accepted.operation,
+          },
+        },
+      ]
+    );
+  }
+);
+
+databaseTest(
+  "an ambient retry cannot become a direct mention or spend another thread's allowance",
+  async (_admin, first) => {
+    const signal = AbortSignal.timeout(5000);
+    const message = {
+      key: "first",
+      thread: "42",
+      post: "43",
+      text: "team question",
+      memberProfile: "m-user",
+      ambient: true as const,
+      directMention: false,
+    };
+    let calls = 0;
+    const wake = dispatchBoardWake(
+      () => first,
+      "board",
+      async () => {
+        calls += 1;
+        await delay(0);
+        return {
+          sessionId: "session",
+          deliveryId: "delivery",
+          address: "address",
+          operation: "operation",
+        };
+      }
+    );
+    await wake(message, signal);
+    await wake({ ...message, directMention: true, ambient: undefined }, signal);
+    expect(calls).toBe(1);
+    expect(
+      await first`select post, routing from "BoardWakeReceipt"`
+    ).toMatchObject([
+      {
+        post: "43",
+        routing: {
+          ambient: true,
+          memberProfile: "m-user",
+          operation: "operation",
+        },
+      },
+    ]);
+    await first`create table "BoardAgentBudget" ("key" text primary key,"window" timestamptz,"used" int)`;
+    const reserve = async (workspace: string, thread: string) => {
+      await reserveAmbientUsage(first, workspace, thread);
+    };
+    await Promise.all([
+      reserve("legacy", "42"),
+      reserve("legacy", "42"),
+      reserve("legacy", "42"),
+    ]);
+    await first`update "BoardAgentBudget" set used=25 where "key"='ambient:legacy:42:day'`;
+    await rejects(reserve("legacy", "42"), /Board usage limit reached/u);
+    await reserve("legacy", "43");
+    await reserve("other", "42");
+    expect(
+      await first`select used from "BoardAgentBudget" where "key"='ambient:total'`
+    ).toMatchObject([{ used: 5 }]);
   }
 );

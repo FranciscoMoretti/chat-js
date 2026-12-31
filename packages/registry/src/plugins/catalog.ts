@@ -35,6 +35,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/ai-titles/generate-title.ts",
           "chatjs/plugins/ai-titles/title-model.ts",
         ],
+        requiresGateway: true,
       },
     },
     type: "registry:item",
@@ -88,6 +89,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/ai-titles/title-model.ts",
         ],
         databaseSchemas: ["chatjs/plugins/ai-titles/database/tables.ts"],
+        requiresGateway: true,
       },
     },
     type: "registry:item",
@@ -221,6 +223,39 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/attachment-uploads/file-batch.ts",
           "chatjs/plugins/attachment-uploads/use-attachment-picker.ts",
         ],
+      },
+    },
+    type: "registry:item",
+  },
+  {
+    name: "board-threads",
+    title: "Board threads",
+    description:
+      "Answer mentions from a separate Board app using this worker. Text replies with no tools by default.",
+    registryDependencies: ["@chatjs/board-thread-channel"],
+    files: [
+      {
+        path: "src/plugins/board-threads/src/adapters/agent/channels/board-threads.ts",
+        type: "registry:file",
+        target: "~/agent/channels/board-threads.ts",
+      },
+      {
+        path: "src/plugins/board-threads/src/auth/session-profile.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/board-threads/auth/session-profile.ts",
+      },
+    ],
+    meta: {
+      chatjs: {
+        contractVersion: 4,
+        id: "board-threads",
+        kind: "plugin",
+        requiresApp: "chat",
+        files: [
+          "agent/channels/board-threads.ts",
+          "chatjs/plugins/board-threads/auth/session-profile.ts",
+        ],
+        sessionAuthenticator: "chatjs-board-threads",
       },
     },
     type: "registry:item",
@@ -706,6 +741,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         databaseSchemas: [
           "chatjs/plugins/followup-suggestions/database/tables.ts",
         ],
+        requiresGateway: true,
       },
     },
     type: "registry:item",
@@ -788,6 +824,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         databaseSchemas: [
           "chatjs/plugins/followup-suggestions/database/tables.ts",
         ],
+        requiresGateway: true,
       },
     },
     type: "registry:item",
@@ -1840,6 +1877,11 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/projects/conversation-hook.ts",
       },
       {
+        path: "src/plugins/projects/src/conversation/lifecycle.ts",
+        type: "registry:file",
+        target: "~/chatjs/plugins/projects/conversation/lifecycle.ts",
+      },
+      {
         path: "src/plugins/projects/src/conversation/projects.ts",
         type: "registry:file",
         target: "~/chatjs/plugins/projects/conversation/projects.ts",
@@ -1984,6 +2026,7 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "app/(chat)/project/[projectId]/page.tsx",
           "chatjs/plugins/projects/chat.slots.tsx",
           "chatjs/plugins/projects/conversation-hook.ts",
+          "chatjs/plugins/projects/conversation/lifecycle.ts",
           "chatjs/plugins/projects/conversation/projects.ts",
           "chatjs/plugins/projects/creation.ts",
           "chatjs/plugins/projects/database/project-queries.ts",
@@ -2056,7 +2099,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
       "Show research progress and save completed reports as conversation files.",
     dependencies: ["zod", "lucide-react", "@tanstack/react-query"],
     registryDependencies: [
-      "@chatjs/generated-files",
       "@chatjs/file-artifact-card",
       "@chatjs/artifact-download",
     ],

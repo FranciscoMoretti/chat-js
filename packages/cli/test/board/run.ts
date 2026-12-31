@@ -35,6 +35,27 @@ const gateway = model({
 try {
   await withBoard(
     async (board) => {
+      const origin = `http://127.0.0.1:${board.env.WORKER_PORT}/eve/v1`;
+      const post = async (route: string, token: string | undefined) =>
+        await fetch(`${origin}/${route}`, {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${token}`,
+            "content-type": "application/json",
+          },
+          body: "{}",
+        });
+      await expect(
+        post("session", board.env.BOARD_WORKER_SECRET)
+      ).resolves.toMatchObject({ status: 401 });
+      for (const operation of ["send", "status", "cancel"]) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- Check each route against the wrong service identity.
+        const denied = await post(
+          `board-threads/${operation}`,
+          board.env.BOARD_SECRET
+        );
+        expect(denied.status).toBe(401);
+      }
       const databaseUrl = board.env.DATABASE_URL;
       if (databaseUrl === undefined || databaseUrl === "") {
         throw new Error("Missing isolated database");

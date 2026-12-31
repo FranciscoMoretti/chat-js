@@ -35,6 +35,9 @@ export const projectAgent = <
   }),
   ...(host.unattended === true && {
     // An unattended worker has no UI for EVE session usage prompts.
-    limits: { ...options.limits, sessionUsage: () => false },
+    limits: {
+      ...options.limits,
+      sessionUsage: options.limits?.sessionUsage ?? (false as const),
+    },
   }),
 });

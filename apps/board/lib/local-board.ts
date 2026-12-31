@@ -1,3 +1,6 @@
+import { isDemoDeployment } from "./workspace/demo.ts";
+import { connectAgent, workerOrigin } from "./eve/worker-host.ts";
+import { serviceOrigin } from "../chatjs/shared/board/thread-protocol.ts";
 import nodePath from "node:path";
 import { timingSafeEqual } from "node:crypto";
 import { application } from "../app.config.ts";
@@ -34,6 +37,34 @@ const matchesSecret = (credential: string | null, secret?: string): boolean => {
   const actual = Buffer.from(credential);
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 };
+
+export const threadConnection = () => {
+  const secret = process.env.BOARD_WORKER_SECRET;
+  if (
+    !connectAgent ||
+    isDemoDeployment() ||
+    secret === undefined ||
+    secret.trim() !== secret ||
+    secret.length < 32 ||
+    [
+      process.env.AUTH_SECRET,
+      process.env.BOARD_SECRET,
+      process.env.EVE_GATEWAY_SECRET,
+    ].includes(secret)
+  ) {
+    throw new Error(
+      "Connected Board requires a dedicated BOARD_WORKER_SECRET and demo mode off."
+    );
+  }
+  return {
+    secret,
+    origin: workerOrigin(serviceOrigin(process.env.EVE_INTERNAL_ORIGIN)),
+  };
+};
+
+export const verifyThreadWorker = (authorization: string | null) =>
+  connectAgent &&
+  matchesSecret(authorization, `Bearer ${threadConnection().secret}`);
 
 export const verifyBoardWorker = (credential: string | null) =>
   usesBoardServiceAuth() && matchesSecret(credential, process.env.BOARD_SECRET);

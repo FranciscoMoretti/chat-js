@@ -57,6 +57,13 @@ const serverEnvSchema = {
     .describe("Vercel OAuth integration client secret"),
   ...accessEnvSchema.shape,
   ...databaseEnvSchema.shape,
-  ...eveEnvSchema.shape,
+  // The web app reads deployment settings. Gateway clients validate their own credentials.
+  ...eveEnvSchema.pick({
+    NODE_ENV: true,
+    VERCEL: true,
+    VERCEL_ENV: true,
+    VERCEL_URL: true,
+    VERCEL_BRANCH_URL: true,
+  }).shape,
 };
 export { clientEnvSchema, serverEnvSchema };

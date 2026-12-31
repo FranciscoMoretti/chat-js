@@ -1,127 +1,137 @@
-import {
-  reserveEveGeneratedFile,
-  withEveConversationFile,
-} from "@/lib/db/eve-files";
-import { generatedKey } from "./generated-key";
-import {
-  createFileId,
-  uploadFileAtKey,
-  getFileMetadata,
-  downloadFile,
-} from "@/lib/file-storage";
+import { requestToolFile, maxToolFileBytes } from "@/lib/eve/channel-files";
+import { currentAccountOwner } from "@/lib/eve/session-identity";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import type { ToolContext } from "eve/tools";
+import type { Body } from "files-sdk";
 import { resolveEveConversationScope } from "@/lib/eve/conversation-scope";
+
+type FileContext = Readonly<
+  Pick<ToolContext, "abortSignal" | "session" | "callId" | "toolName">
+>;
 
 export type FileUploader = (
   filename: string,
-  body: Parameters<typeof uploadFileAtKey>[2],
+  body: ReadonlyNativeSurface<Body>,
   contentType?: string
-) => ReturnType<typeof uploadFileAtKey>;
+) => Promise<{
+  contentType: string;
+  fileId: string;
+  pathname: string;
+  url: string;
+}>;
 
-/** Resolve only a live reference in this owner's branch. A reserved key
- * without a completed storage write is not a downloadable file. */
-export const generatedFileMetadata = async (
-  ownerId: string,
-  branchId: string,
-  idempotencyKey: string
-) => {
-  const fileId = generatedKey(branchId, idempotencyKey);
-  return await withEveConversationFile(
-    ownerId,
-    branchId,
-    fileId,
-    async (lookup) => {
-      const file = await getFileMetadata(fileId, lookup);
-      return { fileId, size: file.size };
-    }
-  );
+const checkSize = (size: number) => {
+  if (size > maxToolFileBytes) {
+    throw new Error("Files must be 32 MiB or smaller.");
+  }
 };
 
-export const eveGeneratedFileUploader =
-  (
-    context: ReadonlyNativeSurface<
-      Pick<ToolContext, "abortSignal"> & {
-        readonly session?: {
-          readonly id: string;
-          readonly auth: {
-            readonly initiator?: {
-              readonly principalId: string;
-            } | null;
-          };
-        };
+const encodeFile = async (
+  body: ReadonlyNativeSurface<Body>,
+  signal: AbortSignal
+) => {
+  signal.throwIfAborted();
+  if (typeof body === "string") {
+    checkSize(Buffer.byteLength(body));
+    return Buffer.from(body).toString("base64");
+  }
+  if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) {
+    checkSize(body.byteLength);
+    const bytes =
+      body instanceof ArrayBuffer
+        ? Buffer.from(body)
+        : Buffer.from(body.buffer, body.byteOffset, body.byteLength);
+    return bytes.toString("base64");
+  }
+  if (body instanceof Blob) {
+    checkSize(body.size);
+    return Buffer.from(await body.arrayBuffer()).toString("base64");
+  }
+  if (!("getReader" in body)) {
+    throw new TypeError("Unsupported file body.");
+  }
+  const reader: ReadableStreamDefaultReader<Uint8Array> = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      signal.throwIfAborted();
+      // oxlint-disable-next-line eslint/no-await-in-loop -- Enforce the byte limit before accepting each ordered chunk.
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
       }
-    >,
-    options?: Readonly<{ idempotencyKey: string }>
-  ): FileUploader =>
-  async (filename, body, contentType) => {
-    if (!context.session) {
-      throw new Error("Generated files require a native session.");
+      size += value.byteLength;
+      checkSize(size);
+      chunks.push(value);
     }
-    const scope = await resolveEveConversationScope(
-      context.session.auth.initiator?.principalId,
-      context.session.id,
-      context.abortSignal
-    );
-    const key = options
-      ? generatedKey(scope.branchId, options.idempotencyKey)
-      : createFileId();
-    await (options
-      ? reserveEveGeneratedFile(scope.ownerId, scope.branchId, key, {
-          reuse: true,
-        })
-      : reserveEveGeneratedFile(scope.ownerId, scope.branchId, key));
-    return await withEveConversationFile(
-      scope.ownerId,
-      scope.branchId,
-      key,
-      async (lookup) => {
-        context.abortSignal.throwIfAborted();
-        return await uploadFileAtKey(key, filename, body, contentType, {
-          reuse: options !== undefined,
-          lookup,
-        });
-      }
-    );
-  };
+  } finally {
+    await reader.cancel();
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, size).toString("base64");
+};
 
-/** Verify the current caller before acquiring the sandbox or opening an existing file. */
+export const eveGeneratedFileUploader = (
+  context: FileContext,
+  options?: Readonly<{ idempotencyKey: string }>
+): FileUploader => {
+  // Media tools acquire their publisher before starting a paid generation.
+  // The upload operation checks live ownership again before saving.
+  if (currentAccountOwner(context.session) === null) {
+    throw new Error("File access requires the conversation owner's authority.");
+  }
+  let index = 0;
+  return async (filename, body, contentType) => {
+    const publication = options
+      ? JSON.stringify(["key", options.idempotencyKey])
+      : JSON.stringify(["index", index]);
+    index += 1;
+    const content = await encodeFile(body, context.abortSignal);
+    const receipt = await requestToolFile(context, {
+      kind: "upload",
+      filename,
+      contentType,
+      content,
+      publication,
+    });
+    if (receipt instanceof Blob) {
+      throw new TypeError("Expected a file receipt.");
+    }
+    return receipt;
+  };
+};
+
+/** Verify the current caller before acquiring the sandbox. */
 export const authorizeConversationFileAccess = async (
   context: Readonly<Pick<ToolContext, "abortSignal" | "session">>
 ) => {
-  const { current, initiator } = context.session.auth;
-  if (
-    context.session.parent ||
-    current?.authenticator !== "chatjs-gateway" ||
-    current.principalId !== initiator?.principalId
-  ) {
+  const ownerId = currentAccountOwner(context.session);
+  if (ownerId === null) {
     throw new Error("File access requires the conversation owner's authority.");
   }
   return await resolveEveConversationScope(
-    current.principalId,
+    ownerId,
     context.session.id,
     context.abortSignal
   );
 };
 
-/** Resolve the session owner and keep the deletion fence for the entire read. */
+/** Chat holds its deletion fence until all authorized bytes have been copied. */
 export const withConversationFile = async <Result>(
-  context: Readonly<Pick<ToolContext, "abortSignal" | "session">>,
+  context: FileContext,
   fileId: string,
   consume: (file: {
-    readonly stat: () => ReturnType<typeof getFileMetadata>;
-    readonly read: () => ReturnType<typeof downloadFile>;
+    readonly stat: () => Promise<{ size: number }>;
+    readonly read: () => Promise<Blob>;
   }) => Promise<Result>
 ): Promise<Result> => {
-  const { ownerId, branchId } = await authorizeConversationFileAccess(context);
-  return await withEveConversationFile(
-    ownerId,
-    branchId,
-    fileId,
-    async (lookup) =>
-      await consume({
-        stat: async () => await getFileMetadata(fileId, lookup),
-        read: async () => await downloadFile(fileId, undefined, lookup),
-      })
-  );
+  const file = await requestToolFile(context, { kind: "read", key: fileId });
+  if (!(file instanceof Blob)) {
+    throw new TypeError("Expected a conversation file.");
+  }
+  return await consume({
+    stat: async () => await Promise.resolve({ size: file.size }),
+    read: async () => await Promise.resolve(file),
+  });
 };

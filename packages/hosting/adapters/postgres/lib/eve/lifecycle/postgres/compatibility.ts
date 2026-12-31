@@ -1,9 +1,9 @@
 import type { ArrayParameter, Helper, PendingQuery, Row } from "postgres";
 
-// Exact migration boundary of @workflow/world-postgres 5.1.1 and
+// Exact migration boundary of @workflow/world-postgres 5.9.0 and
 // graphile-worker 0.16.6. New migrations require native acceptance and review of
 // queue envelopes, ownership relationships, triggers, and deletion ordering.
-const workflowMigrationBoundary = "1790208000000";
+const workflowMigrationBoundary = "1790985600000";
 const graphileMigrationBoundary = 18;
 const queueFenceCount = 1;
 const queueTaskCount = 2;
@@ -17,6 +17,8 @@ const fencedTables = [
   "workflow_invocations",
   "workflow_snapshots",
   "workflow_start_hook_admissions",
+  "workflow_run_delivery_leases",
+  "workflow_lock_calls",
   "workflow_stream_chunks",
 ];
 
@@ -37,8 +39,7 @@ export interface PostgresLifecycleQuery {
 }
 
 export const assertPostgresLifecycleCompatibility = async (
-  connection: PostgresLifecycleQuery,
-  expectedWorkflowBoundary = workflowMigrationBoundary
+  connection: PostgresLifecycleQuery
 ): Promise<void> => {
   const [workflow] = await connection`
     select max(created_at)::text as boundary from workflow_drizzle.workflow_migrations
@@ -47,7 +48,7 @@ export const assertPostgresLifecycleCompatibility = async (
     select max(id) as boundary from graphile_worker.migrations
   `;
   if (
-    workflow?.boundary !== expectedWorkflowBoundary ||
+    workflow?.boundary !== workflowMigrationBoundary ||
     graphile?.boundary !== graphileMigrationBoundary
   ) {
     throw new Error(

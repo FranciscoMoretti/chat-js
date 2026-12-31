@@ -6,7 +6,6 @@ interface AdmissionContext {
   readonly sessionId?: string;
   readonly state?: string;
   readonly cursor?: number;
-  readonly streamLength?: number;
 }
 
 class AdmissionError extends Error {

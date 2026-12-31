@@ -24,5 +24,6 @@
     "chatjs/plugins/followup-suggestions/suggestion-output.ts",
     "chatjs/plugins/followup-suggestions/suggestion.tsx"
   ],
-  "databaseSchemas": ["chatjs/plugins/followup-suggestions/database/tables.ts"]
+  "databaseSchemas": ["chatjs/plugins/followup-suggestions/database/tables.ts"],
+  "requiresGateway": true
 }

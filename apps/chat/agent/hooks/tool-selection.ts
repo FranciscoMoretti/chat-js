@@ -21,7 +21,12 @@ export default defineHook({
       const selected =
         supplied === undefined ? null : frontendToolsSchema.parse(supplied);
       if (selected !== null && isAccountSession(context.session)) {
-        assertToolConfigured(selected);
+        // In connected mode the turn policy will check Chat's storage.
+        // This hook can already enforce the worker's own requirements.
+        assertToolConfigured(
+          selected,
+          process.env.CHAT_APP_ORIGIN === undefined ? undefined : true
+        );
       }
       eveTurnTool.update(() => selected);
     },

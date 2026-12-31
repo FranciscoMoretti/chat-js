@@ -4,7 +4,7 @@ Registered and guest chats use one EVE agent and one worker. With a separately d
 
 Guest sessions request EVE native retention `0` on every backend. The installed instrumentation policy excludes guest input/output trace capture, which EVE uses to select zero retention; registered-user policy remains unchanged. Scheduled cleanup ends the session and completes the local credential policy. Guest admission and cleanup do not require the PostgreSQL purge lifecycle.
 
-PostgreSQL World 5.1.1 implements zero-retention payload clearing when a run finishes. Vercel enforces its own retention policy. Native retention leaves run metadata, provider logs, and previously exported traces. ChatJS cleanup reports session retirement rather than verifying payload erasure.
+PostgreSQL World 5.9.0 implements zero-retention payload clearing when a run finishes. Vercel enforces its own retention policy. Native retention leaves run metadata, provider logs, and previously exported traces. ChatJS cleanup reports session retirement rather than verifying payload erasure.
 
 Guests keep the existing chat presentation at `/`. The picker locks to the gateway’s `defaults.roles.guest` model. Built-in gateways choose GPT-5 nano. Gateways that omit the guest role use `defaults.roles.fast`. No tools, uploads, connectors, account APIs or account data are accessible. Server-owned policy enforces usage and rate limits plus bounded input and output. Registered authentication, billing, durable history and recovery keep their existing behavior.
 

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 vi.mock("../env", () => ({ env: mocks.env }));
+vi.mock("./connection-env", () => ({ getEveEnv: () => mocks.env }));
 
 vi.mock("@/chatjs/plugins/guest-chat/guest-cleanup", () => ({
   cleanupGuestRuntimeSessions: mocks.runtimeCleanup,

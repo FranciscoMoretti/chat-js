@@ -1,3 +1,4 @@
+import { boardThreadFiles } from "../packages/registry/shared-items";
 import { applications } from "../packages/registry/applications";
 // The local reference app and the distributed starter install the same external adapters.
 const adapters = [
@@ -16,6 +17,14 @@ export const boardSources = new Map<string, URL>(
   )
 );
 
+// Board owns the channel out of the box. Other workers install the same source on demand.
+for (const file of boardThreadFiles) {
+  boardSources.set(
+    `chatjs/${file}`,
+    new URL(`../packages/registry/src/${file}`, import.meta.url)
+  );
+}
+
 export const boardOptionalFiles = new Set<string>(
   applications.board.optional.flatMap((item) =>
     "files" in item ? [...item.files] : []
@@ -30,8 +39,8 @@ const channelSources = [
   "agent.ts",
   "extensions/board.ts",
   "channels/eve.ts",
+  "channels/board-threads.ts",
   "instructions/board.ts",
-  "tools/agent.ts",
   "tools/end_turn.ts",
   "tools/vb.ts",
 ];

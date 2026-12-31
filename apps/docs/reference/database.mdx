@@ -55,7 +55,9 @@ For [Supabase transaction pooling](https://supabase.com/docs/guides/database/pos
 
 ## EVE workflow database
 
-The web starters use `DATABASE_URL` for application records. Vercel deployments use managed Workflow automatically. Local and self-hosted web apps use `WORKFLOW_POSTGRES_URL` when set, otherwise `DATABASE_URL`. `DATABASE_MIGRATION_URL` is never selected automatically for workflow runtime or setup. Application and workflow schemas can share one database. EVE requires a direct or session connection for its queue and `LISTEN` sessions; validation rejects known transaction-pooler endpoints. If the app uses transaction pooling, supply a direct/session connection with runtime credentials through `WORKFLOW_POSTGRES_URL`. Application pooling settings do not configure EVE's connection.
+Both web starters use `DATABASE_URL` for application records. When [Chat or Board connects to an independent worker](/deployment#connect-a-running-worker), the worker owns all workflow storage. The web server runs only application migrations. Its `eve:check` verifies the worker and channel over HTTP.
+
+For Chat and Board with a bundled worker, Vercel deployments use managed Workflow automatically. Local and self-hosted web apps use `WORKFLOW_POSTGRES_URL` when set, otherwise `DATABASE_URL`. `DATABASE_MIGRATION_URL` is never selected automatically for workflow runtime or setup. Application and workflow schemas can share one database. EVE requires a direct or session connection for its queue and `LISTEN` sessions; validation rejects known transaction-pooler endpoints. If the app uses transaction pooling, supply a direct/session connection with runtime credentials through `WORKFLOW_POSTGRES_URL`. Application pooling settings do not configure EVE's connection.
 
 ### Local workflow database
 
@@ -121,7 +123,7 @@ The script records the selected workflow backend in the application database usi
 | `npm run setup` | Validate the selected world, apply application migrations, and prepare EVE | Fresh installation or an upgrade requiring schema changes |
 | `npm run db:migrate` | Apply pending application migrations only | Application schema changes |
 | `npm run eve:setup` | Prepare the configured EVE world | Fresh workflow database or a provider upgrade requiring setup |
-| `npm run eve:check` | Check PostgreSQL connectivity/tables locally, or report managed Workflow on Vercel | Troubleshooting or deployment checks |
+| `npm run eve:check` | Check the connected worker when configured and verify the workflow backend when the app uses it | Troubleshooting or deployment checks |
 | `npm run dev` | Start the app and integrated EVE runtime | Everyday development |
 
 Setup uses your configured connections and does not create databases or provision a hosting account. It is safe to rerun against an initialized database. If one stage fails, fix the reported problem and rerun it. Application and workflow changes are separate operations, not one transaction.

@@ -280,10 +280,14 @@ const itemIssue = (host: Application, definition: Definition | undefined) => {
   return definition?.kind === "tool" ? registryToolIssue(host) : undefined;
 };
 
-const contributionIssues = (definitions: Definition[]) => {
+const contributionIssues = (
+  definitions: Definition[],
+  app: InstallationSelection["app"]
+) => {
   try {
     validatePluginContributions(
-      definitions.filter((item) => item.kind === "plugin")
+      definitions.filter((item) => item.kind === "plugin"),
+      app
     );
     return [];
   } catch (error) {
@@ -400,7 +404,7 @@ export const resolveInstallationSelection = (
   );
   issues.push(...registryConflicts(capabilities));
   if (issues.length === 0) {
-    issues.push(...contributionIssues(definitions));
+    issues.push(...contributionIssues(definitions, selection.app));
   }
   // Persist the user's choices. Target dependencies are derived on every plan.
   selection.plugins = capabilities
@@ -411,12 +415,13 @@ export const resolveInstallationSelection = (
   selection.tools = capabilities
     .filter((item) => item.definition?.kind === "tool")
     .map(catalogItemAddress);
-  const project = resolveProject(selection);
+  const plugins = definitions.filter((item) => item.kind === "plugin");
+  const project = resolveProject(selection, plugins);
   issues.push(
     ...project.issues,
     ...nativeCapabilityIssues(selection, catalog, definitions),
     ...nativeToolIssues(
-      definitions.filter((item) => item.kind === "plugin"),
+      plugins,
       definitions.filter((item) => item.kind === "tool"),
       selection.eve ?? [],
       Object.fromEntries(

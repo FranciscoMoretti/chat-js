@@ -44,9 +44,22 @@ vi.mock("@/chatjs/plugins/search/search-backfill", () => ({
 vi.mock("@/chatjs/plugins/search/search-queries", () => ({
   indexEveSearchText: mocks.index,
 }));
-vi.mock("./conversation-scope", () => ({
-  resolveEveConversationScope: mocks.resolve,
+vi.mock("./operations/binding", () => ({ confirmChatBinding: mocks.resolve }));
+vi.mock("../db/owned-chats", () => ({
+  recordEveConversationActivity: vi.fn(),
 }));
+vi.mock("@/chatjs/generated/installed-chat", async () => {
+  const { default: handler0 } =
+    await import("@/chatjs/plugins/search/conversation/lifecycle");
+  return {
+    installedChat: [
+      {
+        pluginId: "search",
+        ...handler0,
+      },
+    ],
+  };
+});
 
 const context: HookContext<"*"> = {
   ...testHookContext(),
@@ -62,7 +75,9 @@ const context: HookContext<"*"> = {
     auth: {
       current: null,
       initiator: {
-        attributes: { chatjsReservationId: "reservation" },
+        attributes: {
+          chatjsReservationId: "01912345-1234-7123-8123-123456789abc",
+        },
         authenticator: "chatjs-gateway",
         principalId: "owner",
         principalType: "user",
@@ -104,6 +119,7 @@ beforeEach(() => {
   mocks.resolve.mockResolvedValue({
     branchId: "branch",
     ownerId: "owner",
+    sessionId: "session",
   });
 });
 it("defers inherited history until binding and retains it if indexing fails", async () => {

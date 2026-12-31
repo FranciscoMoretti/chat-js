@@ -1,3 +1,5 @@
+import { ambientGranted } from "@/lib/board/ambient";
+import { connectAgent } from "@/lib/eve/worker-host";
 import { nativeDirectEnabled } from "@/lib/workspace/native-agents";
 import { directPrefix, isDirectChannel } from "@/lib/workspace/direct";
 import { canAssign } from "@/lib/workspace/member";
@@ -223,7 +225,12 @@ const scheduleReply = async (
     // The SDK assigned the post identity and author. Never dispatch client-supplied context.
     // oxlint-disable-next-line typescript/no-unsafe-assignment
     const { message }: { message: MessageView } = await result.clone().json();
-    if (message.text.includes("@")) {
+    if (
+      message.text.includes("@") ||
+      (connectAgent &&
+        message.re !== null &&
+        ambientGranted(member.workspace.id, message.re))
+    ) {
       after(async () => {
         await requestAnswer(member, message);
       });

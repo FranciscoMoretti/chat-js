@@ -68,6 +68,18 @@ export type ChatRegistration = ChatServerIntegration & {
 };
 
 export interface ChatServerIntegration {
+  /** Only the matching installed lifecycle receives its EVE hook payload. */
+  readonly onAccountActivity?: (
+    scope: {
+      readonly ownerId: string;
+      readonly branchId: string;
+      readonly sessionId: string;
+      readonly pluginId: string;
+      readonly isChild: boolean;
+    },
+    payload: unknown,
+    signal?: AbortSignal
+  ) => Promise<unknown>;
   /** Candidate key only. Chat verifies the branch reference before projection. */
   publishedToolFile?: (input: {
     readonly branchId: string;

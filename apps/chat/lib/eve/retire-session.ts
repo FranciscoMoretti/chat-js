@@ -124,7 +124,7 @@ const retireEveFamilyForDeletion = async (
   | undefined
 > => {
   assertAgentConfigured();
-  const lifecycle = requireEveDeletionLifecycle();
+  const lifecycle = requireEveDeletionLifecycle(ownerId);
   await lifecycle.check();
   const family = await beginEveConversationDeletion(ownerId, branchId);
   if (!family) {

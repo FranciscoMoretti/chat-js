@@ -6,13 +6,10 @@ import { eq, getTableColumns } from "drizzle-orm";
 import { Client } from "eve/client";
 import type { SessionStreamEvent } from "eve/client";
 
-import { getEvePostgresStreamPositions } from "@/lib/eve/lifecycle/postgres/eve-stream-positions";
-
 import { getDb } from "../lib/db/client";
 import { getEveUsageCursor } from "../lib/db/eve-billing";
 import { eveChat, eveConversation, eveUsage } from "../lib/db/schema";
 import { conversationBinding } from "../lib/conversations/contracts";
-import { env } from "../lib/env";
 import { getEveConnectionOptions } from "../lib/eve/connection-options";
 import { EVE_MESSAGE_OPERATION_HEADER } from "../lib/eve/message-delivery";
 import { reconcileEveUsage } from "../lib/eve/reconcile-usage";
@@ -134,12 +131,9 @@ test("real provider and replay-safe usage ledger", async ({ page }) => {
     .poll(
       async () => {
         await reconcileEveUsage(ownerId, sessionId);
-        const positions = await getEvePostgresStreamPositions(
-          env.WORKFLOW_POSTGRES_URL ?? "",
-          [sessionId]
-        );
+        const snapshot = await session.snapshot();
         const cursor = await getEveUsageCursor(ownerId, sessionId);
-        return cursor > 0 && positions.get(sessionId) === cursor;
+        return cursor > 0 && snapshot.session.streamIndex === cursor;
       },
       { intervals: [1000], timeout: 10_000 }
     )

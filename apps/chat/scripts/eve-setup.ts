@@ -1,6 +1,5 @@
 import { config } from "dotenv";
-import { connectAgent, workerOrigin } from "@/lib/eve/worker-host";
-import { getEveEnv } from "@/lib/eve/connection-env";
+import { workerChannel } from "@/lib/eve/worker-dependencies";
 import { checkWorker } from "@/lib/eve/health";
 import { setupWorkflows } from "./setup-workflows";
 
@@ -27,27 +26,26 @@ const readSetupMode = (): string | undefined => {
 void (async (): Promise<void> => {
   try {
     const mode = readSetupMode();
-    if (connectAgent) {
-      try {
-        workerOrigin(getEveEnv().EVE_INTERNAL_ORIGIN);
-      } catch {
-        throw new Error(
-          "ChatJS setup requires the separate worker’s EVE_INTERNAL_ORIGIN, EVE_GATEWAY_SECRET and workflow configuration."
-        );
-      }
+    if (!workerChannel) {
+      await setupWorkflows(mode);
+      return;
     }
-
-    if (connectAgent && mode === "--check") {
+    try {
+      workerChannel.origin();
+    } catch {
+      throw new Error(
+        `ChatJS setup requires a valid channel connection. ${workerChannel.configuration}`
+      );
+    }
+    if (mode === "--check") {
       try {
         await checkWorker(AbortSignal.timeout(10_000));
       } catch {
         throw new Error(
-          "ChatJS setup could not reach a ready EVE worker. Check EVE_INTERNAL_ORIGIN and the worker deployment."
+          `ChatJS setup could not reach a ready EVE worker. ${workerChannel.configuration}`
         );
       }
     }
-
-    await setupWorkflows(mode);
   } catch (error) {
     // Database/child-process errors can contain connection details. Never print them.
     if (

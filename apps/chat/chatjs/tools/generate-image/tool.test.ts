@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   definition: vi.fn(),
   download: vi.fn(),
   access: vi.fn(),
-  resolve: vi.fn(),
   image: vi.fn(),
   images: vi.fn(),
   languageModel: vi.fn(),
@@ -36,9 +35,7 @@ vi.mock("@/chatjs/shared/media/tool-models", () => ({
 vi.mock("@/lib/db/eve-files", () => ({
   withEveConversationFile: mocks.access,
 }));
-vi.mock("@/lib/eve/conversation-scope", () => ({
-  resolveEveConversationScope: mocks.resolve,
-}));
+
 vi.mock("@/chatjs/shared/chat/generated-files", async (original) => ({
   ...(await original<typeof GeneratedFiles>()),
   eveGeneratedFileUploader: () => mocks.upload,
@@ -52,7 +49,10 @@ vi.mock("@/lib/ai/model-catalog", () => ({
 vi.mock("@/lib/agent-config", () => ({
   agentConfig: { tools: { image: { default: "test-image" } } },
 }));
-vi.mock("@/lib/file-storage", () => ({ downloadFile: mocks.download }));
+vi.mock("@/lib/file-storage", () => ({
+  downloadFile: mocks.download,
+  getFileMetadata: async () => await Promise.resolve({ size: 6 }),
+}));
 
 vi.mock("@/lib/url", () => ({
   getBaseUrl: (): string => "https://example.com",
@@ -212,9 +212,9 @@ const editStoredImage = async (principalId = "owner") => {
     attachments: [],
     lastGeneratedImage: { imageUrl: storedImage, name: "image" },
   });
-  mocks.resolve.mockResolvedValue({ ownerId: "owner", branchId: "branch" });
   return await execute(
     testToolContext({
+      toolName: "generateImage",
       session: {
         id: "session",
         turn: { id: "turn", sequence: 1 },
@@ -236,16 +236,11 @@ it("reads an edit image inside the owner's active conversation", async () => {
       read: (key: typeof lookup) => Promise<Buffer>
     ) => await read(lookup)
   );
-  mocks.download.mockResolvedValue(new Blob(["stored"]));
+  mocks.download.mockResolvedValue(new Blob(["stored"], { type: "image/png" }));
   await editStoredImage();
-  expect(mocks.resolve).toHaveBeenCalledWith(
-    "owner",
-    "session",
-    expect.any(AbortSignal)
-  );
   expect(mocks.access).toHaveBeenCalledWith(
     "owner",
-    "branch",
+    { sessionId: "session", reservationId: undefined, allowPending: false },
     "abcdefghijklmnopqrstuvwx.png",
     expect.any(Function)
   );
@@ -257,7 +252,7 @@ it("reads an edit image inside the owner's active conversation", async () => {
 });
 it("rejects a changed principal before reading an edit image", async () => {
   await expect(editStoredImage("other")).rejects.toThrow("authority");
-  expect(mocks.resolve).not.toHaveBeenCalled();
+  expect(mocks.access).not.toHaveBeenCalled();
   expect(mocks.download).not.toHaveBeenCalled();
   expect(mocks.image).not.toHaveBeenCalled();
 });

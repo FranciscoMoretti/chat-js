@@ -2,7 +2,8 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { board } from "@vercel/board";
 import { local } from "@vercel/board/backend-local";
-import { agentBoard, runVb } from "../agent/lib/board/vb-tool.ts";
+import { agentBoard } from "../lib/board/agent-profile.ts";
+import { runVb } from "../agent/lib/board/vb-tool.ts";
 import { channel } from "../lib/project.ts";
 
 const files = () => {

@@ -1,3 +1,4 @@
+import { checkChannelMemory } from "#cli/helpers/private-memory";
 import { lockInstallation } from "#cli/utils/installation-files";
 import {
   checkHostImports,
@@ -436,6 +437,7 @@ const applyAdd = async (
   } = setup;
   await using _lock = await lockInstallation(cwd);
   await setup.verifyOwnership?.();
+  await checkChannelMemory(cwd, plan.targetPlugins);
   if (setup.electron && (await planElectron(cwd)) !== setup.electron) {
     throw new Error(
       "The Electron companion changed during review. Run add again."

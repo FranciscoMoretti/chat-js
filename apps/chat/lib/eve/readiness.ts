@@ -1,4 +1,5 @@
 import { getEveEnv } from "./connection-env";
+import { connectAgent } from "./worker-host";
 import { resolveWorkflowWorld } from "./world-config";
 
 /** Check the agent configuration before starting a batch. No network I/O or credentials are returned. */
@@ -9,7 +10,8 @@ export const assertAgentConfigured = (): void => {
     env.EVE_INTERNAL_ORIGIN !== "" &&
     typeof env.EVE_GATEWAY_SECRET === "string" &&
     env.EVE_GATEWAY_SECRET !== "" &&
-    (resolveWorkflowWorld(env) === "vercel" ||
+    (connectAgent ||
+      resolveWorkflowWorld(env) === "vercel" ||
       (typeof env.WORKFLOW_POSTGRES_URL === "string" &&
         env.WORKFLOW_POSTGRES_URL !== ""))
   )) {

@@ -18,6 +18,7 @@ import {
   readPortableAgent,
   installPortableAgent,
 } from "#cli/helpers/portable-agent";
+import { bindPrivateMemory } from "#cli/helpers/private-memory";
 import { parseAgentRecipe, writeAgentRecipe } from "#cli/helpers/agent-recipe";
 import type { AgentRecipe } from "#cli/helpers/agent-recipe";
 import {
@@ -483,14 +484,21 @@ const printNextSteps = (
   installedTools: ReadonlyInput<Awaited<ReturnType<typeof syncTools>>>,
   hasEveSetup: boolean
 ): void => {
+  const infrastructure = resolveInfrastructure(
+    setup.plan.selection,
+    setup.plan.targetPlugins
+  );
   const envEntries = collectEnvChecklist({
+    infrastructure,
     auth: setup.auth,
     gateway: setup.gateway,
     gatewayRequirements: setup.gatewaySelection.definition.envRequirements,
     storageRequirements: setup.storage.definition.envRequirements,
     sandboxRequirements: setup.sandbox?.definition.envRequirements,
     itemRequirements: [
-      ...installedTools.flatMap((tool) => tool.envRequirements),
+      ...(infrastructure.workflows === "external"
+        ? []
+        : installedTools.flatMap((tool) => tool.envRequirements)),
       ...setup.plan.plugins.flatMap((plugin) => plugin.envRequirements ?? []),
     ],
   });
@@ -682,7 +690,11 @@ const createProject = async (
           recipe
         );
       }
-      await writeProjectHosting(stage, plan.selection);
+      await writeProjectHosting(
+        stage,
+        plan.selection,
+        webSetup?.plan.targetPlugins
+      );
       const eve = await installWorker(stage, plan, recipe);
       if (webSetup) {
         await checkWorkerFiles(
@@ -692,9 +704,12 @@ const createProject = async (
           )
         );
       }
-      const portable = source
-        ? await installPortableAgent(stage, source)
-        : undefined;
+      let portable: AgentRecipe["portable"];
+      if (source) {
+        portable = await installPortableAgent(stage, source, application.web);
+      } else {
+        await bindPrivateMemory(stage, application.web);
+      }
       if (recipe && webSetup) {
         const lockfile = recipe.native.find((file) => file.path === "bun.lock");
         if (!lockfile) {

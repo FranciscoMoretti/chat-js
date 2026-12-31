@@ -201,3 +201,13 @@ test("hosted worker model resolution respects disabled models and context overri
     resolveConfiguredModel("disabled", { fallback })
   ).rejects.toThrow("not available");
 });
+
+test("a gateway without context metadata can use the worker's configured context window", async () => {
+  vi.stubEnv("AGENT_MODEL_CONTEXT_WINDOW_TOKENS", "16384");
+  try {
+    const model = await resolveEveModel("plain");
+    expect(model.modelContextWindowTokens).toBe(16_384);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

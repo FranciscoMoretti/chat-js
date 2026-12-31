@@ -1454,17 +1454,81 @@ for (const width of [1440, 390]) {
     await expect(
       page.getByText(/Use a trusted worker with Chat/u)
     ).toBeVisible();
+    await expect(
+      page.getByText("CHAT_APP_ORIGIN", { exact: true })
+    ).toBeVisible();
     await uiVerify.snapshot("Chat with an existing worker");
     await page.getByRole("button", { name: "Get Code", exact: true }).click();
     const command = await page.getByTestId("create-command").textContent();
     expect(command).not.toContain("EVE_GATEWAY_SECRET");
     const recipe = commandAppPreset(command);
     expect(recipe.app).toEqual({ kind: "chat", connectAgent: true });
+    await page.getByText("After installation", { exact: true }).click();
+    const checklist = page.getByLabel("Environment and access");
+    await expect(checklist.getByText("Connected Chat worker")).toBeVisible();
+    await expect(
+      checklist.getByText("EVE_INTERNAL_ORIGIN", { exact: true })
+    ).toBeVisible();
+    await checklist.getByText("Connected Chat worker").scrollIntoViewIfNeeded();
+    await expect(checklist.getByText(/Set CHAT_APP_ORIGIN/u)).toBeVisible();
+    await uiVerify.snapshot("Connected Chat setup");
+    await page.screenshot({
+      path: test.info().outputPath("connected-chat.png"),
+    });
     await page.goto(`/create?tab=agent&app=${encodeAppPreset(recipe)}`);
     await expect(existing).toBeChecked();
     await local.click();
     await expect(page.getByText(/Use a trusted worker with Chat/u)).toHaveCount(
       0
     );
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`Board worker connection exports a choice without credentials at ${width}px`, async ({
+    page,
+    uiVerify,
+  }) => {
+    uiVerify.disableAutoSnapshot();
+    await page.setViewportSize({ width, height: 960 });
+    await page.route("**/api/eve-catalog", async (route) => {
+      await route.fulfill({ json: parseEveCatalog(catalogFixture) });
+    });
+    await page.goto("/create?tab=agent&ui=board");
+    const existing = page.getByRole("radio", {
+      name: "Connect an existing agent",
+      exact: true,
+    });
+    await expect(existing).toBeVisible({ timeout: 12_000 });
+    const model = page.locator("#agent-model-id");
+    await expect(async () => {
+      await model.fill("invalid draft");
+      await expect(model).toHaveAttribute("aria-invalid", "true", {
+        timeout: 500,
+      });
+    }).toPass({ timeout: 10_000 });
+    await existing.click();
+    await expect(
+      page.getByText(/standalone EVE or Chat worker/u)
+    ).toBeVisible();
+    await expect(page.getByText(/Tools are off by default/u)).toBeVisible();
+    await expect(page.getByLabel("Model ID", { exact: true })).toHaveCount(0);
+    await expect(page.locator("#agent-reasoning")).toHaveCount(0);
+    await uiVerify.snapshot("Board with an existing worker");
+    await page.getByRole("button", { name: "Get Code", exact: true }).click();
+    const command = await page.getByTestId("create-command").textContent();
+    expect(command).not.toContain("BOARD_WORKER_SECRET");
+    const recipe = commandAppPreset(command);
+    expect(recipe.app).toMatchObject({ kind: "board", connectAgent: true });
+    await page.goto(`/create?tab=agent&app=${encodeAppPreset(recipe)}`);
+    await expect(existing).toBeChecked();
+    await expect(page.locator("#agent-gateway")).toHaveCount(0);
+    await page.goto(
+      `/create?tab=agent&app=${encodeAppPreset({ ...recipe, plugins: ["ai-titles"] })}`
+    );
+    await expect(page.getByText("Board plugin gateway")).toBeVisible();
+    await expect(page.locator("#agent-gateway")).toBeVisible();
+    await expect(model).toHaveCount(0);
+    await uiVerify.snapshot("Connected Board with a local plugin gateway");
   });
 }

@@ -15,6 +15,8 @@ vi.mock("@/lib/ai/model-catalog", () => ({
 test("a failed media upload preserves provider cost without exposing storage errors", async () => {
   const result = await withMediaGeneration(
     {
+      callId: "call",
+      toolName: "generateVideo",
       abortSignal: new AbortController().signal,
       session: {
         id: "session",

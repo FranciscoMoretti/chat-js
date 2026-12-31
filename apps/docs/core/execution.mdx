@@ -43,9 +43,9 @@ Chat records a dispatch claim before it asks EVE to start a session. A draft tha
 
 ## Usage and retries
 
-Chat records each model attempt under a unique ID and supported tool calls under their session and call IDs. It reconciles tool receipts against the EVE event stream. Replaying the same receipt does not duplicate usage. A new model attempt can incur new usage. If reconciliation fails, Chat can prevent new work.
+When a billing provider is installed, Chat records each model attempt under a unique ID and supported tool calls under their session and call IDs. It reconciles tool receipts against the EVE event stream. Replaying the same receipt does not duplicate usage. A new model attempt can incur new usage. If reconciliation fails, Chat can prevent new work.
 
-Chat records this evidence even without [Credits](/plugins/credits). Installing Credits adds balance checks and charging policy.
+Without a billing provider, the worker operator covers model costs. EVE still records its native usage events. Installing [Credits](/plugins/credits) adds balance checks, model accounting and settlement in Chat.
 
 ## Tools and infrastructure
 

@@ -1,3 +1,4 @@
+import { agentBoard } from "../../lib/board/agent-profile";
 import { defineDynamic } from "eve";
 import { verifyGitHubWriter } from "../../lib/board/github-access";
 import { senderFrom } from "../../lib/board/trigger";
@@ -10,7 +11,6 @@ import { selfHostedBoard } from "../../lib/local-board";
 import { repoName } from "../../lib/onboard";
 import { workerClient } from "../../lib/board/board-client";
 import { authenticatedBoardThread } from "../lib/board/session";
-import { agentBoard } from "../lib/board/vb-tool";
 
 const repo = z.string().transform((name, ctx) => {
   const parsed = repoName(name);

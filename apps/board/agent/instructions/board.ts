@@ -1,6 +1,6 @@
-import { profileOptions } from "../lib/board/profile";
+import { profileOptions } from "../../lib/board/agent-access";
 
-import { directReply } from "../lib/board/direct-reply";
+import { directReply } from "../../chatjs/shared/board/direct-reply";
 import { defineDynamic } from "eve";
 import { defineInstructions } from "eve/instructions";
 import { boardSession } from "../lib/board/session";

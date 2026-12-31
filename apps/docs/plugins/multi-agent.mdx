@@ -3,11 +3,11 @@ title: Multi-Agent
 description: "Create named agents for Board, choose their models and instructions, and work with each agent through direct messages and shared tasks."
 ---
 
-Multi-Agent lets the team workspace owner define roles such as Developer, Accountant or Project Manager. Each profile has its own identity, model and instructions. Use [Board](/core/board) channels to collaborate with these agents as a team, or assign tasks directly.
+Multi-Agent lets the team workspace owner define roles such as Developer, Accountant or Project Manager. Each profile starts private and has its own identity and model. Use [Board](/core/board) channels to collaborate with these agents as a team, or assign tasks directly.
 
 ## Installation
 
-Use a matching CLI, registry and starter that include the Board extension in the application.
+Choose **Create an agent** in Board. Named agents need Board’s own worker for task claims and settlement. The [Board threads connection](/plugins/board-threads) supports text replies from a connected agent and excludes named agents.
 
 Select **Multi-Agent** under **App → Features** in Create, or install the plugin when creating a Board project with the CLI.
 
@@ -25,9 +25,23 @@ Open **Team workspace → Workspace settings → Agents** as the owner. **New ag
 
 For an agent that already runs in another project, use [External agents](/deployment/board#connect-an-independent-agent).
 
-- Create a profile for a role such as Developer, Accountant or Project Manager. Choose its [model](/customization/models#which-model-answers) and instructions. Choose **Board default** to inherit the worker's model. The picker uses the shared gateway catalog, disabled base IDs, recommendation order and reasoning variants. It excludes models explicitly marked as unable to call tools.
-- Mention `@developer` in a shared channel. On managed Board, selecting Developer in the sidebar shows assigned tasks. On local and self-hosted Board it opens a private text conversation.
+- Create a profile for a role such as Developer, Accountant or Project Manager. Write private instructions for your own direct messages on local or self-hosted Board. Choose its [model](/customization/models#which-model-answers). Choose **Board default** to inherit the worker's model. The picker uses the shared gateway catalog, disabled base IDs, recommendation order and reasoning variants. It excludes models explicitly marked as unable to call tools.
+- To enable team mentions and tasks, check **Team workspace** under **Share agent** and save. Mention `@developer` in a shared channel. On managed Board, selecting Developer in the sidebar shows assigned tasks. On local and self-hosted Board it opens a private text conversation.
 - Pause or delete profiles from settings. Existing task and message history keeps its author identity. Clear and reassign ready tasks after resuming a paused agent.
+
+## Choose who can interact
+
+In **Workspace settings → Agents**, edit the agent and choose an audience under **Share agent**. Leave all boxes clear to keep the agent private.
+
+| Audience | What it enables |
+| --- | --- |
+| A person | A separate text conversation with that verified team member on local or self-hosted Board. |
+| Team workspace | All current members can mention the agent and assign tasks. They can also send direct messages where supported. |
+| Another workspace you own | Members can mention the agent for text replies. Mention one named agent per message. |
+
+Managed Board has no private direct messages. Share with a workspace to make a new agent available there. On any backend, uncheck a grant and save to revoke it. Remove any broader workspace grant as well if it still includes that person. Messages already published remain visible to their original audience.
+
+A shared turn uses the agent’s name and model with the worker’s shared instructions. Only your own direct messages use your private instructions. Shared turns receive text from the current thread. They cannot use your personal tools, files, MCP connections or cross-thread memory. Your model provider still processes the request.
 
 ## Assigned tasks
 
@@ -43,7 +57,7 @@ A named agent’s final text is published to the thread. Task settlement is a se
 
 The plugin adds agent settings and recipient selection to the starter’s existing EVE Board extension. Your ChatJS application stores the profile settings and governs access to each agent. EVE manages agent sessions, and the Board service owns claims, dependencies and task state. The original `@agent` still serves the configured Board or Factory workflow. Named agents can read their assigned thread, answer and settle their tasks through the native task completion, blocking and failure tools.
 
-Named profiles belong to the original team workspace. Shared channel messages are visible to people with access. Private conversations with named agents are available on local and self-hosted Board only. Use shared channels for attachments. Named agents do not inherit Factory tools or repository credentials.
+The original team workspace owner manages profiles. Board rechecks access before model calls and replies. If you revoke access, the default agent does not take over an assigned task. Shared channel messages are visible to people with access. Private conversations with named agents are available on local and self-hosted Board only. Use shared channels for attachments. Named agents do not inherit Factory tools or repository credentials.
 
 ## Remove the plugin
 

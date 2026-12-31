@@ -15,7 +15,7 @@ bun run setup
 bun run dev
 ```
 
-If `chatjs.connectAgent` is true in `package.json`, Next.js skips starting an agent. Point `EVE_INTERNAL_ORIGIN` at a separate worker running the same Chat integration and share `EVE_GATEWAY_SECRET` between the two servers. Follow `HOSTING.md` and run `bun run eve:check`. Deploy agent changes separately.
+If `chatjs.connectAgent` is true in `package.json`, Next.js skips starting an agent. Point `EVE_INTERNAL_ORIGIN` at a separate worker running the same Chat integration and share `EVE_GATEWAY_SECRET` between the two servers. Follow `HOSTING.md` and run `bun run eve:check`. Deploy agent changes and run workflow setup on the worker. Connected web setup skips workflow migrations. On the worker, point `CHAT_APP_ORIGIN` at Chat for access checks, file operations and settlement. Keep `WORKFLOW_POSTGRES_URL` on the worker, including for verified PostgreSQL cleanup.
 
 ## Where to make changes
 

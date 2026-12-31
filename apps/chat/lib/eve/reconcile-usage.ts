@@ -7,22 +7,18 @@ import { listEveSubagents } from "@/lib/db/eve-subagents";
 import {
   advanceEveUsageCursor,
   getEveUsageCursor,
-  withManagedUsageReconciliation,
+  withUsageReconciliation,
 } from "@/lib/db/eve-billing";
 import type { SessionStreamEvent } from "eve/client";
 import { assertAgentConfigured } from "./readiness";
-import { env } from "@/lib/env";
 import { getEveConnectionOptions } from "./connection-options";
-import { getEveStreamPositions } from "./stream-positions";
-import { ingestEveActivity } from "./activity";
+import { readUsageStream } from "./usage-stream";
+import { recordEveConversationActivity } from "../db/owned-chats";
 import { ingestEveUsage } from "./usage";
 import { listEveUsageBindings } from "@/lib/db/eve-usage-bindings";
 import { recoverEveCreations } from "./recover-creations";
-import { resolveWorkflowWorld } from "./world-config";
 import { tryEveAccountingWrite } from "./accounting-log";
 
-const INITIAL_STREAM_INDEX = 0;
-const STREAM_READ_TIMEOUT_MS = 15_000;
 const MAX_CONCURRENT_USAGE_READS = 4;
 
 /**
@@ -36,50 +32,30 @@ const reconcileEveUsage = async (
   replayUnpriced = false
 ): Promise<void> => {
   assertAgentConfigured();
-  const startIndex = replayUnpriced
-    ? INITIAL_STREAM_INDEX
-    : await getEveUsageCursor(ownerId, sessionId);
+  const cursor = await getEveUsageCursor(ownerId, sessionId);
   const client = new Client(getEveConnectionOptions(ownerId));
   const session = client.sessions.attach(sessionId);
-  let streamIndex = startIndex;
   let unresolved = false;
   let latestActivity: SessionStreamEvent | undefined;
-  let stage = "usage_stream";
-  try {
-    for await (const event of session.stream({
-      follow: false,
-      signal: AbortSignal.timeout(STREAM_READ_TIMEOUT_MS),
-      startIndex,
-    })) {
+  const streamIndex = await readUsageStream(
+    session,
+    { cursor, replayUnpriced, kind: "root" },
+    async (event) => {
       if (event.type === "delivery.consumed" || event.type === "turn.settled") {
         latestActivity = event;
       }
-      stage = "ingest_usage";
-      const priced = await ingestEveUsage(ownerId, sessionId, event);
-      stage = "usage_stream";
-      if (!priced) {
+      if (!(await ingestEveUsage(ownerId, sessionId, event))) {
         unresolved = true;
       }
     }
-  } catch (error) {
-    throw new AdmissionError(
-      {
-        stage,
-        sessionId,
-        cursor: startIndex,
-      },
-      error
-    );
-  }
-  ({ streamIndex } = session.state);
+  );
   if (!(await reconcileEveSubagentUsage(ownerId, sessionId, replayUnpriced))) {
     unresolved = true;
   }
   if (latestActivity) {
-    await ingestEveActivity(
+    await recordEveConversationActivity(
       ownerId,
       sessionId,
-      latestActivity,
       new Date(latestActivity.meta.at)
     );
   }
@@ -87,18 +63,21 @@ const reconcileEveUsage = async (
     // Keep replay available for missing tool receipts without blocking admission.
     return;
   }
-  if (streamIndex > startIndex) {
+  if (streamIndex > cursor) {
     await tryEveAccountingWrite({ ownerId, sessionId }, "cursor", async () => {
       await advanceEveUsageCursor(ownerId, sessionId, streamIndex);
     });
   }
 };
 
-const reconcileAllOwnerUsage = async (
+const reconcileOwnerStreams = async (
   ownerId: string,
-  unpricedSessions: Readonly<ReadonlySet<string>> = new Set<string>()
+  sweepDue: boolean,
+  unpricedSessions: Readonly<ReadonlySet<string>>,
+  sessionId?: string
 ): Promise<void> => {
-  const ownerBindings = await listEveUsageBindings(ownerId);
+  // A cooldown limits history reads, never ownership or retirement checks.
+  const ownerBindings = await listEveUsageBindings(ownerId, sweepDue);
   const invalid = ownerBindings.find(
     (row) =>
       (row.state !== "bound" && row.state !== "deleting") ||
@@ -126,81 +105,34 @@ const reconcileAllOwnerUsage = async (
   if (deletingSessions.size > 0) {
     // Reuse durable settlement receipts: partial cleanup may already have erased
     // native streams. Never skip deleting usage merely because access is revoked.
-    await requireEveDeletionLifecycle().retire(
+    await requireEveDeletionLifecycle(ownerId).retire(
       [...deletingSessions],
       async (id) => {
         await retireEveSessionForDeletion(ownerId, id);
       }
     );
   }
+  if (!sweepDue) {
+    if (
+      typeof sessionId === "string" &&
+      sessionId !== "" &&
+      !unpricedSessions.has(sessionId)
+    ) {
+      await reconcileEveUsage(ownerId, sessionId);
+    }
+    return;
+  }
   const bindings = ownerBindings.filter((row) => row.state === "bound");
   const ownerChildren = await listEveSubagents(ownerId);
-  const children = ownerChildren.filter(
-    (child) =>
-      child.rootSessionId === null || !deletingSessions.has(child.rootSessionId)
-  );
-  const positions = await getEveStreamPositions([
-    ...bindings.flatMap((row) => {
-      if (typeof row.sessionId === "string" && row.sessionId !== "") {
-        return [row.sessionId];
-      }
-      return [];
-    }),
-    ...children.map((child) => child.sessionId),
-  ]);
-  for (const row of bindings) {
-    const length =
-      typeof row.sessionId === "string" && row.sessionId !== ""
-        ? positions.get(row.sessionId)
-        : undefined;
-    if (length !== undefined && length < row.usageStreamIndex) {
-      throw new AdmissionError(
-        {
-          stage: "stream_rewound",
-          branchId: row.id,
-          cursor: row.usageStreamIndex,
-          streamLength: length,
-        },
-        "Eve stream is shorter than its durable billing cursor."
-      );
-    }
-  }
-  // Compare exact durable positions, not activity timestamps or terminal events:
-  // old deployments and parked tools may append usage after a completed turn.
-  const rootsWithPendingChildren = new Set<string>();
-  for (const child of children) {
-    const length = positions.get(child.sessionId);
-    if (length !== undefined && length < child.usageStreamIndex) {
-      throw new AdmissionError(
-        {
-          stage: "child_stream_rewound",
-          sessionId: child.sessionId,
-          cursor: child.usageStreamIndex,
-          streamLength: length,
-        },
-        "Eve child stream is shorter than its durable billing cursor."
-      );
-    }
+  for (const child of ownerChildren) {
     if (typeof child.rootSessionId !== "string" || child.rootSessionId === "") {
       throw new AdmissionError(
         { stage: "missing_root", sessionId: child.sessionId },
         "Native child has no owned root session."
       );
     }
-    if (length !== child.usageStreamIndex) {
-      rootsWithPendingChildren.add(child.rootSessionId);
-    }
   }
-  const pending = bindings
-    .filter(
-      (row) =>
-        typeof row.sessionId !== "string" ||
-        row.sessionId === "" ||
-        unpricedSessions.has(row.sessionId) ||
-        rootsWithPendingChildren.has(row.sessionId) ||
-        positions.get(row.sessionId) !== row.usageStreamIndex
-    )
-    .values();
+  const pending = bindings.values();
   let failure:
     | {
         cause: unknown;
@@ -262,28 +194,11 @@ const reconcileEveOwnerUsage = async (
   sessionId?: string
 ): Promise<void> => {
   await recoverEveCreations(ownerId);
-  if (resolveWorkflowWorld(env) !== "vercel") {
-    await reconcileAllOwnerUsage(ownerId);
-    return;
-  }
-  // Hooks handle normal billing. Rate-limit the missed-hook fallback durably:
-  // settled history must not be streamed on every message or new conversation.
-  await withManagedUsageReconciliation(
-    ownerId,
-    async (sweepDue, unpricedSessions: Readonly<ReadonlySet<string>>) => {
-      if (sweepDue) {
-        // Retry missing tool receipts at the durable sweep interval.
-        await reconcileAllOwnerUsage(ownerId, unpricedSessions);
-      } else if (
-        typeof sessionId === "string" &&
-        sessionId !== "" &&
-        !unpricedSessions.has(sessionId)
-      ) {
-        // Fresh tails remain eligible; unresolved history waits for the next sweep.
-        await reconcileEveUsage(ownerId, sessionId);
-      }
-    }
-  );
+  // Hooks record normal usage. Check the active stream on every send and
+  // sweep all owner sessions periodically to recover missed receipts.
+  await withUsageReconciliation(ownerId, async (sweepDue, unpricedSessions) => {
+    await reconcileOwnerStreams(ownerId, sweepDue, unpricedSessions, sessionId);
+  });
 };
 
 export { reconcileEveOwnerUsage, reconcileEveUsage };

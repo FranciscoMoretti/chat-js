@@ -14,7 +14,8 @@ export const inspectToolConfiguration = (
   name: string,
   tools: Readonly<Partial<Record<string, ToolRequirements>>>,
   providers: Readonly<Record<"gateway" | "storage", readonly EnvRequirement[]>>,
-  environment: Readonly<NodeJS.ProcessEnv>
+  environment: Readonly<NodeJS.ProcessEnv>,
+  appStorageReady?: boolean
 ): string[] => {
   const visiting = new Set<string>();
   const inspect = (key: string): string[] => {
@@ -29,12 +30,19 @@ export const inspectToolConfiguration = (
     const requirements = [
       ...definition.envRequirements,
       ...(definition.requiresGateway ? providers.gateway : []),
-      ...(definition.requiresStorage ? providers.storage : []),
+      ...(definition.requiresStorage && appStorageReady === undefined
+        ? providers.storage
+        : []),
     ];
     const missing = requirements.flatMap((requirement) => {
       const message = getMissingRequirement(requirement, environment);
       return message === null ? [] : [`${definition.id}: ${message}`];
     });
+    if (definition.requiresStorage && appStorageReady === false) {
+      missing.push(
+        `${definition.id}: Application file storage is unavailable for this session.`
+      );
+    }
     const dependencies = definition.requiresTools.flatMap(inspect);
     visiting.delete(key);
     return [...missing, ...dependencies];

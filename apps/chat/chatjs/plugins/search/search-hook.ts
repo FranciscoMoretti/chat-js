@@ -4,9 +4,7 @@ import type { HookContext } from "eve/hooks";
 import { defineHook } from "eve/hooks";
 import { defineState } from "eve/context";
 
-import { indexEveSearchText } from "./search-queries";
-import { resolveAccountBranch } from "@/lib/eve/account-branch";
-import { backfillEveSearchConversation } from "./search-backfill";
+import { sendAccountActivity } from "@/lib/eve/activity";
 import { eveEventSearchText } from "./search-text";
 
 const maxPendingEntries = 256;
@@ -78,25 +76,14 @@ export default defineHook({
         return;
       }
       try {
-        const scope = await resolveAccountBranch(
+        // Recover from durable events if the bounded buffer lost part of a turn.
+        await sendAccountActivity(
           context.session,
+          "search",
+          needsRecovery.get() ? "backfill" : pending.get(),
           AbortSignal.timeout(10_000)
         );
-        if (needsRecovery.get()) {
-          // Hook events are already durable, so the snapshot includes the current
-          // message as well as any restored history omitted from the retry buffer.
-          await backfillEveSearchConversation(
-            scope.ownerId,
-            scope.branchId,
-            context.session.id
-          );
-          needsRecovery.update(() => false);
-        } else {
-          await indexEveSearchText(
-            { ...scope, sessionId: context.session.id },
-            pending.get()
-          );
-        }
+        needsRecovery.update(() => false);
         pending.update(() => []);
       } catch (error) {
         // Projection failures must not turn a successful chat into turn.failed.

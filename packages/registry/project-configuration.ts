@@ -24,14 +24,19 @@ type App = NonNullable<InstallationSelection["app"]>;
 type Backend = ReturnType<typeof resolveInfrastructure>["backend"];
 
 // Explicit flag values are validated as supplied. Only omitted choices get defaults.
-/** The Chat integration owns the account protocol used by a separate worker. */
+/** A connection changes how the web app reaches its worker, preserving the backend. */
 export const agentConnection = (
   app: App | undefined,
   existing: boolean
 ): App => {
-  if (app && app.kind !== "chat") {
+  if (app?.kind === "board") {
+    return existing
+      ? { ...app, connectAgent: true }
+      : { kind: app.kind, backend: app.backend };
+  }
+  if (app?.kind === "none") {
     throw new Error(
-      "Connecting an existing Chat worker requires the Chat application."
+      "Connecting an existing worker requires a web application."
     );
   }
   return existing ? { kind: "chat", connectAgent: true } : { kind: "chat" };
@@ -291,10 +296,19 @@ const appForHosting = (
 ) => {
   if (hosting?.target === "self-hosted") {
     if (resolveInfrastructure({ app }).includedStorage !== undefined) {
-      return { app: applicationForTarget(app.kind, hosting), managedApp: app };
+      return {
+        app: { ...app, ...applicationForTarget(app.kind, hosting) },
+        managedApp: app,
+      };
     }
   } else if (managedApp?.kind === app.kind) {
-    return { app: managedApp, managedApp: undefined };
+    return {
+      app:
+        app.kind === "board"
+          ? agentConnection(managedApp, app.connectAgent === true)
+          : managedApp,
+      managedApp: undefined,
+    };
   }
   return { app, managedApp };
 };

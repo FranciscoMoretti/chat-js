@@ -74,9 +74,14 @@ test("storage purge removes files and recovers a lost deletion acknowledgement a
     await purgeEveFamilyFiles(owner, conversation.id);
     await Promise.all(
       keys.map(async (key) => {
-        // The current adapter classifies BlobNotFoundError as Provider.
-        await expect(getFileMetadata(key)).rejects.toThrow(
-          "The requested blob does not exist"
+        // Blob reports a provider error. Other Files adapters use NotFound.
+        await expect(getFileMetadata(key)).rejects.toSatisfy(
+          (error: unknown) =>
+            error instanceof Error &&
+            "code" in error &&
+            (error.code === "NotFound" ||
+              (error.code === "Provider" &&
+                error.message.includes("The requested blob does not exist")))
         );
       })
     );

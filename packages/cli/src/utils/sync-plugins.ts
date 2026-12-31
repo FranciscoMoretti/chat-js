@@ -1,3 +1,4 @@
+import { checkChannelMemory } from "#cli/helpers/private-memory";
 import { checkElectronIntegration } from "./electron-target";
 import { installedWebApp } from "./installed-app";
 import {
@@ -28,7 +29,6 @@ import { installedSlots, readInstalledPlugins } from "./installed-plugins";
 import { planDatabaseSchemas } from "./sync-database";
 import { generatedRegistrationSource } from "./generated-registration-source";
 import { pluginBindings } from "./plugin-bindings";
-import { pluginItems } from "../../../registry/src/plugins/catalog";
 
 const imports = (entries: readonly { readonly source: string }[]): string =>
   entries
@@ -388,6 +388,7 @@ const planPluginRegistrations = async (
     await checkElectronIntegration(cwd, plugins);
   }
   await assertUiCompatibility(cwd, plugins);
+  await checkChannelMemory(cwd, plugins);
   const contributors = validatePluginContributions(plugins);
   const databaseSchemas = await planDatabaseSchemas(
     cwd,
@@ -445,14 +446,7 @@ const initializePluginUi = async (
   cwd: string,
   app: WebApplicationId = "chat"
 ): Promise<void> => {
-  // The reference preset's plugin sources, including adapters, are explicit.
-  await Promise.all(
-    pluginItems.flatMap((item) =>
-      item.files.map(async (file) => {
-        await rm(path.join(cwd, file.target.slice(2)), { force: true });
-      })
-    )
-  );
+  // Scaffold already removed the reference files. Other apps can own the same adapter paths.
   await rm(path.join(cwd, "chatjs/plugins"), { force: true, recursive: true });
   await syncPlugins(cwd, { app });
 };

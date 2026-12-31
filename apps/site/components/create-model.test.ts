@@ -230,7 +230,7 @@ void test("Board edits retain unavailable items and only adjust selectable defau
   assert.deepEqual(changed.agent, {
     ...agent,
     reasoning: "high",
-    disabledDefaultTools: ["tool/web_fetch", "tool/agent"],
+    disabledDefaultTools: ["tool/web_fetch"],
   });
   assert.deepEqual(changed.eve?.toSorted(), project.eve.toSorted());
   assert.deepEqual(changed.eveRegistries, project.eveRegistries);

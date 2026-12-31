@@ -11,6 +11,7 @@ const { env } = vi.hoisted(() => ({
   },
 }));
 vi.mock("../env", () => ({ env }));
+vi.mock("./connection-env", () => ({ getEveEnv: () => env }));
 
 it("allows loopback PostgreSQL deletion but rejects it on managed Vercel", () => {
   expect(localDeletionAvailable()).toBe(true);

@@ -205,6 +205,7 @@ export default defineConfig({
               items: [
                 "/plugins/ai-titles",
                 "/plugins/attachments",
+                "/plugins/board-threads",
                 "/plugins/credits",
                 "/plugins/desktop",
                 "/plugins/feedback",

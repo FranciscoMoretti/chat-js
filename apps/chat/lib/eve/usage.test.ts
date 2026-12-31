@@ -3,7 +3,8 @@ import type { SessionStreamEvent } from "eve/client";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { recordEveUsage } from "../db/eve-billing";
 
-import { ingestEveUsage, ingestSessionUsage } from "./usage";
+import { ingestEveUsage } from "./usage";
+import { ingestSessionUsage } from "./worker-billing";
 
 const billing = vi.hoisted((): { debit?: () => unknown } => ({
   debit: vi.fn(),

@@ -1,3 +1,4 @@
+import { accountPolicy } from "../lib/chat/policy";
 import { missingToolConfiguration } from "../../lib/eve/tool-configuration";
 import type { DynamicContext } from "eve";
 import { isAccountSession } from "../../lib/eve/session-identity";
@@ -16,11 +17,15 @@ export default defineDynamic(async (context: DynamicContext) => {
       Object.entries(tools).filter(
         ([name]) =>
           (profile?.toolNames === undefined || profile.toolNames.has(name)) &&
-          missingToolConfiguration(name).length === 0
+          missingToolConfiguration(name, process.env, false).length === 0
       )
     );
   }
   const images = eveImageContext(await context.messages());
   eveToolImageContext.update(() => images);
-  return filterEveTools(tools);
+  const policy =
+    process.env.CHAT_APP_ORIGIN === undefined
+      ? undefined
+      : await accountPolicy(context);
+  return filterEveTools(tools, policy?.storageReady);
 });

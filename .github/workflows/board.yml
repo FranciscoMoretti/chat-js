@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         # Keep scheduled and manual runs together for the shared screenshot archive.
-        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["worker","agents","workspace"]' || '["all"]') }}
+        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["worker","agents","workspace","shared"]' || '["all"]') }}
     runs-on: ubuntu-22.04
     timeout-minutes: 35
     steps:
@@ -58,6 +58,14 @@ jobs:
       - name: Local Board and EVE worker
         if: matrix.suite == 'worker' || matrix.suite == 'all'
         run: bash .github/scripts/board-network.sh bun packages/cli/test/board/run.ts
+      - name: Chat and Board on one EVE worker
+        if: matrix.suite == 'shared' || matrix.suite == 'all'
+        run: |
+          bash .github/scripts/board-network.sh bun packages/cli/test/board/shared-worker.ts
+          bash .github/scripts/board-network.sh bun packages/cli/test/board/shared-worker.ts --research --offline
+      - name: Standalone EVE agent with Board threads
+        if: matrix.suite == 'shared' || matrix.suite == 'all'
+        run: bash .github/scripts/board-network.sh bun packages/cli/test/board/shared-worker.ts --native
       - name: Native multi-agent Board
         if: matrix.suite == 'agents' || matrix.suite == 'all'
         env:
