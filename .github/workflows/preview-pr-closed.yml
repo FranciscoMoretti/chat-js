@@ -1,0 +1,22 @@
+name: Preview PR closed
+# GitHub can omit a closed PR from workflow_run.pull_requests. Pass only its
+# number and let the default-branch workflow verify it against the run.
+run-name: "PR #${{ github.event.number }}"
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  notify:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Request preview cleanup
+        run: |
+          echo "Closed PR #$PR_NUMBER" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          PR_NUMBER: ${{ github.event.number }}

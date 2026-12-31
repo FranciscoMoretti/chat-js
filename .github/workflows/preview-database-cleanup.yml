@@ -1,8 +1,9 @@
 name: Preview database cleanup
 
 on:
-  pull_request:
-    types: [closed]
+  workflow_run:
+    workflows: [Preview PR closed]
+    types: [completed]
   workflow_dispatch:
     inputs:
       pull_request:
@@ -20,8 +21,12 @@ concurrency:
 
 jobs:
   cleanup:
-    # Only branches in this repository have a Neon preview to remove.
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.path == '.github/workflows/preview-pr-closed.yml' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -33,13 +38,26 @@ jobs:
       - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           NEON_PREVIEW_API_KEY: ${{ secrets.NEON_PREVIEW_API_KEY }}
-          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pull_request }}
+          PR_NUMBER: ${{ inputs.pull_request }}
         with:
           script: |
             const { cleanupPreviewDatabase } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/cleanup-preview-database.mjs`);
-            const number = Number(process.env.PR_NUMBER);
+            const run = context.payload.workflow_run;
+            const number = Number(run
+              ? /^PR #([1-9]\d*)$/.exec(run.display_title)?.[1]
+              : process.env.PR_NUMBER);
             if (!Number.isSafeInteger(number) || number <= 0) {
               throw new Error("A positive pull request number is required.");
+            }
+            if (run) {
+              // The notification is untrusted. Bind it to GitHub's branch and
+              // commit metadata before allowing the normal cleanup checks.
+              const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: number });
+              const head = pr.head.ref === run.head_branch && pr.head.sha === run.head_sha;
+              const merge = pr.merged && pr.base.ref === run.head_branch && pr.merge_commit_sha === run.head_sha;
+              if (!head && !merge) {
+                throw new Error("The closing run does not match the pull request.");
+              }
             }
             core.info(await cleanupPreviewDatabase({
               github, repository: context.repo, number,

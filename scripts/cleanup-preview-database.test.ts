@@ -2,7 +2,18 @@ import { describe, expect, it, mock } from "bun:test";
 
 import { cleanupPreviewDatabase } from "./cleanup-preview-database.mjs";
 
-it("runs the default branch cleanup on public PR closure and manual retries", async () => {
+it("keeps the Neon credential out of the PR close notification", async () => {
+  const source = await Bun.file(
+    new URL("../.github/workflows/preview-pr-closed.yml", import.meta.url)
+  ).text();
+  const signal = Bun.YAML.parse(source);
+  expect(signal).toHaveProperty("on.pull_request.types", ["closed"]);
+  expect(signal).toHaveProperty("permissions", {});
+  expect(source).not.toContain("secrets.");
+  expect(source).not.toContain("actions/checkout");
+});
+
+it("runs cleanup from the default branch after notification or manual dispatch", async () => {
   const source = await Bun.file(
     new URL(
       "../.github/workflows/preview-database-cleanup.yml",
@@ -10,8 +21,12 @@ it("runs the default branch cleanup on public PR closure and manual retries", as
     )
   ).text();
   const workflow = Bun.YAML.parse(source);
-  expect(workflow).toHaveProperty("on.pull_request.types", ["closed"]);
+  expect(workflow).not.toHaveProperty("on.pull_request");
   expect(workflow).not.toHaveProperty("on.pull_request_target");
+  expect(workflow).toHaveProperty("on.workflow_run", {
+    types: ["completed"],
+    workflows: ["Preview PR closed"],
+  });
   expect(workflow).toHaveProperty("on.workflow_dispatch.inputs.pull_request");
   expect(workflow).toHaveProperty(
     "jobs.cleanup.steps.0.with.ref",
