@@ -245,6 +245,7 @@ const submit = async (
       )
     : await forward();
 
+const typingLeaseSeconds = 6;
 const typing = async (
   request: Request,
   member: BoardAccess,
@@ -258,7 +259,7 @@ const typing = async (
     return await requestBoard(member, path, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ lease: 6 }),
+      body: JSON.stringify({ lease: typingLeaseSeconds }),
       signal,
     });
   }
@@ -277,7 +278,10 @@ const typing = async (
   const query = new URLSearchParams({ channel });
   if (cursor !== null && cursor !== "") {
     query.set("after", cursor);
-    query.set("wait", "20");
+    // Another reader can expire a lease between the SDK's snapshot and
+    // its wake-up timer. Cap the next wait at half a lease while typing is visible.
+    const active = url.searchParams.get("active") === "1";
+    query.set("wait", active ? String(typingLeaseSeconds / 2) : "20");
   }
   const result = await requestBoard(member, `/typing?${query.toString()}`, {
     signal,

@@ -432,24 +432,36 @@ try {
         const signal = writer.waitForResponse((response) =>
           response.url().includes(`/messages/${root}/typing`)
         );
+        const refresh = teammate.waitForRequest((request) => {
+          const { pathname, searchParams } = new URL(request.url());
+          return (
+            pathname === "/api/workspace/board/typing" &&
+            searchParams.get("channel") === sharedChannel &&
+            searchParams.get("active") === "1" &&
+            Boolean(searchParams.get("after"))
+          );
+        });
         await reply.fill("Confidential draft");
         const sent = await signal;
         expect(sent.ok(), await sent.text()).toBe(true);
         expect(sent.request().postData()).toBe("{}");
         const typing = teammate.getByText("Fran is typing…", { exact: true });
-        await expect(typing).toBeVisible();
+        await Promise.all([expect(typing).toBeVisible(), refresh]);
         await expect(writer.getByText("Fran is typing…")).toHaveCount(0);
-        await teammate.screenshot({
-          animations: "disabled",
-          style: "[data-sonner-toaster],time{visibility:hidden}",
-          path: path.join(output, "typing.png"),
-        });
+        const captureTyping = async (name: string) =>
+          await teammate.screenshot({
+            animations: "disabled",
+            style: "[data-sonner-toaster],time{visibility:hidden}",
+            path: path.join(output, name),
+          });
+        await captureTyping("typing.png");
         const otherTyping = await teammate.request.get(
           `${route("/board/typing", first)}&channel=${sharedChannel}`,
           { headers }
         );
         expect(otherTyping.status()).toBe(400);
         await expect(typing).toHaveCount(0, { timeout: 12_000 });
+        await captureTyping("typing-expired.png");
         await reply.fill("");
         const pause = Promise.withResolvers<boolean>();
         await writer.route(
@@ -781,17 +793,20 @@ try {
         expect(await finalThread.text()).toContain(`${ownerActor} ${answer}`);
         // The SDK stores actor IDs. An installed search must accept a public
         // handle and return the agent's reply without showing the stored ID.
-        const reader = await ownerContext.newPage();
-        // Keep the directory in flight until the initial text search completes.
-        // The same open search must recover without a second keystroke.
+        // Keep the reader's connections independent of the owner's long polls.
+        const reader = await browser.newPage({
+          ...options,
+          storageState: await ownerContext.storageState(),
+        });
+        // Fetch the directory immediately and delay only its delivery.
+        // The open search must recover without a second keystroke.
         const directoryReady = Promise.withResolvers<boolean>();
-        await reader.route(
-          "**/api/workspace/board/members?*",
-          async (request) => {
-            await directoryReady.promise;
-            await request.continue();
-          }
-        );
+        const directoryPattern = "**/api/workspace/board/members?*";
+        await reader.route(directoryPattern, async (request) => {
+          const response = await request.fetch({ maxRetries: 0 });
+          await directoryReady.promise;
+          await request.fulfill({ response });
+        });
         await reader.goto(sharedThread);
         await reader.getByRole("button", { name: "Search Board" }).click();
         const search = reader.getByRole("dialog", { name: "Search Board" });
@@ -799,17 +814,24 @@ try {
           const requested = new URL(response.url());
           return (
             requested.pathname.endsWith("/board/threads") &&
-            requested.searchParams.has("text")
+            requested.searchParams.get("text") === "@fran"
           );
         });
+        const membersResponse = reader.waitForResponse(directoryPattern);
         try {
           await search
             .getByRole("combobox", { name: "Search Board messages" })
             .fill("@fran");
-          await firstSearch;
+          const initialResult = await firstSearch;
+          expect(initialResult.status()).toBe(200);
+          await expect(search).toContainText(
+            "No matching messages on these pages."
+          );
         } finally {
           directoryReady.resolve(true);
         }
+        const directoryResponse = await membersResponse;
+        expect(directoryResponse.status()).toBe(200);
         await expect(search).toContainText(`Hi @fran! ${answer}`);
         await expect(search).not.toContainText("@[");
         await reader.keyboard.press("Escape");

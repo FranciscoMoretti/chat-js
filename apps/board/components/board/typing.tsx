@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { UnsupportedReadError } from "../../lib/board/client/transport";
-import type { BoardClient } from "../../lib/board/client/transport";
+import type {
+  BoardClient,
+  TypingCursor,
+} from "../../lib/board/client/transport";
 import { useBoardMembers } from "./use-board-view";
 
 export const ThreadTyping = ({
@@ -23,22 +26,20 @@ export const ThreadTyping = ({
     let retry: ReturnType<typeof setTimeout> | undefined;
     const listen = async (
       signal: AbortSignal,
-      cursor?: string
+      previous?: TypingCursor
     ): Promise<void> => {
       try {
-        const page = await board.listTyping(channel, signal, cursor);
+        const page = await board.listTyping(channel, signal, previous);
         if (signal.aborted) {
           return;
         }
-        setActors(
-          page.typing
-            .filter(
-              (entry) => entry.thread === thread && entry.actor.id !== actor
-            )
-            .map((entry) => entry.actor.id)
-        );
-        // Each SDK response replaces the list. The next read waits for a change or lease expiry.
-        void listen(signal, page.cursor);
+        const next = page.typing
+          .filter(
+            (entry) => entry.thread === thread && entry.actor.id !== actor
+          )
+          .map((entry) => entry.actor.id);
+        setActors(next);
+        void listen(signal, { cursor: page.cursor, active: next.length > 0 });
       } catch (error) {
         if (!signal.aborted) {
           setActors([]);
